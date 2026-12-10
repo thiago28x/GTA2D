@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Turbo Heat — Map Editor</title>
+<link rel="icon" href="data:," />
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #2bb5b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #eef2f6; }
+  #editorCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    image-rendering: pixelated; cursor: grab; touch-action: none; }
+  #editorCanvas.placing { cursor: crosshair; }
+  #editorCanvas:active { cursor: grabbing; }
+  .panel { position: fixed; z-index: 10; background: rgba(18,23,30,.92);
+    border: 1px solid rgba(255,255,255,.16); border-radius: 8px; backdrop-filter: blur(6px);
+    box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px;
+    align-items: center; padding: 7px 10px; max-width: calc(100vw - 20px); flex-wrap: wrap; justify-content: center; }
+  #topbar strong { color: #f6c667; font-size: 13px; letter-spacing: .04em; margin-right: 4px; white-space: nowrap; }
+  #topbar .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); }
+  button, select, input[type="text"], input[type="number"] {
+    background: #273242; color: #eef2f6; border: 1px solid rgba(255,255,255,.18);
+    border-radius: 4px; padding: 5px 8px; font-family: inherit; font-size: 11px; }
+  button { cursor: pointer; white-space: nowrap; }
+  button:hover { background: #34445a; }
+  button.active { background: #d96b27; border-color: #f29456; color: #fff; font-weight: 700; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.danger:hover { background: #7a2d2d; }
+  label.check { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: #c6d0dd; cursor: pointer; white-space: nowrap; }
+  #palette { top: 64px; left: 10px; width: 196px; max-height: calc(100vh - 130px); overflow-y: auto; padding: 10px; }
+  #palette h2, #inspector h2 { font-size: 11px; color: #f6c667; letter-spacing: .08em; margin-bottom: 8px; }
+  #palette details { margin-bottom: 6px; }
+  #palette summary { font-size: 11px; color: #aeb8c6; cursor: pointer; padding: 3px 0; }
+  #palette .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  #palette .grid button { text-align: left; overflow: hidden; text-overflow: ellipsis; padding: 5px 6px; }
+  #palette .note { font-size: 10px; color: #8fa0b3; line-height: 1.5; margin-top: 8px; }
+  #right { top: 64px; right: 10px; width: 248px; max-height: calc(100vh - 130px);
+    display: flex; flex-direction: column; padding: 10px; }
+  #selName { font-size: 12px; font-weight: 700; color: #fff; line-height: 1.4; min-height: 17px; }
+  #selMeta { font-size: 10px; color: #8fa0b3; margin: 2px 0 8px; line-height: 1.5; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+  .fields label { font-size: 10px; color: #aeb8c6; display: grid; gap: 2px; }
+  .fields input { width: 100%; }
+  .row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+  .row button { flex: 1; }
+  #listTools { display: grid; grid-template-columns: 1fr 96px; gap: 5px; margin-bottom: 6px; }
+  #objectList { overflow-y: auto; min-height: 80px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
+  #objectList .item { display: flex; justify-content: space-between; gap: 6px; width: 100%;
+    text-align: left; background: transparent; border: 0; border-radius: 4px; padding: 4px 6px; font-size: 11px; }
+  #objectList .item:hover { background: rgba(255,255,255,.08); }
+  #objectList .item.selected { background: #d96b27; color: #fff; }
+  #objectList .item span:last-child { color: #8fa0b3; font-size: 10px; }
+  #objectList .item.selected span:last-child { color: #ffe1c4; }
+  #statusbar { left: 10px; bottom: 10px; right: 10px; padding: 7px 11px; font-size: 11px;
+    color: #c6d0dd; display: flex; justify-content: space-between; gap: 14px; }
+  #status { color: #f6d78a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #help { color: #8fa0b3; text-align: right; }
+  #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+    background: #123a3d; color: #f6c667; font-size: 15px; letter-spacing: .05em; }
+  @media (max-width: 900px) {
+    #palette { display: none; } #right { width: 205px; } #help { display: none; }
+    #topbar { justify-content: flex-start; left: 10px; transform: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="editorCanvas"></canvas>
+<div id="loading">Loading default map…</div>
+
+<div id="topbar" class="panel">
+  <strong>TURBO HEAT · MAP EDITOR</strong>
+  <button id="btnOverview" title="Whole island">Overview</button>
+  <button id="btnIso" title="Isometric close-up">Iso</button>
+  <button id="btnTop" title="Top-down">Top</button>
+  <span class="sep"></span>
+  <button id="btnGrid" class="active">Grid</button>
+  <label class="check">Snap
+    <select id="selSnap"><option value="0">off</option><option value="0.5" selected>0.5m</option>
+    <option value="1">1m</option><option value="2">2m</option></select>
+  </label>
+  <label class="check" title="Selecting a house also selects its pad, driveway, fences and yard props">
+    <input type="checkbox" id="chkLot" checked /> Whole lot</label>
+  <span class="sep"></span>
+  <button id="btnUndo" title="Ctrl+Z">Undo</button>
+  <button id="btnRedo" title="Ctrl+Y">Redo</button>
+  <button id="btnDuplicate" title="Ctrl+D">Duplicate</button>
+  <button id="btnDelete" class="danger" title="Delete">Delete</button>
+  <span class="sep"></span>
+  <button id="btnExport">Export JSON</button>
+  <button id="btnImport">Import</button>
+  <input type="file" id="fileImport" accept="application/json,.json" hidden />
+  <button id="btnReset" class="danger">Reset map</button>
+</div>
+
+<aside id="palette" class="panel">
+  <h2>ADD ASSET</h2>
+  <div id="paletteBody"></div>
+  <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
+  Terrain, roads, bridges and piers are locked. This editor only moves objects.</p>
+</aside>
+
+<aside id="right" class="panel">
+  <h2>SELECTION</h2>
+  <div id="selName">Nothing selected</div>
+  <div id="selMeta">Click a house, tree, car or prop.</div>
+  <div class="fields">
+    <label>X <input type="number" id="inX" step="0.5" /></label>
+    <label>Z <input type="number" id="inZ" step="0.5" /></label>
+    <label>Rotation ° <input type="number" id="inRot" step="15" /></label>
+    <label>Scale <input type="number" id="inScale" step="0.05" min="0.1" /></label>
+  </div>
+  <div class="row">
+    <button id="btnRotL" title="Q">⟲ 15°</button>
+    <button id="btnRotR" title="E">⟳ 15°</button>
+    <button id="btnFocus" title="F">Focus</button>
+  </div>
+  <div id="listTools">
+    <input type="text" id="inSearch" placeholder="Search objects…" />
+    <select id="selCategory">
+      <option value="">All types</option><option value="building">Buildings</option>
+      <option value="car">Cars</option><option value="foliage">Foliage</option>
+      <option value="flat">Pads / drives</option><option value="fence">Fences</option>
+      <option value="prop">Props</option><option value="added">Added by me</option>
+    </select>
+  </div>
+  <div id="objectList"></div>
+</aside>
+
+<div id="statusbar" class="panel">
+  <span id="status">Loading…</span>
+  <span id="help">Drag object: move · Drag empty: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { buildIslandTerrain } from "./game3d/island.js";
+import { populateIslandWorld } from "./game3d/world.js";
+import { PixelGameRenderer } from "./game3d/renderer.js";
+import { PRESETS, generateRecipeFromSeed, buildProceduralHouse } from "./buildings3d/generator.js";
+import {
+  createPalmTree, createLeafyTree, createGroundBush, createTreeCluster,
+  createGrassTuftCluster, createHedgeRow,
+} from "./game3d/foliage.js";
+import {
+  createPicketFence, createPicnicTable, createTrashCan, createStreetlight,
+  createMailbox, createBarrel, createCrateStack, createLawnChair,
+  createBasketballHoop, createPottedShrub, createClothesline, createSatelliteDish,
+} from "./buildings3d/props.js";
+import { CAR_ORDER, CAR_SPECS, buildCar } from "./cars3d/builders.js";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("editorCanvas");
+const AUTOSAVE_KEY = "turboHeatMapEditor.v1";
+
+// ---------- scene: locked terrain + editable default objects ----------
+const view = new PixelGameRenderer(canvas);
+view.setPixelScale(2);
+view.setMode("overview"); // wide shadow frustum; camera itself is driven below
+
+const island = buildIslandTerrain();
+island.group.name = "LockedTerrain";
+view.scene.add(island.group);
+
+const world = populateIslandWorld(island.poleColliders);
+const editableRoot = world.group;
+view.scene.add(editableRoot);
+
+const grid = new THREE.GridHelper(260, 260, 0xffffff, 0xffffff);
+grid.material.transparent = true;
+grid.material.opacity = 0.13;
+grid.position.y = 0.09;
+view.scene.add(grid);
+
+const placeMarker = new THREE.Mesh(
+  new THREE.RingGeometry(0.9, 1.15, 40),
+  new THREE.MeshBasicMaterial({ color: 0xf6c667, side: THREE.DoubleSide, depthTest: false })
+);
+placeMarker.rotation.x = -Math.PI / 2;
+placeMarker.position.y = 0.12;
+placeMarker.visible = false;
+placeMarker.renderOrder = 999;
+view.scene.add(placeMarker);
+
+// ---------- object registry ----------
+const records = new Map();       // id -> record
+const defaultObjects = new Map(); // id -> original Object3D (for clones)
+const parkedCarGroups = new Set(world.parkedCars.map((c) => c.group));
+const footprintKeys = new Set(world.footprints.map((f) => `${f.x.toFixed(2)},${f.z.toFixed(2)}`));
+const categoryCounts = {};
+
+function classify(obj) {
+  if (parkedCarGroups.has(obj)) return "car";
+  if (footprintKeys.has(`${obj.position.x.toFixed(2)},${obj.position.z.toFixed(2)}`)) return "building";
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  if (size.y < 0.28 && Math.max(size.x, size.z) > 1.1) return "flat";
+  if (size.y > 0.3 && size.y < 1.35 && Math.max(size.x, size.z) > 2.2 && Math.min(size.x, size.z) < 1.1) return "fence";
+  if (size.y > 1.35) return "foliage";
+  if (size.y < 0.85 && size.x < 1.6 && size.z < 1.6) return "foliage";
+  return "prop";
+}
+
+const CATEGORY_LABEL = {
+  building: "Building", car: "Car", foliage: "Foliage",
+  flat: "Pad / drive", fence: "Fence / hedge", prop: "Prop",
+};
+
+function snapshotTransform(obj) {
+  return {
+    pos: obj.position.toArray(),
+    rotY: obj.rotation.y,
+    scale: obj.scale.x,
+  };
+}
+
+[...editableRoot.children].forEach((obj, i) => {
+  const id = `default-${String(i + 1).padStart(4, "0")}`;
+  const category = classify(obj);
+  categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+  const baseName = (obj.name || "").trim();
+  const name = baseName && category !== "foliage"
+    ? baseName
+    : `${CATEGORY_LABEL[category]} ${categoryCounts[category]}`;
+  obj.userData.editorId = id;
+  defaultObjects.set(id, obj);
+  records.set(id, {
+    id, obj, name, category, source: "default",
+    assetType: null, seed: null, cloneFrom: null,
+    deleted: false, lotId: null, original: snapshotTransform(obj),
+  });
+});
+
+// Assign pads / driveways / fences / yard props to their nearest building,
+// so "Whole lot" can move a house with everything that belongs to it.
+{
+  const buildings = [...records.values()].filter((r) => r.category === "building");
+  for (const rec of records.values()) {
+    if (!["flat", "fence", "prop"].includes(rec.category)) continue;
+    let best = null, bestScore = Infinity;
+    for (const b of buildings) {
+      const dx = Math.abs(rec.obj.position.x - b.obj.position.x);
+      const dz = Math.abs(rec.obj.position.z - b.obj.position.z);
+      if (dx > 10 || dz > 15) continue;
+      const score = (dx / 10) ** 2 + (dz / 15) ** 2;
+      if (score < bestScore) { bestScore = score; best = b; }
+    }
+    if (best) rec.lotId = best.id;
+  }
+  for (const b of buildings) b.lotId = b.id;
+}
+
+// ---------- addable assets ----------
+function rngFromSeed(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+const ASSETS = [
+  { section: "Houses", items: [
+    ...Object.entries(PRESETS).map(([key, p]) => ({
+      type: `house:${key}`, label: p.label.replace(/^Ref #\d+ — /, ""), category: "building",
+      make: () => buildProceduralHouse(structuredClone(p)).group,
+    })),
+    { type: "house:random", label: "Random house", category: "building",
+      make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed)).group },
+  ]},
+  { section: "Cars", items: CAR_ORDER.map((id) => ({
+    type: `car:${id}`, label: CAR_SPECS[id].name, category: "car",
+    make: () => { const g = buildCar(id, { forwardAxis: "z" }).group; g.position.y = 0.06; return g; },
+  }))},
+  { section: "Foliage", items: [
+    { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
+    { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
+    { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },
+    { type: "cluster", label: "Tree cluster", category: "foliage", make: (s) => createTreeCluster(rngFromSeed(s), "mixed") },
+    { type: "bush", label: "Bush", category: "foliage", make: () => createGroundBush(1, true) },
+    { type: "grass", label: "Grass tuft", category: "foliage", make: (s) => createGrassTuftCluster(rngFromSeed(s)) },
+    { type: "hedge", label: "Hedge row", category: "fence", make: () => createHedgeRow(3) },
+  ]},
+  { section: "Props", items: [
+    { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
+    { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
+    { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
+    { type: "streetlight", label: "Streetlight", category: "prop", make: () => createStreetlight() },
+    { type: "mailbox", label: "Mailbox", category: "prop", make: () => createMailbox() },
+    { type: "barrel", label: "Barrel", category: "prop", make: () => createBarrel() },
+    { type: "crates", label: "Crates", category: "prop", make: () => createCrateStack() },
+    { type: "lawnChair", label: "Lawn chair", category: "prop", make: () => createLawnChair() },
+    { type: "hoop", label: "Basketball hoop", category: "prop", make: () => createBasketballHoop() },
+    { type: "shrubPot", label: "Potted shrub", category: "prop", make: () => createPottedShrub() },
+    { type: "clothesline", label: "Clothesline", category: "prop", make: () => createClothesline() },
+    { type: "dish", label: "Satellite dish", category: "prop", make: () => createSatelliteDish() },
+  ]},
+];
+const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
+let addedSeq = 0;
+
+function addAssetObject(assetType, seed, transform, nameOverride) {
+  const def = assetByType.get(assetType);
+  if (!def) return null;
+  const obj = def.make(seed ?? 1);
+  const id = `added-${++addedSeq}-${assetType.replace(/[^a-z0-9]+/gi, "-")}`;
+  obj.userData.editorId = id;
+  if (transform) {
+    obj.position.fromArray(transform.pos);
+    obj.rotation.y = transform.rotY;
+    obj.scale.setScalar(transform.scale);
+  }
+  editableRoot.add(obj);
+  const rec = {
+    id, obj, name: nameOverride || def.label, category: def.category, source: "added",
+    assetType, seed: seed ?? null, cloneFrom: null, deleted: false, lotId: null,
+    original: snapshotTransform(obj),
+  };
+  records.set(id, rec);
+  return rec;
+}
+
+function addCloneObject(cloneFrom, transform, name, category) {
+  const src = defaultObjects.get(cloneFrom);
+  if (!src) return null;
+  const obj = src.clone(true);
+  const id = `clone-${++addedSeq}-${cloneFrom}`;
+  obj.userData.editorId = id;
+  obj.visible = true;
+  obj.position.fromArray(transform.pos);
+  obj.rotation.y = transform.rotY;
+  obj.scale.setScalar(transform.scale);
+  editableRoot.add(obj);
+  const rec = {
+    id, obj, name: name || `${records.get(cloneFrom)?.name || "Object"} copy`,
+    category: category || records.get(cloneFrom)?.category || "prop",
+    source: "clone", assetType: null, seed: null, cloneFrom,
+    deleted: false, lotId: null, original: snapshotTransform(obj),
+  };
+  records.set(id, rec);
+  return rec;
+}
+
+// ---------- state: serialize / apply / history / autosave ----------
+function isChanged(rec) {
+  if (rec.deleted) return true;
+  const o = rec.original, p = rec.obj.position;
+  return Math.abs(p.x - o.pos[0]) > 1e-4 || Math.abs(p.y - o.pos[1]) > 1e-4 ||
+    Math.abs(p.z - o.pos[2]) > 1e-4 || Math.abs(rec.obj.rotation.y - o.rotY) > 1e-4 ||
+    Math.abs(rec.obj.scale.x - o.scale) > 1e-4;
+}
+
+function serializeState() {
+  const objects = [];
+  for (const rec of records.values()) {
+    if (rec.source === "default") {
+      if (!isChanged(rec)) continue;
+      objects.push({
+        id: rec.id, source: "default", name: rec.name, category: rec.category,
+        deleted: rec.deleted, ...snapshotTransform(rec.obj),
+      });
+    } else if (!rec.deleted) {
+      objects.push({
+        id: rec.id, source: rec.source, name: rec.name, category: rec.category,
+        assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
+        deleted: false, ...snapshotTransform(rec.obj),
+      });
+    }
+  }
+  return {
+    version: 1, app: "turbo-heat-map-editor",
+    note: "Default objects are matched by creation order in populateIslandWorld(). Unchanged defaults are omitted.",
+    defaultObjectCount: defaultObjects.size,
+    objects,
+  };
+}
+
+function applyState(state) {
+  // Remove everything added/cloned, restore defaults, then replay entries.
+  for (const rec of [...records.values()]) {
+    if (rec.source !== "default") {
+      editableRoot.remove(rec.obj);
+      records.delete(rec.id);
+    } else {
+      rec.deleted = false;
+      rec.obj.visible = true;
+      rec.obj.position.fromArray(rec.original.pos);
+      rec.obj.rotation.y = rec.original.rotY;
+      rec.obj.scale.setScalar(rec.original.scale);
+    }
+  }
+  let applied = 0, skipped = 0;
+  for (const entry of state?.objects || []) {
+    const t = { pos: entry.pos, rotY: entry.rotY || 0, scale: entry.scale || 1 };
+    if (entry.source === "default") {
+      const rec = records.get(entry.id);
+      if (!rec) { skipped++; continue; }
+      rec.deleted = !!entry.deleted;
+      rec.obj.visible = !rec.deleted;
+      rec.obj.position.fromArray(t.pos);
+      rec.obj.rotation.y = t.rotY;
+      rec.obj.scale.setScalar(t.scale);
+      applied++;
+    } else if (entry.source === "added") {
+      if (addAssetObject(entry.assetType, entry.seed, t, entry.name)) applied++; else skipped++;
+    } else if (entry.source === "clone") {
+      if (addCloneObject(entry.cloneFrom, t, entry.name, entry.category)) applied++; else skipped++;
+    } else skipped++;
+  }
+  clearSelection();
+  refreshList();
+  return { applied, skipped };
+}
+
+let history = [];
+let historyIndex = -1;
+function pushHistory() {
+  history = history.slice(0, historyIndex + 1);
+  history.push(JSON.stringify(serializeState()));
+  if (history.length > 80) history.shift();
+  historyIndex = history.length - 1;
+  updateHistoryButtons();
+  autosave();
+}
+function undo() {
+  if (historyIndex <= 0) return;
+  historyIndex--;
+  applyState(JSON.parse(history[historyIndex]));
+  updateHistoryButtons(); autosave(); setStatus("Undone.");
+}
+function redo() {
+  if (historyIndex >= history.length - 1) return;
+  historyIndex++;
+  applyState(JSON.parse(history[historyIndex]));
+  updateHistoryButtons(); autosave(); setStatus("Redone.");
+}
+function updateHistoryButtons() {
+  $("btnUndo").disabled = historyIndex <= 0;
+  $("btnRedo").disabled = historyIndex >= history.length - 1;
+}
+function autosave() {
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeState()));
+  } catch { /* storage full/blocked: export still works */ }
+}
+
+// ---------- camera ----------
+const cam = { target: new THREE.Vector3(0, 0, 2), azimuth: 0.08, elevation: 0.72, halfH: 76 };
+function updateCamera() {
+  const w = canvas.clientWidth || innerWidth;
+  const h = canvas.clientHeight || innerHeight;
+  const aspect = w / Math.max(1, h);
+  const c = view.camera;
+  c.left = -cam.halfH * aspect; c.right = cam.halfH * aspect;
+  c.top = cam.halfH; c.bottom = -cam.halfH;
+  c.updateProjectionMatrix();
+  const dist = 260;
+  c.position.set(
+    cam.target.x + dist * Math.cos(cam.elevation) * Math.sin(cam.azimuth),
+    cam.target.y + dist * Math.sin(cam.elevation),
+    cam.target.z + dist * Math.cos(cam.elevation) * Math.cos(cam.azimuth)
+  );
+  c.lookAt(cam.target);
+  view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
+  view.sunLight.target.position.copy(cam.target);
+  view.sunLight.target.updateMatrixWorld();
+}
+function setView(name) {
+  if (name === "overview") Object.assign(cam, { azimuth: 0.08, elevation: 0.72, halfH: 76 });
+  if (name === "iso") Object.assign(cam, { azimuth: Math.PI / 4, elevation: 0.72, halfH: 22 });
+  if (name === "top") Object.assign(cam, { azimuth: 0, elevation: 1.45, halfH: 42 });
+  if (name !== "overview") { /* keep target */ } else cam.target.set(0, 0, 2);
+}
+
+// ---------- selection ----------
+const selection = new Set();
+let helpers = [];
+function clearSelection() { selection.clear(); refreshSelectionUI(); }
+function lotIdsFor(rec) {
+  if (!$("chkLot").checked || !rec.lotId) return [rec.id];
+  return [...records.values()]
+    .filter((r) => r.lotId === rec.lotId && !r.deleted)
+    .map((r) => r.id);
+}
+function selectRecord(rec, { additive = false, lot = true } = {}) {
+  const ids = lot ? lotIdsFor(rec) : [rec.id];
+  if (!additive) selection.clear();
+  for (const id of ids) selection.add(id);
+  refreshSelectionUI();
+}
+function selectedRecords() {
+  return [...selection].map((id) => records.get(id)).filter((r) => r && !r.deleted);
+}
+function selectionCenter() {
+  const recs = selectedRecords();
+  if (!recs.length) return null;
+  const c = new THREE.Vector3();
+  for (const r of recs) c.add(r.obj.position);
+  return c.multiplyScalar(1 / recs.length);
+}
+function refreshSelectionUI() {
+  for (const h of helpers) view.scene.remove(h);
+  helpers = selectedRecords().map((r) => {
+    const h = new THREE.BoxHelper(r.obj, 0xf6c667);
+    h.material.depthTest = false;
+    h.renderOrder = 998;
+    view.scene.add(h);
+    return h;
+  });
+  const recs = selectedRecords();
+  if (!recs.length) {
+    $("selName").textContent = "Nothing selected";
+    $("selMeta").textContent = "Click a house, tree, car or prop.";
+    for (const id of ["inX", "inZ", "inRot", "inScale"]) $(id).value = "";
+  } else {
+    const primary = recs[0];
+    $("selName").textContent = recs.length === 1 ? primary.name : `${recs.length} objects`;
+    $("selMeta").textContent =
+      `${CATEGORY_LABEL[primary.category] || primary.category} · ${primary.id}` +
+      (recs.length > 1 ? ` · +${recs.length - 1} more (lot / multi-select)` : "") +
+      (primary.source !== "default" ? " · added by you" : "");
+    $("inX").value = primary.obj.position.x.toFixed(2);
+    $("inZ").value = primary.obj.position.z.toFixed(2);
+    $("inRot").value = Math.round(THREE.MathUtils.radToDeg(primary.obj.rotation.y) % 360);
+    $("inScale").value = primary.obj.scale.x.toFixed(2);
+  }
+  document.querySelectorAll("#objectList .item").forEach((el) => {
+    el.classList.toggle("selected", selection.has(el.dataset.id));
+  });
+}
+function refreshInspectorValues() {
+  const recs = selectedRecords();
+  if (!recs.length) return;
+  const p = recs[0].obj;
+  $("inX").value = p.position.x.toFixed(2);
+  $("inZ").value = p.position.z.toFixed(2);
+  $("inRot").value = Math.round(THREE.MathUtils.radToDeg(p.rotation.y) % 360);
+  $("inScale").value = p.scale.x.toFixed(2);
+  for (const h of helpers) h.update();
+}
+
+// ---------- object list ----------
+function refreshList() {
+  const q = $("inSearch").value.trim().toLowerCase();
+  const cat = $("selCategory").value;
+  const list = $("objectList");
+  list.innerHTML = "";
+  let shown = 0;
+  for (const rec of records.values()) {
+    if (rec.deleted) continue;
+    if (cat === "added" && rec.source === "default") continue;
+    if (cat && cat !== "added" && rec.category !== cat) continue;
+    if (q && !`${rec.name} ${rec.id}`.toLowerCase().includes(q)) continue;
+    const btn = document.createElement("button");
+    btn.className = "item" + (selection.has(rec.id) ? " selected" : "");
+    btn.dataset.id = rec.id;
+    btn.innerHTML = `<span></span><span>${CATEGORY_LABEL[rec.category] || rec.category}</span>`;
+    btn.firstChild.textContent = rec.name;
+    btn.addEventListener("click", (e) => selectRecord(rec, { additive: e.shiftKey, lot: false }));
+    btn.addEventListener("dblclick", () => { selectRecord(rec, { lot: false }); focusSelection(); });
+    list.appendChild(btn);
+    shown++;
+  }
+  if (!shown) list.innerHTML = `<div style="font-size:11px;color:#8fa0b3;padding:4px 6px">No objects match.</div>`;
+}
+
+// ---------- transforms on selection ----------
+function rotateSelection(deg) {
+  const recs = selectedRecords();
+  const center = selectionCenter();
+  if (!recs.length || !center) return false;
+  const rad = THREE.MathUtils.degToRad(deg);
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  for (const r of recs) {
+    const dx = r.obj.position.x - center.x;
+    const dz = r.obj.position.z - center.z;
+    r.obj.position.x = center.x + dx * cos - dz * sin;
+    r.obj.position.z = center.z + dx * sin + dz * cos;
+    r.obj.rotation.y -= rad; // screen-clockwise for positive deg in this view
+  }
+  refreshInspectorValues();
+  return true;
+}
+function scaleSelection(factor) {
+  const recs = selectedRecords();
+  const center = selectionCenter();
+  if (!recs.length || !center) return false;
+  for (const r of recs) {
+    r.obj.position.x = center.x + (r.obj.position.x - center.x) * factor;
+    r.obj.position.z = center.z + (r.obj.position.z - center.z) * factor;
+    r.obj.scale.setScalar(THREE.MathUtils.clamp(r.obj.scale.x * factor, 0.1, 5));
+  }
+  refreshInspectorValues();
+  return true;
+}
+function nudgeSelection(dx, dz) {
+  for (const r of selectedRecords()) { r.obj.position.x += dx; r.obj.position.z += dz; }
+  refreshInspectorValues();
+}
+function deleteSelection() {
+  const recs = selectedRecords();
+  if (!recs.length) return;
+  for (const r of recs) { r.deleted = true; r.obj.visible = false; }
+  clearSelection(); refreshList(); pushHistory();
+  setStatus(`Deleted ${recs.length} object(s). Undo brings them back.`);
+}
+function duplicateSelection() {
+  const recs = selectedRecords();
+  if (!recs.length) return;
+  const newIds = [];
+  for (const r of recs) {
+    const t = snapshotTransform(r.obj);
+    t.pos = [t.pos[0] + 2.5, t.pos[1], t.pos[2] + 2.5];
+    const copy = r.source === "added"
+      ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`)
+      : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
+    if (copy) newIds.push(copy.id);
+  }
+  selection.clear();
+  for (const id of newIds) selection.add(id);
+  refreshList(); refreshSelectionUI(); pushHistory();
+  setStatus(`Duplicated ${newIds.length} object(s). Drag to place.`);
+}
+function focusSelection() {
+  const center = selectionCenter();
+  if (!center) return;
+  cam.target.set(center.x, 0, center.z);
+  cam.halfH = Math.min(cam.halfH, 20);
+}
+
+// ---------- picking & pointer tools ----------
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function pointerNDC(e) {
+  const rect = canvas.getBoundingClientRect();
+  return new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+}
+function groundPoint(e) {
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const p = new THREE.Vector3();
+  return raycaster.ray.intersectPlane(groundPlane, p) ? p : null;
+}
+function pickRecord(e) {
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const roots = editableRoot.children.filter((o) => o.visible);
+  const hits = raycaster.intersectObjects(roots, true);
+  for (const hit of hits) {
+    let node = hit.object;
+    while (node && node.parent !== editableRoot) node = node.parent;
+    if (node?.userData.editorId) {
+      const rec = records.get(node.userData.editorId);
+      if (rec && !rec.deleted) return rec;
+    }
+  }
+  return null;
+}
+function snapValue(v) {
+  const s = parseFloat($("selSnap").value);
+  return s > 0 ? Math.round(v / s) * s : v;
+}
+
+let placing = null; // asset def
+let drag = null;
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("pointerdown", (e) => {
+  e.stopPropagation(); // keep PixelGameRenderer's orbit controls out of this
+  canvas.setPointerCapture(e.pointerId);
+
+  if (placing && e.button === 0) {
+    const p = groundPoint(e);
+    if (p) {
+      const seed = Math.floor(Math.random() * 100000) + 1;
+      const rec = addAssetObject(placing.type, seed, null);
+      rec.obj.position.set(snapValue(p.x), rec.obj.position.y, snapValue(p.z));
+      rec.original = snapshotTransform(rec.obj);
+      selection.clear(); selection.add(rec.id);
+      refreshList(); refreshSelectionUI(); pushHistory();
+      setStatus(`Placed ${rec.name} at ${rec.obj.position.x.toFixed(1)}, ${rec.obj.position.z.toFixed(1)}.` +
+        (e.shiftKey ? " Keep clicking to place more." : ""));
+      if (!e.shiftKey) setPlacing(null);
+    }
+    return;
+  }
+  if (placing && e.button === 2) { setPlacing(null); return; }
+
+  if (e.button === 2 || e.button === 1) {
+    drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (e.button !== 0) return;
+
+  const rec = pickRecord(e);
+  if (rec) {
+    if (e.shiftKey) {
+      for (const id of lotIdsFor(rec)) {
+        if (selection.has(id) && id === rec.id) selection.delete(id);
+        else selection.add(id);
+      }
+      refreshSelectionUI();
+    } else if (!selection.has(rec.id)) {
+      selectRecord(rec);
+    }
+    const p = groundPoint(e);
+    drag = {
+      mode: "move", x: e.clientX, y: e.clientY, moved: false,
+      startGround: p, primaryId: rec.id,
+      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone() })),
+    };
+  } else {
+    drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false, shift: e.shiftKey };
+  }
+}, { capture: true });
+
+canvas.addEventListener("pointermove", (e) => {
+  if (placing) {
+    const p = groundPoint(e);
+    if (p) placeMarker.position.set(snapValue(p.x), 0.12, snapValue(p.z));
+  }
+  if (!drag) return;
+  e.stopPropagation();
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+
+  if (drag.mode === "orbit") {
+    cam.azimuth -= dx * 0.006;
+    cam.elevation = THREE.MathUtils.clamp(cam.elevation + dy * 0.005, 0.25, 1.45);
+    drag.x = e.clientX; drag.y = e.clientY;
+    return;
+  }
+  if (drag.mode === "pan") {
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
+    const scale = (2 * cam.halfH) / Math.max(1, canvas.clientHeight) * 1.35;
+    const right = new THREE.Vector3(Math.cos(cam.azimuth), 0, -Math.sin(cam.azimuth));
+    const forward = new THREE.Vector3(-Math.sin(cam.azimuth), 0, -Math.cos(cam.azimuth));
+    cam.target.addScaledVector(right, -dx * scale);
+    cam.target.addScaledVector(forward, dy * scale);
+    drag.x = e.clientX; drag.y = e.clientY;
+    return;
+  }
+  if (drag.mode === "move") {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
+    if (!drag.moved || !drag.startGround) return;
+    const p = groundPoint(e);
+    if (!p) return;
+    let deltaX = p.x - drag.startGround.x;
+    let deltaZ = p.z - drag.startGround.z;
+    const primaryStart = drag.starts.find((s) => s.rec.id === drag.primaryId)?.pos;
+    if (primaryStart && parseFloat($("selSnap").value) > 0) {
+      deltaX = snapValue(primaryStart.x + deltaX) - primaryStart.x;
+      deltaZ = snapValue(primaryStart.z + deltaZ) - primaryStart.z;
+    }
+    for (const s of drag.starts) {
+      s.rec.obj.position.x = s.pos.x + deltaX;
+      s.rec.obj.position.z = s.pos.z + deltaZ;
+    }
+    refreshInspectorValues();
+  }
+}, { capture: true });
+
+canvas.addEventListener("pointerup", (e) => {
+  e.stopPropagation();
+  if (!drag) return;
+  if (drag.mode === "move" && drag.moved) {
+    pushHistory();
+    const p = selectedRecords()[0];
+    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Autosaved.`);
+  }
+  if (drag.mode === "pan" && !drag.moved && !drag.shift) clearSelection();
+  drag = null;
+}, { capture: true });
+
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const before = groundPoint(e);
+  cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, 95);
+  updateCamera();
+  const after = groundPoint(e);
+  if (before && after) {
+    cam.target.x += before.x - after.x;
+    cam.target.z += before.z - after.z;
+  }
+}, { capture: true, passive: false });
+
+canvas.addEventListener("dblclick", (e) => {
+  const rec = pickRecord(e);
+  if (rec) { selectRecord(rec); focusSelection(); }
+});
+
+// ---------- palette ----------
+function setPlacing(def, btn) {
+  placing = def;
+  placeMarker.visible = !!def;
+  canvas.classList.toggle("placing", !!def);
+  document.querySelectorAll("#palette button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
+  if (def) setStatus(`Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
+}
+{
+  const body = $("paletteBody");
+  for (const section of ASSETS) {
+    const details = document.createElement("details");
+    details.open = section.section !== "Props";
+    const summary = document.createElement("summary");
+    summary.textContent = section.section;
+    const gridEl = document.createElement("div");
+    gridEl.className = "grid";
+    for (const item of section.items) {
+      const btn = document.createElement("button");
+      btn.textContent = item.label;
+      btn.title = `Place: ${item.label}`;
+      btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
+      gridEl.appendChild(btn);
+    }
+    details.append(summary, gridEl);
+    body.appendChild(details);
+  }
+}
+
+// ---------- toolbar / inspector wiring ----------
+function setStatus(msg) { $("status").textContent = msg; }
+$("btnOverview").addEventListener("click", () => setView("overview"));
+$("btnIso").addEventListener("click", () => setView("iso"));
+$("btnTop").addEventListener("click", () => setView("top"));
+$("btnGrid").addEventListener("click", (e) => {
+  grid.visible = !grid.visible;
+  e.currentTarget.classList.toggle("active", grid.visible);
+});
+$("btnUndo").addEventListener("click", undo);
+$("btnRedo").addEventListener("click", redo);
+$("btnDelete").addEventListener("click", deleteSelection);
+$("btnDuplicate").addEventListener("click", duplicateSelection);
+$("btnRotL").addEventListener("click", () => { if (rotateSelection(-15)) pushHistory(); });
+$("btnRotR").addEventListener("click", () => { if (rotateSelection(15)) pushHistory(); });
+$("btnFocus").addEventListener("click", focusSelection);
+$("inSearch").addEventListener("input", refreshList);
+$("selCategory").addEventListener("change", refreshList);
+
+$("inX").addEventListener("change", () => {
+  const recs = selectedRecords(); if (!recs.length) return;
+  nudgeSelection(parseFloat($("inX").value) - recs[0].obj.position.x, 0); pushHistory();
+});
+$("inZ").addEventListener("change", () => {
+  const recs = selectedRecords(); if (!recs.length) return;
+  nudgeSelection(0, parseFloat($("inZ").value) - recs[0].obj.position.z); pushHistory();
+});
+$("inRot").addEventListener("change", () => {
+  const recs = selectedRecords(); if (!recs.length) return;
+  const current = THREE.MathUtils.radToDeg(recs[0].obj.rotation.y);
+  rotateSelection(-(parseFloat($("inRot").value) - current)); pushHistory();
+});
+$("inScale").addEventListener("change", () => {
+  const recs = selectedRecords(); if (!recs.length) return;
+  const target = THREE.MathUtils.clamp(parseFloat($("inScale").value) || 1, 0.1, 5);
+  scaleSelection(target / recs[0].obj.scale.x); pushHistory();
+});
+
+$("btnExport").addEventListener("click", () => {
+  const state = serializeState();
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "turbo-heat-map-layout.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  setStatus(`Exported ${state.objects.length} changed/added object(s). Send me this file and I will bake it into the game.`);
+});
+$("btnImport").addEventListener("click", () => $("fileImport").click());
+$("fileImport").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const state = JSON.parse(await file.text());
+    if (state.app !== "turbo-heat-map-editor" || !Array.isArray(state.objects)) {
+      throw new Error("not a map-editor layout");
+    }
+    const { applied, skipped } = applyState(state);
+    pushHistory();
+    setStatus(`Imported layout: ${applied} object(s) applied${skipped ? `, ${skipped} skipped (unknown id/type)` : ""}.`);
+  } catch (err) {
+    setStatus(`Import failed: ${err.message}`);
+  }
+  e.target.value = "";
+});
+$("btnReset").addEventListener("click", () => {
+  if (!confirm("Reset to the default map? Your edits in this browser will be cleared (export first if you want to keep them).")) return;
+  applyState({ objects: [] });
+  localStorage.removeItem(AUTOSAVE_KEY);
+  pushHistory();
+  setStatus("Default map restored.");
+});
+
+// ---------- keyboard ----------
+const keysDown = new Set();
+addEventListener("keydown", (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && key === "y") { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && key === "d") { e.preventDefault(); duplicateSelection(); return; }
+  if (key === "escape") { setPlacing(null); clearSelection(); return; }
+  if (key === "delete" || key === "backspace") { deleteSelection(); return; }
+  if (key === "q") { if (rotateSelection(e.shiftKey ? -1 : -15)) pushHistory(); return; }
+  if (key === "e") { if (rotateSelection(e.shiftKey ? 1 : 15)) pushHistory(); return; }
+  if (key === "r") { if (rotateSelection(90)) pushHistory(); return; }
+  if (key === "+" || key === "=") { if (scaleSelection(1.1)) pushHistory(); return; }
+  if (key === "-") { if (scaleSelection(1 / 1.1)) pushHistory(); return; }
+  if (key === "f") { focusSelection(); return; }
+  const step = (parseFloat($("selSnap").value) || 0.5) * (e.shiftKey ? 5 : 1);
+  if (key === "arrowleft") { e.preventDefault(); nudgeSelection(-step, 0); pushHistory(); return; }
+  if (key === "arrowright") { e.preventDefault(); nudgeSelection(step, 0); pushHistory(); return; }
+  if (key === "arrowup") { e.preventDefault(); nudgeSelection(0, -step); pushHistory(); return; }
+  if (key === "arrowdown") { e.preventDefault(); nudgeSelection(0, step); pushHistory(); return; }
+  keysDown.add(key);
+});
+addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
+
+// ---------- boot: restore autosave, first history entry, render loop ----------
+let restored = 0;
+try {
+  const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
+  if (saved?.objects?.length) restored = applyState(saved).applied;
+} catch { /* corrupted autosave: start from default */ }
+refreshList();
+refreshSelectionUI();
+pushHistory();
+$("loading").remove();
+setStatus(
+  `Default map loaded: ${world.buildingCount} buildings, ${world.parkedCarCount} parked cars, ` +
+  `${records.size} movable objects. Terrain locked.` +
+  (restored ? ` Restored ${restored} autosaved edit(s).` : "")
+);
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const panSpeed = cam.halfH * 1.4 * dt;
+  const right = new THREE.Vector3(Math.cos(cam.azimuth), 0, -Math.sin(cam.azimuth));
+  const forward = new THREE.Vector3(-Math.sin(cam.azimuth), 0, -Math.cos(cam.azimuth));
+  if (keysDown.has("a")) cam.target.addScaledVector(right, -panSpeed);
+  if (keysDown.has("d")) cam.target.addScaledVector(right, panSpeed);
+  if (keysDown.has("w")) cam.target.addScaledVector(forward, panSpeed);
+  if (keysDown.has("s")) cam.target.addScaledVector(forward, -panSpeed);
+  updateCamera();
+  view.render();
+}
+requestAnimationFrame(frame);
+addEventListener("resize", () => view.resize());
+</script>
+</body>
+</html>
