@@ -52,11 +52,9 @@ const POST_FRAG = /* glsl */ `
     float dU = readDepth(vUv + vec2(0.0,  uTexelSize.y));
     float dD = readDepth(vUv + vec2(0.0, -uTexelSize.y));
 
-    float depthDiff = 0.0;
-    depthDiff = max(depthDiff, max(0.0, dL - dC));
-    depthDiff = max(depthDiff, max(0.0, dR - dC));
-    depthDiff = max(depthDiff, max(0.0, dU - dC));
-    depthDiff = max(depthDiff, max(0.0, dD - dC));
+    float lapH = (dL + dR) * 0.5 - dC;
+    float lapV = (dU + dD) * 0.5 - dC;
+    float depthDiff = max(0.0, max(lapH, lapV));
     float depthEdge = step(uDepthThreshold, depthDiff);
 
     vec3 nC = readNormal(vUv);
@@ -65,17 +63,38 @@ const POST_FRAG = /* glsl */ `
     float nDiff = max(length(nC - nR), length(nC - nU));
     float normalEdge = step(uNormalThreshold, nDiff);
 
-    float edge = clamp(max(depthEdge, normalEdge * 0.38), 0.0, 1.0) * uOutlineStrength;
-    vec3 inkColor = mix(uOutlineColor, base * 0.22, 0.22);
+    float edge = clamp(max(depthEdge, normalEdge * 0.30), 0.0, 1.0) * uOutlineStrength;
+    vec3 inkColor = mix(uOutlineColor, base * 0.42, 0.22);
     gl_FragColor = vec4(mix(base, inkColor, edge), 1.0);
   }
 `;
 
+let _indigoShadowPatched = false;
+function installIndigoShadowShader() {
+  if (_indigoShadowPatched) return;
+  _indigoShadowPatched = true;
+  THREE.ShaderChunk.lights_fragment_end =
+    THREE.ShaderChunk.lights_fragment_end +
+    /* glsl */ `
+    {
+      float _diffLum = max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.025);
+      float _directLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114)) / _diffLum;
+      float _shadowMask = 1.0 - smoothstep(0.03, 0.20, _directLum);
+      // Saturated cool indigo/purple shadow target (#3a3868 -> linear ~0.042, 0.039, 0.138)
+      vec3 _indigoShadow = vec3(0.044, 0.038, 0.146);
+      float _albedoGain = mix(0.26, 1.0, smoothstep(0.02, 0.14, _diffLum));
+      vec3 _tintedShadow = _indigoShadow * _albedoGain + diffuseColor.rgb * vec3(0.045, 0.042, 0.11);
+      reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, _tintedShadow, _shadowMask * 0.92);
+    }
+    `;
+}
+
 export class PixelGameRenderer {
   constructor(canvas) {
+    installIndigoShadowShader();
     this.canvas = canvas;
     this.pixelScale = 3;
-    this.outlineStrength = 0.8;
+    this.outlineStrength = 0.78;
 
     // Camera modes: "follow" (cozy close-up isometric driving) | "overview" (full island map view)
     this.mode = "follow";
@@ -97,26 +116,27 @@ export class PixelGameRenderer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#2c9ea3");
+    this.scene.background = new THREE.Color("#2bb5b8");
 
-    this.camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 420);
+    this.camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 1000);
 
-    // Sunny coastal lighting + cool purple-slate ambient shadows
-    this.hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x665a8f, 0.96);
+    // High-key warm coastal sunlight + crisp indigo/purple shadow ambient
+    this.hemiLight = new THREE.HemisphereLight(0xeef4ff, 0x625a94, 1.05);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4de, 1.65);
-    this.sunLight.position.set(45, 72, 36);
+    this.sunLight = new THREE.DirectionalLight(0xfff1cf, 2.05);
+    this.sunLight.position.set(-44, 72, 42);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 220;
-    const s = 48;
+    this.sunLight.shadow.camera.far = 230;
+    const s = 52;
     this.sunLight.shadow.camera.left = -s;
     this.sunLight.shadow.camera.right = s;
     this.sunLight.shadow.camera.top = s;
     this.sunLight.shadow.camera.bottom = -s;
-    this.sunLight.shadow.bias = -0.0006;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.03;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -131,9 +151,9 @@ export class PixelGameRenderer {
       tNormal: { value: null },
       uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
       uOutlineStrength: { value: this.outlineStrength },
-      uDepthThreshold: { value: 0.0022 },
-      uNormalThreshold: { value: 0.68 },
-      uOutlineColor: { value: new THREE.Color("#1b1926") },
+      uDepthThreshold: { value: 0.00032 },
+      uNormalThreshold: { value: 0.72 },
+      uOutlineColor: { value: new THREE.Color("#272136") },
     };
 
     const postMat = new THREE.ShaderMaterial({
@@ -198,9 +218,9 @@ export class PixelGameRenderer {
       this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
       this.elevation = 0.72;
       this.zoom = 1.0;
-      this.postUniforms.uDepthThreshold.value = 0.0038;
+      this.postUniforms.uDepthThreshold.value = 0.00036;
       // Expand shadow frustum to cover the whole island in overview mode
-      const s = 145;
+      const s = 138;
       this.sunLight.shadow.camera.left = -s;
       this.sunLight.shadow.camera.right = s;
       this.sunLight.shadow.camera.top = s;
@@ -210,8 +230,8 @@ export class PixelGameRenderer {
       this.azimuth = Math.PI * 0.25;
       this.elevation = Math.atan(Math.sin(Math.PI / 4));
       this.zoom = 1.0;
-      this.postUniforms.uDepthThreshold.value = 0.0022;
-      const s = 48;
+      this.postUniforms.uDepthThreshold.value = 0.00032;
+      const s = 52;
       this.sunLight.shadow.camera.left = -s;
       this.sunLight.shadow.camera.right = s;
       this.sunLight.shadow.camera.top = s;
@@ -271,7 +291,7 @@ export class PixelGameRenderer {
     this.target.lerp(this.desiredTarget, lerpAmt);
 
     // Move shadow light with target so shadows stay crisp across the entire 250m island
-    this.sunLight.position.set(this.target.x + 45, 72, this.target.z + 36);
+    this.sunLight.position.set(this.target.x - 44, 72, this.target.z + 42);
     this.sunLight.target.position.copy(this.target);
     this.sunLight.target.updateMatrixWorld();
 
@@ -279,7 +299,7 @@ export class PixelGameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
 
-    const baseHalfH = this.mode === "overview" ? 96 : 16.5;
+    const baseHalfH = this.mode === "overview" ? 76 : 16.5;
     const frustumHalfH = baseHalfH / this.zoom;
 
     this.camera.left = -frustumHalfH * aspect;

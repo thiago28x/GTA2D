@@ -62,8 +62,8 @@ export function createSidingTexture(baseColor, seed = 101) {
 
   const base = shadeHex(baseColor, 0);
   const light = shadeHex(baseColor, 0.06);
-  const midDark = shadeHex(baseColor, -0.05, 0.2);
-  const seam = shadeHex(baseColor, -0.16, 0.5);
+  const midDark = shadeHex(baseColor, -0.04, 0.15);
+  const seam = shadeHex(baseColor, -0.11, 0.35);
 
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, size, size);
@@ -220,7 +220,7 @@ export function createWoodPlankTexture(baseColor, seed = 404) {
 /**
  * Crisp cozy lawn grass texture with sparse subtle blade clusters
  */
-export function createGrassTexture(baseColor = "#6aa83f", seed = 505) {
+export function createGrassTexture(baseColor = "#7dc243", seed = 505) {
   const size = 64;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -231,15 +231,17 @@ export function createGrassTexture(baseColor = "#6aa83f", seed = 505) {
   ctx.fillStyle = shadeHex(baseColor, 0);
   ctx.fillRect(0, 0, size, size);
 
-  const light = shadeHex(baseColor, 0.06);
-  const dark = shadeHex(baseColor, -0.06, 0.25);
+  const light = shadeHex(baseColor, 0.07);
+  const warmLight = shadeHex(baseColor, 0.04, -0.3);
+  const dark = shadeHex(baseColor, -0.06, 0.18);
 
-  for (let i = 0; i < 65; i++) {
+  for (let i = 0; i < 95; i++) {
     const x = Math.floor(rng() * size);
     const y = Math.floor(rng() * size);
-    ctx.fillStyle = rng() > 0.5 ? light : dark;
+    const r = rng();
+    ctx.fillStyle = r > 0.62 ? light : r > 0.32 ? warmLight : dark;
     ctx.fillRect(x, y, 2, 1);
-    if (rng() > 0.6) ctx.fillRect(x + 1, y - 1, 1, 1);
+    if (rng() > 0.55) ctx.fillRect(x + 1, y - 1, 1, 1);
   }
 
   return finalizeTexture(canvas, true);
@@ -248,7 +250,7 @@ export function createGrassTexture(baseColor = "#6aa83f", seed = 505) {
 /**
  * Sandy beige driveway texture
  */
-export function createDrivewayTexture(baseColor = "#c7bc9e", seed = 606) {
+export function createDrivewayTexture(baseColor = "#dfd4b6", seed = 606) {
   const size = 32;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -260,14 +262,47 @@ export function createDrivewayTexture(baseColor = "#c7bc9e", seed = 606) {
   ctx.fillRect(0, 0, size, size);
 
   const light = shadeHex(baseColor, 0.05);
-  const dark = shadeHex(baseColor, -0.06, 0.2);
+  const dark = shadeHex(baseColor, -0.05, 0.15);
 
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 42; i++) {
     const x = Math.floor(rng() * size);
     const y = Math.floor(rng() * size);
     ctx.fillStyle = rng() > 0.5 ? light : dark;
     ctx.fillRect(x, y, 1, 1);
   }
+
+  return finalizeTexture(canvas, true);
+}
+
+/**
+ * Warm concrete slab texture with subtle expansion joints for pads, driveways & parking lots
+ */
+export function createConcreteTexture(baseColor = "#ddd3b8", seed = 616) {
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(seed);
+
+  ctx.fillStyle = shadeHex(baseColor, 0);
+  ctx.fillRect(0, 0, size, size);
+
+  const light = shadeHex(baseColor, 0.04);
+  const dark = shadeHex(baseColor, -0.04, 0.12);
+  const seam = shadeHex(baseColor, -0.09, 0.22);
+
+  for (let i = 0; i < 32; i++) {
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    ctx.fillStyle = rng() > 0.5 ? light : dark;
+    ctx.fillRect(x, y, 1, 1);
+  }
+
+  // Subtle concrete slab seam grid
+  ctx.fillStyle = seam;
+  ctx.fillRect(0, 15, size, 1);
+  ctx.fillRect(15, 0, 1, size);
 
   return finalizeTexture(canvas, true);
 }

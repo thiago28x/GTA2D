@@ -28,7 +28,7 @@ const island = buildIslandTerrain();
 renderer.scene.add(island.group);
 
 // Populate Island with Procedural 3D Buildings (all 7 reference styles) & Trees
-const world = populateIslandWorld();
+const world = populateIslandWorld(island.poleColliders);
 renderer.scene.add(world.group);
 
 // Spawn Drivable Retro 3D Sports Coupe
@@ -95,11 +95,11 @@ function worldToMap(wx, wz) {
 }
 
 function drawStaticMinimap() {
-  bCtx.fillStyle = "#248a8f";
+  bCtx.fillStyle = "#2bb5b8";
   bCtx.fillRect(0, 0, mmBase.width, mmBase.height);
 
   // Island polygon
-  bCtx.fillStyle = "#6aa83f";
+  bCtx.fillStyle = "#7dc243";
   bCtx.beginPath();
   island.northPts.forEach(([x, z], idx) => {
     const [mx, my] = worldToMap(x, z);

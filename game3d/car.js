@@ -139,7 +139,7 @@ export class PlayerCar {
 
   _canMoveTo(x, z, colliders) {
     if (!isOnLandOrBridge(x, z, 1.5)) return false;
-    const carR = 1.25;
+    const carR = 1.44;
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (Math.abs(x - c.x) < c.halfW + carR && Math.abs(z - c.z) < c.halfD + carR) {

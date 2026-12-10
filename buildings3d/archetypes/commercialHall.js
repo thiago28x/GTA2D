@@ -1,0 +1,257 @@
+import * as THREE from "three";
+import {
+  createSidingTexture,
+  createCorrugatedTexture,
+  createShingleTexture,
+  createWoodPlankTexture,
+  createPixelMaterial,
+} from "../textures.js";
+import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import {
+  createWindow,
+  createFrontDoor,
+  createRooftopSign,
+  createRoofVent,
+  createCrateStack,
+  createBarrel,
+  createTrashCan,
+} from "../props.js";
+
+/**
+ * Archetype: Larger Commercial Store / Warehouse / Waterfront Boat-Shed
+ * - variant "boatShed": Wide coastal marina / boat-shed with large bay doors,
+ *   side office wing, bold rooftop sign, wooden boat-rack / pier crates & barrels.
+ * - variant "commercial": Wide storefront / diner / surf shop / market along Main Ave
+ *   with front canopy awning, storefront windows, rooftop AC units, and signage.
+ */
+export function buildCommercialHall(recipe, textures) {
+  const root = new THREE.Group();
+  const pal = recipe.palette;
+  const cfg = recipe.commercial || {};
+  const isBoatShed = cfg.variant === "boatShed";
+
+  const w = cfg.width || (isBoatShed ? 8.6 : 8.2);
+  const d = cfg.depth || (isBoatShed ? 6.2 : 5.6);
+  const wallH = cfg.wallHeight || (isBoatShed ? 3.2 : 2.95);
+  const roofH = cfg.roofHeight || (isBoatShed ? 1.75 : 1.35);
+  const slabH = 0.16;
+
+  const wallTex = isBoatShed
+    ? createCorrugatedTexture(pal.wall, recipe.seed + 11)
+    : createSidingTexture(pal.wall, recipe.seed + 11);
+  const roofTex =
+    recipe.roofStyle === "shingles" && !isBoatShed
+      ? createShingleTexture(pal.roof, recipe.seed + 22)
+      : createCorrugatedTexture(pal.roof, recipe.seed + 22);
+  textures.push(wallTex, roofTex);
+
+  const wallMat = createPixelMaterial(wallTex);
+  const roofMat = createPixelMaterial(roofTex);
+  const trimMat = createPixelMaterial(pal.roofTrim || "#2c3240");
+  const foundationMat = createPixelMaterial(pal.foundation || "#8a857e");
+  const bayDoorMat = createPixelMaterial(pal.bayDoor || "#485468");
+
+  // Main concrete plinth
+  const slab = createWorldBox(w + 0.24, slabH, d + 0.24, foundationMat);
+  slab.position.y = slabH * 0.5;
+  root.add(slab);
+
+  // Main hall volume
+  const walls = createWorldBox(w, wallH, d, wallMat);
+  walls.position.y = slabH + wallH * 0.5;
+  root.add(walls);
+
+  if (isBoatShed) {
+    // Wide pitched corrugated gable roof
+    const mainRoof = createGableRoof({
+      width: w,
+      depth: d,
+      ridgeHeight: roofH,
+      overhangX: 0.36,
+      overhangZ: 0.42,
+      thickness: 0.16,
+      roofMaterial: roofMat,
+      trimMaterial: trimMat,
+      gableWallMaterial: wallMat,
+      ridgeAxis: "x",
+    });
+    mainRoof.position.y = slabH + wallH;
+    root.add(mainRoof);
+
+    // Large boat-bay roll-up door on front (+Z) face (and rear water-side -Z face!)
+    const bayW = w * 0.46;
+    const bayH = wallH * 0.78;
+    for (const faceDir of [1, -1]) {
+      const frame = createWorldBox(bayW + 0.24, bayH + 0.14, 0.14, trimMat);
+      frame.position.set(-w * 0.12, slabH + bayH * 0.5, faceDir * (d * 0.5 + 0.02));
+      root.add(frame);
+
+      const shutter = createWorldBox(bayW, bayH, 0.1, bayDoorMat);
+      shutter.position.set(-w * 0.12, slabH + bayH * 0.5, faceDir * (d * 0.5 + 0.05));
+      root.add(shutter);
+
+      // Horizontal shutter ribs
+      for (let ry = 0.45; ry < bayH - 0.2; ry += 0.45) {
+        const rib = createWorldBox(bayW - 0.1, 0.05, 0.13, trimMat);
+        rib.position.set(-w * 0.12, slabH + ry, faceDir * (d * 0.5 + 0.06));
+        root.add(rib);
+      }
+    }
+
+    // Small attached side office / bait counter on +X front corner
+    const officeW = 2.4;
+    const officeD = 2.6;
+    const officeH = 2.25;
+    const offWalls = createWorldBox(officeW, officeH, officeD, wallMat);
+    offWalls.position.set(w * 0.5 + officeW * 0.5 - 0.2, slabH + officeH * 0.5, d * 0.5 - officeD * 0.45);
+    root.add(offWalls);
+
+    const offRoof = createLeanToRoof({
+      width: officeW + 0.4,
+      depth: officeD + 0.4,
+      slopeDrop: 0.32,
+      thickness: 0.1,
+      roofMaterial: createPixelMaterial(pal.awning || "#c95b42"),
+      trimMaterial: trimMat,
+    });
+    offRoof.position.set(w * 0.5 + officeW * 0.5 - 0.2, slabH + officeH, d * 0.5 - officeD * 0.45);
+    root.add(offRoof);
+
+    const officeDoor = createFrontDoor({
+      doorColor: pal.door || "#e06d26",
+      hasAwning: false,
+    });
+    officeDoor.position.set(w * 0.5 + officeW * 0.42 - 0.2, slabH, d * 0.5 + officeD * 0.05);
+    root.add(officeDoor);
+
+    // Side boat storage rack frame on -X side
+    const rackWoodTex = createWoodPlankTexture("#7d5233", recipe.seed + 44);
+    textures.push(rackWoodTex);
+    const rackMat = createPixelMaterial(rackWoodTex);
+    for (const rz of [-d * 0.25, d * 0.22]) {
+      const post = createWorldBox(0.16, 2.5, 0.16, trimMat);
+      post.position.set(-w * 0.5 - 1.15, 1.25, rz);
+      root.add(post);
+      const beam = createWorldBox(1.3, 0.14, 0.14, rackMat);
+      beam.position.set(-w * 0.5 - 0.62, 1.85, rz);
+      root.add(beam);
+    }
+
+    // Stacked crates, marine barrels & stylized moored skiff beside rack
+    const crates = createCrateStack();
+    crates.position.set(w * 0.34, 0, d * 0.5 + 0.55);
+    root.add(crates);
+
+    const barrel = createBarrel({ color: "#2c7a73" });
+    barrel.position.set(-w * 0.5 - 0.65, 0, d * 0.35);
+    root.add(barrel);
+
+    // Stylized hull of a small boat on blocks outside the boat-shed
+    const boatHull = createWorldBox(1.35, 0.46, 3.1, createPixelMaterial("#eef0f2"));
+    boatHull.position.set(-w * 0.5 - 0.68, 0.45, -0.1);
+    root.add(boatHull);
+    const boatStripe = createWorldBox(1.4, 0.14, 2.95, createPixelMaterial(pal.awning || "#d9503b"));
+    boatStripe.position.set(-w * 0.5 - 0.68, 0.6, -0.1);
+    root.add(boatStripe);
+  } else {
+    // Wide commercial store / diner / market
+    const roofType = cfg.flatRoof ? "flat" : "gable";
+    if (roofType === "flat") {
+      // Parapet commercial roof with rooftop HVAC units
+      const parapet = createWorldBox(w + 0.36, 0.38, d + 0.36, trimMat);
+      parapet.position.y = slabH + wallH + 0.19;
+      root.add(parapet);
+
+      const roofCap = createWorldBox(w + 0.08, 0.18, d + 0.08, roofMat);
+      roofCap.position.y = slabH + wallH + 0.26;
+      root.add(roofCap);
+
+      for (const hx of [-w * 0.24, w * 0.22]) {
+        const hvac = createWorldBox(1.15, 0.62, 1.05, createPixelMaterial("#cfd6dc"));
+        hvac.position.set(hx, slabH + wallH + 0.62, -d * 0.12);
+        root.add(hvac);
+      }
+    } else {
+      const mainRoof = createGableRoof({
+        width: w,
+        depth: d,
+        ridgeHeight: roofH,
+        overhangX: 0.36,
+        overhangZ: 0.36,
+        thickness: 0.15,
+        roofMaterial: roofMat,
+        trimMaterial: trimMat,
+        gableWallMaterial: wallMat,
+        ridgeAxis: "x",
+      });
+      mainRoof.position.y = slabH + wallH;
+      root.add(mainRoof);
+    }
+
+    // Wide front storefront awning canopy
+    const awning = createLeanToRoof({
+      width: w + 0.4,
+      depth: 1.35,
+      slopeDrop: 0.36,
+      thickness: 0.1,
+      roofMaterial: createPixelMaterial(pal.awning || "#e06d26"),
+      trimMaterial: createPixelMaterial(pal.awningTrim || pal.roofTrim || "#2c3240"),
+    });
+    awning.position.set(0, slabH + wallH * 0.68, d * 0.5 + 0.72);
+    root.add(awning);
+
+    // Storefront double door & large display windows
+    const door = createFrontDoor({
+      width: 1.25,
+      height: 1.9,
+      doorColor: pal.door || "#e06d26",
+      hasAwning: false,
+    });
+    door.position.set(-w * 0.22, slabH, d * 0.5);
+    root.add(door);
+
+    for (const wx of [w * 0.08, w * 0.32]) {
+      const win = createWindow({ width: 1.32, height: 1.08, hasAC: false });
+      win.position.set(wx, slabH + 1.32, d * 0.5);
+      root.add(win);
+    }
+
+    // Side windows
+    for (const sz of [-d * 0.2, d * 0.2]) {
+      const sw = createWindow({ width: 1.05, height: 0.92, hasAC: sz < 0 });
+      sw.position.set(w * 0.5, slabH + 1.35, sz);
+      sw.rotation.y = Math.PI / 2;
+      root.add(sw);
+    }
+
+    // Dumpster / crates & trash can at side corner
+    const dumpster = createWorldBox(1.35, 0.95, 0.95, createPixelMaterial("#2c6655"));
+    dumpster.position.set(-w * 0.5 - 0.78, 0.48, -d * 0.25);
+    root.add(dumpster);
+
+    const trash = createTrashCan();
+    trash.position.set(w * 0.5 + 0.45, 0, d * 0.42);
+    root.add(trash);
+  }
+
+  // Prominent commercial / marina rooftop billboard sign
+  const sign = createRooftopSign({
+    text: cfg.signText || (isBoatShed ? "MARINA" : "MARKET"),
+    width: Math.min(w * 0.68, 4.4),
+    height: 1.12,
+    bgColor: pal.signBg || "#f2c144",
+    textColor: pal.signText || "#241d29",
+    borderColor: pal.signBorder || "#241d29",
+  });
+  textures.push(sign.texture);
+  const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
+  sign.group.position.set(0, roofPeakY + 0.02, isBoatShed ? d * 0.24 : d * 0.28);
+  root.add(sign.group);
+
+  // Roof vents
+  const vent = createRoofVent();
+  vent.position.set(w * 0.28, roofPeakY - 0.15, -d * 0.22);
+  root.add(vent);
+
+  return root;
+}
