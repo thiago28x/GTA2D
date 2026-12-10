@@ -36,7 +36,7 @@ export class GameRoom {
 
     this.players = new Map();
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
-    this.worldTime = 0.35; // Morning coastal sun
+    this.worldTime = 11 / 24; // 11:00 AM
     this.tickCount = 0;
     this.lastTickMs = 0;
     this.spawnCursor = 0;

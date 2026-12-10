@@ -1,55 +1,75 @@
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
-const NIGHT_START = 0.78;
-const NIGHT_END = 0.24;
+const SUNRISE = 4 * 60 + 3;
+const SUNSET = 20 * 60 + 47;
+const SUNRISE_TIME = SUNRISE / (24 * 60);
+const SUNSET_TIME = SUNSET / (24 * 60);
+const NIGHT_START = SUNSET_TIME;
+const NIGHT_END = SUNRISE_TIME;
 
 const SKY_KEYS = [
-  [0.00, "#111a38"], // midnight
-  [0.18, "#202b52"], // predawn
-  [0.25, "#f2a16f"], // sunrise
-  [0.34, "#73c8d0"], // morning
-  [0.50, "#2bb5b8"], // noon
-  [0.66, "#55b5bd"], // afternoon
-  [0.75, "#e98562"], // sunset
-  [0.83, "#31365f"], // dusk
-  [1.00, "#111a38"],
+  [0.00, "#03040a"], // near-black midnight
+  [0.06, "#070b1b"],
+  [0.15, "#171b3b"], // pre-dawn blue hour
+  [0.21, "#68365f"],
+  [0.25, "#ff704f"], // sunrise
+  [0.29, "#ffb56f"],
+  [0.36, "#64c9d1"],
+  [0.50, "#25b8c0"],
+  [0.65, "#56c3c4"],
+  [0.71, "#e64d80"],
+  [0.75, "#ff653e"], // vivid 6 PM sunset
+  [0.79, "#c33278"],
+  [0.84, "#38234f"], // violet dusk
+  [0.90, "#11172f"], // distinct blue hour
+  [0.96, "#070a16"],
+  [1.00, "#03040a"],
 ];
 
 const SUN_KEYS = [
-  [0.00, "#586da8"],
-  [0.18, "#7a8fc2"],
-  [0.25, "#ffb16e"],
-  [0.34, "#fff0cc"],
-  [0.50, "#fff5d9"],
-  [0.66, "#ffe7bb"],
-  [0.75, "#ff985e"],
-  [0.83, "#8392c5"],
-  [1.00, "#586da8"],
+  [0.00, "#465184"],
+  [0.16, "#9d6aab"],
+  [0.22, "#ff745b"],
+  [0.25, "#ff8b4d"],
+  [0.30, "#ffd18d"],
+  [0.40, "#fff2c8"],
+  [0.56, "#fff5d6"],
+  [0.68, "#ffc38b"],
+  [0.72, "#ff7855"],
+  [0.75, "#ff603c"],
+  [0.80, "#ec4f87"],
+  [0.86, "#8e80c5"],
+  [1.00, "#465184"],
 ];
 
 const HEMI_SKY_KEYS = [
-  [0.00, "#29385f"],
-  [0.20, "#56658c"],
-  [0.25, "#f5b58a"],
-  [0.36, "#d5f0eb"],
-  [0.50, "#e6f5f1"],
-  [0.68, "#f2d5bb"],
-  [0.75, "#e89b7a"],
-  [0.84, "#4f5b86"],
-  [1.00, "#29385f"],
+  [0.00, "#10162d"],
+  [0.16, "#39436e"],
+  [0.22, "#dc6882"],
+  [0.25, "#ffad75"],
+  [0.34, "#b6e9e5"],
+  [0.50, "#e8fff2"],
+  [0.67, "#f4d2b5"],
+  [0.72, "#f07179"],
+  [0.75, "#ff9b66"],
+  [0.82, "#765078"],
+  [0.90, "#293452"],
+  [1.00, "#10162d"],
 ];
 
 const GROUND_KEYS = [
-  [0.00, "#151c35"],
-  [0.20, "#303956"],
-  [0.25, "#785d68"],
-  [0.36, "#777d91"],
-  [0.50, "#777995"],
-  [0.68, "#796b7a"],
-  [0.75, "#704c5c"],
-  [0.84, "#252d4b"],
-  [1.00, "#151c35"],
+  [0.00, "#080b16"],
+  [0.16, "#202743"],
+  [0.22, "#684057"],
+  [0.25, "#78505c"],
+  [0.36, "#747b89"],
+  [0.50, "#777d91"],
+  [0.68, "#806578"],
+  [0.75, "#784251"],
+  [0.83, "#34243e"],
+  [0.91, "#171d32"],
+  [1.00, "#080b16"],
 ];
 
 function wrapTime(time) {
@@ -58,6 +78,16 @@ function wrapTime(time) {
 
 function smoothstep(t) {
   return t * t * (3 - 2 * t);
+}
+
+function cycleDistance(time, point) {
+  const distance = Math.abs(wrapTime(time) - point);
+  return Math.min(distance, 1 - distance);
+}
+
+function gaussianAt(time, point, width) {
+  const distance = cycleDistance(time, point) / width;
+  return Math.exp(-0.5 * distance * distance);
 }
 
 function colorAt(keys, time, target) {
@@ -87,7 +117,7 @@ export class DayNightController {
     this.ambientLight = ambientLight;
     this.renderer = renderer;
     this.cycleSeconds = Math.max(1, Number(cycleSeconds) || 1200);
-    this.worldTime = 0;
+    this.worldTime = 11 / 24;
     this.serverWorldTime = null;
     this.lamps = new Set();
     this.lampGlowColor = new THREE.Color("#ffc66b");
@@ -150,8 +180,17 @@ export class DayNightController {
     }
 
     const time = this.worldTime;
-    const daylight = smoothstep(THREE.MathUtils.clamp((Math.sin(TAU * (time - 0.25)) + 0.12) / 1.12, 0, 1));
+    const daylightProgress = (time - SUNRISE_TIME) / (SUNSET_TIME - SUNRISE_TIME);
+    const solarHeight = daylightProgress >= 0 && daylightProgress <= 1
+      ? Math.sin(Math.PI * daylightProgress)
+      : -Math.sin(Math.PI * Math.min(1, Math.max(0, (time - SUNSET_TIME) / (1 - SUNSET_TIME + SUNRISE_TIME))));
+    const daylight = smoothstep(THREE.MathUtils.clamp((solarHeight + 0.15) / 1.15, 0, 1));
+    const dawnGlow = gaussianAt(time, SUNRISE_TIME, 0.055);
+    const sunsetGlow = gaussianAt(time, SUNSET_TIME, 0.065);
+    const twilight = Math.max(dawnGlow, sunsetGlow);
     const isNight = time < NIGHT_END || time > NIGHT_START;
+
+    this.renderer?.setTimeOfDay?.(time);
 
     if (this.scene) {
       colorAt(SKY_KEYS, time, this.backgroundColor);
@@ -162,9 +201,9 @@ export class DayNightController {
     if (this.sunLight) {
       colorAt(SUN_KEYS, time, this.sunColor);
       this.sunLight.color.copy(this.sunColor);
-      this.sunLight.intensity = this.sunBaseIntensity * (0.08 + daylight * 0.92);
+      this.sunLight.intensity = this.sunBaseIntensity * (0.035 + daylight * 0.82 + twilight * 0.34);
 
-      const solarAngle = TAU * (time - 0.25);
+      const solarAngle = Math.PI * daylightProgress;
       this.sunLight.position.set(
         Math.cos(solarAngle) * 80,
         Math.sin(solarAngle) * 80,
@@ -183,7 +222,7 @@ export class DayNightController {
         colorAt(GROUND_KEYS, time, this.hemisphereGroundColor);
         this.ambientLight.groundColor.copy(this.hemisphereGroundColor);
       }
-      this.ambientLight.intensity = this.ambientBaseIntensity * (0.48 + daylight * 0.52);
+      this.ambientLight.intensity = this.ambientBaseIntensity * (0.32 + daylight * 0.56 + twilight * 0.18);
     }
 
     const nightGlow = smoothstep(THREE.MathUtils.clamp((0.30 - daylight) / 0.30, 0, 1));
