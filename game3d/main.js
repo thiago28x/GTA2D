@@ -8,6 +8,7 @@ import {
 } from "./island.js";
 import { populateIslandWorld } from "./world.js";
 import { PlayerCar } from "./car.js";
+import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
 import { RemotePlayersManager } from "./remote-players.js";
@@ -23,10 +24,13 @@ const btnFollow = document.getElementById("btnFollow");
 const btnOverview = document.getElementById("btnOverview");
 const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
+const speedUnit = document.getElementById("speedUnit");
 const statsOut = document.getElementById("statsOut");
 const netStatus = document.getElementById("netStatus");
 const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
+const controlsHint = document.getElementById("controlsHint");
+const interactPrompt = document.getElementById("interactPrompt");
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
@@ -46,9 +50,15 @@ renderer.scene.add(island.group);
 const world = populateIslandWorld(island.poleColliders);
 renderer.scene.add(world.group);
 
-// Spawn Drivable Retro 3D Sports Coupe
+// Spawn Drivable Retro 3D Sports Coupe (parked) + Random Modular NPC User Player on foot beside it
 const car = new PlayerCar();
 renderer.scene.add(car.group);
+
+const player = new UserPlayer();
+renderer.scene.add(player.group);
+player.spawnNextToVehicle(car, world.colliders);
+renderer.target.set(player.x, 0.6, player.z);
+renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene);
 
@@ -79,11 +89,16 @@ const net = new NetClient({
       car.heading = msg.self.heading;
       car.speed = msg.self.speed || 0;
       car.syncTransform();
+      if (!player.isInVehicle) {
+        player.spawnNextToVehicle(car, world.colliders);
+      }
     }
   },
   onSnapshot(msg, pendingInputs) {
     if (!localTimeOverride) dayNight.setWorldTime(msg.worldTime);
-    car.reconcile(msg.self, pendingInputs, world.colliders);
+    if (player.isInVehicle) {
+      car.reconcile(msg.self, pendingInputs, world.colliders);
+    }
     remotePlayers.applySnapshot(msg.players);
   },
 });
@@ -98,7 +113,40 @@ const input = {
   left: false,
   right: false,
   brake: false,
+  sprint: false,
 };
+
+const IDLE_VEHICLE_INPUT = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  brake: true,
+};
+
+const FOOT_CONTROLS_HINT =
+  "WASD / Arrows: Move • Shift: Sprint • F / E: Enter Car • M: Map View • Drag/Scroll: Orbit/Zoom";
+const VEHICLE_CONTROLS_HINT =
+  "WASD / Arrows: Drive • Space: Brake • F / E: Exit Car • M: Map View • Drag/Scroll: Orbit/Zoom";
+
+function updateControlsHud() {
+  if (controlsHint) {
+    controlsHint.textContent = player.isInVehicle ? VEHICLE_CONTROLS_HINT : FOOT_CONTROLS_HINT;
+  }
+}
+
+function toggleVehicleInteraction() {
+  if (player.isInVehicle) {
+    player.exitVehicle(world.colliders);
+  } else if (player.canEnterVehicle(car)) {
+    player.enterVehicle(car);
+  } else {
+    return;
+  }
+  updateControlsHud();
+}
+
+updateControlsHud();
 
 function setCameraMode(mode) {
   renderer.setMode(mode);
@@ -120,13 +168,20 @@ worldTimeSelect.addEventListener("change", () => {
 });
 
 window.addEventListener("keydown", (e) => {
+  const tag = e.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
   const k = e.key.toLowerCase();
   if (k === "w" || k === "arrowup") input.up = true;
   if (k === "s" || k === "arrowdown") input.down = true;
   if (k === "a" || k === "arrowleft") input.left = true;
   if (k === "d" || k === "arrowright") input.right = true;
   if (k === " ") input.brake = true;
-  if (k === "m") {
+  if (k === "shift") input.sprint = true;
+  if ((k === "f" || k === "e") && !e.repeat) {
+    toggleVehicleInteraction();
+  }
+  if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "follow" ? "overview" : "follow");
   }
 });
@@ -138,6 +193,16 @@ window.addEventListener("keyup", (e) => {
   if (k === "a" || k === "arrowleft") input.left = false;
   if (k === "d" || k === "arrowright") input.right = false;
   if (k === " ") input.brake = false;
+  if (k === "shift") input.sprint = false;
+});
+
+window.addEventListener("blur", () => {
+  input.up = false;
+  input.down = false;
+  input.left = false;
+  input.right = false;
+  input.brake = false;
+  input.sprint = false;
 });
 
 window.addEventListener("resize", () => renderer.resize());
@@ -251,11 +316,22 @@ function drawMinimapOverlay() {
     mmCtx.stroke();
   }
 
-  const [px, py] = worldToMap(car.x, car.z);
+  if (!player.isInVehicle) {
+    const [cx, cy] = worldToMap(car.x, car.z);
+    mmCtx.fillStyle = "#3498db";
+    mmCtx.strokeStyle = "#181c22";
+    mmCtx.lineWidth = 1.2;
+    mmCtx.beginPath();
+    mmCtx.arc(cx, cy, 3.0, 0, Math.PI * 2);
+    mmCtx.fill();
+    mmCtx.stroke();
+  }
+
+  const [px, py] = worldToMap(player.x, player.z);
 
   mmCtx.save();
   mmCtx.translate(px, py);
-  mmCtx.rotate(-car.heading + Math.PI);
+  mmCtx.rotate(-player.heading + Math.PI);
   mmCtx.fillStyle = "#ffde59";
   mmCtx.strokeStyle = "#181c22";
   mmCtx.lineWidth = 1.4;
@@ -278,17 +354,36 @@ function tick(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  car.update(dt, input, world.colliders);
+  car.update(dt, player.isInVehicle ? input : IDLE_VEHICLE_INPUT, world.colliders);
+  const playerState = player.update(dt, input, {
+    azimuth: renderer.azimuth,
+    colliders: world.colliders,
+    vehicles: [car],
+  });
 
-  stepTraffic(trafficVehicles, trafficGraph, dt, [
-    { id: "player", x: car.x, z: car.z, heading: car.heading, speed: car.speed },
-  ]);
+  if (interactPrompt) {
+    interactPrompt.classList.toggle("hidden", !playerState.nearbyVehicle);
+  }
+
+  const trafficObstacles = [
+    { id: "player_car", x: car.x, z: car.z, heading: car.heading, speed: car.speed },
+  ];
+  if (!player.isInVehicle) {
+    trafficObstacles.push({
+      id: "player_foot",
+      x: player.x,
+      z: player.z,
+      heading: player.heading,
+      speed: player.speed,
+    });
+  }
+  stepTraffic(trafficVehicles, trafficGraph, dt, trafficObstacles);
   trafficRenderer.sync(trafficVehicles);
 
   if (net.isOnline) {
     netSendAccum += dt;
     while (netSendAccum >= NET_INPUT_STEP) {
-      net.sendInput(input, NET_INPUT_STEP);
+      net.sendInput(player.isInVehicle ? input : IDLE_VEHICLE_INPUT, NET_INPUT_STEP);
       netSendAccum -= NET_INPUT_STEP;
     }
   } else {
@@ -299,10 +394,17 @@ function tick(now) {
   const timeState = dayNight.update(dt);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  renderer.updateCamera(car.x, car.z, dt);
+  renderer.updateCamera(player.x, player.z, dt);
   renderer.render();
 
-  speedOut.textContent = Math.round(Math.abs(car.speed) * 2.4);
+  if (player.isInVehicle) {
+    speedOut.textContent = Math.round(Math.abs(car.speed) * 2.4);
+    if (speedUnit) speedUnit.textContent = "MPH";
+  } else {
+    speedOut.textContent =
+      player.animState === "run" ? "SPRINT" : player.animState === "walk" ? "WALK" : "ON FOOT";
+    if (speedUnit) speedUnit.textContent = "";
+  }
   drawMinimapOverlay();
 }
 

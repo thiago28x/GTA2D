@@ -177,6 +177,40 @@
       border-color: rgba(246, 198, 103, 0.5);
       color: #f6d78a;
     }
+
+    .interact-prompt {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 23, 30, 0.9);
+      border: 1px solid rgba(246, 198, 103, 0.65);
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f6e7c1;
+      letter-spacing: 0.03em;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .interact-prompt.hidden {
+      opacity: 0;
+      transform: translate(-50%, 6px);
+    }
+    .interact-prompt kbd {
+      display: inline-block;
+      background: #d96b27;
+      color: #fff;
+      border: 1px solid #f29456;
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin: 0 2px;
+      font-family: inherit;
+      font-size: 11px;
+    }
   </style>
 </head>
 <body>
@@ -184,7 +218,7 @@
 
   <div class="hud-top-left">
     <strong>VICE KEY — 3D COASTAL ISLAND</strong><br />
-    <span class="keys">WASD / Arrows: Drive &bull; Space: Brake &bull; M: Map View &bull; Drag/Scroll: Orbit/Zoom</span>
+    <span id="controlsHint" class="keys">WASD / Arrows: Move &bull; Shift: Sprint &bull; F / E: Enter Car &bull; M: Map View &bull; Drag/Scroll: Orbit/Zoom</span>
   </div>
 
   <div class="hud-top-right">
@@ -204,7 +238,7 @@
       </select>
     </label>
     <span id="netStatus" class="net-badge">Offline (Solo)</span>
-    <button id="btnFollow" class="active">Drive Cam</button>
+    <button id="btnFollow" class="active">Follow Cam</button>
     <button id="btnOverview">Island Map (M)</button>
     <label style="display:flex;align-items:center;gap:5px;color:#b4c0cf;">
       Pixel:
@@ -219,9 +253,13 @@
   <div class="hud-bottom-left">
     <canvas id="minimap" width="248" height="112"></canvas>
     <div class="minimap-bar">
-      <span><strong id="speedOut">0</strong> MPH</span>
+      <span><strong id="speedOut">ON FOOT</strong> <span id="speedUnit"></span></span>
       <span id="statsOut">Loading island...</span>
     </div>
+  </div>
+
+  <div id="interactPrompt" class="interact-prompt hidden" role="status" aria-live="polite">
+    Press <kbd>F</kbd> or <kbd>E</kbd> to enter vehicle
   </div>
 
   <script type="module" src="./game3d/main.js"></script>
