@@ -54,6 +54,7 @@ export function populateIslandWorld(poleColliders = []) {
   const parkedCars = [];
   const drivewaySpots = [];
   const parkingLotSpots = [];
+  const pois = []; // Points of interest for NPC routines (stores, homes, waterfronts)
 
   // Shared ground-integration materials
   const concreteTex = createConcreteTexture("#ded5bc", 811);
@@ -194,6 +195,29 @@ export function populateIslandWorld(poleColliders = []) {
     const facingSouth = Math.abs(rotY) < Math.PI * 0.5;
     const frontDirZ = facingSouth ? 1 : -1;
     const roadCurbZ = getTargetRoadCurbZ(x, z, facingSouth);
+
+    const doorZ = z + frontDirZ * (sz.radiusZ + 1.35);
+    const curbPullZ = roadCurbZ - frontDirZ * 1.65;
+    pois.push({
+      id: `poi_${pois.length + 1}_${lotKind}_${arch}`,
+      kind: lotKind === "commercial" || lotKind === "boatShed" || arch === "roadsideStand"
+        ? "store"
+        : lotKind === "waterfront"
+          ? "waterfront"
+          : "residential",
+      lotKind,
+      archetype: arch,
+      x,
+      z,
+      doorX: x,
+      doorZ,
+      curbX: x,
+      curbZ: roadCurbZ,
+      parkX: x + (lotKind === "commercial" || lotKind === "boatShed" ? 2.3 : 0),
+      parkZ: curbPullZ,
+      parkHeading: facingSouth ? 0 : Math.PI,
+      frontDirZ,
+    });
 
     // ---------------------------------------------------------
     // A) COMMERCIAL / ROADSIDE STAND / BOAT-SHED LOTS
@@ -958,6 +982,7 @@ export function populateIslandWorld(poleColliders = []) {
     colliders,
     footprints,
     parkedCars,
+    pois,
     buildingCount: footprints.length,
     parkedCarCount: parkedCars.length,
   };

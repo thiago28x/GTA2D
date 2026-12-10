@@ -20,8 +20,10 @@ HAND-OFF CONTEXT FOR EXTERNAL MODELS:
 - Related task brief: `tasks-todo/external/04-modular-npcs.md`
 
 DESIGN PATTERN FOR PLUGGABLE ROUTINES:
-- Keep each routine as a small, self-contained state machine / behavior definition registered by ID (e.g., `routines/drive-to-store.js` or a registry map in `shared/npc-routines.js`).
-- Standard routine contract: `{ id, weight, timeWindows, allowedPresets, create(ctx), step(npc, dt, world), onInterrupt(npc, event) }`.
+- Core manager & registry implemented in `shared/npc-manager.js` (`NpcManager`, `ROUTINE_REGISTRY`, `registerRoutine`).
+- 3D renderer implemented in `game3d/npc-renderer.js` (`NpcRenderer`) and wired in `game3d/main.js`.
+- Keep each new routine as a small, self-contained state machine / behavior definition registered via `registerRoutine(def)`.
+- Standard routine contract: `{ id, label, weight, allowedPresets, create(npc, ctx), step(npc, dt, ctx), onInterrupt(npc, event, ctx) }`.
 - Every routine should gracefully yield to reactive interruptions (car stolen, near-miss dodge, flee) without leaving orphan references to vehicles or POIs.
 - Always work on a dedicated branch (e.g. `feat/npc-routine-<name>`) and add unit tests under `server/test/`.
 -->
@@ -32,19 +34,19 @@ DESIGN PATTERN FOR PLUGGABLE ROUTINES:
 
 These 5 routines give the strongest classic GTA sandbox feel right away with minimal complexity:
 
-- [-] **Sidewalk Stroll & Crosswalk Wander**
+- [✅] **Sidewalk Stroll & Crosswalk Wander** (`stroll` in `shared/npc-manager.js`)
   - Walk along island sidewalks, pause briefly at corners, and cross at cross streets (`CROSS_STREETS_X`) to keep streets visibly populated.
   - *Why it's iconic:* The baseline living-city pulse of every GTA game.
-- [-] **Drive to Store & Buy Something (Car Ownership Loop)**
+- [✅] **Drive to Store & Buy Something (Car Ownership Loop)** (`drive_to_store` in `shared/npc-manager.js`)
   - Leave a residential lot → walk to a driveway/parked car → drive to a `commercialHall` or `roadsideStand` → park → walk to the doorway/counter, pause (buying) → return to car and drive back.
   - *Why it's iconic:* Connects pedestrians to parked/driven cars (making carjacking feel real and feeding directly into vehicle ownership & crime/wanted systems).
-- [-] **Local Police Patrol (Foot & Cruiser)**
+- [✅] **Local Police Patrol (Foot & Cruiser)** (`police_patrol` foot patrol in `shared/npc-manager.js`; cruiser patrol remains optional follow-up)
   - Police presets (`police_officer`, `police_sgt`) patrol the main commercial strip on foot or cruise island roads in a car, pausing periodically at intersections or parking lots.
   - *Why it's iconic:* Instant GTA presence on the streets and natural staging for future wanted-star pursuits.
-- [-] **Reactive Interruptions (Near-Miss Dodge, Honk & Car-Stolen Reaction)**
+- [✅] **Reactive Interruptions (Near-Miss Dodge, Honk & Car-Stolen Reaction)** (`dodge` & `car_stolen` in `shared/npc-manager.js`)
   - Step/dive aside or speed up when a vehicle approaches closely or honks; if the player steals their parked/active car, react (shout/pause/chase briefly or flee) and fall back to walking.
   - *Why it's iconic:* Makes the world react directly to player chaos.
-- [-] **Street Chat / Corner Loitering**
+- [✅] **Street Chat / Corner Loitering** (`stroll` opportunistic `chat` & corner `pause` in `shared/npc-manager.js`)
   - Two passing pedestrians occasionally stop facing each other for 5–15 seconds before continuing; others lean/linger near storefronts or curbs.
   - *Why it's iconic:* Breaks up robotic "everyone walking in straight lines" movement.
 

@@ -1,0 +1,209 @@
+import { describe, expect, test } from "bun:test";
+import {
+  NpcManager,
+  ROUTINE_REGISTRY,
+  createPedestrianNetwork,
+  registerRoutine,
+} from "../../shared/npc-manager.js";
+import { getMainRoadZ } from "../../shared/island-math.js";
+
+describe("NPC Manager & Phase 1 Routines", () => {
+  test("builds a connected sidewalk and crosswalk pedestrian network", () => {
+    const net = createPedestrianNetwork();
+    expect(net.nodes.length).toBeGreaterThan(40);
+    const hasCrosswalk = net.nodes.some((n) =>
+      net.getNeighbors(n.id).some((e) => e.kind === "crosswalk")
+    );
+    expect(hasCrosswalk).toBe(true);
+  });
+
+  test("stroll NPC advances along sidewalks and stays on land", () => {
+    const manager = new NpcManager({ seed: 101 });
+    const startZ = getMainRoadZ(-10) + 5.3;
+    const npc = manager.spawnNpc({
+      presetId: "jason_coastal",
+      routineId: "stroll",
+      x: -10,
+      z: startZ,
+    });
+    const x0 = npc.x;
+    const z0 = npc.z;
+
+    for (let i = 0; i < 60; i++) {
+      manager.update(0.05);
+    }
+
+    const moved = Math.hypot(npc.x - x0, npc.z - z0);
+    expect(moved).toBeGreaterThan(2.5);
+    expect(npc.pose).toBe("walk");
+  });
+
+  test("two strolling NPCs pair up for a street chat when passing close", () => {
+    const manager = new NpcManager({ seed: 202 });
+    const z = getMainRoadZ(0) + 5.3;
+    const a = manager.spawnNpc({ presetId: "lucia_casual", routineId: "stroll", x: 0, z });
+    const b = manager.spawnNpc({ presetId: "heavy_tourist", routineId: "stroll", x: 1.2, z });
+    a.routineState.chatCooldown = 0;
+    b.routineState.chatCooldown = 0;
+
+    manager.update(0.05);
+    expect(a.routineState.phase).toBe("chat");
+    expect(b.routineState.phase).toBe("chat");
+    expect(a.routineState.chatPartnerId).toBe(b.id);
+    expect(b.routineState.chatPartnerId).toBe(a.id);
+  });
+
+  test("police patrol stays along the main boulevard corridor", () => {
+    const manager = new NpcManager({ seed: 303 });
+    const officer = manager.spawnNpc({
+      presetId: "police_officer",
+      routineId: "police_patrol",
+      x: -14,
+      z: getMainRoadZ(-14) + 5.3,
+    });
+
+    for (let i = 0; i < 120; i++) {
+      manager.update(0.05);
+    }
+
+    expect(Math.abs(officer.z - getMainRoadZ(officer.x))).toBeLessThan(8.5);
+  });
+
+  test("drive_to_store claims a parked car, drives to a store, parks, and enters buying phase", () => {
+    const parkedCar = {
+      id: "parked_1_sedan",
+      x: -40,
+      z: getMainRoadZ(-40) + 6.5,
+      heading: Math.PI * 0.5,
+      speed: 0,
+      syncTransform() {},
+    };
+    const storePoi = {
+      id: "poi_store_1",
+      kind: "store",
+      x: 20,
+      z: getMainRoadZ(20) + 12,
+      doorX: 20,
+      doorZ: getMainRoadZ(20) + 8.5,
+      curbX: 20,
+      curbZ: getMainRoadZ(20) + 4.3,
+      parkX: 20,
+      parkZ: getMainRoadZ(20) + 6.0,
+      parkHeading: 0,
+    };
+
+    const manager = new NpcManager({
+      pois: [storePoi],
+      drivableVehicles: [parkedCar],
+      seed: 404,
+    });
+
+    const shopper = manager.spawnNpc({
+      presetId: "resort_sunhat",
+      routineId: "drive_to_store",
+      x: parkedCar.x - 1.5,
+      z: parkedCar.z,
+    });
+
+    let sawDriving = false;
+    let sawBuying = false;
+    for (let i = 0; i < 600; i++) {
+      manager.update(0.05);
+      if (shopper.inVehicle && shopper.routineState.phase === "drive") {
+        sawDriving = true;
+      }
+      if (!shopper.inVehicle && shopper.routineState.phase === "buying") {
+        sawBuying = true;
+        break;
+      }
+    }
+
+    expect(sawDriving).toBe(true);
+    expect(sawBuying).toBe(true);
+    expect(Math.hypot(shopper.x - storePoi.doorX, shopper.z - storePoi.doorZ)).toBeLessThan(2.0);
+  });
+
+  test("on-foot NPC dodges a fast approaching vehicle", () => {
+    const fastCar = {
+      id: "player_coupe",
+      x: -10,
+      z: getMainRoadZ(-10) + 5.3,
+      heading: Math.PI * 0.5, // Moving East (+X)
+      speed: 12,
+    };
+    const manager = new NpcManager({ drivableVehicles: [fastCar], seed: 505 });
+    const npc = manager.spawnNpc({
+      presetId: "skater_kid",
+      routineId: "stroll",
+      x: -5,
+      z: getMainRoadZ(-5) + 5.3,
+    });
+
+    manager.update(0.05);
+    expect(npc.reaction?.type).toBe("dodge");
+    expect(npc.pose).toBe("dodge");
+  });
+
+  test("stealing an NPC car ejects the owner into panic and falls back to stroll", () => {
+    const car = {
+      id: "parked_2_coupe",
+      x: -20,
+      z: getMainRoadZ(-20) + 6.0,
+      heading: 0,
+      speed: 0,
+      syncTransform() {},
+    };
+    const storePoi = {
+      id: "poi_store_2",
+      kind: "store",
+      x: 35,
+      z: getMainRoadZ(35) + 12,
+      doorX: 35,
+      doorZ: getMainRoadZ(35) + 8.5,
+      parkX: 35,
+      parkZ: getMainRoadZ(35) + 6.0,
+    };
+
+    const manager = new NpcManager({ pois: [storePoi], drivableVehicles: [car], seed: 606 });
+    const owner = manager.spawnNpc({
+      presetId: "downtown_exec",
+      routineId: "drive_to_store",
+      x: car.x - 0.5,
+      z: car.z,
+    });
+
+    // Advance until NPC boards the car
+    for (let i = 0; i < 40; i++) {
+      manager.update(0.05);
+      if (owner.inVehicle) break;
+    }
+    expect(owner.inVehicle).toBe(true);
+
+    const reacted = manager.notifyVehicleStolen(car.id, { x: car.x, z: car.z });
+    expect(reacted?.id).toBe(owner.id);
+    expect(owner.inVehicle).toBe(false);
+    expect(owner.reaction?.type).toBe("panic");
+    expect(owner.routineId).toBe("stroll");
+    expect(manager.isVehicleControlledByNpc(car.id)).toBe(false);
+  });
+
+  test("supports registering custom routines externally", () => {
+    registerRoutine({
+      id: "test_custom_idle",
+      create(npc) {
+        npc.routineState = { ticks: 0 };
+      },
+      step(npc) {
+        npc.routineState.ticks += 1;
+        npc.pose = "idle";
+      },
+    });
+
+    expect(ROUTINE_REGISTRY.has("test_custom_idle")).toBe(true);
+    const manager = new NpcManager();
+    const npc = manager.spawnNpc({ routineId: "test_custom_idle", x: 0, z: 0 });
+    manager.update(0.05);
+    expect(npc.routineState.ticks).toBe(1);
+    ROUTINE_REGISTRY.delete("test_custom_idle");
+  });
+});

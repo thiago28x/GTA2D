@@ -1,0 +1,1111 @@
+import {
+  CROSS_STREETS_X,
+  SOUTH_ROAD_Z,
+  getMainRoadZ,
+  getNorthRoadZ,
+  isOnLandOrBridge,
+} from "./island-math.js";
+
+/**
+ * Pure-JS NPC Manager & Pluggable Routine System.
+ * Zero Three.js or DOM dependencies so it can be unit-tested in Bun
+ * and later migrated to server-authoritative ticks if desired.
+ *
+ * World axes follow shared/vehicle-physics.js:
+ * - +X east, +Z south
+ * - heading = atan2(dx, dz) (0 => +Z, PI/2 => +X)
+ */
+
+const POLICE_PRESET_IDS = ["police_officer", "police_sgt"];
+
+const CIVILIAN_PRESET_IDS = [
+  "jason_coastal",
+  "heavy_tourist",
+  "lucia_casual",
+  "resort_sunhat",
+  "beach_surfer",
+  "marina_fisher",
+  "diner_waitress",
+  "downtown_exec",
+  "skater_kid",
+  "afro_groove",
+  "jogger_woman",
+  "biker_heavy",
+  "grandma_hat",
+  "mechanic_bob",
+  "lifeguard_ray",
+  "artist_bob",
+  "tropical_dad",
+  "dock_worker",
+  "barista_girl",
+  "golfer_pro",
+  "night_clubber",
+  "postman_al",
+  "chef_heavy",
+  "yoga_maya",
+  "retro_rocker",
+  "beach_aunt",
+  "trailer_jim",
+  "pawn_clerk",
+  "sailor_girl",
+  "hiker_sam",
+  "coral_breeze",
+  "swimmer_max",
+];
+
+function makeRng(seed = 2027) {
+  let s = (Number(seed) || 1) >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function shortestAngle(from, to) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
+function lerpAngle(from, to, alpha) {
+  return from + shortestAngle(from, to) * Math.min(1, Math.max(0, alpha));
+}
+
+function dist2D(ax, az, bx, bz) {
+  return Math.hypot(bx - ax, bz - az);
+}
+
+function pickRandom(list, rng) {
+  if (!list || list.length === 0) return null;
+  return list[Math.floor(rng() * list.length)];
+}
+
+/**
+ * Resolves simple circle-vs-AABB push-out against static building/pole colliders
+ * so walking NPCs smoothly slide around corners instead of clipping walls.
+ */
+function resolveNpcCollisions(x, z, colliders, radius = 0.42) {
+  let rx = x;
+  let rz = z;
+  if (!colliders || colliders.length === 0) return { x: rx, z: rz };
+
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    const hw = (c.halfW ?? 0.5) + radius;
+    const hd = (c.halfD ?? 0.5) + radius;
+    const dx = rx - c.x;
+    const dz = rz - c.z;
+    if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
+      const ox = hw - Math.abs(dx);
+      const oz = hd - Math.abs(dz);
+      if (ox < oz) {
+        rx += dx >= 0 ? ox : -ox;
+      } else {
+        rz += dz >= 0 ? oz : -oz;
+      }
+    }
+  }
+  return { x: rx, z: rz };
+}
+
+/**
+ * Moves an on-foot NPC toward (tx, tz) at `speed` m/s.
+ * Returns true when within `arriveDist` of the target.
+ */
+function moveNpcToward(npc, tx, tz, speed, dt, colliders, arriveDist = 0.6) {
+  const dx = tx - npc.x;
+  const dz = tz - npc.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= arriveDist) return true;
+
+  const targetHeading = Math.atan2(dx, dz);
+  npc.heading = lerpAngle(npc.heading, targetHeading, Math.min(1, dt * 10));
+  const step = Math.min(d, speed * dt);
+  const nx = npc.x + (dx / d) * step;
+  const nz = npc.z + (dz / d) * step;
+
+  const resolved = resolveNpcCollisions(nx, nz, colliders, 0.4);
+  if (isOnLandOrBridge(resolved.x, resolved.z, 1.2)) {
+    npc.x = resolved.x;
+    npc.z = resolved.z;
+  }
+  return d - step <= arriveDist;
+}
+
+/**
+ * Builds a deterministic sidewalk + crosswalk graph covering the island's
+ * Main Boulevard, North Road, South Road, and all Cross Streets.
+ */
+export function createPedestrianNetwork() {
+  const nodes = [];
+  const nodeByKey = new Map();
+  const adjacency = new Map();
+
+  function addNode(key, x, z, kind = "sidewalk", road = "main") {
+    if (nodeByKey.has(key)) return nodeByKey.get(key);
+    const node = { id: nodes.length, key, x, z, kind, road };
+    nodes.push(node);
+    nodeByKey.set(key, node);
+    adjacency.set(node.id, []);
+    return node;
+  }
+
+  function connect(a, b, edgeKind = "sidewalk") {
+    if (!a || !b || a.id === b.id) return;
+    const listA = adjacency.get(a.id);
+    if (!listA.some((e) => e.to === b.id)) {
+      listA.push({ to: b.id, kind: edgeKind });
+    }
+    const listB = adjacency.get(b.id);
+    if (!listB.some((e) => e.to === a.id)) {
+      listB.push({ to: a.id, kind: edgeKind });
+    }
+  }
+
+  const roadDefs = [
+    { name: "north", zFn: (x) => getNorthRoadZ(x), offset: 4.7 },
+    { name: "main", zFn: (x) => getMainRoadZ(x), offset: 5.3 },
+    { name: "south", zFn: () => SOUTH_ROAD_Z, offset: 4.7 },
+  ];
+
+  // Sample X points along the E-W corridors (cross streets + midpoints for smooth S-curves)
+  const xs = [-96];
+  for (let i = 0; i < CROSS_STREETS_X.length; i++) {
+    const cx = CROSS_STREETS_X[i];
+    if (i > 0) xs.push((CROSS_STREETS_X[i - 1] + cx) * 0.5);
+    xs.push(cx);
+  }
+  xs.push(98);
+
+  const crossSet = new Set(CROSS_STREETS_X);
+
+  for (const road of roadDefs) {
+    for (const side of [-1, 1]) {
+      let prev = null;
+      for (const x of xs) {
+        const z = road.zFn(x) + side * road.offset;
+        if (!isOnLandOrBridge(x, z, 2.0)) continue;
+        const key = `${road.name}_${side > 0 ? "S" : "N"}_${x}`;
+        const n = addNode(key, x, z, crossSet.has(x) ? "corner" : "sidewalk", road.name);
+        if (prev) connect(prev, n, "sidewalk");
+        prev = n;
+      }
+    }
+
+    // Crosswalks across each E-W road at cross streets
+    for (const cx of CROSS_STREETS_X) {
+      const northSide = nodeByKey.get(`${road.name}_N_${cx}`);
+      const southSide = nodeByKey.get(`${road.name}_S_${cx}`);
+      if (northSide && southSide) {
+        connect(northSide, southSide, "crosswalk");
+      }
+    }
+  }
+
+  // North-South cross-street sidewalks connecting North <-> Main <-> South roads
+  for (const cx of CROSS_STREETS_X) {
+    const northS = nodeByKey.get(`north_S_${cx}`);
+    const mainN = nodeByKey.get(`main_N_${cx}`);
+    const mainS = nodeByKey.get(`main_S_${cx}`);
+    const southN = nodeByKey.get(`south_N_${cx}`);
+
+    if (northS && mainN) {
+      const midZ = (northS.z + mainN.z) * 0.5;
+      const mid = addNode(`cross_nm_${cx}`, cx + 3.4, midZ, "sidewalk", "cross");
+      connect(northS, mid, "sidewalk");
+      connect(mid, mainN, "sidewalk");
+    }
+    if (mainS && southN) {
+      const midZ = (mainS.z + southN.z) * 0.5;
+      const mid = addNode(`cross_ms_${cx}`, cx - 3.4, midZ, "sidewalk", "cross");
+      connect(mainS, mid, "sidewalk");
+      connect(mid, southN, "sidewalk");
+    }
+  }
+
+  return {
+    nodes,
+    adjacency,
+    getNeighbors(nodeId) {
+      return adjacency.get(nodeId) || [];
+    },
+    findNearestNode(x, z, filterFn = null) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const n of nodes) {
+        if (filterFn && !filterFn(n)) continue;
+        const d = dist2D(x, z, n.x, n.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = n;
+        }
+      }
+      return best;
+    },
+  };
+}
+
+/**
+ * Builds a smooth road-following waypoint list from (sx, sz) to (tx, tz)
+ * using the island's E-W corridors and cross streets so NPC cars stay on roads.
+ */
+function buildRoadRoute(sx, sz, tx, tz) {
+  const waypoints = [];
+
+  function nearestCorridor(x, z) {
+    const candidates = [
+      { name: "north", zFn: (px) => getNorthRoadZ(px), z: getNorthRoadZ(x), laneOffset: 1.6 },
+      { name: "main", zFn: (px) => getMainRoadZ(px), z: getMainRoadZ(x), laneOffset: 2.1 },
+      { name: "south", zFn: () => SOUTH_ROAD_Z, z: SOUTH_ROAD_Z, laneOffset: 1.6 },
+    ];
+    candidates.sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z));
+    return candidates[0];
+  }
+
+  function nearestCrossX(x) {
+    let best = CROSS_STREETS_X[0];
+    let bestD = Infinity;
+    for (const cx of CROSS_STREETS_X) {
+      const d = Math.abs(cx - x);
+      if (d < bestD) {
+        bestD = d;
+        best = cx;
+      }
+    }
+    return best;
+  }
+
+  function pushCorridorSpan(corridor, x0, x1) {
+    const dir = x1 >= x0 ? 1 : -1;
+    // Right-hand driving: Eastbound (+X) uses +Z lane, Westbound (-X) uses -Z lane
+    const laneSign = dir > 0 ? 1 : -1;
+    const dist = Math.abs(x1 - x0);
+    const steps = Math.max(1, Math.ceil(dist / 12));
+    for (let i = 0; i <= steps; i++) {
+      const px = x0 + ((x1 - x0) * i) / steps;
+      const pz = corridor.zFn(px) + laneSign * corridor.laneOffset;
+      waypoints.push({ x: px, z: pz, speedLimit: corridor.name === "main" ? 9.5 : 7.8 });
+    }
+  }
+
+  const startCorr = nearestCorridor(sx, sz);
+  const endCorr = nearestCorridor(tx, tz);
+
+  if (startCorr.name === endCorr.name) {
+    pushCorridorSpan(startCorr, sx, tx);
+  } else {
+    const midX = nearestCrossX((sx + tx) * 0.5);
+    pushCorridorSpan(startCorr, sx, midX);
+
+    // Cross street connector
+    const z0 = startCorr.zFn(midX);
+    const z1 = endCorr.zFn(midX);
+    const crossSign = z1 >= z0 ? -1 : 1; // Southbound uses -X lane, Northbound uses +X lane
+    const crossX = midX + crossSign * 1.45;
+    const zSteps = Math.max(2, Math.ceil(Math.abs(z1 - z0) / 10));
+    for (let i = 1; i <= zSteps; i++) {
+      const pz = z0 + ((z1 - z0) * i) / zSteps;
+      waypoints.push({ x: crossX, z: pz, speedLimit: 6.8 });
+    }
+
+    pushCorridorSpan(endCorr, midX, tx);
+  }
+
+  // Final pull-in spot at destination
+  waypoints.push({ x: tx, z: tz, speedLimit: 4.5 });
+  return waypoints;
+}
+
+/**
+ * Pluggable Routine Registry.
+ * Other models / external agents can call `registerRoutine(definition)` to add
+ * new routines without modifying the core NpcManager loop.
+ */
+export const ROUTINE_REGISTRY = new Map();
+
+export function registerRoutine(definition) {
+  if (!definition || !definition.id) {
+    throw new Error("Routine definition must have an id");
+  }
+  ROUTINE_REGISTRY.set(definition.id, definition);
+  return definition;
+}
+
+// ---------------------------------------------------------------------------
+// ROUTINE 1: Sidewalk Stroll & Crosswalk Wander (with opportunistic Street Chat)
+// ---------------------------------------------------------------------------
+registerRoutine({
+  id: "stroll",
+  label: "Sidewalk Stroll",
+  weight: 10,
+  allowedPresets: CIVILIAN_PRESET_IDS,
+  create(npc, ctx) {
+    const startNode = ctx.network.findNearestNode(npc.x, npc.z);
+    npc.routineState = {
+      phase: "walk",
+      currentNodeId: startNode ? startNode.id : 0,
+      prevNodeId: -1,
+      targetNodeId: startNode ? startNode.id : 0,
+      pauseTimer: 0,
+      chatPartnerId: null,
+      chatCooldown: 4 + ctx.rng() * 8,
+      lateralOffset: (ctx.rng() - 0.5) * 0.9,
+      walkSpeed: 1.9 + ctx.rng() * 0.65,
+    };
+    pickNextStrollNode(npc, ctx);
+  },
+  step(npc, dt, ctx) {
+    const st = npc.routineState;
+    if (st.chatCooldown > 0) st.chatCooldown -= dt;
+
+    if (st.phase === "chat") {
+      const partner = ctx.getNpcById(st.chatPartnerId);
+      st.pauseTimer -= dt;
+      if (partner && !partner.inVehicle && dist2D(npc.x, npc.z, partner.x, partner.z) < 3.5) {
+        const faceAngle = Math.atan2(partner.x - npc.x, partner.z - npc.z);
+        npc.heading = lerpAngle(npc.heading, faceAngle, dt * 8);
+      }
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.6;
+      if (st.pauseTimer <= 0 || !partner || partner.routineId !== "stroll") {
+        st.chatPartnerId = null;
+        st.chatCooldown = 14 + ctx.rng() * 14;
+        st.phase = "walk";
+      }
+      return;
+    }
+
+    if (st.phase === "pause") {
+      st.pauseTimer -= dt;
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.4;
+      if (st.pauseTimer <= 0) {
+        st.phase = "walk";
+        pickNextStrollNode(npc, ctx);
+      }
+      return;
+    }
+
+    const targetNode = ctx.network.nodes[st.targetNodeId];
+    if (!targetNode) {
+      pickNextStrollNode(npc, ctx);
+      return;
+    }
+
+    const tx = targetNode.x + st.lateralOffset;
+    const tz = targetNode.z + st.lateralOffset * 0.5;
+    const arrived = moveNpcToward(npc, tx, tz, st.walkSpeed, dt, ctx.colliders, 0.75);
+    npc.pose = "walk";
+    npc.animPhase += dt * (st.walkSpeed * 3.1);
+
+    // Opportunistic Street Chat with a nearby strolling pedestrian
+    if (st.chatCooldown <= 0 && !arrived) {
+      const partner = ctx.findChatPartner(npc, 2.3);
+      if (partner) {
+        const chatDur = 6 + ctx.rng() * 6;
+        st.phase = "chat";
+        st.pauseTimer = chatDur;
+        st.chatPartnerId = partner.id;
+
+        partner.routineState.phase = "chat";
+        partner.routineState.pauseTimer = chatDur;
+        partner.routineState.chatPartnerId = npc.id;
+        return;
+      }
+    }
+
+    if (arrived) {
+      st.prevNodeId = st.currentNodeId;
+      st.currentNodeId = st.targetNodeId;
+      if (targetNode.kind === "corner" && ctx.rng() < 0.28) {
+        st.phase = "pause";
+        st.pauseTimer = 1.8 + ctx.rng() * 3.2;
+      } else {
+        pickNextStrollNode(npc, ctx);
+      }
+    }
+  },
+  onInterrupt(npc, event, ctx) {
+    if (npc.routineState?.chatPartnerId) {
+      const partner = ctx.getNpcById(npc.routineState.chatPartnerId);
+      if (partner && partner.routineState?.phase === "chat") {
+        partner.routineState.phase = "walk";
+        partner.routineState.chatPartnerId = null;
+      }
+      npc.routineState.chatPartnerId = null;
+    }
+  },
+});
+
+function pickNextStrollNode(npc, ctx) {
+  const st = npc.routineState;
+  const neighbors = ctx.network.getNeighbors(st.currentNodeId);
+  if (!neighbors || neighbors.length === 0) return;
+
+  // Prefer continuing forward rather than immediate U-turn
+  const forward = neighbors.filter((e) => e.to !== st.prevNodeId);
+  const pool = forward.length > 0 ? forward : neighbors;
+  const chosen = pickRandom(pool, ctx.rng);
+  st.targetNodeId = chosen.to;
+}
+
+// ---------------------------------------------------------------------------
+// ROUTINE 2: Local Police Patrol (Main Commercial Strip Foot Patrol)
+// ---------------------------------------------------------------------------
+registerRoutine({
+  id: "police_patrol",
+  label: "Police Patrol",
+  weight: 3,
+  allowedPresets: POLICE_PRESET_IDS,
+  create(npc, ctx) {
+    const mainNodes = ctx.network.nodes.filter((n) => n.road === "main");
+    const nearest = ctx.network.findNearestNode(npc.x, npc.z, (n) => n.road === "main") || mainNodes[0];
+    npc.routineState = {
+      phase: "walk",
+      currentNodeId: nearest ? nearest.id : 0,
+      prevNodeId: -1,
+      targetNodeId: nearest ? nearest.id : 0,
+      pauseTimer: 0,
+      walkSpeed: 2.15,
+    };
+    pickNextPatrolNode(npc, ctx);
+  },
+  step(npc, dt, ctx) {
+    const st = npc.routineState;
+    if (st.phase === "survey") {
+      st.pauseTimer -= dt;
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.5;
+      // Gently scan left & right while surveying the block
+      npc.heading += Math.sin(npc.animPhase * 0.7) * dt * 0.45;
+      if (st.pauseTimer <= 0) {
+        st.phase = "walk";
+        pickNextPatrolNode(npc, ctx);
+      }
+      return;
+    }
+
+    const targetNode = ctx.network.nodes[st.targetNodeId];
+    if (!targetNode) {
+      pickNextPatrolNode(npc, ctx);
+      return;
+    }
+
+    const arrived = moveNpcToward(npc, targetNode.x, targetNode.z, st.walkSpeed, dt, ctx.colliders, 0.75);
+    npc.pose = "walk";
+    npc.animPhase += dt * (st.walkSpeed * 3.0);
+
+    if (arrived) {
+      st.prevNodeId = st.currentNodeId;
+      st.currentNodeId = st.targetNodeId;
+      if (targetNode.kind === "corner" && ctx.rng() < 0.55) {
+        st.phase = "survey";
+        st.pauseTimer = 2.8 + ctx.rng() * 3.5;
+      } else {
+        pickNextPatrolNode(npc, ctx);
+      }
+    }
+  },
+  onInterrupt() {},
+});
+
+function pickNextPatrolNode(npc, ctx) {
+  const st = npc.routineState;
+  const neighbors = ctx.network.getNeighbors(st.currentNodeId);
+  const mainNeighbors = neighbors.filter((e) => {
+    const node = ctx.network.nodes[e.to];
+    return node && node.road === "main";
+  });
+  const pool = mainNeighbors.length > 0 ? mainNeighbors : neighbors;
+  const forward = pool.filter((e) => e.to !== st.prevNodeId);
+  const chosen = pickRandom(forward.length > 0 ? forward : pool, ctx.rng);
+  if (chosen) st.targetNodeId = chosen.to;
+}
+
+// ---------------------------------------------------------------------------
+// ROUTINE 3: Drive to Store & Buy Something (Car Claim -> Drive -> Shop -> Return)
+// ---------------------------------------------------------------------------
+registerRoutine({
+  id: "drive_to_store",
+  label: "Drive to Store",
+  weight: 5,
+  allowedPresets: CIVILIAN_PRESET_IDS,
+  create(npc, ctx) {
+    const vehicle = ctx.claimAvailableVehicle(npc);
+    const store = ctx.pickDestinationPoi("store", npc.x, npc.z, 24);
+    if (!vehicle || !store) {
+      // Fallback gracefully to strolling if no car or store is available
+      ctx.assignRoutine(npc, "stroll");
+      return;
+    }
+
+    npc.vehicleId = vehicle.id;
+    npc.routineState = {
+      phase: "walk_to_car",
+      targetPoi: store,
+      homePos: { x: vehicle.x, z: vehicle.z, heading: vehicle.heading },
+      route: [],
+      routeIndex: 0,
+      waitTimer: 0,
+      returningHome: false,
+      stuckTimer: 0,
+      walkSpeed: 2.25,
+    };
+  },
+  step(npc, dt, ctx) {
+    const st = npc.routineState;
+    const vehicle = ctx.getVehicleById(npc.vehicleId);
+
+    // If vehicle disappeared or player took it, fall back safely
+    if (!vehicle || ctx.isVehicleDrivenByPlayer(vehicle.id)) {
+      npc.inVehicle = false;
+      npc.vehicleId = null;
+      ctx.assignRoutine(npc, "stroll");
+      return;
+    }
+
+    // 1. Walk to claimed car's driver side
+    if (st.phase === "walk_to_car") {
+      const doorX = vehicle.x - Math.cos(vehicle.heading) * 1.35;
+      const doorZ = vehicle.z + Math.sin(vehicle.heading) * 1.35;
+      const arrived = moveNpcToward(npc, doorX, doorZ, st.walkSpeed, dt, ctx.colliders, 1.05);
+      npc.pose = "walk";
+      npc.animPhase += dt * (st.walkSpeed * 3.1);
+
+      if (arrived) {
+        npc.inVehicle = true;
+        npc.x = vehicle.x;
+        npc.z = vehicle.z;
+        npc.heading = vehicle.heading;
+        const destX = st.returningHome ? st.homePos.x : st.targetPoi.parkX;
+        const destZ = st.returningHome ? st.homePos.z : st.targetPoi.parkZ;
+        st.route = buildRoadRoute(vehicle.x, vehicle.z, destX, destZ);
+        st.routeIndex = 0;
+        st.stuckTimer = 0;
+        st.phase = "drive";
+      }
+      return;
+    }
+
+    // 2. Drive vehicle along road waypoints toward destination
+    if (st.phase === "drive") {
+      npc.inVehicle = true;
+      const wp = st.route[st.routeIndex];
+      if (!wp) {
+        vehicle.speed = 0;
+        if (typeof vehicle.syncTransform === "function") vehicle.syncTransform();
+        exitVehicleForDestination(npc, vehicle, st, ctx);
+        return;
+      }
+
+      const dx = wp.x - vehicle.x;
+      const dz = wp.z - vehicle.z;
+      const d = Math.hypot(dx, dz);
+
+      if (d < 2.2) {
+        st.routeIndex++;
+        if (st.routeIndex >= st.route.length) {
+          vehicle.speed = 0;
+          if (typeof vehicle.syncTransform === "function") vehicle.syncTransform();
+          exitVehicleForDestination(npc, vehicle, st, ctx);
+          return;
+        }
+      }
+
+      const targetHeading = Math.atan2(dx, dz);
+      const headingDiff = Math.abs(shortestAngle(vehicle.heading, targetHeading));
+      const blocked = ctx.isRoadBlockedAhead(vehicle, npc.id);
+
+      let desiredSpeed = wp.speedLimit || 8.0;
+      if (headingDiff > 0.65) desiredSpeed *= 0.52;
+      if (st.routeIndex >= st.route.length - 1 && d < 7) desiredSpeed = Math.min(desiredSpeed, 4.2);
+      if (blocked) desiredSpeed = 0;
+
+      const accel = desiredSpeed > vehicle.speed ? 5.5 : 13.0;
+      const maxDelta = accel * dt;
+      if (vehicle.speed < desiredSpeed) {
+        vehicle.speed = Math.min(desiredSpeed, vehicle.speed + maxDelta);
+      } else {
+        vehicle.speed = Math.max(desiredSpeed, vehicle.speed - maxDelta);
+      }
+
+      if (vehicle.speed > 0.2) {
+        const turnAlpha = Math.min(1, dt * (3.6 + Math.min(2.5, vehicle.speed * 0.25)));
+        vehicle.heading = lerpAngle(vehicle.heading, targetHeading, turnAlpha);
+        const step = vehicle.speed * dt;
+        const nx = vehicle.x + Math.sin(vehicle.heading) * step;
+        const nz = vehicle.z + Math.cos(vehicle.heading) * step;
+        if (isOnLandOrBridge(nx, nz, 1.5)) {
+          vehicle.x = nx;
+          vehicle.z = nz;
+        }
+        st.stuckTimer = 0;
+      } else if (blocked) {
+        st.stuckTimer += dt;
+        // If blocked for too long, gently nudge past or skip to next waypoint
+        if (st.stuckTimer > 5.0) {
+          st.stuckTimer = 0;
+          st.routeIndex = Math.min(st.route.length, st.routeIndex + 1);
+        }
+      }
+
+      if (typeof vehicle.syncTransform === "function") vehicle.syncTransform();
+      npc.x = vehicle.x;
+      npc.z = vehicle.z;
+      npc.heading = vehicle.heading;
+      return;
+    }
+
+    // 3. Walk from parked car to store entrance
+    if (st.phase === "walk_to_store") {
+      const arrived = moveNpcToward(
+        npc,
+        st.targetPoi.doorX,
+        st.targetPoi.doorZ,
+        st.walkSpeed,
+        dt,
+        ctx.colliders,
+        0.95
+      );
+      npc.pose = "walk";
+      npc.animPhase += dt * (st.walkSpeed * 3.1);
+
+      if (arrived) {
+        st.phase = "buying";
+        st.waitTimer = 5.0 + ctx.rng() * 4.5;
+        // Face the store building
+        npc.heading = Math.atan2(st.targetPoi.x - npc.x, st.targetPoi.z - npc.z);
+      }
+      return;
+    }
+
+    // 4. Pause at store entrance ("buying something")
+    if (st.phase === "buying") {
+      st.waitTimer -= dt;
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.8;
+
+      if (st.waitTimer <= 0) {
+        // After buying, head back to the car and either return home or pick another store
+        st.returningHome = !st.returningHome;
+        if (!st.returningHome) {
+          const nextStore = ctx.pickDestinationPoi("store", npc.x, npc.z, 26, st.targetPoi.id);
+          if (nextStore) st.targetPoi = nextStore;
+        }
+        st.phase = "walk_to_car";
+      }
+      return;
+    }
+
+    // 5. Brief rest at home before heading out on another errand
+    if (st.phase === "at_home") {
+      st.waitTimer -= dt;
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.4;
+      if (st.waitTimer <= 0) {
+        const nextStore = ctx.pickDestinationPoi("store", npc.x, npc.z, 26, st.targetPoi?.id);
+        if (nextStore) {
+          st.targetPoi = nextStore;
+          st.returningHome = false;
+          st.phase = "walk_to_car";
+        } else {
+          ctx.releaseVehicle(npc);
+          ctx.assignRoutine(npc, "stroll");
+        }
+      }
+    }
+  },
+  onInterrupt(npc, event, ctx) {
+    if (event?.type === "car_stolen") {
+      const vehicle = ctx.getVehicleById(npc.vehicleId);
+      if (npc.inVehicle && vehicle) {
+        // Eject NPC safely next to driver door
+        npc.x = vehicle.x - Math.cos(vehicle.heading) * 1.85;
+        npc.z = vehicle.z + Math.sin(vehicle.heading) * 1.85;
+      }
+      npc.inVehicle = false;
+      ctx.releaseVehicle(npc);
+    }
+  },
+});
+
+function exitVehicleForDestination(npc, vehicle, st, ctx) {
+  npc.inVehicle = false;
+  const exitX = vehicle.x - Math.cos(vehicle.heading) * 1.65;
+  const exitZ = vehicle.z + Math.sin(vehicle.heading) * 1.65;
+  const resolved = resolveNpcCollisions(exitX, exitZ, ctx.colliders, 0.45);
+  npc.x = resolved.x;
+  npc.z = resolved.z;
+
+  if (st.returningHome) {
+    st.phase = "at_home";
+    st.waitTimer = 6.0 + ctx.rng() * 5.0;
+  } else {
+    st.phase = "walk_to_store";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// NPC MANAGER
+// ---------------------------------------------------------------------------
+export class NpcManager {
+  constructor({
+    pois = [],
+    colliders = [],
+    drivableVehicles = [],
+    seed = 2027,
+  } = {}) {
+    this.rng = makeRng(seed);
+    this.network = createPedestrianNetwork();
+    this.pois = pois;
+    this.colliders = colliders;
+    this.drivableVehicles = drivableVehicles;
+
+    this.npcs = [];
+    this.npcById = new Map();
+    this.vehicleClaims = new Map(); // vehicleId -> npcId
+    this._seq = 0;
+  }
+
+  /**
+   * Spawns a balanced coastal island population covering all Phase 1 routines.
+   */
+  spawnDefaultPopulation({
+    strollers = 18,
+    police = 3,
+    drivers = 5,
+  } = {}) {
+    // 1) Police officers patrolling the main commercial strip
+    const mainNodes = this.network.nodes.filter((n) => n.road === "main");
+    for (let i = 0; i < police; i++) {
+      const node = mainNodes[Math.floor(((i + 0.5) / Math.max(1, police)) * mainNodes.length)]
+        || this.network.nodes[0];
+      const presetId = POLICE_PRESET_IDS[i % POLICE_PRESET_IDS.length];
+      this.spawnNpc({
+        presetId,
+        routineId: "police_patrol",
+        x: node ? node.x : 0,
+        z: node ? node.z : getMainRoadZ(0) + 5.3,
+      });
+    }
+
+    // 2) Motorists who claim parked cars and drive to stores to buy things
+    for (let i = 0; i < drivers; i++) {
+      const presetId = pickRandom(CIVILIAN_PRESET_IDS, this.rng);
+      const veh = this._findNearestUnclaimedVehicle(0, 0, i);
+      const spawnX = veh ? veh.x - Math.cos(veh.heading) * 2.2 : -6 + i * 6;
+      const spawnZ = veh ? veh.z + Math.sin(veh.heading) * 2.2 : getMainRoadZ(0) + 5.3;
+      this.spawnNpc({
+        presetId,
+        routineId: "drive_to_store",
+        x: spawnX,
+        z: spawnZ,
+      });
+    }
+
+    // 3) Sidewalk strollers (with a few guaranteed near player spawn X=-6)
+    const nearSpawnNodes = this.network.nodes.filter((n) => Math.abs(n.x + 6) < 42);
+    for (let i = 0; i < strollers; i++) {
+      const pool = i < 6 && nearSpawnNodes.length > 0 ? nearSpawnNodes : this.network.nodes;
+      const node = pickRandom(pool, this.rng);
+      const presetId = CIVILIAN_PRESET_IDS[(i + drivers) % CIVILIAN_PRESET_IDS.length];
+      this.spawnNpc({
+        presetId,
+        routineId: "stroll",
+        x: node ? node.x + (this.rng() - 0.5) * 1.2 : 0,
+        z: node ? node.z + (this.rng() - 0.5) * 1.2 : getMainRoadZ(0) + 5.3,
+      });
+    }
+
+    return this.npcs;
+  }
+
+  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0 } = {}) {
+    const id = `npc_${++this._seq}`;
+    const npc = {
+      id,
+      presetId: presetId || pickRandom(CIVILIAN_PRESET_IDS, this.rng),
+      routineId,
+      routineState: {},
+      x,
+      z,
+      heading: this.rng() * Math.PI * 2,
+      pose: "idle",
+      animPhase: this.rng() * 10,
+      inVehicle: false,
+      vehicleId: null,
+      reaction: null, // { type: "dodge" | "panic", timer, dirX, dirZ }
+    };
+    this.npcs.push(npc);
+    this.npcById.set(id, npc);
+    this._assignRoutine(npc, routineId);
+    return npc;
+  }
+
+  /**
+   * Returns true if this vehicle is currently being actively driven by an NPC.
+   */
+  isVehicleControlledByNpc(vehicleId) {
+    const ownerId = this.vehicleClaims.get(vehicleId);
+    if (!ownerId) return false;
+    const npc = this.npcById.get(ownerId);
+    return Boolean(npc && npc.inVehicle && npc.vehicleId === vehicleId);
+  }
+
+  /**
+   * Call this when the player enters/hijacks any vehicle.
+   * If an NPC owns or is driving that vehicle, they react in panic!
+   */
+  notifyVehicleStolen(vehicleId, thiefPos = null) {
+    const ownerId = this.vehicleClaims.get(vehicleId);
+    if (!ownerId) return null;
+    const npc = this.npcById.get(ownerId);
+    if (!npc) {
+      this.vehicleClaims.delete(vehicleId);
+      return null;
+    }
+
+    const routine = ROUTINE_REGISTRY.get(npc.routineId);
+    const ctx = this._makeContext(null, []);
+    if (routine && typeof routine.onInterrupt === "function") {
+      routine.onInterrupt(npc, { type: "car_stolen", vehicleId, thiefPos }, ctx);
+    }
+
+    const dx = thiefPos ? npc.x - thiefPos.x : Math.cos(npc.heading);
+    const dz = thiefPos ? npc.z - thiefPos.z : Math.sin(npc.heading);
+    const len = Math.hypot(dx, dz) || 1;
+
+    npc.reaction = {
+      type: "panic",
+      timer: 3.6,
+      dirX: dx / len,
+      dirZ: dz / len,
+    };
+
+    // After panicking, fall back to walking on foot
+    this._assignRoutine(npc, "stroll");
+    return npc;
+  }
+
+  /**
+   * Main simulation tick.
+   */
+  update(dt, { player = null, trafficVehicles = [], activePlayerVehicleId = null } = {}) {
+    if (!dt || dt <= 0) return;
+
+    const movingVehicles = [];
+    for (const v of this.drivableVehicles) {
+      if (Math.abs(v.speed || 0) > 2.2) {
+        movingVehicles.push(v);
+      }
+    }
+    for (const tv of trafficVehicles) {
+      if (Math.abs(tv.speed || 0) > 2.2) {
+        movingVehicles.push(tv);
+      }
+    }
+
+    const ctx = this._makeContext(activePlayerVehicleId, trafficVehicles, player);
+
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+
+      // 1) Check reactive near-miss dodge for on-foot NPCs
+      if (!npc.inVehicle && (!npc.reaction || npc.reaction.type !== "panic")) {
+        this._checkVehicleDodge(npc, movingVehicles);
+      }
+
+      // 2) Active reaction overrides normal routine temporarily
+      if (npc.reaction) {
+        this._stepReaction(npc, dt);
+        continue;
+      }
+
+      // 3) Step assigned routine
+      const routine = ROUTINE_REGISTRY.get(npc.routineId);
+      if (routine && typeof routine.step === "function") {
+        routine.step(npc, dt, ctx);
+      }
+
+      // 4) Gentle personal-space separation from on-foot player
+      if (!npc.inVehicle && player && !player.isInVehicle) {
+        const dx = npc.x - player.x;
+        const dz = npc.z - player.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.001 && d < 0.85) {
+          const push = (0.85 - d) * 0.5;
+          npc.x += (dx / d) * push;
+          npc.z += (dz / d) * push;
+        }
+      }
+    }
+  }
+
+  _checkVehicleDodge(npc, movingVehicles) {
+    for (let i = 0; i < movingVehicles.length; i++) {
+      const v = movingVehicles[i];
+      const dx = npc.x - v.x;
+      const dz = npc.z - v.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 9.0 || dist < 0.2) continue;
+
+      const fwdX = Math.sin(v.heading);
+      const fwdZ = Math.cos(v.heading);
+      const forwardDist = dx * fwdX + dz * fwdZ;
+      if (forwardDist < -0.5 || forwardDist > 8.5) continue;
+
+      const rightX = Math.cos(v.heading);
+      const rightZ = -Math.sin(v.heading);
+      const lateralDist = dx * rightX + dz * rightZ;
+
+      if (Math.abs(lateralDist) < 2.45) {
+        const side = lateralDist >= 0 ? 1 : -1;
+        const routine = ROUTINE_REGISTRY.get(npc.routineId);
+        if (routine && typeof routine.onInterrupt === "function") {
+          routine.onInterrupt(npc, { type: "dodge", vehicleId: v.id }, this._makeContext(null, []));
+        }
+        npc.reaction = {
+          type: "dodge",
+          timer: 1.05,
+          dirX: rightX * side,
+          dirZ: rightZ * side,
+        };
+        return;
+      }
+    }
+  }
+
+  _stepReaction(npc, dt) {
+    const r = npc.reaction;
+    r.timer -= dt;
+
+    if (r.type === "dodge") {
+      const speed = 4.6;
+      const nx = npc.x + r.dirX * speed * dt;
+      const nz = npc.z + r.dirZ * speed * dt;
+      const resolved = resolveNpcCollisions(nx, nz, this.colliders, 0.42);
+      if (isOnLandOrBridge(resolved.x, resolved.z, 1.2)) {
+        npc.x = resolved.x;
+        npc.z = resolved.z;
+      }
+      npc.heading = lerpAngle(npc.heading, Math.atan2(r.dirX, r.dirZ), dt * 14);
+      npc.pose = "dodge";
+      npc.animPhase += dt * 11.5;
+    } else if (r.type === "panic") {
+      // First half: wave arms in panic; second half: jog away
+      npc.pose = r.timer > 1.8 ? "panic" : "run";
+      npc.animPhase += dt * (r.timer > 1.8 ? 5.5 : 10.5);
+      if (r.timer <= 1.8) {
+        const speed = 3.8;
+        const nx = npc.x + r.dirX * speed * dt;
+        const nz = npc.z + r.dirZ * speed * dt;
+        const resolved = resolveNpcCollisions(nx, nz, this.colliders, 0.42);
+        if (isOnLandOrBridge(resolved.x, resolved.z, 1.2)) {
+          npc.x = resolved.x;
+          npc.z = resolved.z;
+        }
+        npc.heading = lerpAngle(npc.heading, Math.atan2(r.dirX, r.dirZ), dt * 10);
+      }
+    }
+
+    if (r.timer <= 0) {
+      npc.reaction = null;
+    }
+  }
+
+  _assignRoutine(npc, routineId) {
+    npc.routineId = routineId;
+    npc.routineState = {};
+    const routine = ROUTINE_REGISTRY.get(routineId);
+    if (routine && typeof routine.create === "function") {
+      routine.create(npc, this._makeContext(null, []));
+    }
+  }
+
+  _findNearestUnclaimedVehicle(x, z, skipIndex = 0) {
+    const available = this.drivableVehicles.filter(
+      (v) => v.id !== "player_coupe" && !this.vehicleClaims.has(v.id)
+    );
+    if (available.length === 0) return null;
+    available.sort((a, b) => dist2D(x, z, a.x, a.z) - dist2D(x, z, b.x, b.z));
+    return available[skipIndex % available.length];
+  }
+
+  _makeContext(activePlayerVehicleId, trafficVehicles, player = null) {
+    return {
+      rng: this.rng,
+      network: this.network,
+      colliders: this.colliders,
+      pois: this.pois,
+      getNpcById: (id) => this.npcById.get(id) || null,
+      getVehicleById: (id) => this.drivableVehicles.find((v) => v.id === id) || null,
+      isVehicleDrivenByPlayer: (id) => Boolean(activePlayerVehicleId && activePlayerVehicleId === id),
+      assignRoutine: (npc, routineId) => this._assignRoutine(npc, routineId),
+      claimAvailableVehicle: (npc) => {
+        const available = this.drivableVehicles.filter(
+          (v) => v.id !== "player_coupe" && !this.vehicleClaims.has(v.id) && v.id !== activePlayerVehicleId
+        );
+        if (available.length === 0) return null;
+        available.sort((a, b) => dist2D(npc.x, npc.z, a.x, a.z) - dist2D(npc.x, npc.z, b.x, b.z));
+        const chosen = available[0];
+        this.vehicleClaims.set(chosen.id, npc.id);
+        return chosen;
+      },
+      releaseVehicle: (npc) => {
+        if (npc.vehicleId && this.vehicleClaims.get(npc.vehicleId) === npc.id) {
+          this.vehicleClaims.delete(npc.vehicleId);
+        }
+        npc.vehicleId = null;
+      },
+      pickDestinationPoi: (kind, fromX, fromZ, minDist = 20, excludeId = null) => {
+        const matching = this.pois.filter(
+          (p) => p.kind === kind && p.id !== excludeId && dist2D(fromX, fromZ, p.x, p.z) >= minDist
+        );
+        if (matching.length > 0) return pickRandom(matching, this.rng);
+        const fallback = this.pois.filter((p) => p.kind === kind && p.id !== excludeId);
+        return pickRandom(fallback, this.rng);
+      },
+      findChatPartner: (npc, maxDist = 2.3) => {
+        for (const other of this.npcs) {
+          if (other.id === npc.id || other.inVehicle || other.reaction) continue;
+          if (other.routineId !== "stroll") continue;
+          if (other.routineState?.phase !== "walk") continue;
+          if ((other.routineState?.chatCooldown ?? 0) > 0) continue;
+          if (dist2D(npc.x, npc.z, other.x, other.z) <= maxDist) {
+            return other;
+          }
+        }
+        return null;
+      },
+      isRoadBlockedAhead: (vehicle, driverNpcId) => {
+        const fwdX = Math.sin(vehicle.heading);
+        const fwdZ = Math.cos(vehicle.heading);
+        const rightX = Math.cos(vehicle.heading);
+        const rightZ = -Math.sin(vehicle.heading);
+
+        const checkObstacle = (ox, oz, stopDist, latMargin) => {
+          const dx = ox - vehicle.x;
+          const dz = oz - vehicle.z;
+          const fwd = dx * fwdX + dz * fwdZ;
+          if (fwd <= 0.5 || fwd > stopDist) return false;
+          const lat = Math.abs(dx * rightX + dz * rightZ);
+          return lat < latMargin;
+        };
+
+        for (const other of this.drivableVehicles) {
+          if (other.id === vehicle.id) continue;
+          if (checkObstacle(other.x, other.z, 6.2, 2.2)) return true;
+        }
+        for (const tv of trafficVehicles) {
+          if (checkObstacle(tv.x, tv.z, 6.2, 2.2)) return true;
+        }
+        if (player && !player.isInVehicle) {
+          if (checkObstacle(player.x, player.z, 5.5, 1.8)) return true;
+        }
+        for (const otherNpc of this.npcs) {
+          if (otherNpc.id === driverNpcId || otherNpc.inVehicle) continue;
+          if (checkObstacle(otherNpc.x, otherNpc.z, 4.8, 1.6)) return true;
+        }
+        return false;
+      },
+    };
+  }
+}

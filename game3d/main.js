@@ -16,6 +16,8 @@ import { RemotePlayersManager } from "./remote-players.js";
 import { DayNightController } from "./day-night.js";
 import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../shared/traffic-ai.js";
 import { TrafficRenderer } from "./traffic-renderer.js";
+import { NpcManager } from "../shared/npc-manager.js";
+import { NpcRenderer } from "./npc-renderer.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -128,6 +130,16 @@ const trafficVehicles = spawnTrafficFleet(24, trafficGraph);
 const trafficRenderer = new TrafficRenderer(renderer.scene);
 trafficRenderer.sync(trafficVehicles);
 
+// Autonomous island NPCs: sidewalk stroll, street chat, police patrol, drive-to-store & reactions.
+const npcManager = new NpcManager({
+  pois: world.pois,
+  colliders: world.colliders,
+  drivableVehicles,
+});
+npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 5 });
+const npcRenderer = new NpcRenderer(renderer.scene);
+npcRenderer.sync(npcManager.npcs);
+
 const net = new NetClient({
   onStatusChange({ status, detail, rttMs, playerCount }) {
     if (!netStatus) return;
@@ -165,7 +177,7 @@ const net = new NetClient({
 net.connect();
 
 function updateStatsHud() {
-  statsOut.textContent = `${world.buildingCount} Buildings • ${drivableVehicles.length} Vehicles • ${trafficVehicles.length} Traffic`;
+  statsOut.textContent = `${world.buildingCount} Buildings • ${drivableVehicles.length} Vehicles • ${trafficVehicles.length} Traffic • ${npcManager.npcs.length} NPCs`;
 }
 updateStatsHud();
 
@@ -257,6 +269,7 @@ function toggleVehicleInteraction() {
     if (!nearby) return;
     const isTraffic = trafficVehicles.includes(nearby);
     const targetVehicle = isTraffic ? hijackTrafficVehicle(nearby) : nearby;
+    npcManager.notifyVehicleStolen(targetVehicle.id, { x: player.x, z: player.z });
     player.enterVehicle(targetVehicle);
     lastUsedVehicle = targetVehicle;
   }
@@ -429,6 +442,17 @@ function drawMinimapOverlay() {
     mmCtx.fillRect(tx - 1.5, ty - 1.5, 3, 3);
   }
 
+  for (const npc of npcManager.npcs) {
+    if (npc.inVehicle) continue;
+    const [nx, ny] = worldToMap(npc.x, npc.z);
+    mmCtx.fillStyle = npc.reaction
+      ? "#ff6b6b"
+      : npc.routineId === "police_patrol"
+        ? "#60a5fa"
+        : "#e2f8e9";
+    mmCtx.fillRect(nx - 1.1, ny - 1.1, 2.2, 2.2);
+  }
+
   for (const rp of remotePlayers.getMarkers()) {
     const [rx, ry] = worldToMap(rp.x, rp.z);
     mmCtx.fillStyle = "#5eead4";
@@ -484,6 +508,7 @@ function tick(now) {
   for (let i = 0; i < drivableVehicles.length; i++) {
     const v = drivableVehicles[i];
     const isDriven = v === activeVehicle;
+    if (!isDriven && npcManager.isVehicleControlledByNpc(v.id)) continue;
     if (!isDriven && Math.abs(v.speed) < 0.01) continue;
 
     const collidersForVehicle = world.colliders.slice();
@@ -529,6 +554,13 @@ function tick(now) {
   }
   stepTraffic(trafficVehicles, trafficGraph, dt, trafficObstacles);
   trafficRenderer.sync(trafficVehicles);
+
+  npcManager.update(dt, {
+    player,
+    trafficVehicles,
+    activePlayerVehicleId: activeVehicle ? activeVehicle.id : null,
+  });
+  npcRenderer.sync(npcManager.npcs);
 
   if (net.isOnline) {
     netSendAccum += dt;
