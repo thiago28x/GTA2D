@@ -210,6 +210,7 @@ const input = {
 
 function setSettingsOpen(open) {
   settingsOverlay.hidden = !open;
+  sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
     document.getElementById("cameraSpeed").focus();
@@ -234,7 +235,7 @@ const IDLE_VEHICLE_INPUT = {
 const FOOT_CONTROLS_HINT =
   "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • RMB Drag: Orbit";
 const VEHICLE_CONTROLS_HINT =
-  "WASD / Arrows: Drive • Space: Brake • F / E: Exit Car • M: Map View • RMB Drag: Orbit";
+  "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • RMB Drag: Orbit";
 
 function updateControlsHud() {
   if (controlsHint) {
@@ -281,6 +282,9 @@ function toggleVehicleInteraction() {
   if (player.isInVehicle) {
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, getAllEnterableVehicles());
+    sfxHornStop();
+    sfxEngineStop();
+    sfxDoor(false);
   } else {
     const nearby = player.findNearbyVehicle(getAllEnterableVehicles());
     if (!nearby) return;
@@ -289,6 +293,9 @@ function toggleVehicleInteraction() {
     npcManager.notifyVehicleStolen(targetVehicle.id, { x: player.x, z: player.z });
     player.enterVehicle(targetVehicle);
     lastUsedVehicle = targetVehicle;
+    sfxDoor(true);
+    if (isTraffic) sfxAlarmChirp();
+    sfxEngineStart();
   }
   updateControlsHud();
 }
@@ -308,16 +315,445 @@ const pointerAim = {
 };
 
 let audioCtx = null;
+// =====================================================================
+// SFX — all procedural WebAudio, no audio files, no ambient music.
+// Engine / wind / road / tire loops follow the driven vehicle; the rest
+// are one-shots (doors, horn, crashes, footsteps, UI, hits...).
+// Everything routes through one master gain controlled by the
+// "SFX volume" slider injected into the settings modal below.
+// =====================================================================
+let sfxVolume = 0.8;
+try {
+  const saved = parseFloat(localStorage.getItem("turboHeatSfxVolume"));
+  if (Number.isFinite(saved)) sfxVolume = Math.min(1, Math.max(0, saved));
+} catch { /* keep default */ }
+
+let sfxMaster = null;
+let sfxNoiseBuffer = null;
+let sfxLoops = null; // continuous nodes, built once on first unlock
+const sfxState = {
+  rpm: 0.18,
+  gear: 1,
+  prevSpeed: 0,
+  prevHeading: 0,
+  crashCooldown: 0,
+  scrapeCooldown: 0,
+  stepTimer: 0,
+  stepSide: 1,
+  reverseBeepTimer: 0,
+  brakeWasHeld: false,
+  horn: null,
+  sirenPhase: 0,
+};
+
+function ensureAudio() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!audioCtx) {
+    audioCtx = new AudioCtx();
+    const compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.ratio.value = 6;
+    compressor.connect(audioCtx.destination);
+    sfxMaster = audioCtx.createGain();
+    sfxMaster.gain.value = sfxVolume;
+    sfxMaster.connect(compressor);
+
+    const len = audioCtx.sampleRate * 2;
+    sfxNoiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = sfxNoiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    buildSfxLoops();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function makeLoopNoise(filterType, freq, q = 0.7) {
+  const src = audioCtx.createBufferSource();
+  src.buffer = sfxNoiseBuffer;
+  src.loop = true;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0;
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(sfxMaster);
+  src.start();
+  return { src, filter, gain };
+}
+
+function buildSfxLoops() {
+  // Engine: saw fundamental + square harmonic + sine sub through a lowpass.
+  const engineFilter = audioCtx.createBiquadFilter();
+  engineFilter.type = "lowpass";
+  engineFilter.frequency.value = 420;
+  engineFilter.Q.value = 2.2;
+  const engineGain = audioCtx.createGain();
+  engineGain.gain.value = 0;
+  engineFilter.connect(engineGain);
+  engineGain.connect(sfxMaster);
+
+  const oscSaw = audioCtx.createOscillator();
+  oscSaw.type = "sawtooth";
+  oscSaw.frequency.value = 62;
+  const oscSquare = audioCtx.createOscillator();
+  oscSquare.type = "square";
+  oscSquare.frequency.value = 124;
+  const squareGain = audioCtx.createGain();
+  squareGain.gain.value = 0.35;
+  const oscSub = audioCtx.createOscillator();
+  oscSub.type = "sine";
+  oscSub.frequency.value = 31;
+  const subGain = audioCtx.createGain();
+  subGain.gain.value = 0.8;
+  oscSaw.connect(engineFilter);
+  oscSquare.connect(squareGain);
+  squareGain.connect(engineFilter);
+  oscSub.connect(subGain);
+  subGain.connect(engineFilter);
+  oscSaw.start();
+  oscSquare.start();
+  oscSub.start();
+
+  // Police siren (distance-gated in updateSfx, kept very quiet).
+  const sirenOsc = audioCtx.createOscillator();
+  sirenOsc.type = "triangle";
+  sirenOsc.frequency.value = 760;
+  const sirenGain = audioCtx.createGain();
+  sirenGain.gain.value = 0;
+  sirenOsc.connect(sirenGain);
+  sirenGain.connect(sfxMaster);
+  sirenOsc.start();
+
+  sfxLoops = {
+    engine: { oscSaw, oscSquare, oscSub, filter: engineFilter, gain: engineGain },
+    wind: makeLoopNoise("bandpass", 700, 0.5),
+    road: makeLoopNoise("lowpass", 190, 0.6),
+    screech: makeLoopNoise("bandpass", 950, 9),
+    siren: { osc: sirenOsc, gain: sirenGain },
+  };
+}
+
+function sfxTone({ type = "sine", f0 = 440, f1 = null, dur = 0.12, vol = 0.08, delay = 0, filterFreq = null }) {
+  if (!ensureAudio() || sfxVolume <= 0) return;
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(20, f0), now);
+  if (f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), now + Math.min(0.015, dur * 0.3));
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  if (filterFreq) {
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = filterFreq;
+    osc.connect(filter);
+    filter.connect(gain);
+  } else {
+    osc.connect(gain);
+  }
+  gain.connect(sfxMaster);
+  osc.start(now);
+  osc.stop(now + dur + 0.02);
+}
+
+function sfxNoise({ dur = 0.15, vol = 0.1, delay = 0, filterType = "lowpass", freq = 800, q = 0.8, freqEnd = null }) {
+  if (!ensureAudio() || sfxVolume <= 0) return;
+  const now = audioCtx.currentTime + delay;
+  const src = audioCtx.createBufferSource();
+  src.buffer = sfxNoiseBuffer;
+  src.loop = true;
+  src.playbackRate.value = 0.85 + Math.random() * 0.3;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(freq, now);
+  if (freqEnd) filter.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
+  filter.Q.value = q;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), now + Math.min(0.012, dur * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(sfxMaster);
+  src.start(now);
+  src.stop(now + dur + 0.02);
+}
+
+// ---- one-shot recipes ----
+function sfxDoor(opening) {
+  sfxNoise({ dur: 0.1, vol: 0.07, freq: opening ? 900 : 520, freqEnd: 240 });
+  sfxTone({ type: "sine", f0: opening ? 120 : 95, f1: 52, dur: 0.16, vol: 0.1, delay: opening ? 0 : 0.05 });
+}
+function sfxEngineStart() {
+  for (let i = 0; i < 3; i++) {
+    sfxTone({ type: "sawtooth", f0: 68, f1: 112, dur: 0.09, vol: 0.055, delay: i * 0.13, filterFreq: 520 });
+  }
+  sfxTone({ type: "sawtooth", f0: 82, f1: 235, dur: 0.34, vol: 0.075, delay: 0.4, filterFreq: 900 });
+  sfxTone({ type: "sawtooth", f0: 235, f1: 88, dur: 0.42, vol: 0.06, delay: 0.74, filterFreq: 760 });
+}
+function sfxEngineStop() {
+  sfxTone({ type: "sawtooth", f0: 96, f1: 34, dur: 0.45, vol: 0.06, filterFreq: 480 });
+  sfxNoise({ dur: 0.08, vol: 0.03, delay: 0.42, freq: 1400, filterType: "bandpass", q: 4 });
+}
+function sfxAlarmChirp() {
+  sfxTone({ type: "square", f0: 880, dur: 0.09, vol: 0.045, filterFreq: 2600 });
+  sfxTone({ type: "square", f0: 1175, dur: 0.11, vol: 0.045, delay: 0.13, filterFreq: 2600 });
+}
+function sfxCrash(intensity) {
+  const v = Math.min(1, intensity);
+  sfxNoise({ dur: 0.34, vol: 0.1 + v * 0.2, freq: 420, freqEnd: 90 });
+  sfxTone({ type: "sine", f0: 78, f1: 34, dur: 0.36, vol: 0.12 + v * 0.16 });
+  sfxNoise({ dur: 0.16, vol: 0.05 + v * 0.08, filterType: "bandpass", freq: 1900, q: 7, delay: 0.02 });
+  sfxNoise({ dur: 0.22, vol: 0.03 + v * 0.05, filterType: "bandpass", freq: 2600, q: 10, delay: 0.1 });
+}
+function sfxScrape() {
+  sfxNoise({ dur: 0.26, vol: 0.055, filterType: "bandpass", freq: 720, freqEnd: 430, q: 3.5 });
+}
+function sfxGearShift() {
+  sfxNoise({ dur: 0.045, vol: 0.035, filterType: "bandpass", freq: 1500, q: 5 });
+  sfxTone({ type: "square", f0: 190, f1: 125, dur: 0.06, vol: 0.028, filterFreq: 900 });
+}
+function sfxBrakeSqueal() {
+  sfxNoise({ dur: 0.38, vol: 0.038, filterType: "bandpass", freq: 2450, freqEnd: 1900, q: 13 });
+}
+function sfxFootstep(running) {
+  sfxState.stepSide *= -1;
+  sfxNoise({
+    dur: 0.07, vol: running ? 0.045 : 0.028, freq: 380 + sfxState.stepSide * 45, freqEnd: 150,
+  });
+}
+function sfxUiClick() {
+  sfxTone({ type: "triangle", f0: 660, f1: 520, dur: 0.05, vol: 0.032 });
+}
+function sfxHitNpc(dead) {
+  sfxTone({ type: "sine", f0: dead ? 120 : 165, f1: dead ? 42 : 72, dur: dead ? 0.3 : 0.13, vol: 0.11 });
+  if (dead) sfxNoise({ dur: 0.2, vol: 0.06, freq: 300, freqEnd: 90, delay: 0.05 });
+}
+function sfxHitVehicle() {
+  sfxNoise({ dur: 0.14, vol: 0.09, filterType: "bandpass", freq: 1250, q: 8 });
+  sfxTone({ type: "triangle", f0: 320, f1: 150, dur: 0.12, vol: 0.05 });
+}
+function sfxShellCasing() {
+  sfxNoise({ dur: 0.05, vol: 0.022, filterType: "bandpass", freq: 3400, q: 12, delay: 0.16 + Math.random() * 0.12 });
+}
+
+function sfxHornStart() {
+  if (!ensureAudio() || sfxState.horn || sfxVolume <= 0) return;
+  const now = audioCtx.currentTime;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 1350;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
+  filter.connect(gain);
+  gain.connect(sfxMaster);
+  const oscs = [370, 466].map((freq) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = "square";
+    osc.frequency.value = freq;
+    osc.connect(filter);
+    osc.start(now);
+    return osc;
+  });
+  sfxState.horn = { oscs, gain };
+}
+function sfxHornStop() {
+  if (!sfxState.horn || !audioCtx) return;
+  const { oscs, gain } = sfxState.horn;
+  sfxState.horn = null;
+  const now = audioCtx.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(Math.max(0.0002, gain.gain.value), now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+  for (const osc of oscs) osc.stop(now + 0.09);
+}
+
+// ---- per-frame driving / movement audio ----
+const SFX_GEAR_EDGES = [0, 0.16, 0.34, 0.53, 0.74, 1.01];
+function updateSfx(dt) {
+  if (!audioCtx || !sfxLoops) return;
+  const now = audioCtx.currentTime;
+  const ramp = (param, value, timeConstant = 0.08) => {
+    param.setTargetAtTime(Math.max(0, value), now, timeConstant);
+  };
+  sfxState.crashCooldown = Math.max(0, sfxState.crashCooldown - dt);
+  sfxState.scrapeCooldown = Math.max(0, sfxState.scrapeCooldown - dt);
+
+  const vehicle = player.isInVehicle ? player.vehicle : null;
+  if (vehicle) {
+    const speed = vehicle.speed || 0;
+    const absSpeed = Math.abs(speed);
+    const maxSpeed = vehicle.spec?.maxSpeed || 24;
+    const speedNorm = Math.min(1, absSpeed / maxSpeed);
+    const throttle = input.up ? 1 : input.down ? (speed > 0.5 ? 0.25 : 0.85) : 0;
+    const steering = input.left || input.right;
+
+    // Fake gearbox: RPM climbs inside each gear, drops on shift.
+    let gear = 1;
+    while (gear < 5 && speedNorm > SFX_GEAR_EDGES[gear]) gear++;
+    if (gear !== sfxState.gear) {
+      if (throttle > 0 && absSpeed > 2) sfxGearShift();
+      sfxState.gear = gear;
+    }
+    const gearLo = SFX_GEAR_EDGES[gear - 1];
+    const gearHi = SFX_GEAR_EDGES[gear];
+    const gearProgress = Math.min(1, Math.max(0, (speedNorm - gearLo) / (gearHi - gearLo)));
+    const targetRpm = speed < -0.5
+      ? 0.3 + Math.min(1, absSpeed / 9) * 0.55
+      : throttle > 0
+        ? 0.34 + gearProgress * 0.66
+        : 0.18 + speedNorm * 0.42;
+    sfxState.rpm += (targetRpm - sfxState.rpm) * Math.min(1, dt * (throttle > 0 ? 5.5 : 3.2));
+
+    const wobble = Math.sin(now * 47) * 1.6 + Math.sin(now * 31) * 1.1; // idle roughness
+    const freq = 47 + sfxState.rpm * 172 + (absSpeed < 0.4 ? wobble : 0);
+    const engine = sfxLoops.engine;
+    engine.oscSaw.frequency.setTargetAtTime(freq, now, 0.045);
+    engine.oscSquare.frequency.setTargetAtTime(freq * 2.01, now, 0.045);
+    engine.oscSub.frequency.setTargetAtTime(freq * 0.5, now, 0.045);
+    engine.filter.frequency.setTargetAtTime(320 + sfxState.rpm * 980 + throttle * 420, now, 0.07);
+    ramp(engine.gain.gain, 0.042 + throttle * 0.052 + speedNorm * 0.034, 0.07);
+
+    ramp(sfxLoops.wind.gain.gain, speedNorm * speedNorm * 0.13, 0.12);
+    sfxLoops.wind.filter.frequency.setTargetAtTime(420 + speedNorm * 1350, now, 0.12);
+    ramp(sfxLoops.road.gain.gain, speedNorm * 0.05, 0.1);
+
+    // Tire screech: hard steering / handbrake at speed, or fast heading change.
+    let headingRate = 0;
+    if (dt > 0) {
+      let dHeading = vehicle.heading - sfxState.prevHeading;
+      dHeading = Math.atan2(Math.sin(dHeading), Math.cos(dHeading));
+      headingRate = Math.abs(dHeading / dt);
+    }
+    let screech = 0;
+    if (steering && absSpeed > 8.5) screech = Math.min(0.13, ((absSpeed - 8.5) / 15) * 0.13);
+    if (input.brake && absSpeed > 11) screech = Math.max(screech, 0.1);
+    if (headingRate > 1.25 && absSpeed > 8) screech = Math.max(screech, 0.11);
+    ramp(sfxLoops.screech.gain.gain, screech, screech > 0 ? 0.05 : 0.14);
+    sfxLoops.screech.filter.frequency.setTargetAtTime(880 + speedNorm * 260, now, 0.08);
+
+    // Brake squeal on the press, reverse beeper while backing up.
+    if (input.brake && !sfxState.brakeWasHeld && absSpeed > 10) sfxBrakeSqueal();
+    sfxState.brakeWasHeld = !!input.brake;
+    if (speed < -1.2) {
+      sfxState.reverseBeepTimer -= dt;
+      if (sfxState.reverseBeepTimer <= 0) {
+        sfxTone({ type: "square", f0: 1180, dur: 0.11, vol: 0.026, filterFreq: 2800 });
+        sfxState.reverseBeepTimer = 0.72;
+      }
+    } else {
+      sfxState.reverseBeepTimer = 0;
+    }
+
+    // Crash / scrape from sudden speed loss (wall, building, other car).
+    const speedDrop = sfxState.prevSpeed - absSpeed;
+    if (sfxState.prevSpeed > 7 && speedDrop > 5.5 && sfxState.crashCooldown <= 0) {
+      sfxCrash(speedDrop / 14);
+      sfxState.crashCooldown = 0.45;
+    } else if (sfxState.prevSpeed > 5 && speedDrop > 2.6 && sfxState.scrapeCooldown <= 0) {
+      sfxScrape();
+      sfxState.scrapeCooldown = 0.5;
+    }
+    sfxState.prevSpeed = absSpeed;
+    sfxState.prevHeading = vehicle.heading;
+    sfxState.stepTimer = 0;
+  } else {
+    ramp(sfxLoops.engine.gain.gain, 0, 0.09);
+    ramp(sfxLoops.wind.gain.gain, 0, 0.15);
+    ramp(sfxLoops.road.gain.gain, 0, 0.12);
+    ramp(sfxLoops.screech.gain.gain, 0, 0.1);
+    sfxState.prevSpeed = 0;
+    sfxState.brakeWasHeld = false;
+    if (sfxState.horn) sfxHornStop();
+
+    // Footsteps, timed to walk / sprint.
+    if (player.animState === "walk" || player.animState === "run") {
+      sfxState.stepTimer -= dt;
+      if (sfxState.stepTimer <= 0) {
+        sfxFootstep(player.animState === "run");
+        sfxState.stepTimer = player.animState === "run" ? 0.27 : 0.4;
+      }
+    } else {
+      sfxState.stepTimer = 0.05;
+    }
+  }
+
+  // Police siren, quiet and distance-gated.
+  let policeDist = Infinity;
+  for (const npc of npcManager.npcs) {
+    if (npc.routineId !== "police_patrol" || npc.dead) continue;
+    const d = Math.hypot(npc.x - player.x, npc.z - player.z);
+    if (d < policeDist) policeDist = d;
+  }
+  if (policeDist < 34) {
+    sfxState.sirenPhase += dt;
+    sfxLoops.siren.osc.frequency.setTargetAtTime(
+      760 + Math.sin(sfxState.sirenPhase * Math.PI * 2 * 0.72) * 230, now, 0.03
+    );
+    ramp(sfxLoops.siren.gain.gain, 0.013 * (1 - policeDist / 34), 0.25);
+  } else {
+    ramp(sfxLoops.siren.gain.gain, 0, 0.3);
+  }
+}
+
+// ---- settings modal: SFX volume slider (injected, game.html untouched) ----
+{
+  const modal = settingsOverlay?.querySelector(".settings-modal");
+  const footer = modal?.querySelector(".settings-footer");
+  if (modal && footer) {
+    const wrap = document.createElement("div");
+    wrap.className = "settings-control";
+    wrap.innerHTML =
+      `<label for="sfxVolume">SFX volume <output id="sfxVolumeValue"></output></label>` +
+      `<input id="sfxVolume" type="range" min="0" max="100" step="1" />`;
+    modal.insertBefore(wrap, footer);
+    const slider = wrap.querySelector("#sfxVolume");
+    const output = wrap.querySelector("#sfxVolumeValue");
+    slider.value = String(Math.round(sfxVolume * 100));
+    output.value = `${Math.round(sfxVolume * 100)}%`;
+    let lastTick = 0;
+    slider.addEventListener("input", () => {
+      sfxVolume = Number(slider.value) / 100;
+      output.value = `${slider.value}%`;
+      try { localStorage.setItem("turboHeatSfxVolume", String(sfxVolume)); } catch { /* ignore */ }
+      if (sfxMaster && audioCtx) {
+        sfxMaster.gain.setTargetAtTime(sfxVolume, audioCtx.currentTime, 0.03);
+      }
+      const t = performance.now();
+      if (sfxVolume > 0 && t - lastTick > 140) {
+        lastTick = t;
+        sfxUiClick();
+      }
+    });
+  }
+}
+
+// Unlock audio on the first user gesture (autoplay policy), UI clicks.
+window.addEventListener("pointerdown", () => ensureAudio(), { passive: true });
+window.addEventListener("keydown", () => ensureAudio());
+document.addEventListener("click", (e) => {
+  if (e.target?.closest?.("button")) sfxUiClick();
+});
+document.addEventListener("change", (e) => {
+  if (e.target?.tagName === "SELECT") sfxUiClick();
+});
+
 function playWeaponSound(weaponId, kind = "shot") {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!audioCtx) audioCtx = new AudioCtx();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (!ensureAudio()) return;
 
     const now = audioCtx.currentTime;
     const gain = audioCtx.createGain();
-    gain.connect(audioCtx.destination);
+    gain.connect(sfxMaster);
 
     if (kind === "reload") {
       const osc = audioCtx.createOscillator();
@@ -589,6 +1025,7 @@ function attemptFire(usePointerAim = true) {
   }
 
   playWeaponSound(weaponId, "shot");
+  if (weaponId !== "fists") sfxShellCasing();
 
   const muzzle3d = { x: origin.x, y: 1.08, z: origin.z };
   for (let i = 0; i < result.tracers.length; i++) {
@@ -607,12 +1044,15 @@ function attemptFire(usePointerAim = true) {
     );
   }
 
+  if (result.hits.some((hit) => hit.targetType === "vehicle")) sfxHitVehicle();
+
   // Apply damage & reactions to hit NPCs
   for (let i = 0; i < result.hits.length; i++) {
     const hit = result.hits[i];
     if (hit.targetType === "npc" && hit.ref) {
       const npc = hit.ref;
       npc.hp = (npc.hp ?? 100) - hit.damage;
+      sfxHitNpc(npc.hp <= 0);
       if (npc.hp <= 0) {
         npc.hp = 0;
         npc.dead = true;
@@ -720,6 +1160,9 @@ window.addEventListener("keydown", (e) => {
   if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "follow" ? "overview" : "follow");
   }
+  if (k === "h" && !e.repeat && player.isInVehicle) {
+    sfxHornStart();
+  }
 });
 
 window.addEventListener("keyup", (e) => {
@@ -731,6 +1174,7 @@ window.addEventListener("keyup", (e) => {
   if (k === "d" || k === "arrowright") input.right = false;
   if (k === " ") input.brake = false;
   if (k === "shift") input.sprint = false;
+  if (k === "h") sfxHornStop();
 });
 
 window.addEventListener("blur", () => {
@@ -741,6 +1185,7 @@ window.addEventListener("blur", () => {
   input.brake = false;
   input.sprint = false;
   pointerAim.fireHeld = false;
+  sfxHornStop();
 });
 
 window.addEventListener("resize", () => renderer.resize());
@@ -993,6 +1438,7 @@ function tick(now) {
     updateWeaponHud();
   }
 
+  updateSfx(dt);
   shootingFx.update(dt);
   const shake = shootingFx.getShakeOffset();
   renderer.setShakeOffset(shake.offsetX, shake.offsetY);
