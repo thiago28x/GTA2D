@@ -194,3 +194,183 @@ export function createLeanToRoof({
 
   return group;
 }
+
+/**
+ * Builds a clean 4-sided hip roof (for Ref #2 Coastal Stilt House) with world-space UVs
+ * and a crisp overhanging fascia trim skirt.
+ */
+export function createHipRoof({
+  width,
+  depth,
+  ridgeHeight = 1.25,
+  overhang = 0.3,
+  fasciaHeight = 0.14,
+  roofMaterial,
+  trimMaterial,
+  tileWorldSize = 2.0,
+}) {
+  const group = new THREE.Group();
+
+  const w = width + overhang * 2;
+  const d = depth + overhang * 2;
+  const hw = w * 0.5;
+  const hd = d * 0.5;
+
+  // Ridge length runs along whichever axis is longer
+  const alongX = w >= d;
+  const ridgeHalf = alongX ? Math.max(0.05, (w - d) * 0.5) : Math.max(0.05, (d - w) * 0.5);
+
+  const pFL = [-hw, fasciaHeight, hd];
+  const pFR = [hw, fasciaHeight, hd];
+  const pBR = [hw, fasciaHeight, -hd];
+  const pBL = [-hw, fasciaHeight, -hd];
+
+  const rA = alongX ? [-ridgeHalf, fasciaHeight + ridgeHeight, 0] : [0, fasciaHeight + ridgeHeight, ridgeHalf];
+  const rB = alongX ? [ridgeHalf, fasciaHeight + ridgeHeight, 0] : [0, fasciaHeight + ridgeHeight, -ridgeHalf];
+
+  const positions = [];
+  const uvs = [];
+
+  function pushTri(a, b, c) {
+    positions.push(...a, ...b, ...c);
+    // Project UVs cleanly in world space based on face normal
+    const v1 = new THREE.Vector3(...a);
+    const v2 = new THREE.Vector3(...b);
+    const v3 = new THREE.Vector3(...c);
+    const n = new THREE.Vector3().subVectors(v2, v1).cross(new THREE.Vector3().subVectors(v3, v1)).normalize();
+
+    for (const p of [a, b, c]) {
+      if (Math.abs(n.x) > Math.abs(n.z)) {
+        const slopeDist = Math.hypot(p[0], p[1] - fasciaHeight);
+        uvs.push((p[2] + hd) / tileWorldSize, slopeDist / tileWorldSize);
+      } else {
+        const slopeDist = Math.hypot(p[2], p[1] - fasciaHeight);
+        uvs.push((p[0] + hw) / tileWorldSize, slopeDist / tileWorldSize);
+      }
+    }
+  }
+
+  if (alongX) {
+    // Front slope (+Z): pFL -> pFR -> rB -> rA
+    pushTri(pFL, pFR, rB);
+    pushTri(pFL, rB, rA);
+    // Back slope (-Z): pBR -> pBL -> rA -> rB
+    pushTri(pBR, pBL, rA);
+    pushTri(pBR, rA, rB);
+    // Right hip (+X): pFR -> pBR -> rB
+    pushTri(pFR, pBR, rB);
+    // Left hip (-X): pBL -> pFL -> rA
+    pushTri(pBL, pFL, rA);
+  } else {
+    // Right slope (+X): pFR -> pBR -> rB -> rA
+    pushTri(pFR, pBR, rB);
+    pushTri(pFR, rB, rA);
+    // Left slope (-X): pBL -> pFL -> rA -> rB
+    pushTri(pBL, pFL, rA);
+    pushTri(pBL, rA, rB);
+    // Front hip (+Z): pFL -> pFR -> rA
+    pushTri(pFL, pFR, rA);
+    // Back hip (-Z): pBR -> pBL -> rB
+    pushTri(pBR, pBL, rB);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+
+  const roofMesh = new THREE.Mesh(geo, roofMaterial);
+  roofMesh.castShadow = true;
+  roofMesh.receiveShadow = true;
+  group.add(roofMesh);
+
+  // Crisp fascia eaves band underneath
+  const fascia = createWorldBox(w + 0.04, fasciaHeight, d + 0.04, trimMaterial, tileWorldSize);
+  fascia.position.y = fasciaHeight * 0.5;
+  group.add(fascia);
+
+  return group;
+}
+
+/**
+ * Builds an exterior wooden staircase descending from y=height (at z=0) down to y=0 (at z=+depth).
+ */
+export function createStairs({
+  width = 0.9,
+  height = 1.65,
+  depth = 1.5,
+  steps = 6,
+  stepMaterial,
+  stringerMaterial,
+}) {
+  const group = new THREE.Group();
+  const stepH = height / steps;
+  const stepD = depth / steps;
+
+  for (let i = 0; i < steps; i++) {
+    const tread = createWorldBox(width, 0.09, stepD + 0.04, stepMaterial);
+    tread.position.set(0, height - (i + 0.5) * stepH, (i + 0.5) * stepD);
+    group.add(tread);
+  }
+
+  // Two angled side stringers
+  const len = Math.hypot(height, depth);
+  const angle = Math.atan2(height, depth);
+  for (const sx of [-width * 0.46, width * 0.46]) {
+    const stringer = createWorldBox(0.08, 0.16, len, stringerMaterial);
+    stringer.position.set(sx, height * 0.5 - 0.06, depth * 0.5);
+    stringer.rotation.x = angle;
+    group.add(stringer);
+  }
+
+  return group;
+}
+
+/**
+ * Builds a porch/deck railing segment along the local X axis (centered at x=0, bottom at y=0).
+ */
+export function createRailing({
+  length,
+  height = 0.72,
+  postSpacing = 1.1,
+  material,
+  slatted = true,
+}) {
+  const group = new THREE.Group();
+
+  // Top & bottom horizontal rails
+  const topRail = createWorldBox(length, 0.08, 0.09, material);
+  topRail.position.y = height - 0.04;
+  group.add(topRail);
+
+  const botRail = createWorldBox(length, 0.07, 0.08, material);
+  botRail.position.y = 0.14;
+  group.add(botRail);
+
+  // Corner / structural posts
+  const postCount = Math.max(2, Math.round(length / postSpacing) + 1);
+  for (let i = 0; i < postCount; i++) {
+    const x = -length * 0.5 + (i / (postCount - 1)) * length;
+    const post = createWorldBox(0.1, height + 0.04, 0.1, material);
+    post.position.set(x, (height + 0.04) * 0.5, 0);
+    group.add(post);
+  }
+
+  if (slatted) {
+    const balusterStep = 0.22;
+    const count = Math.floor((length - 0.2) / balusterStep);
+    for (let i = 1; i <= count; i++) {
+      const x = -length * 0.5 + i * balusterStep;
+      const slat = createWorldBox(0.055, height - 0.2, 0.05, material);
+      slat.position.set(x, 0.14 + (height - 0.2) * 0.5, 0);
+      group.add(slat);
+    }
+  } else {
+    // Mid horizontal rail (white porch rail style)
+    const midRail = createWorldBox(length, 0.07, 0.06, material);
+    midRail.position.y = height * 0.52;
+    group.add(midRail);
+  }
+
+  return group;
+}

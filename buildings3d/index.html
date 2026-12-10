@@ -52,7 +52,7 @@
       position: fixed;
       top: 14px;
       right: 14px;
-      width: 276px;
+      width: 282px;
       max-height: calc(100vh - 28px);
       overflow-y: auto;
       background: rgba(20, 24, 31, 0.9);
@@ -90,7 +90,7 @@
       justify-content: space-between;
       gap: 8px;
     }
-    select, input[type="number"] {
+    select, input[type="number"], input[type="text"] {
       width: 100%;
       background: #12161d;
       color: #e8edf2;
@@ -142,6 +142,7 @@
       color: #d6dee8;
     }
     label.check input { accent-color: #f6c667; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -156,11 +157,14 @@
     <h1>3D Pixel Buildings</h1>
 
     <div class="section">
-      <div class="section-title">Preset Blueprint</div>
+      <div class="section-title">Reference Blueprints (1–7)</div>
       <select id="presetSelect"></select>
       <div class="row">
         <input id="seedInput" type="number" min="1" max="99999" value="606" />
-        <button id="randomBtn" class="primary" style="white-space: nowrap;">Randomize</button>
+      </div>
+      <div class="btn-grid">
+        <button id="randomStyleBtn" class="primary">Vary Current</button>
+        <button id="randomAnyBtn">Random Any</button>
       </div>
     </div>
 
@@ -169,19 +173,24 @@
       <select id="paletteSelect"></select>
     </div>
 
+    <div class="section hidden" id="signSection">
+      <div class="section-title">Rooftop Sign Text</div>
+      <input id="signTextInput" type="text" maxlength="10" value="HONEY" placeholder="HONEY, FRUIT..." />
+    </div>
+
     <div class="section">
       <div class="section-title">Architecture &amp; Props</div>
       <div class="checks">
-        <label class="check"><input type="checkbox" id="chkSideWing" checked /> Side Wing</label>
-        <label class="check"><input type="checkbox" id="chkCarport" checked /> Carport</label>
-        <label class="check"><input type="checkbox" id="chkAwning" checked /> Door Awning</label>
-        <label class="check"><input type="checkbox" id="chkShutters" checked /> Shutters</label>
-        <label class="check"><input type="checkbox" id="chkAC" checked /> Window AC</label>
-        <label class="check"><input type="checkbox" id="chkSkylight" checked /> Skylight</label>
-        <label class="check"><input type="checkbox" id="chkChimney" checked /> Chimney</label>
-        <label class="check"><input type="checkbox" id="chkAntenna" checked /> TV Antenna</label>
-        <label class="check"><input type="checkbox" id="chkTank" checked /> Water Tank</label>
-        <label class="check"><input type="checkbox" id="chkYard" checked /> Yard Base</label>
+        <label class="check" id="wrapSideWing"><input type="checkbox" id="chkSideWing" checked /> Side Wing</label>
+        <label class="check" id="wrapCarport"><input type="checkbox" id="chkCarport" checked /> Carport</label>
+        <label class="check" id="wrapAwning"><input type="checkbox" id="chkAwning" checked /> Awning</label>
+        <label class="check" id="wrapShutters"><input type="checkbox" id="chkShutters" checked /> Shutters</label>
+        <label class="check" id="wrapAC"><input type="checkbox" id="chkAC" checked /> Window AC</label>
+        <label class="check" id="wrapSkylight"><input type="checkbox" id="chkSkylight" checked /> Skylight</label>
+        <label class="check" id="wrapChimney"><input type="checkbox" id="chkChimney" checked /> Chimney</label>
+        <label class="check" id="wrapAntenna"><input type="checkbox" id="chkAntenna" checked /> Antenna/Dish</label>
+        <label class="check" id="wrapTank"><input type="checkbox" id="chkTank" checked /> Water Tank</label>
+        <label class="check" id="wrapYard"><input type="checkbox" id="chkYard" checked /> Yard Base</label>
       </div>
     </div>
 
@@ -204,10 +213,10 @@
     <div class="section">
       <div class="section-title">Isometric Camera</div>
       <div class="btn-grid">
-        <button data-iso="0">Front (Ref #6)</button>
+        <button data-iso="0">Front Iso</button>
         <button data-iso="1">Right Side</button>
         <button data-iso="2">Back View</button>
-        <button data-iso="3">Left / Carport</button>
+        <button data-iso="3">Left Side</button>
       </div>
     </div>
 

@@ -14,7 +14,10 @@ const els = {
   presetSelect: document.getElementById("presetSelect"),
   paletteSelect: document.getElementById("paletteSelect"),
   seedInput: document.getElementById("seedInput"),
-  randomBtn: document.getElementById("randomBtn"),
+  randomStyleBtn: document.getElementById("randomStyleBtn"),
+  randomAnyBtn: document.getElementById("randomAnyBtn"),
+  signSection: document.getElementById("signSection"),
+  signTextInput: document.getElementById("signTextInput"),
   chkSideWing: document.getElementById("chkSideWing"),
   chkCarport: document.getElementById("chkCarport"),
   chkAwning: document.getElementById("chkAwning"),
@@ -25,6 +28,15 @@ const els = {
   chkAntenna: document.getElementById("chkAntenna"),
   chkTank: document.getElementById("chkTank"),
   chkYard: document.getElementById("chkYard"),
+  wrapSideWing: document.getElementById("wrapSideWing"),
+  wrapCarport: document.getElementById("wrapCarport"),
+  wrapAwning: document.getElementById("wrapAwning"),
+  wrapShutters: document.getElementById("wrapShutters"),
+  wrapAC: document.getElementById("wrapAC"),
+  wrapSkylight: document.getElementById("wrapSkylight"),
+  wrapChimney: document.getElementById("wrapChimney"),
+  wrapAntenna: document.getElementById("wrapAntenna"),
+  wrapTank: document.getElementById("wrapTank"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -34,13 +46,16 @@ const els = {
   copyJsonBtn: document.getElementById("copyJsonBtn"),
 };
 
-// Populate selects
-for (const [key, preset] of Object.entries(PRESETS)) {
+// Populate preset dropdown in clean Ref #1..#7 order (defaulting to Ref #6)
+const PRESET_ORDER = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7"];
+for (const key of PRESET_ORDER) {
+  const preset = PRESETS[key];
   const opt = document.createElement("option");
   opt.value = key;
   opt.textContent = preset.label;
   els.presetSelect.appendChild(opt);
 }
+els.presetSelect.value = "ref6";
 
 for (const [key, pal] of Object.entries(PALETTES)) {
   const opt = document.createElement("option");
@@ -52,21 +67,42 @@ for (const [key, pal] of Object.entries(PALETTES)) {
 let currentRecipe = structuredClone(PRESETS.ref6);
 let currentBuild = null;
 
+function setVisible(el, show) {
+  el.classList.toggle("hidden", !show);
+}
+
 function syncUIFromRecipe(recipe) {
+  const arch = recipe.archetype || "bungalow";
   els.title.textContent = recipe.label;
   els.seedInput.value = recipe.seed;
-  els.chkSideWing.checked = recipe.sideWing.enabled;
-  els.chkCarport.checked = recipe.carport.enabled;
-  els.chkAwning.checked = recipe.features.doorAwning;
-  els.chkShutters.checked = recipe.features.shutteredBay;
-  els.chkAC.checked = recipe.features.acUnit;
-  els.chkSkylight.checked = recipe.features.skylight;
-  els.chkChimney.checked = recipe.features.chimney;
-  els.chkAntenna.checked = recipe.features.tvAntenna;
-  els.chkTank.checked = recipe.features.waterTank;
-  els.chkYard.checked = recipe.features.yardBase;
 
-  // Match palette key if present
+  // Show/hide archetype-specific controls cleanly
+  setVisible(els.signSection, arch === "roadsideStand");
+  if (arch === "roadsideStand") {
+    els.signTextInput.value = recipe.stand?.signText || "HONEY";
+  }
+
+  setVisible(els.wrapSideWing, arch === "bungalow");
+  setVisible(els.wrapCarport, arch === "bungalow");
+  setVisible(els.wrapShutters, arch === "bungalow");
+  setVisible(els.wrapTank, arch === "bungalow");
+  setVisible(els.wrapAwning, arch === "bungalow" || arch === "porchCottage" || arch === "roadsideStand");
+  setVisible(els.wrapAC, arch !== "roadsideStand");
+  setVisible(els.wrapSkylight, arch === "bungalow" || arch === "stiltHouse");
+  setVisible(els.wrapChimney, arch === "bungalow" || arch === "porchCottage");
+  setVisible(els.wrapAntenna, arch === "bungalow" || arch === "porchCottage");
+
+  els.chkSideWing.checked = Boolean(recipe.sideWing?.enabled);
+  els.chkCarport.checked = Boolean(recipe.carport?.enabled);
+  els.chkAwning.checked = Boolean(recipe.features?.doorAwning);
+  els.chkShutters.checked = Boolean(recipe.features?.shutteredBay);
+  els.chkAC.checked = Boolean(recipe.features?.acUnit);
+  els.chkSkylight.checked = Boolean(recipe.features?.skylight);
+  els.chkChimney.checked = Boolean(recipe.features?.chimney);
+  els.chkAntenna.checked = Boolean(recipe.features?.tvAntenna);
+  els.chkTank.checked = Boolean(recipe.features?.waterTank);
+  els.chkYard.checked = Boolean(recipe.features?.yardBase);
+
   const palEntry = Object.entries(PALETTES).find(([, p]) => p.name === recipe.palette.name);
   if (palEntry) els.paletteSelect.value = palEntry[0];
 }
@@ -94,23 +130,37 @@ els.paletteSelect.addEventListener("change", () => {
   rebuildHouse();
 });
 
-els.randomBtn.addEventListener("click", () => {
+els.signTextInput.addEventListener("input", () => {
+  if (currentRecipe.stand) {
+    currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
+    rebuildHouse();
+  }
+});
+
+els.randomStyleBtn.addEventListener("click", () => {
   const seed = Math.floor(1 + Math.random() * 99998);
-  currentRecipe = generateRecipeFromSeed(seed);
+  currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
+  syncUIFromRecipe(currentRecipe);
+  rebuildHouse();
+});
+
+els.randomAnyBtn.addEventListener("click", () => {
+  const seed = Math.floor(1 + Math.random() * 99998);
+  currentRecipe = generateRecipeFromSeed(seed, null);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
 });
 
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
-  currentRecipe = generateRecipeFromSeed(seed);
+  currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
 });
 
 const toggleMap = [
-  [els.chkSideWing, (v) => (currentRecipe.sideWing.enabled = v)],
-  [els.chkCarport, (v) => (currentRecipe.carport.enabled = v)],
+  [els.chkSideWing, (v) => { if (currentRecipe.sideWing) currentRecipe.sideWing.enabled = v; }],
+  [els.chkCarport, (v) => { if (currentRecipe.carport) currentRecipe.carport.enabled = v; }],
   [els.chkAwning, (v) => (currentRecipe.features.doorAwning = v)],
   [els.chkShutters, (v) => (currentRecipe.features.shutteredBay = v)],
   [els.chkAC, (v) => (currentRecipe.features.acUnit = v)],

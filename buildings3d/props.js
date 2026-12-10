@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createWorldBox, createLeanToRoof } from "./geometry.js";
-import { createPixelMaterial, createWoodPlankTexture } from "./textures.js";
+import { createPixelMaterial, createWoodPlankTexture, createSignTexture } from "./textures.js";
 
 /**
  * 4-pane window with crisp dark frame, white mullions, recessed blue-teal glass,
@@ -333,6 +333,307 @@ export function createMailbox() {
   const flag = createWorldBox(0.04, 0.18, 0.06, createPixelMaterial("#d93b2b"));
   flag.position.set(0.15, 0.88, 0.08);
   group.add(flag);
+
+  return group;
+}
+
+/**
+ * Framed rooftop billboard sign with crisp pixel-art lettering (HONEY, FRUIT, etc.)
+ * Returns { group, texture } so the caller can dispose the texture cleanly.
+ */
+export function createRooftopSign({
+  text = "HONEY",
+  width = 2.5,
+  height = 0.92,
+  bgColor = "#f2c144",
+  textColor = "#241d29",
+  borderColor = "#241d29",
+  postColor = "#2a2d34",
+} = {}) {
+  const group = new THREE.Group();
+  const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
+  const faceMat = createPixelMaterial(signTex);
+  const frameMat = createPixelMaterial(borderColor);
+  const postMat = createPixelMaterial(postColor);
+
+  const mats = [
+    frameMat,
+    frameMat,
+    frameMat,
+    frameMat,
+    faceMat, // +Z front sign face
+    faceMat, // -Z back sign face
+  ];
+
+  const board = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.16), mats);
+  board.position.y = height * 0.5 + 0.18;
+  board.castShadow = true;
+  board.receiveShadow = true;
+  group.add(board);
+
+  // Two short mounting struts
+  for (const sx of [-width * 0.34, width * 0.34]) {
+    const strut = createWorldBox(0.1, 0.3, 0.1, postMat);
+    strut.position.set(sx, 0.12, 0);
+    group.add(strut);
+  }
+
+  return { group, texture: signTex };
+}
+
+/**
+ * Wooden roadside picnic table (Refs #5 & #7)
+ */
+export function createPicnicTable({ woodColor = "#8c5733", darkColor = "#5e3820" } = {}) {
+  const group = new THREE.Group();
+  const topMat = createPixelMaterial(woodColor);
+  const legMat = createPixelMaterial(darkColor);
+
+  // Tabletop
+  const top = createWorldBox(1.35, 0.09, 0.68, topMat);
+  top.position.y = 0.66;
+  group.add(top);
+
+  // Two benches
+  for (const bz of [-0.54, 0.54]) {
+    const bench = createWorldBox(1.35, 0.08, 0.24, topMat);
+    bench.position.set(0, 0.36, bz);
+    group.add(bench);
+  }
+
+  // A-frame legs
+  for (const lx of [-0.46, 0.46]) {
+    const cross = createWorldBox(0.09, 0.08, 1.24, legMat);
+    cross.position.set(lx, 0.3, 0);
+    group.add(cross);
+
+    const legA = createWorldBox(0.09, 0.72, 0.09, legMat);
+    legA.position.set(lx, 0.34, -0.22);
+    legA.rotation.x = 0.34;
+    group.add(legA);
+
+    const legB = createWorldBox(0.09, 0.72, 0.09, legMat);
+    legB.position.set(lx, 0.34, 0.22);
+    legB.rotation.x = -0.34;
+    group.add(legB);
+  }
+
+  return group;
+}
+
+/**
+ * Plastic / metal patio lawn chair (Refs #5 & #7)
+ */
+export function createLawnChair({ seatColor = "#e6e8ea", frameColor = "#d0d4d9" } = {}) {
+  const group = new THREE.Group();
+  const seatMat = createPixelMaterial(seatColor);
+  const frameMat = createPixelMaterial(frameColor);
+
+  const seat = createWorldBox(0.52, 0.08, 0.48, seatMat);
+  seat.position.set(0, 0.36, 0);
+  group.add(seat);
+
+  const back = createWorldBox(0.52, 0.46, 0.08, seatMat);
+  back.position.set(0, 0.6, -0.21);
+  back.rotation.x = -0.15;
+  group.add(back);
+
+  // Side arms / legs
+  for (const sx of [-0.26, 0.26]) {
+    const arm = createWorldBox(0.07, 0.48, 0.48, frameMat);
+    arm.position.set(sx, 0.26, 0);
+    group.add(arm);
+  }
+
+  return group;
+}
+
+/**
+ * Industrial / storage barrel (Refs #2 & #3)
+ */
+export function createBarrel({ color = "#2c7a73" } = {}) {
+  const group = new THREE.Group();
+  const mat = createPixelMaterial(color);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.74, 10), mat);
+  body.position.y = 0.37;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+  return group;
+}
+
+/**
+ * Stack of wooden crates / storage boxes (Refs #2, #4, #5, #7)
+ */
+export function createCrateStack({ colorA = "#9e6b43", colorB = "#7c5233" } = {}) {
+  const group = new THREE.Group();
+  const c1 = createWorldBox(0.52, 0.48, 0.52, createPixelMaterial(colorA));
+  c1.position.set(0, 0.24, 0);
+  group.add(c1);
+
+  const c2 = createWorldBox(0.46, 0.42, 0.46, createPixelMaterial(colorB));
+  c2.position.set(0.52, 0.21, 0.06);
+  group.add(c2);
+
+  const c3 = createWorldBox(0.44, 0.4, 0.44, createPixelMaterial(colorA));
+  c3.position.set(0.18, 0.68, -0.02);
+  c3.rotation.y = 0.14;
+  group.add(c3);
+
+  return group;
+}
+
+/**
+ * Deck-mounted basketball hoop (Ref #3 Bayou Stilt Cabin)
+ */
+export function createBasketballHoop() {
+  const group = new THREE.Group();
+  const board = createWorldBox(0.84, 0.62, 0.07, createPixelMaterial("#eef0f2"));
+  board.position.y = 0.31;
+  group.add(board);
+
+  const innerBox = createWorldBox(0.32, 0.24, 0.09, createPixelMaterial("#d94c34"));
+  innerBox.position.set(0, 0.2, 0.01);
+  group.add(innerBox);
+
+  const rim = createWorldBox(0.32, 0.06, 0.3, createPixelMaterial("#e36129"));
+  rim.position.set(0, 0.12, 0.18);
+  group.add(rim);
+
+  const net = createWorldBox(0.24, 0.24, 0.22, createPixelMaterial("#e6e8ea"));
+  net.position.set(0, -0.02, 0.18);
+  group.add(net);
+
+  return group;
+}
+
+/**
+ * Satellite dish (Refs #3 & #4)
+ */
+export function createSatelliteDish() {
+  const group = new THREE.Group();
+  const poleMat = createPixelMaterial("#383e46");
+  const dishMat = createPixelMaterial("#d8dce0");
+
+  const pole = createWorldBox(0.08, 0.45, 0.08, poleMat);
+  pole.position.y = 0.22;
+  group.add(pole);
+
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.12, 0.14, 10), dishMat);
+  dish.position.set(0, 0.52, 0.08);
+  dish.rotation.x = 0.9;
+  dish.castShadow = true;
+  group.add(dish);
+
+  return group;
+}
+
+/**
+ * Backyard clothesline with hanging laundry (Ref #3)
+ */
+export function createClothesline() {
+  const group = new THREE.Group();
+  const woodMat = createPixelMaterial("#7e6148");
+  const lineMat = createPixelMaterial("#2c3036");
+
+  for (const sx of [-1.05, 1.05]) {
+    const post = createWorldBox(0.1, 1.25, 0.1, woodMat);
+    post.position.set(sx, 0.62, 0);
+    group.add(post);
+  }
+
+  const wire = createWorldBox(2.15, 0.04, 0.04, lineMat);
+  wire.position.set(0, 1.16, 0);
+  group.add(wire);
+
+  const cloths = [
+    [-0.55, 0.42, 0.52, "#e8dfd0"],
+    [0.0, 0.38, 0.44, "#c96e63"],
+    [0.52, 0.46, 0.56, "#f0d484"],
+  ];
+  for (const [cx, cw, ch, col] of cloths) {
+    const cloth = createWorldBox(cw, ch, 0.05, createPixelMaterial(col));
+    cloth.position.set(cx, 1.14 - ch * 0.5, 0);
+    group.add(cloth);
+  }
+
+  return group;
+}
+
+/**
+ * Wooden picket fence run along local X axis (Refs #1 & #5)
+ */
+export function createPicketFence(length = 3.2, color = "#cfc4ae") {
+  const group = new THREE.Group();
+  const mat = createPixelMaterial(color);
+
+  const railTop = createWorldBox(length, 0.06, 0.05, mat);
+  railTop.position.y = 0.58;
+  group.add(railTop);
+
+  const railBot = createWorldBox(length, 0.06, 0.05, mat);
+  railBot.position.y = 0.22;
+  group.add(railBot);
+
+  const count = Math.max(4, Math.floor(length / 0.24));
+  for (let i = 0; i <= count; i++) {
+    const x = -length * 0.5 + (i / count) * length;
+    const picket = createWorldBox(0.14, 0.78, 0.05, mat);
+    picket.position.set(x, 0.39, 0.03);
+    group.add(picket);
+  }
+
+  return group;
+}
+
+/**
+ * Roadside trash can (Refs #5 & #7)
+ */
+export function createTrashCan(color = "#2e5c4e") {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.19, 0.66, 8),
+    createPixelMaterial(color)
+  );
+  body.position.y = 0.33;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  const lid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 0.08, 8),
+    createPixelMaterial("#23292e")
+  );
+  lid.position.y = 0.68;
+  lid.castShadow = true;
+  group.add(lid);
+
+  return group;
+}
+
+/**
+ * Streetlight pole (Refs #1 & #7)
+ */
+export function createStreetlight(poleColor = "#2a3542") {
+  const group = new THREE.Group();
+  const poleMat = createPixelMaterial(poleColor);
+  const lampMat = createPixelMaterial("#f5f2dc");
+
+  const pole = createWorldBox(0.14, 3.6, 0.14, poleMat);
+  pole.position.y = 1.8;
+  group.add(pole);
+
+  const arm = createWorldBox(1.1, 0.1, 0.1, poleMat);
+  arm.position.set(0.5, 3.55, 0);
+  group.add(arm);
+
+  const head = createWorldBox(0.42, 0.12, 0.22, poleMat);
+  head.position.set(1.05, 3.5, 0);
+  group.add(head);
+
+  const bulb = createWorldBox(0.32, 0.07, 0.16, lampMat);
+  bulb.position.set(1.05, 3.43, 0);
+  group.add(bulb);
 
   return group;
 }

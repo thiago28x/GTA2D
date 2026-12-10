@@ -1,0 +1,214 @@
+import * as THREE from "three";
+import {
+  createSidingTexture,
+  createCorrugatedTexture,
+  createGrassTexture,
+  createDrivewayTexture,
+  createPixelMaterial,
+} from "../textures.js";
+import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import {
+  createWindow,
+  createRooftopSign,
+  createPicnicTable,
+  createLawnChair,
+  createCrateStack,
+  createBarrel,
+  createTrashCan,
+  createStreetlight,
+  createPicketFence,
+} from "../props.js";
+
+/**
+ * Archetype: Roadside Market Kiosk / Stand (References #5 "HONEY" & #7 "FRUIT")
+ */
+export function buildRoadsideStand(recipe, textures) {
+  const root = new THREE.Group();
+  const pal = recipe.palette;
+  const f = recipe.features;
+  const cfg = recipe.stand;
+
+  const w = cfg.width;
+  const d = cfg.depth;
+  const wallH = cfg.wallHeight;
+  const roofH = cfg.roofHeight;
+  const slabH = 0.14;
+
+  const wallTex = createSidingTexture(pal.wall, recipe.seed + 11);
+  const roofTex = createCorrugatedTexture(pal.roof, recipe.seed + 22);
+  textures.push(wallTex, roofTex);
+
+  const wallMat = createPixelMaterial(wallTex);
+  const roofMat = createPixelMaterial(roofTex);
+  const roofTrimMat = createPixelMaterial(pal.roofTrim);
+  const foundationMat = createPixelMaterial(pal.foundation || "#7f868d");
+
+  // 1. KIOSK BODY & ROOF
+  const slab = createWorldBox(w + 0.14, slabH, d + 0.14, foundationMat);
+  slab.position.y = slabH * 0.5;
+  root.add(slab);
+
+  const walls = createWorldBox(w, wallH, d, wallMat);
+  walls.position.y = slabH + wallH * 0.5;
+  root.add(walls);
+
+  // Counter opening + counter ledge on front (+Z) face
+  const counterHole = createWorldBox(w * 0.72, 0.76, 0.08, createPixelMaterial("#232933"));
+  counterHole.position.set(0, slabH + wallH * 0.62, d * 0.5 + 0.02);
+  root.add(counterHole);
+
+  const counterLedge = createWorldBox(w * 0.82, 0.1, 0.28, createPixelMaterial("#d9d4c7"));
+  counterLedge.position.set(0, slabH + wallH * 0.38, d * 0.5 + 0.12);
+  root.add(counterLedge);
+
+  // Main gable roof (ridge along X so sign & counter face +Z down-left)
+  const mainRoof = createGableRoof({
+    width: w,
+    depth: d,
+    ridgeHeight: roofH,
+    overhangX: 0.3,
+    overhangZ: 0.36,
+    thickness: 0.13,
+    roofMaterial: roofMat,
+    trimMaterial: roofTrimMat,
+    gableWallMaterial: wallMat,
+    ridgeAxis: "x",
+  });
+  mainRoof.position.y = slabH + wallH;
+  root.add(mainRoof);
+
+  // Bold colored front awning/canopy extending off the front eave (orange for HONEY, red for FRUIT)
+  if (f.doorAwning) {
+    const awning = createLeanToRoof({
+      width: w + 0.58,
+      depth: 0.85,
+      slopeDrop: 0.42,
+      thickness: 0.08,
+      roofMaterial: createPixelMaterial(pal.awning),
+      trimMaterial: createPixelMaterial(pal.awningTrim || pal.awning),
+    });
+    awning.position.set(0, slabH + wallH - 0.32, d * 0.5 + 0.52);
+    root.add(awning);
+  }
+
+  // Iconic pixel-art rooftop billboard sign ("HONEY", "FRUIT", or custom text!)
+  const sign = createRooftopSign({
+    text: cfg.signText || "HONEY",
+    width: Math.min(w * 0.86, 2.95),
+    height: 0.94,
+    bgColor: pal.signBg,
+    textColor: pal.signText,
+    borderColor: pal.signBorder,
+  });
+  textures.push(sign.texture);
+  sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
+  root.add(sign.group);
+
+  // Side window + wooden crate awning on +X side
+  const sideWin = createWindow({ width: 0.72, height: 0.72, hasAC: false });
+  sideWin.position.set(w * 0.5, slabH + 1.15, -0.15);
+  sideWin.rotation.y = Math.PI / 2;
+  root.add(sideWin);
+
+  const sideAwning = createLeanToRoof({
+    width: 1.55,
+    depth: 0.72,
+    slopeDrop: 0.28,
+    thickness: 0.08,
+    roofMaterial: createPixelMaterial("#9e6b3f"),
+    trimMaterial: createPixelMaterial("#614025"),
+  });
+  sideAwning.rotation.y = Math.PI / 2;
+  sideAwning.position.set(w * 0.5 + 0.34, slabH + 1.38, 0.25);
+  root.add(sideAwning);
+
+  // Stacked produce crates & barrels beside kiosk
+  const crates = createCrateStack();
+  crates.position.set(w * 0.5 + 0.38, 0, 0.15);
+  root.add(crates);
+
+  const barrel = createBarrel({ color: "#e6e4dc" });
+  barrel.position.set(w * 0.5 + 0.38, 0, 0.95);
+  root.add(barrel);
+
+  // 2. PARKING LOT, PICNIC TABLE, LAWN CHAIR, TRASH CAN & STREETLIGHT
+  if (f.yardBase) {
+    const yardGroup = new THREE.Group();
+    const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
+    const lotTex = createDrivewayTexture("#c8be9f", recipe.seed + 88);
+    textures.push(grassTex, lotTex);
+
+    const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    grass.position.set(-1.0, -0.12, 1.4);
+    grass.castShadow = false;
+    yardGroup.add(grass);
+
+    // Paved tan parking lot in front & left of stand
+    const lotW = 8.4;
+    const lotD = 7.4;
+    const lotX = -1.6;
+    const lotZ = 3.2;
+    const lot = createWorldBox(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
+    lot.position.set(lotX, 0.015, lotZ);
+    lot.castShadow = false;
+    yardGroup.add(lot);
+
+    // Painted white parking stall stripes
+    const stripeMat = createPixelMaterial("#eae6da");
+    for (const sx of [-4.2, -2.2]) {
+      const stripe = createWorldBox(0.14, 0.05, 2.7, stripeMat);
+      stripe.position.set(sx, 0.02, 1.2);
+      stripe.castShadow = false;
+      yardGroup.add(stripe);
+    }
+
+    // Asphalt road strip along the front edge
+    const road = createWorldBox(16, 0.05, 2.3, createPixelMaterial("#4a4e57"));
+    road.position.set(-1.0, 0.02, 7.6);
+    road.castShadow = false;
+    yardGroup.add(road);
+
+    const roadLine = createWorldBox(15, 0.06, 0.14, stripeMat);
+    roadLine.position.set(-1.0, 0.025, 6.65);
+    roadLine.castShadow = false;
+    yardGroup.add(roadLine);
+
+    // Picnic table in front of kiosk
+    const picnic = createPicnicTable();
+    picnic.position.set(0.3, 0, d * 0.5 + 2.35);
+    picnic.rotation.y = 0.05;
+    yardGroup.add(picnic);
+
+    // Lawn chair in parking lot
+    const chair = createLawnChair({
+      seatColor: pal.chairSeat || "#e8eaec",
+      frameColor: "#eef0f2",
+    });
+    chair.position.set(-1.8, 0, d * 0.5 + 1.9);
+    chair.rotation.y = 0.6;
+    yardGroup.add(chair);
+
+    // Trash can near street corner
+    const trash = createTrashCan();
+    trash.position.set(-5.3, 0, 5.4);
+    yardGroup.add(trash);
+
+    // Picket fence or streetlight on right corner
+    if (cfg.hasStreetlight) {
+      const light = createStreetlight();
+      light.position.set(3.4, 0, 5.8);
+      light.rotation.y = Math.PI;
+      yardGroup.add(light);
+    } else {
+      const fence = createPicketFence(3.0);
+      fence.position.set(3.2, 0, 4.6);
+      fence.rotation.y = Math.PI / 2;
+      yardGroup.add(fence);
+    }
+
+    root.add(yardGroup);
+  }
+
+  root.position.set(1.2, 0, -1.6);
+  return root;
+}
