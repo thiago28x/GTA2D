@@ -1,0 +1,94 @@
+{
+  "version": "1.0",
+  "styleGuide": {
+    "reference": "reference art/map.png (pixel-art coasteira: palmeiras, arvores de copa verde, flamboyants vermelhos, arbustos e toucas de grama)",
+    "view": "Vista 3/4 frontal inclinada (top-down obliquo), objeto isolado e centralizado, sem cenario.",
+    "background": "Fundo 100% transparente, sem chao, sem calcada, sem grama embaixo e sem sombra projetada no solo.",
+    "outline": "Contorno escuro nitido (dark outline), sombreamento hard cel-shaded com luz vindo do topo-esquerda; troncos marrons com anéis claros, folhagem em dois tons de verde.",
+    "palette": {
+      "leafLight": "#8cc554",
+      "leafGreen": "#61a146",
+      "leafDark": "#2f6b35",
+      "trunk": "#8a5a3b",
+      "trunkLight": "#b07b4f",
+      "flowerRed": "#d9482d",
+      "flowerOrange": "#e8562f",
+      "shadow": "#242236",
+      "cream": "#efe3c8"
+    }
+  },
+  "vegetation": [
+    {
+      "id": "tall_palm",
+      "file": "assets/vegetation/tall_palm.png",
+      "name": "Palmeira Alta",
+      "category": "palm",
+      "targetWidth": 30,
+      "promptHint": "Very tall thin straight brown segmented palm trunk with a crown of long arching bright-green fronds at the top."
+    },
+    {
+      "id": "palm",
+      "file": "assets/vegetation/palm.png",
+      "name": "Palmeira Curvada",
+      "category": "palm",
+      "targetWidth": 32,
+      "promptHint": "Medium palm with a warm brown segmented trunk curving gently left, topped by a wide crown of arching two-tone green fronds."
+    },
+    {
+      "id": "small_palm",
+      "file": "assets/vegetation/small_palm.png",
+      "name": "Palmeira Baixa",
+      "category": "palm",
+      "targetWidth": 26,
+      "promptHint": "Short palm with a low crown of long drooping green fronds that nearly reach the ground around a small brown trunk."
+    },
+    {
+      "id": "yucca",
+      "file": "assets/vegetation/yucca.png",
+      "name": "Iuca Jovem",
+      "category": "palm",
+      "targetWidth": 18,
+      "promptHint": "Young slim-trunked yucca with a small starburst crown of short stiff pointed green leaves."
+    },
+    {
+      "id": "broadleaf_tree",
+      "file": "assets/vegetation/broadleaf_tree.png",
+      "name": "Arvore de Copa Verde",
+      "category": "tree",
+      "targetWidth": 44,
+      "promptHint": "Large shade tree with three short brown forked trunks and a wide dense canopy of rounded light-green and dark-green leaf clumps."
+    },
+    {
+      "id": "flamboyant_tree",
+      "file": "assets/vegetation/flamboyant_tree.png",
+      "name": "Flamboyant",
+      "category": "tree",
+      "targetWidth": 44,
+      "promptHint": "Flowering tree with three slender brown trunks and a flat wide canopy of vivid red-orange blossom clumps broken by patches of dark green leaves."
+    },
+    {
+      "id": "round_bush",
+      "file": "assets/vegetation/round_bush.png",
+      "name": "Arbusto Redondo",
+      "category": "bush",
+      "targetWidth": 24,
+      "promptHint": "Small compact spherical green shrub made of many tiny rounded leaf clusters, light green on top and deep green below."
+    },
+    {
+      "id": "berry_bush",
+      "file": "assets/vegetation/berry_bush.png",
+      "name": "Arbusto com Frutos",
+      "category": "bush",
+      "targetWidth": 24,
+      "promptHint": "Small rounded green shrub speckled with scattered small bright red berries across the upper and front foliage."
+    },
+    {
+      "id": "grass_tuft",
+      "file": "assets/vegetation/grass_tuft.png",
+      "name": "Touca de Grama",
+      "category": "ground",
+      "targetWidth": 14,
+      "promptHint": "Tiny clump of five or six slender pointed green grass blades fanning outward from a single spot."
+    }
+  ]
+}
