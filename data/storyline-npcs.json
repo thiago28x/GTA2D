@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "game": "GTA2D (parody)",
+  "game": "Turbo Vice",
   "branch": "feat/storyline-npcs-avatars",
   "artStyle": "2D cel-shaded comic key art, 3/4 view posed bust avatars, bold 80s Miami neon backgrounds (never pastel), 512x512 webp",
   "npcs": [

@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "game": "Turbo Vice",
+  "branch": "feat/weapons-and-hud",
+  "notes": "Data-only catalogue. Not wired into the game yet; shared/weapons.js is expected to consume these ids and stat fields once the player/NPC work lands.",
+  "units": {
+    "damage": "hit points per pellet",
+    "fireRate": "shots (or punches) per second",
+    "range": "world units (X/Z meters)",
+    "spread": "degrees, half-angle of the hit cone (convert to radians at runtime)",
+    "pellets": "hitscan rays fired per shot",
+    "magSize": "rounds per magazine; 0 means no magazine",
+    "reloadSec": "seconds to reload an empty magazine",
+    "shake": "screen-shake amplitude from 0 to 1"
+  },
+  "weapons": [
+    {
+      "id": "fists",
+      "name": "Fists",
+      "description": "Always available, silent, and never runs out. Still a bad idea against a car.",
+      "category": "melee",
+      "wheelSlot": 1,
+      "damage": 10,
+      "fireRate": 2.2,
+      "range": 2.2,
+      "spread": 0,
+      "pellets": 1,
+      "magSize": 0,
+      "reloadSec": 0,
+      "ammoType": "none",
+      "reserveMax": 0,
+      "infiniteAmmo": true,
+      "auto": false,
+      "icon": "assets/weapons/icons/fists.png",
+      "fx": {
+        "muzzleFlash": "none",
+        "tracer": false,
+        "tracerColor": null,
+        "shake": 0.15
+      }
+    },
+    {
+      "id": "pistol",
+      "name": "Pistol",
+      "description": "Reliable sidearm. Accurate, low recoil, cheap ammo.",
+      "category": "sidearm",
+      "wheelSlot": 2,
+      "damage": 26,
+      "fireRate": 5.5,
+      "range": 60,
+      "spread": 2,
+      "pellets": 1,
+      "magSize": 12,
+      "reloadSec": 1.25,
+      "ammoType": "9mm",
+      "reserveMax": 120,
+      "infiniteAmmo": false,
+      "auto": false,
+      "icon": "assets/weapons/icons/pistol.png",
+      "fx": {
+        "muzzleFlash": "small",
+        "tracer": false,
+        "tracerColor": null,
+        "shake": 0.3
+      }
+    },
+    {
+      "id": "smg",
+      "name": "SMG",
+      "description": "Sprays bullets fast enough to make aiming optional.",
+      "category": "smg",
+      "wheelSlot": 3,
+      "damage": 14,
+      "fireRate": 11,
+      "range": 45,
+      "spread": 6,
+      "pellets": 1,
+      "magSize": 30,
+      "reloadSec": 1.8,
+      "ammoType": "9mm",
+      "reserveMax": 240,
+      "infiniteAmmo": false,
+      "auto": true,
+      "icon": "assets/weapons/icons/smg.png",
+      "fx": {
+        "muzzleFlash": "small",
+        "tracer": true,
+        "tracerColor": "#ffd98a",
+        "shake": 0.22
+      }
+    },
+    {
+      "id": "shotgun",
+      "name": "Shotgun",
+      "description": "Eight pellets, one very bad day for whatever is in front of it.",
+      "category": "shotgun",
+      "wheelSlot": 4,
+      "damage": 11,
+      "fireRate": 1.1,
+      "range": 26,
+      "spread": 11,
+      "pellets": 8,
+      "magSize": 6,
+      "reloadSec": 2.4,
+      "ammoType": "12ga",
+      "reserveMax": 60,
+      "infiniteAmmo": false,
+      "auto": false,
+      "icon": "assets/weapons/icons/shotgun.png",
+      "fx": {
+        "muzzleFlash": "large",
+        "tracer": true,
+        "tracerColor": "#ffb45e",
+        "shake": 0.65
+      }
+    },
+    {
+      "id": "rifle",
+      "name": "Rifle",
+      "description": "Long-range, tight groups, and enough noise to wake the whole block.",
+      "category": "rifle",
+      "wheelSlot": 5,
+      "damage": 34,
+      "fireRate": 7.5,
+      "range": 120,
+      "spread": 1.2,
+      "pellets": 1,
+      "magSize": 30,
+      "reloadSec": 2,
+      "ammoType": "5.56",
+      "reserveMax": 210,
+      "infiniteAmmo": false,
+      "auto": true,
+      "icon": "assets/weapons/icons/rifle.png",
+      "fx": {
+        "muzzleFlash": "medium",
+        "tracer": true,
+        "tracerColor": "#ffe9a8",
+        "shake": 0.4
+      }
+    }
+  ]
+}
