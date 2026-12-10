@@ -1,0 +1,311 @@
+import * as THREE from "three";
+
+const POST_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const POST_FRAG = /* glsl */ `
+  precision highp float;
+
+  uniform sampler2D tColor;
+  uniform sampler2D tDepth;
+  uniform sampler2D tNormal;
+  uniform vec2 uTexelSize;
+  uniform float uOutlineStrength;
+  uniform float uDepthThreshold;
+  uniform float uNormalThreshold;
+  uniform vec3 uOutlineColor;
+
+  varying vec2 vUv;
+
+  float readDepth(vec2 uv) {
+    return texture2D(tDepth, uv).r;
+  }
+
+  vec3 readNormal(vec2 uv) {
+    return texture2D(tNormal, uv).rgb * 2.0 - 1.0;
+  }
+
+  vec3 linearToSRGB(vec3 c) {
+    return mix(
+      c * 12.92,
+      1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055,
+      step(vec3(0.0031308), c)
+    );
+  }
+
+  void main() {
+    vec3 baseLinear = texture2D(tColor, vUv).rgb;
+    vec3 base = linearToSRGB(baseLinear);
+
+    if (uOutlineStrength <= 0.001) {
+      gl_FragColor = vec4(base, 1.0);
+      return;
+    }
+
+    float dC = readDepth(vUv);
+    float dL = readDepth(vUv + vec2(-uTexelSize.x, 0.0));
+    float dR = readDepth(vUv + vec2( uTexelSize.x, 0.0));
+    float dU = readDepth(vUv + vec2(0.0,  uTexelSize.y));
+    float dD = readDepth(vUv + vec2(0.0, -uTexelSize.y));
+
+    // Only outline the closer pixel (prevents double-thick 2px outlines)
+    float depthDiff = 0.0;
+    depthDiff = max(depthDiff, max(0.0, dL - dC));
+    depthDiff = max(depthDiff, max(0.0, dR - dC));
+    depthDiff = max(depthDiff, max(0.0, dU - dC));
+    depthDiff = max(depthDiff, max(0.0, dD - dC));
+    float depthEdge = step(uDepthThreshold, depthDiff);
+
+    // Subtle crease edge from normal discontinuity (hood, windshield, roof, bumpers)
+    vec3 nC = readNormal(vUv);
+    vec3 nR = readNormal(vUv + vec2( uTexelSize.x, 0.0));
+    vec3 nU = readNormal(vUv + vec2(0.0,  uTexelSize.y));
+
+    float nDiff = max(length(nC - nR), length(nC - nU));
+    float normalEdge = step(uNormalThreshold, nDiff);
+
+    // Combine: crisp silhouette outline + softer interior crease
+    float edge = clamp(max(depthEdge, normalEdge * 0.42), 0.0, 1.0) * uOutlineStrength;
+
+    // Darken toward deep ink-slate (tinted slightly by base color for cozy pixel art look)
+    vec3 inkColor = mix(uOutlineColor, base * 0.22, 0.22);
+    vec3 finalRgb = mix(base, inkColor, edge);
+
+    gl_FragColor = vec4(finalRgb, 1.0);
+  }
+`;
+
+export class PixelCarRenderer {
+  constructor(canvas, options = {}) {
+    this.canvas = canvas;
+    this.pixelScale = options.pixelScale ?? 3;
+    this.outlineStrength = options.outlineStrength ?? 0.85;
+    this.zoom = options.zoom ?? 1.0;
+    this.baseFrustumHalfH = options.frustumHalfH ?? 4.2;
+
+    // Isometric camera orbit state (matches cars.png: +X down-right, +Z down-left)
+    this.azimuth = options.azimuth ?? Math.PI * 0.25;
+    this.elevation = options.elevation ?? Math.atan(Math.sin(Math.PI / 4));
+    this.target = options.target ? options.target.clone() : new THREE.Vector3(0, 0.45, 0);
+    this.distance = options.distance ?? 24;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: "high-performance",
+    });
+    this.renderer.setPixelRatio(1);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(options.background ?? "#737579");
+
+    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 80);
+
+    // Warm sun + cool purple-slate ambient fill (matching buildings3d & cars.png)
+    this.hemiLight = new THREE.HemisphereLight(0xdce4ff, 0x675a8f, 0.98);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff4de, 1.6);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 45;
+    const s = 11;
+    this.sunLight.shadow.camera.left = -s;
+    this.sunLight.shadow.camera.right = s;
+    this.sunLight.shadow.camera.top = s;
+    this.sunLight.shadow.camera.bottom = -s;
+    this.sunLight.shadow.bias = -0.0008;
+    this.scene.add(this.sunLight);
+    this.setSunAngle(options.sunAngle ?? 120, false);
+
+    // Post-process fullscreen quad
+    this.normalMaterial = new THREE.MeshNormalMaterial();
+    this.postScene = new THREE.Scene();
+    this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    this.postUniforms = {
+      tColor: { value: null },
+      tDepth: { value: null },
+      tNormal: { value: null },
+      uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
+      uOutlineStrength: { value: this.outlineStrength },
+      uDepthThreshold: { value: 0.0032 },
+      uNormalThreshold: { value: 0.55 },
+      uOutlineColor: { value: new THREE.Color("#1b1926") },
+    };
+
+    const postGeo = new THREE.PlaneGeometry(2, 2);
+    const postMat = new THREE.ShaderMaterial({
+      vertexShader: POST_VERT,
+      fragmentShader: POST_FRAG,
+      uniforms: this.postUniforms,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.postScene.add(new THREE.Mesh(postGeo, postMat));
+
+    this.colorTarget = null;
+    this.normalTarget = null;
+
+    this._setupPointerControls();
+    this.resize();
+    this._updateCamera();
+  }
+
+  _setupPointerControls() {
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    this.canvas.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      this.canvas.setPointerCapture(e.pointerId);
+    });
+
+    this.canvas.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      this.azimuth -= dx * 0.008;
+      this.elevation = Math.max(0.18, Math.min(1.28, this.elevation + dy * 0.006));
+      this._updateCamera();
+      this.render();
+    });
+
+    const endDrag = () => {
+      dragging = false;
+    };
+    this.canvas.addEventListener("pointerup", endDrag);
+    this.canvas.addEventListener("pointercancel", endDrag);
+
+    this.canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.92 : 1.08;
+        this.zoom = Math.max(0.45, Math.min(3.5, this.zoom * factor));
+        this._updateCamera();
+        this.render();
+      },
+      { passive: false }
+    );
+  }
+
+  setPixelScale(scale) {
+    this.pixelScale = Math.max(1, Math.min(6, Math.round(scale)));
+    this.resize();
+    this.render();
+  }
+
+  setOutlineStrength(strength) {
+    this.outlineStrength = strength;
+    this.postUniforms.uOutlineStrength.value = strength;
+    this.render();
+  }
+
+  setFocus(targetVec, zoom = 1.0) {
+    this.target.copy(targetVec);
+    this.zoom = zoom;
+    this._updateCamera();
+    this.render();
+  }
+
+  snapIso(quadrant = 0) {
+    this.azimuth = Math.PI * 0.25 + quadrant * (Math.PI * 0.5);
+    this.elevation = Math.atan(Math.sin(Math.PI / 4));
+    this._updateCamera();
+    this.render();
+  }
+
+  setSunAngle(deg, shouldRender = true) {
+    const rad = (deg * Math.PI) / 180;
+    this.sunLight.position.set(Math.cos(rad) * 14, 19, Math.sin(rad) * 14);
+    if (shouldRender) this.render();
+  }
+
+  _updateCamera() {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const aspect = w / Math.max(1, h);
+    const frustumHalfH = this.baseFrustumHalfH / this.zoom;
+
+    this.camera.left = -frustumHalfH * aspect;
+    this.camera.right = frustumHalfH * aspect;
+    this.camera.top = frustumHalfH;
+    this.camera.bottom = -frustumHalfH;
+    this.camera.updateProjectionMatrix();
+
+    const cosE = Math.cos(this.elevation);
+    const x = this.target.x + this.distance * cosE * Math.sin(this.azimuth);
+    const y = this.target.y + this.distance * Math.sin(this.elevation);
+    const z = this.target.z + this.distance * cosE * Math.cos(this.azimuth);
+    this.camera.position.set(x, y, z);
+    this.camera.lookAt(this.target);
+  }
+
+  resize() {
+    const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+    const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+
+    this.renderer.setSize(w, h, false);
+
+    const lowW = Math.max(64, Math.floor(w / this.pixelScale));
+    const lowH = Math.max(64, Math.floor(h / this.pixelScale));
+
+    if (this.colorTarget) this.colorTarget.dispose();
+    if (this.normalTarget) this.normalTarget.dispose();
+
+    const depthTex = new THREE.DepthTexture(lowW, lowH);
+    depthTex.type = THREE.UnsignedShortType;
+    depthTex.minFilter = THREE.NearestFilter;
+    depthTex.magFilter = THREE.NearestFilter;
+
+    this.colorTarget = new THREE.WebGLRenderTarget(lowW, lowH, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      format: THREE.RGBAFormat,
+      depthTexture: depthTex,
+    });
+
+    this.normalTarget = new THREE.WebGLRenderTarget(lowW, lowH, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      format: THREE.RGBAFormat,
+    });
+
+    this.postUniforms.tColor.value = this.colorTarget.texture;
+    this.postUniforms.tDepth.value = depthTex;
+    this.postUniforms.tNormal.value = this.normalTarget.texture;
+    this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
+
+    this._updateCamera();
+  }
+
+  render() {
+    this.scene.overrideMaterial = null;
+    this.renderer.setRenderTarget(this.colorTarget);
+    this.renderer.render(this.scene, this.camera);
+
+    this.scene.overrideMaterial = this.normalMaterial;
+    this.renderer.setRenderTarget(this.normalTarget);
+    this.renderer.render(this.scene, this.camera);
+    this.scene.overrideMaterial = null;
+
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.postScene, this.postCamera);
+  }
+}
