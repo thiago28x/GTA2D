@@ -45,7 +45,7 @@ function notifyReload() {
   }, 80);
 }
 
-for (const dir of [".", "js", "css", "assets", "assets/buildings", "buildings3d", "buildings3d/archetypes"]) {
+for (const dir of [".", "js", "css", "assets", "assets/buildings", "buildings3d", "buildings3d/archetypes", "game3d"]) {
   try {
     watch(join(ROOT, dir), (_event, filename) => {
       if (!filename || filename.startsWith(".")) return;

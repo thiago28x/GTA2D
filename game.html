@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vice Key 3D — Pixel Coastal World</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%232c9ea3'/><polygon points='8,2 14,7 2,7' fill='%23d47c64'/><rect x='4' y='7' width='8' height='6' fill='%23f2c144'/></svg>" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2c9ea3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #eef2f6;
+      user-select: none;
+    }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: grab;
+    }
+    #gameCanvas:active { cursor: grabbing; }
+
+    .hud-top-left {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      background: rgba(18, 23, 30, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 9px 13px;
+      font-size: 12px;
+      line-height: 1.5;
+      backdrop-filter: blur(6px);
+    }
+    .hud-top-left strong {
+      color: #f6c667;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+    .hud-top-left .keys {
+      color: #aeb8c6;
+      font-size: 11px;
+    }
+
+    .hud-top-right {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(18, 23, 30, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 11px;
+      backdrop-filter: blur(6px);
+    }
+    button {
+      background: #273242;
+      color: #eef2f6;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      padding: 5px 9px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    button:hover { background: #34445a; }
+    button.active {
+      background: #d96b27;
+      border-color: #f29456;
+      color: #fff;
+      font-weight: 600;
+    }
+    select {
+      background: #141922;
+      color: #eef2f6;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-family: inherit;
+      font-size: 11px;
+    }
+
+    .hud-bottom-left {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(18, 23, 30, 0.86);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 6px;
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #minimap {
+      display: block;
+      width: 248px;
+      height: 112px;
+      border-radius: 4px;
+      background: #248a8f;
+      image-rendering: pixelated;
+    }
+    .minimap-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #b4c0cf;
+      padding: 0 2px;
+    }
+    .minimap-bar span strong { color: #f6c667; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud-top-left">
+    <strong>VICE KEY — 3D COASTAL ISLAND</strong><br />
+    <span class="keys">WASD / Arrows: Drive &bull; Space: Brake &bull; M: Map View &bull; Drag/Scroll: Orbit/Zoom</span>
+  </div>
+
+  <div class="hud-top-right">
+    <button id="btnFollow" class="active">Drive Cam</button>
+    <button id="btnOverview">Island Map (M)</button>
+    <label style="display:flex;align-items:center;gap:5px;color:#b4c0cf;">
+      Pixel:
+      <select id="selPixel">
+        <option value="2">2x</option>
+        <option value="3" selected>3x</option>
+        <option value="4">4x</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="hud-bottom-left">
+    <canvas id="minimap" width="248" height="112"></canvas>
+    <div class="minimap-bar">
+      <span><strong id="speedOut">0</strong> MPH</span>
+      <span id="statsOut">Loading island...</span>
+    </div>
+  </div>
+
+  <script type="module" src="./game3d/main.js"></script>
+</body>
+</html>
