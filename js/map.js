@@ -135,15 +135,64 @@
     { x: 172, y: -18, w: 78, h: 74, baysX: 4 }
   ];
 
-  // Construções posicionadas nos lotes
+  // Construções posicionadas nos lotes (fallback imediato; atualizado por buildings.json)
   var BUILDINGS = [
-    { sprite: "diner",  x: 205, y: -22, w: 54 },
-    { sprite: "barber", x: -82, y: 18,  w: 44 },
-    { sprite: "pawn",   x: 18,  y: 18,  w: 46 },
-    { sprite: "marina", x: 112, y: 158, w: 52 },
-    { sprite: "diner",  x: -75, y: -154, w: 50 },
-    { sprite: "barber", x: 58,  y: -148, w: 44 }
+    { sprite: "diner",  x: 205, y: -22, w: 54, cw: 46, cd: 26 },
+    { sprite: "barber", x: -82, y: 18,  w: 44, cw: 36, cd: 22 },
+    { sprite: "pawn",   x: 18,  y: 18,  w: 46, cw: 40, cd: 24 },
+    { sprite: "marina", x: 112, y: 158, w: 52, cw: 46, cd: 26 },
+    { sprite: "diner",  x: -75, y: -154, w: 50, cw: 44, cd: 24 },
+    { sprite: "barber", x: 58,  y: -148, w: 44, cw: 36, cd: 22 }
   ];
+
+  // Carrega assets/buildings/buildings.json automaticamente quando disponivel
+  if (typeof fetch === "function") {
+    fetch("assets/buildings/buildings.json")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.buildings)) return;
+        var loaded = [];
+        data.buildings.forEach(function (entry) {
+          if (!BUILDING_SPRITES[entry.id]) {
+            var img = new Image();
+            img.src = entry.file || ("assets/buildings/" + entry.id + ".png");
+            BUILDING_SPRITES[entry.id] = img;
+          }
+          var cw = (entry.collider && entry.collider.w) || (entry.targetWidth * 0.82);
+          var cd = (entry.collider && entry.collider.d) || (entry.targetWidth * 0.5);
+          (entry.placements || []).forEach(function (p) {
+            loaded.push({
+              sprite: entry.id,
+              x: p.x,
+              y: p.y,
+              w: entry.targetWidth || 48,
+              cw: cw,
+              cd: cd
+            });
+          });
+        });
+        if (loaded.length) BUILDINGS = loaded;
+      })
+      .catch(function () { /* Mantem fallback local se offline/file:// */ });
+  }
+
+  function getColliders() {
+    var out = [];
+    for (var i = 0; i < BUILDINGS.length; i++) {
+      var b = BUILDINGS[i];
+      var img = BUILDING_SPRITES[b.sprite];
+      if (!img || !img.complete || !img.naturalWidth) continue;
+      var cw = b.cw || b.w * 0.82;
+      var cd = b.cd || b.w * 0.5;
+      out.push({
+        minX: b.x - cw * 0.5,
+        maxX: b.x + cw * 0.5,
+        minY: b.y - cd,
+        maxY: b.y
+      });
+    }
+    return out;
+  }
 
   // Árvores tropicais e flamboyants floridos (vermelho-alaranjados como em map2.png)
   var TREES = [
@@ -459,6 +508,7 @@
   GTB.map = {
     drawGround: drawGround,
     drawMap: drawMap,
+    getColliders: getColliders,
     roads: ROAD_NETWORK
   };
 })(window.GTB = window.GTB || {});
