@@ -1,0 +1,40 @@
+CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  money BIGINT NOT NULL DEFAULT 500,
+  vehicle_model TEXT NOT NULL DEFAULT 'redHatchback',
+  pos_x DOUBLE PRECISION NOT NULL DEFAULT -6,
+  pos_z DOUBLE PRECISION NOT NULL DEFAULT 2.2,
+  heading DOUBLE PRECISION NOT NULL DEFAULT 1.57079632679,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS inventory_items (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS economy_ledger (
+  id BIGSERIAL PRIMARY KEY,
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  delta_money BIGINT NOT NULL DEFAULT 0,
+  item_id TEXT,
+  delta_qty INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT 'tx',
+  meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS mission_progress (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  mission_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, mission_id)
+);
