@@ -11,6 +11,7 @@ import { PlayerCar } from "./car.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
 import { RemotePlayersManager } from "./remote-players.js";
+import { DayNightController } from "./day-night.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -22,9 +23,16 @@ const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const statsOut = document.getElementById("statsOut");
 const netStatus = document.getElementById("netStatus");
+const worldClock = document.getElementById("worldClock");
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
+const dayNight = new DayNightController({
+  scene: renderer.scene,
+  sunLight: renderer.sunLight,
+  ambientLight: renderer.hemiLight,
+  renderer: renderer.renderer,
+});
 
 // Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
 const island = buildIslandTerrain();
@@ -64,6 +72,7 @@ const net = new NetClient({
     }
   },
   onSnapshot(msg, pendingInputs) {
+    dayNight.setWorldTime(msg.worldTime);
     car.reconcile(msg.self, pendingInputs, world.colliders);
     remotePlayers.applySnapshot(msg.players);
   },
@@ -260,6 +269,9 @@ function tick(now) {
   }
 
   remotePlayers.update(dt);
+  const timeState = dayNight.update(dt);
+  const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
+  worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   renderer.updateCamera(car.x, car.z, dt);
   renderer.render();
 

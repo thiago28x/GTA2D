@@ -70,6 +70,28 @@
       font-size: 11px;
       backdrop-filter: blur(6px);
     }
+    .world-clock {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding-right: 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      color: #aeb8c6;
+      white-space: nowrap;
+    }
+    .world-clock::before {
+      content: "◷";
+      color: #f6c667;
+      font-size: 15px;
+      line-height: 1;
+    }
+    .world-clock time {
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
     button {
       background: #273242;
       color: #eef2f6;
@@ -156,6 +178,7 @@
   </div>
 
   <div class="hud-top-right">
+    <span class="world-clock" aria-label="In-game time"><time id="worldClock">00:00</time></span>
     <span id="netStatus" class="net-badge">Offline (Solo)</span>
     <button id="btnFollow" class="active">Drive Cam</button>
     <button id="btnOverview">Island Map (M)</button>
