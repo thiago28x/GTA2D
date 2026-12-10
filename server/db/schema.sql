@@ -1,12 +1,105 @@
+﻿-- Fresh-install reference schema for the server foundation.
+-- Production changes should be applied through ordered migrations under server/db/migrations.
+-- Existing server/db/store.js currently expects the legacy players, inventory_items,
+-- economy_ledger and mission_progress columns; retain them until repository migration.
+
 CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL,
-  money BIGINT NOT NULL DEFAULT 500,
+  money BIGINT NOT NULL DEFAULT 500 CHECK (money >= 0),
   vehicle_model TEXT NOT NULL DEFAULT 'redHatchback',
   pos_x DOUBLE PRECISION NOT NULL DEFAULT -6,
   pos_z DOUBLE PRECISION NOT NULL DEFAULT 2.2,
   heading DOUBLE PRECISION NOT NULL DEFAULT 1.57079632679,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS players_username_idx ON players (LOWER(username));
+
+-- Password/email credentials are deliberately separate from public player profiles.
+CREATE TABLE IF NOT EXISTS auth_credentials (
+  player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  email_normalized TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_hash_scheme TEXT NOT NULL DEFAULT 'argon2id',
+  password_changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  email_verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS auth_identities (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  provider_subject TEXT NOT NULL,
+  provider_email TEXT,
+  provider_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (provider, provider_subject)
+);
+CREATE INDEX IF NOT EXISTS auth_identities_player_idx ON auth_identities (player_id);
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  family_id UUID NOT NULL DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  last_used_at TIMESTAMPTZ,
+  revoked_at TIMESTAMPTZ,
+  replaced_by UUID REFERENCES auth_sessions(id),
+  device_label TEXT,
+  created_ip INET,
+  user_agent TEXT,
+  CHECK (expires_at > created_at)
+);
+CREATE INDEX IF NOT EXISTS auth_sessions_player_active_idx ON auth_sessions (player_id, expires_at) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS auth_sessions_family_idx ON auth_sessions (family_id);
+CREATE TABLE IF NOT EXISTS auth_action_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL CHECK (purpose IN ('verify_email', 'reset_password')),
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  CHECK (expires_at > created_at)
+);
+CREATE INDEX IF NOT EXISTS auth_action_tokens_player_idx ON auth_action_tokens (player_id, purpose, expires_at);
+CREATE TABLE IF NOT EXISTS player_security_events (
+  id BIGSERIAL PRIMARY KEY,
+  player_id TEXT REFERENCES players(id) ON DELETE SET NULL,
+  event_type TEXT NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ip INET,
+  user_agent TEXT,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX IF NOT EXISTS player_security_events_player_time_idx ON player_security_events (player_id, occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS player_profiles (
+  player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  display_name TEXT,
+  bio TEXT NOT NULL DEFAULT '' CHECK (char_length(bio) <= 280),
+  avatar_id TEXT,
+  visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'friends', 'private')),
+  profile_version INTEGER NOT NULL DEFAULT 1 CHECK (profile_version > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS player_settings (
+  player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+  settings_version INTEGER NOT NULL DEFAULT 1 CHECK (settings_version > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS player_state (
+  player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  safe_x DOUBLE PRECISION NOT NULL DEFAULT -6,
+  safe_z DOUBLE PRECISION NOT NULL DEFAULT 2.2,
+  heading DOUBLE PRECISION NOT NULL DEFAULT 1.57079632679,
+  selected_vehicle_model TEXT NOT NULL DEFAULT 'redHatchback',
+  state_version INTEGER NOT NULL DEFAULT 1 CHECK (state_version > 0),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -17,7 +110,38 @@ CREATE TABLE IF NOT EXISTS inventory_items (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (player_id, item_id)
 );
+CREATE TABLE IF NOT EXISTS item_instances (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_player_id TEXT NOT NULL REFERENCES players(id) ON DELETE RESTRICT,
+  item_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'owned' CHECK (status IN ('owned', 'equipped', 'escrow', 'consumed')),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  acquired_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS item_instances_owner_idx ON item_instances (owner_player_id, status);
+CREATE TABLE IF NOT EXISTS mission_progress (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  mission_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+  started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, mission_id)
+);
+CREATE INDEX IF NOT EXISTS mission_progress_status_idx ON mission_progress (player_id, status);
+CREATE TABLE IF NOT EXISTS player_flags (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  flag_key TEXT NOT NULL,
+  value JSONB NOT NULL DEFAULT 'true'::jsonb,
+  source_event_id TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, flag_key)
+);
 
+-- Legacy single-delta ledger is retained for current store.js compatibility.
 CREATE TABLE IF NOT EXISTS economy_ledger (
   id BIGSERIAL PRIMARY KEY,
   player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
@@ -29,12 +153,93 @@ CREATE TABLE IF NOT EXISTS economy_ledger (
   meta JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS economy_ledger_player_time_idx ON economy_ledger (player_id, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS mission_progress (
-  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-  mission_id TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'not_started',
-  progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+-- Canonical double-entry model for future economy service. Balances are integer credits.
+CREATE TABLE IF NOT EXISTS economy_accounts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_type TEXT NOT NULL CHECK (owner_type IN ('player', 'system')),
+  owner_player_id TEXT REFERENCES players(id) ON DELETE RESTRICT,
+  account_key TEXT NOT NULL,
+  currency_code TEXT NOT NULL DEFAULT 'CREDITS',
+  balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  PRIMARY KEY (player_id, mission_id)
+  CHECK ((owner_type = 'player' AND owner_player_id IS NOT NULL) OR (owner_type = 'system' AND owner_player_id IS NULL)),
+  UNIQUE (owner_player_id, account_key, currency_code)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS economy_system_account_unique_idx ON economy_accounts (account_key, currency_code) WHERE owner_type = 'system';
+CREATE INDEX IF NOT EXISTS economy_accounts_player_idx ON economy_accounts (owner_player_id, currency_code) WHERE owner_type = 'player';
+CREATE TABLE IF NOT EXISTS economy_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  actor_player_id TEXT REFERENCES players(id) ON DELETE SET NULL,
+  transaction_type TEXT NOT NULL,
+  source_event_id TEXT,
+  room_id TEXT,
+  reason TEXT NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS economy_transactions_actor_time_idx ON economy_transactions (actor_player_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS economy_transactions_source_idx ON economy_transactions (source_event_id) WHERE source_event_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS economy_entries (
+  id BIGSERIAL PRIMARY KEY,
+  transaction_id UUID NOT NULL REFERENCES economy_transactions(id) ON DELETE RESTRICT,
+  account_id UUID NOT NULL REFERENCES economy_accounts(id) ON DELETE RESTRICT,
+  amount BIGINT NOT NULL CHECK (amount <> 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS economy_entries_transaction_idx ON economy_entries (transaction_id);
+CREATE INDEX IF NOT EXISTS economy_entries_account_time_idx ON economy_entries (account_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS owned_vehicles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_player_id TEXT NOT NULL REFERENCES players(id) ON DELETE RESTRICT,
+  vehicle_model TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'stored' CHECK (status IN ('stored', 'active', 'escrow', 'impounded')),
+  condition JSONB NOT NULL DEFAULT '{}'::jsonb,
+  customization JSONB NOT NULL DEFAULT '{}'::jsonb,
+  acquisition_type TEXT NOT NULL DEFAULT 'starter',
+  acquisition_reference TEXT,
+  acquired_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS owned_vehicles_owner_status_idx ON owned_vehicles (owner_player_id, status);
+CREATE TABLE IF NOT EXISTS owned_properties (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_player_id TEXT NOT NULL REFERENCES players(id) ON DELETE RESTRICT,
+  property_definition_id TEXT NOT NULL,
+  permissions JSONB NOT NULL DEFAULT '{}'::jsonb,
+  state JSONB NOT NULL DEFAULT '{}'::jsonb,
+  acquired_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS owned_properties_owner_idx ON owned_properties (owner_player_id);
+
+CREATE TABLE IF NOT EXISTS leaderboard_snapshots (
+  id BIGSERIAL PRIMARY KEY,
+  board_key TEXT NOT NULL,
+  period_key TEXT NOT NULL,
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  score BIGINT NOT NULL,
+  rank INTEGER NOT NULL CHECK (rank > 0),
+  public_display_name TEXT NOT NULL,
+  definition_version INTEGER NOT NULL DEFAULT 1,
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (board_key, period_key, player_id),
+  UNIQUE (board_key, period_key, rank)
+);
+CREATE INDEX IF NOT EXISTS leaderboard_page_idx ON leaderboard_snapshots (board_key, period_key, rank);
+CREATE TABLE IF NOT EXISTS outbox_events (
+  id BIGSERIAL PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  aggregate_id TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  processed_at TIMESTAMPTZ,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS outbox_pending_idx ON outbox_events (available_at, id) WHERE processed_at IS NULL;

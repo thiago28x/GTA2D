@@ -1,0 +1,3 @@
+﻿-- TODO: Add the next ordered, forward-only PostgreSQL migration here.
+-- Include a schema version, safe backfill, indexes/constraints, and recovery notes.
+-- Do not edit an already-applied migration; add a new numbered file instead.
