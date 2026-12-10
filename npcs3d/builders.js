@@ -1,0 +1,366 @@
+import * as THREE from "three";
+import {
+  NPC_BODY_TYPES,
+  PLACEHOLDER_COLORS,
+} from "./archetypes.js";
+import {
+  buildGlassesAccessory,
+  buildHairAccessory,
+  buildHatAccessory,
+} from "./accessories.js";
+import { normalizeNpcConfig } from "./presets.js";
+import {
+  createCachedSolidMaterial,
+  getHeadMaterials,
+  getLimbMaterial,
+  getTorsoMaterials,
+  shadeHex,
+} from "./textures.js";
+
+/**
+ * Shared modular 3D pixel-art NPC builder.
+ *
+ * Local coordinate convention:
+ * - Feet rest cleanly at y = 0.
+ * - Character faces +Z (matching PlayerCar and TrafficRenderer forwardAxis = "z").
+ * - Single unified rig works identically across all 3 body archetypes
+ *   ("regular", "woman", "heavy").
+ */
+
+function makeBox(w, h, d, mat) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Resolves the color of every anatomical slot from the clothing configuration,
+ * mirroring Grenzo's slot-recoloring logic:
+ *   - tank / shirtless => upper arm & forearm painted skin
+ *   - tshirt / hawaiian / openShirt / striped / dress => upper arm painted shirt, forearm painted skin
+ *   - longsleeve / jacket / police => upper arm & forearm painted shirt, hand painted skin
+ *   - shorts / swim / skirt => upper leg painted bottom, lower leg painted skin (+ sock stripe)
+ *   - pants => upper leg & lower leg painted bottom
+ */
+function resolveSlotColors(config, debugPlaceholder) {
+  if (debugPlaceholder) {
+    return {
+      skin: PLACEHOLDER_COLORS.skin,
+      upperArm: PLACEHOLDER_COLORS.upperArm,
+      lowerArm: PLACEHOLDER_COLORS.lowerArm,
+      hand: PLACEHOLDER_COLORS.lowerArm,
+      pelvis: PLACEHOLDER_COLORS.upperLeg,
+      upperLeg: PLACEHOLDER_COLORS.upperLeg,
+      lowerLeg: PLACEHOLDER_COLORS.lowerLeg,
+      sockBand: null,
+      shoe: PLACEHOLDER_COLORS.shoe,
+    };
+  }
+
+  const { skin, topStyle, topColor, bottomStyle, bottomColor, shoesColor } = config;
+
+  const isBareUpperArm = topStyle === "tank" || topStyle === "shirtless";
+  const isLongSleeve = topStyle === "longsleeve" || topStyle === "jacket" || topStyle === "police";
+  const isDress = topStyle === "dress";
+
+  const upperArm = isBareUpperArm ? skin : topColor;
+  const lowerArm = isLongSleeve ? topColor : skin;
+  const hand = skin;
+
+  const effectiveBottomColor = isDress ? topColor : bottomColor;
+  const isPants = bottomStyle === "pants" && !isDress;
+  const upperLeg = effectiveBottomColor;
+  const lowerLeg = isPants ? effectiveBottomColor : skin;
+  const sockBand = !isPants && bottomStyle !== "swim" ? "#eceae2" : null;
+
+  return {
+    skin,
+    upperArm,
+    lowerArm,
+    hand,
+    pelvis: effectiveBottomColor,
+    upperLeg,
+    lowerLeg,
+    sockBand,
+    shoe: shoesColor,
+  };
+}
+
+export function buildNpc(configOrId = {}, options = {}) {
+  const config = normalizeNpcConfig(configOrId);
+  const debugPlaceholder = Boolean(options.debugPlaceholder);
+  const arch = NPC_BODY_TYPES[config.body] || NPC_BODY_TYPES.regular;
+  const slots = resolveSlotColors(config, debugPlaceholder);
+
+  const root = new THREE.Group();
+  root.name = `NPC_${config.id || config.body}`;
+
+  // Body pivot sits at hip height so the whole character can bob, lean, or fall downed cleanly
+  const legTotalH = arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH;
+  const hipY = legTotalH;
+
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, hipY, 0);
+  root.add(bodyPivot);
+
+  // Materials
+  const pelvisMat = getLimbMaterial(slots.pelvis);
+  const torsoMats = getTorsoMaterials(config, debugPlaceholder);
+  const headMats = getHeadMaterials(config, debugPlaceholder);
+  const skinMat = createCachedSolidMaterial(slots.skin);
+  const upperArmMat = getLimbMaterial(slots.upperArm);
+  const lowerArmMat = getLimbMaterial(slots.lowerArm);
+  const handMat = createCachedSolidMaterial(slots.hand);
+  const upperLegMat = getLimbMaterial(slots.upperLeg);
+  const lowerLegMat = getLimbMaterial(slots.lowerLeg, {
+    bandHex: slots.sockBand,
+    bandAtBottom: true,
+  });
+  const shoeMat = getLimbMaterial(slots.shoe, {
+    bandHex: debugPlaceholder ? null : shadeHex(slots.shoe, -0.22, 0.2),
+    bandAtBottom: true,
+  });
+
+  // 1) Pelvis / Waist block
+  const pelvisMesh = makeBox(arch.pelvis.w, arch.pelvis.h, arch.pelvis.d, pelvisMat);
+  pelvisMesh.position.set(0, arch.pelvis.h * 0.5, 0);
+  bodyPivot.add(pelvisMesh);
+
+  // Optional flared skirt/dress overlay block for skirt or dress styles
+  const useSkirt = config.bottomStyle === "skirt" || config.topStyle === "dress";
+  if (useSkirt) {
+    const skirtGeo = new THREE.CylinderGeometry(
+      arch.skirt.topW * 0.52,
+      arch.skirt.bottomW * 0.54,
+      arch.skirt.h,
+      4
+    );
+    skirtGeo.rotateY(Math.PI * 0.25);
+    skirtGeo.scale(1.0, 1.0, arch.skirt.d / arch.skirt.bottomW);
+    const skirtMesh = new THREE.Mesh(skirtGeo, upperLegMat);
+    skirtMesh.position.set(0, arch.pelvis.h - arch.skirt.h * 0.5 + 0.02, 0);
+    skirtMesh.castShadow = true;
+    skirtMesh.receiveShadow = true;
+    bodyPivot.add(skirtMesh);
+  }
+
+  // 2) Torso
+  const torsoY = arch.pelvis.h + arch.torso.h * 0.5 - 0.01;
+  const torsoMesh = makeBox(arch.torso.w, arch.torso.h, arch.torso.d, torsoMats);
+  torsoMesh.position.set(0, torsoY, 0);
+  bodyPivot.add(torsoMesh);
+
+  // 3) Neck + Head Pivot + Modular Accessories
+  const shoulderTopY = arch.pelvis.h + arch.torso.h - 0.01;
+  const neckMesh = makeBox(arch.head.w * 0.42, arch.neckH + 0.04, arch.head.d * 0.42, skinMat);
+  neckMesh.position.set(0, shoulderTopY + arch.neckH * 0.5, 0);
+  bodyPivot.add(neckMesh);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, shoulderTopY + arch.neckH + arch.head.h * 0.5, 0);
+  bodyPivot.add(headPivot);
+
+  const headMesh = makeBox(arch.head.w, arch.head.h, arch.head.d, headMats);
+  headPivot.add(headMesh);
+
+  // Attach Hair (skip bulky top hair conflict only slightly if needed; keep ponytail/long/bob visible under hats!)
+  const hairGroup = buildHairAccessory(config.hair, config.hairColor, arch.head, debugPlaceholder);
+  if (hairGroup) {
+    // Slightly tuck hair height if wearing a hat so hat sits cleanly over hair
+    if (config.hat && config.hat !== "none" && config.hair === "spiky") {
+      hairGroup.scale.set(0.95, 0.72, 0.95);
+    }
+    headPivot.add(hairGroup);
+  }
+
+  const hatGroup = buildHatAccessory(config.hat, config.hatColor, arch.head, debugPlaceholder);
+  if (hatGroup) headPivot.add(hatGroup);
+
+  const glassesGroup = buildGlassesAccessory(config.glasses, arch.head, debugPlaceholder);
+  if (glassesGroup) headPivot.add(glassesGroup);
+
+  // 4) Arms (Left = +X, Right = -X; pivot at shoulder joint)
+  const armPivotY = shoulderTopY - 0.06;
+  const armOffsetX = arch.torso.w * 0.5 + arch.arm.w * 0.5 - 0.01 + arch.arm.gapX;
+
+  function buildArm(sideSign) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sideSign * armOffsetX, armPivotY, 0);
+
+    // Upper arm (sleeve slot)
+    const upper = makeBox(arch.arm.w, arch.arm.upperH, arch.arm.d, upperArmMat);
+    upper.position.set(0, -arch.arm.upperH * 0.5 + 0.03, 0);
+    pivot.add(upper);
+
+    // Forearm (lower sleeve or skin slot)
+    const lower = makeBox(arch.arm.w * 0.92, arch.arm.lowerH, arch.arm.d * 0.92, lowerArmMat);
+    lower.position.set(0, -(arch.arm.upperH + arch.arm.lowerH * 0.5) + 0.04, 0);
+    pivot.add(lower);
+
+    // Hand block at tip (always skin so long sleeves still show hands)
+    const hand = makeBox(arch.arm.w * 0.84, arch.arm.handH, arch.arm.d * 0.84, handMat);
+    hand.position.set(
+      0,
+      -(arch.arm.upperH + arch.arm.lowerH + arch.arm.handH * 0.35) + 0.04,
+      0
+    );
+    pivot.add(hand);
+
+    bodyPivot.add(pivot);
+    return pivot;
+  }
+
+  const leftArmPivot = buildArm(1);
+  const rightArmPivot = buildArm(-1);
+
+  // 5) Legs (pivot at hip joint; downward from y = 0 in bodyPivot space)
+  function buildLeg(sideSign) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sideSign * arch.leg.offsetX, 0.02, 0);
+
+    // Upper leg (shorts / pants slot)
+    const upper = makeBox(arch.leg.w, arch.leg.upperH, arch.leg.d, upperLegMat);
+    upper.position.set(0, -arch.leg.upperH * 0.5, 0);
+    pivot.add(upper);
+
+    // Lower leg (calf / pants / sock stripe slot)
+    const lower = makeBox(arch.leg.w * 0.92, arch.leg.lowerH, arch.leg.d * 0.92, lowerLegMat);
+    lower.position.set(0, -(arch.leg.upperH + arch.leg.lowerH * 0.5) + 0.01, 0);
+    pivot.add(lower);
+
+    // Shoe (extends slightly forward along +Z so facing direction reads clearly!)
+    const shoe = makeBox(arch.leg.w * 0.98, arch.leg.shoeH, arch.leg.shoeD, shoeMat);
+    shoe.position.set(
+      0,
+      -(arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH * 0.5) + 0.02,
+      (arch.leg.shoeD - arch.leg.d) * 0.5
+    );
+    pivot.add(shoe);
+
+    bodyPivot.add(pivot);
+    return pivot;
+  }
+
+  const leftLegPivot = buildLeg(1);
+  const rightLegPivot = buildLeg(-1);
+
+  const parts = {
+    bodyPivot,
+    headPivot,
+    leftArmPivot,
+    rightArmPivot,
+    leftLegPivot,
+    rightLegPivot,
+    hipY,
+  };
+
+  /**
+   * Unified procedural animation controller across all 3 body archetypes.
+   * Supports: "idle" | "walk" | "run" | "dodge" | "panic" | "downed"
+   */
+  function setPose(state = "walk", phase = 0) {
+    // Reset base transforms
+    bodyPivot.position.set(0, hipY, 0);
+    bodyPivot.rotation.set(0, 0, 0);
+    headPivot.rotation.set(0, 0, 0);
+    leftArmPivot.rotation.set(0, 0, 0);
+    rightArmPivot.rotation.set(0, 0, 0);
+    leftLegPivot.rotation.set(0, 0, 0);
+    rightLegPivot.rotation.set(0, 0, 0);
+
+    if (state === "idle") {
+      const breath = Math.sin(phase * 2.2);
+      bodyPivot.position.y = hipY + breath * 0.014;
+      leftArmPivot.rotation.z = 0.06 + breath * 0.025;
+      rightArmPivot.rotation.z = -(0.06 + breath * 0.025);
+      headPivot.rotation.y = Math.sin(phase * 0.85) * 0.14;
+      return;
+    }
+
+    if (state === "walk") {
+      const s = Math.sin(phase);
+      const bob = Math.abs(Math.cos(phase)) * 0.045;
+      bodyPivot.position.y = hipY + bob;
+      bodyPivot.rotation.z = s * 0.035;
+      leftLegPivot.rotation.x = s * 0.62;
+      rightLegPivot.rotation.x = -s * 0.62;
+      leftArmPivot.rotation.x = -s * 0.52;
+      rightArmPivot.rotation.x = s * 0.52;
+      leftArmPivot.rotation.z = 0.07;
+      rightArmPivot.rotation.z = -0.07;
+      headPivot.rotation.y = -s * 0.06;
+      return;
+    }
+
+    if (state === "run" || state === "dodge") {
+      const s = Math.sin(phase * 1.65);
+      const bob = Math.abs(Math.cos(phase * 1.65)) * 0.085;
+      bodyPivot.position.y = hipY + bob;
+      bodyPivot.rotation.x = 0.18; // Forward sprint lean
+      bodyPivot.rotation.z = s * 0.06;
+      leftLegPivot.rotation.x = s * 0.96;
+      rightLegPivot.rotation.x = -s * 0.96;
+      leftArmPivot.rotation.x = -s * 0.95;
+      rightArmPivot.rotation.x = s * 0.95;
+      leftArmPivot.rotation.z = 0.14;
+      rightArmPivot.rotation.z = -0.14;
+      headPivot.rotation.x = -0.14;
+      return;
+    }
+
+    if (state === "panic") {
+      // Arms raised high & waving in surrender/panic (iconic GTA / Grenzo pose)
+      const wave = Math.sin(phase * 2.6);
+      bodyPivot.position.y = hipY + Math.abs(wave) * 0.05;
+      bodyPivot.rotation.z = wave * 0.06;
+      leftArmPivot.rotation.x = -Math.PI * 0.88 + wave * 0.16;
+      rightArmPivot.rotation.x = -Math.PI * 0.88 - wave * 0.16;
+      leftArmPivot.rotation.z = 0.28 + wave * 0.12;
+      rightArmPivot.rotation.z = -(0.28 - wave * 0.12);
+      leftLegPivot.rotation.x = wave * 0.35;
+      rightLegPivot.rotation.x = -wave * 0.35;
+      headPivot.rotation.y = wave * 0.22;
+      return;
+    }
+
+    if (state === "downed") {
+      // Lying flat on the pavement
+      bodyPivot.position.set(0, arch.torso.d * 0.52, -0.35);
+      bodyPivot.rotation.x = -Math.PI * 0.5;
+      leftArmPivot.rotation.z = 0.52;
+      rightArmPivot.rotation.z = -0.44;
+      leftLegPivot.rotation.z = 0.16;
+      rightLegPivot.rotation.z = -0.12;
+      headPivot.rotation.z = 0.22;
+    }
+  }
+
+  function setWalkPhase(t) {
+    setPose("walk", t);
+  }
+
+  function dispose() {
+    // Only dispose per-instance geometries (materials & textures are shared in cache)
+    root.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) {
+        obj.geometry.dispose();
+      }
+    });
+  }
+
+  return {
+    group: root,
+    meta: {
+      id: config.id,
+      name: config.name,
+      body: config.body,
+      height: arch.totalHeight,
+    },
+    config,
+    parts,
+    setPose,
+    setWalkPhase,
+    dispose,
+  };
+}

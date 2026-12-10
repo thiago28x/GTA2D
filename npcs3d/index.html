@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Pixel NPCs — Modular Studio</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23272136'/><rect x='5' y='2' width='6' height='5' fill='%23e8b48a'/><rect x='4' y='7' width='8' height='5' fill='%232eb8a6'/><rect x='5' y='12' width='2' height='3' fill='%233f618c'/><rect x='9' y='12' width='2' height='3' fill='%233f618c'/></svg>" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b1e24;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #e8edf2;
+      color-scheme: dark;
+    }
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: grab;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    .hud-badge {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      background: rgba(20, 24, 31, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      max-width: 360px;
+    }
+    .hud-badge strong { color: #f6c667; }
+    .hud-sub { color: #a7b4c4; font-size: 11px; }
+
+    .json-bar {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      right: 326px;
+      background: rgba(20, 24, 31, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(6px);
+      font-size: 11px;
+    }
+    .json-bar .label {
+      color: #f6c667;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+    .json-bar code {
+      flex: 1;
+      overflow-x: auto;
+      white-space: nowrap;
+      color: #c8f0df;
+      scrollbar-width: thin;
+    }
+
+    .panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 300px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: rgba(20, 24, 31, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel h1 {
+      font-size: 13px;
+      color: #f6c667;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel h1 span {
+      font-size: 10px;
+      color: #8fa0b5;
+      font-weight: normal;
+    }
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .section:last-child { border-bottom: none; padding-bottom: 0; }
+    .section-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9aa7b8;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .row label {
+      font-size: 11px;
+      color: #cfd8e3;
+      flex-shrink: 0;
+    }
+    select {
+      width: 100%;
+      background: #12161d;
+      color: #e8edf2;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 5px 7px;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    .row select { width: 158px; }
+    input[type="range"] {
+      width: 125px;
+      accent-color: #f6c667;
+    }
+    input[type="color"] {
+      width: 30px;
+      height: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+    .color-pair {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .swatch-btn {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      color-scheme: light;
+    }
+    .swatch-btn.active {
+      outline: 2px solid #f6c667;
+      outline-offset: 1px;
+    }
+    button {
+      background: #273140;
+      color: #e8edf2;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover { background: #344357; }
+    button.active {
+      background: #3a4c66;
+      border-color: #f6c667;
+      color: #fff6db;
+    }
+    button.accent {
+      background: #2c6e63;
+      border-color: #4bd1ba;
+      color: #effdf9;
+    }
+    button.accent:hover { background: #358376; }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 5px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #dce4ee;
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input {
+      accent-color: #f6c667;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .slot-legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      font-size: 10px;
+      color: #c2cedc;
+      background: rgba(12, 16, 22, 0.72);
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .slot-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <div class="hud-badge">
+    <strong id="hudTitle">Modular Pixel NPCs — Prototype Studio</strong><br />
+    <span class="hud-sub" id="hudSub">Drag: Orbit &bull; Scroll: Zoom &bull; 3 Corpos + Repintura de Slots</span>
+  </div>
+
+  <div class="json-bar">
+    <span class="label">1-Line Config</span>
+    <code id="jsonOutput">{}</code>
+    <button id="btnCopyJson" title="Copiar JSON">Copiar</button>
+  </div>
+
+  <aside class="panel">
+    <h1>3D Pixel NPCs <span>Modular</span></h1>
+
+    <div class="section">
+      <div class="section-title">Modo de Visualização</div>
+      <div class="btn-grid-3">
+        <button data-mode="single" class="active">Editor</button>
+        <button data-mode="archetypes">3 Corpos</button>
+        <button data-mode="crowd">34 NPCs</button>
+      </div>
+      <label class="check-row">
+        <span>Mapa Placeholder (Slots)</span>
+        <input type="checkbox" id="chkPlaceholder" />
+      </label>
+      <div id="slotLegend" class="slot-legend" style="display:none">
+        <span class="slot-item"><span class="dot" style="background:#e84848"></span>Pele/Cabeça</span>
+        <span class="slot-item"><span class="dot" style="background:#f2d23c"></span>Torso Base</span>
+        <span class="slot-item"><span class="dot" style="background:#8ae838"></span>Faixa Centro</span>
+        <span class="slot-item"><span class="dot" style="background:#d848d0"></span>Estampa</span>
+        <span class="slot-item"><span class="dot" style="background:#39c958"></span>Manga Sup.</span>
+        <span class="slot-item"><span class="dot" style="background:#34c6d4"></span>Antebraço</span>
+        <span class="slot-item"><span class="dot" style="background:#5aa2f2"></span>Coxa/Short</span>
+        <span class="slot-item"><span class="dot" style="background:#2747b8"></span>Panturrilha</span>
+        <span class="slot-item"><span class="dot" style="background:#7f48c9"></span>Sapato</span>
+        <span class="slot-item"><span class="dot" style="background:#f28a30"></span>Chapéu/Cab.</span>
+      </div>
+      <label class="check-row">
+        <span>Carro de Referência (Escala)</span>
+        <input type="checkbox" id="chkShowCar" checked />
+      </label>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Cidadãos (34 Presets)</div>
+      <select id="presetSelect"></select>
+      <div class="btn-grid-2">
+        <button id="btnRandom" class="accent">Aleatório</button>
+        <button id="btnNextPreset">Próximo &rarr;</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Corpo &amp; Pele</div>
+      <div class="btn-grid-3">
+        <button data-body="regular">Regular</button>
+        <button data-body="woman">Mulher</button>
+        <button data-body="heavy">Grande</button>
+      </div>
+      <div id="skinSwatches" class="swatches"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Roupas (Slots Modulares)</div>
+      <div class="row">
+        <label for="selTop">Torso</label>
+        <select id="selTop"></select>
+      </div>
+      <div class="row">
+        <label>Cores Top</label>
+        <div class="color-pair">
+          <input type="color" id="colTop" title="Cor principal da camisa" />
+          <input type="color" id="colPattern" title="Cor da estampa / listras" />
+          <input type="color" id="colUnder" title="Cor da faixa central / camiseta interna" />
+        </div>
+      </div>
+      <div class="row">
+        <label for="selBottom">Pernas</label>
+        <select id="selBottom"></select>
+      </div>
+      <div class="row">
+        <label>Calça / Sapato</label>
+        <div class="color-pair">
+          <input type="color" id="colBottom" title="Cor da calça/short" />
+          <input type="color" id="colShoes" title="Cor do sapato" />
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Acessórios da Cabeça</div>
+      <div class="row">
+        <label for="selHair">Cabelo</label>
+        <select id="selHair"></select>
+      </div>
+      <div class="row">
+        <label for="selBeard">Barba</label>
+        <select id="selBeard"></select>
+      </div>
+      <div class="row">
+        <label for="selHat">Chapéu</label>
+        <select id="selHat"></select>
+      </div>
+      <div class="row">
+        <label for="selGlasses">Óculos</label>
+        <select id="selGlasses"></select>
+      </div>
+      <div class="row">
+        <label>Cabelo / Chapéu</label>
+        <div class="color-pair">
+          <input type="color" id="colHair" title="Cor do cabelo e barba" />
+          <input type="color" id="colHat" title="Cor do chapéu" />
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Animação (Rig Único)</div>
+      <div class="btn-grid-3">
+        <button data-anim="idle">Idle</button>
+        <button data-anim="walk" class="active">Andar</button>
+        <button data-anim="run">Correr</button>
+        <button data-anim="panic">Pânico</button>
+        <button data-anim="downed">Caído</button>
+        <button id="btnPlayPause">Pausar</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Render &amp; Câmera (Estética Jogo)</div>
+      <div class="row">
+        <span>Pixel Scale (<span id="valPixel">3</span>x)</span>
+        <input type="range" id="rngPixel" min="1" max="6" step="1" value="3" />
+      </div>
+      <div class="row">
+        <span>Outline (<span id="valOutline">78</span>%)</span>
+        <input type="range" id="rngOutline" min="0" max="100" step="2" value="78" />
+      </div>
+      <div class="row">
+        <span>Sol (<span id="valSun">130</span>&deg;)</span>
+        <input type="range" id="rngSun" min="0" max="360" step="5" value="130" />
+      </div>
+      <div class="btn-grid-3">
+        <button data-light="noon" class="active">Meio-dia</button>
+        <button data-light="sunset">Pôr-do-sol</button>
+        <button data-light="night">Noite</button>
+      </div>
+      <div class="btn-grid-2">
+        <button data-iso="0">Iso Frente</button>
+        <button data-iso="1">Lado Dir.</button>
+        <button data-iso="2">Costas</button>
+        <button data-iso="3">Lado Esq.</button>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>
