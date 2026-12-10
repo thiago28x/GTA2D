@@ -915,6 +915,18 @@ export class NpcManager {
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
 
+      if (npc.dead) {
+        if (typeof npc.respawnTimer === "number") {
+          npc.respawnTimer -= dt;
+          if (npc.respawnTimer <= 0) {
+            npc.dead = false;
+            npc.hp = 100;
+            npc.reaction = null;
+          }
+        }
+        continue;
+      }
+
       // 1) Check reactive near-miss dodge for on-foot NPCs
       if (!npc.inVehicle && (!npc.reaction || npc.reaction.type !== "panic")) {
         this._checkVehicleDodge(npc, movingVehicles);

@@ -30,9 +30,8 @@
       height: 100%;
       display: block;
       image-rendering: pixelated;
-      cursor: grab;
+      cursor: crosshair;
     }
-    #gameCanvas:active { cursor: grabbing; }
 
     .hud-top-left {
       position: fixed;
@@ -250,6 +249,92 @@
     .settings-control input { width: 100%; accent-color: #e87932; cursor: pointer; }
     .settings-footer { margin-top: 22px; text-align: right; }
     .settings-footer button { padding: 7px 14px; }
+
+    .hud-bottom-right {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      min-width: 248px;
+      background: rgba(18, 23, 30, 0.88);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 9px 12px;
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .weapon-hud-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .weapon-hud-name {
+      color: #f6c667;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .weapon-hud-ammo {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
+    .weapon-hud-ammo .reserve {
+      color: #9ba8b8;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .weapon-hud-reload {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .weapon-hud-reload.active { opacity: 1; }
+    .weapon-hud-reload-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f6c667, #ff8f3f);
+    }
+    .weapon-hud-slots {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .weapon-hud-slot {
+      padding: 4px 2px;
+      font-size: 10px;
+      text-align: center;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #b4c0cf;
+      cursor: pointer;
+    }
+    .weapon-hud-slot.active {
+      background: #d96b27;
+      border-color: #f6c667;
+      color: #fff;
+      font-weight: 700;
+    }
+    .weapon-hud-hint {
+      font-size: 10px;
+      color: #95a3b4;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .weapon-hud-status {
+      color: #f6c667;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -257,7 +342,7 @@
 
   <div class="hud-top-left">
     <strong>VICE KEY — 3D COASTAL ISLAND</strong><br />
-    <span id="controlsHint" class="keys">WASD / Arrows: Move &bull; Shift: Sprint &bull; F / E: Enter Car &bull; M: Map View &bull; Drag/Scroll: Orbit/Zoom</span>
+    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-5: Weapons &bull; F / E: Car &bull; RMB Drag: Orbit</span>
   </div>
 
   <div class="hud-top-right">
@@ -294,6 +379,21 @@
     <div class="minimap-bar">
       <span><strong id="speedOut">ON FOOT</strong> <span id="speedUnit"></span></span>
       <span id="statsOut">Loading island...</span>
+    </div>
+  </div>
+
+  <div class="hud-bottom-right" id="weaponHud" aria-label="Equipped Weapon">
+    <div class="weapon-hud-top">
+      <span id="weaponName" class="weapon-hud-name">PISTOL</span>
+      <span id="weaponAmmo" class="weapon-hud-ammo">12 <span class="reserve">/ 36</span></span>
+    </div>
+    <div id="weaponReloadBar" class="weapon-hud-reload">
+      <div id="weaponReloadFill" class="weapon-hud-reload-fill"></div>
+    </div>
+    <div id="weaponSlots" class="weapon-hud-slots"></div>
+    <div class="weapon-hud-hint">
+      <span>LMB: Shoot &bull; R: Reload &bull; Q/Tab: Wheel</span>
+      <span id="weaponStatus" class="weapon-hud-status"></span>
     </div>
   </div>
 

@@ -18,6 +18,17 @@ import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../shared/tr
 import { TrafficRenderer } from "./traffic-renderer.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
+import {
+  WEAPONS,
+  WEAPONS_BY_ID,
+  createLoadout,
+  selectWeapon,
+  getAmmo,
+  fireWeapon,
+  reloadWeapon,
+} from "../shared/weapons.js";
+import { WeaponWheelUI } from "./weapon-wheel.js";
+import { ShootingFxManager } from "./shooting-fx.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -35,6 +46,12 @@ const worldTimeSelect = document.getElementById("worldTimeSelect");
 const controlsHint = document.getElementById("controlsHint");
 const interactPrompt = document.getElementById("interactPrompt");
 const settingsOverlay = document.getElementById("settingsOverlay");
+const weaponNameEl = document.getElementById("weaponName");
+const weaponAmmoEl = document.getElementById("weaponAmmo");
+const weaponReloadBarEl = document.getElementById("weaponReloadBar");
+const weaponReloadFillEl = document.getElementById("weaponReloadFill");
+const weaponSlotsEl = document.getElementById("weaponSlots");
+const weaponStatusEl = document.getElementById("weaponStatus");
 const cameraSettingsInputs = {
   followSpeed: document.getElementById("cameraSpeed"),
   drivingViewHeight: document.getElementById("drivingCameraPosition"),
@@ -215,9 +232,9 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD / Arrows: Move • Shift: Sprint • F / E: Enter Car • M: Map View • Drag/Scroll: Orbit/Zoom";
+  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • RMB Drag: Orbit";
 const VEHICLE_CONTROLS_HINT =
-  "WASD / Arrows: Drive • Space: Brake • F / E: Exit Car • M: Map View • Drag/Scroll: Orbit/Zoom";
+  "WASD / Arrows: Drive • Space: Brake • F / E: Exit Car • M: Map View • RMB Drag: Orbit";
 
 function updateControlsHud() {
   if (controlsHint) {
@@ -278,6 +295,378 @@ function toggleVehicleInteraction() {
 
 updateControlsHud();
 
+// Weapons, loadout, radial wheel & shooting FX
+const loadout = createLoadout({ selected: "pistol" });
+const shootingFx = new ShootingFxManager(renderer.scene);
+
+let reloadState = null; // { weaponId, elapsed, duration }
+const pointerAim = {
+  clientX: window.innerWidth * 0.5,
+  clientY: window.innerHeight * 0.5,
+  hasPointer: false,
+  fireHeld: false,
+};
+
+let audioCtx = null;
+function playWeaponSound(weaponId, kind = "shot") {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const gain = audioCtx.createGain();
+    gain.connect(audioCtx.destination);
+
+    if (kind === "reload") {
+      const osc = audioCtx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.095);
+      return;
+    }
+
+    if (kind === "empty") {
+      const osc = audioCtx.createOscillator();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(260, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.05);
+      return;
+    }
+
+    if (weaponId === "fists") {
+      const osc = audioCtx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(170, now);
+      osc.frequency.exponentialRampToValueAtTime(65, now + 0.08);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.095);
+      return;
+    }
+
+    // Short filtered noise burst for firearms
+    const duration = weaponId === "shotgun" ? 0.16 : weaponId === "rifle" ? 0.11 : 0.08;
+    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp((-i / bufferSize) * 4.5);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value =
+      weaponId === "shotgun" ? 950 : weaponId === "rifle" ? 1600 : weaponId === "smg" ? 2100 : 1400;
+
+    gain.gain.setValueAtTime(weaponId === "shotgun" ? 0.16 : 0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    noise.start(now);
+  } catch {
+    // Ignore audio errors when autoplay is blocked or unsupported
+  }
+}
+
+const weaponSlotButtons = new Map();
+if (weaponSlotsEl) {
+  for (const weapon of WEAPONS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "weapon-hud-slot";
+    btn.textContent = `${weapon.wheelSlot}`;
+    btn.title = `${weapon.wheelSlot}: ${weapon.name}`;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      weaponWheel.select(weapon.id);
+    });
+    weaponSlotsEl.appendChild(btn);
+    weaponSlotButtons.set(weapon.id, btn);
+  }
+}
+
+function updateWeaponHud() {
+  const weapon = WEAPONS_BY_ID[loadout.selected];
+  const ammo = getAmmo(loadout, loadout.selected);
+  if (weaponNameEl && weapon) {
+    weaponNameEl.textContent = weapon.name;
+  }
+  if (weaponAmmoEl && weapon && ammo) {
+    if (weapon.infiniteAmmo) {
+      weaponAmmoEl.innerHTML = "&infin;";
+    } else {
+      weaponAmmoEl.innerHTML = `${ammo.mag} <span class="reserve">/ ${ammo.reserve}</span>`;
+    }
+  }
+  for (const [id, btn] of weaponSlotButtons.entries()) {
+    btn.classList.toggle("active", id === loadout.selected);
+  }
+  if (weaponReloadBarEl && weaponReloadFillEl) {
+    if (reloadState && reloadState.weaponId === loadout.selected) {
+      weaponReloadBarEl.classList.add("active");
+      const pct = Math.min(100, (reloadState.elapsed / Math.max(0.01, reloadState.duration)) * 100);
+      weaponReloadFillEl.style.width = `${pct.toFixed(1)}%`;
+      if (weaponStatusEl) weaponStatusEl.textContent = "RELOADING...";
+    } else {
+      weaponReloadBarEl.classList.remove("active");
+      weaponReloadFillEl.style.width = "0%";
+      if (weaponStatusEl) {
+        if (player.isInVehicle) {
+          weaponStatusEl.textContent = "EXIT CAR TO SHOOT";
+        } else if (weapon && !weapon.infiniteAmmo && ammo && ammo.mag === 0 && ammo.reserve === 0) {
+          weaponStatusEl.textContent = "OUT OF AMMO";
+        } else {
+          weaponStatusEl.textContent = "";
+        }
+      }
+    }
+  }
+  weaponWheel.refresh();
+}
+
+const weaponWheel = new WeaponWheelUI({
+  weapons: WEAPONS,
+  selected: loadout.selected,
+  getAmmo: (id) => getAmmo(loadout, id),
+  onSelect: (weaponId) => {
+    selectWeapon(loadout, weaponId);
+    if (reloadState && reloadState.weaponId !== weaponId) {
+      reloadState = null;
+    }
+    updateWeaponHud();
+  },
+});
+
+updateWeaponHud();
+
+function startReload(weaponId = loadout.selected) {
+  const weapon = WEAPONS_BY_ID[weaponId];
+  const ammo = getAmmo(loadout, weaponId);
+  if (!weapon || !ammo || weapon.infiniteAmmo) return false;
+  if (reloadState && reloadState.weaponId === weaponId) return false;
+  if (ammo.mag >= weapon.magSize || ammo.reserve <= 0) return false;
+  reloadState = {
+    weaponId,
+    elapsed: 0,
+    duration: Math.max(0.15, weapon.reloadSec),
+  };
+  playWeaponSound(weaponId, "reload");
+  updateWeaponHud();
+  return true;
+}
+
+function buildCombatTargets() {
+  const targets = [];
+
+  for (let i = 0; i < npcManager.npcs.length; i++) {
+    const npc = npcManager.npcs[i];
+    if (!npc || npc.inVehicle || npc.dead) continue;
+    targets.push({
+      id: npc.id,
+      type: "npc",
+      x: npc.x,
+      z: npc.z,
+      radius: 0.65,
+      ref: npc,
+    });
+  }
+
+  const allVehicles = getAllEnterableVehicles();
+  for (let i = 0; i < allVehicles.length; i++) {
+    const v = allVehicles[i];
+    if (!v) continue;
+    targets.push({
+      id: v.id || `vehicle_${i}`,
+      type: "vehicle",
+      x: v.x,
+      z: v.z,
+      halfW: v.halfW ?? 0.9,
+      halfD: v.halfD ?? 1.85,
+      heading: v.heading || 0,
+      ref: v,
+    });
+  }
+
+  for (let i = 0; i < world.colliders.length; i++) {
+    const c = world.colliders[i];
+    if (!c) continue;
+    // Ignore tiny street poles so shots don't get caught on thin posts
+    if ((c.halfW ?? 0) < 0.35 && (c.halfD ?? 0) < 0.35) continue;
+    targets.push({
+      id: `collider_${i}`,
+      type: "collider",
+      blocker: true,
+      x: c.x,
+      z: c.z,
+      halfW: c.halfW,
+      halfD: c.halfD,
+    });
+  }
+
+  return targets;
+}
+
+function alertNearbyNpcs(originX, originZ, radius = 18) {
+  for (let i = 0; i < npcManager.npcs.length; i++) {
+    const npc = npcManager.npcs[i];
+    if (!npc || npc.inVehicle || npc.dead) continue;
+    const dx = npc.x - originX;
+    const dz = npc.z - originZ;
+    const dist = Math.hypot(dx, dz);
+    if (dist > radius) continue;
+    const len = dist || 1;
+    npc.reaction = {
+      type: "panic",
+      timer: 3.4,
+      dirX: dx / len,
+      dirZ: dz / len,
+    };
+  }
+}
+
+function attemptFire(usePointerAim = true) {
+  if (!settingsOverlay.hidden || weaponWheel.isOpen) return false;
+  if (player.isInVehicle || renderer.mode === "overview") return false;
+  if (reloadState) return false;
+
+  const weaponId = loadout.selected;
+  const weapon = WEAPONS_BY_ID[weaponId];
+  if (!weapon) return false;
+
+  let aimHeading = player.heading;
+  if (usePointerAim && pointerAim.hasPointer) {
+    const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, 1.0);
+    if (aimWorld) {
+      const dx = aimWorld.x - player.x;
+      const dz = aimWorld.z - player.z;
+      if (dx * dx + dz * dz > 0.04) {
+        aimHeading = Math.atan2(dx, dz);
+        player.heading = aimHeading;
+        player.syncTransform();
+      }
+    }
+  }
+
+  const muzzleOffset = weaponId === "fists" ? 0.35 : 0.6;
+  const origin = {
+    x: player.x + Math.sin(aimHeading) * muzzleOffset,
+    z: player.z + Math.cos(aimHeading) * muzzleOffset,
+  };
+
+  const result = fireWeapon(
+    loadout,
+    weaponId,
+    origin,
+    aimHeading,
+    buildCombatTargets(),
+    performance.now(),
+    loadout.rng
+  );
+
+  if (!result.fired) {
+    if (result.reason === "empty") {
+      if (!startReload(weaponId)) {
+        playWeaponSound(weaponId, "empty");
+      }
+    }
+    return false;
+  }
+
+  playWeaponSound(weaponId, "shot");
+
+  const muzzle3d = { x: origin.x, y: 1.08, z: origin.z };
+  for (let i = 0; i < result.tracers.length; i++) {
+    const tr = result.tracers[i];
+    shootingFx.spawnShot(
+      muzzle3d,
+      { x: tr.to.x, y: 1.0, z: tr.to.z },
+      tr.hit,
+      {
+        muzzleFlash: i === 0 ? weapon.fx.muzzleFlash : "none",
+        tracer: weapon.id !== "fists",
+        tracerColor: weapon.fx.tracerColor || "#ffe394",
+        shake: i === 0 ? weapon.fx.shake : 0,
+        impact: Boolean(tr.hit || tr.blockerId),
+      }
+    );
+  }
+
+  // Apply damage & reactions to hit NPCs
+  for (let i = 0; i < result.hits.length; i++) {
+    const hit = result.hits[i];
+    if (hit.targetType === "npc" && hit.ref) {
+      const npc = hit.ref;
+      npc.hp = (npc.hp ?? 100) - hit.damage;
+      if (npc.hp <= 0) {
+        npc.hp = 0;
+        npc.dead = true;
+        npc.reaction = null;
+        npc.respawnTimer = 15;
+      } else {
+        const dx = npc.x - player.x;
+        const dz = npc.z - player.z;
+        const len = Math.hypot(dx, dz) || 1;
+        npc.reaction = {
+          type: "panic",
+          timer: 4.0,
+          dirX: dx / len,
+          dirZ: dz / len,
+        };
+      }
+    }
+  }
+
+  if (weaponId !== "fists") {
+    alertNearbyNpcs(player.x, player.z, 18);
+  }
+
+  // Auto-reload when the magazine runs dry and reserve remains
+  const ammoAfter = getAmmo(loadout, weaponId);
+  if (!weapon.infiniteAmmo && ammoAfter && ammoAfter.mag === 0 && ammoAfter.reserve > 0) {
+    startReload(weaponId);
+  } else {
+    updateWeaponHud();
+  }
+  return true;
+}
+
+window.addEventListener("pointermove", (e) => {
+  pointerAim.clientX = e.clientX;
+  pointerAim.clientY = e.clientY;
+  pointerAim.hasPointer = true;
+  shootingFx.setReticlePosition(e.clientX, e.clientY);
+});
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  pointerAim.clientX = e.clientX;
+  pointerAim.clientY = e.clientY;
+  pointerAim.hasPointer = true;
+  shootingFx.setReticlePosition(e.clientX, e.clientY);
+  pointerAim.fireHeld = true;
+  attemptFire(true);
+});
+
+window.addEventListener("pointerup", (e) => {
+  if (e.button === 0) pointerAim.fireHeld = false;
+});
+
 function setCameraMode(mode) {
   renderer.setMode(mode);
   btnFollow.classList.toggle("active", mode === "follow");
@@ -312,10 +701,21 @@ window.addEventListener("keydown", (e) => {
   if (k === "s" || k === "arrowdown") input.down = true;
   if (k === "a" || k === "arrowleft") input.left = true;
   if (k === "d" || k === "arrowright") input.right = true;
-  if (k === " ") input.brake = true;
+  if (k === " ") {
+    if (player.isInVehicle) {
+      input.brake = true;
+    } else {
+      e.preventDefault();
+      attemptFire(false);
+    }
+  }
+  if (k === "r" && !e.repeat && !player.isInVehicle) {
+    startReload();
+  }
   if (k === "shift") input.sprint = true;
   if ((k === "f" || k === "e") && !e.repeat) {
     toggleVehicleInteraction();
+    updateWeaponHud();
   }
   if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "follow" ? "overview" : "follow");
@@ -340,6 +740,7 @@ window.addEventListener("blur", () => {
   input.right = false;
   input.brake = false;
   input.sprint = false;
+  pointerAim.fireHeld = false;
 });
 
 window.addEventListener("resize", () => renderer.resize());
@@ -573,6 +974,29 @@ function tick(now) {
   }
 
   remotePlayers.update(dt);
+
+  // Automatic weapon fire while left mouse button is held
+  if (pointerAim.fireHeld && !player.isInVehicle && !weaponWheel.isOpen && settingsOverlay.hidden) {
+    const equipped = WEAPONS_BY_ID[loadout.selected];
+    if (equipped && equipped.auto) {
+      attemptFire(true);
+    }
+  }
+
+  // Timed reload progress
+  if (reloadState) {
+    reloadState.elapsed += dt;
+    if (reloadState.elapsed >= reloadState.duration) {
+      reloadWeapon(loadout, reloadState.weaponId);
+      reloadState = null;
+    }
+    updateWeaponHud();
+  }
+
+  shootingFx.update(dt);
+  const shake = shootingFx.getShakeOffset();
+  renderer.setShakeOffset(shake.offsetX, shake.offsetY);
+
   const timeState = dayNight.update(dt);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
