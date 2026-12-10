@@ -1,0 +1,36 @@
+/* ============================================================
+   game.css — modo jogo: só o canvas, ocupando a tela inteira
+   Use junto com base.css (tokens de cor). A interface de
+   depuração continua em debugger.html com base/stage/controls/strips.
+   ============================================================ */
+
+html {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0; /* anula o padding de safe-area do base.css */
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--stage, #16181d);
+}
+
+canvas#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background-color: var(--stage, #16181d);
+  background-image: radial-gradient(var(--stage-dot, #262a33) 1.2px, transparent 1.3px);
+  background-size: 22px 22px;
+  touch-action: none;
+  cursor: grab;
+}
+
+canvas#stage:active {
+  cursor: grabbing;
+}
