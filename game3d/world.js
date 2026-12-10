@@ -4,8 +4,16 @@ import {
   generateRecipeFromSeed,
   buildProceduralHouse,
 } from "../buildings3d/generator.js";
-import { getIslandBoundsZ, getMainRoadZ, isOnLandOrBridge } from "./island.js";
+import {
+  CROSS_STREETS_X,
+  NORTH_ROAD_Z,
+  SOUTH_ROAD_Z,
+  getIslandBoundsZ,
+  getMainRoadZ,
+  isOnLandOrBridge,
+} from "./island.js";
 import { createPalmTree, createLeafyTree } from "./foliage.js";
+import { CAR_ORDER, buildCar } from "../cars3d/builders.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -215,10 +223,138 @@ export function populateIslandWorld() {
     placedTrees++;
   }
 
+  // =========================================================
+  // 7. RANDOMLY SORTED PARKED CARS DOTTING THE ROADS
+  // =========================================================
+  const parkedCars = [];
+  const playerSpawnX = -6;
+  const playerSpawnZ = getMainRoadZ(playerSpawnX) + 2.2;
+
+  function shuffleInPlace(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function isIntersectionNearX(x, pad = 7.5) {
+    for (const cx of CROSS_STREETS_X) {
+      if (Math.abs(x - cx) < pad) return true;
+    }
+    return false;
+  }
+
+  function canPlaceParkedCar(px, pz) {
+    if (!isOnLandOrBridge(px, pz, 2.2)) return false;
+    // Keep clear of player starting car
+    if (Math.hypot(px - playerSpawnX, pz - playerSpawnZ) < 8.5) return false;
+    // Keep clear of buildings and other parked cars
+    for (const c of colliders) {
+      if (Math.abs(px - c.x) < c.halfW + 2.2 && Math.abs(pz - c.z) < c.halfD + 2.2) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Gather candidate roadside parking spots across all roads
+  const parkingSpots = [];
+
+  // A) Main Boulevard curbsides (East-West S-curve)
+  for (let x = -96; x <= 96; x += 14) {
+    if (isIntersectionNearX(x, 8.2)) continue;
+    const jitterX = (Math.random() - 0.5) * 4.5;
+    const px = x + jitterX;
+    if (isIntersectionNearX(px, 7.6)) continue;
+    const mz = getMainRoadZ(px);
+    const slope = (getMainRoadZ(px + 1) - getMainRoadZ(px - 1)) * 0.5;
+    const baseAngle = Math.atan2(-slope, 1);
+
+    // South curb (facing East) and North curb (facing West)
+    parkingSpots.push({ x: px, z: mz + 3.65, rotY: baseAngle, axis: "ew" });
+    parkingSpots.push({ x: px, z: mz - 3.65, rotY: baseAngle + Math.PI, axis: "ew" });
+  }
+
+  // B) South Waterfront Road curbsides
+  for (let x = -74; x <= 78; x += 16) {
+    const px = x + (Math.random() - 0.5) * 4.0;
+    if (isIntersectionNearX(px, 7.2)) continue;
+    parkingSpots.push({ x: px, z: SOUTH_ROAD_Z + 2.35, rotY: 0, axis: "ew" });
+    parkingSpots.push({ x: px, z: SOUTH_ROAD_Z - 2.35, rotY: Math.PI, axis: "ew" });
+  }
+
+  // C) North Loop / Beachfront Road curbsides
+  for (let x = -74; x <= 46; x += 16) {
+    const px = x + (Math.random() - 0.5) * 4.0;
+    if (isIntersectionNearX(px, 7.2)) continue;
+    const nz = px <= 20 ? NORTH_ROAD_Z : NORTH_ROAD_Z + ((px - 20) / 34) * 2;
+    const slope = px <= 20 ? 0 : 2 / 34;
+    const baseAngle = Math.atan2(-slope, 1);
+    parkingSpots.push({ x: px, z: nz + 2.35, rotY: baseAngle, axis: "ew" });
+    parkingSpots.push({ x: px, z: nz - 2.35, rotY: baseAngle + Math.PI, axis: "ew" });
+  }
+
+  // D) North-South Cross Streets curbsides
+  for (const cx of CROSS_STREETS_X) {
+    const nZ = cx === 86 ? NORTH_ROAD_Z + 8 : cx === 54 ? NORTH_ROAD_Z + 2 : NORTH_ROAD_Z;
+    const mz = getMainRoadZ(cx);
+    for (const zBase of [-14, 15]) {
+      const pz = zBase + (Math.random() - 0.5) * 4.0;
+      if (pz < nZ + 6.5 || pz > SOUTH_ROAD_Z - 6.5) continue;
+      if (Math.abs(pz - mz) < 8.8) continue;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      parkingSpots.push({
+        x: cx + side * 2.15,
+        z: pz,
+        rotY: side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+        axis: "ns",
+      });
+    }
+  }
+
+  // Randomly shuffle candidate spots and build a shuffled bag of the 5 car models
+  shuffleInPlace(parkingSpots);
+  const targetParkedCars = 26;
+  let modelBag = [];
+
+  for (const spot of parkingSpots) {
+    if (parkedCars.length >= targetParkedCars) break;
+    if (!canPlaceParkedCar(spot.x, spot.z)) continue;
+
+    if (modelBag.length === 0) {
+      modelBag = shuffleInPlace([...CAR_ORDER]);
+    }
+    const carId = modelBag.pop();
+    const built = buildCar(carId);
+    const angleJitter = (Math.random() - 0.5) * 0.05;
+    const rotY = spot.rotY + angleJitter;
+
+    built.group.position.set(spot.x, 0.08, spot.z);
+    built.group.rotation.y = rotY;
+    root.add(built.group);
+
+    const halfW = spot.axis === "ew" ? built.meta.length * 0.46 : built.meta.width * 0.48;
+    const halfD = spot.axis === "ew" ? built.meta.width * 0.48 : built.meta.length * 0.46;
+    colliders.push({ x: spot.x, z: spot.z, halfW, halfD });
+
+    parkedCars.push({
+      id: carId,
+      name: built.meta.name,
+      x: spot.x,
+      z: spot.z,
+      rotY,
+      group: built.group,
+      dispose: built.dispose,
+    });
+  }
+
   return {
     group: root,
     colliders,
     footprints,
+    parkedCars,
     buildingCount: footprints.length,
+    parkedCarCount: parkedCars.length,
   };
 }

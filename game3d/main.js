@@ -35,7 +35,7 @@ renderer.scene.add(world.group);
 const car = new PlayerCar();
 renderer.scene.add(car.group);
 
-statsOut.textContent = `${world.buildingCount} Buildings`;
+statsOut.textContent = `${world.buildingCount} Buildings • ${world.parkedCarCount} Cars`;
 
 // Input state
 const input = {
