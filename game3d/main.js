@@ -12,6 +12,8 @@ import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { DayNightController } from "./day-night.js";
+import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../shared/traffic-ai.js";
+import { TrafficRenderer } from "./traffic-renderer.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -50,6 +52,12 @@ renderer.scene.add(car.group);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene);
 
+// Ambient road traffic: pure-JS simulation + 3D car meshes.
+const trafficGraph = buildRoadLaneGraph();
+const trafficVehicles = spawnTrafficFleet(24, trafficGraph);
+const trafficRenderer = new TrafficRenderer(renderer.scene);
+trafficRenderer.sync(trafficVehicles);
+
 const net = new NetClient({
   onStatusChange({ status, detail, rttMs, playerCount }) {
     if (!netStatus) return;
@@ -81,7 +89,7 @@ const net = new NetClient({
 });
 net.connect();
 
-statsOut.textContent = `${world.buildingCount} Buildings • ${world.parkedCarCount} Cars`;
+statsOut.textContent = `${world.buildingCount} Buildings • ${world.parkedCarCount} Parked • ${trafficVehicles.length} Traffic`;
 
 // Input state
 const input = {
@@ -226,6 +234,12 @@ drawStaticMinimap();
 function drawMinimapOverlay() {
   mmCtx.drawImage(mmBase, 0, 0);
 
+  mmCtx.fillStyle = "#ffd166";
+  for (const tv of trafficVehicles) {
+    const [tx, ty] = worldToMap(tv.x, tv.z);
+    mmCtx.fillRect(tx - 1.5, ty - 1.5, 3, 3);
+  }
+
   for (const rp of remotePlayers.getMarkers()) {
     const [rx, ry] = worldToMap(rp.x, rp.z);
     mmCtx.fillStyle = "#5eead4";
@@ -265,6 +279,11 @@ function tick(now) {
   lastTime = now;
 
   car.update(dt, input, world.colliders);
+
+  stepTraffic(trafficVehicles, trafficGraph, dt, [
+    { id: "player", x: car.x, z: car.z, heading: car.heading, speed: car.speed },
+  ]);
+  trafficRenderer.sync(trafficVehicles);
 
   if (net.isOnline) {
     netSendAccum += dt;
