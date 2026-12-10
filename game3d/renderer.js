@@ -145,6 +145,7 @@ export class PixelGameRenderer {
     this.target = new THREE.Vector3(0, 0.5, 0);
     this.desiredTarget = new THREE.Vector3(0, 0.5, 0);
     this.distance = 140;
+    this.isOrbiting = false;
     this.cameraSettings = { followSpeed: 1.2, drivingViewHeight: 12.5, walkingViewHeight: 12.5, drivingTilt: 25 };
 
     this.renderer = new THREE.WebGLRenderer({
@@ -230,6 +231,7 @@ export class PixelGameRenderer {
       // Reserve left-click (button 0) for aiming & shooting; orbit with right/middle drag.
       if (e.button !== 2 && e.button !== 1) return;
       dragging = true;
+      this.isOrbiting = true;
       lastX = e.clientX;
       lastY = e.clientY;
       this.canvas.setPointerCapture(e.pointerId);
@@ -248,6 +250,7 @@ export class PixelGameRenderer {
 
     const end = () => {
       dragging = false;
+      this.isOrbiting = false;
     };
     this.canvas.addEventListener("pointerup", end);
     this.canvas.addEventListener("pointercancel", end);
@@ -388,15 +391,17 @@ export class PixelGameRenderer {
       );
 
       const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
-      if (!isWalking) {
+      if (!this.isOrbiting) {
         const angleDelta = Math.atan2(
           Math.sin(followAzimuth - this.azimuth),
           Math.cos(followAzimuth - this.azimuth),
         );
         this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * dt));
+        const thirdPersonElevation = isWalking
+          ? 0.34
+          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        this.elevation += (thirdPersonElevation - this.elevation) * (1 - Math.exp(-3 * dt));
       }
-      const thirdPersonElevation = isWalking ? 0.34 : 0.32;
-      this.elevation += (thirdPersonElevation - this.elevation) * (1 - Math.exp(-3 * dt));
     } else {
       // Keep the controlled character or vehicle in the lower half of the
       // frame, with a little room to see where they are heading.
@@ -438,11 +443,9 @@ export class PixelGameRenderer {
 
     const baseHalfH = this.mode === "overview"
       ? 76
-      : this.mode === "thirdPerson"
-        ? (isWalking ? 7.5 : 9.0)
-        : isWalking
-          ? this.cameraSettings.walkingViewHeight
-          : this.cameraSettings.drivingViewHeight;
+      : isWalking
+        ? this.cameraSettings.walkingViewHeight
+        : this.cameraSettings.drivingViewHeight;
     const frustumHalfH = baseHalfH / this.zoom;
 
     this.camera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
