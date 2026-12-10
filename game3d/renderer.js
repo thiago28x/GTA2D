@@ -140,6 +140,7 @@ export class PixelGameRenderer {
     this.target = new THREE.Vector3(0, 0.5, 0);
     this.desiredTarget = new THREE.Vector3(0, 0.5, 0);
     this.distance = 140;
+    this.cameraSettings = { followSpeed: 1.2, drivingViewHeight: 12.5, walkingViewHeight: 12.5, drivingTilt: 25 };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -286,6 +287,13 @@ export class PixelGameRenderer {
     this.resize();
   }
 
+  setCameraSettings(settings = {}) {
+    if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0.3, 3);
+    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 8, 20);
+    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 8, 20);
+    if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 15, 55);
+  }
+
   setTimeOfDay(time) {
     this.worldTime = ((time % 1) + 1) % 1;
     const wrappedDistance = (point) => {
@@ -341,14 +349,37 @@ export class PixelGameRenderer {
     this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
   }
 
-  updateCamera(carX, carZ, dt) {
+  updateCamera(carX, carZ, dt, heading = 0, isWalking = false) {
     if (this.mode === "overview") {
       this.desiredTarget.set(0, 0, 2);
     } else {
-      this.desiredTarget.set(carX, 0.6, carZ);
+      // Keep the controlled character or vehicle in the lower half of the
+      // frame, with a little room to see where they are heading.
+      const lookAhead = 2.4;
+      this.desiredTarget.set(
+        carX + Math.sin(heading) * lookAhead,
+        0.85,
+        carZ + Math.cos(heading) * lookAhead,
+      );
+
+      // Heading uses +Z as forward. Place the camera behind that direction
+      // and smoothly follow turns to avoid snapping as control changes.
+      const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
+      // Keep the walking camera's orbit stable: foot movement is camera
+      // relative, so following the player's heading creates a feedback loop
+      // that makes the view spin while changing direction.
+      if (!isWalking) {
+        const angleDelta = Math.atan2(
+          Math.sin(followAzimuth - this.azimuth),
+          Math.cos(followAzimuth - this.azimuth),
+        );
+        this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * dt));
+      }
+      const followElevation = isWalking ? 0.58 : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+      this.elevation += (followElevation - this.elevation) * (1 - Math.exp(-2 * dt));
     }
 
-    const lerpAmt = 1 - Math.exp(-8 * dt);
+    const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
     this.target.lerp(this.desiredTarget, lerpAmt);
 
     // Move shadow light with target so shadows stay crisp across the entire 250m island
@@ -360,7 +391,11 @@ export class PixelGameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
 
-    const baseHalfH = this.mode === "overview" ? 76 : 16.5;
+    const baseHalfH = this.mode === "overview"
+      ? 76
+      : isWalking
+        ? this.cameraSettings.walkingViewHeight
+        : this.cameraSettings.drivingViewHeight;
     const frustumHalfH = baseHalfH / this.zoom;
 
     this.camera.left = -frustumHalfH * aspect;

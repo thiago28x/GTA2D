@@ -32,9 +32,48 @@ const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
 const controlsHint = document.getElementById("controlsHint");
 const interactPrompt = document.getElementById("interactPrompt");
+const settingsOverlay = document.getElementById("settingsOverlay");
+const cameraSettingsInputs = {
+  followSpeed: document.getElementById("cameraSpeed"),
+  drivingViewHeight: document.getElementById("drivingCameraPosition"),
+  drivingTilt: document.getElementById("drivingCameraTilt"),
+  walkingViewHeight: document.getElementById("walkingCameraPosition"),
+};
+const cameraSettingsOutputs = {
+  followSpeed: document.getElementById("cameraSpeedValue"),
+  drivingViewHeight: document.getElementById("drivingCameraPositionValue"),
+  drivingTilt: document.getElementById("drivingCameraTiltValue"),
+  walkingViewHeight: document.getElementById("walkingCameraPositionValue"),
+};
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 1.2, drivingViewHeight: 12.5, walkingViewHeight: 12.5, drivingTilt: 25 };
+let cameraSettings = DEFAULT_CAMERA_SETTINGS;
+try {
+  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettings") || "{}") };
+} catch {
+  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
+}
+renderer.setCameraSettings(cameraSettings);
+for (const [key, control] of Object.entries(cameraSettingsInputs)) {
+  control.value = cameraSettings[key];
+  cameraSettingsOutputs[key].value = key === "followSpeed"
+    ? `${Number(cameraSettings[key]).toFixed(1)}x`
+    : key === "drivingTilt"
+      ? `${Number(cameraSettings[key]).toFixed(0)}°`
+      : `${Number(cameraSettings[key]).toFixed(1)} m`;
+  control.addEventListener("input", () => {
+    cameraSettings[key] = Number(control.value);
+    cameraSettingsOutputs[key].value = key === "followSpeed"
+      ? `${cameraSettings[key].toFixed(1)}x`
+      : key === "drivingTilt"
+        ? `${cameraSettings[key].toFixed(0)}°`
+        : `${cameraSettings[key].toFixed(1)} m`;
+    renderer.setCameraSettings(cameraSettings);
+    localStorage.setItem("viceKeyCameraSettings", JSON.stringify(cameraSettings));
+  });
+}
 const dayNight = new DayNightController({
   scene: renderer.scene,
   sunLight: renderer.sunLight,
@@ -140,6 +179,21 @@ const input = {
   sprint: false,
 };
 
+function setSettingsOpen(open) {
+  settingsOverlay.hidden = !open;
+  if (open) {
+    input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
+    document.getElementById("cameraSpeed").focus();
+  } else {
+    canvas.focus({ preventScroll: true });
+  }
+}
+
+document.getElementById("closeSettings").addEventListener("click", () => setSettingsOpen(false));
+settingsOverlay.addEventListener("click", (event) => {
+  if (event.target === settingsOverlay) setSettingsOpen(false);
+});
+
 const IDLE_VEHICLE_INPUT = {
   up: false,
   down: false,
@@ -231,6 +285,12 @@ worldTimeSelect.addEventListener("change", () => {
 });
 
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    setSettingsOpen(settingsOverlay.hidden);
+    return;
+  }
+  if (!settingsOverlay.hidden) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -250,6 +310,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
+  if (!settingsOverlay.hidden) return;
   const k = e.key.toLowerCase();
   if (k === "w" || k === "arrowup") input.up = false;
   if (k === "s" || k === "arrowdown") input.down = false;
@@ -483,7 +544,7 @@ function tick(now) {
   const timeState = dayNight.update(dt);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  renderer.updateCamera(player.x, player.z, dt);
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle);
   renderer.render();
 
   if (player.isInVehicle) {

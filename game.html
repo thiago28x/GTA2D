@@ -211,10 +211,49 @@
       font-family: inherit;
       font-size: 11px;
     }
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(7, 10, 15, 0.72);
+      backdrop-filter: blur(5px);
+    }
+    .settings-overlay[hidden] { display: none; }
+    .settings-modal {
+      width: min(440px, 100%);
+      padding: 22px;
+      background: #171e28;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    }
+    .settings-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .settings-heading h2 { color: #f6c667; font-size: 18px; }
+    .settings-modal p { color: #aeb8c6; font-size: 11px; line-height: 1.5; }
+    .settings-control { display: grid; gap: 8px; margin-top: 20px; }
+    .settings-control label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: #eef2f6;
+      font-size: 12px;
+    }
+    .settings-control output { color: #f6c667; font-variant-numeric: tabular-nums; }
+    .settings-control input { width: 100%; accent-color: #e87932; cursor: pointer; }
+    .settings-footer { margin-top: 22px; text-align: right; }
+    .settings-footer button { padding: 7px 14px; }
   </style>
 </head>
 <body>
-  <canvas id="gameCanvas"></canvas>
+  <canvas id="gameCanvas" tabindex="-1"></canvas>
 
   <div class="hud-top-left">
     <strong>VICE KEY — 3D COASTAL ISLAND</strong><br />
@@ -260,6 +299,33 @@
 
   <div id="interactPrompt" class="interact-prompt hidden" role="status" aria-live="polite">
     Press <kbd>F</kbd> or <kbd>E</kbd> to enter vehicle
+  </div>
+
+  <div id="settingsOverlay" class="settings-overlay" hidden>
+    <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-heading">
+        <h2 id="settingsTitle">Camera Settings</h2>
+        <span class="keys">ESC to close</span>
+      </div>
+      <p>Adjust camera follow and framing for each movement mode.</p>
+      <div class="settings-control">
+        <label for="cameraSpeed">Camera follow speed <output id="cameraSpeedValue"></output></label>
+        <input id="cameraSpeed" type="range" min="0.3" max="3" step="0.1" value="1.2" />
+      </div>
+      <div class="settings-control">
+        <label for="drivingCameraPosition">Driving camera distance <output id="drivingCameraPositionValue"></output></label>
+        <input id="drivingCameraPosition" type="range" min="8" max="20" step="0.5" value="12.5" />
+      </div>
+      <div class="settings-control">
+        <label for="drivingCameraTilt">Driving camera tilt <output id="drivingCameraTiltValue"></output></label>
+        <input id="drivingCameraTilt" type="range" min="15" max="55" step="1" value="25" />
+      </div>
+      <div class="settings-control">
+        <label for="walkingCameraPosition">Walking camera distance <output id="walkingCameraPositionValue"></output></label>
+        <input id="walkingCameraPosition" type="range" min="8" max="20" step="0.5" value="12.5" />
+      </div>
+      <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
+    </section>
   </div>
 
   <script type="module" src="./game3d/main.js"></script>
