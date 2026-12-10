@@ -1,0 +1,84 @@
+====================================================================
+PROJETO: RETRO URBAN SANDBOX — TO-DO LIST (FOCO: ARTE + MINI-MAPA)
+====================================================================
+Objetivo de hoje:
+Construir um mapa compacto (menor que a imagem de referencia), mas
+com fidelidade maxima ao estilo visual (vila costeira tropical
+estilizada: estradas curvas com faixas, agua turquesa com pier,
+lojas de beira de estrada, palmeiras, sombras marcadas e carro
+divertido de dirigir). Nada de MMO/multiplayer ainda.
+
+Legenda:
+[✅] DONE  |  [-] TO-DO
+====================================================================
+
+[FASE 0] ALINHAMENTO DE ARTE & DECISOES TECNICAS
+[✅] Definir documento base de arquitetura (docs/architecture.md)
+[✅] Reunir imagens de referencia visual (reference art/)
+[✅] Prototipo inicial de teste de carro/sprite stacking (index.html)
+[✅] Definir estilo alvo final: visual ilustrado/cel-shaded nitido fiel a pasta reference art/
+[✅] Definir stack principal: Vite + TypeScript (strict) + Three.js (2.5D ortografico leve)
+[-] Definir paleta de cores oficial extraida da referencia (asfalto, grama, agua turquesa, areia/concreto, sombras frias, destaques quentes)
+
+[FASE 1] SETUP LEVE & CAMERA / CENA BASE
+[-] Inicializar projeto leve com Vite + TypeScript (strict) + Three.js
+[-] Configurar estrutura limpa de pastas (/core, /world, /simulation, /render, /editor, /assets-pipe, /ui)
+[-] Configurar camera ortografica inclinada com enquadramento fiel a referencia (angulo ~35-45 deg, sem distorcao de perspectiva)
+[-] Configurar iluminacao direcional quente (sol) + luz ambiente fria/arroxeada + sombras projetadas nitidas no chao
+[-] Configurar renderer de alta nitidez (antialias para cel-shaded/ilustrado) + toggle opcional de pixelacao para comparar com assets do rd-flow
+
+[FASE 2] TERRENO COSTEIRO & MALHA VIARIA (O "CHAO" DA REFERENCIA)
+[-] Criar base do mini-mapa compacto (~300x300 ou 2 quarteiroes + orla/marina)
+[-] Implementar chao com camadas visuais: grama tropical, calcadas/estacionamentos em concreto claro e costa/borda de agua
+[-] Criar agua turquesa estilizada com borda clara/espuma sutil e efeito leve de movimento
+[-] Implementar sistema de estradas curvas suaves (CatmullRomCurve3 / splines) com largura configuravel
+[-] Renderizar asfalto cinza-arroxeado com faixas brancas tracejadas, faixas de pedestre e meio-fio
+[-] Adicionar pier/deck de madeira avancando sobre a agua (estilo marina da referencia)
+
+[FASE 3] LAB DE ARTE (TESTES COMPARATIVOS) & ASSETS DO MINI-MAPA (PRIORIDADE MAXIMA)
+[-] Rodar mini-teste comparativo dos 3 pipelines de arte de predios/props lado a lado na cena:
+    - Teste A: Hibrido (chao/estradas/agua procedurais + predios/arvores gerados por IA em alta nitidez)
+    - Teste B: Sprites tratados via pipeline (/assets-pipe) vindos do rd-flow / IA (comparar pixel art vs. ilustrado)
+    - Teste C: Arte vetorial/procedural estilizada (SVG/Canvas com contorno escuro)
+[-] Escolher o estilo vencedor (mais proximo de reference art/) e consolidar o pipeline (/assets-pipe) com:
+    - remocao de fundo (alfa limpo)
+    - auto-trim preservando linha de base (pivot 0.5, 0.0)
+    - padronizacao de escala/paleta e geracao automatica de manifest.json
+[-] Produzir / importar conjunto enxuto de construcoes no estilo vencedor (4 a 6 predios marcantes):
+    - 1 restaurante/bar de esquina (estilo Rusty's / Salty's)
+    - 2-3 lojinhas lado a lado (ex.: Barbearia, Loja de Penhores, Joalheria/Mercado)
+    - 1 galpao de marina / frutos do mar na beira da agua
+    - 1 marco vertical iconico (ex.: caixa d'agua estilo "Key Lento")
+[-] Produzir / importar vegetacao e props que dao vida a cena:
+    - Palmeiras (2-3 variacoes)
+    - Arvores tropicais verdes + arvores floridas vermelho-alaranjadas (flamboyant)
+    - Postes de madeira, hidrantes, lixeiras, bancos, mesas com guarda-sol, barquinhos no pier
+    - Carros estacionados (sprites estaticos variados para popular estacionamentos)
+[-] Implementar ancoragem exata de sprites 2D no solo 3D (base no Y=0) + sombra projetada coerente
+[-] Implementar oclusao inteligente (transparencia suave quando o carro passa atras de predios altos)
+
+[FASE 4] EDITOR DE MAPA ENXUTO & PERSISTENCIA (JSON)
+[-] Alternancia rapida Modo Jogo <-> Modo Editor (tecla F1 ou botao discreto)
+[-] Ferramenta para desenhar/editar pontos das estradas curvas no chao
+[-] Ferramenta para posicionar/mover/remover predios, arvores e props a partir do manifest.json
+[-] Definir footprint de colisao (largura/profundidade no chao) independente da altura do sprite
+[-] Exportar e importar map.json (salvar o mini-mapa pronto como mapa padrao do jogo)
+
+[FASE 5] JOGABILIDADE DIVERTIDA & TESTE DOS 3 ESTILOS DE CARRO
+[-] Implementar fisica arcade planar 2D (X, Z) com fixedDeltaTime desacoplado da renderizacao:
+    - aceleracao responsiva e velocidade gostosa
+    - estercamento fluido com leve drift / derrapagem controlada
+    - re, freio de mao e sensacao de peso leve
+[-] Criar 1 pequeno teste jogavel para cada estilo visual de carro (alternavel por tecla 1/2/3 na mesma pista):
+    - Teste Carro 1: Low-poly 3D toon com contorno escuro (360 deg fluido + sombra real)
+    - Teste Carro 2: Sprite 2D multidirecional (8/16 angulos no estilo ilustrado da referencia)
+    - Teste Carro 3: Sprite stacking (evolucao do prototipo atual adaptado ao estilo do mapa)
+[-] Escolher o melhor estilo de carro e refinar encaixe visual com o mapa
+[-] Implementar colisao suave com footprints de predios, bordas da agua e limites do mapa
+[-] Camera seguindo o carro suavemente com leve antecipacao na direcao do movimento
+
+[FASE 6] POLIMENTO VISUAL FINAL DO DIA ("JUICE" & ATMOSFERA)
+[-] Adicionar detalhes de acabamento da referencia: fios entre postes (opcional/leve), marcas de estacionamento, placas e sombras das arvores
+[-] Ajustar contraste, saturacao e cor das sombras para bater lado a lado com a imagem de referencia
+[-] Adicionar marcas leves de pneu (skidmarks) no drift e particulas sutis de poeira/agua
+[-] Testar performance (60 FPS estaveis no navegador) e validar visual final do mini-mapa

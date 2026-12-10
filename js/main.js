@@ -7,6 +7,7 @@
   function boot() {
     GTB.sprites.rebuild();
     GTB.input.init();
+    if (GTB.npc && GTB.npc.init) GTB.npc.init();
     GTB.render.init();
     requestAnimationFrame(GTB.render.frame);
   }

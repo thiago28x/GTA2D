@@ -111,6 +111,7 @@
     var dt = previousFrameTime ? (timestamp - previousFrameTime) / (1000 / 60) : 1;
     previousFrameTime = timestamp;
     GTB.physics.updateCar(dt);
+    if (GTB.npc && GTB.npc.update) GTB.npc.update(dt);
 
     // No debugger o canvas é fixo em 680×680; no jogo ele acompanha a janela.
     if (fullscreen) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -133,6 +134,7 @@
     else GTB.map.drawGround(ctx, cx, cy, scale, s.camAngle);
 
     drawCar(ctx, cx, cy, carScale, s.angle - s.camAngle, s.gap, true);
+    if (GTB.npc && GTB.npc.drawNPCCars) GTB.npc.drawNPCCars(ctx, cx, cy, scale, s.camAngle, s.tilt, s.carX, s.carY);
     ctx.restore();
 
     // O anel/marcador da câmera é visualização de depuração.

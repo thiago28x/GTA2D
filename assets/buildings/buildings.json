@@ -1,0 +1,166 @@
+{
+  "version": "1.0",
+  "styleGuide": {
+    "view": "Vista 3/4 frontal inclinada (top-down obliquo), base reta paralela a rua (NAO usar losango isometrico 45 graus).",
+    "background": "Fundo 100% transparente, sem chao, sem calcada e sem grama embaixo.",
+    "outline": "Contorno escuro nitido (dark outline), sombreamento hard cel-shaded com luz vindo do topo-esquerda e sombras frias arroxeadas.",
+    "palette": {
+      "grass": "#61a146",
+      "asphalt": "#4c4d57",
+      "concrete": "#d4cbb8",
+      "water": "#2fb5b3",
+      "shadow": "#242236",
+      "terracotta": "#b5563a",
+      "ochre": "#d4883a",
+      "teal": "#2e7e86",
+      "cream": "#efe3c8"
+    }
+  },
+  "buildings": [
+    {
+      "id": "diner",
+      "file": "assets/buildings/diner.png",
+      "name": "Restaurante / Bar de Esquina",
+      "category": "commercial",
+      "targetWidth": 56,
+      "collider": { "w": 48, "d": 28 },
+      "promptHint": "Single-story coastal diner restaurant with terracotta brown shingled roof, teal-green storefront sign, cream stucco walls, red-and-white striped awnings over front windows, small side patio.",
+      "placements": [
+        { "x": 205, "y": -22 },
+        { "x": -75, "y": -154 }
+      ]
+    },
+    {
+      "id": "barber",
+      "file": "assets/buildings/barber.png",
+      "name": "Barbearia",
+      "category": "commercial",
+      "targetWidth": 42,
+      "collider": { "w": 36, "d": 24 },
+      "promptHint": "Small narrow coastal barbershop with flat grey roof, white front parapet, pale sky-blue walls, red-and-white striped awning, glass storefront and tiny barber pole beside the door.",
+      "placements": [
+        { "x": -96, "y": 20 }
+      ]
+    },
+    {
+      "id": "jeweler",
+      "file": "assets/buildings/jeweler.png",
+      "name": "Joalheria / Relojoaria",
+      "category": "commercial",
+      "targetWidth": 44,
+      "collider": { "w": 38, "d": 24 },
+      "promptHint": "Compact coastal jewelry shop with dark charcoal pitched roof, crisp white trim, deep navy-blue front awning, large dark display windows and warm cream stone facade.",
+      "placements": [
+        { "x": -38, "y": 20 }
+      ]
+    },
+    {
+      "id": "thrift",
+      "file": "assets/buildings/thrift.png",
+      "name": "Brecho / Conveniencia",
+      "category": "commercial",
+      "targetWidth": 44,
+      "collider": { "w": 38, "d": 24 },
+      "promptHint": "Coastal thrift and convenience store with arched mint-teal corrugated metal roof, light grey walls, bright turquoise signboard, double glass door and outdoor clothes rack.",
+      "placements": [
+        { "x": 20, "y": 20 }
+      ]
+    },
+    {
+      "id": "pawn",
+      "file": "assets/buildings/pawn.png",
+      "name": "Loja de Penhores",
+      "category": "commercial",
+      "targetWidth": 46,
+      "collider": { "w": 40, "d": 26 },
+      "promptHint": "Small retro pawn shop with warm ochre-orange tiled gable roof, sandy beige stucco walls, bright yellow storefront sign, barred window and a wooden crate by the side wall.",
+      "placements": [
+        { "x": 78, "y": 20 }
+      ]
+    },
+    {
+      "id": "bank",
+      "file": "assets/buildings/bank.png",
+      "name": "Banco da Vila",
+      "category": "commercial",
+      "targetWidth": 52,
+      "collider": { "w": 44, "d": 26 },
+      "promptHint": "Small classic coastal bank building with flat roof, stone-white facade, four short front columns, green-and-gold bank signboard above the entrance and dark tinted glass doors.",
+      "placements": [
+        { "x": -215, "y": -145 }
+      ]
+    },
+    {
+      "id": "salty_grill",
+      "file": "assets/buildings/salty_grill.png",
+      "name": "Bar / Grill da Orla",
+      "category": "commercial",
+      "targetWidth": 52,
+      "collider": { "w": 44, "d": 28 },
+      "promptHint": "Coastal seafood grill shack with warm brown shingled roof, weathered mustard-yellow wood siding, purple-blue storefront signboard and a small wooden porch overhang.",
+      "placements": [
+        { "x": 212, "y": 54 }
+      ]
+    },
+    {
+      "id": "auto_stand",
+      "file": "assets/buildings/auto_stand.png",
+      "name": "Loja de Carros Usados",
+      "category": "commercial",
+      "targetWidth": 50,
+      "collider": { "w": 44, "d": 22 },
+      "promptHint": "Small open-lot used car dealership office with flat black-and-white roof, red triangular pennants along the roofline, large glass office window and checkered banner.",
+      "placements": [
+        { "x": 58, "y": -148 }
+      ]
+    },
+    {
+      "id": "marina_seafood",
+      "file": "assets/buildings/marina_seafood.png",
+      "name": "Mercado de Frutos do Mar / Marina",
+      "category": "marina",
+      "targetWidth": 54,
+      "collider": { "w": 46, "d": 28 },
+      "promptHint": "Weathered coastal seafood market shack with teal-blue corrugated metal roof, off-white clapboard siding, dark navy porch overhang, coiled rope and red life ring on the wall.",
+      "placements": [
+        { "x": 112, "y": 158 }
+      ]
+    },
+    {
+      "id": "boathouse",
+      "file": "assets/buildings/boathouse.png",
+      "name": "Garagem Coberta de Barcos",
+      "category": "marina",
+      "targetWidth": 56,
+      "collider": { "w": 48, "d": 32 },
+      "promptHint": "Open-sided wooden boat shelter on marina pilings with dark green corrugated gable roof, timber support posts and shaded interior bay.",
+      "placements": [
+        { "x": 195, "y": 172 }
+      ]
+    },
+    {
+      "id": "beach_shack",
+      "file": "assets/buildings/beach_shack.png",
+      "name": "Quiosque / Cabana de Praia",
+      "category": "marina",
+      "targetWidth": 36,
+      "collider": { "w": 30, "d": 20 },
+      "promptHint": "Tiny coastal bait and beach rental shack with weathered cedar roof, pale turquoise wood walls, open serving hatch and wooden awning.",
+      "placements": [
+        { "x": -110, "y": 162 }
+      ]
+    },
+    {
+      "id": "water_tower",
+      "file": "assets/buildings/water_tower.png",
+      "name": "Caixa d'Agua Costeira (Marco)",
+      "category": "landmark",
+      "targetWidth": 38,
+      "collider": { "w": 24, "d": 24 },
+      "promptHint": "Tall coastal town water tower with pale grey cylindrical tank, teal-blue steel lattice support legs, small conical roof and faded town lettering around the tank.",
+      "placements": [
+        { "x": -118, "y": -32 }
+      ]
+    }
+  ]
+}

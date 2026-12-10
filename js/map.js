@@ -1,8 +1,33 @@
-﻿(function (GTB) {
+(function (GTB) {
   "use strict";
 
   var EDGE = 270;
-  var ROADS = [-180, 0, 180];
+  var BUILDING_NAMES = ["diner", "barber", "pawn", "marina"];
+  var BUILDING_SPRITES = {};
+  BUILDING_NAMES.forEach(function (name) {
+    var img = new Image();
+    img.src = "assets/buildings/" + name + ".png";
+    BUILDING_SPRITES[name] = img;
+  });
+
+  // Paleta inspirada em reference art/map2.png
+  var PALETTE = {
+    grass: "#61a146",
+    grassDark: "rgba(25, 58, 22, 0.14)",
+    grassLight: "rgba(185, 232, 120, 0.12)",
+    water: "#2fb5b3",
+    waterShallow: "#6cdbd6",
+    sand: "#cbb98a",
+    curb: "#a89f8d",
+    sidewalk: "#cec5b2",
+    asphalt: "#4c4d57",
+    lineDash: "#ebe6d2",
+    lotConcrete: "#d4cbb8",
+    pierWood: "#9e693f",
+    pierDark: "#5b371e"
+  };
+
+  // Textura sutil de grama determinística
   var GRASS = [];
   (function () {
     var seed = 987654321;
@@ -10,41 +35,210 @@
       seed = (seed * 1103515245 + 12345) % 2147483648;
       return seed / 2147483648;
     }
-    for (var i = 0; i < 4200; i++) {
+    for (var i = 0; i < 3200; i++) {
       GRASS.push([(rnd() * 2 - 1) * EDGE, (rnd() * 2 - 1) * EDGE, rnd()]);
     }
   })();
 
-  function drawTree(c, x, y, size) {
-    c.fillStyle = "rgba(0,0,0,0.16)";
-    c.beginPath();
-    c.ellipse(x + 1.6 * size, y + 2.6 * size, 6.4 * size, 4 * size, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "#7a4a26";
-    c.fillRect(x - 0.8 * size, y - size, 1.6 * size, 3.6 * size);
-    ["#2e7d32", "#3d9142", "#4caf50"].forEach(function (color, i) {
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y - 3 * size - i * 2.1 * size, (6.6 - i * 1.3) * size, 0, Math.PI * 2);
-      c.fill();
-    });
-    c.fillStyle = "rgba(255,255,255,0.20)";
-    c.beginPath();
-    c.arc(x - 2 * size, y - 7.6 * size, 1.9 * size, 0, Math.PI * 2);
-    c.fill();
+  // ============================================================
+  // Sistema de Splines (Catmull-Rom) para ruas e costa
+  // ============================================================
+  function catmullPoint(p0, p1, p2, p3, t) {
+    var t2 = t * t;
+    var t3 = t2 * t;
+    return [
+      0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+      0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+    ];
   }
 
-  function drawHouse(c, x, y, roof, light, pathTop) {
-    c.fillStyle = "#c9ccd1";
-    c.fillRect(x + 7, pathTop ? y - 3 : y + 13, 7, 3);
-    c.fillStyle = roof;
-    c.fillRect(x, y, 23, 13);
-    c.fillStyle = light;
-    c.fillRect(x + 1.5, y + 1.5, 20, 10);
-    c.fillStyle = "rgba(0,0,0,0.28)";
-    c.fillRect(x, y + 5.9, 23, 1.1);
-    c.fillStyle = "#6e6e6e";
-    c.fillRect(x + 18, y + 2, 3, 3);
+  function sampleSpline(points, closed, stepsPerSeg) {
+    if (points.length < 2) return points.slice();
+    var out = [];
+    var n = points.length;
+    var count = closed ? n : n - 1;
+    stepsPerSeg = stepsPerSeg || 14;
+
+    for (var i = 0; i < count; i++) {
+      var p0 = points[closed ? (i - 1 + n) % n : Math.max(0, i - 1)];
+      var p1 = points[i];
+      var p2 = points[(i + 1) % n];
+      var p3 = points[closed ? (i + 2) % n : Math.min(n - 1, i + 2)];
+      for (var s = 0; s < stepsPerSeg; s++) {
+        out.push(catmullPoint(p0, p1, p2, p3, s / stepsPerSeg));
+      }
+    }
+    if (!closed) out.push(points[n - 1]);
+    return out;
+  }
+
+  function tracePath(c, pts, closed) {
+    if (!pts.length) return;
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) {
+      c.lineTo(pts[i][0], pts[i][1]);
+    }
+    if (closed) c.closePath();
+  }
+
+  // Dados do mini-mapa (pronto para evoluir para map.json)
+  var ROAD_NETWORK = [
+    {
+      id: "avenida_costeira",
+      width: 28,
+      closed: false,
+      points: [[-285, 82], [-170, 96], [-45, 92], [85, 76], [200, 95], [285, 130]]
+    },
+    {
+      id: "rua_comercial",
+      width: 26,
+      closed: false,
+      points: [[-285, -82], [-155, -72], [-20, -82], [115, -76], [285, -62]]
+    },
+    {
+      id: "alca_oeste",
+      width: 24,
+      closed: false,
+      points: [[-175, -275], [-168, -145], [-162, -62], [-185, 22], [-162, 102], [-192, 175]]
+    },
+    {
+      id: "alca_leste",
+      width: 24,
+      closed: false,
+      points: [[135, -275], [128, -140], [118, -70], [142, 8], [112, 82], [162, 148]]
+    }
+  ];
+
+  // Pré-amostra das splines para render rápido a 60 FPS
+  var SAMPLED_ROADS = ROAD_NETWORK.map(function (r) {
+    return {
+      id: r.id,
+      width: r.width,
+      closed: r.closed,
+      pts: sampleSpline(r.points, r.closed, 16)
+    };
+  });
+
+  // Linha costeira suave (sul do mapa)
+  var COAST_PTS = sampleSpline(
+    [[-290, 160], [-180, 178], [-60, 165], [65, 152], [175, 174], [290, 195]],
+    false,
+    14
+  );
+
+  // Pátios de estacionamento conectados às ruas
+  var PARKING_LOTS = [
+    { x: -120, y: -156, w: 96, h: 64, baysX: 5 },
+    { x: 18, y: -152, w: 92, h: 60, baysX: 5 },
+    { x: -118, y: 12, w: 175, h: 56, baysX: 8 },
+    { x: 172, y: -18, w: 78, h: 74, baysX: 4 }
+  ];
+
+  // Construções posicionadas nos lotes
+  var BUILDINGS = [
+    { sprite: "diner",  x: 205, y: -22, w: 54 },
+    { sprite: "barber", x: -82, y: 18,  w: 44 },
+    { sprite: "pawn",   x: 18,  y: 18,  w: 46 },
+    { sprite: "marina", x: 112, y: 158, w: 52 },
+    { sprite: "diner",  x: -75, y: -154, w: 50 },
+    { sprite: "barber", x: 58,  y: -148, w: 44 }
+  ];
+
+  // Árvores tropicais e flamboyants floridos (vermelho-alaranjados como em map2.png)
+  var TREES = [
+    { x: -228, y: -128, s: 1.05, kind: "green" },
+    { x: -220, y: 24,   s: 0.95, kind: "palm" },
+    { x: -232, y: 126,  s: 1.0,  kind: "green" },
+    { x: -115, y: -36,  s: 0.9,  kind: "flame" },
+    { x: -35,  y: -40,  s: 0.95, kind: "flame" },
+    { x: 48,   y: -38,  s: 0.9,  kind: "flame" },
+    { x: -14,  y: 142,  s: 0.85, kind: "palm" },
+    { x: 45,   y: 132,  s: 0.9,  kind: "palm" },
+    { x: -135, y: 146,  s: 0.95, kind: "palm" },
+    { x: 226,  y: 82,   s: 1.0,  kind: "green" },
+    { x: 215,  y: -142, s: 1.05, kind: "green" },
+    { x: -12,  y: -215, s: 1.1,  kind: "green" }
+  ];
+
+  function drawTree(c, x, y, size, kind) {
+    c.save();
+    c.fillStyle = "rgba(20, 24, 38, 0.22)";
+    c.beginPath();
+    c.ellipse(x + 2.2 * size, y + 2.5 * size, 6.8 * size, 3.8 * size, 0, 0, Math.PI * 2);
+    c.fill();
+
+    if (kind === "palm") {
+      c.strokeStyle = "#8a5a32";
+      c.lineWidth = 1.8 * size;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(x, y + 1.5 * size);
+      c.quadraticCurveTo(x + 2 * size, y - 5 * size, x + 0.5 * size, y - 10 * size);
+      c.stroke();
+
+      var topX = x + 0.5 * size;
+      var topY = y - 10 * size;
+      for (var i = 0; i < 6; i++) {
+        var ang = (i * Math.PI) / 3 + 0.25;
+        c.fillStyle = i % 2 === 0 ? "#4c9d3e" : "#64b64c";
+        c.beginPath();
+        c.ellipse(
+          topX + Math.cos(ang) * 4.5 * size,
+          topY + Math.sin(ang) * 3.2 * size,
+          4.8 * size,
+          1.7 * size,
+          ang,
+          0,
+          Math.PI * 2
+        );
+        c.fill();
+      }
+      c.restore();
+      return;
+    }
+
+    c.fillStyle = "#6e4222";
+    c.fillRect(x - 1.1 * size, y - 2 * size, 2.2 * size, 4 * size);
+
+    var palette = kind === "flame"
+      ? ["#b8331e", "#df4a26", "#f56f36"]
+      : ["#2e7532", "#40913f", "#5bb14d"];
+
+    palette.forEach(function (color, i) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x - 0.5 * size, y - 3.6 * size - i * 2.1 * size, (6.8 - i * 1.25) * size, 0, Math.PI * 2);
+      c.fill();
+    });
+    c.fillStyle = "rgba(255,255,255,0.18)";
+    c.beginPath();
+    c.arc(x - 2.3 * size, y - 8.2 * size, 2.0 * size, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+
+  function drawBuildingSprite(c, wx, wy, spriteName, camRad, tilt, targetW) {
+    var img = BUILDING_SPRITES[spriteName];
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    var aspect = img.naturalHeight / img.naturalWidth;
+    var w = targetW;
+    var h = w * aspect;
+
+    c.save();
+    c.translate(wx, wy);
+    c.rotate(camRad);
+    if (tilt && tilt > 0.2) c.scale(1, 1 / tilt);
+
+    c.fillStyle = "rgba(18, 22, 36, 0.28)";
+    c.beginPath();
+    c.ellipse(w * 0.12, -h * 0.04, w * 0.48, h * 0.18, 0, 0, Math.PI * 2);
+    c.fill();
+
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, -w / 2, -h * 0.92, w, h);
+    c.restore();
+    return true;
   }
 
   function drawGround(c, cx, cy, scale, camDeg) {
@@ -84,6 +278,120 @@
     c.restore();
   }
 
+  function drawCoastAndPier(c) {
+    // Área de água preenchendo abaixo da linha costeira
+    c.save();
+    c.beginPath();
+    c.moveTo(-EDGE, EDGE);
+    c.lineTo(-EDGE, COAST_PTS[0][1]);
+    for (var i = 0; i < COAST_PTS.length; i++) {
+      c.lineTo(COAST_PTS[i][0], COAST_PTS[i][1]);
+    }
+    c.lineTo(EDGE, EDGE);
+    c.closePath();
+    c.fillStyle = PALETTE.water;
+    c.fill();
+
+    // Borda arenosa/espuma rasa na costa
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    tracePath(c, COAST_PTS, false);
+    c.lineWidth = 7;
+    c.strokeStyle = PALETTE.sand;
+    c.stroke();
+
+    tracePath(c, COAST_PTS, false);
+    c.lineWidth = 2.5;
+    c.strokeStyle = PALETTE.waterShallow;
+    c.stroke();
+
+    // Píer de madeira avançando sobre a água
+    var piers = [
+      { x: -72, y: 162, w: 14, h: 68 },
+      { x: 96,  y: 152, w: 16, h: 74 }
+    ];
+    piers.forEach(function (p) {
+      c.fillStyle = "rgba(18, 52, 62, 0.28)";
+      c.fillRect(p.x + 2, p.y + 3, p.w, p.h);
+      c.fillStyle = PALETTE.pierWood;
+      c.fillRect(p.x, p.y, p.w, p.h);
+      c.strokeStyle = PALETTE.pierDark;
+      c.lineWidth = 0.8;
+      c.strokeRect(p.x, p.y, p.w, p.h);
+      for (var py = p.y + 6; py < p.y + p.h; py += 7) {
+        c.beginPath();
+        c.moveTo(p.x, py);
+        c.lineTo(p.x + p.w, py);
+        c.stroke();
+      }
+    });
+    c.restore();
+  }
+
+  function drawParkingLots(c) {
+    c.save();
+    PARKING_LOTS.forEach(function (lot) {
+      c.fillStyle = PALETTE.curb;
+      c.fillRect(lot.x - 2, lot.y - 2, lot.w + 4, lot.h + 4);
+      c.fillStyle = PALETTE.lotConcrete;
+      c.fillRect(lot.x, lot.y, lot.w, lot.h);
+
+      // Vagas pintadas
+      c.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      c.lineWidth = 0.8;
+      var step = lot.w / (lot.baysX + 1);
+      for (var i = 1; i <= lot.baysX; i++) {
+        var vx = lot.x + i * step;
+        c.beginPath();
+        c.moveTo(vx, lot.y + lot.h - 14);
+        c.lineTo(vx, lot.y + lot.h - 2);
+        c.stroke();
+      }
+    });
+    c.restore();
+  }
+
+  function drawSplineRoads(c) {
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+
+    // Camada 1: borda externa do meio-fio
+    SAMPLED_ROADS.forEach(function (r) {
+      tracePath(c, r.pts, r.closed);
+      c.lineWidth = r.width + 10;
+      c.strokeStyle = PALETTE.curb;
+      c.stroke();
+    });
+
+    // Camada 2: calçada
+    SAMPLED_ROADS.forEach(function (r) {
+      tracePath(c, r.pts, r.closed);
+      c.lineWidth = r.width + 8;
+      c.strokeStyle = PALETTE.sidewalk;
+      c.stroke();
+    });
+
+    // Camada 3: asfalto contínuo (une cruzamentos sem emendas)
+    SAMPLED_ROADS.forEach(function (r) {
+      tracePath(c, r.pts, r.closed);
+      c.lineWidth = r.width;
+      c.strokeStyle = PALETTE.asphalt;
+      c.stroke();
+    });
+
+    // Camada 4: faixa tracejada central acompanhando a curva
+    c.setLineDash([7, 7]);
+    c.lineWidth = 1.1;
+    c.strokeStyle = PALETTE.lineDash;
+    SAMPLED_ROADS.forEach(function (r) {
+      tracePath(c, r.pts, r.closed);
+      c.stroke();
+    });
+    c.setLineDash([]);
+    c.restore();
+  }
+
   function drawMap(c, cx, cy, scale, camDeg) {
     var s = GTB.state;
     c.save();
@@ -92,98 +400,65 @@
     c.rotate(-camDeg * Math.PI / 180);
     c.translate(-s.carX, -s.carY);
 
-    c.fillStyle = "#4c9a3f";
+    // Base de grama tropical
+    c.fillStyle = PALETTE.grass;
     c.fillRect(-EDGE, -EDGE, EDGE * 2, EDGE * 2);
     GRASS.forEach(function (p) {
-      if (Math.abs(p[0]) < 25 || Math.abs(p[1]) < 25) return;
-      c.fillStyle = p[2] > 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.08)";
-      c.fillRect(p[0], p[1], 1.4, 1.4);
+      c.fillStyle = p[2] > 0.5 ? PALETTE.grassDark : PALETTE.grassLight;
+      c.fillRect(p[0], p[1], 1.6, 1.6);
     });
-    c.lineWidth = 0.7;
+
+    drawCoastAndPier(c);
+    drawParkingLots(c);
+    drawSplineRoads(c);
+
+    c.lineWidth = 0.8;
     c.strokeStyle = "rgba(0,0,0,0.25)";
     c.strokeRect(-EDGE, -EDGE, EDGE * 2, EDGE * 2);
 
-    // Continuous sidewalks and roads form a 4-by-4 neighborhood.
-    c.fillStyle = "#b7bcc2";
-    ROADS.forEach(function (road) {
-      c.fillRect(-EDGE, road - 20, EDGE * 2, 5);
-      c.fillRect(-EDGE, road + 15, EDGE * 2, 5);
-      c.fillRect(road - 20, -EDGE, 5, EDGE * 2);
-      c.fillRect(road + 15, -EDGE, 5, EDGE * 2);
-    });
-    c.fillStyle = "#3b4046";
-    ROADS.forEach(function (road) {
-      c.fillRect(-EDGE, road - 15, EDGE * 2, 30);
-      c.fillRect(road - 15, -EDGE, 30, EDGE * 2);
-    });
+    // Ordenação por profundidade Y na câmera (Painter's algorithm)
+    var camRad = camDeg * Math.PI / 180;
+    var cosA = Math.cos(-camRad);
+    var sinA = Math.sin(-camRad);
+    var renderables = [];
 
-    // Dashed center lines stop at every intersection.
-    c.fillStyle = "#e9e4cd";
-    ROADS.forEach(function (road) {
-      for (var pos = -EDGE + 5; pos < EDGE - 3; pos += 10) {
-        if (ROADS.some(function (crossing) { return Math.abs(pos - crossing) < 27; })) continue;
-        c.fillRect(pos, road - 0.45, 4.6, 0.9);
-        c.fillRect(road - 0.45, pos, 0.9, 4.6);
-      }
-    });
-
-    // Parking bays along the south side of each horizontal road.
-    c.strokeStyle = "rgba(255,255,255,0.45)";
-    c.lineWidth = 0.5;
-    ROADS.forEach(function (roadY) {
-      for (var x = -EDGE + 8; x <= EDGE - 8; x += 11) {
-        if (ROADS.some(function (roadX) { return Math.abs(x - roadX) < 34; })) continue;
-        c.beginPath();
-        c.moveTo(x, roadY + 7.5);
-        c.lineTo(x, roadY + 14.6);
-        c.stroke();
-      }
-    });
-
-    // Crosswalks at every intersection.
-    c.fillStyle = "rgba(255,255,255,0.80)";
-    ROADS.forEach(function (ix) {
-      ROADS.forEach(function (iy) {
-        [-26, 18].forEach(function (offsetX) {
-          for (var y = iy - 13; y < iy + 13; y += 4.4) c.fillRect(ix + offsetX, y, 8, 2.3);
-        });
-        [-26, 18].forEach(function (offsetY) {
-          for (var x = ix - 13; x < ix + 13; x += 4.4) c.fillRect(x, iy + offsetY, 2.3, 8);
-        });
+    BUILDINGS.forEach(function (b) {
+      renderables.push({
+        type: "building",
+        x: b.x,
+        y: b.y,
+        w: b.w,
+        sprite: b.sprite,
+        depth: (b.x - s.carX) * sinA + (b.y - s.carY) * cosA
       });
     });
 
-    // Lot edges sit beyond the sidewalk, not on the road centerlines.
-    // The gap between intervals is the road plus its sidewalks (40 units).
-    var lots = [[-EDGE, -200], [-160, -20], [20, 160], [200, EDGE]];
-    var roofs = [["#8f3b26", "#b5563a"], ["#3f5a78", "#55779c"], ["#6b4a2a", "#8a6238"]];
-    for (var bx = 0; bx < lots.length; bx++) {
-      for (var by = 0; by < lots.length; by++) {
-        var left = lots[bx][0], right = lots[bx][1];
-        var top = lots[by][0], bottom = lots[by][1];
-        var width = right - left, height = bottom - top;
-        var houseXs = width > 100 ? [left + 8, right - 31] : [left + (width - 23) / 2];
+    TREES.forEach(function (t) {
+      renderables.push({
+        type: "tree",
+        x: t.x,
+        y: t.y,
+        s: t.s,
+        kind: t.kind,
+        depth: (t.x - s.carX) * sinA + (t.y - s.carY) * cosA
+      });
+    });
 
-        // Put houses inside each lot, along its north and south road edges.
-        var rows = [
-          { y: top + 8, pathTop: true },
-          { y: bottom - 21, pathTop: false }
-        ];
-        rows.forEach(function (row, yi) {
-          houseXs.forEach(function (hx, xi) {
-            var roof = roofs[(bx * 3 + by * 2 + xi + yi) % roofs.length];
-            drawHouse(c, hx, row.y, roof[0], roof[1], row.pathTop);
-          });
-        });
-
-        // Keep trees in the middle of the larger lots, clear of house rows.
-        if (width > 100 && height > 100) {
-          drawTree(c, left + width / 2, top + height / 2, 0.95);
-        }
+    renderables.sort(function (a, b) { return a.depth - b.depth; });
+    renderables.forEach(function (item) {
+      if (item.type === "tree") {
+        drawTree(c, item.x, item.y, item.s, item.kind);
+      } else {
+        drawBuildingSprite(c, item.x, item.y, item.sprite, camRad, s.tilt, item.w);
       }
-    }
+    });
+
     c.restore();
   }
 
-  GTB.map = { drawGround: drawGround, drawMap: drawMap };
+  GTB.map = {
+    drawGround: drawGround,
+    drawMap: drawMap,
+    roads: ROAD_NETWORK
+  };
 })(window.GTB = window.GTB || {});

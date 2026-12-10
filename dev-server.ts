@@ -1,0 +1,115 @@
+import { watch } from "fs";
+import { extname, join, resolve } from "path";
+
+const ROOT = resolve(import.meta.dir);
+const PORT = 5173;
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+};
+
+const clients = new Set<ReadableStreamDefaultController<Uint8Array>>();
+const encoder = new TextEncoder();
+
+const LIVE_RELOAD_SCRIPT = `
+<script>
+(function () {
+  var es = new EventSource("/__reload");
+  es.onmessage = function (e) {
+    if (e.data === "reload") location.reload();
+  };
+})();
+</script>
+`;
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+function notifyReload() {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    const payload = encoder.encode("data: reload\n\n");
+    for (const controller of clients) {
+      try {
+        controller.enqueue(payload);
+      } catch {
+        clients.delete(controller);
+      }
+    }
+  }, 80);
+}
+
+for (const dir of [".", "js", "css", "assets", "assets/buildings"]) {
+  try {
+    watch(join(ROOT, dir), (_event, filename) => {
+      if (!filename || filename.startsWith(".")) return;
+      if (/\.(html|js|css|png|jpg|json)$/i.test(filename)) {
+        notifyReload();
+      }
+    });
+  } catch {
+    // Ignore missing optional folders
+  }
+}
+
+Bun.serve({
+  port: PORT,
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/__reload") {
+      let streamController: ReadableStreamDefaultController<Uint8Array>;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          streamController = controller;
+          clients.add(controller);
+          controller.enqueue(encoder.encode("data: connected\n\n"));
+        },
+        cancel() {
+          clients.delete(streamController);
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    }
+
+    const relPath = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
+    const filePath = resolve(ROOT, "." + relPath);
+    if (!filePath.startsWith(ROOT)) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
+    const file = Bun.file(filePath);
+    if (!(await file.exists())) {
+      return new Response("Not Found", { status: 404 });
+    }
+
+    const ext = extname(filePath).toLowerCase();
+    const headers = {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": "no-store, must-revalidate",
+    };
+
+    if (ext === ".html") {
+      const html = await file.text();
+      const injected = html.includes("</body>")
+        ? html.replace("</body>", `${LIVE_RELOAD_SCRIPT}</body>`)
+        : html + LIVE_RELOAD_SCRIPT;
+      return new Response(injected, { headers });
+    }
+
+    return new Response(file, { headers });
+  },
+});
+
+console.log(`Live-reload server running at http://localhost:${PORT}`);
