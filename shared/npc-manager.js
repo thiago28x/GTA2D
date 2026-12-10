@@ -79,9 +79,11 @@ function pickRandom(list, rng) {
 }
 
 /**
- * Resolves simple circle-vs-AABB push-out against static building/pole colliders
- * so walking NPCs smoothly slide around corners instead of clipping walls.
+ * Resolves simple circle-vs-AABB push-out against large static colliders (buildings)
+ * while ignoring small props/posts/poles so walking NPCs never get stuck on streetlamps.
  */
+const MIN_NPC_COLLIDER_HALF_EXTENT = 1.0;
+
 function resolveNpcCollisions(x, z, colliders, radius = 0.42) {
   let rx = x;
   let rz = z;
@@ -89,8 +91,13 @@ function resolveNpcCollisions(x, z, colliders, radius = 0.42) {
 
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
-    const hw = (c.halfW ?? 0.5) + radius;
-    const hd = (c.halfD ?? 0.5) + radius;
+    const baseHW = c.halfW ?? 0.5;
+    const baseHD = c.halfD ?? 0.5;
+    if (baseHW < MIN_NPC_COLLIDER_HALF_EXTENT && baseHD < MIN_NPC_COLLIDER_HALF_EXTENT) {
+      continue;
+    }
+    const hw = baseHW + radius;
+    const hd = baseHD + radius;
     const dx = rx - c.x;
     const dz = rz - c.z;
     if (Math.abs(dx) < hw && Math.abs(dz) < hd) {

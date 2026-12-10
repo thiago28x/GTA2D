@@ -206,4 +206,26 @@ describe("NPC Manager & Phase 1 Routines", () => {
     expect(npc.routineState.ticks).toBe(1);
     ROUTINE_REGISTRY.delete("test_custom_idle");
   });
+
+  test("ignores small post/pole colliders so NPCs do not get stuck on sidewalks", () => {
+    const z = getMainRoadZ(0) + 5.3;
+    const poleCollider = { x: 1.5, z, halfW: 0.28, halfD: 0.28 };
+    const manager = new NpcManager({ colliders: [poleCollider], seed: 707 });
+    const npc = manager.spawnNpc({
+      presetId: "jason_coastal",
+      routineId: "stroll",
+      x: 0,
+      z,
+    });
+    // Force target straight across the pole at x = 1.5
+    const targetNode = manager.network.nodes.find((n) => n.key.startsWith("main_S_") && n.x > 4);
+    npc.routineState.targetNodeId = targetNode.id;
+    npc.routineState.lateralOffset = 0;
+
+    for (let i = 0; i < 60; i++) {
+      manager.update(0.05);
+    }
+
+    expect(npc.x).toBeGreaterThan(3.0);
+  });
 });
