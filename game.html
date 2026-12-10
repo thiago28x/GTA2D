@@ -127,6 +127,24 @@
       padding: 0 2px;
     }
     .minimap-bar span strong { color: #f6c667; }
+    .net-badge {
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #aeb8c6;
+      font-size: 11px;
+    }
+    .net-badge.online {
+      background: rgba(46, 170, 95, 0.22);
+      border-color: rgba(88, 224, 140, 0.5);
+      color: #9bf3bc;
+    }
+    .net-badge.connecting {
+      background: rgba(217, 155, 39, 0.22);
+      border-color: rgba(246, 198, 103, 0.5);
+      color: #f6d78a;
+    }
   </style>
 </head>
 <body>
@@ -138,6 +156,7 @@
   </div>
 
   <div class="hud-top-right">
+    <span id="netStatus" class="net-badge">Offline (Solo)</span>
     <button id="btnFollow" class="active">Drive Cam</button>
     <button id="btnOverview">Island Map (M)</button>
     <label style="display:flex;align-items:center;gap:5px;color:#b4c0cf;">

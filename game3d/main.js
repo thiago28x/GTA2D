@@ -9,6 +9,8 @@ import {
 import { populateIslandWorld } from "./world.js";
 import { PlayerCar } from "./car.js";
 import { PixelGameRenderer } from "./renderer.js";
+import { NetClient } from "./net.js";
+import { RemotePlayersManager } from "./remote-players.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -19,6 +21,7 @@ const btnOverview = document.getElementById("btnOverview");
 const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const statsOut = document.getElementById("statsOut");
+const netStatus = document.getElementById("netStatus");
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
@@ -34,6 +37,38 @@ renderer.scene.add(world.group);
 // Spawn Drivable Retro 3D Sports Coupe
 const car = new PlayerCar();
 renderer.scene.add(car.group);
+
+const remotePlayers = new RemotePlayersManager(renderer.scene);
+
+const net = new NetClient({
+  onStatusChange({ status, detail, rttMs, playerCount }) {
+    if (!netStatus) return;
+    netStatus.className = `net-badge ${status}`;
+    if (status === "online") {
+      const rtt = rttMs !== null ? ` • ${rttMs}ms` : "";
+      netStatus.textContent = `Online (${playerCount})${rtt}`;
+    } else if (status === "connecting") {
+      netStatus.textContent = "Connecting...";
+    } else {
+      remotePlayers.clear();
+      netStatus.textContent = detail ? `Offline (${detail})` : "Offline (Solo)";
+    }
+  },
+  onWelcome(msg) {
+    if (msg.self) {
+      car.x = msg.self.x;
+      car.z = msg.self.z;
+      car.heading = msg.self.heading;
+      car.speed = msg.self.speed || 0;
+      car.syncTransform();
+    }
+  },
+  onSnapshot(msg, pendingInputs) {
+    car.reconcile(msg.self, pendingInputs, world.colliders);
+    remotePlayers.applySnapshot(msg.players);
+  },
+});
+net.connect();
 
 statsOut.textContent = `${world.buildingCount} Buildings • ${world.parkedCarCount} Cars`;
 
@@ -173,6 +208,18 @@ drawStaticMinimap();
 
 function drawMinimapOverlay() {
   mmCtx.drawImage(mmBase, 0, 0);
+
+  for (const rp of remotePlayers.getMarkers()) {
+    const [rx, ry] = worldToMap(rp.x, rp.z);
+    mmCtx.fillStyle = "#5eead4";
+    mmCtx.strokeStyle = "#181c22";
+    mmCtx.lineWidth = 1;
+    mmCtx.beginPath();
+    mmCtx.arc(rx, ry, 2.8, 0, Math.PI * 2);
+    mmCtx.fill();
+    mmCtx.stroke();
+  }
+
   const [px, py] = worldToMap(car.x, car.z);
 
   mmCtx.save();
@@ -192,6 +239,8 @@ function drawMinimapOverlay() {
 }
 
 // Main game loop
+const NET_INPUT_STEP = 1 / 20;
+let netSendAccum = 0;
 let lastTime = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
@@ -199,6 +248,18 @@ function tick(now) {
   lastTime = now;
 
   car.update(dt, input, world.colliders);
+
+  if (net.isOnline) {
+    netSendAccum += dt;
+    while (netSendAccum >= NET_INPUT_STEP) {
+      net.sendInput(input, NET_INPUT_STEP);
+      netSendAccum -= NET_INPUT_STEP;
+    }
+  } else {
+    netSendAccum = 0;
+  }
+
+  remotePlayers.update(dt);
   renderer.updateCamera(car.x, car.z, dt);
   renderer.render();
 
