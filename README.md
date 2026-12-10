@@ -10,6 +10,18 @@ Start the Bun live-reload dev server:
 bun dev-server.ts
 ```
 
+To enable multiplayer, also start the authoritative Bun WebSocket server in a second terminal:
+
+```bash
+bun run server
+```
+
+Run server & shared simulation tests:
+
+```bash
+bun test
+```
+
 Then open:
 - **Game World:** `http://localhost:5173/game.html`
 - **Procedural 3D Building Studio:** `http://localhost:5173/buildings3d/index.html`
