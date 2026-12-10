@@ -141,7 +141,7 @@ export class PixelGameRenderer {
     this.mode = "thirdPerson";
     this.azimuth = Math.PI * 0.25;
     this.elevation = Math.atan(Math.sin(Math.PI / 4));
-    this.zoom = 1.0;
+    this.zoom = 2.2;
     this.target = new THREE.Vector3(0, 0.5, 0);
     this.desiredTarget = new THREE.Vector3(0, 0.5, 0);
     this.distance = 140;
@@ -271,7 +271,7 @@ export class PixelGameRenderer {
     if (mode === "overview") {
       this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
       this.elevation = 0.72;
-      this.zoom = 1.0;
+      this.zoom = 2.2;
       this.postUniforms.uDepthThreshold.value = 0.00036;
       // Expand shadow frustum to cover the whole island in overview mode
       const s = 138;
@@ -283,7 +283,7 @@ export class PixelGameRenderer {
     } else {
       this.azimuth = Math.PI * 0.25;
       this.elevation = Math.atan(Math.sin(Math.PI / 4));
-      this.zoom = 1.0;
+      this.zoom = 2.2;
       this.postUniforms.uDepthThreshold.value = 0.00032;
       const s = 52;
       this.sunLight.shadow.camera.left = -s;
