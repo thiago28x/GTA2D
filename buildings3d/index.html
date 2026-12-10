@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Procedural 3D Pixel Buildings — Studio</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%232b6e55'/><polygon points='8,2 14,7 2,7' fill='%23d47c64'/></svg>" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b1e24;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #e8edf2;
+    }
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: grab;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    .hud-badge {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      background: rgba(20, 24, 31, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+    .hud-badge strong { color: #f6c667; }
+
+    .panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 276px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: rgba(20, 24, 31, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel h1 {
+      font-size: 13px;
+      color: #f6c667;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 6px;
+    }
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .section-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9aa7b8;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      background: #12161d;
+      color: #e8edf2;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 5px 7px;
+      font-family: inherit;
+      font-size: 12px;
+    }
+    input[type="range"] {
+      width: 120px;
+      accent-color: #f6c667;
+    }
+    button {
+      background: #273140;
+      color: #e8edf2;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    button:hover { background: #344357; }
+    button.primary {
+      background: #d96b27;
+      border-color: #f08e4f;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #eb7a34; }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 8px;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 11px;
+      color: #d6dee8;
+    }
+    label.check input { accent-color: #f6c667; }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <div class="hud-badge">
+    <strong id="houseTitle">Ref #6 — Coastal Bungalow</strong><br />
+    Drag to orbit &bull; Scroll to zoom
+  </div>
+
+  <aside class="panel">
+    <h1>3D Pixel Buildings</h1>
+
+    <div class="section">
+      <div class="section-title">Preset Blueprint</div>
+      <select id="presetSelect"></select>
+      <div class="row">
+        <input id="seedInput" type="number" min="1" max="99999" value="606" />
+        <button id="randomBtn" class="primary" style="white-space: nowrap;">Randomize</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Palette</div>
+      <select id="paletteSelect"></select>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Architecture &amp; Props</div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="chkSideWing" checked /> Side Wing</label>
+        <label class="check"><input type="checkbox" id="chkCarport" checked /> Carport</label>
+        <label class="check"><input type="checkbox" id="chkAwning" checked /> Door Awning</label>
+        <label class="check"><input type="checkbox" id="chkShutters" checked /> Shutters</label>
+        <label class="check"><input type="checkbox" id="chkAC" checked /> Window AC</label>
+        <label class="check"><input type="checkbox" id="chkSkylight" checked /> Skylight</label>
+        <label class="check"><input type="checkbox" id="chkChimney" checked /> Chimney</label>
+        <label class="check"><input type="checkbox" id="chkAntenna" checked /> TV Antenna</label>
+        <label class="check"><input type="checkbox" id="chkTank" checked /> Water Tank</label>
+        <label class="check"><input type="checkbox" id="chkYard" checked /> Yard Base</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Pixel-Art Render</div>
+      <div class="row">
+        <span>Pixel Scale (<span id="valPixel">3</span>x)</span>
+        <input type="range" id="rngPixel" min="1" max="6" step="1" value="3" />
+      </div>
+      <div class="row">
+        <span>Outline (<span id="valOutline">85</span>%)</span>
+        <input type="range" id="rngOutline" min="0" max="100" step="5" value="85" />
+      </div>
+      <div class="row">
+        <span>Sun (<span id="valSun">35</span>&deg;)</span>
+        <input type="range" id="rngSun" min="0" max="360" step="5" value="35" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Isometric Camera</div>
+      <div class="btn-grid">
+        <button data-iso="0">Front (Ref #6)</button>
+        <button data-iso="1">Right Side</button>
+        <button data-iso="2">Back View</button>
+        <button data-iso="3">Left / Carport</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <button id="copyJsonBtn">Copy Recipe JSON</button>
+    </div>
+  </aside>
+
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>
