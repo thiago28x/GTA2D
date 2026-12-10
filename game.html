@@ -61,8 +61,11 @@
       top: 14px;
       right: 14px;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 8px;
       align-items: center;
+      max-width: calc(100vw - 28px);
       background: rgba(18, 23, 30, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 7px;
@@ -91,6 +94,13 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.04em;
+    }
+    .world-time-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #b4c0cf;
+      white-space: nowrap;
     }
     button {
       background: #273242;
@@ -178,7 +188,21 @@
   </div>
 
   <div class="hud-top-right">
-    <span class="world-clock" aria-label="In-game time"><time id="worldClock">00:00</time></span>
+    <span class="world-clock" aria-label="In-game time"><time id="worldClock">11:00</time></span>
+    <label class="world-time-control">
+      Set time:
+      <select id="worldTimeSelect" aria-label="Set world time">
+        <option value="server">Follow server</option>
+        <option value="0">12:00 AM</option>
+        <option value="0.25">6:00 AM</option>
+        <option value="0.4583333333" selected>11:00 AM</option>
+        <option value="0.5">12:00 PM</option>
+        <option value="0.75">6:00 PM</option>
+        <option value="0.8659722222">8:47 PM · Sunset</option>
+        <option value="0.875">9:00 PM</option>
+        <option value="0.16875">4:03 AM · Sunrise</option>
+      </select>
+    </label>
     <span id="netStatus" class="net-badge">Offline (Solo)</span>
     <button id="btnFollow" class="active">Drive Cam</button>
     <button id="btnOverview">Island Map (M)</button>

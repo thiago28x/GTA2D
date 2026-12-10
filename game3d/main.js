@@ -24,6 +24,7 @@ const speedOut = document.getElementById("speedOut");
 const statsOut = document.getElementById("statsOut");
 const netStatus = document.getElementById("netStatus");
 const worldClock = document.getElementById("worldClock");
+const worldTimeSelect = document.getElementById("worldTimeSelect");
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
@@ -31,8 +32,9 @@ const dayNight = new DayNightController({
   scene: renderer.scene,
   sunLight: renderer.sunLight,
   ambientLight: renderer.hemiLight,
-  renderer: renderer.renderer,
+  renderer,
 });
+let localTimeOverride = false;
 
 // Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
 const island = buildIslandTerrain();
@@ -72,7 +74,7 @@ const net = new NetClient({
     }
   },
   onSnapshot(msg, pendingInputs) {
-    dayNight.setWorldTime(msg.worldTime);
+    if (!localTimeOverride) dayNight.setWorldTime(msg.worldTime);
     car.reconcile(msg.self, pendingInputs, world.colliders);
     remotePlayers.applySnapshot(msg.players);
   },
@@ -101,6 +103,12 @@ btnOverview.addEventListener("click", () => setCameraMode("overview"));
 
 selPixel.addEventListener("change", () => {
   renderer.setPixelScale(Number(selPixel.value));
+});
+
+worldTimeSelect.addEventListener("change", () => {
+  const selectedTime = worldTimeSelect.value;
+  localTimeOverride = selectedTime !== "server";
+  if (localTimeOverride) dayNight.setWorldTime(Number(selectedTime));
 });
 
 window.addEventListener("keydown", (e) => {

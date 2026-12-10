@@ -19,6 +19,11 @@ const POST_FRAG = /* glsl */ `
   uniform float uDepthThreshold;
   uniform float uNormalThreshold;
   uniform vec3 uOutlineColor;
+  uniform float uTwilight;
+  uniform float uNightAmount;
+  uniform float uSunVisibility;
+  uniform vec2 uSunScreenPosition;
+  uniform float uAspect;
 
   varying vec2 vUv;
 
@@ -40,13 +45,40 @@ const POST_FRAG = /* glsl */ `
 
   void main() {
     vec3 base = linearToSRGB(texture2D(tColor, vUv).rgb);
+    float dC = readDepth(vUv);
+    float skyMask = smoothstep(0.992, 0.9999, dC);
+
+    float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
+    base = mix(vec3(luminance), base, 1.06 + uTwilight * 0.24);
+    base = (base - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+
+    vec3 nightGrade = base * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
+    base = mix(base, nightGrade, uNightAmount * 0.58);
+    vec3 sunsetGrade = base * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
+    base = mix(base, sunsetGrade, uTwilight * 0.30);
+
+    vec2 blurStep = uTexelSize * 2.0;
+    vec3 bloom = vec3(0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(0.78), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(0.78), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(0.78), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(0.78), 0.0);
+    base += bloom * (0.10 + uTwilight * 0.24);
+
+    vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
+    float sunDistance = length(sunDelta);
+    float sunHalo = exp(-sunDistance * sunDistance * 90.0);
+    float sunDisk = 1.0 - smoothstep(0.008, 0.014, sunDistance);
+    float horizonGlow = exp(-pow((vUv.y - 0.48) / 0.20, 2.0));
+    vec3 warmGlow = vec3(1.0, 0.34, 0.16) * (sunHalo * 0.24 + horizonGlow * 0.10);
+    warmGlow += vec3(1.0, 0.82, 0.53) * sunDisk * 0.85;
+    base += warmGlow * skyMask * uSunVisibility;
 
     if (uOutlineStrength <= 0.001) {
       gl_FragColor = vec4(base, 1.0);
       return;
     }
 
-    float dC = readDepth(vUv);
     float dL = readDepth(vUv + vec2(-uTexelSize.x, 0.0));
     float dR = readDepth(vUv + vec2( uTexelSize.x, 0.0));
     float dU = readDepth(vUv + vec2(0.0,  uTexelSize.y));
@@ -95,6 +127,10 @@ export class PixelGameRenderer {
     this.canvas = canvas;
     this.pixelScale = 3;
     this.outlineStrength = 0.78;
+    this.worldTime = 11 / 24;
+    this.twilightAmount = 0;
+    this._sunDirection = new THREE.Vector3();
+    this._sunProjection = new THREE.Vector3();
 
     // Camera modes: "follow" (cozy close-up isometric driving) | "overview" (full island map view)
     this.mode = "follow";
@@ -154,6 +190,11 @@ export class PixelGameRenderer {
       uDepthThreshold: { value: 0.00032 },
       uNormalThreshold: { value: 0.72 },
       uOutlineColor: { value: new THREE.Color("#272136") },
+      uTwilight: { value: 0 },
+      uNightAmount: { value: 0 },
+      uSunVisibility: { value: 0 },
+      uSunScreenPosition: { value: new THREE.Vector2(0.5, 0.5) },
+      uAspect: { value: 1 },
     };
 
     const postMat = new THREE.ShaderMaterial({
@@ -245,6 +286,26 @@ export class PixelGameRenderer {
     this.resize();
   }
 
+  setTimeOfDay(time) {
+    this.worldTime = ((time % 1) + 1) % 1;
+    const wrappedDistance = (point) => {
+      const distance = Math.abs(this.worldTime - point);
+      return Math.min(distance, 1 - distance);
+    };
+    const bell = (point, width) => Math.exp(-0.5 * (wrappedDistance(point) / width) ** 2);
+    const sunrise = (4 * 60 + 3) / (24 * 60);
+    const sunset = (20 * 60 + 47) / (24 * 60);
+    this.twilightAmount = Math.max(bell(sunrise, 0.055), bell(sunset, 0.065));
+    const daylightProgress = (this.worldTime - sunrise) / (sunset - sunrise);
+    const solarHeight = daylightProgress >= 0 && daylightProgress <= 1
+      ? Math.sin(Math.PI * daylightProgress)
+      : -Math.sin(Math.PI * Math.min(1, Math.max(0, (this.worldTime - sunset) / (1 - sunset + sunrise))));
+    const daylight = THREE.MathUtils.smoothstep(solarHeight, -0.15, 1.0);
+    const nightAmount = (1 - daylight) * (1 - this.twilightAmount * 0.75);
+    this.postUniforms.uTwilight.value = this.twilightAmount;
+    this.postUniforms.uNightAmount.value = nightAmount;
+  }
+
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
@@ -315,6 +376,27 @@ export class PixelGameRenderer {
       this.target.z + this.distance * cosE * Math.cos(this.azimuth)
     );
     this.camera.lookAt(this.target);
+
+    const solarAngle = Math.PI * 2 * (this.worldTime - 0.25);
+    this._sunDirection.set(
+      Math.cos(solarAngle),
+      Math.sin(solarAngle),
+      Math.sin(Math.PI * 2 * this.worldTime) * 0.30,
+    ).normalize();
+    this.sunLight.position.copy(this.target).addScaledVector(this._sunDirection, 110);
+    this.sunLight.target.position.copy(this.target);
+    this.sunLight.target.updateMatrixWorld();
+
+    this._sunProjection.copy(this.target).addScaledVector(this._sunDirection, 500).project(this.camera);
+    const sunInView = this._sunProjection.z >= -1 && this._sunProjection.z <= 1
+      && this._sunProjection.x >= -1.2 && this._sunProjection.x <= 1.2
+      && this._sunProjection.y >= -1.2 && this._sunProjection.y <= 1.2;
+    this.postUniforms.uSunScreenPosition.value.set(
+      (this._sunProjection.x + 1) * 0.5,
+      (this._sunProjection.y + 1) * 0.5,
+    );
+    this.postUniforms.uSunVisibility.value = sunInView ? this.twilightAmount : 0;
+    this.postUniforms.uAspect.value = aspect;
   }
 
   render() {
