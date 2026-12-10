@@ -131,6 +131,11 @@ export class PixelGameRenderer {
     this.twilightAmount = 0;
     this._sunDirection = new THREE.Vector3();
     this._sunProjection = new THREE.Vector3();
+    this._raycaster = new THREE.Raycaster();
+    this._ndc = new THREE.Vector2();
+    this._aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.0);
+    this._aimHit = new THREE.Vector3();
+    this.shakeOffset = { offsetX: 0, offsetY: 0 };
 
     // Camera modes: "follow" (cozy close-up isometric driving) | "overview" (full island map view)
     this.mode = "follow";
@@ -219,7 +224,11 @@ export class PixelGameRenderer {
     let lastX = 0;
     let lastY = 0;
 
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
     this.canvas.addEventListener("pointerdown", (e) => {
+      // Reserve left-click (button 0) for aiming & shooting; orbit with right/middle drag.
+      if (e.button !== 2 && e.button !== 1) return;
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -285,6 +294,24 @@ export class PixelGameRenderer {
   setPixelScale(scale) {
     this.pixelScale = Math.max(1, Math.min(5, Math.round(scale)));
     this.resize();
+  }
+
+  setShakeOffset(offsetX = 0, offsetY = 0) {
+    this.shakeOffset.offsetX = Number.isFinite(offsetX) ? offsetX : 0;
+    this.shakeOffset.offsetY = Number.isFinite(offsetY) ? offsetY : 0;
+  }
+
+  screenToWorld(clientX, clientY, planeY = 1.0) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    this._ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this._raycaster.setFromCamera(this._ndc, this.camera);
+    this._aimPlane.constant = -planeY;
+    const hit = this._raycaster.ray.intersectPlane(this._aimPlane, this._aimHit);
+    return hit ? { x: hit.x, z: hit.z } : null;
   }
 
   setCameraSettings(settings = {}) {
@@ -398,10 +425,10 @@ export class PixelGameRenderer {
         : this.cameraSettings.drivingViewHeight;
     const frustumHalfH = baseHalfH / this.zoom;
 
-    this.camera.left = -frustumHalfH * aspect;
-    this.camera.right = frustumHalfH * aspect;
-    this.camera.top = frustumHalfH;
-    this.camera.bottom = -frustumHalfH;
+    this.camera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
+    this.camera.right = frustumHalfH * aspect + this.shakeOffset.offsetX;
+    this.camera.top = frustumHalfH + this.shakeOffset.offsetY;
+    this.camera.bottom = -frustumHalfH + this.shakeOffset.offsetY;
     this.camera.updateProjectionMatrix();
 
     const cosE = Math.cos(this.elevation);

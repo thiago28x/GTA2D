@@ -37,9 +37,15 @@ export class NpcRenderer {
       const visible = !npc.inVehicle;
       entry.built.group.visible = visible;
       if (visible) {
-        entry.built.group.position.set(npc.x, 0.04, npc.z);
-        entry.built.group.rotation.y = npc.heading;
-        entry.built.setPose(npc.pose || "idle", npc.animPhase || 0);
+        if (npc.dead) {
+          entry.built.group.position.set(npc.x, 0.24, npc.z);
+          entry.built.group.rotation.set(Math.PI * 0.5, npc.heading, 0);
+          entry.built.setPose("idle", 0);
+        } else {
+          entry.built.group.position.set(npc.x, 0.04, npc.z);
+          entry.built.group.rotation.set(0, npc.heading, 0);
+          entry.built.setPose(npc.pose || "idle", npc.animPhase || 0);
+        }
       }
     }
 
