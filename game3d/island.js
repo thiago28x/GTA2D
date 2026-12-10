@@ -8,62 +8,29 @@ import {
 } from "../buildings3d/textures.js";
 import { createWorldBox } from "../buildings3d/geometry.js";
 
-export const ISLAND_HALF_LEN = 124; // X: -124 .. +124 (248m long)
-export const BRIDGE_EXTENT = 175;   // Bridges extend out to +/-175
+import {
+  ISLAND_HALF_LEN,
+  BRIDGE_EXTENT,
+  CROSS_STREETS_X,
+  NORTH_ROAD_Z,
+  SOUTH_ROAD_Z,
+  getIslandBoundsZ,
+  getMainRoadZ,
+  getNorthRoadZ,
+  isOnLandOrBridge,
+} from "../shared/island-math.js";
 
-/**
- * Exact coastal contour of the 2x-wide elongated Key island (matching reference shape).
- * Returns { northZ, southZ } for any X in [-ISLAND_HALF_LEN, ISLAND_HALF_LEN], or null if in open ocean.
- */
-export function getIslandBoundsZ(x) {
-  if (Math.abs(x) > ISLAND_HALF_LEN) return null;
-  const t = x / ISLAND_HALF_LEN; // -1 (West) .. +1 (East)
-
-  // Smooth rounded end taper (wider/fuller in the middle, tapered to bridgeheads at ends)
-  const taper = Math.pow(Math.max(0, 1 - t * t), 0.42);
-  const halfWidth = 52 * taper + 9; // ~108m wide at center, ~18m at tips
-
-  // Gentle organic barrier-island S-curve
-  const centerShift = Math.sin(t * Math.PI) * 5.5 + t * 4.0;
-
-  return {
-    northZ: centerShift - halfWidth * 0.96,
-    southZ: centerShift + halfWidth * 1.04,
-  };
-}
-
-/**
- * Gentle S-curve centerline of the main east-west boulevard.
- */
-export function getMainRoadZ(x) {
-  const clamped = Math.max(-ISLAND_HALF_LEN, Math.min(ISLAND_HALF_LEN, x));
-  const t = clamped / ISLAND_HALF_LEN;
-  return Math.sin(t * Math.PI * 1.15) * 4.5 + t * 2.5;
-}
-
-export const CROSS_STREETS_X = [-82, -48, -14, 20, 54, 86];
-export const NORTH_ROAD_Z = -27;
-export const SOUTH_ROAD_Z = 31;
-
-export function getNorthRoadZ(x) {
-  if (x <= 20) return NORTH_ROAD_Z;
-  if (x <= 54) return NORTH_ROAD_Z + ((x - 20) / 34) * 2;
-  if (x <= 86) return NORTH_ROAD_Z + 2 + ((x - 54) / 32) * 6;
-  return NORTH_ROAD_Z + 8;
-}
-
-/**
- * Returns true if (x, z) is on drivable land or on the West/East bridges.
- */
-export function isOnLandOrBridge(x, z, margin = 1.6) {
-  if (Math.abs(x) > ISLAND_HALF_LEN - 4 && Math.abs(x) <= BRIDGE_EXTENT - 4) {
-    const bridgeZ = getMainRoadZ(x);
-    return Math.abs(z - bridgeZ) < 6.2;
-  }
-  const b = getIslandBoundsZ(x);
-  if (!b) return false;
-  return z >= b.northZ + margin && z <= b.southZ - margin;
-}
+export {
+  ISLAND_HALF_LEN,
+  BRIDGE_EXTENT,
+  CROSS_STREETS_X,
+  NORTH_ROAD_Z,
+  SOUTH_ROAD_Z,
+  getIslandBoundsZ,
+  getMainRoadZ,
+  getNorthRoadZ,
+  isOnLandOrBridge,
+};
 
 /**
  * Builds an asphalt road ribbon along 2D [x, z] waypoints with:
