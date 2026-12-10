@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createPixelMaterial } from "../buildings3d/textures.js";
 import { createWorldBox } from "../buildings3d/geometry.js";
+import { buildCar } from "../cars3d/builders.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
@@ -8,12 +9,88 @@ import {
   stepVehicle,
 } from "../shared/vehicle-physics.js";
 
+function computeOrientedAabb(x, z, heading, halfW, halfD) {
+  const cosH = Math.abs(Math.cos(heading || 0));
+  const sinH = Math.abs(Math.sin(heading || 0));
+  return {
+    x,
+    z,
+    halfW: cosH * halfW + sinH * halfD,
+    halfD: sinH * halfW + cosH * halfD,
+  };
+}
+
+/**
+ * Generic drivable 3D vehicle wrapping any cars3d model (parked cars or
+ * hijacked traffic cars) with the same arcade physics as PlayerCar.
+ */
+export class DrivableVehicle {
+  constructor({
+    id,
+    carId = "redHatchback",
+    name = "Car",
+    x = 0,
+    z = 0,
+    heading = 0,
+    speed = 0,
+    groundY = 0.05,
+    spec = {},
+    built = null,
+  } = {}) {
+    const model = built || buildCar(carId, { forwardAxis: "z" });
+    this.id = id || `veh_${Math.random().toString(36).slice(2, 8)}`;
+    this.carId = carId;
+    this.name = name || model.meta?.name || "Car";
+    this.group = model.group;
+    this._disposeModel = model.dispose;
+
+    this.x = x;
+    this.z = z;
+    this.heading = heading;
+    this.speed = speed;
+    this.groundY = groundY;
+
+    this.halfW = (model.meta?.width ?? 1.5) * 0.52;
+    this.halfD = (model.meta?.length ?? 3.0) * 0.5;
+    this.spec = {
+      ...DEFAULT_VEHICLE_SPEC,
+      radius: Math.max(1.28, Math.min(1.52, (model.meta?.length ?? 3.0) * 0.45)),
+      ...spec,
+    };
+
+    this.syncTransform();
+  }
+
+  getCollider() {
+    return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.92, this.halfD * 0.92);
+  }
+
+  update(dt, input, colliders) {
+    stepVehicle(this, input, dt, colliders, this.spec);
+    this.syncTransform();
+  }
+
+  syncTransform() {
+    this.group.position.set(this.x, this.groundY, this.z);
+    this.group.rotation.y = this.heading;
+  }
+
+  dispose() {
+    if (this._disposeModel) this._disposeModel();
+  }
+}
+
 /**
  * Retro pixel-art 3D sports coupe (styled after the blue coupe in reference images #3 & #5)
  * with smooth arcade driving physics and island/building collision handling.
  */
 export class PlayerCar {
   constructor() {
+    this.id = "player_coupe";
+    this.carId = "sportsCoupe";
+    this.name = "Sports Coupe";
+    this.halfW = 0.82;
+    this.halfD = 1.62;
     this.group = new THREE.Group();
     this.group.name = "PlayerCar";
 
@@ -135,6 +212,10 @@ export class PlayerCar {
 
   _canMoveTo(x, z, colliders) {
     return canMoveTo(x, z, colliders, this.spec.radius);
+  }
+
+  getCollider() {
+    return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.92, this.halfD * 0.92);
   }
 
   syncTransform() {

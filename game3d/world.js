@@ -872,6 +872,8 @@ export function populateIslandWorld(poleColliders = []) {
     return arr;
   }
 
+  const parkedCarBounds = [];
+
   function canPlaceParkedCar(px, pz) {
     if (!isOnLandOrBridge(px, pz, 2.0)) return false;
     if (Math.hypot(px - playerSpawnX, pz - playerSpawnZ) < 8.5) return false;
@@ -880,33 +882,43 @@ export function populateIslandWorld(poleColliders = []) {
         return false;
       }
     }
+    for (const c of parkedCarBounds) {
+      if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) {
+        return false;
+      }
+    }
     return true;
   }
 
   let modelBag = [];
+  let parkedCarSeq = 0;
   function spawnParkedCar(spot, jitter = 0.04) {
     if (!canPlaceParkedCar(spot.x, spot.z)) return false;
     if (modelBag.length === 0) {
       modelBag = shuffleInPlace([...CAR_ORDER]);
     }
     const carId = modelBag.pop();
-    const built = buildCar(carId);
+    const built = buildCar(carId, { forwardAxis: "z" });
     const rotY = spot.rotY + (rng() - 0.5) * jitter;
+    const heading = rotY + Math.PI * 0.5;
 
     built.group.position.set(spot.x, 0.06, spot.z);
-    built.group.rotation.y = rotY;
+    built.group.rotation.y = heading;
     root.add(built.group);
 
     const halfW = spot.axis === "ew" ? built.meta.length * 0.46 : built.meta.width * 0.48;
     const halfD = spot.axis === "ew" ? built.meta.width * 0.48 : built.meta.length * 0.46;
-    colliders.push({ x: spot.x, z: spot.z, halfW, halfD });
+    parkedCarBounds.push({ x: spot.x, z: spot.z, halfW, halfD });
 
     parkedCars.push({
-      id: carId,
+      id: `parked_${++parkedCarSeq}_${carId}`,
+      carId,
       name: built.meta.name,
       x: spot.x,
       z: spot.z,
+      heading,
       rotY,
+      built,
       group: built.group,
       dispose: built.dispose,
     });

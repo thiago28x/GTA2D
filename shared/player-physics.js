@@ -180,7 +180,8 @@ export function stepPlayerOnFoot(
 export function findSafeVehicleExitPoint(
   vehicle,
   colliders = [],
-  spec = DEFAULT_PLAYER_SPEC
+  spec = DEFAULT_PLAYER_SPEC,
+  extraVehicleObstacles = []
 ) {
   const heading = vehicle.heading || 0;
   const sinH = Math.sin(heading);
@@ -203,7 +204,7 @@ export function findSafeVehicleExitPoint(
     { lx: -(sideOffset + 0.75), lz: 0, faceOffset: -Math.PI * 0.5 },
   ];
 
-  const vehicleObstacle = [
+  const vehicleObstacles = [
     {
       x: vehicle.x,
       z: vehicle.z,
@@ -212,6 +213,17 @@ export function findSafeVehicleExitPoint(
       halfD,
     },
   ];
+  for (let i = 0; i < extraVehicleObstacles.length; i++) {
+    const ov = extraVehicleObstacles[i];
+    if (!ov || ov === vehicle) continue;
+    vehicleObstacles.push({
+      x: ov.x,
+      z: ov.z,
+      heading: ov.heading || 0,
+      halfW: ov.halfW ?? 0.82,
+      halfD: ov.halfD ?? 1.62,
+    });
+  }
 
   for (let i = 0; i < localCandidates.length; i++) {
     const c = localCandidates[i];
@@ -219,7 +231,7 @@ export function findSafeVehicleExitPoint(
     const wx = vehicle.x + c.lx * cosH + c.lz * sinH;
     const wz = vehicle.z - c.lx * sinH + c.lz * cosH;
 
-    if (canPlayerMoveTo(wx, wz, colliders, vehicleObstacle, spec.radius, spec.boundsMargin)) {
+    if (canPlayerMoveTo(wx, wz, colliders, vehicleObstacles, spec.radius, spec.boundsMargin)) {
       return {
         x: wx,
         z: wz,

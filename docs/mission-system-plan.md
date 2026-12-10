@@ -475,7 +475,7 @@ Dependencies: Phase 2's ram/plane/weapons/escape modules rely on Tasks 02/03/06/
 - Should failed missions cost money, or only time? (Plan defaults to a small data-driven penalty; set to 0 if preferred.)
 - Are the three brief missions mandatory entry points for all 30, or should some be available from the start?
 - Should dialogue be skippable on first play? (Plan says no for first play, yes on replay.)
-- Which canonical game/NPC names should be final: Vice Key or Turbo Vice; Redban or a literal "Brian"-style contact?
+
 
 ---
 

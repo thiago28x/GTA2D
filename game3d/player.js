@@ -125,10 +125,10 @@ export class UserPlayer {
     return true;
   }
 
-  exitVehicle(colliders = []) {
+  exitVehicle(colliders = [], otherVehicles = []) {
     if (!this.isInVehicle) return false;
     const prevVehicle = this.vehicle;
-    const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec);
+    const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles);
 
     this.mode = "foot";
     this.vehicle = null;

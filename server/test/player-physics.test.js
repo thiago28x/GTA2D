@@ -107,5 +107,11 @@ describe("On-foot player physics", () => {
     const altExit = findSafeVehicleExitPoint(vehicle, [northBlocker]);
     expect(canPlayerMoveTo(altExit.x, altExit.z, [northBlocker], [vehicle])).toBe(true);
     expect(altExit.z).toBeGreaterThan(vehicle.z);
+
+    // Block driver side with another parked car -> should also pick a clear side
+    const neighborCar = { x: vehicle.x, z: vehicle.z - 1.9, heading: Math.PI * 0.5, halfW: 0.82, halfD: 1.62 };
+    const crowdExit = findSafeVehicleExitPoint(vehicle, [], DEFAULT_PLAYER_SPEC, [vehicle, neighborCar]);
+    expect(canPlayerMoveTo(crowdExit.x, crowdExit.z, [], [vehicle, neighborCar])).toBe(true);
+    expect(crowdExit.z).toBeGreaterThan(vehicle.z);
   });
 });

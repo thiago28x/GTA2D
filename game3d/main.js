@@ -7,7 +7,8 @@ import {
   BRIDGE_EXTENT,
 } from "./island.js";
 import { populateIslandWorld } from "./world.js";
-import { PlayerCar } from "./car.js";
+import { PlayerCar, DrivableVehicle } from "./car.js";
+import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
@@ -50,9 +51,29 @@ renderer.scene.add(island.group);
 const world = populateIslandWorld(island.poleColliders);
 renderer.scene.add(world.group);
 
-// Spawn Drivable Retro 3D Sports Coupe (parked) + Random Modular NPC User Player on foot beside it
+// Spawn Drivable Retro 3D Sports Coupe + wrap all parked island cars as drivable vehicles
 const car = new PlayerCar();
 renderer.scene.add(car.group);
+
+const drivableVehicles = [
+  car,
+  ...world.parkedCars.map(
+    (pc) =>
+      new DrivableVehicle({
+        id: pc.id,
+        carId: pc.carId,
+        name: pc.name,
+        x: pc.x,
+        z: pc.z,
+        heading: pc.heading,
+        speed: 0,
+        groundY: 0.06,
+        built: pc.built,
+      })
+  ),
+];
+
+let lastUsedVehicle = car;
 
 const player = new UserPlayer();
 renderer.scene.add(player.group);
@@ -96,7 +117,7 @@ const net = new NetClient({
   },
   onSnapshot(msg, pendingInputs) {
     if (!localTimeOverride) dayNight.setWorldTime(msg.worldTime);
-    if (player.isInVehicle) {
+    if (player.isInVehicle && player.vehicle === car) {
       car.reconcile(msg.self, pendingInputs, world.colliders);
     }
     remotePlayers.applySnapshot(msg.players);
@@ -104,7 +125,10 @@ const net = new NetClient({
 });
 net.connect();
 
-statsOut.textContent = `${world.buildingCount} Buildings • ${world.parkedCarCount} Parked • ${trafficVehicles.length} Traffic`;
+function updateStatsHud() {
+  statsOut.textContent = `${world.buildingCount} Buildings • ${drivableVehicles.length} Vehicles • ${trafficVehicles.length} Traffic`;
+}
+updateStatsHud();
 
 // Input state
 const input = {
@@ -135,13 +159,52 @@ function updateControlsHud() {
   }
 }
 
+function getAllEnterableVehicles() {
+  return [...drivableVehicles, ...trafficVehicles];
+}
+
+function getVehicleDisplayName(vehicle) {
+  if (!vehicle) return "vehicle";
+  if (vehicle.name) return vehicle.name;
+  if (vehicle.carId && CAR_SPECS[vehicle.carId]?.name) {
+    return CAR_SPECS[vehicle.carId].name;
+  }
+  return "vehicle";
+}
+
+function hijackTrafficVehicle(trafficCar) {
+  const idx = trafficVehicles.indexOf(trafficCar);
+  if (idx !== -1) {
+    trafficVehicles.splice(idx, 1);
+  }
+  const hijacked = new DrivableVehicle({
+    id: `hijacked_${trafficCar.id}`,
+    carId: trafficCar.carId || "redHatchback",
+    name: getVehicleDisplayName(trafficCar),
+    x: trafficCar.x,
+    z: trafficCar.z,
+    heading: trafficCar.heading,
+    speed: trafficCar.speed || 0,
+    groundY: 0.04,
+  });
+  renderer.scene.add(hijacked.group);
+  drivableVehicles.push(hijacked);
+  trafficRenderer.sync(trafficVehicles);
+  updateStatsHud();
+  return hijacked;
+}
+
 function toggleVehicleInteraction() {
   if (player.isInVehicle) {
-    player.exitVehicle(world.colliders);
-  } else if (player.canEnterVehicle(car)) {
-    player.enterVehicle(car);
+    lastUsedVehicle = player.vehicle;
+    player.exitVehicle(world.colliders, getAllEnterableVehicles());
   } else {
-    return;
+    const nearby = player.findNearbyVehicle(getAllEnterableVehicles());
+    if (!nearby) return;
+    const isTraffic = trafficVehicles.includes(nearby);
+    const targetVehicle = isTraffic ? hijackTrafficVehicle(nearby) : nearby;
+    player.enterVehicle(targetVehicle);
+    lastUsedVehicle = targetVehicle;
   }
   updateControlsHud();
 }
@@ -316,8 +379,8 @@ function drawMinimapOverlay() {
     mmCtx.stroke();
   }
 
-  if (!player.isInVehicle) {
-    const [cx, cy] = worldToMap(car.x, car.z);
+  if (!player.isInVehicle && lastUsedVehicle) {
+    const [cx, cy] = worldToMap(lastUsedVehicle.x, lastUsedVehicle.z);
     mmCtx.fillStyle = "#3498db";
     mmCtx.strokeStyle = "#181c22";
     mmCtx.lineWidth = 1.2;
@@ -354,20 +417,46 @@ function tick(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  car.update(dt, player.isInVehicle ? input : IDLE_VEHICLE_INPUT, world.colliders);
+  const activeVehicle = player.isInVehicle ? player.vehicle : null;
+
+  // Update driven vehicle + coasting unoccupied vehicles with dynamic inter-vehicle collisions
+  for (let i = 0; i < drivableVehicles.length; i++) {
+    const v = drivableVehicles[i];
+    const isDriven = v === activeVehicle;
+    if (!isDriven && Math.abs(v.speed) < 0.01) continue;
+
+    const collidersForVehicle = world.colliders.slice();
+    for (let j = 0; j < drivableVehicles.length; j++) {
+      if (j === i) continue;
+      collidersForVehicle.push(drivableVehicles[j].getCollider());
+    }
+    v.update(dt, isDriven ? input : IDLE_VEHICLE_INPUT, collidersForVehicle);
+  }
+
+  const allVehicles = getAllEnterableVehicles();
   const playerState = player.update(dt, input, {
     azimuth: renderer.azimuth,
     colliders: world.colliders,
-    vehicles: [car],
+    vehicles: allVehicles,
   });
 
   if (interactPrompt) {
-    interactPrompt.classList.toggle("hidden", !playerState.nearbyVehicle);
+    const nearby = playerState.nearbyVehicle;
+    if (nearby) {
+      interactPrompt.textContent = `Press F or E to enter ${getVehicleDisplayName(nearby)}`;
+      interactPrompt.classList.remove("hidden");
+    } else {
+      interactPrompt.classList.add("hidden");
+    }
   }
 
-  const trafficObstacles = [
-    { id: "player_car", x: car.x, z: car.z, heading: car.heading, speed: car.speed },
-  ];
+  const trafficObstacles = drivableVehicles.map((v) => ({
+    id: v.id,
+    x: v.x,
+    z: v.z,
+    heading: v.heading,
+    speed: v.speed,
+  }));
   if (!player.isInVehicle) {
     trafficObstacles.push({
       id: "player_foot",
@@ -398,7 +487,7 @@ function tick(now) {
   renderer.render();
 
   if (player.isInVehicle) {
-    speedOut.textContent = Math.round(Math.abs(car.speed) * 2.4);
+    speedOut.textContent = Math.round(Math.abs(player.vehicle.speed) * 2.4);
     if (speedUnit) speedUnit.textContent = "MPH";
   } else {
     speedOut.textContent =

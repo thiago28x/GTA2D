@@ -282,7 +282,7 @@ These three must be the first missions implemented and tested, exactly as Task 0
 - Speaker values: `player` or an NPC id from `storyline-npcs.json`; avatars resolve automatically.
 - Preserve each NPC's voice using their `personality`, `catchphrase`, and `questHook` from the data file (e.g. Redban's "that boat was already like that" defensiveness, Carl's conspiracy paranoia, Lester's sarcastic planning).
 - Keep lines short enough for the low-resolution dialogue box; long exposition goes into multiple queue lines.
-- No proper nouns from protected IP: keep the original parody names already in `storyline-npcs.json` and the established Vice Key/Turbo Vice setting.
+- No proper nouns from protected IP: keep the original parody names already in `storyline-npcs.json` and the established Turbo Vice setting.
 
 ---
 
