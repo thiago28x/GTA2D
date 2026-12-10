@@ -6,7 +6,7 @@
   "[-] Add a variety of vehicles ranging from regular traffic to a Bugatti and a plane",
   "[-] Implement vehicle damage and crash progression: lose health on impacts, smoke when damaged, slow down, catch fire at zero health, detonate, and trigger chain-reaction explosions on nearby cars",
   "[✅] Randomly park vehicles in driveways and parking lots across town with rarer spawn odds for nicer cars and randomized palette colors per model",
-  "[-] Run road traffic along lane lines and curved intersection turn paths with random turns",
+  "[✅] Run road traffic along lane lines and curved intersection turn paths with random turns",
   "[-] Create modular townspeople using base body types painted with outfit colors and head/accessory attachments (hair, hats, sunglasses)",
   "[-] Give NPCs simple single-task behaviors (walking on sidewalks, dodging or trying to dodge moving vehicles) using sidewalk, crosswalk, and doorway paths",
   "[-] Make parked/driven cars belong to NPCs so stealing a car counts as a felony crime",
@@ -14,6 +14,6 @@
   "[-] Spawn police at one star to chase and arrest a stationary player, escalating to shooting at higher star levels",
   "[-] Allow wanted stars to blink and clear after staying out of police sight, except at six stars where police pursue relentlessly until caught or dead",
   "[-] Give the player firearms, multiple weapons, a weapon wheel, and shooting feedback (muzzle flash, hit markers, screen shake)",
-  "[-] Run a continuous day-and-night clock (~20-minute full day) with sunsets, shadows, and street lamps lighting up at night",
+  "[✅] Run a continuous day-and-night clock (~20-minute full day) with sunsets, shadows, and street lamps lighting up at night",
   "[-] Add a mission system with dialogue and objectives, including a contact (Brian), a rent-collection chase/ramming mission against a fleeing ice cream truck, and a cargo pickup-to-seaplane air-drop mission where dropped items retain plane momentum"
 ]
