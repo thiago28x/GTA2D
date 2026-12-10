@@ -102,9 +102,17 @@ Bun.serve({
 
     if (ext === ".html") {
       const html = await file.text();
-      const injected = html.includes("</body>")
-        ? html.replace("</body>", `${LIVE_RELOAD_SCRIPT}</body>`)
-        : html + LIVE_RELOAD_SCRIPT;
+      const gameConfig = {
+        version: process.env.GAME_VERSION || "0.1.0",
+        devMode: process.env.DEV_MODE === "true",
+      };
+      const configScript = `<script>window.__GAME_CONFIG__ = ${JSON.stringify(gameConfig)};</script>\n`;
+      const withConfig = html.includes("</head>")
+        ? html.replace("</head>", `${configScript}</head>`)
+        : configScript + html;
+      const injected = withConfig.includes("</body>")
+        ? withConfig.replace("</body>", `${LIVE_RELOAD_SCRIPT}</body>`)
+        : withConfig + LIVE_RELOAD_SCRIPT;
       return new Response(injected, { headers });
     }
 

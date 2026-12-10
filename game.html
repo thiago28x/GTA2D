@@ -335,13 +335,51 @@
       color: #f6c667;
       font-weight: 600;
     }
+    .hud-top-right .dev-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .dev-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 190px;
+      background: rgba(12, 18, 28, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      z-index: 30;
+    }
+    .dev-menu[hidden] {
+      display: none;
+    }
+    .dev-menu-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9bb0c9;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .dev-menu button {
+      width: 100%;
+      text-align: left;
+    }
   </style>
 </head>
 <body>
   <canvas id="gameCanvas" tabindex="-1"></canvas>
 
   <div class="hud-top-left">
-    <strong>VICE KEY — 3D COASTAL ISLAND</strong><br />
+    <strong>VICE KEY — 3D COASTAL ISLAND</strong> <span id="gameVersionOut" class="keys"></span><br />
     <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-5: Weapons &bull; F / E: Car &bull; RMB Drag: Orbit</span>
   </div>
 
@@ -362,8 +400,18 @@
       </select>
     </label>
     <span id="netStatus" class="net-badge">Offline (Solo)</span>
-    <button id="btnFollow" class="active">Follow Cam</button>
-    <button id="btnOverview">Island Map (M)</button>
+    <div id="devMenuContainer" class="dev-menu-wrap" hidden>
+      <button id="btnDevMenu" type="button" aria-expanded="false" aria-controls="devMenu">Dev Debug</button>
+      <div id="devMenu" class="dev-menu" hidden>
+        <div class="dev-menu-header">
+          <span>Dev Debugger</span>
+          <span id="devVersionBadge">v0.1.0</span>
+        </div>
+        <button id="btnThirdPerson" type="button" class="active">Third Person</button>
+        <button id="btnFollow" type="button">Follow Cam</button>
+        <button id="btnOverview" type="button">Island Map (M)</button>
+      </div>
+    </div>
     <label style="display:flex;align-items:center;gap:5px;color:#b4c0cf;">
       Pixel:
       <select id="selPixel">

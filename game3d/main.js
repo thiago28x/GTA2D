@@ -34,8 +34,22 @@ const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
 const mmCtx = minimapCanvas.getContext("2d");
 
+const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
+const isLocalhost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+const isDev = Boolean(gameConfig.devMode && isLocalhost);
+
+const devMenuContainer = document.getElementById("devMenuContainer");
+const btnDevMenu = document.getElementById("btnDevMenu");
+const devMenu = document.getElementById("devMenu");
+const btnThirdPerson = document.getElementById("btnThirdPerson");
 const btnFollow = document.getElementById("btnFollow");
 const btnOverview = document.getElementById("btnOverview");
+const gameVersionOut = document.getElementById("gameVersionOut");
+const devVersionBadge = document.getElementById("devVersionBadge");
+
+if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
+if (devVersionBadge) devVersionBadge.textContent = `v${gameConfig.version}`;
+if (devMenuContainer) devMenuContainer.hidden = !isDev;
 const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
@@ -669,12 +683,22 @@ window.addEventListener("pointerup", (e) => {
 
 function setCameraMode(mode) {
   renderer.setMode(mode);
-  btnFollow.classList.toggle("active", mode === "follow");
-  btnOverview.classList.toggle("active", mode === "overview");
+  if (btnThirdPerson) btnThirdPerson.classList.toggle("active", mode === "thirdPerson");
+  if (btnFollow) btnFollow.classList.toggle("active", mode === "follow");
+  if (btnOverview) btnOverview.classList.toggle("active", mode === "overview");
 }
 
-btnFollow.addEventListener("click", () => setCameraMode("follow"));
-btnOverview.addEventListener("click", () => setCameraMode("overview"));
+if (btnDevMenu && devMenu) {
+  btnDevMenu.addEventListener("click", () => {
+    const nextHidden = !devMenu.hidden;
+    devMenu.hidden = nextHidden;
+    btnDevMenu.setAttribute("aria-expanded", String(!nextHidden));
+  });
+}
+
+if (btnThirdPerson) btnThirdPerson.addEventListener("click", () => setCameraMode("thirdPerson"));
+if (btnFollow) btnFollow.addEventListener("click", () => setCameraMode("follow"));
+if (btnOverview) btnOverview.addEventListener("click", () => setCameraMode("overview"));
 
 selPixel.addEventListener("change", () => {
   renderer.setPixelScale(Number(selPixel.value));
@@ -717,8 +741,8 @@ window.addEventListener("keydown", (e) => {
     toggleVehicleInteraction();
     updateWeaponHud();
   }
-  if (k === "m" && !e.repeat) {
-    setCameraMode(renderer.mode === "follow" ? "overview" : "follow");
+  if (k === "m" && !e.repeat && isDev) {
+    setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
   }
 });
 

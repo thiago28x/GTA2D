@@ -137,8 +137,8 @@ export class PixelGameRenderer {
     this._aimHit = new THREE.Vector3();
     this.shakeOffset = { offsetX: 0, offsetY: 0 };
 
-    // Camera modes: "follow" (cozy close-up isometric driving) | "overview" (full island map view)
-    this.mode = "follow";
+    // Camera modes: "thirdPerson" (default) | "follow" (dev isometric follow) | "overview" (dev island map)
+    this.mode = "thirdPerson";
     this.azimuth = Math.PI * 0.25;
     this.elevation = Math.atan(Math.sin(Math.PI / 4));
     this.zoom = 1.0;
@@ -379,6 +379,24 @@ export class PixelGameRenderer {
   updateCamera(carX, carZ, dt, heading = 0, isWalking = false) {
     if (this.mode === "overview") {
       this.desiredTarget.set(0, 0, 2);
+    } else if (this.mode === "thirdPerson") {
+      const lookAhead = isWalking ? 1.2 : 2.0;
+      this.desiredTarget.set(
+        carX + Math.sin(heading) * lookAhead,
+        isWalking ? 1.15 : 0.95,
+        carZ + Math.cos(heading) * lookAhead,
+      );
+
+      const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
+      if (!isWalking) {
+        const angleDelta = Math.atan2(
+          Math.sin(followAzimuth - this.azimuth),
+          Math.cos(followAzimuth - this.azimuth),
+        );
+        this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * dt));
+      }
+      const thirdPersonElevation = isWalking ? 0.34 : 0.32;
+      this.elevation += (thirdPersonElevation - this.elevation) * (1 - Math.exp(-3 * dt));
     } else {
       // Keep the controlled character or vehicle in the lower half of the
       // frame, with a little room to see where they are heading.
@@ -420,9 +438,11 @@ export class PixelGameRenderer {
 
     const baseHalfH = this.mode === "overview"
       ? 76
-      : isWalking
-        ? this.cameraSettings.walkingViewHeight
-        : this.cameraSettings.drivingViewHeight;
+      : this.mode === "thirdPerson"
+        ? (isWalking ? 7.5 : 9.0)
+        : isWalking
+          ? this.cameraSettings.walkingViewHeight
+          : this.cameraSettings.drivingViewHeight;
     const frustumHalfH = baseHalfH / this.zoom;
 
     this.camera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
