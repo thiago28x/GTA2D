@@ -231,7 +231,7 @@ const net = new NetClient({
 net.connect();
 
 function updateStatsHud() {
-  statsOut.textContent = `${world.buildingCount} Buildings • ${drivableVehicles.length} Vehicles • ${trafficVehicles.length} Traffic • ${npcManager.npcs.length} NPCs`;
+  statsOut.textContent = `${world.buildingCount} Bldgs • ${drivableVehicles.length} Cars • ${trafficVehicles.length} Traffic • ${npcManager.npcs.length} NPCs`;
 }
 updateStatsHud();
 

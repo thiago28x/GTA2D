@@ -1,0 +1,101 @@
+import { describe, expect, test } from "bun:test";
+import {
+  VEHICLE_IDS,
+  VEHICLE_SPECS,
+  getVehicleSpec,
+  isHeavyVehicle,
+  pickWeightedVehicle,
+} from "../../shared/vehicle-catalog.js";
+import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { VehicleSuspension } from "../../game3d/suspension.js";
+
+function seededRng(seed = 42) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+describe("Vehicle catalog & rarity", () => {
+  test("defines all 26 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(26);
+    for (const id of VEHICLE_IDS) {
+      const spec = getVehicleSpec(id);
+      expect(spec.id).toBe(id);
+      expect(spec.maxSpeed).toBeGreaterThan(10);
+      expect(spec.reverseMax).toBeLessThan(0);
+      expect(spec.accel).toBeGreaterThan(5);
+      expect(spec.brakeDecel).toBeGreaterThan(10);
+      expect(spec.turnRate).toBeGreaterThan(1);
+      expect(spec.mass).toBeGreaterThan(0.5);
+      expect(spec.maxHp).toBeGreaterThanOrEqual(80);
+      expect(spec.npcMaxHp).toBeLessThan(spec.maxHp);
+      expect(spec.trafficCruiseSpeed).toBeLessThan(spec.maxSpeed);
+      expect(spec.rarityWeight).toBeGreaterThan(0);
+      expect(spec.suspension).toBeDefined();
+
+      // Verify full compatibility with stepVehicle
+      const state = { x: -6, z: 2.2, heading: Math.PI * 0.5, speed: 0 };
+      const res = stepVehicle(state, { up: true }, 0.05, [], spec);
+      expect(res.collided).toBe(false);
+      expect(state.speed).toBeGreaterThan(0);
+      expect(state.x).toBeGreaterThan(-6);
+    }
+  });
+
+  test("utility vans and heavy trucks feel noticeably slower and heavier than regular and sports cars", () => {
+    const sedan = getVehicleSpec("tanCompactSedan");
+    const sport = getVehicleSpec("bugattiHypercar");
+
+    for (const heavyId of ["cargoVan", "iceCreamTruck", "towTruck", "garbageTruck", "cityBus"]) {
+      const heavy = getVehicleSpec(heavyId);
+      expect(isHeavyVehicle(heavyId)).toBe(true);
+      expect(heavy.mass).toBeGreaterThan(sedan.mass);
+      expect(heavy.maxSpeed).toBeLessThan(sedan.maxSpeed);
+      expect(heavy.accel).toBeLessThan(sedan.accel);
+      expect(heavy.turnRate).toBeLessThan(sedan.turnRate);
+      expect(heavy.maxSpeed).toBeLessThan(sport.maxSpeed * 0.6);
+    }
+  });
+
+  test("rarity weighting spawns common cars far more often than rare exotics and hypercars", () => {
+    const rng = seededRng(2027);
+    const counts = new Map();
+    const draws = 5000;
+    for (let i = 0; i < draws; i++) {
+      const picked = pickWeightedVehicle(rng, { pool: "traffic" });
+      counts.set(picked.modelId, (counts.get(picked.modelId) || 0) + 1);
+    }
+
+    const common = (counts.get("redHatchback") || 0) + (counts.get("tanCompactSedan") || 0);
+    const rare = (counts.get("bugattiHypercar") || 0) + (counts.get("orangeSupercar") || 0);
+
+    expect(common).toBeGreaterThan(rare * 8);
+    expect(counts.get("bugattiHypercar") || 0).toBeGreaterThan(0);
+    expect(counts.get("bugattiHypercar") || 0).toBeLessThan(draws * 0.025);
+  });
+
+  test("VehicleSuspension tilts sideways on steering and pitches nose-down on braking", () => {
+    const susp = new VehicleSuspension(VEHICLE_SPECS.brownSUV.suspension);
+
+    // Accelerate from standstill -> positive pitch (squat back / nose up)
+    let pose = { pitch: 0, roll: 0, bounceY: 0 };
+    for (let i = 0; i < 12; i++) {
+      pose = susp.update(0.03, { speed: i * 1.1, prevSpeed: Math.max(0, (i - 1) * 1.1), steer: 0, throttle: 1, brake: false });
+    }
+    expect(pose.pitch).toBeGreaterThan(0.02);
+
+    // Hard left steer at speed -> positive body roll (leans right)
+    for (let i = 0; i < 16; i++) {
+      pose = susp.update(0.03, { speed: 16, prevSpeed: 16, steer: 1, throttle: 1, brake: false });
+    }
+    expect(pose.roll).toBeGreaterThan(0.05);
+
+    // Hard brake -> negative pitch (nose dive)
+    for (let i = 0; i < 12; i++) {
+      pose = susp.update(0.03, { speed: Math.max(0, 16 - i * 1.4), prevSpeed: 16 - (i - 1) * 1.4, steer: 0, throttle: 0, brake: true });
+    }
+    expect(pose.pitch).toBeLessThan(-0.04);
+  });
+});
