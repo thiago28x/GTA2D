@@ -1,0 +1,555 @@
+import * as THREE from "three";
+import {
+  CROSS_STREETS_X,
+  NORTH_ROAD_Z,
+  SOUTH_ROAD_Z,
+  BRIDGE_EXTENT,
+  ISLAND_HALF_LEN,
+  getMainRoadZ,
+  getNorthRoadZ,
+} from "../shared/island-math.js";
+
+// =====================================================================
+// Night lighting — cozy warm sodium street lamps + car headlights /
+// brake lights. No white LED anywhere: street lamps are orange
+// (#ff9e45), headlights warm halogen (#ffdca8).
+//
+// Street lamps are InstancedMeshes (one draw call per part) with fake
+// additive light pools/cones, plus a small pool of real PointLights
+// reassigned to the lamps nearest the player. Car lights are small
+// rigs attached to each vehicle group (lens boxes, beam wedge, ground
+// pool, brake/tail/reverse/indicator glows), faded in at dusk.
+// The driven car also gets a real SpotLight.
+// =====================================================================
+
+const STREET_LAMP_COLOR = new THREE.Color("#ff9e45");
+const STREET_BULB_COLOR = new THREE.Color("#ffb45e");
+const HEADLIGHT_COLOR = new THREE.Color("#ffdca8");
+const BRAKE_COLOR = new THREE.Color("#ff2a1a");
+const INDICATOR_COLOR = new THREE.Color("#ffaa22");
+
+function radialGlowTexture(inner = "rgba(255,255,255,1)") {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, inner);
+  grad.addColorStop(0.35, "rgba(255,255,255,0.45)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function beamTexture() {
+  // Bright at canvas top (= near the car after the plane rotation in
+  // buildCarRig), fanning out and fading toward the far end.
+  const w = 128;
+  const h = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    const t = y / (h - 1); // 0 near car, 1 far
+    const halfWidth = 0.16 + t * 0.42; // wedge widens with distance
+    const lengthFade = Math.pow(1 - t, 1.55);
+    for (let x = 0; x < w; x++) {
+      const u = Math.abs(x / (w - 1) - 0.5) * 2;
+      const edge = Math.max(0, 1 - u / halfWidth);
+      const a = Math.pow(edge, 1.6) * lengthFade;
+      const i = (y * w + x) * 4;
+      img.data[i] = 255;
+      img.data[i + 1] = 255;
+      img.data[i + 2] = 255;
+      img.data[i + 3] = Math.round(a * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function smoothstep01(v) {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+}
+
+/** 0 in full day, 1 at night; lamps come on a bit before full dark. */
+function nightFactors(worldTime) {
+  const sunrise = (4 * 60 + 3) / (24 * 60);
+  const sunset = (20 * 60 + 47) / (24 * 60);
+  const progress = (worldTime - sunrise) / (sunset - sunrise);
+  const solarHeight = progress >= 0 && progress <= 1
+    ? Math.sin(Math.PI * progress)
+    : -Math.sin(Math.PI * Math.min(1, Math.max(0, (worldTime - sunset) / (1 - sunset + sunrise))));
+  const daylight = smoothstep01((solarHeight + 0.15) / 1.15);
+  return {
+    lamp: smoothstep01((0.42 - daylight) / 0.42),
+    headlight: smoothstep01((0.34 - daylight) / 0.34),
+  };
+}
+
+export class NightLighting {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.group.name = "NightLighting";
+    scene.add(this.group);
+
+    this.glowTex = radialGlowTexture();
+    this.beamTex = beamTexture();
+    this.lampPositions = []; // { x, z, headX, headZ }
+    this.colliders = [];
+    this.carRigs = new Map(); // vehicle id -> rig
+    this.time = 0;
+    this.lightReassignTimer = 0;
+
+    this._buildStreetLamps();
+
+    // Real point lights, pooled onto the nearest street lamps.
+    this.lampLights = [];
+    for (let i = 0; i < 6; i++) {
+      const light = new THREE.PointLight(STREET_LAMP_COLOR, 0, 19, 1.9);
+      light.position.set(0, -10, 0);
+      this.group.add(light);
+      this.lampLights.push(light);
+    }
+
+    // Real spotlight for the car the player is driving.
+    this.headSpot = new THREE.SpotLight(HEADLIGHT_COLOR, 0, 30, 0.52, 0.85, 1.4);
+    this.headSpotTarget = new THREE.Object3D();
+    this.group.add(this.headSpot);
+    this.group.add(this.headSpotTarget);
+    this.headSpot.target = this.headSpotTarget;
+  }
+
+  // ---------------------------------------------------------------
+  // Street lamps
+  // ---------------------------------------------------------------
+  _lampSpots() {
+    const spots = []; // { x, z, dirX, dirZ } dir = arm direction toward road
+    // Main Boulevard, alternating sides.
+    let side = 1;
+    for (let x = -108; x <= 108; x += 18) {
+      spots.push({ x, z: getMainRoadZ(x) + side * 6.3, dirX: 0, dirZ: -side });
+      side *= -1;
+    }
+    // North & South waterfront roads.
+    side = 1;
+    for (let x = -84; x <= 90; x += 24) {
+      spots.push({ x, z: SOUTH_ROAD_Z + side * 4.45, dirX: 0, dirZ: -side });
+      spots.push({ x: x + 12, z: getNorthRoadZ(x + 12) - side * 4.45, dirX: 0, dirZ: side });
+      side *= -1;
+    }
+    // Cross streets.
+    for (const cx of CROSS_STREETS_X) {
+      let s = 1;
+      for (let z = getNorthRoadZ(cx) + 9; z <= SOUTH_ROAD_Z - 7; z += 17) {
+        if (Math.abs(z - getMainRoadZ(cx)) < 8) continue; // main blvd lamps cover it
+        spots.push({ x: cx + s * 4.25, z, dirX: -s, dirZ: 0 });
+        s *= -1;
+      }
+    }
+    // Bridges.
+    for (const sign of [-1, 1]) {
+      for (let x = ISLAND_HALF_LEN + 6; x <= BRIDGE_EXTENT - 8; x += 16) {
+        const bx = sign * x;
+        const bz = getMainRoadZ(bx);
+        spots.push({ x: bx, z: bz + 5.1, dirX: 0, dirZ: -1 });
+        spots.push({ x: bx + sign * 8, z: bz - 5.1, dirX: 0, dirZ: 1 });
+      }
+    }
+    return spots;
+  }
+
+  _buildStreetLamps() {
+    const spots = this._lampSpots();
+    const count = spots.length;
+    const dummy = new THREE.Object3D();
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: "#23403a", roughness: 0.7, metalness: 0.35 });
+    const headMat = new THREE.MeshStandardMaterial({ color: "#1c2f2b", roughness: 0.6, metalness: 0.4 });
+    this.bulbMat = new THREE.MeshStandardMaterial({
+      color: "#5a3a18",
+      emissive: STREET_BULB_COLOR,
+      emissiveIntensity: 0,
+      roughness: 0.4,
+    });
+    this.poolMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: STREET_LAMP_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    this.coneMat = new THREE.MeshBasicMaterial({
+      color: STREET_LAMP_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    this.haloMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: STREET_BULB_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+
+    const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.11, 4.6, 7), poleMat, count);
+    const arms = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 1.5), poleMat, count);
+    const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.15, 0.46), headMat, count);
+    const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(0.4, 0.26, 4), headMat, count);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 10, 8), this.bulbMat, count);
+    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(5.0, 24), this.poolMat, count);
+    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(3.3, 4.4, 20, 1, true), this.coneMat, count);
+    this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 3.6), this.haloMat, count);
+    for (const mesh of [poles, arms, heads, caps, bulbs]) {
+      mesh.castShadow = true;
+      this.group.add(mesh);
+    }
+    for (const mesh of [pools, cones, this.halos]) {
+      mesh.renderOrder = 20;
+      this.group.add(mesh);
+    }
+    pools.renderOrder = 19;
+
+    spots.forEach((spot, i) => {
+      const headX = spot.x + spot.dirX * 1.35;
+      const headZ = spot.z + spot.dirZ * 1.35;
+      this.lampPositions.push({ x: spot.x, z: spot.z, headX, headZ });
+      this.colliders.push({ x: spot.x, z: spot.z, halfW: 0.22, halfD: 0.22 });
+      const yaw = Math.atan2(spot.dirX, spot.dirZ);
+
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.position.set(spot.x, 2.3, spot.z);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(spot.x + spot.dirX * 0.68, 4.58, spot.z + spot.dirZ * 0.68);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.updateMatrix();
+      arms.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 4.52, headZ);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.updateMatrix();
+      heads.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 4.72, headZ);
+      dummy.rotation.set(0, yaw + Math.PI / 4, 0);
+      dummy.updateMatrix();
+      caps.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 4.36, headZ);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 0.1, headZ);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.updateMatrix();
+      pools.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 2.25, headZ);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      cones.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(headX, 4.36, headZ);
+      dummy.updateMatrix();
+      this.halos.setMatrixAt(i, dummy.matrix);
+    });
+    for (const mesh of [poles, arms, heads, caps, bulbs, pools, cones, this.halos]) {
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.lampCount = count;
+
+    // One charmingly faulty lamp near spawn that flickers.
+    const flickerSpot = this.lampPositions.reduce((best, lamp) => {
+      const d = Math.hypot(lamp.x + 6, lamp.z);
+      return !best || d < best.d ? { lamp, d } : best;
+    }, null)?.lamp;
+    if (flickerSpot) {
+      this.flickerHaloMat = this.haloMat.clone();
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), this.flickerHaloMat);
+      halo.position.set(flickerSpot.headX, 4.36, flickerSpot.headZ);
+      halo.renderOrder = 21;
+      this.group.add(halo);
+      this.flickerHalo = halo;
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Car light rigs
+  // ---------------------------------------------------------------
+  _buildCarRig(vehicle) {
+    const halfW = vehicle.halfW ?? 0.78;
+    const halfD = vehicle.halfD ?? 1.6;
+    const rig = new THREE.Group();
+    rig.name = "CarLights";
+
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: "#6b5322", emissive: HEADLIGHT_COLOR, emissiveIntensity: 0, roughness: 0.35,
+    });
+    const brakeMat = new THREE.MeshStandardMaterial({
+      color: "#4a0d08", emissive: BRAKE_COLOR, emissiveIntensity: 0.25, roughness: 0.35,
+    });
+    const reverseMat = new THREE.MeshStandardMaterial({
+      color: "#555555", emissive: new THREE.Color("#fff6e0"), emissiveIntensity: 0, roughness: 0.35,
+    });
+    const indicatorMat = new THREE.MeshStandardMaterial({
+      color: "#5a3a08", emissive: INDICATOR_COLOR, emissiveIntensity: 0, roughness: 0.35,
+    });
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: this.beamTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const tailGlowMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: BRAKE_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const headGlowMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+
+    const lensGeo = new THREE.BoxGeometry(0.3, 0.15, 0.07);
+    const tailGeo = new THREE.BoxGeometry(0.32, 0.14, 0.07);
+    const smallGeo = new THREE.BoxGeometry(0.16, 0.11, 0.06);
+    for (const side of [-1, 1]) {
+      const lens = new THREE.Mesh(lensGeo, lensMat);
+      lens.position.set(side * halfW * 0.62, 0.48, halfD + 0.01);
+      rig.add(lens);
+
+      const tail = new THREE.Mesh(tailGeo, brakeMat);
+      tail.position.set(side * halfW * 0.62, 0.5, -halfD - 0.01);
+      rig.add(tail);
+
+      const indicatorF = new THREE.Mesh(smallGeo, indicatorMat);
+      indicatorF.position.set(side * halfW * 0.92, 0.48, halfD + 0.01);
+      rig.add(indicatorF);
+      const indicatorR = new THREE.Mesh(smallGeo, indicatorMat);
+      indicatorR.position.set(side * halfW * 0.92, 0.5, -halfD - 0.01);
+      rig.add(indicatorR);
+
+      const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), headGlowMat);
+      headGlow.position.set(side * halfW * 0.62, 0.48, halfD + 0.12);
+      headGlow.renderOrder = 22;
+      rig.add(headGlow);
+    }
+    const reverse = new THREE.Mesh(smallGeo, reverseMat);
+    reverse.position.set(0, 0.42, -halfD - 0.01);
+    rig.add(reverse);
+
+    // Beam wedge + warm pool on the road ahead. Plane local +Y maps to
+    // -Z after rotation.x = -PI/2, so canvas top sits at the car.
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 10.5), beamMat);
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(0, 0.09, halfD + 5.0);
+    beam.renderOrder = 20;
+    rig.add(beam);
+
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.scale.set(2.7, 5.2, 1);
+    pool.position.set(0, 0.08, halfD + 3.6);
+    pool.renderOrder = 19;
+    rig.add(pool);
+
+    const tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), tailGlowMat);
+    tailGlow.position.set(0, 0.5, -halfD - 0.14);
+    tailGlow.rotation.y = Math.PI;
+    tailGlow.renderOrder = 22;
+    rig.add(tailGlow);
+
+    const tailPool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), tailGlowMat);
+    tailPool.rotation.x = -Math.PI / 2;
+    tailPool.scale.set(1.7, 1.15, 1);
+    tailPool.position.set(0, 0.08, -halfD - 0.75);
+    tailPool.renderOrder = 19;
+    rig.add(tailPool);
+
+    rig.visible = false;
+    vehicle.group.add(rig);
+    return {
+      rig, group: vehicle.group, level: 0, brakeLevel: 0, prevSpeed: vehicle.speed || 0,
+      lensMat, brakeMat, reverseMat, indicatorMat, beamMat, poolMat, tailGlowMat, headGlowMat,
+      headGlows: rig.children.filter((c) => c.material === headGlowMat),
+      tailGlow,
+    };
+  }
+
+  _rigFor(vehicle) {
+    if (!vehicle?.group) return null;
+    const key = vehicle.id || vehicle.group.uuid;
+    let entry = this.carRigs.get(key);
+    if (entry && entry.group !== vehicle.group) {
+      entry.rig.removeFromParent();
+      this.carRigs.delete(key);
+      entry = null;
+    }
+    if (!entry) {
+      entry = this._buildCarRig(vehicle);
+      this.carRigs.set(key, entry);
+    }
+    return entry;
+  }
+
+  _updateCar(entry, vehicle, { dt, headlightFactor, engineOn, braking, reversing, indicating }) {
+    const exploded = Boolean(vehicle.damage?.exploded);
+    const hpFrac = vehicle.damage?.maxHp
+      ? Math.max(0, (vehicle.damage.hp ?? vehicle.damage.maxHp) / vehicle.damage.maxHp)
+      : 1;
+    let target = engineOn && !exploded ? headlightFactor : 0;
+    if (target > 0 && hpFrac < 0.28) {
+      // Beaten-up car: headlights sputter.
+      target *= Math.random() > 0.22 ? 1 : 0.25;
+    }
+    entry.level += (target - entry.level) * Math.min(1, dt * 7);
+    const level = entry.level;
+
+    const brakeTarget = braking && !exploded ? 1 : 0;
+    entry.brakeLevel += (brakeTarget - entry.brakeLevel) * Math.min(1, dt * 14);
+    const brake = entry.brakeLevel;
+    const tailBase = engineOn && !exploded ? headlightFactor : 0;
+
+    entry.rig.visible = level > 0.015 || brake > 0.015 || tailBase > 0.015;
+    if (!entry.rig.visible) return;
+
+    entry.lensMat.emissiveIntensity = level * 3.4;
+    entry.beamMat.opacity = level * 0.34;
+    entry.poolMat.opacity = level * 0.3;
+    entry.headGlowMat.opacity = level * 0.75;
+    entry.brakeMat.emissiveIntensity = 0.25 + tailBase * 1.1 + brake * 4.2;
+    entry.tailGlowMat.opacity = Math.min(0.85, tailBase * 0.22 + brake * 0.62);
+    entry.reverseMat.emissiveIntensity = reversing && engineOn ? 2.6 : 0;
+    const blink = indicating && Math.sin(this.time * Math.PI * 2 * 1.5) > 0 ? 1 : 0;
+    entry.indicatorMat.emissiveIntensity = blink * (0.4 + headlightFactor * 2.4);
+  }
+
+  // ---------------------------------------------------------------
+  update(dt, { worldTime, camera, player, input, drivableVehicles = [], trafficVehicles = [], isNpcControlled = () => false }) {
+    this.time += dt;
+    const { lamp: lampFactor, headlight: headlightFactor } = nightFactors(worldTime);
+    const activeVehicle = player?.isInVehicle ? player.vehicle : null;
+
+    // Street lamps (shared materials, one set of opacity writes).
+    this.bulbMat.emissiveIntensity = lampFactor * 3.2;
+    this.poolMat.opacity = lampFactor * 0.42;
+    this.coneMat.opacity = lampFactor * 0.085;
+    this.haloMat.opacity = lampFactor * 0.8;
+    if (this.flickerHalo) {
+      const flicker = Math.random() > 0.12 ? 1 : 0.25 + Math.random() * 0.4;
+      this.flickerHaloMat.opacity = lampFactor * 0.55 * flicker;
+      if (camera) this.flickerHalo.quaternion.copy(camera.quaternion);
+    }
+    // Billboard the instanced halos toward the camera.
+    if (camera && lampFactor > 0.01) {
+      const dummy = new THREE.Object3D();
+      this.lampPositions.forEach((lamp, i) => {
+        dummy.position.set(lamp.headX, 4.36, lamp.headZ);
+        dummy.quaternion.copy(camera.quaternion);
+        dummy.updateMatrix();
+        this.halos.setMatrixAt(i, dummy.matrix);
+      });
+      this.halos.instanceMatrix.needsUpdate = true;
+    }
+    this.halos.visible = lampFactor > 0.01;
+
+    // Pool real point lights onto nearest lamps (rechecked twice a second).
+    this.lightReassignTimer -= dt;
+    if (player && this.lightReassignTimer <= 0) {
+      this.lightReassignTimer = 0.5;
+      const nearest = this.lampPositions
+        .map((lamp) => ({ lamp, d: Math.hypot(lamp.headX - player.x, lamp.headZ - player.z) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, this.lampLights.length);
+      nearest.forEach(({ lamp }, i) => {
+        this.lampLights[i].position.set(lamp.headX, 4.3, lamp.headZ);
+      });
+    }
+    for (const light of this.lampLights) {
+      light.intensity = lampFactor * 26;
+    }
+
+    // Cars.
+    const seen = new Set();
+    const updateOne = (vehicle, kind) => {
+      if (!vehicle) return;
+      const key = vehicle.id || vehicle.group?.uuid;
+      if (key) seen.add(key);
+      const distToPlayer = player ? Math.hypot(vehicle.x - player.x, vehicle.z - player.z) : 0;
+      const entry = this._rigFor(vehicle);
+      if (!entry) return;
+      if (distToPlayer > 85 && vehicle !== activeVehicle) {
+        entry.rig.visible = false;
+        entry.prevSpeed = vehicle.speed || 0;
+        return;
+      }
+      const speed = vehicle.speed || 0;
+      const decel = dt > 0 ? (entry.prevSpeed - speed) / dt : 0;
+      entry.prevSpeed = speed;
+
+      let engineOn = false;
+      let braking = false;
+      let indicating = false;
+      if (kind === "traffic") {
+        engineOn = true;
+        braking = decel > 1.1 && speed > 0.4;
+      } else if (vehicle === activeVehicle) {
+        engineOn = true;
+        braking = Boolean(input?.brake) || (Boolean(input?.down) && speed > 0.5);
+        indicating = Boolean(input?.left || input?.right) && Math.abs(speed) > 1;
+      } else if (isNpcControlled(vehicle.id)) {
+        engineOn = true;
+        braking = decel > 1.1 && speed > 0.4;
+      } else if (Math.abs(speed) > 0.6) {
+        engineOn = true; // coasting after a bump / exit
+        braking = decel > 2.2 && speed > 0.4;
+      }
+      this._updateCar(entry, vehicle, {
+        dt,
+        headlightFactor,
+        engineOn,
+        braking,
+        reversing: speed < -0.5,
+        indicating,
+      });
+      // Billboard headlight/tail glows.
+      if (camera && entry.rig.visible) {
+        const invYaw = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), -(vehicle.heading || 0)
+        );
+        const local = invYaw.multiply(camera.quaternion);
+        for (const glow of entry.headGlows) glow.quaternion.copy(local);
+        entry.tailGlow.quaternion.copy(local);
+      }
+    };
+    for (const vehicle of drivableVehicles) updateOne(vehicle, "drivable");
+    for (const vehicle of trafficVehicles) updateOne(vehicle, "traffic");
+
+    // Drop rigs for vehicles that left the world (recycled traffic).
+    for (const [key, entry] of this.carRigs.entries()) {
+      if (!seen.has(key)) {
+        entry.rig.removeFromParent();
+        this.carRigs.delete(key);
+      }
+    }
+
+    // Driven car's real spotlight.
+    if (activeVehicle && headlightFactor > 0.01 && !activeVehicle.damage?.exploded) {
+      const heading = activeVehicle.heading || 0;
+      const fx = Math.sin(heading);
+      const fz = Math.cos(heading);
+      this.headSpot.position.set(activeVehicle.x + fx * 1.2, 0.85, activeVehicle.z + fz * 1.2);
+      this.headSpotTarget.position.set(activeVehicle.x + fx * 17, 0, activeVehicle.z + fz * 17);
+      this.headSpot.intensity = headlightFactor * 85;
+    } else {
+      this.headSpot.intensity = 0;
+    }
+  }
+}

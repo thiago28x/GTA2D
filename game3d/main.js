@@ -31,6 +31,7 @@ import { WeaponWheelUI } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { DamageVfxManager } from "./vfx-damage.js";
+import { NightLighting } from "./night-lights.js";
 import { resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
 import {
   applyDirectDamage,
@@ -193,6 +194,10 @@ const npcManager = new NpcManager({
 npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 5 });
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
+
+// Warm sodium street lamps + car headlights / brake lights at night.
+const nightLights = new NightLighting(renderer.scene);
+world.colliders.push(...nightLights.colliders);
 
 const net = new NetClient({
   onStatusChange({ status, detail, rttMs, playerCount }) {
@@ -1667,6 +1672,15 @@ function tick(now) {
   renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
   const timeState = dayNight.update(dt);
+  nightLights.update(dt, {
+    worldTime: timeState.worldTime,
+    camera: renderer.camera,
+    player,
+    input,
+    drivableVehicles,
+    trafficVehicles,
+    isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+  });
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle);
