@@ -1194,6 +1194,27 @@ export const VEHICLE_SPECS = Object.freeze({
     palettes: [null],
   },
 
+  vapidUte: {
+    id: "vapidUte",
+    name: "Vapid El Camino",
+    category: "muscle",
+    rarityWeight: 2.2,
+    pools: ["all", "traffic", "residential", "commercial", "roadside"],
+    maxSpeed: 29,
+    reverseMax: -10.4,
+    accel: 27,
+    brakeDecel: 40,
+    drag: 7.2,
+    turnRate: 2.6,
+    radius: 1.6,
+    mass: 1.45,
+    maxHp: 980,
+    npcMaxHp: 548,
+    trafficCruiseSpeed: 11.4,
+    suspension: { rollGain: 0.16, pitchGain: 0.1, stiffness: 44, damping: 8.4, bounceGain: 0.95 },
+    palettes: [null, "#1d1f28", "#17808a", "#b81f2a", "#7fc8a8", "#6a2a9e", "#3a78c8", "#d8b878"],
+  },
+
 });
 
 export const VEHICLE_IDS = Object.freeze(Object.keys(VEHICLE_SPECS));
