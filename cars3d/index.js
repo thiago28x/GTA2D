@@ -16,6 +16,7 @@ export { attachVehicleAccessories } from "./accessories.js";
 export {
   SPECIAL_VEHICLE_CATALOG,
   SPECIAL_VEHICLE_ORDER,
+  VAPID_UTE_PRESETS,
   buildSpecialVehicle,
   isSpecialVehicle,
 } from "./special-vehicles.js";

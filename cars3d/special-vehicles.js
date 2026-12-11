@@ -49,6 +49,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "goKart", name: "Go-Kart", label: "56. Go-Kart", length: 1.7, width: 1.05, height: 0.75, color: "#28518f" },
   { id: "bmxBike", name: "BMX", label: "57. BMX", length: 1.5, width: 0.55, height: 0.95, color: "#e8641b" },
   { id: "tank", name: "Tank", label: "58. Tank", length: 4.6, width: 2.3, height: 1.7, color: "#5a6644" },
+  { id: "vapidUte", name: "Vapid El Camino", label: "59. Vapid El Camino", length: 4.4, width: 1.72, height: 1.26, color: "#f0a51c" },
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -1350,6 +1351,99 @@ function buildTank(body, ctx) {
   tube(body, -0.95, 1.6, -0.45, -1.15, 2.55, -0.52, 0.012, "#2b2f36");
 }
 
+// ------------------------------------------------------------- Vapid ute
+
+/** Body/stripe color presets for Jason's Vapid El Camino (#59). */
+export const VAPID_UTE_PRESETS = [
+  { name: "Jason (Goldenrod / Red)", body: "#f0a51c", stripe: "#c93a1e" },
+  { name: "Midnight (Black / Gold)", body: "#1d1f28", stripe: "#e8b93c" },
+  { name: "Ocean (Teal / White)", body: "#17808a", stripe: "#f2efe6" },
+  { name: "Cherry (Red / Black)", body: "#b81f2a", stripe: "#23252d" },
+  { name: "Mint (Mint / Cream)", body: "#7fc8a8", stripe: "#f7f2e4" },
+  { name: "Grape (Purple / Silver)", body: "#6a2a9e", stripe: "#cfd5dc" },
+  { name: "Sky (Blue / White)", body: "#3a78c8", stripe: "#f2efe6" },
+  { name: "Sand (Tan / Brown)", body: "#d8b878", stripe: "#7a4a2b" },
+];
+
+function buildVapidUte(body, ctx, options = {}) {
+  const preset =
+    VAPID_UTE_PRESETS.find((p) => p.body === options.color) || VAPID_UTE_PRESETS[0];
+  const paint = options.color || preset.body;
+  const stripe = options.stripeColor || preset.stripe;
+
+  carWheels(body, ctx.wheels, ctx.textures, {
+    frontX: 1.45, rearX: -1.38, z: 0.72, r: 0.3, width: 0.24, rim: CHROME,
+    rearR: 0.32, rearWidth: 0.29,
+  });
+  for (const wx of [1.45, -1.38]) for (const s of [-1, 1]) {
+    cylZ(body, 0.39, 0.06, "#17191f", wx, 0.34, s * 0.8, 14);
+  }
+
+  // El Camino silhouette: long flat hood, low cab, bed flowing from the cab
+  profile(body, [
+    [2.2, 0.34], [2.16, 0.66], [1.6, 0.76], [0.95, 0.81],
+    [-2.06, 0.84], [-2.14, 0.38], [0.6, 0.28],
+  ], 1.66, paint, { taper: 0.12, crown: 0.025 });
+
+  // Teardrop glasshouse: raked windshield, short roof, long sloped rear glass
+  profile(body, [[0.9, 0.8], [0.5, 1.13], [-0.28, 1.15], [-0.78, 0.85]], 1.46, GLASS, { taper: 0.1, crown: 0.02 });
+  box(body, 0.86, 0.07, 1.34, paint, 0.1, 1.17, 0); // roof panel
+  for (const s of [-1, 1]) {
+    const aPillar = box(body, 0.08, 0.44, 0.07, paint, 0.72, 0.97, s * 0.7);
+    aPillar.rotation.z = 0.82;
+    // Sail panel: the El Camino signature — roofline slopes down into the bed rails
+    profile(body, [
+      [-0.2, 1.16], [-0.92, 0.86], [-0.98, 0.8], [-0.34, 0.84], [-0.28, 1.08],
+    ], 0.06, paint, { z: s * 0.74, taper: 0, crown: 0 });
+    box(body, 0.06, 0.3, 0.05, paint, -0.02, 0.98, s * 0.74); // B-pillar
+  }
+
+  // Open bed behind the cab, low walls, brown plank floor
+  box(body, 1.24, 0.07, 1.3, "#8a5a34", -1.44, 0.82, 0);
+  for (let i = 0; i < 5; i++) box(body, 1.18, 0.025, 0.05, "#6e4525", -1.44, 0.865, -0.5 + i * 0.25);
+  for (const s of [-1, 1]) box(body, 1.3, 0.17, 0.09, paint, -1.44, 0.9, s * 0.73);
+  box(body, 0.09, 0.18, 1.38, paint, -2.06, 0.9, 0); // tailgate
+
+  // Wide twin hood stripes with pinstripes + low scoop
+  for (const s of [-1, 1]) {
+    const stripeMesh = box(body, 1.58, 0.028, 0.4, stripe, 1.36, 0.805, s * 0.26);
+    stripeMesh.rotation.z = 0.035;
+    const pin = box(body, 1.58, 0.028, 0.05, stripe, 1.36, 0.805, s * 0.53);
+    pin.rotation.z = 0.035;
+  }
+  box(body, 0.5, 0.1, 0.42, paint, 1.12, 0.87, 0);
+  box(body, 0.09, 0.08, 0.34, "#17191f", 1.37, 0.86, 0);
+  box(body, 0.44, 0.032, 0.36, stripe, 1.1, 0.93, 0);
+
+  // Side swoosh stripe + rocker chrome + details
+  for (const s of [-1, 1]) {
+    profile(body, [
+      [1.98, 0.4], [0.6, 0.44], [-0.7, 0.5], [-1.78, 0.64],
+      [-1.98, 0.56], [-0.8, 0.38], [0.8, 0.32], [1.92, 0.3],
+    ], 0.03, stripe, { z: s * 0.845, taper: 0, crown: 0 });
+    box(body, 3.9, 0.07, 0.03, CHROME, -0.02, 0.28, s * 0.845);
+    box(body, 0.18, 0.04, 0.04, CHROME, -0.24, 0.74, s * 0.85);
+    tube(body, 0.66, 0.88, s * 0.8, 0.74, 0.97, s * 0.94, 0.022, CHROME);
+    box(body, 0.07, 0.15, 0.19, CHROME, 0.76, 0.99, s * 0.97);
+    box(body, 0.16, 0.06, 0.03, "#e8641b", 2.0, 0.5, s * 0.845);
+  }
+
+  // Quad headlights + mesh grille + chrome bumpers
+  box(body, 0.12, 0.32, 1.52, "#2b2f36", 2.18, 0.52, 0);
+  box(body, 0.06, 0.24, 0.7, "#9aa3ad", 2.23, 0.52, 0);
+  for (const s of [-1, 1]) {
+    cylX(body, 0.09, 0.08, CHROME, 2.22, 0.54, s * 0.52, 14);
+    cylX(body, 0.09, 0.08, CHROME, 2.22, 0.54, s * 0.73, 14);
+    cylX(body, 0.066, 0.03, "#ffe9a8", 2.27, 0.54, s * 0.52, 14);
+    cylX(body, 0.066, 0.03, "#ffe9a8", 2.27, 0.54, s * 0.73, 14);
+    box(body, 0.07, 0.11, 0.4, "#e52b2b", -2.16, 0.58, s * 0.55);
+    cylX(body, 0.045, 0.22, CHROME, -2.22, 0.28, s * 0.54, 9);
+  }
+  box(body, 0.18, 0.16, 1.72, CHROME, 2.2, 0.31, 0);
+  box(body, 0.18, 0.16, 1.72, CHROME, -2.16, 0.33, 0);
+  tube(body, -1.92, 0.84, -0.7, -2.12, 1.5, -0.78, 0.012, "#2b2f36");
+}
+
 // ------------------------------------------------------------------- entry
 
 const BUILDERS = {
@@ -1385,6 +1479,7 @@ const BUILDERS = {
   hotRod: buildHotRod,
   classicBeetle: buildClassicBeetle,
   tank: (body, ctx) => buildTank(body, ctx),
+  vapidUte: buildVapidUte,
 };
 
 export function isSpecialVehicle(id) {
@@ -1406,7 +1501,7 @@ export function buildSpecialVehicle(id, options = {}) {
   modelGroup.add(bodyGroup);
 
   const ctx = { wheels: [], rotors: [], textures: [] };
-  BUILDERS[entry.id](bodyGroup, ctx);
+  BUILDERS[entry.id](bodyGroup, ctx, options);
 
   const meta = { ...entry, wheelBase: 0, trackWidth: entry.width };
   if (ctx.wheels.length >= 2) {
