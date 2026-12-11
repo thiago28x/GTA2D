@@ -72,7 +72,9 @@ function select(idx) {
   meshLabel.textContent = p.name.replace(/^\d+\.\s*/, "");
   buttons.forEach((b, i) => b.classList.toggle("active", i === selectedIdx));
   if (npcGroup) scene.remove(npcGroup);
-  npcGroup = buildNpc(p);
+  const built = buildNpc(p);
+  built.setPose?.("idle", 0);
+  npcGroup = built.group;
   scene.add(npcGroup);
 }
 
