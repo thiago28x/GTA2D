@@ -10,7 +10,7 @@ export function loadConfig(env = process.env) {
     maxPlayers: Math.floor(num(env.MAX_PLAYERS, 30)),
     tickRate: Math.floor(num(env.TICK_RATE, 20)),
     snapshotRate: Math.floor(num(env.SNAPSHOT_RATE, 15)),
-    interestRadius: num(env.INTEREST_RADIUS, 96),
+    interestRadius: num(env.INTEREST_RADIUS, 68),
     checkpointIntervalMs: Math.floor(num(env.CHECKPOINT_INTERVAL_MS, 30000)),
     serveStatic: String(env.SERVE_STATIC || "false").toLowerCase() === "true",
     databaseUrl: String(env.DATABASE_URL || "").trim(),

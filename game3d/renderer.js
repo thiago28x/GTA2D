@@ -432,8 +432,7 @@ export class PixelGameRenderer {
     const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
     this.target.lerp(this.desiredTarget, lerpAmt);
 
-    // Move shadow light with target so shadows stay crisp across the entire 250m island
-    this.sunLight.position.set(this.target.x - 44, 72, this.target.z + 42);
+    // Move shadow light target with camera; sunLight.position is computed from worldTime below
     this.sunLight.target.position.copy(this.target);
     this.sunLight.target.updateMatrixWorld();
 

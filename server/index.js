@@ -6,7 +6,15 @@ import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { corsHeaders, err } from "./http/util.js";
-import { C2S, S2C, decodeMessage, encodeMessage } from "../shared/protocol.js";
+import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import {
+  C2S,
+  S2C,
+  NET_DEFAULTS,
+  PROTOCOL_VERSION,
+  decodeMessage,
+  encodeMessage,
+} from "../shared/protocol.js";
 
 const ROOT = resolve(import.meta.dir, "..");
 const MIME = {
@@ -20,10 +28,25 @@ const MIME = {
   ".ico": "image/x-icon",
 };
 
+// Explicit server-side WebSocket connection lifecycle state machine
+const SOCKET_STATE = {
+  HANDSHAKING: "handshaking",
+  JOINING: "joining",
+  ACTIVE: "active",
+  ABORTED: "aborted",
+  CLOSING: "closing",
+  CLOSED: "closed",
+};
+
 export async function createGameServer(overrides = {}) {
   const config = { ...loadConfig(), ...overrides };
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+
+  const layout =
+    overrides.colliders !== undefined || overrides.parkedVehicles !== undefined
+      ? { colliders: overrides.colliders || [], initialParkedVehicles: overrides.parkedVehicles || [] }
+      : buildIslandStaticLayout();
 
   const room = new GameRoom({
     roomId: config.roomId,
@@ -33,20 +56,59 @@ export async function createGameServer(overrides = {}) {
     interestRadius: config.interestRadius,
     checkpointIntervalMs: config.checkpointIntervalMs,
     store,
-    colliders: overrides.colliders || [],
+    colliders: layout.colliders,
+    parkedVehicles: layout.initialParkedVehicles,
+    trafficCount: overrides.trafficCount !== undefined ? overrides.trafficCount : 20,
   });
   room.start();
 
   const auth = createAuthService({ store, adminEmails: config.adminEmails, devMode: config.devMode });
-  const sockets = new Map(); // playerId -> ws (one live connection per account)
+  const sockets = new Map(); // playerId -> active ws
+  const pendingJoins = new Map(); // playerId -> joining ws
+  const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
+
+  function clearHandshakeTimer(ws) {
+    if (ws.data?.handshakeTimer) {
+      clearTimeout(ws.data.handshakeTimer);
+      ws.data.handshakeTimer = null;
+    }
+  }
+
+  function scheduleRemovePlayer(playerId) {
+    const prev = pendingRemovals.get(playerId) || Promise.resolve();
+    const p = prev
+      .then(() => room.removePlayer(playerId))
+      .catch(() => {})
+      .finally(() => {
+        if (pendingRemovals.get(playerId) === p) pendingRemovals.delete(playerId);
+      });
+    pendingRemovals.set(playerId, p);
+    return p;
+  }
+
   const kickPlayer = (id, code, reason) => {
+    let kicked = false;
+    const pending = pendingJoins.get(id);
+    if (pending) {
+      pendingJoins.delete(id);
+      pending.data.state = SOCKET_STATE.ABORTED;
+      clearHandshakeTimer(pending);
+      try { pending.close(code, reason); } catch {}
+      kicked = true;
+    }
     const ws = sockets.get(id);
-    if (!ws) return false;
-    sockets.delete(id);
-    try { ws.close(code, reason); } catch {}
-    room.removePlayer(id).catch(() => {});
-    return true;
+    if (ws) {
+      sockets.delete(id);
+      ws.data.state = SOCKET_STATE.CLOSING;
+      ws.data.playerId = null;
+      clearHandshakeTimer(ws);
+      try { ws.close(code, reason); } catch {}
+      scheduleRemovePlayer(id);
+      kicked = true;
+    }
+    return kicked;
   };
+
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
   const adminRoutes = createAdminRoutes({ auth, store, online, kickPlayer });
@@ -62,13 +124,16 @@ export async function createGameServer(overrides = {}) {
 
       if (url.pathname === "/health") {
         const mem = process.memoryUsage();
-        return Response.json({
-          ok: true,
-          dbMode: store.mode,
-          uptimeSec: Math.round((Date.now() - startedAt) / 1000),
-          memoryMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
-          ...room.getStats(),
-        }, { headers: cors });
+        return Response.json(
+          {
+            ok: true,
+            dbMode: store.mode,
+            uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+            memoryMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
+            ...room.getStats(),
+          },
+          { headers: cors }
+        );
       }
 
       try {
@@ -83,7 +148,15 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/ws") {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
-        const upgraded = srv.upgrade(req, { data: { playerId: null, user, win: { t: 0, n: 0 } } });
+        const upgraded = srv.upgrade(req, {
+          data: {
+            state: SOCKET_STATE.HANDSHAKING,
+            playerId: null,
+            user,
+            handshakeTimer: null,
+            win: { t: 0, n: 0 },
+          },
+        });
         if (upgraded) return undefined;
         return new Response("WebSocket upgrade failed", { status: 400 });
       }
@@ -107,10 +180,24 @@ export async function createGameServer(overrides = {}) {
     },
     websocket: {
       maxPayloadLength: 8192,
+      open(ws) {
+        ws.data.handshakeTimer = setTimeout(() => {
+          if (ws.data.state === SOCKET_STATE.HANDSHAKING) {
+            ws.data.state = SOCKET_STATE.CLOSING;
+            try { ws.close(4008, "handshake_timeout"); } catch {}
+          }
+        }, NET_DEFAULTS.HANDSHAKE_TIMEOUT_MS);
+      },
       async message(ws, raw) {
+        if (ws.data.state === SOCKET_STATE.CLOSING || ws.data.state === SOCKET_STATE.CLOSED || ws.data.state === SOCKET_STATE.ABORTED) {
+          return;
+        }
         const now = Date.now();
         const w = ws.data.win;
-        if (now - w.t >= 1000) { w.t = now; w.n = 0; }
+        if (now - w.t >= 1000) {
+          w.t = now;
+          w.n = 0;
+        }
         if (++w.n > wsMsgLimit) {
           if (w.n > wsMsgLimit * 4) ws.close(1008, "rate_limited");
           return;
@@ -119,12 +206,40 @@ export async function createGameServer(overrides = {}) {
         if (!msg) return;
 
         if (msg.type === C2S.JOIN) {
-          if (ws.data.playerId) return;
-          const user = ws.data.user; // identity comes from the verified session only
-          const prev = sockets.get(user.id);
-          if (prev && prev !== ws) {
-            sockets.delete(user.id);
-            try { prev.close(4002, "taken_over"); } catch {}
+          // Only valid from HANDSHAKING — prevents concurrent duplicate JOIN races
+          if (ws.data.state !== SOCKET_STATE.HANDSHAKING) return;
+          if (msg.protocol !== undefined && Number(msg.protocol) !== PROTOCOL_VERSION) {
+            ws.data.state = SOCKET_STATE.CLOSING;
+            ws.send(encodeMessage({ type: S2C.ERROR, code: "PROTOCOL_MISMATCH", message: `Expected protocol v${PROTOCOL_VERSION}.` }));
+            ws.close(1008, "protocol_mismatch");
+            return;
+          }
+
+          clearHandshakeTimer(ws);
+          const user = ws.data.user;
+          const alreadyOccupying = sockets.has(user.id) || pendingJoins.has(user.id);
+          if (!alreadyOccupying && sockets.size + pendingJoins.size >= room.maxPlayers) {
+            ws.data.state = SOCKET_STATE.CLOSING;
+            ws.send(encodeMessage({ type: S2C.ERROR, code: "ROOM_FULL", message: `Room is full (${room.maxPlayers}/${room.maxPlayers}).` }));
+            ws.close(1013, "ROOM_FULL");
+            return;
+          }
+
+          // Synchronously take over any previous active or pending socket for this account
+          kickPlayer(user.id, 4002, "taken_over");
+
+          // Transition synchronously BEFORE any await
+          ws.data.state = SOCKET_STATE.JOINING;
+          pendingJoins.set(user.id, ws);
+
+          // Wait for any in-flight disconnect checkpoint to flush before loading fresh state
+          const inflightRemoval = pendingRemovals.get(user.id);
+          if (inflightRemoval) await inflightRemoval;
+
+          // Abort cleanly if socket closed or was superseded during await
+          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id) !== ws) {
+            if (pendingJoins.get(user.id) === ws) pendingJoins.delete(user.id);
+            return;
           }
 
           const res = await room.addPlayer({
@@ -135,23 +250,40 @@ export async function createGameServer(overrides = {}) {
             closeFn: (code, reason) => ws.close(code, reason),
           });
 
+          // Re-check after DB await to guarantee zero ghost players
+          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id) !== ws) {
+            if (pendingJoins.get(user.id) === ws) pendingJoins.delete(user.id);
+            if (res.ok && !sockets.has(user.id)) {
+              scheduleRemovePlayer(user.id);
+            }
+            return;
+          }
+
+          pendingJoins.delete(user.id);
+
           if (!res.ok) {
+            ws.data.state = SOCKET_STATE.CLOSING;
             ws.send(encodeMessage({ type: S2C.ERROR, code: res.code, message: res.message }));
             ws.close(1013, res.code);
             return;
           }
 
+          ws.data.state = SOCKET_STATE.ACTIVE;
           ws.data.playerId = res.player.id;
           sockets.set(res.player.id, ws);
           ws.send(encodeMessage(res.welcomePayload));
           return;
         }
 
+        if (ws.data.state !== SOCKET_STATE.ACTIVE || !ws.data.playerId) return;
         const playerId = ws.data.playerId;
-        if (!playerId) return;
 
         if (msg.type === C2S.INPUT) {
           room.enqueueInput(playerId, msg);
+        } else if (msg.type === C2S.VEHICLE_ENTER) {
+          room.handleVehicleEnter(playerId, msg.vehicleId);
+        } else if (msg.type === C2S.VEHICLE_EXIT) {
+          room.handleVehicleExit(playerId);
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
@@ -159,12 +291,25 @@ export async function createGameServer(overrides = {}) {
         }
       },
       async close(ws) {
+        clearHandshakeTimer(ws);
+        const prevState = ws.data?.state;
         const playerId = ws.data?.playerId;
+        const userId = ws.data?.user?.id;
+
+        if (prevState === SOCKET_STATE.JOINING) {
+          ws.data.state = SOCKET_STATE.ABORTED;
+          if (userId && pendingJoins.get(userId) === ws) {
+            pendingJoins.delete(userId);
+          }
+          return;
+        }
+
+        ws.data.state = SOCKET_STATE.CLOSED;
         if (playerId) {
           ws.data.playerId = null;
           if (sockets.get(playerId) === ws) {
             sockets.delete(playerId);
-            await room.removePlayer(playerId);
+            await scheduleRemovePlayer(playerId);
           }
         }
       },
@@ -180,6 +325,12 @@ export async function createGameServer(overrides = {}) {
     url: `http://127.0.0.1:${port}`,
     wsUrl: `ws://127.0.0.1:${port}/ws`,
     async stop() {
+      for (const ws of sockets.values()) {
+        clearHandshakeTimer(ws);
+        try { ws.close(1001, "shutdown"); } catch {}
+      }
+      sockets.clear();
+      pendingJoins.clear();
       await room.stop();
       server.stop(true);
       await store.close();
@@ -190,7 +341,7 @@ export async function createGameServer(overrides = {}) {
 if (import.meta.main) {
   const srv = await createGameServer();
   console.log(
-    `[vice-key-mmo] Room=${srv.room.roomId} Cap=${srv.room.maxPlayers} DB=${srv.store.mode} HTTP=${srv.url} WS=${srv.wsUrl}`
+    `[vice-key-mmo] Room=${srv.room.roomId} Cap=${srv.room.maxPlayers} DB=${srv.store.mode} Vehicles=${srv.room.vehicles.vehicles.size} Colliders=${srv.room.colliders.length} HTTP=${srv.url} WS=${srv.wsUrl}`
   );
 
   const shutdown = async () => {

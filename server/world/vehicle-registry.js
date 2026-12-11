@@ -1,0 +1,317 @@
+import { SpatialGrid } from "../../shared/spatial-grid.js";
+import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { findSafeVehicleExitPoint } from "../../shared/player-physics.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
+import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../../shared/traffic-ai.js";
+import { isOnLandOrBridge } from "../../shared/island-math.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
+
+const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
+const ENTER_RADIUS = 5.5;
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function round3(n) {
+  return Math.round(n * 1000) / 1000;
+}
+
+function makeRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Server-authoritative registry of all world vehicles (parked, ambient traffic,
+ * player-driven, coasting, and wrecked) with an explicit VehicleState lifecycle.
+ */
+export class VehicleRegistry {
+  constructor({ colliderGrid, parkedVehicles = [], trafficCount = 20, seed = 2027 } = {}) {
+    this.colliderGrid = colliderGrid;
+    this.vehicles = new Map(); // netId -> Vehicle
+    this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
+    this.nextNetId = 1;
+    this.rng = makeRng(seed);
+    this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph() : null;
+    this.trafficCount = trafficCount;
+
+    for (let i = 0; i < parkedVehicles.length; i++) {
+      const p = parkedVehicles[i];
+      this.spawnVehicle({
+        modelId: p.modelId,
+        colorHex: p.colorHex ?? null,
+        x: p.x,
+        z: p.z,
+        heading: p.heading,
+        state: VEHICLE_STATE.PARKED,
+      });
+    }
+
+    if (trafficCount > 0 && this.trafficGraph) {
+      const fleet = spawnTrafficFleet(trafficCount, this.trafficGraph, this.rng);
+      for (let i = 0; i < fleet.length; i++) {
+        const tv = fleet[i];
+        this.spawnVehicle({
+          modelId: tv.carId,
+          colorHex: tv.colorHex ?? null,
+          x: tv.x,
+          z: tv.z,
+          heading: tv.heading,
+          speed: tv.speed,
+          state: VEHICLE_STATE.TRAFFIC,
+          trafficData: tv,
+        });
+      }
+    }
+  }
+
+  spawnVehicle({
+    modelId,
+    colorHex = null,
+    x,
+    z,
+    heading = 0,
+    speed = 0,
+    state = VEHICLE_STATE.PARKED,
+    trafficData = null,
+    tick = 0,
+  }) {
+    const netId = this.nextNetId++;
+    const spec = getVehicleSpec(modelId);
+    const v = {
+      netId,
+      modelId: spec.id || modelId,
+      colorHex,
+      spec,
+      state,
+      driverId: null,
+      driverNetId: 0,
+      x,
+      z,
+      heading,
+      speed,
+      bumpVx: 0,
+      bumpVz: 0,
+      idleTimer: 0,
+      dirtyTick: tick,
+      trafficData,
+    };
+    this.vehicles.set(netId, v);
+    this.grid.upsert(netId, x, z);
+    return v;
+  }
+
+  get(netId) {
+    return this.vehicles.get(netId) || null;
+  }
+
+  getNearbyObstacles(x, z, radius = 14, excludeNetId = 0) {
+    const ids = this.grid.queryRadius(x, z, radius);
+    const out = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (id === excludeNetId) continue;
+      const v = this.vehicles.get(id);
+      if (!v) continue;
+      const r = v.spec.radius || 1.44;
+      out.push({
+        id: v.netId,
+        x: v.x,
+        z: v.z,
+        heading: v.heading,
+        halfW: r * 0.72,
+        halfD: r * 1.48,
+      });
+    }
+    return out;
+  }
+
+  enterVehicle(vehicleNetId, player, tick) {
+    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId !== null) {
+      return { ok: false, code: "ALREADY_IN_VEHICLE" };
+    }
+    const v = this.vehicles.get(Number(vehicleNetId));
+    if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
+    if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
+    if (v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
+
+    const dist = Math.hypot(player.x - v.x, player.z - v.z);
+    if (dist > ENTER_RADIUS) {
+      return { ok: false, code: "TOO_FAR" };
+    }
+
+    // Transition: PARKED | TRAFFIC | COASTING -> DRIVEN
+    v.state = VEHICLE_STATE.DRIVEN;
+    v.driverId = player.id;
+    v.driverNetId = player.netId;
+    v.trafficData = null;
+    v.idleTimer = 0;
+    v.dirtyTick = tick;
+
+    player.mode = PLAYER_MODE.IN_VEHICLE;
+    player.vehicleId = v.netId;
+    player.x = v.x;
+    player.z = v.z;
+    player.heading = v.heading;
+    player.speed = v.speed;
+    player.animState = "idle";
+    player.dirtyCheckpoint = true;
+
+    return { ok: true, vehicle: v };
+  }
+
+  exitVehicle(player, tick) {
+    if (player.mode !== PLAYER_MODE.IN_VEHICLE || player.vehicleId === null) {
+      return { ok: false, code: "NOT_IN_VEHICLE" };
+    }
+    const v = this.vehicles.get(player.vehicleId);
+    let spot = { x: player.x, z: player.z, heading: player.heading };
+
+    if (v) {
+      const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+      const candidate = findSafeVehicleExitPoint(
+        { x: v.x, z: v.z, heading: v.heading, spec: v.spec },
+        colliders
+      );
+      if (isOnLandOrBridge(candidate.x, candidate.z, 1.0)) {
+        spot = candidate;
+      } else {
+        spot = { x: v.x, z: v.z, heading: v.heading };
+      }
+
+      if (v.driverId === player.id) {
+        v.driverId = null;
+        v.driverNetId = 0;
+      }
+      if (v.state === VEHICLE_STATE.DRIVEN) {
+        v.state = Math.abs(v.speed) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
+        v.idleTimer = 0;
+        v.dirtyTick = tick;
+      }
+    }
+
+    player.mode = PLAYER_MODE.ON_FOOT;
+    player.vehicleId = null;
+    player.x = spot.x;
+    player.z = spot.z;
+    player.heading = spot.heading;
+    player.speed = 0;
+    player.animState = "idle";
+    player.dirtyCheckpoint = true;
+
+    return { ok: true, vehicle: v || null };
+  }
+
+  step(dt, tick, playersMap) {
+    // 1. Step ambient traffic vehicles
+    if (this.trafficGraph) {
+      const trafficList = [];
+      const trafficOwners = [];
+      for (const v of this.vehicles.values()) {
+        if (v.state === VEHICLE_STATE.TRAFFIC && v.trafficData) {
+          trafficList.push(v.trafficData);
+          trafficOwners.push(v);
+        }
+      }
+
+      if (trafficList.length > 0) {
+        // Only pass active player/coasting vehicles as obstacles for traffic braking
+        const obstacles = [];
+        for (const v of this.vehicles.values()) {
+          if (v.state === VEHICLE_STATE.DRIVEN || v.state === VEHICLE_STATE.COASTING) {
+            obstacles.push({ x: v.x, z: v.z, heading: v.heading, speed: v.speed });
+          }
+        }
+        for (const p of playersMap.values()) {
+          if (p.mode === PLAYER_MODE.ON_FOOT) {
+            obstacles.push({ x: p.x, z: p.z, heading: p.heading, speed: p.speed });
+          }
+        }
+
+        stepTraffic(trafficList, dt, this.trafficGraph, obstacles, this.rng);
+
+        for (let i = 0; i < trafficOwners.length; i++) {
+          const v = trafficOwners[i];
+          const td = trafficList[i];
+          v.x = td.x;
+          v.z = td.z;
+          v.heading = td.heading;
+          v.speed = td.speed;
+          this.grid.upsert(v.netId, v.x, v.z);
+        }
+      }
+    }
+
+    // 2. Step coasting vehicles until they settle back to PARKED (sleeping)
+    for (const v of this.vehicles.values()) {
+      if (v.state !== VEHICLE_STATE.COASTING) continue;
+      const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+      stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec);
+      this.grid.upsert(v.netId, v.x, v.z);
+      v.dirtyTick = tick;
+
+      if (Math.abs(v.speed) < 0.15 && Math.hypot(v.bumpVx || 0, v.bumpVz || 0) < 0.1) {
+        v.idleTimer += dt;
+        if (v.idleTimer >= 1.5) {
+          v.speed = 0;
+          v.bumpVx = 0;
+          v.bumpVz = 0;
+          v.state = VEHICLE_STATE.PARKED;
+          v.dirtyTick = tick;
+        }
+      } else {
+        v.idleTimer = 0;
+      }
+    }
+  }
+
+  serializeMeta(v) {
+    return {
+      n: v.netId,
+      model: v.modelId,
+      color: v.colorHex,
+      x: round2(v.x),
+      z: round2(v.z),
+      h: round3(v.heading),
+      s: round2(v.speed),
+      st: v.state,
+      d: v.driverNetId || 0,
+    };
+  }
+
+  serializeHot(v) {
+    return {
+      n: v.netId,
+      x: round2(v.x),
+      z: round2(v.z),
+      h: round3(v.heading),
+      s: round2(v.speed),
+      st: v.state,
+      d: v.driverNetId || 0,
+    };
+  }
+
+  getAllMeta() {
+    const out = [];
+    for (const v of this.vehicles.values()) {
+      out.push(this.serializeMeta(v));
+    }
+    return out;
+  }
+
+  getStats() {
+    let parked = 0;
+    let traffic = 0;
+    let driven = 0;
+    for (const v of this.vehicles.values()) {
+      if (v.state === VEHICLE_STATE.PARKED) parked++;
+      else if (v.state === VEHICLE_STATE.TRAFFIC) traffic++;
+      else if (v.state === VEHICLE_STATE.DRIVEN) driven++;
+    }
+    return { total: this.vehicles.size, parked, traffic, driven };
+  }
+}

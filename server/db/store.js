@@ -47,6 +47,13 @@ class MemoryStore {
     if (state.vehicleModel) player.vehicleModel = state.vehicleModel;
   }
 
+  async savePlayerCheckpointsBatch(entries = []) {
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      await this.savePlayerCheckpoint(e.playerId, e);
+    }
+  }
+
   async getInventory(playerId) {
     const inv = this.inventory.get(playerId);
     if (!inv) return [];
@@ -191,6 +198,25 @@ class PostgresStore {
           updated_at = NOW()
       WHERE id = ${playerId}
     `;
+  }
+
+  async savePlayerCheckpointsBatch(entries = []) {
+    if (!entries.length) return;
+    const params = [];
+    const tuples = [];
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const base = i * 4;
+      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision)`);
+      params.push(e.playerId, e.x, e.z, e.heading);
+    }
+    await this.sql.unsafe(
+      `UPDATE players AS p
+       SET pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
+       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading)
+       WHERE p.id = v.id`,
+      params
+    );
   }
 
   async getInventory(playerId) {

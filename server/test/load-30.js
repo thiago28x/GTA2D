@@ -15,7 +15,7 @@ for (let i = 0; i < N; i++) {
   const { token } = await r.json();
   const ws = new WebSocket(`${srv.wsUrl}?token=${token}`);
   await new Promise((res) => ws.addEventListener("open", res, { once: true }));
-  ws.send(JSON.stringify({ type: "join" }));
+  ws.send(JSON.stringify({ type: "join", protocol: 2 }));
   const c = { ws, seq: 0, pending: new Map() };
   ws.addEventListener("message", (ev) => {
     const raw = String(ev.data);

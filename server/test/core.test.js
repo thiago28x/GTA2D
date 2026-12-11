@@ -151,7 +151,7 @@ describe("GameRoom & live WebSocket server", () => {
     room.grid.upsert("p2", 160, 0);
 
     const snapFar = room.buildSnapshotFor("p1");
-    expect(snapFar.players).toEqual([]);
+    expect(snapFar.snapshot.players).toEqual([]);
 
     // Move p2 nearby
     r2.player.x = r1.player.x + 15;
@@ -159,8 +159,14 @@ describe("GameRoom & live WebSocket server", () => {
     room.grid.upsert("p2", r2.player.x, r2.player.z);
 
     const snapNear = room.buildSnapshotFor("p1");
-    expect(snapNear.players.length).toBe(1);
-    expect(snapNear.players[0].id).toBe("p2");
+    expect(snapNear.snapshot.players.length).toBe(1);
+    expect(snapNear.snapshot.players[0].id).toBe("p2");
+    expect(snapNear.newPlayerMetas.length).toBe(1);
+    expect(snapNear.newPlayerMetas[0].username).toBe("Two");
+
+    // Second snapshot does NOT resend static metadata for already-known peer
+    const snapNear2 = room.buildSnapshotFor("p1");
+    expect(snapNear2.newPlayerMetas.length).toBe(0);
 
     // Disconnect checkpoints position
     await room.removePlayer("p2");
@@ -173,8 +179,20 @@ describe("GameRoom & live WebSocket server", () => {
     expect(reloaded.x).toBeCloseTo(r1.player.x + 15, 2);
   });
 
-  test("End-to-end WebSocket join, drive, snapshot sync, and ping/pong", async () => {
-    const srv = await createGameServer({ port: 0, databaseUrl: "", maxPlayers: 30, tickRate: 40, snapshotRate: 30 });
+  test("End-to-end WebSocket join, on-foot movement, shared vehicle enter/drive/exit, and epoch clock", async () => {
+    const parkedVehicles = [
+      { modelId: "ambulance", colorHex: null, x: -4.5, z: 5.0, heading: Math.PI * 0.5 },
+    ];
+    const srv = await createGameServer({
+      port: 0,
+      databaseUrl: "",
+      maxPlayers: 30,
+      tickRate: 40,
+      snapshotRate: 30,
+      colliders: [],
+      parkedVehicles,
+      trafficCount: 0,
+    });
     let ws1;
     let ws2;
 
@@ -183,6 +201,7 @@ describe("GameRoom & live WebSocket server", () => {
       const health = await healthRes.json();
       expect(health.ok).toBe(true);
       expect(health.maxPlayers).toBe(30);
+      expect(health.vehicles.parked).toBe(1);
 
       const signup = async (email) =>
         (await (await fetch(`${srv.url}/auth/signup`, { method: "POST", body: JSON.stringify({ email, password: "password123" }) })).json());
@@ -198,28 +217,60 @@ describe("GameRoom & live WebSocket server", () => {
 
       const p1WelcomeP = waitForMessage(ws1, (m) => m.type === S2C.WELCOME);
       const p2WelcomeP = waitForMessage(ws2, (m) => m.type === S2C.WELCOME);
+      const p2MetaP = waitForMessage(ws2, (m) => m.type === S2C.PLAYER_META && m.players.some((p) => p.id === a1.user.id));
 
-      ws1.send(encodeMessage({ type: C2S.JOIN, playerId: "spoofed" }));
-      ws2.send(encodeMessage({ type: C2S.JOIN, playerId: "spoofed" }));
+      ws1.send(encodeMessage({ type: C2S.JOIN, protocol: 2, playerId: "spoofed" }));
+      ws2.send(encodeMessage({ type: C2S.JOIN, protocol: 2, playerId: "spoofed" }));
 
       const [w1, w2] = await Promise.all([p1WelcomeP, p2WelcomeP]);
       expect(w1.playerId).toBe(a1.user.id);
       expect(w2.playerId).toBe(a2.user.id);
+      expect(w1.self.mode).toBe("foot");
+      expect(w1.worldClock.dayCycleSeconds).toBe(1200);
+      expect(w1.vehicles.length).toBe(1);
+      expect(w1.vehicles[0].model).toBe("ambulance");
+      expect(w2.vehicles[0].model).toBe("ambulance");
 
-      // Send drive input from ws1
+      // Client 2 receives static PLAYER_META for Client 1 once
+      const meta2 = await p2MetaP;
+      const peerMeta = meta2.players.find((p) => p.id === a1.user.id);
+      expect(peerMeta.username).toBe(a1.user.username);
+      expect(peerMeta.playerMesh).toBe(a1.user.playerMesh);
+
+      // Walk on foot from ws1 (azimuth = -PI/2 -> forward is +X)
       const initialX = w1.self.x;
       for (let seq = 1; seq <= 6; seq++) {
+        ws1.send(encodeMessage({ type: C2S.INPUT, seq, dt: 0.05, up: true, azimuth: -Math.PI * 0.5 }));
+      }
+      const snapWalk = await waitForMessage(
+        ws2,
+        (m) => m.type === S2C.SNAPSHOT && m.players.some((p) => p.id === a1.user.id && p.x > initialX + 0.1 && p.m === "foot")
+      );
+      expect(snapWalk.playerCount).toBe(2);
+
+      // Enter the shared ambulance from ws1 and drive it!
+      const ambNetId = w1.vehicles[0].n;
+      ws1.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId: ambNetId }));
+      for (let seq = 7; seq <= 14; seq++) {
         ws1.send(encodeMessage({ type: C2S.INPUT, seq, dt: 0.05, up: true }));
       }
 
-      const snap2 = await waitForMessage(
+      const snapDrive = await waitForMessage(
         ws2,
-        (m) => m.type === S2C.SNAPSHOT && m.players.some((p) => p.id === a1.user.id && p.x > initialX)
+        (m) =>
+          m.type === S2C.SNAPSHOT &&
+          m.players.some((p) => p.id === a1.user.id && p.m === "vehicle" && p.v === ambNetId) &&
+          m.vehicles.some((v) => v.n === ambNetId && v.st === "driven" && v.x > -4.0)
       );
-      expect(snap2.playerCount).toBe(2);
-      const seen = snap2.players.find((p) => p.id === a1.user.id);
-      expect(seen.username).toBe(a1.user.username);
-      expect(seen.playerMesh).toBe(a1.user.playerMesh);
+      expect(snapDrive.vehicles.find((v) => v.n === ambNetId).d).toBe(w1.netId);
+
+      // Exit vehicle and confirm player returns on foot
+      ws1.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
+      const snapExit = await waitForMessage(
+        ws2,
+        (m) => m.type === S2C.SNAPSHOT && m.players.some((p) => p.id === a1.user.id && p.m === "foot" && p.v === 0)
+      );
+      expect(snapExit.players.find((p) => p.id === a1.user.id).m).toBe("foot");
 
       const pongP = waitForMessage(ws1, (m) => m.type === S2C.PONG);
       ws1.send(encodeMessage({ type: C2S.PING, t: 12345 }));
