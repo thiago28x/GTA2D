@@ -1433,13 +1433,20 @@ function drawMinimapOverlay() {
 
   for (const rp of remotePlayers.getMarkers()) {
     const [rx, ry] = worldToMap(rp.x, rp.z);
-    mmCtx.fillStyle = "#5eead4";
+    mmCtx.save();
+    mmCtx.translate(rx, ry);
+    mmCtx.rotate(-rp.heading + Math.PI);
+    mmCtx.fillStyle = "#ef4444";
     mmCtx.strokeStyle = "#181c22";
-    mmCtx.lineWidth = 1;
+    mmCtx.lineWidth = 1.2;
     mmCtx.beginPath();
-    mmCtx.arc(rx, ry, 2.8, 0, Math.PI * 2);
+    mmCtx.moveTo(0, -5);
+    mmCtx.lineTo(3.5, 4);
+    mmCtx.lineTo(-3.5, 4);
+    mmCtx.closePath();
     mmCtx.fill();
     mmCtx.stroke();
+    mmCtx.restore();
   }
 
   if (!player.isInVehicle && lastUsedVehicle) {
@@ -1458,7 +1465,7 @@ function drawMinimapOverlay() {
   mmCtx.save();
   mmCtx.translate(px, py);
   mmCtx.rotate(-player.heading + Math.PI);
-  mmCtx.fillStyle = "#ffde59";
+  mmCtx.fillStyle = "#3b82f6";
   mmCtx.strokeStyle = "#181c22";
   mmCtx.lineWidth = 1.4;
   mmCtx.beginPath();
