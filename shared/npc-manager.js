@@ -51,6 +51,17 @@ const CIVILIAN_PRESET_IDS = [
   "hiker_sam",
   "coral_breeze",
   "swimmer_max",
+  // Glam collection
+  "musa_dia",
+  "garota_cidade",
+  "diva_noite",
+  "neon_club",
+  "modelo_fashion",
+  "shorts_casa",
+  "bikini_coral",
+  "bikini_turquesa",
+  "bikini_vermelho",
+  "bikini_lilas",
 ];
 
 function makeRng(seed = 2027) {
