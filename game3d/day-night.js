@@ -141,6 +141,81 @@ const HEMI_SKY_KEYS = [
   [1.00, "#10162d"],
 ];
 
+const WATER_DEEP_KEYS = [
+  [0.00, "#080e24"],
+  [0.15, "#111a3b"],
+  [0.21, "#222959"],
+  [0.25, "#26366b"],
+  [0.32, "#197591"],
+  [0.50, "#148c9e"],
+  [0.66, "#1b7d94"],
+  [0.72, "#2c2b66"],
+  [0.75, "#282661"],
+  [0.82, "#19193d"],
+  [0.90, "#0d1430"],
+  [1.00, "#080e24"],
+];
+
+const WATER_MID_KEYS = [
+  [0.00, "#101b3b"],
+  [0.15, "#1c2852"],
+  [0.21, "#393a75"],
+  [0.25, "#3d4d85"],
+  [0.32, "#2fa3b0"],
+  [0.50, "#24b3b8"],
+  [0.66, "#2fa6b0"],
+  [0.72, "#463c7d"],
+  [0.75, "#423778"],
+  [0.82, "#27234f"],
+  [0.90, "#162145"],
+  [1.00, "#101b3b"],
+];
+
+const WATER_SHOAL_KEYS = [
+  [0.00, "#192a52"],
+  [0.15, "#293b6e"],
+  [0.21, "#5c4a7a"],
+  [0.25, "#78608a"],
+  [0.33, "#54c9c7"],
+  [0.50, "#4ed4cc"],
+  [0.66, "#54c4c2"],
+  [0.72, "#755282"],
+  [0.75, "#6e4778"],
+  [0.82, "#393263"],
+  [0.90, "#21315c"],
+  [1.00, "#192a52"],
+];
+
+const WATER_CREST_KEYS = [
+  [0.00, "#2b3e6e"],
+  [0.15, "#44588a"],
+  [0.21, "#a86985"],
+  [0.25, "#f09b7d"],
+  [0.33, "#8de3dc"],
+  [0.50, "#7df0e6"],
+  [0.66, "#8de0d8"],
+  [0.72, "#e07d8e"],
+  [0.75, "#f28e72"],
+  [0.82, "#614980"],
+  [0.90, "#354878"],
+  [1.00, "#2b3e6e"],
+];
+
+const WATER_FOAM_KEYS = [
+  [0.00, "#3a4f7a"],
+  [0.15, "#5a6e99"],
+  [0.21, "#d99ea6"],
+  [0.25, "#ffd4b0"],
+  [0.33, "#dcf7ee"],
+  [0.50, "#e2faf2"],
+  [0.66, "#dff5ec"],
+  [0.72, "#f5b5b5"],
+  [0.75, "#ffc7a6"],
+  [0.82, "#7d6894"],
+  [0.90, "#495d87"],
+  [1.00, "#3a4f7a"],
+];
+
 const GROUND_KEYS = [
   [0.00, "#080b16"],
   [0.16, "#202743"],
@@ -194,12 +269,13 @@ function getPhase(time) {
 
 /** Drives a continuous lighting cycle from normalized world time. */
 export class DayNightController {
-  constructor({ scene, sunLight, ambientLight, renderer, skyWeather = null, cycleSeconds = 1200 }) {
+  constructor({ scene, sunLight, ambientLight, renderer, skyWeather = null, waterSystem = null, cycleSeconds = 1200 }) {
     this.scene = scene;
     this.sunLight = sunLight;
     this.ambientLight = ambientLight;
     this.renderer = renderer;
     this.skyWeather = skyWeather;
+    this.waterSystem = waterSystem;
     this.cycleSeconds = Math.max(1, Number(cycleSeconds) || 1200);
     this.worldTime = 11 / 24;
     this.serverClock = null; // { skewMs, dayCycleSeconds, offsetSec }
@@ -217,7 +293,16 @@ export class DayNightController {
     this.cloudTopColor = new THREE.Color();
     this.cloudMidColor = new THREE.Color();
     this.cloudShadowColor = new THREE.Color();
+    this.waterDeepColor = new THREE.Color();
+    this.waterMidColor = new THREE.Color();
+    this.waterShoalColor = new THREE.Color();
+    this.waterCrestColor = new THREE.Color();
+    this.waterFoamColor = new THREE.Color();
     this._sunDir = new THREE.Vector3();
+  }
+
+  setWaterSystem(waterSystem) {
+    this.waterSystem = waterSystem;
   }
 
   /** Sync with epoch-anchored server clock (zero drift, survives background tabs). */
@@ -354,6 +439,28 @@ export class DayNightController {
         cloudShadowColor: this.cloudShadowColor,
         cloudOpacity: 0.94 - nightAmount * 0.16,
       });
+
+      if (this.waterSystem) {
+        colorAt(WATER_DEEP_KEYS, time, this.waterDeepColor);
+        colorAt(WATER_MID_KEYS, time, this.waterMidColor);
+        colorAt(WATER_SHOAL_KEYS, time, this.waterShoalColor);
+        colorAt(WATER_CREST_KEYS, time, this.waterCrestColor);
+        colorAt(WATER_FOAM_KEYS, time, this.waterFoamColor);
+
+        this.waterSystem.setAtmosphere({
+          deepColor: this.waterDeepColor,
+          midColor: this.waterMidColor,
+          shoalColor: this.waterShoalColor,
+          crestColor: this.waterCrestColor,
+          foamColor: this.waterFoamColor,
+          horizonColor: this.horizonColor,
+          sunColor: this.sunColor,
+          sunDir: this._sunDir,
+          sunIntensity,
+          twilight,
+          nightAmount,
+        });
+      }
     }
 
     if (this.sunLight) {

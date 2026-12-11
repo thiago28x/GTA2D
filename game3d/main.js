@@ -137,6 +137,7 @@ const dayNight = new DayNightController({
 // Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
 const island = buildIslandTerrain();
 renderer.scene.add(island.group);
+dayNight.setWaterSystem(island.water);
 
 // Populate Island with Procedural 3D Buildings (all 7 reference styles) & Trees
 // Parked cars + road traffic come from the authoritative server VehicleRegistry.
@@ -1828,6 +1829,7 @@ function tick(now) {
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+  island.water.update(dt, renderer.camera);
   renderer.render();
   updateNameTags(renderer.camera);
 

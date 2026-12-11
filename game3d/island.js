@@ -7,6 +7,7 @@ import {
   createPixelMaterial,
 } from "../buildings3d/textures.js";
 import { createWorldBox } from "../buildings3d/geometry.js";
+import { WaterSystem } from "./water.js";
 
 import {
   ISLAND_HALF_LEN,
@@ -239,9 +240,10 @@ export function buildIslandTerrain() {
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial("#ecd8a4");
   const shoreWallMat = createPixelMaterial("#c9b386");
-  const oceanMat = createPixelMaterial("#2bb5b8");
-  const shallowOceanMat = createPixelMaterial("#52d6ce");
-  const foamMat = createPixelMaterial("#daf8f0");
+  const water = new WaterSystem();
+  const oceanMat = water.oceanMaterial;
+  const shallowOceanMat = water.shoalMaterial;
+  const foamMat = water.foamMaterial;
   const roadMat = createPixelMaterial("#4d535e");
   const sidewalkMat = createPixelMaterial(sidewalkTex);
   const yellowLineMat = createPixelMaterial("#f5ca48");
@@ -316,6 +318,7 @@ export function buildIslandTerrain() {
   const foamMesh = new THREE.Mesh(foamGeo, foamMat);
   foamMesh.position.y = -0.68;
   foamMesh.receiveShadow = true;
+  water.attachFoamMesh(foamMesh);
   root.add(foamMesh);
 
   // Warm sand beach rim peeking out around the whole island edge
@@ -694,5 +697,6 @@ export function buildIslandTerrain() {
     northPts,
     southPts,
     poleColliders,
+    water,
   };
 }
