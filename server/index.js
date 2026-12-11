@@ -169,7 +169,12 @@ export async function createGameServer(overrides = {}) {
   systemMonitor.start();
   roomRegistry.start();
 
-  const auth = createAuthService({ store, adminEmails: config.adminEmails, devMode: config.devMode });
+  const auth = createAuthService({
+    store,
+    adminEmails: config.adminEmails,
+    devMode: config.devMode,
+    googleClientId: config.googleClientId,
+  });
 
   function notifyLobbyPlayer(playerId, payload) {
     const lws = lobbySockets.get(playerId);
@@ -389,6 +394,7 @@ export async function createGameServer(overrides = {}) {
               version: config.gameVersion,
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
+              ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;

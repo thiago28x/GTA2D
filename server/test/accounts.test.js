@@ -142,4 +142,60 @@ describe("accounts & auth", () => {
       await srv.stop();
     }
   });
+
+  test("google oauth signup, login, and verified email linking", async () => {
+    const { createStore } = await import("../db/store.js");
+    const { createAuthService } = await import("../auth/auth-service.js");
+    const store = createStore();
+
+    const disabled = createAuthService({ store, googleClientId: "" });
+    const offRes = await disabled.loginWithGoogle({ credential: "tok" });
+    expect(offRes.ok).toBe(false);
+    expect(offRes.status).toBe(503);
+
+    const auth = createAuthService({
+      store,
+      googleClientId: "test-client-id",
+      verifyGoogleToken: async (cred) => {
+        if (cred === "bad") return { ok: false, error: "invalid_google_token", message: "Bad token" };
+        if (cred === "unverified") {
+          return { ok: true, sub: "sub-unv", email: "existing@test.dev", emailVerified: false };
+        }
+        if (cred === "link") {
+          return { ok: true, sub: "sub-link", email: "existing@test.dev", emailVerified: true };
+        }
+        return {
+          ok: true,
+          sub: "sub-new",
+          email: "guser@test.dev",
+          emailVerified: true,
+          picture: "https://example.com/pic.png",
+        };
+      },
+    });
+
+    const badRes = await auth.loginWithGoogle({ credential: "bad" });
+    expect(badRes.ok).toBe(false);
+    expect(badRes.status).toBe(401);
+
+    const created = await auth.loginWithGoogle({ credential: "new", username: "GoogleDriver" });
+    expect(created.ok).toBe(true);
+    expect(created.user.username).toBe("GoogleDriver");
+    expect(created.user.avatar).toBe("https://example.com/pic.png");
+
+    const again = await auth.loginWithGoogle({ credential: "new" });
+    expect(again.ok).toBe(true);
+    expect(again.user.id).toBe(created.user.id);
+
+    const pwUser = await auth.signup({ email: "existing@test.dev", password: "password123", username: "Existing1" });
+    expect(pwUser.ok).toBe(true);
+
+    const unvRes = await auth.loginWithGoogle({ credential: "unverified" });
+    expect(unvRes.ok).toBe(false);
+    expect(unvRes.status).toBe(409);
+
+    const linked = await auth.loginWithGoogle({ credential: "link" });
+    expect(linked.ok).toBe(true);
+    expect(linked.user.id).toBe(pwUser.user.id);
+  });
 });

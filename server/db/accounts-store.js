@@ -71,6 +71,55 @@ export const memoryAccountMethods = {
     return { ok: true, user: this._userOf(a.id) };
   },
 
+  async findAccountByIdentity(provider, providerSubject) {
+    if (!this.identities) this.identities = new Map();
+    const playerId = this.identities.get(`${provider}:${providerSubject}`);
+    return playerId ? this._userOf(playerId) : null;
+  },
+
+  async findAccountByEmail(emailNorm) {
+    const id = this.emailIndex.get(emailNorm);
+    return id ? this._userOf(id) : null;
+  },
+
+  async linkIdentity({ playerId, provider, providerSubject, providerEmail, providerEmailVerified }) {
+    if (!this.identities) this.identities = new Map();
+    const key = `${provider}:${providerSubject}`;
+    if (!this.identities.has(key)) {
+      this.identities.set(key, playerId);
+    }
+    return { ok: true };
+  },
+
+  async createOAuthAccount(a) {
+    if (!this.identities) this.identities = new Map();
+    if (this.emailIndex.has(a.emailNorm)) return { ok: false, error: "EMAIL_TAKEN" };
+    if (this._usernameTaken(a.username)) return { ok: false, error: "USERNAME_TAKEN" };
+    this.players.set(a.id, {
+      id: a.id,
+      username: a.username,
+      money: 500,
+      vehicleModel: "redHatchback",
+      x: -6,
+      z: 2.2,
+      heading: Math.PI / 2,
+      level: a.level ?? 1,
+      avatar: a.avatar,
+      playerMesh: a.playerMesh,
+      role: a.role || "player",
+      banned: false,
+      banReason: null,
+      onboarded: false,
+      createdAt: new Date().toISOString(),
+      lastLoginAt: null,
+    });
+    this.inventory.set(a.id, new Map());
+    this.missions.set(a.id, new Map());
+    this.emailIndex.set(a.emailNorm, a.id);
+    this.identities.set(`${a.provider}:${a.providerSubject}`, a.id);
+    return { ok: true, user: this._userOf(a.id) };
+  },
+
   async getCredentialsByEmail(emailNorm) {
     const id = this.emailIndex.get(emailNorm);
     if (!id) return null;
@@ -199,6 +248,59 @@ export const pgAccountMethods = {
     } catch (e) {
       const msg = `${e?.message || ""} ${e?.constraint || ""}`.toLowerCase();
       if (msg.includes("auth_credentials") || msg.includes("email")) return { ok: false, error: "EMAIL_TAKEN" };
+      if (msg.includes("username") || msg.includes("duplicate") || msg.includes("unique")) {
+        return { ok: false, error: "USERNAME_TAKEN" };
+      }
+      throw e;
+    }
+    return { ok: true, user: await this.getUserById(a.id) };
+  },
+
+  async findAccountByIdentity(provider, providerSubject) {
+    const rows = await this.sql.unsafe(
+      `SELECT ${USER_COLS} FROM auth_identities i
+       JOIN players p ON p.id = i.player_id
+       LEFT JOIN auth_credentials c ON c.player_id = p.id
+       WHERE i.provider = $1 AND i.provider_subject = $2`,
+      [provider, providerSubject]
+    );
+    return rows.length ? rowToUser(rows[0]) : null;
+  },
+
+  async findAccountByEmail(emailNorm) {
+    const rows = await this.sql.unsafe(
+      `SELECT ${USER_COLS} FROM auth_credentials c
+       JOIN players p ON p.id = c.player_id
+       WHERE c.email_normalized = $1`,
+      [emailNorm]
+    );
+    return rows.length ? rowToUser(rows[0]) : null;
+  },
+
+  async linkIdentity({ playerId, provider, providerSubject, providerEmail, providerEmailVerified }) {
+    await this.sql`
+      INSERT INTO auth_identities (player_id, provider, provider_subject, provider_email, provider_email_verified)
+      VALUES (${playerId}, ${provider}, ${providerSubject}, ${providerEmail || null}, ${Boolean(providerEmailVerified)})
+      ON CONFLICT (provider, provider_subject) DO NOTHING
+    `;
+    return { ok: true };
+  },
+
+  async createOAuthAccount(a) {
+    try {
+      await this.sql.begin(async (tx) => {
+        await tx`
+          INSERT INTO players (id, username, level, avatar, player_mesh, role)
+          VALUES (${a.id}, ${a.username}, ${a.level ?? 1}, ${a.avatar}, ${a.playerMesh}, ${a.role || "player"})
+        `;
+        await tx`
+          INSERT INTO auth_identities (player_id, provider, provider_subject, provider_email, provider_email_verified)
+          VALUES (${a.id}, ${a.provider}, ${a.providerSubject}, ${a.email}, ${Boolean(a.providerEmailVerified)})
+        `;
+      });
+    } catch (e) {
+      const msg = `${e?.message || ""} ${e?.constraint || ""}`.toLowerCase();
+      if (msg.includes("auth_identities")) return { ok: false, error: "IDENTITY_TAKEN" };
       if (msg.includes("username") || msg.includes("duplicate") || msg.includes("unique")) {
         return { ok: false, error: "USERNAME_TAKEN" };
       }

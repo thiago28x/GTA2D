@@ -35,6 +35,20 @@ export function createAuthRoutes({ auth, kickPlayer }) {
       return json({ ok: true }, 200, cors);
     }
 
+    if (p === "/auth/google") {
+      if (!ipLimiter.check(`${p}:${ip}`)) return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const res = await auth.loginWithGoogle(body.value || {});
+      if (!res.ok) {
+        const out = { error: res.error, message: res.message };
+        if (res.reason) out.reason = res.reason;
+        return json(out, res.status, cors);
+      }
+      kickPlayer?.(res.user.id, 4002, "taken_over");
+      return json({ token: res.token, user: res.user }, 200, cors);
+    }
+
     if (p !== "/auth/signup" && p !== "/auth/login") return null;
     if (!ipLimiter.check(`${p}:${ip}`)) return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
 

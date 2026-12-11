@@ -1,5 +1,6 @@
 import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
+import { verifyGoogleIdToken } from "./providers/google-oidc.js";
 
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
@@ -23,7 +24,13 @@ function pickFor(id, list) {
   return list[h % list.length];
 }
 
-export function createAuthService({ store, adminEmails = [], devMode = true }) {
+export function createAuthService({
+  store,
+  adminEmails = [],
+  devMode = true,
+  googleClientId = "",
+  verifyGoogleToken = verifyGoogleIdToken,
+}) {
   const admins = new Set(adminEmails.map(normalizeEmail));
 
   async function issueSession(user) {
@@ -102,6 +109,89 @@ export function createAuthService({ store, adminEmails = [], devMode = true }) {
       }
       await store.touchLogin(user.id);
       return { ok: true, token: await issueSession(user), user };
+    },
+
+    async loginWithGoogle({ credential, username }) {
+      if (!googleClientId) {
+        return { ok: false, status: 503, error: "google_auth_disabled", message: "Google sign-in is not configured." };
+      }
+      const verified = await verifyGoogleToken(credential, googleClientId);
+      if (!verified.ok) {
+        return { ok: false, status: 401, error: verified.error, message: verified.message };
+      }
+
+      const emailNorm = normalizeEmail(verified.email);
+      let user = await store.findAccountByIdentity("google", verified.sub);
+
+      if (!user) {
+        const existing = await store.findAccountByEmail(emailNorm);
+        if (existing) {
+          if (!verified.emailVerified) {
+            return {
+              ok: false,
+              status: 409,
+              error: "email_not_verified",
+              message: "Google email must be verified to link this account.",
+            };
+          }
+          await store.linkIdentity({
+            playerId: existing.id,
+            provider: "google",
+            providerSubject: verified.sub,
+            providerEmail: verified.email,
+            providerEmailVerified: verified.emailVerified,
+          });
+          user = existing;
+        }
+      }
+
+      if (user) {
+        if (admins.has(emailNorm) && user.role !== "admin") {
+          await store.setRole(user.id, "admin");
+          user = { ...user, role: "admin" };
+        }
+        if (user.banned) {
+          return { ok: false, status: 403, error: "banned", message: "Account banned.", reason: user.banReason };
+        }
+        await store.touchLogin(user.id);
+        return { ok: true, token: await issueSession(user), user };
+      }
+
+      const wantsName = username !== undefined && username !== null && username !== "";
+      if (wantsName && !validUsername(username)) {
+        return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
+      }
+
+      const id = crypto.randomUUID();
+      const role = admins.has(emailNorm) ? "admin" : "player";
+      const base = wantsName ? username : derivedUsername(emailNorm);
+
+      let res;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const name = attempt === 0 ? base : `${base.slice(0, 15)}_${Math.floor(Math.random() * 9000 + 1000)}`;
+        res = await store.createOAuthAccount({
+          id,
+          email: verified.email,
+          emailNorm,
+          username: name,
+          level: 1,
+          avatar: verified.picture || pickFor(id, DEFAULT_AVATARS),
+          playerMesh: pickFor(id + "m", PLAYER_MESH_IDS),
+          role,
+          provider: "google",
+          providerSubject: verified.sub,
+          providerEmailVerified: verified.emailVerified,
+        });
+        if (res.ok || res.error !== "USERNAME_TAKEN" || wantsName) break;
+      }
+      if (!res.ok) {
+        if (res.error === "USERNAME_TAKEN") {
+          return { ok: false, status: 409, error: "username_taken", message: "Username already taken." };
+        }
+        return { ok: false, status: 400, error: "signup_failed", message: "Could not create Google account." };
+      }
+      await store.touchLogin(id);
+      return { ok: true, token: await issueSession(res.user), user: res.user };
     },
 
     async logout(token) {
