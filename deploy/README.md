@@ -1,0 +1,44 @@
+# Turbo Vice — Production Deployment & Operations
+
+Live URL: `https://turbovice.online` (proxied through Cloudflare → Nginx → Bun on `127.0.0.1:3003`).
+
+## Architecture on VPS
+- **App directory:** `/var/www/turbovice` (branch `dev`)
+- **Runtime:** Bun (`systemd` unit `turbovice.service`, `MemoryMax=1500M`)
+- **Port:** `127.0.0.1:3003` (ports `3000`–`3002` are used by other apps on this VPS)
+- **Database:** PostgreSQL 12 (`vicekey` DB, `pgcrypto` extension enabled, `localhost:5432`)
+- **Reverse Proxy:** Nginx (`/etc/nginx/sites-available/turbovice.online`) + Let's Encrypt SSL (`/etc/letsencrypt/live/turbovice.online/`)
+- **Backups:** Daily `pg_dump` at `03:30 UTC` via `/etc/cron.d/turbovice-backup` → `/var/backups/turbovice/` (14-day retention)
+
+## Common Operations
+
+### Deploy latest `dev` changes
+```bash
+ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin dev && systemctl restart turbovice"
+```
+
+### View live server logs
+```bash
+ssh root@209.145.62.86 "journalctl -u turbovice -f"
+```
+
+### Check service status & internal health
+```bash
+ssh root@209.145.62.86 "systemctl status turbovice --no-pager && curl -s http://127.0.0.1:3003/health"
+```
+
+### Run manual DB backup
+```bash
+ssh root@209.145.62.86 "/var/www/turbovice/deploy/backup-postgres.sh"
+```
+
+### Restore a DB backup
+```bash
+gunzip -c /var/backups/turbovice/vicekey_YYYYMMDDTHHMMSSZ.sql.gz | sudo -u postgres psql -d vicekey
+```
+
+## Cloudflare Settings
+- **DNS:** `A @ -> 209.145.62.86` (Proxied), `A www -> 209.145.62.86` (Proxied)
+- **SSL/TLS → Overview:** **Full (strict)**
+- **Network → WebSockets:** **ON**
+- **Speed → Optimization → Rocket Loader:** **OFF** (required for `<script type="importmap">`)
