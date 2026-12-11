@@ -1,72 +1,16 @@
 import * as THREE from "three";
-import {
-  buildBottomProfilePoints,
-  computeProfileBounds,
-  createCarWheel,
-  createExtrudedCarBody,
-} from "./geometry.js";
+import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import {
   createCarSideTexture,
   createCarWrapTexture,
   createPixelMaterial,
-  createTaxiSignTexture,
   createWheelTexture,
+  shadeHex,
 } from "./textures.js";
+import { attachVehicleAccessories } from "./accessories.js";
+import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 
-export const CAR_ORDER = [
-  "redHatchback",
-  "tanCompactSedan",
-  "slateBoxySedan",
-  "silverLuxurySedan",
-  "yellowTaxiCab",
-];
-
-function makeCarSpec({
-  id,
-  name,
-  label,
-  width,
-  xRear,
-  xFront,
-  yBottom = 0.18,
-  wheels,
-  upperPoints,
-  palette,
-  sideWindows,
-  pillarsX,
-  doorHandlesX,
-  beltlineY,
-  trimY,
-  checkerY,
-  features = {},
-}) {
-  const bottomPts = buildBottomProfilePoints({ xRear, xFront, yBottom, wheels });
-  const profilePoints = [...bottomPts, ...upperPoints];
-  const bounds = computeProfileBounds(profilePoints);
-
-  return {
-    id,
-    name,
-    label,
-    width,
-    length: bounds.xMax - bounds.xMin,
-    height: bounds.yMax,
-    yBottom,
-    bounds,
-    wheels,
-    profilePoints,
-    palette,
-    sideWindows,
-    pillarsX,
-    doorHandlesX,
-    beltlineY,
-    trimY,
-    checkerY,
-    features,
-  };
-}
-
-export const CAR_SPECS = {
+export const BASE_CAR_SPECS = {
   redHatchback: makeCarSpec({
     id: "redHatchback",
     name: "Red Hatchback",
@@ -83,8 +27,8 @@ export const CAR_SPECS = {
       { x: 1.43, y: 0.33, tag: "front" },
       { x: 1.39, y: 0.51, tag: "hood" },
       { x: 0.76, y: 0.68, tag: "windshield" },
-      { x: 0.24, y: 1.08, tag: "roof" },
-      { x: -1.04, y: 1.08, tag: "rearWindow" },
+      { x: 0.24, y: 1.06, tag: "roof" },
+      { x: -0.96, y: 1.06, tag: "rearWindow" },
       { x: -1.36, y: 0.68, tag: "rear" },
       { x: -1.43, y: 0.56, tag: "rear" },
       { x: -1.43, y: 0.28, tag: "rear" },
@@ -104,20 +48,21 @@ export const CAR_SPECS = {
       [
         [-0.08, 0.72],
         [0.64, 0.72],
-        [0.24, 1.01],
-        [-0.08, 1.01],
+        [0.24, 1.00],
+        [-0.08, 1.00],
       ],
       [
-        [-0.98, 0.72],
+        [-0.96, 0.72],
         [-0.18, 0.72],
-        [-0.18, 1.01],
-        [-0.96, 1.01],
+        [-0.18, 1.00],
+        [-0.90, 1.00],
       ],
     ],
     pillarsX: [-0.13],
     doorHandlesX: [0.06, -0.58],
     beltlineY: 0.66,
     trimY: 0.42,
+    shaping: { cabinTaper: 0.20, roofCrown: 0.055, noseTaper: 0.065, tailTaper: 0.05, noseRound: 0.045 },
     features: {
       narrowGrille: true,
     },
@@ -139,8 +84,8 @@ export const CAR_SPECS = {
       { x: 1.63, y: 0.34, tag: "front" },
       { x: 1.58, y: 0.49, tag: "hood" },
       { x: 0.84, y: 0.67, tag: "windshield" },
-      { x: 0.28, y: 1.04, tag: "roof" },
-      { x: -0.56, y: 1.04, tag: "rearWindow" },
+      { x: 0.28, y: 1.03, tag: "roof" },
+      { x: -0.54, y: 1.03, tag: "rearWindow" },
       { x: -1.08, y: 0.69, tag: "trunk" },
       { x: -1.60, y: 0.62, tag: "rear" },
       { x: -1.63, y: 0.28, tag: "rear" },
@@ -160,20 +105,21 @@ export const CAR_SPECS = {
       [
         [0.02, 0.71],
         [0.72, 0.71],
-        [0.28, 0.98],
-        [0.02, 0.98],
+        [0.28, 0.97],
+        [0.02, 0.97],
       ],
       [
         [-0.82, 0.71],
         [-0.08, 0.71],
-        [-0.08, 0.98],
-        [-0.54, 0.98],
+        [-0.08, 0.97],
+        [-0.52, 0.97],
       ],
     ],
     pillarsX: [-0.03],
     doorHandlesX: [0.16, -0.54],
     beltlineY: 0.65,
     trimY: 0.42,
+    shaping: { cabinTaper: 0.21, roofCrown: 0.055, noseTaper: 0.065, tailTaper: 0.045, noseRound: 0.045 },
     features: {
       narrowGrille: false,
     },
@@ -181,8 +127,8 @@ export const CAR_SPECS = {
 
   slateBoxySedan: makeCarSpec({
     id: "slateBoxySedan",
-    name: "Slate Boxy Sedan",
-    label: "3. Slate Boxy Sedan",
+    name: "Slate Sedan",
+    label: "3. Slate Sedan",
     width: 1.52,
     xRear: -1.71,
     xFront: 1.71,
@@ -193,11 +139,11 @@ export const CAR_SPECS = {
     ],
     upperPoints: [
       { x: 1.73, y: 0.40, tag: "front" },
-      { x: 1.69, y: 0.62, tag: "hood" },
-      { x: 0.76, y: 0.70, tag: "windshield" },
-      { x: 0.36, y: 1.08, tag: "roof" },
-      { x: -0.72, y: 1.08, tag: "rearWindow" },
-      { x: -1.04, y: 0.71, tag: "trunk" },
+      { x: 1.69, y: 0.60, tag: "hood" },
+      { x: 0.78, y: 0.70, tag: "windshield" },
+      { x: 0.34, y: 1.06, tag: "roof" },
+      { x: -0.68, y: 1.06, tag: "rearWindow" },
+      { x: -1.06, y: 0.71, tag: "trunk" },
       { x: -1.70, y: 0.66, tag: "rear" },
       { x: -1.73, y: 0.28, tag: "rear" },
     ],
@@ -217,20 +163,21 @@ export const CAR_SPECS = {
       [
         [0.02, 0.74],
         [0.64, 0.74],
-        [0.34, 1.02],
-        [0.02, 1.02],
+        [0.34, 1.01],
+        [0.02, 1.01],
       ],
       [
         [-0.86, 0.74],
         [-0.08, 0.74],
-        [-0.08, 1.02],
-        [-0.66, 1.02],
+        [-0.08, 1.01],
+        [-0.64, 1.01],
       ],
     ],
     pillarsX: [-0.03],
     doorHandlesX: [0.16, -0.58],
     beltlineY: 0.68,
     trimY: 0.44,
+    shaping: { cabinTaper: 0.18, roofCrown: 0.05, noseTaper: 0.055, tailTaper: 0.04, noseRound: 0.04 },
     features: {
       luxuryGrille: true,
     },
@@ -252,8 +199,8 @@ export const CAR_SPECS = {
       { x: 1.76, y: 0.36, tag: "front" },
       { x: 1.71, y: 0.54, tag: "hood" },
       { x: 0.88, y: 0.70, tag: "windshield" },
-      { x: 0.34, y: 1.06, tag: "roof" },
-      { x: -0.56, y: 1.06, tag: "rearWindow" },
+      { x: 0.32, y: 1.05, tag: "roof" },
+      { x: -0.54, y: 1.05, tag: "rearWindow" },
       { x: -1.10, y: 0.72, tag: "trunk" },
       { x: -1.72, y: 0.64, tag: "rear" },
       { x: -1.76, y: 0.28, tag: "rear" },
@@ -274,20 +221,21 @@ export const CAR_SPECS = {
       [
         [0.02, 0.74],
         [0.74, 0.74],
-        [0.32, 1.00],
-        [0.02, 1.00],
+        [0.32, 0.99],
+        [0.02, 0.99],
       ],
       [
         [-0.90, 0.74],
         [-0.08, 0.74],
-        [-0.08, 1.00],
-        [-0.55, 1.00],
+        [-0.08, 0.99],
+        [-0.53, 0.99],
       ],
     ],
     pillarsX: [-0.03],
     doorHandlesX: [0.18, -0.56],
     beltlineY: 0.68,
     trimY: 0.42,
+    shaping: { cabinTaper: 0.21, roofCrown: 0.055, noseTaper: 0.07, tailTaper: 0.05, noseRound: 0.05 },
     features: {
       sunroof: true,
       luxuryGrille: true,
@@ -310,9 +258,9 @@ export const CAR_SPECS = {
       { x: 1.68, y: 0.37, tag: "front" },
       { x: 1.63, y: 0.56, tag: "hood" },
       { x: 0.80, y: 0.70, tag: "windshield" },
-      { x: 0.34, y: 1.08, tag: "roof" },
-      { x: -0.64, y: 1.08, tag: "rearWindow" },
-      { x: -1.02, y: 0.70, tag: "trunk" },
+      { x: 0.32, y: 1.06, tag: "roof" },
+      { x: -0.62, y: 1.06, tag: "rearWindow" },
+      { x: -1.04, y: 0.70, tag: "trunk" },
       { x: -1.65, y: 0.64, tag: "rear" },
       { x: -1.68, y: 0.28, tag: "rear" },
     ],
@@ -332,14 +280,14 @@ export const CAR_SPECS = {
       [
         [0.02, 0.74],
         [0.68, 0.74],
-        [0.32, 1.02],
-        [0.02, 1.02],
+        [0.32, 1.00],
+        [0.02, 1.00],
       ],
       [
         [-0.86, 0.74],
         [-0.08, 0.74],
-        [-0.08, 1.02],
-        [-0.60, 1.02],
+        [-0.08, 1.00],
+        [-0.58, 1.00],
       ],
     ],
     pillarsX: [-0.03],
@@ -347,6 +295,7 @@ export const CAR_SPECS = {
     beltlineY: 0.67,
     trimY: 0.42,
     checkerY: 0.53,
+    shaping: { cabinTaper: 0.19, roofCrown: 0.052, noseTaper: 0.06, tailTaper: 0.045, noseRound: 0.045 },
     features: {
       sideTrim: false,
       taxiCheckers: true,
@@ -354,6 +303,13 @@ export const CAR_SPECS = {
     },
   }),
 };
+
+export const CAR_SPECS = {
+  ...BASE_CAR_SPECS,
+  ...REFERENCE_CAR_SPECS,
+};
+
+export const CAR_ORDER = Object.keys(CAR_SPECS);
 
 export const CAR_CATALOG = CAR_ORDER.map((id) => {
   const s = CAR_SPECS[id];
@@ -368,21 +324,45 @@ export const CAR_CATALOG = CAR_ORDER.map((id) => {
   };
 });
 
+function withColorOverride(spec, colorHex) {
+  if (!colorHex || typeof colorHex !== "string") return spec;
+  return {
+    ...spec,
+    palette: {
+      ...spec.palette,
+      body: colorHex,
+      bodyLight: shadeHex(colorHex, 0.09),
+      bodyDark: shadeHex(colorHex, -0.14, 0.3),
+    },
+  };
+}
+
 /**
  * Builds a complete 3D pixel-art car from a spec.
  * Default local forward axis is +X (matching cars.png iso angle);
  * pass { forwardAxis: "z" } for game3d/ entities expecting +Z forward.
- * Returns { group, dispose, meta }.
+ * Returns { group, bodyGroup, wheels, dispose, meta }.
  */
-export function buildCarFromSpec(spec, options = {}) {
+export function buildCarFromSpec(rawSpec, options = {}) {
+  const spec = options.color ? withColorOverride(rawSpec, options.color) : rawSpec;
   const root = new THREE.Group();
   root.name = spec.name;
 
+  // Suspension & orientation container
   const modelGroup = new THREE.Group();
   if (options.forwardAxis === "z") {
     modelGroup.rotation.y = -Math.PI * 0.5;
   }
   root.add(modelGroup);
+
+  // Separate sprung bodyGroup (tilts on suspension!) from grounded wheel pivots
+  const bodyGroup = new THREE.Group();
+  bodyGroup.name = "SprungBody";
+  modelGroup.add(bodyGroup);
+
+  const wheelsGroup = new THREE.Group();
+  wheelsGroup.name = "Wheels";
+  modelGroup.add(wheelsGroup);
 
   const textures = [];
 
@@ -397,9 +377,15 @@ export function buildCarFromSpec(spec, options = {}) {
   const wheelCapMat = createPixelMaterial(wheelTex);
   const chassisMat = createPixelMaterial("#16181e");
 
-  // 1. Extruded 2D side-profile silhouette
-  const bodyMesh = createExtrudedCarBody(spec.profilePoints, spec.width, sideMat, wrapMat);
-  modelGroup.add(bodyMesh);
+  // 1. Sculpted extruded 2D side-profile silhouette (tapered roof & subtle crown!)
+  const bodyMesh = createExtrudedCarBody(
+    spec.profilePoints,
+    spec.width,
+    sideMat,
+    wrapMat,
+    spec.shaping
+  );
+  bodyGroup.add(bodyMesh);
 
   // 2. Solid dark underbody/axle core inside wheel wells
   const axleSpan = Math.abs(spec.wheels[1].x - spec.wheels[0].x) + 0.35;
@@ -414,52 +400,34 @@ export function buildCarFromSpec(spec, options = {}) {
   );
   underCore.castShadow = true;
   underCore.receiveShadow = true;
-  modelGroup.add(underCore);
+  bodyGroup.add(underCore);
 
-  // 3. Four 3D wheels tucked cleanly inside wheel-well cutouts
-  const tireWidth = 0.18;
-  const wheelOffsetZ = spec.width * 0.5 - 0.07;
+  // 3. Four 3D wheels tucked cleanly inside wheel-well cutouts (with steer pivots)
+  const tireWidth = spec.width > 1.72 ? 0.22 : 0.18;
+  const wheelOffsetZ = spec.width * 0.5 - 0.065;
+  const maxWheelX = Math.max(spec.wheels[0].x, spec.wheels[1].x);
+  const wheels = [];
+
   for (const wInfo of spec.wheels) {
+    const isFront = wInfo.x >= maxWheelX - 0.05;
     for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(wInfo.x, wInfo.y, side * wheelOffsetZ);
       const wheel = createCarWheel(wInfo.radius, tireWidth, tireMat, wheelCapMat);
-      wheel.position.set(wInfo.x, wInfo.y, side * wheelOffsetZ);
-      modelGroup.add(wheel);
+      pivot.add(wheel);
+      wheelsGroup.add(pivot);
+      wheels.push({ pivot, mesh: wheel, isFront, radius: wInfo.radius });
     }
   }
 
-  // 4. Optional rooftop TAXI sign
-  if (spec.features?.taxiSign) {
-    const signTex = createTaxiSignTexture();
-    textures.push(signTex);
+  // 4. Vehicle-specific 3D accessories (lightbars, wings, ice cream cone, ladders, etc.)
+  attachVehicleAccessories(bodyGroup, spec, textures);
 
-    const signCenterX = -0.14;
-    const roofY = spec.bounds.yMax;
-
-    const baseMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.04, 0.54),
-      createPixelMaterial("#22242a")
-    );
-    baseMesh.position.set(signCenterX, roofY + 0.02, 0);
-    baseMesh.castShadow = true;
-    baseMesh.receiveShadow = true;
-    modelGroup.add(baseMesh);
-
-    const signFaceMat = createPixelMaterial(signTex);
-    const signWhiteMat = createPixelMaterial("#f4f4ee");
-    const signSideMat = createPixelMaterial("#deded6");
-    const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.48), [
-      signFaceMat,
-      signFaceMat,
-      signWhiteMat,
-      signWhiteMat,
-      signSideMat,
-      signSideMat,
-    ]);
-    signBox.position.set(signCenterX, roofY + 0.12, 0);
-    signBox.castShadow = true;
-    signBox.receiveShadow = true;
-    modelGroup.add(signBox);
-  }
+  const extraH = spec.features?.iceCreamCone
+    ? 0.65
+    : spec.features?.taxiSign || spec.features?.lightbar
+      ? 0.2
+      : 0;
 
   const meta = {
     id: spec.id,
@@ -467,13 +435,19 @@ export function buildCarFromSpec(spec, options = {}) {
     label: spec.label,
     length: spec.length,
     width: spec.width,
-    height: spec.height + (spec.features?.taxiSign ? 0.2 : 0),
+    height: spec.height + extraH,
+    wheelBase: Math.abs(spec.wheels[1].x - spec.wheels[0].x),
+    trackWidth: spec.width - 0.22,
   };
 
   root.userData.carMeta = meta;
+  root.userData.bodyGroup = bodyGroup;
+  root.userData.wheels = wheels;
 
   return {
     group: root,
+    bodyGroup,
+    wheels,
     meta,
     dispose() {
       root.traverse((obj) => {
@@ -511,15 +485,7 @@ export function buildYellowTaxiCab(options) {
   return buildCarFromSpec(CAR_SPECS.yellowTaxiCab, options);
 }
 
-const BUILDERS = {
-  redHatchback: buildRedHatchback,
-  tanCompactSedan: buildTanCompactSedan,
-  slateBoxySedan: buildSlateBoxySedan,
-  silverLuxurySedan: buildSilverLuxurySedan,
-  yellowTaxiCab: buildYellowTaxiCab,
-};
-
 export function buildCar(carId, options) {
-  const fn = BUILDERS[carId] || buildRedHatchback;
-  return fn(options);
+  const spec = CAR_SPECS[carId] || CAR_SPECS.redHatchback;
+  return buildCarFromSpec(spec, options);
 }

@@ -7,7 +7,7 @@ const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
   pixelScale: 3,
   outlineStrength: 0.85,
-  frustumHalfH: 4.1,
+  frustumHalfH: 9.2,
   sunAngle: 120,
   background: "#76777a",
 });
@@ -25,16 +25,15 @@ const els = {
 };
 
 /**
- * Builds the checkered asphalt road pad + raised sidewalk curb matching cars.png.
+ * Builds the checkered asphalt road pad + raised sidewalk curb matching the reference showcase.
  */
 function buildCheckeredRoadPad() {
   const padGroup = new THREE.Group();
   padGroup.name = "CheckeredRoadPad";
 
-  // Main checkered asphalt road pad
   const roadTex = createRoadCheckerTexture("#727376", "#808184");
-  const roadW = 28;
-  const roadD = 28;
+  const roadW = 42;
+  const roadD = 64;
   roadTex.repeat.set(roadW / 1.9, roadD / 1.9);
 
   const roadMesh = new THREE.Mesh(
@@ -42,41 +41,27 @@ function buildCheckeredRoadPad() {
     createPixelMaterial(roadTex)
   );
   roadMesh.rotation.x = -Math.PI * 0.5;
-  roadMesh.position.set(2.5, 0, 0);
+  roadMesh.position.set(5, 0, 0);
   roadMesh.receiveShadow = true;
   padGroup.add(roadMesh);
 
-  // Raised sidewalk curb running along Z behind the parked cars
   const curbMat = createPixelMaterial("#c2c3c6");
   const curbMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, roadD), curbMat);
-  curbMesh.position.set(-2.72, 0.07, 0);
+  curbMesh.position.set(-4.2, 0.07, 0);
   curbMesh.castShadow = true;
   curbMesh.receiveShadow = true;
   padGroup.add(curbMesh);
 
-  // Checkered light-grey sidewalk plaza behind the curb
   const sideTex = createRoadCheckerTexture("#9c9da0", "#acadb0");
-  const sideW = 10;
+  const sideW = 12;
   sideTex.repeat.set(sideW / 1.9, roadD / 1.9);
   const sidewalkMesh = new THREE.Mesh(
     new THREE.BoxGeometry(sideW, 0.12, roadD),
     createPixelMaterial(sideTex)
   );
-  sidewalkMesh.position.set(-2.93 - sideW * 0.5, 0.06, 0);
+  sidewalkMesh.position.set(-4.41 - sideW * 0.5, 0.06, 0);
   sidewalkMesh.receiveShadow = true;
   padGroup.add(sidewalkMesh);
-
-  // Subtle white/light-grey checkered plaza accent stripe like top of cars.png
-  const stripeTex = createRoadCheckerTexture("#d9dade", "#9e9fa3");
-  stripeTex.repeat.set(sideW / 1.9, 1);
-  const stripeMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(sideW, 1.9),
-    createPixelMaterial(stripeTex)
-  );
-  stripeMesh.rotation.x = -Math.PI * 0.5;
-  stripeMesh.position.set(-2.93 - sideW * 0.5, 0.123, -4.6);
-  stripeMesh.receiveShadow = true;
-  padGroup.add(stripeMesh);
 
   return padGroup;
 }
@@ -84,26 +69,38 @@ function buildCheckeredRoadPad() {
 const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 
-// Spawn all 5 cars lined up side-by-side from bottom-left (+Z) to top-right (-Z)
-const CAR_SPACING = 2.35;
+// Arrange all 26 cars in two clean parallel rows so the entire roster is visible together
+const PER_ROW = 13;
+const ROW_SPACING_X = 7.2;
+const CAR_SPACING_Z = 2.55;
 const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId);
-  const zPos = (2 - idx) * CAR_SPACING;
-  built.group.position.set(0, 0, zPos);
+  const row = Math.floor(idx / PER_ROW);
+  const col = idx % PER_ROW;
+  const xPos = row * ROW_SPACING_X;
+  const zPos = ((PER_ROW - 1) * 0.5 - col) * CAR_SPACING_Z;
+  built.group.position.set(xPos, 0, zPos);
   renderer.scene.add(built.group);
   carEntries.push({
     ...built,
     index: idx,
+    xPos,
     zPos,
   });
 });
 
-// Populate focus selector & interactive legend
+// Expand shadow frustum to cover the full 2-row lineup
+renderer.sunLight.shadow.camera.left = -24;
+renderer.sunLight.shadow.camera.right = 24;
+renderer.sunLight.shadow.camera.top = 24;
+renderer.sunLight.shadow.camera.bottom = -24;
+renderer.sunLight.shadow.camera.updateProjectionMatrix();
+
 const allOpt = document.createElement("option");
 allOpt.value = "all";
-allOpt.textContent = "All 5 Cars (Lineup)";
+allOpt.textContent = `All ${CAR_ORDER.length} Vehicles (Lineup)`;
 els.focusSelect.appendChild(allOpt);
 
 CAR_CATALOG.forEach((item, idx) => {
@@ -127,14 +124,14 @@ function focusTarget(val) {
   });
 
   if (val === "all") {
-    els.carTitle.textContent = "Cozy Pixel Cars (1–5 Lineup)";
-    renderer.setFocus(new THREE.Vector3(0, 0.45, 0), 1.0);
+    els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
+    renderer.setFocus(new THREE.Vector3(3.4, 0.5, 0), 0.72);
   } else {
     const idx = Number(val);
     const entry = carEntries[idx];
     if (!entry) return;
     els.carTitle.textContent = entry.meta.label;
-    renderer.setFocus(new THREE.Vector3(0, 0.52, entry.zPos), 2.15);
+    renderer.setFocus(new THREE.Vector3(entry.xPos, 0.65, entry.zPos), 3.3);
   }
 }
 

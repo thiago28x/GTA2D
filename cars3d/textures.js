@@ -65,6 +65,43 @@ export const WRAP_BANDS = {
   rear: { y0: 98, y1: 112 },
 };
 
+// Tiny 3x5 pixel bitmap font for "POLICE", "SWAT", "EMS", etc.
+const TINY_FONT = {
+  P: ["111", "101", "111", "100", "100"],
+  O: ["111", "101", "101", "101", "111"],
+  L: ["100", "100", "100", "100", "111"],
+  I: ["111", "010", "010", "010", "111"],
+  C: ["111", "100", "100", "100", "111"],
+  E: ["111", "100", "110", "100", "111"],
+  S: ["111", "100", "111", "001", "111"],
+  W: ["101", "101", "111", "111", "101"],
+  A: ["010", "101", "111", "101", "101"],
+  T: ["111", "010", "010", "010", "010"],
+  F: ["111", "100", "110", "100", "100"],
+  D: ["110", "101", "101", "101", "110"],
+  R: ["110", "101", "110", "101", "101"],
+};
+
+function drawTinyPixelText(ctx, text, startX, startY, color, scale = 1) {
+  ctx.fillStyle = color;
+  let cx = startX;
+  for (const ch of String(text).toUpperCase()) {
+    const glyph = TINY_FONT[ch];
+    if (!glyph) {
+      cx += 2 * scale;
+      continue;
+    }
+    for (let row = 0; row < glyph.length; row++) {
+      for (let col = 0; col < glyph[row].length; col++) {
+        if (glyph[row][col] === "1") {
+          ctx.fillRect(cx + col * scale, startY + row * scale, scale, scale);
+        }
+      }
+    }
+    cx += 4 * scale;
+  }
+}
+
 /**
  * Generates the pixel-art wrap texture covering front, hood, windshield, roof,
  * rearWindow, trunk, rear, and underbody.
@@ -81,6 +118,9 @@ export function createCarWrapTexture(spec) {
   const body = palette.body;
   const bodyLight = palette.bodyLight || shadeHex(body, 0.08);
   const bodyDark = palette.bodyDark || shadeHex(body, -0.11, 0.35);
+  const accent = palette.accent || bodyLight;
+  const roofColor = palette.roof || bodyLight;
+  const roofDark = palette.roofDark || shadeHex(roofColor, -0.07);
   const trim = palette.trim || "#252830";
   const bumper = palette.bumper || "#262932";
   const grille = palette.grille || "#1c1f26";
@@ -97,12 +137,17 @@ export function createCarWrapTexture(spec) {
   {
     const { y0, y1 } = WRAP_BANDS.front;
     const bh = y1 - y0;
-    ctx.fillStyle = body;
+    const frontColor = features.bugattiTwoTone
+      ? accent
+      : features.busLivery
+        ? palette.lowerBand || "#1c8f96"
+        : body;
+    ctx.fillStyle = frontColor;
     ctx.fillRect(0, y0, w, bh);
 
     // Upper body nose strip & subtle shade
-    ctx.fillStyle = bodyDark;
-    ctx.fillRect(0, y0 + 2, w, 1);
+    ctx.fillStyle = features.fireTruckLivery ? "#f2f1eb" : bodyDark;
+    ctx.fillRect(0, y0 + 1, w, features.fireTruckLivery ? 3 : 1);
 
     // Lower front bumper
     ctx.fillStyle = bumper;
@@ -110,55 +155,101 @@ export function createCarWrapTexture(spec) {
     if (chrome) {
       ctx.fillStyle = chrome;
       ctx.fillRect(1, y1 - 5, w - 2, 1);
+      if (features.heavyChromeBumper) {
+        ctx.fillRect(1, y1 - 4, w - 2, 2);
+      }
     }
     ctx.fillStyle = "#14161b";
     ctx.fillRect(0, y1 - 2, w, 2);
 
     // Center grille
-    const gx = features.narrowGrille ? 8 : 6;
-    const gw = w - gx * 2;
-    ctx.fillStyle = chrome || trim;
-    ctx.fillRect(gx - 1, y0 + 3, gw + 2, 6);
-    ctx.fillStyle = grille;
-    ctx.fillRect(gx, y0 + 4, gw, 4);
-    // Horizontal grille slats
-    ctx.fillStyle = chrome ? "#6f7782" : "#343944";
-    ctx.fillRect(gx + 1, y0 + 5, gw - 2, 1);
-    if (features.luxuryGrille) {
-      for (let sx = gx + 1; sx < gx + gw - 1; sx += 2) {
-        ctx.fillRect(sx, y0 + 4, 1, 4);
+    if (features.horseshoeGrille) {
+      // Bugatti signature horseshoe grille
+      ctx.fillStyle = "#cfd6df";
+      ctx.fillRect(8, y0 + 3, 8, 7);
+      ctx.fillStyle = "#12151c";
+      ctx.fillRect(9, y0 + 4, 6, 5);
+      // Lower side intakes
+      ctx.fillRect(2, y0 + 6, 5, 3);
+      ctx.fillRect(w - 7, y0 + 6, 5, 3);
+    } else if (features.wideSportGrille) {
+      ctx.fillStyle = "#14171f";
+      ctx.fillRect(3, y0 + 5, w - 6, 4);
+      ctx.fillStyle = "#2d3340";
+      ctx.fillRect(4, y0 + 6, w - 8, 1);
+    } else if (!features.noFrontGrille) {
+      const gx = features.narrowGrille ? 8 : 6;
+      const gw = w - gx * 2;
+      ctx.fillStyle = chrome || trim;
+      ctx.fillRect(gx - 1, y0 + 3, gw + 2, 6);
+      ctx.fillStyle = grille;
+      ctx.fillRect(gx, y0 + 4, gw, 4);
+      ctx.fillStyle = chrome ? "#6f7782" : "#343944";
+      ctx.fillRect(gx + 1, y0 + 5, gw - 2, 1);
+      if (features.luxuryGrille || features.jeepGrille) {
+        for (let sx = gx + 1; sx < gx + gw - 1; sx += 2) {
+          ctx.fillRect(sx, y0 + 4, 1, 4);
+        }
       }
+    }
+
+    // Racing stripes on nose
+    if (features.racingStripes) {
+      ctx.fillStyle = accent;
+      ctx.fillRect(8, y0, 3, 4);
+      ctx.fillRect(w - 11, y0, 3, 4);
     }
 
     // Headlights
     const hlColor = "#f4eed2";
     const hlGlow = "#ffffff";
     const amber = "#e08b2c";
-    ctx.fillStyle = hlColor;
-    ctx.fillRect(1, y0 + 4, 4, 3);
-    ctx.fillRect(w - 5, y0 + 4, 4, 3);
-    ctx.fillStyle = hlGlow;
-    ctx.fillRect(2, y0 + 4, 2, 2);
-    ctx.fillRect(w - 4, y0 + 4, 2, 2);
-    // Corner amber turn signals
-    ctx.fillStyle = amber;
-    ctx.fillRect(1, y0 + 6, 1, 1);
-    ctx.fillRect(w - 2, y0 + 6, 1, 1);
+    if (features.roundHeadlights) {
+      ctx.fillStyle = hlColor;
+      ctx.fillRect(2, y0 + 4, 3, 3);
+      ctx.fillRect(w - 5, y0 + 4, 3, 3);
+      ctx.fillStyle = hlGlow;
+      ctx.fillRect(3, y0 + 5, 1, 1);
+      ctx.fillRect(w - 4, y0 + 5, 1, 1);
+    } else {
+      ctx.fillStyle = hlColor;
+      ctx.fillRect(1, y0 + 4, 4, 3);
+      ctx.fillRect(w - 5, y0 + 4, 4, 3);
+      ctx.fillStyle = hlGlow;
+      ctx.fillRect(2, y0 + 4, 2, 2);
+      ctx.fillRect(w - 4, y0 + 4, 2, 2);
+      ctx.fillStyle = amber;
+      ctx.fillRect(1, y0 + 6, 1, 1);
+      ctx.fillRect(w - 2, y0 + 6, 1, 1);
+    }
   }
 
   // 3. Hood (t=0 nose at y1-1 -> t=1 windshield cowl at y0)
   {
     const { y0, y1 } = WRAP_BANDS.hood;
     const bh = y1 - y0;
-    ctx.fillStyle = body;
+    const hoodBase = features.bugattiTwoTone ? accent : body;
+    const hoodLight = features.bugattiTwoTone ? shadeHex(accent, 0.08) : bodyLight;
+    ctx.fillStyle = hoodBase;
     ctx.fillRect(0, y0, w, bh);
 
-    // Subtle center panel highlight & side shutlines
-    ctx.fillStyle = bodyLight;
+    ctx.fillStyle = hoodLight;
     ctx.fillRect(5, y0 + 2, w - 10, bh - 4);
     ctx.fillStyle = bodyDark;
     ctx.fillRect(3, y0 + 1, 1, bh - 2);
     ctx.fillRect(w - 4, y0 + 1, 1, bh - 2);
+
+    if (features.racingStripes) {
+      ctx.fillStyle = accent;
+      ctx.fillRect(8, y0, 3, bh);
+      ctx.fillRect(w - 11, y0, 3, bh);
+    }
+    if (features.hoodScoop) {
+      ctx.fillStyle = trim;
+      ctx.fillRect(9, y0 + 5, 6, 5);
+      ctx.fillStyle = "#14161b";
+      ctx.fillRect(10, y0 + 6, 4, 2);
+    }
 
     // Dark windshield wiper / cowl vents at base of windshield
     ctx.fillStyle = trim;
@@ -169,37 +260,83 @@ export function createCarWrapTexture(spec) {
   {
     const { y0, y1 } = WRAP_BANDS.windshield;
     const bh = y1 - y0;
-    ctx.fillStyle = body;
+    ctx.fillStyle = features.blackCanopy ? "#1d2028" : features.fireTruckLivery ? "#f2f1eb" : body;
     ctx.fillRect(0, y0, w, bh);
 
-    // Glass inset inside A-pillars
     ctx.fillStyle = glassRim;
     ctx.fillRect(1, y0, w - 2, bh);
     ctx.fillStyle = glass;
     ctx.fillRect(2, y0 + 1, w - 4, bh - 2);
 
+    // Bus destination LED header at top of windshield
+    if (features.busLivery) {
+      ctx.fillStyle = "#161a20";
+      ctx.fillRect(2, y0 + 1, w - 4, 3);
+      ctx.fillStyle = "#f4b942";
+      ctx.fillRect(5, y0 + 2, 4, 1);
+      ctx.fillRect(10, y0 + 2, 5, 1);
+      ctx.fillRect(16, y0 + 2, 3, 1);
+    }
+
     // Crisp pixel sky reflection streak across glass
     ctx.fillStyle = glassHi;
-    ctx.fillRect(4, y0 + 2, 7, 2);
-    ctx.fillRect(6, y0 + 4, 5, 2);
-    ctx.fillRect(14, y0 + 3, 4, 1);
+    ctx.fillRect(4, y0 + (features.busLivery ? 5 : 2), 7, 2);
+    ctx.fillRect(6, y0 + (features.busLivery ? 7 : 4), 5, 2);
+    ctx.fillRect(14, y0 + (features.busLivery ? 6 : 3), 4, 1);
   }
 
   // 5. Roof (t=0 front at y1-1 -> t=1 back at y0)
   {
     const { y0, y1 } = WRAP_BANDS.roof;
     const bh = y1 - y0;
-    ctx.fillStyle = bodyLight;
+    const topFill = features.blackCanopy
+      ? "#1f232c"
+      : features.openTop
+        ? palette.interior || "#342b24"
+        : roofColor;
+    ctx.fillStyle = topFill;
     ctx.fillRect(0, y0, w, bh);
 
     // Subtle roof rail shading along left/right edges
-    ctx.fillStyle = body;
+    ctx.fillStyle = features.blackCanopy ? "#151820" : roofDark;
     ctx.fillRect(0, y0, 2, bh);
     ctx.fillRect(w - 2, y0, 2, bh);
     ctx.fillRect(0, y0, w, 1);
     ctx.fillRect(0, y1 - 1, w, 1);
 
-    // Sunroof for silver luxury sedan
+    if (features.racingStripes) {
+      ctx.fillStyle = accent;
+      ctx.fillRect(8, y0, 3, bh);
+      ctx.fillRect(w - 11, y0, 3, bh);
+    }
+
+    if (features.bugattiTwoTone) {
+      // Dark navy roof with crisp sky-blue/white center spine
+      ctx.fillStyle = body;
+      ctx.fillRect(2, y0, w - 4, bh);
+      ctx.fillStyle = "#dbe4ee";
+      ctx.fillRect(11, y0 + 1, 2, bh - 2);
+    }
+
+    if (features.swatLivery) {
+      // White tactical rear roof panel
+      ctx.fillStyle = "#e8e8e2";
+      ctx.fillRect(3, y0 + 2, w - 6, 7);
+    }
+
+    if (features.ambulanceLivery) {
+      // Red corner strobes & dark roof vent
+      ctx.fillStyle = "#d93026";
+      ctx.fillRect(1, y0 + 1, 3, 2);
+      ctx.fillRect(w - 4, y0 + 1, 3, 2);
+      ctx.fillRect(1, y1 - 3, 3, 2);
+      ctx.fillRect(w - 4, y1 - 3, 3, 2);
+      ctx.fillStyle = "#2b323d";
+      ctx.fillRect(9, y0 + 6, 6, 5);
+      ctx.fillStyle = "#677282";
+      ctx.fillRect(10, y0 + 7, 4, 3);
+    }
+
     if (features.sunroof) {
       const sx = 5;
       const sw = w - 10;
@@ -221,29 +358,70 @@ export function createCarWrapTexture(spec) {
   {
     const { y0, y1 } = WRAP_BANDS.rearWindow;
     const bh = y1 - y0;
-    ctx.fillStyle = body;
+    ctx.fillStyle = features.blackCanopy ? "#1f232c" : body;
     ctx.fillRect(0, y0, w, bh);
 
-    ctx.fillStyle = glassRim;
-    ctx.fillRect(2, y0, w - 4, bh);
-    ctx.fillStyle = glass;
-    ctx.fillRect(3, y0 + 1, w - 6, bh - 2);
-    ctx.fillStyle = glassHi;
-    ctx.fillRect(5, y0 + 3, 6, 1);
-    ctx.fillRect(13, y0 + 5, 4, 1);
+    if (features.engineLouvers) {
+      // Classic Testarossa / supercar louvered rear engine deck
+      ctx.fillStyle = "#191c22";
+      ctx.fillRect(3, y0 + 1, w - 6, bh - 2);
+      ctx.fillStyle = "#313642";
+      for (let ly = y0 + 2; ly < y1 - 2; ly += 2) {
+        ctx.fillRect(4, ly, w - 8, 1);
+      }
+    } else if (features.panelVanRear) {
+      // Solid rear van / box panel
+      ctx.fillStyle = body;
+      ctx.fillRect(0, y0, w, bh);
+      ctx.fillStyle = bodyDark;
+      ctx.fillRect(11, y0 + 1, 2, bh - 2);
+    } else {
+      ctx.fillStyle = glassRim;
+      ctx.fillRect(2, y0, w - 4, bh);
+      ctx.fillStyle = glass;
+      ctx.fillRect(3, y0 + 1, w - 6, bh - 2);
+      ctx.fillStyle = glassHi;
+      ctx.fillRect(5, y0 + 3, 6, 1);
+      ctx.fillRect(13, y0 + 5, 4, 1);
+    }
   }
 
-  // 7. Trunk / hatch lip (t=0 rearWindow at y1-1 -> t=1 rear edge at y0)
+  // 7. Trunk / deck / truck bed top (t=0 rearWindow at y1-1 -> t=1 rear edge at y0)
   {
     const { y0, y1 } = WRAP_BANDS.trunk;
     const bh = y1 - y0;
-    ctx.fillStyle = body;
-    ctx.fillRect(0, y0, w, bh);
-    ctx.fillStyle = bodyLight;
-    ctx.fillRect(4, y0 + 2, w - 8, Math.max(1, bh - 4));
-    ctx.fillStyle = bodyDark;
-    ctx.fillRect(3, y0 + 1, 1, bh - 2);
-    ctx.fillRect(w - 4, y0 + 1, 1, bh - 2);
+    if (features.pickupBed) {
+      ctx.fillStyle = body;
+      ctx.fillRect(0, y0, w, bh);
+      ctx.fillStyle = "#20232b";
+      ctx.fillRect(2, y0 + 1, w - 4, bh - 2);
+      ctx.fillStyle = "#2d313c";
+      for (let rx = 4; rx < w - 4; rx += 3) {
+        ctx.fillRect(rx, y0 + 2, 1, bh - 4);
+      }
+    } else if (features.exoticBlade || features.engineLouvers) {
+      ctx.fillStyle = body;
+      ctx.fillRect(0, y0, w, bh);
+      ctx.fillStyle = "#1a1e26";
+      ctx.fillRect(4, y0 + 2, w - 8, Math.max(2, bh - 4));
+      ctx.fillStyle = "#384152";
+      for (let ly = y0 + 3; ly < y1 - 2; ly += 2) {
+        ctx.fillRect(5, ly, w - 10, 1);
+      }
+    } else {
+      ctx.fillStyle = body;
+      ctx.fillRect(0, y0, w, bh);
+      ctx.fillStyle = bodyLight;
+      ctx.fillRect(4, y0 + 2, w - 8, Math.max(1, bh - 4));
+      ctx.fillStyle = bodyDark;
+      ctx.fillRect(3, y0 + 1, 1, bh - 2);
+      ctx.fillRect(w - 4, y0 + 1, 1, bh - 2);
+      if (features.racingStripes) {
+        ctx.fillStyle = accent;
+        ctx.fillRect(8, y0, 3, bh);
+        ctx.fillRect(w - 11, y0, 3, bh);
+      }
+    }
   }
 
   // 8. Rear face (t=0 tail top at y1-1 -> t=1 rear bumper bottom at y0)
@@ -269,13 +447,21 @@ export function createCarWrapTexture(spec) {
     ctx.fillStyle = "#48505c";
     ctx.fillRect(10, y0 + 7, 4, 1);
 
-    // Taillights (near upper tail y0+6..y0+9)
-    ctx.fillStyle = "#d93426";
-    ctx.fillRect(1, y0 + 6, 5, 3);
-    ctx.fillRect(w - 6, y0 + 6, 5, 3);
-    ctx.fillStyle = "#f08a28";
-    ctx.fillRect(1, y0 + 6, 1, 2);
-    ctx.fillRect(w - 2, y0 + 6, 1, 2);
+    // Taillights
+    if (features.wideTaillightBar) {
+      ctx.fillStyle = "#d92d26";
+      ctx.fillRect(1, y0 + 6, w - 2, 2);
+      ctx.fillStyle = "#ff6859";
+      ctx.fillRect(2, y0 + 6, 4, 1);
+      ctx.fillRect(w - 6, y0 + 6, 4, 1);
+    } else {
+      ctx.fillStyle = "#d93426";
+      ctx.fillRect(1, y0 + 6, 5, 3);
+      ctx.fillRect(w - 6, y0 + 6, 5, 3);
+      ctx.fillStyle = "#f08a28";
+      ctx.fillRect(1, y0 + 6, 1, 2);
+      ctx.fillRect(w - 2, y0 + 6, 1, 2);
+    }
     ctx.fillStyle = bodyDark;
     ctx.fillRect(0, y1 - 2, w, 2);
   }
@@ -292,7 +478,7 @@ export function createCarSideTexture(spec) {
   const spanX = bounds.xMax - bounds.xMin;
   const spanY = bounds.yMax - bounds.yMin;
 
-  // ~18 texels per world unit for crisp windows, pillars, seams, and taxi checkers
+  // ~18 texels per world unit for crisp windows, pillars, seams, and liveries
   const texW = Math.max(48, Math.round(spanX * 18));
   const texH = Math.max(18, Math.round(spanY * 18));
 
@@ -307,6 +493,7 @@ export function createCarSideTexture(spec) {
   const body = palette.body;
   const bodyLight = palette.bodyLight || shadeHex(body, 0.07);
   const bodyDark = palette.bodyDark || shadeHex(body, -0.12, 0.3);
+  const accent = palette.accent || bodyLight;
   const trim = palette.trim || "#262932";
   const bumper = palette.bumper || "#252830";
   const chrome = palette.chrome || null;
@@ -328,6 +515,142 @@ export function createCarSideTexture(spec) {
   ctx.fillStyle = bodyLight;
   ctx.fillRect(0, beltY - 1, texW, 1);
 
+  // --- Special side liveries ---
+  if (features.bugattiTwoTone) {
+    // Front half sky-blue, rear half deep navy, iconic silver C-curve around cabin
+    const splitX = Math.round(toPxX(0.08));
+    ctx.fillStyle = accent;
+    ctx.fillRect(splitX, 0, texW - splitX, rockerY);
+    // Silver C-curve highlight loop
+    ctx.fillStyle = "#d9e1ea";
+    ctx.fillRect(splitX - 2, beltY - 5, 2, rockerY - beltY + 3);
+    ctx.fillRect(splitX - 6, beltY - 5, 5, 2);
+    ctx.fillRect(splitX - 6, rockerY - 2, 6, 2);
+    // Dark lower aero skirt
+    ctx.fillStyle = "#181c24";
+    ctx.fillRect(0, rockerY - 1, texW, texH - rockerY + 1);
+  }
+
+  if (features.exoticBlade) {
+    // Lime green exotic black side air-intake blade
+    const bx = Math.round(toPxX(-0.42));
+    const bw = Math.max(4, Math.round((0.55 / spanX) * texW));
+    ctx.fillStyle = "#1a1e26";
+    ctx.fillRect(bx, beltY - 1, bw, rockerY - beltY);
+    ctx.fillStyle = "#2d3340";
+    ctx.fillRect(bx + 1, beltY + 1, bw - 2, 2);
+  }
+
+  if (features.engineLouvers) {
+    // Red wedge supercar Ferrari-style side intake strakes
+    const sx = Math.round(toPxX(-0.68));
+    const sw = Math.max(8, Math.round((0.78 / spanX) * texW));
+    ctx.fillStyle = "#1c1e24";
+    ctx.fillRect(sx, beltY + 1, sw, Math.max(4, rockerY - beltY - 2));
+    ctx.fillStyle = body;
+    for (let y = beltY + 2; y < rockerY - 1; y += 2) {
+      ctx.fillRect(sx + 1, y, sw - 2, 1);
+    }
+  }
+
+  if (features.policeLivery) {
+    // White center doors & white roof between wheel arches
+    const xStart = Math.round(toPxX(wheels[0].x + wheels[0].archR - 0.04));
+    const xEnd = Math.round(toPxX(wheels[1].x - wheels[1].archR + 0.06));
+    ctx.fillStyle = "#f2f3f0";
+    ctx.fillRect(xStart, 0, Math.max(6, xEnd - xStart), rockerY);
+    drawTinyPixelText(ctx, "POLICE", xStart + 2, beltY + 2, "#171a22", 1);
+  }
+
+  if (features.swatLivery) {
+    // White tactical mid-body stripe + "SWAT" text
+    const sy = Math.round(toPxY(bounds.yMin + 0.56));
+    ctx.fillStyle = "#efefe9";
+    ctx.fillRect(2, sy, texW - 4, 4);
+    drawTinyPixelText(ctx, "SWAT", Math.round(texW * 0.28), sy - 1, "#14161b", 1);
+    // Small armored gun-port slits
+    ctx.fillStyle = "#2c3848";
+    const portY = Math.round(toPxY(bounds.yMax - 0.34));
+    for (const pxW of [-0.95, -0.45, 0.05]) {
+      ctx.fillRect(Math.round(toPxX(pxW)), portY, 4, 3);
+    }
+  }
+
+  if (features.ambulanceLivery) {
+    // Bold bright-orange horizontal EMS stripe + red cross
+    const sy = Math.round(toPxY(bounds.yMin + 0.52));
+    ctx.fillStyle = "#e86a1f";
+    ctx.fillRect(0, sy, texW, 4);
+    ctx.fillStyle = "#f7a240";
+    ctx.fillRect(0, sy, texW, 1);
+    // Red cross on rear side box
+    const cx = Math.round(toPxX(-0.68));
+    const cy = Math.round(toPxY(bounds.yMax - 0.55));
+    ctx.fillStyle = "#d92e26";
+    ctx.fillRect(cx + 2, cy, 2, 6);
+    ctx.fillRect(cx, cy + 2, 6, 2);
+  }
+
+  if (features.fireTruckLivery) {
+    // White upper cab brow + red body + silver equipment bay shutters + gold stripe
+    const cabSplit = Math.round(toPxX(0.68));
+    const upperY = Math.round(toPxY(bounds.yMax - 0.45));
+    ctx.fillStyle = "#f2f1ea";
+    ctx.fillRect(cabSplit, 0, texW - cabSplit, upperY + 5);
+    // Silver roll-up equipment bay panel
+    const bayX = Math.round(toPxX(0.05));
+    const bayW = Math.max(8, Math.round((0.55 / spanX) * texW));
+    const bayY = Math.round(toPxY(bounds.yMax - 0.35));
+    ctx.fillStyle = "#d2d7de";
+    ctx.fillRect(bayX, bayY, bayW, rockerY - bayY);
+    ctx.fillStyle = "#8a94a0";
+    for (let y = bayY + 2; y < rockerY; y += 2) {
+      ctx.fillRect(bayX + 1, y, bayW - 2, 1);
+    }
+    // Gold/white reflective safety stripe
+    const stripeY = Math.round(toPxY(bounds.yMin + 0.48));
+    ctx.fillStyle = "#f0c84b";
+    ctx.fillRect(0, stripeY, texW, 2);
+  }
+
+  if (features.iceCreamLivery) {
+    // Pink roof band, pink/white striped serving awning & dark counter window
+    const topBandH = Math.round(texH * 0.24);
+    ctx.fillStyle = palette.roof || "#f48fb1";
+    ctx.fillRect(0, 0, texW, topBandH);
+
+    const winX = Math.round(toPxX(-1.1));
+    const winW = Math.max(12, Math.round((1.35 / spanX) * texW));
+    const winY = Math.round(toPxY(bounds.yMax - 0.38));
+    const winH = Math.max(6, Math.round((0.52 / spanY) * texH));
+    ctx.fillStyle = "#1c1f28";
+    ctx.fillRect(winX, winY, winW, winH);
+    // Pink & white striped awning above serving window
+    for (let ax = winX - 1; ax < winX + winW + 1; ax += 2) {
+      ctx.fillStyle = ((ax - winX) >> 1) % 2 === 0 ? "#f06292" : "#fff8f0";
+      ctx.fillRect(ax, winY - 2, 2, 3);
+    }
+    // Pink lower pastel stripe
+    const lowStripeY = Math.round(toPxY(bounds.yMin + 0.32));
+    ctx.fillStyle = "#f48fb1";
+    ctx.fillRect(0, lowStripeY, texW, 2);
+  }
+
+  if (features.busLivery) {
+    // Teal lower transit stripe & top trim stripe
+    const teal = palette.lowerBand || "#1c949c";
+    const bandY = Math.round(toPxY(bounds.yMin + 0.62));
+    ctx.fillStyle = teal;
+    ctx.fillRect(0, bandY, texW, rockerY - bandY);
+    ctx.fillRect(0, 2, texW, 2);
+  }
+
+  if (features.towStripe) {
+    const sy = Math.round(toPxY(bounds.yMin + 0.42));
+    ctx.fillStyle = "#1c1f26";
+    ctx.fillRect(Math.round(texW * 0.48), sy, Math.round(texW * 0.32), 2);
+  }
+
   // Side molding / chrome rub strip
   if (features.sideTrim !== false) {
     const stripY = Math.round(toPxY(spec.trimY ?? bounds.yMin + 0.25));
@@ -343,7 +666,7 @@ export function createCarSideTexture(spec) {
     ctx.fillRect(texW - 4, stripY, 4, texH - stripY);
   }
 
-  // Taxi side checkered stripe (2-row crisp black/yellow checkerboard between wheel arches)
+  // Taxi side checkered stripe
   if (features.taxiCheckers) {
     const xStart = Math.round(toPxX(wheels[0].x + wheels[0].archR + 0.02));
     const xEnd = Math.round(toPxX(wheels[1].x - wheels[1].archR - 0.02));
@@ -362,7 +685,6 @@ export function createCarSideTexture(spec) {
   // Side windows (drawn as inset polygons with crisp dark window frames & pillars)
   if (sideWindows && sideWindows.length > 0) {
     for (const winPoly of sideWindows) {
-      // Dark window border
       ctx.fillStyle = glassRim;
       ctx.beginPath();
       winPoly.forEach(([wx, wy], i) => {
@@ -374,7 +696,6 @@ export function createCarSideTexture(spec) {
       ctx.closePath();
       ctx.fill();
 
-      // Inner tinted glass (shrunk toward window centroid by ~1px)
       let cx = 0;
       let cy = 0;
       for (const [wx, wy] of winPoly) {
@@ -397,7 +718,6 @@ export function createCarSideTexture(spec) {
       ctx.closePath();
       ctx.fill();
 
-      // Subtle upper highlight pixel inside window
       ctx.fillStyle = glassHi;
       ctx.fillRect(Math.round(cx - 2), Math.round(cy - 1), 3, 1);
     }
@@ -457,13 +777,11 @@ export function createWheelTexture(rimColor = "#cfd5dc") {
   ctx.fillStyle = "#17191f";
   ctx.fillRect(0, 0, size, size);
 
-  // Tire ring subtle contrast
   ctx.fillStyle = "#262932";
   ctx.fillRect(3, 3, 10, 10);
   ctx.fillStyle = "#14161b";
   ctx.fillRect(4, 4, 8, 8);
 
-  // Bright hubcap / rim
   ctx.fillStyle = rimColor;
   ctx.fillRect(5, 5, 6, 6);
   ctx.fillStyle = "#ffffff";
@@ -488,14 +806,12 @@ export function createTaxiSignTexture() {
   ctx.fillStyle = "#f4f4ee";
   ctx.fillRect(0, 0, w, h);
 
-  // Border frame
   ctx.fillStyle = "#24262e";
   ctx.fillRect(0, 0, w, 1);
   ctx.fillRect(0, h - 1, w, 1);
   ctx.fillRect(0, 0, 1, h);
   ctx.fillRect(w - 1, 0, 1, h);
 
-  // Pixelated "TAXI" glyphs (3px tall, centered)
   ctx.fillStyle = "#1f2229";
   // T
   ctx.fillRect(2, 2, 3, 1);

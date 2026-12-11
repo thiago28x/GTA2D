@@ -1,4 +1,5 @@
 export {
+  BASE_CAR_SPECS,
   CAR_CATALOG,
   CAR_ORDER,
   CAR_SPECS,
@@ -10,6 +11,8 @@ export {
   buildTanCompactSedan,
   buildYellowTaxiCab,
 } from "./builders.js";
+export { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
+export { attachVehicleAccessories } from "./accessories.js";
 export { PixelCarRenderer } from "./renderer.js";
 export { createExtrudedCarBody, createCarWheel } from "./geometry.js";
 export {

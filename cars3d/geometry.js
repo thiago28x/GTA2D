@@ -5,6 +5,11 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function smoothstep(t) {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
 /**
  * Generates CCW profile vertices along the bottom underbody, carving clean
  * polygonal wheel-well cutouts at rear and front axle coordinates.
@@ -66,8 +71,18 @@ function pointToSegmentDistSq(px, py, ax, ay, bx, by) {
  * Builds an extruded 2D side-profile car body using THREE.ExtrudeGeometry
  * with crisp planar UVs for the side caps (Group 0) and tagged-band UVs
  * for the extruded perimeter wrap (Group 1).
+ *
+ * Supports optional organic low-poly sculpting (`shaping`) so cabins taper
+ * smoothly inward above the beltline (tumblehome), roofs have a subtle
+ * arched crown instead of a flat slab, and noses/tails gently round in.
  */
-export function createExtrudedCarBody(profilePoints, width, sideMaterial, wrapMaterial) {
+export function createExtrudedCarBody(
+  profilePoints,
+  width,
+  sideMaterial,
+  wrapMaterial,
+  shaping = {}
+) {
   const shape = new THREE.Shape();
   shape.moveTo(profilePoints[0].x, profilePoints[0].y);
   for (let i = 1; i < profilePoints.length; i++) {
@@ -75,10 +90,18 @@ export function createExtrudedCarBody(profilePoints, width, sideMaterial, wrapMa
   }
   shape.closePath();
 
+  const roofCrown = shaping.roofCrown ?? 0.045;
+  const hoodCrown = shaping.hoodCrown ?? 0.018;
+  const cabinTaper = shaping.cabinTaper ?? 0.16;
+  const noseTaper = shaping.noseTaper ?? 0.05;
+  const tailTaper = shaping.tailTaper ?? 0.035;
+  const noseRound = shaping.noseRound ?? 0.035;
+  const useMultiSlice = roofCrown > 0.001 || hoodCrown > 0.001 || noseRound > 0.001;
+
   let geo = new THREE.ExtrudeGeometry(shape, {
     depth: width,
     bevelEnabled: false,
-    steps: 1,
+    steps: useMultiSlice ? 4 : 1,
     curveSegments: 1,
   });
   geo.translate(0, 0, -width * 0.5);
@@ -111,6 +134,11 @@ export function createExtrudedCarBody(profilePoints, width, sideMaterial, wrapMa
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   const halfTexelV = 0.35 / WRAP_TEX_H;
+  const halfW = Math.max(1e-5, width * 0.5);
+
+  // Track which vertices belong to roof/windshield/hood for smooth crowning
+  const vCount = pos.count;
+  const vertexTags = new Array(vCount);
 
   for (const group of geo.groups) {
     const start = group.start;
@@ -124,6 +152,7 @@ export function createExtrudedCarBody(profilePoints, width, sideMaterial, wrapMa
         const u = clamp((x - bounds.xMin) / spanX, 0.002, 0.998);
         const v = clamp((y - bounds.yMin) / spanY, 0.002, 0.998);
         uv.setXY(i, u, v);
+        vertexTags[i] = "side";
       }
     } else {
       // Group 1: Extruded perimeter (front, hood, windshield, roof, rearWindow, trunk, rear, underbody)
@@ -150,6 +179,7 @@ export function createExtrudedCarBody(profilePoints, width, sideMaterial, wrapMa
           const midV = (vBottom + vTop) * 0.5;
           for (let j = 0; j < 3; j++) {
             uv.setXY(i + j, 0.5, midV);
+            vertexTags[i + j] = "underbody";
           }
           continue;
         }
@@ -166,14 +196,79 @@ export function createExtrudedCarBody(profilePoints, width, sideMaterial, wrapMa
           const segT = clamp(((vx - bestEdge.p0.x) * dx + (vy - bestEdge.p0.y) * dy) / lenSq, 0, 1);
           const t = (bestEdge.startDist + segT * bestEdge.len) / bestEdge.spanLen;
 
-          const u = clamp((vz + width * 0.5) / width, 0.015, 0.985);
+          const u = clamp((vz + halfW) / width, 0.015, 0.985);
           const v = vBottom + t * (vTop - vBottom);
           uv.setXY(i + j, u, v);
+          vertexTags[i + j] = bestEdge.tag;
         }
       }
     }
   }
 
+  // Apply watertight sculpted deformation AFTER UVs are assigned:
+  // 1) Tumblehome: narrow the cabin/greenhouse cleanly above beltlineY
+  // 2) Roof/hood crown: gently arch interior Z slices (0 at side caps => 100% watertight!)
+  // 3) Subtle nose & tail rounding/taper so cars feel sleek rather than brick-like
+  const beltY = shaping.beltlineY ?? (bounds.yMin + spanY * 0.54);
+  const upperSpan = Math.max(0.08, bounds.yMax - beltY);
+  const frontStart = bounds.xMax - spanX * 0.22;
+  const rearEnd = bounds.xMin + spanX * 0.18;
+
+  for (let i = 0; i < vCount; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    const uZ = clamp(z / halfW, -1, 1);
+    const edgeFactor = uZ * uZ; // 0 at center, 1 at outer side caps
+    const crownProfile = Math.max(0, 1 - edgeFactor); // 1 at center, 0 at outer side caps
+
+    // Tumblehome width scale above beltline
+    let zScale = 1.0;
+    if (cabinTaper > 0.001 && y > beltY) {
+      const tUp = smoothstep((y - beltY) / upperSpan);
+      zScale *= 1 - cabinTaper * tUp;
+    }
+
+    // Subtle nose & tail width taper
+    if (noseTaper > 0.001 && x > frontStart) {
+      const tFront = smoothstep((x - frontStart) / Math.max(0.05, bounds.xMax - frontStart));
+      zScale *= 1 - noseTaper * tFront;
+    }
+    if (tailTaper > 0.001 && x < rearEnd) {
+      const tRear = smoothstep((rearEnd - x) / Math.max(0.05, rearEnd - bounds.xMin));
+      zScale *= 1 - tailTaper * tRear;
+    }
+
+    z *= zScale;
+
+    // Subtle roof & hood crown along interior Z slices (leaves outer edge & underbody untouched)
+    if (crownProfile > 0.001 && y > bounds.yMin + 0.16) {
+      if (y >= beltY - 0.03) {
+        const tUp = smoothstep((y - (beltY - 0.03)) / (upperSpan + 0.03));
+        const lift = hoodCrown + (roofCrown - hoodCrown) * tUp;
+        y += lift * crownProfile;
+      } else if (hoodCrown > 0.001 && x > bounds.xMin + spanX * 0.55) {
+        const tHood = smoothstep((y - (bounds.yMin + 0.16)) / Math.max(0.05, beltY - bounds.yMin - 0.16));
+        y += hoodCrown * tHood * crownProfile;
+      }
+    }
+
+    // Gentle front/rear curvature across Z (center protrudes slightly vs outer corners)
+    if (noseRound > 0.001 && crownProfile > 0.001 && y > bounds.yMin + 0.04) {
+      if (x > frontStart) {
+        const tFront = smoothstep((x - frontStart) / Math.max(0.05, bounds.xMax - frontStart));
+        x += noseRound * tFront * crownProfile;
+      } else if (x < rearEnd) {
+        const tRear = smoothstep((rearEnd - x) / Math.max(0.05, rearEnd - bounds.xMin));
+        x -= noseRound * 0.65 * tRear * crownProfile;
+      }
+    }
+
+    pos.setXYZ(i, x, y, z);
+  }
+
+  pos.needsUpdate = true;
   uv.needsUpdate = true;
   geo.computeVertexNormals();
 
