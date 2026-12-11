@@ -230,7 +230,7 @@ export class VehicleRegistry {
           }
         }
 
-        stepTraffic(trafficList, dt, this.trafficGraph, obstacles, this.rng);
+        stepTraffic(trafficList, this.trafficGraph, dt, obstacles, this.rng);
 
         for (let i = 0; i < trafficOwners.length; i++) {
           const v = trafficOwners[i];
