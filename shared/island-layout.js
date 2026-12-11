@@ -290,6 +290,50 @@ export function buildIslandStaticLayout(seed = 7777) {
     if (addParked(spot, 0.05, "roadside", forced)) roadCars++;
   }
 
+  // Water vehicles moored next to piers (30% chance per pier)
+  const pierDefs = [];
+  const southPierXs = [-96, -82, -65, -52, -38, -24, -10, 6, 22, 37, 56, 72, 88, 102];
+  southPierXs.forEach((px, idx) => {
+    const b = getIslandBoundsZ(px);
+    if (!b) return;
+    const len = idx % 3 === 0 ? 15.5 : idx % 2 === 0 ? 11.5 : 8.5;
+    pierDefs.push({ x: px, shoreZ: b.southZ, dirZ: 1, length: len, width: px === -65 || px === 37 ? 3.2 : 2.5 });
+  });
+  const nwPierXs = [-98, -84, -70, -56, -42];
+  nwPierXs.forEach((px, idx) => {
+    const b = getIslandBoundsZ(px);
+    if (!b) return;
+    pierDefs.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: idx % 2 === 0 ? 11.0 : 8.0, width: 2.4 });
+  });
+  for (const px of [12, 46, 76]) {
+    const b = getIslandBoundsZ(px);
+    if (!b) return;
+    pierDefs.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: 14.5, width: 2.8 });
+  }
+
+  for (const pier of pierDefs) {
+    if (rng() >= 0.3) continue;
+    let picked = pickWeightedVehicle(rng, { pool: "water" });
+    let spec = getVehicleSpec(picked.modelId);
+    for (let tries = 0; tries < 8 && spec.category !== "watercraft"; tries++) {
+      picked = pickWeightedVehicle(rng, { pool: "water" });
+      spec = getVehicleSpec(picked.modelId);
+    }
+    if (spec.category !== "watercraft") continue;
+
+    const side = rng() < 0.5 ? -1 : 1;
+    const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) + 0.85);
+    const vz = pier.shoreZ + pier.dirZ * (pier.length * 0.65);
+    const heading = (pier.dirZ > 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.14;
+    initialParkedVehicles.push({
+      modelId: picked.modelId,
+      colorHex: picked.colorHex ?? null,
+      x: Math.round(vx * 100) / 100,
+      z: Math.round(vz * 100) / 100,
+      heading: Math.round(heading * 1000) / 1000,
+    });
+  }
+
   return { colliders, initialParkedVehicles };
 }
 
