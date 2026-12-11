@@ -3,7 +3,7 @@
 Live URL: `https://turbovice.online` (proxied through Cloudflare → Nginx → Bun on `127.0.0.1:3003`).
 
 ## Architecture on VPS
-- **App directory:** `/var/www/turbovice` (branch `dev`)
+- **App directory:** `/var/www/turbovice` (branch `main`)
 - **Runtime:** Bun (`systemd` unit `turbovice.service`, `MemoryMax=1500M`)
 - **Port:** `127.0.0.1:3003` (ports `3000`–`3002` are used by other apps on this VPS)
 - **Database:** PostgreSQL 12 (`vicekey` DB, `pgcrypto` extension enabled, `localhost:5432`)
@@ -12,9 +12,9 @@ Live URL: `https://turbovice.online` (proxied through Cloudflare → Nginx → B
 
 ## Common Operations
 
-### Deploy latest `dev` changes
+### Deploy latest `main` changes
 ```bash
-ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin dev && systemctl restart turbovice"
+ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin main && systemctl restart turbovice"
 ```
 
 ### View live server logs
