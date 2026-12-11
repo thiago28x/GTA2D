@@ -69,18 +69,30 @@ function buildCheckeredRoadPad() {
 const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 
-// Arrange all 26 cars in two clean parallel rows so the entire roster is visible together
+// Arrange the 26 cars in two clean parallel rows, then the special vehicles
+// (#27-33: bikes, buggy, helicopter, seaplane) in a third row with wider
+// spacing so rotor blades and wings don't overlap their neighbours.
 const PER_ROW = 13;
 const ROW_SPACING_X = 7.2;
 const CAR_SPACING_Z = 2.55;
+const SPECIAL_SPACING_Z = 3.6;
 const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId);
-  const row = Math.floor(idx / PER_ROW);
-  const col = idx % PER_ROW;
-  const xPos = row * ROW_SPACING_X;
-  const zPos = ((PER_ROW - 1) * 0.5 - col) * CAR_SPACING_Z;
+  let xPos;
+  let zPos;
+  if (idx < PER_ROW * 2) {
+    const row = Math.floor(idx / PER_ROW);
+    const col = idx % PER_ROW;
+    xPos = row * ROW_SPACING_X;
+    zPos = ((PER_ROW - 1) * 0.5 - col) * CAR_SPACING_Z;
+  } else {
+    const specials = CAR_ORDER.length - PER_ROW * 2;
+    const col = idx - PER_ROW * 2;
+    xPos = 2 * ROW_SPACING_X;
+    zPos = ((specials - 1) * 0.5 - col) * SPECIAL_SPACING_Z;
+  }
   built.group.position.set(xPos, 0, zPos);
   renderer.scene.add(built.group);
   carEntries.push({
@@ -125,13 +137,16 @@ function focusTarget(val) {
 
   if (val === "all") {
     els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
-    renderer.setFocus(new THREE.Vector3(3.4, 0.5, 0), 0.72);
+    renderer.setFocus(new THREE.Vector3(7.0, 0.5, 0), 0.6);
   } else {
     const idx = Number(val);
     const entry = carEntries[idx];
     if (!entry) return;
     els.carTitle.textContent = entry.meta.label;
-    renderer.setFocus(new THREE.Vector3(entry.xPos, 0.65, entry.zPos), 3.3);
+    // Big specials (helicopter rotor, seaplane wingspan) need a wider frame
+    const size = Math.max(entry.meta.length, entry.meta.width);
+    const zoom = size > 3.5 ? 1.8 : size > 2.4 ? 2.6 : 3.3;
+    renderer.setFocus(new THREE.Vector3(entry.xPos, Math.max(0.65, entry.meta.height * 0.45), entry.zPos), zoom);
   }
 }
 
