@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, buildCar } from "./builders.js";
+import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { PixelCarRenderer } from "./renderer.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
 
@@ -118,6 +119,33 @@ allOpt.value = "all";
 allOpt.textContent = `All ${CAR_ORDER.length} Vehicles (Lineup)`;
 els.focusSelect.appendChild(allOpt);
 
+/**
+ * Renders the authoritative catalog stats on each studio chip so it's obvious
+ * at a glance which models are wired into gameplay (and which are missing).
+ */
+// Thresholds follow the catalog's actual rarityWeight distribution (quartiles):
+// 3.8 / 2.5 / 1.5. Higher weight means the model spawns more often.
+function rarityClass(weight) {
+  if (weight >= 3.8) return "rar-high";
+  if (weight >= 2.5) return "rar-mid";
+  if (weight >= 1.5) return "rar-low";
+  return "rar-min";
+}
+
+function catalogStatsHtml(carId) {
+  const spec = VEHICLE_SPECS[carId];
+  if (!spec || spec.id !== carId) {
+    return `<span class="car-chip-stats tier-missing">NOT IN VEHICLE CATALOG</span>`;
+  }
+
+  const pools = Array.isArray(spec.pools) && spec.pools.length ? spec.pools.join(" / ") : "none";
+  return [
+    `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
+    `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
+    `<span class="car-chip-pools">${pools}</span>`,
+  ].join("");
+}
+
 CAR_CATALOG.forEach((item, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
@@ -127,7 +155,13 @@ CAR_CATALOG.forEach((item, idx) => {
   const btn = document.createElement("button");
   btn.className = "car-chip";
   btn.dataset.carIndex = String(idx);
-  btn.innerHTML = `<span class="swatch" style="background:${item.color}"></span><span>${item.label}</span>`;
+  btn.innerHTML = [
+    `<span class="swatch" style="background:${item.color}"></span>`,
+    `<span class="car-chip-body">`,
+    `<span class="car-chip-label">${item.label}</span>`,
+    catalogStatsHtml(item.id),
+    `</span>`,
+  ].join("");
   btn.addEventListener("click", () => focusTarget(String(idx)));
   els.carList.appendChild(btn);
 });

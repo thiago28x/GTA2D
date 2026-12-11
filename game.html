@@ -33,6 +33,68 @@
       cursor: crosshair;
     }
 
+    /* Full-screen boot cover: hides the default spawn -> saved-checkpoint jump. */
+    #loadingScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 30%, rgba(190, 98, 201, 0.32), transparent 58%),
+        radial-gradient(circle at 50% 82%, rgba(247, 173, 102, 0.13), transparent 42%),
+        linear-gradient(165deg, #3b235f 0%, #2a1c52 46%, #16102f 100%);
+      transition: opacity 0.45s ease;
+    }
+    #loadingScreen[hidden] { display: none; }
+    #loadingScreen.done { opacity: 0; pointer-events: none; }
+    .loading-panel { width: min(420px, 100%); text-align: center; }
+    .loading-title {
+      color: #ff8fe0;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      text-shadow: 0 0 24px rgba(255, 119, 208, 0.45);
+    }
+    .loading-tagline {
+      margin-top: 8px;
+      color: #c9a8e8;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .loading-track {
+      margin-top: 32px;
+      height: 10px;
+      border: 1px solid rgba(201, 168, 232, 0.22);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+    #loadingProgressFill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ff77d0, #b862c9 55%, #7b6cff);
+      box-shadow: 0 0 16px rgba(255, 119, 208, 0.5);
+      transition: width 0.3s ease;
+    }
+    #loadingScreen.error #loadingProgressFill {
+      background: #ff6b9d;
+      box-shadow: none;
+    }
+    .loading-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 11px;
+      color: #b79ad6;
+    }
+    #loadingPercent { color: #ff8fe0; font-variant-numeric: tabular-nums; }
+
     .hud-top-left {
       position: fixed;
       top: 14px;
@@ -529,6 +591,18 @@
   </style>
 </head>
 <body>
+  <div id="loadingScreen" role="status" aria-live="polite">
+    <div class="loading-panel">
+      <div class="loading-title">Turbo Vice</div>
+      <div class="loading-tagline">Loading your city</div>
+      <div class="loading-track"><div id="loadingProgressFill"></div></div>
+      <div class="loading-meta">
+        <span id="loadingStatus">Starting up...</span>
+        <span id="loadingPercent">0%</span>
+      </div>
+    </div>
+  </div>
+
   <canvas id="gameCanvas" tabindex="-1"></canvas>
 
   <div class="hud-top-left">
@@ -668,9 +742,23 @@
     });
   </script>
   <script type="module">
+    import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
     import { requireAuth } from "./game3d/auth.js";
-    window.__AUTH__ = await requireAuth();
-    await import("./game3d/main.js");
+
+    try {
+      setLoadProgress(8, "Authenticating...");
+      window.__AUTH__ = await requireAuth();
+
+      setLoadProgress(20, "Loading game modules...");
+      const game = await import("./game3d/main.js");
+
+      setLoadProgress(96, "Entering the city...");
+      await game.gameReady;
+      finishLoading("Welcome to Turbo Vice");
+    } catch (error) {
+      console.error("Game failed to load.", error);
+      showLoadError("Could not load the game. Please refresh and try again.");
+    }
   </script>
 </body>
 </html>

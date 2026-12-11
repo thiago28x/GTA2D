@@ -128,7 +128,7 @@
     }
     .car-chip {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
       text-align: left;
       padding: 5px 8px;
@@ -137,6 +137,33 @@
       background: #36455a;
       border-color: #f6c667;
     }
+    .car-chip-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .car-chip-label {
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    .car-chip-stats {
+      font-size: 9px;
+      line-height: 1.25;
+      color: #9aa7b8;
+      letter-spacing: 0.02em;
+    }
+    .car-chip-pools {
+      font-size: 9px;
+      line-height: 1.25;
+      color: #72829a;
+      overflow-wrap: anywhere;
+    }
+    .rar-high { color: #7fd18a; }
+    .rar-mid { color: #8fc6e8; }
+    .rar-low { color: #c9a2ff; }
+    .rar-min { color: #f6b24c; }
+    .tier-missing { color: #ff6b5e; font-weight: bold; }
     .swatch {
       width: 11px;
       height: 11px;

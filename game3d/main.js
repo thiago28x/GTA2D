@@ -12,7 +12,7 @@ import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
-import { NetClient } from "./net.js";
+import { NetClient, NET_STATE } from "./net.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
@@ -43,6 +43,7 @@ import {
   createDamageState,
   stepDamageAndExplosions,
 } from "../shared/vehicle-damage.js";
+import { setLoadProgress, nextFrame } from "./loading.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -97,7 +98,35 @@ const cameraSettingsOutputs = {
   walkingViewHeight: document.getElementById("walkingCameraPositionValue"),
 };
 
+// The loading cover is only lifted once the player has been placed at their
+// final position (restored from the server) and that state has been rendered.
+let resolveGameReady = null;
+export const gameReady = new Promise((resolve) => { resolveGameReady = resolve; });
+let spawnSettledAt = 0;
+let renderedAfterSpawn = false;
+let spawnWatchdog = null;
+
+function tryResolveGameReady() {
+  if (!spawnSettledAt || !renderedAfterSpawn || !resolveGameReady) return;
+  const resolve = resolveGameReady;
+  resolveGameReady = null;
+  resolve();
+}
+
+function markSpawnSettled(source = "offline") {
+  if (spawnSettledAt) return;
+  spawnSettledAt = performance.now();
+  if (spawnWatchdog !== null) {
+    clearTimeout(spawnWatchdog);
+    spawnWatchdog = null;
+  }
+  setLoadProgress(94, source === "server" ? "Restoring your position..." : "Entering the city...");
+  tryResolveGameReady();
+}
+
 // Initialize 3D Pixel-Art Game Renderer
+setLoadProgress(30, "Starting renderer...");
+await nextFrame();
 const renderer = new PixelGameRenderer(canvas);
 const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
@@ -135,18 +164,24 @@ const dayNight = new DayNightController({
 });
 
 // Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
+setLoadProgress(42, "Building the island...");
+await nextFrame();
 const island = buildIslandTerrain();
 renderer.scene.add(island.group);
 dayNight.setWaterSystem(island.water);
 
 // Populate Island with Procedural 3D Buildings (all 7 reference styles) & Trees
 // Parked cars + road traffic come from the authoritative server VehicleRegistry.
+setLoadProgress(56, "Populating the city...");
+await nextFrame();
 const world = populateIslandWorld(island.poleColliders, { spawnLocalParkedCars: false });
 renderer.scene.add(world.group);
 
 const worldVehicles = new WorldVehiclesManager(renderer.scene);
 let lastUsedVehicle = null;
 
+setLoadProgress(70, "Spawning your character...");
+await nextFrame();
 const authUser = window.__AUTH__?.user || null;
 const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null });
 if (authUser?.username) {
@@ -166,6 +201,8 @@ let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
 
 // Ambient sidewalk pedestrians stay client-local for zero VPS overhead (drivers: 0 so parked cars stay synced).
+setLoadProgress(80, "Waking the locals...");
+await nextFrame();
 const npcManager = new NpcManager({
   pois: world.pois,
   colliders: world.colliders,
@@ -191,6 +228,9 @@ const net = new NetClient({
     );
   },
   onStatusChange({ status, detail, rttMs, playerCount }) {
+    // No server means there is no saved checkpoint to restore: the default
+    // spawn is already the final one, so loading can complete.
+    if (status === "offline") markSpawnSettled("offline");
     if (!netStatus) return;
     netStatus.className = `net-badge ${status}`;
     if (status === "online") {
@@ -214,6 +254,7 @@ const net = new NetClient({
     chat.addMessage(msg);
   },
   onWelcome(msg) {
+    const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
       dayNight.syncServerClock(msg.worldClock);
     }
@@ -233,6 +274,7 @@ const net = new NetClient({
         renderer.desiredTarget.set(player.x, 0.6, player.z);
       }
     }
+    if (firstWelcome) markSpawnSettled("server");
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
@@ -271,7 +313,20 @@ const net = new NetClient({
   },
 });
 const chat = createChat({ net });
+setLoadProgress(88, "Connecting to the server...");
 net.connect();
+// Safety net: never leave the player staring at the loading bar forever, but
+// keep waiting while the websocket handshake itself is still in flight.
+function armSpawnWatchdog() {
+  spawnWatchdog = setTimeout(() => {
+    if (net.state === NET_STATE.CONNECTING || net.state === NET_STATE.AWAITING_WELCOME) {
+      armSpawnWatchdog();
+      return;
+    }
+    markSpawnSettled("offline");
+  }, 6000);
+}
+armSpawnWatchdog();
 
 function updateStatsHud() {
   const vehCount = worldVehicles.list.length;
@@ -1831,6 +1886,10 @@ function tick(now) {
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   island.water.update(dt, renderer.camera);
   renderer.render();
+  if (spawnSettledAt && !renderedAfterSpawn) {
+    renderedAfterSpawn = true;
+    tryResolveGameReady();
+  }
   updateNameTags(renderer.camera);
 
   if (player.isInVehicle) {
