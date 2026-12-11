@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Character Setup</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%232c9ea3'/><polygon points='8,2 14,7 2,7' fill='%23d47c64'/><rect x='4' y='7' width='8' height='6' fill='%23f2c144'/></svg>" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 15%, #1d3c47, #0c141c 70%);
+      color: #eef2f6;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 920px;
+      background: rgba(15, 22, 30, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 760px) {
+      .card { grid-template-columns: 1fr; }
+    }
+    .preview-col { display: flex; flex-direction: column; gap: 12px; }
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { font-size: 13px; color: #9fb2c4; margin-top: 4px; }
+    .stage {
+      width: 100%;
+      height: 300px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #2bb5b8 0%, #165963 72%, #d8c49a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      position: relative;
+    }
+    #previewCanvas { width: 100%; height: 100%; display: block; }
+    .mesh-label {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      text-align: center;
+      background: rgba(10, 15, 20, 0.72);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .nav-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #eef2f6;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .primary {
+      background: linear-gradient(135deg, #2eb8a6, #1d8a8e);
+      border-color: transparent;
+      padding: 12px 16px;
+      font-size: 15px;
+    }
+    .primary:hover:not(:disabled) { filter: brightness(1.08); }
+    label { display: block; font-size: 12px; color: #9fb2c4; margin-bottom: 5px; }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+    }
+    .right-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .preset-btn {
+      text-align: left;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .preset-btn.active {
+      border-color: #2eb8a6;
+      background: rgba(46, 184, 166, 0.22);
+      color: #fff;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex: 0 0 auto;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    .msg { min-height: 18px; font-size: 13px; color: #ff8e83; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <section class="preview-col">
+      <div>
+        <h1>Choose Your Character</h1>
+      </div>
+      <div class="stage">
+        <canvas id="previewCanvas"></canvas>
+        <div class="mesh-label" id="meshLabel">Loading...</div>
+      </div>
+      <div class="nav-row">
+        <button type="button" id="prevBtn">&larr; Prev</button>
+        <button type="button" id="randBtn">Random</button>
+        <button type="button" id="nextBtn">Next &rarr;</button>
+      </div>
+      <div>
+        <label for="usernameInput">Username (3-20 letters, numbers or _)</label>
+        <input id="usernameInput" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required />
+      </div>
+      <div class="msg" id="setupMsg"></div>
+      <button type="button" class="primary" id="saveBtn">Enter Vice Key</button>
+    </section>
+    <section class="right-col">
+      <div>
+        <label>All Playable Characters</label>
+      </div>
+      <div class="grid" id="presetGrid"></div>
+    </section>
+  </main>
+  <script type="module" src="./setup.js"></script>
+</body>
+</html>

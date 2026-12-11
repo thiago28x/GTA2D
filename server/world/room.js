@@ -1,14 +1,23 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
-import { stepVehicle, DEFAULT_SPAWN_POINTS, DEFAULT_VEHICLE_SPEC } from "../../shared/vehicle-physics.js";
+import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { stepPlayerOnFoot } from "../../shared/player-physics.js";
+import { StaticColliderGrid } from "../../shared/island-layout.js";
+import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 import {
   PROTOCOL_VERSION,
   NET_DEFAULTS,
   S2C,
-  CAR_MODELS,
+  PLAYER_MODE,
+  VEHICLE_STATE,
   sanitizeUsername,
   sanitizeInput,
   encodeMessage,
 } from "../../shared/protocol.js";
+import { VehicleRegistry } from "./vehicle-registry.js";
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
 
 function round3(n) {
   return Math.round(n * 1000) / 1000;
@@ -17,37 +26,62 @@ function round3(n) {
 export class GameRoom {
   constructor({
     roomId = "vice-key-1",
-    maxPlayers = 25,
+    regionId = "vice-key-1",
+    maxPlayers = 30,
     tickRate = NET_DEFAULTS.TICK_RATE,
     snapshotRate = NET_DEFAULTS.SNAPSHOT_RATE,
     interestRadius = NET_DEFAULTS.INTEREST_RADIUS,
     checkpointIntervalMs = 30000,
+    dayCycleSeconds = NET_DEFAULTS.DAY_CYCLE_SECONDS,
+    worldClockOffsetSec = 0,
     store,
     colliders = [],
+    parkedVehicles = [],
+    trafficCount = 20,
   }) {
     this.roomId = roomId;
+    this.regionId = regionId;
     this.maxPlayers = maxPlayers;
     this.tickRate = tickRate;
     this.snapshotRate = snapshotRate;
     this.interestRadius = interestRadius;
     this.checkpointIntervalMs = checkpointIntervalMs;
+    this.dayCycleSeconds = dayCycleSeconds;
+    this.worldClockOffsetSec = worldClockOffsetSec;
     this.store = store;
-    this.colliders = colliders;
 
-    this.players = new Map();
+    this.colliders = colliders;
+    this.colliderGrid = new StaticColliderGrid(colliders, 24);
+    this.vehicles = new VehicleRegistry({
+      colliderGrid: this.colliderGrid,
+      parkedVehicles,
+      trafficCount,
+    });
+
+    this.players = new Map(); // playerId -> Player
+    this.playersByNetId = new Map(); // netId -> Player
+    this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
-    this.worldTime = 11 / 24; // 11:00 AM
     this.tickCount = 0;
     this.lastTickMs = 0;
-    this.spawnCursor = 0;
+    this._checkpointInFlight = false;
 
     this._tickTimer = null;
     this._snapshotTimer = null;
     this._checkpointTimer = null;
   }
 
-  async addPlayer({ id, username, sendFn, closeFn }) {
-    if (this.players.size >= this.maxPlayers) {
+  /**
+   * Epoch-anchored world time in [0, 1). Survives restarts with zero timer drift.
+   */
+  getWorldTime(nowMs = Date.now()) {
+    const sec = nowMs / 1000 + this.worldClockOffsetSec;
+    const mod = ((sec % this.dayCycleSeconds) + this.dayCycleSeconds) % this.dayCycleSeconds;
+    return mod / this.dayCycleSeconds;
+  }
+
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn }) {
+    if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
         code: "ROOM_FULL",
@@ -59,37 +93,59 @@ export class GameRoom {
       await this.removePlayer(id);
     }
 
-    const idx = this.spawnCursor++;
-    const spawn = DEFAULT_SPAWN_POINTS[idx % DEFAULT_SPAWN_POINTS.length];
-    const vehicleModel = CAR_MODELS[idx % CAR_MODELS.length];
+    const fallbackSpawn = getRandomRoadsideSpawn();
     const cleanName = sanitizeUsername(username);
 
     const saved = await this.store.loadOrCreatePlayer({
       id,
       username: cleanName,
-      spawn,
-      vehicleModel,
+      spawn: fallbackSpawn,
+      vehicleModel: "redHatchback",
     });
 
+    const netId = this.nextPlayerNetId++;
     const player = {
       id: saved.id,
+      netId,
       username: saved.username,
       money: saved.money,
-      vehicleModel: saved.vehicleModel || vehicleModel,
+      level: saved.level ?? profile.level ?? 1,
+      avatar: saved.avatar ?? profile.avatar ?? null,
+      playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
+      mode: PLAYER_MODE.ON_FOOT,
+      vehicleId: null,
       x: saved.x,
       z: saved.z,
+      vx: 0,
+      vz: 0,
       heading: saved.heading,
       speed: 0,
+      animState: "idle",
+      animPhase: 0,
       lastSeq: 0,
       lastReceivedSeq: 0,
       inputQueue: [],
+      inputCredit: 0,
+      lastSavedX: saved.x,
+      lastSavedZ: saved.z,
+      dirtyCheckpoint: false,
+      lastSnapshotTick: -1,
+      knownPlayerNetIds: new Set(),
+      knownVehicleNetIds: new Set(),
       sendFn: sendFn || (() => {}),
       closeFn: closeFn || (() => {}),
     };
 
+    const allVehicles = this.vehicles.getAllMeta();
+    for (let i = 0; i < allVehicles.length; i++) {
+      player.knownVehicleNetIds.add(allVehicles[i].n);
+    }
+
     this.players.set(player.id, player);
+    this.playersByNetId.set(player.netId, player);
     this.grid.upsert(player.id, player.x, player.z);
 
+    const nowMs = Date.now();
     return {
       ok: true,
       player,
@@ -97,21 +153,34 @@ export class GameRoom {
         type: S2C.WELCOME,
         protocol: PROTOCOL_VERSION,
         roomId: this.roomId,
+        regionId: this.regionId,
         playerId: player.id,
+        netId: player.netId,
         username: player.username,
-        vehicleModel: player.vehicleModel,
+        level: player.level,
+        avatar: player.avatar,
+        playerMesh: player.playerMesh,
         money: player.money,
         tickRate: this.tickRate,
         snapshotRate: this.snapshotRate,
         interestRadius: this.interestRadius,
-        worldTime: this.worldTime,
+        worldTime: round3(this.getWorldTime(nowMs)),
+        worldClock: {
+          serverTime: nowMs,
+          dayCycleSeconds: this.dayCycleSeconds,
+          offsetSec: this.worldClockOffsetSec,
+        },
         self: {
-          x: round3(player.x),
-          z: round3(player.z),
+          x: round2(player.x),
+          z: round2(player.z),
           heading: round3(player.heading),
           speed: 0,
+          mode: player.mode,
+          vehicleId: null,
+          animState: player.animState,
           lastSeq: 0,
         },
+        vehicles: allVehicles,
       },
     };
   }
@@ -120,12 +189,11 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return false;
     const input = sanitizeInput(rawInput);
-    if (input.seq > 0 && input.seq <= player.lastReceivedSeq) {
+    // Strict monotonic sequence enforcement (rejects seq <= 0 and replays)
+    if (input.seq <= 0 || input.seq <= player.lastReceivedSeq) {
       return false;
     }
-    if (input.seq > 0) {
-      player.lastReceivedSeq = input.seq;
-    }
+    player.lastReceivedSeq = input.seq;
     if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
       player.inputQueue.shift();
     }
@@ -133,18 +201,46 @@ export class GameRoom {
     return true;
   }
 
+  handleVehicleEnter(playerId, vehicleNetId) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
+    if (res.ok) {
+      this.grid.upsert(player.id, player.x, player.z);
+    }
+    return res;
+  }
+
+  handleVehicleExit(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    const res = this.vehicles.exitVehicle(player, this.tickCount);
+    if (res.ok) {
+      this.grid.upsert(player.id, player.x, player.z);
+    }
+    return res;
+  }
+
   async removePlayer(playerId) {
     const player = this.players.get(playerId);
     if (!player) return false;
 
+    if (player.mode === PLAYER_MODE.IN_VEHICLE) {
+      this.vehicles.exitVehicle(player, this.tickCount);
+    }
+
     this.players.delete(playerId);
+    this.playersByNetId.delete(player.netId);
     this.grid.remove(playerId);
+
+    for (const other of this.players.values()) {
+      other.knownPlayerNetIds.delete(player.netId);
+    }
 
     await this.store.savePlayerCheckpoint(playerId, {
       x: player.x,
       z: player.z,
       heading: player.heading,
-      vehicleModel: player.vehicleModel,
     });
     return true;
   }
@@ -153,32 +249,75 @@ export class GameRoom {
     const start = performance.now();
     const clampedDt = Math.max(0, Math.min(0.1, dt));
     this.tickCount += 1;
-    this.worldTime = (this.worldTime + clampedDt / NET_DEFAULTS.DAY_CYCLE_SECONDS) % 1;
 
+    // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
-      if (player.inputQueue.length > 0) {
-        let budget = clampedDt * 1.5;
-        while (player.inputQueue.length > 0 && budget > 0.0001) {
-          const inp = player.inputQueue.shift();
-          const stepDt = Math.min(inp.dt, budget);
-          stepVehicle(player, inp, stepDt, this.colliders, DEFAULT_VEHICLE_SPEC);
-          if (inp.seq > player.lastSeq) {
-            player.lastSeq = inp.seq;
-          }
-          budget -= stepDt;
+      // Leaky-bucket input time credit: absorbs brief jitter without allowing >1.05x speedhack
+      player.inputCredit = Math.min(clampedDt * 1.15, player.inputCredit + clampedDt);
+
+      if (player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId !== null) {
+        const v = this.vehicles.get(player.vehicleId);
+        if (!v || v.driverId !== player.id) {
+          this.vehicles.exitVehicle(player, this.tickCount);
+          continue;
         }
+        const colliders = this.colliderGrid.query(v.x, v.z, 10);
+        if (player.inputQueue.length > 0) {
+          while (player.inputQueue.length > 0 && player.inputCredit > 0.0001) {
+            const inp = player.inputQueue.shift();
+            const stepDt = Math.min(inp.dt, player.inputCredit);
+            stepVehicle(v, inp, stepDt, colliders, v.spec);
+            if (inp.seq > player.lastSeq) player.lastSeq = inp.seq;
+            player.inputCredit -= stepDt;
+          }
+        } else {
+          stepVehicle(v, { up: false, down: false, left: false, right: false, brake: false }, clampedDt, colliders, v.spec);
+          player.inputCredit = 0;
+        }
+        v.dirtyTick = this.tickCount;
+        this.vehicles.grid.upsert(v.netId, v.x, v.z);
+        player.x = v.x;
+        player.z = v.z;
+        player.heading = v.heading;
+        player.speed = v.speed;
       } else {
-        stepVehicle(
-          player,
-          { up: false, down: false, left: false, right: false, brake: false },
-          clampedDt,
-          this.colliders,
-          DEFAULT_VEHICLE_SPEC
-        );
+        const colliders = this.colliderGrid.query(player.x, player.z, 8);
+        const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
+        if (player.inputQueue.length > 0) {
+          while (player.inputQueue.length > 0 && player.inputCredit > 0.0001) {
+            const inp = player.inputQueue.shift();
+            const stepDt = Math.min(inp.dt, player.inputCredit);
+            stepPlayerOnFoot(player, inp, stepDt, {
+              azimuth: inp.azimuth,
+              colliders,
+              vehicleObstacles: vehicleObs,
+            });
+            if (inp.seq > player.lastSeq) player.lastSeq = inp.seq;
+            player.inputCredit -= stepDt;
+          }
+        } else {
+          stepPlayerOnFoot(
+            player,
+            { up: false, down: false, left: false, right: false, sprint: false },
+            clampedDt,
+            {
+              azimuth: 0,
+              colliders,
+              vehicleObstacles: vehicleObs,
+            }
+          );
+          player.inputCredit = 0;
+        }
       }
 
+      if (Math.hypot(player.x - player.lastSavedX, player.z - player.lastSavedZ) >= 0.5) {
+        player.dirtyCheckpoint = true;
+      }
       this.grid.upsert(player.id, player.x, player.z);
     }
+
+    // 2. Step ambient traffic & coasting vehicles
+    this.vehicles.step(clampedDt, this.tickCount, this.players);
 
     this.lastTickMs = performance.now() - start;
   }
@@ -187,49 +326,95 @@ export class GameRoom {
     const self = this.players.get(playerId);
     if (!self) return null;
 
-    const nearbyIds = this.grid.queryRadius(self.x, self.z, this.interestRadius);
-    const nearby = [];
-    for (let i = 0; i < nearbyIds.length; i++) {
-      const id = nearbyIds[i];
+    const nearbyPlayerIds = this.grid.queryRadius(self.x, self.z, this.interestRadius);
+    const nearbyPlayers = [];
+    const newPlayerMetas = [];
+
+    for (let i = 0; i < nearbyPlayerIds.length; i++) {
+      const id = nearbyPlayerIds[i];
       if (id === playerId) continue;
       const other = this.players.get(id);
       if (!other) continue;
-      nearby.push({
+      if (!self.knownPlayerNetIds.has(other.netId)) {
+        self.knownPlayerNetIds.add(other.netId);
+        newPlayerMetas.push({
+          n: other.netId,
+          id: other.id,
+          username: other.username,
+          level: other.level,
+          avatar: other.avatar,
+          playerMesh: other.playerMesh,
+        });
+      }
+      nearbyPlayers.push({
+        n: other.netId,
         id: other.id,
-        username: other.username,
-        vehicleModel: other.vehicleModel,
-        x: round3(other.x),
-        z: round3(other.z),
-        heading: round3(other.heading),
-        speed: round3(other.speed),
+        x: round2(other.x),
+        z: round2(other.z),
+        h: round3(other.heading),
+        m: other.mode,
+        v: other.vehicleId || 0,
+        a: other.animState,
       });
     }
 
+    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius);
+    const activeVehicles = [];
+    const newVehicleMetas = [];
+
+    for (let i = 0; i < nearbyVehIds.length; i++) {
+      const v = this.vehicles.get(nearbyVehIds[i]);
+      if (!v) continue;
+      if (!self.knownVehicleNetIds.has(v.netId)) {
+        self.knownVehicleNetIds.add(v.netId);
+        newVehicleMetas.push(this.vehicles.serializeMeta(v));
+      }
+      // Sleeping parked cars are skipped in hot 15 Hz snapshots unless just dirtied
+      if (v.state === VEHICLE_STATE.PARKED && v.dirtyTick <= self.lastSnapshotTick) {
+        continue;
+      }
+      activeVehicles.push(this.vehicles.serializeHot(v));
+    }
+
+    self.lastSnapshotTick = this.tickCount;
+
     return {
-      type: S2C.SNAPSHOT,
-      tick: this.tickCount,
-      serverTime: Date.now(),
-      worldTime: round3(this.worldTime),
-      playerCount: this.players.size,
-      self: {
-        x: round3(self.x),
-        z: round3(self.z),
-        heading: round3(self.heading),
-        speed: round3(self.speed),
-        lastSeq: self.lastSeq,
-        money: self.money,
-        vehicleModel: self.vehicleModel,
+      newPlayerMetas,
+      newVehicleMetas,
+      snapshot: {
+        type: S2C.SNAPSHOT,
+        tick: this.tickCount,
+        serverTime: Date.now(),
+        playerCount: this.players.size,
+        self: {
+          x: round2(self.x),
+          z: round2(self.z),
+          heading: round3(self.heading),
+          speed: round2(self.speed),
+          mode: self.mode,
+          vehicleId: self.vehicleId,
+          animState: self.animState,
+          lastSeq: self.lastSeq,
+          money: self.money,
+        },
+        players: nearbyPlayers,
+        vehicles: activeVehicles,
       },
-      players: nearby,
     };
   }
 
   broadcastSnapshots() {
     for (const player of this.players.values()) {
-      const snap = this.buildSnapshotFor(player.id);
-      if (!snap) continue;
+      const built = this.buildSnapshotFor(player.id);
+      if (!built) continue;
       try {
-        player.sendFn(encodeMessage(snap));
+        if (built.newPlayerMetas.length > 0) {
+          player.sendFn(encodeMessage({ type: S2C.PLAYER_META, players: built.newPlayerMetas }));
+        }
+        if (built.newVehicleMetas.length > 0) {
+          player.sendFn(encodeMessage({ type: S2C.VEHICLE_META, vehicles: built.newVehicleMetas }));
+        }
+        player.sendFn(encodeMessage(built.snapshot));
       } catch {
         // Ignore broken sockets; close event handles cleanup
       }
@@ -256,25 +441,63 @@ export class GameRoom {
       if (!target) continue;
       try {
         target.sendFn(payload);
-      } catch {
-        // Ignore broken sockets
-      }
+      } catch {}
+    }
+  }
+
+  /** Global chat: deliver a message to every connected player, regardless of position. */
+  broadcastGlobalChat(playerId, rawText) {
+    const sender = this.players.get(playerId);
+    if (!sender) return;
+    const text = String(rawText ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 140);
+    if (!text) return;
+
+    const payload = encodeMessage({
+      type: S2C.CHAT,
+      fromId: sender.id,
+      username: sender.username,
+      text,
+      time: Date.now(),
+    });
+
+    for (const target of this.players.values()) {
+      try {
+        target.sendFn(payload);
+      } catch {}
     }
   }
 
   async checkpointAll() {
-    const saves = [];
-    for (const player of this.players.values()) {
-      saves.push(
-        this.store.savePlayerCheckpoint(player.id, {
+    if (this._checkpointInFlight) return;
+    this._checkpointInFlight = true;
+    try {
+      const dirty = [];
+      for (const player of this.players.values()) {
+        if (!player.dirtyCheckpoint) continue;
+        dirty.push({
+          playerId: player.id,
           x: player.x,
           z: player.z,
           heading: player.heading,
-          vehicleModel: player.vehicleModel,
-        })
-      );
+          _ref: player,
+        });
+      }
+      if (dirty.length === 0) return;
+      await this.store.savePlayerCheckpointsBatch(dirty);
+      for (let i = 0; i < dirty.length; i++) {
+        const p = dirty[i]._ref;
+        p.lastSavedX = dirty[i].x;
+        p.lastSavedZ = dirty[i].z;
+        p.dirtyCheckpoint = false;
+      }
+    } catch (e) {
+      console.error("[room] checkpointAll failed:", e);
+    } finally {
+      this._checkpointInFlight = false;
     }
-    await Promise.all(saves);
   }
 
   start() {
@@ -283,7 +506,7 @@ export class GameRoom {
     this._tickTimer = setInterval(() => this.step(fixedDt), Math.round(1000 / this.tickRate));
     this._snapshotTimer = setInterval(() => this.broadcastSnapshots(), Math.round(1000 / this.snapshotRate));
     this._checkpointTimer = setInterval(() => {
-      this.checkpointAll().catch(() => {});
+      this.checkpointAll();
     }, this.checkpointIntervalMs);
   }
 
@@ -306,11 +529,13 @@ export class GameRoom {
   getStats() {
     return {
       roomId: this.roomId,
+      regionId: this.regionId,
       players: this.players.size,
       maxPlayers: this.maxPlayers,
+      vehicles: this.vehicles.getStats(),
       tickCount: this.tickCount,
       lastTickMs: Number(this.lastTickMs.toFixed(3)),
-      worldTime: round3(this.worldTime),
+      worldTime: round3(this.getWorldTime()),
       interestRadius: this.interestRadius,
     };
   }

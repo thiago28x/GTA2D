@@ -1,0 +1,20 @@
+[Unit]
+Description=Turbo Vice 3D MMO Game Server
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/www/turbovice
+EnvironmentFile=/var/www/turbovice/.env
+ExecStart=/usr/local/bin/bun /var/www/turbovice/server/index.js
+Restart=always
+RestartSec=3
+MemoryMax=1500M
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=turbovice
+
+[Install]
+WantedBy=multi-user.target

@@ -1,7 +1,4 @@
-import { C2S, S2C, decodeMessage, encodeMessage, sanitizeUsername } from "../shared/protocol.js";
-
-const STORAGE_ID_KEY = "vicekey_player_id";
-const STORAGE_NAME_KEY = "vicekey_username";
+import { C2S, S2C, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
 
 function resolveDefaultWsUrl() {
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
@@ -9,57 +6,62 @@ function resolveDefaultWsUrl() {
   const override = params.get("ws");
   if (override) return override;
 
+  const apiUrl = window.__GAME_CONFIG__?.apiUrl;
+  if (apiUrl) {
+    try {
+      const u = new URL(apiUrl);
+      u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+      u.pathname = "/ws";
+      u.search = "";
+      return u.toString();
+    } catch {}
+  }
+
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.hostname || "localhost";
-  if (window.location.port && window.location.port !== "5173") {
+  if (window.location.port !== "5173") {
     return `${proto}//${window.location.host}/ws`;
   }
   return `${proto}//${host}:3001/ws`;
 }
 
-function getOrCreateIdentity() {
-  let playerId = "";
-  let username = "";
-  try {
-    playerId = localStorage.getItem(STORAGE_ID_KEY) || "";
-    username = localStorage.getItem(STORAGE_NAME_KEY) || "";
-  } catch {
-    // Ignore storage access errors
-  }
-
-  if (!playerId) {
-    playerId =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `guest-${Math.random().toString(36).slice(2, 10)}`;
-    try {
-      localStorage.setItem(STORAGE_ID_KEY, playerId);
-    } catch {}
-  }
-
-  if (!username) {
-    username = `Driver-${playerId.slice(0, 4).toUpperCase()}`;
-    try {
-      localStorage.setItem(STORAGE_NAME_KEY, username);
-    } catch {}
-  }
-
-  return { playerId, username: sanitizeUsername(username) };
-}
+// Explicit network lifecycle state machine
+export const NET_STATE = {
+  DISCONNECTED: "disconnected",
+  CONNECTING: "connecting",
+  AWAITING_WELCOME: "awaiting_welcome",
+  ONLINE: "online",
+  RECONNECT_WAIT: "reconnect_wait",
+  AUTH_TERMINATED: "auth_terminated",
+};
 
 export class NetClient {
-  constructor({ wsUrl = resolveDefaultWsUrl(), onWelcome, onSnapshot, onStatusChange } = {}) {
+  constructor({
+    wsUrl = resolveDefaultWsUrl(),
+    token = "",
+    onWelcome,
+    onSnapshot,
+    onPlayerMeta,
+    onVehicleMeta,
+    onChat,
+    onStatusChange,
+    onAuthClosed,
+  } = {}) {
     this.wsUrl = wsUrl;
+    this.token = token;
+    this.onAuthClosed = onAuthClosed || (() => {});
     this.onWelcome = onWelcome || (() => {});
     this.onSnapshot = onSnapshot || (() => {});
+    this.onPlayerMeta = onPlayerMeta || (() => {});
+    this.onVehicleMeta = onVehicleMeta || (() => {});
+    this.onChat = onChat || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
-    const identity = getOrCreateIdentity();
-    this.playerId = identity.playerId;
-    this.username = identity.username;
+    this.state = NET_STATE.DISCONNECTED;
+    this.playerId = "";
+    this.netId = 0;
 
     this.ws = null;
-    this.status = "offline";
     this.rttMs = null;
     this.seq = 0;
     this.pendingInputs = [];
@@ -68,17 +70,23 @@ export class NetClient {
     this._reconnectDelayMs = 2000;
     this._reconnectTimer = null;
     this._pingTimer = null;
-    this._stopped = false;
   }
 
   get isOnline() {
-    return this.status === "online" && this.ws?.readyState === WebSocket.OPEN;
+    return this.state === NET_STATE.ONLINE && this.ws?.readyState === WebSocket.OPEN;
   }
 
-  _setStatus(status, detail = "") {
-    this.status = status;
+  _transition(nextState, detail = "") {
+    this.state = nextState;
+    const status =
+      nextState === NET_STATE.ONLINE
+        ? "online"
+        : nextState === NET_STATE.CONNECTING || nextState === NET_STATE.AWAITING_WELCOME
+          ? "connecting"
+          : "offline";
     this.onStatusChange({
       status,
+      netState: nextState,
       detail,
       rttMs: this.rttMs,
       playerCount: this.playerCount,
@@ -86,15 +94,25 @@ export class NetClient {
   }
 
   connect() {
-    if (this._stopped) return;
-    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+    if (
+      this.state === NET_STATE.AUTH_TERMINATED ||
+      this.state === NET_STATE.CONNECTING ||
+      this.state === NET_STATE.AWAITING_WELCOME ||
+      this.state === NET_STATE.ONLINE
+    ) {
       return;
     }
 
-    this._setStatus("connecting");
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
+
+    this._transition(NET_STATE.CONNECTING);
     let ws;
     try {
-      ws = new WebSocket(this.wsUrl);
+      const sep = this.wsUrl.includes("?") ? "&" : "?";
+      ws = new WebSocket(`${this.wsUrl}${sep}token=${encodeURIComponent(this.token)}`);
     } catch {
       this._scheduleReconnect();
       return;
@@ -102,57 +120,86 @@ export class NetClient {
     this.ws = ws;
 
     ws.addEventListener("open", () => {
+      if (this.ws !== ws) return;
       this._reconnectDelayMs = 2000;
-      ws.send(
-        encodeMessage({
-          type: C2S.JOIN,
-          playerId: this.playerId,
-          username: this.username,
-        })
-      );
-      this._startPingLoop();
+      this.seq = 0;
+      this.pendingInputs = [];
+      this._transition(NET_STATE.AWAITING_WELCOME);
+      ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION }));
     });
 
     ws.addEventListener("message", (ev) => {
+      if (this.ws !== ws) return;
       const msg = decodeMessage(ev.data);
       if (!msg) return;
 
       if (msg.type === S2C.WELCOME) {
+        if (this.state !== NET_STATE.AWAITING_WELCOME) return;
         this.playerId = msg.playerId;
+        this.netId = msg.netId || 0;
         this.pendingInputs = [];
-        this._setStatus("online");
+        this._startPingLoop();
+        this._transition(NET_STATE.ONLINE);
         this.onWelcome(msg);
+        return;
+      }
+
+      if (msg.type === S2C.ERROR) {
+        this._stopPingLoop();
+        const detail = msg.message || msg.code || "server_error";
+        try { ws.close(1000, "protocol_error"); } catch {}
+        this._transition(NET_STATE.DISCONNECTED, detail);
+        return;
+      }
+
+      // Ignore gameplay frames until WELCOME completes the handshake.
+      if (this.state !== NET_STATE.ONLINE) return;
+
+      if (msg.type === S2C.PLAYER_META) {
+        this.onPlayerMeta(msg);
+      } else if (msg.type === S2C.VEHICLE_META) {
+        this.onVehicleMeta(msg);
       } else if (msg.type === S2C.SNAPSHOT) {
         this.playerCount = msg.playerCount || 1;
         this.acknowledge(msg.self?.lastSeq || 0);
         this.onSnapshot(msg, this.pendingInputs);
-        this._setStatus("online");
+        this._transition(NET_STATE.ONLINE);
       } else if (msg.type === S2C.PONG && typeof msg.t === "number") {
         this.rttMs = Math.max(0, Math.round(performance.now() - msg.t));
-        this._setStatus("online");
-      } else if (msg.type === S2C.ERROR) {
-        this._setStatus("offline", msg.message || msg.code);
+        this._transition(NET_STATE.ONLINE);
+      } else if (msg.type === S2C.CHAT) {
+        this.onChat(msg);
       }
     });
 
-    ws.addEventListener("close", () => {
+    ws.addEventListener("close", (ev) => {
+      if (this.ws !== ws) return;
+      this.ws = null;
       this._stopPingLoop();
-      if (this.ws === ws) this.ws = null;
-      if (!this._stopped) {
-        this._setStatus("offline");
+      this.rttMs = null;
+      this.playerCount = 1;
+      this.pendingInputs = [];
+
+      if (ev && (ev.code === 4001 || ev.code === 4002)) {
+        this._transition(NET_STATE.AUTH_TERMINATED, ev.code === 4001 ? "auth" : "taken over");
+        this.onAuthClosed(ev.code, ev.reason || "");
+        return;
+      }
+
+      if (this.state !== NET_STATE.AUTH_TERMINATED && this.state !== NET_STATE.DISCONNECTED) {
         this._scheduleReconnect();
       }
     });
 
     ws.addEventListener("error", () => {
-      // Close handler handles backoff & status update
+      // Close handler manages backoff & cleanup
     });
   }
 
   _startPingLoop() {
     this._stopPingLoop();
     this._pingTimer = setInterval(() => {
-      if (this.ws?.readyState === WebSocket.OPEN) {
+      if (this.ws?.readyState === WebSocket.OPEN && this.state === NET_STATE.ONLINE) {
         this.ws.send(encodeMessage({ type: C2S.PING, t: performance.now() }));
       }
     }, 4000);
@@ -166,12 +213,15 @@ export class NetClient {
   }
 
   _scheduleReconnect() {
-    if (this._stopped || this._reconnectTimer) return;
+    if (this.state === NET_STATE.AUTH_TERMINATED || this._reconnectTimer) return;
+    this._transition(NET_STATE.RECONNECT_WAIT);
     const delay = this._reconnectDelayMs;
     this._reconnectDelayMs = Math.min(5000, Math.round(this._reconnectDelayMs * 1.4));
     this._reconnectTimer = setTimeout(() => {
       this._reconnectTimer = null;
-      this.connect();
+      if (this.state === NET_STATE.RECONNECT_WAIT) {
+        this.connect();
+      }
     }, delay);
   }
 
@@ -186,6 +236,8 @@ export class NetClient {
       left: Boolean(input.left),
       right: Boolean(input.right),
       brake: Boolean(input.brake),
+      sprint: Boolean(input.sprint),
+      azimuth: Number.isFinite(input.azimuth) ? Math.round(input.azimuth * 1000) / 1000 : 0,
     };
     this.pendingInputs.push(packet);
     if (this.pendingInputs.length > 64) {
@@ -193,6 +245,29 @@ export class NetClient {
     }
     this.ws.send(encodeMessage({ type: C2S.INPUT, ...packet }));
     return seq;
+  }
+
+  sendVehicleEnter(vehicleId) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId }));
+    return true;
+  }
+
+  sendVehicleExit() {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
+    return true;
+  }
+
+  sendChat(text) {
+    if (!this.isOnline) return false;
+    const clean = String(text ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 140);
+    if (!clean) return false;
+    this.ws.send(encodeMessage({ type: C2S.CHAT, text: clean }));
+    return true;
   }
 
   acknowledge(lastSeq) {
@@ -203,16 +278,16 @@ export class NetClient {
   }
 
   disconnect() {
-    this._stopped = true;
     this._stopPingLoop();
     if (this._reconnectTimer) {
       clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;
     }
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
+    const ws = this.ws;
+    this.ws = null;
+    this._transition(NET_STATE.DISCONNECTED);
+    if (ws) {
+      try { ws.close(); } catch {}
     }
-    this._setStatus("offline");
   }
 }

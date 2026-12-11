@@ -143,7 +143,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
   nav a:not(.btn){display:none}
   .palm{font-size:90px}.sun{width:110px;height:110px;top:110px}
 }
-</style>
+#navUser[hidden]{display:none!important}</style>
 </head>
 <body>
 
@@ -156,7 +156,8 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
         <a href="#features">Features</a>
         <a href="#cast">Cast</a>
         <a href="#faq">FAQ</a>
-        <button class="btn ghost small" data-open-auth="login">Log in</button>
+        <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span id="navName"></span><button type="button" id="navLogout" class="btn ghost small">Log out</button></span>
+    <button class="btn ghost small" data-open-auth="login">Log in</button>
         <a class="btn play small" href="game.html">▶ Play free</a>
       </nav>
     </header>
@@ -353,12 +354,49 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
   tabLogin.addEventListener('click',function(){ setMode('login'); });
   tabSignup.addEventListener('click',function(){ setMode('signup'); });
+  var API=(window.__GAME_CONFIG__&&window.__GAME_CONFIG__.apiUrl)||(location.port!=='5173'&&location.origin!=='null'?location.origin:'http://localhost:3001');
+  var KEY='vk_token', busy=false;
+  function showMsg(t){ msg.textContent=t; msg.classList.add('show'); }
+  function setUser(u){
+    var box=document.getElementById('navUser'), loginBtn=document.querySelector('nav [data-open-auth="login"]');
+    if(!u){ box.hidden=true; if(loginBtn) loginBtn.hidden=false; return; }
+    box.hidden=false; if(loginBtn) loginBtn.hidden=true;
+    document.getElementById('navName').textContent=u.username;
+    var av=document.getElementById('navAvatar');
+    if(u.avatar){ av.src=u.avatar; av.hidden=false; } else av.hidden=true;
+  }
+  function api(path,opts){
+    return fetch(API+path,opts).then(function(r){ return r.json().catch(function(){return {};}).then(function(b){ b._status=r.status; return b; }); });
+  }
+  function checkSession(){
+    var tk=localStorage.getItem(KEY); if(!tk){ setUser(null); return; }
+    api('/me',{headers:{Authorization:'Bearer '+tk}}).then(function(b){
+      if(b.user) setUser(b.user); else { if(b._status===401) localStorage.removeItem(KEY); setUser(null); }
+    }).catch(function(){ setUser(null); });
+  }
   document.getElementById('authForm').addEventListener('submit',function(e){
-    e.preventDefault();
-    // TODO(backend): replace this placeholder with the real auth request.
-    msg.textContent = 'Accounts are coming soon — for now, just hit Play Free and drive. 🌴';
-    msg.classList.add('show');
+    e.preventDefault(); if(busy) return;
+    var email=document.getElementById('authEmail').value.trim(), pw=document.getElementById('authPassword').value;
+    var body={email:email,password:pw};
+    if(mode==='signup'){ var n=document.getElementById('authName').value.trim(); if(n) body.username=n; }
+    busy=true; submit.disabled=true; showMsg('Please wait...');
+    api(mode==='signup'?'/auth/signup':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(b){
+        if(b.token){ localStorage.setItem(KEY,b.token); location.href=(b.user&&!b.user.onboarded)?'setup.html':'game.html'; }
+        else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
+        else showMsg(b.message||b.error||'Something went wrong');
+      }).catch(function(){ showMsg('Cannot reach the server.'); })
+      .then(function(){ busy=false; submit.disabled=false; });
   });
+  document.getElementById('navLogout').addEventListener('click',function(){
+    var tk=localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
+    if(tk) api('/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+tk}}).catch(function(){});
+  });
+  document.querySelectorAll('a[href="game.html"]').forEach(function(a){
+    a.addEventListener('click',function(e){ if(!localStorage.getItem(KEY)){ e.preventDefault(); open('login'); } });
+  });
+  try{ var reason=sessionStorage.getItem('vk_msg'); if(reason){ sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } }catch(_){}
+  checkSession();
 })();
 </script>
 </body>

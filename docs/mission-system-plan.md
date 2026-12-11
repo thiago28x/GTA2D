@@ -1,6 +1,6 @@
 # Mission System — Deep Design & Implementation Plan
 
-**Project:** Vice Key / Turbo Vice (3D pixel coastal driving sandbox)
+**Project:** Turbo Vice (3D pixel coastal driving sandbox)
 **Status:** Documentation only. No implementation is included in this document.
 **Scope:** A modular, data-driven mission system that supports dialogue, quest-giver interaction, sequential and branching objectives, chase/ram, pickup/delivery, and vehicle-specific mechanics, and that can grow to **30+ missions with little or no engine changes**.
 **Companion document:** `docs/mission-content-plan.md` (recipe book + the 30-mission content index + authoring workflow).

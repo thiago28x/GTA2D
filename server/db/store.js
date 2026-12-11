@@ -1,6 +1,7 @@
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { SQL } from "bun";
+import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 
 class MemoryStore {
   constructor() {
@@ -9,6 +10,7 @@ class MemoryStore {
     this.inventory = new Map(); // playerId -> Map(itemId -> qty)
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
+    this._initAccounts();
   }
 
   async init() {}
@@ -43,6 +45,13 @@ class MemoryStore {
     player.z = state.z;
     player.heading = state.heading;
     if (state.vehicleModel) player.vehicleModel = state.vehicleModel;
+  }
+
+  async savePlayerCheckpointsBatch(entries = []) {
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      await this.savePlayerCheckpoint(e.playerId, e);
+    }
   }
 
   async getInventory(playerId) {
@@ -146,8 +155,29 @@ class PostgresStore {
 
   async init() {
     const schemaPath = resolve(import.meta.dir, "schema.sql");
-    const ddl = readFileSync(schemaPath, "utf8");
+    const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
     await this.sql.unsafe(ddl);
+
+    const migrationsDir = resolve(import.meta.dir, "migrations");
+    let files = [];
+    try {
+      files = readdirSync(migrationsDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
+    } catch {
+      return;
+    }
+
+    for (const file of files) {
+      const sql = readFileSync(resolve(migrationsDir, file), "utf8").replace(/\uFEFF/g, "");
+      const stripped = sql
+        .split(/\r?\n/)
+        .filter((line) => !line.trim().startsWith("--"))
+        .join("\n")
+        .trim();
+      if (!stripped) continue;
+      await this.sql.unsafe(sql);
+    }
   }
 
   async close() {
@@ -161,7 +191,7 @@ class PostgresStore {
       ON CONFLICT (id) DO UPDATE
         SET username = EXCLUDED.username,
             updated_at = NOW()
-      RETURNING id, username, money, vehicle_model, pos_x, pos_z, heading
+      RETURNING id, username, money, vehicle_model, pos_x, pos_z, heading, level, avatar, player_mesh, role
     `;
     const r = rows[0];
     return {
@@ -172,6 +202,10 @@ class PostgresStore {
       x: Number(r.pos_x),
       z: Number(r.pos_z),
       heading: Number(r.heading),
+      level: Number(r.level),
+      avatar: r.avatar,
+      playerMesh: r.player_mesh,
+      role: r.role,
     };
   }
 
@@ -185,6 +219,25 @@ class PostgresStore {
           updated_at = NOW()
       WHERE id = ${playerId}
     `;
+  }
+
+  async savePlayerCheckpointsBatch(entries = []) {
+    if (!entries.length) return;
+    const params = [];
+    const tuples = [];
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const base = i * 4;
+      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision)`);
+      params.push(e.playerId, e.x, e.z, e.heading);
+    }
+    await this.sql.unsafe(
+      `UPDATE players AS p
+       SET pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
+       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading)
+       WHERE p.id = v.id`,
+      params
+    );
   }
 
   async getInventory(playerId) {
@@ -300,6 +353,9 @@ class PostgresStore {
     }));
   }
 }
+
+Object.assign(MemoryStore.prototype, memoryAccountMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

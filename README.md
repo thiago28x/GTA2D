@@ -1,4 +1,4 @@
-# Vice Key — 3D Pixel Coastal World
+# Turbo Vice
 
 A 3D pixel-art coastal island driving sandbox and procedural building studio built with Three.js, featuring low-resolution orthographic rendering, `NearestFilter` pixel textures, and depth/normal ink outlines.
 
@@ -57,3 +57,15 @@ buildings3d/              Standalone Procedural 3D Building System
 - **Space:** Brake
 - **M:** Toggle between **Drive Cam** and **Island Map** overview
 - **Mouse Drag / Scroll:** Orbit & zoom camera
+
+## Accounts (dev)
+
+1. `bun run server` (API/WS on :3001, memory DB unless `DATABASE_URL` is set) and `bun run dev` (static on :5173).
+2. Open http://localhost:5173/landing.html, sign up, press Play. `game.html` redirects to landing without a valid session.
+3. Set `ADMIN_EMAILS=you@mail.com` in `.env`; that account gets role admin and can use http://localhost:5173/admin.html.
+4. `bun test server/test`, `bun run loadtest`.
+
+
+### Local PostgreSQL (no install)
+
+`bun run db` starts an embedded PostgreSQL on port 54329 (data in `.pgdata/`). `.env` -> `DATABASE_URL=postgres://vicekey:vicekey@localhost:54329/vicekey`. Start it first, then `bun run server`. `bun run test:pg` runs the account tests against it (WIPES that DB's public schema).

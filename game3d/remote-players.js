@@ -1,17 +1,75 @@
 import * as THREE from "three";
-import { buildCar } from "../cars3d/builders.js";
+import { buildNpc } from "../npcs3d/index.js";
+import { PLAYER_MODE } from "../shared/protocol.js";
+import { createNameTag } from "./nametag.js";
+
+function disposeEntry(entry) {
+  entry.tag?.userData.dispose?.();
+  entry.npc?.dispose?.();
+}
 
 function shortestAngleDiff(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+/**
+ * Renders other connected players completely decoupled from vehicles:
+ * - When mode === "foot": renders their chosen animated 3D NPC mesh + nametag.
+ * - When mode === "vehicle": hides the standing NPC and floats the nametag above the driven car.
+ */
 export class RemotePlayersManager {
   constructor(scene) {
     this.scene = scene;
     this.group = new THREE.Group();
     this.group.name = "RemotePlayers";
     this.scene.add(this.group);
-    this.players = new Map();
+    this.metaByNetId = new Map(); // netId -> { n, id, username, level, avatar, playerMesh }
+    this.players = new Map(); // netId -> render entry
+  }
+
+  applyMetaList(metaList = []) {
+    for (let i = 0; i < metaList.length; i++) {
+      const m = metaList[i];
+      if (!m || !m.n) continue;
+      this.metaByNetId.set(m.n, m);
+      const entry = this.players.get(m.n);
+      if (
+        entry &&
+        (entry.playerMesh !== m.playerMesh || entry.username !== m.username || entry.level !== m.level)
+      ) {
+        this._rebuildEntry(entry, m);
+      }
+    }
+  }
+
+  _buildVisuals(meta) {
+    const root = new THREE.Group();
+    let npc = null;
+    try {
+      npc = buildNpc(meta?.playerMesh || "jason_coastal");
+      npc.setPose?.("idle", 0);
+      root.add(npc.group);
+    } catch {
+      npc = null;
+    }
+    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, y: 1.75 });
+    root.add(tag);
+    return { root, npc, tag };
+  }
+
+  _rebuildEntry(entry, meta) {
+    this.group.remove(entry.root);
+    disposeEntry(entry);
+    const { root, npc, tag } = this._buildVisuals(meta);
+    root.position.set(entry.x, 0, entry.z);
+    if (npc) npc.group.rotation.y = entry.heading;
+    this.group.add(root);
+    entry.root = root;
+    entry.npc = npc;
+    entry.tag = tag;
+    entry.username = meta?.username || "Driver";
+    entry.level = meta?.level ?? 1;
+    entry.playerMesh = meta?.playerMesh || null;
   }
 
   applySnapshot(playersList = []) {
@@ -19,67 +77,121 @@ export class RemotePlayersManager {
 
     for (let i = 0; i < playersList.length; i++) {
       const p = playersList[i];
-      seen.add(p.id);
-      let entry = this.players.get(p.id);
+      const netId = p.n;
+      seen.add(netId);
+      const meta = this.metaByNetId.get(netId) || {
+        n: netId,
+        id: p.id,
+        username: "Player",
+        level: 1,
+        playerMesh: null,
+      };
+      let entry = this.players.get(netId);
 
-      if (!entry || entry.vehicleModel !== p.vehicleModel) {
-        if (entry) {
-          this.group.remove(entry.built.group);
-          entry.built.dispose();
-        }
-        const built = buildCar(p.vehicleModel, { forwardAxis: "z" });
-        built.group.position.set(p.x, 0.04, p.z);
-        built.group.rotation.y = p.heading;
-        this.group.add(built.group);
+      if (!entry) {
+        const { root, npc, tag } = this._buildVisuals(meta);
+        root.position.set(p.x, 0, p.z);
+        if (npc) npc.group.rotation.y = p.h;
+        this.group.add(root);
 
         entry = {
-          id: p.id,
-          username: p.username,
-          vehicleModel: p.vehicleModel,
-          built,
+          netId,
+          id: p.id || meta.id,
+          username: meta.username,
+          level: meta.level,
+          playerMesh: meta.playerMesh,
+          root,
+          npc,
+          tag,
+          mode: p.m || PLAYER_MODE.ON_FOOT,
+          vehicleId: p.v || 0,
+          animState: p.a || "idle",
+          animPhase: 0,
           x: p.x,
           z: p.z,
-          heading: p.heading,
+          heading: p.h,
           targetX: p.x,
           targetZ: p.z,
-          targetHeading: p.heading,
+          targetHeading: p.h,
         };
-        this.players.set(p.id, entry);
+        this.players.set(netId, entry);
       } else {
-        entry.username = p.username;
+        entry.mode = p.m || PLAYER_MODE.ON_FOOT;
+        entry.vehicleId = p.v || 0;
+        entry.animState = p.a || "idle";
         entry.targetX = p.x;
         entry.targetZ = p.z;
-        entry.targetHeading = p.heading;
+        entry.targetHeading = p.h;
       }
     }
 
-    for (const [id, entry] of this.players.entries()) {
-      if (!seen.has(id)) {
-        this.group.remove(entry.built.group);
-        entry.built.dispose();
-        this.players.delete(id);
+    for (const [netId, entry] of this.players.entries()) {
+      if (!seen.has(netId)) {
+        this.group.remove(entry.root);
+        disposeEntry(entry);
+        this.players.delete(netId);
       }
     }
   }
 
-  update(dt) {
-    const alpha = Math.min(1, dt * 12);
+  update(dt, getVehiclePos = null) {
+    const alpha = Math.min(1, dt * 14);
     for (const entry of this.players.values()) {
-      entry.x += (entry.targetX - entry.x) * alpha;
-      entry.z += (entry.targetZ - entry.z) * alpha;
-      entry.heading += shortestAngleDiff(entry.heading, entry.targetHeading) * alpha;
+      const inVehicle = entry.mode === PLAYER_MODE.IN_VEHICLE;
 
-      entry.built.group.position.set(entry.x, 0.04, entry.z);
-      entry.built.group.rotation.y = entry.heading;
+      if (inVehicle && entry.vehicleId && getVehiclePos) {
+        const vp = getVehiclePos(entry.vehicleId);
+        if (vp) {
+          entry.x = vp.x;
+          entry.z = vp.z;
+          entry.heading = vp.heading;
+        } else {
+          entry.x += (entry.targetX - entry.x) * alpha;
+          entry.z += (entry.targetZ - entry.z) * alpha;
+        }
+      } else {
+        const dist = Math.hypot(entry.targetX - entry.x, entry.targetZ - entry.z);
+        if (dist > 12) {
+          entry.x = entry.targetX;
+          entry.z = entry.targetZ;
+          entry.heading = entry.targetHeading;
+        } else {
+          entry.x += (entry.targetX - entry.x) * alpha;
+          entry.z += (entry.targetZ - entry.z) * alpha;
+          entry.heading += shortestAngleDiff(entry.heading, entry.targetHeading) * alpha;
+        }
+      }
+
+      entry.root.position.set(entry.x, 0, entry.z);
+
+      if (entry.npc) {
+        entry.npc.group.visible = !inVehicle;
+        if (!inVehicle) {
+          entry.npc.group.rotation.y = entry.heading;
+          if (entry.animState === "run") {
+            entry.animPhase = (entry.animPhase + dt * 11) % (Math.PI * 2);
+          } else if (entry.animState === "walk") {
+            entry.animPhase = (entry.animPhase + dt * 7.5) % (Math.PI * 2);
+          } else {
+            entry.animPhase = 0;
+          }
+          entry.npc.setPose?.(entry.animState, entry.animPhase);
+        }
+      }
+
+      if (entry.tag) {
+        entry.tag.position.y = inVehicle ? 2.45 : 1.75;
+      }
     }
   }
 
   clear() {
     for (const entry of this.players.values()) {
-      this.group.remove(entry.built.group);
-      entry.built.dispose();
+      this.group.remove(entry.root);
+      disposeEntry(entry);
     }
     this.players.clear();
+    this.metaByNetId.clear();
   }
 
   getMarkers() {

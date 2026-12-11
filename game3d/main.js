@@ -7,15 +7,18 @@ import {
   BRIDGE_EXTENT,
 } from "./island.js";
 import { populateIslandWorld } from "./world.js";
-import { PlayerCar, DrivableVehicle } from "./car.js";
+import { WorldVehiclesManager } from "./world-vehicles.js";
+import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
+import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
+import { createNameTag, updateNameTags } from "./nametag.js";
+import { redirectToLanding } from "./auth.js";
 import { DayNightController } from "./day-night.js";
-import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../shared/traffic-ai.js";
-import { TrafficRenderer } from "./traffic-renderer.js";
+// Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import {
@@ -31,6 +34,7 @@ import { WeaponWheelUI } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { DamageVfxManager } from "./vfx-damage.js";
+import { NightLighting } from "./night-lights.js";
 import { resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
 import {
   applyDirectDamage,
@@ -94,10 +98,10 @@ const cameraSettingsOutputs = {
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 1.2, drivingViewHeight: 12.5, walkingViewHeight: 12.5, drivingTilt: 25 };
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
-  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettings") || "{}") };
+  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
 } catch {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
 }
@@ -117,7 +121,7 @@ for (const [key, control] of Object.entries(cameraSettingsInputs)) {
         ? `${cameraSettings[key].toFixed(0)}°`
         : `${cameraSettings[key].toFixed(1)} m`;
     renderer.setCameraSettings(cameraSettings);
-    localStorage.setItem("viceKeyCameraSettings", JSON.stringify(cameraSettings));
+    localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
   });
 }
 const dayNight = new DayNightController({
@@ -126,57 +130,30 @@ const dayNight = new DayNightController({
   ambientLight: renderer.hemiLight,
   renderer,
 });
-let localTimeOverride = false;
 
 // Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
 const island = buildIslandTerrain();
 renderer.scene.add(island.group);
 
 // Populate Island with Procedural 3D Buildings (all 7 reference styles) & Trees
-const world = populateIslandWorld(island.poleColliders);
+// Parked cars + road traffic come from the authoritative server VehicleRegistry.
+const world = populateIslandWorld(island.poleColliders, { spawnLocalParkedCars: false });
 renderer.scene.add(world.group);
 
-// Spawn Drivable Retro 3D Sports Coupe + wrap all parked island cars as drivable vehicles
-const car = new PlayerCar();
-renderer.scene.add(car.group);
+const worldVehicles = new WorldVehiclesManager(renderer.scene);
+let lastUsedVehicle = null;
 
-const drivableVehicles = [
-  car,
-  ...world.parkedCars.map(
-    (pc) =>
-      new DrivableVehicle({
-        id: pc.id,
-        carId: pc.carId,
-        colorHex: pc.colorHex,
-        name: pc.name,
-        x: pc.x,
-        z: pc.z,
-        heading: pc.heading,
-        speed: 0,
-        groundY: 0.06,
-        built: pc.built,
-      })
-  ),
-];
-
-let lastUsedVehicle = car;
-
-const player = new UserPlayer();
+const authUser = window.__AUTH__?.user || null;
+const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null });
+if (authUser?.username) {
+  player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 1.75 }));
+}
 renderer.scene.add(player.group);
-player.spawnNextToVehicle(car, world.colliders);
+player.setPosition(-6, 7.4, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene);
-
-// Ambient road traffic: pure-JS simulation + 3D car meshes.
-const trafficGraph = buildRoadLaneGraph();
-const trafficVehicles = spawnTrafficFleet(24, trafficGraph);
-for (const tv of trafficVehicles) {
-  tv.damage = createDamageState(tv.maxHp ?? 480, { isNpc: true, graceHits: 0 });
-}
-const trafficRenderer = new TrafficRenderer(renderer.scene);
-trafficRenderer.sync(trafficVehicles, 0.016);
 
 // Skidmarks & Vehicle Damage / Explosion VFX
 const skidmarks = new SkidmarkManager(renderer.scene);
@@ -184,17 +161,31 @@ const damageVfx = new DamageVfxManager(renderer.scene);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
 
-// Autonomous island NPCs: sidewalk stroll, street chat, police patrol, drive-to-store & reactions.
+// Ambient sidewalk pedestrians stay client-local for zero VPS overhead (drivers: 0 so parked cars stay synced).
 const npcManager = new NpcManager({
   pois: world.pois,
   colliders: world.colliders,
-  drivableVehicles,
+  drivableVehicles: worldVehicles.list,
 });
-npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 5 });
+npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
+// Warm sodium street lamps + car headlights / brake lights at night.
+const nightLights = new NightLighting(renderer.scene);
+world.colliders.push(...nightLights.colliders);
+
+let initialWelcomeDone = false;
+let pendingVehicleActionUntil = 0;
+let expectedVehicleMode = null;
 const net = new NetClient({
+  token: window.__AUTH__?.token || "",
+  onAuthClosed(code) {
+    redirectToLanding(
+      code === 4002 ? "You logged in from another place." : "Session ended or account banned. Please log in again.",
+      code === 4001
+    );
+  },
   onStatusChange({ status, detail, rttMs, playerCount }) {
     if (!netStatus) return;
     netStatus.className = `net-badge ${status}`;
@@ -208,30 +199,79 @@ const net = new NetClient({
       netStatus.textContent = detail ? `Offline (${detail})` : "Offline (Solo)";
     }
   },
+  onPlayerMeta(msg) {
+    remotePlayers.applyMetaList(msg.players);
+  },
+  onVehicleMeta(msg) {
+    worldVehicles.applyMetaList(msg.vehicles);
+    updateStatsHud();
+  },
+  onChat(msg) {
+    chat.addMessage(msg);
+  },
   onWelcome(msg) {
+    if (msg.worldClock) {
+      dayNight.syncServerClock(msg.worldClock);
+    }
+    if (msg.vehicles) {
+      worldVehicles.applyMetaList(msg.vehicles);
+    }
+    if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
+      player._setAppearance(msg.playerMesh);
+    }
     if (msg.self) {
-      car.x = msg.self.x;
-      car.z = msg.self.z;
-      car.heading = msg.self.heading;
-      car.speed = msg.self.speed || 0;
-      car.syncTransform();
-      if (!player.isInVehicle) {
-        player.spawnNextToVehicle(car, world.colliders);
+      if (!initialWelcomeDone || !player.isInVehicle) {
+        player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
+      }
+      if (!initialWelcomeDone) {
+        initialWelcomeDone = true;
+        renderer.target.set(player.x, 0.6, player.z);
+        renderer.desiredTarget.set(player.x, 0.6, player.z);
       }
     }
+    updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
-    if (!localTimeOverride) dayNight.setWorldTime(msg.worldTime);
-    if (player.isInVehicle && player.vehicle === car) {
-      car.reconcile(msg.self, pendingInputs, world.colliders);
+    if (msg.self) {
+      const inGrace = performance.now() < pendingVehicleActionUntil;
+      if (inGrace && msg.self.mode === expectedVehicleMode) {
+        pendingVehicleActionUntil = 0;
+        expectedVehicleMode = null;
+      }
+      const allowModeSync = performance.now() >= pendingVehicleActionUntil;
+
+      if (msg.self.mode === PLAYER_MODE.IN_VEHICLE && msg.self.vehicleId) {
+        if (allowModeSync) {
+          const targetVeh = worldVehicles.get(msg.self.vehicleId);
+          if (targetVeh && (!player.isInVehicle || player.vehicle !== targetVeh)) {
+            player.enterVehicle(targetVeh);
+            lastUsedVehicle = targetVeh;
+            updateControlsHud();
+          }
+        }
+      } else if (msg.self.mode === PLAYER_MODE.ON_FOOT) {
+        if (allowModeSync && player.isInVehicle) {
+          player.exitVehicle(world.colliders, getAllEnterableVehicles());
+          sfxHornStop();
+          sfxEngineStop();
+          updateControlsHud();
+        }
+        if (!player.isInVehicle) {
+          player.reconcileOnFoot(msg.self, pendingInputs, world.colliders, worldVehicles.list);
+        }
+      }
     }
+    const drivenNetId = player.isInVehicle ? (player.vehicle?.netId || 0) : 0;
+    worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders);
     remotePlayers.applySnapshot(msg.players);
   },
 });
+const chat = createChat({ net });
 net.connect();
 
 function updateStatsHud() {
-  statsOut.textContent = `${world.buildingCount} Bldgs • ${drivableVehicles.length} Cars • ${trafficVehicles.length} Traffic • ${npcManager.npcs.length} NPCs`;
+  const vehCount = worldVehicles.list.length;
+  statsOut.textContent = `${world.buildingCount} Bldgs • ${vehCount} Vehicles • ${npcManager.npcs.length} NPCs`;
 }
 updateStatsHud();
 
@@ -270,9 +310,9 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • RMB Drag: Orbit";
+  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • C: Chat • RMB Drag: Orbit";
 const VEHICLE_CONTROLS_HINT =
-  "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • RMB Drag: Orbit";
+  "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 
 function updateControlsHud() {
   if (controlsHint) {
@@ -281,11 +321,13 @@ function updateControlsHud() {
 }
 
 function getAllEnterableVehicles() {
-  return [...drivableVehicles, ...trafficVehicles].filter((v) => v && !v.damage?.exploded);
+  return worldVehicles.list.filter(
+    (v) => v && !v.damage?.exploded && (!v.driverNetId || v.driverNetId === net.netId)
+  );
 }
 
 function getAllSimulatedVehicles() {
-  return [...drivableVehicles, ...trafficVehicles];
+  return worldVehicles.list;
 }
 
 function updateVehicleHud(vehicle) {
@@ -338,56 +380,27 @@ function getVehicleDisplayName(vehicle) {
   return "vehicle";
 }
 
-function hijackTrafficVehicle(trafficCar) {
-  const idx = trafficVehicles.indexOf(trafficCar);
-  if (idx !== -1) {
-    trafficVehicles.splice(idx, 1);
-  }
-  // Carry over damage ratio into player-controlled drivable vehicle with forgiving bumper grace
-  const hpRatio = trafficCar.damage
-    ? trafficCar.damage.hp / Math.max(1, trafficCar.damage.maxHp)
-    : 1;
-  const hijacked = new DrivableVehicle({
-    id: `hijacked_${trafficCar.id}`,
-    carId: trafficCar.carId || "redHatchback",
-    colorHex: trafficCar.colorHex ?? null,
-    name: getVehicleDisplayName(trafficCar),
-    x: trafficCar.x,
-    z: trafficCar.z,
-    heading: trafficCar.heading,
-    speed: trafficCar.speed || 0,
-    groundY: 0.04,
-    isNpc: false,
-  });
-  hijacked.damage.hp = Math.round(hijacked.damage.maxHp * hpRatio);
-  if (trafficCar.damage?.stage === "burning") {
-    hijacked.damage.stage = "burning";
-    hijacked.damage.burnTimer = trafficCar.damage.burnTimer;
-  }
-  renderer.scene.add(hijacked.group);
-  drivableVehicles.push(hijacked);
-  trafficRenderer.sync(trafficVehicles, 0.016);
-  updateStatsHud();
-  return hijacked;
-}
-
 function toggleVehicleInteraction() {
   if (player.isInVehicle) {
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, getAllEnterableVehicles());
+    pendingVehicleActionUntil = performance.now() + 350;
+    expectedVehicleMode = PLAYER_MODE.ON_FOOT;
+    net.sendVehicleExit();
     sfxHornStop();
     sfxEngineStop();
     sfxDoor(false);
   } else {
     const nearby = player.findNearbyVehicle(getAllEnterableVehicles());
     if (!nearby) return;
-    const isTraffic = trafficVehicles.includes(nearby);
-    const targetVehicle = isTraffic ? hijackTrafficVehicle(nearby) : nearby;
-    npcManager.notifyVehicleStolen(targetVehicle.id, { x: player.x, z: player.z });
-    player.enterVehicle(targetVehicle);
-    lastUsedVehicle = targetVehicle;
+    const wasTraffic = nearby.netState === VEHICLE_STATE.TRAFFIC;
+    player.enterVehicle(nearby);
+    lastUsedVehicle = nearby;
+    pendingVehicleActionUntil = performance.now() + 350;
+    expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
+    net.sendVehicleEnter(nearby.netId);
     sfxDoor(true);
-    if (isTraffic) sfxAlarmChirp();
+    if (wasTraffic) sfxAlarmChirp();
     sfxEngineStart();
   }
   updateControlsHud();
@@ -1135,7 +1148,7 @@ function attemptFire(usePointerAim = true) {
   playWeaponSound(weaponId, "shot");
   if (weaponId !== "fists") sfxShellCasing();
 
-  const muzzle3d = { x: origin.x, y: 1.08, z: origin.z };
+  const muzzle3d = { x: origin.x, y: 0.80, z: origin.z };
   for (let i = 0; i < result.tracers.length; i++) {
     const tr = result.tracers[i];
     shootingFx.spawnShot(
@@ -1180,12 +1193,8 @@ function attemptFire(usePointerAim = true) {
     } else if (hit.targetType === "vehicle" && hit.ref) {
       const veh = hit.ref;
       applyDirectDamage(veh, hit.damage);
-      damageVfx.triggerCollisionSparks(hit.x ?? veh.x, hit.z ?? veh.z, 0.75);
-      if (veh.suspension) {
-        veh.suspension.triggerImpact(0.55);
-      } else {
-        trafficRenderer.triggerImpact(veh.id, 0.65);
-      }
+      damageVfx.triggerCollisionSparks(hit.point?.x ?? veh.x, hit.point?.z ?? veh.z, 0.75);
+      veh.suspension?.triggerImpact?.(0.55);
     }
   }
 
@@ -1249,14 +1258,18 @@ selPixel.addEventListener("change", () => {
 
 worldTimeSelect.addEventListener("change", () => {
   const selectedTime = worldTimeSelect.value;
-  localTimeOverride = selectedTime !== "server";
-  if (localTimeOverride) dayNight.setWorldTime(Number(selectedTime));
+  if (selectedTime === "server") dayNight.setManualOverride(null);
+  else dayNight.setManualOverride(Number(selectedTime));
 });
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
-    setSettingsOpen(settingsOverlay.hidden);
+    if (chat.isVisible) {
+      chat.setVisible(false);
+    } else {
+      setSettingsOpen(settingsOverlay.hidden);
+    }
     return;
   }
   if (!settingsOverlay.hidden) return;
@@ -1264,6 +1277,10 @@ window.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
   const k = e.key.toLowerCase();
+  if (k === "c" && !e.repeat) {
+    chat.toggle();
+    return;
+  }
   if (k === "w" || k === "arrowup") input.up = true;
   if (k === "s" || k === "arrowdown") input.down = true;
   if (k === "a" || k === "arrowleft") input.left = true;
@@ -1410,7 +1427,8 @@ function drawMinimapOverlay() {
   mmCtx.drawImage(mmBase, 0, 0);
 
   mmCtx.fillStyle = "#ffd166";
-  for (const tv of trafficVehicles) {
+  for (const tv of worldVehicles.list) {
+    if (tv.netState !== VEHICLE_STATE.TRAFFIC) continue;
     const [tx, ty] = worldToMap(tv.x, tv.z);
     mmCtx.fillRect(tx - 1.5, ty - 1.5, 3, 3);
   }
@@ -1428,13 +1446,20 @@ function drawMinimapOverlay() {
 
   for (const rp of remotePlayers.getMarkers()) {
     const [rx, ry] = worldToMap(rp.x, rp.z);
-    mmCtx.fillStyle = "#5eead4";
+    mmCtx.save();
+    mmCtx.translate(rx, ry);
+    mmCtx.rotate(-rp.heading + Math.PI);
+    mmCtx.fillStyle = "#ef4444";
     mmCtx.strokeStyle = "#181c22";
-    mmCtx.lineWidth = 1;
+    mmCtx.lineWidth = 1.2;
     mmCtx.beginPath();
-    mmCtx.arc(rx, ry, 2.8, 0, Math.PI * 2);
+    mmCtx.moveTo(0, -5);
+    mmCtx.lineTo(3.5, 4);
+    mmCtx.lineTo(-3.5, 4);
+    mmCtx.closePath();
     mmCtx.fill();
     mmCtx.stroke();
+    mmCtx.restore();
   }
 
   if (!player.isInVehicle && lastUsedVehicle) {
@@ -1453,7 +1478,7 @@ function drawMinimapOverlay() {
   mmCtx.save();
   mmCtx.translate(px, py);
   mmCtx.rotate(-player.heading + Math.PI);
-  mmCtx.fillStyle = "#ffde59";
+  mmCtx.fillStyle = "#3b82f6";
   mmCtx.strokeStyle = "#181c22";
   mmCtx.lineWidth = 1.4;
   mmCtx.beginPath();
@@ -1477,66 +1502,46 @@ function tick(now) {
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
 
-  // Update driven vehicle + coasting unoccupied vehicles against static world colliders
-  for (let i = 0; i < drivableVehicles.length; i++) {
-    const v = drivableVehicles[i];
-    const isDriven = v === activeVehicle;
-    if (!isDriven && npcManager.isVehicleControlledByNpc(v.id)) continue;
-    if (!isDriven && Math.abs(v.speed) < 0.01 && Math.abs(v.bumpVx || 0) < 0.05 && Math.abs(v.bumpVz || 0) < 0.05) {
-      continue;
-    }
-
-    const res = v.update(dt, isDriven ? input : IDLE_VEHICLE_INPUT, world.colliders);
-    if (isDriven && res?.collided && res.impactSpeed > 4.2) {
+  // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
+  const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
+  if (activeVehicle) {
+    const res = activeVehicle.update(dt, input, world.colliders);
+    if (res?.collided && res.impactSpeed > 4.2) {
       damageVfx.triggerCollisionSparks(
-        v.x - res.normalX * (v.spec.radius * 0.7),
-        v.z - res.normalZ * (v.spec.radius * 0.7),
+        activeVehicle.x - res.normalX * (activeVehicle.spec.radius * 0.7),
+        activeVehicle.z - res.normalZ * (activeVehicle.spec.radius * 0.7),
         Math.min(1.8, res.impactSpeed / 12)
       );
       playVehicleSound("bump", Math.min(1.5, res.impactSpeed / 14));
     }
   }
+  worldVehicles.updateRemote(dt, activeNetId);
 
-  // Dynamic mass-weighted vehicle-to-vehicle collisions (player/coasting vs parked & traffic)
+  // Local client-side collision feel between the locally driven car and other vehicles
   const simVehicles = getAllSimulatedVehicles();
-  for (let i = 0; i < drivableVehicles.length; i++) {
-    const a = drivableVehicles[i];
-    const aActive = a === activeVehicle || Math.abs(a.speed) > 0.6 || Math.abs(a.bumpVx || 0) > 0.4;
-    if (!aActive) continue;
-
+  if (activeVehicle) {
     for (let j = 0; j < simVehicles.length; j++) {
       const b = simVehicles[j];
-      if (!b || b === a) continue;
-      // Avoid double-testing two drivable vehicles
-      if (j < drivableVehicles.length && j <= i) continue;
-
-      const pair = resolveVehiclePairCollision(a, b);
+      if (!b || b === activeVehicle) continue;
+      const pair = resolveVehiclePairCollision(activeVehicle, b);
       if (!pair.collided) continue;
 
-      if (typeof a.syncTransform === "function") a.syncTransform();
-      if (typeof b.syncTransform === "function") b.syncTransform();
+      activeVehicle.syncTransform();
+      b.syncTransform?.();
 
       if (pair.impactSpeed > 3.2) {
-        const massA = a.spec?.mass ?? a.mass ?? 1.2;
-        const massB = b.spec?.mass ?? b.mass ?? 1.2;
-        // Heavy trucks shrug off hits while light cars & NPC cars take heavier damage!
-        const impactOnA = pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA));
-        const impactOnB = pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25);
+        const massA = activeVehicle.spec?.mass ?? 1.2;
+        const massB = b.spec?.mass ?? 1.2;
+        applyImpactDamage(activeVehicle, pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA)));
+        applyImpactDamage(b, pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25));
 
-        applyImpactDamage(a, impactOnA);
-        applyImpactDamage(b, impactOnB);
-
-        const midX = (a.x + b.x) * 0.5;
-        const midZ = (a.z + b.z) * 0.5;
+        const midX = (activeVehicle.x + b.x) * 0.5;
+        const midZ = (activeVehicle.z + b.z) * 0.5;
         const fxScale = Math.min(2.0, pair.impactSpeed / 10);
         damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
-        if (a.suspension) a.suspension.triggerImpact(fxScale * 0.85);
-        if (b.suspension) b.suspension.triggerImpact(fxScale * 1.05);
-        else trafficRenderer.triggerImpact(b.id, fxScale * 1.1);
-
-        if (a === activeVehicle || b === activeVehicle) {
-          playVehicleSound("bump", fxScale);
-        }
+        activeVehicle.suspension?.triggerImpact?.(fxScale * 0.85);
+        b.suspension?.triggerImpact?.(fxScale * 1.05);
+        playVehicleSound("bump", fxScale);
       }
     }
   }
@@ -1564,6 +1569,10 @@ function tick(now) {
     // Safely eject player if their current car explodes so they are never stuck!
     if (player.isInVehicle && player.vehicle && player.vehicle.id === ev.id) {
       player.exitVehicle(world.colliders, getAllEnterableVehicles());
+      net.sendVehicleExit();
+      sfxHornStop();
+      sfxEngineStop();
+      if (lastUsedVehicle === ev) lastUsedVehicle = null;
       updateControlsHud();
       updateWeaponHud();
     }
@@ -1586,38 +1595,12 @@ function tick(now) {
     }
   }
 
-  const trafficObstacles = drivableVehicles.map((v) => ({
-    id: v.id,
-    x: v.x,
-    z: v.z,
-    heading: v.heading,
-    speed: v.speed,
-  }));
-  if (!player.isInVehicle) {
-    trafficObstacles.push({
-      id: "player_foot",
-      x: player.x,
-      z: player.z,
-      heading: player.heading,
-      speed: player.speed,
-    });
-  }
-  stepTraffic(trafficVehicles, trafficGraph, dt, trafficObstacles);
-  // Ensure any recycled traffic vehicle has fresh NPC damage state
-  for (let i = 0; i < trafficVehicles.length; i++) {
-    const tv = trafficVehicles[i];
-    if (!tv.damage) {
-      tv.damage = createDamageState(tv.maxHp ?? 480, { isNpc: true, graceHits: 0 });
-    }
-  }
-  trafficRenderer.sync(trafficVehicles, dt);
-
-  damageVfx.syncVehicles(getAllSimulatedVehicles(), dt);
+  damageVfx.syncVehicles(simVehicles, dt);
   damageVfx.update(dt);
 
   npcManager.update(dt, {
     player,
-    trafficVehicles,
+    trafficVehicles: simVehicles,
     activePlayerVehicleId: activeVehicle ? activeVehicle.id : null,
   });
   npcRenderer.sync(npcManager.npcs);
@@ -1625,14 +1608,14 @@ function tick(now) {
   if (net.isOnline) {
     netSendAccum += dt;
     while (netSendAccum >= NET_INPUT_STEP) {
-      net.sendInput(player.isInVehicle ? input : IDLE_VEHICLE_INPUT, NET_INPUT_STEP);
+      net.sendInput({ ...input, azimuth: renderer.azimuth }, NET_INPUT_STEP);
       netSendAccum -= NET_INPUT_STEP;
     }
   } else {
     netSendAccum = 0;
   }
 
-  remotePlayers.update(dt);
+  remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
   // Automatic weapon fire while left mouse button is held
   if (pointerAim.fireHeld && !player.isInVehicle && !weaponWheel.isOpen && settingsOverlay.hidden) {
@@ -1667,10 +1650,22 @@ function tick(now) {
   renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
   const timeState = dayNight.update(dt);
+  nightLights.update(dt, {
+    worldTime: timeState.worldTime,
+    camera: renderer.camera,
+    player,
+    input,
+    drivableVehicles: worldVehicles.list.filter((v) => v.netState !== VEHICLE_STATE.TRAFFIC),
+    trafficVehicles: worldVehicles.list.filter((v) => v.netState === VEHICLE_STATE.TRAFFIC),
+    isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+  });
+  worldVehicles.setHeadlights(timeState.isNight);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle);
+  const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
   renderer.render();
+  updateNameTags(renderer.camera);
 
   if (player.isInVehicle) {
     speedOut.textContent = Math.round(Math.abs(player.vehicle.speed) * 2.4);
