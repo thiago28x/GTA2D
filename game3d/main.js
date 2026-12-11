@@ -286,7 +286,12 @@ const net = new NetClient({
   onSnapshot(msg, pendingInputs) {
     if (msg.self) {
       const inGrace = performance.now() < pendingVehicleActionUntil;
-      if (inGrace && msg.self.mode === expectedVehicleMode) {
+      if (
+        inGrace &&
+        (msg.self.mode === expectedVehicleMode ||
+          (expectedVehicleMode !== PLAYER_MODE.IN_VEHICLE &&
+            msg.self.mode !== PLAYER_MODE.IN_VEHICLE))
+      ) {
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
       }
@@ -301,7 +306,7 @@ const net = new NetClient({
             updateControlsHud();
           }
         }
-      } else if (msg.self.mode === PLAYER_MODE.ON_FOOT) {
+      } else if (msg.self.mode === PLAYER_MODE.ON_FOOT || msg.self.mode === PLAYER_MODE.SWIMMING) {
         if (allowModeSync && player.isInVehicle) {
           player.exitVehicle(world.colliders, getAllEnterableVehicles());
           sfxHornStop();
@@ -450,7 +455,7 @@ function toggleVehicleInteraction() {
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, getAllEnterableVehicles());
     pendingVehicleActionUntil = performance.now() + 350;
-    expectedVehicleMode = PLAYER_MODE.ON_FOOT;
+    expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     net.sendVehicleExit();
     sfxHornStop();
     sfxEngineStop();
@@ -1903,8 +1908,13 @@ function tick(now) {
     if (speedUnit) speedUnit.textContent = "MPH";
     updateVehicleHud(player.vehicle);
   } else {
-    speedOut.textContent =
-      player.animState === "run" ? "SPRINT" : player.animState === "walk" ? "WALK" : "ON FOOT";
+    speedOut.textContent = player.isSwimming
+      ? "SWIMMING"
+      : player.animState === "run"
+        ? "SPRINT"
+        : player.animState === "walk"
+          ? "WALK"
+          : "ON FOOT";
     if (speedUnit) speedUnit.textContent = "";
     updateVehicleHud(null);
   }

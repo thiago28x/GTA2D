@@ -261,7 +261,7 @@ export function buildNpc(configOrId = {}, options = {}) {
 
   /**
    * Unified procedural animation controller across all 3 body archetypes.
-   * Supports: "idle" | "walk" | "run" | "dodge" | "panic" | "downed"
+   * Supports: "idle" | "walk" | "run" | "dodge" | "panic" | "downed" | "swim" | "swim_idle"
    */
   function setPose(state = "walk", phase = 0) {
     // Reset base transforms
@@ -337,6 +337,35 @@ export function buildNpc(configOrId = {}, options = {}) {
       leftLegPivot.rotation.z = 0.16;
       rightLegPivot.rotation.z = -0.12;
       headPivot.rotation.z = 0.22;
+      return;
+    }
+
+    if (state === "swim_idle") {
+      const bob = Math.sin(phase * 1.4) * 0.045;
+      bodyPivot.position.y = hipY + bob;
+      leftArmPivot.rotation.z = 0.45 + Math.sin(phase * 2.2) * 0.25;
+      rightArmPivot.rotation.z = -(0.45 + Math.cos(phase * 2.2) * 0.25);
+      leftArmPivot.rotation.x = -0.35 + Math.cos(phase * 2.2) * 0.2;
+      rightArmPivot.rotation.x = -0.35 - Math.sin(phase * 2.2) * 0.2;
+      leftLegPivot.rotation.x = Math.sin(phase * 2.4) * 0.32;
+      rightLegPivot.rotation.x = -Math.sin(phase * 2.4) * 0.32;
+      headPivot.rotation.y = Math.sin(phase * 0.8) * 0.14;
+      return;
+    }
+
+    if (state === "swim") {
+      const s = Math.sin(phase * 1.5);
+      const c = Math.cos(phase * 1.5);
+      bodyPivot.position.y = hipY + 0.34 + Math.abs(c) * 0.04;
+      bodyPivot.rotation.x = 0.92;
+      bodyPivot.rotation.z = s * 0.14;
+      leftArmPivot.rotation.x = -phase * 1.5;
+      rightArmPivot.rotation.x = -phase * 1.5 + Math.PI;
+      leftArmPivot.rotation.z = 0.22;
+      rightArmPivot.rotation.z = -0.22;
+      leftLegPivot.rotation.x = Math.sin(phase * 3.0) * 0.42;
+      rightLegPivot.rotation.x = -Math.sin(phase * 3.0) * 0.42;
+      headPivot.rotation.x = -0.68;
     }
   }
 

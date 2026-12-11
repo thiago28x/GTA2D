@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getMainRoadZ } from "../../shared/island-math.js";
+import { getIslandBoundsZ, getMainRoadZ } from "../../shared/island-math.js";
 import {
   DEFAULT_PLAYER_SPEC,
   canPlayerMoveTo,
@@ -113,5 +113,60 @@ describe("On-foot player physics", () => {
     const crowdExit = findSafeVehicleExitPoint(vehicle, [], DEFAULT_PLAYER_SPEC, [vehicle, neighborCar]);
     expect(canPlayerMoveTo(crowdExit.x, crowdExit.z, [], [vehicle, neighborCar])).toBe(true);
     expect(crowdExit.z).toBeGreaterThan(vehicle.z);
+  });
+
+  test("swimming transitions seamlessly between land, water, and piers at sprint speed", () => {
+    const southShoreZ = getIslandBoundsZ(0).southZ;
+    const state = {
+      mode: "foot",
+      x: 0,
+      z: southShoreZ - 3.0,
+      vx: 0,
+      vz: 0,
+      heading: 0,
+      speed: 0,
+      animState: "idle",
+      animPhase: 0,
+    };
+
+    // Walk south (+Z, azimuth 0 -> down) off the south shore into water
+    for (let i = 0; i < 40; i++) {
+      stepPlayerOnFoot(state, { down: true }, 0.05, { azimuth: 0 });
+    }
+    expect(state.mode).toBe("swim");
+    expect(state.animState).toBe("swim");
+    expect(state.speed).toBeCloseTo(DEFAULT_PLAYER_SPEC.runSpeed, 1);
+
+    // Stop moving in water -> treading water
+    for (let i = 0; i < 20; i++) {
+      stepPlayerOnFoot(state, {}, 0.05, { azimuth: 0 });
+    }
+    expect(state.mode).toBe("swim");
+    expect(state.animState).toBe("swim_idle");
+
+    // Swim north (-Z, azimuth 0 -> up) back onto land
+    for (let i = 0; i < 40; i++) {
+      stepPlayerOnFoot(state, { up: true }, 0.05, { azimuth: 0 });
+    }
+    expect(state.mode).toBe("foot");
+
+    // Swim onto a south pier (x = 6) from the side
+    const pier6ShoreZ = getIslandBoundsZ(6).southZ;
+    const pierWaterState = {
+      mode: "swim",
+      x: 9.0,
+      z: pier6ShoreZ + 4.0,
+      vx: 0,
+      vz: 0,
+      heading: 0,
+      speed: 0,
+      animState: "swim_idle",
+      animPhase: 0,
+    };
+    for (let i = 0; i < 20; i++) {
+      stepPlayerOnFoot(pierWaterState, { left: true }, 0.05, { azimuth: 0 });
+      if (pierWaterState.mode === "foot") break;
+    }
+    expect(pierWaterState.mode).toBe("foot");
   });
 });

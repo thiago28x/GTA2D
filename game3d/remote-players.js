@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/index.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
+import { isOnPier } from "../shared/island-math.js";
 import { createNameTag } from "./nametag.js";
 
 function disposeEntry(entry) {
@@ -162,7 +163,12 @@ export class RemotePlayersManager {
         }
       }
 
-      entry.root.position.set(entry.x, 0, entry.z);
+      const isSwimming =
+        entry.mode === PLAYER_MODE.SWIMMING ||
+        entry.animState === "swim" ||
+        entry.animState === "swim_idle";
+      const targetY = !inVehicle && isSwimming ? -1.70 : isOnPier(entry.x, entry.z, 0.7) ? -0.06 : 0;
+      entry.root.position.set(entry.x, targetY, entry.z);
 
       if (entry.npc) {
         entry.npc.group.visible = !inVehicle;
@@ -172,6 +178,10 @@ export class RemotePlayersManager {
             entry.animPhase = (entry.animPhase + dt * 11) % (Math.PI * 2);
           } else if (entry.animState === "walk") {
             entry.animPhase = (entry.animPhase + dt * 7.5) % (Math.PI * 2);
+          } else if (entry.animState === "swim") {
+            entry.animPhase = (entry.animPhase + dt * 7.2) % (Math.PI * 2);
+          } else if (entry.animState === "swim_idle") {
+            entry.animPhase = (entry.animPhase + dt * 2.4) % (Math.PI * 2);
           } else {
             entry.animPhase = 0;
           }
@@ -180,7 +190,7 @@ export class RemotePlayersManager {
       }
 
       if (entry.tag) {
-        entry.tag.position.y = inVehicle ? 2.45 : 1.75;
+        entry.tag.position.y = inVehicle ? 2.45 : isSwimming ? 1.95 : 1.75;
       }
     }
   }

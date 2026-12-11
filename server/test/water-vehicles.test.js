@@ -91,7 +91,7 @@ describe("Water vehicles: pier spawning & driving physics", () => {
       };
       // azimuth = 0 -> up moves -Z (north), down moves +Z (south)
       const moveInput = pier.dirZ > 0 ? { down: true } : { up: true };
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 16; i++) {
         stepPlayerOnFoot(playerState, moveInput, 0.05, { azimuth: 0, colliders });
       }
       const zOnPier = playerState.z;
@@ -171,5 +171,16 @@ describe("Water vehicles: pier spawning & driving physics", () => {
     }
     expect(Math.abs(boatVehicle.speed)).toBeGreaterThan(0.5);
     expect(isOnLandOrBridge(boatVehicle.x, boatVehicle.z, 0.5)).toBe(false);
+
+    // 3. Move boat into open water away from pier -> exiting enters swimming mode; re-boarding works
+    boatVehicle.z += nearestPier.dirZ > 0 ? 18 : -18;
+    const exitRes = room.vehicles.exitVehicle(joined.player, room.tickCount);
+    expect(exitRes.ok).toBe(true);
+    expect(joined.player.mode).toBe("swim");
+    expect(joined.player.animState).toBe("swim_idle");
+
+    const reboardRes = room.handleVehicleEnter(joined.player.id, boatVehicle.netId);
+    expect(reboardRes.ok).toBe(true);
+    expect(joined.player.mode).toBe("vehicle");
   });
 });

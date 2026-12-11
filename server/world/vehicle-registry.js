@@ -1,9 +1,8 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
 import { stepVehicle } from "../../shared/vehicle-physics.js";
-import { findSafeVehicleExitPoint } from "../../shared/player-physics.js";
+import { findSafeVehicleExitPoint, isPlayerInWater } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../../shared/traffic-ai.js";
-import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
 
 const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
@@ -131,7 +130,10 @@ export class VehicleRegistry {
   }
 
   enterVehicle(vehicleNetId, player, tick) {
-    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId !== null) {
+    if (
+      (player.mode !== PLAYER_MODE.ON_FOOT && player.mode !== PLAYER_MODE.SWIMMING) ||
+      player.vehicleId !== null
+    ) {
       return { ok: false, code: "ALREADY_IN_VEHICLE" };
     }
     const v = this.vehicles.get(Number(vehicleNetId));
@@ -173,15 +175,10 @@ export class VehicleRegistry {
 
     if (v) {
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
-      const candidate = findSafeVehicleExitPoint(
+      spot = findSafeVehicleExitPoint(
         { x: v.x, z: v.z, heading: v.heading, spec: v.spec },
         colliders
       );
-      if (isOnLandOrBridge(candidate.x, candidate.z, 1.0)) {
-        spot = candidate;
-      } else {
-        spot = { x: v.x, z: v.z, heading: v.heading };
-      }
 
       if (v.driverId === player.id) {
         v.driverId = null;
@@ -194,13 +191,14 @@ export class VehicleRegistry {
       }
     }
 
-    player.mode = PLAYER_MODE.ON_FOOT;
+    const inWater = isPlayerInWater(spot.x, spot.z);
+    player.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     player.vehicleId = null;
     player.x = spot.x;
     player.z = spot.z;
     player.heading = spot.heading;
     player.speed = 0;
-    player.animState = "idle";
+    player.animState = inWater ? "swim_idle" : "idle";
     player.dirtyCheckpoint = true;
 
     return { ok: true, vehicle: v || null };

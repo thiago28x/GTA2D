@@ -34,6 +34,7 @@ export const S2C = {
 
 export const PLAYER_MODE = {
   ON_FOOT: "foot",
+  SWIMMING: "swim",
   IN_VEHICLE: "vehicle",
 };
 

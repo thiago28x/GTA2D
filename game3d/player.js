@@ -3,8 +3,11 @@ import { buildNpc, generateRandomNpcConfig, normalizeNpcConfig } from "../npcs3d
 import {
   DEFAULT_PLAYER_SPEC,
   findSafeVehicleExitPoint,
+  isPlayerInWater,
   stepPlayerOnFoot,
 } from "../shared/player-physics.js";
+import { isOnPier } from "../shared/island-math.js";
+import { PLAYER_MODE } from "../shared/protocol.js";
 
 function createRandomSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
@@ -21,10 +24,11 @@ export class UserPlayer {
     this.group = new THREE.Group();
     this.group.name = "UserPlayer";
 
-    this.mode = "foot"; // "foot" | "vehicle"
+    this.mode = PLAYER_MODE.ON_FOOT; // "foot" | "swim" | "vehicle"
     this.vehicle = null;
 
     this.x = 0;
+    this.y = 0.04;
     this.z = 0;
     this.vx = 0;
     this.vz = 0;
@@ -41,7 +45,21 @@ export class UserPlayer {
   }
 
   get isInVehicle() {
-    return this.mode === "vehicle" && this.vehicle !== null;
+    return this.mode === PLAYER_MODE.IN_VEHICLE && this.vehicle !== null;
+  }
+
+  get isSwimming() {
+    return this.mode === PLAYER_MODE.SWIMMING;
+  }
+
+  _getTargetY() {
+    if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin)) {
+      return -1.70;
+    }
+    if (isOnPier(this.x, this.z, this.spec.boundsMargin)) {
+      return -0.06;
+    }
+    return 0.04;
   }
 
   get activeSpeed() {
@@ -71,18 +89,20 @@ export class UserPlayer {
    */
   spawnNextToVehicle(vehicle, colliders = []) {
     const spot = findSafeVehicleExitPoint(vehicle, colliders, this.spec);
-    this.mode = "foot";
+    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin);
+    this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = spot.x;
     this.z = spot.z;
+    this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
     this.speed = 0;
     this.heading = spot.heading;
-    this.animState = "idle";
+    this.animState = inWater ? "swim_idle" : "idle";
     this.animPhase = 0;
     this.group.visible = true;
-    this.npc.setPose("idle", 0);
+    this.npc.setPose(this.animState, 0);
     this.syncTransform();
   }
 
@@ -134,19 +154,21 @@ export class UserPlayer {
     if (!this.isInVehicle) return false;
     const prevVehicle = this.vehicle;
     const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles);
+    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin);
 
-    this.mode = "foot";
+    this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = spot.x;
     this.z = spot.z;
+    this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
     this.speed = 0;
     this.heading = spot.heading;
-    this.animState = "idle";
+    this.animState = inWater ? "swim_idle" : "idle";
     this.animPhase = 0;
     this.group.visible = true;
-    this.npc.setPose("idle", 0);
+    this.npc.setPose(this.animState, 0);
     this.syncTransform();
     return true;
   }
@@ -184,33 +206,38 @@ export class UserPlayer {
       spec: this.spec,
     });
 
+    const targetY = this._getTargetY();
+    this.y += (targetY - this.y) * Math.min(1, dt * 14);
+
     this.npc.setPose(this.animState, this.animPhase);
     this.syncTransform();
 
     return {
-      mode: "foot",
+      mode: this.mode,
       nearbyVehicle: this.findNearbyVehicle(vehicles),
     };
   }
 
   syncTransform() {
-    this.group.position.set(this.x, 0.04, this.z);
+    this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.heading;
   }
 
   setPosition(x, z, heading = 0) {
-    this.mode = "foot";
+    const inWater = isPlayerInWater(x, z, this.spec.boundsMargin);
+    this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = x;
     this.z = z;
+    this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
     this.speed = 0;
     this.heading = heading;
-    this.animState = "idle";
+    this.animState = inWater ? "swim_idle" : "idle";
     this.animPhase = 0;
     this.group.visible = true;
-    this.npc?.setPose?.("idle", 0);
+    this.npc?.setPose?.(this.animState, 0);
     this.syncTransform();
   }
 
@@ -230,6 +257,7 @@ export class UserPlayer {
     }
 
     const sim = {
+      mode: serverSelf.mode || this.mode,
       x: serverSelf.x,
       z: serverSelf.z,
       vx: this.vx,
@@ -255,6 +283,8 @@ export class UserPlayer {
       this.x = sim.x;
       this.z = sim.z;
       this.heading = sim.heading;
+      this.mode = sim.mode;
+      this.y = this._getTargetY();
     } else if (errDist > 0.06) {
       const blend = Math.min(0.4, 0.15 + errDist * 0.1);
       this.x += (sim.x - this.x) * blend;
