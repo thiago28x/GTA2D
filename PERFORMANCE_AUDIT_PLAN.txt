@@ -1,0 +1,724 @@
+================================================================================
+TURBO VICE (GTA2D) - PERFORMANCE AUDIT PLAN
+Date: 2026-12-11
+Scope: whole repo - server/networking, client GPU/render, client CPU, shared
+simulation, DB/auth, assets/deploy/loading, plus oddities/bugs found en route.
+Method: read-only code inspection of all JS/HTML/TS (server/, shared/, game3d/,
+buildings3d/, cars3d/, npcs3d/, root pages, deploy/, dev-server.ts), a file-size
+census, and small local measurements (layout/traffic-graph build times, Argon2id
+timing, corrected traffic-step timing, snapshot byte arithmetic).
+NO code was changed for this plan. Numbers marked "measured" were actually run;
+numbers marked "estimate" need the profiling steps in Section 8 to confirm.
+================================================================================
+
+REPO SNAPSHOT (measured)
+--------------------------------------------------------------------------------
+- 294 files excl. node_modules/.git/.pgdata, 28.74 MB tracked-ish.
+- assets/ dominates: 17.50 MB / 113 files (music 10.84 MB, reference PNGs 5.28 MB,
+  NPC avatar webps 1.33 MB, hero 0.17 MB...). JS code total is only ~1.2 MB.
+- Largest code files: game3d/main.js 66 KB (~1914 lines), cars3d/
+  special-vehicles.js 78 KB, shared/npc-manager.js 38 KB, shared/
+  vehicle-catalog.js 34 KB, game3d/world.js 33 KB, cars3d/reference-specs.js 32 KB.
+- Runtime deps: ZERO (package.json has only embedded-postgres devDep). Three.js
+  0.170.0 comes from unpkg CDN, UNMINIFIED build (three.module.js = 1,260,110 B
+  vs three.module.min.js = 691,642 B measured), pinned identically in 5 pages.
+- Server: Bun, single process (deploy/turbovice.service), MemoryMax=1500M.
+- Key constants: tick 20 Hz, snapshot 15 Hz (67 ms timer = 14.9 Hz actual),
+  INTEREST_RADIUS 68 in code vs 96 in .env.example (prod value UNKNOWN - check
+  the VPS .env), checkpoint every 30 s, MAX_PLAYERS 30/room, MAX_ROOMS 8
+  (= 240 players claimed max), traffic 18-28 cars/room by region, parked 27
+  measured from buildIslandStaticLayout(), island 248 m x ~108 m.
+
+================================================================================
+TL;DR - DO FIRST (ranked)
+================================================================================
+P0-1  SERVER TRAFFIC AI NEVER RUNS (verified bug). server/world/
+      vehicle-registry.js:235 calls stepTraffic(trafficList, dt, graph, ...)
+      but the signature is stepTraffic(vehicles, graph, dt, ...) at
+      shared/traffic-ai.js:629. Inside, dt gets the graph object ->
+      Number(graph)=NaN -> 0 -> early return at traffic-ai.js:631.
+      Consequences: (a) traffic cars are frozen in prod; (b) every load/perf
+      number recorded so far measures a no-op - fixing it adds real CPU that
+      has never been measured on the server path. Fix + integration test,
+      then re-baseline everything. (For reference, measured locally with the
+      CORRECT order: 28 cars ~= 0.020 ms/step ~= 0.4 ms/s/room - cheap. The
+      algorithm is fine; the wiring is not.)
+
+P0-2  SNAPSHOT BROADCAST IS THE SERVER'S REAL COST CENTER, AND IT IS INVISIBLE
+      TO THE CAPACITY GUARD. Per recipient, per snapshot: fresh entry objects
+      + JSON.stringify (server/world/room.js:325-422, shared/protocol.js:80).
+      room.lastTickMs only times step(), NOT broadcastSnapshots() - so at
+      30 clustered players the guard can stay green while broadcast melts the
+      loop. Derived worst case (validate in Phase 1): ~4.5 KB snapshot x
+      450 builds/s/room ~= 2 MB/s/room; x8 rooms ~7-16 MB/s (56-130 Mbps)
+      origin egress before TLS overhead. The full UUID string is repeated in
+      every hot player entry next to the numeric netId (room.js:349-358) -
+      pure overhead, ~36 chars x 29 entries x 15 Hz x clients.
+
+P0-3  THE SCENE IS RENDERED ~3-4x PER FRAME. game3d/renderer.js:538-553 does a
+      color pass + a normal-override pass for ink outlines. shadowMap.
+      autoUpdate is never disabled anywhere in game3d/, so by Three r170
+      behavior BOTH render() calls re-render the 2048x2048 shadow map.
+      Plus a full-screen post quad (Section 4). Verify with Spectre captures;
+      the cheapest suspected big win is shadowMap.autoUpdate=false +
+      needsUpdate=true once per frame.
+
+P0-4  ~5,000-6,500 UNMERGED STATIC MESHES (estimate - census script in
+      Section 8). Only TWO InstancedMesh uses exist in the whole game
+      (skidmarks, street lamps). Buildings are 40-90 meshes each (a window is
+      7 boxes, buildings3d/props.js:27-56; a picket fence is ~25 pickets per
+      linear metre), each archetype call mints fresh canvas textures +
+      ~25-45 new materials (est. 800-1,400 unique building materials).
+      This workload is draw-call/state-change bound, multiplied by the
+      color+normal+shadow passes. It is the main client CPU/GPU risk.
+
+P0-5  CAPACITY CAPS MEASURE THE WRONG CPU. system-monitor.js samples
+      WHOLE-HOST CPU% (os.cpus() totals) on a machine shared with other apps
+      (deploy/README.md: port 3003 because 3000-3002 are other apps). One
+      pegged Bun thread on an 8-core host reads ~12% - the 78%/90% soft/hard
+      caps may never fire before the single-threaded loop saturates.
+      MEMORY_BUDGET_MB (1200) is never used in any decision and sits ABOVE
+      the hard cap (1150); systemd MemoryMax=1500M is the real (hard-kill)
+      backstop. Nothing throttles EXISTING load - caps only gate new joins.
+
+P0-6  LOADING: unbundled ~68 JS modules (~880 KB unminified) + 1.26 MB
+      unminified Three.js + every vehicle model built synchronously at join.
+      Welcome sends ALL vehicles (room.js:139-183); the client buildCars each
+      one with fresh canvas textures, no cache (game3d/world-vehicles.js:41,
+      cars3d/builders.js:380-435). ~45-55 cars per join = guaranteed hitch.
+      Also island/world generation are single synchronous blocks with no
+      internal yields (game3d/world.js ~1000 lines).
+
+P1 items (details in sections): no WS backpressure/slow-client handling;
+full lobby state rebuilt+restringified per socket every 3 s; empty
+rooms tick the full vehicle sim for up to 180 s (+ pinned room forever);
+client physics scans ALL colliders every frame (server uses a grid - client
+doesn't); muzzle-flash lights created/destroyed per shot forcing material
+recompiles; post shader at FULL resolution over a 1/3-scale image (~13 taps,
+5x pow()/pixel); Argon2id at 64 MiB/op with no concurrency cap; unbounded
+session/ledger/queue growth in memory mode; nginx 7-day cache on UNHASHED
+filenames (stale JS risk); ~15 MB of reference/unused assets shipped.
+
+================================================================================
+SECTION 1 - VERIFIED BUGS & ODDITIES (fix or knowingly accept)
+================================================================================
+1.1 TRAFFIC ARG SWAP - see P0-1. Existing tests pass because they call
+    stepTraffic directly in the correct order (server/test/traffic-ai.test.js:
+    109,151,186) - no integration test covers VehicleRegistry.step().
+1.2 load-30.js prints undefined metrics: unauthenticated /health returns only
+    {ok, players} (server/index.js:278-279), so load-30.js:53-54 prints
+    lastTickMs/serverRssMb = undefined. The "~3 MB/s, p95 87 ms, 49 MB RSS"
+    quoted in docs/server.md:187 comes from this harness and is NOT a
+    capacity number (same-process server+clients, on-foot inputs only, frozen
+    traffic, no assertions, always exit 0).
+1.3 On-foot reconciliation seeds replay velocity from the LOCAL player
+    (game3d/player.js:230-231) because the snapshot self payload carries no
+    velocity (room.js:389-399) - replay initial conditions diverge by
+    construction; masked by blend correction. Add vx/vz to self payload.
+1.4 Known-entity meta sets never expire when an entity leaves interest radius
+    (only deleted on disconnect, room.js:236-238). Correct only while the
+    client never evicts cached metas. If client eviction is ever added,
+    re-entering entities arrive nameless/with wrong model. Decide + test.
+1.5 Ticket is consumed BEFORE the final capacity recheck (room-registry.js:
+    269 vs server/index.js:565) - a raced-out player loses ticket and must
+    requeue. Minor UX wart, zero perf cost.
+1.6 Client/server gameplay divergence by design (noted, decide if intended):
+    - Vehicle-vs-vehicle pair collisions + damage/explosions run CLIENT-side
+      only (game3d/main.js:1745-1802). Server never resolves them; driven
+      cars pass through each other and (once 1.1 is fixed) traffic braking
+      is the only vehicle interaction. Each client sees different damage.
+    - Pedestrian NPCs are CLIENT-ONLY (shared/npc-manager.js never imported
+      by server - its own header admits "later migrated..."). 21 NPCs are
+      simulated per client, unsynchronized; shooting/killing NPCs is local.
+      Any future server-authoritative NPC cost lands ON TOP of today's CPU.
+    - No shoot/damage/chat-combat messages exist in the protocol at all
+      (shared/protocol.js:16-33). If combat goes authoritative later: history
+      buffers + lag compensation are net-new work.
+1.7 Dead/no-op code that still costs per-frame churn:
+    - game3d/traffic-renderer.js: never imported (superseded). PlayerCar
+      (game3d/car.js:145-212): never instantiated.
+    - WorldVehiclesManager.setHeadlights (world-vehicles.js:162-168) calls a
+      method DrivableVehicle doesn't define - no-op loop every frame
+      (main.js:1887).
+    - DayNightController.registerLamp never called (day-night.js:353) - its
+      per-frame lamp loop iterates an empty list.
+    - broadcastNearbyChat (room.js:424-446) is dead; only global chat used.
+    - renderer.js:512-524 and day-night.js:472-478 both write sun position
+      per frame; renderer's (target-following) wins. Redundant work.
+    - data/weapons.json is admitted-dead ("Not wired into the game yet");
+      its icon paths don't exist. data/storyline-npcs.json (24 NPCs) is
+      loaded by NO code - yet its 24 avatar webps ship in assets/.
+1.8 index.html is a BROKEN legacy page: references css/base.css + js/*.js
+    (10 scripts) that do not exist. Dev server maps / -> index.html (broken
+    page), prod maps / -> game.html. README ("Reserved for landing/login")
+    is stale - the real landing is landing.html. TODO.txt still plans
+    "Vite + TypeScript" - shipped reality is Bun + plain JS + CDN Three.
+1.9 ~15 server files are 2-line TODO stubs that DO NOTHING (services/
+    economy|inventory|leaderboard|mission|player-service.js, jobs/*.js,
+    realtime/message-router.js + websocket-auth.js, auth/token-service.js +
+    email-service.js + password-hasher.js, db/transaction.js,
+    db/repositories/*.js, http/account|leaderboard-routes.js,
+    shared/contracts/README.js). Notably password-hasher.js claims Argon2id
+    is unwrapped while auth-service.js:56 already uses Bun.password
+    directly - the stub is stale. Schema.sql also creates a full unused
+    double-entry economy/ledger/outbox/leaderboard apparatus at EVERY
+    startup (plus all migrations re-run via unsafe() each boot - idempotent
+    but lock-taking; readdir failure is swallowed, store.js:167-169).
+    applyEconomyTx/saveMissionProgress exist but are wired to NO route.
+1.10 Config schisms to resolve (pick one source of truth each):
+    - INTEREST_RADIUS: 68 (code, protocol.js:9/config.js:22) vs 96
+      (.env.example:15) vs unknown prod. 96 = 49 grid cells vs 25 at 68,
+      roughly 2x snapshot scan + bigger payloads.
+    - Port: .env.example/config default 3001 vs nginx+deploy docs 3003
+      (VPS .env must set PORT=3003 - it is not in the repo; a fresh deploy
+      following the example gets 502s).
+    - Local .env lacks HOST/MAX_ROOMS/MEMORY_*/CPU_*/TTL/TRUST_PROXY/
+      CORS_ORIGINS keys entirely - code defaults rule locally.
+    - Insecure-leaning defaults: DEV_MODE defaults TRUE when unset
+      (config.js:28; today it only gates a log line because email
+      verification is a stub - trap for future features), TRUST_PROXY
+      defaults true (config.js:29), HOST defaults 0.0.0.0 vs example 127.0.0.1.
+      Config numbers are unbounded (num() checks only >0): TICK_RATE=1000 or
+      INTEREST_RADIUS=10000 would be accepted happily.
+1.11 Security-adjacent perf items (also correctness):
+    - resolveClientIp trusts the FIRST X-Forwarded-For entry when the direct
+      peer is loopback (server/index.js:80-84). Behind nginx (which appends),
+      a client-supplied spoofed first entry survives -> per-IP rate limits
+      (auth 60/min/IP) bypassable unless Cloudflare cf-connecting-ip
+      overwrites it. Verify end-to-end through the prod nginx path.
+    - WS tokens travel in ?token= URLs (index.js:313,329) -> nginx/Cloudflare
+      access logs. Sessions themselves are well-built (32-byte random,
+      SHA-256 at rest, timing-safe dummy-hash login).
+    - readJson checks Content-Length THEN reads the whole body into memory
+      before rejecting (server/http/util.js:21-25) - chunked/lying-length
+      bodies allocate unboundedly before the 16 KB cap applies.
+    - No rate limits on /me, /lobby/*, /admin/*, /health: any bearer token
+      forces a SHA-256 + DB JOIN (authenticate() has no cache) at unlimited
+      rate. WS connections authenticate once and are NEVER revalidated
+      (7-day sessions; ban mid-connection unenforced except admin kick).
+    - dev-server.ts has NO static allowlist - anyone reaching :5173 can fetch
+      .env, server/, VPS-ssh.txt. Dev-only, but flag it before exposing.
+    - Duplicate-username unique index is created inside a DO block that
+      silently SKIPS on legacy duplicates (schema.sql:256-260) - username
+      uniqueness may be absent in prod.
+    - Empty DATABASE_URL silently selects the volatile in-memory store
+      (store.js:360-365); only detailed /health reveals dbMode. If prod ever
+      loses its DSN, the server runs happily with zero durability.
+1.12 nginx /ws/lobby likely broken-ish: location = /ws sets Upgrade headers +
+    86400 s timeouts, but /ws/lobby falls through to catch-all location /
+    (no Upgrade headers, 60 s default read timeout). Lobby probably
+    survives because the server pushes every 3 s - but the prod upgrade path
+    is untested by the direct-Bun tests. VERIFY through nginx+Cloudflare.
+1.13 Client/server lot parity SUSPECTED DRIFT: client world.js places 31 lots
+    via placeIntegratedLot; server buildIslandStaticLayout produces 34
+    building colliders (measured). Counts differ - verify the two lot lists
+    are meant to match exactly; any mismatch = ghost buildings or invisible
+    walls that differ per side. (Counts verified by grep outside the audit.)
+1.14 All 10 "regions" are the SAME island: layoutFactory ignores regionId
+    (server/index.js:124-127), regions.js mapScale/layoutLevel are never
+    consumed, traffic seed 2027 and layout seed 7777 are identical for every
+    room -> identical parked cars + identical traffic spawns/colors in all
+    8 room instances. Only trafficCount (18-28) and level gates vary.
+1.15 Reconnect backoff has NO jitter (game3d/net.js:247-258, lobby.js:464-472):
+    after a server restart, up to 240 clients retry in synchronized waves.
+1.16 setup.html runs a PERMANENT rAF Three.js preview at DPR<=2 (setup.js:
+    93-100) - heavy for a form page; pause or render once.
+1.17 Snapshot self payload resends money + playerCount every snapshot
+    (room.js:388,398) - free bandwidth to move to a delta/meta message.
+1.18 pendingRemovals chain has no timeout (server/index.js:199-213): a hung
+    checkpoint on disconnect blocks that player's rejoin indefinitely, and
+    the 5 s handshake timer is already cleared before the async addPlayer
+    await (index.js:500) - a hung DB strands a socket holding a slot.
+1.19 Four copy-paste renderers: buildings3d/renderer.js, cars3d/renderer.js,
+    npcs3d/renderer.js + game3d/renderer.js duplicate the post shader/RT
+    pipeline with DRIFTED thresholds (buildings 0.0045/0.65, cars 0.0032/
+    0.55, game 0.0014/0.72 - games' values from renderer.js:214-215) and
+    shadow sizes (1024/1024/2048). Fixing a perf issue means fixing it 4x.
+    The npcs3d viewer also renders every rAF tick even when paused
+    (npcs3d/viewer.js:539-554).
+1.20 Map editor (map-editor.html, 41 KB inline) is unreachable in prod (not in
+    PUBLIC_ROOT_FILES) but boots the full world WITH local parked cars the
+    game itself skips, raycasts/Box3.setFromObject over the whole scene, and
+    leaks BoxHelper geometries per selection refresh (map-editor.html:
+    381-392,503-510). Dev-tool cost only - but it misleads perf testing if
+    used as a proxy for game perf.
+
+================================================================================
+SECTION 2 - SERVER & NETWORKING PLAN
+================================================================================
+Current shape (verified): one Bun process/event loop; per room 3 intervals
+(tick 50 ms, snapshot 67 ms, checkpoint 30 s) created unaligned; rooms start
+ticking at creation (room-registry.js:123) and empty rooms reap after
+180 s TTL + up to 15 s sweep lag; pinned default room NEVER reaps and ticks
+forever at 0 players; zero runtime deps; maxPayloadLength 8192 inbound;
+120 msg/s/socket cap (>480/s closes); chat 2/s sliding window.
+
+2.1 MEASURE FIRST (Phase 1): instrument broadcastSnapshots() duration +
+    per-snapshot bytes histogram; event-loop lag histogram (the monitor's
+    1 s sampling misses sub-second stalls); process CPU via process.cpuUsage
+    (NOT host os.cpus()); heap/GC time. Feed broadcast time into the
+    capacity guard - today canAdmitPlayer/canSpinRoom (system-monitor.js:
+    85-118) look at step()-only tickMs (35/45 ms vs a 50 ms budget that must
+    ALSO fit snapshots). Add degradation path: over soft cap, lower snapshot
+    rate before refusing joins; over hard cap, shed/coalesce, don't just
+    stop admitting while admitted rooms melt.
+2.2 SERIALIZATION: stop stringifying per recipient where possible.
+    Options to evaluate (in order): (a) drop UUID `id` from hot entries
+    (netId suffices; meta already carries identity); (b) binary/delta
+    encoding for the hot snapshot (positions as quantized int16 arrays);
+    (c) shorter envelope (drop serverTime per-snapshot if tick suffices,
+    move money/playerCount out). Chat already proves encode-once-share works
+    (room.js:430-445) - snapshots differ per recipient, so (b) is the real
+    fix. Target: bytes/client/s and encode-ms/client measured before/after.
+2.3 BACKPRESSURE: sendFn is `(payload) => ws.send(payload)` (index.js:592) -
+    return value ignored, bufferedAmount never checked anywhere. Add:
+    per-socket buffered-bytes high-water mark; when exceeded, DROP/COALESCE
+    snapshots for that socket (state is supersedeable - newest wins) and
+    only then consider disconnect. Add server heartbeat: ping + timeout for
+    silent/half-open sockets (today only client pings every 4 s; nginx
+    read timeout is 86400 s). Decide Bun idleTimeout explicitly.
+    Consider perMessageDeflate for lobby/chat-sized payloads; measure CPU
+    tradeoff on mostly-tiny frames before enabling for snapshots.
+2.4 TIMER HYGIENE: stagger room phases (offset tick/snapshot/checkpoint per
+    room by roomIndex) so 8 rooms don't checkpoint/snapshot in lockstep;
+    consider ONE scheduler driving all rooms (accumulator with catch-up
+    clamp) instead of 24 independent intervals - also fixes silent sim
+    slow-down under stall (setInterval just drops beats today; inputCredit
+    1.15x cap at room.js:256 prevents speedhack catch-up by design).
+    NOTE snapshot timer = 67 ms => 14.9 Hz not 15 - harmless, just know it.
+2.5 EMPTY/IDLE ROOMS: don't step vehicles (or step at reduced rate) while a
+    room has 0 players - today a created-but-unjoined room burns 3 Map scans
+    + obstacle/object allocs per tick for up to ~195 s, and the pinned room
+    burns it FOREVER. Also: cache the immutable per-region artifacts across
+    rooms - buildIslandStaticLayout (~0.6-1.2 ms) + StaticColliderGrid +
+    buildRoadLaneGraph (~1-2 ms, 216 paths/~3,400 sample objects) are rebuilt
+    per room spin-up ON THE JOIN PATH (8 copies of identical data today).
+    Precompute at boot, share read-only; spin-up then only spawns vehicles.
+2.6 LOBBY FAN-OUT: every lobby socket runs its own 3 s timer rebuilding FULL
+    lobby state (getAllRoomStats = per room: vehicle loop + ticket scan +
+    occupied scan) and stringifying per recipient (index.js:410-415,
+    room-registry.js:570-643). At 100 idle lobby browsers that's ~33 full
+    rebuilds/s. Fix shape: compute once per interval, fans out the SAME
+    string; push only on change (dirty flag) + slow heartbeat refresh.
+    Queue notifications are O(Q^2) via _queueMetaForIndex per entry
+    (room-registry.js:339-358,486-499) - make single-pass. Cap queue length.
+    Client side: lobby.js re-renders all 10 cards on every push even if
+    unchanged (lobby.js:320-348) - diff or render-on-change.
+2.7 TICK-PATH ALLOCATIONS (GC census to validate, then fix): per player per
+    tick - colliderGrid.query allocates array+Set+per-cell STRING keys
+    (island-layout.js:324-346); grid.upsert allocates a cell-key string every
+    call even when the cell didn't change (spatial-grid.js:26);
+    getNearbyObstacles allocates an object per nearby vehicle AND runs even
+    when the input queue is empty (room.js:285 before the branch);
+    stepVehicle/stepPlayerOnFoot return fresh result objects the room
+    discards (room.js:269,290); getIslandBoundsZ allocates {northZ,southZ}
+    per land check (island-math.js:19-22), reached from virtually every
+    physics query; VehicleRegistry.step allocates trafficList/trafficOwners/
+    obstacles arrays + per-entity objects every tick (vehicle-registry.js:
+    212-233) - pure waste while 1.1 stands, real work after. Input queues use
+    O(n) Array.shift() on both sides (cap 32/64 - negligible, ring buffer if
+    touched anyway). Estimated churn at 30p x 8 rooms: ~180-350k cell-key
+    strings/s + ~176k entry objects/s (derived - measure with GC trace).
+2.8 AUTH/HTTP COST: Argon2id m=64MiB,t=2,p=1 (Bun defaults) measured
+    ~93 ms/op, ~64 MB transient memory PER in-flight op, no concurrency cap
+    (auth-service.js:56,93 + module-load dummy hash :141). Burst of 50
+    concurrent logins = ~3.2 GB transient pressure + serialized CPU on the
+    game loop's process. Add a small concurrency semaphore + queue; keep
+    rate limits BEFORE hashing (already true) but fix the IP trust (1.11)
+    and add limits to /me + /lobby/*. authenticate() (SHA-256 + DB JOIN) runs
+    per HTTP request and per WS upgrade with no caching - short-TTL memo for
+    hot paths (/me polling from admin UI) or accept + rate-limit.
+    readJson: enforce size DURING read, not after (1.11).
+2.9 DB HEALTH (mostly good - protect it): checkpoints are properly batched
+    (single UPDATE...FROM VALUES, store.js:224-241; <=8 queries/30 s system-
+    wide); no N+1 in hot paths; indexes sane. Watch-items: Bun SQL pool has
+    NO explicit size/timeouts (store.js:153) - audit effective limits; NO
+    query timeouts anywhere (hung PG = stuck joins per 1.18); schema+migrations
+    re-run every boot (1.9); join does an INSERT..ON CONFLICT WRITE every join
+    (trivial); memory-mode equivalents loop per player (fine in-memory).
+    Add: pool config + statement timeouts, session-row sweep job (1.10/2.10),
+    boot-time warning if DATABASE_URL empty in prod mode.
+2.10 BOUNDED GROWTH: memory-mode sessions Map never evicts revoked/expired
+    entries (accounts-store.js:94-111); ledger Map grows per tx (store.js:
+    111-120); PG auth_sessions rows never swept; lobby queue unbounded with
+    notifyFn closures retained (room-registry.js:450-459); RateLimiter.hits
+    sweeps lazily only (realtime/rate-limiter.js:7-10). Add TTL sweeps +
+    caps for each; assert Map sizes return to baseline in lifecycle soak.
+2.11 SCALING MATH (derived worst case, clustered players, r=68-96 - VALIDATE):
+      1 room x30:  600 player-steps/s, 450 snapshot builds+stringify/s,
+                   ~0.9-2.0 MB/s egress, 600 inputs/s in.
+      8 rooms x30: 4,800 steps/s, 3,600 builds/s, ~7-16 MB/s (~56-130 Mbps),
+                   4,800 inputs/s. JS parsing of that inbound on server +
+                   JSON.parse of snapshots on each client share the pain.
+    Dispersed players roughly halve entity counts. The loadtest's rosy
+    numbers (1.2) do NOT represent this - build the Phase-1 harness first.
+
+================================================================================
+SECTION 3 - DATABASE / AUTH (summary - see 2.8-2.10)
+================================================================================
+- Positives to keep: hashed opaque sessions, Argon2id via Bun.password,
+  dummy-hash timing equalization, batched checkpoint SQL, idempotency keys
+  with unique index, FOR UPDATE economy tx shape (when wired).
+- Plan items: pool/timeout config; boot DDL cost measurement with prod-size
+  data; session sweep; authenticate() memoization or strict rate limits;
+  Argon concurrency semaphore; fix readJson ordering; decide fate of the
+  unwired economy/ledger/outbox schema (delete from boot DDL or wire it -
+  dead DDL every boot is pure startup latency + confusion).
+- Memory-mode listUsers sorts ALL users then slices (accounts-store.js:
+  113-124) - fine at toy scale, note for later.
+
+================================================================================
+SECTION 4 - GPU / RENDER PLAN (client)
+================================================================================
+Current pipeline (verified): WebGLRenderer antialias:false, pixelRatio=1
+(DPR ignored), BasicShadowMap 2048^2 sun (+-68 m; +-138 m overview), pixelScale
+3 default (1-5, UI 2/3/4) => 640x360 internal at 1080p CSS. Scene rendered to
+colorTarget (with UnsignedShort DepthTexture) + normalTarget via overrideMaterial,
+then ONE post quad: ink outlines (depth Laplacian + normal edges) + grade +
+sunset/night tints + 4-tap bloom + sun halo. Global monkey-patch of
+THREE.ShaderChunk.lights_fragment_end adds indigo-shadow math to every lit
+material (renderer.js:116-134) - version-fragile, adds per-fragment cost
+everywhere, and repaints ALL programs if the chunk changes.
+4.1 CONFIRM THE MULTIPLIER: Spectre captures per scenario; expect draws in
+    shadow x2 + color + normal + post. renderer.info.autoReset defaults true
+    (per render() call) - set autoReset=false + manual reset at tick start
+    or all counts lie (only the post pass is visible otherwise).
+    Experiments (toggle/revert, measure delta ms + calls):
+    E1 shadowMap.autoUpdate=false; needsUpdate=true once/frame (sun moves
+       slowly; buildings static - shadow redraw mainly needed for cars/NPCs,
+       consider needsUpdate only when a shadow-caster moved).
+    E2 skip normal pass (render colorTarget direct to screen) to price it.
+    E3 outlineStrength=0 AND stub bloom taps (bloom runs BEFORE the early-out
+       at renderer.js:81-84 - "outlines off" does not skip bloom today).
+4.2 POST PASS AT FULL RESOLUTION over a 1/9-pixel image: canvas backing =
+    CSS pixels (setSize w,h), post quad shades every screen pixel with ~13
+    texture taps (1 color + 4 bloom color + 5 depth + 3 normal) and 5x
+    linearToSRGB pow() per pixel (renderer.js:53-73). On a 4K display that's
+    8.3M fragment invocations to grade a 1280x720 image. Fix shape: render
+    post quad into the LOW-RES target and upscale with a trivial nearest
+    blit (or set canvas backing buffer to low-res and let CSS upscale -
+    image-rendering:pixelated already set). Bloom taps could sample at 2x
+    texel stride with a cheaper approx than pow() (LUT or fast approx).
+4.3 DRAW-CALL CENSUS (script in Section 8) then attack the biggest pools:
+    - Fences: pickets per 0.24 m (props.js:571-585) - merge per lot or
+      instance pickets; hedges per 0.95 m blocks similar.
+    - Roads: per-segment sidewalk+asphalt+shoulders+dashes/4.2 m+crosswalk
+      stripes (~210) - merge static road furniture per corridor/whole island.
+    - Foliage: palms ~9 meshes, trees 5, clusters/tufts (210 tufts!)
+      (foliage.js, world.js:826-884) - instance fronds/blades/tufts; STOP
+      grass tufts casting shadows (foliage.js:241 castShadow=true on blades).
+    - Buildings: share materials by (texture,color) - today every prop mints
+      new LambertMaterials per window/door (props.js:19-21,124-127) and every
+      archetype call regenerates 32x32 canvas textures (bungalow.js:35-41).
+      Cache siding/roof textures by (baseColor,seed,kind). Merge static
+      per-building geometry where materials match.
+    - Everything casts shadows by default: createWorldBox defaults
+      castShadow=true (geometry.js:40-41) incl. fence pickets, railings
+      (baluster/0.22 m!), antennas. Audit castShadow per category; small
+      props should not cast. Overview mode (+-138 m frustum, whole island)
+      is worst case - consider reduced shadow casters in overview.
+    - Frustum culling exists (Three default) but with 5-6k objects x3 passes
+      the CULLING TRAVERSAL itself is CPU cost; merging/instancing cuts both.
+    - LOD/distance culling: none exists. Overview = everything on screen.
+      Candidate: static-sector visibility (only near sectors fully detailed
+      in drive cam) - evaluate after census numbers.
+4.4 LIGHTS: 6 pooled PointLights + 1 SpotLight are ALWAYS in every lit
+    shader (intensity 0 by day still loops per fragment). SMOKING GUN:
+    muzzle-flash PointLights are CREATED/REMOVED per shot (shooting-fx.js:
+    139-143,223-226) - light-count change => Three recompiles programs
+    scene-wide => hitch on first shot / sustained auto fire. Fix: 3 pooled
+    muzzle lights in scene from boot, intensity-animated. Reuse the
+    street-lamp pooling pattern (night-lights.js:118-123) but consider
+    toggling light COUNT via layers/programs if profiler shows fragment cost.
+    Night adds: ~55-60 instanced lamp pools/halos (fine) + per-car rigs
+    built for EVERY vehicle regardless of distance (~15 meshes + 8 materials
+    each, ~800+ meshes fleet-wide, night-lights.js:279-383) and window-light
+    material clones via full-scene traverse on first frame (:478-492).
+    Rig removal does NOT dispose (:554-559). Build rigs lazily by distance.
+4.5 SKY/WATER/CLOUDS: sky dome + 36 clouds are frustumCulled=false,
+    transparent, always submitted (sky.js:290-358); water = 2400x2400 plane
+    with per-pixel 2x value noise (8 hashes) + shore pow + foam math
+    (water.js:38-191) over most of the screen - at 640x360 internal it's
+    tolerable, at pixelScale 1-2 or 4K CSS it explodes (see 4.2). Toggle-
+    test each in Spectre (overview + drive cam, day + night).
+    receiveShadow=true on the raw ShaderMaterial ocean (island.js:263) is
+    inert - harmless but misleading.
+4.6 RESIZE: window resize calls renderer.resize() UNDEBOUNCED (main.js:1558)
+    - every event disposes+recreates both RTs + DepthTexture. Drag-resizing
+    = RT churn storm. Debounce/coalesce to animation frame; verify VRAM
+    stability in Spectre after 100 drags.
+4.7 STUDIOS: 3 extra copy-paste renderers (1.19). Buildings/cars viewers
+    render on-demand (good); npcs viewer renders unconditionally (bad).
+    Consolidate into the game renderer (or one shared module) when next
+    touching outlines/shadows - maintenance, not launch perf.
+4.8 PIXEL SCALE DEFAULTS: pixelScale is relative to CSS pixels with
+    pixelRatio=1 - a 4K monitor at scale 3 renders 1280x720 targets + full-
+    res post (4.2). Consider basing pixelScale on drawing-buffer pixels or
+    capping low-res target at e.g. 960x540. Mobile: NO touch controls exist
+    (WASD + right-drag orbit + mouse aim only) - "mobile perf" is moot until
+    controls ship; note Retina laptops get oversized post buffers today.
+
+================================================================================
+SECTION 5 - CLIENT CPU / DOM / GC PLAN
+================================================================================
+5.1 PER-FRAME DOM WRITES (dirty-check everything): world clock textContent
+    (main.js:1889), speed+unit (1902-1908), music label, interact prompt
+    classList toggles (1811-1818), vehicle HUD incl. gradient string +
+    className reset EVERY frame while driving (408-436), weapon HUD innerHTML
+    during reload, NetClient._transition(ONLINE) fired on EVERY snapshot ->
+    badge DOM rewrite at 15 Hz (net.js:192,195 -> main.js:236-251), nametag
+    style.transform per tag per frame (nametag.js:101-113, correct pattern
+    but unthrottled). Also updateCamera reads canvas.clientWidth/Height every
+    frame (renderer.js:413-415) AFTER those DOM writes - check for forced
+    reflow in traces; cache size on resize instead.
+5.2 MINIMAP: static base pre-rendered once (good, main.js:1560-1647) but
+    redrawn at 60 fps - drawImage 248x112 + loops over traffic + ALL NPCs +
+    remote markers with save/rotate/path each (1649-1715) + worldToMap array
+    alloc per entity. Throttle to ~15-20 Hz or dirty-only; markers are tiny.
+5.3 ALLOCATIONS PER FRAME: getAllEnterableVehicles() filter (main.js:389-392,
+    called at :1804 and elsewhere), night-lights 2x list.filter (:1883-1884),
+    {...input} spread per net send (:1834), new Set() in npc-renderer sync +
+    night-lights + vfx-damage, new THREE.Quaternion/Vector3 PER VISIBLE CAR
+    PER FRAME (night-lights.js:542-545), new Object3D per night frame (:450),
+    new THREE.Color ~11x/frame in day-night colorAt (:258), _checkVehicle-
+    Dodge etc. Renderer hot path is clean by contrast (preallocated temps,
+    renderer.js:144-149) - copy that pattern. Shooting: buildCombatTargets
+    allocs a fresh object per collider+NPC+vehicle PER SHOT (main.js:1254-
+    1303), called every frame while LMB held on autos (:1844-1849);
+    shooting-fx allocates material+geometry+light per shot (disposed on
+    death - hygienic but churny; pool it with 4.4). ~10-15 WebAudio
+    setTargetAtTime/frame while driving (main.js:924-946) - batch/rate-limit.
+    NPC update builds ~10-closure context per frame (npc-manager.js:944) at
+    60 fps on every client (see 1.6 - client-only sim is still real CPU).
+    npcRenderer.sync calls setPose for every NPC every frame (cheap writes,
+    but no distance culling - far NPCs pose for nobody).
+5.4 CLIENT COLLIDERS: physics scans the FULL ~105-116 collider list per
+    entity per frame - vehicle 3 passes (vehicle-physics.js:306-374), on-foot
+    up to 3 move attempts (player-physics.js:138-153), NPC resolve
+    (npc-manager.js:87-114). StaticColliderGrid ALREADY EXISTS
+    (island-layout.js:299-347) and the server uses it - the client never
+    imports it. Adopt it client-side (also fixes 1.3-adjacent parity: same
+    query both sides). Numbers are small today (~330-500 checks/frame) but
+    grow linearly with every future lot/prop collider.
+5.5 TIMESTEP: variable rAF dt clamped 0.05 (main.js:1723), physics once per
+    frame - prediction integrates variable dt while reconciliation replays
+    fixed 0.05 s packets: systematic divergence source. Consider fixed-step
+    accumulator for the driven car (matches server re-step exactly, cheaper
+    reconciliation). Remote entities: exponential smoothing (dt*12 vehicles,
+    dt*14 players), NO timestamped buffer/dead reckoning - jitter passes
+    through; ~70-85 ms effective lag. Fine for now; don't add complexity
+    until snapshot rate changes are measured.
+5.6 HIDDEN TAB: no visibilitychange handling; rAF pauses (benign), music
+    keeps playing, ping timer continues, epoch-based clock jumps correctly.
+    Verify no input-burst on return (netSendAccum while-loop is dt-clamped -
+    looks safe). Low priority.
+5.7 PARTICLES/VFX: vfx-damage new material per particle (cap 240,
+    vfx-damage.js:42-44); shooting-fx per-shot allocs (5.3). Skidmarks are
+    the exemplar: preallocated InstancedMesh ring buffer (skidmarks.js:3-40)
+    - although instanceMatrix.needsUpdate re-uploads the whole buffer per
+    stamp (:73) and tire puffs clone materials (:79). Pool colors/materials,
+    update ranges (addUpdateRange) if profiler flags uploads.
+
+================================================================================
+SECTION 6 - SHARED SIM PLAN
+================================================================================
+6.1 Traffic: algorithm is genuinely cheap (0.02 ms/step for 28 cars measured
+    with correct args; lane-graph follow, no per-tick pathfinding; binary-
+    search samplePathAt). Cost centers when fixed: groups Map per tick,
+    per-vehicle findLead + findPlayerAhead (O(players)) scans, samplePathAt
+    result-object per call (traffic-ai.js:379-385 >=2x/vehicle/tick),
+    findOpenLaneSpot worst case 28 tries x O(vehicles+players) on deadlock/
+    wreck respawn (:463-492) - rare but spiky. buildTurn inside sort
+    comparator (:308-312) - build-time waste only. Action: fix 1.1, re-measure
+    stepTraffic with REAL obstacle counts at 30 players, then micro-opt only
+    if it registers.
+6.2 NPCs (client): sim measured ~0.011 ms/step for 21 NPCs/34 colliders -
+    cheap. The dormant DRIVER routine is the expensive one (blocked-ahead
+    scans per frame, filter+sort claim, linear getVehicleById find) - keep
+    drivers=0 or budget before enabling. _makeContext closures (5.3).
+6.3 Physics: stepVehicle ~0.0015 ms/step measured (indicative). The 3-pass
+    collider loop usually exits after pass 1. Allocation trims in 2.7 apply
+    to both sides (shared code). Vehicle-vs-vehicle pair resolution is
+    client-only and O(N) vs driven car (main.js:1746-1770 - good, not O(N^2)).
+6.4 DETERMINISM/SEEDS: every room identical (1.14). If regions diverge later,
+    per-region layout/graph caching (2.5) must key by layoutKey properly.
+
+================================================================================
+SECTION 7 - LOADING, ASSETS, DEPLOY PLAN
+================================================================================
+7.1 THREE.JS: switch all 5 importmaps to three.module.min.js (691 KB vs
+    1,260 KB) - zero code change, cached 1 yr by Cloudflare CDN. Then decide:
+    bundler (esbuild/vite) for the game graph (~68 files, ~880 KB unminified
+    JS) with minify + code-splitting: cars3d/special-vehicles.js (78 KB) +
+    reference-specs.js (32 KB) are parsed by EVERY client though only
+    ~45 of 58 models can spawn in a room and boats/heli/tank/monster can
+    never spawn via traffic/parking pools. Lazy import() per model in
+    buildCar (builders.js:499-503) and/or split catalog data from builders.
+7.2 VEHICLE/BUILDING TEXTURE+GEOMETRY CACHES: buildCar regenerates 3 canvas
+    textures + 5+ materials per vehicle even for identical model+color
+    (cars3d/builders.js:380-389, textures.js - no cache; wheel texture is a
+    fresh 16x16 canvas per car). NPCs already cache materials by
+    color/config (npcs3d/textures.js:10,49-55) but mint new BoxGeometry per
+    part per NPC (builders.js:31). Fleet-wide today: ~180 car textures +
+    ~300-450 car materials + 800-1,400 building materials live at once
+    (estimates). Cache by (model,color)/(color,seed,kind); share unit-box
+    geometries scaled instead of new BoxGeometry(w,h,d) everywhere
+    (createWorldBox geometry.js:8-42 mints per call - UV tiling complicates,
+    but cache by rounded dims).
+7.3 JOIN COST: welcome payload = all vehicles (~4-5 KB, fine) but client
+    builds ALL of them synchronously before play (world-vehicles.js:41).
+    Options: build near-field vehicles immediately, far ones lazily (they are
+    invisible anyway - interest radius caps relevance); or chunk builds
+    across frames with the loading screen. PROGRESS BAR exists (loading.js)
+    - generation chunks island->world->NPCs yield via rAF between phases
+    (main.js:166-213) but NOT inside populateIslandWorld/buildIslandTerrain.
+    Measure phase marks (main.js:169,177) at 4x CPU throttle; consider a
+    worker for generation later - only if measurements demand it.
+7.4 MUSIC: 3 tracks x ~3.5 MB MP3, preload="none", streamed on demand with
+    3 s crossfade (main.js:513-594) - GOOD pattern. Just probe bitrates
+    (ffprobe) and consider Opus/AAC ~64-96 kbps for loops (~50-70% smaller).
+7.5 DEPLOY PAYLOAD BLOAT (never fetched by clients, but pulled by every
+    git deploy + publicly served under /assets/ with 7d cache):
+    - reference art/ 9.75 MB (3 PNGs) - not even in PUBLIC_STATIC_DIRS.
+    - assets/3dbuildings/reference/ 5.28 MB / 9 PNGs - zero code refs.
+    - assets/buildings/ + assets/vegetation/ sprite sets (~0.14 MB) -
+      referenced only by their manifests + assets-pipe generators
+      (Python files hardcode one dev's absolute Windows paths - pipeline
+      not reproducible anywhere else).
+    - assets/npcs/avatars/ 1.33 MB - only referenced by the never-loaded
+      storyline-npcs.json (1.7).
+    - data/player-meshes.js hand-duplicates the 32 preset ids also in
+      npc-manager.js:21-54.
+    Action: move reference/unused assets OUT of the deploy tree (or
+    .gitignore + local-only), keep repo lean. .pgdata/ (67.8 MB on disk) is
+    correctly ignored - keep it that way.
+7.6 CACHING CORRECTNESS: nginx serves static dirs `expires 7d` with
+    Cache-Control "public, no-transform" on UNHASHED filenames
+    (turbovice.nginx.conf:83-87) - after a deploy, returning clients may run
+    stale JS up to 7 days (mixed-version client/server = protocol errors).
+    Needs hashed filenames (bundler, 7.1) or short TTL for JS + versioned
+    query. Bun-direct serving (SERVE_STATIC) sends NO Cache-Control at all
+    on non-HTML (index.js:386-388) and re-reads+injects HTML per request -
+    fine behind nginx, poor standalone. HTML itself is no-store (correct
+    for config injection). gzip on nginx (no brotli); dev-server has no
+    gzip and mislabels .mp3/.webp as octet-stream (dev-server.ts:7-17).
+7.7 ENGINE CHOICE NOTE: editors/studios ship in prod static dirs
+    (buildings3d/, cars3d/, npcs3d/, map-editor unreachable but present).
+    They pull the same 1.26 MB Three.js - fine (cached), but remember every
+    studio page is public surface.
+
+================================================================================
+SECTION 8 - MEASUREMENT / AUDIT EXECUTION PLAN (phases, in order)
+================================================================================
+PHASE 0 - FIX THE BLIND SPOTS (before trusting any number):
+ 0.1 Fix traffic arg order (1.1) + integration test: step a registry 200
+     ticks, assert traffic x/z advanced. Re-run ALL baselines after.
+ 0.2 Fix load-30 metrics (1.2) or replace harness (Phase 1). Add thresholds
+     so it can fail.
+ 0.3 Expose (temporarily, revert after) window.__renderer etc. for client
+     profiling; set renderer.info.autoReset=false + reset per tick.
+
+PHASE 1 - SERVER BASELINE (separate-process loadgen, never same-loop):
+ 1.1 Scenarios: 1 room clustered / 1 room dispersed / 1 room all-driving /
+     8 rooms x30 soak >=30 min with join/leave churn + a room spin-up DURING
+     saturation. Record: process CPU (pidstat/process.cpuUsage), event-loop
+     lag histogram, tick duration p50/p95/p99, broadcastSnapshots duration,
+     snapshot bytes histogram (incl. parked-skip hit rate), heap/GC, egress
+     per socket, PG pool wait + pg_stat_statements for checkpoints.
+ 1.2 Lobby storm: 100/500 idle lobby sockets (watch 3 s rebuild fan-out);
+     queue 1,000 with cancel/admit thrash (O(Q^2) path).
+ 1.3 Slow/half-open client: throttle one client's reads to ~0; measure
+     buffered growth + staleness; kill network silently, time cleanup
+     (expect nginx/Bun defaults - no server heartbeat today, 2.3).
+ 1.4 Auth burst: 1/10/50 concurrent logins (Argon 64 MiB/op); XFF-spoof
+     test through prod nginx; grep access logs for ?token= leakage.
+ 1.5 Capacity-guard validation: inject overrideMetrics (system-monitor.js:
+     77-83) - confirm host-CPU blindness + broadcast-blind tickMs (P0-2,P0-5).
+ 1.6 DB stress: EXPLAIN session JOIN; checkpoint alignment x8 rooms; boot
+     time with prod-size data (full DDL re-run); kill PG mid-run and observe
+     join/checkpoint blast radius (no timeouts today).
+ 1.7 Lifecycle soak: room create/reap loops, lobby takeover, queue churn,
+     login/logout - assert active handles + Map sizes (sessions/ledger/
+     rate-limiter/tickets/queue) return to baseline.
+
+PHASE 2 - CLIENT GPU BASELINE (Spectre + renderer.info census):
+ 2.1 Five scenarios (idle spawn day / driving downtown / overview M /
+     night 21:00 / SMG held 10 s): log calls+triangles (ALL passes),
+     geometries/textures/programs; Spectre frame captures per pass; CONFIRM
+     shadow-map x2 (expectation high, from r170 source behavior).
+ 2.2 Scene census traverse: exact mesh/caster/geometry/material counts;
+     top categories. Then mitigation trials one at a time (merge fences,
+     instance tufts/pickets, share building materials, castShadow audit)
+     re-measuring calls each time.
+ 2.3 Experiments E1-E3 (4.1) + low-res post target (4.2) + pooled muzzle
+     lights (4.4): record delta ms/calls/programs. Watch info.programs
+     across first shot (recompile hitch proof).
+ 2.4 Day vs night same viewpoint: night-lights group toggle, window-light
+     materials, car rigs; sky/water/clouds toggled individually.
+ 2.5 Boot: performance.mark around generation phases; Network panel
+     (cache off): module count/bytes, Three.js CDN time, buildCar x45 cost;
+     4x CPU throttle + Moto G emulation freeze duration.
+
+PHASE 3 - CLIENT CPU BASELINE (Chrome Performance traces, 10 s each):
+ driving / firing / overview / idle-in-lobby-page. Hunt: GC pauses (5.3
+ list), forced reflow from clientWidth reads after DOM writes (5.1),
+ minimap+nametag share, long tasks at boot,
+ setTargetAtTime density. Allocation instrumentation on.
+ Leak checks: info.memory + Spectre VRAM sampling over 5 min driving,
+ 100 resize drags, shot bursts, studio sign-text rebuilds x50.
+
+PHASE 4 - FIX IN MEASURED ORDER (suggested ticket sequence):
+ T1 traffic fix + test (1.1)   T2 snapshot instrumentation + guard fix
+ (2.1,P0-2,P0-5)   T3 shadow autoUpdate experiment (4.1-E1)   T4 low-res
+ post (4.2)   T5 pooled muzzle lights (4.4)   T6 backpressure + heartbeat
+ (2.3)   T7 lobby compute-once fan-out (2.6)   T8 empty-room sleep +
+ shared room artifacts (2.5)   T9 min three + bundler/cache-bust (7.1,7.6)
+ T10 car/building texture+material caches, lazy far-vehicle builds (7.2,7.3)
+ T11 draw-call reduction: fences/foliage/roads merge+instance, castShadow
+ audit (4.3)   T12 client StaticColliderGrid (5.4)   T13 DOM dirty-checks +
+ minimap throttle (5.1,5.2)   T14 allocation sweep (2.7,5.3)   T15 asset
+ diet + config unification (7.5,1.10)   T16 dead-code/stub cleanup (1.7,1.9)
+ Re-run Phases 1-3 after each T; keep before/after numbers in this file's
+ successor doc. Suggested gates: tick p95 < 35 ms at 8x30; broadcast <
+ 10 ms/round at 30 clustered; client calls < 1500 in drive cam (post-T11);
+ zero shadow renders >1/frame; programs stable while firing.
+
+================================================================================
+SECTION 9 - POSITIVES TO KEEP (verified good - don't regress)
+================================================================================
+Server: interest-filtered snapshots with delta metas + parked-car sleep
+(room.js:373-375); encode-once chat; batched checkpoint SQL; input-credit
+anti-speedhack (1.15x cap) + seq monotonicity + dt clamp; 120/s WS cap +
+5 s handshake timeout; empty-room reaping; ticket single-use + sweeps;
+hashed sessions + timing-safe login; strict static allowlist (+tests);
+minimal logging (no per-tick I/O; 7 console.log repo-wide, startup only);
+zero runtime deps; traffic/NPC/physics algorithms measured CHEAP when wired
+correctly (~0.0015 ms stepVehicle, 0.02 ms stepTraffic, 0.011 ms NPC step).
+Client: pixelScale/no-AA/DPR-1 discipline; preallocated renderer temps;
+minimap base pre-render; skidmark InstancedMesh ring buffer; street lamps
+instanced + pooled real lights; foliage shared geometry/material singleton;
+NPC material cache; music preload=none streamed on demand; DOM nametags
+removed on dispose; RTs disposed on resize; prediction+reconciliation for
+the driven car; exponential smoothing with teleport snap (simple, works).
+Repo hygiene: .env/.pgdata/VPS-ssh.txt correctly gitignored + untracked
+(verified via git ls-files); no debugger statements; no FIXME/HACK debt
+(26 TODOs, mostly the stub files in 1.9).
+
+================================================================================
+APPENDIX - KEY CONSTANTS (single source cheat-sheet)
+================================================================================
+Tick 20 Hz (50 ms) | Snapshot 15 Hz nominal / 14.9 actual (67 ms timer)
+Input send 20 Hz (~131 B JSON) | Ping 4 s | Checkpoint 30 s (batched, dirty>=0.5 m)
+Interest radius 68 code / 96 .env.example / prod UNKNOWN | Grid cells 32 (net)
+Static collider grid cell 24 | Players 30/room x 8 rooms = 240 | Rooms TTL 180 s
+Traffic 18-28/room (frozen by 1.1) | Parked 27/room | Vehicles/room ~45-55
+Client NPCs 21 (18 stroll + 3 police, 0 drivers) | Colliders client ~105-116
+Shadow 2048^2 Basic, +-68 m (+-138 overview), sun 2.05 + hemi 1.05
+pixelScale 3 (range 1-5) => 640x360 @1080p CSS | Post taps ~13, pow x5/px
+Three 0.170.0 unpkg unminified 1.26 MB (min 692 KB) | JS graph ~68 files/880 KB
+Music 3x ~3.5 MB MP3 | assets/ 17.5 MB (15 MB never fetched by game clients)
+Argon2id 64 MiB, t=2 ~93 ms/op | WS maxPayload 8192 | Session 7 d (by design?)
+VPS memory: soft 950 / hard 1150 MB (RSS, process) vs systemd 1500M kill line
+================================================================================
+END OF PLAN
+================================================================================

@@ -75,6 +75,9 @@ const worldTimeSelect = document.getElementById("worldTimeSelect");
 const controlsHint = document.getElementById("controlsHint");
 const interactPrompt = document.getElementById("interactPrompt");
 const settingsOverlay = document.getElementById("settingsOverlay");
+const settingsTabs = [...document.querySelectorAll(".settings-tab")];
+const settingsPanels = [...document.querySelectorAll(".settings-panel")];
+const peopleList = document.getElementById("peopleList");
 const weaponNameEl = document.getElementById("weaponName");
 const weaponAmmoEl = document.getElementById("weaponAmmo");
 const weaponReloadBarEl = document.getElementById("weaponReloadBar");
@@ -194,6 +197,46 @@ renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene);
 
+function updateProfilePanel() {
+  const username = authUser?.username || "Driver";
+  document.getElementById("profileUsername").textContent = username;
+  document.getElementById("profileRole").textContent = authUser?.role || "Player account";
+  document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
+  document.getElementById("profileMoney").textContent =
+    `$${new Intl.NumberFormat("en-US").format(Number(authUser?.money) || 0)}`;
+  document.getElementById("profileCharacter").textContent =
+    authUser?.playerMesh ? authUser.playerMesh.split("_").join(" ") : "Default";
+}
+updateProfilePanel();
+
+function updatePeoplePanel() {
+  peopleList.replaceChildren();
+  const players = [...remotePlayers.players.values()];
+  if (!players.length) {
+    const empty = document.createElement("div");
+    empty.className = "people-empty";
+    empty.textContent = "No other players online.";
+    peopleList.append(empty);
+    return;
+  }
+
+  for (const player of players) {
+    const card = document.createElement("div");
+    card.className = "person-card";
+    const identity = document.createElement("div");
+    const username = document.createElement("strong");
+    username.textContent = player.username || "Player";
+    const level = document.createElement("span");
+    level.textContent = `Level ${player.level ?? 1}`;
+    identity.append(username, level);
+
+    const status = document.createElement("span");
+    status.textContent = player.mode === PLAYER_MODE.IN_VEHICLE ? "In vehicle" : "In city";
+    card.append(identity, status);
+    peopleList.append(card);
+  }
+}
+
 // Skidmarks & Vehicle Damage / Explosion VFX
 const skidmarks = new SkidmarkManager(renderer.scene);
 const damageVfx = new DamageVfxManager(renderer.scene);
@@ -246,11 +289,13 @@ const net = new NetClient({
       netStatus.textContent = "Connecting...";
     } else {
       remotePlayers.clear();
+      updatePeoplePanel();
       netStatus.textContent = detail ? `Offline (${detail})` : "Offline (Solo)";
     }
   },
   onPlayerMeta(msg) {
     remotePlayers.applyMetaList(msg.players);
+    updatePeoplePanel();
   },
   onVehicleMeta(msg) {
     worldVehicles.applyMetaList(msg.vehicles);
@@ -321,6 +366,7 @@ const net = new NetClient({
     const drivenNetId = player.isInVehicle ? (player.vehicle?.netId || 0) : 0;
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders);
     remotePlayers.applySnapshot(msg.players);
+    updatePeoplePanel();
   },
 });
 const chat = createChat({ net });
@@ -360,16 +406,44 @@ function setSettingsOpen(open) {
   sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
-    document.getElementById("cameraSpeed").focus();
+    settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.focus();
   } else {
     canvas.focus({ preventScroll: true });
   }
 }
 
 document.getElementById("closeSettings").addEventListener("click", () => setSettingsOpen(false));
+document.getElementById("dismissSettings").addEventListener("click", () => setSettingsOpen(false));
 settingsOverlay.addEventListener("click", (event) => {
   if (event.target === settingsOverlay) setSettingsOpen(false);
 });
+
+function activateSettingsTab(tab, focus = false) {
+  for (const item of settingsTabs) {
+    const selected = item === tab;
+    item.setAttribute("aria-selected", String(selected));
+    item.tabIndex = selected ? 0 : -1;
+  }
+  for (const panel of settingsPanels) {
+    panel.hidden = panel.id !== tab.getAttribute("aria-controls");
+  }
+  if (focus) tab.focus();
+}
+
+for (const tab of settingsTabs) {
+  tab.addEventListener("click", () => activateSettingsTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const currentIndex = settingsTabs.indexOf(tab);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % settingsTabs.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + settingsTabs.length) % settingsTabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = settingsTabs.length - 1;
+    else return;
+    event.preventDefault();
+    activateSettingsTab(settingsTabs[nextIndex], true);
+  });
+}
 
 const IDLE_VEHICLE_INPUT = {
   up: false,
@@ -1014,17 +1088,17 @@ function updateSfx(dt) {
   }
 }
 
-// ---- settings modal: SFX volume slider (injected, game.html untouched) ----
+// ---- settings panel: SFX and music volume sliders ----
 {
-  const modal = settingsOverlay?.querySelector(".settings-modal");
-  const footer = modal?.querySelector(".settings-footer");
-  if (modal && footer) {
+  const settingsPanel = settingsOverlay?.querySelector("#settingsPanel");
+  const footer = settingsPanel?.querySelector(".settings-footer");
+  if (settingsPanel && footer) {
     const wrap = document.createElement("div");
     wrap.className = "settings-control";
     wrap.innerHTML =
       `<label for="sfxVolume">SFX volume <output id="sfxVolumeValue"></output></label>` +
       `<input id="sfxVolume" type="range" min="0" max="100" step="1" />`;
-    modal.insertBefore(wrap, footer);
+    settingsPanel.insertBefore(wrap, footer);
     const slider = wrap.querySelector("#sfxVolume");
     const output = wrap.querySelector("#sfxVolumeValue");
     slider.value = String(Math.round(sfxVolume * 100));
@@ -1049,7 +1123,7 @@ function updateSfx(dt) {
     musicWrap.innerHTML =
       `<label for="musicVolume">Music volume <output id="musicVolumeValue"></output></label>` +
       `<input id="musicVolume" type="range" min="0" max="100" step="1" />`;
-    modal.insertBefore(musicWrap, footer);
+    settingsPanel.insertBefore(musicWrap, footer);
     const musicSlider = musicWrap.querySelector("#musicVolume");
     const musicOutput = musicWrap.querySelector("#musicVolumeValue");
     musicSlider.value = String(Math.round(musicVolume * 100));

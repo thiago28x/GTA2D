@@ -1,4 +1,4 @@
-﻿# Server, Accounts, Persistence, and Multiplayer Plan
+# Server, Accounts, Persistence, and Multiplayer Plan
 
 ## Purpose and project fit
 

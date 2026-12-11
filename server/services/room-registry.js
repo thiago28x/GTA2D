@@ -1,4 +1,4 @@
-﻿import crypto from "crypto";
+import crypto from "crypto";
 import { GameRoom } from "../world/room.js";
 import {
   DEFAULT_REGION_ID,
