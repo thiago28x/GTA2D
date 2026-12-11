@@ -1,6 +1,7 @@
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { SQL } from "bun";
+import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 
 class MemoryStore {
   constructor() {
@@ -9,6 +10,7 @@ class MemoryStore {
     this.inventory = new Map(); // playerId -> Map(itemId -> qty)
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
+    this._initAccounts();
   }
 
   async init() {}
@@ -161,7 +163,7 @@ class PostgresStore {
       ON CONFLICT (id) DO UPDATE
         SET username = EXCLUDED.username,
             updated_at = NOW()
-      RETURNING id, username, money, vehicle_model, pos_x, pos_z, heading
+      RETURNING id, username, money, vehicle_model, pos_x, pos_z, heading, level, avatar, player_mesh, role
     `;
     const r = rows[0];
     return {
@@ -172,6 +174,10 @@ class PostgresStore {
       x: Number(r.pos_x),
       z: Number(r.pos_z),
       heading: Number(r.heading),
+      level: Number(r.level),
+      avatar: r.avatar,
+      playerMesh: r.player_mesh,
+      role: r.role,
     };
   }
 
@@ -300,6 +306,9 @@ class PostgresStore {
     }));
   }
 }
+
+Object.assign(MemoryStore.prototype, memoryAccountMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

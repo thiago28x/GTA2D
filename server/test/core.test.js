@@ -174,7 +174,7 @@ describe("GameRoom & live WebSocket server", () => {
   });
 
   test("End-to-end WebSocket join, drive, snapshot sync, and ping/pong", async () => {
-    const srv = await createGameServer({ port: 0, tickRate: 40, snapshotRate: 30 });
+    const srv = await createGameServer({ port: 0, databaseUrl: "", maxPlayers: 30, tickRate: 40, snapshotRate: 30 });
     let ws1;
     let ws2;
 
@@ -182,10 +182,14 @@ describe("GameRoom & live WebSocket server", () => {
       const healthRes = await fetch(`${srv.url}/health`);
       const health = await healthRes.json();
       expect(health.ok).toBe(true);
-      expect(health.maxPlayers).toBe(25);
+      expect(health.maxPlayers).toBe(30);
 
-      ws1 = new WebSocket(srv.wsUrl);
-      ws2 = new WebSocket(srv.wsUrl);
+      const signup = async (email) =>
+        (await (await fetch(`${srv.url}/auth/signup`, { method: "POST", body: JSON.stringify({ email, password: "password123" }) })).json());
+      const a1 = await signup("p1@test.dev");
+      const a2 = await signup("p2@test.dev");
+      ws1 = new WebSocket(`${srv.wsUrl}?token=${a1.token}`);
+      ws2 = new WebSocket(`${srv.wsUrl}?token=${a2.token}`);
 
       await Promise.all([
         new Promise((res) => ws1.addEventListener("open", res, { once: true })),
@@ -195,12 +199,12 @@ describe("GameRoom & live WebSocket server", () => {
       const p1WelcomeP = waitForMessage(ws1, (m) => m.type === S2C.WELCOME);
       const p2WelcomeP = waitForMessage(ws2, (m) => m.type === S2C.WELCOME);
 
-      ws1.send(encodeMessage({ type: C2S.JOIN, playerId: "ws-p1", username: "PlayerOne" }));
-      ws2.send(encodeMessage({ type: C2S.JOIN, playerId: "ws-p2", username: "PlayerTwo" }));
+      ws1.send(encodeMessage({ type: C2S.JOIN, playerId: "spoofed" }));
+      ws2.send(encodeMessage({ type: C2S.JOIN, playerId: "spoofed" }));
 
       const [w1, w2] = await Promise.all([p1WelcomeP, p2WelcomeP]);
-      expect(w1.playerId).toBe("ws-p1");
-      expect(w2.playerId).toBe("ws-p2");
+      expect(w1.playerId).toBe(a1.user.id);
+      expect(w2.playerId).toBe(a2.user.id);
 
       // Send drive input from ws1
       const initialX = w1.self.x;
@@ -210,9 +214,12 @@ describe("GameRoom & live WebSocket server", () => {
 
       const snap2 = await waitForMessage(
         ws2,
-        (m) => m.type === S2C.SNAPSHOT && m.players.some((p) => p.id === "ws-p1" && p.x > initialX)
+        (m) => m.type === S2C.SNAPSHOT && m.players.some((p) => p.id === a1.user.id && p.x > initialX)
       );
       expect(snap2.playerCount).toBe(2);
+      const seen = snap2.players.find((p) => p.id === a1.user.id);
+      expect(seen.username).toBe(a1.user.username);
+      expect(seen.playerMesh).toBe(a1.user.playerMesh);
 
       const pongP = waitForMessage(ws1, (m) => m.type === S2C.PONG);
       ws1.send(encodeMessage({ type: C2S.PING, t: 12345 }));

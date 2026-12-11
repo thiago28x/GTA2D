@@ -13,6 +13,8 @@ import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
 import { RemotePlayersManager } from "./remote-players.js";
+import { createNameTag } from "./nametag.js";
+import { redirectToLanding } from "./auth.js";
 import { DayNightController } from "./day-night.js";
 import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../shared/traffic-ai.js";
 import { TrafficRenderer } from "./traffic-renderer.js";
@@ -195,6 +197,13 @@ const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
 const net = new NetClient({
+  token: window.__AUTH__?.token || "",
+  onAuthClosed(code) {
+    redirectToLanding(
+      code === 4002 ? "You logged in from another place." : "Session ended or account banned. Please log in again.",
+      code === 4001
+    );
+  },
   onStatusChange({ status, detail, rttMs, playerCount }) {
     if (!netStatus) return;
     netStatus.className = `net-badge ${status}`;

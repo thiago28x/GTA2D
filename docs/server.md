@@ -181,3 +181,10 @@ shared/
 ## Explicitly deferred decisions
 
 Before implementation of the corresponding phase, decide password policy and lockout behavior, email provider, token signing/key storage, verification enforcement, profile name policy, data retention/deletion, reconnect grace, duplicate login behavior, exact leaderboard metrics/seasons/privacy, multi-character support, and whether/when rooms need Redis. Google auth is provider-linking later; do not make it a dependency for the email/password MVP.
+
+## Implementation status (accounts MVP, branch feat/mmo-accounts-auth)
+
+Implemented: email+password signup/login (Argon2id via Bun.password), opaque revocable 7-day sessions (SHA-256 hashed in `auth_sessions`), `/me`, per-IP/email rate limits, auto-assigned profile (username, level, avatar, NPC `player_mesh`), token-authenticated WebSocket (one live connection per account, ban/kick close codes 4001/4002), admin REST API + `admin.html` (role via `ADMIN_EMAILS`), 30-player default cap, `bun run loadtest` (30 clients: ~3 MB/s total, p95 input-to-snapshot ~87 ms, ~49 MB RSS locally).
+
+Still deferred: email verification/reset, refresh-token rotation, Google OIDC, outbox/jobs, leaderboards. Dev memory store loses accounts on restart; set `DATABASE_URL` for PostgreSQL (schema applies on startup).
+

@@ -1,10 +1,11 @@
 {
-  "name": "vice-key-mmo",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "bun dev-server.ts",
-    "server": "bun server/index.js",
-    "test": "bun test server/test"
-  }
+    "name":  "vice-key-mmo",
+    "private":  true,
+    "type":  "module",
+    "scripts":  {
+                    "dev":  "bun dev-server.ts",
+                    "server":  "bun server/index.js",
+                    "test":  "bun test server/test",
+                    "loadtest":  "bun server/test/load-30.js"
+                }
 }

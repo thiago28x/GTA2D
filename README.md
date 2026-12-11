@@ -57,3 +57,11 @@ buildings3d/              Standalone Procedural 3D Building System
 - **Space:** Brake
 - **M:** Toggle between **Drive Cam** and **Island Map** overview
 - **Mouse Drag / Scroll:** Orbit & zoom camera
+
+## Accounts (dev)
+
+1. `bun run server` (API/WS on :3001, memory DB unless `DATABASE_URL` is set) and `bun run dev` (static on :5173).
+2. Open http://localhost:5173/landing.html, sign up, press Play. `game.html` redirects to landing without a valid session.
+3. Set `ADMIN_EMAILS=you@mail.com` in `.env`; that account gets role admin and can use http://localhost:5173/admin.html.
+4. `bun test server/test`, `bun run loadtest`.
+

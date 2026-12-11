@@ -1,0 +1,126 @@
+import { describe, expect, test } from "bun:test";
+import { createGameServer } from "../index.js";
+import { isValidMesh } from "../../data/player-meshes.js";
+
+const ADMIN = "boss@test.dev";
+
+async function boot() {
+  return createGameServer({ port: 0, databaseUrl: "", adminEmails: [ADMIN] });
+}
+const post = (srv, path, body, token) =>
+  fetch(`${srv.url}${path}`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: JSON.stringify(body || {}),
+  });
+const get = (srv, path, token) => fetch(`${srv.url}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+const patch = (srv, path, body, token) =>
+  fetch(`${srv.url}${path}`, { method: "PATCH", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+
+function openWs(srv, token) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`${srv.wsUrl}?token=${token}`);
+    ws.addEventListener("open", () => resolve({ ok: true, ws }), { once: true });
+    ws.addEventListener("error", () => resolve({ ok: false }), { once: true });
+    ws.addEventListener("close", () => resolve({ ok: false }), { once: true });
+  });
+}
+const closed = (ws) => new Promise((res) => ws.addEventListener("close", (e) => res(e.code), { once: true }));
+
+describe("accounts & auth", () => {
+  test("signup autofills profile, login, /me, logout", async () => {
+    const srv = await boot();
+    try {
+      const r = await post(srv, "/auth/signup", { email: "Alice@Test.dev", password: "password123" });
+      expect(r.status).toBe(200);
+      const { token, user } = await r.json();
+      expect(user.level).toBe(1);
+      expect(user.username.length).toBeGreaterThanOrEqual(3);
+      expect(isValidMesh(user.playerMesh)).toBe(true);
+      expect(user.avatar).toContain("/assets/avatars/");
+      expect(user.role).toBe("player");
+
+      expect((await post(srv, "/auth/signup", { email: "alice@test.dev", password: "password123" })).status).toBe(400);
+      expect((await post(srv, "/auth/signup", { email: "x@test.dev", password: "short" })).status).toBe(400);
+
+      const bad = await post(srv, "/auth/login", { email: "alice@test.dev", password: "wrongpass1" });
+      expect(bad.status).toBe(401);
+      const ghost = await post(srv, "/auth/login", { email: "nobody@test.dev", password: "wrongpass1" });
+      expect((await ghost.json()).error).toBe("invalid_credentials");
+
+      const login = await (await post(srv, "/auth/login", { email: "alice@test.dev", password: "password123" })).json();
+      const me = await (await get(srv, "/me", login.token)).json();
+      expect(me.user.email).toBe("Alice@Test.dev");
+      expect(me.user.passwordHash).toBeUndefined();
+
+      await post(srv, "/auth/logout", {}, login.token);
+      expect((await get(srv, "/me", login.token)).status).toBe(401);
+      expect((await get(srv, "/me", token)).status).toBe(200); // other session unaffected
+      expect((await get(srv, "/me", "garbage")).status).toBe(401);
+    } finally {
+      await srv.stop();
+    }
+  });
+
+  test("ws requires a valid token; only one live socket per account", async () => {
+    const srv = await boot();
+    try {
+      expect((await openWs(srv, "nope")).ok).toBe(false);
+      const a = await (await post(srv, "/auth/signup", { email: "w@test.dev", password: "password123" })).json();
+      const c1 = await openWs(srv, a.token);
+      expect(c1.ok).toBe(true);
+      c1.ws.send(JSON.stringify({ type: "join" }));
+      await new Promise((r) => setTimeout(r, 100));
+      expect(srv.room.players.size).toBe(1);
+
+      const closedP = closed(c1.ws);
+      const c2 = await openWs(srv, a.token);
+      c2.ws.send(JSON.stringify({ type: "join" }));
+      expect(await closedP).toBe(4002);
+      await new Promise((r) => setTimeout(r, 100));
+      expect(srv.room.players.size).toBe(1);
+      c2.ws.close();
+    } finally {
+      await srv.stop();
+    }
+  });
+
+  test("admin authz, edit, ban kicks socket and blocks login", async () => {
+    const srv = await boot();
+    try {
+      const admin = await (await post(srv, "/auth/signup", { email: ADMIN, password: "password123" })).json();
+      expect(admin.user.role).toBe("admin");
+      const u = await (await post(srv, "/auth/signup", { email: "u@test.dev", password: "password123" })).json();
+
+      expect((await get(srv, "/admin/users", u.token)).status).toBe(403);
+      expect((await get(srv, "/admin/users", "bad")).status).toBe(401);
+
+      const list = await (await get(srv, "/admin/users?q=u@test", admin.token)).json();
+      expect(list.total).toBe(1);
+
+      const ok = await patch(srv, `/admin/users/${u.user.id}`, { level: 7, username: "Renamed_1" }, admin.token);
+      expect((await ok.json()).user.level).toBe(7);
+      expect((await patch(srv, `/admin/users/${u.user.id}`, { level: 0 }, admin.token)).status).toBe(400);
+      expect((await patch(srv, `/admin/users/${u.user.id}`, { playerMesh: "nope" }, admin.token)).status).toBe(400);
+      expect((await patch(srv, `/admin/users/${admin.user.id}`, { username: "Renamed_1" }, admin.token)).status).toBe(409);
+
+      const c = await openWs(srv, u.token);
+      c.ws.send(JSON.stringify({ type: "join" }));
+      await new Promise((r) => setTimeout(r, 100));
+      const closedP = closed(c.ws);
+      expect((await post(srv, `/admin/users/${u.user.id}/ban`, { reason: "cheating" }, admin.token)).status).toBe(200);
+      expect(await closedP).toBe(4001);
+
+      const login = await post(srv, "/auth/login", { email: "u@test.dev", password: "password123" });
+      expect(login.status).toBe(403);
+      expect((await login.json()).reason).toBe("cheating");
+      expect((await get(srv, "/me", u.token)).status).toBe(401);
+
+      await post(srv, `/admin/users/${u.user.id}/unban`, {}, admin.token);
+      expect((await post(srv, "/auth/login", { email: "u@test.dev", password: "password123" })).status).toBe(200);
+      expect((await post(srv, `/admin/users/${admin.user.id}/ban`, {}, admin.token)).status).toBe(400);
+    } finally {
+      await srv.stop();
+    }
+  });
+});

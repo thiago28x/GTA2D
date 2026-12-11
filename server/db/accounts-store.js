@@ -1,0 +1,288 @@
+// Account/session/admin persistence methods, mixed into MemoryStore and PostgresStore.
+// Internal "user" shape: { id, username, email, level, avatar, playerMesh, role, banned,
+// banReason, money, createdAt, lastLoginAt }. Never contains password hashes.
+
+const lc = (s) => String(s || "").toLowerCase();
+
+function publicFields(p, email) {
+  return {
+    id: p.id,
+    username: p.username,
+    email: email ?? null,
+    level: p.level ?? 1,
+    avatar: p.avatar ?? null,
+    playerMesh: p.playerMesh ?? null,
+    role: p.role || "player",
+    banned: !!p.banned,
+    banReason: p.banReason ?? null,
+    money: Number(p.money ?? 0),
+    createdAt: p.createdAt ?? null,
+    lastLoginAt: p.lastLoginAt ?? null,
+  };
+}
+
+export const memoryAccountMethods = {
+  _initAccounts() {
+    this.credentials = new Map(); // playerId -> { email, emailNorm, passwordHash }
+    this.emailIndex = new Map(); // emailNorm -> playerId
+    this.sessions = new Map(); // tokenHash -> { playerId, expiresAt, revoked }
+  },
+
+  _userOf(id) {
+    const p = this.players.get(id);
+    if (!p) return null;
+    return publicFields(p, this.credentials.get(id)?.email);
+  },
+
+  _usernameTaken(username, exceptId = null) {
+    const u = lc(username);
+    for (const p of this.players.values()) {
+      if (p.id !== exceptId && lc(p.username) === u) return true;
+    }
+    return false;
+  },
+
+  async createAccount(a) {
+    if (this.emailIndex.has(a.emailNorm)) return { ok: false, error: "EMAIL_TAKEN" };
+    if (this._usernameTaken(a.username)) return { ok: false, error: "USERNAME_TAKEN" };
+    this.players.set(a.id, {
+      id: a.id,
+      username: a.username,
+      money: 500,
+      vehicleModel: "redHatchback",
+      x: -6,
+      z: 2.2,
+      heading: Math.PI / 2,
+      level: a.level ?? 1,
+      avatar: a.avatar,
+      playerMesh: a.playerMesh,
+      role: a.role || "player",
+      banned: false,
+      banReason: null,
+      createdAt: new Date().toISOString(),
+      lastLoginAt: null,
+    });
+    this.inventory.set(a.id, new Map());
+    this.missions.set(a.id, new Map());
+    this.credentials.set(a.id, { email: a.email, emailNorm: a.emailNorm, passwordHash: a.passwordHash });
+    this.emailIndex.set(a.emailNorm, a.id);
+    return { ok: true, user: this._userOf(a.id) };
+  },
+
+  async getCredentialsByEmail(emailNorm) {
+    const id = this.emailIndex.get(emailNorm);
+    if (!id) return null;
+    return { user: this._userOf(id), passwordHash: this.credentials.get(id).passwordHash };
+  },
+
+  async getUserById(id) {
+    return this._userOf(id);
+  },
+
+  async touchLogin(id) {
+    const p = this.players.get(id);
+    if (p) p.lastLoginAt = new Date().toISOString();
+  },
+
+  async setRole(id, role) {
+    const p = this.players.get(id);
+    if (p) p.role = role;
+  },
+
+  async createSession({ playerId, tokenHash, expiresAt }) {
+    this.sessions.set(tokenHash, { playerId, expiresAt: expiresAt.getTime(), revoked: false });
+  },
+
+  async getSessionUser(tokenHash) {
+    const s = this.sessions.get(tokenHash);
+    if (!s || s.revoked || s.expiresAt <= Date.now()) return null;
+    return this._userOf(s.playerId);
+  },
+
+  async revokeSession(tokenHash) {
+    const s = this.sessions.get(tokenHash);
+    if (s) s.revoked = true;
+  },
+
+  async revokeSessions(playerId) {
+    for (const s of this.sessions.values()) if (s.playerId === playerId) s.revoked = true;
+  },
+
+  async listUsers({ q = "", limit = 50, offset = 0 } = {}) {
+    const needle = lc(q);
+    const all = [];
+    for (const id of this.players.keys()) {
+      const u = this._userOf(id);
+      if (!u.email) continue; // legacy guest rows without an account
+      if (needle && !lc(u.username).includes(needle) && !lc(u.email).includes(needle)) continue;
+      all.push(u);
+    }
+    all.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return { users: all.slice(offset, offset + limit), total: all.length };
+  },
+
+  async updateUser(id, patch) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, error: "NOT_FOUND" };
+    if (patch.username !== undefined && this._usernameTaken(patch.username, id)) {
+      return { ok: false, error: "USERNAME_TAKEN" };
+    }
+    for (const k of ["username", "level", "avatar", "playerMesh", "role", "money"]) {
+      if (patch[k] !== undefined) p[k] = patch[k];
+    }
+    return { ok: true, user: this._userOf(id) };
+  },
+
+  async setBan(id, banned, reason = null) {
+    const p = this.players.get(id);
+    if (!p) return false;
+    p.banned = banned;
+    p.banReason = banned ? reason : null;
+    if (banned) await this.revokeSessions(id);
+    return true;
+  },
+};
+
+const USER_COLS = `p.id, p.username, p.level, p.avatar, p.player_mesh, p.role, p.banned,
+  p.ban_reason, p.money, p.created_at, p.last_login_at, c.email`;
+
+function rowToUser(r) {
+  return {
+    id: r.id,
+    username: r.username,
+    email: r.email ?? null,
+    level: Number(r.level),
+    avatar: r.avatar,
+    playerMesh: r.player_mesh,
+    role: r.role,
+    banned: !!r.banned,
+    banReason: r.ban_reason,
+    money: Number(r.money),
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
+    lastLoginAt: r.last_login_at ? new Date(r.last_login_at).toISOString() : null,
+  };
+}
+
+export const pgAccountMethods = {
+  async createAccount(a) {
+    try {
+      await this.sql.begin(async (tx) => {
+        await tx`
+          INSERT INTO players (id, username, level, avatar, player_mesh, role)
+          VALUES (${a.id}, ${a.username}, ${a.level ?? 1}, ${a.avatar}, ${a.playerMesh}, ${a.role || "player"})
+        `;
+        await tx`
+          INSERT INTO auth_credentials (player_id, email, email_normalized, password_hash)
+          VALUES (${a.id}, ${a.email}, ${a.emailNorm}, ${a.passwordHash})
+        `;
+      });
+    } catch (e) {
+      const msg = `${e?.message || ""} ${e?.constraint || ""}`.toLowerCase();
+      if (msg.includes("auth_credentials") || msg.includes("email")) return { ok: false, error: "EMAIL_TAKEN" };
+      if (msg.includes("username") || msg.includes("duplicate") || msg.includes("unique")) {
+        return { ok: false, error: "USERNAME_TAKEN" };
+      }
+      throw e;
+    }
+    return { ok: true, user: await this.getUserById(a.id) };
+  },
+
+  async getCredentialsByEmail(emailNorm) {
+    const rows = await this.sql.unsafe(
+      `SELECT ${USER_COLS}, c.password_hash FROM auth_credentials c
+       JOIN players p ON p.id = c.player_id WHERE c.email_normalized = $1`,
+      [emailNorm]
+    );
+    if (!rows.length) return null;
+    return { user: rowToUser(rows[0]), passwordHash: rows[0].password_hash };
+  },
+
+  async getUserById(id) {
+    const rows = await this.sql.unsafe(
+      `SELECT ${USER_COLS} FROM players p LEFT JOIN auth_credentials c ON c.player_id = p.id WHERE p.id = $1`,
+      [id]
+    );
+    return rows.length ? rowToUser(rows[0]) : null;
+  },
+
+  async touchLogin(id) {
+    await this.sql`UPDATE players SET last_login_at = NOW() WHERE id = ${id}`;
+  },
+
+  async setRole(id, role) {
+    await this.sql`UPDATE players SET role = ${role} WHERE id = ${id}`;
+  },
+
+  async createSession({ playerId, tokenHash, expiresAt }) {
+    await this.sql`
+      INSERT INTO auth_sessions (player_id, token_hash, expires_at)
+      VALUES (${playerId}, ${tokenHash}, ${expiresAt})
+    `;
+  },
+
+  async getSessionUser(tokenHash) {
+    const rows = await this.sql.unsafe(
+      `SELECT ${USER_COLS} FROM auth_sessions s
+       JOIN players p ON p.id = s.player_id
+       LEFT JOIN auth_credentials c ON c.player_id = p.id
+       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()`,
+      [tokenHash]
+    );
+    return rows.length ? rowToUser(rows[0]) : null;
+  },
+
+  async revokeSession(tokenHash) {
+    await this.sql`UPDATE auth_sessions SET revoked_at = NOW() WHERE token_hash = ${tokenHash} AND revoked_at IS NULL`;
+  },
+
+  async revokeSessions(playerId) {
+    await this.sql`UPDATE auth_sessions SET revoked_at = NOW() WHERE player_id = ${playerId} AND revoked_at IS NULL`;
+  },
+
+  async listUsers({ q = "", limit = 50, offset = 0 } = {}) {
+    const like = `%${String(q).toLowerCase().replace(/[%_\\]/g, "")}%`;
+    const where = `WHERE (LOWER(p.username) LIKE $1 OR c.email_normalized LIKE $1)`;
+    const rows = await this.sql.unsafe(
+      `SELECT ${USER_COLS} FROM players p JOIN auth_credentials c ON c.player_id = p.id
+       ${where} ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`,
+      [like, limit, offset]
+    );
+    const cnt = await this.sql.unsafe(
+      `SELECT COUNT(*)::int AS n FROM players p JOIN auth_credentials c ON c.player_id = p.id ${where}`,
+      [like]
+    );
+    return { users: rows.map(rowToUser), total: Number(cnt[0].n) };
+  },
+
+  async updateUser(id, patch) {
+    try {
+      const rows = await this.sql`
+        UPDATE players SET
+          username = COALESCE(${patch.username ?? null}, username),
+          level = COALESCE(${patch.level ?? null}, level),
+          avatar = COALESCE(${patch.avatar ?? null}, avatar),
+          player_mesh = COALESCE(${patch.playerMesh ?? null}, player_mesh),
+          role = COALESCE(${patch.role ?? null}, role),
+          money = COALESCE(${patch.money ?? null}, money),
+          updated_at = NOW()
+        WHERE id = ${id} RETURNING id
+      `;
+      if (!rows.length) return { ok: false, error: "NOT_FOUND" };
+    } catch (e) {
+      if (/unique|duplicate/i.test(String(e?.message))) return { ok: false, error: "USERNAME_TAKEN" };
+      throw e;
+    }
+    return { ok: true, user: await this.getUserById(id) };
+  },
+
+  async setBan(id, banned, reason = null) {
+    const rows = await this.sql`
+      UPDATE players SET banned = ${banned}, ban_reason = ${banned ? reason : null},
+        banned_at = ${banned ? new Date() : null}, updated_at = NOW()
+      WHERE id = ${id} RETURNING id
+    `;
+    if (!rows.length) return false;
+    if (banned) await this.revokeSessions(id);
+    return true;
+  },
+};

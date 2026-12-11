@@ -542,6 +542,10 @@
     </section>
   </div>
 
-  <script type="module" src="./game3d/main.js"></script>
+  <script type="module">
+    import { requireAuth } from "./game3d/auth.js";
+    window.__AUTH__ = await requireAuth();
+    await import("./game3d/main.js");
+  </script>
 </body>
 </html>

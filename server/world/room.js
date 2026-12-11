@@ -46,7 +46,7 @@ export class GameRoom {
     this._checkpointTimer = null;
   }
 
-  async addPlayer({ id, username, sendFn, closeFn }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn }) {
     if (this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -75,6 +75,9 @@ export class GameRoom {
       id: saved.id,
       username: saved.username,
       money: saved.money,
+      level: saved.level ?? profile.level ?? 1,
+      avatar: saved.avatar ?? profile.avatar ?? null,
+      playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
       vehicleModel: saved.vehicleModel || vehicleModel,
       x: saved.x,
       z: saved.z,
@@ -99,6 +102,9 @@ export class GameRoom {
         roomId: this.roomId,
         playerId: player.id,
         username: player.username,
+        level: player.level,
+        avatar: player.avatar,
+        playerMesh: player.playerMesh,
         vehicleModel: player.vehicleModel,
         money: player.money,
         tickRate: this.tickRate,
@@ -197,6 +203,9 @@ export class GameRoom {
       nearby.push({
         id: other.id,
         username: other.username,
+        level: other.level,
+        avatar: other.avatar,
+        playerMesh: other.playerMesh,
         vehicleModel: other.vehicleModel,
         x: round3(other.x),
         z: round3(other.z),

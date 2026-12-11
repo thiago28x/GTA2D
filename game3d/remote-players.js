@@ -1,5 +1,13 @@
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
+import { buildNpc } from "../npcs3d/index.js";
+import { createNameTag } from "./nametag.js";
+
+function disposeEntry(entry) {
+  entry.tag?.userData.dispose?.();
+  entry.npc?.dispose?.();
+  entry.built.dispose();
+}
 
 function shortestAngleDiff(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -22,17 +30,35 @@ export class RemotePlayersManager {
       seen.add(p.id);
       let entry = this.players.get(p.id);
 
-      if (!entry || entry.vehicleModel !== p.vehicleModel) {
+      if (!entry || entry.vehicleModel !== p.vehicleModel || entry.playerMesh !== p.playerMesh || entry.level !== p.level) {
         if (entry) {
           this.group.remove(entry.built.group);
-          entry.built.dispose();
+          disposeEntry(entry);
         }
         const built = buildCar(p.vehicleModel, { forwardAxis: "z" });
         built.group.position.set(p.x, 0.04, p.z);
         built.group.rotation.y = p.heading;
         this.group.add(built.group);
 
+        const tag = createNameTag(p.username || "Driver", { level: p.level });
+        built.group.add(tag);
+        let npc = null;
+        if (p.playerMesh) {
+          try {
+            npc = buildNpc(p.playerMesh);
+            npc.group.position.set(2.2, 0, 0);
+            npc.setPose?.("idle", 0);
+            built.group.add(npc.group);
+          } catch {
+            npc = null;
+          }
+        }
+
         entry = {
+          tag,
+          npc,
+          playerMesh: p.playerMesh,
+          level: p.level,
           id: p.id,
           username: p.username,
           vehicleModel: p.vehicleModel,
@@ -56,7 +82,7 @@ export class RemotePlayersManager {
     for (const [id, entry] of this.players.entries()) {
       if (!seen.has(id)) {
         this.group.remove(entry.built.group);
-        entry.built.dispose();
+        disposeEntry(entry);
         this.players.delete(id);
       }
     }
@@ -77,7 +103,7 @@ export class RemotePlayersManager {
   clear() {
     for (const entry of this.players.values()) {
       this.group.remove(entry.built.group);
-      entry.built.dispose();
+      disposeEntry(entry);
     }
     this.players.clear();
   }

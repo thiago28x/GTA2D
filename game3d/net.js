@@ -1,7 +1,4 @@
-import { C2S, S2C, decodeMessage, encodeMessage, sanitizeUsername } from "../shared/protocol.js";
-
-const STORAGE_ID_KEY = "vicekey_player_id";
-const STORAGE_NAME_KEY = "vicekey_username";
+import { C2S, S2C, decodeMessage, encodeMessage } from "../shared/protocol.js";
 
 function resolveDefaultWsUrl() {
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
@@ -16,47 +13,17 @@ function resolveDefaultWsUrl() {
   }
   return `${proto}//${host}:3001/ws`;
 }
-
-function getOrCreateIdentity() {
-  let playerId = "";
-  let username = "";
-  try {
-    playerId = localStorage.getItem(STORAGE_ID_KEY) || "";
-    username = localStorage.getItem(STORAGE_NAME_KEY) || "";
-  } catch {
-    // Ignore storage access errors
-  }
-
-  if (!playerId) {
-    playerId =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `guest-${Math.random().toString(36).slice(2, 10)}`;
-    try {
-      localStorage.setItem(STORAGE_ID_KEY, playerId);
-    } catch {}
-  }
-
-  if (!username) {
-    username = `Driver-${playerId.slice(0, 4).toUpperCase()}`;
-    try {
-      localStorage.setItem(STORAGE_NAME_KEY, username);
-    } catch {}
-  }
-
-  return { playerId, username: sanitizeUsername(username) };
-}
-
 export class NetClient {
-  constructor({ wsUrl = resolveDefaultWsUrl(), onWelcome, onSnapshot, onStatusChange } = {}) {
+  constructor({ wsUrl = resolveDefaultWsUrl(), token = "", onWelcome, onSnapshot, onStatusChange, onAuthClosed } = {}) {
     this.wsUrl = wsUrl;
+    this.token = token;
+    this.onAuthClosed = onAuthClosed || (() => {});
     this.onWelcome = onWelcome || (() => {});
     this.onSnapshot = onSnapshot || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
-    const identity = getOrCreateIdentity();
-    this.playerId = identity.playerId;
-    this.username = identity.username;
+    this.playerId = "";
+    this.username = "";
 
     this.ws = null;
     this.status = "offline";
@@ -94,7 +61,8 @@ export class NetClient {
     this._setStatus("connecting");
     let ws;
     try {
-      ws = new WebSocket(this.wsUrl);
+      const sep = this.wsUrl.includes("?") ? "&" : "?";
+      ws = new WebSocket(`${this.wsUrl}${sep}token=${encodeURIComponent(this.token)}`);
     } catch {
       this._scheduleReconnect();
       return;
@@ -103,13 +71,7 @@ export class NetClient {
 
     ws.addEventListener("open", () => {
       this._reconnectDelayMs = 2000;
-      ws.send(
-        encodeMessage({
-          type: C2S.JOIN,
-          playerId: this.playerId,
-          username: this.username,
-        })
-      );
+      ws.send(encodeMessage({ type: C2S.JOIN }));
       this._startPingLoop();
     });
 
@@ -119,6 +81,7 @@ export class NetClient {
 
       if (msg.type === S2C.WELCOME) {
         this.playerId = msg.playerId;
+        this.self = msg.self || null;
         this.pendingInputs = [];
         this._setStatus("online");
         this.onWelcome(msg);
@@ -135,9 +98,15 @@ export class NetClient {
       }
     });
 
-    ws.addEventListener("close", () => {
+    ws.addEventListener("close", (ev) => {
       this._stopPingLoop();
       if (this.ws === ws) this.ws = null;
+      if (ev && (ev.code === 4001 || ev.code === 4002)) {
+        this._stopped = true;
+        this._setStatus("offline", ev.code === 4001 ? "auth" : "taken over");
+        this.onAuthClosed(ev.code, ev.reason || "");
+        return;
+      }
       if (!this._stopped) {
         this._setStatus("offline");
         this._scheduleReconnect();

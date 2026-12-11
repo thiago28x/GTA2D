@@ -1,2 +1,120 @@
-﻿// TODO: Implement signup, email verification, login, logout, password reset, and session revocation.
-// Keep domain policy here; handlers and repositories must not duplicate auth rules.
+﻿import { PLAYER_MESH_IDS, DEFAULT_AVATARS } from "../../data/player-meshes.js";
+
+const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
+
+export const normalizeEmail = (e) => String(e || "").trim().toLowerCase();
+export const validUsername = (u) => USERNAME_RE.test(String(u || ""));
+
+export async function hashToken(token) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Buffer.from(buf).toString("hex");
+}
+
+function newToken() {
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+}
+
+function pickFor(id, list) {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return list[h % list.length];
+}
+
+export function createAuthService({ store, adminEmails = [], devMode = true }) {
+  const admins = new Set(adminEmails.map(normalizeEmail));
+
+  async function issueSession(user) {
+    const token = newToken();
+    await store.createSession({
+      playerId: user.id,
+      tokenHash: await hashToken(token),
+      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+    });
+    return token;
+  }
+
+  function derivedUsername(email) {
+    const base = email.split("@")[0].replace(/[^A-Za-z0-9_]/g, "").slice(0, 14) || "driver";
+    return base.length >= 3 ? base : base + "_" + Math.floor(Math.random() * 900 + 100);
+  }
+
+  return {
+    async signup({ email, password, username }) {
+      const emailNorm = normalizeEmail(email);
+      if (!EMAIL_RE.test(emailNorm)) return { ok: false, status: 400, error: "invalid_email", message: "Invalid email." };
+      if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+        return { ok: false, status: 400, error: "invalid_password", message: "Password must be 8-128 characters." };
+      }
+      const wantsName = username !== undefined && username !== null && username !== "";
+      if (wantsName && !validUsername(username)) {
+        return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
+      }
+
+      const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
+      const id = crypto.randomUUID();
+      const role = admins.has(emailNorm) ? "admin" : "player";
+      const base = wantsName ? username : derivedUsername(emailNorm);
+
+      let res;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const name = attempt === 0 ? base : `${base.slice(0, 15)}_${Math.floor(Math.random() * 9000 + 1000)}`;
+        res = await store.createAccount({
+          id,
+          email: String(email).trim(),
+          emailNorm,
+          passwordHash,
+          username: name,
+          level: 1,
+          avatar: pickFor(id, DEFAULT_AVATARS),
+          playerMesh: pickFor(id + "m", PLAYER_MESH_IDS),
+          role,
+        });
+        if (res.ok || res.error !== "USERNAME_TAKEN" || wantsName) break;
+      }
+      if (!res.ok) {
+        if (res.error === "USERNAME_TAKEN") return { ok: false, status: 409, error: "username_taken", message: "Username already taken." };
+        return { ok: false, status: 400, error: "signup_failed", message: "Could not create account with these details." };
+      }
+      if (devMode) console.log(`[auth] (dev) email verification skipped for ${emailNorm}`);
+      await store.touchLogin(id);
+      return { ok: true, token: await issueSession(res.user), user: res.user };
+    },
+
+    async login({ email, password }) {
+      const generic = { ok: false, status: 401, error: "invalid_credentials", message: "Invalid email or password." };
+      const emailNorm = normalizeEmail(email);
+      if (!emailNorm || typeof password !== "string" || password.length > 128) return generic;
+      const cred = await store.getCredentialsByEmail(emailNorm);
+      // Always run a verify to keep timing similar for unknown emails.
+      const hash = cred?.passwordHash || DUMMY_HASH;
+      const good = await Bun.password.verify(password, hash).catch(() => false);
+      if (!cred || !good) return generic;
+      let user = cred.user;
+      if (admins.has(emailNorm) && user.role !== "admin") {
+        await store.setRole(user.id, "admin");
+        user = { ...user, role: "admin" };
+      }
+      if (user.banned) {
+        return { ok: false, status: 403, error: "banned", message: "Account banned.", reason: user.banReason };
+      }
+      await store.touchLogin(user.id);
+      return { ok: true, token: await issueSession(user), user };
+    },
+
+    async logout(token) {
+      await store.revokeSession(await hashToken(token));
+    },
+
+    /** Returns the user for a valid, non-banned session token, else null. */
+    async authenticate(token) {
+      if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
+      const user = await store.getSessionUser(await hashToken(token));
+      if (!user || user.banned) return null;
+      return user;
+    },
+  };
+}
+
+const DUMMY_HASH = await Bun.password.hash("dummy-password-for-timing", { algorithm: "argon2id" });

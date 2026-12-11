@@ -1,0 +1,89 @@
+(function () {
+  var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || "http://localhost:3001";
+  var token = localStorage.getItem("vk_token");
+  var rowsEl = document.getElementById("rows"), msgEl = document.getElementById("msg");
+  var qEl = document.getElementById("q");
+
+  function toLanding() { location.replace("landing.html"); }
+  if (!token) return toLanding();
+
+  function say(t) { msgEl.textContent = t || ""; }
+  function api(method, path, body) {
+    return fetch(API + path, {
+      method: method,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) {
+        if (r.status === 401 || r.status === 403) { if (!window.__adminOk) return toLanding(); }
+        if (!r.ok) throw new Error(b.message || b.error || ("HTTP " + r.status));
+        return b;
+      });
+    });
+  }
+  function el(tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) { e[k] = props[k]; });
+    (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function field(val, cls) { var i = el("input", { value: val == null ? "" : val, className: cls || "" }); return i; }
+  function act(label, fn) {
+    return el("button", { type: "button", textContent: label, onclick: function () {
+      say("");
+      Promise.resolve(fn()).then(load).catch(function (e) { say(e.message); });
+    } });
+  }
+
+  function renderRow(u) {
+    var name = field(u.username), level = field(u.level, "num"), avatar = field(u.avatar),
+        mesh = field(u.playerMesh), money = field(u.money, "num");
+    var role = el("select", {}, [el("option", { value: "player", textContent: "player" }), el("option", { value: "admin", textContent: "admin" })]);
+    role.value = u.role;
+    var tr = el("tr", { className: u.banned ? "banned" : "" });
+    function td(n) { var c = el("td"); c.appendChild(typeof n === "string" ? document.createTextNode(n) : n); tr.appendChild(c); return c; }
+    td(String(u.id).slice(0, 8));
+    var nameTd = td(name);
+    if (u.online) nameTd.appendChild(el("span", { className: "on", textContent: " ●" }));
+    td(u.email || "");
+    td(level); td(role); td(money); td(avatar); td(mesh);
+    td(u.banned ? "BANNED" + (u.banReason ? ": " + u.banReason : "") : "no");
+    td(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "-");
+    var actions = el("td");
+    actions.appendChild(act("Save", function () {
+      return api("PATCH", "/admin/users/" + u.id, {
+        username: name.value.trim(), level: Number(level.value), avatar: avatar.value.trim(),
+        playerMesh: mesh.value.trim(), money: Number(money.value), role: role.value
+      });
+    }));
+    if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }));
+    else actions.appendChild(act("Ban", function () {
+      var reason = prompt("Ban reason for " + u.username + "?");
+      if (reason === null) return;
+      return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
+    }));
+    actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
+    actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
+    tr.appendChild(actions);
+    return tr;
+  }
+
+  function load() {
+    var q = encodeURIComponent(qEl.value.trim());
+    return api("GET", "/admin/users?limit=200&q=" + q).then(function (b) {
+      window.__adminOk = true;
+      rowsEl.textContent = "";
+      (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u)); });
+      document.getElementById("total").textContent = "Total: " + (b.total != null ? b.total : (b.users || []).length);
+    }).then(function () {
+      return fetch(API + "/health").then(function (r) { return r.json(); }).then(function (h) {
+        document.getElementById("online").textContent = "Online: " + (h.players != null ? h.players : "?");
+      }).catch(function () {});
+    }).catch(function (e) { say(e.message); });
+  }
+
+  var timer;
+  qEl.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });
+  document.getElementById("refresh").addEventListener("click", load);
+  load();
+})();

@@ -2,6 +2,11 @@ import { extname, resolve } from "path";
 import { loadConfig } from "./config.js";
 import { createStore } from "./db/store.js";
 import { GameRoom } from "./world/room.js";
+import { createAuthService } from "./auth/auth-service.js";
+import { createAuthRoutes } from "./http/auth-routes.js";
+import { createAdminRoutes } from "./http/admin-routes.js";
+import { corsHeaders, err } from "./http/util.js";
+import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { C2S, S2C, decodeMessage, encodeMessage } from "../shared/protocol.js";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -33,12 +38,28 @@ export async function createGameServer(overrides = {}) {
   });
   room.start();
 
+  const auth = createAuthService({ store, adminEmails: config.adminEmails, devMode: config.devMode });
+  const sockets = new Map(); // playerId -> ws (one live connection per account)
+  const kickPlayer = (id, code, reason) => {
+    const ws = sockets.get(id);
+    if (!ws) return false;
+    sockets.delete(id);
+    try { ws.close(code, reason); } catch {}
+    room.removePlayer(id).catch(() => {});
+    return true;
+  };
+  const online = { has: (id) => sockets.has(id), count: () => sockets.size };
+  const authRoutes = createAuthRoutes({ auth, kickPlayer });
+  const adminRoutes = createAdminRoutes({ auth, store, online, kickPlayer });
+  const wsMsgLimit = 120; // messages per second per socket
   const startedAt = Date.now();
 
   const server = Bun.serve({
     port: config.port,
     async fetch(req, srv) {
       const url = new URL(req.url);
+      const cors = corsHeaders(req, config);
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
       if (url.pathname === "/health") {
         const mem = process.memoryUsage();
@@ -48,11 +69,22 @@ export async function createGameServer(overrides = {}) {
           uptimeSec: Math.round((Date.now() - startedAt) / 1000),
           memoryMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
           ...room.getStats(),
-        });
+        }, { headers: cors });
+      }
+
+      try {
+        const ip = srv.requestIP(req)?.address || "unknown";
+        const res = (await authRoutes(req, url, cors, ip)) || (await adminRoutes(req, url, cors));
+        if (res) return res;
+      } catch (e) {
+        console.error("[http] error", e);
+        return err(500, "server_error", "Internal error.", cors);
       }
 
       if (url.pathname === "/ws") {
-        const upgraded = srv.upgrade(req, { data: { playerId: null } });
+        const user = await auth.authenticate(url.searchParams.get("token"));
+        if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        const upgraded = srv.upgrade(req, { data: { playerId: null, user, win: { t: 0, n: 0 } } });
         if (upgraded) return undefined;
         return new Response("WebSocket upgrade failed", { status: 400 });
       }
@@ -75,20 +107,31 @@ export async function createGameServer(overrides = {}) {
       return new Response("Not Found", { status: 404 });
     },
     websocket: {
+      maxPayloadLength: 8192,
       async message(ws, raw) {
+        const now = Date.now();
+        const w = ws.data.win;
+        if (now - w.t >= 1000) { w.t = now; w.n = 0; }
+        if (++w.n > wsMsgLimit) {
+          if (w.n > wsMsgLimit * 4) ws.close(1008, "rate_limited");
+          return;
+        }
         const msg = decodeMessage(raw);
         if (!msg) return;
 
         if (msg.type === C2S.JOIN) {
           if (ws.data.playerId) return;
-          const requestedId =
-            typeof msg.playerId === "string" && msg.playerId.trim()
-              ? msg.playerId.trim().slice(0, 48)
-              : crypto.randomUUID();
+          const user = ws.data.user; // identity comes from the verified session only
+          const prev = sockets.get(user.id);
+          if (prev && prev !== ws) {
+            sockets.delete(user.id);
+            try { prev.close(4002, "taken_over"); } catch {}
+          }
 
           const res = await room.addPlayer({
-            id: requestedId,
-            username: msg.username,
+            id: user.id,
+            username: user.username,
+            profile: user,
             sendFn: (payload) => ws.send(payload),
             closeFn: (code, reason) => ws.close(code, reason),
           });
@@ -100,6 +143,7 @@ export async function createGameServer(overrides = {}) {
           }
 
           ws.data.playerId = res.player.id;
+          sockets.set(res.player.id, ws);
           ws.send(encodeMessage(res.welcomePayload));
           return;
         }
@@ -119,7 +163,10 @@ export async function createGameServer(overrides = {}) {
         const playerId = ws.data?.playerId;
         if (playerId) {
           ws.data.playerId = null;
-          await room.removePlayer(playerId);
+          if (sockets.get(playerId) === ws) {
+            sockets.delete(playerId);
+            await room.removePlayer(playerId);
+          }
         }
       },
     },
