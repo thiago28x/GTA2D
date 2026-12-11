@@ -29,6 +29,15 @@ import {
 } from "../shared/weapons.js";
 import { WeaponWheelUI } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
+import { SkidmarkManager } from "./skidmarks.js";
+import { DamageVfxManager } from "./vfx-damage.js";
+import { resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
+import {
+  applyDirectDamage,
+  applyImpactDamage,
+  createDamageState,
+  stepDamageAndExplosions,
+} from "../shared/vehicle-damage.js";
 
 const canvas = document.getElementById("gameCanvas");
 const minimapCanvas = document.getElementById("minimap");
@@ -66,6 +75,10 @@ const weaponReloadBarEl = document.getElementById("weaponReloadBar");
 const weaponReloadFillEl = document.getElementById("weaponReloadFill");
 const weaponSlotsEl = document.getElementById("weaponSlots");
 const weaponStatusEl = document.getElementById("weaponStatus");
+const vehicleHudEl = document.getElementById("vehicleHud");
+const vehicleHudNameEl = document.getElementById("vehicleHudName");
+const vehicleHudStageEl = document.getElementById("vehicleHudStage");
+const vehicleHpFillEl = document.getElementById("vehicleHpFill");
 const cameraSettingsInputs = {
   followSpeed: document.getElementById("cameraSpeed"),
   drivingViewHeight: document.getElementById("drivingCameraPosition"),
@@ -134,6 +147,7 @@ const drivableVehicles = [
       new DrivableVehicle({
         id: pc.id,
         carId: pc.carId,
+        colorHex: pc.colorHex,
         name: pc.name,
         x: pc.x,
         z: pc.z,
@@ -158,8 +172,17 @@ const remotePlayers = new RemotePlayersManager(renderer.scene);
 // Ambient road traffic: pure-JS simulation + 3D car meshes.
 const trafficGraph = buildRoadLaneGraph();
 const trafficVehicles = spawnTrafficFleet(24, trafficGraph);
+for (const tv of trafficVehicles) {
+  tv.damage = createDamageState(tv.maxHp ?? 60, { isNpc: true, graceHits: 0 });
+}
 const trafficRenderer = new TrafficRenderer(renderer.scene);
-trafficRenderer.sync(trafficVehicles);
+trafficRenderer.sync(trafficVehicles, 0.016);
+
+// Skidmarks & Vehicle Damage / Explosion VFX
+const skidmarks = new SkidmarkManager(renderer.scene);
+const damageVfx = new DamageVfxManager(renderer.scene);
+let explosionShakeTimer = 0;
+let explosionShakeMag = 0;
 
 // Autonomous island NPCs: sidewalk stroll, street chat, police patrol, drive-to-store & reactions.
 const npcManager = new NpcManager({
@@ -257,7 +280,52 @@ function updateControlsHud() {
 }
 
 function getAllEnterableVehicles() {
+  return [...drivableVehicles, ...trafficVehicles].filter((v) => v && !v.damage?.exploded);
+}
+
+function getAllSimulatedVehicles() {
   return [...drivableVehicles, ...trafficVehicles];
+}
+
+function updateVehicleHud(vehicle) {
+  if (!vehicleHudEl) return;
+  if (!vehicle || !vehicle.damage) {
+    vehicleHudEl.hidden = true;
+    return;
+  }
+  vehicleHudEl.hidden = false;
+  const d = vehicle.damage;
+  const pct = Math.max(0, Math.min(100, Math.round((d.hp / Math.max(1, d.maxHp)) * 100)));
+  if (vehicleHudNameEl) {
+    vehicleHudNameEl.textContent = getVehicleDisplayName(vehicle);
+  }
+  if (vehicleHpFillEl) {
+    vehicleHpFillEl.style.width = `${pct}%`;
+    if (d.stage === "burning" || d.stage === "wrecked") {
+      vehicleHpFillEl.style.background = "linear-gradient(90deg, #ff3b2f, #ff7a29)";
+    } else if (d.stage === "heavy_smoke") {
+      vehicleHpFillEl.style.background = "linear-gradient(90deg, #ff6b2b, #f6a63b)";
+    } else if (d.stage === "smoke") {
+      vehicleHpFillEl.style.background = "linear-gradient(90deg, #e8b931, #f6d55c)";
+    } else {
+      vehicleHpFillEl.style.background = "linear-gradient(90deg, #43d17a, #7ee88b)";
+    }
+  }
+  if (vehicleHudStageEl) {
+    vehicleHudStageEl.className = "vehicle-hud-stage";
+    if (d.stage === "burning") {
+      vehicleHudStageEl.classList.add("danger");
+      vehicleHudStageEl.textContent = "ON FIRE! PRESS F/E TO BAIL";
+    } else if (d.stage === "heavy_smoke") {
+      vehicleHudStageEl.classList.add("danger");
+      vehicleHudStageEl.textContent = `CRITICAL ${pct}%`;
+    } else if (d.stage === "smoke") {
+      vehicleHudStageEl.classList.add("warn");
+      vehicleHudStageEl.textContent = `DAMAGED ${pct}%`;
+    } else {
+      vehicleHudStageEl.textContent = `${pct}%`;
+    }
+  }
 }
 
 function getVehicleDisplayName(vehicle) {
@@ -274,19 +342,30 @@ function hijackTrafficVehicle(trafficCar) {
   if (idx !== -1) {
     trafficVehicles.splice(idx, 1);
   }
+  // Carry over damage ratio into player-controlled drivable vehicle with forgiving bumper grace
+  const hpRatio = trafficCar.damage
+    ? trafficCar.damage.hp / Math.max(1, trafficCar.damage.maxHp)
+    : 1;
   const hijacked = new DrivableVehicle({
     id: `hijacked_${trafficCar.id}`,
     carId: trafficCar.carId || "redHatchback",
+    colorHex: trafficCar.colorHex ?? null,
     name: getVehicleDisplayName(trafficCar),
     x: trafficCar.x,
     z: trafficCar.z,
     heading: trafficCar.heading,
     speed: trafficCar.speed || 0,
     groundY: 0.04,
+    isNpc: false,
   });
+  hijacked.damage.hp = Math.round(hijacked.damage.maxHp * hpRatio);
+  if (trafficCar.damage?.stage === "burning") {
+    hijacked.damage.stage = "burning";
+    hijacked.damage.burnTimer = trafficCar.damage.burnTimer;
+  }
   renderer.scene.add(hijacked.group);
   drivableVehicles.push(hijacked);
-  trafficRenderer.sync(trafficVehicles);
+  trafficRenderer.sync(trafficVehicles, 0.016);
   updateStatsHud();
   return hijacked;
 }
@@ -322,6 +401,65 @@ const pointerAim = {
 };
 
 let audioCtx = null;
+function playVehicleSound(kind = "bump", intensity = 1.0) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const gain = audioCtx.createGain();
+    gain.connect(audioCtx.destination);
+
+    if (kind === "explosion") {
+      const dur = 0.65;
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp((-i / bufSize) * 3.2);
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(520, now);
+      lp.frequency.exponentialRampToValueAtTime(75, now + dur);
+      gain.gain.setValueAtTime(Math.min(0.32, 0.24 * intensity), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(lp);
+      lp.connect(gain);
+      noise.start(now);
+
+      const sub = audioCtx.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(110, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+      const subGain = audioCtx.createGain();
+      subGain.gain.setValueAtTime(0.22, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      sub.connect(subGain);
+      subGain.connect(audioCtx.destination);
+      sub.start(now);
+      sub.stop(now + 0.45);
+      return;
+    }
+
+    // Crisp arcade bump thud
+    const osc = audioCtx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(125 + Math.min(80, intensity * 30), now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+    gain.gain.setValueAtTime(Math.min(0.14, 0.06 + intensity * 0.04), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  } catch {
+    // Ignore WebAudio restrictions
+  }
+}
+
 function playWeaponSound(weaponId, kind = "shot") {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -621,7 +759,7 @@ function attemptFire(usePointerAim = true) {
     );
   }
 
-  // Apply damage & reactions to hit NPCs
+  // Apply damage & reactions to hit NPCs and vehicles
   for (let i = 0; i < result.hits.length; i++) {
     const hit = result.hits[i];
     if (hit.targetType === "npc" && hit.ref) {
@@ -642,6 +780,15 @@ function attemptFire(usePointerAim = true) {
           dirX: dx / len,
           dirZ: dz / len,
         };
+      }
+    } else if (hit.targetType === "vehicle" && hit.ref) {
+      const veh = hit.ref;
+      applyDirectDamage(veh, hit.damage);
+      damageVfx.triggerCollisionSparks(hit.x ?? veh.x, hit.z ?? veh.z, 0.75);
+      if (veh.suspension) {
+        veh.suspension.triggerImpact(0.55);
+      } else {
+        trafficRenderer.triggerImpact(veh.id, 0.65);
       }
     }
   }
@@ -929,19 +1076,96 @@ function tick(now) {
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
 
-  // Update driven vehicle + coasting unoccupied vehicles with dynamic inter-vehicle collisions
+  // Update driven vehicle + coasting unoccupied vehicles against static world colliders
   for (let i = 0; i < drivableVehicles.length; i++) {
     const v = drivableVehicles[i];
     const isDriven = v === activeVehicle;
     if (!isDriven && npcManager.isVehicleControlledByNpc(v.id)) continue;
-    if (!isDriven && Math.abs(v.speed) < 0.01) continue;
-
-    const collidersForVehicle = world.colliders.slice();
-    for (let j = 0; j < drivableVehicles.length; j++) {
-      if (j === i) continue;
-      collidersForVehicle.push(drivableVehicles[j].getCollider());
+    if (!isDriven && Math.abs(v.speed) < 0.01 && Math.abs(v.bumpVx || 0) < 0.05 && Math.abs(v.bumpVz || 0) < 0.05) {
+      continue;
     }
-    v.update(dt, isDriven ? input : IDLE_VEHICLE_INPUT, collidersForVehicle);
+
+    const res = v.update(dt, isDriven ? input : IDLE_VEHICLE_INPUT, world.colliders);
+    if (isDriven && res?.collided && res.impactSpeed > 4.2) {
+      damageVfx.triggerCollisionSparks(
+        v.x - res.normalX * (v.spec.radius * 0.7),
+        v.z - res.normalZ * (v.spec.radius * 0.7),
+        Math.min(1.8, res.impactSpeed / 12)
+      );
+      playVehicleSound("bump", Math.min(1.5, res.impactSpeed / 14));
+    }
+  }
+
+  // Dynamic mass-weighted vehicle-to-vehicle collisions (player/coasting vs parked & traffic)
+  const simVehicles = getAllSimulatedVehicles();
+  for (let i = 0; i < drivableVehicles.length; i++) {
+    const a = drivableVehicles[i];
+    const aActive = a === activeVehicle || Math.abs(a.speed) > 0.6 || Math.abs(a.bumpVx || 0) > 0.4;
+    if (!aActive) continue;
+
+    for (let j = 0; j < simVehicles.length; j++) {
+      const b = simVehicles[j];
+      if (!b || b === a) continue;
+      // Avoid double-testing two drivable vehicles
+      if (j < drivableVehicles.length && j <= i) continue;
+
+      const pair = resolveVehiclePairCollision(a, b);
+      if (!pair.collided) continue;
+
+      if (typeof a.syncTransform === "function") a.syncTransform();
+      if (typeof b.syncTransform === "function") b.syncTransform();
+
+      if (pair.impactSpeed > 3.2) {
+        const massA = a.spec?.mass ?? a.mass ?? 1.2;
+        const massB = b.spec?.mass ?? b.mass ?? 1.2;
+        // Heavy trucks shrug off hits while light cars & NPC cars take heavier damage!
+        const impactOnA = pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA));
+        const impactOnB = pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25);
+
+        applyImpactDamage(a, impactOnA);
+        applyImpactDamage(b, impactOnB);
+
+        const midX = (a.x + b.x) * 0.5;
+        const midZ = (a.z + b.z) * 0.5;
+        const fxScale = Math.min(2.0, pair.impactSpeed / 10);
+        damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
+        if (a.suspension) a.suspension.triggerImpact(fxScale * 0.85);
+        if (b.suspension) b.suspension.triggerImpact(fxScale * 1.05);
+        else trafficRenderer.triggerImpact(b.id, fxScale * 1.1);
+
+        if (a === activeVehicle || b === activeVehicle) {
+          playVehicleSound("bump", fxScale);
+        }
+      }
+    }
+  }
+
+  // Record dual rear-tire skidmarks for the driven vehicle
+  if (activeVehicle) {
+    skidmarks.recordVehicle(activeVehicle, input, dt);
+  }
+  skidmarks.update(dt);
+
+  // Step fire countdowns, detonations & radial chain-reaction explosions!
+  const explosionEvents = stepDamageAndExplosions(simVehicles, dt);
+  for (let i = 0; i < explosionEvents.length; i++) {
+    const ev = explosionEvents[i];
+    damageVfx.triggerExplosion(ev.x, ev.z, ev.radius);
+    playVehicleSound("explosion", 1.2);
+    alertNearbyNpcs(ev.x, ev.z, 26);
+
+    const distToPlayer = Math.hypot(player.x - ev.x, player.z - ev.z);
+    if (distToPlayer < 36) {
+      explosionShakeTimer = 0.48;
+      explosionShakeMag = Math.max(explosionShakeMag, 0.55 * (1 - distToPlayer / 40));
+    }
+
+    // Safely eject player if their current car explodes so they are never stuck!
+    if (player.isInVehicle && player.vehicle && player.vehicle.id === ev.id) {
+      player.exitVehicle(world.colliders, getAllEnterableVehicles());
+      updateControlsHud();
+      updateWeaponHud();
+    }
   }
 
   const allVehicles = getAllEnterableVehicles();
@@ -978,7 +1202,17 @@ function tick(now) {
     });
   }
   stepTraffic(trafficVehicles, trafficGraph, dt, trafficObstacles);
-  trafficRenderer.sync(trafficVehicles);
+  // Ensure any recycled traffic vehicle has fresh NPC damage state
+  for (let i = 0; i < trafficVehicles.length; i++) {
+    const tv = trafficVehicles[i];
+    if (!tv.damage) {
+      tv.damage = createDamageState(tv.maxHp ?? 60, { isNpc: true, graceHits: 0 });
+    }
+  }
+  trafficRenderer.sync(trafficVehicles, dt);
+
+  damageVfx.syncVehicles(getAllSimulatedVehicles(), dt);
+  damageVfx.update(dt);
 
   npcManager.update(dt, {
     player,
@@ -1019,7 +1253,16 @@ function tick(now) {
 
   shootingFx.update(dt);
   const shake = shootingFx.getShakeOffset();
-  renderer.setShakeOffset(shake.offsetX, shake.offsetY);
+  let expX = 0;
+  let expY = 0;
+  if (explosionShakeTimer > 0) {
+    explosionShakeTimer = Math.max(0, explosionShakeTimer - dt);
+    const amp = explosionShakeMag * (explosionShakeTimer / 0.48);
+    expX = (Math.random() - 0.5) * 2 * amp;
+    expY = (Math.random() - 0.5) * 2 * amp;
+    if (explosionShakeTimer <= 0) explosionShakeMag = 0;
+  }
+  renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
   const timeState = dayNight.update(dt);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
@@ -1030,10 +1273,12 @@ function tick(now) {
   if (player.isInVehicle) {
     speedOut.textContent = Math.round(Math.abs(player.vehicle.speed) * 2.4);
     if (speedUnit) speedUnit.textContent = "MPH";
+    updateVehicleHud(player.vehicle);
   } else {
     speedOut.textContent =
       player.animState === "run" ? "SPRINT" : player.animState === "walk" ? "WALK" : "ON FOOT";
     if (speedUnit) speedUnit.textContent = "";
+    updateVehicleHud(null);
   }
   drawMinimapOverlay();
 }

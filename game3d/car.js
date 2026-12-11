@@ -1,6 +1,3 @@
-import * as THREE from "three";
-import { createPixelMaterial } from "../buildings3d/textures.js";
-import { createWorldBox } from "../buildings3d/geometry.js";
 import { buildCar } from "../cars3d/builders.js";
 import { getMainRoadZ } from "./island.js";
 import {
@@ -8,6 +5,13 @@ import {
   canMoveTo,
   stepVehicle,
 } from "../shared/vehicle-physics.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import {
+  applyImpactDamage,
+  createDamageState,
+  getDamageSpeedMultiplier,
+} from "../shared/vehicle-damage.js";
+import { VehicleSuspension } from "./suspension.js";
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));
@@ -22,13 +26,15 @@ function computeOrientedAabb(x, z, heading, halfW, halfD) {
 
 /**
  * Generic drivable 3D vehicle wrapping any cars3d model (parked cars or
- * hijacked traffic cars) with the same arcade physics as PlayerCar.
+ * hijacked traffic cars) with catalog handling specs, spring-damped visual
+ * suspension, wheel animation, and forgiving-then-escalating damage state.
  */
 export class DrivableVehicle {
   constructor({
     id,
     carId = "redHatchback",
-    name = "Car",
+    colorHex = null,
+    name = null,
     x = 0,
     z = 0,
     heading = 0,
@@ -36,38 +42,89 @@ export class DrivableVehicle {
     groundY = 0.05,
     spec = {},
     built = null,
+    isNpc = false,
+    damage = null,
   } = {}) {
-    const model = built || buildCar(carId, { forwardAxis: "z" });
+    const catalogSpec = getVehicleSpec(carId);
+    const model = built || buildCar(carId, { forwardAxis: "z", color: colorHex });
     this.id = id || `veh_${Math.random().toString(36).slice(2, 8)}`;
     this.carId = carId;
-    this.name = name || model.meta?.name || "Car";
+    this.colorHex = colorHex;
+    this.category = catalogSpec.category;
+    this.name = name || catalogSpec.name || model.meta?.name || "Car";
     this.group = model.group;
+    this.bodyGroup = model.bodyGroup || model.group.userData?.bodyGroup || null;
+    this.wheels = model.wheels || model.group.userData?.wheels || [];
     this._disposeModel = model.dispose;
 
     this.x = x;
     this.z = z;
     this.heading = heading;
     this.speed = speed;
+    this.prevSpeed = speed;
     this.groundY = groundY;
+    this.bumpVx = 0;
+    this.bumpVz = 0;
 
-    this.halfW = (model.meta?.width ?? 1.5) * 0.52;
-    this.halfD = (model.meta?.length ?? 3.0) * 0.5;
+    this.halfW = (model.meta?.width ?? 1.52) * 0.52;
+    this.halfD = (model.meta?.length ?? 3.2) * 0.5;
     this.spec = {
       ...DEFAULT_VEHICLE_SPEC,
-      radius: Math.max(1.28, Math.min(1.52, (model.meta?.length ?? 3.0) * 0.45)),
+      maxSpeed: catalogSpec.maxSpeed,
+      reverseMax: catalogSpec.reverseMax,
+      accel: catalogSpec.accel,
+      brakeDecel: catalogSpec.brakeDecel,
+      drag: catalogSpec.drag,
+      turnRate: catalogSpec.turnRate,
+      radius: catalogSpec.radius ?? Math.max(1.25, Math.min(2.05, (model.meta?.length ?? 3.2) * 0.44)),
+      mass: catalogSpec.mass ?? 1.2,
+      maxHp: catalogSpec.maxHp ?? 100,
       ...spec,
     };
 
+    this.isNpc = isNpc;
+    this.damage =
+      damage ||
+      createDamageState(isNpc ? catalogSpec.npcMaxHp : this.spec.maxHp, {
+        isNpc,
+        graceHits: isNpc ? 0 : 4,
+      });
+    this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
+
+    this.suspension = new VehicleSuspension(catalogSpec.suspension);
     this.syncTransform();
   }
 
   getCollider() {
-    return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.92, this.halfD * 0.92);
+    return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.9, this.halfD * 0.9);
   }
 
   update(dt, input, colliders) {
-    stepVehicle(this, input, dt, colliders, this.spec);
+    this.prevSpeed = this.speed;
+    this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
+    const res = stepVehicle(this, input, dt, colliders, this.spec);
+
+    let damageResult = null;
+    if (res.collided && res.impactSpeed > 2.2) {
+      const lateralBias = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+      this.suspension.triggerImpact(Math.min(2.2, res.impactSpeed / 10), lateralBias * 0.5);
+      damageResult = applyImpactDamage(this, res.impactSpeed);
+    }
+
+    const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+    const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
+    this.suspension.update(dt, {
+      speed: this.speed,
+      prevSpeed: this.prevSpeed,
+      steer,
+      throttle,
+      brake: Boolean(input?.brake),
+    });
+    this.suspension.applyToMesh(this.bodyGroup, "x");
+    this.suspension.animateWheels(this.wheels, this.speed, dt);
+
     this.syncTransform();
+    return { ...res, damageResult };
   }
 
   syncTransform() {
@@ -81,98 +138,32 @@ export class DrivableVehicle {
 }
 
 /**
- * Retro pixel-art 3D sports coupe (styled after the blue coupe in reference images #3 & #5)
- * with smooth arcade driving physics and island/building collision handling.
+ * Player starting car: sleek Blue Sport GT built with the sculpted cars3d pipeline,
+ * complete with suspension, forgiving bumper physics, damage/explosions, and
+ * multiplayer server reconciliation.
  */
-export class PlayerCar {
+export class PlayerCar extends DrivableVehicle {
   constructor() {
-    this.id = "player_coupe";
-    this.carId = "sportsCoupe";
-    this.name = "Sports Coupe";
-    this.halfW = 0.82;
-    this.halfD = 1.62;
-    this.group = new THREE.Group();
+    const startX = -6;
+    const startZ = getMainRoadZ(startX) + 2.2;
+    super({
+      id: "player_coupe",
+      carId: "blueSportGT",
+      name: "Blue Sport GT",
+      x: startX,
+      z: startZ,
+      heading: Math.PI * 0.5,
+      speed: 0,
+      groundY: 0.04,
+      isNpc: false,
+    });
     this.group.name = "PlayerCar";
-
-    // Spawn on the central Main Boulevard right in front of the hero Ref #6 bungalow!
-    this.x = -6;
-    this.z = getMainRoadZ(-6) + 2.2;
-    this.heading = Math.PI * 0.5; // Facing East (+X) along the boulevard
-    this.speed = 0;
-
-    this.spec = { ...DEFAULT_VEHICLE_SPEC };
     this.maxSpeed = this.spec.maxSpeed;
     this.reverseMax = this.spec.reverseMax;
     this.accel = this.spec.accel;
     this.brakeDecel = this.spec.brakeDecel;
     this.drag = this.spec.drag;
     this.turnRate = this.spec.turnRate;
-
-    this._buildMesh();
-    this.syncTransform();
-  }
-
-  _buildMesh() {
-    const bodyMat = createPixelMaterial("#3498db");
-    const hoodStripeMat = createPixelMaterial("#1f4c7a");
-    const cabinMat = createPixelMaterial("#1e3148");
-    const roofMat = createPixelMaterial("#2c7ec4");
-    const tireMat = createPixelMaterial("#1f2328");
-    const rimMat = createPixelMaterial("#d8dde2");
-    const headLightMat = createPixelMaterial("#fff4b8");
-    const tailLightMat = createPixelMaterial("#e03c2c");
-
-    // Main lower chassis (oriented with front along +Z in local space)
-    const chassis = createWorldBox(1.55, 0.46, 3.15, bodyMat);
-    chassis.position.set(0, 0.4, 0);
-    this.group.add(chassis);
-
-    // Dark blue racing hood / rear deck center stripe
-    const stripe = createWorldBox(0.86, 0.48, 3.18, hoodStripeMat);
-    stripe.position.set(0, 0.41, 0);
-    this.group.add(stripe);
-
-    // Cabin / windshield greenhouse
-    const cabin = createWorldBox(1.32, 0.44, 1.48, cabinMat);
-    cabin.position.set(0, 0.82, -0.15);
-    this.group.add(cabin);
-
-    const roof = createWorldBox(1.24, 0.08, 1.15, roofMat);
-    roof.position.set(0, 1.06, -0.2);
-    this.group.add(roof);
-
-    // 4 wheels
-    const wheelPositions = [
-      [-0.78, 0.28, 0.96],
-      [0.78, 0.28, 0.96],
-      [-0.78, 0.28, -0.96],
-      [0.78, 0.28, -0.96],
-    ];
-    for (const [wx, wy, wz] of wheelPositions) {
-      const tire = createWorldBox(0.24, 0.52, 0.52, tireMat);
-      tire.position.set(wx, wy, wz);
-      this.group.add(tire);
-
-      const rim = createWorldBox(0.27, 0.24, 0.24, rimMat);
-      rim.position.set(wx, wy, wz);
-      this.group.add(rim);
-    }
-
-    // Headlights (+Z front) & Taillights (-Z back)
-    for (const lx of [-0.52, 0.52]) {
-      const hl = createWorldBox(0.28, 0.14, 0.08, headLightMat);
-      hl.position.set(lx, 0.46, 1.58);
-      this.group.add(hl);
-
-      const tl = createWorldBox(0.32, 0.14, 0.08, tailLightMat);
-      tl.position.set(lx, 0.48, -1.58);
-      this.group.add(tl);
-    }
-  }
-
-  update(dt, input, colliders) {
-    stepVehicle(this, input, dt, colliders, this.spec);
-    this.syncTransform();
   }
 
   reconcile(serverSelf, pendingInputs = [], colliders = []) {
@@ -182,6 +173,8 @@ export class PlayerCar {
       z: serverSelf.z,
       heading: serverSelf.heading,
       speed: serverSelf.speed,
+      damage: this.damage,
+      speedMultiplier: this.speedMultiplier,
     };
 
     for (let i = 0; i < pendingInputs.length; i++) {
@@ -202,7 +195,10 @@ export class PlayerCar {
       const blend = 0.35;
       this.x += (sim.x - this.x) * blend;
       this.z += (sim.z - this.z) * blend;
-      const dAngle = Math.atan2(Math.sin(sim.heading - this.heading), Math.cos(sim.heading - this.heading));
+      const dAngle = Math.atan2(
+        Math.sin(sim.heading - this.heading),
+        Math.cos(sim.heading - this.heading)
+      );
       this.heading += dAngle * blend;
       this.speed += (sim.speed - this.speed) * blend;
     }
@@ -212,14 +208,5 @@ export class PlayerCar {
 
   _canMoveTo(x, z, colliders) {
     return canMoveTo(x, z, colliders, this.spec.radius);
-  }
-
-  getCollider() {
-    return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.92, this.halfD * 0.92);
-  }
-
-  syncTransform() {
-    this.group.position.set(this.x, 0.04, this.z);
-    this.group.rotation.y = this.heading;
   }
 }

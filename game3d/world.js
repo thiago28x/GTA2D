@@ -28,7 +28,8 @@ import {
   createGroundBush,
   createHedgeRow,
 } from "./foliage.js";
-import { CAR_ORDER, buildCar } from "../cars3d/builders.js";
+import { buildCar } from "../cars3d/builders.js";
+import { pickWeightedVehicle } from "../shared/vehicle-catalog.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -914,15 +915,16 @@ export function populateIslandWorld(poleColliders = []) {
     return true;
   }
 
-  let modelBag = [];
   let parkedCarSeq = 0;
-  function spawnParkedCar(spot, jitter = 0.04) {
+  function spawnParkedCar(spot, jitter = 0.04, pool = "all", forcedCarId = null) {
     if (!canPlaceParkedCar(spot.x, spot.z)) return false;
-    if (modelBag.length === 0) {
-      modelBag = shuffleInPlace([...CAR_ORDER]);
-    }
-    const carId = modelBag.pop();
-    const built = buildCar(carId, { forwardAxis: "z" });
+
+    const picked = forcedCarId
+      ? { modelId: forcedCarId, colorHex: null }
+      : pickWeightedVehicle(rng, { pool });
+    const carId = picked.modelId;
+    const colorHex = picked.colorHex ?? null;
+    const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
     const rotY = spot.rotY + (rng() - 0.5) * jitter;
     const heading = rotY + Math.PI * 0.5;
 
@@ -937,6 +939,7 @@ export function populateIslandWorld(poleColliders = []) {
     parkedCars.push({
       id: `parked_${++parkedCarSeq}_${carId}`,
       carId,
+      colorHex,
       name: built.meta.name,
       x: spot.x,
       z: spot.z,
@@ -950,18 +953,27 @@ export function populateIslandWorld(poleColliders = []) {
   }
 
   // 1) Cars parked in commercial / stand / marina parking lots
+  // Guarantee a few fun signature vehicles in commercial lots, then weighted catalog
   shuffleInPlace(parkingLotSpots);
+  const signatureCommercial = ["policeCruiser", "iceCreamTruck", "cargoVan", "towTruck", "ambulance"];
   for (const spot of parkingLotSpots) {
-    if (rng() < 0.78) spawnParkedCar(spot, 0.06);
+    if (rng() < 0.80) {
+      const forced = signatureCommercial.length > 0 ? signatureCommercial.shift() : null;
+      spawnParkedCar(spot, 0.06, "commercial", forced);
+    }
   }
 
-  // 2) Cars parked in residential driveways
+  // 2) Cars parked in residential driveways (common sedans/SUVs/pickups + rare sports/exotics)
   shuffleInPlace(drivewaySpots);
+  const signatureResidential = ["offroadJeep", "redConvertible", "beachBuggy", "classicMuscle"];
   for (const spot of drivewaySpots) {
-    if (rng() < 0.65) spawnParkedCar(spot, 0.04);
+    if (rng() < 0.72) {
+      const forced = signatureResidential.length > 0 ? signatureResidential.shift() : null;
+      spawnParkedCar(spot, 0.04, "residential", forced);
+    }
   }
 
-  // 3) A few additional roadside parked cars along avenues
+  // 3) Roadside parked vehicles along Main Boulevard (mix of utility, emergency, transit & rare cars)
   const roadsideSpots = [];
   for (const x of [-90, -58, -28, 12, 48, 78]) {
     const mz = getMainRoadZ(x);
@@ -971,10 +983,12 @@ export function populateIslandWorld(poleColliders = []) {
     roadsideSpots.push({ x: x + 4, z: mz - 3.8, rotY: baseAngle + Math.PI, axis: "ew" });
   }
   shuffleInPlace(roadsideSpots);
+  const signatureRoadside = ["fireTruck", "policeSUV", "garbageTruck", "bugattiHypercar"];
   let roadCars = 0;
   for (const spot of roadsideSpots) {
-    if (roadCars >= 8) break;
-    if (spawnParkedCar(spot, 0.05)) roadCars++;
+    if (roadCars >= 9) break;
+    const forced = signatureRoadside.length > 0 ? signatureRoadside.shift() : null;
+    if (spawnParkedCar(spot, 0.05, "roadside", forced)) roadCars++;
   }
 
   return {
