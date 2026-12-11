@@ -23,6 +23,7 @@ bun test
 ```
 
 Then open:
+- **Lobby & Island Select:** `http://localhost:5173/lobby.html`
 - **Game World:** `http://localhost:5173/game.html`
 - **Procedural 3D Building Studio:** `http://localhost:5173/buildings3d/index.html`
 

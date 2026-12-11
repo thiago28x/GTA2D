@@ -27,13 +27,13 @@ The repo also contains missions, crime, weapons, NPC/traffic simulation, and on-
 | `server/index.js` | HTTP health/ready endpoints, WebSocket upgrade, lifecycle, graceful shutdown |
 | `server/config.js` | Validated env config, limits, feature flags; no secrets in logs |
 | `server/auth/` | Credential verification, token/session lifecycle, email verification/reset, future OAuth provider adapters |
-| `server/http/` | Auth/account/profile/leaderboard REST endpoints and request validation |
+| `server/http/` | Auth/account/profile/leaderboard/lobby REST endpoints and request validation |
 | `server/realtime/` | WebSocket auth, versioned message dispatch, rate limits, command acknowledgements |
 | `server/world/` | Room lifecycle, authoritative state, entity ownership, interest management, reconnect/disconnect policy |
-| `server/services/` | Domain rules for player profile, inventory, missions, economy, leaderboard, social, moderation |
+| `server/services/` | Domain rules for player profile, inventory, missions, economy, leaderboard, `room-registry.js`, `system-monitor.js` |
 | `server/db/` | PostgreSQL pool, migrations, transactions, repositories, development-only MemoryStore parity |
 | `server/jobs/` | Retryable outbox, leaderboard snapshots, cleanup and reconciliation jobs |
-| `shared/` | Versioned protocol, stable enums/DTO validation contracts, deterministic pure simulation utilities |
+| `shared/` | Versioned protocol, 10-island region registry (`shared/regions.js`), deterministic pure simulation utilities |
 | `data/` | Server-owned catalogs and mission/config content; clients may display but cannot authoritatively grant |
 
 Transport handlers stay thin: authenticate, validate, call a domain service, return a bounded response. Domain services own business rules; repositories own SQL. The room owns transient movement, not durable balances or asset ownership. Keep modules near the existing 200–300 line guidance where practical.
@@ -187,4 +187,17 @@ Before implementation of the corresponding phase, decide password policy and loc
 Implemented: email+password signup/login (Argon2id via Bun.password), opaque revocable 7-day sessions (SHA-256 hashed in `auth_sessions`), `/me`, per-IP/email rate limits, auto-assigned profile (username, level, avatar, NPC `player_mesh`), token-authenticated WebSocket (one live connection per account, ban/kick close codes 4001/4002), admin REST API + `admin.html` (role via `ADMIN_EMAILS`), 30-player default cap, `bun run loadtest` (30 clients: ~3 MB/s total, p95 input-to-snapshot ~87 ms, ~49 MB RSS locally).
 
 Still deferred: email verification/reset, refresh-token rotation, Google OIDC, outbox/jobs, leaderboards. Dev memory store loses accounts on restart; set `DATABASE_URL` for PostgreSQL (schema applies on startup).
+
+## Lobby, Multi-Room Auto-Queue, Live VPS Telemetry & 10-Island Regions
+
+Implemented in `shared/regions.js`, `server/services/system-monitor.js`, `server/services/room-registry.js`, `server/http/lobby-routes.js`, `server/index.js`, `lobby.html`, and `lobby.js`:
+
+- **10-Island Region Registry (`shared/regions.js`):** Defines 10 progression islands (`vice-key-1` at Lv 1+ through `miami-core-10` at Lv 46+, unlocking every 5 levels). Level gating is unlock-based (`minLevel` only). Each island maps to isolated `GameRoom` instances (`regionId`, <=30 players each) so simulation ticks and 15 Hz interest-radius snapshots remain O(30) per room.
+- **Live VPS Telemetry (`server/services/system-monitor.js`):** Samples CPU %, process RSS MB, system free RAM, event-loop lag, and max room tick duration (`getMaxTickMs()`). Soft caps (`MEMORY_SOFT_CAP_MB`, `CPU_SOFT_CAP_PCT`, `MAX_ROOMS`) prevent spinning new rooms under load; hard caps (`MEMORY_HARD_CAP_MB`, `CPU_HARD_CAP_PCT`) pause new player admissions (`healthy`, `elevated`, `saturated`, `critical`).
+- **Multi-Room Registry, Reserved Tickets & FIFO Queue (`server/services/room-registry.js`):** Lazy-spins `GameRoom` instances per `regionId`, consolidates players into non-full rooms, issues short-lived join tickets (`TICKET_TTL_MS`, default 30s) that reserve slots against unqueued direct `/ws` joins, runs a FIFO auto-queue (`requestJoin` / `processQueue`), and reaps non-pinned empty rooms after `EMPTY_ROOM_TTL_MS` (default 180s).
+- **Lobby Endpoints & Client Flow:**
+  - `GET /lobby/status`, `POST /lobby/join`, `POST /lobby/leave-queue` (Bearer-authenticated).
+  - `/ws/lobby?token=...` pushes real-time `lobby_state`, `lobby_queue_update`, and `lobby_admitted` events.
+  - `landing.html` and `setup.js` route authenticated players into `lobby.html`; `lobby.js` redirects admitted players to `game.html?ticket=...&roomId=...&regionId=...`; `game3d/net.js` redirects back to `lobby.html` on `ROOM_FULL`, `SERVER_BUSY`, `INVALID_TICKET`, or `LEVEL_LOCKED`.
+
 
