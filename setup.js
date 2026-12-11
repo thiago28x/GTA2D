@@ -124,13 +124,13 @@ saveBtn.addEventListener("click", async () => {
     if (!res.ok) {
       setupMsg.textContent = body.message || body.error || "Could not save character.";
       saveBtn.disabled = false;
-      saveBtn.textContent = "Enter Vice Key";
+      saveBtn.textContent = "Enter Game";
       return;
     }
     location.replace("game.html");
   } catch {
     setupMsg.textContent = "Cannot reach the server.";
     saveBtn.disabled = false;
-    saveBtn.textContent = "Enter Vice Key";
+    saveBtn.textContent = "Enter Game";
   }
 });

@@ -1,4 +1,4 @@
-# Vice Key — 3D Pixel Coastal World
+# Turbo Vice
 
 A 3D pixel-art coastal island driving sandbox and procedural building studio built with Three.js, featuring low-resolution orthographic rendering, `NearestFilter` pixel textures, and depth/normal ink outlines.
 
