@@ -382,7 +382,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     busy=true; submit.disabled=true; showMsg('Please wait...');
     api(mode==='signup'?'/auth/signup':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(b){
-        if(b.token){ localStorage.setItem(KEY,b.token); setUser(b.user); showMsg('Welcome, '+b.user.username+'!'); close(); }
+        if(b.token){ localStorage.setItem(KEY,b.token); location.href=(b.user&&!b.user.onboarded)?'setup.html':'game.html'; }
         else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
         else showMsg(b.message||b.error||'Something went wrong');
       }).catch(function(){ showMsg('Cannot reach the server.'); })

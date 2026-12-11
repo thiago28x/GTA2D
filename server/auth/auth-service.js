@@ -1,4 +1,5 @@
-import { PLAYER_MESH_IDS, DEFAULT_AVATARS } from "../../data/player-meshes.js";
+import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
+import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
@@ -113,6 +114,26 @@ export function createAuthService({ store, adminEmails = [], devMode = true }) {
       const user = await store.getSessionUser(await hashToken(token));
       if (!user || user.banned) return null;
       return user;
+    },
+
+    async completeSetup(user, { playerMesh, username }) {
+      if (!isValidMesh(playerMesh)) {
+        return { ok: false, status: 400, error: "invalid_mesh", message: "Invalid character selection." };
+      }
+      const wantsName = username !== undefined && username !== null && String(username).trim() !== "";
+      const cleanName = wantsName ? String(username).trim() : undefined;
+      if (wantsName && !validUsername(cleanName)) {
+        return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
+      }
+      const spawn = getRandomRoadsideSpawn();
+      const res = await store.completeSetup(user.id, { playerMesh, username: cleanName, spawn });
+      if (!res.ok) {
+        if (res.error === "USERNAME_TAKEN") {
+          return { ok: false, status: 409, error: "username_taken", message: "Username already taken." };
+        }
+        return { ok: false, status: 404, error: "not_found", message: "User not found." };
+      }
+      return { ok: true, user: res.user, spawn };
     },
   };
 }

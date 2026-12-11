@@ -9,12 +9,22 @@ export function createAuthRoutes({ auth, kickPlayer }) {
 
   return async function handle(req, url, cors, ip) {
     const p = url.pathname;
-    if (p !== "/me" && !p.startsWith("/auth/")) return null;
+    if (p !== "/me" && p !== "/me/setup" && !p.startsWith("/auth/")) return null;
 
     if (p === "/me" && req.method === "GET") {
       const user = await auth.authenticate(bearer(req));
       if (!user) return err(401, "unauthorized", "Not logged in.", cors);
       return json({ user }, 200, cors);
+    }
+
+    if (p === "/me/setup" && req.method === "POST") {
+      const user = await auth.authenticate(bearer(req));
+      if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const res = await auth.completeSetup(user, body.value);
+      if (!res.ok) return err(res.status, res.error, res.message, cors);
+      return json({ user: res.user, spawn: res.spawn }, 200, cors);
     }
 
     if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);

@@ -15,6 +15,7 @@ function publicFields(p, email) {
     role: p.role || "player",
     banned: !!p.banned,
     banReason: p.banReason ?? null,
+    onboarded: !!p.onboarded,
     money: Number(p.money ?? 0),
     createdAt: p.createdAt ?? null,
     lastLoginAt: p.lastLoginAt ?? null,
@@ -59,6 +60,7 @@ export const memoryAccountMethods = {
       role: a.role || "player",
       banned: false,
       banReason: null,
+      onboarded: false,
       createdAt: new Date().toISOString(),
       lastLoginAt: null,
     });
@@ -133,6 +135,23 @@ export const memoryAccountMethods = {
     return { ok: true, user: this._userOf(id) };
   },
 
+  async completeSetup(id, { playerMesh, username, spawn }) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, error: "NOT_FOUND" };
+    if (username !== undefined && this._usernameTaken(username, id)) {
+      return { ok: false, error: "USERNAME_TAKEN" };
+    }
+    p.playerMesh = playerMesh;
+    if (username !== undefined) p.username = username;
+    if (spawn) {
+      p.x = spawn.x;
+      p.z = spawn.z;
+      p.heading = spawn.heading;
+    }
+    p.onboarded = true;
+    return { ok: true, user: this._userOf(id) };
+  },
+
   async setBan(id, banned, reason = null) {
     const p = this.players.get(id);
     if (!p) return false;
@@ -144,7 +163,7 @@ export const memoryAccountMethods = {
 };
 
 const USER_COLS = `p.id, p.username, p.level, p.avatar, p.player_mesh, p.role, p.banned,
-  p.ban_reason, p.money, p.created_at, p.last_login_at, c.email`;
+  p.ban_reason, p.onboarded, p.money, p.created_at, p.last_login_at, c.email`;
 
 function rowToUser(r) {
   return {
@@ -157,6 +176,7 @@ function rowToUser(r) {
     role: r.role,
     banned: !!r.banned,
     banReason: r.ban_reason,
+    onboarded: !!r.onboarded,
     money: Number(r.money),
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
     lastLoginAt: r.last_login_at ? new Date(r.last_login_at).toISOString() : null,
@@ -284,5 +304,26 @@ export const pgAccountMethods = {
     if (!rows.length) return false;
     if (banned) await this.revokeSessions(id);
     return true;
+  },
+
+  async completeSetup(id, { playerMesh, username, spawn }) {
+    try {
+      const rows = await this.sql`
+        UPDATE players SET
+          player_mesh = ${playerMesh},
+          username = COALESCE(${username ?? null}, username),
+          pos_x = COALESCE(${spawn?.x ?? null}, pos_x),
+          pos_z = COALESCE(${spawn?.z ?? null}, pos_z),
+          heading = COALESCE(${spawn?.heading ?? null}, heading),
+          onboarded = TRUE,
+          updated_at = NOW()
+        WHERE id = ${id} RETURNING id
+      `;
+      if (!rows.length) return { ok: false, error: "NOT_FOUND" };
+    } catch (e) {
+      if (/unique|duplicate/i.test(String(e?.message))) return { ok: false, error: "USERNAME_TAKEN" };
+      throw e;
+    }
+    return { ok: true, user: await this.getUserById(id) };
   },
 };

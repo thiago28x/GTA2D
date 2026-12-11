@@ -16,14 +16,20 @@ export function redirectToLanding(message, clearToken = false) {
 }
 
 /** Resolves {token, user} for a valid session; otherwise redirects and never resolves. */
-export async function requireAuth() {
+export async function requireAuth({ allowNotOnboarded = false } = {}) {
   const token = getToken();
   if (!token) return redirectToLanding("Please log in to play."), new Promise(() => {});
   try {
     const res = await fetch(`${API_URL}/me`, { headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) {
       const body = await res.json();
-      if (body && body.user) return { token, user: body.user };
+      if (body && body.user) {
+        if (!allowNotOnboarded && !body.user.onboarded) {
+          location.replace("setup.html");
+          return new Promise(() => {});
+        }
+        return { token, user: body.user };
+      }
     }
     if (res.status === 401 || res.status === 403) {
       return redirectToLanding("Session expired. Please log in again.", true), new Promise(() => {});

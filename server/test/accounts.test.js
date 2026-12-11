@@ -2,6 +2,7 @@ import { SQL } from "bun";
 import { describe, expect, test } from "bun:test";
 import { createGameServer } from "../index.js";
 import { isValidMesh } from "../../data/player-meshes.js";
+import { isOnLandOrBridge } from "../../shared/island-math.js";
 
 const ADMIN = "boss@test.dev";
 
@@ -47,6 +48,16 @@ describe("accounts & auth", () => {
       expect(isValidMesh(user.playerMesh)).toBe(true);
       expect(user.avatar).toContain("/assets/avatars/");
       expect(user.role).toBe("player");
+      expect(user.onboarded).toBe(false);
+
+      expect((await post(srv, "/me/setup", { playerMesh: "not_a_mesh" }, token)).status).toBe(400);
+      const setupRes = await post(srv, "/me/setup", { playerMesh: "beach_surfer", username: "Alice_Setup" }, token);
+      expect(setupRes.status).toBe(200);
+      const setupBody = await setupRes.json();
+      expect(setupBody.user.onboarded).toBe(true);
+      expect(setupBody.user.playerMesh).toBe("beach_surfer");
+      expect(setupBody.user.username).toBe("Alice_Setup");
+      expect(isOnLandOrBridge(setupBody.spawn.x, setupBody.spawn.z, 2.0)).toBe(true);
 
       expect((await post(srv, "/auth/signup", { email: "alice@test.dev", password: "password123" })).status).toBe(400);
       expect((await post(srv, "/auth/signup", { email: "x@test.dev", password: "short" })).status).toBe(400);
