@@ -87,14 +87,18 @@ function resolveSlotColors(config, debugPlaceholder) {
   };
 }
 
+export const NPC_WORLD_SCALE = 0.74;
+
 export function buildNpc(configOrId = {}, options = {}) {
   const config = normalizeNpcConfig(configOrId);
   const debugPlaceholder = Boolean(options.debugPlaceholder);
+  const scale = Number.isFinite(options.scale) ? options.scale : NPC_WORLD_SCALE;
   const arch = NPC_BODY_TYPES[config.body] || NPC_BODY_TYPES.regular;
   const slots = resolveSlotColors(config, debugPlaceholder);
 
   const root = new THREE.Group();
   root.name = `NPC_${config.id || config.body}`;
+  root.scale.setScalar(scale);
 
   // Body pivot sits at hip height so the whole character can bob, lean, or fall downed cleanly
   const legTotalH = arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH;
@@ -355,7 +359,7 @@ export function buildNpc(configOrId = {}, options = {}) {
       id: config.id,
       name: config.name,
       body: config.body,
-      height: arch.totalHeight,
+      height: arch.totalHeight * scale,
     },
     config,
     parts,

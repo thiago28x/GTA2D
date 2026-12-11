@@ -98,7 +98,7 @@ const cameraSettingsOutputs = {
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 8.0, drivingTilt: 18 };
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
@@ -146,7 +146,7 @@ let lastUsedVehicle = null;
 const authUser = window.__AUTH__?.user || null;
 const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null });
 if (authUser?.username) {
-  player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 2.25 }));
+  player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 1.75 }));
 }
 renderer.scene.add(player.group);
 player.setPosition(-6, 7.4, Math.PI * 0.5);
@@ -1148,7 +1148,7 @@ function attemptFire(usePointerAim = true) {
   playWeaponSound(weaponId, "shot");
   if (weaponId !== "fists") sfxShellCasing();
 
-  const muzzle3d = { x: origin.x, y: 1.08, z: origin.z };
+  const muzzle3d = { x: origin.x, y: 0.80, z: origin.z };
   for (let i = 0; i < result.tracers.length; i++) {
     const tr = result.tracers[i];
     shootingFx.spawnShot(

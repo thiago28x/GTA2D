@@ -52,7 +52,7 @@ export class RemotePlayersManager {
     } catch {
       npc = null;
     }
-    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, y: 2.25 });
+    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, y: 1.75 });
     root.add(tag);
     return { root, npc, tag };
   }
@@ -180,7 +180,7 @@ export class RemotePlayersManager {
       }
 
       if (entry.tag) {
-        entry.tag.position.y = inVehicle ? 2.85 : 2.25;
+        entry.tag.position.y = inVehicle ? 2.45 : 1.75;
       }
     }
   }

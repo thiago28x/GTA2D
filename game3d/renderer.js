@@ -159,7 +159,7 @@ export class PixelGameRenderer {
     this._currentSpeedFactor = 0;
     this.distance = 140;
     this.isOrbiting = false;
-    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 8.0, drivingTilt: 18 };
+    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -346,7 +346,7 @@ export class PixelGameRenderer {
   setCameraSettings(settings = {}) {
     if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0.2, 5);
     if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 6, 20);
-    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 4.5, 18);
+    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
     if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
   }
 
@@ -434,7 +434,7 @@ export class PixelGameRenderer {
       this.orthoCamera.lookAt(this.target);
     } else {
       this.camera = this.perspectiveCamera;
-      this.desiredTarget.set(carX, isWalking ? 1.5 : 1.2, carZ);
+      this.desiredTarget.set(carX, isWalking ? 1.1 : 1.2, carZ);
 
       // Keep the walking camera's orbit stable: foot movement is camera-relative,
       // so auto-rotating toward player heading would create a spin feedback loop.
@@ -497,8 +497,8 @@ export class PixelGameRenderer {
 
       // Look ahead of the car and slightly above roof height so the car sits in the
       // lower third of the frame and the player has a full sightline to the horizon.
-      const lookAhead = isWalking ? 2.0 : 5.0 + this._currentSpeedFactor * 2.5;
-      const lookY = isWalking ? this.target.y + 0.15 : this.target.y + 1.05;
+      const lookAhead = isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const lookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
       this.lookTarget.set(
         this.target.x - sinA * lookAhead + rightX * shakeX * 0.5,
         lookY + shakeY * 0.5,
