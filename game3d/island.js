@@ -190,7 +190,7 @@ function createUtilityPole(poleMat, armMat, insulatorMat, armRotY = 0) {
   return g;
 }
 
-const SHARED_WIRE_GEO = new THREE.BoxGeometry(0.036, 0.036, 1);
+const SHARED_WIRE_GEO = new THREE.BoxGeometry(0.018, 0.018, 1);
 
 /**
  * Adds a sagging dark overhead power wire between two 3D points as a single
@@ -233,6 +233,10 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullable
       obj: spanGroup,
       x: (p1.x + p2.x) * 0.5,
       z: (p1.z + p2.z) * 0.5,
+      x1: p1.x,
+      z1: p1.z,
+      x2: p2.x,
+      z2: p2.z,
       tier: "wire",
     });
   }

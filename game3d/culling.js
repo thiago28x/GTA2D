@@ -17,8 +17,8 @@ export const DRAW_DISTANCE_PRESETS = [
 // Base distances (meters) at Medium (scale = 1.0)
 const BASE_TIER_DIST = {
   grass: 42,
+  wire: 44,
   prop: 62,
-  wire: 68,
   fence: 92,
   pole: 108,
   tree: 122,
@@ -132,11 +132,22 @@ export class DrawDistanceManager {
 
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      const dx = e.x - refX;
-      const dz = e.z - refZ;
-      const dSq = dx * dx + dz * dz;
       const maxSq = distSqMap[e.tier] ?? distSqMap.building;
-      const vis = dSq <= maxSq;
+      let vis;
+      let dSq;
+      if (e.x1 !== undefined) {
+        const dx1 = e.x1 - refX;
+        const dz1 = e.z1 - refZ;
+        const dx2 = e.x2 - refX;
+        const dz2 = e.z2 - refZ;
+        dSq = Math.max(dx1 * dx1 + dz1 * dz1, dx2 * dx2 + dz2 * dz2);
+        vis = dSq <= maxSq;
+      } else {
+        const dx = e.x - refX;
+        const dz = e.z - refZ;
+        dSq = dx * dx + dz * dz;
+        vis = dSq <= maxSq;
+      }
       if (e.obj.visible !== vis) e.obj.visible = vis;
 
       if (vis && e.lodNear && e.lodFar) {
