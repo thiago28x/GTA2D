@@ -32,6 +32,8 @@
   button.active { background: #d96b27; border-color: #f29456; color: #fff; font-weight: 700; }
   button.primary { background: #1e6e58; border-color: #34b891; color: #fff; font-weight: 700; }
   button.primary:hover { background: #26876c; }
+  button.dirty { background: #d96b27; border-color: #f6c667; color: #fff; font-weight: 700; }
+  button.dirty:hover { background: #e67b35; }
   button:disabled { opacity: .4; cursor: default; }
   button.danger:hover { background: #7a2d2d; }
   label.check { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: #c6d0dd; cursor: pointer; white-space: nowrap; }
@@ -90,7 +92,7 @@
   <button id="btnIso" title="Isometric close-up">Iso</button>
   <button id="btnTop" title="Top-down">Top</button>
   <span class="sep"></span>
-  <button id="btnGrid" class="active">Grid</button>
+  <button id="btnGrid">Grid</button>
   <label class="check">Snap
     <select id="selSnap"><option value="0">off</option><option value="0.5" selected>0.5m</option>
     <option value="1">1m</option><option value="2">2m</option></select>
@@ -104,6 +106,7 @@
   <button id="btnDelete" class="danger" title="Delete">Delete</button>
   <span class="sep"></span>
   <button id="btnSaveProject" class="primary" title="Save directly to data/island-maps/<regionId>.json (dev server)">Save File</button>
+  <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
   <button id="btnExport">Export JSON</button>
   <button id="btnImport">Import</button>
   <input type="file" id="fileImport" accept="application/json,.json" hidden />
@@ -219,6 +222,7 @@ const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
 grid.material.transparent = true;
 grid.material.opacity = 0.13;
 grid.position.y = 0.09;
+grid.visible = false;
 view.scene.add(grid);
 
 const placeMarker = new THREE.Mesh(
@@ -520,58 +524,79 @@ function applyState(state) {
   return { applied, skipped };
 }
 
-async function loadMapForRegion(mapId, { ignoreDraft = false } = {}) {
-  const fileMap = await fetchRegionMap(mapId);
+let pendingDraft = null;
+let hasUnsavedChanges = false;
+
+function setDirty(flag) {
+  hasUnsavedChanges = Boolean(flag);
+  const btn = $("btnSaveProject");
+  btn.textContent = hasUnsavedChanges ? "Save File *" : "Save File";
+  btn.classList.toggle("dirty", hasUnsavedChanges);
+  btn.classList.toggle("primary", !hasUnsavedChanges);
+}
+
+function readStoredDraft(mapId) {
   let draft = null;
-  if (!ignoreDraft) {
-    try {
-      draft = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
-      if (!draft) {
-        draft = JSON.parse(localStorage.getItem(legacyAutosaveKey(mapId)) || "null");
-      }
-      if (!draft) {
-        const legacyMapId = Object.entries(LEGACY_MAP_IDS)
-          .find(([legacyId, currentId]) => legacyId !== "main" && currentId === mapId)?.[0];
-        if (legacyMapId) {
-          draft = JSON.parse(localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.${legacyMapId}`) || "null");
-        }
-      }
-    } catch {
-      draft = null;
+  try {
+    draft = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
+    if (!draft) {
+      draft = JSON.parse(localStorage.getItem(legacyAutosaveKey(mapId)) || "null");
     }
+    if (!draft) {
+      const legacyMapId = Object.entries(LEGACY_MAP_IDS)
+        .find(([legacyId, currentId]) => legacyId !== "main" && currentId === mapId)?.[0];
+      if (legacyMapId) {
+        draft = JSON.parse(localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.${legacyMapId}`) || "null");
+      }
+    }
+  } catch {
+    draft = null;
   }
+  return draft && Array.isArray(draft.objects) ? normalizeIslandMap(draft, mapId) : null;
+}
 
-  if (draft && Array.isArray(draft.objects)) {
-    const normalizedDraft = normalizeIslandMap(draft, mapId);
-    const { applied } = applyState(normalizedDraft);
-    return { source: "draft", applied };
-  }
+function clearStoredDraft(mapId) {
+  try {
+    localStorage.removeItem(mapAutosaveKey(mapId));
+    localStorage.removeItem(legacyAutosaveKey(mapId));
+  } catch {}
+}
 
+async function loadMapForRegion(mapId) {
+  const fileMap = await fetchRegionMap(mapId);
   const { applied } = applyState(fileMap);
-  return { source: "file", applied };
+  const fileJson = JSON.stringify(serializeState());
+  const draft = readStoredDraft(mapId);
+  pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
+  $("btnRestoreDraft").hidden = !pendingDraft;
+  setDirty(false);
+  return { source: "file", applied, hasDraft: Boolean(pendingDraft) };
 }
 
 let history = [];
 let historyIndex = -1;
-function pushHistory() {
+function pushHistory({ markDirty = true } = {}) {
   history = history.slice(0, historyIndex + 1);
   history.push(JSON.stringify(serializeState()));
   if (history.length > 80) history.shift();
   historyIndex = history.length - 1;
   updateHistoryButtons();
-  autosave();
+  if (markDirty) {
+    setDirty(true);
+    autosave();
+  }
 }
 function undo() {
   if (historyIndex <= 0) return;
   historyIndex--;
   applyState(JSON.parse(history[historyIndex]));
-  updateHistoryButtons(); autosave(); setStatus("Undone.");
+  updateHistoryButtons(); setDirty(true); autosave(); setStatus("Undone (unsaved — click Save File).");
 }
 function redo() {
   if (historyIndex >= history.length - 1) return;
   historyIndex++;
   applyState(JSON.parse(history[historyIndex]));
-  updateHistoryButtons(); autosave(); setStatus("Redone.");
+  updateHistoryButtons(); setDirty(true); autosave(); setStatus("Redone (unsaved — click Save File).");
 }
 function updateHistoryButtons() {
   $("btnUndo").disabled = historyIndex <= 0;
@@ -907,7 +932,7 @@ canvas.addEventListener("pointerup", (e) => {
   if (drag.mode === "move" && drag.moved) {
     pushHistory();
     const p = selectedRecords()[0];
-    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Autosaved.`);
+    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
   }
   if (drag.mode === "pan" && !drag.moved && !drag.shift) clearSelection();
   drag = null;
@@ -974,12 +999,24 @@ $("selMap").addEventListener("change", async (e) => {
   if (!REGIONS_BY_ID[mapId] || mapId === activeMapId) return;
   activeMapId = mapId;
   try { localStorage.setItem(ACTIVE_MAP_KEY, activeMapId); } catch {}
-  const { source, applied } = await loadMapForRegion(activeMapId);
+  const { applied, hasDraft } = await loadMapForRegion(activeMapId);
   history = [];
   historyIndex = -1;
-  pushHistory();
+  pushHistory({ markDirty: false });
   const map = REGIONS_BY_ID[activeMapId];
-  setStatus(`${map.name} loaded from ${source} (${applied} override(s)).`);
+  setStatus(
+    `${map.name} loaded from data/island-maps/${activeMapId}.json (${applied} override(s)).` +
+    (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
+  );
+});
+
+$("btnRestoreDraft").addEventListener("click", () => {
+  if (!pendingDraft) return;
+  const { applied } = applyState(pendingDraft);
+  pendingDraft = null;
+  $("btnRestoreDraft").hidden = true;
+  pushHistory();
+  setStatus(`Restored browser draft (${applied} edit(s)). Click Save File to write it to data/island-maps/${activeMapId}.json.`);
 });
 
 $("btnApplyTerrain").addEventListener("click", () => {
@@ -1049,7 +1086,11 @@ $("btnSaveProject").addEventListener("click", async () => {
     if (!res.ok || !body.ok) {
       throw new Error(body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
     }
-    setStatus(`Saved ${state.name} directly to ${body.path} (${state.objects.length} object edit(s)).`);
+    clearStoredDraft(activeMapId);
+    pendingDraft = null;
+    $("btnRestoreDraft").hidden = true;
+    setDirty(false);
+    setStatus(`Saved ${state.name} directly to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
     setStatus(`Direct file save unavailable (${err.message}). Use Export JSON and save to data/island-maps/${activeMapId}.json.`);
   }
@@ -1089,24 +1130,24 @@ $("fileImport").addEventListener("change", async (e) => {
 
 $("btnReloadFile").addEventListener("click", async () => {
   const map = REGIONS_BY_ID[activeMapId];
-  if (!confirm(`Discard local browser draft for ${map.name} and reload data/island-maps/${activeMapId}.json?`)) return;
-  localStorage.removeItem(mapAutosaveKey(activeMapId));
-  localStorage.removeItem(legacyAutosaveKey(activeMapId));
-  const { applied } = await loadMapForRegion(activeMapId, { ignoreDraft: true });
+  if (!confirm(`Discard unsaved edits for ${map.name} and reload data/island-maps/${activeMapId}.json?`)) return;
+  clearStoredDraft(activeMapId);
+  const { applied } = await loadMapForRegion(activeMapId);
   history = [];
   historyIndex = -1;
-  pushHistory();
-  setStatus(`Reloaded ${map.name} from project file (${applied} override(s)).`);
+  pushHistory({ markDirty: false });
+  setStatus(`Reloaded ${map.name} from data/island-maps/${activeMapId}.json (${applied} override(s)).`);
 });
 
 $("btnReset").addEventListener("click", () => {
   const map = REGIONS_BY_ID[activeMapId];
   if (!confirm(`Reset ${map.name} back to the Vice Key base template?`)) return;
   applyState(createDefaultIslandMap(activeMapId));
-  localStorage.removeItem(mapAutosaveKey(activeMapId));
-  localStorage.removeItem(legacyAutosaveKey(activeMapId));
+  clearStoredDraft(activeMapId);
+  pendingDraft = null;
+  $("btnRestoreDraft").hidden = true;
   pushHistory();
-  setStatus(`${map.name} reset to base Vice Key layout.`);
+  setStatus(`${map.name} reset to base Vice Key layout. Click Save File to save.`);
 });
 
 // ---------- keyboard ----------
@@ -1146,16 +1187,17 @@ try {
   if (REGIONS_BY_ID[resolvedMapId]) activeMapId = resolvedMapId;
 } catch {}
 $("selMap").value = activeMapId;
-const { source, applied } = await loadMapForRegion(activeMapId);
+const { applied, hasDraft } = await loadMapForRegion(activeMapId);
 refreshList();
 refreshSelectionUI();
-pushHistory();
+pushHistory({ markDirty: false });
 $("loading").remove();
 const activeRegion = REGIONS_BY_ID[activeMapId];
 setStatus(
-  `${activeRegion.name} loaded (${source}): ${world.buildingCount} buildings, ${world.parkedCarCount} parked cars, ` +
+  `${activeRegion.name} loaded from data/island-maps/${activeMapId}.json: ${world.buildingCount} buildings, ` +
   `${records.size} editable objects` +
-  (applied ? ` (${applied} edit(s) applied).` : ".")
+  (applied ? ` (${applied} edit(s) applied).` : ".") +
+  (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
 );
 
 let last = performance.now();

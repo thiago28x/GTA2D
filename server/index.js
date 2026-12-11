@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { loadConfig } from "./config.js";
 import { createStore } from "./db/store.js";
@@ -10,9 +11,12 @@ import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { createSystemMonitor } from "./services/system-monitor.js";
 import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
-import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
+import { DEFAULT_REGION_ID, REGIONS_BY_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
+import { validateIslandMap } from "../shared/island-map-schema.js";
 import {
   DEFAULT_REGION_STATUS_PATH,
+  clearMapCache,
+  getRegionMapPath,
   loadRegionMap,
   loadRegionStatus,
   saveRegionStatus,
@@ -325,6 +329,34 @@ export async function createGameServer(overrides = {}) {
       const url = new URL(req.url);
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+      if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
+        const directIp = srv.requestIP(req)?.address || "";
+        const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
+        if (!isLocal) return err(403, "forbidden", "Local loopback only.", cors);
+        const regionId = decodeURIComponent(url.pathname.slice("/__save-map/".length)).trim();
+        if (!REGIONS_BY_ID[regionId]) {
+          return err(400, "invalid_region", `Unknown regionId '${regionId}'.`, cors);
+        }
+        let rawBody;
+        try {
+          rawBody = await req.json();
+        } catch {
+          return err(400, "bad_request", "Invalid JSON body.", cors);
+        }
+        const check = validateIslandMap(rawBody, regionId);
+        if (!check.ok) {
+          return Response.json({ ok: false, errors: check.errors }, { status: 400, headers: cors });
+        }
+        const targetPath = getRegionMapPath(regionId);
+        mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
+        writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+        clearMapCache(regionId);
+        return Response.json(
+          { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
+          { headers: cors }
+        );
+      }
 
       if (url.pathname === "/health") {
         const directIp = srv.requestIP(req)?.address || "";

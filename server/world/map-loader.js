@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import { dirname, resolve } from "path";
 import { DEFAULT_REGION_ID, REGIONS, REGIONS_BY_ID } from "../../shared/regions.js";
 import { createDefaultIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
@@ -27,13 +27,24 @@ export function clearMapCache(regionId = null) {
  */
 export function loadRegionMap(regionId = DEFAULT_REGION_ID, { reload = false } = {}) {
   const safeId = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
-  if (!reload && mapCache.has(safeId)) {
-    return mapCache.get(safeId);
+  const filePath = getRegionMapPath(safeId);
+  let fileMtimeMs = 0;
+  const fileExists = existsSync(filePath);
+  if (fileExists) {
+    try {
+      fileMtimeMs = statSync(filePath).mtimeMs;
+    } catch {
+      fileMtimeMs = 0;
+    }
+  }
+
+  const cached = mapCache.get(safeId);
+  if (!reload && cached && cached.mtimeMs === fileMtimeMs) {
+    return cached.map;
   }
 
   let resolved = null;
-  const filePath = getRegionMapPath(safeId);
-  if (existsSync(filePath)) {
+  if (fileExists) {
     try {
       const raw = JSON.parse(readFileSync(filePath, "utf8"));
       const check = validateIslandMap(raw, safeId);
@@ -51,7 +62,7 @@ export function loadRegionMap(regionId = DEFAULT_REGION_ID, { reload = false } =
     resolved = createDefaultIslandMap(safeId);
   }
 
-  mapCache.set(safeId, resolved);
+  mapCache.set(safeId, { map: resolved, mtimeMs: fileMtimeMs });
   return resolved;
 }
 
