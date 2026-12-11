@@ -43,13 +43,56 @@ export function getNorthRoadZ(x) {
 }
 
 /**
- * Returns true if (x, z) is on drivable land or on the West/East bridges.
+ * Returns the list of wooden boat docks / piers around the coastline.
+ */
+export function getPierDefs() {
+  const piers = [];
+  const southPierXs = [-96, -82, -65, -52, -38, -24, -10, 6, 22, 37, 56, 72, 88, 102];
+  southPierXs.forEach((px, idx) => {
+    const b = getIslandBoundsZ(px);
+    if (!b) return;
+    const len = idx % 3 === 0 ? 15.5 : idx % 2 === 0 ? 11.5 : 8.5;
+    piers.push({ x: px, shoreZ: b.southZ, dirZ: 1, length: len, width: px === -65 || px === 37 ? 3.2 : 2.5 });
+  });
+  const nwPierXs = [-98, -84, -70, -56, -42];
+  nwPierXs.forEach((px, idx) => {
+    const b = getIslandBoundsZ(px);
+    if (!b) return;
+    piers.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: idx % 2 === 0 ? 11.0 : 8.0, width: 2.4 });
+  });
+  for (const px of [12, 46, 76]) {
+    const b = getIslandBoundsZ(px);
+    if (!b) return;
+    piers.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: 14.5, width: 2.8 });
+  }
+  return piers;
+}
+
+const CACHED_PIERS = getPierDefs();
+
+export function isOnPier(x, z, margin = 0.4) {
+  for (let i = 0; i < CACHED_PIERS.length; i++) {
+    const p = CACHED_PIERS[i];
+    const halfW = Math.max(0.25, p.width * 0.5 - margin * 0.25);
+    if (Math.abs(x - p.x) > halfW) continue;
+    const zStart = p.shoreZ - p.dirZ * 1.0;
+    const zEnd = p.shoreZ + p.dirZ * (p.length - 1.0 - margin * 0.3);
+    const minZ = Math.min(zStart, zEnd);
+    const maxZ = Math.max(zStart, zEnd);
+    if (z >= minZ && z <= maxZ) return true;
+  }
+  return false;
+}
+
+/**
+ * Returns true if (x, z) is on drivable land, on the West/East bridges, or on a pier.
  */
 export function isOnLandOrBridge(x, z, margin = 1.6) {
   if (Math.abs(x) > ISLAND_HALF_LEN - 4 && Math.abs(x) <= BRIDGE_EXTENT - 4) {
     const bridgeZ = getMainRoadZ(x);
     return Math.abs(z - bridgeZ) < 6.2;
   }
+  if (isOnPier(x, z, margin)) return true;
   const b = getIslandBoundsZ(x);
   if (!b) return false;
   return z >= b.northZ + margin && z <= b.southZ - margin;
