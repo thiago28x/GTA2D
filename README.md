@@ -65,3 +65,7 @@ buildings3d/              Standalone Procedural 3D Building System
 3. Set `ADMIN_EMAILS=you@mail.com` in `.env`; that account gets role admin and can use http://localhost:5173/admin.html.
 4. `bun test server/test`, `bun run loadtest`.
 
+
+### Local PostgreSQL (no install)
+
+`bun run db` starts an embedded PostgreSQL on port 54329 (data in `.pgdata/`). `.env` -> `DATABASE_URL=postgres://vicekey:vicekey@localhost:54329/vicekey`. Start it first, then `bun run server`. `bun run test:pg` runs the account tests against it (WIPES that DB's public schema).

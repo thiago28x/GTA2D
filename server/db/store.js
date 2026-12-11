@@ -148,7 +148,7 @@ class PostgresStore {
 
   async init() {
     const schemaPath = resolve(import.meta.dir, "schema.sql");
-    const ddl = readFileSync(schemaPath, "utf8");
+    const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
     await this.sql.unsafe(ddl);
   }
 

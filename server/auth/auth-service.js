@@ -1,4 +1,4 @@
-﻿import { PLAYER_MESH_IDS, DEFAULT_AVATARS } from "../../data/player-meshes.js";
+import { PLAYER_MESH_IDS, DEFAULT_AVATARS } from "../../data/player-meshes.js";
 
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;

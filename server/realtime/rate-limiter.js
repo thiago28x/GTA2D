@@ -1,4 +1,4 @@
-﻿/** Sliding-window rate limiter. check(key) returns true when allowed. */
+/** Sliding-window rate limiter. check(key) returns true when allowed. */
 export function createRateLimiter({ max, windowMs }) {
   const hits = new Map();
   let lastSweep = Date.now();

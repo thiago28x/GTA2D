@@ -29,3 +29,5 @@ pids/
 Thumbs.db
 .vscode/
 .idea/
+
+.pgdata/

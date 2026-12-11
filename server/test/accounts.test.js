@@ -1,11 +1,19 @@
+import { SQL } from "bun";
 import { describe, expect, test } from "bun:test";
 import { createGameServer } from "../index.js";
 import { isValidMesh } from "../../data/player-meshes.js";
 
 const ADMIN = "boss@test.dev";
 
+// Set TEST_DATABASE_URL to run these against real PostgreSQL (the public schema is wiped!).
 async function boot() {
-  return createGameServer({ port: 0, databaseUrl: "", adminEmails: [ADMIN] });
+  const url = process.env.TEST_DATABASE_URL || "";
+  if (url) {
+    const sql = new SQL(url);
+    await sql.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await sql.close();
+  }
+  return createGameServer({ port: 0, databaseUrl: url, adminEmails: [ADMIN] });
 }
 const post = (srv, path, body, token) =>
   fetch(`${srv.url}${path}`, {
