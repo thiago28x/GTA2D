@@ -1,8 +1,9 @@
 import {
-  CROSS_STREETS_X,
-  SOUTH_ROAD_Z,
+  getCrossStreetsX,
+  getIslandHalfLen,
   getMainRoadZ,
   getNorthRoadZ,
+  getSouthRoadZ,
   isOnLandOrBridge,
 } from "./island-math.js";
 
@@ -128,7 +129,7 @@ function resolveNpcCollisions(x, z, colliders, radius = 0.42) {
  * Moves an on-foot NPC toward (tx, tz) at `speed` m/s.
  * Returns true when within `arriveDist` of the target.
  */
-function moveNpcToward(npc, tx, tz, speed, dt, colliders, arriveDist = 0.6) {
+function moveNpcToward(npc, tx, tz, speed, dt, colliders, arriveDist = 0.6, map = null) {
   const dx = tx - npc.x;
   const dz = tz - npc.z;
   const d = Math.hypot(dx, dz);
@@ -141,7 +142,7 @@ function moveNpcToward(npc, tx, tz, speed, dt, colliders, arriveDist = 0.6) {
   const nz = npc.z + (dz / d) * step;
 
   const resolved = resolveNpcCollisions(nx, nz, colliders, 0.4);
-  if (isOnLandOrBridge(resolved.x, resolved.z, 1.2)) {
+  if (isOnLandOrBridge(resolved.x, resolved.z, 1.2, map)) {
     npc.x = resolved.x;
     npc.z = resolved.z;
   }
@@ -152,10 +153,13 @@ function moveNpcToward(npc, tx, tz, speed, dt, colliders, arriveDist = 0.6) {
  * Builds a deterministic sidewalk + crosswalk graph covering the island's
  * Main Boulevard, North Road, South Road, and all Cross Streets.
  */
-export function createPedestrianNetwork() {
+export function createPedestrianNetwork(map = null) {
   const nodes = [];
   const nodeByKey = new Map();
   const adjacency = new Map();
+  const crossXs = getCrossStreetsX(map);
+  const southRoadZ = getSouthRoadZ(map);
+  const halfLen = getIslandHalfLen(map);
 
   function addNode(key, x, z, kind = "sidewalk", road = "main") {
     if (nodeByKey.has(key)) return nodeByKey.get(key);
@@ -179,28 +183,28 @@ export function createPedestrianNetwork() {
   }
 
   const roadDefs = [
-    { name: "north", zFn: (x) => getNorthRoadZ(x), offset: 4.7 },
-    { name: "main", zFn: (x) => getMainRoadZ(x), offset: 5.3 },
-    { name: "south", zFn: () => SOUTH_ROAD_Z, offset: 4.7 },
+    { name: "north", zFn: (x) => getNorthRoadZ(x, map), offset: 4.7 },
+    { name: "main", zFn: (x) => getMainRoadZ(x, map), offset: 5.3 },
+    { name: "south", zFn: () => southRoadZ, offset: 4.7 },
   ];
 
   // Sample X points along the E-W corridors (cross streets + midpoints for smooth S-curves)
-  const xs = [-96];
-  for (let i = 0; i < CROSS_STREETS_X.length; i++) {
-    const cx = CROSS_STREETS_X[i];
-    if (i > 0) xs.push((CROSS_STREETS_X[i - 1] + cx) * 0.5);
+  const xs = [-(halfLen - 28)];
+  for (let i = 0; i < crossXs.length; i++) {
+    const cx = crossXs[i];
+    if (i > 0) xs.push((crossXs[i - 1] + cx) * 0.5);
     xs.push(cx);
   }
-  xs.push(98);
+  xs.push(halfLen - 26);
 
-  const crossSet = new Set(CROSS_STREETS_X);
+  const crossSet = new Set(crossXs);
 
   for (const road of roadDefs) {
     for (const side of [-1, 1]) {
       let prev = null;
       for (const x of xs) {
         const z = road.zFn(x) + side * road.offset;
-        if (!isOnLandOrBridge(x, z, 2.0)) continue;
+        if (!isOnLandOrBridge(x, z, 2.0, map)) continue;
         const key = `${road.name}_${side > 0 ? "S" : "N"}_${x}`;
         const n = addNode(key, x, z, crossSet.has(x) ? "corner" : "sidewalk", road.name);
         if (prev) connect(prev, n, "sidewalk");
@@ -209,7 +213,7 @@ export function createPedestrianNetwork() {
     }
 
     // Crosswalks across each E-W road at cross streets
-    for (const cx of CROSS_STREETS_X) {
+    for (const cx of crossXs) {
       const northSide = nodeByKey.get(`${road.name}_N_${cx}`);
       const southSide = nodeByKey.get(`${road.name}_S_${cx}`);
       if (northSide && southSide) {
@@ -219,7 +223,7 @@ export function createPedestrianNetwork() {
   }
 
   // North-South cross-street sidewalks connecting North <-> Main <-> South roads
-  for (const cx of CROSS_STREETS_X) {
+  for (const cx of crossXs) {
     const northS = nodeByKey.get(`north_S_${cx}`);
     const mainN = nodeByKey.get(`main_N_${cx}`);
     const mainS = nodeByKey.get(`main_S_${cx}`);
@@ -265,23 +269,25 @@ export function createPedestrianNetwork() {
  * Builds a smooth road-following waypoint list from (sx, sz) to (tx, tz)
  * using the island's E-W corridors and cross streets so NPC cars stay on roads.
  */
-function buildRoadRoute(sx, sz, tx, tz) {
+function buildRoadRoute(sx, sz, tx, tz, map = null) {
   const waypoints = [];
+  const crossXs = getCrossStreetsX(map);
+  const southRoadZ = getSouthRoadZ(map);
 
   function nearestCorridor(x, z) {
     const candidates = [
-      { name: "north", zFn: (px) => getNorthRoadZ(px), z: getNorthRoadZ(x), laneOffset: 1.6 },
-      { name: "main", zFn: (px) => getMainRoadZ(px), z: getMainRoadZ(x), laneOffset: 2.1 },
-      { name: "south", zFn: () => SOUTH_ROAD_Z, z: SOUTH_ROAD_Z, laneOffset: 1.6 },
+      { name: "north", zFn: (px) => getNorthRoadZ(px, map), z: getNorthRoadZ(x, map), laneOffset: 1.6 },
+      { name: "main", zFn: (px) => getMainRoadZ(px, map), z: getMainRoadZ(x, map), laneOffset: 2.1 },
+      { name: "south", zFn: () => southRoadZ, z: southRoadZ, laneOffset: 1.6 },
     ];
     candidates.sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z));
     return candidates[0];
   }
 
   function nearestCrossX(x) {
-    let best = CROSS_STREETS_X[0];
+    let best = crossXs[0];
     let bestD = Infinity;
-    for (const cx of CROSS_STREETS_X) {
+    for (const cx of crossXs) {
       const d = Math.abs(cx - x);
       if (d < bestD) {
         bestD = d;
@@ -600,7 +606,7 @@ registerRoutine({
     if (st.phase === "walk_to_car") {
       const doorX = vehicle.x - Math.cos(vehicle.heading) * 1.35;
       const doorZ = vehicle.z + Math.sin(vehicle.heading) * 1.35;
-      const arrived = moveNpcToward(npc, doorX, doorZ, st.walkSpeed, dt, ctx.colliders, 1.05);
+      const arrived = moveNpcToward(npc, doorX, doorZ, st.walkSpeed, dt, ctx.colliders, 1.05, ctx.map);
       npc.pose = "walk";
       npc.animPhase += dt * (st.walkSpeed * 3.1);
 
@@ -611,7 +617,7 @@ registerRoutine({
         npc.heading = vehicle.heading;
         const destX = st.returningHome ? st.homePos.x : st.targetPoi.parkX;
         const destZ = st.returningHome ? st.homePos.z : st.targetPoi.parkZ;
-        st.route = buildRoadRoute(vehicle.x, vehicle.z, destX, destZ);
+        st.route = buildRoadRoute(vehicle.x, vehicle.z, destX, destZ, ctx.map);
         st.routeIndex = 0;
         st.stuckTimer = 0;
         st.phase = "drive";
@@ -672,7 +678,7 @@ registerRoutine({
         const nx = vehicle.x + Math.sin(vehicle.heading) * step;
         const nz = vehicle.z + Math.cos(vehicle.heading) * step;
         const resolved = resolveNpcCollisions(nx, nz, ctx.colliders, Math.min(1.5, vehicle.spec?.radius ?? 1.35));
-        if (isOnLandOrBridge(resolved.x, resolved.z, 1.5)) {
+        if (isOnLandOrBridge(resolved.x, resolved.z, 1.5, ctx.map)) {
           vehicle.x = resolved.x;
           vehicle.z = resolved.z;
         }
@@ -686,7 +692,7 @@ registerRoutine({
           st.stuckTimer = 0;
           const sideX = Math.cos(vehicle.heading) * 1.1;
           const sideZ = -Math.sin(vehicle.heading) * 1.1;
-          if (isOnLandOrBridge(vehicle.x + sideX, vehicle.z + sideZ, 1.5)) {
+          if (isOnLandOrBridge(vehicle.x + sideX, vehicle.z + sideZ, 1.5, ctx.map)) {
             vehicle.x += sideX;
             vehicle.z += sideZ;
           }
@@ -801,9 +807,11 @@ export class NpcManager {
     colliders = [],
     drivableVehicles = [],
     seed = 2027,
+    map = null,
   } = {}) {
     this.rng = makeRng(seed);
-    this.network = createPedestrianNetwork();
+    this.map = map;
+    this.network = createPedestrianNetwork(map);
     this.pois = pois;
     this.colliders = colliders;
     this.drivableVehicles = drivableVehicles;
@@ -832,7 +840,7 @@ export class NpcManager {
         presetId,
         routineId: "police_patrol",
         x: node ? node.x : 0,
-        z: node ? node.z : getMainRoadZ(0) + 5.3,
+        z: node ? node.z : getMainRoadZ(0, this.map) + 5.3,
       });
     }
 
@@ -841,7 +849,7 @@ export class NpcManager {
       const presetId = pickRandom(CIVILIAN_PRESET_IDS, this.rng);
       const veh = this._findNearestUnclaimedVehicle(0, 0, i);
       const spawnX = veh ? veh.x - Math.cos(veh.heading) * 2.2 : -6 + i * 6;
-      const spawnZ = veh ? veh.z + Math.sin(veh.heading) * 2.2 : getMainRoadZ(0) + 5.3;
+      const spawnZ = veh ? veh.z + Math.sin(veh.heading) * 2.2 : getMainRoadZ(0, this.map) + 5.3;
       this.spawnNpc({
         presetId,
         routineId: "drive_to_store",
@@ -860,7 +868,7 @@ export class NpcManager {
         presetId,
         routineId: "stroll",
         x: node ? node.x + (this.rng() - 0.5) * 1.2 : 0,
-        z: node ? node.z + (this.rng() - 0.5) * 1.2 : getMainRoadZ(0) + 5.3,
+        z: node ? node.z + (this.rng() - 0.5) * 1.2 : getMainRoadZ(0, this.map) + 5.3,
       });
     }
 
@@ -1043,7 +1051,7 @@ export class NpcManager {
       const nx = npc.x + r.dirX * speed * dt;
       const nz = npc.z + r.dirZ * speed * dt;
       const resolved = resolveNpcCollisions(nx, nz, this.colliders, 0.42);
-      if (isOnLandOrBridge(resolved.x, resolved.z, 1.2)) {
+      if (isOnLandOrBridge(resolved.x, resolved.z, 1.2, this.map)) {
         npc.x = resolved.x;
         npc.z = resolved.z;
       }
@@ -1059,7 +1067,7 @@ export class NpcManager {
         const nx = npc.x + r.dirX * speed * dt;
         const nz = npc.z + r.dirZ * speed * dt;
         const resolved = resolveNpcCollisions(nx, nz, this.colliders, 0.42);
-        if (isOnLandOrBridge(resolved.x, resolved.z, 1.2)) {
+        if (isOnLandOrBridge(resolved.x, resolved.z, 1.2, this.map)) {
           npc.x = resolved.x;
           npc.z = resolved.z;
         }
@@ -1097,6 +1105,7 @@ export class NpcManager {
   _makeContext(activePlayerVehicleId, trafficVehicles, player = null) {
     return {
       rng: this.rng,
+      map: this.map,
       network: this.network,
       colliders: this.colliders,
       pois: this.pois,

@@ -40,7 +40,7 @@ export function getWatercraftHandling(spec) {
  * Steps a watercraft (jetSki, speedboat, sailboat) in water.
  * Keeps the vessel off land/bridges and applies water-specific drag & carving.
  */
-export function stepWaterVehicle(state, input, dt, spec = {}) {
+export function stepWaterVehicle(state, input, dt, spec = {}, map = null) {
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (clampedDt === 0) {
     return { collided: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
@@ -114,7 +114,7 @@ export function stepWaterVehicle(state, input, dt, spec = {}) {
   let hitNz = 0;
 
   // Keep watercraft off land and bridges when entering from water
-  if (!isOnLandOrBridge(prevX, prevZ, radius * 0.85) && isOnLandOrBridge(nextX, nextZ, radius * 0.85)) {
+  if (!isOnLandOrBridge(prevX, prevZ, radius * 0.85, map) && isOnLandOrBridge(nextX, nextZ, radius * 0.85, map)) {
     collided = true;
     const dx = prevX - nextX;
     const dz = prevZ - nextZ;

@@ -14,8 +14,9 @@ function shortestAngleDiff(from, to) {
  * from server metadata & hot snapshots.
  */
 export class WorldVehiclesManager {
-  constructor(scene) {
+  constructor(scene, map = null) {
     this.scene = scene;
+    this.map = map;
     this.group = new THREE.Group();
     this.group.name = "AuthoritativeVehicles";
     this.scene.add(this.group);
@@ -73,7 +74,7 @@ export class WorldVehiclesManager {
     if (added) this._rebuildList();
   }
 
-  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = []) {
+  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map) {
     for (let i = 0; i < vehiclesList.length; i++) {
       const sv = vehiclesList[i];
       const v = this.byNetId.get(sv.n);
@@ -87,12 +88,12 @@ export class WorldVehiclesManager {
       v.targetSpeed = sv.s || 0;
 
       if (sv.n === localDrivenNetId) {
-        this._reconcileDriven(v, sv, pendingInputs, colliders);
+        this._reconcileDriven(v, sv, pendingInputs, colliders, map);
       }
     }
   }
 
-  _reconcileDriven(v, serverState, pendingInputs, colliders) {
+  _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
     const sim = {
       x: serverState.x,
       z: serverState.z,
@@ -105,10 +106,10 @@ export class WorldVehiclesManager {
     };
 
     for (let i = 0; i < pendingInputs.length; i++) {
-      stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, v.spec);
+      stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, v.spec, map);
     }
 
-    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius)) {
+    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 1.5, map)) {
       return;
     }
 

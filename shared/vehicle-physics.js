@@ -32,8 +32,8 @@ function shortestAngle(from, to) {
  * Returns true if a vehicle circle at (x, z) is on drivable land/bridge
  * and free of static AABB colliders.
  */
-export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5) {
-  if (!isOnLandOrBridge(x, z, boundsMargin)) return false;
+export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null) {
+  if (!isOnLandOrBridge(x, z, boundsMargin, map)) return false;
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     if (!c) continue;
@@ -93,8 +93,8 @@ function computeCircleAabbOverlap(x, z, radius, c) {
 /**
  * Finds the nearest safe point on land/bridge when a vehicle touches shoreline bounds.
  */
-function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5) {
-  if (isOnLandOrBridge(x, z, boundsMargin)) {
+function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5, map = null) {
+  if (isOnLandOrBridge(x, z, boundsMargin, map)) {
     return { x, z, hitWater: false, nx: 0, nz: 0 };
   }
 
@@ -117,15 +117,15 @@ function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5) {
       const [dx, dz] = dirs[dIdx];
       const tx = x + dx * r;
       const tz = z + dz * r;
-      if (isOnLandOrBridge(tx, tz, boundsMargin)) {
+      if (isOnLandOrBridge(tx, tz, boundsMargin, map)) {
         return { x: tx, z: tz, hitWater: true, nx: dx, nz: dz };
       }
     }
   }
 
   // Fallback toward previous valid position
-  const px = isOnLandOrBridge(prevX, prevZ, boundsMargin) ? prevX : x;
-  const pz = isOnLandOrBridge(prevX, prevZ, boundsMargin) ? prevZ : z;
+  const px = isOnLandOrBridge(prevX, prevZ, boundsMargin, map) ? prevX : x;
+  const pz = isOnLandOrBridge(prevX, prevZ, boundsMargin, map) ? prevZ : z;
   const bx = px - x;
   const bz = pz - z;
   const len = Math.hypot(bx, bz) || 1;
@@ -136,7 +136,7 @@ function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5) {
  * Resolves a dynamic collision between two vehicles using mass-weighted push-out
  * and momentum transfer so heavy trucks bully compact cars and neither gets stuck.
  */
-export function resolveVehiclePairCollision(a, b) {
+export function resolveVehiclePairCollision(a, b, map = null) {
   const radA = a.spec?.radius ?? a.radius ?? 1.4;
   const radB = b.spec?.radius ?? b.radius ?? 1.4;
   const minDist = (radA + radB) * 0.88;
@@ -174,11 +174,11 @@ export function resolveVehiclePairCollision(a, b) {
   const nextBx = b.x + nx * moveB;
   const nextBz = b.z + nz * moveB;
 
-  if (isOnLandOrBridge(nextAx, nextAz, 1.3)) {
+  if (isOnLandOrBridge(nextAx, nextAz, 1.3, map)) {
     a.x = nextAx;
     a.z = nextAz;
   }
-  if (isOnLandOrBridge(nextBx, nextBz, 1.3)) {
+  if (isOnLandOrBridge(nextBx, nextBz, 1.3, map)) {
     b.x = nextBx;
     b.z = nextBz;
   }
@@ -225,9 +225,9 @@ export function resolveVehiclePairCollision(a, b) {
  * push-out / slide deflection so driving feels lively and cars never get stuck.
  * Mutates state.x, state.z, state.heading, and state.speed in place.
  */
-export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC) {
+export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC, map = null) {
   if (spec?.category === "watercraft") {
-    return stepWaterVehicle(state, input, dt, spec);
+    return stepWaterVehicle(state, input, dt, spec, map);
   }
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (clampedDt === 0) {
@@ -378,7 +378,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   }
 
   // 2. Shoreline / bridge rail anti-stuck bounce-back
-  const landFix = pushBackOntoLand(nextX, nextZ, prevX, prevZ, 1.5);
+  const landFix = pushBackOntoLand(nextX, nextZ, prevX, prevZ, 1.5, map);
   if (landFix.hitWater) {
     nextX = landFix.x;
     nextZ = landFix.z;

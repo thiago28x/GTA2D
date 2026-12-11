@@ -45,8 +45,8 @@ function overlapsOrientedBox(x, z, radius, box) {
 /**
  * Returns true if (x, z) is in swimmable water (outside land, bridges, and piers).
  */
-export function isPlayerInWater(x, z, boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin) {
-  return !isOnLandOrBridge(x, z, boundsMargin);
+export function isPlayerInWater(x, z, boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin, map = null) {
+  return !isOnLandOrBridge(x, z, boundsMargin, map);
 }
 
 /**
@@ -60,13 +60,15 @@ export function canPlayerMoveTo(
   vehicleObstacles = [],
   radius = DEFAULT_PLAYER_SPEC.radius,
   boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin,
-  { allowWater = false } = {}
+  { allowWater = false, map = null } = {}
 ) {
   if (allowWater) {
-    if (Math.abs(x) > SWIM_WORLD_BOUNDS.maxX || Math.abs(z) > SWIM_WORLD_BOUNDS.maxZ) {
+    const maxX = Math.max(SWIM_WORLD_BOUNDS.maxX, (map?.terrain?.bridgeExtent ?? 175) + 105);
+    const maxZ = Math.max(SWIM_WORLD_BOUNDS.maxZ, (map?.terrain?.halfWidth ?? 52) + 168);
+    if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
       return false;
     }
-  } else if (!isOnLandOrBridge(x, z, boundsMargin)) {
+  } else if (!isOnLandOrBridge(x, z, boundsMargin, map)) {
     return false;
   }
 
@@ -126,12 +128,13 @@ export function stepPlayerOnFoot(
     vehicleObstacles = [],
     spec = DEFAULT_PLAYER_SPEC,
     allowWater = true,
+    map = null,
   } = {}
 ) {
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (clampedDt === 0) return { collided: false, moving: false };
 
-  const wasInWater = isPlayerInWater(state.x, state.z, spec.boundsMargin);
+  const wasInWater = isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
   const dir = getCameraRelativeMoveDir(input, azimuth);
   const sprinting = Boolean(input?.sprint) && dir.moving;
   const maxSpeed = wasInWater
@@ -157,7 +160,7 @@ export function stepPlayerOnFoot(
 
   const nextX = state.x + state.vx * clampedDt;
   const nextZ = state.z + state.vz * clampedDt;
-  const moveOpts = { allowWater };
+  const moveOpts = { allowWater, map };
   let collided = false;
 
   if (canPlayerMoveTo(nextX, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts)) {
@@ -185,7 +188,7 @@ export function stepPlayerOnFoot(
     state.heading += shortestAngleDiff(state.heading, targetHeading) * turnAlpha;
   }
 
-  const nowInWater = allowWater && isPlayerInWater(state.x, state.z, spec.boundsMargin);
+  const nowInWater = allowWater && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
   state.mode = nowInWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
 
   if (nowInWater) {
@@ -218,7 +221,8 @@ export function findSafeVehicleExitPoint(
   vehicle,
   colliders = [],
   spec = DEFAULT_PLAYER_SPEC,
-  extraVehicleObstacles = []
+  extraVehicleObstacles = [],
+  map = null
 ) {
   const heading = vehicle.heading || 0;
   const sinH = Math.sin(heading);
@@ -274,6 +278,7 @@ export function findSafeVehicleExitPoint(
       if (
         canPlayerMoveTo(wx, wz, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, {
           allowWater,
+          map,
         })
       ) {
         return {

@@ -38,6 +38,7 @@ export class GameRoom {
     colliders = [],
     parkedVehicles = [],
     trafficCount = 20,
+    map = null,
   }) {
     this.roomId = roomId;
     this.regionId = regionId;
@@ -49,6 +50,7 @@ export class GameRoom {
     this.dayCycleSeconds = dayCycleSeconds;
     this.worldClockOffsetSec = worldClockOffsetSec;
     this.store = store;
+    this.map = map;
 
     this.colliders = colliders;
     this.colliderGrid = new StaticColliderGrid(colliders, 24);
@@ -56,6 +58,7 @@ export class GameRoom {
       colliderGrid: this.colliderGrid,
       parkedVehicles,
       trafficCount,
+      map: this.map,
     });
 
     this.players = new Map(); // playerId -> Player
@@ -93,7 +96,7 @@ export class GameRoom {
       await this.removePlayer(id);
     }
 
-    const fallbackSpawn = getRandomRoadsideSpawn();
+    const fallbackSpawn = getRandomRoadsideSpawn(Math.random, this.map);
     const cleanName = sanitizeUsername(username);
 
     const saved = await this.store.loadOrCreatePlayer({
@@ -266,12 +269,12 @@ export class GameRoom {
           while (player.inputQueue.length > 0 && player.inputCredit > 0.0001) {
             const inp = player.inputQueue.shift();
             const stepDt = Math.min(inp.dt, player.inputCredit);
-            stepVehicle(v, inp, stepDt, colliders, v.spec);
+            stepVehicle(v, inp, stepDt, colliders, v.spec, this.map);
             if (inp.seq > player.lastSeq) player.lastSeq = inp.seq;
             player.inputCredit -= stepDt;
           }
         } else {
-          stepVehicle(v, { up: false, down: false, left: false, right: false, brake: false }, clampedDt, colliders, v.spec);
+          stepVehicle(v, { up: false, down: false, left: false, right: false, brake: false }, clampedDt, colliders, v.spec, this.map);
           player.inputCredit = 0;
         }
         v.dirtyTick = this.tickCount;
@@ -291,6 +294,7 @@ export class GameRoom {
               azimuth: inp.azimuth,
               colliders,
               vehicleObstacles: vehicleObs,
+              map: this.map,
             });
             if (inp.seq > player.lastSeq) player.lastSeq = inp.seq;
             player.inputCredit -= stepDt;
@@ -304,6 +308,7 @@ export class GameRoom {
               azimuth: 0,
               colliders,
               vehicleObstacles: vehicleObs,
+              map: this.map,
             }
           );
           player.inputCredit = 0;

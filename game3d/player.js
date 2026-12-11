@@ -18,8 +18,9 @@ function createRandomSeed() {
  * randomly generated modular 3D pixel-art NPC) and seamless vehicle entry/exit.
  */
 export class UserPlayer {
-  constructor({ seed = createRandomSeed(), npcConfig = null, spec = {} } = {}) {
+  constructor({ seed = createRandomSeed(), npcConfig = null, spec = {}, map = null } = {}) {
     this.spec = { ...DEFAULT_PLAYER_SPEC, ...spec };
+    this.map = map;
 
     this.group = new THREE.Group();
     this.group.name = "UserPlayer";
@@ -53,10 +54,10 @@ export class UserPlayer {
   }
 
   _getTargetY() {
-    if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin)) {
+    if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -1.70;
     }
-    if (isOnPier(this.x, this.z, this.spec.boundsMargin)) {
+    if (isOnPier(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -0.06;
     }
     return 0.04;
@@ -88,8 +89,8 @@ export class UserPlayer {
    * Places the player on foot cleanly beside a parked vehicle.
    */
   spawnNextToVehicle(vehicle, colliders = []) {
-    const spot = findSafeVehicleExitPoint(vehicle, colliders, this.spec);
-    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin);
+    const spot = findSafeVehicleExitPoint(vehicle, colliders, this.spec, [], this.map);
+    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = spot.x;
@@ -153,8 +154,8 @@ export class UserPlayer {
   exitVehicle(colliders = [], otherVehicles = []) {
     if (!this.isInVehicle) return false;
     const prevVehicle = this.vehicle;
-    const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles);
-    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin);
+    const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles, this.map);
+    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
 
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
@@ -204,6 +205,7 @@ export class UserPlayer {
       colliders,
       vehicleObstacles,
       spec: this.spec,
+      map: this.map,
     });
 
     const targetY = this._getTargetY();
@@ -224,7 +226,7 @@ export class UserPlayer {
   }
 
   setPosition(x, z, heading = 0) {
-    const inWater = isPlayerInWater(x, z, this.spec.boundsMargin);
+    const inWater = isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = x;
@@ -275,6 +277,7 @@ export class UserPlayer {
         colliders,
         vehicleObstacles,
         spec: this.spec,
+        map: this.map,
       });
     }
 

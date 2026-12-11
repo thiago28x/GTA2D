@@ -12,6 +12,12 @@ import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import {
+  DEFAULT_REGION_STATUS_PATH,
+  loadRegionMap,
+  loadRegionStatus,
+  saveRegionStatus,
+} from "./world/map-loader.js";
+import {
   C2S,
   S2C,
   NET_DEFAULTS,
@@ -121,10 +127,20 @@ export async function createGameServer(overrides = {}) {
   await store.init();
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
-  const layoutFactory = () =>
-    hasLayoutOverride
-      ? { colliders: overrides.colliders || [], initialParkedVehicles: overrides.parkedVehicles || [] }
-      : buildIslandStaticLayout();
+  const layoutFactory = (regionId) => {
+    const map = loadRegionMap(regionId);
+    return hasLayoutOverride
+      ? { colliders: overrides.colliders || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
+      : buildIslandStaticLayout({ map });
+  };
+
+  const regionStatusPath =
+    overrides.regionStatusPath !== undefined
+      ? overrides.regionStatusPath
+      : overrides.enabledRegions
+        ? null
+        : DEFAULT_REGION_STATUS_PATH;
+  const initialEnabledRegions = overrides.enabledRegions || loadRegionStatus(regionStatusPath);
 
   const systemMonitor = createSystemMonitor({
     maxRoomsHard: config.maxRooms,
@@ -140,6 +156,20 @@ export async function createGameServer(overrides = {}) {
   const pendingJoins = new Map(); // playerId -> { ws, roomId }
   const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
   const lobbySockets = new Map(); // playerId -> ws
+
+  function broadcastLobbyState() {
+    for (const lws of lobbySockets.values()) {
+      if (lws.data?.state !== SOCKET_STATE.ACTIVE || !lws.data?.user) continue;
+      try {
+        lws.send(
+          encodeMessage({
+            type: "lobby_state",
+            ...roomRegistry.getLobbyState(lws.data.user.level),
+          })
+        );
+      } catch {}
+    }
+  }
 
   function getPendingCountForRoom(roomId, excludePlayerId = null) {
     let count = 0;
@@ -158,6 +188,13 @@ export async function createGameServer(overrides = {}) {
       trafficCount: overrides.trafficCount,
     },
     getPendingCountForRoom,
+    enabledRegions: initialEnabledRegions,
+    onRegionStatusChange: (_regionId, _enabled, statuses) => {
+      if (regionStatusPath) {
+        saveRegionStatus(statuses, regionStatusPath);
+      }
+      broadcastLobbyState();
+    },
   });
 
   const defaultEntry = roomRegistry.createRoom(DEFAULT_REGION_ID, {
@@ -263,6 +300,8 @@ export async function createGameServer(overrides = {}) {
       for (const entry of roomRegistry.rooms.values()) entry.room.maxPlayers = next.maxPlayers;
       systemMonitor.setMaxRoomsHard(next.maxRooms);
     },
+    getRegions: () => roomRegistry.getRegionListForAdmin(),
+    setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
   const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
   const wsMsgLimit = 120; // messages per second per socket
@@ -543,6 +582,10 @@ export async function createGameServer(overrides = {}) {
             const region = getRegion(targetRegionId);
             if (!region) {
               sendWsErrorAndClose(ws, "UNKNOWN_REGION", `Unknown region '${targetRegionId}'.`, 4003);
+              return;
+            }
+            if (!roomRegistry.isRegionEnabled(targetRegionId)) {
+              sendWsErrorAndClose(ws, "REGION_DISABLED", `${region.name} is currently disabled.`, 4003);
               return;
             }
             if (!isRegionUnlocked(targetRegionId, user.level)) {

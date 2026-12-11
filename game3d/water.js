@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "../shared/island-map-schema.js";
 
 const OCEAN_VERT = /* glsl */ `
   varying vec3 vWorldPos;
@@ -26,6 +27,18 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uSunIntensity;
   uniform float uTwilight;
   uniform float uNightAmount;
+  uniform float uHalfLen;
+  uniform float uBridgeExtent;
+  uniform float uHalfWidth;
+  uniform float uTipHalfWidth;
+  uniform float uTaperPow;
+  uniform float uCurveAmp;
+  uniform float uCurveTilt;
+  uniform float uNorthFactor;
+  uniform float uSouthFactor;
+  uniform float uMainCurveAmp;
+  uniform float uMainCurveTilt;
+  uniform float uMainCurveFreq;
 
   varying vec3 vWorldPos;
 
@@ -48,22 +61,23 @@ const OCEAN_FRAG = /* glsl */ `
 
   // Exact analytical distance (meters) from the island seawall contour (shared/island-math.js)
   float islandShoreDist(vec2 p) {
-    float cx = clamp(p.x, -124.0, 124.0);
-    float t = cx / 124.0;
-    float taper = pow(max(0.0, 1.0 - t * t), 0.42);
-    float halfW = 52.0 * taper + 9.0;
-    float centerShift = sin(t * 3.14159265) * 5.5 + t * 4.0;
-    float northZ = centerShift - halfW * 0.96;
-    float southZ = centerShift + halfW * 1.04;
-    float dx = max(abs(p.x) - 124.0, 0.0);
+    float cx = clamp(p.x, -uHalfLen, uHalfLen);
+    float t = cx / uHalfLen;
+    float taper = pow(max(0.0, 1.0 - t * t), uTaperPow);
+    float halfW = uHalfWidth * taper + uTipHalfWidth;
+    float centerShift = sin(t * 3.14159265) * uCurveAmp + t * uCurveTilt;
+    float northZ = centerShift - halfW * uNorthFactor;
+    float southZ = centerShift + halfW * uSouthFactor;
+    float dx = max(abs(p.x) - uHalfLen, 0.0);
     float dz = max(max(northZ - p.y, p.y - southZ), 0.0);
     return length(vec2(dx, dz));
   }
 
-  // Bridge centerline Z for east/west causeways (|x| in [119..175])
+  // Bridge centerline Z for east/west causeways
   float bridgeCenterZ(float side) {
-    float t = (side * 119.0) / 124.0;
-    return sin(t * 3.14159265 * 1.15) * 4.5 + t * 2.5;
+    float bx = max(10.0, uHalfLen - 5.0);
+    float t = (side * bx) / uHalfLen;
+    return sin(t * 3.14159265 * uMainCurveFreq) * uMainCurveAmp + t * uMainCurveTilt;
   }
 
   void main() {
@@ -144,7 +158,8 @@ const OCEAN_FRAG = /* glsl */ `
     // 5. Bridge deck & seawall dark AO contact shadow + pulsing 1-2px shoreline/piling foam
     float side = p.x >= 0.0 ? 1.0 : -1.0;
     float bz = bridgeCenterZ(side);
-    float inBridgeX = smoothstep(118.2, 119.4, abs(p.x)) * (1.0 - smoothstep(174.5, 175.8, abs(p.x)));
+    float bridgeStartX = max(10.0, uHalfLen - 5.0);
+    float inBridgeX = smoothstep(bridgeStartX - 0.8, bridgeStartX + 0.4, abs(p.x)) * (1.0 - smoothstep(uBridgeExtent - 0.5, uBridgeExtent + 0.8, abs(p.x)));
     float distBridgeZ = abs(p.y - bz);
     // Dark AO shadow directly under the bridge deck (width ~11m -> half-width 5.5m)
     float bridgeDeckAO = inBridgeX * (1.0 - smoothstep(4.8, 7.2, distBridgeZ));
@@ -152,8 +167,9 @@ const OCEAN_FRAG = /* glsl */ `
     // Bridge pilings every 14m along px at z = bz +/- 4.2m
     float pilingDist = 99.0;
     if (inBridgeX > 0.01 && distBridgeZ < 6.8) {
-      float localX = abs(p.x) - 127.0;
-      float nearestPilingX = clamp(floor(localX / 14.0 + 0.5) * 14.0, 0.0, 42.0);
+      float localX = abs(p.x) - (bridgeStartX + 8.0);
+      float span = max(0.0, uBridgeExtent - bridgeStartX - 14.0);
+      float nearestPilingX = clamp(floor(localX / 14.0 + 0.5) * 14.0, 0.0, span);
       float pdx = abs(localX - nearestPilingX);
       float pdz = abs(distBridgeZ - 4.2);
       pilingDist = max(pdx, pdz) - 0.6;
@@ -196,8 +212,10 @@ const OCEAN_FRAG = /* glsl */ `
  * and seawall/bridge contact AO.
  */
 export class WaterSystem {
-  constructor() {
+  constructor(map = null) {
     this.elapsedTime = 0;
+    const tCfg = map?.terrain || DEFAULT_TERRAIN;
+    const rCfg = map?.roads || DEFAULT_ROADS;
 
     this.sharedUniforms = {
       uTime: { value: 0 },
@@ -214,6 +232,18 @@ export class WaterSystem {
       uSunIntensity: { value: 1.0 },
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
+      uHalfLen: { value: tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen },
+      uBridgeExtent: { value: tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent },
+      uHalfWidth: { value: tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth },
+      uTipHalfWidth: { value: tCfg.tipHalfWidth ?? DEFAULT_TERRAIN.tipHalfWidth },
+      uTaperPow: { value: tCfg.taperPow ?? DEFAULT_TERRAIN.taperPow },
+      uCurveAmp: { value: tCfg.curveAmp ?? DEFAULT_TERRAIN.curveAmp },
+      uCurveTilt: { value: tCfg.curveTilt ?? DEFAULT_TERRAIN.curveTilt },
+      uNorthFactor: { value: tCfg.northFactor ?? DEFAULT_TERRAIN.northFactor },
+      uSouthFactor: { value: tCfg.southFactor ?? DEFAULT_TERRAIN.southFactor },
+      uMainCurveAmp: { value: rCfg.mainCurveAmp ?? DEFAULT_ROADS.mainCurveAmp },
+      uMainCurveTilt: { value: rCfg.mainCurveTilt ?? DEFAULT_ROADS.mainCurveTilt },
+      uMainCurveFreq: { value: rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq },
     };
 
     this.oceanMaterial = new THREE.ShaderMaterial({

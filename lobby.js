@@ -109,7 +109,9 @@ async function initLobby() {
   const state = {
     token: getToken() || token,
     user: initialUser,
-    selectedRegionId: REGIONS[0].id,
+    selectedRegionId: null,
+    visibleRegions: [],
+    lobbyLoaded: false,
     regionStatsById: new Map(),
     rooms: [],
     server: null,
@@ -129,19 +131,21 @@ async function initLobby() {
     return Boolean(region) && userLevel() >= region.minLevel;
   }
 
-  function resolveInitialRegionId() {
-    const params = new URLSearchParams(location.search);
-    const requested = params.get("regionId");
-    if (requested) {
-      const match = getRegionMeta(requested);
-      if (match && isRegionUnlockedForUser(match)) {
-        return match.id;
-      }
-    }
-    return getHighestUnlockedRegion(userLevel()).id;
+  function getSelectedVisibleRegion() {
+    return state.visibleRegions.find((r) => r.id === state.selectedRegionId) || null;
   }
 
-  state.selectedRegionId = resolveInitialRegionId();
+  function pickDefaultVisibleRegionId(preferredId = null) {
+    if (preferredId) {
+      const pref = state.visibleRegions.find((r) => r.id === preferredId);
+      if (pref && isRegionUnlockedForUser(pref)) return pref.id;
+    }
+    const unlocked = state.visibleRegions.filter((r) => isRegionUnlockedForUser(r));
+    if (unlocked.length > 0) return unlocked[unlocked.length - 1].id;
+    return state.visibleRegions[0]?.id || null;
+  }
+
+  const requestedRegionParam = new URLSearchParams(location.search).get("regionId");
 
   const initialBannerMsg = consumeRedirectMessage();
   if (initialBannerMsg) {
@@ -171,10 +175,23 @@ async function initLobby() {
   }
 
   function renderIslandGrid() {
+    if (!state.lobbyLoaded) {
+      dom.unlockSummary.textContent = "Loading islands…";
+      dom.islandGrid.replaceChildren(el("div", "room-empty", "Loading available islands…"));
+      return;
+    }
+
+    const regions = state.visibleRegions;
+    if (regions.length === 0) {
+      dom.unlockSummary.textContent = "0 islands open";
+      dom.islandGrid.replaceChildren(el("div", "room-empty", "No islands are currently enabled."));
+      return;
+    }
+
     const lvl = userLevel();
     let unlockedCount = 0;
-    const cards = REGIONS.map((baseRegion) => {
-      const live = state.regionStatsById.get(baseRegion.id);
+    const cards = regions.map((baseRegion) => {
+      const live = state.regionStatsById.get(baseRegion.id) || baseRegion;
       const unlocked = lvl >= baseRegion.minLevel;
       if (unlocked) unlockedCount += 1;
 
@@ -228,13 +245,29 @@ async function initLobby() {
       return card;
     });
 
-    dom.unlockSummary.textContent = `${unlockedCount} of ${REGIONS.length} islands unlocked`;
+    dom.unlockSummary.textContent = `${unlockedCount} of ${regions.length} open islands unlocked`;
     dom.islandGrid.replaceChildren(...cards);
   }
 
   function renderSelectedIsland() {
-    const region = getRegionMeta(state.selectedRegionId) || REGIONS[0];
-    const live = state.regionStatsById.get(region.id);
+    const region = getSelectedVisibleRegion();
+    if (!region) {
+      dom.selectedKicker.textContent = state.lobbyLoaded ? "No Islands" : "Loading";
+      dom.selectedName.textContent = state.lobbyLoaded ? "No open islands" : "Connecting…";
+      dom.selectedLevelBadge.textContent = "—";
+      dom.selectedTagline.textContent = state.lobbyLoaded
+        ? "All islands are currently disabled by an administrator."
+        : "Fetching active islands from the server…";
+      dom.selectedHousing.textContent = "—";
+      dom.selectedVehicles.textContent = "—";
+      dom.selectedPlayers.textContent = "0";
+      dom.selectedRoomsCount.textContent = "0";
+      dom.playIslandBtn.textContent = state.lobbyLoaded ? "Unavailable" : "Loading…";
+      dom.playIslandBtn.disabled = true;
+      return;
+    }
+
+    const live = state.regionStatsById.get(region.id) || region;
     const unlocked = isRegionUnlockedForUser(region);
 
     dom.selectedKicker.textContent = `Island #${region.index}`;
@@ -251,7 +284,14 @@ async function initLobby() {
   }
 
   function renderRooms() {
-    const region = getRegionMeta(state.selectedRegionId) || REGIONS[0];
+    const region = getSelectedVisibleRegion();
+    if (!region) {
+      dom.roomsCountBadge.textContent = "0 active";
+      dom.roomsList.replaceChildren(
+        el("div", "room-empty", state.lobbyLoaded ? "No open islands available." : "Loading rooms…")
+      );
+      return;
+    }
     const unlocked = isRegionUnlockedForUser(region);
     const regionRooms = state.rooms.filter((r) => r.regionId === region.id);
 
@@ -324,9 +364,11 @@ async function initLobby() {
       renderPlayerInfo();
     }
     if (Array.isArray(payload.regions)) {
+      state.lobbyLoaded = true;
+      state.visibleRegions = payload.regions.filter((reg) => reg && reg.id && reg.enabled !== false);
       state.regionStatsById.clear();
-      for (const reg of payload.regions) {
-        if (reg && reg.id) state.regionStatsById.set(reg.id, reg);
+      for (const reg of state.visibleRegions) {
+        state.regionStatsById.set(reg.id, reg);
       }
     }
     if (Array.isArray(payload.rooms)) {
@@ -336,9 +378,11 @@ async function initLobby() {
       state.server = payload.server;
     }
 
-    const selected = getRegionMeta(state.selectedRegionId);
+    const selected = getSelectedVisibleRegion();
     if (!selected || !isRegionUnlockedForUser(selected)) {
-      state.selectedRegionId = getHighestUnlockedRegion(userLevel()).id;
+      state.selectedRegionId = pickDefaultVisibleRegionId(
+        state.selectedRegionId || requestedRegionParam
+      );
     }
 
     renderServerHealth();
@@ -556,6 +600,7 @@ async function initLobby() {
 
   dom.alertCloseBtn.addEventListener("click", hideAlert);
   dom.playIslandBtn.addEventListener("click", () => {
+    if (!state.selectedRegionId) return;
     requestJoin(state.selectedRegionId, null);
   });
   dom.cancelQueueBtn.addEventListener("click", cancelQueue);

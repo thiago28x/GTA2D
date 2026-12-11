@@ -1,9 +1,11 @@
 import {
-  CROSS_STREETS_X,
+  getBridgeExtent,
+  getCrossStreetsX,
+  getIslandHalfLen,
   getMainRoadZ,
   getNorthRoadZ,
+  getSouthRoadZ,
   isOnLandOrBridge,
-  SOUTH_ROAD_Z,
 } from "./island-math.js";
 import { VEHICLE_IDS, getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 
@@ -195,7 +197,7 @@ function turnPriority(turn) {
 /**
  * Builds the directed lane graph of the island road network.
  */
-export function buildRoadLaneGraph() {
+export function buildRoadLaneGraph(map = null) {
   const nodes = [];
   const nodesById = new Map();
   const lanes = [];
@@ -203,23 +205,34 @@ export function buildRoadLaneGraph() {
   const turns = [];
   const turnsByFromLane = new Map();
 
+  const halfLen = getIslandHalfLen(map);
+  const bridgeExtent = getBridgeExtent(map);
+  const crossXs = getCrossStreetsX(map);
+  const southRoadZ = getSouthRoadZ(map);
+  const mainZ = (x) => getMainRoadZ(x, map);
+  const northZ = (x) => getNorthRoadZ(x, map);
+  const mainXMin = -(bridgeExtent - 15);
+  const mainXMax = bridgeExtent - 15;
+  const localXMin = Math.min(-24, -(halfLen - 24), (crossXs[0] ?? -82) - 18);
+  const localXMax = Math.max(24, halfLen - 20, (crossXs[crossXs.length - 1] ?? 86) + 18);
+
   function addNode(id, kind, corridor, x, z) {
     const node = { id, kind, corridor, x, z, lanesIn: [], lanesOut: [], turnsOut: [] };
     nodes.push(node);
     nodesById.set(id, node);
   }
 
-  for (const cx of CROSS_STREETS_X) {
-    addNode(`main:${cx}`, "intersection", "main", cx, getMainRoadZ(cx));
-    addNode(`north:${cx}`, "intersection", "north", cx, getNorthRoadZ(cx));
-    addNode(`south:${cx}`, "intersection", "south", cx, SOUTH_ROAD_Z);
+  for (const cx of crossXs) {
+    addNode(`main:${cx}`, "intersection", "main", cx, mainZ(cx));
+    addNode(`north:${cx}`, "intersection", "north", cx, northZ(cx));
+    addNode(`south:${cx}`, "intersection", "south", cx, southRoadZ);
   }
-  addNode("main:west", "terminal", "main", MAIN_X_MIN, getMainRoadZ(MAIN_X_MIN));
-  addNode("main:east", "terminal", "main", MAIN_X_MAX, getMainRoadZ(MAIN_X_MAX));
-  addNode("north:west", "terminal", "north", LOCAL_X_MIN, getNorthRoadZ(LOCAL_X_MIN));
-  addNode("north:east", "terminal", "north", LOCAL_X_MAX, getNorthRoadZ(LOCAL_X_MAX));
-  addNode("south:west", "terminal", "south", LOCAL_X_MIN, SOUTH_ROAD_Z);
-  addNode("south:east", "terminal", "south", LOCAL_X_MAX, SOUTH_ROAD_Z);
+  addNode("main:west", "terminal", "main", mainXMin, mainZ(mainXMin));
+  addNode("main:east", "terminal", "main", mainXMax, mainZ(mainXMax));
+  addNode("north:west", "terminal", "north", localXMin, northZ(localXMin));
+  addNode("north:east", "terminal", "north", localXMax, northZ(localXMax));
+  addNode("south:west", "terminal", "south", localXMin, southRoadZ);
+  addNode("south:east", "terminal", "south", localXMax, southRoadZ);
 
   function trimAt(nodeId) {
     return nodesById.get(nodeId).kind === "intersection" ? TURN_SETBACK : 0;
@@ -233,14 +246,14 @@ export function buildRoadLaneGraph() {
     nodesById.get(to).lanesIn.push(lane);
   }
 
-  const crossNodes = CROSS_STREETS_X.map((cx) => `main:${cx}`);
-  const northNodes = CROSS_STREETS_X.map((cx) => `north:${cx}`);
-  const southNodes = CROSS_STREETS_X.map((cx) => `south:${cx}`);
+  const crossNodes = crossXs.map((cx) => `main:${cx}`);
+  const northNodes = crossXs.map((cx) => `north:${cx}`);
+  const southNodes = crossXs.map((cx) => `south:${cx}`);
 
   for (const [corridor, centerZ, nodeIds, offset] of [
-    ["main", getMainRoadZ, ["main:west", ...crossNodes, "main:east"], LANE_OFFSETS.main],
-    ["north", getNorthRoadZ, ["north:west", ...northNodes, "north:east"], LANE_OFFSETS.secondary],
-    ["south", () => SOUTH_ROAD_Z, ["south:west", ...southNodes, "south:east"], LANE_OFFSETS.secondary],
+    ["main", mainZ, ["main:west", ...crossNodes, "main:east"], LANE_OFFSETS.main],
+    ["north", northZ, ["north:west", ...northNodes, "north:east"], LANE_OFFSETS.secondary],
+    ["south", () => southRoadZ, ["south:west", ...southNodes, "south:east"], LANE_OFFSETS.secondary],
   ]) {
     for (const [direction, side, ordered] of [
       ["E", 1, nodeIds],
@@ -269,7 +282,7 @@ export function buildRoadLaneGraph() {
     }
   }
 
-  for (const cx of CROSS_STREETS_X) {
+  for (const cx of crossXs) {
     for (const [direction, side, ordered] of [
       ["N", 1, [`south:${cx}`, `main:${cx}`, `north:${cx}`]],
       ["S", -1, [`north:${cx}`, `main:${cx}`, `south:${cx}`]],
@@ -342,6 +355,7 @@ export function buildRoadLaneGraph() {
     }));
 
   return {
+    map,
     nodes,
     lanes,
     intersections,
@@ -576,7 +590,7 @@ function advanceVehicle(vehicle, path, distance, graph, rng) {
   const baseX = point.x + rightX * offset + (vehicle.knockbackX || 0);
   const baseZ = point.z + rightZ * offset + (vehicle.knockbackZ || 0);
 
-  if (isOnLandOrBridge(baseX, baseZ, 1.2)) {
+  if (isOnLandOrBridge(baseX, baseZ, 1.2, graph.map || null)) {
     vehicle.x = baseX;
     vehicle.z = baseZ;
   } else {

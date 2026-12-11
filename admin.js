@@ -1,7 +1,7 @@
 (function () {
   var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || (location.port !== "5173" && location.origin !== "null" ? location.origin : "http://localhost:3001");
   var token = localStorage.getItem("vk_token");
-  var rowsEl = document.getElementById("rows"), msgEl = document.getElementById("msg");
+  var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows"), msgEl = document.getElementById("msg");
   var qEl = document.getElementById("q");
   var settingsFields = {
     roomId: document.getElementById("setting-room"), maxPlayers: document.getElementById("setting-cap"),
@@ -80,6 +80,27 @@
     return tr;
   }
 
+  function renderIslandRow(r) {
+    var tr = el("tr");
+    function td(n) { var c = el("td"); c.appendChild(typeof n === "string" ? document.createTextNode(n) : n); tr.appendChild(c); return c; }
+    td("#" + r.index);
+    td(r.name);
+    td(r.id);
+    td("Lv " + r.minLevel + "+");
+    td(String(r.mapScale) + "x");
+    td(String(r.activeRooms || 0));
+    td(String(r.playerCount || 0));
+    td(el("span", { className: r.enabled ? "on" : "", textContent: r.enabled ? "Enabled" : "Disabled" }));
+    var actions = el("td");
+    actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
+      return api("PATCH", "/admin/regions/" + encodeURIComponent(r.id), { enabled: !r.enabled }).then(function () {
+        say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".");
+      });
+    }));
+    tr.appendChild(actions);
+    return tr;
+  }
+
   function load() {
     var q = encodeURIComponent(qEl.value.trim());
     return api("GET", "/admin/users?limit=200&q=" + q).then(function (b) {
@@ -87,6 +108,12 @@
       rowsEl.textContent = "";
       (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u)); });
       document.getElementById("total").textContent = "Total: " + (b.total != null ? b.total : (b.users || []).length);
+    }).then(function () {
+      return api("GET", "/admin/regions").then(function (regData) {
+        if (!islandRowsEl) return;
+        islandRowsEl.textContent = "";
+        (regData.regions || []).forEach(function (r) { islandRowsEl.appendChild(renderIslandRow(r)); });
+      });
     }).then(function () {
       return api("GET", "/admin/settings").then(function (settings) {
         Object.keys(settingsFields).forEach(function (k) {

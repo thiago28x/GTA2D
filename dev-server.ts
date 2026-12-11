@@ -1,5 +1,7 @@
-import { watch } from "fs";
+import { mkdirSync, watch, writeFileSync } from "fs";
 import { extname, join, resolve } from "path";
+import { REGIONS_BY_ID } from "./shared/regions.js";
+import { validateIslandMap } from "./shared/island-map-schema.js";
 
 const ROOT = resolve(import.meta.dir);
 const PORT = 5173;
@@ -62,6 +64,27 @@ Bun.serve({
   port: PORT,
   async fetch(req) {
     const url = new URL(req.url);
+    if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
+      const regionId = decodeURIComponent(url.pathname.slice("/__save-map/".length)).trim();
+      if (!REGIONS_BY_ID[regionId]) {
+        return Response.json({ ok: false, error: `Unknown regionId '${regionId}'.` }, { status: 400 });
+      }
+      let rawBody: unknown;
+      try {
+        rawBody = await req.json();
+      } catch {
+        return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
+      }
+      const check = validateIslandMap(rawBody, regionId);
+      if (!check.ok) {
+        return Response.json({ ok: false, errors: check.errors }, { status: 400 });
+      }
+      const mapsDir = resolve(ROOT, "data", "island-maps");
+      mkdirSync(mapsDir, { recursive: true });
+      const targetFile = resolve(mapsDir, `${regionId}.json`);
+      writeFileSync(targetFile, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+      return Response.json({ ok: true, regionId, path: `data/island-maps/${regionId}.json` });
+    }
     if (url.pathname === "/__reload") {
       let streamController: ReadableStreamDefaultController<Uint8Array>;
       const stream = new ReadableStream<Uint8Array>({

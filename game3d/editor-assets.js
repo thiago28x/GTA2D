@@ -1,0 +1,105 @@
+import { PRESETS, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import {
+  createPalmTree,
+  createLeafyTree,
+  createGroundBush,
+  createTreeCluster,
+  createGrassTuftCluster,
+  createHedgeRow,
+} from "./foliage.js";
+import {
+  createPicketFence,
+  createPicnicTable,
+  createTrashCan,
+  createStreetlight,
+  createMailbox,
+  createBarrel,
+  createCrateStack,
+  createLawnChair,
+  createBasketballHoop,
+  createPottedShrub,
+  createClothesline,
+  createSatelliteDish,
+} from "../buildings3d/props.js";
+import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
+
+export function rngFromSeed(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+export const ASSETS = [
+  {
+    section: "Houses",
+    items: [
+      ...Object.entries(PRESETS).map(([key, p]) => ({
+        type: `house:${key}`,
+        label: p.label.replace(/^Ref #\d+ — /, ""),
+        category: "building",
+        make: () => buildProceduralHouse(structuredClone(p)).group,
+      })),
+      {
+        type: "house:random",
+        label: "Random house",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed)).group,
+      },
+    ],
+  },
+  {
+    section: "Cars",
+    items: CAR_CATALOG.map((car) => ({
+      type: `car:${car.id}`,
+      label: car.name,
+      category: "car",
+      make: () => {
+        const g = buildCar(car.id, { forwardAxis: "z" }).group;
+        g.position.y = 0.06;
+        return g;
+      },
+    })),
+  },
+  {
+    section: "Foliage",
+    items: [
+      { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
+      { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
+      { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },
+      { type: "cluster", label: "Tree cluster", category: "foliage", make: (s) => createTreeCluster(rngFromSeed(s), "mixed") },
+      { type: "bush", label: "Bush", category: "foliage", make: () => createGroundBush(1, true) },
+      { type: "grass", label: "Grass tuft", category: "foliage", make: (s) => createGrassTuftCluster(rngFromSeed(s)) },
+      { type: "hedge", label: "Hedge row", category: "fence", make: () => createHedgeRow(3) },
+    ],
+  },
+  {
+    section: "Props",
+    items: [
+      { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
+      { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
+      { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
+      { type: "streetlight", label: "Streetlight", category: "prop", make: () => createStreetlight() },
+      { type: "mailbox", label: "Mailbox", category: "prop", make: () => createMailbox() },
+      { type: "barrel", label: "Barrel", category: "prop", make: () => createBarrel() },
+      { type: "crates", label: "Crates", category: "prop", make: () => createCrateStack() },
+      { type: "lawnChair", label: "Lawn chair", category: "prop", make: () => createLawnChair() },
+      { type: "hoop", label: "Basketball hoop", category: "prop", make: () => createBasketballHoop() },
+      { type: "shrubPot", label: "Potted shrub", category: "prop", make: () => createPottedShrub() },
+      { type: "clothesline", label: "Clothesline", category: "prop", make: () => createClothesline() },
+      { type: "dish", label: "Satellite dish", category: "prop", make: () => createSatelliteDish() },
+    ],
+  },
+];
+
+export const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
+
+export function createAssetObject(assetType, seed = 1) {
+  const def = assetByType.get(assetType);
+  if (!def) return null;
+  return {
+    def,
+    obj: def.make(seed ?? 1),
+  };
+}

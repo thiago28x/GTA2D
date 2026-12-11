@@ -34,7 +34,16 @@ function validatePatch(b) {
 }
 
 /** Handles /admin/*. Admin role required. `online` = { has(id), count() }, `kickPlayer(id, code, reason)`. */
-export function createAdminRoutes({ auth, store, online, kickPlayer, getSettings, updateSettings }) {
+export function createAdminRoutes({
+  auth,
+  store,
+  online,
+  kickPlayer,
+  getSettings,
+  updateSettings,
+  getRegions,
+  setRegionEnabled,
+}) {
   return async function handle(req, url, cors) {
     if (!url.pathname.startsWith("/admin/")) return null;
     const admin = await auth.authenticate(bearer(req));
@@ -56,6 +65,23 @@ export function createAdminRoutes({ auth, store, online, kickPlayer, getSettings
       }
       updateSettings({ maxPlayers: values.maxPlayers, maxRooms: values.maxRooms });
       return json(getSettings(), 200, cors);
+    }
+    if (parts[1] === "regions") {
+      if (parts.length === 2 && req.method === "GET") {
+        return json({ regions: getRegions ? getRegions() : [] }, 200, cors);
+      }
+      if (parts.length === 3 && req.method === "PATCH") {
+        const regionId = parts[2];
+        const body = await readJson(req);
+        if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+        if (typeof body.value?.enabled !== "boolean") {
+          return err(400, "invalid_field", "Field 'enabled' must be a boolean.", cors);
+        }
+        const updated = setRegionEnabled ? setRegionEnabled(regionId, body.value.enabled) : null;
+        if (!updated) return err(404, "not_found", "Region not found.", cors);
+        return json({ region: updated, regions: getRegions ? getRegions() : [] }, 200, cors);
+      }
+      return err(405, "method_not_allowed", "Method not allowed.", cors);
     }
     if (parts[1] !== "users") return err(404, "not_found", "Not found.", cors);
 

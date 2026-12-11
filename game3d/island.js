@@ -15,9 +15,15 @@ import {
   CROSS_STREETS_X,
   NORTH_ROAD_Z,
   SOUTH_ROAD_Z,
+  getIslandHalfLen,
+  getBridgeExtent,
+  getCrossStreetsX,
+  getNorthRoadBaseZ,
+  getSouthRoadZ,
   getIslandBoundsZ,
   getMainRoadZ,
   getNorthRoadZ,
+  getPierDefs,
   isOnLandOrBridge,
 } from "../shared/island-math.js";
 
@@ -51,9 +57,13 @@ function createRoadRibbon(
     dashed = true,
     sidewalkExtra = 2.2,
     skipSidewalkAtBridge = false,
+    map = null,
   }
 ) {
   const group = new THREE.Group();
+  const halfLen = getIslandHalfLen(map);
+  const crossStreetsX = getCrossStreetsX(map);
+  const southRoadZ = getSouthRoadZ(map);
   const sidewalkTopY = 0.062;
   const shoulderTopY = asphaltTopY + 0.002;
   const centerTopY = asphaltTopY + 0.005;
@@ -73,7 +83,7 @@ function createRoadRibbon(
     const nz = dx / len;
 
     // 1. Light-gray concrete sidewalk/curb border underneath asphalt
-    if (sidewalkMat && !(skipSidewalkAtBridge && Math.abs(midX) > ISLAND_HALF_LEN - 3)) {
+    if (sidewalkMat && !(skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3)) {
       const swH = 0.06;
       const sw = createWorldBox(width + sidewalkExtra, swH, len + width * 0.48, sidewalkMat, 4.0);
       sw.position.set(midX, sidewalkTopY - swH * 0.5, midZ);
@@ -111,13 +121,13 @@ function createRoadRibbon(
           const dxPos = x1 + dx * frac;
           const dzPos = z1 + dz * frac;
           let nearX = false;
-          for (const cx of CROSS_STREETS_X) {
+          for (const cx of crossStreetsX) {
             if (Math.abs(dxPos - cx) < 6.2) {
-              const mz = getMainRoadZ(cx);
+              const mz = getMainRoadZ(cx, map);
               if (
                 Math.abs(dzPos - mz) < 7.5 ||
-                Math.abs(dzPos - SOUTH_ROAD_Z) < 5.6 ||
-                Math.abs(dzPos - getNorthRoadZ(cx)) < 5.6
+                Math.abs(dzPos - southRoadZ) < 5.6 ||
+                Math.abs(dzPos - getNorthRoadZ(cx, map)) < 5.6
               ) {
                 nearX = true;
                 break;
@@ -247,9 +257,16 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullable
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
-export function buildIslandTerrain() {
+export function buildIslandTerrain(map = null) {
   const root = new THREE.Group();
   root.name = "IslandTerrain";
+
+  const halfLen = getIslandHalfLen(map);
+  const bridgeExtent = getBridgeExtent(map);
+  const crossStreetsX = getCrossStreetsX(map);
+  const northRoadBaseZ = getNorthRoadBaseZ(map);
+  const southRoadZ = getSouthRoadZ(map);
+  const scaleX = halfLen / ISLAND_HALF_LEN;
 
   const grassTex = createGrassTexture("#7dc243", 901);
   const sandTex = createDrivewayTexture("#eedca8", 902);
@@ -260,7 +277,7 @@ export function buildIslandTerrain() {
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial("#ecd8a4");
   const shoreWallMat = createPixelMaterial("#c9b386");
-  const water = new WaterSystem();
+  const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
   const roadMat = createPixelMaterial("#4d535e");
   const sidewalkMat = createPixelMaterial(sidewalkTex);
@@ -293,8 +310,8 @@ export function buildIslandTerrain() {
   const northPts = [];
   const southPts = [];
   for (let i = 0; i <= samples; i++) {
-    const x = -ISLAND_HALF_LEN + (i / samples) * (ISLAND_HALF_LEN * 2);
-    const b = getIslandBoundsZ(x);
+    const x = -halfLen + (i / samples) * (halfLen * 2);
+    const b = getIslandBoundsZ(x, map);
     northPts.push([x, b.northZ]);
     southPts.push([x, b.southZ]);
   }
@@ -340,17 +357,17 @@ export function buildIslandTerrain() {
   // 3. NORTH-EAST GOLDEN SANDY BEACH STRIP
   // =========================================================
   const beachShape = new THREE.Shape();
-  const beachXStart = -24;
-  const beachXEnd = 108;
+  const beachXStart = -24 * scaleX;
+  const beachXEnd = 108 * scaleX;
   const beachSteps = 28;
   const bOuter = [];
   const bInner = [];
   for (let i = 0; i <= beachSteps; i++) {
     const x = beachXStart + (i / beachSteps) * (beachXEnd - beachXStart);
-    const b = getIslandBoundsZ(x);
+    const b = getIslandBoundsZ(x, map);
     if (!b) continue;
     bOuter.push([x, b.northZ + 0.1]);
-    bInner.push([x, Math.min(b.northZ + 14.0, NORTH_ROAD_Z - 4.8)]);
+    bInner.push([x, Math.min(b.northZ + 14.0, northRoadBaseZ - 4.8)]);
   }
   if (bOuter.length > 2) {
     beachShape.moveTo(bOuter[0][0], bOuter[0][1]);
@@ -380,8 +397,11 @@ export function buildIslandTerrain() {
 
   // Central Main Boulevard
   const mainPts = [];
-  for (let x = -BRIDGE_EXTENT; x <= BRIDGE_EXTENT; x += 10) {
-    mainPts.push([x, getMainRoadZ(x)]);
+  for (let x = -bridgeExtent; x <= bridgeExtent; x += 10) {
+    mainPts.push([x, getMainRoadZ(x, map)]);
+  }
+  if (mainPts[mainPts.length - 1][0] < bridgeExtent) {
+    mainPts.push([bridgeExtent, getMainRoadZ(bridgeExtent, map)]);
   }
   roadGroup.add(
     createRoadRibbon(mainPts, 10.5, 0.08, {
@@ -392,12 +412,14 @@ export function buildIslandTerrain() {
       dashed: true,
       sidewalkExtra: 2.3,
       skipSidewalkAtBridge: true,
+      map,
     })
   );
 
   // Boulevard median planters
-  for (const mx of [-31, 3, 37, 70]) {
-    const mz = getMainRoadZ(mx);
+  for (const rawMx of [-31, 3, 37, 70]) {
+    const mx = rawMx * scaleX;
+    const mz = getMainRoadZ(mx, map);
     const median = createWorldBox(12.5, 0.16, 1.35, sidewalkMat, 2.0);
     median.position.set(mx, 0.09, mz);
     median.castShadow = false;
@@ -405,17 +427,16 @@ export function buildIslandTerrain() {
   }
 
   // South Waterfront Road
+  const minCross = crossStreetsX[0] ?? -82;
+  const maxCross = crossStreetsX[crossStreetsX.length - 1] ?? 86;
+  const westEnd = Math.max(-(halfLen - 16), minCross - 24);
+  const eastEnd = Math.min(halfLen - 14, maxCross + 22);
   const southRoadPts = [
-    [-106, getMainRoadZ(-106)],
-    [-92, SOUTH_ROAD_Z - 4],
-    [-82, SOUTH_ROAD_Z],
-    [-48, SOUTH_ROAD_Z],
-    [-14, SOUTH_ROAD_Z],
-    [20, SOUTH_ROAD_Z],
-    [54, SOUTH_ROAD_Z],
-    [86, SOUTH_ROAD_Z],
-    [98, SOUTH_ROAD_Z - 6],
-    [108, getMainRoadZ(108)],
+    [westEnd, getMainRoadZ(westEnd, map)],
+    [minCross - 10, southRoadZ - 4],
+    ...crossStreetsX.map((cx) => [cx, southRoadZ]),
+    [maxCross + 12, southRoadZ - 6],
+    [eastEnd, getMainRoadZ(eastEnd, map)],
   ];
   roadGroup.add(
     createRoadRibbon(southRoadPts, 7.2, 0.08, {
@@ -425,21 +446,17 @@ export function buildIslandTerrain() {
       shoulderMat,
       dashed: true,
       sidewalkExtra: 2.0,
+      map,
     })
   );
 
   // North Loop / Beachfront Road
   const northRoadPts = [
-    [-106, getMainRoadZ(-106)],
-    [-92, NORTH_ROAD_Z + 5],
-    [-82, NORTH_ROAD_Z],
-    [-48, NORTH_ROAD_Z],
-    [-14, NORTH_ROAD_Z],
-    [20, NORTH_ROAD_Z],
-    [54, NORTH_ROAD_Z + 2],
-    [86, NORTH_ROAD_Z + 8],
-    [100, getMainRoadZ(100) - 8],
-    [108, getMainRoadZ(108)],
+    [westEnd, getMainRoadZ(westEnd, map)],
+    [minCross - 10, northRoadBaseZ + 5],
+    ...crossStreetsX.map((cx) => [cx, getNorthRoadZ(cx, map)]),
+    [eastEnd - 8, getMainRoadZ(eastEnd - 8, map) - 8],
+    [eastEnd, getMainRoadZ(eastEnd, map)],
   ];
   roadGroup.add(
     createRoadRibbon(northRoadPts, 7.2, 0.08, {
@@ -449,17 +466,18 @@ export function buildIslandTerrain() {
       shoulderMat,
       dashed: true,
       sidewalkExtra: 2.0,
+      map,
     })
   );
 
   // North-South Cross Streets (slightly higher top Y so intersections layer cleanly)
-  for (const cx of CROSS_STREETS_X) {
-    const nZ = getNorthRoadZ(cx);
+  for (const cx of crossStreetsX) {
+    const nZ = getNorthRoadZ(cx, map);
     roadGroup.add(
       createRoadRibbon(
         [
           [cx, nZ],
-          [cx, SOUTH_ROAD_Z],
+          [cx, southRoadZ],
         ],
         6.6,
         0.084,
@@ -470,13 +488,14 @@ export function buildIslandTerrain() {
           shoulderMat,
           dashed: true,
           sidewalkExtra: 1.9,
+          map,
         }
       )
     );
 
     // Crosswalks around Main Boulevard intersection
-    const mz = getMainRoadZ(cx);
-    const slope = (getMainRoadZ(cx + 1) - getMainRoadZ(cx - 1)) * 0.5;
+    const mz = getMainRoadZ(cx, map);
+    const slope = (getMainRoadZ(cx + 1, map) - getMainRoadZ(cx - 1, map)) * 0.5;
     const ewAngle = Math.atan2(1, slope);
     addCrosswalk(roadGroup, cx - 5.1, mz - slope * 5.1, 9.6, ewAngle, whiteLineMat);
     addCrosswalk(roadGroup, cx + 5.1, mz + slope * 5.1, 9.6, ewAngle, whiteLineMat);
@@ -484,9 +503,9 @@ export function buildIslandTerrain() {
     addCrosswalk(roadGroup, cx, mz + 6.8, 5.8, 0, whiteLineMat);
 
     // Crosswalks around South Road & North Road T/4-way intersections
-    addCrosswalk(roadGroup, cx - 4.7, SOUTH_ROAD_Z, 6.4, Math.PI * 0.5, whiteLineMat);
-    addCrosswalk(roadGroup, cx + 4.7, SOUTH_ROAD_Z, 6.4, Math.PI * 0.5, whiteLineMat);
-    addCrosswalk(roadGroup, cx, SOUTH_ROAD_Z - 5.0, 5.8, 0, whiteLineMat);
+    addCrosswalk(roadGroup, cx - 4.7, southRoadZ, 6.4, Math.PI * 0.5, whiteLineMat);
+    addCrosswalk(roadGroup, cx + 4.7, southRoadZ, 6.4, Math.PI * 0.5, whiteLineMat);
+    addCrosswalk(roadGroup, cx, southRoadZ - 5.0, 5.8, 0, whiteLineMat);
 
     addCrosswalk(roadGroup, cx - 4.7, nZ, 6.4, Math.PI * 0.5, whiteLineMat);
     addCrosswalk(roadGroup, cx + 4.7, nZ, 6.4, Math.PI * 0.5, whiteLineMat);
@@ -501,7 +520,7 @@ export function buildIslandTerrain() {
   const poleGroup = new THREE.Group();
   const poleColliders = [];
   const cullables = [];
-  const poleXs = [-96, -65, -31, 3, 37, 70, 100];
+  const poleXs = [-96, -65, -31, 3, 37, 70, 100].map((px) => px * scaleX);
 
   function addPoleAt(x, z, armRotY = 0) {
     const pole = createUtilityPole(poleMat, armMat, wireMat, armRotY);
@@ -521,12 +540,10 @@ export function buildIslandTerrain() {
     ];
   }
 
-  // Main Boulevard: clean parallel roadside lines on South & North curbs
-  // (cross-street and cross-island spiderweb wires omitted to keep the sky uncluttered)
   const mainSouthPoles = [];
   const mainNorthPoles = [];
   for (const px of poleXs) {
-    const mz = getMainRoadZ(px);
+    const mz = getMainRoadZ(px, map);
     mainSouthPoles.push(addPoleAt(px, mz + 6.45, Math.PI * 0.5));
     mainNorthPoles.push(addPoleAt(px, mz - 6.45, Math.PI * 0.5));
   }
@@ -541,13 +558,12 @@ export function buildIslandTerrain() {
     addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.30, 4, cullables);
   }
 
-  // South Waterfront Road & North Road parallel roadside utility lines
-  const secPoleXs = [-76, -42, -8, 26, 60, 90];
+  const secPoleXs = [-76, -42, -8, 26, 60, 90].map((px) => px * scaleX);
   const southPoles = [];
   const northPoles = [];
   for (const px of secPoleXs) {
-    southPoles.push(addPoleAt(px, SOUTH_ROAD_Z - 4.65, Math.PI * 0.5));
-    northPoles.push(addPoleAt(px, getNorthRoadZ(px) + 4.65, Math.PI * 0.5));
+    southPoles.push(addPoleAt(px, southRoadZ - 4.65, Math.PI * 0.5));
+    northPoles.push(addPoleAt(px, getNorthRoadZ(px, map) + 4.65, Math.PI * 0.5));
   }
   for (let i = 0; i < southPoles.length - 1; i++) {
     const sa = wirePointsForPole(southPoles[i]);
@@ -565,11 +581,11 @@ export function buildIslandTerrain() {
   // 6. WEST & EAST CAUSEWAY BRIDGES + OVERHEAD HIGHWAY GANTRY
   // =========================================================
   for (const side of [-1, 1]) {
-    const startX = side * (ISLAND_HALF_LEN - 5);
-    const endX = side * BRIDGE_EXTENT;
+    const startX = side * (halfLen - 5);
+    const endX = side * bridgeExtent;
     const midX = (startX + endX) * 0.5;
     const len = Math.abs(endX - startX);
-    const bz = getMainRoadZ(startX);
+    const bz = getMainRoadZ(startX, map);
 
     const deck = createWorldBox(len, 0.45, 11.4, sidewalkMat, 4.0);
     deck.position.set(midX, -0.18, bz);
@@ -591,8 +607,8 @@ export function buildIslandTerrain() {
   }
 
   // East Bridge Overhead Highway Gantry Sign
-  const gantryX = 114;
-  const gantryZ = getMainRoadZ(gantryX);
+  const gantryX = halfLen - 10;
+  const gantryZ = getMainRoadZ(gantryX, map);
   const gantryMat = createPixelMaterial("#cfd4d8");
   const signBoardMat = createPixelMaterial("#226b48");
   for (const gz of [-6.0, 6.0]) {
@@ -633,25 +649,8 @@ export function buildIslandTerrain() {
     cullables.push({ obj: pier, x, z: zCenter, tier: "pier" });
   }
 
-  const southPierXs = [-96, -82, -65, -52, -38, -24, -10, 6, 22, 37, 56, 72, 88, 102];
-  southPierXs.forEach((px, idx) => {
-    const b = getIslandBoundsZ(px);
-    if (!b) return;
-    const len = idx % 3 === 0 ? 15.5 : idx % 2 === 0 ? 11.5 : 8.5;
-    addPier(px, b.southZ, 1, len, px === -65 || px === 37 ? 3.2 : 2.5);
-  });
-
-  const nwPierXs = [-98, -84, -70, -56, -42];
-  nwPierXs.forEach((px, idx) => {
-    const b = getIslandBoundsZ(px);
-    if (!b) return;
-    addPier(px, b.northZ, -1, idx % 2 === 0 ? 11.0 : 8.0, 2.4);
-  });
-
-  for (const px of [12, 46, 76]) {
-    const b = getIslandBoundsZ(px);
-    if (!b) return;
-    addPier(px, b.northZ, -1, 14.5, 2.8);
+  for (const p of getPierDefs(map)) {
+    addPier(p.x, p.shoreZ, p.dirZ, p.length, p.width);
   }
 
   root.add(pierGroup);

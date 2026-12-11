@@ -1,0 +1,235 @@
+import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
+
+export const MAP_SCHEMA_VERSION = 2;
+
+export const DEFAULT_TERRAIN = Object.freeze({
+  halfLen: 124,
+  bridgeExtent: 175,
+  halfWidth: 52,
+  tipHalfWidth: 9,
+  taperPow: 0.42,
+  curveAmp: 5.5,
+  curveTilt: 4.0,
+  northFactor: 0.96,
+  southFactor: 1.04,
+});
+
+export const DEFAULT_ROADS = Object.freeze({
+  mainCurveAmp: 4.5,
+  mainCurveTilt: 2.5,
+  mainCurveFreq: 1.15,
+  northRoadZ: -27,
+  southRoadZ: 31,
+  crossStreetsX: [-82, -48, -14, 20, 54, 86],
+});
+
+function clampNum(value, fallback, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function round3(n) {
+  return Math.round(n * 1000) / 1000;
+}
+
+export function createDefaultIslandMap(regionId = DEFAULT_REGION_ID) {
+  const region = REGIONS_BY_ID[regionId] || REGIONS_BY_ID[DEFAULT_REGION_ID];
+  return {
+    version: MAP_SCHEMA_VERSION,
+    regionId: region.id,
+    name: region.name,
+    mapScale: region.mapScale,
+    terrain: { ...DEFAULT_TERRAIN },
+    roads: {
+      ...DEFAULT_ROADS,
+      crossStreetsX: [...DEFAULT_ROADS.crossStreetsX],
+    },
+    objects: [],
+  };
+}
+
+export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
+  const candidateId =
+    typeof raw?.regionId === "string" && REGIONS_BY_ID[raw.regionId]
+      ? raw.regionId
+      : typeof raw?.mapId === "string" && REGIONS_BY_ID[raw.mapId]
+        ? raw.mapId
+        : fallbackRegionId;
+
+  const base = createDefaultIslandMap(candidateId);
+  if (!raw || typeof raw !== "object") return base;
+
+  const rawTerrain = raw.terrain && typeof raw.terrain === "object" ? raw.terrain : {};
+  const halfLen = round3(clampNum(rawTerrain.halfLen, DEFAULT_TERRAIN.halfLen, 60, 320));
+  const minBridge = halfLen + 20;
+  const bridgeExtent = round3(
+    clampNum(rawTerrain.bridgeExtent, Math.max(DEFAULT_TERRAIN.bridgeExtent, minBridge), minBridge, 450)
+  );
+
+  const terrain = {
+    halfLen,
+    bridgeExtent,
+    halfWidth: round3(clampNum(rawTerrain.halfWidth, DEFAULT_TERRAIN.halfWidth, 24, 140)),
+    tipHalfWidth: round3(clampNum(rawTerrain.tipHalfWidth, DEFAULT_TERRAIN.tipHalfWidth, 4, 40)),
+    taperPow: round3(clampNum(rawTerrain.taperPow, DEFAULT_TERRAIN.taperPow, 0.15, 1.5)),
+    curveAmp: round3(clampNum(rawTerrain.curveAmp, DEFAULT_TERRAIN.curveAmp, -25, 25)),
+    curveTilt: round3(clampNum(rawTerrain.curveTilt, DEFAULT_TERRAIN.curveTilt, -25, 25)),
+    northFactor: round3(clampNum(rawTerrain.northFactor, DEFAULT_TERRAIN.northFactor, 0.4, 1.8)),
+    southFactor: round3(clampNum(rawTerrain.southFactor, DEFAULT_TERRAIN.southFactor, 0.4, 1.8)),
+  };
+
+  const rawRoads = raw.roads && typeof raw.roads === "object" ? raw.roads : {};
+  const maxCrossX = halfLen - 14;
+  const rawCross = Array.isArray(rawRoads.crossStreetsX)
+    ? rawRoads.crossStreetsX
+    : DEFAULT_ROADS.crossStreetsX;
+
+  const crossSet = new Set();
+  for (const val of rawCross) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) continue;
+    crossSet.add(round3(Math.max(-maxCrossX, Math.min(maxCrossX, n))));
+  }
+  const crossStreetsX = Array.from(crossSet).sort((a, b) => a - b);
+
+  const northRoadZ = round3(clampNum(rawRoads.northRoadZ, DEFAULT_ROADS.northRoadZ, -140, -6));
+  const southRoadZ = round3(clampNum(rawRoads.southRoadZ, DEFAULT_ROADS.southRoadZ, 6, 140));
+
+  const roads = {
+    mainCurveAmp: round3(clampNum(rawRoads.mainCurveAmp, DEFAULT_ROADS.mainCurveAmp, -20, 20)),
+    mainCurveTilt: round3(clampNum(rawRoads.mainCurveTilt, DEFAULT_ROADS.mainCurveTilt, -20, 20)),
+    mainCurveFreq: round3(clampNum(rawRoads.mainCurveFreq, DEFAULT_ROADS.mainCurveFreq, 0.25, 3)),
+    northRoadZ,
+    southRoadZ,
+    crossStreetsX:
+      crossStreetsX.length > 0
+        ? crossStreetsX
+        : DEFAULT_ROADS.crossStreetsX.filter((x) => Math.abs(x) <= maxCrossX),
+  };
+
+  const objects = [];
+  if (Array.isArray(raw.objects)) {
+    for (const entry of raw.objects) {
+      if (!entry || typeof entry !== "object") continue;
+      if (typeof entry.id !== "string" || !entry.id.trim()) continue;
+      const source =
+        entry.source === "added" || entry.source === "clone" || entry.source === "default"
+          ? entry.source
+          : "default";
+      const posArr = Array.isArray(entry.pos) && entry.pos.length >= 3 ? entry.pos : [0, 0, 0];
+      const pos = [
+        round3(clampNum(posArr[0], 0, -500, 500)),
+        round3(clampNum(posArr[1], 0, -50, 100)),
+        round3(clampNum(posArr[2], 0, -500, 500)),
+      ];
+      const rotY = round3(clampNum(entry.rotY, 0, -Math.PI * 4, Math.PI * 4));
+      const scale = round3(clampNum(entry.scale, 1, 0.1, 5));
+
+      const normalized = {
+        id: entry.id.trim(),
+        source,
+        name: typeof entry.name === "string" ? entry.name.slice(0, 120) : entry.id.trim(),
+        category: typeof entry.category === "string" ? entry.category : "prop",
+        deleted: Boolean(entry.deleted),
+        pos,
+        rotY,
+        scale,
+      };
+      if (source === "added") {
+        normalized.assetType = typeof entry.assetType === "string" ? entry.assetType : null;
+        normalized.seed = Number.isFinite(Number(entry.seed)) ? Math.floor(Number(entry.seed)) : 1;
+      } else if (source === "clone") {
+        normalized.cloneFrom = typeof entry.cloneFrom === "string" ? entry.cloneFrom : null;
+      }
+      objects.push(normalized);
+    }
+  }
+
+  return {
+    version: MAP_SCHEMA_VERSION,
+    regionId: base.regionId,
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : base.name,
+    mapScale: Number.isFinite(Number(raw.mapScale)) ? Number(raw.mapScale) : base.mapScale,
+    terrain,
+    roads,
+    objects,
+  };
+}
+
+export function validateIslandMap(raw, expectedRegionId = null) {
+  const errors = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, errors: ["Map payload must be a JSON object."] };
+  }
+
+  const regionId = raw.regionId || raw.mapId;
+  if (typeof regionId !== "string" || !REGIONS_BY_ID[regionId]) {
+    errors.push(`Unknown or missing canonical regionId '${regionId || ""}'.`);
+  } else if (expectedRegionId && regionId !== expectedRegionId) {
+    errors.push(`Expected regionId '${expectedRegionId}' but got '${regionId}'.`);
+  }
+
+  if (raw.terrain !== undefined) {
+    if (!raw.terrain || typeof raw.terrain !== "object" || Array.isArray(raw.terrain)) {
+      errors.push("terrain must be an object.");
+    } else {
+      for (const key of Object.keys(DEFAULT_TERRAIN)) {
+        if (raw.terrain[key] !== undefined && !Number.isFinite(Number(raw.terrain[key]))) {
+          errors.push(`terrain.${key} must be a finite number.`);
+        }
+      }
+    }
+  }
+
+  if (raw.roads !== undefined) {
+    if (!raw.roads || typeof raw.roads !== "object" || Array.isArray(raw.roads)) {
+      errors.push("roads must be an object.");
+    } else {
+      for (const key of ["mainCurveAmp", "mainCurveTilt", "mainCurveFreq", "northRoadZ", "southRoadZ"]) {
+        if (raw.roads[key] !== undefined && !Number.isFinite(Number(raw.roads[key]))) {
+          errors.push(`roads.${key} must be a finite number.`);
+        }
+      }
+      if (raw.roads.crossStreetsX !== undefined) {
+        if (!Array.isArray(raw.roads.crossStreetsX)) {
+          errors.push("roads.crossStreetsX must be an array of numbers.");
+        } else {
+          for (let i = 0; i < raw.roads.crossStreetsX.length; i++) {
+            if (!Number.isFinite(Number(raw.roads.crossStreetsX[i]))) {
+              errors.push(`roads.crossStreetsX[${i}] must be a finite number.`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (raw.objects !== undefined && !Array.isArray(raw.objects)) {
+    errors.push("objects must be an array.");
+  }
+
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    map: normalizeIslandMap(raw, expectedRegionId || regionId || DEFAULT_REGION_ID),
+  };
+}
+
+export async function fetchRegionMap(regionId = DEFAULT_REGION_ID) {
+  const id = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
+  try {
+    const res = await fetch(`./data/island-maps/${encodeURIComponent(id)}.json`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return createDefaultIslandMap(id);
+    const json = await res.json();
+    const check = validateIslandMap(json, id);
+    return check.ok ? check.map : createDefaultIslandMap(id);
+  } catch {
+    return createDefaultIslandMap(id);
+  }
+}

@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import {
-  CROSS_STREETS_X,
-  NORTH_ROAD_Z,
-  SOUTH_ROAD_Z,
-  BRIDGE_EXTENT,
-  ISLAND_HALF_LEN,
+  getIslandHalfLen,
+  getBridgeExtent,
+  getCrossStreetsX,
+  getSouthRoadZ,
   getMainRoadZ,
   getNorthRoadZ,
 } from "../shared/island-math.js";
@@ -96,8 +95,9 @@ function nightFactors(worldTime) {
 }
 
 export class NightLighting {
-  constructor(scene) {
+  constructor(scene, map = null) {
     this.scene = scene;
+    this.map = map;
     this.group = new THREE.Group();
     this.group.name = "NightLighting";
     scene.add(this.group);
@@ -134,34 +134,42 @@ export class NightLighting {
   // Street lamps
   // ---------------------------------------------------------------
   _lampSpots() {
+    const map = this.map;
+    const halfLen = getIslandHalfLen(map);
+    const bridgeExtent = getBridgeExtent(map);
+    const crossXs = getCrossStreetsX(map);
+    const southRoadZ = getSouthRoadZ(map);
+    const mainSpan = Math.max(40, halfLen - 16);
+    const secSpan = Math.max(30, halfLen - 34);
+
     const spots = []; // { x, z, dirX, dirZ } dir = arm direction toward road
     // Main Boulevard, alternating sides.
     let side = 1;
-    for (let x = -108; x <= 108; x += 18) {
-      spots.push({ x, z: getMainRoadZ(x) + side * 6.3, dirX: 0, dirZ: -side });
+    for (let x = -mainSpan; x <= mainSpan; x += 18) {
+      spots.push({ x, z: getMainRoadZ(x, map) + side * 6.3, dirX: 0, dirZ: -side });
       side *= -1;
     }
     // North & South waterfront roads.
     side = 1;
-    for (let x = -84; x <= 90; x += 24) {
-      spots.push({ x, z: SOUTH_ROAD_Z + side * 4.45, dirX: 0, dirZ: -side });
-      spots.push({ x: x + 12, z: getNorthRoadZ(x + 12) - side * 4.45, dirX: 0, dirZ: side });
+    for (let x = -secSpan; x <= secSpan; x += 24) {
+      spots.push({ x, z: southRoadZ + side * 4.45, dirX: 0, dirZ: -side });
+      spots.push({ x: x + 12, z: getNorthRoadZ(x + 12, map) - side * 4.45, dirX: 0, dirZ: side });
       side *= -1;
     }
     // Cross streets.
-    for (const cx of CROSS_STREETS_X) {
+    for (const cx of crossXs) {
       let s = 1;
-      for (let z = getNorthRoadZ(cx) + 9; z <= SOUTH_ROAD_Z - 7; z += 17) {
-        if (Math.abs(z - getMainRoadZ(cx)) < 8) continue; // main blvd lamps cover it
+      for (let z = getNorthRoadZ(cx, map) + 9; z <= southRoadZ - 7; z += 17) {
+        if (Math.abs(z - getMainRoadZ(cx, map)) < 8) continue; // main blvd lamps cover it
         spots.push({ x: cx + s * 4.25, z, dirX: -s, dirZ: 0 });
         s *= -1;
       }
     }
     // Bridges.
     for (const sign of [-1, 1]) {
-      for (let x = ISLAND_HALF_LEN + 6; x <= BRIDGE_EXTENT - 8; x += 16) {
+      for (let x = halfLen + 6; x <= bridgeExtent - 8; x += 16) {
         const bx = sign * x;
-        const bz = getMainRoadZ(bx);
+        const bz = getMainRoadZ(bx, map);
         spots.push({ x: bx, z: bz + 5.1, dirX: 0, dirZ: -1 });
         spots.push({ x: bx + sign * 8, z: bz - 5.1, dirX: 0, dirZ: 1 });
       }

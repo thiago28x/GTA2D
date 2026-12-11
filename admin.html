@@ -38,6 +38,7 @@ button{cursor:pointer;margin:1px}
 <div id="msg"></div>
 <nav class="tabs" role="tablist" aria-label="Admin sections">
   <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
+  <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
   <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
 </nav>
 <section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
@@ -46,6 +47,14 @@ button{cursor:pointer;margin:1px}
   <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Level</th><th>Role</th><th>Money</th><th>Avatar</th><th>Mesh</th><th>Banned</th><th>Last login</th><th>Actions</th></tr></thead>
   <tbody id="rows"></tbody>
 </table>
+</section>
+<section class="panel" id="islands-panel" role="tabpanel" aria-labelledby="islands-tab" hidden>
+  <h2>Island availability</h2>
+  <p style="margin:6px 0 10px;color:#555">Enable or disable each island independently of player level. Disabled islands are hidden from the lobby list and cannot be joined.</p>
+  <table id="islands-table">
+    <thead><tr><th>#</th><th>Island</th><th>Region ID</th><th>Min Lv</th><th>Scale</th><th>Rooms</th><th>Players</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody id="island-rows"></tbody>
+  </table>
 </section>
 <section class="panel" id="server-panel" role="tabpanel" aria-labelledby="server-tab" hidden>
   <h2>Server variables</h2>

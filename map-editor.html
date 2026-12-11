@@ -30,16 +30,24 @@
   button { cursor: pointer; white-space: nowrap; }
   button:hover { background: #34445a; }
   button.active { background: #d96b27; border-color: #f29456; color: #fff; font-weight: 700; }
+  button.primary { background: #1e6e58; border-color: #34b891; color: #fff; font-weight: 700; }
+  button.primary:hover { background: #26876c; }
   button:disabled { opacity: .4; cursor: default; }
   button.danger:hover { background: #7a2d2d; }
   label.check { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: #c6d0dd; cursor: pointer; white-space: nowrap; }
-  #palette { top: 64px; left: 10px; width: 196px; max-height: calc(100vh - 130px); overflow-y: auto; padding: 10px; }
+  #palette { top: 64px; left: 10px; width: 214px; max-height: calc(100vh - 130px); overflow-y: auto; padding: 10px; }
   #palette h2, #inspector h2 { font-size: 11px; color: #f6c667; letter-spacing: .08em; margin-bottom: 8px; }
   #palette details { margin-bottom: 6px; }
   #palette summary { font-size: 11px; color: #aeb8c6; cursor: pointer; padding: 3px 0; }
   #palette .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
   #palette .grid button { text-align: left; overflow: hidden; text-overflow: ellipsis; padding: 5px 6px; }
   #palette .note { font-size: 10px; color: #8fa0b3; line-height: 1.5; margin-top: 8px; }
+  .shape-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
+  .shape-fields label { font-size: 10px; color: #aeb8c6; display: grid; gap: 2px; }
+  .shape-fields label.full { grid-column: 1 / -1; }
+  .shape-fields input { width: 100%; padding: 4px 6px; }
+  .shape-actions { display: flex; gap: 5px; margin-top: 6px; }
+  .shape-actions button { flex: 1; padding: 4px 6px; }
   #right { top: 64px; right: 10px; width: 248px; max-height: calc(100vh - 130px);
     display: flex; flex-direction: column; padding: 10px; }
   #selName { font-size: 12px; font-weight: 700; color: #fff; line-height: 1.4; min-height: 17px; }
@@ -71,7 +79,7 @@
 </head>
 <body>
 <canvas id="editorCanvas"></canvas>
-<div id="loading">Loading default map…</div>
+<div id="loading">Loading island map…</div>
 
 <div id="topbar" class="panel">
   <strong>MAP EDITOR</strong>
@@ -95,17 +103,38 @@
   <button id="btnDuplicate" title="Ctrl+D">Duplicate</button>
   <button id="btnDelete" class="danger" title="Delete">Delete</button>
   <span class="sep"></span>
+  <button id="btnSaveProject" class="primary" title="Save directly to data/island-maps/<regionId>.json (dev server)">Save File</button>
   <button id="btnExport">Export JSON</button>
   <button id="btnImport">Import</button>
   <input type="file" id="fileImport" accept="application/json,.json" hidden />
-  <button id="btnReset" class="danger">Reset map</button>
+  <button id="btnReloadFile" title="Discard local draft and reload data/island-maps/<regionId>.json">Reload File</button>
+  <button id="btnReset" class="danger" title="Reset this island back to the Vice Key base template">Reset Base</button>
 </div>
 
 <aside id="palette" class="panel">
-  <h2>ADD ASSET</h2>
+  <h2>TERRAIN &amp; ROADS</h2>
+  <details id="terrainDetails" open>
+    <summary>Island &amp; Road Shape</summary>
+    <div class="shape-fields">
+      <label>Half Len (X) <input type="number" id="inHalfLen" step="4" min="60" max="320" /></label>
+      <label>Half Width (Z) <input type="number" id="inHalfWidth" step="2" min="24" max="140" /></label>
+      <label>Bridge End <input type="number" id="inBridgeExtent" step="5" min="80" max="450" /></label>
+      <label>Coast Curve <input type="number" id="inCurveAmp" step="0.5" min="-25" max="25" /></label>
+      <label>North Rd Z <input type="number" id="inNorthRoadZ" step="1" min="-140" max="-6" /></label>
+      <label>South Rd Z <input type="number" id="inSouthRoadZ" step="1" min="6" max="140" /></label>
+      <label>Main Curve <input type="number" id="inMainCurveAmp" step="0.5" min="-20" max="20" /></label>
+      <label>Coast Tilt <input type="number" id="inCurveTilt" step="0.5" min="-25" max="25" /></label>
+      <label class="full">Cross Streets X <input type="text" id="inCrossStreetsX" placeholder="-82, -48, -14, 20, 54, 86" /></label>
+    </div>
+    <div class="shape-actions">
+      <button id="btnApplyTerrain" class="primary">Apply</button>
+      <button id="btnResetTerrain">Default</button>
+    </div>
+  </details>
+  <h2 style="margin-top:10px">ADD ASSET</h2>
   <div id="paletteBody"></div>
   <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
-  Terrain, roads, bridges and piers are locked. This editor only moves objects.</p>
+  Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
 </aside>
 
 <aside id="right" class="panel">
@@ -145,46 +174,48 @@ import * as THREE from "three";
 import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
-import { PRESETS, generateRecipeFromSeed, buildProceduralHouse } from "./buildings3d/generator.js";
+import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
+import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
-  createPalmTree, createLeafyTree, createGroundBush, createTreeCluster,
-  createGrassTuftCluster, createHedgeRow,
-} from "./game3d/foliage.js";
-import {
-  createPicketFence, createPicnicTable, createTrashCan, createStreetlight,
-  createMailbox, createBarrel, createCrateStack, createLawnChair,
-  createBasketballHoop, createPottedShrub, createClothesline, createSatelliteDish,
-} from "./buildings3d/props.js";
-import { CAR_CATALOG, buildCar } from "./cars3d/builders.js";
+  DEFAULT_TERRAIN,
+  DEFAULT_ROADS,
+  createDefaultIslandMap,
+  fetchRegionMap,
+  normalizeIslandMap,
+  validateIslandMap,
+} from "./shared/island-map-schema.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("editorCanvas");
-const AUTOSAVE_KEY = "turboHeatMapEditor.v1";
+const AUTOSAVE_KEY = "turboHeatMapEditor.v2";
+const LEGACY_AUTOSAVE_KEY = "turboHeatMapEditor.v1";
 const ACTIVE_MAP_KEY = `${AUTOSAVE_KEY}.activeMap`;
-const MAPS = [
-  { id: "main", name: "Main Island", empty: false },
-  ...Array.from({ length: 9 }, (_, i) => ({ id: `map-${i + 2}`, name: `Map ${i + 2}`, empty: true })),
-];
-let activeMapId = "main";
+const MAPS = REGIONS.map((region) => ({
+  id: region.id,
+  name: region.name,
+  index: region.index,
+  mapScale: region.mapScale,
+}));
+const LEGACY_MAP_IDS = {
+  main: MAPS[0].id,
+  ...Object.fromEntries(MAPS.slice(1).map((map, index) => [`map-${index + 2}`, map.id])),
+};
+let activeMapId = MAPS[0].id;
 
 function mapAutosaveKey(mapId) {
-  return mapId === "main" ? AUTOSAVE_KEY : `${AUTOSAVE_KEY}.${mapId}`;
+  return `${AUTOSAVE_KEY}.${mapId}`;
 }
 
-// ---------- scene: locked terrain + editable default objects ----------
+function legacyAutosaveKey(mapId) {
+  return mapId === MAPS[0].id ? LEGACY_AUTOSAVE_KEY : `${LEGACY_AUTOSAVE_KEY}.${mapId}`;
+}
+
+// ---------- renderer & scene ----------
 const view = new PixelGameRenderer(canvas);
 view.setPixelScale(2);
-view.setMode("overview"); // wide shadow frustum; camera itself is driven below
+view.setMode("overview");
 
-const island = buildIslandTerrain();
-island.group.name = "LockedTerrain";
-view.scene.add(island.group);
-
-const world = populateIslandWorld(island.poleColliders);
-const editableRoot = world.group;
-view.scene.add(editableRoot);
-
-const grid = new THREE.GridHelper(260, 260, 0xffffff, 0xffffff);
+const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
 grid.material.transparent = true;
 grid.material.opacity = 0.13;
 grid.position.y = 0.09;
@@ -200,24 +231,17 @@ placeMarker.visible = false;
 placeMarker.renderOrder = 999;
 view.scene.add(placeMarker);
 
-// ---------- object registry ----------
-const records = new Map();       // id -> record
-const defaultObjects = new Map(); // id -> original Object3D (for clones)
-const parkedCarGroups = new Set(world.parkedCars.map((c) => c.group));
-const footprintKeys = new Set(world.footprints.map((f) => `${f.x.toFixed(2)},${f.z.toFixed(2)}`));
-const categoryCounts = {};
+// ---------- dynamic base world + object registry ----------
+let island = null;
+let world = null;
+let editableRoot = null;
+let currentTerrain = { ...DEFAULT_TERRAIN };
+let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
 
-function classify(obj) {
-  if (parkedCarGroups.has(obj)) return "car";
-  if (footprintKeys.has(`${obj.position.x.toFixed(2)},${obj.position.z.toFixed(2)}`)) return "building";
-  const box = new THREE.Box3().setFromObject(obj);
-  const size = box.getSize(new THREE.Vector3());
-  if (size.y < 0.28 && Math.max(size.x, size.z) > 1.1) return "flat";
-  if (size.y > 0.3 && size.y < 1.35 && Math.max(size.x, size.z) > 2.2 && Math.min(size.x, size.z) < 1.1) return "fence";
-  if (size.y > 1.35) return "foliage";
-  if (size.y < 0.85 && size.x < 1.6 && size.z < 1.6) return "foliage";
-  return "prop";
-}
+const records = new Map();        // id -> record
+const defaultOrder = [];          // creation-order list for legacy default-XXXX import
+const defaultObjects = new Map(); // id -> original Object3D (for clones)
+let addedSeq = 0;
 
 const CATEGORY_LABEL = {
   building: "Building", car: "Car", foliage: "Foliage",
@@ -232,28 +256,72 @@ function snapshotTransform(obj) {
   };
 }
 
-[...editableRoot.children].forEach((obj, i) => {
-  const id = `default-${String(i + 1).padStart(4, "0")}`;
-  const category = classify(obj);
-  categoryCounts[category] = (categoryCounts[category] || 0) + 1;
-  const baseName = (obj.name || "").trim();
-  const name = baseName && category !== "foliage"
-    ? baseName
-    : `${CATEGORY_LABEL[category]} ${categoryCounts[category]}`;
-  obj.userData.editorId = id;
-  defaultObjects.set(id, obj);
-  records.set(id, {
-    id, obj, name, category, source: "default",
-    assetType: null, seed: null, cloneFrom: null,
-    deleted: false, lotId: null, original: snapshotTransform(obj),
-  });
-});
+function classify(obj, parkedCarGroups, footprintKeys) {
+  if (parkedCarGroups.has(obj)) return "car";
+  if (obj.userData?.isBuilding || footprintKeys.has(`${obj.position.x.toFixed(2)},${obj.position.z.toFixed(2)}`)) {
+    return "building";
+  }
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  if (size.y < 0.28 && Math.max(size.x, size.z) > 1.1) return "flat";
+  if (size.y > 0.3 && size.y < 1.35 && Math.max(size.x, size.z) > 2.2 && Math.min(size.x, size.z) < 1.1) return "fence";
+  if (size.y > 1.35) return "foliage";
+  if (size.y < 0.85 && size.x < 1.6 && size.z < 1.6) return "foliage";
+  return "prop";
+}
 
-// Assign pads / driveways / fences / yard props to their nearest building,
-// so "Whole lot" can move a house with everything that belongs to it.
-{
+function rebuildBaseWorld(mapConfig) {
+  const normalized = normalizeIslandMap(mapConfig, activeMapId);
+  currentTerrain = structuredClone(normalized.terrain);
+  currentRoads = structuredClone(normalized.roads);
+
+  if (island?.group) view.scene.remove(island.group);
+  if (editableRoot) view.scene.remove(editableRoot);
+
+  island = buildIslandTerrain(normalized);
+  island.group.name = "LockedTerrain";
+  view.scene.add(island.group);
+
+  world = populateIslandWorld(island.poleColliders, {
+    spawnLocalParkedCars: true,
+    map: normalized,
+    applyMapObjects: false,
+  });
+  editableRoot = world.group;
+  view.scene.add(editableRoot);
+
+  records.clear();
+  defaultOrder.length = 0;
+  defaultObjects.clear();
+
+  const parkedCarGroups = new Set(world.parkedCars.map((c) => c.group));
+  const footprintKeys = new Set(world.footprints.map((f) => `${f.x.toFixed(2)},${f.z.toFixed(2)}`));
+  const categoryCounts = {};
+
+  [...editableRoot.children].forEach((obj, i) => {
+    const id = obj.userData?.stableId || `default-${String(i + 1).padStart(4, "0")}`;
+    const category = classify(obj, parkedCarGroups, footprintKeys);
+    categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+    const baseName = (obj.name || "").trim();
+    const name = baseName && category !== "foliage"
+      ? baseName
+      : `${CATEGORY_LABEL[category]} ${categoryCounts[category]}`;
+    obj.userData.editorId = id;
+    defaultObjects.set(id, obj);
+    const rec = {
+      id, obj, name, category, source: "default",
+      assetType: null, seed: null, cloneFrom: null,
+      deleted: false, lotId: obj.userData?.lotId || null,
+      original: snapshotTransform(obj),
+    };
+    records.set(id, rec);
+    defaultOrder.push(rec);
+  });
+
+  // Assign foliage/loose props near a lot if not already tagged by lotId
   const buildings = [...records.values()].filter((r) => r.category === "building");
   for (const rec of records.values()) {
+    if (rec.lotId) continue;
     if (!["flat", "fence", "prop"].includes(rec.category)) continue;
     let best = null, bestScore = Infinity;
     for (const b of buildings) {
@@ -265,59 +333,53 @@ function snapshotTransform(obj) {
     }
     if (best) rec.lotId = best.id;
   }
-  for (const b of buildings) b.lotId = b.id;
 }
 
-// ---------- addable assets ----------
-function rngFromSeed(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+function syncTerrainInputs() {
+  $("inHalfLen").value = currentTerrain.halfLen;
+  $("inHalfWidth").value = currentTerrain.halfWidth;
+  $("inBridgeExtent").value = currentTerrain.bridgeExtent;
+  $("inCurveAmp").value = currentTerrain.curveAmp;
+  $("inCurveTilt").value = currentTerrain.curveTilt;
+  $("inNorthRoadZ").value = currentRoads.northRoadZ;
+  $("inSouthRoadZ").value = currentRoads.southRoadZ;
+  $("inMainCurveAmp").value = currentRoads.mainCurveAmp;
+  $("inCrossStreetsX").value = currentRoads.crossStreetsX.join(", ");
 }
 
-const ASSETS = [
-  { section: "Houses", items: [
-    ...Object.entries(PRESETS).map(([key, p]) => ({
-      type: `house:${key}`, label: p.label.replace(/^Ref #\d+ — /, ""), category: "building",
-      make: () => buildProceduralHouse(structuredClone(p)).group,
-    })),
-    { type: "house:random", label: "Random house", category: "building",
-      make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed)).group },
-  ]},
-  { section: "Cars", items: CAR_CATALOG.map((car) => ({
-    type: `car:${car.id}`, label: car.name, category: "car",
-    make: () => { const g = buildCar(car.id, { forwardAxis: "z" }).group; g.position.y = 0.06; return g; },
-  }))},
-  { section: "Foliage", items: [
-    { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
-    { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
-    { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },
-    { type: "cluster", label: "Tree cluster", category: "foliage", make: (s) => createTreeCluster(rngFromSeed(s), "mixed") },
-    { type: "bush", label: "Bush", category: "foliage", make: () => createGroundBush(1, true) },
-    { type: "grass", label: "Grass tuft", category: "foliage", make: (s) => createGrassTuftCluster(rngFromSeed(s)) },
-    { type: "hedge", label: "Hedge row", category: "fence", make: () => createHedgeRow(3) },
-  ]},
-  { section: "Props", items: [
-    { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
-    { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
-    { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
-    { type: "streetlight", label: "Streetlight", category: "prop", make: () => createStreetlight() },
-    { type: "mailbox", label: "Mailbox", category: "prop", make: () => createMailbox() },
-    { type: "barrel", label: "Barrel", category: "prop", make: () => createBarrel() },
-    { type: "crates", label: "Crates", category: "prop", make: () => createCrateStack() },
-    { type: "lawnChair", label: "Lawn chair", category: "prop", make: () => createLawnChair() },
-    { type: "hoop", label: "Basketball hoop", category: "prop", make: () => createBasketballHoop() },
-    { type: "shrubPot", label: "Potted shrub", category: "prop", make: () => createPottedShrub() },
-    { type: "clothesline", label: "Clothesline", category: "prop", make: () => createClothesline() },
-    { type: "dish", label: "Satellite dish", category: "prop", make: () => createSatelliteDish() },
-  ]},
-];
-const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
-let addedSeq = 0;
+function readTerrainInputs() {
+  const cross = $("inCrossStreetsX").value
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isFinite(n));
+  return normalizeIslandMap(
+    {
+      regionId: activeMapId,
+      terrain: {
+        ...currentTerrain,
+        halfLen: Number($("inHalfLen").value),
+        halfWidth: Number($("inHalfWidth").value),
+        bridgeExtent: Number($("inBridgeExtent").value),
+        curveAmp: Number($("inCurveAmp").value),
+        curveTilt: Number($("inCurveTilt").value),
+      },
+      roads: {
+        ...currentRoads,
+        northRoadZ: Number($("inNorthRoadZ").value),
+        southRoadZ: Number($("inSouthRoadZ").value),
+        mainCurveAmp: Number($("inMainCurveAmp").value),
+        crossStreetsX: cross.length > 0 ? cross : currentRoads.crossStreetsX,
+      },
+    },
+    activeMapId
+  );
+}
 
+// ---------- add / clone helpers ----------
 function addAssetObject(assetType, seed, transform, nameOverride) {
-  const def = assetByType.get(assetType);
-  if (!def) return null;
-  const obj = def.make(seed ?? 1);
+  const created = createAssetObject(assetType, seed ?? 1);
+  if (!created) return null;
+  const { def, obj } = created;
   const id = `added-${++addedSeq}-${assetType.replace(/[^a-z0-9]+/gi, "-")}`;
   obj.userData.editorId = id;
   if (transform) {
@@ -336,10 +398,15 @@ function addAssetObject(assetType, seed, transform, nameOverride) {
 }
 
 function addCloneObject(cloneFrom, transform, name, category) {
-  const src = defaultObjects.get(cloneFrom);
+  let src = defaultObjects.get(cloneFrom);
+  if (!src) {
+    const m = /^default-(\d+)$/.exec(String(cloneFrom || ""));
+    if (m) src = defaultOrder[Number(m[1]) - 1]?.obj || null;
+  }
   if (!src) return null;
+  const resolvedCloneFrom = src.userData?.stableId || cloneFrom;
   const obj = src.clone(true);
-  const id = `clone-${++addedSeq}-${cloneFrom}`;
+  const id = `clone-${++addedSeq}-${resolvedCloneFrom}`;
   obj.userData.editorId = id;
   obj.visible = true;
   obj.position.fromArray(transform.pos);
@@ -347,9 +414,9 @@ function addCloneObject(cloneFrom, transform, name, category) {
   obj.scale.setScalar(transform.scale);
   editableRoot.add(obj);
   const rec = {
-    id, obj, name: name || `${records.get(cloneFrom)?.name || "Object"} copy`,
-    category: category || records.get(cloneFrom)?.category || "prop",
-    source: "clone", assetType: null, seed: null, cloneFrom,
+    id, obj, name: name || `${records.get(resolvedCloneFrom)?.name || "Object"} copy`,
+    category: category || records.get(resolvedCloneFrom)?.category || "prop",
+    source: "clone", assetType: null, seed: null, cloneFrom: resolvedCloneFrom,
     deleted: false, lotId: null, original: snapshotTransform(obj),
   };
   records.set(id, rec);
@@ -382,35 +449,57 @@ function serializeState() {
       });
     }
   }
-  return {
-    version: 1, app: "turbo-heat-map-editor",
-    mapId: activeMapId,
-    mapName: MAPS.find((map) => map.id === activeMapId).name,
-    note: "Default objects are matched by creation order in populateIslandWorld(). Unchanged defaults are omitted.",
-    defaultObjectCount: defaultObjects.size,
-    objects,
-  };
+  const region = REGIONS_BY_ID[activeMapId] || REGIONS[0];
+  return normalizeIslandMap(
+    {
+      version: 2,
+      regionId: activeMapId,
+      name: region.name,
+      mapScale: region.mapScale,
+      terrain: currentTerrain,
+      roads: currentRoads,
+      objects,
+    },
+    activeMapId
+  );
+}
+
+function resolveDefaultRecord(entryId) {
+  if (records.has(entryId)) return records.get(entryId);
+  const m = /^default-(\d+)$/.exec(String(entryId || ""));
+  if (m) return defaultOrder[Number(m[1]) - 1] || null;
+  return null;
 }
 
 function applyState(state) {
-  // Remove everything added/cloned, restore defaults, then replay entries.
-  for (const rec of [...records.values()]) {
-    if (rec.source !== "default") {
-      editableRoot.remove(rec.obj);
-      records.delete(rec.id);
-    } else {
-      rec.deleted = false;
-      rec.obj.visible = true;
-      rec.obj.position.fromArray(rec.original.pos);
-      rec.obj.rotation.y = rec.original.rotY;
-      rec.obj.scale.setScalar(rec.original.scale);
+  const normalized = normalizeIslandMap(state, activeMapId);
+  const shapeChanged =
+    JSON.stringify(normalized.terrain) !== JSON.stringify(currentTerrain) ||
+    JSON.stringify(normalized.roads) !== JSON.stringify(currentRoads);
+
+  if (shapeChanged || !island) {
+    rebuildBaseWorld(normalized);
+  } else {
+    // Remove everything added/cloned and restore defaults before replaying entries.
+    for (const rec of [...records.values()]) {
+      if (rec.source !== "default") {
+        editableRoot.remove(rec.obj);
+        records.delete(rec.id);
+      } else {
+        rec.deleted = false;
+        rec.obj.visible = true;
+        rec.obj.position.fromArray(rec.original.pos);
+        rec.obj.rotation.y = rec.original.rotY;
+        rec.obj.scale.setScalar(rec.original.scale);
+      }
     }
   }
+
   let applied = 0, skipped = 0;
-  for (const entry of state?.objects || []) {
+  for (const entry of normalized.objects) {
     const t = { pos: entry.pos, rotY: entry.rotY || 0, scale: entry.scale || 1 };
     if (entry.source === "default") {
-      const rec = records.get(entry.id);
+      const rec = resolveDefaultRecord(entry.id);
       if (!rec) { skipped++; continue; }
       rec.deleted = !!entry.deleted;
       rec.obj.visible = !rec.deleted;
@@ -424,33 +513,42 @@ function applyState(state) {
       if (addCloneObject(entry.cloneFrom, t, entry.name, entry.category)) applied++; else skipped++;
     } else skipped++;
   }
+
+  syncTerrainInputs();
   clearSelection();
   refreshList();
   return { applied, skipped };
 }
 
-function createInitialMapState(mapId) {
-  const map = MAPS.find((entry) => entry.id === mapId);
-  if (!map.empty) return { objects: [] };
-  return {
-    objects: [...records.values()]
-      .filter((rec) => rec.source === "default")
-      .map((rec) => ({
-        id: rec.id, source: "default", name: rec.name, category: rec.category,
-        deleted: true, pos: [...rec.original.pos], rotY: rec.original.rotY, scale: rec.original.scale,
-      })),
-  };
-}
-
-function loadMapState(mapId) {
-  let state = null;
-  try {
-    state = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
-  } catch {
-    // A corrupted autosave starts from this map's initial state.
+async function loadMapForRegion(mapId, { ignoreDraft = false } = {}) {
+  const fileMap = await fetchRegionMap(mapId);
+  let draft = null;
+  if (!ignoreDraft) {
+    try {
+      draft = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
+      if (!draft) {
+        draft = JSON.parse(localStorage.getItem(legacyAutosaveKey(mapId)) || "null");
+      }
+      if (!draft) {
+        const legacyMapId = Object.entries(LEGACY_MAP_IDS)
+          .find(([legacyId, currentId]) => legacyId !== "main" && currentId === mapId)?.[0];
+        if (legacyMapId) {
+          draft = JSON.parse(localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.${legacyMapId}`) || "null");
+        }
+      }
+    } catch {
+      draft = null;
+    }
   }
-  if (state && Array.isArray(state.objects)) return applyState(state).applied;
-  return applyState(createInitialMapState(mapId)).applied;
+
+  if (draft && Array.isArray(draft.objects)) {
+    const normalizedDraft = normalizeIslandMap(draft, mapId);
+    const { applied } = applyState(normalizedDraft);
+    return { source: "draft", applied };
+  }
+
+  const { applied } = applyState(fileMap);
+  return { source: "file", applied };
 }
 
 let history = [];
@@ -482,7 +580,7 @@ function updateHistoryButtons() {
 function autosave() {
   try {
     localStorage.setItem(mapAutosaveKey(activeMapId), JSON.stringify(serializeState()));
-  } catch { /* storage full/blocked: export still works */ }
+  } catch { /* storage full/blocked: export/save still works */ }
 }
 
 // ---------- camera ----------
@@ -510,7 +608,7 @@ function setView(name) {
   if (name === "overview") Object.assign(cam, { azimuth: 0.08, elevation: 0.72, halfH: 76 });
   if (name === "iso") Object.assign(cam, { azimuth: Math.PI / 4, elevation: 0.72, halfH: 22 });
   if (name === "top") Object.assign(cam, { azimuth: 0, elevation: 1.45, halfH: 42 });
-  if (name !== "overview") { /* keep target */ } else cam.target.set(0, 0, 2);
+  if (name === "overview") cam.target.set(0, 0, 2);
 }
 
 // ---------- selection ----------
@@ -617,7 +715,7 @@ function rotateSelection(deg) {
     const dz = r.obj.position.z - center.z;
     r.obj.position.x = center.x + dx * cos - dz * sin;
     r.obj.position.z = center.z + dx * sin + dz * cos;
-    r.obj.rotation.y -= rad; // screen-clockwise for positive deg in this view
+    r.obj.rotation.y -= rad;
   }
   refreshInspectorValues();
   return true;
@@ -685,6 +783,7 @@ function groundPoint(e) {
   return raycaster.ray.intersectPlane(groundPlane, p) ? p : null;
 }
 function pickRecord(e) {
+  if (!editableRoot) return null;
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const roots = editableRoot.children.filter((o) => o.visible);
   const hits = raycaster.intersectObjects(roots, true);
@@ -703,12 +802,12 @@ function snapValue(v) {
   return s > 0 ? Math.round(v / s) * s : v;
 }
 
-let placing = null; // asset def
+let placing = null;
 let drag = null;
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
-  e.stopPropagation(); // keep PixelGameRenderer's orbit controls out of this
+  e.stopPropagation();
   canvas.setPointerCapture(e.pointerId);
 
   if (placing && e.button === 0) {
@@ -818,7 +917,7 @@ canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   e.stopPropagation();
   const before = groundPoint(e);
-  cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, 95);
+  cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, 130);
   updateCamera();
   const after = groundPoint(e);
   if (before && after) {
@@ -837,14 +936,14 @@ function setPlacing(def, btn) {
   placing = def;
   placeMarker.visible = !!def;
   canvas.classList.toggle("placing", !!def);
-  document.querySelectorAll("#palette button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
+  document.querySelectorAll("#paletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
   if (def) setStatus(`Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
 }
 {
   const body = $("paletteBody");
   for (const section of ASSETS) {
     const details = document.createElement("details");
-    details.open = section.section !== "Props";
+    details.open = section.section === "Houses";
     const summary = document.createElement("summary");
     summary.textContent = section.section;
     const gridEl = document.createElement("div");
@@ -861,28 +960,47 @@ function setPlacing(def, btn) {
   }
 }
 
-// ---------- toolbar / inspector wiring ----------
+// ---------- toolbar / terrain / inspector wiring ----------
 function setStatus(msg) { $("status").textContent = msg; }
 $("selMap").replaceChildren(...MAPS.map((map) => {
   const option = document.createElement("option");
   option.value = map.id;
-  option.textContent = map.name;
+  option.textContent = `#${map.index} ${map.name} (${map.mapScale}x)`;
   return option;
 }));
-$("selMap").addEventListener("change", (e) => {
+
+$("selMap").addEventListener("change", async (e) => {
   const mapId = e.currentTarget.value;
-  if (!MAPS.some((map) => map.id === mapId) || mapId === activeMapId) return;
+  if (!REGIONS_BY_ID[mapId] || mapId === activeMapId) return;
   activeMapId = mapId;
-  try { localStorage.setItem(ACTIVE_MAP_KEY, activeMapId); } catch { /* map still switches for this session */ }
-  const restored = loadMapState(activeMapId);
+  try { localStorage.setItem(ACTIVE_MAP_KEY, activeMapId); } catch {}
+  const { source, applied } = await loadMapForRegion(activeMapId);
   history = [];
   historyIndex = -1;
   pushHistory();
-  const map = MAPS.find((entry) => entry.id === activeMapId);
-  setStatus(map.empty
-    ? `${map.name} loaded. This map is empty and ready for editing.`
-    : `${map.name} loaded: ${restored} saved object change(s) restored.`);
+  const map = REGIONS_BY_ID[activeMapId];
+  setStatus(`${map.name} loaded from ${source} (${applied} override(s)).`);
 });
+
+$("btnApplyTerrain").addEventListener("click", () => {
+  const nextShape = readTerrainInputs();
+  const current = serializeState();
+  current.terrain = nextShape.terrain;
+  current.roads = nextShape.roads;
+  applyState(current);
+  pushHistory();
+  setStatus(`Updated terrain & road layout for ${REGIONS_BY_ID[activeMapId]?.name || activeMapId}.`);
+});
+
+$("btnResetTerrain").addEventListener("click", () => {
+  const current = serializeState();
+  current.terrain = { ...DEFAULT_TERRAIN };
+  current.roads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
+  applyState(current);
+  pushHistory();
+  setStatus("Reset terrain & road shape to Vice Key defaults.");
+});
+
 $("btnOverview").addEventListener("click", () => setView("overview"));
 $("btnIso").addEventListener("click", () => setView("iso"));
 $("btnTop").addEventListener("click", () => setView("top"));
@@ -919,40 +1037,76 @@ $("inScale").addEventListener("change", () => {
   scaleSelection(target / recs[0].obj.scale.x); pushHistory();
 });
 
+$("btnSaveProject").addEventListener("click", async () => {
+  const state = serializeState();
+  try {
+    const res = await fetch(`/__save-map/${encodeURIComponent(activeMapId)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.ok) {
+      throw new Error(body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
+    }
+    setStatus(`Saved ${state.name} directly to ${body.path} (${state.objects.length} object edit(s)).`);
+  } catch (err) {
+    setStatus(`Direct file save unavailable (${err.message}). Use Export JSON and save to data/island-maps/${activeMapId}.json.`);
+  }
+});
+
 $("btnExport").addEventListener("click", () => {
   const state = serializeState();
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(state, null, 2) + "\n"], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `turbo-heat-map-${activeMapId}.json`;
+  a.download = `${activeMapId}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  setStatus(`Exported ${state.objects.length} changed/added object(s). Send me this file and I will bake it into the game.`);
+  setStatus(`Exported ${activeMapId}.json (${state.objects.length} changed/added object(s)).`);
 });
+
 $("btnImport").addEventListener("click", () => $("fileImport").click());
 $("fileImport").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    const state = JSON.parse(await file.text());
-    if (state.app !== "turbo-heat-map-editor" || !Array.isArray(state.objects)) {
-      throw new Error("not a map-editor layout");
+    const raw = JSON.parse(await file.text());
+    const isLegacyV1 = raw?.app === "turbo-heat-map-editor" && Array.isArray(raw.objects);
+    if (!isLegacyV1) {
+      const check = validateIslandMap(raw);
+      if (!check.ok) throw new Error(check.errors.join("; "));
     }
-    const { applied, skipped } = applyState(state);
+    const normalized = normalizeIslandMap(raw, activeMapId);
+    const { applied, skipped } = applyState(normalized);
     pushHistory();
-    setStatus(`Imported layout: ${applied} object(s) applied${skipped ? `, ${skipped} skipped (unknown id/type)` : ""}.`);
+    setStatus(`Imported layout: ${applied} object(s) applied${skipped ? `, ${skipped} skipped` : ""}.`);
   } catch (err) {
     setStatus(`Import failed: ${err.message}`);
   }
   e.target.value = "";
 });
-$("btnReset").addEventListener("click", () => {
-  const map = MAPS.find((entry) => entry.id === activeMapId);
-  if (!confirm(`Reset ${map.name}? Your edits to this map in this browser will be cleared (export first if you want to keep them).`)) return;
-  applyState(createInitialMapState(activeMapId));
+
+$("btnReloadFile").addEventListener("click", async () => {
+  const map = REGIONS_BY_ID[activeMapId];
+  if (!confirm(`Discard local browser draft for ${map.name} and reload data/island-maps/${activeMapId}.json?`)) return;
   localStorage.removeItem(mapAutosaveKey(activeMapId));
+  localStorage.removeItem(legacyAutosaveKey(activeMapId));
+  const { applied } = await loadMapForRegion(activeMapId, { ignoreDraft: true });
+  history = [];
+  historyIndex = -1;
   pushHistory();
-  setStatus(`${map.name} reset.`);
+  setStatus(`Reloaded ${map.name} from project file (${applied} override(s)).`);
+});
+
+$("btnReset").addEventListener("click", () => {
+  const map = REGIONS_BY_ID[activeMapId];
+  if (!confirm(`Reset ${map.name} back to the Vice Key base template?`)) return;
+  applyState(createDefaultIslandMap(activeMapId));
+  localStorage.removeItem(mapAutosaveKey(activeMapId));
+  localStorage.removeItem(legacyAutosaveKey(activeMapId));
+  pushHistory();
+  setStatus(`${map.name} reset to base Vice Key layout.`);
 });
 
 // ---------- keyboard ----------
@@ -985,23 +1139,24 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
 
-// ---------- boot: restore active map, first history entry, render loop ----------
+// ---------- boot: restore active map, load from file/draft, render loop ----------
 try {
-  const savedMapId = localStorage.getItem(ACTIVE_MAP_KEY);
-  if (MAPS.some((map) => map.id === savedMapId)) activeMapId = savedMapId;
-} catch { /* unavailable storage: start on the main map */ }
+  const savedMapId = localStorage.getItem(ACTIVE_MAP_KEY) || localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.activeMap`);
+  const resolvedMapId = LEGACY_MAP_IDS[savedMapId] || savedMapId;
+  if (REGIONS_BY_ID[resolvedMapId]) activeMapId = resolvedMapId;
+} catch {}
 $("selMap").value = activeMapId;
-const restored = loadMapState(activeMapId);
+const { source, applied } = await loadMapForRegion(activeMapId);
 refreshList();
 refreshSelectionUI();
 pushHistory();
 $("loading").remove();
-const activeMap = MAPS.find((map) => map.id === activeMapId);
-setStatus(activeMap.empty
-  ? `${activeMap.name} loaded. This map is empty and ready for editing.`
-  : `Main Island loaded: ${world.buildingCount} buildings, ${world.parkedCarCount} parked cars, ` +
-    `${records.size} movable objects. Terrain locked.` +
-    (restored ? ` Restored ${restored} autosaved edit(s).` : ""));
+const activeRegion = REGIONS_BY_ID[activeMapId];
+setStatus(
+  `${activeRegion.name} loaded (${source}): ${world.buildingCount} buildings, ${world.parkedCarCount} parked cars, ` +
+  `${records.size} editable objects` +
+  (applied ? ` (${applied} edit(s) applied).` : ".")
+);
 
 let last = performance.now();
 function frame(now) {

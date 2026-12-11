@@ -19,8 +19,9 @@ function shortestAngleDiff(from, to) {
  * - When mode === "vehicle": hides the standing NPC and floats the nametag above the driven car.
  */
 export class RemotePlayersManager {
-  constructor(scene) {
+  constructor(scene, map = null) {
     this.scene = scene;
+    this.map = map;
     this.group = new THREE.Group();
     this.group.name = "RemotePlayers";
     this.scene.add(this.group);
@@ -167,7 +168,7 @@ export class RemotePlayersManager {
         entry.mode === PLAYER_MODE.SWIMMING ||
         entry.animState === "swim" ||
         entry.animState === "swim_idle";
-      const targetY = !inVehicle && isSwimming ? -1.70 : isOnPier(entry.x, entry.z, 0.7) ? -0.06 : 0;
+      const targetY = !inVehicle && isSwimming ? -1.70 : isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0;
       entry.root.position.set(entry.x, targetY, entry.z);
 
       if (entry.npc) {

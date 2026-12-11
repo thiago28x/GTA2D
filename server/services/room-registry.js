@@ -20,6 +20,8 @@ export class RoomRegistry {
     layoutFactory,
     defaultRoomOptions = {},
     getPendingCountForRoom = null,
+    enabledRegions = null,
+    onRegionStatusChange = null,
   }) {
     this.store = store;
     this.config = config;
@@ -28,6 +30,13 @@ export class RoomRegistry {
     this.defaultRoomOptions = defaultRoomOptions;
     this.getPendingCountForRoom =
       typeof getPendingCountForRoom === "function" ? getPendingCountForRoom : () => 0;
+    this.onRegionStatusChange = typeof onRegionStatusChange === "function" ? onRegionStatusChange : null;
+
+    this.enabledRegions = new Map();
+    for (const r of REGIONS) {
+      const flag = enabledRegions && typeof enabledRegions === "object" ? enabledRegions[r.id] : true;
+      this.enabledRegions.set(r.id, flag !== false);
+    }
 
     this.rooms = new Map(); // roomId -> { room, regionId, instanceNum, pinned, createdAt, emptySince }
     this.regionCounters = new Map(); // regionId -> last instanceNum
@@ -119,6 +128,7 @@ export class RoomRegistry {
       colliders: layout.colliders || [],
       parkedVehicles: layout.initialParkedVehicles || [],
       trafficCount,
+      map: layout.map || null,
     });
     room.start();
 
@@ -357,6 +367,85 @@ export class RoomRegistry {
     };
   }
 
+  isRegionEnabled(regionId) {
+    return this.enabledRegions.get(regionId) !== false;
+  }
+
+  getRegionStatuses() {
+    const out = {};
+    for (const r of REGIONS) {
+      out[r.id] = this.isRegionEnabled(r.id);
+    }
+    return out;
+  }
+
+  getRegionListForAdmin() {
+    const roomStats = this.getAllRoomStats();
+    const roomsByRegion = new Map();
+    for (const rs of roomStats) {
+      let arr = roomsByRegion.get(rs.regionId);
+      if (!arr) {
+        arr = [];
+        roomsByRegion.set(rs.regionId, arr);
+      }
+      arr.push(rs);
+    }
+    return REGIONS.map((reg) => {
+      const rRooms = roomsByRegion.get(reg.id) || [];
+      return {
+        id: reg.id,
+        index: reg.index,
+        name: reg.name,
+        minLevel: reg.minLevel,
+        mapScale: reg.mapScale,
+        enabled: this.isRegionEnabled(reg.id),
+        activeRooms: rRooms.length,
+        playerCount: rRooms.reduce((acc, r) => acc + r.players, 0),
+        occupiedCount: rRooms.reduce((acc, r) => acc + r.occupied, 0),
+      };
+    });
+  }
+
+  setRegionEnabled(regionId, enabled) {
+    const region = getRegion(regionId);
+    if (!region) return null;
+    const next = Boolean(enabled);
+    this.enabledRegions.set(regionId, next);
+
+    if (!next) {
+      let removedFromQueue = false;
+      for (let i = this.queue.length - 1; i >= 0; i--) {
+        const entry = this.queue[i];
+        if (entry.regionId !== regionId) continue;
+        this.queue.splice(i, 1);
+        removedFromQueue = true;
+        try {
+          entry.notifyFn({ type: "lobby_queue_left" });
+          entry.notifyFn({
+            type: "error",
+            code: "REGION_DISABLED",
+            message: `${region.name} is currently disabled.`,
+          });
+        } catch {}
+      }
+      if (removedFromQueue && this.queue.length > 0) {
+        this._notifyQueuePositions();
+      }
+
+      for (const [ticketId, record] of this.tickets.entries()) {
+        if (record.regionId === regionId) {
+          this.tickets.delete(ticketId);
+          if (this.playerTickets.get(record.playerId) === ticketId) {
+            this.playerTickets.delete(record.playerId);
+          }
+        }
+      }
+    }
+
+    this.onRegionStatusChange?.(regionId, next, this.getRegionStatuses());
+    return this.getRegionListForAdmin().find((r) => r.id === regionId) || null;
+  }
+
   requestJoin({
     playerId,
     username = "Driver",
@@ -369,6 +458,14 @@ export class RoomRegistry {
     const region = getRegion(targetRegionId);
     if (!region) {
       return { ok: false, status: 400, code: "UNKNOWN_REGION", message: `Unknown island region '${targetRegionId}'.` };
+    }
+    if (!this.isRegionEnabled(targetRegionId)) {
+      return {
+        ok: false,
+        status: 403,
+        code: "REGION_DISABLED",
+        message: `${region.name} is currently disabled.`,
+      };
     }
     if (!isRegionUnlocked(targetRegionId, level)) {
       return {
@@ -600,13 +697,14 @@ export class RoomRegistry {
       arr.push(rs);
     }
 
-    const regions = REGIONS.map((reg) => {
+    const regions = REGIONS.filter((reg) => this.isRegionEnabled(reg.id)).map((reg) => {
       const rRooms = roomsByRegion.get(reg.id) || [];
       const playerCount = rRooms.reduce((acc, r) => acc + r.players, 0);
       const occupiedCount = rRooms.reduce((acc, r) => acc + r.occupied, 0);
       const capacity = rRooms.reduce((acc, r) => acc + r.maxPlayers, 0);
       return {
         ...reg,
+        enabled: true,
         unlocked: lvl >= reg.minLevel,
         activeRooms: rRooms.length,
         playerCount,
@@ -617,15 +715,17 @@ export class RoomRegistry {
 
     return {
       regions,
-      rooms: roomStats.map((r) => ({
-        roomId: r.roomId,
-        regionId: r.regionId,
-        players: r.players,
-        occupied: r.occupied,
-        maxPlayers: r.maxPlayers,
-        lastTickMs: r.lastTickMs,
-        worldTime: r.worldTime,
-      })),
+      rooms: roomStats
+        .filter((r) => this.isRegionEnabled(r.regionId))
+        .map((r) => ({
+          roomId: r.roomId,
+          regionId: r.regionId,
+          players: r.players,
+          occupied: r.occupied,
+          maxPlayers: r.maxPlayers,
+          lastTickMs: r.lastTickMs,
+          worldTime: r.worldTime,
+        })),
       server: {
         status: vps.status,
         totalPlayers: this.getTotalPlayers(),

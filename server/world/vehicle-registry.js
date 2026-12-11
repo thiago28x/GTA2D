@@ -29,13 +29,14 @@ function makeRng(seed) {
  * player-driven, coasting, and wrecked) with an explicit VehicleState lifecycle.
  */
 export class VehicleRegistry {
-  constructor({ colliderGrid, parkedVehicles = [], trafficCount = 20, seed = 2027 } = {}) {
+  constructor({ colliderGrid, parkedVehicles = [], trafficCount = 20, seed = 2027, map = null } = {}) {
     this.colliderGrid = colliderGrid;
+    this.map = map;
     this.vehicles = new Map(); // netId -> Vehicle
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.nextNetId = 1;
     this.rng = makeRng(seed);
-    this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph() : null;
+    this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map) : null;
     this.trafficCount = trafficCount;
 
     for (let i = 0; i < parkedVehicles.length; i++) {
@@ -177,7 +178,10 @@ export class VehicleRegistry {
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
       spot = findSafeVehicleExitPoint(
         { x: v.x, z: v.z, heading: v.heading, spec: v.spec },
-        colliders
+        colliders,
+        undefined,
+        [],
+        this.map
       );
 
       if (v.driverId === player.id) {
@@ -191,7 +195,7 @@ export class VehicleRegistry {
       }
     }
 
-    const inWater = isPlayerInWater(spot.x, spot.z);
+    const inWater = isPlayerInWater(spot.x, spot.z, undefined, this.map);
     player.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     player.vehicleId = null;
     player.x = spot.x;
@@ -248,7 +252,7 @@ export class VehicleRegistry {
     for (const v of this.vehicles.values()) {
       if (v.state !== VEHICLE_STATE.COASTING) continue;
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
-      stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec);
+      stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
       this.grid.upsert(v.netId, v.x, v.z);
       v.dirtyTick = tick;
 

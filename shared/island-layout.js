@@ -1,9 +1,10 @@
 import {
-  SOUTH_ROAD_Z,
   getIslandBoundsZ,
   getMainRoadZ,
+  getNorthRoadBaseZ,
   getNorthRoadZ,
   getPierDefs,
+  getSouthRoadZ,
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
@@ -17,15 +18,17 @@ function makeRng(seed) {
   };
 }
 
-function getTargetRoadCurbZ(x, z, facingSouth) {
-  if (z > SOUTH_ROAD_Z) return SOUTH_ROAD_Z + 4.3;
-  if (z < getNorthRoadZ(x)) return getNorthRoadZ(x) - 4.3;
-  if (facingSouth) return getMainRoadZ(x) - 6.0;
-  return getMainRoadZ(x) + 6.0;
+function getTargetRoadCurbZ(x, z, facingSouth, map = null) {
+  const southRoadZ = getSouthRoadZ(map);
+  const northRoadBaseZ = getNorthRoadBaseZ(map);
+  if (z > southRoadZ + 2) return southRoadZ + 4.3;
+  if (z < northRoadBaseZ - 2) return getNorthRoadZ(x, map) - 4.3;
+  if (facingSouth) return getMainRoadZ(x, map) - 6.0;
+  return getMainRoadZ(x, map) + 6.0;
 }
 
-export function getApproxBuildingSize(recipe, scale) {
-  const arch = recipe.archetype || "bungalow";
+export function getApproxBuildingSize(recipe, scale = 1.0) {
+  const arch = recipe?.archetype || "bungalow";
   if (arch === "commercialHall") {
     const cfg = recipe.commercial || {};
     return {
@@ -50,7 +53,29 @@ export function getApproxBuildingSize(recipe, scale) {
   return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale };
 }
 
-function getViceKeyLots() {
+export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
+  const c = Math.abs(Math.cos(rotY));
+  const s = Math.abs(Math.sin(rotY));
+  return {
+    halfW: radiusX * c + radiusZ * s,
+    halfD: radiusX * s + radiusZ * c,
+  };
+}
+
+export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
+  if (typeof assetType !== "string" || !assetType.startsWith("house:")) {
+    return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264" };
+  }
+  const key = assetType.slice("house:".length);
+  const recipe =
+    key === "random"
+      ? generateRecipeFromSeed(seed || 1)
+      : PRESETS[key] || generateRecipeFromSeed(seed || 1);
+  const sz = getApproxBuildingSize(recipe, scale);
+  return { ...sz, roofColor: recipe?.palette?.roof || "#318264" };
+}
+
+export function getViceKeyLots(map = null) {
   const marketRec = generateRecipeFromSeed(6101, "commercialHall");
   marketRec.commercial.variant = "commercial";
   marketRec.commercial.signText = "MARKET";
@@ -87,84 +112,130 @@ function getViceKeyLots() {
   if (beachShack.stand) beachShack.stand.signText = "FISH";
 
   const lots = [
-    { recipe: PRESETS.ref6, x: 8.5, z: 18.2, rotY: Math.PI, scale: 1.0, lotKind: "residential", parkCar: true },
-    { recipe: generateRecipeFromSeed(3105, "porchCottage"), x: -4.5, z: 18.0, rotY: Math.PI, scale: 0.94, lotKind: "residential", parkCar: true },
-    { recipe: PRESETS.ref5, x: -24.5, z: 18.0, rotY: Math.PI, scale: 1.0, lotKind: "commercial" },
-    { recipe: generateRecipeFromSeed(3202, "mobileHome"), x: -37.5, z: 18.5, rotY: Math.PI, scale: 0.96, lotKind: "residential", parkCar: true },
-    { recipe: PRESETS.ref7, x: 42.5, z: 18.5, rotY: Math.PI, scale: 1.0, lotKind: "commercial" },
-    { recipe: generateRecipeFromSeed(3106, "bungalow"), x: 28.5, z: 18.5, rotY: Math.PI, scale: 0.95, lotKind: "residential", parkCar: true },
-    { recipe: marketRec, x: 69.5, z: 18.5, rotY: Math.PI, scale: 1.0, lotKind: "commercial" },
-    { recipe: baitRec, x: -71.0, z: 18.0, rotY: Math.PI, scale: 0.96, lotKind: "commercial" },
-    { recipe: generateRecipeFromSeed(3103, "porchCottage"), x: -57.5, z: 18.0, rotY: Math.PI, scale: 0.94, lotKind: "residential", parkCar: true },
-    { recipe: generateRecipeFromSeed(3101, "bungalow"), x: -95.0, z: 17.5, rotY: Math.PI, scale: 0.92, lotKind: "residential", parkCar: true },
-    { recipe: tacosRec, x: 96.5, z: 18.2, rotY: Math.PI, scale: 0.95, lotKind: "commercial" },
-    { recipe: PRESETS.ref4, x: -3.5, z: -14.8, rotY: 0, scale: 1.0, lotKind: "residential", parkCar: true },
-    { recipe: generateRecipeFromSeed(4106, "bungalow"), x: 10.0, z: -14.8, rotY: 0, scale: 0.94, lotKind: "residential", parkCar: true },
-    { recipe: PRESETS.ref1, x: -37.0, z: -15.2, rotY: 0, scale: 1.0, lotKind: "residential", parkCar: true },
-    { recipe: generateRecipeFromSeed(4202, "mobileHome"), x: -23.5, z: -15.2, rotY: 0, scale: 0.96, lotKind: "residential", parkCar: true },
-    { recipe: dinerRec, x: -65.5, z: -15.4, rotY: 0, scale: 0.98, lotKind: "commercial" },
-    { recipe: surfRec, x: 36.5, z: -14.2, rotY: 0, scale: 0.98, lotKind: "commercial" },
-    { recipe: juiceRec, x: 64.0, z: -13.5, rotY: 0, scale: 0.94, lotKind: "commercial" },
-    { recipe: generateRecipeFromSeed(4110, "porchCottage"), x: 76.0, z: -13.2, rotY: 0, scale: 0.94, lotKind: "residential", parkCar: true },
-    { recipe: generateRecipeFromSeed(4101, "porchCottage"), x: -95.0, z: -15.2, rotY: 0, scale: 0.94, lotKind: "residential", parkCar: true },
-    { recipe: marinaRec, x: -65.0, z: 44.5, rotY: Math.PI, scale: 1.04, lotKind: "boatShed" },
-    { recipe: generateRecipeFromSeed(2201, "mobileHome"), x: -37.5, z: 42.5, rotY: Math.PI, scale: 0.95, lotKind: "residential", parkCar: true },
-    { recipe: generateRecipeFromSeed(2104, "porchCottage"), x: -24.5, z: 43.0, rotY: Math.PI, scale: 0.95, lotKind: "waterfront", parkCar: true },
-    { recipe: PRESETS.ref2, x: -5.5, z: 43.0, rotY: Math.PI, scale: 1.0, lotKind: "waterfront", parkCar: true },
-    { recipe: generateRecipeFromSeed(2203, "mobileHome"), x: 10.5, z: 42.5, rotY: Math.PI, scale: 0.95, lotKind: "residential", parkCar: true },
-    { recipe: PRESETS.ref3, x: 28.0, z: 43.5, rotY: Math.PI, scale: 1.0, lotKind: "waterfront", parkCar: true },
-    { recipe: generateRecipeFromSeed(2106, "stiltHouse"), x: 42.5, z: 43.0, rotY: Math.PI, scale: 0.95, lotKind: "waterfront", parkCar: true },
-    { recipe: boatShed2, x: 68.0, z: 43.5, rotY: Math.PI, scale: 0.98, lotKind: "boatShed" },
-    { recipe: generateRecipeFromSeed(2109, "stiltHouse"), x: 95.0, z: 39.5, rotY: Math.PI, scale: 0.92, lotKind: "waterfront" },
-    { recipe: beachShack, x: 34, z: -36.5, rotY: 0, scale: 0.92, lotKind: "commercial" },
+    { id: "lot-01-ref6", recipe: PRESETS.ref6, x: 8.5, z: 18.2, rotY: Math.PI, scale: 1.0, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-02-cottage-3105", recipe: generateRecipeFromSeed(3105, "porchCottage"), x: -4.5, z: 18.0, rotY: Math.PI, scale: 0.94, lotKind: "residential", borderStyle: "hedge", parkCar: true },
+    { id: "lot-03-ref5", recipe: PRESETS.ref5, x: -24.5, z: 18.0, rotY: Math.PI, scale: 1.0, lotKind: "commercial", borderStyle: "picket" },
+    { id: "lot-04-mobile-3202", recipe: generateRecipeFromSeed(3202, "mobileHome"), x: -37.5, z: 18.5, rotY: Math.PI, scale: 0.96, lotKind: "residential", borderStyle: "wall", parkCar: true },
+    { id: "lot-05-ref7", recipe: PRESETS.ref7, x: 42.5, z: 18.5, rotY: Math.PI, scale: 1.0, lotKind: "commercial", borderStyle: "hedge" },
+    { id: "lot-06-bungalow-3106", recipe: generateRecipeFromSeed(3106, "bungalow"), x: 28.5, z: 18.5, rotY: Math.PI, scale: 0.95, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-07-market-6101", recipe: marketRec, x: 69.5, z: 18.5, rotY: Math.PI, scale: 1.0, lotKind: "commercial", borderStyle: "wall" },
+    { id: "lot-08-bait-3102", recipe: baitRec, x: -71.0, z: 18.0, rotY: Math.PI, scale: 0.96, lotKind: "commercial", borderStyle: "picket" },
+    { id: "lot-09-cottage-3103", recipe: generateRecipeFromSeed(3103, "porchCottage"), x: -57.5, z: 18.0, rotY: Math.PI, scale: 0.94, lotKind: "residential", borderStyle: "hedge", parkCar: true },
+    { id: "lot-10-bungalow-3101", recipe: generateRecipeFromSeed(3101, "bungalow"), x: -95.0, z: 17.5, rotY: Math.PI, scale: 0.92, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-11-tacos-3110", recipe: tacosRec, x: 96.5, z: 18.2, rotY: Math.PI, scale: 0.95, lotKind: "commercial", borderStyle: "wall" },
+    { id: "lot-12-ref4", recipe: PRESETS.ref4, x: -3.5, z: -14.8, rotY: 0, scale: 1.0, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-13-bungalow-4106", recipe: generateRecipeFromSeed(4106, "bungalow"), x: 10.0, z: -14.8, rotY: 0, scale: 0.94, lotKind: "residential", borderStyle: "wall", parkCar: true },
+    { id: "lot-14-ref1", recipe: PRESETS.ref1, x: -37.0, z: -15.2, rotY: 0, scale: 1.0, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-15-mobile-4202", recipe: generateRecipeFromSeed(4202, "mobileHome"), x: -23.5, z: -15.2, rotY: 0, scale: 0.96, lotKind: "residential", borderStyle: "hedge", parkCar: true },
+    { id: "lot-16-diner-6102", recipe: dinerRec, x: -65.5, z: -15.4, rotY: 0, scale: 0.98, lotKind: "commercial", borderStyle: "wall" },
+    { id: "lot-17-surf-6103", recipe: surfRec, x: 36.5, z: -14.2, rotY: 0, scale: 0.98, lotKind: "commercial", borderStyle: "hedge" },
+    { id: "lot-18-juice-4109", recipe: juiceRec, x: 64.0, z: -13.5, rotY: 0, scale: 0.94, lotKind: "commercial", borderStyle: "picket" },
+    { id: "lot-19-cottage-4110", recipe: generateRecipeFromSeed(4110, "porchCottage"), x: 76.0, z: -13.2, rotY: 0, scale: 0.94, lotKind: "residential", borderStyle: "hedge", parkCar: true },
+    { id: "lot-20-cottage-4101", recipe: generateRecipeFromSeed(4101, "porchCottage"), x: -95.0, z: -15.2, rotY: 0, scale: 0.94, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-21-marina-6201", recipe: marinaRec, x: -65.0, z: 44.5, rotY: Math.PI, scale: 1.04, lotKind: "boatShed", borderStyle: "wood" },
+    { id: "lot-22-mobile-2201", recipe: generateRecipeFromSeed(2201, "mobileHome"), x: -37.5, z: 42.5, rotY: Math.PI, scale: 0.95, lotKind: "residential", borderStyle: "picket", parkCar: true },
+    { id: "lot-23-cottage-2104", recipe: generateRecipeFromSeed(2104, "porchCottage"), x: -24.5, z: 43.0, rotY: Math.PI, scale: 0.95, lotKind: "waterfront", borderStyle: "wood", parkCar: true },
+    { id: "lot-24-ref2", recipe: PRESETS.ref2, x: -5.5, z: 43.0, rotY: Math.PI, scale: 1.0, lotKind: "waterfront", borderStyle: "wood", parkCar: true },
+    { id: "lot-25-mobile-2203", recipe: generateRecipeFromSeed(2203, "mobileHome"), x: 10.5, z: 42.5, rotY: Math.PI, scale: 0.95, lotKind: "residential", borderStyle: "hedge", parkCar: true },
+    { id: "lot-26-ref3", recipe: PRESETS.ref3, x: 28.0, z: 43.5, rotY: Math.PI, scale: 1.0, lotKind: "waterfront", borderStyle: "wood", parkCar: true },
+    { id: "lot-27-stilt-2106", recipe: generateRecipeFromSeed(2106, "stiltHouse"), x: 42.5, z: 43.0, rotY: Math.PI, scale: 0.95, lotKind: "waterfront", borderStyle: "wood", parkCar: true },
+    { id: "lot-28-boats-6202", recipe: boatShed2, x: 68.0, z: 43.5, rotY: Math.PI, scale: 0.98, lotKind: "boatShed", borderStyle: "wood" },
+    { id: "lot-29-stilt-2109", recipe: generateRecipeFromSeed(2109, "stiltHouse"), x: 95.0, z: 39.5, rotY: Math.PI, scale: 0.92, lotKind: "waterfront", borderStyle: "wood" },
   ];
 
   const nwLots = [
-    { x: -88, seed: 5101, arch: "stiltHouse" },
-    { x: -69, seed: 5102, arch: "stiltHouse" },
-    { x: -56, seed: 5103, arch: "porchCottage" },
-    { x: -36, seed: 5104, arch: "stiltHouse" },
+    { id: "lot-30-stilt-5101", x: -88, seed: 5101, arch: "stiltHouse" },
+    { id: "lot-31-stilt-5102", x: -69, seed: 5102, arch: "stiltHouse" },
+    { id: "lot-32-cottage-5103", x: -56, seed: 5103, arch: "porchCottage" },
+    { id: "lot-33-stilt-5104", x: -36, seed: 5104, arch: "stiltHouse" },
   ];
   for (const lot of nwLots) {
-    const b = getIslandBoundsZ(lot.x);
+    const b = getIslandBoundsZ(lot.x, map);
     if (!b) continue;
     const z = Math.max(b.northZ + 7.5, -39.2);
     if (z > -33.5) continue;
     lots.push({
+      id: lot.id,
       recipe: generateRecipeFromSeed(lot.seed, lot.arch),
       x: lot.x,
       z,
       rotY: 0,
       scale: 0.94,
       lotKind: lot.arch === "stiltHouse" ? "waterfront" : "residential",
+      borderStyle: "picket",
       parkCar: lot.x > -75,
     });
   }
+
+  lots.push({
+    id: "lot-34-fish-5202",
+    recipe: beachShack,
+    x: 34,
+    z: -36.5,
+    rotY: 0,
+    scale: 0.92,
+    lotKind: "commercial",
+    borderStyle: "wood",
+  });
 
   return lots;
 }
 
 /**
- * Pure-JS deterministic static layout for the Vice Key island (no Three.js).
+ * Pure-JS deterministic static layout for any island region (no Three.js).
  * Produces the exact building colliders and initial parked vehicle placements
  * used by the authoritative server.
  */
-export function buildIslandStaticLayout(seed = 7777) {
+export function buildIslandStaticLayout(seedOrOptions = 7777) {
+  const opts =
+    typeof seedOrOptions === "object" && seedOrOptions !== null
+      ? seedOrOptions
+      : { seed: seedOrOptions };
+  const seed = opts.seed ?? 7777;
+  const map = opts.map ?? null;
+
   const rng = makeRng(seed);
-  const lots = getViceKeyLots();
+  const lots = getViceKeyLots(map);
+  const lotById = new Map(lots.map((l) => [l.id, l]));
+  const overridesById = new Map();
+  const addedObjects = [];
+  const clonedObjects = [];
+
+  if (Array.isArray(map?.objects)) {
+    for (const entry of map.objects) {
+      if (!entry || typeof entry.id !== "string") continue;
+      if (entry.source === "default" || !entry.source) {
+        overridesById.set(entry.id, entry);
+      } else if (entry.source === "added" && !entry.deleted) {
+        addedObjects.push(entry);
+      } else if (entry.source === "clone" && !entry.deleted) {
+        clonedObjects.push(entry);
+      }
+    }
+  }
+
   const colliders = [];
   const parkingLotSpots = [];
   const drivewaySpots = [];
 
   for (const lot of lots) {
-    const { recipe, x, z, rotY = 0, scale = 1.0, lotKind = "residential", parkCar = false } = lot;
+    const ov = overridesById.get(lot.id);
+    if (ov?.deleted) continue;
+
+    const x = Array.isArray(ov?.pos) ? Number(ov.pos[0]) : lot.x;
+    const z = Array.isArray(ov?.pos) ? Number(ov.pos[2]) : lot.z;
+    const rotY = ov?.rotY !== undefined ? Number(ov.rotY) : (lot.rotY ?? 0);
+    const scale = ov?.scale !== undefined ? Number(ov.scale) : (lot.scale ?? 1.0);
+
+    const { recipe, lotKind = "residential", parkCar = false } = lot;
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
-    colliders.push({ x, z, halfW: sz.radiusX, halfD: sz.radiusZ });
+    const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+    colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
 
     const facingSouth = Math.abs(rotY) < Math.PI * 0.5;
     const frontDirZ = facingSouth ? 1 : -1;
-    const roadCurbZ = getTargetRoadCurbZ(x, z, facingSouth);
+    const roadCurbZ = getTargetRoadCurbZ(x, z, facingSouth, map);
 
     if (lotKind === "commercial" || lotKind === "boatShed") {
       const stallBaseZ = roadCurbZ - frontDirZ * 2.35;
@@ -211,6 +282,32 @@ export function buildIslandStaticLayout(seed = 7777) {
     }
   }
 
+  for (const entry of addedObjects) {
+    if (entry.assetType?.startsWith("house:")) {
+      const x = Number(entry.pos?.[0]) || 0;
+      const z = Number(entry.pos?.[2]) || 0;
+      const rotY = Number(entry.rotY) || 0;
+      const scale = Number(entry.scale) || 1;
+      const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
+      const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+      colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+    }
+  }
+
+  for (const entry of clonedObjects) {
+    if (entry.category === "building") {
+      const srcLot = lotById.get(entry.cloneFrom);
+      if (!srcLot) continue;
+      const x = Number(entry.pos?.[0]) || 0;
+      const z = Number(entry.pos?.[2]) || 0;
+      const rotY = Number(entry.rotY) || 0;
+      const scale = Number(entry.scale) || 1;
+      const sz = getApproxBuildingSize(srcLot.recipe, scale);
+      const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+      colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+    }
+  }
+
   function shuffleInPlace(arr) {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -223,7 +320,7 @@ export function buildIslandStaticLayout(seed = 7777) {
   const initialParkedVehicles = [];
 
   function canPlace(px, pz) {
-    if (!isOnLandOrBridge(px, pz, 2.0)) return false;
+    if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
     for (const c of colliders) {
       if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) return false;
     }
@@ -276,8 +373,8 @@ export function buildIslandStaticLayout(seed = 7777) {
 
   const roadsideSpots = [];
   for (const x of [-90, -58, -28, 12, 48, 78]) {
-    const mz = getMainRoadZ(x);
-    const slope = (getMainRoadZ(x + 1) - getMainRoadZ(x - 1)) * 0.5;
+    const mz = getMainRoadZ(x, map);
+    const slope = (getMainRoadZ(x + 1, map) - getMainRoadZ(x - 1, map)) * 0.5;
     const baseAngle = Math.atan2(-slope, 1);
     roadsideSpots.push({ x, z: mz + 3.8, rotY: baseAngle, axis: "ew" });
     roadsideSpots.push({ x: x + 4, z: mz - 3.8, rotY: baseAngle + Math.PI, axis: "ew" });
@@ -291,8 +388,24 @@ export function buildIslandStaticLayout(seed = 7777) {
     if (addParked(spot, 0.05, "roadside", forced)) roadCars++;
   }
 
+  // Editor-added parked cars
+  for (const entry of addedObjects) {
+    if (!entry.assetType?.startsWith("car:")) continue;
+    const modelId = entry.assetType.slice("car:".length);
+    const x = Number(entry.pos?.[0]) || 0;
+    const z = Number(entry.pos?.[2]) || 0;
+    const heading = Number(entry.rotY) || 0;
+    initialParkedVehicles.push({
+      modelId,
+      colorHex: null,
+      x: Math.round(x * 100) / 100,
+      z: Math.round(z * 100) / 100,
+      heading: Math.round(heading * 1000) / 1000,
+    });
+  }
+
   // Water vehicles moored next to piers (30% chance per pier)
-  const pierDefs = getPierDefs();
+  const pierDefs = getPierDefs(map);
 
   for (const pier of pierDefs) {
     if (rng() >= 0.3) continue;
@@ -317,7 +430,7 @@ export function buildIslandStaticLayout(seed = 7777) {
     });
   }
 
-  return { colliders, initialParkedVehicles };
+  return { colliders, initialParkedVehicles, map };
 }
 
 /**

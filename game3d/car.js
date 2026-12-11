@@ -101,10 +101,10 @@ export class DrivableVehicle {
     return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.9, this.halfD * 0.9);
   }
 
-  update(dt, input, colliders) {
+  update(dt, input, colliders, map = null) {
     this.prevSpeed = this.speed;
     this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
-    const res = stepVehicle(this, input, dt, colliders, this.spec);
+    const res = stepVehicle(this, input, dt, colliders, this.spec, map);
 
     let damageResult = null;
     if (res.collided && res.impactSpeed > 2.2) {

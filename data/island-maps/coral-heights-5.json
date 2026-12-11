@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "regionId": "coral-heights-5",
+  "name": "Coral Heights",
+  "mapScale": 1.6,
+  "terrain": {
+    "halfLen": 124,
+    "bridgeExtent": 175,
+    "halfWidth": 52,
+    "tipHalfWidth": 9,
+    "taperPow": 0.42,
+    "curveAmp": 5.5,
+    "curveTilt": 4,
+    "northFactor": 0.96,
+    "southFactor": 1.04
+  },
+  "roads": {
+    "mainCurveAmp": 4.5,
+    "mainCurveTilt": 2.5,
+    "mainCurveFreq": 1.15,
+    "northRoadZ": -27,
+    "southRoadZ": 31,
+    "crossStreetsX": [
+      -82,
+      -48,
+      -14,
+      20,
+      54,
+      86
+    ]
+  },
+  "objects": []
+}

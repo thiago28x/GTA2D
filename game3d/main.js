@@ -1,11 +1,15 @@
+import { buildIslandTerrain } from "./island.js";
 import {
-  buildIslandTerrain,
+  getBridgeExtent,
+  getCrossStreetsX,
+  getIslandHalfLen,
   getMainRoadZ,
-  CROSS_STREETS_X,
-  NORTH_ROAD_Z,
-  SOUTH_ROAD_Z,
-  BRIDGE_EXTENT,
-} from "./island.js";
+  getNorthRoadBaseZ,
+  getNorthRoadZ,
+  getSouthRoadZ,
+} from "../shared/island-math.js";
+import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
+import { fetchRegionMap } from "../shared/island-map-schema.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
@@ -252,38 +256,49 @@ const dayNight = new DayNightController({
   skyWeather,
 });
 
-// Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
-setLoadProgress(42, "Building the island...");
+// Build Coastal Island Terrain, Roads, Bridges & Piers for active region
+const urlParams = new URLSearchParams(location.search);
+const requestedRegionId = urlParams.get("regionId");
+const activeRegion = getRegion(requestedRegionId) || getRegion(DEFAULT_REGION_ID);
+const activeRegionId = activeRegion.id;
+
+setLoadProgress(38, `Loading ${activeRegion.name}...`);
+const regionMap = await fetchRegionMap(activeRegionId);
+
+setLoadProgress(42, `Building ${activeRegion.name}...`);
 await nextFrame();
-const island = buildIslandTerrain();
+const island = buildIslandTerrain(regionMap);
 renderer.scene.add(island.group);
 drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
 
-// Populate Island with Procedural 3D Buildings (all 7 reference styles) & Trees
+// Populate Island with Procedural 3D Buildings & Trees (plus authored map edits)
 // Parked cars + road traffic come from the authoritative server VehicleRegistry.
 setLoadProgress(56, "Populating the city...");
 await nextFrame();
-const world = populateIslandWorld(island.poleColliders, { spawnLocalParkedCars: false });
+const world = populateIslandWorld(island.poleColliders, {
+  spawnLocalParkedCars: false,
+  map: regionMap,
+});
 renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
 
-const worldVehicles = new WorldVehiclesManager(renderer.scene);
+const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;
 
 setLoadProgress(70, "Spawning your character...");
 await nextFrame();
 const authUser = window.__AUTH__?.user || null;
-const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null });
+const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null, map: regionMap });
 if (authUser?.username) {
   player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 1.75 }));
 }
 renderer.scene.add(player.group);
-player.setPosition(-6, 7.4, Math.PI * 0.5);
+player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
-const remotePlayers = new RemotePlayersManager(renderer.scene);
+const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
 
 function updateProfilePanel() {
   const username = authUser?.username || "Driver";
@@ -338,13 +353,14 @@ const npcManager = new NpcManager({
   pois: world.pois,
   colliders: world.colliders,
   drivableVehicles: worldVehicles.list,
+  map: regionMap,
 });
 npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
-const nightLights = new NightLighting(renderer.scene);
+const nightLights = new NightLighting(renderer.scene, regionMap);
 world.colliders.push(...nightLights.colliders);
 
 let initialWelcomeDone = false;
@@ -1957,13 +1973,23 @@ mmBase.width = minimapCanvas.width;
 mmBase.height = minimapCanvas.height;
 const bCtx = mmBase.getContext("2d");
 
+const mmHalfSpanX = Math.max(165, getBridgeExtent(regionMap) + 12);
+const mmHalfSpanZ = Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
+
 function worldToMap(wx, wz) {
-  const mx = ((wx + 165) / 330) * mmBase.width;
-  const my = ((wz + 72) / 144) * mmBase.height;
+  const mx = ((wx + mmHalfSpanX) / (mmHalfSpanX * 2)) * mmBase.width;
+  const my = ((wz + mmHalfSpanZ) / (mmHalfSpanZ * 2)) * mmBase.height;
   return [mx, my];
 }
 
 function drawStaticMinimap() {
+  const halfLen = getIslandHalfLen(regionMap);
+  const bridgeExtent = getBridgeExtent(regionMap);
+  const crossStreetsX = getCrossStreetsX(regionMap);
+  const northRoadBaseZ = getNorthRoadBaseZ(regionMap);
+  const southRoadZ = getSouthRoadZ(regionMap);
+  const scaleX = halfLen / 124;
+
   bCtx.fillStyle = "#2bb5b8";
   bCtx.fillRect(0, 0, mmBase.width, mmBase.height);
 
@@ -1988,7 +2014,7 @@ function drawStaticMinimap() {
   bCtx.beginPath();
   let started = false;
   for (const [x, z] of island.northPts) {
-    if (x >= -24 && x <= 108) {
+    if (x >= -24 * scaleX && x <= 108 * scaleX) {
       const [mx, my] = worldToMap(x, z + 3);
       if (!started) {
         bCtx.moveTo(mx, my);
@@ -2004,26 +2030,36 @@ function drawStaticMinimap() {
   bCtx.strokeStyle = "#484d57";
   bCtx.lineWidth = 3.5;
   bCtx.beginPath();
-  for (let x = -BRIDGE_EXTENT; x <= BRIDGE_EXTENT; x += 8) {
-    const [mx, my] = worldToMap(x, getMainRoadZ(x));
-    if (x === -BRIDGE_EXTENT) bCtx.moveTo(mx, my);
+  for (let x = -bridgeExtent; x <= bridgeExtent; x += 8) {
+    const [mx, my] = worldToMap(x, getMainRoadZ(x, regionMap));
+    if (x === -bridgeExtent) bCtx.moveTo(mx, my);
     else bCtx.lineTo(mx, my);
   }
   bCtx.stroke();
 
   bCtx.lineWidth = 2.2;
+  const minCross = crossStreetsX[0] ?? -82;
+  const maxCross = crossStreetsX[crossStreetsX.length - 1] ?? 86;
   // South & North roads
-  for (const rz of [NORTH_ROAD_Z, SOUTH_ROAD_Z]) {
-    const [x1, y1] = worldToMap(-86, rz);
-    const [x2, y2] = worldToMap(86, rz);
+  {
+    const [sx1, sy1] = worldToMap(minCross - 6, southRoadZ);
+    const [sx2, sy2] = worldToMap(maxCross + 6, southRoadZ);
     bCtx.beginPath();
-    bCtx.moveTo(x1, y1);
-    bCtx.lineTo(x2, y2);
+    bCtx.moveTo(sx1, sy1);
+    bCtx.lineTo(sx2, sy2);
+    bCtx.stroke();
+
+    bCtx.beginPath();
+    for (let x = minCross - 6; x <= maxCross + 6; x += 8) {
+      const [nx, ny] = worldToMap(x, getNorthRoadZ(x, regionMap));
+      if (x === minCross - 6) bCtx.moveTo(nx, ny);
+      else bCtx.lineTo(nx, ny);
+    }
     bCtx.stroke();
   }
-  for (const cx of CROSS_STREETS_X) {
-    const [x1, y1] = worldToMap(cx, NORTH_ROAD_Z);
-    const [x2, y2] = worldToMap(cx, SOUTH_ROAD_Z);
+  for (const cx of crossStreetsX) {
+    const [x1, y1] = worldToMap(cx, getNorthRoadZ(cx, regionMap));
+    const [x2, y2] = worldToMap(cx, southRoadZ);
     bCtx.beginPath();
     bCtx.moveTo(x1, y1);
     bCtx.lineTo(x2, y2);
@@ -2131,7 +2167,7 @@ function tick(now) {
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
   if (activeVehicle) {
-    const res = activeVehicle.update(dt, input, world.colliders);
+    const res = activeVehicle.update(dt, input, world.colliders, regionMap);
     if (res?.collided && res.impactSpeed > 4.2) {
       damageVfx.triggerCollisionSparks(
         activeVehicle.x - res.normalX * (activeVehicle.spec.radius * 0.7),
@@ -2149,7 +2185,7 @@ function tick(now) {
     for (let j = 0; j < simVehicles.length; j++) {
       const b = simVehicles[j];
       if (!b || b === activeVehicle) continue;
-      const pair = resolveVehiclePairCollision(activeVehicle, b);
+      const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap);
       if (!pair.collided) continue;
 
       activeVehicle.syncTransform();
