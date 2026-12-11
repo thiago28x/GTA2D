@@ -25,6 +25,7 @@ export function createWindow({
 
   // Recessed glass pane
   const glass = createWorldBox(width - frameT * 1.4, height - frameT * 1.4, 0.04, glassMat);
+  glass.name = "WindowGlass";
   glass.position.z = 0.02;
   group.add(glass);
 

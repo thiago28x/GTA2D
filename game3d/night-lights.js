@@ -107,6 +107,7 @@ export class NightLighting {
     this.lampPositions = []; // { x, z, headX, headZ }
     this.colliders = [];
     this.carRigs = new Map(); // vehicle id -> rig
+    this.windowLights = null; // lazily populated from scene WindowGlass meshes
     this.time = 0;
     this.lightReassignTimer = 0;
 
@@ -471,6 +472,26 @@ export class NightLighting {
     }
     for (const light of this.lampLights) {
       light.intensity = lampFactor * 14;
+    }
+
+    // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).
+    if (!this.windowLights) {
+      this.windowLights = [];
+      this.scene.traverse((obj) => {
+        if (obj.isMesh && obj.name === "WindowGlass" && obj.material) {
+          if (Math.random() < 0.3) {
+            const mat = obj.material.clone();
+            const isWarm = Math.random() < 0.5;
+            mat.emissive = new THREE.Color(isWarm ? "#f0b868" : "#dce8ff");
+            mat.emissiveIntensity = 0;
+            obj.material = mat;
+            this.windowLights.push(mat);
+          }
+        }
+      });
+    }
+    for (const mat of this.windowLights) {
+      mat.emissiveIntensity = lampFactor * 0.65;
     }
 
     // Cars.
