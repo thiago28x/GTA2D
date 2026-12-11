@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Turbo Vice</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%232c9ea3'/><polygon points='8,2 14,7 2,7' fill='%23d47c64'/><rect x='4' y='7' width='8' height='6' fill='%23f2c144'/></svg>" />
   <script type="importmap">
@@ -444,6 +444,193 @@
     .settings-control input { width: 100%; accent-color: #e87932; cursor: pointer; }
     .settings-footer { margin-top: 22px; text-align: right; }
     .settings-footer button { padding: 7px 14px; }
+    .mobile-controls,
+    .orientation-blocker { display: none; }
+    .mobile-controls[hidden],
+    .orientation-blocker[hidden] { display: none; }
+    .mobile-control-button {
+      min-width: 52px;
+      min-height: 48px;
+      padding: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 12px;
+      background: rgba(18, 23, 30, 0.78);
+      color: #fff;
+      font: 700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-control-button:active,
+    .mobile-control-button[aria-pressed="true"] {
+      background: rgba(217, 107, 39, 0.92);
+      border-color: #f6c667;
+    }
+    .mobile-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+      touch-action: none;
+    }
+    .mobile-controls > * { pointer-events: auto; }
+    .mobile-stick {
+      position: absolute;
+      left: max(18px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: 118px;
+      height: 118px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 50%;
+      background: rgba(18, 23, 30, 0.42);
+      touch-action: none;
+    }
+    .mobile-stick::before,
+    .mobile-stick::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.17);
+    }
+    .mobile-stick::before { left: 50%; top: 12%; bottom: 12%; width: 1px; }
+    .mobile-stick::after { top: 50%; left: 12%; right: 12%; height: 1px; }
+    .mobile-stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 50%;
+      background: rgba(246, 198, 103, 0.68);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .mobile-button-cluster {
+      position: absolute;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(2, 58px);
+      gap: 7px;
+      align-items: end;
+      justify-items: center;
+    }
+    #mobileFire { grid-row: span 2; min-width: 64px; min-height: 64px; border-radius: 50%; }
+    #mobileAction { min-width: 58px; min-height: 58px; border-radius: 50%; }
+    .mobile-tool-row {
+      position: absolute;
+      top: max(8px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      gap: 6px;
+    }
+    .mobile-tool-row > span { align-self: center; color: #d6deea; font-size: 9px; text-shadow: 0 1px 3px #000; }
+    .mobile-tool-row .mobile-control-button { min-width: 46px; min-height: 38px; padding: 5px; }
+    .mobile-aim-zone {
+      position: absolute;
+      inset: 12% 18% 22%;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .mobile-aim-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 5px #000;
+    }
+    .orientation-blocker {
+      position: fixed;
+      inset: 0;
+      z-index: 10001;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #111722;
+      text-align: center;
+    }
+    .orientation-card { width: min(360px, 100%); }
+    .orientation-icon { margin-bottom: 12px; color: #f6c667; font-size: 46px; }
+    .orientation-card h2 { margin-bottom: 10px; color: #f6c667; font-size: 18px; }
+    .orientation-card p { color: #c4ccd7; font-size: 12px; line-height: 1.6; }
+    .orientation-card button { margin-top: 18px; padding: 10px 16px; }
+    #orientationStatus { min-height: 1.5em; margin-top: 10px; color: #aeb8c6; font-size: 10px; }
+    @media (max-height: 520px) and (pointer: coarse) {
+      body.touch-device { touch-action: none; }
+      body.touch-device .hud-top-left {
+        top: max(6px, env(safe-area-inset-top));
+        left: max(8px, env(safe-area-inset-left));
+        padding: 5px 8px;
+        font-size: 9px;
+      }
+      body.touch-device .hud-top-left #controlsHint { display: none; }
+      body.touch-device .hud-top-right {
+        top: max(6px, env(safe-area-inset-top));
+        right: max(8px, env(safe-area-inset-right));
+        gap: 4px;
+        max-width: 65vw;
+        padding: 4px 6px;
+        font-size: 9px;
+      }
+      body.touch-device .hud-top-right .world-time-control,
+      body.touch-device .hud-top-right .music-player,
+      body.touch-device .hud-top-right > label { display: none; }
+      body.touch-device .hud-bottom-left {
+        top: 40px;
+        bottom: auto;
+        left: max(8px, env(safe-area-inset-left));
+        padding: 3px;
+        gap: 2px;
+        transform: scale(0.65);
+        transform-origin: top left;
+      }
+      body.touch-device .hud-bottom-right {
+        left: 50%;
+        right: auto;
+        bottom: 7px;
+        min-width: 0;
+        width: 180px;
+        padding: 5px 7px;
+        transform: translateX(-50%);
+        gap: 3px;
+      }
+      body.touch-device .weapon-hud-hint { display: none; }
+      body.touch-device .weapon-hud-name { font-size: 11px; }
+      body.touch-device .weapon-hud-ammo { font-size: 12px; }
+      body.touch-device .weapon-hud-slot { padding: 2px 1px; font-size: 8px; }
+      body.touch-device .vehicle-hud { bottom: 72px; }
+      body.touch-device .interact-prompt { bottom: 72px; font-size: 10px; }
+      body.touch-device .mobile-controls { display: block; }
+    }
+    body.mobile-portrait-blocked .mobile-controls { display: none !important; }
+    body.touch-device .mobile-controls { display: block; }
+    @media (orientation: landscape) and (pointer: coarse) {
+      body.touch-device .hud-bottom-left {
+        top: 44px;
+        bottom: auto;
+        left: max(8px, env(safe-area-inset-left));
+        transform: scale(0.72);
+        transform-origin: top left;
+      }
+      body.touch-device .hud-bottom-right {
+        left: 50%;
+        right: auto;
+        bottom: 8px;
+        transform: translateX(-50%);
+      }
+    }
+    body.mobile-portrait-blocked .hud-top-left,
+    body.mobile-portrait-blocked .hud-top-right,
+    body.mobile-portrait-blocked .hud-bottom-left,
+    body.mobile-portrait-blocked .hud-bottom-right,
+    body.mobile-portrait-blocked .chat-window,
+    body.mobile-portrait-blocked .vehicle-hud,
+    body.mobile-portrait-blocked .interact-prompt,
+    body.mobile-portrait-blocked .settings-overlay { visibility: hidden; }
+    body.mobile-portrait-blocked .orientation-blocker { display: grid; }
     .profile-card, .mission-card, .person-card {
       padding: 14px;
       background: rgba(255, 255, 255, 0.035);
@@ -679,6 +866,38 @@
   </div>
 
   <canvas id="gameCanvas" tabindex="-1"></canvas>
+
+  <div id="mobileControls" class="mobile-controls" hidden aria-label="Touch controls">
+    <div class="mobile-aim-zone" aria-hidden="true"><span class="mobile-aim-reticle"></span></div>
+    <div id="mobileStick" class="mobile-stick" role="application" aria-label="Movement joystick">
+      <span id="mobileStickKnob" class="mobile-stick-knob"></span>
+    </div>
+    <div class="mobile-tool-row">
+      <button id="mobileChat" class="mobile-control-button" type="button" aria-label="Open chat">CHAT</button>
+      <button id="mobileMenu" class="mobile-control-button" type="button" aria-label="Open player menu">MENU</button>
+      <button id="mobileGyro" class="mobile-control-button" type="button" aria-pressed="false" aria-label="Enable gyro camera">GYRO OFF</button>
+      <button id="mobileGyroCalibrate" class="mobile-control-button" type="button" aria-label="Calibrate gyro camera">CAL</button>
+      <span id="mobileGyroStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div class="mobile-button-cluster">
+      <button id="mobileFire" class="mobile-control-button" type="button" aria-label="Fire weapon">FIRE</button>
+      <button id="mobileAction" class="mobile-control-button" type="button" aria-label="Enter or exit vehicle">ENTER</button>
+      <button id="mobileReload" class="mobile-control-button" type="button" aria-label="Reload">RELOAD</button>
+      <button id="mobileRun" class="mobile-control-button" type="button" aria-label="Sprint">RUN</button>
+      <button id="mobileBrake" class="mobile-control-button" type="button" aria-label="Brake">BRAKE</button>
+      <button id="mobileHorn" class="mobile-control-button" type="button" aria-label="Horn">HORN</button>
+    </div>
+  </div>
+
+  <div id="orientationBlocker" class="orientation-blocker" hidden role="dialog" aria-modal="true" aria-labelledby="orientationTitle">
+    <div class="orientation-card">
+      <div class="orientation-icon" aria-hidden="true">▱ ↻</div>
+      <h2 id="orientationTitle">Rotate your phone</h2>
+      <p>Turbo Vice is designed for landscape play. Turn your phone sideways to continue.</p>
+      <button id="requestLandscape" type="button">Try landscape mode</button>
+      <p id="orientationStatus" role="status" aria-live="polite"></p>
+    </div>
+  </div>
 
   <div class="hud-top-left">
     <strong>Turbo Vice</strong> <span id="gameVersionOut" class="keys"></span><br />

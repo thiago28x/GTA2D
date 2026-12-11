@@ -75,6 +75,20 @@ const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
 const controlsHint = document.getElementById("controlsHint");
 const interactPrompt = document.getElementById("interactPrompt");
+const mobileControls = document.getElementById("mobileControls");
+const orientationBlocker = document.getElementById("orientationBlocker");
+const orientationStatus = document.getElementById("orientationStatus");
+const mobileStick = document.getElementById("mobileStick");
+const mobileStickKnob = document.getElementById("mobileStickKnob");
+const mobileFireButton = document.getElementById("mobileFire");
+const mobileActionButton = document.getElementById("mobileAction");
+const mobileReloadButton = document.getElementById("mobileReload");
+const mobileRunButton = document.getElementById("mobileRun");
+const mobileBrakeButton = document.getElementById("mobileBrake");
+const mobileHornButton = document.getElementById("mobileHorn");
+const mobileGyroButton = document.getElementById("mobileGyro");
+const mobileGyroCalibrateButton = document.getElementById("mobileGyroCalibrate");
+const isTouchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
 const fpsCounterEl = document.getElementById("fpscounter");
 const settingsOverlay = document.getElementById("settingsOverlay");
 const settingsTabs = [...document.querySelectorAll(".settings-tab")];
@@ -104,6 +118,53 @@ const cameraSettingsOutputs = {
 };
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
+
+if (isTouchDevice) {
+  document.body.classList.add("touch-device");
+  mobileControls.hidden = false;
+}
+
+function updateMobileOrientation() {
+  if (!isTouchDevice) return;
+  const portrait = window.innerWidth <= window.innerHeight;
+  document.body.classList.toggle("mobile-portrait-blocked", portrait);
+  orientationBlocker.hidden = !portrait;
+  if (!portrait && orientationStatus) orientationStatus.textContent = "";
+}
+
+async function requestLandscapeMode() {
+  if (!isTouchDevice) return;
+  if (orientationStatus) orientationStatus.textContent = "Trying to lock landscape orientation...";
+  let fullscreenUnavailable = false;
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    try {
+      await document.documentElement.requestFullscreen();
+    } catch (error) {
+      fullscreenUnavailable = true;
+      console.info("Fullscreen is unavailable; trying orientation lock directly.", error);
+    }
+  }
+  if (screen.orientation?.lock) {
+    try {
+      await screen.orientation.lock("landscape");
+      if (orientationStatus) orientationStatus.textContent = "Landscape mode enabled.";
+      return;
+    } catch (error) {
+      console.info("Landscape orientation lock is unavailable.", error);
+    }
+  }
+  if (orientationStatus) {
+    orientationStatus.textContent = fullscreenUnavailable
+      ? "This browser cannot lock the screen. Rotate your phone manually to continue."
+      : "Rotate your phone manually to continue.";
+  }
+}
+
+document.getElementById("requestLandscape").addEventListener("click", requestLandscapeMode);
+window.addEventListener("resize", updateMobileOrientation);
+window.addEventListener("orientationchange", updateMobileOrientation);
+screen.orientation?.addEventListener?.("change", updateMobileOrientation);
+updateMobileOrientation();
 
 // The loading cover is only lifted once the player has been placed at their
 // final position (restored from the server) and that state has been rendered.
@@ -488,6 +549,16 @@ const VEHICLE_CONTROLS_HINT =
 function updateControlsHud() {
   if (controlsHint) {
     controlsHint.textContent = player.isInVehicle ? VEHICLE_CONTROLS_HINT : FOOT_CONTROLS_HINT;
+  }
+  if (isTouchDevice) {
+    const inVehicle = player.isInVehicle;
+    mobileActionButton.textContent = inVehicle ? "EXIT" : "ENTER";
+    mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
+    mobileFireButton.hidden = inVehicle;
+    mobileReloadButton.hidden = inVehicle;
+    mobileRunButton.hidden = inVehicle;
+    mobileBrakeButton.hidden = !inVehicle;
+    mobileHornButton.hidden = !inVehicle;
   }
 }
 
@@ -1562,6 +1633,218 @@ window.addEventListener("pointerup", (e) => {
   if (e.button === 0) pointerAim.fireHeld = false;
 });
 
+const mobileAimZone = document.querySelector(".mobile-aim-zone");
+const mobileGyroStatus = document.getElementById("mobileGyroStatus");
+const mobileReleaseHandlers = new Set();
+let activeStickPointer = null;
+let activeAimPointer = null;
+let gyroEnabled = false;
+let lastGyroOrientation = null;
+let gyroAvailabilityTimer = null;
+
+function setTouchJoystick(clientX, clientY) {
+  const rect = mobileStick.getBoundingClientRect();
+  const maxRadius = Math.max(1, rect.width * 0.34);
+  let dx = clientX - (rect.left + rect.width * 0.5);
+  let dy = clientY - (rect.top + rect.height * 0.5);
+  const distance = Math.hypot(dx, dy);
+  if (distance > maxRadius) {
+    dx *= maxRadius / distance;
+    dy *= maxRadius / distance;
+  }
+  mobileStickKnob.style.transform =
+    `translate(-50%, -50%) translate(${dx}px, ${dy}px)`;
+  const x = dx / maxRadius;
+  const y = dy / maxRadius;
+  input.left = x < -0.22;
+  input.right = x > 0.22;
+  input.up = y < -0.22;
+  input.down = y > 0.22;
+}
+
+function resetTouchJoystick() {
+  activeStickPointer = null;
+  input.up = input.down = input.left = input.right = false;
+  mobileStickKnob.style.transform = "translate(-50%, -50%)";
+}
+
+if (isTouchDevice) {
+  mobileStick.addEventListener("pointerdown", (event) => {
+    if (!settingsOverlay.hidden || activeStickPointer !== null) return;
+    event.preventDefault();
+    activeStickPointer = event.pointerId;
+    mobileStick.setPointerCapture(event.pointerId);
+    setTouchJoystick(event.clientX, event.clientY);
+  });
+  mobileStick.addEventListener("pointermove", (event) => {
+    if (event.pointerId === activeStickPointer) {
+      event.preventDefault();
+      setTouchJoystick(event.clientX, event.clientY);
+    }
+  });
+  const endStick = (event) => {
+    if (event.pointerId === activeStickPointer) resetTouchJoystick();
+  };
+  mobileStick.addEventListener("pointerup", endStick);
+  mobileStick.addEventListener("pointercancel", endStick);
+  mobileStick.addEventListener("lostpointercapture", endStick);
+
+  function bindMobileHold(button, start, stop) {
+    let pointerId = null;
+    const release = () => {
+      if (pointerId === null) return;
+      pointerId = null;
+      stop();
+    };
+    mobileReleaseHandlers.add(release);
+    button.addEventListener("pointerdown", (event) => {
+      if (!settingsOverlay.hidden || pointerId !== null) return;
+      event.preventDefault();
+      pointerId = event.pointerId;
+      button.setPointerCapture(event.pointerId);
+      start();
+    });
+    const end = (event) => {
+      if (event.pointerId === pointerId) release();
+    };
+    button.addEventListener("pointerup", end);
+    button.addEventListener("pointercancel", end);
+    button.addEventListener("lostpointercapture", end);
+  }
+
+  bindMobileHold(mobileFireButton, () => {
+    if (player.isInVehicle) return;
+    pointerAim.clientX = window.innerWidth * 0.5;
+    pointerAim.clientY = window.innerHeight * 0.45;
+    pointerAim.hasPointer = true;
+    pointerAim.fireHeld = true;
+    attemptFire(true);
+  }, () => { pointerAim.fireHeld = false; });
+  bindMobileHold(mobileRunButton, () => { input.sprint = true; }, () => { input.sprint = false; });
+  bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
+  bindMobileHold(mobileHornButton, () => {
+    if (player.isInVehicle) sfxHornStart();
+  }, () => { sfxHornStop(); });
+
+  mobileAimZone.addEventListener("pointerdown", (event) => {
+    if (!settingsOverlay.hidden || activeAimPointer !== null) return;
+    event.preventDefault();
+    activeAimPointer = event.pointerId;
+    renderer.isOrbiting = true;
+    mobileAimZone.setPointerCapture(event.pointerId);
+    mobileAimZone.dataset.lastX = String(event.clientX);
+    mobileAimZone.dataset.lastY = String(event.clientY);
+  });
+  mobileAimZone.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== activeAimPointer) return;
+    event.preventDefault();
+    const lastX = Number(mobileAimZone.dataset.lastX);
+    const lastY = Number(mobileAimZone.dataset.lastY);
+    renderer.orbitBy(event.clientX - lastX, event.clientY - lastY);
+    mobileAimZone.dataset.lastX = String(event.clientX);
+    mobileAimZone.dataset.lastY = String(event.clientY);
+  });
+  const endAim = (event) => {
+    if (event.pointerId === activeAimPointer) {
+      activeAimPointer = null;
+      renderer.isOrbiting = gyroEnabled;
+    }
+  };
+  mobileAimZone.addEventListener("pointerup", endAim);
+  mobileAimZone.addEventListener("pointercancel", endAim);
+  mobileAimZone.addEventListener("lostpointercapture", endAim);
+
+  mobileActionButton.addEventListener("click", toggleVehicleInteraction);
+  mobileReloadButton.addEventListener("click", () => {
+    if (!player.isInVehicle) startReload();
+  });
+  document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
+  document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
+
+  function setGyroStatus(message) {
+    if (mobileGyroStatus) mobileGyroStatus.textContent = message;
+    mobileGyroButton.title = message;
+  }
+
+  function handleGyroOrientation(event) {
+    if (!Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
+    if (gyroAvailabilityTimer !== null) {
+      clearTimeout(gyroAvailabilityTimer);
+      gyroAvailabilityTimer = null;
+    }
+    const current = { alpha: event.alpha, beta: event.beta };
+    if (!lastGyroOrientation) {
+      lastGyroOrientation = current;
+      setGyroStatus("Gyro ready");
+      return;
+    }
+    const deltaAlpha = ((current.alpha - lastGyroOrientation.alpha + 540) % 360) - 180;
+    const deltaBeta = ((current.beta - lastGyroOrientation.beta + 540) % 360) - 180;
+    lastGyroOrientation = current;
+    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) return;
+    renderer.orbitByAngles(
+      -deltaAlpha * Math.PI / 180 * 0.75,
+      deltaBeta * Math.PI / 180 * 0.6
+    );
+  }
+
+  mobileGyroButton.addEventListener("click", async () => {
+    if (gyroEnabled) {
+      window.removeEventListener("deviceorientation", handleGyroOrientation);
+      gyroEnabled = false;
+      renderer.isOrbiting = false;
+      lastGyroOrientation = null;
+      if (gyroAvailabilityTimer !== null) {
+        clearTimeout(gyroAvailabilityTimer);
+        gyroAvailabilityTimer = null;
+      }
+      mobileGyroButton.textContent = "GYRO OFF";
+      mobileGyroButton.setAttribute("aria-pressed", "false");
+      mobileGyroButton.setAttribute("aria-label", "Enable gyro camera");
+      setGyroStatus("Gyro camera off");
+      return;
+    }
+
+    const orientationApi = window.DeviceOrientationEvent;
+    if (!orientationApi) {
+      setGyroStatus("Motion sensor unavailable; swipe to orbit");
+      return;
+    }
+    if (typeof orientationApi.requestPermission === "function") {
+      try {
+        const permission = await orientationApi.requestPermission();
+        if (permission !== "granted") {
+          setGyroStatus("Motion permission denied; swipe to orbit");
+          return;
+        }
+      } catch (error) {
+        console.warn("Could not request motion sensor permission.", error);
+        setGyroStatus("Motion permission unavailable; swipe to orbit");
+        return;
+      }
+    }
+    gyroEnabled = true;
+    renderer.isOrbiting = true;
+    lastGyroOrientation = null;
+    window.addEventListener("deviceorientation", handleGyroOrientation);
+    mobileGyroButton.textContent = "GYRO ON";
+    mobileGyroButton.setAttribute("aria-pressed", "true");
+    mobileGyroButton.setAttribute("aria-label", "Disable gyro camera");
+    setGyroStatus("Waiting for motion sensor...");
+    gyroAvailabilityTimer = setTimeout(() => {
+      gyroAvailabilityTimer = null;
+      if (gyroEnabled && !lastGyroOrientation) {
+        setGyroStatus("No motion data; swipe to orbit");
+      }
+    }, 2500);
+  });
+
+  mobileGyroCalibrateButton.addEventListener("click", () => {
+    lastGyroOrientation = null;
+    setGyroStatus(gyroEnabled ? "Gyro recalibrated; hold phone steady" : "Turn gyro on to use calibration");
+  });
+}
+
 function setCameraMode(mode) {
   renderer.setMode(mode);
   if (btnThirdPerson) btnThirdPerson.classList.toggle("active", mode === "thirdPerson");
@@ -1651,6 +1934,11 @@ window.addEventListener("keyup", (e) => {
 });
 
 window.addEventListener("blur", () => {
+  for (const release of mobileReleaseHandlers) release();
+  if (isTouchDevice) resetTouchJoystick();
+  activeAimPointer = null;
+  if (gyroEnabled) lastGyroOrientation = null;
+  renderer.isOrbiting = gyroEnabled;
   input.up = false;
   input.down = false;
   input.left = false;

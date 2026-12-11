@@ -75,6 +75,9 @@
 
 <div id="topbar" class="panel">
   <strong>MAP EDITOR</strong>
+  <label class="check">Map
+    <select id="selMap"></select>
+  </label>
   <button id="btnOverview" title="Whole island">Overview</button>
   <button id="btnIso" title="Isometric close-up">Iso</button>
   <button id="btnTop" title="Top-down">Top</button>
@@ -157,6 +160,16 @@ import { CAR_CATALOG, buildCar } from "./cars3d/builders.js";
 const $ = (id) => document.getElementById(id);
 const canvas = $("editorCanvas");
 const AUTOSAVE_KEY = "turboHeatMapEditor.v1";
+const ACTIVE_MAP_KEY = `${AUTOSAVE_KEY}.activeMap`;
+const MAPS = [
+  { id: "main", name: "Main Island", empty: false },
+  ...Array.from({ length: 9 }, (_, i) => ({ id: `map-${i + 2}`, name: `Map ${i + 2}`, empty: true })),
+];
+let activeMapId = "main";
+
+function mapAutosaveKey(mapId) {
+  return mapId === "main" ? AUTOSAVE_KEY : `${AUTOSAVE_KEY}.${mapId}`;
+}
 
 // ---------- scene: locked terrain + editable default objects ----------
 const view = new PixelGameRenderer(canvas);
@@ -371,6 +384,8 @@ function serializeState() {
   }
   return {
     version: 1, app: "turbo-heat-map-editor",
+    mapId: activeMapId,
+    mapName: MAPS.find((map) => map.id === activeMapId).name,
     note: "Default objects are matched by creation order in populateIslandWorld(). Unchanged defaults are omitted.",
     defaultObjectCount: defaultObjects.size,
     objects,
@@ -414,6 +429,30 @@ function applyState(state) {
   return { applied, skipped };
 }
 
+function createInitialMapState(mapId) {
+  const map = MAPS.find((entry) => entry.id === mapId);
+  if (!map.empty) return { objects: [] };
+  return {
+    objects: [...records.values()]
+      .filter((rec) => rec.source === "default")
+      .map((rec) => ({
+        id: rec.id, source: "default", name: rec.name, category: rec.category,
+        deleted: true, pos: [...rec.original.pos], rotY: rec.original.rotY, scale: rec.original.scale,
+      })),
+  };
+}
+
+function loadMapState(mapId) {
+  let state = null;
+  try {
+    state = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
+  } catch {
+    // A corrupted autosave starts from this map's initial state.
+  }
+  if (state && Array.isArray(state.objects)) return applyState(state).applied;
+  return applyState(createInitialMapState(mapId)).applied;
+}
+
 let history = [];
 let historyIndex = -1;
 function pushHistory() {
@@ -442,7 +481,7 @@ function updateHistoryButtons() {
 }
 function autosave() {
   try {
-    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeState()));
+    localStorage.setItem(mapAutosaveKey(activeMapId), JSON.stringify(serializeState()));
   } catch { /* storage full/blocked: export still works */ }
 }
 
@@ -824,6 +863,26 @@ function setPlacing(def, btn) {
 
 // ---------- toolbar / inspector wiring ----------
 function setStatus(msg) { $("status").textContent = msg; }
+$("selMap").replaceChildren(...MAPS.map((map) => {
+  const option = document.createElement("option");
+  option.value = map.id;
+  option.textContent = map.name;
+  return option;
+}));
+$("selMap").addEventListener("change", (e) => {
+  const mapId = e.currentTarget.value;
+  if (!MAPS.some((map) => map.id === mapId) || mapId === activeMapId) return;
+  activeMapId = mapId;
+  try { localStorage.setItem(ACTIVE_MAP_KEY, activeMapId); } catch { /* map still switches for this session */ }
+  const restored = loadMapState(activeMapId);
+  history = [];
+  historyIndex = -1;
+  pushHistory();
+  const map = MAPS.find((entry) => entry.id === activeMapId);
+  setStatus(map.empty
+    ? `${map.name} loaded. This map is empty and ready for editing.`
+    : `${map.name} loaded: ${restored} saved object change(s) restored.`);
+});
 $("btnOverview").addEventListener("click", () => setView("overview"));
 $("btnIso").addEventListener("click", () => setView("iso"));
 $("btnTop").addEventListener("click", () => setView("top"));
@@ -865,7 +924,7 @@ $("btnExport").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "turbo-heat-map-layout.json";
+  a.download = `turbo-heat-map-${activeMapId}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
   setStatus(`Exported ${state.objects.length} changed/added object(s). Send me this file and I will bake it into the game.`);
@@ -888,11 +947,12 @@ $("fileImport").addEventListener("change", async (e) => {
   e.target.value = "";
 });
 $("btnReset").addEventListener("click", () => {
-  if (!confirm("Reset to the default map? Your edits in this browser will be cleared (export first if you want to keep them).")) return;
-  applyState({ objects: [] });
-  localStorage.removeItem(AUTOSAVE_KEY);
+  const map = MAPS.find((entry) => entry.id === activeMapId);
+  if (!confirm(`Reset ${map.name}? Your edits to this map in this browser will be cleared (export first if you want to keep them).`)) return;
+  applyState(createInitialMapState(activeMapId));
+  localStorage.removeItem(mapAutosaveKey(activeMapId));
   pushHistory();
-  setStatus("Default map restored.");
+  setStatus(`${map.name} reset.`);
 });
 
 // ---------- keyboard ----------
@@ -925,21 +985,23 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
 
-// ---------- boot: restore autosave, first history entry, render loop ----------
-let restored = 0;
+// ---------- boot: restore active map, first history entry, render loop ----------
 try {
-  const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
-  if (saved?.objects?.length) restored = applyState(saved).applied;
-} catch { /* corrupted autosave: start from default */ }
+  const savedMapId = localStorage.getItem(ACTIVE_MAP_KEY);
+  if (MAPS.some((map) => map.id === savedMapId)) activeMapId = savedMapId;
+} catch { /* unavailable storage: start on the main map */ }
+$("selMap").value = activeMapId;
+const restored = loadMapState(activeMapId);
 refreshList();
 refreshSelectionUI();
 pushHistory();
 $("loading").remove();
-setStatus(
-  `Default map loaded: ${world.buildingCount} buildings, ${world.parkedCarCount} parked cars, ` +
-  `${records.size} movable objects. Terrain locked.` +
-  (restored ? ` Restored ${restored} autosaved edit(s).` : "")
-);
+const activeMap = MAPS.find((map) => map.id === activeMapId);
+setStatus(activeMap.empty
+  ? `${activeMap.name} loaded. This map is empty and ready for editing.`
+  : `Main Island loaded: ${world.buildingCount} buildings, ${world.parkedCarCount} parked cars, ` +
+    `${records.size} movable objects. Terrain locked.` +
+    (restored ? ` Restored ${restored} autosaved edit(s).` : ""));
 
 let last = performance.now();
 function frame(now) {

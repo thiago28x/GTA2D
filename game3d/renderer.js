@@ -298,10 +298,7 @@ export class PixelGameRenderer {
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-
-      this.azimuth -= dx * 0.006;
-      const minElev = this.mode === "overview" ? 0.28 : 0.12;
-      this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + dy * 0.005));
+      this.orbitBy(dx, dy);
     });
 
     const end = () => {
@@ -322,6 +319,16 @@ export class PixelGameRenderer {
       },
       { passive: false }
     );
+  }
+
+  orbitBy(dx, dy) {
+    this.orbitByAngles(-dx * 0.006, dy * 0.005);
+  }
+
+  orbitByAngles(deltaAzimuth, deltaElevation) {
+    this.azimuth += deltaAzimuth;
+    const minElev = this.mode === "overview" ? 0.28 : 0.12;
+    this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + deltaElevation));
   }
 
   setMode(mode) {
