@@ -173,6 +173,21 @@
       color: #b4c0cf;
       white-space: nowrap;
     }
+    .music-player {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      padding-left: 8px;
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .music-player-label {
+      max-width: 150px;
+      overflow: hidden;
+      color: #f6c667;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     button {
       background: #273242;
       color: #eef2f6;
@@ -539,6 +554,10 @@
         <option value="0.16875">4:03 AM · Sunrise</option>
       </select>
     </label>
+    <div class="music-player" aria-label="Background music">
+      <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
+      <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
+    </div>
     <span id="netStatus" class="net-badge">Offline (Solo)</span>
     <div id="devMenuContainer" class="dev-menu-wrap" hidden>
       <button id="btnDevMenu" type="button" aria-expanded="false" aria-controls="devMenu">Dev Debug</button>

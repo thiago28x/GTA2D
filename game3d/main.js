@@ -422,12 +422,145 @@ const pointerAim = {
 
 let audioCtx = null;
 // =====================================================================
-// SFX — all procedural WebAudio, no audio files, no ambient music.
+// SFX — procedural WebAudio for vehicles, actions, and UI.
 // Engine / wind / road / tire loops follow the driven vehicle; the rest
 // are one-shots (doors, horn, crashes, footsteps, UI, hits...).
 // Everything routes through one master gain controlled by the
 // "SFX volume" slider injected into the settings modal below.
 // =====================================================================
+const MUSIC_TRACKS = {
+  morning: {
+    id: "morning",
+    title: "Miami Sunrise Loop",
+    src: new URL("../assets/music/morning/Miami Sunrise Loop.mp3", import.meta.url).href,
+  },
+  day: {
+    id: "day",
+    title: "Palm & Pastel",
+    src: new URL("../assets/music/day/Palm & Pastel.mp3", import.meta.url).href,
+  },
+  night: {
+    id: "night",
+    title: "Midnight Coastal Drive",
+    src: new URL("../assets/music/night/Midnight Coastal Drive.mp3", import.meta.url).href,
+  },
+};
+const musicPlayers = [new Audio(), new Audio()];
+for (const player of musicPlayers) {
+  player.loop = true;
+  player.preload = "none";
+  player.volume = 0;
+}
+const MUSIC_CROSSFADE_MS = 3000;
+let musicVolume = 0.35;
+let musicEnabled = true;
+let musicUnlocked = false;
+let activeMusicPlayer = null;
+let selectedMusicTrack = null;
+let musicFade = null;
+try {
+  const saved = parseFloat(localStorage.getItem("turboHeatMusicVolume"));
+  if (Number.isFinite(saved)) musicVolume = Math.min(1, Math.max(0, saved));
+} catch { /* keep default */ }
+
+const musicTrackLabel = document.getElementById("musicTrack");
+const musicToggle = document.getElementById("musicToggle");
+function musicTrackForTime(time) {
+  const minutes = Math.floor((((time % 1) + 1) % 1) * 24 * 60);
+  if (minutes >= 4 * 60 + 3 && minutes < 12 * 60) return MUSIC_TRACKS.morning;
+  if (minutes >= 12 * 60 && minutes < 20 * 60 + 47) return MUSIC_TRACKS.day;
+  return MUSIC_TRACKS.night;
+}
+
+function playMusic(player) {
+  const playPromise = player.play();
+  if (playPromise?.catch) {
+    playPromise.catch((error) => {
+      if (error.name !== "AbortError") console.warn("Could not play background music.", error);
+    });
+  }
+}
+
+function startMusicTrack(track) {
+  if (!musicEnabled || !musicUnlocked) return;
+  if (activeMusicPlayer?.dataset.track === track.id) {
+    if (activeMusicPlayer.paused) {
+      activeMusicPlayer.volume = musicVolume;
+      playMusic(activeMusicPlayer);
+    }
+    return;
+  }
+
+  if (musicFade) {
+    musicFade.from.pause();
+    musicFade.from.volume = 0;
+    musicFade = null;
+  }
+
+  const outgoing = activeMusicPlayer;
+  const incoming = outgoing === musicPlayers[0] ? musicPlayers[1] : musicPlayers[0];
+  incoming.pause();
+  incoming.src = track.src;
+  incoming.dataset.track = track.id;
+  const shouldCrossfade = Boolean(outgoing && !outgoing.paused);
+  incoming.volume = shouldCrossfade ? 0 : musicVolume;
+  activeMusicPlayer = incoming;
+  playMusic(incoming);
+
+  if (shouldCrossfade) {
+    musicFade = { from: outgoing, to: incoming, startedAt: performance.now() };
+  } else if (outgoing) {
+    outgoing.pause();
+    outgoing.volume = 0;
+  }
+}
+
+function updateMusicFade(now = performance.now()) {
+  if (!musicFade) return;
+  const progress = Math.min(1, (now - musicFade.startedAt) / MUSIC_CROSSFADE_MS);
+  musicFade.from.volume = musicVolume * (1 - progress);
+  musicFade.to.volume = musicVolume * progress;
+  if (progress === 1) {
+    musicFade.from.pause();
+    musicFade.from.currentTime = 0;
+    musicFade.from.volume = 0;
+    musicFade = null;
+  }
+}
+
+function updateMusicTrack(time) {
+  const track = musicTrackForTime(time);
+  if (musicTrackLabel) musicTrackLabel.textContent = track.title;
+  const changed = selectedMusicTrack?.id !== track.id;
+  selectedMusicTrack = track;
+  if (changed && musicUnlocked && musicEnabled) startMusicTrack(track);
+  return changed;
+}
+
+function setMusicEnabled(enabled) {
+  musicEnabled = enabled;
+  musicToggle.textContent = `Music: ${musicEnabled ? "On" : "Off"}`;
+  musicToggle.setAttribute("aria-pressed", String(musicEnabled));
+  musicToggle.setAttribute("aria-label", `${musicEnabled ? "Pause" : "Play"} music`);
+  if (musicEnabled && musicUnlocked) {
+    updateMusicTrack(dayNight.worldTime);
+    startMusicTrack(selectedMusicTrack);
+  } else {
+    musicFade = null;
+    for (const player of musicPlayers) {
+      player.pause();
+      player.volume = 0;
+    }
+  }
+}
+
+function unlockMusic() {
+  if (musicUnlocked) return;
+  musicUnlocked = true;
+  updateMusicTrack(dayNight.worldTime);
+  startMusicTrack(selectedMusicTrack);
+}
+
 let sfxVolume = 0.8;
 try {
   const saved = parseFloat(localStorage.getItem("turboHeatSfxVolume"));
@@ -840,12 +973,37 @@ function updateSfx(dt) {
         sfxUiClick();
       }
     });
+
+    const musicWrap = document.createElement("div");
+    musicWrap.className = "settings-control";
+    musicWrap.innerHTML =
+      `<label for="musicVolume">Music volume <output id="musicVolumeValue"></output></label>` +
+      `<input id="musicVolume" type="range" min="0" max="100" step="1" />`;
+    modal.insertBefore(musicWrap, footer);
+    const musicSlider = musicWrap.querySelector("#musicVolume");
+    const musicOutput = musicWrap.querySelector("#musicVolumeValue");
+    musicSlider.value = String(Math.round(musicVolume * 100));
+    musicOutput.value = `${Math.round(musicVolume * 100)}%`;
+    musicSlider.addEventListener("input", () => {
+      musicVolume = Number(musicSlider.value) / 100;
+      musicOutput.value = `${musicSlider.value}%`;
+      if (musicFade) updateMusicFade();
+      else if (activeMusicPlayer) activeMusicPlayer.volume = musicEnabled ? musicVolume : 0;
+      try { localStorage.setItem("turboHeatMusicVolume", String(musicVolume)); } catch { /* ignore */ }
+    });
   }
 }
 
 // Unlock audio on the first user gesture (autoplay policy), UI clicks.
-window.addEventListener("pointerdown", () => ensureAudio(), { passive: true });
-window.addEventListener("keydown", () => ensureAudio());
+window.addEventListener("pointerdown", () => {
+  ensureAudio();
+  unlockMusic();
+}, { passive: true });
+window.addEventListener("keydown", () => {
+  ensureAudio();
+  unlockMusic();
+});
+musicToggle.addEventListener("click", () => setMusicEnabled(!musicEnabled));
 document.addEventListener("click", (e) => {
   if (e.target?.closest?.("button")) sfxUiClick();
 });
@@ -1650,6 +1808,8 @@ function tick(now) {
   renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
   const timeState = dayNight.update(dt);
+  updateMusicTrack(timeState.worldTime);
+  updateMusicFade();
   nightLights.update(dt, {
     worldTime: timeState.worldTime,
     camera: renderer.camera,
