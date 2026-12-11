@@ -1,11 +1,11 @@
-import { extname, resolve } from "path";
+import { extname, resolve, sep } from "path";
 import { loadConfig } from "./config.js";
 import { createStore } from "./db/store.js";
 import { GameRoom } from "./world/room.js";
 import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
-import { corsHeaders, err } from "./http/util.js";
+import { bearer, corsHeaders, err } from "./http/util.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
@@ -18,6 +18,7 @@ import {
 } from "../shared/protocol.js";
 
 const ROOT = resolve(import.meta.dir, "..");
+const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
@@ -25,9 +26,79 @@ const MIME = {
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
 };
+
+const PUBLIC_ROOT_FILES = new Set([
+  "game.html",
+  "landing.html",
+  "setup.html",
+  "setup.js",
+  "admin.html",
+  "admin.js",
+  "index.html",
+]);
+
+const PUBLIC_STATIC_DIRS = new Set([
+  "assets",
+  "buildings3d",
+  "cars3d",
+  "css",
+  "data",
+  "game3d",
+  "js",
+  "npcs3d",
+  "shared",
+]);
+
+function isLoopbackIp(ip) {
+  return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+}
+
+function resolveClientIp(req, srv, trustProxy) {
+  const direct = srv.requestIP(req)?.address || "unknown";
+  if (!trustProxy || !isLoopbackIp(direct)) return direct;
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) {
+    const first = xff.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return direct;
+}
+
+function resolvePublicOrigin(req, url, config) {
+  if (config.apiUrl) return config.apiUrl;
+  if (config.trustProxy) {
+    const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    const host = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host")?.trim();
+    if (proto && host) return `${proto}://${host}`;
+  }
+  return url.origin;
+}
+
+function isAllowedStaticPath(relPath) {
+  if (!relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0")) return false;
+  const parts = relPath.slice(1).split("/");
+  if (parts.length === 0 || parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) {
+    return false;
+  }
+  if (parts.length === 1) return PUBLIC_ROOT_FILES.has(parts[0]);
+  return PUBLIC_STATIC_DIRS.has(parts[0]);
+}
 
 // Explicit server-side WebSocket connection lifecycle state machine
 const SOCKET_STATE = {
@@ -118,6 +189,7 @@ export async function createGameServer(overrides = {}) {
   const startedAt = Date.now();
 
   const server = Bun.serve({
+    hostname: config.host,
     port: config.port,
     async fetch(req, srv) {
       const url = new URL(req.url);
@@ -125,6 +197,19 @@ export async function createGameServer(overrides = {}) {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
       if (url.pathname === "/health") {
+        const directIp = srv.requestIP(req)?.address || "";
+        const stats = room.getStats();
+        let detailed = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
+        if (!detailed) {
+          const token = bearer(req);
+          if (token) {
+            const u = await auth.authenticate(token);
+            if (u?.role === "admin") detailed = true;
+          }
+        }
+        if (!detailed) {
+          return Response.json({ ok: true, players: stats.players }, { headers: cors });
+        }
         const mem = process.memoryUsage();
         return Response.json(
           {
@@ -132,14 +217,14 @@ export async function createGameServer(overrides = {}) {
             dbMode: store.mode,
             uptimeSec: Math.round((Date.now() - startedAt) / 1000),
             memoryMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
-            ...room.getStats(),
+            ...stats,
           },
           { headers: cors }
         );
       }
 
       try {
-        const ip = srv.requestIP(req)?.address || "unknown";
+        const ip = resolveClientIp(req, srv, config.trustProxy);
         const res = (await authRoutes(req, url, cors, ip)) || (await adminRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
@@ -164,16 +249,44 @@ export async function createGameServer(overrides = {}) {
       }
 
       if (config.serveStatic) {
-        const relPath = decodeURIComponent(url.pathname === "/" ? "/game.html" : url.pathname);
+        let relPath;
+        try {
+          relPath = decodeURIComponent(url.pathname === "/" ? "/game.html" : url.pathname);
+        } catch {
+          return new Response("Bad Request", { status: 400 });
+        }
+        if (!isAllowedStaticPath(relPath)) {
+          return new Response("Forbidden", { status: 403 });
+        }
         const filePath = resolve(ROOT, "." + relPath);
-        if (!filePath.startsWith(ROOT)) {
+        if (!filePath.startsWith(ROOT_PREFIX)) {
           return new Response("Forbidden", { status: 403 });
         }
         const file = Bun.file(filePath);
         if (await file.exists()) {
           const ext = extname(filePath).toLowerCase();
+          const contentType = MIME[ext] || "application/octet-stream";
+          if (ext === ".html") {
+            const html = await file.text();
+            const gameConfig = {
+              version: config.gameVersion,
+              devMode: config.devMode,
+              apiUrl: resolvePublicOrigin(req, url, config),
+            };
+            const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
+            const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
+            const injected = html.includes("</head>")
+              ? html.replace("</head>", `${configScript}</head>`)
+              : configScript + html;
+            return new Response(injected, {
+              headers: {
+                "Content-Type": contentType,
+                "Cache-Control": "no-store, must-revalidate",
+              },
+            });
+          }
           return new Response(file, {
-            headers: { "Content-Type": MIME[ext] || "application/octet-stream" },
+            headers: { "Content-Type": contentType },
           });
         }
       }

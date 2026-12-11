@@ -19,7 +19,7 @@ function resolveDefaultWsUrl() {
 
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.hostname || "localhost";
-  if (window.location.port && window.location.port !== "5173") {
+  if (window.location.port !== "5173") {
     return `${proto}//${window.location.host}/ws`;
   }
   return `${proto}//${host}:3001/ws`;

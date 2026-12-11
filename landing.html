@@ -354,7 +354,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
   tabLogin.addEventListener('click',function(){ setMode('login'); });
   tabSignup.addEventListener('click',function(){ setMode('signup'); });
-  var API=(window.__GAME_CONFIG__&&window.__GAME_CONFIG__.apiUrl)||'http://localhost:3001';
+  var API=(window.__GAME_CONFIG__&&window.__GAME_CONFIG__.apiUrl)||(location.port!=='5173'&&location.origin!=='null'?location.origin:'http://localhost:3001');
   var KEY='vk_token', busy=false;
   function showMsg(t){ msg.textContent=t; msg.classList.add('show'); }
   function setUser(u){

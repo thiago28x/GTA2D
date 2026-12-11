@@ -1,5 +1,5 @@
 (function () {
-  var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || "http://localhost:3001";
+  var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || (location.port !== "5173" && location.origin !== "null" ? location.origin : "http://localhost:3001");
   var token = localStorage.getItem("vk_token");
   var rowsEl = document.getElementById("rows"), msgEl = document.getElementById("msg");
   var qEl = document.getElementById("q");

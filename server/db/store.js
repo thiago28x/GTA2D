@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
@@ -157,6 +157,27 @@ class PostgresStore {
     const schemaPath = resolve(import.meta.dir, "schema.sql");
     const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
     await this.sql.unsafe(ddl);
+
+    const migrationsDir = resolve(import.meta.dir, "migrations");
+    let files = [];
+    try {
+      files = readdirSync(migrationsDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
+    } catch {
+      return;
+    }
+
+    for (const file of files) {
+      const sql = readFileSync(resolve(migrationsDir, file), "utf8").replace(/\uFEFF/g, "");
+      const stripped = sql
+        .split(/\r?\n/)
+        .filter((line) => !line.trim().startsWith("--"))
+        .join("\n")
+        .trim();
+      if (!stripped) continue;
+      await this.sql.unsafe(sql);
+    }
   }
 
   async close() {

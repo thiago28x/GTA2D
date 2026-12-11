@@ -1,7 +1,11 @@
 // Auth gate: runs before the game modules are imported. Redirects to landing if not logged in.
 const KEY = "vk_token";
 const cfg = window.__GAME_CONFIG__ || {};
-export const API_URL = cfg.apiUrl || "http://localhost:3001";
+export const API_URL =
+  cfg.apiUrl ||
+  (typeof location !== "undefined" && location.port !== "5173" && location.origin !== "null"
+    ? location.origin
+    : "http://localhost:3001");
 
 export function getToken() {
   try { return localStorage.getItem(KEY) || ""; } catch { return ""; }
