@@ -93,9 +93,9 @@ const SKY_DOME_FRAG = /* glsl */ `
       }
     }
 
-    // Subtle below-horizon blend so water edge never shows a harsh seam
+    // Smoothly hold horizon color below y = 0 so the distant ocean meets the sky without a dark seam
     if (dir.y < 0.0) {
-      col = mix(uHorizonColor, uHorizonColor * 0.72, smoothstep(0.0, -0.18, dir.y));
+      col = mix(uHorizonColor, uHorizonColor * 0.90, smoothstep(0.0, -0.25, dir.y));
     }
 
     gl_FragColor = vec4(col, 1.0);

@@ -92,7 +92,7 @@ const POST_FRAG = /* glsl */ `
     float lapV = (dU + dD) * 0.5 - dC;
     float depthDiff = max(0.0, max(lapH, lapV));
     float adaptiveThreshold = uIsPerspective > 0.5
-      ? max(uDepthThreshold, dC * 0.012)
+      ? max(uDepthThreshold, dC * 0.012 + dC * dC * 0.18)
       : uDepthThreshold;
     float depthEdge = step(adaptiveThreshold, depthDiff);
 
@@ -102,7 +102,12 @@ const POST_FRAG = /* glsl */ `
     float nDiff = max(length(nC - nR), length(nC - nU));
     float normalEdge = step(uNormalThreshold, nDiff);
 
-    float edge = clamp(max(depthEdge, normalEdge * 0.30), 0.0, 1.0) * uOutlineStrength;
+    // Fade outlines on far grazing geometry (eliminates the dark outline bar along the distant ocean horizon)
+    float farOutlineFade = uIsPerspective > 0.5
+      ? (1.0 - smoothstep(0.38, 0.62, dC))
+      : 1.0;
+
+    float edge = clamp(max(depthEdge, normalEdge * 0.30), 0.0, 1.0) * uOutlineStrength * farOutlineFade;
     vec3 inkColor = mix(uOutlineColor, base * 0.42, 0.22);
     gl_FragColor = vec4(mix(base, inkColor, edge), 1.0);
   }

@@ -242,8 +242,6 @@ export function buildIslandTerrain() {
   const shoreWallMat = createPixelMaterial("#c9b386");
   const water = new WaterSystem();
   const oceanMat = water.oceanMaterial;
-  const shallowOceanMat = water.shoalMaterial;
-  const foamMat = water.foamMaterial;
   const roadMat = createPixelMaterial("#4d535e");
   const sidewalkMat = createPixelMaterial(sidewalkTex);
   const yellowLineMat = createPixelMaterial("#f5ca48");
@@ -257,21 +255,19 @@ export function buildIslandTerrain() {
   const wireMat = createPixelMaterial("#252038");
 
   // =========================================================
-  // 1. BRIGHT TURQUOISE OCEAN PLANE
+  // 1. STYLIZED 2.5D OCEAN PLANE (includes analytical shallow reef, foam, and bridge/seawall AO)
   // =========================================================
   const ocean = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), oceanMat);
   ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = -0.85;
+  ocean.position.y = -0.74;
   ocean.receiveShadow = true;
   root.add(ocean);
 
   // =========================================================
-  // 2. EXTRUDED ISLAND LANDMASS + SHALLOW REEF + SEAFOAM + SAND RIM
+  // 2. EXTRUDED ISLAND LANDMASS + SAND RIM
   // =========================================================
   const samples = 72;
   const islandShape = new THREE.Shape();
-  const shoalShape = new THREE.Shape();
-  const foamShape = new THREE.Shape();
   const sandRimShape = new THREE.Shape();
 
   const northPts = [];
@@ -287,39 +283,6 @@ export function buildIslandTerrain() {
   for (let i = 1; i < northPts.length; i++) islandShape.lineTo(northPts[i][0], northPts[i][1]);
   for (let i = southPts.length - 1; i >= 0; i--) islandShape.lineTo(southPts[i][0], southPts[i][1]);
   islandShape.closePath();
-
-  // Shallow turquoise reef ring (~6m beyond shore)
-  shoalShape.moveTo(northPts[0][0] - 6.5, northPts[0][1] - 5.2);
-  for (let i = 1; i < northPts.length; i++) shoalShape.lineTo(northPts[i][0], northPts[i][1] - 6.2);
-  for (let i = southPts.length - 1; i >= 0; i--) shoalShape.lineTo(southPts[i][0], southPts[i][1] + 6.2);
-  shoalShape.closePath();
-
-  const shoalGeo = new THREE.ExtrudeGeometry(shoalShape, { depth: 0.06, bevelEnabled: false });
-  shoalGeo.rotateX(Math.PI / 2);
-  const shoalMesh = new THREE.Mesh(shoalGeo, shallowOceanMat);
-  shoalMesh.position.y = -0.76;
-  shoalMesh.receiveShadow = true;
-  root.add(shoalMesh);
-
-  // Crisp seafoam surf ribbon hugging shoreline with gentle organic ripple
-  foamShape.moveTo(northPts[0][0] - 1.6, northPts[0][1] - 1.2);
-  for (let i = 1; i < northPts.length; i++) {
-    const wave = Math.sin(i * 0.9) * 0.4;
-    foamShape.lineTo(northPts[i][0], northPts[i][1] - (1.45 + wave));
-  }
-  for (let i = southPts.length - 1; i >= 0; i--) {
-    const wave = Math.cos(i * 0.85) * 0.4;
-    foamShape.lineTo(southPts[i][0], southPts[i][1] + (1.45 + wave));
-  }
-  foamShape.closePath();
-
-  const foamGeo = new THREE.ExtrudeGeometry(foamShape, { depth: 0.06, bevelEnabled: false });
-  foamGeo.rotateX(Math.PI / 2);
-  const foamMesh = new THREE.Mesh(foamGeo, foamMat);
-  foamMesh.position.y = -0.68;
-  foamMesh.receiveShadow = true;
-  water.attachFoamMesh(foamMesh);
-  root.add(foamMesh);
 
   // Warm sand beach rim peeking out around the whole island edge
   sandRimShape.moveTo(northPts[0][0] - 0.4, northPts[0][1] - 0.35);

@@ -13,9 +13,12 @@ const OCEAN_FRAG = /* glsl */ `
   precision highp float;
 
   uniform float uTime;
-  uniform vec3 uDeepColor;
+  uniform vec3 uShallowColor;
   uniform vec3 uMidColor;
+  uniform vec3 uDeepColor;
   uniform vec3 uCrestColor;
+  uniform vec3 uFoamColor;
+  uniform vec3 uSkyMidColor;
   uniform vec3 uHorizonColor;
   uniform vec3 uSunColor;
   uniform vec3 uSunDir;
@@ -26,138 +29,184 @@ const OCEAN_FRAG = /* glsl */ `
 
   varying vec3 vWorldPos;
 
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  // Exact analytical distance (meters) from the island seawall contour (shared/island-math.js)
+  float islandShoreDist(vec2 p) {
+    float cx = clamp(p.x, -124.0, 124.0);
+    float t = cx / 124.0;
+    float taper = pow(max(0.0, 1.0 - t * t), 0.42);
+    float halfW = 52.0 * taper + 9.0;
+    float centerShift = sin(t * 3.14159265) * 5.5 + t * 4.0;
+    float northZ = centerShift - halfW * 0.96;
+    float southZ = centerShift + halfW * 1.04;
+    float dx = max(abs(p.x) - 124.0, 0.0);
+    float dz = max(max(northZ - p.y, p.y - southZ), 0.0);
+    return length(vec2(dx, dz));
+  }
+
+  // Bridge centerline Z for east/west causeways (|x| in [119..175])
+  float bridgeCenterZ(float side) {
+    float t = (side * 119.0) / 124.0;
+    return sin(t * 3.14159265 * 1.15) * 4.5 + t * 2.5;
+  }
+
   void main() {
     vec2 p = vWorldPos.xz;
     vec3 toCam = uCameraPos - vWorldPos;
     float dist = length(toCam);
     vec3 viewDir = toCam / max(dist, 0.001);
 
-    // Distance fade for ripples so distant water stays calm and crisp at low pixelScale
-    float rippleFade = 1.0 - smoothstep(85.0, 310.0, dist);
+    // 1. Dual scrolling value-noise wave layers at different angles, scales, and speeds
+    // Stretched slightly to form organic coastal swells rather than grid blobs
+    mat2 rotA = mat2(0.927, -0.375, 0.375, 0.927);  // +22 deg
+    mat2 rotB = mat2(0.857,  0.515, -0.515, 0.857); // -31 deg
+    vec2 uvA = (rotA * p) * vec2(0.11, 0.24) + vec2(uTime * 0.36, uTime * 0.14);
+    vec2 uvB = (rotB * p) * vec2(0.19, 0.39) - vec2(uTime * 0.23, -uTime * 0.17);
 
-    // Low-complexity stylized 2-layer coastal wavelets (crisp horizontal-ish 2.5D pixel-art bands)
-    float w1 = sin(p.x * 0.34 + p.y * 0.16 + uTime * 1.15)
-             + sin(p.x * 0.14 - p.y * 0.38 + uTime * 0.85) * 0.72;
-    float w2 = sin(p.x * 0.68 - p.y * 0.42 - uTime * 1.50 + sin(p.y * 0.22) * 1.3) * 0.55
-             + cos(p.x * 0.28 + p.y * 0.58 + uTime * 1.10) * 0.45;
-    float wave = (w1 * 0.54 + w2 * 0.46) * 0.5 + 0.5;
+    float nA = vnoise(uvA);
+    float nB = vnoise(uvB);
+    // Combine by difference + product so crests break up naturally without repeating rows
+    float waveRaw = clamp(0.5 + (nA - nB) * 0.65 + (nA * nB - 0.25) * 0.55, 0.0, 1.0);
 
-    // Gentle radial depth gradient: brighter turquoise near the island, deeper offshore
-    vec2 islandNorm = vec2(p.x / 145.0, p.y / 65.0);
-    float offshore = smoothstep(0.75, 2.5, length(islandNorm));
-    vec3 baseWater = mix(uMidColor, uDeepColor, offshore);
+    // Fade wave contrast smoothly with distance so far water stays calm with zero aliasing
+    float waveContrast = 1.0 - smoothstep(55.0, 210.0, dist);
+    float wave = mix(0.46, waveRaw, waveContrast);
 
-    // Crisp stylized cel-banded wave troughs + sunlit crest streaks
-    float trough = smoothstep(0.34, 0.18, wave) * rippleFade;
-    float crest = smoothstep(0.66, 0.73, wave) * rippleFade;
-    float fineGlint = smoothstep(0.81, 0.86, wave) * rippleFade;
-    vec3 col = mix(baseWater, uDeepColor * 0.82, trough * 0.42);
-    col = mix(col, uCrestColor, crest * (0.40 - uNightAmount * 0.14));
-    col = mix(col, mix(uCrestColor, vec3(1.0, 0.99, 0.95), 0.45), fineGlint * (0.34 - uNightAmount * 0.20));
+    // 2. Depth-based coastal color gradient: shallow turquoise -> mid teal/cerulean -> deep offshore
+    float shoreDist = islandShoreDist(p);
+    // Slightly modulate shallow edge with wave noise so the reef feels organic
+    float organicShore = shoreDist + (nA - 0.5) * 1.4;
+    float shallowToMid = smoothstep(5.5, 13.0, organicShore);
+    float midToDeep = smoothstep(28.0, 95.0, organicShore);
 
-    // Perturbed wave normal for sun/moon specular shimmer path
-    float nx = cos(p.x * 0.38 + p.y * 0.22 + uTime * 1.15) * 0.09
-             + cos(p.x * 0.64 - p.y * 0.38 - uTime * 1.50) * 0.06;
-    float nz = sin(p.x * 0.20 - p.y * 0.42 + uTime * 0.95) * 0.09
-             + sin(p.x * 0.44 + p.y * 0.54 + uTime * 1.25) * 0.06;
-    vec3 n = normalize(vec3(nx * rippleFade, 1.0, nz * rippleFade));
+    vec3 waterBase = mix(uShallowColor, uMidColor, shallowToMid);
+    waterBase = mix(waterBase, uDeepColor, midToDeep);
 
-    // Sun reflection shimmer path across the water
-    vec3 sunDir = normalize(uSunDir);
-    if (uSunIntensity > 0.02 && sunDir.y > -0.04) {
-      vec3 halfVec = normalize(sunDir + viewDir);
-      float spec = max(dot(n, halfVec), 0.0);
-      // Broad warm sheen + crisp stylized pixel sparkles along the sun lane
-      float sheen = pow(spec, 30.0) * (0.24 + uTwilight * 0.40);
-      float sparkle = smoothstep(0.985, 0.995, spec) * (0.58 + uTwilight * 0.35);
-      float shimmerMask = smoothstep(0.42, 0.72, wave + 0.15);
-      vec3 glintColor = mix(vec3(1.0, 0.98, 0.90), uSunColor, 0.55 + uTwilight * 0.35);
-      col += glintColor * (sheen + sparkle * shimmerMask) * uSunIntensity;
+    // Tint base water with time-of-day sky color so sunrise/sunset reflects warm coral & violet
+    vec3 skyTint = mix(uSkyMidColor, uHorizonColor, 0.42);
+    float skyTintAmt = 0.16 + uTwilight * 0.28 + uNightAmount * 0.14;
+    waterBase = mix(waterBase, waterBase * 0.45 + skyTint * 0.55, skyTintAmt);
+
+    // 3. Posterize/step wave field into 4 crisp 2.5D pixel-art color bands
+    float bandTrough = 1.0 - smoothstep(0.31, 0.34, wave);
+    float bandMidLight = smoothstep(0.57, 0.60, wave);
+    float bandCrest = smoothstep(0.75, 0.78, wave);
+
+    vec3 troughCol = waterBase * 0.84;
+    vec3 midLightCol = mix(waterBase, uCrestColor, 0.30);
+    vec3 crestCol = mix(uCrestColor, skyTint, 0.22 + uTwilight * 0.22);
+
+    vec3 col = waterBase;
+    col = mix(col, troughCol, bandTrough * 0.72 * waveContrast);
+    col = mix(col, midLightCol, bandMidLight * 0.68 * waveContrast);
+    col = mix(col, crestCol, bandCrest * 0.78 * waveContrast);
+
+    // 4. Pixel-snapped 1-2px specular sparkles twinkling on the highest dual-wave peaks
+    vec2 sunDir = normalize(uSunDir.xz);
+    vec2 viewXZ = normalize(-viewDir.xz + vec2(0.0001));
+    float sunAlign = max(dot(viewXZ, sunDir), 0.0);
+
+    // Fine ~0.4m pixel-snapped cells gated by wave crest peaks so glints stay tiny even in foreground
+    vec2 glintCell = floor((p + vec2(uTime * 0.55, uTime * 0.22)) * 2.4);
+    float cellRnd = hash21(glintCell);
+    float twinkle = sin(uTime * 3.4 + cellRnd * 62.8318) * 0.5 + 0.5;
+    float sunBias = pow(sunAlign, 3.0) * uSunIntensity;
+    float crestGate = smoothstep(0.64 - sunBias * 0.10, 0.78, waveRaw);
+    float sparkle = step(0.91 - sunBias * 0.06, cellRnd) * step(0.68, twinkle) * crestGate;
+    sparkle *= (1.0 - smoothstep(45.0, 185.0, dist));
+
+    vec3 glintColor = mix(vec3(1.0, 0.99, 0.93), uSunColor, 0.40 + uTwilight * 0.45);
+    float glintStrength = (0.55 + sunBias * 0.40) * (uSunIntensity * 0.95 + uNightAmount * 0.25);
+    col = mix(col, glintColor, sparkle * clamp(glintStrength, 0.0, 0.92));
+
+    // Subtle directional sun sheen along the water surface
+    if (uSunIntensity > 0.02 && uSunDir.y > -0.04) {
+      float sheen = pow(sunAlign, 6.0) * smoothstep(20.0, 160.0, dist) * (0.14 + uTwilight * 0.26);
+      col += uSunColor * sheen * uSunIntensity * (0.65 + bandMidLight * 0.35);
     }
 
-    // Subtle moonlit glint at night
-    if (uNightAmount > 0.15) {
-      vec3 moonDir = normalize(vec3(-sunDir.x, max(0.18, -sunDir.y * 0.85 + 0.12), -sunDir.z));
-      vec3 moonHalf = normalize(moonDir + viewDir);
-      float mSpec = max(dot(n, moonHalf), 0.0);
-      float moonGlint = (pow(mSpec, 42.0) * 0.22 + smoothstep(0.990, 0.997, mSpec) * 0.38);
-      col += vec3(0.76, 0.86, 1.0) * moonGlint * uNightAmount;
+    // 5. Bridge deck & seawall dark AO contact shadow + pulsing 1-2px shoreline/piling foam
+    float side = p.x >= 0.0 ? 1.0 : -1.0;
+    float bz = bridgeCenterZ(side);
+    float inBridgeX = smoothstep(118.2, 119.4, abs(p.x)) * (1.0 - smoothstep(174.5, 175.8, abs(p.x)));
+    float distBridgeZ = abs(p.y - bz);
+    // Dark AO shadow directly under the bridge deck (width ~11m -> half-width 5.5m)
+    float bridgeDeckAO = inBridgeX * (1.0 - smoothstep(4.8, 7.2, distBridgeZ));
+
+    // Bridge pilings every 14m along px at z = bz +/- 4.2m
+    float pilingDist = 99.0;
+    if (inBridgeX > 0.01 && distBridgeZ < 6.8) {
+      float localX = abs(p.x) - 127.0;
+      float nearestPilingX = clamp(floor(localX / 14.0 + 0.5) * 14.0, 0.0, 42.0);
+      float pdx = abs(localX - nearestPilingX);
+      float pdz = abs(distBridgeZ - 4.2);
+      pilingDist = max(pdx, pdz) - 0.6;
     }
 
-    // Subtle Fresnel sky tint + coastal horizon mist (kept restrained so twilight water stays rich & vibrant)
-    float ndv = clamp(viewDir.y, 0.0, 1.0);
-    float fresnel = pow(1.0 - ndv, 3.4);
-    float horizonFog = smoothstep(180.0, 460.0, dist);
-    float skyBlend = clamp(fresnel * (0.22 - uTwilight * 0.06) + horizonFog * 0.36, 0.0, 0.46);
-    col = mix(col, uHorizonColor, skyBlend);
+    // Seawall AO band directly hugging the coast
+    float seawallAO = (1.0 - smoothstep(0.0, 1.05, shoreDist)) * (1.0 - inBridgeX * 0.7);
+    float pilingAO = 1.0 - smoothstep(0.0, 0.85, pilingDist);
+    float contactAO = clamp(max(max(seawallAO * 0.42, bridgeDeckAO * 0.46), pilingAO * 0.45), 0.0, 0.52);
+    col *= (1.0 - contactAO);
 
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
+    // Animated 1-2px white/cyan shoreline foam pulsing inward & outward with sin(time + worldPos)
+    float foamPulse = sin(uTime * 2.3 + p.x * 0.35 + p.y * 0.32) * 0.34 + (nB - 0.5) * 0.55;
+    float shoreFoamOuter = 1.15 + foamPulse;
+    float shoreFoamInner = max(0.0, shoreFoamOuter - 0.72);
+    float shoreFoam = (1.0 - smoothstep(shoreFoamOuter - 0.14, shoreFoamOuter, shoreDist))
+                    * smoothstep(shoreFoamInner - 0.12, shoreFoamInner + 0.08, shoreDist);
+    // Keep a crisp thin inner foam kiss right on the seawall too
+    float seawallKiss = 1.0 - smoothstep(0.28, 0.55, shoreDist);
+    // Foam ring hugging bridge pilings
+    float pilingFoamOuter = 0.55 + foamPulse * 0.35;
+    float pilingFoam = (1.0 - smoothstep(pilingFoamOuter - 0.14, pilingFoamOuter, pilingDist))
+                     * step(-0.05, pilingDist);
 
-const SHOAL_FRAG = /* glsl */ `
-  precision highp float;
+    float foamMask = clamp(max(max(shoreFoam, seawallKiss * 0.85), pilingFoam * 0.9), 0.0, 1.0);
+    foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
+    col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35));
 
-  uniform float uTime;
-  uniform vec3 uShoalColor;
-  uniform vec3 uCrestColor;
-  uniform vec3 uHorizonColor;
-  uniform vec3 uCameraPos;
-  uniform float uNightAmount;
+    // 6. Gentle horizon atmospheric blend (smoothly meets sky horizon with no harsh black bar)
+    float horizonFog = smoothstep(230.0, 485.0, dist);
+    col = mix(col, uHorizonColor, horizonFog * 0.58);
 
-  varying vec3 vWorldPos;
-
-  void main() {
-    vec2 p = vWorldPos.xz;
-    float dist = length(uCameraPos - vWorldPos);
-
-    // Gentle sunlit reef caustics / ripple shimmer in the shallows
-    float caustic = sin(p.x * 0.45 + uTime * 1.2) * cos(p.y * 0.48 - uTime * 0.95) * 0.5 + 0.5;
-    float band = smoothstep(0.62, 0.78, caustic);
-
-    vec3 col = mix(uShoalColor, uCrestColor, band * (0.28 - uNightAmount * 0.14));
-    float horizonFog = smoothstep(160.0, 420.0, dist);
-    col = mix(col, uHorizonColor, horizonFog * 0.40);
-
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
-
-const FOAM_FRAG = /* glsl */ `
-  precision highp float;
-
-  uniform float uTime;
-  uniform vec3 uFoamColor;
-  uniform vec3 uShoalColor;
-
-  varying vec3 vWorldPos;
-
-  void main() {
-    vec2 p = vWorldPos.xz;
-    // Soft shoreline foam modulation so the surf ribbon feels alive
-    float surf = sin(p.x * 0.35 + p.y * 0.25 + uTime * 1.9) * 0.5 + 0.5;
-    vec3 col = mix(uShoalColor, uFoamColor, 0.72 + surf * 0.28);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
 /**
- * Low-complexity stylized 2.5D ocean, shallow reef, and seafoam shader system.
- * Synchronizes its palette and sun/moon reflections with DayNightController.
+ * Stylized 2.5D ocean water shader with dual-layer scrolling value noise,
+ * posterized color bands, depth gradient, pixel sparkles, shoreline foam,
+ * and seawall/bridge contact AO.
  */
 export class WaterSystem {
   constructor() {
     this.elapsedTime = 0;
-    this.foamMesh = null;
-    this.foamBaseY = -0.68;
 
     this.sharedUniforms = {
       uTime: { value: 0 },
-      uDeepColor: { value: new THREE.Color("#148e9e") },
-      uMidColor: { value: new THREE.Color("#25b4b8") },
-      uShoalColor: { value: new THREE.Color("#52d6ce") },
-      uCrestColor: { value: new THREE.Color("#7ef0e6") },
-      uFoamColor: { value: new THREE.Color("#daf8f0") },
+      uShallowColor: { value: new THREE.Color("#45d4cc") },
+      uMidColor: { value: new THREE.Color("#20a8b5") },
+      uDeepColor: { value: new THREE.Color("#147b96") },
+      uCrestColor: { value: new THREE.Color("#88f2ea") },
+      uFoamColor: { value: new THREE.Color("#e8fcf6") },
+      uSkyMidColor: { value: new THREE.Color("#25b8c0") },
       uHorizonColor: { value: new THREE.Color("#9cf0e6") },
       uSunColor: { value: new THREE.Color("#fff2c8") },
       uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },
@@ -173,25 +222,6 @@ export class WaterSystem {
       uniforms: this.sharedUniforms,
       fog: false,
     });
-
-    this.shoalMaterial = new THREE.ShaderMaterial({
-      vertexShader: OCEAN_VERT,
-      fragmentShader: SHOAL_FRAG,
-      uniforms: this.sharedUniforms,
-      fog: false,
-    });
-
-    this.foamMaterial = new THREE.ShaderMaterial({
-      vertexShader: OCEAN_VERT,
-      fragmentShader: FOAM_FRAG,
-      uniforms: this.sharedUniforms,
-      fog: false,
-    });
-  }
-
-  attachFoamMesh(mesh) {
-    this.foamMesh = mesh;
-    this.foamBaseY = mesh ? mesh.position.y : -0.68;
   }
 
   setAtmosphere({
@@ -200,6 +230,7 @@ export class WaterSystem {
     shoalColor,
     crestColor,
     foamColor,
+    skyMidColor,
     horizonColor,
     sunColor,
     sunDir,
@@ -208,11 +239,12 @@ export class WaterSystem {
     nightAmount = 0,
   }) {
     const u = this.sharedUniforms;
-    if (deepColor) u.uDeepColor.value.copy(deepColor);
+    if (shoalColor) u.uShallowColor.value.copy(shoalColor);
     if (midColor) u.uMidColor.value.copy(midColor);
-    if (shoalColor) u.uShoalColor.value.copy(shoalColor);
+    if (deepColor) u.uDeepColor.value.copy(deepColor);
     if (crestColor) u.uCrestColor.value.copy(crestColor);
     if (foamColor) u.uFoamColor.value.copy(foamColor);
+    if (skyMidColor) u.uSkyMidColor.value.copy(skyMidColor);
     if (horizonColor) u.uHorizonColor.value.copy(horizonColor);
     if (sunColor) u.uSunColor.value.copy(sunColor);
     if (sunDir) u.uSunDir.value.copy(sunDir).normalize();
@@ -228,14 +260,6 @@ export class WaterSystem {
 
     if (camera) {
       this.sharedUniforms.uCameraPos.value.copy(camera.position);
-    }
-
-    // Subtle shoreline wave lap on the seafoam ribbon
-    if (this.foamMesh) {
-      const wave = Math.sin(this.elapsedTime * 1.7);
-      this.foamMesh.position.y = this.foamBaseY + wave * 0.018;
-      const pulse = 1.0 + wave * 0.004;
-      this.foamMesh.scale.set(pulse, 1, pulse);
     }
   }
 }

@@ -453,6 +453,7 @@ export class DayNightController {
           shoalColor: this.waterShoalColor,
           crestColor: this.waterCrestColor,
           foamColor: this.waterFoamColor,
+          skyMidColor: this.backgroundColor,
           horizonColor: this.horizonColor,
           sunColor: this.sunColor,
           sunDir: this._sunDir,
