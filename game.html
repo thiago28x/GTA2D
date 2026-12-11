@@ -516,6 +516,16 @@
       from { opacity: 1; }
       to { opacity: 0.4; }
     }
+    body.game-ui-hidden .hud-top-left,
+    body.game-ui-hidden .hud-top-right,
+    body.game-ui-hidden .hud-bottom-left,
+    body.game-ui-hidden .hud-bottom-right,
+    body.game-ui-hidden .chat-window,
+    body.game-ui-hidden .vehicle-hud,
+    body.game-ui-hidden .interact-prompt,
+    body.game-ui-hidden .weapon-wheel-overlay {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
@@ -523,7 +533,7 @@
 
   <div class="hud-top-left">
     <strong>Turbo Vice</strong> <span id="gameVersionOut" class="keys"></span><br />
-    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-5: Weapons &bull; F / E: Car &bull; C: Chat &bull; RMB Drag: Orbit</span>
+    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-5: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; RMB Drag: Orbit</span>
   </div>
 
   <div id="chatWindow" class="chat-window" hidden>
@@ -645,6 +655,18 @@
     </section>
   </div>
 
+  <script>
+    function toggleGameUI() {
+      document.body.classList.toggle("game-ui-hidden");
+    }
+
+    window.addEventListener("keydown", (event) => {
+      const tag = document.activeElement?.tagName;
+      if (event.key.toLowerCase() !== "i" || event.repeat ||
+          tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      toggleGameUI();
+    });
+  </script>
   <script type="module">
     import { requireAuth } from "./game3d/auth.js";
     window.__AUTH__ = await requireAuth();
