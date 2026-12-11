@@ -12,6 +12,7 @@ import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
+import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
@@ -74,6 +75,7 @@ const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
 const controlsHint = document.getElementById("controlsHint");
 const interactPrompt = document.getElementById("interactPrompt");
+const fpsCounterEl = document.getElementById("fpscounter");
 const settingsOverlay = document.getElementById("settingsOverlay");
 const settingsTabs = [...document.querySelectorAll(".settings-tab")];
 const settingsPanels = [...document.querySelectorAll(".settings-panel")];
@@ -100,6 +102,8 @@ const cameraSettingsOutputs = {
   drivingTilt: document.getElementById("drivingCameraTiltValue"),
   walkingViewHeight: document.getElementById("walkingCameraPositionValue"),
 };
+const drawDistanceInput = document.getElementById("drawDistance");
+const drawDistanceOutput = document.getElementById("drawDistanceValue");
 
 // The loading cover is only lifted once the player has been placed at their
 // final position (restored from the server) and that state has been rendered.
@@ -157,6 +161,27 @@ for (const [key, control] of Object.entries(cameraSettingsInputs)) {
     localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
   });
 }
+
+let savedDrawDistance = 2;
+try {
+  const parsed = Number(localStorage.getItem("viceKeyDrawDistanceV1"));
+  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 4) savedDrawDistance = Math.round(parsed);
+} catch { /* keep default */ }
+const drawDistance = new DrawDistanceManager(savedDrawDistance);
+function applyDrawDistanceLevel(level) {
+  const preset = drawDistance.setLevel(level);
+  renderer.setDrawDistanceFog(preset.fogStart, preset.fogEnd);
+  if (drawDistanceInput) drawDistanceInput.value = String(preset.id);
+  if (drawDistanceOutput) drawDistanceOutput.value = `${preset.label} (${preset.buildingDist} m)`;
+}
+applyDrawDistanceLevel(savedDrawDistance);
+if (drawDistanceInput) {
+  drawDistanceInput.addEventListener("input", () => {
+    const level = Number(drawDistanceInput.value);
+    applyDrawDistanceLevel(level);
+    try { localStorage.setItem("viceKeyDrawDistanceV1", String(level)); } catch {}
+  });
+}
 const skyWeather = new SkyWeatherSystem(renderer.scene);
 const dayNight = new DayNightController({
   scene: renderer.scene,
@@ -171,6 +196,7 @@ setLoadProgress(42, "Building the island...");
 await nextFrame();
 const island = buildIslandTerrain();
 renderer.scene.add(island.group);
+drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
 
 // Populate Island with Procedural 3D Buildings (all 7 reference styles) & Trees
@@ -179,6 +205,7 @@ setLoadProgress(56, "Populating the city...");
 await nextFrame();
 const world = populateIslandWorld(island.poleColliders, { spawnLocalParkedCars: false });
 renderer.scene.add(world.group);
+drawDistance.addMany(world.cullables);
 
 const worldVehicles = new WorldVehiclesManager(renderer.scene);
 let lastUsedVehicle = null;
@@ -1797,10 +1824,19 @@ function drawMinimapOverlay() {
 const NET_INPUT_STEP = 1 / 20;
 let netSendAccum = 0;
 let lastTime = performance.now();
+let fpsFrameCount = 0;
+let fpsLastUpdatedAt = lastTime;
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  fpsFrameCount++;
+  const fpsElapsed = now - fpsLastUpdatedAt;
+  if (fpsElapsed >= 500) {
+    fpsCounterEl.textContent = String(Math.round((fpsFrameCount * 1000) / fpsElapsed));
+    fpsFrameCount = 0;
+    fpsLastUpdatedAt = now;
+  }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
 
@@ -1968,6 +2004,13 @@ function tick(now) {
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
+  drawDistance.update(renderer.target.x, renderer.target.z, {
+    isOverview: renderer.mode === "overview",
+    vehicles: worldVehicles.list,
+    activeVehicle,
+    npcEntries: npcRenderer.entries,
+    remotePlayers: remotePlayers.players,
+  });
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   island.water.update(dt, renderer.camera);
   renderer.render();

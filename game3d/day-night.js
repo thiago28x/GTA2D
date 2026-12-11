@@ -400,6 +400,8 @@ export class DayNightController {
     const isNight = time < NIGHT_END || time > NIGHT_START;
 
     this.renderer?.setTimeOfDay?.(time);
+    colorAt(SKY_HORIZON_KEYS, time, this.horizonColor);
+    this.renderer?.setHorizonColor?.(this.horizonColor);
 
     if (this.scene) {
       colorAt(SKY_KEYS, time, this.backgroundColor);
@@ -409,7 +411,6 @@ export class DayNightController {
 
     if (this.skyWeather) {
       colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
-      colorAt(SKY_HORIZON_KEYS, time, this.horizonColor);
       colorAt(SUN_KEYS, time, this.sunColor);
       colorAt(CLOUD_TOP_KEYS, time, this.cloudTopColor);
       colorAt(CLOUD_MID_KEYS, time, this.cloudMidColor);

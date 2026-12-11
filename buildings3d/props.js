@@ -563,27 +563,44 @@ export function createClothesline() {
 
 /**
  * Wooden picket fence run along local X axis (Refs #1 & #5)
+ * Includes a 2-level LOD: detailed individual pickets close up (`userData.lodNear`)
+ * and a single clean solid low-wall strip at medium/far range (`userData.lodFar`)
+ * to prevent distant pixel static and cut draw calls by ~94%.
  */
 export function createPicketFence(length = 3.2, color = "#cfc4ae") {
   const group = new THREE.Group();
   const mat = createPixelMaterial(color);
 
+  const detail = new THREE.Group();
   const railTop = createWorldBox(length, 0.06, 0.05, mat);
   railTop.position.y = 0.58;
-  group.add(railTop);
+  railTop.castShadow = false;
+  detail.add(railTop);
 
   const railBot = createWorldBox(length, 0.06, 0.05, mat);
   railBot.position.y = 0.22;
-  group.add(railBot);
+  railBot.castShadow = false;
+  detail.add(railBot);
 
   const count = Math.max(4, Math.floor(length / 0.24));
   for (let i = 0; i <= count; i++) {
     const x = -length * 0.5 + (i / count) * length;
     const picket = createWorldBox(0.14, 0.78, 0.05, mat);
     picket.position.set(x, 0.39, 0.03);
-    group.add(picket);
+    picket.castShadow = false;
+    detail.add(picket);
   }
+  group.add(detail);
 
+  // Far LOD: single solid strip mesh (no high-frequency picket shimmer at distance)
+  const lodStrip = createWorldBox(length, 0.68, 0.08, mat);
+  lodStrip.position.set(0, 0.34, 0.02);
+  lodStrip.castShadow = false;
+  lodStrip.visible = false;
+  group.add(lodStrip);
+
+  group.userData.lodNear = detail;
+  group.userData.lodFar = lodStrip;
   return group;
 }
 

@@ -218,7 +218,7 @@ export function createGrassTuftCluster(rng) {
     const bush = new THREE.Mesh(s.bushGeo, rng() > 0.5 ? s.tuftGreen : s.tuftDark);
     bush.scale.set(0.65 + rng() * 0.35, 0.48 + rng() * 0.25, 0.65 + rng() * 0.35);
     bush.position.y = 0.14;
-    bush.castShadow = true;
+    bush.castShadow = false;
     bush.receiveShadow = true;
     group.add(bush);
     return group;
@@ -238,7 +238,7 @@ export function createGrassTuftCluster(rng) {
     blade.position.set((rng() - 0.5) * 0.45, 0.14, (rng() - 0.5) * 0.38);
     blade.rotation.z = (rng() - 0.5) * 0.45;
     blade.rotation.x = (rng() - 0.5) * 0.35;
-    blade.castShadow = true;
+    blade.castShadow = false;
     group.add(blade);
   }
 

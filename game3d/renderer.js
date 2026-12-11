@@ -22,6 +22,9 @@ const POST_FRAG = /* glsl */ `
   uniform float uCameraNear;
   uniform float uCameraFar;
   uniform vec3 uOutlineColor;
+  uniform vec3 uHorizonColor;
+  uniform float uFogStart;
+  uniform float uFogEnd;
   uniform float uTwilight;
   uniform float uNightAmount;
   uniform float uSunVisibility;
@@ -78,7 +81,14 @@ const POST_FRAG = /* glsl */ `
     vec3 warmGlow = vec3(1.0, 0.42, 0.22) * (sunHalo * 0.10);
     base += warmGlow * skyMask * uSunVisibility;
 
+    vec3 horizonSRGB = linearToSRGB(uHorizonColor);
+    float viewDist = dC * uCameraFar;
+
     if (uOutlineStrength <= 0.001) {
+      if (uIsPerspective > 0.5) {
+        float hazeNoOut = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
+        base = mix(base, horizonSRGB, hazeNoOut * 0.34);
+      }
       gl_FragColor = vec4(base, 1.0);
       return;
     }
@@ -102,14 +112,36 @@ const POST_FRAG = /* glsl */ `
     float nDiff = max(length(nC - nR), length(nC - nU));
     float normalEdge = step(uNormalThreshold, nDiff);
 
+    // Distance-based outline softening: keep foreground (player, cars, nearby buildings)
+    // crisp and punchy, while shifting distant outlines toward a dark tinted horizon color
+    // and suppressing interior normal-edge static on far roofs & fences.
+    float distOutlineT = uIsPerspective > 0.5
+      ? smoothstep(32.0, max(95.0, uFogEnd * uCameraFar * 0.85), viewDist)
+      : 0.0;
+    float normalDistFade = uIsPerspective > 0.5
+      ? (1.0 - smoothstep(26.0, 82.0, viewDist))
+      : 1.0;
+
     // Fade outlines on far grazing geometry (eliminates the dark outline bar along the distant ocean horizon)
     float farOutlineFade = uIsPerspective > 0.5
       ? (1.0 - smoothstep(0.38, 0.62, dC))
       : 1.0;
 
-    float edge = clamp(max(depthEdge, normalEdge * 0.30), 0.0, 1.0) * uOutlineStrength * farOutlineFade;
-    vec3 inkColor = mix(uOutlineColor, base * 0.42, 0.22);
-    gl_FragColor = vec4(mix(base, inkColor, edge), 1.0);
+    float edgeWeight = max(depthEdge, normalEdge * 0.30 * normalDistFade);
+    float edge = clamp(edgeWeight, 0.0, 1.0) * uOutlineStrength * (1.0 - distOutlineT * 0.48) * farOutlineFade;
+
+    vec3 nearInk = mix(uOutlineColor, base * 0.42, 0.22);
+    vec3 farInk = mix(horizonSRGB * 0.34, uOutlineColor, 0.24);
+    vec3 inkColor = mix(nearInk, farInk, distOutlineT * 0.85);
+    vec3 outCol = mix(base, inkColor, edge);
+
+    // Subtle atmospheric horizon haze in perspective mode to separate depth & mask draw-distance culling
+    if (uIsPerspective > 0.5) {
+      float hazeT = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
+      outCol = mix(outCol, horizonSRGB, hazeT * 0.34);
+    }
+
+    gl_FragColor = vec4(outCol, 1.0);
   }
 `;
 
@@ -217,6 +249,9 @@ export class PixelGameRenderer {
       uCameraNear: { value: 0.5 },
       uCameraFar: { value: 500.0 },
       uOutlineColor: { value: new THREE.Color("#272136") },
+      uHorizonColor: { value: new THREE.Color("#9cf0e6") },
+      uFogStart: { value: 78 / 500 },
+      uFogEnd: { value: 145 / 500 },
       uTwilight: { value: 0 },
       uNightAmount: { value: 0 },
       uSunVisibility: { value: 0 },
@@ -350,6 +385,20 @@ export class PixelGameRenderer {
     if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 6, 20);
     if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
     if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
+  }
+
+  setHorizonColor(color) {
+    if (color?.isColor) {
+      this.postUniforms.uHorizonColor.value.copy(color);
+    }
+  }
+
+  setDrawDistanceFog(fogStartMeters, fogEndMeters) {
+    const far = Math.max(1, this.perspectiveCamera.far);
+    const start = THREE.MathUtils.clamp(fogStartMeters / far, 0.05, 0.90);
+    const end = THREE.MathUtils.clamp(Math.max(fogEndMeters, fogStartMeters + 12) / far, start + 0.02, 0.98);
+    this.postUniforms.uFogStart.value = start;
+    this.postUniforms.uFogEnd.value = end;
   }
 
   setTimeOfDay(time) {

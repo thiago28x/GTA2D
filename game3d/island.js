@@ -190,10 +190,14 @@ function createUtilityPole(poleMat, armMat, insulatorMat, armRotY = 0) {
   return g;
 }
 
+const SHARED_WIRE_GEO = new THREE.BoxGeometry(0.036, 0.036, 1);
+
 /**
- * Adds a sagging dark overhead power wire between two 3D points.
+ * Adds a sagging dark overhead power wire between two 3D points as a single
+ * cullable group. Uses layer 1 to skip the redundant normal-outline pass.
  */
-function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4) {
+function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullables = null) {
+  const spanGroup = new THREE.Group();
   for (let i = 0; i < segments; i++) {
     const t0 = i / segments;
     const t1 = (i + 1) / segments;
@@ -214,13 +218,25 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4) {
     const len = Math.hypot(dx, dy, dz);
     if (len < 0.05) continue;
 
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, len + 0.04), wireMat);
+    const seg = new THREE.Mesh(SHARED_WIRE_GEO, wireMat);
+    seg.scale.z = len + 0.04;
     seg.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
     seg.lookAt(bx, by, bz);
     seg.castShadow = false;
     seg.receiveShadow = false;
-    group.add(seg);
+    seg.layers.set(1);
+    spanGroup.add(seg);
   }
+  group.add(spanGroup);
+  if (cullables) {
+    cullables.push({
+      obj: spanGroup,
+      x: (p1.x + p2.x) * 0.5,
+      z: (p1.z + p2.z) * 0.5,
+      tier: "wire",
+    });
+  }
+  return spanGroup;
 }
 
 /**
@@ -480,6 +496,7 @@ export function buildIslandTerrain() {
   // =========================================================
   const poleGroup = new THREE.Group();
   const poleColliders = [];
+  const cullables = [];
   const poleXs = [-96, -65, -31, 3, 37, 70, 100];
 
   function addPoleAt(x, z, armRotY = 0) {
@@ -487,6 +504,7 @@ export function buildIslandTerrain() {
     pole.position.set(x, 0, z);
     poleGroup.add(pole);
     poleColliders.push({ x, z, halfW: 0.28, halfD: 0.28 });
+    cullables.push({ obj: pole, x, z, tier: "pole" });
     return { x, z, armRotY };
   }
 
@@ -499,7 +517,8 @@ export function buildIslandTerrain() {
     ];
   }
 
-  // Main Boulevard: poles on South curb AND North curb with street-spanning lines
+  // Main Boulevard: clean parallel roadside lines on South & North curbs
+  // (cross-street and cross-island spiderweb wires omitted to keep the sky uncluttered)
   const mainSouthPoles = [];
   const mainNorthPoles = [];
   for (const px of poleXs) {
@@ -511,26 +530,14 @@ export function buildIslandTerrain() {
   for (let i = 0; i < mainSouthPoles.length - 1; i++) {
     const a = wirePointsForPole(mainSouthPoles[i]);
     const b = wirePointsForPole(mainSouthPoles[i + 1]);
-    addPowerWire(poleGroup, a[0], b[0], wireMat, 0.34);
-    addPowerWire(poleGroup, a[1], b[1], wireMat, 0.34);
+    addPowerWire(poleGroup, a[0], b[0], wireMat, 0.30, 4, cullables);
 
     const na = wirePointsForPole(mainNorthPoles[i]);
     const nb = wirePointsForPole(mainNorthPoles[i + 1]);
-    addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.34);
-    addPowerWire(poleGroup, na[1], nb[1], wireMat, 0.34);
+    addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.30, 4, cullables);
   }
 
-  // Overhead power lines spanning across Main Boulevard between North & South poles
-  for (let i = 1; i < mainSouthPoles.length - 1; i++) {
-    const sPts = wirePointsForPole(mainSouthPoles[i]);
-    const nPts = wirePointsForPole(mainNorthPoles[i]);
-    addPowerWire(poleGroup, sPts[0], nPts[0], wireMat, 0.26);
-    if (i % 2 === 1) {
-      addPowerWire(poleGroup, sPts[1], nPts[1], wireMat, 0.22);
-    }
-  }
-
-  // South Waterfront Road & North Road utility lines
+  // South Waterfront Road & North Road parallel roadside utility lines
   const secPoleXs = [-76, -42, -8, 26, 60, 90];
   const southPoles = [];
   const northPoles = [];
@@ -541,24 +548,11 @@ export function buildIslandTerrain() {
   for (let i = 0; i < southPoles.length - 1; i++) {
     const sa = wirePointsForPole(southPoles[i]);
     const sb = wirePointsForPole(southPoles[i + 1]);
-    addPowerWire(poleGroup, sa[0], sb[0], wireMat, 0.32);
-    addPowerWire(poleGroup, sa[1], sb[1], wireMat, 0.32);
+    addPowerWire(poleGroup, sa[0], sb[0], wireMat, 0.28, 4, cullables);
 
     const na = wirePointsForPole(northPoles[i]);
     const nb = wirePointsForPole(northPoles[i + 1]);
-    addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.32);
-    addPowerWire(poleGroup, na[1], nb[1], wireMat, 0.32);
-  }
-
-  // Cross-island feeder lines linking Main Blvd poles to South & North road poles
-  for (const idx of [1, 3, 5]) {
-    const ms = wirePointsForPole(mainSouthPoles[idx]);
-    const sp = wirePointsForPole(southPoles[idx]);
-    addPowerWire(poleGroup, ms[0], sp[0], wireMat, 0.28);
-
-    const mn = wirePointsForPole(mainNorthPoles[idx]);
-    const np = wirePointsForPole(northPoles[idx]);
-    addPowerWire(poleGroup, mn[1], np[1], wireMat, 0.28);
+    addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.28, 4, cullables);
   }
 
   root.add(poleGroup);
@@ -616,10 +610,11 @@ export function buildIslandTerrain() {
   const pierGroup = new THREE.Group();
 
   function addPier(x, shoreZ, dirZ, length, width = 2.6) {
+    const pier = new THREE.Group();
     const zCenter = shoreZ + dirZ * (length * 0.5 - 1.0);
     const deck = createWorldBox(width, 0.18, length, woodMat, 2.0);
     deck.position.set(x, -0.15, zCenter);
-    pierGroup.add(deck);
+    pier.add(deck);
 
     const steps = Math.max(2, Math.floor(length / 4.2));
     for (let i = 1; i <= steps; i++) {
@@ -627,9 +622,11 @@ export function buildIslandTerrain() {
       for (const px of [-width * 0.42, width * 0.42]) {
         const post = createWorldBox(0.24, 1.35, 0.24, pilingMat);
         post.position.set(x + px, -0.45, pz);
-        pierGroup.add(post);
+        pier.add(post);
       }
     }
+    pierGroup.add(pier);
+    cullables.push({ obj: pier, x, z: zCenter, tier: "pier" });
   }
 
   const southPierXs = [-96, -82, -65, -52, -38, -24, -10, 6, 22, 37, 56, 72, 88, 102];
@@ -661,5 +658,6 @@ export function buildIslandTerrain() {
     southPts,
     poleColliders,
     water,
+    cullables,
   };
 }

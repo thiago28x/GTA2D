@@ -56,6 +56,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
   const drivewaySpots = [];
   const parkingLotSpots = [];
   const pois = []; // Points of interest for NPC routines (stores, homes, waterfronts)
+  const cullables = []; // Distance-culled & LOD-managed static world entries
 
   // Shared ground-integration materials
   const concreteTex = createConcreteTexture("#ded5bc", 811);
@@ -105,6 +106,14 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
     obj.position.set(x, 0, z);
     obj.rotation.y = rotY;
     root.add(obj);
+    cullables.push({
+      obj,
+      x,
+      z,
+      tier: "fence",
+      lodNear: obj.userData?.lodNear || null,
+      lodFar: obj.userData?.lodFar || null,
+    });
   }
 
   /**
@@ -181,6 +190,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
     group.rotation.y = rotY;
     group.scale.setScalar(scale);
     root.add(group);
+    cullables.push({ obj: group, x, z, tier: "building" });
 
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxSize(cleanRecipe, scale);
@@ -296,12 +306,18 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
       // Picnic table + trash can on roadside stands & commercial corners
       if (arch === "roadsideStand") {
         const picnic = createPicnicTable();
-        picnic.position.set(x + padW * 0.28, 0, z + frontDirZ * (sz.radiusZ + 1.6));
+        const px = x + padW * 0.28;
+        const pz = z + frontDirZ * (sz.radiusZ + 1.6);
+        picnic.position.set(px, 0, pz);
         root.add(picnic);
+        cullables.push({ obj: picnic, x: px, z: pz, tier: "prop" });
       }
       const trash = createTrashCan();
-      trash.position.set(x - padW * 0.42, 0, roadCurbZ - frontDirZ * 0.9);
+      const tx = x - padW * 0.42;
+      const tz = roadCurbZ - frontDirZ * 0.9;
+      trash.position.set(tx, 0, tz);
       root.add(trash);
+      cullables.push({ obj: trash, x: tx, z: tz, tier: "prop" });
 
       // Low perimeter hedges/walls on left & right lot edges
       const sideEdgeLen = Math.min(fullD - 1.8, apronDepth + sz.d * 0.5);
@@ -833,6 +849,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
         : createPalmTree(0.95 + rng() * 0.4, rng() * Math.PI * 2);
       cluster.position.set(x, 0, tz);
       root.add(cluster);
+      cullables.push({ obj: cluster, x, z: tz, tier: "tree" });
       registerNoFoliage(x, tz, 3.6, 3.6);
     }
   }
@@ -849,6 +866,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
     const cluster = createTreeCluster(rng, style);
     cluster.position.set(tx, 0, tz);
     root.add(cluster);
+    cullables.push({ obj: cluster, x: tx, z: tz, tier: "tree" });
     registerNoFoliage(tx, tz, 4.4, 4.4);
     placedClusters++;
   }
@@ -862,6 +880,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
     const bush = createGroundBush(0.75 + rng() * 0.45, rng() > 0.5);
     bush.position.set(sx, 0, sz);
     root.add(bush);
+    cullables.push({ obj: bush, x: sx, z: sz, tier: "prop" });
     placedShrubs++;
   }
 
@@ -880,6 +899,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
     tuft.position.set(gx, 0, gz);
     tuft.rotation.y = rng() * Math.PI * 2;
     root.add(tuft);
+    cullables.push({ obj: tuft, x: gx, z: gz, tier: "grass" });
     placedTufts++;
   }
 
@@ -999,6 +1019,7 @@ export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars =
     footprints,
     parkedCars,
     pois,
+    cullables,
     buildingCount: footprints.length,
     parkedCarCount: parkedCars.length,
   };

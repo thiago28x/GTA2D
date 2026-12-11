@@ -1,0 +1,189 @@
+/**
+ * Tiered distance culling & LOD manager for static island/world geometry
+ * and dynamic entities (vehicles, NPCs, remote players).
+ *
+ * Avoids hard camera.far clipping (sky dome & ocean need far=500) by toggling
+ * visibility on categorized object groups and swapping close/far LOD children.
+ * Overview mode disables culling so the entire island stays visible.
+ */
+
+export const DRAW_DISTANCE_PRESETS = [
+  { id: 1, label: "Low", scale: 0.70, buildingDist: 95, fogStart: 56, fogEnd: 102 },
+  { id: 2, label: "Medium", scale: 1.00, buildingDist: 135, fogStart: 78, fogEnd: 145 },
+  { id: 3, label: "High", scale: 1.35, buildingDist: 180, fogStart: 108, fogEnd: 192 },
+  { id: 4, label: "Max", scale: 2.00, buildingDist: 265, fogStart: 165, fogEnd: 280 },
+];
+
+// Base distances (meters) at Medium (scale = 1.0)
+const BASE_TIER_DIST = {
+  grass: 42,
+  prop: 62,
+  wire: 68,
+  fence: 92,
+  pole: 108,
+  tree: 122,
+  pier: 135,
+  building: 135,
+  npc: 76,
+  vehicle: 96,
+  remotePlayer: 112,
+};
+
+// Base LOD swap distance (detailed -> simplified) for fences at Medium
+const BASE_FENCE_LOD_DIST = 38;
+
+export function getDrawDistancePreset(level) {
+  const id = Math.max(1, Math.min(DRAW_DISTANCE_PRESETS.length, Math.round(Number(level) || 2)));
+  return DRAW_DISTANCE_PRESETS[id - 1];
+}
+
+export class DrawDistanceManager {
+  constructor(initialLevel = 2) {
+    this.entries = [];
+    this.preset = getDrawDistancePreset(initialLevel);
+    this._tierDistSq = {};
+    this._fenceLodSq = 0;
+    this._wasOverview = false;
+    this._recomputeThresholds();
+  }
+
+  setLevel(level) {
+    this.preset = getDrawDistancePreset(level);
+    this._recomputeThresholds();
+    return this.preset;
+  }
+
+  _recomputeThresholds() {
+    const s = this.preset.scale;
+    for (const [tier, base] of Object.entries(BASE_TIER_DIST)) {
+      const d = base * s;
+      this._tierDistSq[tier] = d * d;
+    }
+    // Keep fence LOD transition reasonably crisp even on High/Max so far fences don't shimmer
+    const lodD = BASE_FENCE_LOD_DIST * Math.min(1.35, Math.max(0.8, s));
+    this._fenceLodSq = lodD * lodD;
+  }
+
+  /**
+   * Register a static cullable object or LOD pair.
+   * @param {Object} entry
+   * @param {THREE.Object3D} entry.obj - Root object whose visibility is toggled
+   * @param {number} entry.x - World X center
+   * @param {number} entry.z - World Z center
+   * @param {string} entry.tier - Tier key (grass|prop|wire|fence|pole|tree|pier|building)
+   * @param {THREE.Object3D} [entry.lodNear] - Optional detailed child shown when close
+   * @param {THREE.Object3D} [entry.lodFar] - Optional simplified child shown at medium distance
+   */
+  add(entry) {
+    if (!entry || !entry.obj) return;
+    this.entries.push(entry);
+  }
+
+  addMany(list) {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i]?.obj) this.entries.push(list[i]);
+    }
+  }
+
+  /**
+   * Updates visibility & LOD states for all registered static objects and
+   * optional dynamic collections (vehicles, NPCs, remote players).
+   */
+  update(refX, refZ, {
+    isOverview = false,
+    vehicles = null,
+    activeVehicle = null,
+    npcEntries = null,
+    remotePlayers = null,
+  } = {}) {
+    const entries = this.entries;
+
+    if (isOverview) {
+      // Overview shows the entire island; swap fences to clean simplified strips to avoid ortho pixel static
+      if (!this._wasOverview) {
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          e.obj.visible = true;
+          if (e.lodNear && e.lodFar) {
+            e.lodNear.visible = false;
+            e.lodFar.visible = true;
+          }
+        }
+        this._wasOverview = true;
+      }
+      if (vehicles) {
+        for (let i = 0; i < vehicles.length; i++) {
+          const v = vehicles[i];
+          if (v?.group) v.group.visible = true;
+        }
+      }
+      if (remotePlayers) {
+        for (const rp of remotePlayers.values()) {
+          if (rp?.root) rp.root.visible = true;
+        }
+      }
+      return;
+    }
+
+    this._wasOverview = false;
+    const distSqMap = this._tierDistSq;
+    const fenceLodSq = this._fenceLodSq;
+
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const dx = e.x - refX;
+      const dz = e.z - refZ;
+      const dSq = dx * dx + dz * dz;
+      const maxSq = distSqMap[e.tier] ?? distSqMap.building;
+      const vis = dSq <= maxSq;
+      if (e.obj.visible !== vis) e.obj.visible = vis;
+
+      if (vis && e.lodNear && e.lodFar) {
+        const useNear = dSq <= fenceLodSq;
+        if (e.lodNear.visible !== useNear) e.lodNear.visible = useNear;
+        if (e.lodFar.visible !== !useNear) e.lodFar.visible = !useNear;
+      }
+    }
+
+    if (vehicles) {
+      const vehMaxSq = distSqMap.vehicle;
+      for (let i = 0; i < vehicles.length; i++) {
+        const v = vehicles[i];
+        if (!v?.group) continue;
+        if (v === activeVehicle) {
+          v.group.visible = true;
+          continue;
+        }
+        const dx = v.x - refX;
+        const dz = v.z - refZ;
+        const vis = dx * dx + dz * dz <= vehMaxSq;
+        if (v.group.visible !== vis) v.group.visible = vis;
+      }
+    }
+
+    if (npcEntries) {
+      const npcMaxSq = distSqMap.npc;
+      for (const entry of npcEntries.values()) {
+        const grp = entry?.built?.group;
+        if (!grp || !grp.visible) continue; // respect inVehicle hidden state
+        const dx = grp.position.x - refX;
+        const dz = grp.position.z - refZ;
+        if (dx * dx + dz * dz > npcMaxSq) {
+          grp.visible = false;
+        }
+      }
+    }
+
+    if (remotePlayers) {
+      const rpMaxSq = distSqMap.remotePlayer;
+      for (const rp of remotePlayers.values()) {
+        if (!rp?.root) continue;
+        const dx = rp.x - refX;
+        const dz = rp.z - refZ;
+        const vis = dx * dx + dz * dz <= rpMaxSq;
+        if (rp.root.visible !== vis) rp.root.visible = vis;
+      }
+    }
+  }
+}
