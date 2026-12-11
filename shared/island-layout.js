@@ -322,7 +322,7 @@ export function buildIslandStaticLayout(seed = 7777) {
     if (spec.category !== "watercraft") continue;
 
     const side = rng() < 0.5 ? -1 : 1;
-    const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) + 0.85);
+    const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) * 0.85 + 0.35);
     const vz = pier.shoreZ + pier.dirZ * (pier.length * 0.65);
     const heading = (pier.dirZ > 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.14;
     initialParkedVehicles.push({

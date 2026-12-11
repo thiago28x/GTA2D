@@ -202,6 +202,8 @@ export function findSafeVehicleExitPoint(
     { lx: 0, lz: endOffset, faceOffset: 0 },
     { lx: sideOffset + 0.75, lz: 0, faceOffset: Math.PI * 0.5 },
     { lx: -(sideOffset + 0.75), lz: 0, faceOffset: -Math.PI * 0.5 },
+    { lx: sideOffset + 1.5, lz: 0, faceOffset: Math.PI * 0.5 },
+    { lx: -(sideOffset + 1.5), lz: 0, faceOffset: -Math.PI * 0.5 },
   ];
 
   const vehicleObstacles = [

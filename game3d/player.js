@@ -86,22 +86,27 @@ export class UserPlayer {
     this.syncTransform();
   }
 
+  _getEnterRadius(vehicle) {
+    const base = this.spec.enterVehicleRadius;
+    return vehicle?.spec?.category === "watercraft" ? Math.max(base, 4.8) : base;
+  }
+
   canEnterVehicle(vehicle) {
     if (!vehicle || this.isInVehicle) return false;
     const dist = Math.hypot(this.x - vehicle.x, this.z - vehicle.z);
-    return dist <= this.spec.enterVehicleRadius;
+    return dist <= this._getEnterRadius(vehicle);
   }
 
   findNearbyVehicle(vehicles = []) {
     if (this.isInVehicle) return null;
     let closest = null;
-    let closestDist = this.spec.enterVehicleRadius;
+    let closestDist = Infinity;
 
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
       if (!v) continue;
       const dist = Math.hypot(this.x - v.x, this.z - v.z);
-      if (dist <= closestDist) {
+      if (dist <= this._getEnterRadius(v) && dist < closestDist) {
         closestDist = dist;
         closest = v;
       }

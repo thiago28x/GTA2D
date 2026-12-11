@@ -108,7 +108,7 @@ export class WorldVehiclesManager {
       stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, v.spec);
     }
 
-    if (!canMoveTo(sim.x, sim.z, colliders, v.spec.radius)) {
+    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius)) {
       return;
     }
 
