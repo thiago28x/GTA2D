@@ -318,10 +318,10 @@ export class PixelGameRenderer {
   }
 
   setCameraSettings(settings = {}) {
-    if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0.3, 3);
-    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 8, 20);
-    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 8, 20);
-    if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 15, 55);
+    if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0, 3);
+    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 0, 20);
+    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 0, 20);
+    if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 0, 55);
   }
 
   setTimeOfDay(time) {
