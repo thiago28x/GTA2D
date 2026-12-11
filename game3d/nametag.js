@@ -1,30 +1,115 @@
 import * as THREE from "three";
 
-/** Floating username tag (sprite). Returns a THREE.Sprite; call .userData.dispose() to free it. */
+const activeTags = new Set();
+const _tmpVec = new THREE.Vector3();
+let overlayEl = null;
+
+function ensureOverlay() {
+  if (overlayEl) return overlayEl;
+  overlayEl = document.createElement("div");
+  overlayEl.id = "nametag-overlay";
+  Object.assign(overlayEl.style, {
+    position: "fixed",
+    inset: "0",
+    pointerEvents: "none",
+    overflow: "hidden",
+    zIndex: "5",
+  });
+  document.body.appendChild(overlayEl);
+  return overlayEl;
+}
+
+function isObjectVisible(obj) {
+  let cur = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+/**
+ * Floating username tag rendered as a crisp HTML overlay element anchored to a THREE.Object3D.
+ * Returns the anchor THREE.Object3D; call .userData.dispose() to remove the DOM element.
+ */
 export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" } = {}) {
-  const label = level != null ? `${text}  Lv${level}` : String(text || "");
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 48;
-  const ctx = canvas.getContext("2d");
-  ctx.font = "bold 22px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const w = Math.min(248, ctx.measureText(label).width + 20);
-  ctx.fillStyle = "rgba(20,16,46,0.72)";
-  ctx.fillRect((256 - w) / 2, 6, w, 36);
-  ctx.fillStyle = color;
-  ctx.fillText(label, 128, 25, 236);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(3.2, 0.6, 1);
-  sprite.position.y = y;
-  sprite.renderOrder = 999;
-  sprite.userData.dispose = () => {
-    tex.dispose();
-    mat.dispose();
+  const container = ensureOverlay();
+
+  const el = document.createElement("div");
+  Object.assign(el.style, {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    display: "none",
+    padding: "2px 7px",
+    borderRadius: "4px",
+    background: "rgba(18, 22, 34, 0.78)",
+    border: "1px solid rgba(255, 255, 255, 0.16)",
+    color,
+    fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    fontSize: "12px",
+    fontWeight: "700",
+    lineHeight: "1.25",
+    letterSpacing: "0.01em",
+    whiteSpace: "nowrap",
+    textShadow: "0 1px 2px rgba(0, 0, 0, 0.9)",
+    willChange: "transform",
+    userSelect: "none",
+  });
+
+  const nameSpan = document.createElement("span");
+  nameSpan.textContent = String(text || "");
+  el.appendChild(nameSpan);
+
+  if (level != null) {
+    const lvSpan = document.createElement("span");
+    lvSpan.textContent = ` Lv${level}`;
+    lvSpan.style.color = "#f6c667";
+    lvSpan.style.marginLeft = "3px";
+    lvSpan.style.fontWeight = "600";
+    el.appendChild(lvSpan);
+  }
+
+  container.appendChild(el);
+
+  const anchor = new THREE.Object3D();
+  anchor.position.y = y;
+
+  const entry = { anchor, el };
+  activeTags.add(entry);
+
+  anchor.userData.dispose = () => {
+    activeTags.delete(entry);
+    el.remove();
   };
-  return sprite;
+
+  return anchor;
+}
+
+/** Projects all active name tags into screen space and updates their DOM positions. */
+export function updateNameTags(camera) {
+  if (!camera || activeTags.size === 0) return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  for (const { anchor, el } of activeTags) {
+    if (!anchor.parent || !isObjectVisible(anchor)) {
+      if (el.style.display !== "none") el.style.display = "none";
+      continue;
+    }
+
+    anchor.getWorldPosition(_tmpVec);
+    _tmpVec.project(camera);
+
+    if (_tmpVec.z < -1 || _tmpVec.z > 1) {
+      if (el.style.display !== "none") el.style.display = "none";
+      continue;
+    }
+
+    const x = Math.round((_tmpVec.x * 0.5 + 0.5) * w);
+    const y = Math.round((-_tmpVec.y * 0.5 + 0.5) * h);
+
+    if (el.style.display !== "block") el.style.display = "block";
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+  }
 }

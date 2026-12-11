@@ -15,7 +15,7 @@ import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
-import { createNameTag } from "./nametag.js";
+import { createNameTag, updateNameTags } from "./nametag.js";
 import { redirectToLanding } from "./auth.js";
 import { DayNightController } from "./day-night.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
@@ -1664,6 +1664,7 @@ function tick(now) {
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle);
   renderer.render();
+  updateNameTags(renderer.camera);
 
   if (player.isInVehicle) {
     speedOut.textContent = Math.round(Math.abs(player.vehicle.speed) * 2.4);
