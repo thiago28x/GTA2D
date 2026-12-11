@@ -1,2 +1,644 @@
-﻿// TODO: Allocate players to room instances when multiple rooms/processes are introduced.
-// Add cross-process coordination only after single-process limits are measured.
+﻿import crypto from "crypto";
+import { GameRoom } from "../world/room.js";
+import {
+  DEFAULT_REGION_ID,
+  REGIONS,
+  getRegion,
+  isRegionUnlocked,
+} from "../../shared/regions.js";
+
+/**
+ * Manages multiple in-memory GameRoom instances across the 10-island regions,
+ * short-lived join tickets with slot reservation, FIFO auto-queueing under
+ * live VPS capacity pressure, and automatic empty-room reaping.
+ */
+export class RoomRegistry {
+  constructor({
+    store,
+    config,
+    systemMonitor,
+    layoutFactory,
+    defaultRoomOptions = {},
+    getPendingCountForRoom = null,
+  }) {
+    this.store = store;
+    this.config = config;
+    this.systemMonitor = systemMonitor;
+    this.layoutFactory = layoutFactory;
+    this.defaultRoomOptions = defaultRoomOptions;
+    this.getPendingCountForRoom =
+      typeof getPendingCountForRoom === "function" ? getPendingCountForRoom : () => 0;
+
+    this.rooms = new Map(); // roomId -> { room, regionId, instanceNum, pinned, createdAt, emptySince }
+    this.regionCounters = new Map(); // regionId -> last instanceNum
+    this.tickets = new Map(); // ticketId -> { ticketId, playerId, roomId, regionId, expiresAt }
+    this.playerTickets = new Map(); // playerId -> ticketId
+    this.queue = []; // FIFO: [{ playerId, username, level, regionId, preferredRoomId, enqueuedAt, reason, notifyFn }]
+
+    this.ticketTtlMs = Math.max(50, Number(config.ticketTtlMs ?? 30000));
+    this.emptyRoomTtlMs = Math.max(50, Number(config.emptyRoomTtlMs ?? 180000));
+    this.defaultRoomId = config.roomId || DEFAULT_REGION_ID;
+
+    this._ticketTimer = null;
+    this._reapTimer = null;
+    this._processingQueue = false;
+  }
+
+  start() {
+    if (!this._ticketTimer) {
+      const ticketInterval = Math.min(5000, Math.max(50, Math.floor(this.ticketTtlMs / 3)));
+      this._ticketTimer = setInterval(() => {
+        this.sweepExpiredTickets();
+      }, ticketInterval);
+      this._ticketTimer.unref?.();
+    }
+    if (!this._reapTimer) {
+      const reapInterval = Math.min(15000, Math.max(50, Math.floor(this.emptyRoomTtlMs / 2)));
+      this._reapTimer = setInterval(() => {
+        this.reapEmptyRooms();
+      }, reapInterval);
+      this._reapTimer.unref?.();
+    }
+  }
+
+  async stop() {
+    if (this._ticketTimer) {
+      clearInterval(this._ticketTimer);
+      this._ticketTimer = null;
+    }
+    if (this._reapTimer) {
+      clearInterval(this._reapTimer);
+      this._reapTimer = null;
+    }
+    this.queue.length = 0;
+    this.tickets.clear();
+    this.playerTickets.clear();
+
+    const stops = [];
+    for (const entry of this.rooms.values()) {
+      stops.push(entry.room.stop().catch(() => {}));
+    }
+    await Promise.all(stops);
+    this.rooms.clear();
+  }
+
+  setPendingCountProvider(fn) {
+    if (typeof fn === "function") this.getPendingCountForRoom = fn;
+  }
+
+  createRoom(regionId = DEFAULT_REGION_ID, { pinned = false, roomIdOverride = null } = {}) {
+    const region = getRegion(regionId) || getRegion(DEFAULT_REGION_ID);
+    const nextNum = (this.regionCounters.get(region.id) || 0) + 1;
+    this.regionCounters.set(region.id, nextNum);
+
+    let roomId = roomIdOverride;
+    if (!roomId) {
+      roomId = nextNum === 1 && !this.rooms.has(region.id) ? region.id : `${region.id}#${nextNum}`;
+      while (this.rooms.has(roomId)) {
+        const bump = (this.regionCounters.get(region.id) || nextNum) + 1;
+        this.regionCounters.set(region.id, bump);
+        roomId = `${region.id}#${bump}`;
+      }
+    }
+
+    const layout = this.layoutFactory ? this.layoutFactory(region.id) : { colliders: [], initialParkedVehicles: [] };
+    const trafficCount =
+      this.defaultRoomOptions.trafficCount !== undefined
+        ? this.defaultRoomOptions.trafficCount
+        : region.trafficCount;
+
+    const room = new GameRoom({
+      roomId,
+      regionId: region.id,
+      maxPlayers: this.config.maxPlayers || region.maxPlayers || 30,
+      tickRate: this.config.tickRate,
+      snapshotRate: this.config.snapshotRate,
+      interestRadius: this.config.interestRadius,
+      checkpointIntervalMs: this.config.checkpointIntervalMs,
+      store: this.store,
+      colliders: layout.colliders || [],
+      parkedVehicles: layout.initialParkedVehicles || [],
+      trafficCount,
+    });
+    room.start();
+
+    const entry = {
+      room,
+      regionId: region.id,
+      instanceNum: nextNum,
+      pinned: Boolean(pinned),
+      createdAt: Date.now(),
+      emptySince: null,
+    };
+    this.rooms.set(roomId, entry);
+    return entry;
+  }
+
+  getRoomEntry(roomId) {
+    return this.rooms.get(roomId) || null;
+  }
+
+  getRoom(roomId) {
+    return this.rooms.get(roomId)?.room || null;
+  }
+
+  getDefaultRoom() {
+    return this.getRoom(this.defaultRoomId) || this.rooms.values().next().value?.room || null;
+  }
+
+  getActiveTicketsForRoom(roomId, now = Date.now()) {
+    let count = 0;
+    for (const t of this.tickets.values()) {
+      if (t.roomId === roomId && t.expiresAt > now) count += 1;
+    }
+    return count;
+  }
+
+  getOccupiedCount(roomId, { excludePlayerId = null } = {}) {
+    const entry = this.rooms.get(roomId);
+    if (!entry) return 0;
+    const room = entry.room;
+    let activeCount = room.players.size;
+    if (excludePlayerId && room.players.has(excludePlayerId)) {
+      activeCount -= 1;
+    }
+    const pendingCount = this.getPendingCountForRoom(roomId, excludePlayerId);
+    let ticketCount = 0;
+    const now = Date.now();
+    for (const t of this.tickets.values()) {
+      if (t.roomId === roomId && t.expiresAt > now && t.playerId !== excludePlayerId) {
+        ticketCount += 1;
+      }
+    }
+    return activeCount + pendingCount + ticketCount;
+  }
+
+  hasRoomCapacity(roomId, { excludePlayerId = null } = {}) {
+    const entry = this.rooms.get(roomId);
+    if (!entry) return false;
+    return this.getOccupiedCount(roomId, { excludePlayerId }) < entry.room.maxPlayers;
+  }
+
+  findJoinableRoom(regionId, preferredRoomId = null, { excludePlayerId = null } = {}) {
+    if (preferredRoomId) {
+      const pref = this.rooms.get(preferredRoomId);
+      if (pref && pref.regionId === regionId && this.hasRoomCapacity(preferredRoomId, { excludePlayerId })) {
+        return pref;
+      }
+    }
+
+    let best = null;
+    let bestOccupied = -1;
+    for (const entry of this.rooms.values()) {
+      if (entry.regionId !== regionId) continue;
+      const occupied = this.getOccupiedCount(entry.room.roomId, { excludePlayerId });
+      if (occupied >= entry.room.maxPlayers) continue;
+      // Prefer the most populated non-full room so rooms stay consolidated
+      if (occupied > bestOccupied) {
+        bestOccupied = occupied;
+        best = entry;
+      }
+    }
+    return best;
+  }
+
+  tryAllocateRoom(regionId, preferredRoomId = null, { excludePlayerId = null } = {}) {
+    const admit = this.systemMonitor.canAdmitPlayer();
+    if (!admit.ok) {
+      return { ok: false, code: "SERVER_BUSY", reason: admit.reason };
+    }
+
+    const existing = this.findJoinableRoom(regionId, preferredRoomId, { excludePlayerId });
+    if (existing) {
+      existing.emptySince = null;
+      return { ok: true, roomEntry: existing };
+    }
+
+    const spin = this.systemMonitor.canSpinRoom(this.rooms.size);
+    if (!spin.ok) {
+      return { ok: false, code: "CAPACITY_LIMIT", reason: spin.reason };
+    }
+
+    const created = this.createRoom(regionId);
+    return { ok: true, roomEntry: created };
+  }
+
+  revokePlayerTicket(playerId) {
+    const prevId = this.playerTickets.get(playerId);
+    if (prevId) {
+      this.playerTickets.delete(playerId);
+      this.tickets.delete(prevId);
+    }
+  }
+
+  getPlayerTicket(playerId, now = Date.now()) {
+    const ticketId = this.playerTickets.get(playerId);
+    if (!ticketId) return null;
+    const t = this.tickets.get(ticketId);
+    if (!t || t.expiresAt <= now) {
+      this.revokePlayerTicket(playerId);
+      return null;
+    }
+    return t;
+  }
+
+  issueTicket({ playerId, roomId, regionId }) {
+    this.revokePlayerTicket(playerId);
+    const ticketId = crypto.randomBytes(18).toString("base64url");
+    const expiresAt = Date.now() + this.ticketTtlMs;
+    const record = { ticketId, playerId, roomId, regionId, expiresAt };
+    this.tickets.set(ticketId, record);
+    this.playerTickets.set(playerId, ticketId);
+
+    const entry = this.rooms.get(roomId);
+    if (entry) entry.emptySince = null;
+    return record;
+  }
+
+  consumeTicket(ticketId, playerId) {
+    if (!ticketId || typeof ticketId !== "string") {
+      return { ok: false, code: "INVALID_TICKET", message: "Missing join ticket." };
+    }
+    const record = this.tickets.get(ticketId);
+    if (!record) {
+      return { ok: false, code: "INVALID_TICKET", message: "Join ticket not found or already used." };
+    }
+    if (record.playerId !== playerId) {
+      return { ok: false, code: "INVALID_TICKET", message: "Join ticket does not belong to this account." };
+    }
+    this.tickets.delete(ticketId);
+    if (this.playerTickets.get(playerId) === ticketId) {
+      this.playerTickets.delete(playerId);
+    }
+    if (record.expiresAt <= Date.now()) {
+      this.processQueue();
+      return { ok: false, code: "INVALID_TICKET", message: "Join ticket expired. Please rejoin from the lobby." };
+    }
+    const entry = this.rooms.get(record.roomId);
+    if (!entry) {
+      this.processQueue();
+      return { ok: false, code: "INVALID_TICKET", message: "Target room is no longer active." };
+    }
+    entry.emptySince = null;
+    return { ok: true, roomId: record.roomId, regionId: record.regionId };
+  }
+
+  sweepExpiredTickets() {
+    const now = Date.now();
+    let removed = 0;
+    for (const [ticketId, record] of this.tickets.entries()) {
+      if (record.expiresAt <= now) {
+        this.tickets.delete(ticketId);
+        if (this.playerTickets.get(record.playerId) === ticketId) {
+          this.playerTickets.delete(record.playerId);
+        }
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      this.processQueue();
+    }
+    return removed;
+  }
+
+  reapEmptyRooms() {
+    const now = Date.now();
+    const reaped = [];
+    for (const [roomId, entry] of this.rooms.entries()) {
+      if (entry.pinned) continue;
+      const busy =
+        entry.room.players.size > 0 ||
+        this.getActiveTicketsForRoom(roomId, now) > 0 ||
+        this.getPendingCountForRoom(roomId) > 0;
+      if (busy) {
+        entry.emptySince = null;
+        continue;
+      }
+      if (!entry.emptySince) {
+        entry.emptySince = now;
+        continue;
+      }
+      if (now - entry.emptySince >= this.emptyRoomTtlMs) {
+        reaped.push(roomId);
+      }
+    }
+
+    for (const roomId of reaped) {
+      const entry = this.rooms.get(roomId);
+      if (!entry) continue;
+      this.rooms.delete(roomId);
+      entry.room.stop().catch(() => {});
+    }
+    return reaped;
+  }
+
+  hasQueuedPlayersForRegion(regionId) {
+    return this.queue.some((q) => q.regionId === regionId);
+  }
+
+  _queueMetaForIndex(idx) {
+    const entry = this.queue[idx];
+    const position = idx + 1;
+    const queueLength = this.queue.length;
+    let regionPosition = 0;
+    let regionQueueLength = 0;
+    for (let i = 0; i < this.queue.length; i++) {
+      if (this.queue[i].regionId === entry.regionId) {
+        regionQueueLength += 1;
+        if (i <= idx) regionPosition = regionQueueLength;
+      }
+    }
+    return {
+      position,
+      queueLength,
+      regionPosition,
+      regionQueueLength,
+      estimatedWaitSec: Math.max(5, position * 12),
+    };
+  }
+
+  requestJoin({
+    playerId,
+    username = "Driver",
+    level = 1,
+    regionId = DEFAULT_REGION_ID,
+    preferredRoomId = null,
+    notifyFn = null,
+  }) {
+    const targetRegionId = regionId || DEFAULT_REGION_ID;
+    const region = getRegion(targetRegionId);
+    if (!region) {
+      return { ok: false, status: 400, code: "UNKNOWN_REGION", message: `Unknown island region '${targetRegionId}'.` };
+    }
+    if (!isRegionUnlocked(targetRegionId, level)) {
+      return {
+        ok: false,
+        status: 403,
+        code: "LEVEL_LOCKED",
+        requiredLevel: region.minLevel,
+        message: `${region.name} unlocks at Level ${region.minLevel}.`,
+      };
+    }
+
+    const existingTicket = this.getPlayerTicket(playerId);
+    if (
+      existingTicket &&
+      existingTicket.regionId === targetRegionId &&
+      (!preferredRoomId || existingTicket.roomId === preferredRoomId) &&
+      this.rooms.has(existingTicket.roomId)
+    ) {
+      return {
+        ok: true,
+        status: "admitted",
+        ticket: existingTicket.ticketId,
+        roomId: existingTicket.roomId,
+        regionId: existingTicket.regionId,
+        expiresInMs: Math.max(0, existingTicket.expiresAt - Date.now()),
+      };
+    }
+
+    // Preserve FIFO fairness: only bypass queue if nobody is waiting ahead for this region
+    const existingIdx = this.queue.findIndex((q) => q.playerId === playerId);
+    const hasAheadForRegion =
+      existingIdx > 0
+        ? this.queue.slice(0, existingIdx).some((q) => q.regionId === targetRegionId)
+        : existingIdx === -1 && this.hasQueuedPlayersForRegion(targetRegionId);
+
+    let queueReason = "Waiting in queue behind earlier players.";
+    if (!hasAheadForRegion) {
+      const alloc = this.tryAllocateRoom(targetRegionId, preferredRoomId, { excludePlayerId: playerId });
+      if (alloc.ok) {
+        if (existingIdx !== -1) {
+          this.queue.splice(existingIdx, 1);
+          this._notifyQueuePositions();
+        }
+        const ticket = this.issueTicket({
+          playerId,
+          roomId: alloc.roomEntry.room.roomId,
+          regionId: targetRegionId,
+        });
+        return {
+          ok: true,
+          status: "admitted",
+          ticket: ticket.ticketId,
+          roomId: ticket.roomId,
+          regionId: ticket.regionId,
+          expiresInMs: this.ticketTtlMs,
+        };
+      }
+      queueReason = alloc.reason || "All rooms are currently at capacity.";
+    }
+
+    if (existingIdx !== -1) {
+      const item = this.queue[existingIdx];
+      item.regionId = targetRegionId;
+      item.preferredRoomId = preferredRoomId;
+      item.level = level;
+      item.username = username;
+      if (notifyFn) item.notifyFn = notifyFn;
+      item.reason = queueReason;
+      const meta = this._queueMetaForIndex(existingIdx);
+      return {
+        ok: true,
+        status: "queued",
+        regionId: targetRegionId,
+        reason: queueReason,
+        ...meta,
+      };
+    }
+
+    this.queue.push({
+      playerId,
+      username,
+      level,
+      regionId: targetRegionId,
+      preferredRoomId,
+      enqueuedAt: Date.now(),
+      reason: queueReason,
+      notifyFn: typeof notifyFn === "function" ? notifyFn : () => {},
+    });
+    const idx = this.queue.length - 1;
+    const meta = this._queueMetaForIndex(idx);
+    return {
+      ok: true,
+      status: "queued",
+      regionId: targetRegionId,
+      reason: queueReason,
+      ...meta,
+    };
+  }
+
+  attachQueueNotifier(playerId, notifyFn) {
+    const item = this.queue.find((q) => q.playerId === playerId);
+    if (item && typeof notifyFn === "function") {
+      item.notifyFn = notifyFn;
+    }
+  }
+
+  cancelQueue(playerId) {
+    const idx = this.queue.findIndex((q) => q.playerId === playerId);
+    if (idx === -1) return false;
+    this.queue.splice(idx, 1);
+    this._notifyQueuePositions();
+    return true;
+  }
+
+  _notifyQueuePositions() {
+    for (let i = 0; i < this.queue.length; i++) {
+      const entry = this.queue[i];
+      const meta = this._queueMetaForIndex(i);
+      try {
+        entry.notifyFn({
+          type: "lobby_queue_update",
+          regionId: entry.regionId,
+          reason: entry.reason,
+          ...meta,
+        });
+      } catch {}
+    }
+  }
+
+  processQueue() {
+    if (this._processingQueue || this.queue.length === 0) return [];
+    this._processingQueue = true;
+    const admitted = [];
+    try {
+      const blockedRegions = new Set();
+      let i = 0;
+      while (i < this.queue.length) {
+        const entry = this.queue[i];
+        if (blockedRegions.has(entry.regionId)) {
+          i += 1;
+          continue;
+        }
+        const alloc = this.tryAllocateRoom(entry.regionId, entry.preferredRoomId, {
+          excludePlayerId: entry.playerId,
+        });
+        if (!alloc.ok) {
+          entry.reason = alloc.reason || entry.reason;
+          blockedRegions.add(entry.regionId);
+          i += 1;
+          continue;
+        }
+
+        this.queue.splice(i, 1);
+        const ticket = this.issueTicket({
+          playerId: entry.playerId,
+          roomId: alloc.roomEntry.room.roomId,
+          regionId: entry.regionId,
+        });
+        const payload = {
+          type: "lobby_admitted",
+          ticket: ticket.ticketId,
+          roomId: ticket.roomId,
+          regionId: ticket.regionId,
+          expiresInMs: this.ticketTtlMs,
+        };
+        admitted.push({ playerId: entry.playerId, ...payload });
+        try {
+          entry.notifyFn(payload);
+        } catch {}
+      }
+
+      if (admitted.length > 0 && this.queue.length > 0) {
+        this._notifyQueuePositions();
+      }
+    } finally {
+      this._processingQueue = false;
+    }
+    return admitted;
+  }
+
+  getMaxTickMs() {
+    let maxMs = 0;
+    for (const entry of this.rooms.values()) {
+      if (entry.room.lastTickMs > maxMs) {
+        maxMs = entry.room.lastTickMs;
+      }
+    }
+    return maxMs;
+  }
+
+  getTotalPlayers() {
+    let total = 0;
+    for (const entry of this.rooms.values()) {
+      total += entry.room.players.size;
+    }
+    return total;
+  }
+
+  getAllRoomStats() {
+    const list = [];
+    const now = Date.now();
+    for (const entry of this.rooms.values()) {
+      const stats = entry.room.getStats();
+      const reservedTickets = this.getActiveTicketsForRoom(entry.room.roomId, now);
+      const occupied = this.getOccupiedCount(entry.room.roomId);
+      list.push({
+        ...stats,
+        pinned: entry.pinned,
+        instanceNum: entry.instanceNum,
+        reservedTickets,
+        occupied,
+      });
+    }
+    return list;
+  }
+
+  getLobbyState(playerLevel = 1) {
+    const lvl = Math.max(1, Math.floor(Number(playerLevel) || 1));
+    const roomStats = this.getAllRoomStats();
+    const vps = this.systemMonitor.getMetrics(this.rooms.size);
+
+    const roomsByRegion = new Map();
+    for (const rs of roomStats) {
+      let arr = roomsByRegion.get(rs.regionId);
+      if (!arr) {
+        arr = [];
+        roomsByRegion.set(rs.regionId, arr);
+      }
+      arr.push(rs);
+    }
+
+    const regions = REGIONS.map((reg) => {
+      const rRooms = roomsByRegion.get(reg.id) || [];
+      const playerCount = rRooms.reduce((acc, r) => acc + r.players, 0);
+      const occupiedCount = rRooms.reduce((acc, r) => acc + r.occupied, 0);
+      const capacity = rRooms.reduce((acc, r) => acc + r.maxPlayers, 0);
+      return {
+        ...reg,
+        unlocked: lvl >= reg.minLevel,
+        activeRooms: rRooms.length,
+        playerCount,
+        occupiedCount,
+        capacity,
+      };
+    });
+
+    return {
+      regions,
+      rooms: roomStats.map((r) => ({
+        roomId: r.roomId,
+        regionId: r.regionId,
+        players: r.players,
+        occupied: r.occupied,
+        maxPlayers: r.maxPlayers,
+        lastTickMs: r.lastTickMs,
+        worldTime: r.worldTime,
+      })),
+      server: {
+        status: vps.status,
+        totalPlayers: this.getTotalPlayers(),
+        activeRooms: this.rooms.size,
+        maxRooms: vps.maxRoomsHard,
+        recommendedMaxRooms: vps.recommendedMaxRooms,
+        queueLength: this.queue.length,
+        canAdmitPlayer: vps.canAdmitPlayer.ok,
+        canSpinRoom: vps.canSpinRoom.ok,
+        cpuPct: vps.cpuPct,
+        rssMb: vps.rssMb,
+        memoryBudgetMb: vps.memoryBudgetMb,
+      },
+    };
+  }
+}

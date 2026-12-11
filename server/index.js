@@ -1,13 +1,16 @@
 import { extname, resolve, sep } from "path";
 import { loadConfig } from "./config.js";
 import { createStore } from "./db/store.js";
-import { GameRoom } from "./world/room.js";
 import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
+import { createLobbyRoutes } from "./http/lobby-routes.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
+import { createSystemMonitor } from "./services/system-monitor.js";
+import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import {
   C2S,
   S2C,
@@ -42,6 +45,8 @@ const MIME = {
 const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
+  "lobby.html",
+  "lobby.js",
   "setup.html",
   "setup.js",
   "admin.html",
@@ -115,29 +120,67 @@ export async function createGameServer(overrides = {}) {
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
 
-  const layout =
-    overrides.colliders !== undefined || overrides.parkedVehicles !== undefined
+  const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
+  const layoutFactory = () =>
+    hasLayoutOverride
       ? { colliders: overrides.colliders || [], initialParkedVehicles: overrides.parkedVehicles || [] }
       : buildIslandStaticLayout();
 
-  const room = new GameRoom({
-    roomId: config.roomId,
-    maxPlayers: config.maxPlayers,
-    tickRate: config.tickRate,
-    snapshotRate: config.snapshotRate,
-    interestRadius: config.interestRadius,
-    checkpointIntervalMs: config.checkpointIntervalMs,
-    store,
-    colliders: layout.colliders,
-    parkedVehicles: layout.initialParkedVehicles,
-    trafficCount: overrides.trafficCount !== undefined ? overrides.trafficCount : 20,
+  const systemMonitor = createSystemMonitor({
+    maxRoomsHard: config.maxRooms,
+    memoryBudgetMb: config.memoryBudgetMb,
+    memorySoftCapMb: config.memorySoftCapMb,
+    memoryHardCapMb: config.memoryHardCapMb,
+    cpuSoftCapPct: config.cpuSoftCapPct,
+    cpuHardCapPct: config.cpuHardCapPct,
+    ...(overrides.systemMonitorOptions || {}),
   });
-  room.start();
+
+  const sockets = new Map(); // playerId -> { ws, roomId }
+  const pendingJoins = new Map(); // playerId -> { ws, roomId }
+  const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
+  const lobbySockets = new Map(); // playerId -> ws
+
+  function getPendingCountForRoom(roomId, excludePlayerId = null) {
+    let count = 0;
+    for (const [pid, entry] of pendingJoins.entries()) {
+      if (entry.roomId === roomId && pid !== excludePlayerId) count += 1;
+    }
+    return count;
+  }
+
+  const roomRegistry = new RoomRegistry({
+    store,
+    config,
+    systemMonitor,
+    layoutFactory,
+    defaultRoomOptions: {
+      trafficCount: overrides.trafficCount,
+    },
+    getPendingCountForRoom,
+  });
+
+  const defaultEntry = roomRegistry.createRoom(DEFAULT_REGION_ID, {
+    pinned: true,
+    roomIdOverride: config.roomId,
+  });
+  const room = defaultEntry.room;
+  systemMonitor.setMaxRoomTickProvider(() => roomRegistry.getMaxTickMs());
+  systemMonitor.start();
+  roomRegistry.start();
 
   const auth = createAuthService({ store, adminEmails: config.adminEmails, devMode: config.devMode });
-  const sockets = new Map(); // playerId -> active ws
-  const pendingJoins = new Map(); // playerId -> joining ws
-  const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
+
+  function notifyLobbyPlayer(playerId, payload) {
+    const lws = lobbySockets.get(playerId);
+    if (!lws || lws.data?.state !== SOCKET_STATE.ACTIVE) return false;
+    try {
+      lws.send(encodeMessage(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   function clearHandshakeTimer(ws) {
     if (ws.data?.handshakeTimer) {
@@ -146,13 +189,24 @@ export async function createGameServer(overrides = {}) {
     }
   }
 
-  function scheduleRemovePlayer(playerId) {
+  function clearLobbyTimer(ws) {
+    if (ws.data?.lobbyTimer) {
+      clearInterval(ws.data.lobbyTimer);
+      ws.data.lobbyTimer = null;
+    }
+  }
+
+  function scheduleRemovePlayer(playerId, roomId) {
+    const targetRoom = roomId ? roomRegistry.getRoom(roomId) : room;
     const prev = pendingRemovals.get(playerId) || Promise.resolve();
     const p = prev
-      .then(() => room.removePlayer(playerId))
+      .then(async () => {
+        if (targetRoom) await targetRoom.removePlayer(playerId);
+      })
       .catch(() => {})
       .finally(() => {
         if (pendingRemovals.get(playerId) === p) pendingRemovals.delete(playerId);
+        roomRegistry.processQueue();
       });
     pendingRemovals.set(playerId, p);
     return p;
@@ -163,19 +217,21 @@ export async function createGameServer(overrides = {}) {
     const pending = pendingJoins.get(id);
     if (pending) {
       pendingJoins.delete(id);
-      pending.data.state = SOCKET_STATE.ABORTED;
-      clearHandshakeTimer(pending);
-      try { pending.close(code, reason); } catch {}
+      pending.ws.data.state = SOCKET_STATE.ABORTED;
+      clearHandshakeTimer(pending.ws);
+      try { pending.ws.close(code, reason); } catch {}
       kicked = true;
     }
-    const ws = sockets.get(id);
-    if (ws) {
+    const active = sockets.get(id);
+    if (active) {
       sockets.delete(id);
-      ws.data.state = SOCKET_STATE.CLOSING;
-      ws.data.playerId = null;
-      clearHandshakeTimer(ws);
-      try { ws.close(code, reason); } catch {}
-      scheduleRemovePlayer(id);
+      active.ws.data.state = SOCKET_STATE.CLOSING;
+      active.ws.data.playerId = null;
+      const roomId = active.roomId;
+      active.ws.data.roomId = null;
+      clearHandshakeTimer(active.ws);
+      try { active.ws.close(code, reason); } catch {}
+      scheduleRemovePlayer(id, roomId);
       kicked = true;
     }
     return kicked;
@@ -184,9 +240,20 @@ export async function createGameServer(overrides = {}) {
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
   const adminRoutes = createAdminRoutes({ auth, store, online, kickPlayer });
+  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
+
+  function sendWsErrorAndClose(ws, code, message, closeCode = 1013) {
+    ws.data.state = SOCKET_STATE.CLOSING;
+    try {
+      ws.send(encodeMessage({ type: S2C.ERROR, code, message }));
+    } catch {}
+    try {
+      ws.close(closeCode, code);
+    } catch {}
+  }
 
   const server = Bun.serve({
     hostname: config.host,
@@ -198,7 +265,8 @@ export async function createGameServer(overrides = {}) {
 
       if (url.pathname === "/health") {
         const directIp = srv.requestIP(req)?.address || "";
-        const stats = room.getStats();
+        const defaultStats = room.getStats();
+        const totalPlayers = roomRegistry.getTotalPlayers();
         let detailed = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
         if (!detailed) {
           const token = bearer(req);
@@ -208,7 +276,7 @@ export async function createGameServer(overrides = {}) {
           }
         }
         if (!detailed) {
-          return Response.json({ ok: true, players: stats.players }, { headers: cors });
+          return Response.json({ ok: true, players: totalPlayers }, { headers: cors });
         }
         const mem = process.memoryUsage();
         return Response.json(
@@ -217,7 +285,13 @@ export async function createGameServer(overrides = {}) {
             dbMode: store.mode,
             uptimeSec: Math.round((Date.now() - startedAt) / 1000),
             memoryMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
-            ...stats,
+            ...defaultStats,
+            players: totalPlayers,
+            defaultRoomPlayers: defaultStats.players,
+            totalPlayers,
+            queueLength: roomRegistry.queue.length,
+            vps: systemMonitor.getMetrics(roomRegistry.rooms.size),
+            rooms: roomRegistry.getAllRoomStats(),
           },
           { headers: cors }
         );
@@ -225,11 +299,30 @@ export async function createGameServer(overrides = {}) {
 
       try {
         const ip = resolveClientIp(req, srv, config.trustProxy);
-        const res = (await authRoutes(req, url, cors, ip)) || (await adminRoutes(req, url, cors));
+        const res =
+          (await authRoutes(req, url, cors, ip)) ||
+          (await adminRoutes(req, url, cors)) ||
+          (await lobbyRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);
         return err(500, "server_error", "Internal error.", cors);
+      }
+
+      if (url.pathname === "/ws/lobby") {
+        const user = await auth.authenticate(url.searchParams.get("token"));
+        if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        const upgraded = srv.upgrade(req, {
+          data: {
+            kind: "lobby",
+            state: SOCKET_STATE.ACTIVE,
+            user,
+            lobbyTimer: null,
+            win: { t: 0, n: 0 },
+          },
+        });
+        if (upgraded) return undefined;
+        return new Response("WebSocket upgrade failed", { status: 400 });
       }
 
       if (url.pathname === "/ws") {
@@ -237,9 +330,14 @@ export async function createGameServer(overrides = {}) {
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         const upgraded = srv.upgrade(req, {
           data: {
+            kind: "game",
             state: SOCKET_STATE.HANDSHAKING,
             playerId: null,
+            roomId: null,
             user,
+            ticket: url.searchParams.get("ticket") || "",
+            requestedRoomId: url.searchParams.get("roomId") || "",
+            requestedRegionId: url.searchParams.get("regionId") || "",
             handshakeTimer: null,
             win: { t: 0, n: 0 },
           },
@@ -296,6 +394,29 @@ export async function createGameServer(overrides = {}) {
     websocket: {
       maxPayloadLength: 8192,
       open(ws) {
+        if (ws.data.kind === "lobby") {
+          const user = ws.data.user;
+          const prevLobby = lobbySockets.get(user.id);
+          if (prevLobby && prevLobby !== ws) {
+            prevLobby.data.state = SOCKET_STATE.CLOSING;
+            clearLobbyTimer(prevLobby);
+            try { prevLobby.close(4002, "taken_over"); } catch {}
+          }
+          lobbySockets.set(user.id, ws);
+          roomRegistry.attachQueueNotifier(user.id, (p) => notifyLobbyPlayer(user.id, p));
+          try {
+            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+          } catch {}
+          ws.data.lobbyTimer = setInterval(() => {
+            if (ws.data.state !== SOCKET_STATE.ACTIVE) return;
+            try {
+              ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+            } catch {}
+          }, 3000);
+          ws.data.lobbyTimer.unref?.();
+          return;
+        }
+
         ws.data.handshakeTimer = setTimeout(() => {
           if (ws.data.state === SOCKET_STATE.HANDSHAKING) {
             ws.data.state = SOCKET_STATE.CLOSING;
@@ -320,6 +441,52 @@ export async function createGameServer(overrides = {}) {
         const msg = decodeMessage(raw);
         if (!msg) return;
 
+        if (ws.data.kind === "lobby") {
+          const user = ws.data.user;
+          if (msg.type === "lobby_join") {
+            const res = roomRegistry.requestJoin({
+              playerId: user.id,
+              username: user.username,
+              level: user.level,
+              regionId: msg.regionId || DEFAULT_REGION_ID,
+              preferredRoomId: msg.roomId || null,
+              notifyFn: (payload) => notifyLobbyPlayer(user.id, payload),
+            });
+            if (!res.ok) {
+              ws.send(
+                encodeMessage({
+                  type: S2C.ERROR,
+                  code: res.code,
+                  message: res.message,
+                  requiredLevel: res.requiredLevel,
+                })
+              );
+              return;
+            }
+            if (res.status === "admitted") {
+              ws.send(
+                encodeMessage({
+                  type: "lobby_admitted",
+                  ticket: res.ticket,
+                  roomId: res.roomId,
+                  regionId: res.regionId,
+                  expiresInMs: res.expiresInMs,
+                })
+              );
+            } else {
+              ws.send(encodeMessage({ type: "lobby_queue_update", ...res }));
+            }
+          } else if (msg.type === "lobby_leave_queue") {
+            roomRegistry.cancelQueue(user.id);
+            ws.send(encodeMessage({ type: "lobby_queue_left" }));
+          } else if (msg.type === "lobby_refresh") {
+            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+          } else if (msg.type === C2S.PING) {
+            ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
+          }
+          return;
+        }
+
         if (msg.type === C2S.JOIN) {
           // Only valid from HANDSHAKING — prevents concurrent duplicate JOIN races
           if (ws.data.state !== SOCKET_STATE.HANDSHAKING) return;
@@ -332,11 +499,71 @@ export async function createGameServer(overrides = {}) {
 
           clearHandshakeTimer(ws);
           const user = ws.data.user;
-          const alreadyOccupying = sockets.has(user.id) || pendingJoins.has(user.id);
-          if (!alreadyOccupying && sockets.size + pendingJoins.size >= room.maxPlayers) {
-            ws.data.state = SOCKET_STATE.CLOSING;
-            ws.send(encodeMessage({ type: S2C.ERROR, code: "ROOM_FULL", message: `Room is full (${room.maxPlayers}/${room.maxPlayers}).` }));
-            ws.close(1013, "ROOM_FULL");
+          let targetRoom = null;
+
+          if (ws.data.ticket) {
+            const consumed = roomRegistry.consumeTicket(ws.data.ticket, user.id);
+            if (!consumed.ok) {
+              sendWsErrorAndClose(ws, consumed.code, consumed.message, 4009);
+              return;
+            }
+            targetRoom = roomRegistry.getRoom(consumed.roomId);
+            if (!targetRoom) {
+              sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
+              return;
+            }
+          } else {
+            const targetRegionId = String(msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
+            const preferredRoomId = String(msg.roomId || ws.data.requestedRoomId || "").trim() || null;
+            const region = getRegion(targetRegionId);
+            if (!region) {
+              sendWsErrorAndClose(ws, "UNKNOWN_REGION", `Unknown region '${targetRegionId}'.`, 4003);
+              return;
+            }
+            if (!isRegionUnlocked(targetRegionId, user.level)) {
+              sendWsErrorAndClose(ws, "LEVEL_LOCKED", `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
+              return;
+            }
+            const admit = systemMonitor.canAdmitPlayer();
+            if (!admit.ok) {
+              sendWsErrorAndClose(ws, "SERVER_BUSY", admit.reason || "Server is currently busy.", 1013);
+              return;
+            }
+            if (roomRegistry.hasQueuedPlayersForRegion(targetRegionId)) {
+              sendWsErrorAndClose(ws, "ROOM_FULL", "Players are queued for this island. Please join from the lobby.", 1013);
+              return;
+            }
+
+            if (preferredRoomId) {
+              const pref = roomRegistry.getRoomEntry(preferredRoomId);
+              if (!pref || pref.regionId !== targetRegionId) {
+                sendWsErrorAndClose(ws, "ROOM_FULL", "Requested room is unavailable.", 1013);
+                return;
+              }
+              if (!roomRegistry.hasRoomCapacity(preferredRoomId, { excludePlayerId: user.id })) {
+                sendWsErrorAndClose(ws, "ROOM_FULL", `Room is full (${pref.room.maxPlayers}/${pref.room.maxPlayers}).`, 1013);
+                return;
+              }
+              targetRoom = pref.room;
+            } else {
+              const alloc = roomRegistry.tryAllocateRoom(targetRegionId, null, { excludePlayerId: user.id });
+              if (!alloc.ok) {
+                const code = alloc.code === "SERVER_BUSY" ? "SERVER_BUSY" : "ROOM_FULL";
+                sendWsErrorAndClose(ws, code, alloc.reason || "No room capacity available.", 1013);
+                return;
+              }
+              targetRoom = alloc.roomEntry.room;
+            }
+          }
+
+          const targetRoomId = targetRoom.roomId;
+          const alreadyOccupyingInRoom =
+            sockets.get(user.id)?.roomId === targetRoomId ||
+            pendingJoins.get(user.id)?.roomId === targetRoomId;
+
+          // Note: ticket was already consumed above, so check physical + pending count
+          if (!alreadyOccupyingInRoom && targetRoom.players.size + getPendingCountForRoom(targetRoomId, user.id) >= targetRoom.maxPlayers) {
+            sendWsErrorAndClose(ws, "ROOM_FULL", `Room is full (${targetRoom.maxPlayers}/${targetRoom.maxPlayers}).`, 1013);
             return;
           }
 
@@ -345,19 +572,20 @@ export async function createGameServer(overrides = {}) {
 
           // Transition synchronously BEFORE any await
           ws.data.state = SOCKET_STATE.JOINING;
-          pendingJoins.set(user.id, ws);
+          ws.data.roomId = targetRoomId;
+          pendingJoins.set(user.id, { ws, roomId: targetRoomId });
 
           // Wait for any in-flight disconnect checkpoint to flush before loading fresh state
           const inflightRemoval = pendingRemovals.get(user.id);
           if (inflightRemoval) await inflightRemoval;
 
           // Abort cleanly if socket closed or was superseded during await
-          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id) !== ws) {
-            if (pendingJoins.get(user.id) === ws) pendingJoins.delete(user.id);
+          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id)?.ws !== ws) {
+            if (pendingJoins.get(user.id)?.ws === ws) pendingJoins.delete(user.id);
             return;
           }
 
-          const res = await room.addPlayer({
+          const res = await targetRoom.addPlayer({
             id: user.id,
             username: user.username,
             profile: user,
@@ -366,10 +594,10 @@ export async function createGameServer(overrides = {}) {
           });
 
           // Re-check after DB await to guarantee zero ghost players
-          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id) !== ws) {
-            if (pendingJoins.get(user.id) === ws) pendingJoins.delete(user.id);
+          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id)?.ws !== ws) {
+            if (pendingJoins.get(user.id)?.ws === ws) pendingJoins.delete(user.id);
             if (res.ok && !sockets.has(user.id)) {
-              scheduleRemovePlayer(user.id);
+              scheduleRemovePlayer(user.id, targetRoomId);
             }
             return;
           }
@@ -377,45 +605,57 @@ export async function createGameServer(overrides = {}) {
           pendingJoins.delete(user.id);
 
           if (!res.ok) {
-            ws.data.state = SOCKET_STATE.CLOSING;
-            ws.send(encodeMessage({ type: S2C.ERROR, code: res.code, message: res.message }));
-            ws.close(1013, res.code);
+            sendWsErrorAndClose(ws, res.code, res.message, 1013);
             return;
           }
 
           ws.data.state = SOCKET_STATE.ACTIVE;
           ws.data.playerId = res.player.id;
-          sockets.set(res.player.id, ws);
+          sockets.set(res.player.id, { ws, roomId: targetRoomId });
           ws.send(encodeMessage(res.welcomePayload));
           return;
         }
 
         if (ws.data.state !== SOCKET_STATE.ACTIVE || !ws.data.playerId) return;
         const playerId = ws.data.playerId;
+        const targetRoom = roomRegistry.getRoom(ws.data.roomId) || room;
 
         if (msg.type === C2S.INPUT) {
-          room.enqueueInput(playerId, msg);
+          targetRoom.enqueueInput(playerId, msg);
         } else if (msg.type === C2S.VEHICLE_ENTER) {
-          room.handleVehicleEnter(playerId, msg.vehicleId);
+          targetRoom.handleVehicleEnter(playerId, msg.vehicleId);
         } else if (msg.type === C2S.VEHICLE_EXIT) {
-          room.handleVehicleExit(playerId);
+          targetRoom.handleVehicleExit(playerId);
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
           if (!chatLimiter.check(playerId)) return;
-          room.broadcastGlobalChat(playerId, msg.text);
+          targetRoom.broadcastGlobalChat(playerId, msg.text);
         }
       },
       async close(ws) {
+        if (ws.data?.kind === "lobby") {
+          clearLobbyTimer(ws);
+          ws.data.state = SOCKET_STATE.CLOSED;
+          const uid = ws.data?.user?.id;
+          if (uid && lobbySockets.get(uid) === ws) {
+            lobbySockets.delete(uid);
+            roomRegistry.cancelQueue(uid);
+          }
+          return;
+        }
+
         clearHandshakeTimer(ws);
         const prevState = ws.data?.state;
         const playerId = ws.data?.playerId;
+        const roomId = ws.data?.roomId;
         const userId = ws.data?.user?.id;
 
         if (prevState === SOCKET_STATE.JOINING) {
           ws.data.state = SOCKET_STATE.ABORTED;
-          if (userId && pendingJoins.get(userId) === ws) {
+          if (userId && pendingJoins.get(userId)?.ws === ws) {
             pendingJoins.delete(userId);
+            roomRegistry.processQueue();
           }
           return;
         }
@@ -423,9 +663,10 @@ export async function createGameServer(overrides = {}) {
         ws.data.state = SOCKET_STATE.CLOSED;
         if (playerId) {
           ws.data.playerId = null;
-          if (sockets.get(playerId) === ws) {
+          ws.data.roomId = null;
+          if (sockets.get(playerId)?.ws === ws) {
             sockets.delete(playerId);
-            await scheduleRemovePlayer(playerId);
+            await scheduleRemovePlayer(playerId, roomId);
           }
         }
       },
@@ -436,18 +677,27 @@ export async function createGameServer(overrides = {}) {
   return {
     server,
     room,
+    roomRegistry,
+    systemMonitor,
     store,
     port,
     url: `http://127.0.0.1:${port}`,
     wsUrl: `ws://127.0.0.1:${port}/ws`,
+    lobbyWsUrl: `ws://127.0.0.1:${port}/ws/lobby`,
     async stop() {
-      for (const ws of sockets.values()) {
-        clearHandshakeTimer(ws);
-        try { ws.close(1001, "shutdown"); } catch {}
+      for (const lws of lobbySockets.values()) {
+        clearLobbyTimer(lws);
+        try { lws.close(1001, "shutdown"); } catch {}
+      }
+      lobbySockets.clear();
+      for (const entry of sockets.values()) {
+        clearHandshakeTimer(entry.ws);
+        try { entry.ws.close(1001, "shutdown"); } catch {}
       }
       sockets.clear();
       pendingJoins.clear();
-      await room.stop();
+      systemMonitor.stop();
+      await roomRegistry.stop();
       server.stop(true);
       await store.close();
     },
@@ -457,7 +707,7 @@ export async function createGameServer(overrides = {}) {
 if (import.meta.main) {
   const srv = await createGameServer();
   console.log(
-    `[vice-key-mmo] Room=${srv.room.roomId} Cap=${srv.room.maxPlayers} DB=${srv.store.mode} Vehicles=${srv.room.vehicles.vehicles.size} Colliders=${srv.room.colliders.length} HTTP=${srv.url} WS=${srv.wsUrl}`
+    `[vice-key-mmo] Room=${srv.room.roomId} Cap=${srv.room.maxPlayers} MaxRooms=${srv.systemMonitor.getMetrics(1).maxRoomsHard} DB=${srv.store.mode} Vehicles=${srv.room.vehicles.vehicles.size} Colliders=${srv.room.colliders.length} HTTP=${srv.url} WS=${srv.wsUrl}`
   );
 
   const shutdown = async () => {
