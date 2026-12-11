@@ -19,6 +19,7 @@
   .panel { position: fixed; z-index: 10; background: rgba(18,23,30,.92);
     border: 1px solid rgba(255,255,255,.16); border-radius: 8px; backdrop-filter: blur(6px);
     box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .ui-hidden .panel { display: none !important; }
   #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px;
     align-items: center; padding: 7px 10px; max-width: calc(100vw - 20px); flex-wrap: wrap; justify-content: center; }
   #topbar strong { color: #f6c667; font-size: 13px; letter-spacing: .04em; margin-right: 4px; white-space: nowrap; }
@@ -133,7 +134,7 @@
 
 <div id="statusbar" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">Drag object: move · Drag empty: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · Drag object: move · Drag empty: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
 </div>
 
 <script type="module">
@@ -896,10 +897,14 @@ $("btnReset").addEventListener("click", () => {
 
 // ---------- keyboard ----------
 const keysDown = new Set();
+function toggleEditorUI() {
+  document.body.classList.toggle("ui-hidden");
+}
 addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   const key = e.key.toLowerCase();
+  if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
   if ((e.ctrlKey || e.metaKey) && key === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && key === "y") { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && key === "d") { e.preventDefault(); duplicateSelection(); return; }

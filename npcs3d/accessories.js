@@ -17,6 +17,15 @@ function addBox(parent, w, h, d, x, y, z, mat) {
   return mesh;
 }
 
+const HAIR_STYLES_WITH_SIDE_COVERAGE = new Set([
+  "ponytail",
+  "long",
+  "longWavy",
+  "highPonytail",
+  "sidePartLong",
+  "twinBraids",
+]);
+
 export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlaceholder = false) {
   if (!hairStyle || hairStyle === "none") return null;
 
@@ -31,6 +40,13 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
   const topY = h * 0.5;
   const backZ = -d * 0.5;
   const frontZ = d * 0.5;
+
+  if (HAIR_STYLES_WITH_SIDE_COVERAGE.has(hairStyle)) {
+    for (const side of [-1, 1]) {
+      addBox(group, 0.12, h + 0.04, d + 0.06,
+        side * (w * 0.5 + 0.01), 0, 0, darkMat);
+    }
+  }
 
   switch (hairStyle) {
     case "short": {
@@ -74,11 +90,11 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
     }
     case "ponytail": {
       addBox(group, w + 0.05, 0.11, d + 0.05, 0, topY + 0.02, -0.01, mat);
-      addBox(group, w + 0.05, h * 0.66, 0.09, 0, 0.06, backZ - 0.02, darkMat);
+      addBox(group, w + 0.05, h * 0.66, 0.045, 0, 0.06, backZ + 0.0025, darkMat);
       addBox(group, 0.06, h * 0.44, d * 0.60, -(w * 0.5 + 0.01), 0.07, -0.05, darkMat);
       addBox(group, 0.06, h * 0.44, d * 0.60, w * 0.5 + 0.01, 0.07, -0.05, darkMat);
       // Hanging tail behind head
-      addBox(group, 0.14, 0.34, 0.13, 0, -0.06, backZ - 0.11, mat);
+      addBox(group, 0.14, 0.34, 0.065, 0, -0.06, backZ - 0.0775, mat);
       break;
     }
     case "bob": {
@@ -90,7 +106,7 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
     }
     case "long": {
       addBox(group, w + 0.08, 0.12, d + 0.08, 0, topY + 0.02, -0.01, mat);
-      addBox(group, w + 0.10, h * 1.48, 0.12, 0, -0.15, backZ - 0.04, darkMat);
+      addBox(group, w + 0.10, h * 1.48, 0.06, 0, -0.15, backZ - 0.01, darkMat);
       addBox(group, 0.08, h * 1.25, d * 0.64, -(w * 0.5 + 0.02), -0.10, -0.06, mat);
       addBox(group, 0.08, h * 1.25, d * 0.64, w * 0.5 + 0.02, -0.10, -0.06, mat);
       break;
@@ -101,8 +117,8 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
       addBox(group, w + 0.07, 0.12, d + 0.07, 0, topY + 0.02, -0.01, mat);
       addBox(group, w * 0.7, 0.08, 0.08, -0.03, topY - 0.05, frontZ + 0.02, mat); // swept fringe
       for (let i = 0; i < 4; i++) {
-        addBox(group, w + 0.12 - i * 0.02, h * 0.62, 0.13,
-          (i % 2 ? 0.035 : -0.035), -0.08 - i * h * 0.52, backZ - 0.05 - i * 0.012,
+        addBox(group, w + 0.12 - i * 0.02, h * 0.62, 0.065,
+          (i % 2 ? 0.035 : -0.035), -0.08 - i * h * 0.52, backZ - 0.0175 - i * 0.012,
           i % 2 ? mat : darkMat);
       }
       for (const side of [-1, 1]) {
@@ -113,15 +129,15 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
     }
     case "highPonytail": {
       addBox(group, w + 0.06, 0.12, d + 0.06, 0, topY + 0.02, -0.01, mat);
-      addBox(group, w + 0.05, h * 0.62, 0.09, 0, 0.06, backZ - 0.02, darkMat);
+      addBox(group, w + 0.05, h * 0.62, 0.045, 0, 0.06, backZ + 0.0025, darkMat);
       addBox(group, 0.06, h * 0.5, d * 0.6, -(w * 0.5 + 0.01), 0.04, -0.05, darkMat);
       addBox(group, 0.06, h * 0.5, d * 0.6, w * 0.5 + 0.01, 0.04, -0.05, darkMat);
       addBox(group, w * 0.66, 0.07, 0.08, 0, topY - 0.04, frontZ + 0.02, mat); // fringe
       // Knot + long tail curving down the back
       addBox(group, 0.17, 0.17, 0.17, 0, topY + 0.13, backZ + 0.02, mat);
       for (let i = 0; i < 4; i++) {
-        addBox(group, 0.15 - i * 0.015, 0.3, 0.14,
-          (i % 2 ? 0.03 : -0.02), topY - 0.08 - i * 0.27, backZ - 0.13 - Math.sin(i * 0.9) * 0.045,
+        addBox(group, 0.15 - i * 0.015, 0.3, 0.07,
+          (i % 2 ? 0.03 : -0.02), topY - 0.08 - i * 0.27, backZ - 0.095 - Math.sin(i * 0.9) * 0.045,
           i % 2 ? darkMat : mat);
       }
       break;
@@ -131,14 +147,14 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
       addBox(group, w + 0.07, 0.12, d + 0.07, 0.02, topY + 0.02, -0.01, mat);
       addBox(group, w * 0.85, 0.09, 0.09, 0.05, topY - 0.05, frontZ + 0.02, mat);
       addBox(group, w * 0.4, 0.16, 0.09, w * 0.32, topY - 0.12, frontZ + 0.01, darkMat);
-      addBox(group, w + 0.1, h * 1.7, 0.12, 0, -0.22, backZ - 0.04, darkMat);
+      addBox(group, w + 0.1, h * 1.7, 0.06, 0, -0.22, backZ - 0.01, darkMat);
       addBox(group, 0.09, h * 1.35, 0.12, w * 0.5 + 0.03, -0.18, 0.0, mat);
       addBox(group, 0.08, h * 1.0, 0.1, -(w * 0.5 + 0.02), -0.05, -0.04, mat);
       break;
     }
     case "twinBraids": {
       addBox(group, w + 0.08, 0.12, d + 0.08, 0, topY + 0.02, -0.01, mat);
-      addBox(group, w + 0.06, h * 0.7, 0.1, 0, 0.02, backZ - 0.03, darkMat);
+      addBox(group, w + 0.06, h * 0.7, 0.05, 0, 0.02, backZ - 0.005, darkMat);
       addBox(group, w * 0.7, 0.07, 0.08, 0, topY - 0.04, frontZ + 0.02, mat); // bangs
       // Two braided columns over the shoulders, alternating segment offsets
       for (const side of [-1, 1]) {
