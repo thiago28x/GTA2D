@@ -22,8 +22,8 @@ import {
 // The driven car also gets a real SpotLight.
 // =====================================================================
 
-const STREET_LAMP_COLOR = new THREE.Color("#ff9e45");
-const STREET_BULB_COLOR = new THREE.Color("#ffb45e");
+const STREET_LAMP_COLOR = new THREE.Color("#d99b5e");
+const STREET_BULB_COLOR = new THREE.Color("#f0b878");
 const HEADLIGHT_COLOR = new THREE.Color("#ffdca8");
 const BRAKE_COLOR = new THREE.Color("#ff2a1a");
 const INDICATOR_COLOR = new THREE.Color("#ffaa22");
@@ -185,10 +185,6 @@ export class NightLighting {
       map: this.glowTex, color: STREET_LAMP_COLOR, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
-    this.coneMat = new THREE.MeshBasicMaterial({
-      color: STREET_LAMP_COLOR, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    });
     this.haloMat = new THREE.MeshBasicMaterial({
       map: this.glowTex, color: STREET_BULB_COLOR, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false,
@@ -200,13 +196,12 @@ export class NightLighting {
     const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(0.4, 0.26, 4), headMat, count);
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 10, 8), this.bulbMat, count);
     const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(5.0, 24), this.poolMat, count);
-    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(3.3, 4.4, 20, 1, true), this.coneMat, count);
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 3.6), this.haloMat, count);
     for (const mesh of [poles, arms, heads, caps, bulbs]) {
       mesh.castShadow = true;
       this.group.add(mesh);
     }
-    for (const mesh of [pools, cones, this.halos]) {
+    for (const mesh of [pools, this.halos]) {
       mesh.renderOrder = 20;
       this.group.add(mesh);
     }
@@ -250,16 +245,12 @@ export class NightLighting {
       dummy.updateMatrix();
       pools.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, 2.25, headZ);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      cones.setMatrixAt(i, dummy.matrix);
-
       dummy.position.set(headX, 4.36, headZ);
+      dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       this.halos.setMatrixAt(i, dummy.matrix);
     });
-    for (const mesh of [poles, arms, heads, caps, bulbs, pools, cones, this.halos]) {
+    for (const mesh of [poles, arms, heads, caps, bulbs, pools, this.halos]) {
       mesh.instanceMatrix.needsUpdate = true;
     }
     this.lampCount = count;
@@ -438,13 +429,12 @@ export class NightLighting {
     const activeVehicle = player?.isInVehicle ? player.vehicle : null;
 
     // Street lamps (shared materials, one set of opacity writes).
-    this.bulbMat.emissiveIntensity = lampFactor * 3.2;
-    this.poolMat.opacity = lampFactor * 0.42;
-    this.coneMat.opacity = lampFactor * 0.085;
-    this.haloMat.opacity = lampFactor * 0.8;
+    this.bulbMat.emissiveIntensity = lampFactor * 2.0;
+    this.poolMat.opacity = lampFactor * 0.22;
+    this.haloMat.opacity = lampFactor * 0.35;
     if (this.flickerHalo) {
       const flicker = Math.random() > 0.12 ? 1 : 0.25 + Math.random() * 0.4;
-      this.flickerHaloMat.opacity = lampFactor * 0.55 * flicker;
+      this.flickerHaloMat.opacity = lampFactor * 0.28 * flicker;
       if (camera) this.flickerHalo.quaternion.copy(camera.quaternion);
     }
     // Billboard the instanced halos toward the camera.
@@ -473,7 +463,7 @@ export class NightLighting {
       });
     }
     for (const light of this.lampLights) {
-      light.intensity = lampFactor * 26;
+      light.intensity = lampFactor * 14;
     }
 
     // Cars.
