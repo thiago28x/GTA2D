@@ -561,9 +561,25 @@ registerRoutine({
     const st = npc.routineState;
     const vehicle = ctx.getVehicleById(npc.vehicleId);
 
-    // If vehicle disappeared or player took it, fall back safely
-    if (!vehicle || ctx.isVehicleDrivenByPlayer(vehicle.id)) {
+    // If vehicle disappeared, caught fire/exploded, or player took it, bail out & fall back safely
+    if (
+      !vehicle ||
+      ctx.isVehicleDrivenByPlayer(vehicle.id) ||
+      vehicle.damage?.exploded ||
+      vehicle.damage?.stage === "burning"
+    ) {
+      if (npc.inVehicle && vehicle) {
+        npc.x = vehicle.x - Math.cos(vehicle.heading) * 1.9;
+        npc.z = vehicle.z + Math.sin(vehicle.heading) * 1.9;
+        npc.reaction = {
+          type: "panic",
+          timer: 3.4,
+          dirX: -Math.cos(vehicle.heading),
+          dirZ: Math.sin(vehicle.heading),
+        };
+      }
       npc.inVehicle = false;
+      ctx.releaseVehicle(npc);
       npc.vehicleId = null;
       ctx.assignRoutine(npc, "stroll");
       return;
@@ -621,12 +637,14 @@ registerRoutine({
       const headingDiff = Math.abs(shortestAngle(vehicle.heading, targetHeading));
       const blocked = ctx.isRoadBlockedAhead(vehicle, npc.id);
 
-      let desiredSpeed = wp.speedLimit || 8.0;
-      if (headingDiff > 0.65) desiredSpeed *= 0.52;
-      if (st.routeIndex >= st.route.length - 1 && d < 7) desiredSpeed = Math.min(desiredSpeed, 4.2);
+      const massScale = (vehicle.spec?.mass ?? 1.2) >= 2.0 ? 0.78 : 0.92;
+      const dmgMult = Number.isFinite(vehicle.speedMultiplier) ? Math.max(0.35, vehicle.speedMultiplier) : 1;
+      let desiredSpeed = (wp.speedLimit || 7.6) * massScale * dmgMult;
+      if (headingDiff > 0.65) desiredSpeed *= 0.55;
+      if (st.routeIndex >= st.route.length - 1 && d < 7) desiredSpeed = Math.min(desiredSpeed, 4.0);
       if (blocked) desiredSpeed = 0;
 
-      const accel = desiredSpeed > vehicle.speed ? 5.5 : 13.0;
+      const accel = desiredSpeed > vehicle.speed ? 4.8 : 13.0;
       const maxDelta = accel * dt;
       if (vehicle.speed < desiredSpeed) {
         vehicle.speed = Math.min(desiredSpeed, vehicle.speed + maxDelta);
@@ -634,24 +652,37 @@ registerRoutine({
         vehicle.speed = Math.max(desiredSpeed, vehicle.speed - maxDelta);
       }
 
-      if (vehicle.speed > 0.2) {
-        const turnAlpha = Math.min(1, dt * (3.6 + Math.min(2.5, vehicle.speed * 0.25)));
+      const prevX = vehicle.x;
+      const prevZ = vehicle.z;
+      if (vehicle.speed > 0.18) {
+        const turnAlpha = Math.min(1, dt * (3.8 + Math.min(2.6, vehicle.speed * 0.26)));
         vehicle.heading = lerpAngle(vehicle.heading, targetHeading, turnAlpha);
         const step = vehicle.speed * dt;
         const nx = vehicle.x + Math.sin(vehicle.heading) * step;
         const nz = vehicle.z + Math.cos(vehicle.heading) * step;
-        if (isOnLandOrBridge(nx, nz, 1.5)) {
-          vehicle.x = nx;
-          vehicle.z = nz;
+        const resolved = resolveNpcCollisions(nx, nz, ctx.colliders, Math.min(1.5, vehicle.spec?.radius ?? 1.35));
+        if (isOnLandOrBridge(resolved.x, resolved.z, 1.5)) {
+          vehicle.x = resolved.x;
+          vehicle.z = resolved.z;
         }
-        st.stuckTimer = 0;
-      } else if (blocked) {
+      }
+
+      const moved = Math.hypot(vehicle.x - prevX, vehicle.z - prevZ);
+      if (moved < 0.04 * dt * 60 && (blocked || desiredSpeed > 0.5)) {
         st.stuckTimer += dt;
-        // If blocked for too long, gently nudge past or skip to next waypoint
-        if (st.stuckTimer > 5.0) {
+        // Gently nudge laterally & skip stuck waypoint so NPC cars never stay wedged
+        if (st.stuckTimer > 2.4) {
           st.stuckTimer = 0;
+          const sideX = Math.cos(vehicle.heading) * 1.1;
+          const sideZ = -Math.sin(vehicle.heading) * 1.1;
+          if (isOnLandOrBridge(vehicle.x + sideX, vehicle.z + sideZ, 1.5)) {
+            vehicle.x += sideX;
+            vehicle.z += sideZ;
+          }
           st.routeIndex = Math.min(st.route.length, st.routeIndex + 1);
         }
+      } else {
+        st.stuckTimer = Math.max(0, st.stuckTimer - dt);
       }
 
       if (typeof vehicle.syncTransform === "function") vehicle.syncTransform();
@@ -1041,7 +1072,11 @@ export class NpcManager {
 
   _findNearestUnclaimedVehicle(x, z, skipIndex = 0) {
     const available = this.drivableVehicles.filter(
-      (v) => v.id !== "player_coupe" && !this.vehicleClaims.has(v.id)
+      (v) =>
+        v.id !== "player_coupe" &&
+        !this.vehicleClaims.has(v.id) &&
+        !v.damage?.exploded &&
+        v.damage?.stage !== "burning"
     );
     if (available.length === 0) return null;
     available.sort((a, b) => dist2D(x, z, a.x, a.z) - dist2D(x, z, b.x, b.z));

@@ -2,8 +2,10 @@ import {
   CROSS_STREETS_X,
   getMainRoadZ,
   getNorthRoadZ,
+  isOnLandOrBridge,
   SOUTH_ROAD_Z,
 } from "./island-math.js";
+import { VEHICLE_IDS, getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 
 /**
  * Pure-JS ambient traffic simulation. No Three.js / DOM dependencies so the
@@ -19,13 +21,7 @@ export const LANE_OFFSETS = Object.freeze({
   cross: 1.55,
 });
 
-export const TRAFFIC_CAR_MODELS = Object.freeze([
-  "redHatchback",
-  "tanCompactSedan",
-  "slateBoxySedan",
-  "silverLuxurySedan",
-  "yellowTaxiCab",
-]);
+export const TRAFFIC_CAR_MODELS = VEHICLE_IDS;
 
 const MAIN_X_MIN = -160;
 const MAIN_X_MAX = 160;
@@ -36,17 +32,17 @@ const LOCAL_X_MAX = 104;
 // to bend gradually instead of approximating a 90-degree corner.
 const TURN_SETBACK = 5;
 
-const VEHICLE_LENGTH = 3.4;
-const MIN_GAP = 2.2;
-const HEADWAY_TIME = 0.9;
+const VEHICLE_LENGTH = 3.5;
+const MIN_GAP = 2.4;
+const HEADWAY_TIME = 0.95;
 const MAX_LOOKAHEAD = 34;
-const ACCEL = 6.5;
+const ACCEL = 5.5;
 const BRAKE_DECEL = 15;
 const TURN_SPEED = Object.freeze({
   straight: Infinity,
-  right: 7.5,
-  left: 8.5,
-  uturn: 5.5,
+  right: 6.8,
+  left: 7.6,
+  uturn: 5.0,
 });
 
 function shortestAngle(from, to) {
@@ -144,7 +140,10 @@ function cubicBezier(p0, d0, p3, d3, handle) {
 function buildTurn(node, fromLane, toLane) {
   const p0 = fromLane.end;
   const p3 = toLane.start;
-  const d0 = { x: fromLane.samples[fromLane.samples.length - 1].dx, z: fromLane.samples[fromLane.samples.length - 1].dz };
+  const d0 = {
+    x: fromLane.samples[fromLane.samples.length - 1].dx,
+    z: fromLane.samples[fromLane.samples.length - 1].dz,
+  };
   const d3 = { x: toLane.samples[0].dx, z: toLane.samples[0].dz };
   const diff = shortestAngle(fromLane.endHeading, toLane.startHeading);
   const distance = Math.hypot(p3.x - p0.x, p3.z - p0.z);
@@ -157,14 +156,11 @@ function buildTurn(node, fromLane, toLane) {
 
   let samples;
   if (type === "straight" && distance < 0.05) {
-    // Same corridor, same direction: the lane segments already touch exactly.
     samples = [
       { x: p0.x, z: p0.z, s: 0, dx: d0.x, dz: d0.z, heading: fromLane.endHeading },
       { x: p3.x, z: p3.z, s: 0, dx: d3.x, dz: d3.z, heading: toLane.startHeading },
     ];
   } else {
-    // Scale the Bezier handles to the endpoint spacing: long handles on short
-    // cross-intersection hops create a loop with a near-180-degree kink.
     const handle =
       type === "uturn"
         ? fromLane.corridor === "main"
@@ -198,8 +194,6 @@ function turnPriority(turn) {
 
 /**
  * Builds the directed lane graph of the island road network.
- * Nodes are intersections/road ends; lanes are one-way right-hand lane
- * segments; intersections hold the Bezier turns connecting lane pairs.
  */
 export function buildRoadLaneGraph() {
   const nodes = [];
@@ -311,7 +305,6 @@ export function buildRoadLaneGraph() {
           : node.lanesOut.filter(
               (out) => !(out.corridor === inLane.corridor && out.direction !== inLane.direction)
             );
-      // Sort by resulting turn type deterministically: straight, right, left, u-turn.
       options.sort((a, b) => {
         const pa = turnPriority(buildTurn(node, inLane, a));
         const pb = turnPriority(buildTurn(node, inLane, b));
@@ -412,7 +405,13 @@ function findLead(groups, path, vehicle) {
     if (other === vehicle) continue;
     const gap = other.pathS - vehicle.pathS;
     if (gap < -VEHICLE_LENGTH * 0.5 || gap > MAX_LOOKAHEAD) continue;
-    if (!best || gap < best.gap) best = { gap, speed: other.speed };
+    if (!best || gap < best.gap) {
+      best = {
+        gap,
+        speed: other.speed,
+        wrecked: Boolean(other.damage?.exploded),
+      };
+    }
   }
   if (path.nextPathId) {
     const nextLane = groups.get(path.nextPathId) || [];
@@ -420,7 +419,13 @@ function findLead(groups, path, vehicle) {
       if (other === vehicle) continue;
       const gap = path.length - vehicle.pathS + other.pathS;
       if (gap < 0 || gap > MAX_LOOKAHEAD) continue;
-      if (!best || gap < best.gap) best = { gap, speed: other.speed };
+      if (!best || gap < best.gap) {
+        best = {
+          gap,
+          speed: other.speed,
+          wrecked: Boolean(other.damage?.exploded),
+        };
+      }
     }
   }
   return best;
@@ -429,17 +434,102 @@ function findLead(groups, path, vehicle) {
 function findPlayerAhead(vehicle, path, players) {
   if (!players || players.length === 0) return null;
   const here = samplePathAt(path, vehicle.pathS);
+  const offset = vehicle.lateralOffset || 0;
+  const rightX = here.dz;
+  const rightZ = -here.dx;
+  const vx = here.x + rightX * offset;
+  const vz = here.z + rightZ * offset;
+
   let best = null;
   for (const p of players) {
-    const dx = p.x - here.x;
-    const dz = p.z - here.z;
+    const dx = p.x - vx;
+    const dz = p.z - vz;
     const along = dx * here.dx + dz * here.dz;
     const lateral = Math.abs(here.dx * dz - here.dz * dx);
-    if (along <= 0 || along > MAX_LOOKAHEAD || lateral > 2.6) continue;
+    if (along <= 0 || along > MAX_LOOKAHEAD || lateral > 2.5) continue;
     const gap = along - VEHICLE_LENGTH * 0.5;
-    if (!best || gap < best.gap) best = { gap, speed: Number(p.speed) || 0 };
+    if (!best || gap < best.gap) {
+      best = {
+        gap,
+        speed: Number(p.speed) || 0,
+        isObstacle: true,
+        sideSign: here.dx * dz - here.dz * dx >= 0 ? -1 : 1,
+      };
+    }
   }
   return best;
+}
+
+function findOpenLaneSpot(graph, vehicles, playerVehicles, rng) {
+  let bestLane = graph.lanes[0];
+  let bestS = 0;
+  let bestScore = -1;
+
+  for (let attempt = 0; attempt < 28; attempt++) {
+    const lane = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
+    const s = (0.08 + rng() * 0.84) * lane.length;
+    const pt = samplePathAt(lane, s);
+
+    let nearest = Infinity;
+    for (const other of vehicles) {
+      const d = Math.hypot(other.x - pt.x, other.z - pt.z);
+      if (d < nearest) nearest = d;
+    }
+    for (const p of playerVehicles || []) {
+      const d = Math.hypot(p.x - pt.x, p.z - pt.z);
+      if (d < nearest) nearest = d;
+    }
+
+    if (nearest > bestScore) {
+      bestLane = lane;
+      bestS = s;
+      bestScore = nearest;
+    }
+    if (nearest >= 24) break;
+  }
+
+  return { lane: bestLane, s: bestS };
+}
+
+function createTrafficVehicleData(id, lane, s, rng) {
+  const point = samplePathAt(lane, s);
+  const picked = pickWeightedVehicle(rng, { pool: "traffic" });
+  const spec = picked.spec || getVehicleSpec(picked.modelId);
+  const baseCruise = spec.trafficCruiseSpeed ?? 9.5;
+  const cruiseSpeed = baseCruise * (0.86 + rng() * 0.22);
+
+  return {
+    id,
+    carId: picked.modelId,
+    colorHex: picked.colorHex,
+    name: spec.name,
+    category: spec.category,
+    isNpc: true,
+    mass: spec.mass ?? 1.2,
+    radius: spec.radius ?? 1.44,
+    maxHp: spec.npcMaxHp ?? 60,
+    pathId: lane.id,
+    pathKind: "lane",
+    laneId: lane.id,
+    pathS: s,
+    x: point.x,
+    z: point.z,
+    heading: point.heading,
+    speed: Math.min(cruiseSpeed, 3.5 + rng() * 4.5),
+    cruiseSpeed,
+    turnsCompleted: 0,
+    lastTurnType: null,
+    currentTurnType: null,
+    currentTurnId: null,
+    blockedTimer: 0,
+    lateralOffset: 0,
+    targetLateralOffset: 0,
+    knockbackVx: 0,
+    knockbackVz: 0,
+    knockbackX: 0,
+    knockbackZ: 0,
+    wreckTimer: 0,
+  };
 }
 
 function advanceVehicle(vehicle, path, distance, graph, rng) {
@@ -480,13 +570,27 @@ function advanceVehicle(vehicle, path, distance, graph, rng) {
   }
 
   const point = samplePathAt(current, vehicle.pathS);
-  vehicle.x = point.x;
-  vehicle.z = point.z;
+  const offset = vehicle.lateralOffset || 0;
+  const rightX = point.dz;
+  const rightZ = -point.dx;
+  const baseX = point.x + rightX * offset + (vehicle.knockbackX || 0);
+  const baseZ = point.z + rightZ * offset + (vehicle.knockbackZ || 0);
+
+  if (isOnLandOrBridge(baseX, baseZ, 1.2)) {
+    vehicle.x = baseX;
+    vehicle.z = baseZ;
+  } else {
+    vehicle.x = point.x;
+    vehicle.z = point.z;
+    vehicle.lateralOffset = 0;
+    vehicle.knockbackX = 0;
+    vehicle.knockbackZ = 0;
+  }
   vehicle.heading = point.heading;
   vehicle.pathId = current.id;
 }
 
-/** Spawns `count` traffic cars on distinct points of the directed lanes. */
+/** Spawns `count` traffic cars on distinct points of the directed lanes using weighted rarity. */
 export function spawnTrafficFleet(count, graph, rng = Math.random) {
   const random = typeof rng === "function" ? rng : Math.random;
   const vehicles = [];
@@ -512,28 +616,7 @@ export function spawnTrafficFleet(count, graph, rng = Math.random) {
       if (nearest >= 10) break;
     }
 
-    const lane = bestLane;
-    const s = bestS;
-    const point = samplePathAt(lane, s);
-    const modelIndex = Math.floor(random() * TRAFFIC_CAR_MODELS.length) % TRAFFIC_CAR_MODELS.length;
-
-    vehicles.push({
-      id: `traffic-${i}`,
-      carId: TRAFFIC_CAR_MODELS[modelIndex],
-      pathId: lane.id,
-      pathKind: "lane",
-      laneId: lane.id,
-      pathS: s,
-      x: point.x,
-      z: point.z,
-      heading: point.heading,
-      speed: 4 + random() * 5,
-      cruiseSpeed: 9 + random() * 6,
-      turnsCompleted: 0,
-      lastTurnType: null,
-      currentTurnType: null,
-      currentTurnId: null,
-    });
+    vehicles.push(createTrafficVehicleData(`traffic-${i}`, bestLane, bestS, random));
   }
 
   return vehicles;
@@ -564,9 +647,43 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
     group.push(vehicle);
   }
 
-  for (const vehicle of vehicles) {
+  for (let idx = 0; idx < vehicles.length; idx++) {
+    const vehicle = vehicles[idx];
+
+    // Wrecked / exploded traffic car stays stopped, then recycles to a fresh car after cooldown
+    if (vehicle.damage?.exploded) {
+      vehicle.speed = 0;
+      vehicle.wreckTimer = (vehicle.wreckTimer || 0) + step;
+      if (vehicle.wreckTimer > 22) {
+        const spot = findOpenLaneSpot(graph, vehicles, playerVehicles, random);
+        const fresh = createTrafficVehicleData(vehicle.id, spot.lane, spot.s, random);
+        Object.assign(vehicle, fresh);
+        vehicle.damage = null;
+        vehicle.speedMultiplier = 1;
+      }
+      continue;
+    }
+
+    // Smoothly apply & decay any knockback bump from player collisions
+    if (Math.abs(vehicle.knockbackVx || 0) > 0.05 || Math.abs(vehicle.knockbackVz || 0) > 0.05) {
+      vehicle.knockbackX = Math.max(-4.5, Math.min(4.5, (vehicle.knockbackX || 0) + vehicle.knockbackVx * step));
+      vehicle.knockbackZ = Math.max(-4.5, Math.min(4.5, (vehicle.knockbackZ || 0) + vehicle.knockbackVz * step));
+      const decay = Math.exp(-5.5 * step);
+      vehicle.knockbackVx *= decay;
+      vehicle.knockbackVz *= decay;
+    } else if (Math.abs(vehicle.knockbackX || 0) > 0.02 || Math.abs(vehicle.knockbackZ || 0) > 0.02) {
+      // Gently steer back toward the lane center
+      const returnRate = Math.exp(-1.4 * step);
+      vehicle.knockbackX *= returnRate;
+      vehicle.knockbackZ *= returnRate;
+    } else {
+      vehicle.knockbackX = 0;
+      vehicle.knockbackZ = 0;
+    }
+
     const path = pathsById[vehicle.pathId];
-    let desired = vehicle.cruiseSpeed;
+    const dmgMult = Number.isFinite(vehicle.speedMultiplier) ? Math.max(0.25, vehicle.speedMultiplier) : 1;
+    let desired = vehicle.cruiseSpeed * dmgMult;
 
     const lead = findLead(groups, path, vehicle);
     const player = findPlayerAhead(vehicle, path, playerVehicles);
@@ -574,16 +691,63 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
     if (lead && (!constraint || lead.gap < constraint.gap)) constraint = lead;
     if (player && (!constraint || player.gap < constraint.gap)) constraint = player;
 
-    if (constraint && constraint.gap < MIN_GAP + vehicle.speed * HEADWAY_TIME) {
-      const target = Math.max(0, constraint.speed + (constraint.gap - MIN_GAP) / HEADWAY_TIME);
-      desired = Math.min(desired, target);
+    // Anti-stuck: if blocked by a stationary obstacle or wrecked car, smoothly pass around it!
+    const blockedByStationary =
+      constraint &&
+      constraint.gap < MIN_GAP + 3.0 &&
+      constraint.speed < 0.8 &&
+      (constraint.isObstacle || constraint.wrecked);
+
+    if (blockedByStationary) {
+      vehicle.blockedTimer = (vehicle.blockedTimer || 0) + step;
+      if (vehicle.blockedTimer > 1.8) {
+        const dir = constraint.sideSign || (idx % 2 === 0 ? 1 : -1);
+        vehicle.targetLateralOffset = dir * 2.15;
+        desired = Math.min(desired, 4.6);
+      } else {
+        const target = Math.max(0, constraint.speed + (constraint.gap - MIN_GAP) / HEADWAY_TIME);
+        desired = Math.min(desired, target);
+      }
+      // If deadlocked for a long time, respawn cleanly on an open lane
+      if (vehicle.blockedTimer > 9.0) {
+        const spot = findOpenLaneSpot(graph, vehicles, playerVehicles, random);
+        const point = samplePathAt(spot.lane, spot.s);
+        vehicle.pathId = spot.lane.id;
+        vehicle.pathKind = "lane";
+        vehicle.laneId = spot.lane.id;
+        vehicle.pathS = spot.s;
+        vehicle.x = point.x;
+        vehicle.z = point.z;
+        vehicle.heading = point.heading;
+        vehicle.blockedTimer = 0;
+        vehicle.lateralOffset = 0;
+        vehicle.targetLateralOffset = 0;
+        vehicle.speed = Math.min(vehicle.cruiseSpeed, 5);
+        continue;
+      }
+    } else {
+      vehicle.blockedTimer = Math.max(0, (vehicle.blockedTimer || 0) - step * 2);
+      vehicle.targetLateralOffset = 0;
+      if (constraint && constraint.gap < MIN_GAP + vehicle.speed * HEADWAY_TIME) {
+        const target = Math.max(0, constraint.speed + (constraint.gap - MIN_GAP) / HEADWAY_TIME);
+        desired = Math.min(desired, target);
+      }
     }
+
+    // Smoothly interpolate lateral pass-around offset (stays strictly 0 when unobstructed)
+    const latDiff = (vehicle.targetLateralOffset || 0) - (vehicle.lateralOffset || 0);
+    if (Math.abs(latDiff) > 0.01) {
+      vehicle.lateralOffset = (vehicle.lateralOffset || 0) + Math.sign(latDiff) * Math.min(Math.abs(latDiff), 2.4 * step);
+    } else {
+      vehicle.lateralOffset = vehicle.targetLateralOffset || 0;
+    }
+
     if (path.kind === "turn") desired = Math.min(desired, TURN_SPEED[path.type] ?? 12);
 
     const change = desired - vehicle.speed;
     const limit = (change < 0 ? BRAKE_DECEL : ACCEL) * step;
     const applied = Math.max(-limit, Math.min(limit, change));
-    vehicle.speed = Math.max(0, Math.min(vehicle.cruiseSpeed, vehicle.speed + applied));
+    vehicle.speed = Math.max(0, Math.min(vehicle.cruiseSpeed * dmgMult, vehicle.speed + applied));
 
     advanceVehicle(vehicle, path, vehicle.speed * step, graph, random);
   }

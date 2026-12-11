@@ -8,6 +8,7 @@ export const DEFAULT_VEHICLE_SPEC = {
   drag: 7.5,
   turnRate: 2.6,
   radius: 1.44,
+  mass: 1.2,
 };
 
 export const DEFAULT_SPAWN_POINTS = [-6, -16, 4, -26, 14, -36, 24, -46].map((x) => ({
@@ -16,15 +17,33 @@ export const DEFAULT_SPAWN_POINTS = [-6, -16, 4, -26, 14, -36, 24, -46].map((x) 
   heading: Math.PI * 0.5,
 }));
 
+const MIN_HARD_COLLIDER_EXTENT = 0.36;
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function shortestAngle(from, to) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
 /**
- * Returns true if a vehicle circle/box at (x, z) is on drivable land/bridge
+ * Returns true if a vehicle circle at (x, z) is on drivable land/bridge
  * and free of static AABB colliders.
  */
 export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5) {
   if (!isOnLandOrBridge(x, z, boundsMargin)) return false;
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
-    if (Math.abs(x - c.x) < c.halfW + radius && Math.abs(z - c.z) < c.halfD + radius) {
+    if (!c) continue;
+    if ((c.halfW ?? 0) < MIN_HARD_COLLIDER_EXTENT && (c.halfD ?? 0) < MIN_HARD_COLLIDER_EXTENT) {
+      continue;
+    }
+    const cx = clamp(x, c.x - c.halfW, c.x + c.halfW);
+    const cz = clamp(z, c.z - c.halfD, c.z + c.halfD);
+    const dx = x - cx;
+    const dz = z - cz;
+    if (dx * dx + dz * dz < radius * radius) {
       return false;
     }
   }
@@ -32,60 +51,353 @@ export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.
 }
 
 /**
- * Advances planar arcade vehicle state by dt seconds.
+ * Computes circle-vs-AABB overlap and outward push-out normal.
+ * Returns null if not overlapping.
+ */
+function computeCircleAabbOverlap(x, z, radius, c) {
+  const minX = c.x - c.halfW;
+  const maxX = c.x + c.halfW;
+  const minZ = c.z - c.halfD;
+  const maxZ = c.z + c.halfD;
+
+  const closestX = clamp(x, minX, maxX);
+  const closestZ = clamp(z, minZ, maxZ);
+  let dx = x - closestX;
+  let dz = z - closestZ;
+  const distSq = dx * dx + dz * dz;
+
+  if (distSq >= radius * radius) return null;
+
+  if (distSq > 1e-8) {
+    const dist = Math.sqrt(distSq);
+    return {
+      nx: dx / dist,
+      nz: dz / dist,
+      depth: radius - dist,
+    };
+  }
+
+  // Circle center is inside the AABB: push out along shallowest axis
+  const penLeft = x - minX;
+  const penRight = maxX - x;
+  const penTop = z - minZ;
+  const penBottom = maxZ - z;
+  const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+  if (minPen === penLeft) return { nx: -1, nz: 0, depth: penLeft + radius };
+  if (minPen === penRight) return { nx: 1, nz: 0, depth: penRight + radius };
+  if (minPen === penTop) return { nx: 0, nz: -1, depth: penTop + radius };
+  return { nx: 0, nz: 1, depth: penBottom + radius };
+}
+
+/**
+ * Finds the nearest safe point on land/bridge when a vehicle touches shoreline bounds.
+ */
+function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5) {
+  if (isOnLandOrBridge(x, z, boundsMargin)) {
+    return { x, z, hitWater: false, nx: 0, nz: 0 };
+  }
+
+  // Probe outward in 8 directions at increasing radii to find nearest valid land point
+  const dirs = [
+    [0, -1],
+    [0, 1],
+    [1, 0],
+    [-1, 0],
+    [0.707, -0.707],
+    [-0.707, -0.707],
+    [0.707, 0.707],
+    [-0.707, 0.707],
+  ];
+  const radii = [0.45, 0.95, 1.65, 2.6, 3.8];
+
+  for (let rIdx = 0; rIdx < radii.length; rIdx++) {
+    const r = radii[rIdx];
+    for (let dIdx = 0; dIdx < dirs.length; dIdx++) {
+      const [dx, dz] = dirs[dIdx];
+      const tx = x + dx * r;
+      const tz = z + dz * r;
+      if (isOnLandOrBridge(tx, tz, boundsMargin)) {
+        return { x: tx, z: tz, hitWater: true, nx: dx, nz: dz };
+      }
+    }
+  }
+
+  // Fallback toward previous valid position
+  const px = isOnLandOrBridge(prevX, prevZ, boundsMargin) ? prevX : x;
+  const pz = isOnLandOrBridge(prevX, prevZ, boundsMargin) ? prevZ : z;
+  const bx = px - x;
+  const bz = pz - z;
+  const len = Math.hypot(bx, bz) || 1;
+  return { x: px, z: pz, hitWater: true, nx: bx / len, nz: bz / len };
+}
+
+/**
+ * Resolves a dynamic collision between two vehicles using mass-weighted push-out
+ * and momentum transfer so heavy trucks bully compact cars and neither gets stuck.
+ */
+export function resolveVehiclePairCollision(a, b) {
+  const radA = a.spec?.radius ?? a.radius ?? 1.4;
+  const radB = b.spec?.radius ?? b.radius ?? 1.4;
+  const minDist = (radA + radB) * 0.88;
+
+  let dx = b.x - a.x;
+  let dz = b.z - a.z;
+  let distSq = dx * dx + dz * dz;
+  if (distSq >= minDist * minDist) {
+    return { collided: false, impactSpeed: 0, nx: 0, nz: 0 };
+  }
+
+  let dist = Math.sqrt(distSq);
+  if (dist < 1e-4) {
+    dx = 1;
+    dz = 0;
+    dist = 1;
+  }
+  const nx = dx / dist;
+  const nz = dz / dist;
+  const overlap = minDist - dist + 0.04;
+
+  const massA = Math.max(0.5, a.spec?.mass ?? a.mass ?? 1.2);
+  const massB = Math.max(0.5, b.spec?.mass ?? b.mass ?? 1.2);
+  const lockedA = Boolean(a.damage?.exploded);
+  const lockedB = Boolean(b.damage?.exploded);
+  const invA = lockedA ? 0.05 : 1 / massA;
+  const invB = lockedB ? 0.05 : 1 / massB;
+  const invSum = invA + invB || 1;
+
+  // Mass-weighted positional separation (so neither car overlaps or pins the other)
+  const moveA = overlap * (invA / invSum);
+  const moveB = overlap * (invB / invSum);
+  const nextAx = a.x - nx * moveA;
+  const nextAz = a.z - nz * moveA;
+  const nextBx = b.x + nx * moveB;
+  const nextBz = b.z + nz * moveB;
+
+  if (isOnLandOrBridge(nextAx, nextAz, 1.3)) {
+    a.x = nextAx;
+    a.z = nextAz;
+  }
+  if (isOnLandOrBridge(nextBx, nextBz, 1.3)) {
+    b.x = nextBx;
+    b.z = nextBz;
+  }
+
+  // Relative velocity along collision normal
+  const vax = Math.sin(a.heading || 0) * (a.speed || 0) + (a.bumpVx || 0);
+  const vaz = Math.cos(a.heading || 0) * (a.speed || 0) + (a.bumpVz || 0);
+  const vbx = Math.sin(b.heading || 0) * (b.speed || 0) + (b.bumpVx || 0);
+  const vbz = Math.cos(b.heading || 0) * (b.speed || 0) + (b.bumpVz || 0);
+
+  const relVn = (vbx - vax) * nx + (vbz - vaz) * nz;
+  const impactSpeed = Math.max(0, -relVn);
+
+  if (relVn < 0) {
+    const restitution = 0.38;
+    const impulse = (-(1 + restitution) * relVn) / invSum;
+    const jA = impulse * invA;
+    const jB = impulse * invB;
+
+    if (!lockedA) {
+      a.bumpVx = clamp((a.bumpVx || 0) - nx * jA * 0.72, -16, 16);
+      a.bumpVz = clamp((a.bumpVz || 0) - nz * jA * 0.72, -16, 16);
+      // Heavy vehicle keeps plowing forward; light vehicle loses more forward speed
+      const heavyRetention = clamp(massA / (massA + massB), 0.35, 0.88);
+      a.speed = (a.speed || 0) * (0.45 + heavyRetention * 0.48);
+    }
+    if (!lockedB) {
+      b.bumpVx = clamp((b.bumpVx || 0) + nx * jB * 0.85, -18, 18);
+      b.bumpVz = clamp((b.bumpVz || 0) + nz * jB * 0.85, -18, 18);
+      if (typeof b.knockbackVx === "number" || b.pathId) {
+        b.knockbackVx = clamp((b.knockbackVx || 0) + nx * jB * 0.9, -18, 18);
+        b.knockbackVz = clamp((b.knockbackVz || 0) + nz * jB * 0.9, -18, 18);
+      }
+      const bRetention = clamp(massB / (massA + massB), 0.3, 0.85);
+      b.speed = (b.speed || 0) * (0.45 + bRetention * 0.45);
+    }
+  }
+
+  return { collided: true, impactSpeed, nx, nz };
+}
+
+/**
+ * Advances planar arcade vehicle state by dt seconds with forgiving wall
+ * push-out / slide deflection so driving feels lively and cars never get stuck.
  * Mutates state.x, state.z, state.heading, and state.speed in place.
  */
 export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC) {
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
-  if (clampedDt === 0) return { collided: false };
+  if (clampedDt === 0) {
+    return { collided: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
+  }
+
+  // Immobilized / exploded wrecks cannot drive, only decay any residual bump velocity
+  const speedMult =
+    state.damage?.exploded
+      ? 0
+      : Number.isFinite(state.speedMultiplier)
+        ? Math.max(0, state.speedMultiplier)
+        : 1;
+
+  if (speedMult <= 0) {
+    state.speed = 0;
+    state.bumpVx = (state.bumpVx || 0) * Math.exp(-8 * clampedDt);
+    state.bumpVz = (state.bumpVz || 0) * Math.exp(-8 * clampedDt);
+    return { collided: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
+  }
 
   const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
   const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
 
+  const effectiveMaxSpeed = (spec.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * speedMult;
+  const effectiveReverse = (spec.reverseMax ?? DEFAULT_VEHICLE_SPEC.reverseMax) * Math.max(0.4, speedMult);
+  const accel = (spec.accel ?? DEFAULT_VEHICLE_SPEC.accel) * (0.65 + 0.35 * speedMult);
+  const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
+  const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
+  const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+
   if (throttle > 0) {
-    state.speed += spec.accel * clampedDt;
+    state.speed += accel * clampedDt;
   } else if (throttle < 0) {
-    state.speed -= (state.speed > 0 ? spec.brakeDecel : spec.accel * 0.7) * clampedDt;
+    state.speed -= (state.speed > 0 ? brakeDecel : accel * 0.72) * clampedDt;
   } else {
     const sign = Math.sign(state.speed);
-    state.speed -= sign * Math.min(Math.abs(state.speed), spec.drag * clampedDt);
+    state.speed -= sign * Math.min(Math.abs(state.speed), drag * clampedDt);
   }
 
   if (input?.brake) {
     const sign = Math.sign(state.speed);
-    state.speed -= sign * Math.min(Math.abs(state.speed), spec.brakeDecel * 1.2 * clampedDt);
+    state.speed -= sign * Math.min(Math.abs(state.speed), brakeDecel * 1.25 * clampedDt);
   }
 
-  state.speed = Math.max(spec.reverseMax, Math.min(spec.maxSpeed, state.speed));
+  state.speed = clamp(state.speed, effectiveReverse, effectiveMaxSpeed);
 
-  if (Math.abs(state.speed) > 0.35) {
-    const speedFactor = Math.min(1, Math.abs(state.speed) / 6.5);
+  // Responsive arcade steering (plus fun handbrake powerslide boost when turning + braking)
+  if (Math.abs(state.speed) > 0.2) {
+    const speedFactor = Math.min(1, Math.abs(state.speed) / 5.2);
+    const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
     const dir = state.speed >= 0 ? 1 : -1;
-    state.heading += steer * spec.turnRate * speedFactor * dir * clampedDt;
+    state.heading += steer * turnRate * speedFactor * driftBoost * dir * clampedDt;
   }
 
-  const vx = Math.sin(state.heading) * state.speed;
-  const vz = Math.cos(state.heading) * state.speed;
-  const nextX = state.x + vx * clampedDt;
-  const nextZ = state.z + vz * clampedDt;
-  const radius = spec.radius ?? 1.44;
+  // Decay bump-out impulse smoothly
+  let bumpVx = (state.bumpVx || 0) * Math.exp(-7.5 * clampedDt);
+  let bumpVz = (state.bumpVz || 0) * Math.exp(-7.5 * clampedDt);
+  if (Math.abs(bumpVx) < 0.05) bumpVx = 0;
+  if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
+
+  const fwdX = Math.sin(state.heading);
+  const fwdZ = Math.cos(state.heading);
+  const vx = fwdX * state.speed + bumpVx;
+  const vz = fwdZ * state.speed + bumpVz;
+
+  const prevX = state.x;
+  const prevZ = state.z;
+  let nextX = prevX + vx * clampedDt;
+  let nextZ = prevZ + vz * clampedDt;
+  const radius = spec.radius ?? DEFAULT_VEHICLE_SPEC.radius;
 
   let collided = false;
-  if (canMoveTo(nextX, nextZ, colliders, radius)) {
-    state.x = nextX;
-    state.z = nextZ;
-  } else if (canMoveTo(nextX, state.z, colliders, radius)) {
-    state.x = nextX;
-    state.speed *= 0.65;
-    collided = true;
-  } else if (canMoveTo(state.x, nextZ, colliders, radius)) {
-    state.z = nextZ;
-    state.speed *= 0.65;
-    collided = true;
-  } else {
-    state.speed *= -0.25;
-    collided = true;
+  let maxImpactSpeed = 0;
+  let hitNx = 0;
+  let hitNz = 0;
+  let glancing = false;
+
+  // 1. Multi-pass smooth push-out against static AABBs (buildings, walls)
+  for (let pass = 0; pass < 3; pass++) {
+    let anyHit = false;
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (!c) continue;
+      // Brush past thin streetlamp poles without stopping the car
+      if ((c.halfW ?? 0) < MIN_HARD_COLLIDER_EXTENT && (c.halfD ?? 0) < MIN_HARD_COLLIDER_EXTENT) {
+        const poleHit = computeCircleAabbOverlap(nextX, nextZ, radius * 0.55, c);
+        if (poleHit) {
+          nextX += poleHit.nx * (poleHit.depth * 0.45);
+          nextZ += poleHit.nz * (poleHit.depth * 0.45);
+          state.speed *= 0.96;
+        }
+        continue;
+      }
+
+      const hit = computeCircleAabbOverlap(nextX, nextZ, radius, c);
+      if (!hit) continue;
+
+      anyHit = true;
+      collided = true;
+      hitNx = hit.nx;
+      hitNz = hit.nz;
+
+      // Push car cleanly outside obstacle with extra margin so it never snags
+      nextX += hit.nx * (hit.depth + 0.04);
+      nextZ += hit.nz * (hit.depth + 0.04);
+
+      if (pass === 0) {
+        // Velocity into wall (positive when moving into obstacle)
+        const vIntoWall = -(vx * hit.nx + vz * hit.nz);
+        if (vIntoWall > maxImpactSpeed) maxImpactSpeed = vIntoWall;
+
+        // Tangential slide direction along wall
+        const tx = -hit.nz;
+        const tz = hit.nx;
+        const vTan = vx * tx + vz * tz;
+
+        if (Math.abs(vTan) > Math.max(2.0, vIntoWall * 0.48)) {
+          // Glancing scrape: slide cleanly along the wall + small bump-out + gentle heading assist!
+          glancing = true;
+          const slideSign = Math.sign(vTan) || 1;
+          const slideHeading = Math.atan2(tx * slideSign, tz * slideSign);
+          const angleDiff = shortestAngle(state.heading, slideHeading);
+          if (Math.abs(angleDiff) < Math.PI * 0.48) {
+            state.heading += clamp(angleDiff * 0.22, -0.18, 0.18);
+          }
+          state.speed = clamp(
+            Math.sign(state.speed || 1) * Math.max(Math.abs(vTan) * 0.86, Math.abs(state.speed) * 0.72),
+            effectiveReverse,
+            effectiveMaxSpeed
+          );
+          // Outward bump-off helps car peel away from wall and keep driving
+          const peel = clamp(1.8 + vIntoWall * 0.25, 1.5, 5.2);
+          bumpVx += hit.nx * peel;
+          bumpVz += hit.nz * peel;
+        } else {
+          // Head-on or steep hit: crisp bump-out push away from wall so you never get pinned!
+          const bouncePush = clamp(2.4 + vIntoWall * 0.34, 2.2, 7.5);
+          bumpVx = hit.nx * bouncePush;
+          bumpVz = hit.nz * bouncePush;
+          nextX += hit.nx * 0.08;
+          nextZ += hit.nz * 0.08;
+          state.speed = clamp(-state.speed * 0.22, effectiveReverse * 0.6, effectiveMaxSpeed * 0.4);
+        }
+      }
+    }
+    if (!anyHit) break;
   }
 
-  return { collided };
+  // 2. Shoreline / bridge rail anti-stuck bounce-back
+  const landFix = pushBackOntoLand(nextX, nextZ, prevX, prevZ, 1.5);
+  if (landFix.hitWater) {
+    nextX = landFix.x;
+    nextZ = landFix.z;
+    collided = true;
+    const vIntoWater = -(vx * landFix.nx + vz * landFix.nz);
+    if (vIntoWater > maxImpactSpeed) maxImpactSpeed = vIntoWater;
+    hitNx = landFix.nx;
+    hitNz = landFix.nz;
+    bumpVx = landFix.nx * clamp(2.5 + vIntoWater * 0.3, 2.2, 6.5);
+    bumpVz = landFix.nz * clamp(2.5 + vIntoWater * 0.3, 2.2, 6.5);
+    state.speed *= 0.45;
+  }
+
+  state.x = nextX;
+  state.z = nextZ;
+  state.bumpVx = clamp(bumpVx, -16, 16);
+  state.bumpVz = clamp(bumpVz, -16, 16);
+
+  return {
+    collided,
+    impactSpeed: maxImpactSpeed,
+    normalX: hitNx,
+    normalZ: hitNz,
+    glancing,
+  };
 }

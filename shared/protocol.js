@@ -1,3 +1,5 @@
+import { VEHICLE_IDS } from "./vehicle-catalog.js";
+
 export const PROTOCOL_VERSION = 1;
 
 export const NET_DEFAULTS = {
@@ -25,13 +27,7 @@ export const S2C = {
   CHAT: "chat",
 };
 
-export const CAR_MODELS = [
-  "redHatchback",
-  "tanCompactSedan",
-  "slateBoxySedan",
-  "silverLuxurySedan",
-  "yellowTaxiCab",
-];
+export const CAR_MODELS = [...VEHICLE_IDS];
 
 export function sanitizeUsername(raw) {
   const cleaned = String(raw ?? "")
