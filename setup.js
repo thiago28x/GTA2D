@@ -6,7 +6,7 @@ import { PLAYER_MESH_IDS } from "./data/player-meshes.js";
 
 const { token, user } = await requireAuth({ allowNotOnboarded: true });
 if (user.onboarded) {
-  location.replace("game.html");
+  location.replace("lobby.html");
   await new Promise(() => {});
 }
 
@@ -127,7 +127,7 @@ saveBtn.addEventListener("click", async () => {
       saveBtn.textContent = "Enter Game";
       return;
     }
-    location.replace("game.html");
+    location.replace("lobby.html");
   } catch {
     setupMsg.textContent = "Cannot reach the server.";
     saveBtn.disabled = false;

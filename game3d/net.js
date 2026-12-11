@@ -4,25 +4,42 @@ function resolveDefaultWsUrl() {
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
   const params = new URLSearchParams(window.location.search);
   const override = params.get("ws");
-  if (override) return override;
+  const ticket = params.get("ticket");
+  const roomId = params.get("roomId");
+  const regionId = params.get("regionId");
 
-  const apiUrl = window.__GAME_CONFIG__?.apiUrl;
-  if (apiUrl) {
-    try {
-      const u = new URL(apiUrl);
-      u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
-      u.pathname = "/ws";
-      u.search = "";
-      return u.toString();
-    } catch {}
+  let base;
+  if (override) {
+    base = override;
+  } else {
+    const apiUrl = window.__GAME_CONFIG__?.apiUrl;
+    if (apiUrl) {
+      try {
+        const u = new URL(apiUrl);
+        u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+        u.pathname = "/ws";
+        u.search = "";
+        base = u.toString();
+      } catch {}
+    }
+    if (!base) {
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const host = window.location.hostname || "localhost";
+      base = window.location.port !== "5173"
+        ? `${proto}//${window.location.host}/ws`
+        : `${proto}//${host}:3001/ws`;
+    }
   }
 
-  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const host = window.location.hostname || "localhost";
-  if (window.location.port !== "5173") {
-    return `${proto}//${window.location.host}/ws`;
+  try {
+    const u = new URL(base, window.location.href);
+    if (ticket && !u.searchParams.has("ticket")) u.searchParams.set("ticket", ticket);
+    if (roomId && !u.searchParams.has("roomId")) u.searchParams.set("roomId", roomId);
+    if (regionId && !u.searchParams.has("regionId")) u.searchParams.set("regionId", regionId);
+    return u.toString();
+  } catch {
+    return base;
   }
-  return `${proto}//${host}:3001/ws`;
 }
 
 // Explicit network lifecycle state machine
@@ -46,10 +63,12 @@ export class NetClient {
     onChat,
     onStatusChange,
     onAuthClosed,
+    onLobbyRedirect,
   } = {}) {
     this.wsUrl = wsUrl;
     this.token = token;
     this.onAuthClosed = onAuthClosed || (() => {});
+    this.onLobbyRedirect = onLobbyRedirect || (() => {});
     this.onWelcome = onWelcome || (() => {});
     this.onSnapshot = onSnapshot || (() => {});
     this.onPlayerMeta = onPlayerMeta || (() => {});
@@ -147,6 +166,13 @@ export class NetClient {
       if (msg.type === S2C.ERROR) {
         this._stopPingLoop();
         const detail = msg.message || msg.code || "server_error";
+        const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED"]);
+        if (lobbyCodes.has(msg.code)) {
+          this.state = NET_STATE.AUTH_TERMINATED;
+          try { ws.close(1000, msg.code); } catch {}
+          this.onLobbyRedirect(msg.code, detail);
+          return;
+        }
         try { ws.close(1000, "protocol_error"); } catch {}
         this._transition(NET_STATE.DISCONNECTED, detail);
         return;
@@ -183,6 +209,12 @@ export class NetClient {
       if (ev && (ev.code === 4001 || ev.code === 4002)) {
         this._transition(NET_STATE.AUTH_TERMINATED, ev.code === 4001 ? "auth" : "taken over");
         this.onAuthClosed(ev.code, ev.reason || "");
+        return;
+      }
+
+      if (ev && (ev.code === 4003 || ev.code === 4009)) {
+        this._transition(NET_STATE.AUTH_TERMINATED, ev.reason || "lobby_required");
+        this.onLobbyRedirect(ev.code === 4003 ? "LEVEL_LOCKED" : "INVALID_TICKET", ev.reason || "Please rejoin from the lobby.");
         return;
       }
 

@@ -227,6 +227,12 @@ const net = new NetClient({
       code === 4001
     );
   },
+  onLobbyRedirect(_code, message) {
+    try {
+      if (message) sessionStorage.setItem("vk_lobby_msg", message);
+    } catch {}
+    location.replace("lobby.html");
+  },
   onStatusChange({ status, detail, rttMs, playerCount }) {
     // No server means there is no saved checkpoint to restore: the default
     // spawn is already the final one, so loading can complete.

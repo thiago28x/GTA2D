@@ -158,7 +158,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
         <a href="#faq">FAQ</a>
         <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span id="navName"></span><button type="button" id="navLogout" class="btn ghost small">Log out</button></span>
     <button class="btn ghost small" data-open-auth="login">Log in</button>
-        <a class="btn play small" href="game.html">▶ Play free</a>
+        <a class="btn play small" href="lobby.html">▶ Play free</a>
       </nav>
     </header>
 
@@ -168,7 +168,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
       <p>The parody crime sandbox that respects your time. No 100&nbsp;GB install, no loading screens,
          no 8-second animation just to open a car door. Click. Drive. Cause chaos.</p>
       <div class="cta-row">
-        <a class="btn play" href="game.html">▶ Play free now</a>
+        <a class="btn play" href="lobby.html">▶ Play free now</a>
         <button class="btn pink" data-open-auth="signup">Create account</button>
       </div>
       <div class="cta-note">Runs in your browser · WASD to drive · Friends can join online</div>
@@ -290,7 +290,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
   <div class="sun"></div><div class="palm l">🌴</div><div class="palm r">🌴</div>
   <h2 class="display">Your car is waiting.</h2>
   <p>Free. Online. Fast. See you on the coast.</p>
-  <a class="btn play" href="game.html">▶ Play free now</a>
+  <a class="btn play" href="lobby.html">▶ Play free now</a>
 </div>
 
 <footer>
@@ -382,7 +382,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     busy=true; submit.disabled=true; showMsg('Please wait...');
     api(mode==='signup'?'/auth/signup':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(b){
-        if(b.token){ localStorage.setItem(KEY,b.token); location.href=(b.user&&!b.user.onboarded)?'setup.html':'game.html'; }
+        if(b.token){ localStorage.setItem(KEY,b.token); location.href=(b.user&&!b.user.onboarded)?'setup.html':'lobby.html'; }
         else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
         else showMsg(b.message||b.error||'Something went wrong');
       }).catch(function(){ showMsg('Cannot reach the server.'); })
@@ -392,7 +392,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     var tk=localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
     if(tk) api('/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+tk}}).catch(function(){});
   });
-  document.querySelectorAll('a[href="game.html"]').forEach(function(a){
+  document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function(a){
     a.addEventListener('click',function(e){ if(!localStorage.getItem(KEY)){ e.preventDefault(); open('login'); } });
   });
   try{ var reason=sessionStorage.getItem('vk_msg'); if(reason){ sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } }catch(_){}

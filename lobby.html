@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo Vice — Island Lobby &amp; Auto-Queue</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2314102e'/><polygon points='8,2 14,13 2,13' fill='%23ff2e88'/><circle cx='8' cy='9' r='3' fill='%23ffd21e'/></svg>">
+<style>
+:root {
+  --navy: #14102e;
+  --navy2: #1c1640;
+  --card: #241b52;
+  --line: #3d2f7a;
+  --ink: #fff7ea;
+  --muted: #b9addb;
+  --pink: #ff2e88;
+  --teal: #00d9c0;
+  --yellow: #ffd21e;
+  --orange: #ff8a1e;
+  --shadow: #0c091e;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255, 46, 136, 0.18), transparent 42%),
+    radial-gradient(circle at 88% 8%, rgba(0, 217, 192, 0.14), transparent 40%),
+    var(--navy);
+  color: var(--ink);
+  font-family: Verdana, Geneva, system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.display {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.topbar {
+  background: rgba(20, 16, 46, 0.94);
+  border-bottom: 3px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.topbar-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.logo {
+  font-size: 26px;
+  color: #fff;
+  text-shadow: 3px 3px 0 var(--pink), 5px 5px 0 rgba(0, 0, 0, 0.45);
+}
+
+.logo span {
+  color: var(--yellow);
+}
+
+.back-link {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--teal);
+  border: 2px solid var(--line);
+  padding: 6px 10px;
+  background: var(--card);
+  transition: border-color 0.12s, transform 0.08s;
+}
+
+.back-link:hover {
+  border-color: var(--teal);
+  transform: translate(-1px, -1px);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.player-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.player-name {
+  color: var(--ink);
+}
+
+.player-lv {
+  background: var(--pink);
+  color: #fff;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.player-cash {
+  color: var(--yellow);
+  font-weight: 900;
+}
+
+.health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.health-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 0 8px currentColor;
+  flex-shrink: 0;
+}
+
+.health-badge.status-healthy .health-dot {
+  background: var(--teal);
+  color: var(--teal);
+}
+
+.health-badge.status-elevated .health-dot {
+  background: var(--yellow);
+  color: var(--yellow);
+}
+
+.health-badge.status-saturated .health-dot {
+  background: var(--orange);
+  color: var(--orange);
+}
+
+.health-badge.status-critical .health-dot {
+  background: var(--pink);
+  color: var(--pink);
+}
+
+.health-label {
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.health-meta {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 3px solid var(--shadow);
+  padding: 10px 18px;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  background: var(--ink);
+  color: var(--navy);
+  box-shadow: 4px 4px 0 var(--shadow);
+  transition: transform 0.08s, box-shadow 0.08s, opacity 0.12s;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--yellow);
+  color: var(--navy);
+}
+
+.btn-pink {
+  background: var(--pink);
+  color: #fff;
+}
+
+.btn-teal {
+  background: var(--teal);
+  color: var(--navy);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: none;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--pink);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 11px;
+  border-width: 2px;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.page-wrap {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 22px 20px 48px;
+}
+
+.alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  background: rgba(255, 46, 136, 0.16);
+  border: 3px solid var(--pink);
+  box-shadow: 5px 5px 0 var(--shadow);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.alert-banner[hidden] {
+  display: none;
+}
+
+.alert-banner.is-info {
+  background: rgba(0, 217, 192, 0.14);
+  border-color: var(--teal);
+}
+
+.alert-close {
+  background: transparent;
+  border: 2px solid currentColor;
+  color: inherit;
+  font-weight: 900;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.lobby-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.section-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--teal);
+}
+
+.section-title {
+  font-size: 24px;
+  text-shadow: 2px 2px 0 var(--pink);
+}
+
+.section-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.island-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.island-card {
+  text-align: left;
+  width: 100%;
+  background: var(--card);
+  border: 3px solid var(--line);
+  padding: 15px 16px;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 5px 5px 0 var(--shadow);
+  transition: transform 0.08s, border-color 0.12s, box-shadow 0.08s;
+}
+
+.island-card:hover:not(.is-locked) {
+  border-color: var(--teal);
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--shadow);
+}
+
+.island-card.is-selected {
+  border-color: var(--yellow);
+  background: linear-gradient(160deg, #2d2166 0%, #241b52 100%);
+  box-shadow: 6px 6px 0 var(--pink);
+}
+
+.island-card.is-locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+  background: #1a133c;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.island-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.island-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.island-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--navy);
+  border: 2px solid var(--line);
+  color: var(--yellow);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.island-card.is-selected .island-index {
+  border-color: var(--yellow);
+}
+
+.island-name {
+  font-size: 16px;
+  font-weight: 900;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-badge {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 8px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  border: 2px solid var(--teal);
+  color: var(--teal);
+  background: rgba(0, 217, 192, 0.1);
+}
+
+.island-card.is-locked .lv-badge {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: rgba(255, 138, 30, 0.12);
+}
+
+.island-tagline {
+  font-size: 12.5px;
+  color: var(--muted);
+  min-height: 35px;
+}
+
+.island-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--ink);
+  opacity: 0.92;
+}
+
+.island-tier-row strong {
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.island-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 2px solid rgba(61, 47, 122, 0.7);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.island-pop {
+  color: var(--yellow);
+}
+
+.island-state-tag {
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-size: 10.5px;
+  color: var(--teal);
+}
+
+.island-card.is-locked .island-state-tag {
+  color: var(--orange);
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  position: sticky;
+  top: 86px;
+}
+
+.panel-box {
+  background: var(--card);
+  border: 3px solid var(--line);
+  padding: 18px;
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+
+.panel-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  color: var(--teal);
+  margin-bottom: 4px;
+}
+
+.detail-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.detail-title {
+  font-size: 22px;
+  color: var(--yellow);
+  text-shadow: 2px 2px 0 var(--pink);
+}
+
+.detail-tagline {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.detail-specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.spec-chip {
+  background: var(--navy);
+  border: 2px solid var(--line);
+  padding: 8px 10px;
+}
+
+.spec-chip span {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.spec-chip b {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.play-cta {
+  width: 100%;
+  padding: 13px 18px;
+  font-size: 14px;
+}
+
+.rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.rooms-title {
+  font-size: 15px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.rooms-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.room-empty {
+  padding: 14px;
+  background: var(--navy);
+  border: 2px dashed var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--navy);
+  border: 2px solid var(--line);
+}
+
+.room-info {
+  min-width: 0;
+}
+
+.room-id {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+  word-break: break-all;
+}
+
+.room-occ {
+  font-size: 11.5px;
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.full-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: rgba(255, 138, 30, 0.18);
+  border: 2px solid var(--orange);
+  color: var(--orange);
+}
+
+.queue-panel {
+  border-color: var(--orange);
+  background: linear-gradient(160deg, #2d1847 0%, #241b52 100%);
+  box-shadow: 6px 6px 0 var(--orange);
+}
+
+.queue-panel[hidden] {
+  display: none;
+}
+
+.queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.queue-badge {
+  font-size: 10.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  background: var(--orange);
+  color: var(--navy);
+  padding: 3px 8px;
+}
+
+.queue-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.queue-stat {
+  background: var(--navy);
+  border: 2px solid var(--line);
+  padding: 8px 10px;
+}
+
+.queue-stat span {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.queue-stat b {
+  font-size: 15px;
+  color: var(--yellow);
+}
+
+.queue-reason {
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(20, 16, 46, 0.75);
+  border-left: 3px solid var(--teal);
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.queue-cancel-btn {
+  width: 100%;
+}
+
+@media (max-width: 980px) {
+  .lobby-layout {
+    grid-template-columns: 1fr;
+  }
+  .side-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .island-grid {
+    grid-template-columns: 1fr;
+  }
+  .detail-specs {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a href="landing.html" class="logo display">Turbo <span>Vice</span></a>
+        <a href="landing.html" class="back-link">&larr; Home</a>
+      </div>
+
+      <div class="topbar-right">
+        <div class="player-pill" id="playerPill">
+          <span class="player-name" id="playerName">Driver</span>
+          <span class="player-lv" id="playerLevel">Lv 1</span>
+          <span class="player-cash" id="playerCash">$0</span>
+        </div>
+
+        <div class="health-badge" id="serverHealthBadge" aria-live="polite">
+          <span class="health-dot"></span>
+          <span class="health-label" id="serverHealthLabel">Connecting</span>
+          <span class="health-meta" id="serverHealthMeta">0 players · 0 rooms</span>
+        </div>
+
+        <button type="button" class="btn btn-ghost" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <div class="alert-banner" id="alertBanner" role="alert" hidden>
+      <span id="alertText"></span>
+      <button type="button" class="alert-close" id="alertCloseBtn">Dismiss</button>
+    </div>
+
+    <div class="lobby-layout">
+      <section aria-labelledby="islandsHeading">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">10-Island Progression</div>
+            <h1 class="section-title display" id="islandsHeading">Select Your Island</h1>
+          </div>
+          <div class="section-sub" id="unlockSummary">Loading islands...</div>
+        </div>
+
+        <div class="island-grid" id="islandGrid"></div>
+      </section>
+
+      <aside class="side-panel" aria-label="Island dispatch and rooms">
+        <section class="panel-box queue-panel" id="queuePanel" hidden>
+          <div class="queue-header">
+            <div>
+              <div class="panel-kicker">Live Auto-Queue</div>
+              <h2 class="rooms-title" id="queueTargetIsland">Target Island</h2>
+            </div>
+            <span class="queue-badge">In Queue</span>
+          </div>
+
+          <div class="queue-grid">
+            <div class="queue-stat">
+              <span>Queue Position</span>
+              <b id="queuePosition">#1 of 1</b>
+            </div>
+            <div class="queue-stat">
+              <span>Estimated Wait</span>
+              <b id="queueWait">~5s</b>
+            </div>
+          </div>
+
+          <p class="queue-reason" id="queueReason">Waiting for server capacity...</p>
+          <button type="button" class="btn btn-pink queue-cancel-btn" id="cancelQueueBtn">Cancel Queue</button>
+        </section>
+
+        <section class="panel-box" id="selectedIslandPanel">
+          <div class="panel-kicker" id="selectedKicker">Island #1</div>
+          <div class="detail-title-row">
+            <h2 class="detail-title display" id="selectedName">Vice Key</h2>
+            <span class="lv-badge" id="selectedLevelBadge">Lv 1+</span>
+          </div>
+          <p class="detail-tagline" id="selectedTagline"></p>
+
+          <div class="detail-specs">
+            <div class="spec-chip">
+              <span>Housing Tier</span>
+              <b id="selectedHousing">—</b>
+            </div>
+            <div class="spec-chip">
+              <span>Vehicle Tier</span>
+              <b id="selectedVehicles">—</b>
+            </div>
+            <div class="spec-chip">
+              <span>Online Drivers</span>
+              <b id="selectedPlayers">0</b>
+            </div>
+            <div class="spec-chip">
+              <span>Active Rooms</span>
+              <b id="selectedRoomsCount">0</b>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary play-cta" id="playIslandBtn">Play on Vice Key</button>
+        </section>
+
+        <section class="panel-box" aria-labelledby="roomsHeading">
+          <div class="rooms-head">
+            <h2 class="rooms-title" id="roomsHeading">Active Rooms</h2>
+            <span class="rooms-count" id="roomsCountBadge">0 active</span>
+          </div>
+          <div class="rooms-list" id="roomsList"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="./lobby.js"></script>
+</body>
+</html>
