@@ -75,14 +75,15 @@ export class DrawDistanceManager {
    * @param {THREE.Object3D} [entry.lodFar] - Optional simplified child shown at medium distance
    */
   add(entry) {
-    if (!entry || !entry.obj) return;
+    if (!entry || !entry.obj || entry.obj.userData?.deletedByMap) return;
     this.entries.push(entry);
   }
 
   addMany(list) {
     if (!Array.isArray(list)) return;
     for (let i = 0; i < list.length; i++) {
-      if (list[i]?.obj) this.entries.push(list[i]);
+      const e = list[i];
+      if (e?.obj && !e.obj.userData?.deletedByMap) this.entries.push(e);
     }
   }
 
@@ -104,6 +105,7 @@ export class DrawDistanceManager {
       if (!this._wasOverview) {
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i];
+          if (!e.obj.parent || e.obj.userData?.deletedByMap) continue;
           e.obj.visible = true;
           if (e.lodNear && e.lodFar) {
             e.lodNear.visible = false;
@@ -132,6 +134,7 @@ export class DrawDistanceManager {
 
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
+      if (!e.obj.parent || e.obj.userData?.deletedByMap) continue;
       const maxSq = distSqMap[e.tier] ?? distSqMap.building;
       let vis;
       let dSq;

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { GameRoom } from "../world/room.js";
+import { getRegionMapMtime } from "../world/map-loader.js";
 import {
   DEFAULT_REGION_ID,
   REGIONS,
@@ -137,11 +138,39 @@ export class RoomRegistry {
       regionId: region.id,
       instanceNum: nextNum,
       pinned: Boolean(pinned),
+      mapMtimeMs: getRegionMapMtime(region.id),
       createdAt: Date.now(),
       emptySince: null,
     };
     this.rooms.set(roomId, entry);
     return entry;
+  }
+
+  /**
+   * Rebuilds any empty (zero-player, zero-ticket, zero-pending) rooms for a region
+   * when its map JSON file on disk has changed since the room was created.
+   */
+  refreshEmptyRoomsForRegion(regionId) {
+    const latestMtime = getRegionMapMtime(regionId);
+    const now = Date.now();
+    const stale = [];
+    for (const [roomId, entry] of this.rooms.entries()) {
+      if (entry.regionId !== regionId) continue;
+      if (entry.mapMtimeMs === latestMtime) continue;
+      const busy =
+        entry.room.players.size > 0 ||
+        this.getActiveTicketsForRoom(roomId, now) > 0 ||
+        this.getPendingCountForRoom(roomId) > 0;
+      if (!busy) stale.push([roomId, entry]);
+    }
+    for (const [roomId, entry] of stale) {
+      this.rooms.delete(roomId);
+      entry.room.stop().catch(() => {});
+      if (entry.pinned) {
+        this.createRoom(regionId, { pinned: true, roomIdOverride: roomId });
+      }
+    }
+    return stale.length;
   }
 
   getRoomEntry(roomId) {
@@ -190,6 +219,7 @@ export class RoomRegistry {
   }
 
   findJoinableRoom(regionId, preferredRoomId = null, { excludePlayerId = null } = {}) {
+    this.refreshEmptyRoomsForRegion(regionId);
     if (preferredRoomId) {
       const pref = this.rooms.get(preferredRoomId);
       if (pref && pref.regionId === regionId && this.hasRoomCapacity(preferredRoomId, { excludePlayerId })) {

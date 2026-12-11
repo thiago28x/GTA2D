@@ -13,6 +13,16 @@ export function getRegionMapPath(regionId) {
   return resolve(MAPS_DIR, `${safeId}.json`);
 }
 
+export function getRegionMapMtime(regionId = DEFAULT_REGION_ID) {
+  const filePath = getRegionMapPath(regionId);
+  if (!existsSync(filePath)) return 0;
+  try {
+    return statSync(filePath).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 export function clearMapCache(regionId = null) {
   if (regionId) {
     mapCache.delete(regionId);

@@ -352,6 +352,7 @@ export async function createGameServer(overrides = {}) {
         mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
         writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
         clearMapCache(regionId);
+        roomRegistry.refreshEmptyRoomsForRegion(regionId);
         return Response.json(
           { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
           { headers: cors }

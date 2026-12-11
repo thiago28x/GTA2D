@@ -179,22 +179,13 @@ export function populateIslandWorld(
     };
     footprints.push(footprintRef);
 
-    lotEntriesById.set(lotId, {
-      lot,
-      group,
-      recipe: cleanRecipe,
-      baseSize: getApproxBuildingSize(cleanRecipe, 1.0),
-      colliderRef,
-      footprintRef,
-    });
-
     const facingSouth = Math.abs(rotY) < Math.PI * 0.5;
     const frontDirZ = facingSouth ? 1 : -1;
     const roadCurbZ = getTargetRoadCurbZ(x, z, facingSouth);
 
     const doorZ = z + frontDirZ * (sz.radiusZ + 1.35);
     const curbPullZ = roadCurbZ - frontDirZ * 1.65;
-    pois.push({
+    const poiRef = {
       id: `poi_${pois.length + 1}_${lotKind}_${arch}`,
       kind:
         lotKind === "commercial" || lotKind === "boatShed" || arch === "roadsideStand"
@@ -214,6 +205,17 @@ export function populateIslandWorld(
       parkZ: curbPullZ,
       parkHeading: facingSouth ? 0 : Math.PI,
       frontDirZ,
+    };
+    pois.push(poiRef);
+
+    lotEntriesById.set(lotId, {
+      lot,
+      group,
+      recipe: cleanRecipe,
+      baseSize: getApproxBuildingSize(cleanRecipe, 1.0),
+      colliderRef,
+      footprintRef,
+      poiRef,
     });
 
     if (lotKind === "commercial" || lotKind === "boatShed") {
@@ -630,8 +632,14 @@ export function populateIslandWorld(
       return null;
     };
 
+    const removedObjects = new Set();
     const removedColliders = new Set();
     const removedFootprints = new Set();
+    const removedPois = new Set();
+    const cullableByObj = new Map();
+    for (let i = 0; i < cullables.length; i++) {
+      if (cullables[i]?.obj) cullableByObj.set(cullables[i].obj, cullables[i]);
+    }
 
     for (const entry of map.objects) {
       if (!entry || typeof entry.id !== "string") continue;
@@ -642,16 +650,30 @@ export function populateIslandWorld(
       if (entry.source === "default" || !entry.source) {
         const obj = resolveDefaultChild(entry.id);
         if (!obj) continue;
-        obj.visible = !entry.deleted;
-        obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
-        obj.rotation.y = rotY;
-        obj.scale.setScalar(scale);
+        if (entry.deleted) {
+          obj.visible = false;
+          obj.userData.deletedByMap = true;
+          root.remove(obj);
+          removedObjects.add(obj);
+        } else {
+          obj.visible = true;
+          obj.userData.deletedByMap = false;
+          obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
+          obj.rotation.y = rotY;
+          obj.scale.setScalar(scale);
+          const cullEntry = cullableByObj.get(obj);
+          if (cullEntry) {
+            cullEntry.x = obj.position.x;
+            cullEntry.z = obj.position.z;
+          }
+        }
 
         const lotEntry = lotEntriesById.get(obj.userData?.stableId);
         if (lotEntry) {
           if (entry.deleted) {
             removedColliders.add(lotEntry.colliderRef);
             removedFootprints.add(lotEntry.footprintRef);
+            if (lotEntry.poiRef) removedPois.add(lotEntry.poiRef);
           } else {
             const sz = getApproxBuildingSize(lotEntry.recipe, scale);
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
@@ -664,6 +686,19 @@ export function populateIslandWorld(
             lotEntry.footprintRef.z = obj.position.z;
             lotEntry.footprintRef.w = rotExt.halfW * 1.8;
             lotEntry.footprintRef.d = rotExt.halfD * 1.8;
+
+            if (lotEntry.poiRef) {
+              const dx = obj.position.x - lotEntry.poiRef.x;
+              const dz = obj.position.z - lotEntry.poiRef.z;
+              lotEntry.poiRef.x = obj.position.x;
+              lotEntry.poiRef.z = obj.position.z;
+              lotEntry.poiRef.doorX += dx;
+              lotEntry.poiRef.doorZ += dz;
+              lotEntry.poiRef.curbX += dx;
+              lotEntry.poiRef.curbZ += dz;
+              lotEntry.poiRef.parkX += dx;
+              lotEntry.poiRef.parkZ += dz;
+            }
           }
         }
       } else if (entry.source === "added" && !entry.deleted) {
@@ -712,6 +747,7 @@ export function populateIslandWorld(
         if (!spawnLocalParkedCars && entry.category === "car") continue;
         const obj = src.clone(true);
         obj.visible = true;
+        obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
         obj.scale.setScalar(scale);
@@ -742,6 +778,11 @@ export function populateIslandWorld(
       }
     }
 
+    if (removedObjects.size > 0) {
+      for (let i = cullables.length - 1; i >= 0; i--) {
+        if (removedObjects.has(cullables[i]?.obj)) cullables.splice(i, 1);
+      }
+    }
     if (removedColliders.size > 0) {
       for (let i = colliders.length - 1; i >= 0; i--) {
         if (removedColliders.has(colliders[i])) colliders.splice(i, 1);
@@ -750,6 +791,11 @@ export function populateIslandWorld(
     if (removedFootprints.size > 0) {
       for (let i = footprints.length - 1; i >= 0; i--) {
         if (removedFootprints.has(footprints[i])) footprints.splice(i, 1);
+      }
+    }
+    if (removedPois.size > 0) {
+      for (let i = pois.length - 1; i >= 0; i--) {
+        if (removedPois.has(pois[i])) pois.splice(i, 1);
       }
     }
   }
