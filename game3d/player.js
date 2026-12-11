@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
+import { buildNpc, generateRandomNpcConfig, normalizeNpcConfig } from "../npcs3d/index.js";
 import {
   DEFAULT_PLAYER_SPEC,
   findSafeVehicleExitPoint,
@@ -55,7 +55,7 @@ export class UserPlayer {
       this.npc = null;
     }
 
-    this.npcConfig = config;
+    this.npcConfig = normalizeNpcConfig(config);
     this.npc = buildNpc(this.npcConfig);
     this.npc.setPose(this.animState, this.animPhase);
     this.group.add(this.npc.group);
@@ -191,6 +191,71 @@ export class UserPlayer {
   syncTransform() {
     this.group.position.set(this.x, 0.04, this.z);
     this.group.rotation.y = this.heading;
+  }
+
+  setPosition(x, z, heading = 0) {
+    this.mode = "foot";
+    this.vehicle = null;
+    this.x = x;
+    this.z = z;
+    this.vx = 0;
+    this.vz = 0;
+    this.speed = 0;
+    this.heading = heading;
+    this.animState = "idle";
+    this.animPhase = 0;
+    this.group.visible = true;
+    this.npc?.setPose?.("idle", 0);
+    this.syncTransform();
+  }
+
+  reconcileOnFoot(serverSelf, pendingInputs = [], colliders = [], vehicles = []) {
+    if (this.isInVehicle) return;
+    const vehicleObstacles = [];
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      if (!v) continue;
+      vehicleObstacles.push({
+        x: v.x,
+        z: v.z,
+        heading: v.heading || 0,
+        halfW: v.halfW ?? 0.82,
+        halfD: v.halfD ?? 1.62,
+      });
+    }
+
+    const sim = {
+      x: serverSelf.x,
+      z: serverSelf.z,
+      vx: this.vx,
+      vz: this.vz,
+      heading: serverSelf.heading,
+      speed: serverSelf.speed || 0,
+      animState: serverSelf.animState || "idle",
+      animPhase: this.animPhase,
+    };
+
+    for (let i = 0; i < pendingInputs.length; i++) {
+      const inp = pendingInputs[i];
+      stepPlayerOnFoot(sim, inp, inp.dt, {
+        azimuth: inp.azimuth ?? 0,
+        colliders,
+        vehicleObstacles,
+        spec: this.spec,
+      });
+    }
+
+    const errDist = Math.hypot(sim.x - this.x, sim.z - this.z);
+    if (errDist >= 3.0) {
+      this.x = sim.x;
+      this.z = sim.z;
+      this.heading = sim.heading;
+    } else if (errDist > 0.06) {
+      const blend = Math.min(0.4, 0.15 + errDist * 0.1);
+      this.x += (sim.x - this.x) * blend;
+      this.z += (sim.z - this.z) * blend;
+    }
+    this.syncTransform();
   }
 
   dispose() {

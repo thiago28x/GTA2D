@@ -1,2 +1,58 @@
-﻿// TODO: Define signup/login/logout/refresh/verify/reset endpoints with bounded validation.
-// Return generic account errors and apply auth-specific rate limits.
+import { createRateLimiter } from "../realtime/rate-limiter.js";
+import { normalizeEmail } from "../auth/auth-service.js";
+import { err, json, readJson, bearer } from "./util.js";
+
+/** Handles /auth/* and /me. Returns a Response, or null when the path isn't ours. */
+export function createAuthRoutes({ auth, kickPlayer }) {
+  const ipLimiter = createRateLimiter({ max: 60, windowMs: 60_000 });
+  const acctLimiter = createRateLimiter({ max: 10, windowMs: 60_000 });
+
+  return async function handle(req, url, cors, ip) {
+    const p = url.pathname;
+    if (p !== "/me" && p !== "/me/setup" && !p.startsWith("/auth/")) return null;
+
+    if (p === "/me" && req.method === "GET") {
+      const user = await auth.authenticate(bearer(req));
+      if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+      return json({ user }, 200, cors);
+    }
+
+    if (p === "/me/setup" && req.method === "POST") {
+      const user = await auth.authenticate(bearer(req));
+      if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const res = await auth.completeSetup(user, body.value);
+      if (!res.ok) return err(res.status, res.error, res.message, cors);
+      return json({ user: res.user, spawn: res.spawn }, 200, cors);
+    }
+
+    if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
+
+    if (p === "/auth/logout") {
+      const token = bearer(req);
+      if (token) await auth.logout(token);
+      return json({ ok: true }, 200, cors);
+    }
+
+    if (p !== "/auth/signup" && p !== "/auth/login") return null;
+    if (!ipLimiter.check(`${p}:${ip}`)) return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
+
+    const body = await readJson(req);
+    if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+    const b = body.value;
+    if (!acctLimiter.check(`${p}:${ip}:${normalizeEmail(b.email)}`)) {
+      return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
+    }
+
+    const res = p === "/auth/signup" ? await auth.signup(b) : await auth.login(b);
+    if (!res.ok) {
+      const out = { error: res.error, message: res.message };
+      if (res.reason) out.reason = res.reason;
+      return json(out, res.status, cors);
+    }
+    // A fresh login takes over any live connection of this account.
+    kickPlayer?.(res.user.id, 4002, "taken_over");
+    return json({ token: res.token, user: res.user }, 200, cors);
+  };
+}

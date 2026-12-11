@@ -118,7 +118,8 @@ export class DayNightController {
     this.renderer = renderer;
     this.cycleSeconds = Math.max(1, Number(cycleSeconds) || 1200);
     this.worldTime = 11 / 24;
-    this.serverWorldTime = null;
+    this.serverClock = null; // { skewMs, dayCycleSeconds, offsetSec }
+    this.manualTime = null; // when non-null (dev override), clock locks to this normalized hour
     this.lamps = new Set();
     this.lampGlowColor = new THREE.Color("#ffc66b");
     this.sunBaseIntensity = sunLight?.intensity ?? 1;
@@ -129,11 +130,48 @@ export class DayNightController {
     this.hemisphereGroundColor = new THREE.Color();
   }
 
-  /** Set or correct the authoritative normalized time received from the server. */
+  /** Sync with epoch-anchored server clock (zero drift, survives background tabs). */
+  syncServerClock(clock) {
+    if (!clock || !Number.isFinite(Number(clock.serverTime))) return;
+    const dayCycleSeconds = Math.max(1, Number(clock.dayCycleSeconds) || this.cycleSeconds);
+    const offsetSec = Number(clock.offsetSec) || 0;
+    this.cycleSeconds = dayCycleSeconds;
+    this.serverClock = {
+      skewMs: Date.now() - Number(clock.serverTime),
+      dayCycleSeconds,
+      offsetSec,
+    };
+    if (this.manualTime === null) {
+      this.worldTime = this._computeEpochTime();
+    }
+  }
+
+  _computeEpochTime() {
+    if (!this.serverClock) return this.worldTime;
+    const { skewMs, dayCycleSeconds, offsetSec } = this.serverClock;
+    const serverSec = (Date.now() - skewMs) / 1000 + offsetSec;
+    const mod = ((serverSec % dayCycleSeconds) + dayCycleSeconds) % dayCycleSeconds;
+    return mod / dayCycleSeconds;
+  }
+
+  /** Lock clock to a fixed hour (dev debugger) or pass null to follow the server clock. */
+  setManualOverride(timeOrNull) {
+    if (timeOrNull === null || timeOrNull === undefined) {
+      this.manualTime = null;
+      if (this.serverClock) this.worldTime = this._computeEpochTime();
+      return;
+    }
+    const value = Number(timeOrNull);
+    if (!Number.isFinite(value)) return;
+    this.manualTime = wrapTime(value);
+    this.worldTime = this.manualTime;
+  }
+
+  /** Backwards-compatible setter for direct world time updates. */
   setWorldTime(time) {
     const value = Number(time);
     if (!Number.isFinite(value)) return;
-    this.serverWorldTime = wrapTime(value);
+    this.worldTime = wrapTime(value);
   }
 
   /** Register a light or emissive mesh to glow during nighttime. */
@@ -167,16 +205,12 @@ export class DayNightController {
 
   update(dt) {
     const elapsed = Math.max(0, Number(dt) || 0);
-    if (this.serverWorldTime === null) {
-      this.worldTime = wrapTime(this.worldTime + elapsed / this.cycleSeconds);
+    if (this.manualTime !== null) {
+      this.worldTime = this.manualTime;
+    } else if (this.serverClock) {
+      this.worldTime = this._computeEpochTime();
     } else {
-      // Advance the server clock between snapshots, then gently correct snapshot drift.
-      this.serverWorldTime = wrapTime(this.serverWorldTime + elapsed / this.cycleSeconds);
-      let difference = this.serverWorldTime - this.worldTime;
-      if (difference > 0.5) difference -= 1;
-      if (difference < -0.5) difference += 1;
-      const correction = 1 - Math.exp(-Math.max(elapsed, 1 / 60) * 2.5);
-      this.worldTime = wrapTime(this.worldTime + difference * correction);
+      this.worldTime = wrapTime(this.worldTime + elapsed / this.cycleSeconds);
     }
 
     const time = this.worldTime;

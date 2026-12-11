@@ -444,10 +444,10 @@
     <label class="world-time-control">
       Set time:
       <select id="worldTimeSelect" aria-label="Set world time">
-        <option value="server">Follow server</option>
+        <option value="server" selected>Follow server</option>
         <option value="0">12:00 AM</option>
         <option value="0.25">6:00 AM</option>
-        <option value="0.4583333333" selected>11:00 AM</option>
+        <option value="0.4583333333">11:00 AM</option>
         <option value="0.5">12:00 PM</option>
         <option value="0.75">6:00 PM</option>
         <option value="0.8659722222">8:47 PM · Sunset</option>
@@ -542,6 +542,10 @@
     </section>
   </div>
 
-  <script type="module" src="./game3d/main.js"></script>
+  <script type="module">
+    import { requireAuth } from "./game3d/auth.js";
+    window.__AUTH__ = await requireAuth();
+    await import("./game3d/main.js");
+  </script>
 </body>
 </html>

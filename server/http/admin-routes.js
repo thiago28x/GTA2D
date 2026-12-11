@@ -1,0 +1,106 @@
+import { validUsername } from "../auth/auth-service.js";
+import { isValidMesh } from "../../data/player-meshes.js";
+import { err, json, readJson, bearer } from "./util.js";
+
+function validatePatch(b) {
+  const out = {};
+  if (b.username !== undefined) {
+    if (!validUsername(b.username)) return { error: "Invalid username." };
+    out.username = b.username;
+  }
+  if (b.level !== undefined) {
+    if (!Number.isInteger(b.level) || b.level < 1 || b.level > 999) return { error: "Level must be 1-999." };
+    out.level = b.level;
+  }
+  if (b.money !== undefined) {
+    if (!Number.isInteger(b.money) || b.money < 0 || b.money > 1_000_000_000) return { error: "Invalid money." };
+    out.money = b.money;
+  }
+  if (b.avatar !== undefined) {
+    if (typeof b.avatar !== "string" || b.avatar.length > 300 || !/^(\/|https?:\/\/)/.test(b.avatar)) {
+      return { error: "Avatar must be a path or http(s) URL." };
+    }
+    out.avatar = b.avatar;
+  }
+  if (b.playerMesh !== undefined) {
+    if (!isValidMesh(b.playerMesh)) return { error: "Unknown playerMesh." };
+    out.playerMesh = b.playerMesh;
+  }
+  if (b.role !== undefined) {
+    if (b.role !== "player" && b.role !== "admin") return { error: "Invalid role." };
+    out.role = b.role;
+  }
+  return { value: out };
+}
+
+/** Handles /admin/*. Admin role required. `online` = { has(id), count() }, `kickPlayer(id, code, reason)`. */
+export function createAdminRoutes({ auth, store, online, kickPlayer }) {
+  return async function handle(req, url, cors) {
+    if (!url.pathname.startsWith("/admin/")) return null;
+    const admin = await auth.authenticate(bearer(req));
+    if (!admin) return err(401, "unauthorized", "Not logged in.", cors);
+    if (admin.role !== "admin") return err(403, "forbidden", "Admin only.", cors);
+
+    const parts = url.pathname.split("/").filter(Boolean); // admin, users, :id, action?
+    if (parts[1] !== "users") return err(404, "not_found", "Not found.", cors);
+
+    if (parts.length === 2 && req.method === "GET") {
+      const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit")) || 50));
+      const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+      const q = String(url.searchParams.get("q") || "").slice(0, 60);
+      const { users, total } = await store.listUsers({ q, limit, offset });
+      return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total }, 200, cors);
+    }
+
+    const id = parts[2];
+    if (!id) return err(404, "not_found", "Not found.", cors);
+    const target = await store.getUserById(id);
+    if (!target) return err(404, "not_found", "User not found.", cors);
+    const action = parts[3];
+
+    if (!action && req.method === "GET") {
+      return json({ user: { ...target, online: online.has(id) } }, 200, cors);
+    }
+
+    if (!action && req.method === "PATCH") {
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const v = validatePatch(body.value);
+      if (v.error) return err(400, "invalid_field", v.error, cors);
+      if (id === admin.id && v.value.role && v.value.role !== "admin") {
+        return err(400, "invalid_field", "You can't demote yourself.", cors);
+      }
+      const res = await store.updateUser(id, v.value);
+      if (!res.ok) {
+        return res.error === "USERNAME_TAKEN"
+          ? err(409, "username_taken", "Username already taken.", cors)
+          : err(404, "not_found", "User not found.", cors);
+      }
+      return json({ user: { ...res.user, online: online.has(id) } }, 200, cors);
+    }
+
+    if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
+
+    if (action === "ban") {
+      if (id === admin.id) return err(400, "invalid", "You can't ban yourself.", cors);
+      const body = await readJson(req);
+      const reason = String(body.value?.reason || "").slice(0, 200) || "No reason given";
+      await store.setBan(id, true, reason);
+      kickPlayer(id, 4001, "banned");
+      return json({ ok: true }, 200, cors);
+    }
+    if (action === "unban") {
+      await store.setBan(id, false);
+      return json({ ok: true }, 200, cors);
+    }
+    if (action === "kick") {
+      return json({ ok: true, kicked: kickPlayer(id, 4002, "kicked") }, 200, cors);
+    }
+    if (action === "logout") {
+      await store.revokeSessions(id);
+      kickPlayer(id, 4001, "session_revoked");
+      return json({ ok: true }, 200, cors);
+    }
+    return err(404, "not_found", "Not found.", cors);
+  };
+}

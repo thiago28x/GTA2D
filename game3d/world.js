@@ -44,7 +44,7 @@ function makeRng(seed) {
  * driveways to the nearest road, parking lots, yard patches, fences/hedges/walls),
  * natural tree clusters, scattered lawn grass tufts, and parked cars in driveways/lots/streets.
  */
-export function populateIslandWorld(poleColliders = []) {
+export function populateIslandWorld(poleColliders = [], { spawnLocalParkedCars = true } = {}) {
   const root = new THREE.Group();
   root.name = "IslandBuildingsAndFoliage";
 
@@ -886,6 +886,7 @@ export function populateIslandWorld(poleColliders = []) {
   // =========================================================
   // 6. PARKED CARS IN DRIVEWAYS, PARKING LOTS & CURBSIDES
   // =========================================================
+  if (spawnLocalParkedCars) {
   const playerSpawnX = -6;
   const playerSpawnZ = getMainRoadZ(playerSpawnX) + 2.2;
 
@@ -989,6 +990,7 @@ export function populateIslandWorld(poleColliders = []) {
     if (roadCars >= 9) break;
     const forced = signatureRoadside.length > 0 ? signatureRoadside.shift() : null;
     if (spawnParkedCar(spot, 0.05, "roadside", forced)) roadCars++;
+  }
   }
 
   return {

@@ -1,20 +1,23 @@
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const NET_DEFAULTS = {
   TICK_RATE: 20,
   SNAPSHOT_RATE: 15,
-  CELL_SIZE: 48,
-  INTEREST_RADIUS: 96,
+  CELL_SIZE: 32,
+  INTEREST_RADIUS: 68,
   DAY_CYCLE_SECONDS: 1200,
   MAX_INPUT_DT: 0.1,
   MAX_INPUT_QUEUE: 32,
+  HANDSHAKE_TIMEOUT_MS: 5000,
 };
 
 export const C2S = {
   JOIN: "join",
   INPUT: "input",
+  VEHICLE_ENTER: "vehicle_enter",
+  VEHICLE_EXIT: "vehicle_exit",
   PING: "ping",
   CHAT: "chat",
 };
@@ -22,19 +25,34 @@ export const C2S = {
 export const S2C = {
   WELCOME: "welcome",
   SNAPSHOT: "snapshot",
+  PLAYER_META: "player_meta",
+  VEHICLE_META: "vehicle_meta",
   PONG: "pong",
   ERROR: "error",
   CHAT: "chat",
+};
+
+export const PLAYER_MODE = {
+  ON_FOOT: "foot",
+  IN_VEHICLE: "vehicle",
+};
+
+export const VEHICLE_STATE = {
+  PARKED: "parked",
+  TRAFFIC: "traffic",
+  DRIVEN: "driven",
+  COASTING: "coasting",
+  WRECKED: "wrecked",
 };
 
 export const CAR_MODELS = [...VEHICLE_IDS];
 
 export function sanitizeUsername(raw) {
   const cleaned = String(raw ?? "")
-    .replace(/[^a-zA-Z0-9 _-]/g, "")
+    .replace(/[^a-zA-Z0-9_]/g, "")
     .trim()
     .slice(0, 20);
-  return cleaned || "Driver";
+  return cleaned.length >= 3 ? cleaned : "Driver";
 }
 
 export function sanitizeInput(raw) {
@@ -43,6 +61,8 @@ export function sanitizeInput(raw) {
   const dt = Number.isFinite(rawDt)
     ? Math.max(0, Math.min(NET_DEFAULTS.MAX_INPUT_DT, rawDt))
     : 1 / NET_DEFAULTS.TICK_RATE;
+  const rawAz = Number(raw?.azimuth);
+  const azimuth = Number.isFinite(rawAz) ? rawAz : 0;
 
   return {
     seq,
@@ -52,6 +72,8 @@ export function sanitizeInput(raw) {
     left: Boolean(raw?.left),
     right: Boolean(raw?.right),
     brake: Boolean(raw?.brake),
+    sprint: Boolean(raw?.sprint),
+    azimuth,
   };
 }
 

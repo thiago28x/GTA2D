@@ -105,6 +105,7 @@ Bun.serve({
       const gameConfig = {
         version: process.env.GAME_VERSION || "0.1.0",
         devMode: process.env.DEV_MODE === "true",
+        apiUrl: process.env.API_URL || "http://localhost:3001",
       };
       const configScript = `<script>window.__GAME_CONFIG__ = ${JSON.stringify(gameConfig)};</script>\n`;
       const withConfig = html.includes("</head>")

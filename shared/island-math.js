@@ -54,3 +54,46 @@ export function isOnLandOrBridge(x, z, margin = 1.6) {
   if (!b) return false;
   return z >= b.northZ + margin && z <= b.southZ - margin;
 }
+
+/**
+ * Picks a random spawn point alongside one of the island's paved roads/sidewalks.
+ */
+export function getRandomRoadsideSpawn(rng = Math.random) {
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const side = rng() < 0.5 ? -1 : 1;
+    const roadPick = rng();
+    let x, z, heading;
+
+    if (roadPick < 0.4) {
+      // Main East-West Boulevard (sidewalk at +/- 5.3m)
+      x = -108 + rng() * 216;
+      z = getMainRoadZ(x) + side * 5.2;
+      heading = rng() < 0.5 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    } else if (roadPick < 0.65) {
+      // North Road
+      x = -90 + rng() * 180;
+      z = getNorthRoadZ(x) + side * 4.7;
+      heading = rng() < 0.5 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    } else if (roadPick < 0.85) {
+      // South Road
+      x = -90 + rng() * 180;
+      z = SOUTH_ROAD_Z + side * 4.7;
+      heading = rng() < 0.5 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    } else {
+      // North-South Cross Streets
+      const cx = CROSS_STREETS_X[Math.floor(rng() * CROSS_STREETS_X.length)];
+      x = cx + side * 4.2;
+      z = -24 + rng() * 52;
+      heading = rng() < 0.5 ? 0 : Math.PI;
+    }
+
+    if (isOnLandOrBridge(x, z, 2.2)) {
+      return {
+        x: Math.round(x * 100) / 100,
+        z: Math.round(z * 100) / 100,
+        heading,
+      };
+    }
+  }
+  return { x: -6, z: getMainRoadZ(-6) + 5.2, heading: Math.PI * 0.5 };
+}

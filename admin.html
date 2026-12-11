@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin — Turbo Vice</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;background:#f4f4f6;color:#111}
+header{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:middle}
+th{background:#e8e8ee}
+td input{width:100%;box-sizing:border-box;min-width:60px}
+td input.num{width:70px}
+tr.banned{background:#fde8e8}
+button{cursor:pointer;margin:1px}
+#msg{color:#b00;margin:6px 0;min-height:1em}
+.on{color:#080;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+  <h1>Admin</h1>
+  <span id="online">Online: …</span>
+  <input id="q" type="search" placeholder="Search username/email">
+  <button id="refresh">Refresh</button>
+  <span id="total"></span>
+  <a href="landing.html">← Landing</a>
+</header>
+<div id="msg"></div>
+<table>
+  <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Level</th><th>Role</th><th>Money</th><th>Avatar</th><th>Mesh</th><th>Banned</th><th>Last login</th><th>Actions</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script src="admin.js"></script>
+</body>
+</html>
