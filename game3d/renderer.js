@@ -485,14 +485,17 @@ export class PixelGameRenderer {
   }
 
   render() {
+    this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
+    this.camera.layers.disable(1);
     this.scene.overrideMaterial = this.normalMaterial;
     this.renderer.setRenderTarget(this.normalTarget);
     this.renderer.render(this.scene, this.camera);
     this.scene.overrideMaterial = null;
+    this.camera.layers.enable(1);
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);

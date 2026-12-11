@@ -203,6 +203,7 @@ export class NightLighting {
     }
     for (const mesh of [pools, this.halos]) {
       mesh.renderOrder = 20;
+      mesh.layers.set(1);
       this.group.add(mesh);
     }
     pools.renderOrder = 19;
@@ -265,6 +266,7 @@ export class NightLighting {
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), this.flickerHaloMat);
       halo.position.set(flickerSpot.headX, 4.36, flickerSpot.headZ);
       halo.renderOrder = 21;
+      halo.layers.set(1);
       this.group.add(halo);
       this.flickerHalo = halo;
     }
@@ -330,6 +332,7 @@ export class NightLighting {
       const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), headGlowMat);
       headGlow.position.set(side * halfW * 0.62, 0.48, halfD + 0.12);
       headGlow.renderOrder = 22;
+      headGlow.layers.set(1);
       rig.add(headGlow);
     }
     const reverse = new THREE.Mesh(smallGeo, reverseMat);
@@ -342,6 +345,7 @@ export class NightLighting {
     beam.rotation.x = -Math.PI / 2;
     beam.position.set(0, 0.09, halfD + 5.0);
     beam.renderOrder = 20;
+    beam.layers.set(1);
     rig.add(beam);
 
     const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24), poolMat);
@@ -349,12 +353,14 @@ export class NightLighting {
     pool.scale.set(2.7, 5.2, 1);
     pool.position.set(0, 0.08, halfD + 3.6);
     pool.renderOrder = 19;
+    pool.layers.set(1);
     rig.add(pool);
 
     const tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), tailGlowMat);
     tailGlow.position.set(0, 0.5, -halfD - 0.14);
     tailGlow.rotation.y = Math.PI;
     tailGlow.renderOrder = 22;
+    tailGlow.layers.set(1);
     rig.add(tailGlow);
 
     const tailPool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), tailGlowMat);
@@ -362,6 +368,7 @@ export class NightLighting {
     tailPool.scale.set(1.7, 1.15, 1);
     tailPool.position.set(0, 0.08, -halfD - 0.75);
     tailPool.renderOrder = 19;
+    tailPool.layers.set(1);
     rig.add(tailPool);
 
     rig.visible = false;
