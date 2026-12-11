@@ -239,7 +239,26 @@ export async function createGameServer(overrides = {}) {
 
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
-  const adminRoutes = createAdminRoutes({ auth, store, online, kickPlayer });
+  const adminRoutes = createAdminRoutes({
+    auth, store, online, kickPlayer,
+    getSettings: () => ({
+      roomId: room.roomId,
+      maxPlayers: room.maxPlayers,
+      maxRooms: systemMonitor.getMetrics(roomRegistry.rooms.size).maxRoomsHard,
+      db: store.mode,
+      vehicles: room.vehicles.vehicles.size,
+      colliders: room.colliders.length,
+      http: `http://127.0.0.1:${server.port}`,
+      ws: `ws://127.0.0.1:${server.port}/ws`,
+      players: roomRegistry.getTotalPlayers(),
+    }),
+    updateSettings: (next) => {
+      config.maxPlayers = next.maxPlayers;
+      config.maxRooms = next.maxRooms;
+      for (const entry of roomRegistry.rooms.values()) entry.room.maxPlayers = next.maxPlayers;
+      systemMonitor.setMaxRoomsHard(next.maxRooms);
+    },
+  });
   const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player

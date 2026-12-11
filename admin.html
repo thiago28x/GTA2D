@@ -16,22 +16,46 @@ tr.banned{background:#fde8e8}
 button{cursor:pointer;margin:1px}
 #msg{color:#b00;margin:6px 0;min-height:1em}
 .on{color:#080;font-weight:bold}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #bbb;margin:10px 0}
+.tab{padding:7px 14px;border:1px solid #bbb;border-bottom:0;border-radius:5px 5px 0 0;background:#e8e8ee}
+.tab[aria-selected="true"]{background:#fff;font-weight:bold}
+.panel{background:#fff;padding:12px;border:1px solid #ccc}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:900px}
+.setting{display:flex;flex-direction:column;gap:4px}.setting input{box-sizing:border-box;padding:6px;width:100%}.setting small{color:#666}
 </style>
 </head>
 <body>
 <header>
   <h1>Admin</h1>
   <span id="online">Online: …</span>
-  <input id="q" type="search" placeholder="Search username/email">
-  <button id="refresh">Refresh</button>
-  <span id="total"></span>
   <a href="landing.html">← Landing</a>
 </header>
 <div id="msg"></div>
-<table>
+<nav class="tabs" role="tablist" aria-label="Admin sections">
+  <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
+  <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
+</nav>
+<section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
+<div class="users-tools"><input id="q" type="search" placeholder="Search username/email"><button id="refresh">Refresh</button><span id="total"></span></div>
+<table id="users-table">
   <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Level</th><th>Role</th><th>Money</th><th>Avatar</th><th>Mesh</th><th>Banned</th><th>Last login</th><th>Actions</th></tr></thead>
   <tbody id="rows"></tbody>
 </table>
+</section>
+<section class="panel" id="server-panel" role="tabpanel" aria-labelledby="server-tab" hidden>
+  <h2>Server variables</h2>
+  <div class="settings-grid">
+    <label class="setting">Room<input id="setting-room" placeholder="vice-key-1" readonly><small>Current room identifier</small></label>
+    <label class="setting">Cap<input id="setting-cap" type="number" min="1" max="10000" placeholder="30"><small>Player capacity, applied to all active rooms immediately</small></label>
+    <label class="setting">MaxRooms<input id="setting-max-rooms" type="number" min="1" max="1000" placeholder="8"><small>Maximum active rooms allowed</small></label>
+    <label class="setting">DB<input id="setting-db" placeholder="postgres" readonly><small>Database mode</small></label>
+    <label class="setting">Vehicles<input id="setting-vehicles" placeholder="49" readonly><small>Vehicles in the current room</small></label>
+    <label class="setting">Colliders<input id="setting-colliders" placeholder="34" readonly><small>World colliders in the current room</small></label>
+    <label class="setting">HTTP<input id="setting-http" placeholder="http://127.0.0.1:3001" readonly></label>
+    <label class="setting">WS<input id="setting-ws" placeholder="ws://127.0.0.1:3001/ws" readonly></label>
+  </div>
+  <p><button id="save-settings" type="button">Save</button></p>
+</section>
 <script src="admin.js"></script>
 </body>
 </html>

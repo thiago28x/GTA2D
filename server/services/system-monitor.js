@@ -28,7 +28,7 @@ export function createSystemMonitor(options = {}) {
   const eventLoopHardLagMs = Number(options.eventLoopHardLagMs ?? 80);
   const tickSoftMs = Number(options.tickSoftMs ?? 35);
   const tickHardMs = Number(options.tickHardMs ?? 45);
-  const maxRoomsHard = Math.max(1, Math.floor(Number(options.maxRoomsHard ?? 8)));
+  let maxRoomsHard = Math.max(1, Math.floor(Number(options.maxRoomsHard ?? 8)));
   const perRoomRamEstimateMb = Math.max(16, Number(options.perRoomRamEstimateMb ?? 60));
   let getMaxRoomTickMs = typeof options.getMaxRoomTickMs === "function" ? options.getMaxRoomTickMs : () => 0;
 
@@ -80,6 +80,11 @@ export function createSystemMonitor(options = {}) {
 
   function setMaxRoomTickProvider(fn) {
     if (typeof fn === "function") getMaxRoomTickMs = fn;
+  }
+
+  function setMaxRoomsHard(value) {
+    const n = Number(value);
+    if (Number.isInteger(n) && n >= 1) maxRoomsHard = n;
   }
 
   function canAdmitPlayer(values = getSnapshotValues()) {
@@ -185,6 +190,7 @@ export function createSystemMonitor(options = {}) {
     stop,
     sampleNow,
     setOverrideMetrics,
+    setMaxRoomsHard,
     setMaxRoomTickProvider,
     canAdmitPlayer: () => canAdmitPlayer(),
     canSpinRoom: (activeRoomCount) => canSpinRoom(activeRoomCount),

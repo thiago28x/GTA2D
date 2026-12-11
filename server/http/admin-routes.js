@@ -34,14 +34,29 @@ function validatePatch(b) {
 }
 
 /** Handles /admin/*. Admin role required. `online` = { has(id), count() }, `kickPlayer(id, code, reason)`. */
-export function createAdminRoutes({ auth, store, online, kickPlayer }) {
+export function createAdminRoutes({ auth, store, online, kickPlayer, getSettings, updateSettings }) {
   return async function handle(req, url, cors) {
     if (!url.pathname.startsWith("/admin/")) return null;
     const admin = await auth.authenticate(bearer(req));
     if (!admin) return err(401, "unauthorized", "Not logged in.", cors);
     if (admin.role !== "admin") return err(403, "forbidden", "Admin only.", cors);
 
-    const parts = url.pathname.split("/").filter(Boolean); // admin, users, :id, action?
+    const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
+    if (parts[1] === "settings") {
+      if (req.method === "GET") return json(getSettings(), 200, cors);
+      if (req.method !== "PATCH") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const values = body.value || {};
+      if (!Number.isInteger(values.maxPlayers) || values.maxPlayers < 1 || values.maxPlayers > 10000) {
+        return err(400, "invalid_field", "Cap must be an integer from 1 to 10000.", cors);
+      }
+      if (!Number.isInteger(values.maxRooms) || values.maxRooms < 1 || values.maxRooms > 1000) {
+        return err(400, "invalid_field", "MaxRooms must be an integer from 1 to 1000.", cors);
+      }
+      updateSettings({ maxPlayers: values.maxPlayers, maxRooms: values.maxRooms });
+      return json(getSettings(), 200, cors);
+    }
     if (parts[1] !== "users") return err(404, "not_found", "Not found.", cors);
 
     if (parts.length === 2 && req.method === "GET") {

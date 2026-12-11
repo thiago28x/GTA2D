@@ -3,6 +3,12 @@
   var token = localStorage.getItem("vk_token");
   var rowsEl = document.getElementById("rows"), msgEl = document.getElementById("msg");
   var qEl = document.getElementById("q");
+  var settingsFields = {
+    roomId: document.getElementById("setting-room"), maxPlayers: document.getElementById("setting-cap"),
+    maxRooms: document.getElementById("setting-max-rooms"), db: document.getElementById("setting-db"),
+    vehicles: document.getElementById("setting-vehicles"), colliders: document.getElementById("setting-colliders"),
+    http: document.getElementById("setting-http"), ws: document.getElementById("setting-ws")
+  };
 
   function toLanding() { location.replace("landing.html"); }
   if (!token) return toLanding();
@@ -30,7 +36,10 @@
     (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
-  function field(val, cls) { var i = el("input", { value: val == null ? "" : val, className: cls || "" }); return i; }
+  function field(val, cls) {
+    var empty = val == null || val === "";
+    return el("input", { value: empty ? "" : val, placeholder: empty ? "Not set" : "", className: cls || "" });
+  }
   function act(label, fn) {
     return el("button", { type: "button", textContent: label, onclick: function () {
       say("");
@@ -79,11 +88,31 @@
       (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u)); });
       document.getElementById("total").textContent = "Total: " + (b.total != null ? b.total : (b.users || []).length);
     }).then(function () {
-      return fetch(API + "/health").then(function (r) { return r.json(); }).then(function (h) {
-        document.getElementById("online").textContent = "Online: " + (h.players != null ? h.players : "?");
-      }).catch(function () {});
+      return api("GET", "/admin/settings").then(function (settings) {
+        Object.keys(settingsFields).forEach(function (k) {
+          if (settingsFields[k]) settingsFields[k].value = settings[k] == null ? "" : settings[k];
+        });
+        document.getElementById("online").textContent = "Online: " + (settings.players != null ? settings.players : "?");
+      });
     }).catch(function (e) { say(e.message); });
   }
+
+  document.querySelectorAll('[role="tab"]').forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      document.querySelectorAll('[role="tab"]').forEach(function (t) { t.setAttribute("aria-selected", String(t === tab)); });
+      document.querySelectorAll('[role="tabpanel"]').forEach(function (panel) { panel.hidden = panel.id !== tab.getAttribute("aria-controls"); });
+    });
+  });
+  document.getElementById("save-settings").addEventListener("click", function () {
+    say("");
+    var button = this;
+    button.disabled = true;
+    api("PATCH", "/admin/settings", {
+      maxPlayers: Number(settingsFields.maxPlayers.value), maxRooms: Number(settingsFields.maxRooms.value)
+    }).then(function () { say("Server settings saved."); return load(); })
+      .catch(function (e) { say(e.message); })
+      .then(function () { button.disabled = false; });
+  });
 
   var timer;
   qEl.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });
