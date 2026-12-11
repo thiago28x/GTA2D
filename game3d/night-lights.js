@@ -418,10 +418,10 @@ export class NightLighting {
     entry.rig.visible = level > 0.015 || brake > 0.015 || tailBase > 0.015;
     if (!entry.rig.visible) return;
 
-    entry.lensMat.emissiveIntensity = level * 3.4;
-    entry.beamMat.opacity = level * 0.34;
-    entry.poolMat.opacity = level * 0.3;
-    entry.headGlowMat.opacity = level * 0.75;
+    entry.lensMat.emissiveIntensity = level * 2.2;
+    entry.beamMat.opacity = level * 0.18;
+    entry.poolMat.opacity = level * 0.16;
+    entry.headGlowMat.opacity = level * 0.4;
     entry.brakeMat.emissiveIntensity = 0.25 + tailBase * 1.1 + brake * 4.2;
     entry.tailGlowMat.opacity = Math.min(0.85, tailBase * 0.22 + brake * 0.62);
     entry.reverseMat.emissiveIntensity = reversing && engineOn ? 2.6 : 0;
@@ -544,7 +544,7 @@ export class NightLighting {
       const fz = Math.cos(heading);
       this.headSpot.position.set(activeVehicle.x + fx * 1.2, 0.85, activeVehicle.z + fz * 1.2);
       this.headSpotTarget.position.set(activeVehicle.x + fx * 17, 0, activeVehicle.z + fz * 17);
-      this.headSpot.intensity = headlightFactor * 85;
+      this.headSpot.intensity = headlightFactor * 45;
     } else {
       this.headSpot.intensity = 0;
     }
