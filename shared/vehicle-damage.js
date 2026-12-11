@@ -12,7 +12,7 @@ export const DAMAGE_DEFAULTS = Object.freeze({
   BURN_DURATION_SEC: 2.5,
   NPC_BURN_DURATION_SEC: 1.75,
   EXPLOSION_RADIUS: 10.0,
-  EXPLOSION_MAX_DAMAGE: 390,
+  EXPLOSION_MAX_DAMAGE: 780,
   IMPACT_COOLDOWN_SEC: 0.32,
 });
 
@@ -46,8 +46,8 @@ export function computeDamageStage(hp, maxHp, exploded = false) {
  * just bounce off walls without damaging the engine, and `{ isNpc: true }` for NPC
  * cars that are easier to wreck and explode.
  */
-export function createDamageState(maxHp = 400, options = {}) {
-  const safeMax = Math.max(1, Number(maxHp) || 400);
+export function createDamageState(maxHp = 800, options = {}) {
+  const safeMax = Math.max(1, Number(maxHp) || 800);
   const isNpc = Boolean(options.isNpc);
   const graceHits = Number.isFinite(options.graceHits) ? Math.max(0, Math.floor(options.graceHits)) : 0;
   const burnDuration =
@@ -79,7 +79,7 @@ export function createDamageState(maxHp = 400, options = {}) {
 function ensureDamageState(vehicle) {
   if (!vehicle.damage) {
     const isNpc = Boolean(vehicle.isNpc);
-    const maxHp = vehicle.maxHp ?? (isNpc ? 240 : vehicle.spec?.maxHp ?? 400);
+    const maxHp = vehicle.maxHp ?? (isNpc ? 480 : vehicle.spec?.maxHp ?? 800);
     vehicle.damage = createDamageState(maxHp, { isNpc });
   }
   return vehicle.damage;

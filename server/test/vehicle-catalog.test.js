@@ -29,7 +29,7 @@ describe("Vehicle catalog & rarity", () => {
       expect(spec.brakeDecel).toBeGreaterThan(10);
       expect(spec.turnRate).toBeGreaterThan(1);
       expect(spec.mass).toBeGreaterThan(0.5);
-      expect(spec.maxHp).toBeGreaterThanOrEqual(320);
+      expect(spec.maxHp).toBeGreaterThanOrEqual(640);
       expect(spec.npcMaxHp).toBeLessThan(spec.maxHp);
       expect(spec.trafficCruiseSpeed).toBeLessThan(spec.maxSpeed);
       expect(spec.rarityWeight).toBeGreaterThan(0);

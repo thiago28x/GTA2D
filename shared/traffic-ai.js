@@ -507,7 +507,7 @@ function createTrafficVehicleData(id, lane, s, rng) {
     isNpc: true,
     mass: spec.mass ?? 1.2,
     radius: spec.radius ?? 1.44,
-    maxHp: spec.npcMaxHp ?? 240,
+    maxHp: spec.npcMaxHp ?? 480,
     pathId: lane.id,
     pathKind: "lane",
     laneId: lane.id,

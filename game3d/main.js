@@ -173,7 +173,7 @@ const remotePlayers = new RemotePlayersManager(renderer.scene);
 const trafficGraph = buildRoadLaneGraph();
 const trafficVehicles = spawnTrafficFleet(24, trafficGraph);
 for (const tv of trafficVehicles) {
-  tv.damage = createDamageState(tv.maxHp ?? 240, { isNpc: true, graceHits: 0 });
+  tv.damage = createDamageState(tv.maxHp ?? 480, { isNpc: true, graceHits: 0 });
 }
 const trafficRenderer = new TrafficRenderer(renderer.scene);
 trafficRenderer.sync(trafficVehicles, 0.016);
@@ -1206,7 +1206,7 @@ function tick(now) {
   for (let i = 0; i < trafficVehicles.length; i++) {
     const tv = trafficVehicles[i];
     if (!tv.damage) {
-      tv.damage = createDamageState(tv.maxHp ?? 240, { isNpc: true, graceHits: 0 });
+      tv.damage = createDamageState(tv.maxHp ?? 480, { isNpc: true, graceHits: 0 });
     }
   }
   trafficRenderer.sync(trafficVehicles, dt);

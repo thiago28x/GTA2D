@@ -78,7 +78,7 @@ export class DrivableVehicle {
       turnRate: catalogSpec.turnRate,
       radius: catalogSpec.radius ?? Math.max(1.25, Math.min(2.05, (model.meta?.length ?? 3.2) * 0.44)),
       mass: catalogSpec.mass ?? 1.2,
-      maxHp: catalogSpec.maxHp ?? 400,
+      maxHp: catalogSpec.maxHp ?? 800,
       ...spec,
     };
 
