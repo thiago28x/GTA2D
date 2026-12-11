@@ -138,7 +138,8 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
     debugPlaceholder ||
     style === "hawaiian" ||
     style === "striped" ||
-    style === "police";
+    style === "police" ||
+    style === "sundress";
 
   const centerHex = debugPlaceholder
     ? PLACEHOLDER_COLORS.torsoStrip
@@ -152,7 +153,9 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
     ? shadeHex(PLACEHOLDER_COLORS.torsoBase, -0.14)
     : (style === "police" || style === "jacket"
       ? "#23252d"
-      : (isShirtless ? shadeHex(config.skin, -0.05) : shadeHex(baseHex, -0.12, 0.25)));
+      : (isShirtless || style === "cropTop" || style === "bikiniTop"
+        ? shadeHex(config.skin, -0.05)
+        : shadeHex(baseHex, -0.12, 0.25)));
 
   for (let y = 0; y < h; y++) {
     const row = template[y];
@@ -172,6 +175,25 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           } else if (code === "C" || code === "P") {
             code = "B";
           }
+        } else if (style === "cropTop") {
+          // Cropped tee: bare midriff below row 7, scoop neckline up top
+          if (y >= 8) code = "K";
+          else if (isFront && y <= 1 && x >= 3 && x <= 8) code = "K";
+          else if (code === "C" || code === "P") code = "B";
+        } else if (style === "bikiniTop") {
+          // Skin everywhere except two cups + straps (front) / back band
+          if (isFront) {
+            const inCup = y >= 3 && y <= 6 && ((x >= 0 && x <= 5) || (x >= 6 && x <= 11));
+            const inStrap = y <= 2 && (x === 2 || x === 3 || x === 8 || x === 9);
+            code = inCup || inStrap ? (y === 6 ? "P" : "B") : "K";
+          } else {
+            code = y === 4 ? "B" : "K";
+          }
+        } else if (style === "sundress") {
+          // Thin straps + sweetheart neckline, floral pattern pixels below
+          if (y <= 1 && !(x === 1 || x === w - 2)) code = "K";
+          else if (isFront && y === 2 && x >= 4 && x <= 7) code = "K";
+          else if (code === "C") code = "B";
         } else if (style === "tank" && isFront && y <= 2 && (x <= 1 || x >= w - 2)) {
           // Tank top shoulder cutouts show skin
           code = "K";
@@ -187,7 +209,9 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
       let color;
       switch (code) {
         case "K":
-          color = isFront ? skinBase : baseHex;
+          color = isFront || style === "cropTop" || style === "bikiniTop" || style === "sundress"
+            ? skinBase
+            : baseHex;
           break;
         case "C":
           color = hasCenterStrip ? centerHex : baseHex;
@@ -267,6 +291,8 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
     config.hairColor,
     config.beard,
     config.body,
+    config.makeup || "none",
+    config.lipColor || "",
   ].join("|");
 
   if (_materialCache.has(key)) return _materialCache.get(key);
@@ -298,6 +324,33 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
   // Subtle nose/mouth shadow pixel
   ctx.fillStyle = shadeHex(skinHex, -0.14, 0.25);
   ctx.fillRect(4, 7, 2, 1);
+
+  // Makeup pass ("soft" = blush + tinted lips, "glam" = + brows & lashes)
+  if (!debugPlaceholder && (config.makeup === "soft" || config.makeup === "glam")) {
+    const glam = config.makeup === "glam";
+    if (glam) {
+      // Brows in hair color + winged lashes framing the eyes
+      ctx.fillStyle = hairHex;
+      ctx.fillRect(2, 3, 2, 1);
+      ctx.fillRect(6, 3, 2, 1);
+      ctx.fillStyle = "#1f1d28";
+      ctx.fillRect(1, 4, 1, 1);
+      ctx.fillRect(8, 4, 1, 1);
+      ctx.fillRect(2, 3, 1, 1);
+      ctx.fillRect(7, 3, 1, 1);
+      // Eye sparkle
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(3, 4, 1, 1);
+      ctx.fillRect(7, 4, 1, 1);
+    }
+    // Blush on both cheeks
+    ctx.fillStyle = glam ? "#f28ba0" : "#f2a8a4";
+    ctx.fillRect(1, 6, 2, 1);
+    ctx.fillRect(7, 6, 2, 1);
+    // Lips
+    ctx.fillStyle = config.lipColor || (glam ? "#d94a5e" : "#e88a96");
+    ctx.fillRect(4, 7, 2, 1);
+  }
 
   // Optional facial hair on lower face
   if (!debugPlaceholder && config.beard && config.beard !== "none") {

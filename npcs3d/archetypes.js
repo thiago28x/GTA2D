@@ -22,7 +22,7 @@ export const PLACEHOLDER_COLORS = {
   glasses: "#20242e",     // Sunglasses (charcoal)
 };
 
-export const NPC_BODY_ORDER = ["regular", "woman", "heavy"];
+export const NPC_BODY_ORDER = ["regular", "woman", "heavy", "glam"];
 
 export const NPC_BODY_TYPES = {
   regular: {
@@ -49,6 +49,21 @@ export const NPC_BODY_TYPES = {
     leg: { w: 0.19, d: 0.20, upperH: 0.27, lowerH: 0.23, shoeH: 0.11, shoeD: 0.26, offsetX: 0.115 },
     skirt: { topW: 0.46, bottomW: 0.58, h: 0.32, d: 0.34 },
   },
+  // Slim-waist fashion archetype: narrow waist block, longer legs, slimmer
+  // arms, wider skirt flare. Same rig/pivots as the other three.
+  glam: {
+    id: "glam",
+    label: "Glam",
+    totalHeight: 1.62,
+    head: { w: 0.38, h: 0.40, d: 0.36 },
+    neckH: 0.06,
+    torso: { w: 0.42, h: 0.50, d: 0.25 },
+    waistW: 0.30,
+    pelvis: { w: 0.44, h: 0.13, d: 0.26 },
+    arm: { w: 0.13, d: 0.13, upperH: 0.26, lowerH: 0.25, handH: 0.08, gapX: 0.01 },
+    leg: { w: 0.17, d: 0.18, upperH: 0.30, lowerH: 0.27, shoeH: 0.11, shoeD: 0.26, offsetX: 0.105 },
+    skirt: { topW: 0.44, bottomW: 0.62, h: 0.32, d: 0.36 },
+  },
   heavy: {
     id: "heavy",
     label: "Grande",
@@ -74,6 +89,9 @@ export const NPC_TOP_STYLES = [
   "police",
   "dress",
   "shirtless",
+  "cropTop",
+  "bikiniTop",
+  "sundress",
 ];
 
 export const NPC_BOTTOM_STYLES = [
@@ -81,6 +99,9 @@ export const NPC_BOTTOM_STYLES = [
   "pants",
   "skirt",
   "swim",
+  "miniSkirt",
+  "cuteShorts",
+  "bikiniBottom",
 ];
 
 export const NPC_HAIRS = [
@@ -93,6 +114,10 @@ export const NPC_HAIRS = [
   "ponytail",
   "long",
   "bob",
+  "longWavy",
+  "highPonytail",
+  "sidePartLong",
+  "twinBraids",
 ];
 
 export const NPC_HATS = [

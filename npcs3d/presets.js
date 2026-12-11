@@ -46,10 +46,17 @@ export const DEFAULT_NPC_CONFIG = {
   hat: "none",
   hatColor: "#e3cf9d",
   glasses: "none",
+  makeup: "none",
+  lipColor: null,
+  earrings: false,
+  bowColor: null,
+  necklace: false,
+  handbagColor: null,
+  shoesStyle: "shoes",
 };
 
 /**
- * 34 distinct townspeople — each defined as a single compact config line
+ * 44 distinct townspeople — each defined as a single compact config line
  * (just like Grenzo's 1-line JSON citizen system).
  */
 export const NPC_PRESETS = [
@@ -87,6 +94,17 @@ export const NPC_PRESETS = [
   { id: "hiker_sam", name: "32. Mochileiro", body: "regular", skin: "#b87a50", topStyle: "tshirt", topColor: "#f28b50", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "shorts", bottomColor: "#4e6e58", shoesColor: "#7d4f32", hair: "short", hairColor: "#5c3b24", beard: "full", hat: "bucketHat", hatColor: "#3d7a58", glasses: "none" },
   { id: "coral_breeze", name: "33. Veranista Coral", body: "woman", skin: "#5e3824", topStyle: "hawaiian", topColor: "#e66ca4", patternColor: "#f2c144", undershirtColor: "#f2f0e6", bottomStyle: "shorts", bottomColor: "#f2f0e6", shoesColor: "#d9b468", hair: "long", hairColor: "#241f29", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "aviator" },
   { id: "swimmer_max", name: "34. Nadador Píer", body: "heavy", skin: "#b87a50", topStyle: "shirtless", topColor: "#b87a50", patternColor: "#2d9ca8", undershirtColor: "#f2f0e6", bottomStyle: "swim", bottomColor: "#2d9ca8", shoesColor: "#edece6", hair: "short", hairColor: "#241f29", beard: "none", hat: "cap", hatColor: "#f2c144", glasses: "sunglasses" },
+  // --- Glam collection (#35-44): slim-waist archetype, long hair, makeup ---
+  { id: "musa_dia", name: "35. Musa do Dia", body: "glam", skin: "#f5cba7", topStyle: "sundress", topColor: "#f2c144", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "skirt", bottomColor: "#f2c144", shoesColor: "#d9b468", hair: "longWavy", hairColor: "#dec268", beard: "none", hat: "sunHat", hatColor: "#f0e8d5", glasses: "none", makeup: "soft", earrings: true },
+  { id: "garota_cidade", name: "36. Garota da Cidade", body: "glam", skin: "#e8b48a", topStyle: "cropTop", topColor: "#f2f0e6", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "miniSkirt", bottomColor: "#4f74a3", shoesColor: "#edece6", hair: "longWavy", hairColor: "#5c3b24", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "soft", handbagColor: "#c79b6b" },
+  { id: "diva_noite", name: "37. Diva da Noite", body: "glam", skin: "#f5cba7", topStyle: "dress", topColor: "#1d1f28", patternColor: "#1d1f28", undershirtColor: "#1d1f28", bottomStyle: "miniSkirt", bottomColor: "#1d1f28", shoesColor: "#1d1f28", shoesStyle: "heels", hair: "longWavy", hairColor: "#241f29", beard: "none", hat: "none", hatColor: "#303645", glasses: "none", makeup: "glam", lipColor: "#c22233", earrings: true, necklace: true, handbagColor: "#c22233" },
+  { id: "neon_club", name: "38. Neon Club", body: "glam", skin: "#d69a6c", topStyle: "cropTop", topColor: "#e83e9e", patternColor: "#e83e9e", undershirtColor: "#f2f0e6", bottomStyle: "miniSkirt", bottomColor: "#23252d", shoesColor: "#e83e9e", shoesStyle: "heels", hair: "twinBraids", hairColor: "#d95b8f", beard: "none", hat: "none", hatColor: "#303645", glasses: "none", makeup: "glam", lipColor: "#e83e9e", earrings: true },
+  { id: "modelo_fashion", name: "39. Modelo Fashion", body: "glam", skin: "#e8b48a", topStyle: "longsleeve", topColor: "#f0e6d4", patternColor: "#f0e6d4", undershirtColor: "#f2f0e6", bottomStyle: "miniSkirt", bottomColor: "#7a2d3a", shoesColor: "#d9b48a", shoesStyle: "heels", hair: "sidePartLong", hairColor: "#9e6835", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "sunglasses", makeup: "glam", lipColor: "#b84a52", earrings: true, handbagColor: "#23252d" },
+  { id: "shorts_casa", name: "40. Shorts em Casa", body: "glam", skin: "#f5cba7", topStyle: "tshirt", topColor: "#f2b8c6", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "cuteShorts", bottomColor: "#f2f0e6", shoesColor: "#f28ba0", hair: "twinBraids", hairColor: "#5c3b24", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "soft", bowColor: "#f28ba0" },
+  { id: "bikini_coral", name: "41. Biquíni Coral", body: "glam", skin: "#d69a6c", topStyle: "bikiniTop", topColor: "#f0644a", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#f0644a", shoesColor: "#d9b468", hair: "longWavy", hairColor: "#3a2418", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "sunglasses", makeup: "soft" },
+  { id: "bikini_turquesa", name: "42. Biquíni Turquesa", body: "glam", skin: "#f5cba7", topStyle: "bikiniTop", topColor: "#1fb8c4", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#1fb8c4", shoesColor: "#edece6", hair: "highPonytail", hairColor: "#dec268", beard: "none", hat: "visor", hatColor: "#f0e8d5", glasses: "none", makeup: "soft" },
+  { id: "bikini_vermelho", name: "43. Biquíni Vermelho", body: "glam", skin: "#e8b48a", topStyle: "bikiniTop", topColor: "#d92332", patternColor: "#f4cc4d", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#d92332", shoesColor: "#d9b468", hair: "sidePartLong", hairColor: "#18141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#c22233", earrings: true, necklace: true },
+  { id: "bikini_lilas", name: "44. Biquíni Lilás", body: "glam", skin: "#8d5636", topStyle: "bikiniTop", topColor: "#b48ce8", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#b48ce8", shoesColor: "#edece6", hair: "longWavy", hairColor: "#241f29", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "aviator", makeup: "soft", bowColor: "#b48ce8" },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.fromEntries(
@@ -125,24 +143,24 @@ export function generateRandomNpcConfig(seed = Date.now()) {
   const rng = makeRng(seed);
   const body = pick(NPC_BODY_ORDER, rng);
   const skin = pick(NPC_PALETTES.skin, rng);
-  const topStyle = pick(NPC_TOP_STYLES, rng);
+  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress"].includes(t)), rng);
   const topColor = topStyle === "police" ? "#3b5880" : pick(NPC_PALETTES.top, rng);
   let patternColor = pick(NPC_PALETTES.top, rng);
   if (patternColor === topColor) patternColor = "#f2f0e6";
 
   const bottomStyle = topStyle === "dress"
     ? "skirt"
-    : (topStyle === "police" ? "pants" : pick(NPC_BOTTOM_STYLES, rng));
+    : (topStyle === "police" ? "pants" : pick(NPC_BOTTOM_STYLES.filter((b) => !["miniSkirt", "cuteShorts", "bikiniBottom"].includes(b)), rng));
   const bottomColor = topStyle === "dress"
     ? topColor
     : (topStyle === "police" ? "#283347" : pick(NPC_PALETTES.bottom, rng));
 
-  const hairPool = body === "woman"
-    ? ["ponytail", "bun", "long", "bob", "afro", "short"]
-    : NPC_HAIRS;
+  const hairPool = body === "woman" || body === "glam"
+    ? ["ponytail", "bun", "long", "bob", "afro", "short", "longWavy", "highPonytail", "sidePartLong", "twinBraids"]
+    : NPC_HAIRS.filter((h) => !["longWavy", "highPonytail", "sidePartLong", "twinBraids"].includes(h));
   const hair = pick(hairPool, rng);
   const hairColor = pick(NPC_PALETTES.hair, rng);
-  const beard = body === "woman" ? "none" : (rng() < 0.42 ? pick(NPC_BEARDS.slice(1), rng) : "none");
+  const beard = body === "woman" || body === "glam" ? "none" : (rng() < 0.42 ? pick(NPC_BEARDS.slice(1), rng) : "none");
   const hat = topStyle === "police"
     ? "policeCap"
     : (rng() < 0.48 ? pick(NPC_HATS.filter((h) => h !== "none" && h !== "policeCap"), rng) : "none");

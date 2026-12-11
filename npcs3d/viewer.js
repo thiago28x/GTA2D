@@ -202,7 +202,7 @@ function rebuildSceneNpcs(refocus = false) {
     NPC_BODY_ORDER.forEach((bodyType, i) => {
       const cfg = normalizeNpcConfig({ ...currentConfig, body: bodyType });
       const npc = buildNpc(cfg, { debugPlaceholder });
-      const x = (i - 1) * spacing;
+      const x = (i - (NPC_BODY_ORDER.length - 1) / 2) * spacing;
       npc.group.position.set(x, 0, 0.2);
       npcGroup.add(npc.group);
       activeNpcEntries.push({ npc, phaseOffset: i * 0.9, baseX: x, baseZ: 0.2 });
@@ -211,16 +211,16 @@ function rebuildSceneNpcs(refocus = false) {
     referenceCar.group.visible = els.chkShowCar.checked;
     referenceCar.group.position.set(2.6, -0.14, 3.45);
 
-    els.hudTitle.textContent = "3 Arquétipos — Regular • Mulher • Grande";
+    els.hudTitle.textContent = "4 Arquétipos — Regular • Mulher • Grande • Glam";
     els.hudSub.textContent =
-      "Mesma configuração e mesmo rig de animação aplicados às 3 bases" +
+      "Mesma configuração e mesmo rig de animação aplicados às 4 bases" +
       (debugPlaceholder ? " • [SLOTS PLACEHOLDER]" : "");
 
     if (refocus) {
       renderer.setFocus(new THREE.Vector3(0.25, 0.75, 0.95), 1.0, 3.6);
     }
   } else {
-    // Crowd mode: all 34 townspeople lined up along the coastal sidewalk in 3 staggered rows!
+    // Crowd mode: all townspeople lined up along the coastal sidewalk in staggered rows!
     const cols = 12;
     const spacingX = 1.55;
     const spacingZ = 1.65;
@@ -246,9 +246,9 @@ function rebuildSceneNpcs(refocus = false) {
     referenceCar.group.visible = els.chkShowCar.checked;
     referenceCar.group.position.set(4.5, -0.14, 3.7);
 
-    els.hudTitle.textContent = "34 Cidadãos Modulares (Crowd Showcase)";
+    els.hudTitle.textContent = `${NPC_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
     els.hudSub.textContent =
-      "Todos gerados de 3 bases + 1 linha de configuração cada" +
+      "Todos gerados de 4 bases + 1 linha de configuração cada" +
       (debugPlaceholder ? " • [SLOTS PLACEHOLDER]" : "");
 
     if (refocus) {
@@ -334,7 +334,7 @@ fillSelect(els.selBeard, NPC_BEARDS, BEARD_LABELS);
 fillSelect(els.selHat, NPC_HATS, HAT_LABELS);
 fillSelect(els.selGlasses, NPC_GLASSES, GLASSES_LABELS);
 
-// Preset selector (all 34 townspeople)
+// Preset selector (all townspeople)
 NPC_PRESETS.forEach((p, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
