@@ -13,6 +13,7 @@ import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { NetClient } from "./net.js";
+import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag } from "./nametag.js";
 import { redirectToLanding } from "./auth.js";
@@ -205,6 +206,9 @@ const net = new NetClient({
     worldVehicles.applyMetaList(msg.vehicles);
     updateStatsHud();
   },
+  onChat(msg) {
+    chat.addMessage(msg);
+  },
   onWelcome(msg) {
     if (msg.worldClock) {
       dayNight.syncServerClock(msg.worldClock);
@@ -262,6 +266,7 @@ const net = new NetClient({
     remotePlayers.applySnapshot(msg.players);
   },
 });
+const chat = createChat({ net });
 net.connect();
 
 function updateStatsHud() {
@@ -305,9 +310,9 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • RMB Drag: Orbit";
+  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • C: Chat • RMB Drag: Orbit";
 const VEHICLE_CONTROLS_HINT =
-  "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • RMB Drag: Orbit";
+  "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 
 function updateControlsHud() {
   if (controlsHint) {
@@ -1260,7 +1265,11 @@ worldTimeSelect.addEventListener("change", () => {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
-    setSettingsOpen(settingsOverlay.hidden);
+    if (chat.isVisible) {
+      chat.setVisible(false);
+    } else {
+      setSettingsOpen(settingsOverlay.hidden);
+    }
     return;
   }
   if (!settingsOverlay.hidden) return;
@@ -1268,6 +1277,10 @@ window.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
   const k = e.key.toLowerCase();
+  if (k === "c" && !e.repeat) {
+    chat.toggle();
+    return;
+  }
   if (k === "w" || k === "arrowup") input.up = true;
   if (k === "s" || k === "arrowdown") input.down = true;
   if (k === "a" || k === "arrowleft") input.left = true;

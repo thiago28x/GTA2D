@@ -6,6 +6,7 @@ import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { corsHeaders, err } from "./http/util.js";
+import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
   C2S,
@@ -113,6 +114,7 @@ export async function createGameServer(overrides = {}) {
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
   const adminRoutes = createAdminRoutes({ auth, store, online, kickPlayer });
   const wsMsgLimit = 120; // messages per second per socket
+  const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
 
   const server = Bun.serve({
@@ -287,7 +289,8 @@ export async function createGameServer(overrides = {}) {
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
-          room.broadcastNearbyChat(playerId, msg.text);
+          if (!chatLimiter.check(playerId)) return;
+          room.broadcastGlobalChat(playerId, msg.text);
         }
       },
       async close(ws) {

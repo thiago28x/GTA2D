@@ -43,6 +43,7 @@ export class NetClient {
     onSnapshot,
     onPlayerMeta,
     onVehicleMeta,
+    onChat,
     onStatusChange,
     onAuthClosed,
   } = {}) {
@@ -53,6 +54,7 @@ export class NetClient {
     this.onSnapshot = onSnapshot || (() => {});
     this.onPlayerMeta = onPlayerMeta || (() => {});
     this.onVehicleMeta = onVehicleMeta || (() => {});
+    this.onChat = onChat || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
     this.state = NET_STATE.DISCONNECTED;
@@ -165,6 +167,8 @@ export class NetClient {
       } else if (msg.type === S2C.PONG && typeof msg.t === "number") {
         this.rttMs = Math.max(0, Math.round(performance.now() - msg.t));
         this._transition(NET_STATE.ONLINE);
+      } else if (msg.type === S2C.CHAT) {
+        this.onChat(msg);
       }
     });
 
@@ -252,6 +256,17 @@ export class NetClient {
   sendVehicleExit() {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
+    return true;
+  }
+
+  sendChat(text) {
+    if (!this.isOnline) return false;
+    const clean = String(text ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 140);
+    if (!clean) return false;
+    this.ws.send(encodeMessage({ type: C2S.CHAT, text: clean }));
     return true;
   }
 

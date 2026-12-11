@@ -445,6 +445,31 @@ export class GameRoom {
     }
   }
 
+  /** Global chat: deliver a message to every connected player, regardless of position. */
+  broadcastGlobalChat(playerId, rawText) {
+    const sender = this.players.get(playerId);
+    if (!sender) return;
+    const text = String(rawText ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 140);
+    if (!text) return;
+
+    const payload = encodeMessage({
+      type: S2C.CHAT,
+      fromId: sender.id,
+      username: sender.username,
+      text,
+      time: Date.now(),
+    });
+
+    for (const target of this.players.values()) {
+      try {
+        target.sendFn(payload);
+      } catch {}
+    }
+  }
+
   async checkpointAll() {
     if (this._checkpointInFlight) return;
     this._checkpointInFlight = true;
