@@ -32,7 +32,7 @@ function buildCheckeredRoadPad() {
   padGroup.name = "CheckeredRoadPad";
 
   const roadTex = createRoadCheckerTexture("#727376", "#808184");
-  const roadW = 42;
+  const roadW = 68;
   const roadD = 64;
   roadTex.repeat.set(roadW / 1.9, roadD / 1.9);
 
@@ -41,7 +41,7 @@ function buildCheckeredRoadPad() {
     createPixelMaterial(roadTex)
   );
   roadMesh.rotation.x = -Math.PI * 0.5;
-  roadMesh.position.set(5, 0, 0);
+  roadMesh.position.set(19, 0, 0);
   roadMesh.receiveShadow = true;
   padGroup.add(roadMesh);
 
@@ -69,18 +69,33 @@ function buildCheckeredRoadPad() {
 const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 
-// Arrange all 26 cars in two clean parallel rows so the entire roster is visible together
+// Arrange the 26 cars in two clean parallel rows, then the special vehicles
+// (#27-58) in rows of 8 with wider spacing so rotors, wings, masts and
+// trailers don't overlap their neighbours.
 const PER_ROW = 13;
 const ROW_SPACING_X = 7.2;
 const CAR_SPACING_Z = 2.55;
+const SPECIAL_PER_ROW = 8;
+const SPECIAL_SPACING_X = 8.4;
+const SPECIAL_SPACING_Z = 4.0;
 const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId);
-  const row = Math.floor(idx / PER_ROW);
-  const col = idx % PER_ROW;
-  const xPos = row * ROW_SPACING_X;
-  const zPos = ((PER_ROW - 1) * 0.5 - col) * CAR_SPACING_Z;
+  let xPos;
+  let zPos;
+  if (idx < PER_ROW * 2) {
+    const row = Math.floor(idx / PER_ROW);
+    const col = idx % PER_ROW;
+    xPos = row * ROW_SPACING_X;
+    zPos = ((PER_ROW - 1) * 0.5 - col) * CAR_SPACING_Z;
+  } else {
+    const sIdx = idx - PER_ROW * 2;
+    const row = Math.floor(sIdx / SPECIAL_PER_ROW);
+    const col = sIdx % SPECIAL_PER_ROW;
+    xPos = 2 * ROW_SPACING_X + row * SPECIAL_SPACING_X;
+    zPos = ((SPECIAL_PER_ROW - 1) * 0.5 - col) * SPECIAL_SPACING_Z;
+  }
   built.group.position.set(xPos, 0, zPos);
   renderer.scene.add(built.group);
   carEntries.push({
@@ -92,10 +107,10 @@ CAR_ORDER.forEach((carId, idx) => {
 });
 
 // Expand shadow frustum to cover the full 2-row lineup
-renderer.sunLight.shadow.camera.left = -24;
-renderer.sunLight.shadow.camera.right = 24;
-renderer.sunLight.shadow.camera.top = 24;
-renderer.sunLight.shadow.camera.bottom = -24;
+renderer.sunLight.shadow.camera.left = -42;
+renderer.sunLight.shadow.camera.right = 42;
+renderer.sunLight.shadow.camera.top = 42;
+renderer.sunLight.shadow.camera.bottom = -42;
 renderer.sunLight.shadow.camera.updateProjectionMatrix();
 
 const allOpt = document.createElement("option");
@@ -125,13 +140,16 @@ function focusTarget(val) {
 
   if (val === "all") {
     els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
-    renderer.setFocus(new THREE.Vector3(3.4, 0.5, 0), 0.72);
+    renderer.setFocus(new THREE.Vector3(19, 0.5, 0), 0.36);
   } else {
     const idx = Number(val);
     const entry = carEntries[idx];
     if (!entry) return;
     els.carTitle.textContent = entry.meta.label;
-    renderer.setFocus(new THREE.Vector3(entry.xPos, 0.65, entry.zPos), 3.3);
+    // Big specials (helicopter rotor, seaplane wingspan) need a wider frame
+    const size = Math.max(entry.meta.length, entry.meta.width, entry.meta.height * 1.15);
+    const zoom = size > 3.5 ? 1.8 : size > 2.4 ? 2.6 : 3.3;
+    renderer.setFocus(new THREE.Vector3(entry.xPos, Math.max(0.65, entry.meta.height * 0.45), entry.zPos), zoom);
   }
 }
 

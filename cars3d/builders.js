@@ -9,6 +9,12 @@ import {
 } from "./textures.js";
 import { attachVehicleAccessories } from "./accessories.js";
 import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
+import {
+  SPECIAL_VEHICLE_CATALOG,
+  SPECIAL_VEHICLE_ORDER,
+  buildSpecialVehicle,
+  isSpecialVehicle,
+} from "./special-vehicles.js";
 
 export const BASE_CAR_SPECS = {
   redHatchback: makeCarSpec({
@@ -309,9 +315,14 @@ export const CAR_SPECS = {
   ...REFERENCE_CAR_SPECS,
 };
 
-export const CAR_ORDER = Object.keys(CAR_SPECS);
+// Roster #1-26 are spec-built cars; #27-33 are hand-built special vehicles
+// (motorcycles, bicycle, sand buggy, helicopter, seaplane).
+export const CAR_ORDER = [...Object.keys(CAR_SPECS), ...SPECIAL_VEHICLE_ORDER];
 
 export const CAR_CATALOG = CAR_ORDER.map((id) => {
+  if (isSpecialVehicle(id)) {
+    return SPECIAL_VEHICLE_CATALOG.find((v) => v.id === id);
+  }
   const s = CAR_SPECS[id];
   return {
     id: s.id,
@@ -486,6 +497,7 @@ export function buildYellowTaxiCab(options) {
 }
 
 export function buildCar(carId, options) {
+  if (isSpecialVehicle(carId)) return buildSpecialVehicle(carId, options);
   const spec = CAR_SPECS[carId] || CAR_SPECS.redHatchback;
   return buildCarFromSpec(spec, options);
 }

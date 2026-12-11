@@ -13,6 +13,12 @@ export {
 } from "./builders.js";
 export { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 export { attachVehicleAccessories } from "./accessories.js";
+export {
+  SPECIAL_VEHICLE_CATALOG,
+  SPECIAL_VEHICLE_ORDER,
+  buildSpecialVehicle,
+  isSpecialVehicle,
+} from "./special-vehicles.js";
 export { PixelCarRenderer } from "./renderer.js";
 export { createExtrudedCarBody, createCarWheel } from "./geometry.js";
 export {
