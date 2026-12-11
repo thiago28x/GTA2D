@@ -6,6 +6,17 @@ function resolveDefaultWsUrl() {
   const override = params.get("ws");
   if (override) return override;
 
+  const apiUrl = window.__GAME_CONFIG__?.apiUrl;
+  if (apiUrl) {
+    try {
+      const u = new URL(apiUrl);
+      u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+      u.pathname = "/ws";
+      u.search = "";
+      return u.toString();
+    } catch {}
+  }
+
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.hostname || "localhost";
   if (window.location.port && window.location.port !== "5173") {

@@ -7,6 +7,7 @@ import { PLAYER_MESH_IDS } from "./data/player-meshes.js";
 const { token, user } = await requireAuth({ allowNotOnboarded: true });
 if (user.onboarded) {
   location.replace("game.html");
+  await new Promise(() => {});
 }
 
 const presets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boolean);
@@ -40,6 +41,7 @@ const pedestal = new THREE.Mesh(
 pedestal.position.y = -0.07;
 scene.add(pedestal);
 
+let npcBuilt = null;
 let npcGroup = null;
 function resize() {
   const w = canvas.clientWidth || 300;
@@ -72,9 +74,10 @@ function select(idx) {
   meshLabel.textContent = p.name.replace(/^\d+\.\s*/, "");
   buttons.forEach((b, i) => b.classList.toggle("active", i === selectedIdx));
   if (npcGroup) scene.remove(npcGroup);
-  const built = buildNpc(p);
-  built.setPose?.("idle", 0);
-  npcGroup = built.group;
+  npcBuilt?.dispose?.();
+  npcBuilt = buildNpc(p);
+  npcBuilt.setPose?.("idle", 0);
+  npcGroup = npcBuilt.group;
   scene.add(npcGroup);
 }
 

@@ -6,7 +6,6 @@ import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { corsHeaders, err } from "./http/util.js";
-import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { C2S, S2C, decodeMessage, encodeMessage } from "../shared/protocol.js";
 
 const ROOT = resolve(import.meta.dir, "..");

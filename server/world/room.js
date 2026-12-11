@@ -47,7 +47,7 @@ export class GameRoom {
   }
 
   async addPlayer({ id, username, profile = {}, sendFn, closeFn }) {
-    if (this.players.size >= this.maxPlayers) {
+    if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
         code: "ROOM_FULL",

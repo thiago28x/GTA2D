@@ -30,7 +30,7 @@ export class RemotePlayersManager {
       seen.add(p.id);
       let entry = this.players.get(p.id);
 
-      if (!entry || entry.vehicleModel !== p.vehicleModel || entry.playerMesh !== p.playerMesh || entry.level !== p.level) {
+      if (!entry || entry.vehicleModel !== p.vehicleModel || entry.playerMesh !== p.playerMesh || entry.level !== p.level || entry.username !== p.username) {
         if (entry) {
           this.group.remove(entry.built.group);
           disposeEntry(entry);

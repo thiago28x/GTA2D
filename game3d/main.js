@@ -163,7 +163,11 @@ const drivableVehicles = [
 
 let lastUsedVehicle = car;
 
-const player = new UserPlayer();
+const authUser = window.__AUTH__?.user || null;
+const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null });
+if (authUser?.username) {
+  player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 2.25 }));
+}
 renderer.scene.add(player.group);
 player.spawnNextToVehicle(car, world.colliders);
 renderer.target.set(player.x, 0.6, player.z);
@@ -196,6 +200,7 @@ npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 5 });
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
+let initialWelcomeDone = false;
 const net = new NetClient({
   token: window.__AUTH__?.token || "",
   onAuthClosed(code) {
@@ -218,6 +223,9 @@ const net = new NetClient({
     }
   },
   onWelcome(msg) {
+    if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
+      player._setAppearance(msg.playerMesh);
+    }
     if (msg.self) {
       car.x = msg.self.x;
       car.z = msg.self.z;
@@ -226,6 +234,11 @@ const net = new NetClient({
       car.syncTransform();
       if (!player.isInVehicle) {
         player.spawnNextToVehicle(car, world.colliders);
+      }
+      if (!initialWelcomeDone) {
+        initialWelcomeDone = true;
+        renderer.target.set(player.x, 0.6, player.z);
+        renderer.desiredTarget.set(player.x, 0.6, player.z);
       }
     }
   },

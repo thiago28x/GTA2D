@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
+import { buildNpc, generateRandomNpcConfig, normalizeNpcConfig } from "../npcs3d/index.js";
 import {
   DEFAULT_PLAYER_SPEC,
   findSafeVehicleExitPoint,
@@ -55,7 +55,7 @@ export class UserPlayer {
       this.npc = null;
     }
 
-    this.npcConfig = config;
+    this.npcConfig = normalizeNpcConfig(config);
     this.npc = buildNpc(this.npcConfig);
     this.npc.setPose(this.animState, this.animPhase);
     this.group.add(this.npc.group);

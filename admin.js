@@ -15,7 +15,10 @@
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (b) {
-        if (r.status === 401 || r.status === 403) { if (!window.__adminOk) return toLanding(); }
+        if (r.status === 401 || r.status === 403) {
+          if (r.status === 401) localStorage.removeItem("vk_token");
+          if (!window.__adminOk) { toLanding(); return new Promise(function () {}); }
+        }
         if (!r.ok) throw new Error(b.message || b.error || ("HTTP " + r.status));
         return b;
       });
