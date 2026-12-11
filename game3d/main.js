@@ -98,10 +98,10 @@ const cameraSettingsOutputs = {
 
 // Initialize 3D Pixel-Art Game Renderer
 const renderer = new PixelGameRenderer(canvas);
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 1.2, drivingViewHeight: 12.5, walkingViewHeight: 12.5, drivingTilt: 25 };
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 8.0, drivingTilt: 18 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
-  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettings") || "{}") };
+  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
 } catch {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
 }
@@ -121,7 +121,7 @@ for (const [key, control] of Object.entries(cameraSettingsInputs)) {
         ? `${cameraSettings[key].toFixed(0)}°`
         : `${cameraSettings[key].toFixed(1)} m`;
     renderer.setCameraSettings(cameraSettings);
-    localStorage.setItem("viceKeyCameraSettings", JSON.stringify(cameraSettings));
+    localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
   });
 }
 const dayNight = new DayNightController({
@@ -1662,7 +1662,8 @@ function tick(now) {
   worldVehicles.setHeadlights(timeState.isNight);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle);
+  const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
   renderer.render();
   updateNameTags(renderer.camera);
 

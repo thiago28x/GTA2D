@@ -18,6 +18,9 @@ const POST_FRAG = /* glsl */ `
   uniform float uOutlineStrength;
   uniform float uDepthThreshold;
   uniform float uNormalThreshold;
+  uniform float uIsPerspective;
+  uniform float uCameraNear;
+  uniform float uCameraFar;
   uniform vec3 uOutlineColor;
   uniform float uTwilight;
   uniform float uNightAmount;
@@ -28,7 +31,11 @@ const POST_FRAG = /* glsl */ `
   varying vec2 vUv;
 
   float readDepth(vec2 uv) {
-    return texture2D(tDepth, uv).r;
+    float d = texture2D(tDepth, uv).r;
+    if (uIsPerspective < 0.5) return d;
+    float z = d * 2.0 - 1.0;
+    float viewZ = (2.0 * uCameraNear * uCameraFar) / (uCameraFar + uCameraNear - z * (uCameraFar - uCameraNear));
+    return clamp(viewZ / uCameraFar, 0.0, 1.0);
   }
 
   vec3 readNormal(vec2 uv) {
@@ -87,7 +94,10 @@ const POST_FRAG = /* glsl */ `
     float lapH = (dL + dR) * 0.5 - dC;
     float lapV = (dU + dD) * 0.5 - dC;
     float depthDiff = max(0.0, max(lapH, lapV));
-    float depthEdge = step(uDepthThreshold, depthDiff);
+    float adaptiveThreshold = uIsPerspective > 0.5
+      ? max(uDepthThreshold, dC * 0.012)
+      : uDepthThreshold;
+    float depthEdge = step(adaptiveThreshold, depthDiff);
 
     vec3 nC = readNormal(vUv);
     vec3 nR = readNormal(vUv + vec2( uTexelSize.x, 0.0));
@@ -137,16 +147,19 @@ export class PixelGameRenderer {
     this._aimHit = new THREE.Vector3();
     this.shakeOffset = { offsetX: 0, offsetY: 0 };
 
-    // Camera modes: "thirdPerson" (default) | "follow" (dev isometric follow) | "overview" (dev island map)
+    // Camera modes: "thirdPerson" (default 3D chase) | "follow" (3D chase) | "overview" (orthographic island map)
     this.mode = "thirdPerson";
     this.azimuth = Math.PI * 0.25;
-    this.elevation = Math.atan(Math.sin(Math.PI / 4));
-    this.zoom = 2.2;
-    this.target = new THREE.Vector3(0, 0.5, 0);
-    this.desiredTarget = new THREE.Vector3(0, 0.5, 0);
+    this.elevation = THREE.MathUtils.degToRad(18);
+    this.zoom = 1.0;
+    this.target = new THREE.Vector3(0, 1.2, 0);
+    this.desiredTarget = new THREE.Vector3(0, 1.2, 0);
+    this.lookTarget = new THREE.Vector3(0, 2.2, 0);
+    this._currentFov = 54;
+    this._currentSpeedFactor = 0;
     this.distance = 140;
     this.isOrbiting = false;
-    this.cameraSettings = { followSpeed: 1.2, drivingViewHeight: 12.5, walkingViewHeight: 12.5, drivingTilt: 25 };
+    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 8.0, drivingTilt: 18 };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -161,7 +174,9 @@ export class PixelGameRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#2bb5b8");
 
-    this.camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 1000);
+    this.perspectiveCamera = new THREE.PerspectiveCamera(54, 1, 0.5, 500);
+    this.orthoCamera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 1000);
+    this.camera = this.perspectiveCamera;
 
     // High-key warm coastal sunlight + crisp indigo/purple shadow ambient
     this.hemiLight = new THREE.HemisphereLight(0xeef4ff, 0x625a94, 1.05);
@@ -173,7 +188,7 @@ export class PixelGameRenderer {
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 230;
-    const s = 52;
+    const s = 68;
     this.sunLight.shadow.camera.left = -s;
     this.sunLight.shadow.camera.right = s;
     this.sunLight.shadow.camera.top = s;
@@ -194,8 +209,11 @@ export class PixelGameRenderer {
       tNormal: { value: null },
       uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
       uOutlineStrength: { value: this.outlineStrength },
-      uDepthThreshold: { value: 0.00032 },
+      uDepthThreshold: { value: 0.0014 },
       uNormalThreshold: { value: 0.72 },
+      uIsPerspective: { value: 1.0 },
+      uCameraNear: { value: 0.5 },
+      uCameraFar: { value: 500.0 },
       uOutlineColor: { value: new THREE.Color("#272136") },
       uTwilight: { value: 0 },
       uNightAmount: { value: 0 },
@@ -245,7 +263,8 @@ export class PixelGameRenderer {
       lastY = e.clientY;
 
       this.azimuth -= dx * 0.006;
-      this.elevation = Math.max(0.28, Math.min(1.28, this.elevation + dy * 0.005));
+      const minElev = this.mode === "overview" ? 0.28 : 0.12;
+      this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + dy * 0.005));
     });
 
     const end = () => {
@@ -260,7 +279,9 @@ export class PixelGameRenderer {
       (e) => {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 0.9 : 1.1;
-        this.zoom = Math.max(0.35, Math.min(2.2, this.zoom * factor));
+        const minZoom = this.mode === "overview" ? 0.35 : 0.6;
+        const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
+        this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
       },
       { passive: false }
     );
@@ -269,9 +290,11 @@ export class PixelGameRenderer {
   setMode(mode) {
     this.mode = mode;
     if (mode === "overview") {
+      this.camera = this.orthoCamera;
       this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
       this.elevation = 0.72;
       this.zoom = 2.2;
+      this.postUniforms.uIsPerspective.value = 0.0;
       this.postUniforms.uDepthThreshold.value = 0.00036;
       // Expand shadow frustum to cover the whole island in overview mode
       const s = 138;
@@ -281,11 +304,14 @@ export class PixelGameRenderer {
       this.sunLight.shadow.camera.bottom = -s;
       this.sunLight.shadow.camera.updateProjectionMatrix();
     } else {
-      this.azimuth = Math.PI * 0.25;
-      this.elevation = Math.atan(Math.sin(Math.PI / 4));
-      this.zoom = 2.2;
-      this.postUniforms.uDepthThreshold.value = 0.00032;
-      const s = 52;
+      this.camera = this.perspectiveCamera;
+      this.elevation = THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+      this.zoom = 1.0;
+      this.postUniforms.uIsPerspective.value = 1.0;
+      this.postUniforms.uCameraNear.value = this.perspectiveCamera.near;
+      this.postUniforms.uCameraFar.value = this.perspectiveCamera.far;
+      this.postUniforms.uDepthThreshold.value = 0.0014;
+      const s = 68;
       this.sunLight.shadow.camera.left = -s;
       this.sunLight.shadow.camera.right = s;
       this.sunLight.shadow.camera.top = s;
@@ -318,10 +344,10 @@ export class PixelGameRenderer {
   }
 
   setCameraSettings(settings = {}) {
-    if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0, 3);
-    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 0, 20);
-    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 0, 20);
-    if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 0, 55);
+    if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0.2, 5);
+    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 6, 20);
+    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 4.5, 18);
+    if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
   }
 
   setTimeOfDay(time) {
@@ -348,6 +374,8 @@ export class PixelGameRenderer {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
     this.renderer.setSize(w, h, false);
+    this.perspectiveCamera.aspect = w / Math.max(1, h);
+    this.perspectiveCamera.updateProjectionMatrix();
 
     const lowW = Math.max(64, Math.floor(w / this.pixelScale));
     const lowH = Math.max(64, Math.floor(h / this.pixelScale));
@@ -379,87 +407,109 @@ export class PixelGameRenderer {
     this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
   }
 
-  updateCamera(carX, carZ, dt, heading = 0, isWalking = false) {
-    if (this.mode === "overview") {
-      this.desiredTarget.set(0, 0, 2);
-    } else if (this.mode === "thirdPerson") {
-      const lookAhead = isWalking ? 1.2 : 2.0;
-      this.desiredTarget.set(
-        carX + Math.sin(heading) * lookAhead,
-        isWalking ? 1.15 : 0.95,
-        carZ + Math.cos(heading) * lookAhead,
-      );
-
-      const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
-      if (!this.isOrbiting) {
-        const angleDelta = Math.atan2(
-          Math.sin(followAzimuth - this.azimuth),
-          Math.cos(followAzimuth - this.azimuth),
-        );
-        this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * dt));
-        const thirdPersonElevation = isWalking
-          ? 0.34
-          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
-        this.elevation += (thirdPersonElevation - this.elevation) * (1 - Math.exp(-3 * dt));
-      }
-    } else {
-      // Keep the controlled character or vehicle in the lower half of the
-      // frame, with a little room to see where they are heading.
-      const lookAhead = 2.4;
-      this.desiredTarget.set(
-        carX + Math.sin(heading) * lookAhead,
-        0.85,
-        carZ + Math.cos(heading) * lookAhead,
-      );
-
-      // Heading uses +Z as forward. Place the camera behind that direction
-      // and smoothly follow turns to avoid snapping as control changes.
-      const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
-      // Keep the walking camera's orbit stable: foot movement is camera
-      // relative, so following the player's heading creates a feedback loop
-      // that makes the view spin while changing direction.
-      if (!isWalking) {
-        const angleDelta = Math.atan2(
-          Math.sin(followAzimuth - this.azimuth),
-          Math.cos(followAzimuth - this.azimuth),
-        );
-        this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * dt));
-      }
-      const followElevation = isWalking ? 0.58 : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
-      this.elevation += (followElevation - this.elevation) * (1 - Math.exp(-2 * dt));
-    }
-
-    const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
-    this.target.lerp(this.desiredTarget, lerpAmt);
-
-    // Move shadow light target with camera; sunLight.position is computed from worldTime below
-    this.sunLight.target.position.copy(this.target);
-    this.sunLight.target.updateMatrixWorld();
-
+  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0) {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
 
-    const baseHalfH = this.mode === "overview"
-      ? 76
-      : isWalking
+    if (this.mode === "overview") {
+      this.camera = this.orthoCamera;
+      this.desiredTarget.set(0, 0, 2);
+      const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
+      this.target.lerp(this.desiredTarget, lerpAmt);
+
+      const frustumHalfH = 76 / this.zoom;
+      this.orthoCamera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
+      this.orthoCamera.right = frustumHalfH * aspect + this.shakeOffset.offsetX;
+      this.orthoCamera.top = frustumHalfH + this.shakeOffset.offsetY;
+      this.orthoCamera.bottom = -frustumHalfH + this.shakeOffset.offsetY;
+      this.orthoCamera.updateProjectionMatrix();
+
+      const cosE = Math.cos(this.elevation);
+      this.orthoCamera.position.set(
+        this.target.x + this.distance * cosE * Math.sin(this.azimuth),
+        this.target.y + this.distance * Math.sin(this.elevation),
+        this.target.z + this.distance * cosE * Math.cos(this.azimuth),
+      );
+      this.orthoCamera.lookAt(this.target);
+    } else {
+      this.camera = this.perspectiveCamera;
+      this.desiredTarget.set(carX, isWalking ? 1.5 : 1.2, carZ);
+
+      // Keep the walking camera's orbit stable: foot movement is camera-relative,
+      // so auto-rotating toward player heading would create a spin feedback loop.
+      if (!isWalking && !this.isOrbiting) {
+        const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
+        const angleDelta = Math.atan2(
+          Math.sin(followAzimuth - this.azimuth),
+          Math.cos(followAzimuth - this.azimuth),
+        );
+        // Slightly snappier alignment when moving so turns feel responsive
+        const speedBoost = 1 + Math.min(1, Math.abs(speed) / 14) * 0.75;
+        this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * speedBoost * dt));
+      }
+
+      if (!this.isOrbiting) {
+        const targetElevation = isWalking
+          ? 0.36
+          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
+      }
+
+      const targetSpeedFactor = isWalking ? 0 : Math.min(1, Math.abs(speed) / 26);
+      this._currentSpeedFactor += (targetSpeedFactor - this._currentSpeedFactor) * (1 - Math.exp(-4 * dt));
+
+      const targetFov = isWalking ? 52 : 54 + this._currentSpeedFactor * 6;
+      this._currentFov += (targetFov - this._currentFov) * (1 - Math.exp(-4 * dt));
+      if (
+        Math.abs(this.perspectiveCamera.fov - this._currentFov) > 0.02 ||
+        Math.abs(this.perspectiveCamera.aspect - aspect) > 0.0005
+      ) {
+        this.perspectiveCamera.fov = this._currentFov;
+        this.perspectiveCamera.aspect = aspect;
+        this.perspectiveCamera.updateProjectionMatrix();
+      }
+
+      // Smoothly track the car/player anchor
+      const posLerp = 1 - Math.exp(-(isWalking ? 12 : 16) * dt);
+      this.target.lerp(this.desiredTarget, posLerp);
+
+      const baseDist = isWalking
         ? this.cameraSettings.walkingViewHeight
         : this.cameraSettings.drivingViewHeight;
-    const frustumHalfH = baseHalfH / this.zoom;
+      const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
+      const camDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
 
-    this.camera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
-    this.camera.right = frustumHalfH * aspect + this.shakeOffset.offsetX;
-    this.camera.top = frustumHalfH + this.shakeOffset.offsetY;
-    this.camera.bottom = -frustumHalfH + this.shakeOffset.offsetY;
-    this.camera.updateProjectionMatrix();
+      const cosE = Math.cos(this.elevation);
+      const sinA = Math.sin(this.azimuth);
+      const cosA = Math.cos(this.azimuth);
 
-    const cosE = Math.cos(this.elevation);
-    this.camera.position.set(
-      this.target.x + this.distance * cosE * Math.sin(this.azimuth),
-      this.target.y + this.distance * Math.sin(this.elevation),
-      this.target.z + this.distance * cosE * Math.cos(this.azimuth)
-    );
-    this.camera.lookAt(this.target);
+      // Screen-right vector for subtle 3D camera shake
+      const shakeX = this.shakeOffset.offsetX * 0.35;
+      const shakeY = this.shakeOffset.offsetY * 0.35;
+      const rightX = cosA;
+      const rightZ = -sinA;
+
+      const camX = this.target.x + camDist * cosE * sinA + rightX * shakeX;
+      const camY = Math.max(1.2, this.target.y + camDist * Math.sin(this.elevation) + shakeY);
+      const camZ = this.target.z + camDist * cosE * cosA + rightZ * shakeX;
+      this.perspectiveCamera.position.set(camX, camY, camZ);
+
+      // Look ahead of the car and slightly above roof height so the car sits in the
+      // lower third of the frame and the player has a full sightline to the horizon.
+      const lookAhead = isWalking ? 2.0 : 5.0 + this._currentSpeedFactor * 2.5;
+      const lookY = isWalking ? this.target.y + 0.15 : this.target.y + 1.05;
+      this.lookTarget.set(
+        this.target.x - sinA * lookAhead + rightX * shakeX * 0.5,
+        lookY + shakeY * 0.5,
+        this.target.z - cosA * lookAhead + rightZ * shakeX * 0.5,
+      );
+      this.perspectiveCamera.lookAt(this.lookTarget);
+    }
+
+    // Move shadow light target with camera; sunLight.position is computed from worldTime below
+    this.sunLight.target.position.copy(this.target);
+    this.sunLight.target.updateMatrixWorld();
 
     const solarAngle = Math.PI * 2 * (this.worldTime - 0.25);
     this._sunDirection.set(
