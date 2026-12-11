@@ -363,7 +363,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     box.hidden=false; if(loginBtn) loginBtn.hidden=true;
     document.getElementById('navName').textContent=u.username;
     var av=document.getElementById('navAvatar');
-    if(u.avatar){ av.src=(/^https?:/.test(u.avatar)?'':API)+u.avatar; av.hidden=false; } else av.hidden=true;
+    if(u.avatar){ av.src=u.avatar; av.hidden=false; } else av.hidden=true;
   }
   function api(path,opts){
     return fetch(API+path,opts).then(function(r){ return r.json().catch(function(){return {};}).then(function(b){ b._status=r.status; return b; }); });
