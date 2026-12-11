@@ -163,7 +163,7 @@ export class WorldVehiclesManager {
     for (let i = 0; i < this.list.length; i++) {
       const v = this.list[i];
       const active = isNight && (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN);
-      v.setHeadlights(active);
+      v.setHeadlights?.(active);
     }
   }
 
