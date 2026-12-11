@@ -95,10 +95,118 @@ export function buildHairAccessory(hairStyle, hairColor, headDims, debugPlacehol
       addBox(group, 0.08, h * 1.25, d * 0.64, w * 0.5 + 0.02, -0.10, -0.06, mat);
       break;
     }
+    case "longWavy": {
+      // Voluminous waves: cap + long back sheet with alternating wave offsets
+      // + front strands falling over both shoulders
+      addBox(group, w + 0.07, 0.12, d + 0.07, 0, topY + 0.02, -0.01, mat);
+      addBox(group, w * 0.7, 0.08, 0.08, -0.03, topY - 0.05, frontZ + 0.02, mat); // swept fringe
+      for (let i = 0; i < 4; i++) {
+        addBox(group, w + 0.12 - i * 0.02, h * 0.62, 0.13,
+          (i % 2 ? 0.035 : -0.035), -0.08 - i * h * 0.52, backZ - 0.05 - i * 0.012,
+          i % 2 ? mat : darkMat);
+      }
+      for (const side of [-1, 1]) {
+        addBox(group, 0.1, h * 1.15, 0.14, side * (w * 0.5 + 0.03), -0.12, 0.02, mat);
+        addBox(group, 0.09, h * 0.95, 0.1, side * (w * 0.5 + 0.02), -0.32, frontZ - 0.04, darkMat);
+      }
+      break;
+    }
+    case "highPonytail": {
+      addBox(group, w + 0.06, 0.12, d + 0.06, 0, topY + 0.02, -0.01, mat);
+      addBox(group, w + 0.05, h * 0.62, 0.09, 0, 0.06, backZ - 0.02, darkMat);
+      addBox(group, 0.06, h * 0.5, d * 0.6, -(w * 0.5 + 0.01), 0.04, -0.05, darkMat);
+      addBox(group, 0.06, h * 0.5, d * 0.6, w * 0.5 + 0.01, 0.04, -0.05, darkMat);
+      addBox(group, w * 0.66, 0.07, 0.08, 0, topY - 0.04, frontZ + 0.02, mat); // fringe
+      // Knot + long tail curving down the back
+      addBox(group, 0.17, 0.17, 0.17, 0, topY + 0.13, backZ + 0.02, mat);
+      for (let i = 0; i < 4; i++) {
+        addBox(group, 0.15 - i * 0.015, 0.3, 0.14,
+          (i % 2 ? 0.03 : -0.02), topY - 0.08 - i * 0.27, backZ - 0.13 - Math.sin(i * 0.9) * 0.045,
+          i % 2 ? darkMat : mat);
+      }
+      break;
+    }
+    case "sidePartLong": {
+      // Asymmetric side-swept fringe + sleek long back, one front strand
+      addBox(group, w + 0.07, 0.12, d + 0.07, 0.02, topY + 0.02, -0.01, mat);
+      addBox(group, w * 0.85, 0.09, 0.09, 0.05, topY - 0.05, frontZ + 0.02, mat);
+      addBox(group, w * 0.4, 0.16, 0.09, w * 0.32, topY - 0.12, frontZ + 0.01, darkMat);
+      addBox(group, w + 0.1, h * 1.7, 0.12, 0, -0.22, backZ - 0.04, darkMat);
+      addBox(group, 0.09, h * 1.35, 0.12, w * 0.5 + 0.03, -0.18, 0.0, mat);
+      addBox(group, 0.08, h * 1.0, 0.1, -(w * 0.5 + 0.02), -0.05, -0.04, mat);
+      break;
+    }
+    case "twinBraids": {
+      addBox(group, w + 0.08, 0.12, d + 0.08, 0, topY + 0.02, -0.01, mat);
+      addBox(group, w + 0.06, h * 0.7, 0.1, 0, 0.02, backZ - 0.03, darkMat);
+      addBox(group, w * 0.7, 0.07, 0.08, 0, topY - 0.04, frontZ + 0.02, mat); // bangs
+      // Two braided columns over the shoulders, alternating segment offsets
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 5; i++) {
+          addBox(group, 0.11, 0.13, 0.11,
+            side * (w * 0.5 + 0.04) + (i % 2 ? side * 0.022 : -side * 0.01),
+            -0.02 - i * 0.125, frontZ - 0.06,
+            i % 2 ? darkMat : mat);
+        }
+      }
+      break;
+    }
     default:
       return null;
   }
 
+  return group;
+}
+
+/**
+ * Small glam extras driven by config flags: earrings, hair bow, necklace.
+ * Attached to headPivot (necklace hangs just below the chin).
+ */
+export function buildGlamExtras(config, headDims, debugPlaceholder = false) {
+  if (debugPlaceholder) return null;
+  const { w, h, d } = headDims;
+  const group = new THREE.Group();
+  group.name = "GlamExtras";
+  let any = false;
+
+  if (config.earrings) {
+    const gold = createCachedSolidMaterial("#f4cc4d");
+    for (const side of [-1, 1]) {
+      addBox(group, 0.045, 0.045, 0.045, side * (w * 0.5 + 0.03), -0.02, 0.02, gold);
+      addBox(group, 0.04, 0.1, 0.04, side * (w * 0.5 + 0.03), -0.1, 0.02, gold);
+    }
+    any = true;
+  }
+  if (config.bowColor) {
+    const bowMat = createCachedSolidMaterial(config.bowColor);
+    const bx = w * 0.34, by = h * 0.5 + 0.1, bz = d * 0.28;
+    addBox(group, 0.13, 0.09, 0.05, bx - 0.08, by, bz, bowMat);
+    addBox(group, 0.13, 0.09, 0.05, bx + 0.08, by, bz, bowMat);
+    addBox(group, 0.06, 0.06, 0.06, bx, by, bz + 0.01, bowMat);
+    any = true;
+  }
+  if (config.necklace) {
+    const gold = createCachedSolidMaterial("#f4cc4d");
+    addBox(group, 0.2, 0.035, 0.035, 0, -h * 0.5 - 0.07, d * 0.34, gold);
+    addBox(group, 0.06, 0.08, 0.04, 0, -h * 0.5 - 0.14, d * 0.36, gold); // pendant
+    any = true;
+  }
+  return any ? group : null;
+}
+
+/** Handbag hanging from a forearm pivot (handle + body + clasp). */
+export function buildHandbag(color) {
+  const group = new THREE.Group();
+  group.name = "Handbag";
+  const mat = createCachedSolidMaterial(color);
+  const darkMat = createCachedSolidMaterial(shadeHex(color, -0.16, 0.2));
+  const gold = createCachedSolidMaterial("#f4cc4d");
+  addBox(group, 0.3, 0.26, 0.13, 0, -0.34, 0.02, mat);
+  addBox(group, 0.32, 0.07, 0.15, 0, -0.23, 0.02, darkMat); // flap
+  addBox(group, 0.07, 0.06, 0.04, 0, -0.26, 0.1, gold); // clasp
+  addBox(group, 0.04, 0.2, 0.04, -0.11, -0.1, 0.02, darkMat); // handle posts
+  addBox(group, 0.04, 0.2, 0.04, 0.11, -0.1, 0.02, darkMat);
+  addBox(group, 0.26, 0.04, 0.04, 0, 0.0, 0.02, darkMat); // handle bar
   return group;
 }
 

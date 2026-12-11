@@ -4,8 +4,10 @@ import {
   PLACEHOLDER_COLORS,
 } from "./archetypes.js";
 import {
+  buildGlamExtras,
   buildGlassesAccessory,
   buildHairAccessory,
+  buildHandbag,
   buildHatAccessory,
 } from "./accessories.js";
 import { normalizeNpcConfig } from "./presets.js";
@@ -60,9 +62,11 @@ function resolveSlotColors(config, debugPlaceholder) {
 
   const { skin, topStyle, topColor, bottomStyle, bottomColor, shoesColor } = config;
 
-  const isBareUpperArm = topStyle === "tank" || topStyle === "shirtless";
+  const isBareUpperArm =
+    topStyle === "tank" || topStyle === "shirtless" ||
+    topStyle === "cropTop" || topStyle === "bikiniTop" || topStyle === "sundress";
   const isLongSleeve = topStyle === "longsleeve" || topStyle === "jacket" || topStyle === "police";
-  const isDress = topStyle === "dress";
+  const isDress = topStyle === "dress" || topStyle === "sundress";
 
   const upperArm = isBareUpperArm ? skin : topColor;
   const lowerArm = isLongSleeve ? topColor : skin;
@@ -70,9 +74,14 @@ function resolveSlotColors(config, debugPlaceholder) {
 
   const effectiveBottomColor = isDress ? topColor : bottomColor;
   const isPants = bottomStyle === "pants" && !isDress;
-  const upperLeg = effectiveBottomColor;
+  // Bikini bottom / skirts paint only the pelvis; thighs stay skin
+  const upperLeg =
+    bottomStyle === "bikiniBottom" || bottomStyle === "skirt" || bottomStyle === "miniSkirt"
+      ? skin
+      : effectiveBottomColor;
   const lowerLeg = isPants ? effectiveBottomColor : skin;
-  const sockBand = !isPants && bottomStyle !== "swim" ? "#eceae2" : null;
+  const sockBand =
+    !isPants && (bottomStyle === "shorts" || bottomStyle === "skirt") ? "#eceae2" : null;
 
   return {
     skin,
@@ -132,28 +141,49 @@ export function buildNpc(configOrId = {}, options = {}) {
   bodyPivot.add(pelvisMesh);
 
   // Optional flared skirt/dress overlay block for skirt or dress styles
-  const useSkirt = config.bottomStyle === "skirt" || config.topStyle === "dress";
+  const useSkirt =
+    config.bottomStyle === "skirt" || config.bottomStyle === "miniSkirt" ||
+    config.topStyle === "dress" || config.topStyle === "sundress";
   if (useSkirt) {
+    const skirtH = arch.skirt.h *
+      (config.bottomStyle === "miniSkirt" ? 0.62 : config.topStyle === "sundress" ? 1.18 : 1.0);
+    const flare = config.bottomStyle === "miniSkirt" ? 1.12 : 1.0;
     const skirtGeo = new THREE.CylinderGeometry(
       arch.skirt.topW * 0.52,
-      arch.skirt.bottomW * 0.54,
-      arch.skirt.h,
+      arch.skirt.bottomW * 0.54 * flare,
+      skirtH,
       4
     );
     skirtGeo.rotateY(Math.PI * 0.25);
     skirtGeo.scale(1.0, 1.0, arch.skirt.d / arch.skirt.bottomW);
-    const skirtMesh = new THREE.Mesh(skirtGeo, upperLegMat);
-    skirtMesh.position.set(0, arch.pelvis.h - arch.skirt.h * 0.5 + 0.02, 0);
+    const skirtMesh = new THREE.Mesh(skirtGeo, getLimbMaterial(slots.pelvis));
+    skirtMesh.position.set(0, arch.pelvis.h - skirtH * 0.5 + 0.02, 0);
     skirtMesh.castShadow = true;
     skirtMesh.receiveShadow = true;
     bodyPivot.add(skirtMesh);
   }
 
-  // 2) Torso
+  // 2) Torso (glam archetype splits chest / narrow waist for the small-waist read)
   const torsoY = arch.pelvis.h + arch.torso.h * 0.5 - 0.01;
-  const torsoMesh = makeBox(arch.torso.w, arch.torso.h, arch.torso.d, torsoMats);
-  torsoMesh.position.set(0, torsoY, 0);
-  bodyPivot.add(torsoMesh);
+  if (arch.waistW) {
+    const chestH = arch.torso.h * 0.6;
+    const waistH = arch.torso.h * 0.44;
+    const chestMesh = makeBox(arch.torso.w, chestH, arch.torso.d, torsoMats);
+    chestMesh.position.set(0, arch.pelvis.h + arch.torso.h - chestH * 0.5 - 0.01, 0);
+    bodyPivot.add(chestMesh);
+    const bareWaist = config.topStyle === "cropTop" || config.topStyle === "bikiniTop" ||
+      config.topStyle === "shirtless";
+    const waistMat = bareWaist
+      ? skinMat
+      : createCachedSolidMaterial(debugPlaceholder ? PLACEHOLDER_COLORS.torsoBase : config.topColor);
+    const waistMesh = makeBox(arch.waistW, waistH, arch.torso.d * 0.9, waistMat);
+    waistMesh.position.set(0, arch.pelvis.h + waistH * 0.5 - 0.02, 0);
+    bodyPivot.add(waistMesh);
+  } else {
+    const torsoMesh = makeBox(arch.torso.w, arch.torso.h, arch.torso.d, torsoMats);
+    torsoMesh.position.set(0, torsoY, 0);
+    bodyPivot.add(torsoMesh);
+  }
 
   // 3) Neck + Head Pivot + Modular Accessories
   const shoulderTopY = arch.pelvis.h + arch.torso.h - 0.01;
@@ -183,6 +213,9 @@ export function buildNpc(configOrId = {}, options = {}) {
 
   const glassesGroup = buildGlassesAccessory(config.glasses, arch.head, debugPlaceholder);
   if (glassesGroup) headPivot.add(glassesGroup);
+
+  const glamExtras = buildGlamExtras(config, arch.head, debugPlaceholder);
+  if (glamExtras) headPivot.add(glamExtras);
 
   // 4) Arms (Left = +X, Right = -X; pivot at shoulder joint)
   const armPivotY = shoulderTopY - 0.06;
@@ -218,15 +251,30 @@ export function buildNpc(configOrId = {}, options = {}) {
   const leftArmPivot = buildArm(1);
   const rightArmPivot = buildArm(-1);
 
+  if (config.handbagColor && !debugPlaceholder) {
+    const bag = buildHandbag(config.handbagColor);
+    bag.position.set(0.04, -(arch.arm.upperH + arch.arm.lowerH) + 0.06, 0.03);
+    leftArmPivot.add(bag);
+  }
+
   // 5) Legs (pivot at hip joint; downward from y = 0 in bodyPivot space)
   function buildLeg(sideSign) {
     const pivot = new THREE.Group();
     pivot.position.set(sideSign * arch.leg.offsetX, 0.02, 0);
 
-    // Upper leg (shorts / pants slot)
-    const upper = makeBox(arch.leg.w, arch.leg.upperH, arch.leg.d, upperLegMat);
-    upper.position.set(0, -arch.leg.upperH * 0.5, 0);
-    pivot.add(upper);
+    // Upper leg (shorts / pants slot); cuteShorts = short hem + bare thigh
+    if (config.bottomStyle === "cuteShorts") {
+      const hem = makeBox(arch.leg.w * 1.04, arch.leg.upperH * 0.52, arch.leg.d * 1.04, upperLegMat);
+      hem.position.set(0, -arch.leg.upperH * 0.26, 0);
+      pivot.add(hem);
+      const thigh = makeBox(arch.leg.w * 0.94, arch.leg.upperH * 0.52, arch.leg.d * 0.94, skinMat);
+      thigh.position.set(0, -arch.leg.upperH * 0.74, 0);
+      pivot.add(thigh);
+    } else {
+      const upper = makeBox(arch.leg.w, arch.leg.upperH, arch.leg.d, upperLegMat);
+      upper.position.set(0, -arch.leg.upperH * 0.5, 0);
+      pivot.add(upper);
+    }
 
     // Lower leg (calf / pants / sock stripe slot)
     const lower = makeBox(arch.leg.w * 0.92, arch.leg.lowerH, arch.leg.d * 0.92, lowerLegMat);
@@ -234,13 +282,25 @@ export function buildNpc(configOrId = {}, options = {}) {
     pivot.add(lower);
 
     // Shoe (extends slightly forward along +Z so facing direction reads clearly!)
-    const shoe = makeBox(arch.leg.w * 0.98, arch.leg.shoeH, arch.leg.shoeD, shoeMat);
-    shoe.position.set(
-      0,
-      -(arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH * 0.5) + 0.02,
-      (arch.leg.shoeD - arch.leg.d) * 0.5
-    );
-    pivot.add(shoe);
+    const shoeBaseY = -(arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH) + 0.02;
+    if (config.shoesStyle === "heels") {
+      // Raised sole on a slim heel post at the back
+      const sole = makeBox(arch.leg.w * 0.92, arch.leg.shoeH * 0.5, arch.leg.shoeD, shoeMat);
+      sole.position.set(0, shoeBaseY + arch.leg.shoeH * 0.75, (arch.leg.shoeD - arch.leg.d) * 0.5);
+      sole.rotation.x = 0.16;
+      pivot.add(sole);
+      const heel = makeBox(arch.leg.w * 0.5, arch.leg.shoeH * 0.72, 0.05, shoeMat);
+      heel.position.set(0, shoeBaseY + arch.leg.shoeH * 0.36, -arch.leg.d * 0.32);
+      pivot.add(heel);
+    } else {
+      const shoe = makeBox(arch.leg.w * 0.98, arch.leg.shoeH, arch.leg.shoeD, shoeMat);
+      shoe.position.set(
+        0,
+        shoeBaseY + arch.leg.shoeH * 0.5,
+        (arch.leg.shoeD - arch.leg.d) * 0.5
+      );
+      pivot.add(shoe);
+    }
 
     bodyPivot.add(pivot);
     return pivot;
