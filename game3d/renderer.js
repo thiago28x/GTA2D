@@ -74,11 +74,8 @@ const POST_FRAG = /* glsl */ `
 
     vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
     float sunDistance = length(sunDelta);
-    float sunHalo = exp(-sunDistance * sunDistance * 90.0);
-    float sunDisk = 1.0 - smoothstep(0.008, 0.014, sunDistance);
-    float horizonGlow = exp(-pow((vUv.y - 0.48) / 0.20, 2.0));
-    vec3 warmGlow = vec3(1.0, 0.34, 0.16) * (sunHalo * 0.24 + horizonGlow * 0.10);
-    warmGlow += vec3(1.0, 0.82, 0.53) * sunDisk * 0.85;
+    float sunHalo = exp(-sunDistance * sunDistance * 60.0);
+    vec3 warmGlow = vec3(1.0, 0.42, 0.22) * (sunHalo * 0.10);
     base += warmGlow * skyMask * uSunVisibility;
 
     if (uOutlineStrength <= 0.001) {

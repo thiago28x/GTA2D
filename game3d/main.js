@@ -18,6 +18,7 @@ import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { redirectToLanding } from "./auth.js";
 import { DayNightController } from "./day-night.js";
+import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -124,11 +125,13 @@ for (const [key, control] of Object.entries(cameraSettingsInputs)) {
     localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
   });
 }
+const skyWeather = new SkyWeatherSystem(renderer.scene);
 const dayNight = new DayNightController({
   scene: renderer.scene,
   sunLight: renderer.sunLight,
   ambientLight: renderer.hemiLight,
   renderer,
+  skyWeather,
 });
 
 // Build 2x-wide Coastal Island Terrain, Roads, Bridges & Piers
@@ -1824,6 +1827,7 @@ function tick(now) {
   worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
+  skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   renderer.render();
   updateNameTags(renderer.camera);
 

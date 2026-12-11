@@ -8,6 +8,25 @@ const SUNSET_TIME = SUNSET / (24 * 60);
 const NIGHT_START = SUNSET_TIME;
 const NIGHT_END = SUNRISE_TIME;
 
+const SKY_ZENITH_KEYS = [
+  [0.00, "#020308"], // near-black midnight
+  [0.06, "#040714"],
+  [0.15, "#0c1028"], // pre-dawn blue hour
+  [0.21, "#2e1c4a"],
+  [0.25, "#623a70"], // sunrise plum-violet zenith
+  [0.29, "#3e85a8"],
+  [0.36, "#2396b5"],
+  [0.50, "#1187a6"], // rich tropical teal zenith
+  [0.65, "#1f8eb0"],
+  [0.71, "#4b2b6e"],
+  [0.75, "#38205c"], // synthwave violet sunset zenith
+  [0.79, "#241645"],
+  [0.84, "#120e29"], // violet dusk
+  [0.90, "#070b1c"], // distinct blue hour
+  [0.96, "#03050e"],
+  [1.00, "#020308"],
+];
+
 const SKY_KEYS = [
   [0.00, "#03040a"], // near-black midnight
   [0.06, "#070b1b"],
@@ -25,6 +44,70 @@ const SKY_KEYS = [
   [0.90, "#11172f"], // distinct blue hour
   [0.96, "#070a16"],
   [1.00, "#03040a"],
+];
+
+const SKY_HORIZON_KEYS = [
+  [0.00, "#101730"], // subtle midnight coastal haze
+  [0.06, "#162040"],
+  [0.15, "#37305c"],
+  [0.21, "#d86d78"],
+  [0.25, "#ffd488"], // luminous sunrise peach-gold horizon
+  [0.29, "#ffe8aa"],
+  [0.36, "#c5f3e8"],
+  [0.50, "#9cf0e6"], // bright coastal aqua mist
+  [0.65, "#d4f2db"],
+  [0.71, "#ffa66b"],
+  [0.75, "#ffc46b"], // glowing tangerine sunset horizon
+  [0.79, "#ff7a6b"],
+  [0.84, "#7a3b69"],
+  [0.90, "#253259"],
+  [0.96, "#141d38"],
+  [1.00, "#101730"],
+];
+
+const CLOUD_TOP_KEYS = [
+  [0.00, "#2f3d66"],
+  [0.15, "#465280"],
+  [0.21, "#f0999d"],
+  [0.25, "#ffe7a8"],
+  [0.30, "#fff4d1"],
+  [0.50, "#fffef7"],
+  [0.67, "#fff4dc"],
+  [0.72, "#ffbe9e"],
+  [0.75, "#ffd494"],
+  [0.80, "#d9779c"],
+  [0.88, "#414e78"],
+  [1.00, "#2f3d66"],
+];
+
+const CLOUD_MID_KEYS = [
+  [0.00, "#1b2442"],
+  [0.15, "#2d365c"],
+  [0.21, "#b8647f"],
+  [0.25, "#ffa078"],
+  [0.31, "#f5d4b8"],
+  [0.50, "#dcf6f5"],
+  [0.67, "#e3ece8"],
+  [0.72, "#e87895"],
+  [0.75, "#f57688"],
+  [0.80, "#9e497a"],
+  [0.88, "#293354"],
+  [1.00, "#1b2442"],
+];
+
+const CLOUD_SHADOW_KEYS = [
+  [0.00, "#0c1024"],
+  [0.15, "#191e3a"],
+  [0.21, "#633559"],
+  [0.25, "#8e446b"],
+  [0.32, "#7daab8"],
+  [0.50, "#6ebbc9"],
+  [0.67, "#76a8ba"],
+  [0.72, "#7d3d6b"],
+  [0.75, "#693166"],
+  [0.81, "#442654"],
+  [0.89, "#161d36"],
+  [1.00, "#0c1024"],
 ];
 
 const SUN_KEYS = [
@@ -111,11 +194,12 @@ function getPhase(time) {
 
 /** Drives a continuous lighting cycle from normalized world time. */
 export class DayNightController {
-  constructor({ scene, sunLight, ambientLight, renderer, cycleSeconds = 1200 }) {
+  constructor({ scene, sunLight, ambientLight, renderer, skyWeather = null, cycleSeconds = 1200 }) {
     this.scene = scene;
     this.sunLight = sunLight;
     this.ambientLight = ambientLight;
     this.renderer = renderer;
+    this.skyWeather = skyWeather;
     this.cycleSeconds = Math.max(1, Number(cycleSeconds) || 1200);
     this.worldTime = 11 / 24;
     this.serverClock = null; // { skewMs, dayCycleSeconds, offsetSec }
@@ -125,9 +209,15 @@ export class DayNightController {
     this.sunBaseIntensity = sunLight?.intensity ?? 1;
     this.ambientBaseIntensity = ambientLight?.intensity ?? 1;
     this.backgroundColor = new THREE.Color();
+    this.zenithColor = new THREE.Color();
+    this.horizonColor = new THREE.Color();
     this.sunColor = new THREE.Color();
     this.hemisphereSkyColor = new THREE.Color();
     this.hemisphereGroundColor = new THREE.Color();
+    this.cloudTopColor = new THREE.Color();
+    this.cloudMidColor = new THREE.Color();
+    this.cloudShadowColor = new THREE.Color();
+    this._sunDir = new THREE.Vector3();
   }
 
   /** Sync with epoch-anchored server clock (zero drift, survives background tabs). */
@@ -230,6 +320,40 @@ export class DayNightController {
       colorAt(SKY_KEYS, time, this.backgroundColor);
       if (this.scene.background?.isColor) this.scene.background.copy(this.backgroundColor);
       else this.scene.background = this.backgroundColor.clone();
+    }
+
+    if (this.skyWeather) {
+      colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
+      colorAt(SKY_HORIZON_KEYS, time, this.horizonColor);
+      colorAt(SUN_KEYS, time, this.sunColor);
+      colorAt(CLOUD_TOP_KEYS, time, this.cloudTopColor);
+      colorAt(CLOUD_MID_KEYS, time, this.cloudMidColor);
+      colorAt(CLOUD_SHADOW_KEYS, time, this.cloudShadowColor);
+
+      const skySolarAngle = TAU * (time - 0.25);
+      this._sunDir.set(
+        Math.cos(skySolarAngle),
+        Math.sin(skySolarAngle),
+        Math.sin(TAU * time) * 0.30,
+      ).normalize();
+
+      const nightAmount = (1 - daylight) * (1 - twilight * 0.75);
+      const sunIntensity = THREE.MathUtils.clamp(daylight * 0.9 + twilight * 0.85, 0, 1);
+
+      this.skyWeather.setAtmosphere({
+        zenithColor: this.zenithColor,
+        midColor: this.backgroundColor,
+        horizonColor: this.horizonColor,
+        sunColor: this.sunColor,
+        sunDir: this._sunDir,
+        sunIntensity,
+        twilight,
+        nightAmount,
+        cloudTopColor: this.cloudTopColor,
+        cloudMidColor: this.cloudMidColor,
+        cloudShadowColor: this.cloudShadowColor,
+        cloudOpacity: 0.94 - nightAmount * 0.16,
+      });
     }
 
     if (this.sunLight) {
