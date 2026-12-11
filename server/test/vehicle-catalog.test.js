@@ -18,18 +18,18 @@ function seededRng(seed = 42) {
 }
 
 describe("Vehicle catalog & rarity", () => {
-  test("defines all 26 vehicles with valid physics, mass, HP, and suspension fields", () => {
-    expect(VEHICLE_IDS.length).toBe(26);
+  test("defines all 58 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(58);
     for (const id of VEHICLE_IDS) {
       const spec = getVehicleSpec(id);
       expect(spec.id).toBe(id);
-      expect(spec.maxSpeed).toBeGreaterThan(10);
+      expect(spec.maxSpeed).toBeGreaterThan(5);
       expect(spec.reverseMax).toBeLessThan(0);
-      expect(spec.accel).toBeGreaterThan(5);
-      expect(spec.brakeDecel).toBeGreaterThan(10);
+      expect(spec.accel).toBeGreaterThan(3);
+      expect(spec.brakeDecel).toBeGreaterThan(8);
       expect(spec.turnRate).toBeGreaterThan(1);
-      expect(spec.mass).toBeGreaterThan(0.5);
-      expect(spec.maxHp).toBeGreaterThanOrEqual(640);
+      expect(spec.mass).toBeGreaterThan(0.15);
+      expect(spec.maxHp).toBeGreaterThanOrEqual(180);
       expect(spec.npcMaxHp).toBeLessThan(spec.maxHp);
       expect(spec.trafficCruiseSpeed).toBeLessThan(spec.maxSpeed);
       expect(spec.rarityWeight).toBeGreaterThan(0);
@@ -42,6 +42,20 @@ describe("Vehicle catalog & rarity", () => {
       expect(state.speed).toBeGreaterThan(0);
       expect(state.x).toBeGreaterThan(-6);
     }
+  });
+
+  test("tank and monster truck never spawn in normal city pools; boats stay in water", () => {
+    for (const pool of ["all", "traffic", "commercial", "residential", "roadside"]) {
+      const rng = seededRng(777);
+      for (let i = 0; i < 4000; i++) {
+        const picked = pickWeightedVehicle(rng, { pool });
+        expect(["tank", "monsterTruck", "jetSki", "speedboat", "sailboat", "helicopter"]).not.toContain(picked.modelId);
+      }
+    }
+    const rng = seededRng(99);
+    const special = new Set();
+    for (let i = 0; i < 200; i++) special.add(pickWeightedVehicle(rng, { pool: "special" }).modelId);
+    expect(special).toEqual(new Set(["tank", "monsterTruck"]));
   });
 
   test("utility vans and heavy trucks feel noticeably slower and heavier than regular and sports cars", () => {

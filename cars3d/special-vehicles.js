@@ -24,6 +24,31 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "bicycle", name: "Bicycle", label: "31. Bicycle", length: 1.85, width: 0.58, height: 1.05, color: "#1f8a8c" },
   { id: "helicopter", name: "Helicopter", label: "32. Helicopter", length: 3.5, width: 4.6, height: 1.62, color: "#e8e4da" },
   { id: "seaplane", name: "Seaplane", label: "33. Seaplane", length: 4.1, width: 4.7, height: 1.85, color: "#f0ece2" },
+  { id: "jetSki", name: "Jet Ski", label: "34. Jet Ski", length: 2.1, width: 0.85, height: 0.95, color: "#18a8c8" },
+  { id: "speedboat", name: "Speedboat", label: "35. Speedboat", length: 3.9, width: 1.75, height: 1.25, color: "#e8e4da" },
+  { id: "sailboat", name: "Sailboat", label: "36. Sailboat", length: 4.3, width: 1.7, height: 4.4, color: "#f2efe6" },
+  { id: "quadBike", name: "Quad / ATV", label: "37. Quad / ATV", length: 1.85, width: 1.15, height: 1.05, color: "#4d7a3a" },
+  { id: "golfCart", name: "Golf Cart", label: "38. Golf Cart", length: 2.0, width: 1.15, height: 1.45, color: "#f0ece2" },
+  { id: "scooter", name: "Scooter", label: "39. Scooter", length: 1.7, width: 0.6, height: 1.1, color: "#7fc8b8" },
+  { id: "lifeguardTruck", name: "Lifeguard Truck", label: "40. Lifeguard Truck", length: 3.6, width: 1.62, height: 1.55, color: "#d8232a" },
+  { id: "semiTruck", name: "Semi Truck + Trailer", label: "41. Semi Truck + Trailer", length: 7.4, width: 1.85, height: 2.05, color: "#28518f" },
+  { id: "dumpTruck", name: "Dump Truck", label: "42. Dump Truck", length: 4.4, width: 1.8, height: 1.95, color: "#e8a018" },
+  { id: "cementMixer", name: "Cement Mixer", label: "43. Cement Mixer", length: 4.5, width: 1.8, height: 2.05, color: "#e8e4da" },
+  { id: "excavator", name: "Excavator", label: "44. Excavator", length: 4.2, width: 1.9, height: 2.1, color: "#e8a018" },
+  { id: "forklift", name: "Forklift", label: "45. Forklift", length: 2.5, width: 1.15, height: 1.9, color: "#f2b705" },
+  { id: "tractor", name: "Tractor", label: "46. Tractor", length: 3.0, width: 1.7, height: 1.95, color: "#3d8a3a" },
+  { id: "foodTruckBurger", name: "Burger Food Truck", label: "47. Burger Food Truck", length: 4.1, width: 1.8, height: 2.0, color: "#e8641b" },
+  { id: "foodTruckTaco", name: "Taco Food Truck", label: "48. Taco Food Truck", length: 4.1, width: 1.8, height: 2.0, color: "#18a888" },
+  { id: "foodTruckSushi", name: "Sushi Food Truck", label: "49. Sushi Food Truck", length: 4.1, width: 1.8, height: 2.0, color: "#2b3a5e" },
+  { id: "rvCamper", name: "RV Camper", label: "50. RV Camper", length: 4.6, width: 1.85, height: 2.05, color: "#f0ece2" },
+  { id: "monsterTruck", name: "Monster Truck", label: "51. Monster Truck", length: 3.9, width: 2.7, height: 2.2, color: "#6a2a9e" },
+  { id: "limousine", name: "Limousine", label: "52. Limousine", length: 5.2, width: 1.6, height: 1.1, color: "#16181e" },
+  { id: "lowrider", name: "Lowrider", label: "53. Lowrider", length: 3.8, width: 1.6, height: 0.95, color: "#8e1f6e" },
+  { id: "hotRod", name: "Hot Rod", label: "54. Hot Rod", length: 3.4, width: 1.6, height: 1.25, color: "#c22222" },
+  { id: "classicBeetle", name: "Classic Beetle", label: "55. Classic Beetle", length: 3.0, width: 1.5, height: 1.25, color: "#58b8c8" },
+  { id: "goKart", name: "Go-Kart", label: "56. Go-Kart", length: 1.7, width: 1.05, height: 0.75, color: "#28518f" },
+  { id: "bmxBike", name: "BMX", label: "57. BMX", length: 1.5, width: 0.55, height: 0.95, color: "#e8641b" },
+  { id: "tank", name: "Tank", label: "58. Tank", length: 4.6, width: 2.3, height: 1.7, color: "#5a6644" },
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -153,6 +178,43 @@ const CHROME = "#d8dfe6";
 const STEEL = "#7d8794";
 const DARK = "#1e2128";
 const GLASS = "#26394d";
+
+
+/** Four car-style wheels (createCarWheel) at the given axles. */
+function carWheels(body, wheels, textures, { frontX, rearX, z, r = 0.26, width = 0.2, rim = "#cfd5dc", rearR, rearWidth } = {}) {
+  const tex = createWheelTexture(rim);
+  textures.push(tex);
+  const tireMat = mat("#17191f");
+  const capMat = mat(tex);
+  for (const [x, isFront, rr, ww] of [
+    [rearX, false, rearR ?? r, rearWidth ?? width],
+    [frontX, frontX !== rearX, r, width],
+  ]) {
+    for (const s of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, rr, s * z);
+      body.add(pivot);
+      const mesh = createCarWheel(rr, ww, tireMat, capMat);
+      pivot.add(mesh);
+      wheels.push({ pivot, mesh, isFront, radius: rr });
+    }
+  }
+}
+
+/** Painted pixel sign panel (food-truck brands) as a canvas texture. */
+function signTexture(draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 160;
+  canvas.height = 80;
+  const ctx = canvas.getContext("2d");
+  draw(ctx, canvas.width, canvas.height);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 // ------------------------------------------------------------------- bikes
 
@@ -572,6 +634,722 @@ function buildSeaplane(body, rotors) {
   }
 }
 
+// ------------------------------------------------------- water + small
+
+function sailTriangle(parent, pts, color, z = 0.02) {
+  const shape = new THREE.Shape();
+  shape.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+  shape.closePath();
+  const mesh = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    createPixelMaterial(color, { side: THREE.DoubleSide })
+  );
+  mesh.position.z = z;
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function buildJetSki(body) {
+  const cyan = "#18a8c8";
+  profile(body, [[1.05, 0.34], [0.92, 0.58], [0.4, 0.66], [-0.7, 0.6], [-1.02, 0.5], [-1.02, 0.26], [0.3, 0.16], [0.9, 0.2]], 0.78, cyan, { taper: 0.18, crown: 0.04 });
+  profile(body, [[1.0, 0.42], [0.2, 0.52], [-0.98, 0.48], [-0.98, 0.38], [0.4, 0.34]], 0.81, "#f2efe6", { taper: 0.12, crown: 0 });
+  // Long stepped saddle + footwells
+  profile(body, [[0.42, 0.72], [-0.15, 0.74], [-0.2, 0.64], [0.36, 0.62]], 0.42, DARK, { taper: 0.2 });
+  profile(body, [[-0.15, 0.8], [-0.85, 0.78], [-0.9, 0.66], [-0.2, 0.64]], 0.44, "#2b2f36", { taper: 0.2 });
+  for (const s of [-1, 1]) box(body, 0.95, 0.07, 0.2, "#22303a", -0.25, 0.52, s * 0.34);
+  // Steering column + bars + nose storage hatch
+  tube(body, 0.55, 0.62, 0, 0.42, 0.94, 0, 0.045, "#22303a");
+  box(body, 0.2, 0.14, 0.3, cyan, 0.48, 0.82, 0, 0, 0, 0.35);
+  for (const s of [-1, 1]) {
+    tube(body, 0.42, 0.94, 0, 0.36, 0.96, s * 0.3, 0.026, DARK);
+    tube(body, 0.36, 0.96, s * 0.26, 0.34, 0.96, s * 0.38, 0.036, DARK);
+  }
+  profile(body, [[0.95, 0.56], [0.62, 0.68], [0.45, 0.6], [0.7, 0.5]], 0.5, "#0f7d99", { taper: 0.2 });
+}
+
+function buildSpeedboat(body) {
+  const white = "#e8e4da";
+  const teal = "#17808a";
+  // Hull with raked bow + teal stripe + deck
+  profile(body, [[1.95, 0.52], [1.72, 0.82], [0.9, 0.92], [-1.55, 0.92], [-1.8, 0.78], [-1.8, 0.34], [-0.6, 0.16], [1.1, 0.2]], 1.55, white, { taper: 0.14, crown: 0.03 });
+  profile(body, [[1.86, 0.6], [0.6, 0.72], [-1.78, 0.72], [-1.78, 0.54], [0.8, 0.48]], 1.59, teal, { taper: 0.1, crown: 0 });
+  profile(body, [[1.7, 0.84], [0.95, 0.94], [0.55, 0.9], [1.2, 0.8]], 1.3, "#d8d2c4", { taper: 0.2 });
+  // Cockpit: floor, two buckets, rear bench, dash + wheel, windshield
+  box(body, 1.9, 0.08, 1.25, "#3a4048", -0.55, 0.86, 0);
+  for (const s of [-1, 1]) {
+    box(body, 0.42, 0.12, 0.44, "#b84b38", -0.05, 0.95, s * 0.32);
+    box(body, 0.12, 0.42, 0.44, "#b84b38", -0.28, 1.12, s * 0.32, 0, 0, 0.18);
+  }
+  box(body, 0.4, 0.14, 1.15, "#b84b38", -1.25, 0.96, 0);
+  box(body, 0.14, 0.5, 1.15, "#b84b38", -1.48, 1.12, 0, 0, 0, 0.12);
+  box(body, 0.24, 0.22, 1.25, "#2b2f36", 0.42, 0.98, 0);
+  addMesh(body, new THREE.TorusGeometry(0.14, 0.024, 6, 14), mat(DARK), 0.3, 1.08, -0.32, 0, 0.5, 0.5);
+  profile(body, [[0.62, 0.92], [0.42, 1.24], [0.24, 1.2], [0.36, 0.92]], 1.3, GLASS, { taper: 0.15 });
+  // Outboard motor + bow rail
+  box(body, 0.34, 0.52, 0.42, "#22303a", -1.95, 0.86, 0);
+  box(body, 0.36, 0.14, 0.44, teal, -1.95, 1.08, 0);
+  box(body, 0.1, 0.55, 0.08, "#3a4048", -2.02, 0.38, 0);
+  box(body, 0.3, 0.06, 0.16, "#3a4048", -2.06, 0.14, 0);
+  for (const s of [-1, 1]) {
+    tube(body, 1.55, 0.88, s * 0.45, 1.05, 1.06, s * 0.58, 0.02, CHROME);
+    tube(body, 1.05, 1.06, s * 0.58, 0.55, 1.02, s * 0.62, 0.02, CHROME);
+    tube(body, 0.55, 1.02, s * 0.62, 0.55, 0.9, s * 0.62, 0.02, CHROME);
+  }
+}
+
+function buildSailboat(body) {
+  const white = "#f2efe6";
+  const navy = "#28518f";
+  profile(body, [[2.1, 0.62], [1.85, 0.92], [0.8, 1.0], [-1.7, 1.0], [-2.05, 0.85], [-1.95, 0.45], [-0.5, 0.22], [1.3, 0.3]], 1.45, white, { taper: 0.16, crown: 0.03 });
+  profile(body, [[2.02, 0.7], [0.6, 0.82], [-2.0, 0.82], [-1.98, 0.64], [0.9, 0.56]], 1.49, navy, { taper: 0.1, crown: 0 });
+  // Cabin trunk + portholes + cockpit bench + tiller
+  profile(body, [[0.75, 1.0], [0.55, 1.28], [-0.75, 1.28], [-0.95, 1.0]], 1.0, white, { taper: 0.18, crown: 0.04 });
+  for (const s of [-1, 1]) for (const px of [0.3, -0.15, -0.55]) cylZ(body, 0.07, 0.04, GLASS, px, 1.14, s * 0.51, 10);
+  box(body, 0.85, 0.1, 1.1, "#8a5a34", -1.45, 0.98, 0);
+  tube(body, -1.95, 0.95, 0, -1.45, 1.12, 0, 0.028, "#8a5a34");
+  box(body, 0.08, 0.5, 0.05, navy, -2.08, 0.5, 0); // rudder
+  // Mast, boom, mainsail + jib, rigging
+  tube(body, 0.35, 1.0, 0, 0.35, 4.35, 0, 0.035, "#9aa3ad");
+  tube(body, 0.35, 1.42, 0, -1.55, 1.5, 0, 0.03, "#9aa3ad");
+  sailTriangle(body, [[0.32, 4.28], [0.32, 1.5], [-1.5, 1.56]], "#f7f4ea");
+  sailTriangle(body, [[0.32, 2.5], [0.32, 1.98], [-0.72, 1.52]], navy, 0.035);
+  sailTriangle(body, [[0.42, 4.05], [1.95, 1.02], [0.48, 1.5]], "#eef0ea", -0.02);
+  tube(body, 0.35, 4.35, 0, 2.02, 0.95, 0, 0.012, "#3a4048");
+  tube(body, 0.35, 4.35, 0, -1.95, 1.0, 0, 0.012, "#3a4048");
+  for (const s of [-1, 1]) tube(body, 0.35, 3.6, 0, 0.3, 1.02, s * 0.68, 0.012, "#3a4048");
+  box(body, 0.3, 0.14, 0.02, "#d8232a", 0.2, 4.32, 0, 0, 0.3, 0); // masthead flag
+}
+
+function buildQuad(body, ctx) {
+  const green = "#4d7a3a";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 0.62, rearX: -0.62, z: 0.48, r: 0.3, width: 0.27, rim: "#3a4048" });
+  profile(body, [[0.88, 0.5], [0.78, 0.78], [0.3, 0.86], [-0.55, 0.84], [-0.88, 0.72], [-0.88, 0.48], [0.2, 0.4]], 0.74, green, { taper: 0.18, crown: 0.04 });
+  // Wide fenders over each wheel
+  for (const fx of [0.62, -0.62]) for (const s of [-1, 1]) {
+    box(body, 0.78, 0.12, 0.34, green, fx, 0.72, s * 0.48);
+    box(body, 0.7, 0.3, 0.08, "#3d632e", fx, 0.55, s * 0.62);
+  }
+  profile(body, [[0.28, 0.92], [-0.62, 0.94], [-0.78, 0.86], [-0.1, 0.82]], 0.46, DARK, { taper: 0.2 });
+  // Front + rear racks, bull bar, lights, bars
+  for (const rx of [0.72, -0.78]) {
+    for (let i = 0; i < 4; i++) box(body, 0.04, 0.03, 0.72, "#2b2f36", rx - 0.18 + i * 0.12, 0.92, 0);
+    for (const s of [-1, 1]) box(body, 0.44, 0.03, 0.04, "#2b2f36", rx, 0.92, s * 0.36);
+  }
+  for (const s of [-1, 1]) {
+    tube(body, 0.92, 0.42, s * 0.3, 0.98, 0.72, s * 0.3, 0.028, "#2b2f36");
+    cylX(body, 0.07, 0.07, "#ffe9a8", 0.86, 0.72, s * 0.2, 10);
+    tube(body, 0.42, 0.88, s * 0.05, 0.34, 1.06, s * 0.28, 0.024, DARK);
+    tube(body, 0.34, 1.06, s * 0.24, 0.32, 1.06, s * 0.4, 0.034, DARK);
+    box(body, 0.34, 0.05, 0.24, "#2b2f36", 0.02, 0.38, s * 0.44); // footboards
+  }
+  tube(body, 0.98, 0.72, -0.3, 0.98, 0.72, 0.3, 0.028, "#2b2f36");
+  taperedTube(body, -0.5, 0.55, 0.24, -0.95, 0.66, 0.24, 0.04, 0.055, "#b9c1ca", 10);
+}
+
+function buildGolfCart(body, ctx) {
+  const white = "#f0ece2";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 0.68, rearX: -0.68, z: 0.5, r: 0.2, width: 0.16, rim: "#e8e4da" });
+  profile(body, [[0.98, 0.34], [0.92, 0.62], [0.4, 0.68], [-0.85, 0.66], [-0.98, 0.5], [-0.9, 0.3], [0.4, 0.26]], 1.08, white, { taper: 0.1, crown: 0.02 });
+  box(body, 1.0, 0.08, 1.0, "#d8d2c4", -0.05, 0.42, 0); // floor
+  // Bench seat + backrest
+  box(body, 0.48, 0.13, 0.98, "#e8e0cc", -0.28, 0.72, 0);
+  box(body, 0.12, 0.44, 0.98, "#e8e0cc", -0.55, 0.98, 0, 0, 0, 0.1);
+  // Canopy on four posts + windshield
+  for (const px of [0.62, -0.72]) for (const s of [-1, 1]) tube(body, px, 0.62, s * 0.5, px, 1.42, s * 0.5, 0.026, "#9aa3ad");
+  box(body, 1.5, 0.07, 1.08, white, -0.05, 1.46, 0);
+  box(body, 1.5, 0.04, 1.02, "#d8d2c4", -0.05, 1.41, 0);
+  profile(body, [[0.66, 0.78], [0.6, 1.38], [0.52, 1.38], [0.54, 0.78]], 1.0, GLASS, { taper: 0.05, crown: 0 });
+  // Dash, wheel, lights
+  box(body, 0.2, 0.18, 1.0, "#3a4048", 0.52, 0.78, 0);
+  addMesh(body, new THREE.TorusGeometry(0.13, 0.022, 6, 14), mat(DARK), 0.4, 0.92, -0.28, 0, 0.5, 0.6);
+  for (const s of [-1, 1]) cylX(body, 0.06, 0.06, "#ffe9a8", 0.97, 0.52, s * 0.34, 10);
+  // Golf bag + clubs at the rear
+  const bagGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.72, 9);
+  addMesh(body, bagGeo, mat("#28518f"), -0.88, 0.82, 0.22, 0, 0, 0.18);
+  box(body, 0.3, 0.16, 0.3, "#d8d2c4", -0.95, 1.16, 0.22, 0, 0, 0.18);
+  for (let i = 0; i < 4; i++) {
+    const cz = 0.12 + i * 0.07;
+    tube(body, -0.95, 1.18, cz, -1.02, 1.48, cz, 0.012, STEEL);
+    box(body, 0.07, 0.05, 0.05, "#3a4048", -1.03, 1.5, cz);
+  }
+}
+
+function buildScooter(body, ctx) {
+  const mint = "#7fc8b8";
+  const brown = "#7a4a2b";
+  ctx.wheels.push(bikeWheel(body, -0.62, 0.21, 0.21, { tireTube: 0.05, rim: "#e8e4da", spokes: 3, spokeW: 0.04 }));
+  ctx.wheels.push(bikeWheel(body, 0.68, 0.21, 0.21, { tireTube: 0.05, rim: "#e8e4da", spokes: 3, spokeW: 0.04, isFront: true }));
+  // Bulbous rear body + leg shield + floorboard (classic Vespa silhouette)
+  profile(body, [[0.05, 0.62], [-0.35, 0.72], [-0.82, 0.66], [-0.9, 0.4], [-0.55, 0.26], [-0.05, 0.3]], 0.44, mint, { taper: 0.25, crown: 0.05 });
+  profile(body, [[0.78, 0.3], [0.72, 0.78], [0.52, 0.98], [0.36, 0.92], [0.44, 0.42], [0.6, 0.26]], 0.4, mint, { taper: 0.2, crown: 0.04 });
+  box(body, 0.55, 0.06, 0.4, "#2b2f36", 0.18, 0.3, 0);
+  fender(body, 0.68, 0.21, 0.27, mint, { arc: 1.6, start: 0.7, tubeR: 0.04, widthScale: 2.4 });
+  profile(body, [[0.18, 0.84], [-0.55, 0.86], [-0.72, 0.78], [-0.1, 0.72]], 0.38, brown, { taper: 0.25 });
+  // Headset, round headlight, bars, mirrors
+  tube(body, 0.52, 0.9, 0, 0.44, 1.08, 0, 0.04, mint);
+  cylX(body, 0.085, 0.1, CHROME, 0.56, 1.06, 0, 12);
+  cylX(body, 0.065, 0.03, "#ffe9a8", 0.62, 1.06, 0, 12);
+  for (const s of [-1, 1]) {
+    tube(body, 0.44, 1.08, 0, 0.38, 1.1, s * 0.28, 0.022, CHROME);
+    tube(body, 0.38, 1.1, s * 0.24, 0.36, 1.1, s * 0.36, 0.03, brown);
+    tube(body, 0.4, 1.1, s * 0.2, 0.44, 1.24, s * 0.28, 0.012, CHROME);
+    cylZ(body, 0.055, 0.03, CHROME, 0.44, 1.26, s * 0.29, 10);
+    box(body, 0.3, 0.05, 0.04, CHROME, -0.45, 0.52, s * 0.24); // side trim
+  }
+  // Rear rack + top box, exhaust, taillight
+  box(body, 0.34, 0.04, 0.4, CHROME, -0.82, 0.78, 0);
+  box(body, 0.36, 0.3, 0.42, mint, -0.84, 0.96, 0);
+  box(body, 0.38, 0.06, 0.44, "#5da894", -0.84, 1.12, 0);
+  taperedTube(body, -0.3, 0.3, 0.18, -0.82, 0.36, 0.18, 0.035, 0.055, CHROME, 10);
+  box(body, 0.05, 0.09, 0.14, "#e52b2b", -0.92, 0.58, 0);
+}
+
+function buildGoKart(body, ctx) {
+  const blue = "#28518f";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 0.58, rearX: -0.58, z: 0.46, r: 0.17, width: 0.16, rim: "#e8b93c", rearR: 0.2, rearWidth: 0.24 });
+  // Tube frame + floor pan + nose cone + side pods
+  for (const s of [-1, 1]) {
+    tube(body, -0.7, 0.22, s * 0.34, 0.72, 0.22, s * 0.3, 0.028, blue);
+    tube(body, 0.72, 0.22, s * 0.3, 0.5, 0.4, s * 0.26, 0.028, blue);
+    tube(body, -0.7, 0.22, s * 0.34, -0.62, 0.48, s * 0.3, 0.028, blue);
+    box(body, 0.62, 0.2, 0.16, blue, 0.02, 0.3, s * 0.42);
+  }
+  box(body, 1.15, 0.05, 0.62, "#2b2f36", 0.02, 0.2, 0);
+  profile(body, [[0.88, 0.24], [0.78, 0.42], [0.42, 0.44], [0.4, 0.26]], 0.56, blue, { taper: 0.2, crown: 0.03 });
+  box(body, 0.04, 0.24, 0.3, "#f2efe6", 0.82, 0.5, 0, 0, 0, -0.25); // number plate
+  // Bucket seat, engine, rear axle, steering
+  box(body, 0.44, 0.09, 0.46, DARK, -0.3, 0.32, 0);
+  box(body, 0.12, 0.56, 0.48, DARK, -0.56, 0.56, 0, 0, 0, 0.3);
+  box(body, 0.34, 0.3, 0.36, "#3a4048", -0.78, 0.42, 0.18);
+  cylZ(body, 0.09, 0.3, STEEL, -0.78, 0.6, 0.18, 9);
+  tube(body, -0.58, 0.2, -0.55, -0.58, 0.2, 0.55, 0.03, STEEL);
+  tube(body, 0.42, 0.34, 0, 0.22, 0.58, 0, 0.026, STEEL);
+  addMesh(body, new THREE.TorusGeometry(0.15, 0.024, 6, 14), mat(DARK), 0.2, 0.6, 0, 0, 0.5, 0.55);
+  for (const s of [-1, 1]) box(body, 0.14, 0.04, 0.09, DARK, 0.52, 0.3, s * 0.16);
+  taperedTube(body, -0.85, 0.5, 0.3, -1.05, 0.62, 0.34, 0.032, 0.045, "#b9c1ca", 9);
+}
+
+function buildBmx(body, ctx) {
+  const orange = "#e8641b";
+  ctx.wheels.push(bikeWheel(body, -0.58, 0.27, 0.27, { tireTube: 0.042, rim: "#2b2f36", spokes: 4, spokeW: 0.014 }));
+  ctx.wheels.push(bikeWheel(body, 0.6, 0.27, 0.27, { tireTube: 0.042, rim: "#2b2f36", spokes: 4, spokeW: 0.014, isFront: true }));
+  // Sloped BMX frame
+  tube(body, -0.24, 0.72, 0, 0.4, 0.78, 0, 0.03, orange); // top tube
+  tube(body, 0.42, 0.74, 0, -0.02, 0.36, 0, 0.032, orange); // down tube
+  tube(body, -0.02, 0.36, 0, -0.26, 0.74, 0, 0.03, orange); // seat tube
+  for (const s of [-1, 1]) {
+    tube(body, -0.58, 0.27, s * 0.04, -0.25, 0.7, s * 0.02, 0.018, orange);
+    tube(body, -0.58, 0.27, s * 0.04, -0.02, 0.36, s * 0.03, 0.018, orange);
+    tube(body, 0.44, 0.8, s * 0.03, 0.6, 0.27, s * 0.04, 0.022, "#2b2f36"); // fork
+    // Axle pegs front + rear
+    cylZ(body, 0.035, 0.2, STEEL, 0.6, 0.27, s * 0.16, 8);
+    cylZ(body, 0.035, 0.2, STEEL, -0.58, 0.27, s * 0.16, 8);
+  }
+  // Low seat, tall bars with crossbar, cranks
+  tube(body, -0.26, 0.72, 0, -0.3, 0.8, 0, 0.02, STEEL);
+  profile(body, [[-0.16, 0.84], [-0.42, 0.85], [-0.45, 0.79], [-0.2, 0.78]], 0.18, DARK, { taper: 0.3 });
+  tube(body, 0.44, 0.8, 0, 0.4, 0.94, 0, 0.024, "#2b2f36");
+  for (const s of [-1, 1]) {
+    tube(body, 0.4, 0.94, 0, 0.36, 1.02, s * 0.26, 0.02, "#2b2f36");
+    tube(body, 0.36, 1.02, s * 0.22, 0.34, 1.02, s * 0.34, 0.03, DARK);
+  }
+  tube(body, 0.38, 0.98, -0.2, 0.38, 0.98, 0.2, 0.016, "#2b2f36");
+  box(body, 0.07, 0.07, 0.18, orange, 0.38, 0.98, 0);
+  cylZ(body, 0.09, 0.03, "#3a4048", -0.02, 0.36, 0.05, 12);
+  box(body, 0.04, 0.28, 0.03, STEEL, -0.02, 0.36, 0.09, 0, 0, 0.6);
+  box(body, 0.15, 0.035, 0.09, DARK, 0.06, 0.24, 0.13);
+  box(body, 0.15, 0.035, 0.09, DARK, -0.1, 0.48, -0.13);
+  tube(body, -0.02, 0.44, 0.05, -0.58, 0.31, 0.05, 0.012, DARK);
+  tube(body, -0.02, 0.28, 0.05, -0.58, 0.24, 0.05, 0.012, DARK);
+}
+
+// ------------------------------------------------------------- trucks/work
+
+function buildLifeguardTruck(body, ctx) {
+  const red = "#d8232a";
+  const white = "#f2efe6";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.15, rearX: -1.15, z: 0.68, r: 0.31, width: 0.24, rim: "#3a4048" });
+  // Pickup body: hood, cab, open bed
+  profile(body, [[1.82, 0.42], [1.78, 0.78], [1.05, 0.86], [0.62, 1.28], [-0.28, 1.3], [-0.42, 0.88], [-1.72, 0.88], [-1.78, 0.4], [0.6, 0.32]], 1.58, red, { taper: 0.14, crown: 0.03 });
+  profile(body, [[1.8, 0.62], [0.4, 0.68], [-1.76, 0.68], [-1.76, 0.52], [0.8, 0.46]], 1.62, white, { taper: 0.08, crown: 0 });
+  profile(body, [[0.98, 0.88], [0.6, 1.26], [-0.24, 1.27], [-0.3, 0.9]], 1.62, GLASS, { taper: 0.16, crown: 0.03 });
+  box(body, 1.25, 0.07, 1.34, "#2b2f36", -1.08, 0.9, 0); // bed floor
+  for (const s of [-1, 1]) {
+    box(body, 1.3, 0.2, 0.09, red, -1.08, 0.98, s * 0.74);
+    // White door panel with red cross
+    box(body, 0.62, 0.44, 0.03, white, 0.12, 0.66, s * 0.81);
+    box(body, 0.3, 0.1, 0.035, red, 0.12, 0.66, s * 0.82);
+    box(body, 0.1, 0.3, 0.035, red, 0.12, 0.66, s * 0.82);
+    cylX(body, 0.08, 0.07, "#ffe9a8", 1.8, 0.64, s * 0.52, 10);
+  }
+  box(body, 0.14, 0.18, 1.6, "#2b2f36", 1.84, 0.38, 0);
+  // Lightbar + rescue board on a bed rack + rescue can
+  box(body, 0.22, 0.1, 0.95, DARK, 0.16, 1.38, 0);
+  box(body, 0.2, 0.11, 0.4, "#ef302c", 0.16, 1.44, -0.26);
+  box(body, 0.2, 0.11, 0.4, "#ef302c", 0.16, 1.44, 0.26);
+  for (const px of [-0.62, -1.55]) for (const s of [-1, 1]) tube(body, px, 0.92, s * 0.62, px, 1.34, s * 0.62, 0.026, STEEL);
+  const board = profile(body, [[-0.35, 1.4], [-1.75, 1.42], [-1.95, 1.36], [-0.55, 1.32]], 0.52, "#f2b705", { taper: 0.3, crown: 0.02 });
+  box(body, 1.1, 0.03, 0.14, red, -1.12, 1.45, 0);
+  const canGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.42, 9);
+  canGeo.rotateZ(Math.PI / 2);
+  addMesh(body, canGeo, mat(red), -1.05, 1.02, 0.3);
+}
+
+function buildSemiTruck(body, ctx) {
+  const blue = "#28518f";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 2.95, rearX: 1.55, z: 0.72, r: 0.34, width: 0.24, rim: "#cfd5dc" });
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: -2.55, rearX: -3.25, z: 0.72, r: 0.34, width: 0.26, rim: "#cfd5dc" });
+  // Cab + sleeper
+  profile(body, [[3.55, 0.5], [3.52, 1.15], [3.1, 1.3], [2.78, 1.95], [1.35, 1.98], [1.25, 0.55], [2.2, 0.42]], 1.72, blue, { taper: 0.1, crown: 0.03 });
+  profile(body, [[3.28, 1.28], [2.82, 1.92], [2.15, 1.94], [2.1, 1.3]], 1.76, GLASS, { taper: 0.12, crown: 0.02 });
+  box(body, 0.16, 0.62, 1.3, CHROME, 3.56, 0.82, 0); // grille
+  box(body, 0.18, 0.24, 1.78, CHROME, 3.56, 0.36, 0); // bumper
+  for (const s of [-1, 1]) {
+    cylX(body, 0.09, 0.08, "#ffe9a8", 3.58, 0.98, s * 0.62, 10);
+    box(body, 0.5, 0.34, 0.03, GLASS, 1.72, 1.62, s * 0.87); // sleeper window
+    // Chrome exhaust stacks + fuel tanks + mirrors
+    const stackGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.55, 8);
+    addMesh(body, stackGeo, mat(CHROME), 1.18, 1.35, s * 0.82);
+    cylX(body, 0.21, 0.85, CHROME, 2.15, 0.48, s * 0.72, 12);
+    tube(body, 2.95, 1.7, s * 0.86, 3.05, 1.78, s * 1.0, 0.02, DARK);
+    box(body, 0.06, 0.3, 0.14, DARK, 3.06, 1.66, s * 1.02);
+    box(body, 0.7, 0.5, 0.06, "#1d3a66", 1.55, 0.62, s * 0.88); // mudflap panel
+  }
+  box(body, 0.5, 0.08, 1.5, "#f2b705", 2.45, 2.04, 0); // roof marker bar
+  // Trailer: long white box, stripe, rear doors, landing gear
+  box(body, 4.9, 1.62, 1.8, "#f0ece2", -1.35, 1.42, 0);
+  box(body, 4.92, 0.3, 1.84, blue, -1.35, 1.05, 0);
+  box(body, 4.92, 0.1, 1.84, "#d8d2c4", -1.35, 2.26, 0);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) box(body, 0.05, 1.5, 0.03, "#d8d2c4", -3.4 + i * 0.85, 1.45, s * 0.92);
+    tube(body, 0.75, 0.62, s * 0.65, 0.75, 0.06, s * 0.65, 0.04, STEEL); // landing gear
+    box(body, 0.3, 0.06, 0.2, STEEL, 0.75, 0.05, s * 0.65);
+  }
+  box(body, 0.06, 1.5, 0.05, "#9aa3ad", -3.82, 1.42, 0);
+  for (const s of [-1, 1]) box(body, 0.06, 0.16, 0.3, "#e52b2b", -3.83, 0.72, s * 0.62);
+}
+
+function buildDumpTruck(body, ctx) {
+  const orange = "#e8a018";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.55, rearX: -1.05, z: 0.74, r: 0.36, width: 0.28, rim: "#3a4048" });
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: -1.75, rearX: -1.75, z: 0.74, r: 0.36, width: 0.28, rim: "#3a4048" });
+  // Cab
+  profile(body, [[2.2, 0.5], [2.16, 1.05], [1.72, 1.18], [1.45, 1.72], [0.72, 1.74], [0.66, 0.55], [1.4, 0.44]], 1.7, orange, { taper: 0.1, crown: 0.03 });
+  profile(body, [[1.86, 1.16], [1.5, 1.68], [0.86, 1.7], [0.82, 1.18]], 1.74, GLASS, { taper: 0.12 });
+  box(body, 0.14, 0.5, 1.25, "#2b2f36", 2.2, 0.78, 0);
+  box(body, 0.16, 0.22, 1.76, STEEL, 2.2, 0.36, 0);
+  for (const s of [-1, 1]) cylX(body, 0.09, 0.08, "#ffe9a8", 2.22, 0.95, s * 0.6, 10);
+  // Dump bed with ribs + cab shield + gravel load
+  profile(body, [[0.55, 1.95], [-2.15, 1.95], [-2.25, 0.95], [0.35, 0.9]], 1.78, "#c87f10", { taper: 0.04, crown: 0 });
+  box(body, 0.75, 0.1, 1.78, "#c87f10", 0.72, 1.92, 0, 0, 0, -0.1); // cab shield
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) box(body, 0.09, 0.95, 0.05, "#a86a0c", -1.95 + i * 0.48, 1.44, s * 0.91);
+    box(body, 2.75, 0.12, 0.05, "#a86a0c", -0.82, 1.9, s * 0.91);
+  }
+  profile(body, [[0.3, 1.95], [-0.5, 2.18], [-1.5, 2.12], [-2.05, 1.95]], 1.55, "#8a8078", { taper: 0.25, crown: 0.06 });
+  tube(body, 0.1, 0.72, 0, -0.35, 1.25, 0, 0.07, STEEL); // hydraulic ram
+  box(body, 2.9, 0.18, 1.3, "#2b2f36", -0.7, 0.72, 0); // chassis
+}
+
+function buildCementMixer(body, ctx) {
+  const white = "#e8e4da";
+  const teal = "#17808a";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.65, rearX: -0.95, z: 0.74, r: 0.36, width: 0.28, rim: "#3a4048" });
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: -1.65, rearX: -1.65, z: 0.74, r: 0.36, width: 0.28, rim: "#3a4048" });
+  profile(body, [[2.28, 0.5], [2.24, 1.08], [1.82, 1.2], [1.55, 1.74], [0.85, 1.76], [0.8, 0.55], [1.5, 0.44]], 1.7, teal, { taper: 0.1, crown: 0.03 });
+  profile(body, [[1.96, 1.18], [1.6, 1.7], [0.98, 1.72], [0.94, 1.2]], 1.74, GLASS, { taper: 0.12 });
+  box(body, 0.14, 0.48, 1.25, "#2b2f36", 2.28, 0.8, 0);
+  for (const s of [-1, 1]) cylX(body, 0.09, 0.08, "#ffe9a8", 2.3, 0.98, s * 0.6, 10);
+  box(body, 3.1, 0.18, 1.25, "#2b2f36", -0.55, 0.74, 0);
+  // Rotating drum: tapered sections nose-up, spiral rings, rear cone + chute
+  taperedTube(body, 0.72, 1.32, 0, 0.05, 1.42, 0, 0.34, 0.72, white, 14);
+  taperedTube(body, 0.05, 1.42, 0, -1.25, 1.56, 0, 0.72, 0.72, white, 14);
+  taperedTube(body, -1.25, 1.56, 0, -1.95, 1.66, 0, 0.72, 0.3, teal, 14);
+  for (let i = 0; i < 4; i++) {
+    const ring = addMesh(body, new THREE.TorusGeometry(0.74, 0.035, 6, 18), mat(teal), -0.15 - i * 0.34, 1.45 + i * 0.035, 0, 0, Math.PI / 2, 0.1);
+    ring.rotation.x = 0.35;
+  }
+  const hopperGeo = new THREE.ConeGeometry(0.34, 0.42, 10);
+  hopperGeo.rotateZ(Math.PI / 2.4);
+  addMesh(body, hopperGeo, mat("#3a4048"), -2.12, 1.78, 0);
+  box(body, 0.85, 0.08, 0.3, STEEL, -2.25, 1.25, 0, 0, 0, 0.55); // discharge chute
+  tube(body, -1.7, 0.85, 0.55, -1.95, 1.5, 0.3, 0.04, STEEL);
+  tube(body, -1.7, 0.85, -0.55, -1.95, 1.5, -0.3, 0.04, STEEL);
+  cylX(body, 0.16, 0.9, "#b9c1ca", 0.35, 0.62, 0.68, 10); // water tank
+}
+
+function buildExcavator(body) {
+  const yellow = "#e8a018";
+  // Tracks with road wheels
+  for (const s of [-1, 1]) {
+    profile(body, [[1.05, 0.52], [1.18, 0.28], [1.05, 0.06], [-1.05, 0.06], [-1.18, 0.28], [-1.05, 0.52]], 0.42, "#2b2f36", { z: s * 0.62, taper: 0.05, crown: 0 });
+    for (let i = 0; i < 5; i++) cylZ(body, 0.13, 0.46, "#4a5058", -0.8 + i * 0.4, 0.28, s * 0.62, 10);
+    for (let i = 0; i < 7; i++) box(body, 0.16, 0.07, 0.46, "#3a4048", -0.95 + i * 0.32, 0.04, s * 0.62);
+  }
+  box(body, 1.5, 0.22, 1.25, "#3a4048", 0, 0.62, 0);
+  // Slewing upper body + cab + counterweight
+  profile(body, [[0.75, 0.72], [0.7, 1.5], [-0.95, 1.52], [-1.2, 1.15], [-1.15, 0.72]], 1.35, yellow, { taper: 0.08, crown: 0.02 });
+  profile(body, [[0.72, 1.05], [0.62, 1.78], [0.05, 1.8], [-0.02, 1.05]], 0.72, GLASS, { z: -0.28, taper: 0.12 });
+  box(body, 0.85, 0.1, 0.85, yellow, 0.32, 1.86, -0.28);
+  box(body, 0.7, 0.5, 0.04, "#c87f10", -0.55, 1.15, 0.69);
+  for (let i = 0; i < 4; i++) box(body, 0.6, 0.06, 0.045, "#8a5a10", -0.55, 0.98 + i * 0.12, 0.7);
+  const stackGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8);
+  addMesh(body, stackGeo, mat(DARK), -0.85, 1.72, 0.4);
+  // Boom + stick + bucket, hydraulic rams
+  box(body, 1.85, 0.34, 0.3, yellow, 1.35, 1.72, 0.18, 0, 0, 0.52);
+  box(body, 1.55, 0.26, 0.24, yellow, 2.42, 1.62, 0.18, 0, 0, -0.72);
+  tube(body, 0.55, 1.15, 0.18, 1.5, 1.95, 0.18, 0.055, CHROME);
+  tube(body, 1.72, 2.12, 0.18, 2.3, 1.95, 0.18, 0.045, CHROME);
+  profile(body, [[2.95, 1.15], [3.3, 0.78], [3.22, 0.42], [2.78, 0.55], [2.72, 0.95]], 0.72, "#4a5058", { z: 0.18, taper: 0.1 });
+  for (let i = 0; i < 4; i++) box(body, 0.2, 0.12, 0.1, STEEL, 3.24, 0.4, -0.08 + i * 0.18, 0, 0, -0.5);
+}
+
+function buildForklift(body, ctx) {
+  const yellow = "#f2b705";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 0.55, rearX: -0.72, z: 0.46, r: 0.27, width: 0.22, rim: "#3a4048", rearR: 0.21, rearWidth: 0.18 });
+  profile(body, [[0.72, 0.34], [0.66, 0.78], [0.1, 0.86], [-0.75, 0.88], [-1.0, 0.66], [-0.95, 0.3], [0.2, 0.24]], 0.92, yellow, { taper: 0.12, crown: 0.04 });
+  box(body, 0.5, 0.34, 0.8, "#d89a06", -0.82, 0.62, 0); // counterweight
+  // Overhead guard cage
+  for (const px of [0.42, -0.62]) for (const s of [-1, 1]) tube(body, px, 0.8, s * 0.44, px, 1.82, s * 0.44, 0.035, "#2b2f36");
+  for (let i = 0; i < 5; i++) box(body, 0.06, 0.05, 0.92, "#2b2f36", -0.62 + i * 0.26, 1.84, 0);
+  for (const s of [-1, 1]) box(body, 1.12, 0.05, 0.06, "#2b2f36", -0.1, 1.84, s * 0.44);
+  // Seat, wheel, propane tank
+  box(body, 0.42, 0.11, 0.46, DARK, -0.3, 0.92, 0);
+  box(body, 0.11, 0.44, 0.46, DARK, -0.52, 1.14, 0, 0, 0, 0.12);
+  addMesh(body, new THREE.TorusGeometry(0.13, 0.022, 6, 14), mat(DARK), 0.22, 1.12, 0, 0, 0.5, 0.6);
+  cylX(body, 0.14, 0.55, "#b9c1ca", -0.72, 1.02, 0, 10);
+  // Mast rails + carriage + forks
+  for (const s of [-1, 1]) {
+    box(body, 0.1, 1.95, 0.12, "#2b2f36", 0.82, 1.05, s * 0.42);
+    box(body, 0.07, 1.7, 0.08, STEEL, 0.88, 0.98, s * 0.3);
+    box(body, 0.95, 0.05, 0.14, STEEL, 1.38, 0.09, s * 0.3); // fork blade
+    box(body, 0.06, 0.5, 0.14, STEEL, 0.94, 0.32, s * 0.3); // fork heel
+    tube(body, 0.45, 0.85, s * 0.4, 0.8, 1.45, s * 0.42, 0.032, CHROME); // tilt ram
+  }
+  box(body, 0.08, 0.12, 0.96, "#2b2f36", 0.82, 2.0, 0);
+  box(body, 0.06, 0.55, 0.85, "#3a4048", 0.9, 0.45, 0); // carriage
+  box(body, 0.12, 0.12, 0.2, "#ef302c", -0.15, 1.92, 0); // beacon
+}
+
+function buildTractor(body, ctx) {
+  const green = "#3d8a3a";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.05, rearX: -0.85, z: 0.66, r: 0.29, width: 0.2, rim: "#e8b93c", rearR: 0.5, rearWidth: 0.34 });
+  // Hood + grille + exhaust stack
+  profile(body, [[1.55, 0.62], [1.5, 1.18], [0.55, 1.26], [0.15, 1.2], [0.15, 0.62]], 0.86, green, { taper: 0.14, crown: 0.04 });
+  box(body, 0.12, 0.55, 0.68, "#2b2f36", 1.54, 0.92, 0);
+  for (const s of [-1, 1]) cylX(body, 0.08, 0.08, "#ffe9a8", 1.56, 1.14, s * 0.3, 10);
+  const stackGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.85, 8);
+  addMesh(body, stackGeo, mat(DARK), 0.42, 1.62, 0.28);
+  box(body, 0.16, 0.06, 0.16, DARK, 0.42, 2.06, 0.28);
+  // Cab with glass + roof, steps, rear fenders
+  profile(body, [[0.18, 0.85], [0.1, 1.92], [-0.95, 1.94], [-1.05, 0.85]], 1.15, GLASS, { taper: 0.1, crown: 0.02 });
+  box(body, 1.3, 0.1, 1.3, green, -0.45, 1.99, 0);
+  for (const px of [0.12, -1.0]) for (const s of [-1, 1]) box(body, 0.09, 1.1, 0.09, green, px, 1.4, s * 0.56);
+  box(body, 1.15, 0.35, 1.15, green, -0.45, 0.72, 0);
+  for (const s of [-1, 1]) {
+    fender(body, -0.85, 0.5, 0.58, green, { arc: 1.7, start: 0.7, tubeR: 0.06, widthScale: 3.2 }).position.z = s * 0.66;
+    box(body, 0.4, 0.05, 0.3, "#2b2f36", 0.05, 0.42, s * 0.72);
+    box(body, 0.4, 0.05, 0.3, "#2b2f36", 0.05, 0.68, s * 0.66);
+  }
+  tube(body, -1.15, 0.55, 0, -1.55, 0.42, 0, 0.04, STEEL); // hitch
+  box(body, 0.3, 0.3, 0.7, "#2b2f36", 1.62, 0.5, 0); // front weight
+}
+
+const FOOD_BRANDS = {
+  burger: { name: "BURGER BAY", sub: "SMASH BURGERS", body: "#e8641b", accent: "#f2b705", dark: "#7a2d10" },
+  taco: { name: "TACO TIDE", sub: "BAJA TACOS", body: "#18a888", accent: "#f06414", dark: "#0c5a48" },
+  sushi: { name: "SUSHI SURF", sub: "FRESH ROLLS", body: "#2b3a5e", accent: "#e85a7a", dark: "#182238" },
+};
+
+function foodSignTexture(brand, kind) {
+  return signTexture((ctx, w, h) => {
+    ctx.fillStyle = "#f7f2e4";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = brand.body;
+    ctx.fillRect(0, 0, w, 10);
+    ctx.fillRect(0, h - 10, w, 10);
+    ctx.fillStyle = brand.dark;
+    ctx.font = "bold 25px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(brand.name, w / 2 + 14, 40);
+    ctx.font = "bold 13px monospace";
+    ctx.fillStyle = brand.body;
+    ctx.fillText(brand.sub, w / 2 + 14, 60);
+    // Little food icon on the left
+    if (kind === "burger") {
+      ctx.fillStyle = "#e8a84b"; ctx.fillRect(8, 24, 34, 9);
+      ctx.fillStyle = "#5a9c54"; ctx.fillRect(6, 34, 38, 5);
+      ctx.fillStyle = "#7a3a1e"; ctx.fillRect(8, 40, 34, 8);
+      ctx.fillStyle = "#e8a84b"; ctx.fillRect(8, 49, 34, 7);
+    } else if (kind === "taco") {
+      ctx.fillStyle = "#f2c14e";
+      ctx.beginPath(); ctx.arc(25, 48, 19, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = "#5a9c54"; ctx.fillRect(8, 26, 34, 6);
+      ctx.fillStyle = "#d8232a"; ctx.fillRect(13, 21, 7, 7); ctx.fillRect(28, 20, 7, 7);
+    } else {
+      ctx.fillStyle = "#e85a7a";
+      ctx.beginPath(); ctx.ellipse(25, 40, 19, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(42, 40); ctx.lineTo(54, 30); ctx.lineTo(54, 50); ctx.fill();
+      ctx.fillStyle = "#182238"; ctx.fillRect(13, 36, 5, 5);
+    }
+  });
+}
+
+function buildFoodTruck(body, ctx, kind) {
+  const brand = FOOD_BRANDS[kind];
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.45, rearX: -1.25, z: 0.74, r: 0.33, width: 0.24, rim: "#3a4048" });
+  // Cab
+  profile(body, [[2.05, 0.45], [2.0, 0.95], [1.62, 1.08], [1.38, 1.55], [0.85, 1.57], [0.82, 0.5], [1.45, 0.4]], 1.66, brand.body, { taper: 0.1, crown: 0.03 });
+  profile(body, [[1.78, 1.06], [1.44, 1.5], [0.96, 1.52], [0.92, 1.08]], 1.7, GLASS, { taper: 0.12 });
+  box(body, 0.14, 0.42, 1.2, "#2b2f36", 2.05, 0.72, 0);
+  for (const s of [-1, 1]) cylX(body, 0.08, 0.08, "#ffe9a8", 2.07, 0.88, s * 0.58, 10);
+  // Kitchen box
+  box(body, 2.85, 1.62, 1.8, "#f7f2e4", -0.62, 1.28, 0);
+  box(body, 2.87, 0.34, 1.84, brand.body, -0.62, 0.62, 0);
+  box(body, 2.87, 0.1, 1.84, brand.accent, -0.62, 2.12, 0);
+  // Brand sign panels both sides
+  const tex = foodSignTexture(brand, kind);
+  ctx.textures.push(tex);
+  for (const s of [-1, 1]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.98), createPixelMaterial(tex));
+    panel.position.set(-1.38, 1.58, s * 0.915);
+    if (s < 0) panel.rotation.y = Math.PI;
+    panel.castShadow = true;
+    body.add(panel);
+  }
+  // Serving hatch + striped awning + counter on the +Z side
+  box(body, 1.35, 0.72, 0.06, "#22303a", -0.02, 1.28, 0.92);
+  box(body, 1.45, 0.08, 0.34, STEEL, -0.02, 0.9, 1.05);
+  for (let i = 0; i < 7; i++) {
+    box(body, 0.22, 0.045, 0.62, i % 2 ? "#f7f2e4" : brand.accent, -0.68 + i * 0.22, 1.78, 1.18, 0.42, 0, 0);
+  }
+  for (const s of [-1, 1]) tube(body, -0.02 + s * 0.66, 1.68, 0.92, -0.02 + s * 0.66, 1.86, 1.42, 0.018, STEEL);
+  // Menu board, roof vent + AC, rear door
+  box(body, 0.34, 0.66, 0.05, "#22303a", 0.66, 1.3, 0.92);
+  for (let i = 0; i < 4; i++) box(body, 0.24, 0.05, 0.055, "#f7f2e4", 0.66, 1.48 - i * 0.13, 0.93);
+  box(body, 0.8, 0.16, 0.9, "#d8d2c4", -0.9, 2.22, 0);
+  const ventGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.3, 9);
+  addMesh(body, ventGeo, mat(STEEL), 0.1, 2.28, -0.4);
+  box(body, 0.06, 1.3, 0.85, "#e8e0cc", -2.06, 1.25, 0);
+  box(body, 0.07, 0.4, 0.5, GLASS, -2.07, 1.62, 0);
+}
+
+function buildRvCamper(body, ctx) {
+  const white = "#f0ece2";
+  const teal = "#17808a";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.6, rearX: -1.45, z: 0.76, r: 0.34, width: 0.26, rim: "#cfd5dc" });
+  // Integrated cab + living box silhouette
+  profile(body, [[2.3, 0.5], [2.22, 1.05], [1.85, 1.35], [1.7, 1.95], [-2.15, 1.98], [-2.28, 0.55], [0.8, 0.42]], 1.82, white, { taper: 0.07, crown: 0.02 });
+  profile(body, [[2.24, 1.02], [1.88, 1.32], [1.74, 1.9], [1.15, 1.9], [1.15, 1.05]], 1.86, GLASS, { taper: 0.08 });
+  profile(body, [[2.26, 0.78], [0.8, 0.9], [-2.24, 0.9], [-2.26, 0.68], [1.2, 0.6]], 1.86, teal, { taper: 0.05, crown: 0 });
+  box(body, 0.14, 0.4, 1.3, "#2b2f36", 2.3, 0.68, 0);
+  for (const s of [-1, 1]) {
+    cylX(body, 0.09, 0.08, "#ffe9a8", 2.32, 0.86, s * 0.62, 10);
+    // Window row + door on +Z
+    for (const wx of [0.55, -0.25, -1.55]) box(body, 0.58, 0.44, 0.04, GLASS, wx, 1.48, s * 0.92);
+    box(body, 0.44, 0.36, 0.04, GLASS, -2.0, 1.5, s * 0.92);
+  }
+  box(body, 0.62, 1.35, 0.05, "#e8e0cc", -0.95, 1.18, 0.92);
+  box(body, 0.44, 0.44, 0.06, GLASS, -0.95, 1.58, 0.93);
+  box(body, 0.5, 0.07, 0.3, STEEL, -0.95, 0.46, 1.0); // entry step
+  // Rolled awning, roof AC + solar, rear ladder + spare
+  cylX(body, 0.09, 2.2, teal, -0.4, 1.86, 0.96, 10);
+  box(body, 0.85, 0.16, 0.95, "#d8d2c4", -0.5, 2.06, 0);
+  box(body, 1.1, 0.05, 0.8, "#22365e", 0.85, 2.02, 0, 0, 0, 0.06);
+  for (const s of [-1, 1]) tube(body, -2.32, 0.55, 0.45 + s * 0.18, -2.32, 1.95, 0.45 + s * 0.18, 0.024, STEEL);
+  for (let i = 0; i < 5; i++) box(body, 0.05, 0.04, 0.36, STEEL, -2.32, 0.7 + i * 0.3, 0.45);
+  const spareTex = createWheelTexture("#cfd5dc");
+  ctx.textures.push(spareTex);
+  const spare = createCarWheel(0.3, 0.16, mat("#17191f"), mat(spareTex));
+  spare.rotation.y = Math.PI / 2;
+  spare.position.set(-2.36, 0.95, -0.4);
+  body.add(spare);
+}
+
+// ------------------------------------------------------------------- fun
+
+function buildMonsterTruck(body, ctx) {
+  const purple = "#6a2a9e";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.25, rearX: -1.25, z: 0.98, r: 0.72, width: 0.55, rim: "#e8b93c" });
+  // Chunky tread blocks on the giant tires
+  for (const w of ctx.wheels) {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      box(w.pivot, 0.22, 0.14, 0.58, "#22252d", Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0, 0, 0, a);
+    }
+  }
+  // Lifted pickup body high above the axles
+  profile(body, [[1.95, 1.35], [1.9, 1.78], [1.15, 1.86], [0.78, 2.2], [-0.15, 2.22], [-0.3, 1.88], [-1.85, 1.88], [-1.92, 1.35], [0.6, 1.28]], 1.62, purple, { taper: 0.14, crown: 0.03 });
+  profile(body, [[1.25, 1.88], [0.82, 2.17], [-0.1, 2.19], [-0.2, 1.9]], 1.66, GLASS, { taper: 0.16 });
+  profile(body, [[1.92, 1.5], [0.6, 1.62], [-1.9, 1.62], [-1.9, 1.42], [0.9, 1.36]], 1.66, "#f06414", { taper: 0.08, crown: 0 });
+  box(body, 1.45, 0.08, 1.36, "#2b2f36", -1.1, 1.9, 0); // bed
+  box(body, 0.16, 0.4, 1.3, "#2b2f36", 1.94, 1.58, 0);
+  for (const s of [-1, 1]) cylX(body, 0.09, 0.08, "#ffe9a8", 1.96, 1.72, s * 0.55, 10);
+  // Exposed tube chassis + long shocks + driveshafts
+  for (const s of [-1, 1]) {
+    tube(body, -1.5, 1.3, s * 0.55, 1.5, 1.3, s * 0.55, 0.045, "#2b2f36");
+    tube(body, 1.25, 0.72, s * 0.8, 0.75, 1.45, s * 0.5, 0.05, "#c22e2e");
+    tube(body, -1.25, 0.72, s * 0.8, -0.75, 1.45, s * 0.5, 0.05, "#c22e2e");
+    tube(body, 1.25, 0.72, s * 0.7, 0.1, 1.05, s * 0.3, 0.04, STEEL);
+    tube(body, -1.25, 0.72, s * 0.7, -0.1, 1.05, s * 0.3, 0.04, STEEL);
+    // Roll cage in the bed + exhaust stacks
+    tube(body, -0.45, 1.9, s * 0.6, -0.45, 2.35, s * 0.6, 0.035, "#2b2f36");
+    tube(body, -1.7, 1.9, s * 0.6, -0.45, 2.35, s * 0.6, 0.035, "#2b2f36");
+    const stackGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8);
+    addMesh(body, stackGeo, mat(CHROME), -0.38, 2.1, s * 0.72);
+  }
+  tube(body, -0.45, 2.35, -0.6, -0.45, 2.35, 0.6, 0.035, "#2b2f36");
+  box(body, 0.7, 0.45, 0.8, "#3a4048", 0, 1.05, 0); // transfer case / engine block
+}
+
+function buildLimousine(body, ctx) {
+  const black = "#16181e";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.95, rearX: -1.85, z: 0.68, r: 0.27, width: 0.2, rim: CHROME });
+  profile(body, [[2.62, 0.36], [2.56, 0.62], [1.85, 0.72], [1.35, 1.06], [-1.55, 1.08], [-2.25, 0.82], [-2.6, 0.72], [-2.62, 0.36], [0.8, 0.28]], 1.58, black, { taper: 0.16, crown: 0.04 });
+  // Long tinted window band with chrome pillars
+  profile(body, [[1.72, 0.76], [1.32, 1.03], [-1.5, 1.05], [-2.05, 0.8]], 1.62, GLASS, { taper: 0.14, crown: 0.02 });
+  for (const s of [-1, 1]) {
+    for (const px of [1.05, 0.35, -0.35, -1.05, -1.65]) box(body, 0.07, 0.3, 0.04, black, px, 0.9, s * 0.82);
+    box(body, 4.9, 0.045, 0.03, CHROME, -0.05, 0.66, s * 0.81); // chrome spear
+    box(body, 4.9, 0.04, 0.03, CHROME, -0.05, 0.4, s * 0.81);
+    for (const hx of [0.75, 0.05, -0.7, -1.4]) box(body, 0.18, 0.04, 0.04, CHROME, hx, 0.6, s * 0.82);
+    cylX(body, 0.085, 0.08, "#ffe9a8", 2.6, 0.56, s * 0.52, 10);
+    box(body, 0.06, 0.1, 0.34, "#e52b2b", -2.63, 0.58, s * 0.5);
+  }
+  box(body, 0.14, 0.34, 0.95, CHROME, 2.62, 0.5, 0); // grille
+  box(body, 0.16, 0.14, 1.62, CHROME, 2.6, 0.3, 0);
+  box(body, 0.16, 0.14, 1.62, CHROME, -2.62, 0.32, 0);
+  box(body, 0.9, 0.05, 1.2, "#2b2f36", -1.35, 1.12, 0); // landau roof panel
+}
+
+function buildLowrider(body, ctx) {
+  const magenta = "#8e1f6e";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.28, rearX: -1.28, z: 0.68, r: 0.25, width: 0.18, rim: "#e8b93c" });
+  // Whitewall rings on the small gold wheels
+  for (const w of ctx.wheels) {
+    for (const s of [-1, 1]) {
+      const ring = addMesh(w.pivot, new THREE.TorusGeometry(0.17, 0.035, 6, 16), mat("#f2efe6"), 0, 0, s * 0.1);
+    }
+  }
+  profile(body, [[1.92, 0.34], [1.86, 0.62], [1.15, 0.72], [0.68, 1.02], [-0.55, 1.04], [-1.25, 0.76], [-1.88, 0.7], [-1.92, 0.34], [0.6, 0.26]], 1.58, magenta, { taper: 0.18, crown: 0.04 });
+  profile(body, [[0.72, 0.97], [0.6, 1.06], [-0.52, 1.07], [-0.72, 0.98]], 1.42, "#2b1420", { taper: 0.2, crown: 0.04 }); // vinyl roof cap
+  profile(body, [[0.95, 0.76], [0.62, 0.98], [0.1, 0.99], [0.1, 0.76]], 1.64, GLASS, { taper: 0.18 });
+  profile(body, [[-0.02, 0.76], [-0.02, 0.99], [-0.48, 1.0], [-0.92, 0.76]], 1.64, GLASS, { taper: 0.18 });
+  for (const s of [-1, 1]) {
+    box(body, 3.6, 0.05, 0.03, "#e8b93c", 0, 0.58, s * 0.81); // gold pinstripe
+    box(body, 3.6, 0.035, 0.03, CHROME, 0, 0.42, s * 0.81);
+    cylX(body, 0.08, 0.08, "#ffe9a8", 1.9, 0.52, s * 0.55, 10);
+    box(body, 0.06, 0.09, 0.4, "#e52b2b", -1.93, 0.56, s * 0.45);
+    // Chrome side exhaust pipes
+    tube(body, 0.9, 0.3, s * 0.82, -1.5, 0.3, s * 0.82, 0.035, CHROME);
+  }
+  box(body, 0.14, 0.3, 1.1, CHROME, 1.93, 0.46, 0);
+  box(body, 0.16, 0.15, 1.64, CHROME, 1.92, 0.28, 0);
+  box(body, 0.16, 0.15, 1.64, CHROME, -1.94, 0.3, 0);
+  // Continental spare on the rear
+  const spareTex = createWheelTexture("#e8b93c");
+  ctx.textures.push(spareTex);
+  const spare = createCarWheel(0.26, 0.14, mat("#17191f"), mat(spareTex));
+  spare.rotation.y = Math.PI / 2;
+  spare.position.set(-2.05, 0.58, 0);
+  body.add(spare);
+}
+
+function buildHotRod(body, ctx) {
+  const red = "#c22222";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.3, rearX: -0.95, z: 0.66, r: 0.26, width: 0.18, rim: CHROME, rearR: 0.4, rearWidth: 0.34 });
+  // Tall 30s coupe cabin + short deck
+  profile(body, [[0.55, 0.42], [0.48, 1.05], [0.28, 1.42], [-0.62, 1.44], [-1.05, 1.05], [-1.35, 0.72], [-1.38, 0.42]], 1.28, red, { taper: 0.16, crown: 0.05 });
+  profile(body, [[0.42, 1.08], [0.24, 1.38], [-0.2, 1.39], [-0.2, 1.08]], 1.32, GLASS, { taper: 0.14 });
+  profile(body, [[-0.32, 1.08], [-0.32, 1.39], [-0.58, 1.4], [-0.88, 1.08]], 1.32, GLASS, { taper: 0.14 });
+  box(body, 0.95, 0.07, 1.1, "#7a1515", -0.18, 1.47, 0); // chopped roof
+  // Exposed blown V8 up front
+  box(body, 0.72, 0.42, 0.62, "#3a4048", 1.0, 0.62, 0);
+  box(body, 0.5, 0.24, 0.44, CHROME, 1.02, 0.94, 0); // blower
+  box(body, 0.62, 0.14, 0.56, "#2b2f36", 1.02, 1.12, 0); // scoop
+  box(body, 0.5, 0.06, 0.4, "#16181e", 1.1, 1.2, 0);
+  profile(body, [[1.62, 0.42], [1.58, 1.02], [1.38, 1.08], [1.34, 0.42]], 0.72, red, { taper: 0.15 }); // grille shell
+  box(body, 0.08, 0.52, 0.52, "#2b2f36", 1.62, 0.72, 0);
+  for (const s of [-1, 1]) {
+    // Zoomie header pipes sweeping back
+    for (let i = 0; i < 3; i++) {
+      tube(body, 1.18 - i * 0.14, 0.68, s * 0.34, 0.55 - i * 0.1, 0.42, s * 0.62, 0.032, CHROME);
+    }
+    cylX(body, 0.09, 0.1, CHROME, 1.48, 1.02, s * 0.52, 12);
+    cylX(body, 0.07, 0.03, "#ffe9a8", 1.54, 1.02, s * 0.52, 12);
+    fender(body, -0.95, 0.4, 0.48, red, { arc: 1.5, start: 0.8, tubeR: 0.055, widthScale: 3.4 }).position.z = s * 0.66;
+    box(body, 0.85, 0.06, 0.24, "#2b2f36", 0.05, 0.38, s * 0.72); // running board
+    // Flame lick on the cowl
+    profile(body, [[0.52, 0.62], [0.1, 0.78], [-0.25, 0.66], [0.05, 0.56]], 0.03, "#f06414", { z: s * 0.66, taper: 0, crown: 0 });
+  }
+  tube(body, 1.3, 0.26, -0.66, 1.3, 0.26, 0.66, 0.035, CHROME); // dropped front axle
+  box(body, 0.5, 0.34, 0.9, "#2b2f36", -1.3, 0.55, 0); // fuel tank
+}
+
+function buildClassicBeetle(body, ctx) {
+  const turquoise = "#58b8c8";
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.02, rearX: -1.02, z: 0.62, r: 0.27, width: 0.18, rim: "#e8e4da" });
+  // One continuous dome silhouette — the Beetle shape
+  profile(body, [
+    [1.52, 0.36], [1.48, 0.62], [1.15, 0.82], [0.62, 1.18], [0.05, 1.3],
+    [-0.55, 1.24], [-1.05, 0.98], [-1.42, 0.72], [-1.52, 0.42], [0.5, 0.3],
+  ], 1.42, turquoise, { taper: 0.2, crown: 0.07 });
+  profile(body, [[0.98, 0.84], [0.58, 1.15], [0.08, 1.24], [0.08, 0.86]], 1.46, GLASS, { taper: 0.18, crown: 0.04 });
+  profile(body, [[-0.04, 0.86], [-0.04, 1.24], [-0.5, 1.2], [-0.88, 0.88]], 1.46, GLASS, { taper: 0.18, crown: 0.04 });
+  for (const s of [-1, 1]) {
+    // Bulging separate fenders + running boards
+    fender(body, 1.02, 0.27, 0.36, turquoise, { arc: 1.9, start: 0.6, tubeR: 0.07, widthScale: 2.2 }).position.z = s * 0.62;
+    fender(body, -1.02, 0.27, 0.37, turquoise, { arc: 1.9, start: 0.6, tubeR: 0.07, widthScale: 2.2 }).position.z = s * 0.62;
+    box(body, 1.15, 0.06, 0.2, "#2b2f36", 0, 0.34, s * 0.7);
+    cylX(body, 0.1, 0.1, CHROME, 1.44, 0.72, s * 0.52, 12);
+    cylX(body, 0.08, 0.04, "#ffe9a8", 1.5, 0.72, s * 0.52, 12);
+    box(body, 0.07, 0.16, 0.12, "#e52b2b", -1.48, 0.66, s * 0.5);
+    tube(body, 0.72, 0.92, s * 0.72, 0.78, 1.02, s * 0.82, 0.016, CHROME);
+    cylZ(body, 0.055, 0.03, CHROME, 0.78, 1.04, s * 0.83, 10);
+  }
+  box(body, 0.14, 0.13, 1.5, CHROME, 1.56, 0.34, 0);
+  box(body, 0.14, 0.13, 1.5, CHROME, -1.56, 0.36, 0);
+  box(body, 0.5, 0.05, 0.08, CHROME, 1.3, 0.66, 0); // hood handle strip
+  for (let i = 0; i < 4; i++) box(body, 0.05, 0.04, 0.7, "#3d8a99", -1.28, 0.82 + i * 0.09, 0, 0, 0, 0.5); // rear vents
+}
+
+function buildTank(body, ctx) {
+  const olive = "#5a6644";
+  const darkOlive = "#434e33";
+  // Tracks with road wheels + return rollers
+  for (const s of [-1, 1]) {
+    profile(body, [[1.95, 0.72], [2.12, 0.38], [1.95, 0.08], [-1.95, 0.08], [-2.12, 0.38], [-1.95, 0.72]], 0.5, "#2e3328", { z: s * 0.82, taper: 0.04, crown: 0 });
+    for (let i = 0; i < 6; i++) cylZ(body, 0.21, 0.54, darkOlive, -1.55 + i * 0.62, 0.34, s * 0.82, 12);
+    for (let i = 0; i < 9; i++) box(body, 0.24, 0.08, 0.54, "#3a4034", -1.85 + i * 0.46, 0.05, s * 0.82);
+    box(body, 3.9, 0.14, 0.56, olive, 0, 0.8, s * 0.82); // track skirt
+  }
+  // Hull with sloped glacis
+  profile(body, [[2.05, 0.62], [1.72, 1.12], [0.9, 1.2], [-1.85, 1.2], [-2.05, 0.95], [-2.0, 0.6]], 1.55, olive, { taper: 0.08, crown: 0.02 });
+  for (const s of [-1, 1]) {
+    box(body, 0.7, 0.3, 0.08, darkOlive, -1.35, 1.02, s * 0.8); // stowage boxes
+    box(body, 0.5, 0.24, 0.08, darkOlive, 0.9, 1.0, s * 0.8);
+    cylX(body, 0.07, 0.09, "#ffe9a8", 1.98, 0.92, s * 0.55, 10);
+    box(body, 0.2, 0.12, 0.3, darkOlive, -2.02, 0.82, s * 0.5);
+  }
+  // Turret + cannon + muzzle brake
+  profile(body, [[0.85, 1.18], [0.62, 1.62], [-0.75, 1.66], [-1.05, 1.42], [-0.95, 1.18]], 1.15, olive, { taper: 0.14, crown: 0.03 });
+  box(body, 0.55, 0.34, 0.6, darkOlive, -1.08, 1.42, 0); // turret bustle
+  taperedTube(body, 0.75, 1.44, 0, 3.3, 1.52, 0, 0.14, 0.085, darkOlive, 10);
+  cylX(body, 0.13, 0.34, darkOlive, 0.82, 1.44, 0, 10); // mantlet
+  cylX(body, 0.13, 0.34, darkOlive, 3.12, 1.51, 0, 10); // muzzle brake
+  const hatchGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.09, 12);
+  addMesh(body, hatchGeo, mat(darkOlive), -0.15, 1.7, -0.28);
+  addMesh(body, hatchGeo, mat(darkOlive), -0.2, 1.7, 0.32);
+  box(body, 0.34, 0.16, 0.3, darkOlive, 0.42, 1.7, 0.3); // sight housing
+  // Roof machine gun + antennas
+  box(body, 0.42, 0.12, 0.14, "#2b2f36", -0.05, 1.86, -0.28);
+  tube(body, 0.12, 1.88, -0.28, 0.62, 1.92, -0.28, 0.028, "#2b2f36");
+  tube(body, -0.95, 1.6, 0.45, -1.25, 2.85, 0.55, 0.012, "#2b2f36");
+  tube(body, -0.95, 1.6, -0.45, -1.15, 2.55, -0.52, 0.012, "#2b2f36");
+}
+
 // ------------------------------------------------------------------- entry
 
 const BUILDERS = {
@@ -582,6 +1360,31 @@ const BUILDERS = {
   bicycle: (body, ctx) => buildBicycle(body, ctx.wheels),
   helicopter: (body, ctx) => buildHelicopter(body, ctx.rotors),
   seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors),
+  jetSki: (body) => buildJetSki(body),
+  speedboat: (body) => buildSpeedboat(body),
+  sailboat: (body) => buildSailboat(body),
+  quadBike: buildQuad,
+  golfCart: buildGolfCart,
+  scooter: buildScooter,
+  goKart: buildGoKart,
+  bmxBike: buildBmx,
+  lifeguardTruck: buildLifeguardTruck,
+  semiTruck: buildSemiTruck,
+  dumpTruck: buildDumpTruck,
+  cementMixer: buildCementMixer,
+  excavator: (body) => buildExcavator(body),
+  forklift: buildForklift,
+  tractor: buildTractor,
+  foodTruckBurger: (body, ctx) => buildFoodTruck(body, ctx, "burger"),
+  foodTruckTaco: (body, ctx) => buildFoodTruck(body, ctx, "taco"),
+  foodTruckSushi: (body, ctx) => buildFoodTruck(body, ctx, "sushi"),
+  rvCamper: buildRvCamper,
+  monsterTruck: buildMonsterTruck,
+  limousine: buildLimousine,
+  lowrider: buildLowrider,
+  hotRod: buildHotRod,
+  classicBeetle: buildClassicBeetle,
+  tank: (body, ctx) => buildTank(body, ctx),
 };
 
 export function isSpecialVehicle(id) {
