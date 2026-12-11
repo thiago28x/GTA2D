@@ -1,8 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { isOnLandOrBridge } from "../../shared/island-math.js";
+import { getPierDefs, isOnLandOrBridge, isOnPier } from "../../shared/island-math.js";
+import { stepPlayerOnFoot } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { createStore } from "../db/store.js";
+import { GameRoom } from "../world/room.js";
 
 describe("Water vehicles: pier spawning & driving physics", () => {
   it("spawns random watercraft next to ~30% of piers in water", () => {
@@ -60,5 +63,113 @@ describe("Water vehicles: pier spawning & driving physics", () => {
     }
     expect(hitLand).toBe(true);
     expect(isOnLandOrBridge(state.x, state.z, 0.5)).toBe(false);
+  });
+
+  it("allows players to walk onto every pier, stop without snapping back, and board moored boats", async () => {
+    const { colliders, initialParkedVehicles } = buildIslandStaticLayout(7777);
+    const store = await createStore({ memory: true });
+    const room = new GameRoom({
+      store,
+      colliders,
+      parkedVehicles: initialParkedVehicles,
+      trafficCount: 0,
+    });
+
+    // 1. Verify walking from land out onto every single pier and idling stays on the pier
+    const piers = getPierDefs();
+    for (const pier of piers) {
+      const startZ = pier.shoreZ - pier.dirZ * 0.9;
+      const playerState = {
+        x: pier.x,
+        z: startZ,
+        vx: 0,
+        vz: 0,
+        heading: 0,
+        speed: 0,
+        animState: "idle",
+        animPhase: 0,
+      };
+      // azimuth = 0 -> up moves -Z (north), down moves +Z (south)
+      const moveInput = pier.dirZ > 0 ? { down: true } : { up: true };
+      for (let i = 0; i < 40; i++) {
+        stepPlayerOnFoot(playerState, moveInput, 0.05, { azimuth: 0, colliders });
+      }
+      const zOnPier = playerState.z;
+      expect(isOnPier(playerState.x, zOnPier, 0.7)).toBe(true);
+
+      // Let go of keys and verify player stays on the pier
+      for (let i = 0; i < 20; i++) {
+        stepPlayerOnFoot(playerState, {}, 0.05, { azimuth: 0, colliders });
+      }
+      expect(isOnPier(playerState.x, playerState.z, 0.7)).toBe(true);
+      expect(Math.abs(playerState.z - zOnPier)).toBeLessThan(1.5);
+    }
+
+    // 2. Verify GameRoom server accepts walking onto pier, idling, and boarding a moored boat
+    const boatVehicle = Array.from(room.vehicles.vehicles.values()).find(
+      (v) => v.spec?.category === "watercraft"
+    );
+    expect(boatVehicle).toBeDefined();
+
+    // Find the pier adjacent to this boat
+    const nearestPier = piers.reduce((best, p) =>
+      Math.hypot(p.x - boatVehicle.x, p.shoreZ + p.dirZ * (p.length * 0.65) - boatVehicle.z) <
+      Math.hypot(best.x - boatVehicle.x, best.shoreZ + best.dirZ * (best.length * 0.65) - boatVehicle.z)
+        ? p
+        : best
+    );
+
+    const joined = await room.addPlayer({
+      account: {
+        id: "pier_tester",
+        username: "pier_tester",
+        level: 10,
+        avatar: 0,
+        money: 0,
+      },
+    });
+    expect(joined.ok).toBe(true);
+    joined.player.x = nearestPier.x;
+    joined.player.z = nearestPier.shoreZ - nearestPier.dirZ * 0.9;
+    room.grid.upsert(joined.player.id, joined.player.x, joined.player.z);
+
+    // Walk onto the pier via queued server inputs (azimuth = 0)
+    let seq = 1;
+    for (let i = 0; i < 25; i++) {
+      room.enqueueInput(joined.player.id, {
+        seq: seq++,
+        dt: 0.05,
+        up: nearestPier.dirZ < 0,
+        down: nearestPier.dirZ > 0,
+        azimuth: 0,
+      });
+      room.step(0.05);
+    }
+    const afterWalkZ = joined.player.z;
+    expect(isOnPier(joined.player.x, afterWalkZ, 0.7)).toBe(true);
+
+    // Release keys: run 20 idle server ticks and confirm player is NOT pushed back to land
+    for (let i = 0; i < 20; i++) {
+      room.step(0.05);
+    }
+    expect(isOnPier(joined.player.x, joined.player.z, 0.7)).toBe(true);
+    expect(Math.abs(joined.player.z - afterWalkZ)).toBeLessThan(1.5);
+
+    // Board the moored boat from the pier
+    const enterRes = room.handleVehicleEnter(joined.player.id, boatVehicle.netId);
+    expect(enterRes.ok).toBe(true);
+
+    // Drive boat out into water
+    for (let i = 0; i < 15; i++) {
+      room.enqueueInput(joined.player.id, {
+        seq: seq++,
+        dt: 0.05,
+        up: true,
+        azimuth: 0,
+      });
+      room.step(0.05);
+    }
+    expect(Math.abs(boatVehicle.speed)).toBeGreaterThan(0.5);
+    expect(isOnLandOrBridge(boatVehicle.x, boatVehicle.z, 0.5)).toBe(false);
   });
 });

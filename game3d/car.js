@@ -70,6 +70,8 @@ export class DrivableVehicle {
     this.halfD = (model.meta?.length ?? 3.2) * 0.5;
     this.spec = {
       ...DEFAULT_VEHICLE_SPEC,
+      id: catalogSpec.id || carId,
+      category: catalogSpec.category,
       maxSpeed: catalogSpec.maxSpeed,
       reverseMax: catalogSpec.reverseMax,
       accel: catalogSpec.accel,

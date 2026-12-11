@@ -3,6 +3,7 @@ import {
   getIslandBoundsZ,
   getMainRoadZ,
   getNorthRoadZ,
+  getPierDefs,
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
@@ -291,25 +292,7 @@ export function buildIslandStaticLayout(seed = 7777) {
   }
 
   // Water vehicles moored next to piers (30% chance per pier)
-  const pierDefs = [];
-  const southPierXs = [-96, -82, -65, -52, -38, -24, -10, 6, 22, 37, 56, 72, 88, 102];
-  southPierXs.forEach((px, idx) => {
-    const b = getIslandBoundsZ(px);
-    if (!b) return;
-    const len = idx % 3 === 0 ? 15.5 : idx % 2 === 0 ? 11.5 : 8.5;
-    pierDefs.push({ x: px, shoreZ: b.southZ, dirZ: 1, length: len, width: px === -65 || px === 37 ? 3.2 : 2.5 });
-  });
-  const nwPierXs = [-98, -84, -70, -56, -42];
-  nwPierXs.forEach((px, idx) => {
-    const b = getIslandBoundsZ(px);
-    if (!b) return;
-    pierDefs.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: idx % 2 === 0 ? 11.0 : 8.0, width: 2.4 });
-  });
-  for (const px of [12, 46, 76]) {
-    const b = getIslandBoundsZ(px);
-    if (!b) return;
-    pierDefs.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: 14.5, width: 2.8 });
-  }
+  const pierDefs = getPierDefs();
 
   for (const pier of pierDefs) {
     if (rng() >= 0.3) continue;
