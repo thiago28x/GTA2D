@@ -801,7 +801,7 @@ function buildScooter(body, ctx) {
   profile(body, [[0.78, 0.3], [0.72, 0.78], [0.52, 0.98], [0.36, 0.92], [0.44, 0.42], [0.6, 0.26]], 0.4, mint, { taper: 0.2, crown: 0.04 });
   box(body, 0.55, 0.06, 0.4, "#2b2f36", 0.18, 0.3, 0);
   fender(body, 0.68, 0.21, 0.27, mint, { arc: 1.6, start: 0.7, tubeR: 0.04, widthScale: 2.4 });
-  profile(body, [[0.18, 0.84], [-0.55, 0.86], [-0.72, 0.78], [-0.1, 0.72]], 0.38, brown, { taper: 0.25 });
+  profile(body, [[-0.02, 0.80], [-0.55, 0.84], [-0.70, 0.76], [-0.08, 0.68]], 0.38, brown, { taper: 0.25 });
   // Headset, round headlight, bars, mirrors
   tube(body, 0.52, 0.9, 0, 0.44, 1.08, 0, 0.04, mint);
   cylX(body, 0.085, 0.1, CHROME, 0.56, 1.06, 0, 12);

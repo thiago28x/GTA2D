@@ -233,7 +233,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1120,
     npcMaxHp: 608,
     trafficCruiseSpeed: 8.6,
-    suspension: { rollGain: 0.21, pitchGain: 0.115, stiffness: 32, damping: 6.8, bounceGain: 1.1 },
+    suspension: { rollGain: 0.19, pitchGain: 0.06, stiffness: 32, damping: 6.8, bounceGain: 1.05 },
     palettes: [null, "#e8e0cc", "#c8d2dc", "#d6b87c"],
   },
   iceCreamTruck: {
@@ -253,7 +253,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1080,
     npcMaxHp: 560,
     trafficCruiseSpeed: 7.6,
-    suspension: { rollGain: 0.23, pitchGain: 0.125, stiffness: 29, damping: 6.2, bounceGain: 1.2 },
+    suspension: { rollGain: 0.21, pitchGain: 0.06, stiffness: 29, damping: 6.2, bounceGain: 1.1 },
     palettes: [null],
   },
   towTruck: {
@@ -273,7 +273,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1240,
     npcMaxHp: 656,
     trafficCruiseSpeed: 8.2,
-    suspension: { rollGain: 0.19, pitchGain: 0.11, stiffness: 31, damping: 6.8, bounceGain: 1.05 },
+    suspension: { rollGain: 0.17, pitchGain: 0.055, stiffness: 31, damping: 6.8, bounceGain: 1.0 },
     palettes: [null],
   },
   garbageTruck: {
@@ -293,7 +293,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1400,
     npcMaxHp: 736,
     trafficCruiseSpeed: 7.2,
-    suspension: { rollGain: 0.22, pitchGain: 0.12, stiffness: 28, damping: 6.4, bounceGain: 1.0 },
+    suspension: { rollGain: 0.19, pitchGain: 0.05, stiffness: 28, damping: 6.4, bounceGain: 0.95 },
     palettes: [null],
   },
   cityBus: {
@@ -313,7 +313,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1480,
     npcMaxHp: 760,
     trafficCruiseSpeed: 7.6,
-    suspension: { rollGain: 0.21, pitchGain: 0.12, stiffness: 27, damping: 6.5, bounceGain: 0.95 },
+    suspension: { rollGain: 0.17, pitchGain: 0.045, stiffness: 27, damping: 6.5, bounceGain: 0.9 },
     palettes: [null],
   },
 
@@ -377,7 +377,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1200,
     npcMaxHp: 640,
     trafficCruiseSpeed: 9.2,
-    suspension: { rollGain: 0.21, pitchGain: 0.115, stiffness: 32, damping: 6.8, bounceGain: 1.1 },
+    suspension: { rollGain: 0.19, pitchGain: 0.055, stiffness: 32, damping: 6.8, bounceGain: 1.05 },
     palettes: [null],
   },
   swatVan: {
@@ -397,7 +397,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1560,
     npcMaxHp: 840,
     trafficCruiseSpeed: 8.4,
-    suspension: { rollGain: 0.18, pitchGain: 0.10, stiffness: 34, damping: 7.5, bounceGain: 0.9 },
+    suspension: { rollGain: 0.16, pitchGain: 0.05, stiffness: 34, damping: 7.5, bounceGain: 0.9 },
     palettes: [null],
   },
   fireTruck: {
@@ -417,7 +417,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1520,
     npcMaxHp: 800,
     trafficCruiseSpeed: 8.2,
-    suspension: { rollGain: 0.19, pitchGain: 0.11, stiffness: 30, damping: 6.8, bounceGain: 0.95 },
+    suspension: { rollGain: 0.17, pitchGain: 0.045, stiffness: 30, damping: 6.8, bounceGain: 0.9 },
     palettes: [null],
   },
 
@@ -870,7 +870,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1700,
     npcMaxHp: 952,
     trafficCruiseSpeed: 8,
-    suspension: { rollGain: 0.21, pitchGain: 0.12, stiffness: 28, damping: 6.5, bounceGain: 0.95 },
+    suspension: { rollGain: 0.18, pitchGain: 0.045, stiffness: 28, damping: 6.5, bounceGain: 0.9 },
     palettes: [null],
   },
   dumpTruck: {
@@ -890,7 +890,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1450,
     npcMaxHp: 812,
     trafficCruiseSpeed: 7.8,
-    suspension: { rollGain: 0.21, pitchGain: 0.12, stiffness: 28, damping: 6.5, bounceGain: 0.95 },
+    suspension: { rollGain: 0.18, pitchGain: 0.05, stiffness: 28, damping: 6.5, bounceGain: 0.9 },
     palettes: [null],
   },
   cementMixer: {
@@ -910,7 +910,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1450,
     npcMaxHp: 812,
     trafficCruiseSpeed: 7.6,
-    suspension: { rollGain: 0.21, pitchGain: 0.12, stiffness: 28, damping: 6.5, bounceGain: 0.95 },
+    suspension: { rollGain: 0.18, pitchGain: 0.05, stiffness: 28, damping: 6.5, bounceGain: 0.9 },
     palettes: [null],
   },
   excavator: {
@@ -930,7 +930,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1600,
     npcMaxHp: 896,
     trafficCruiseSpeed: 4,
-    suspension: { rollGain: 0.21, pitchGain: 0.12, stiffness: 28, damping: 6.5, bounceGain: 0.95 },
+    suspension: { rollGain: 0.15, pitchGain: 0.045, stiffness: 28, damping: 6.5, bounceGain: 0.85 },
     palettes: [null],
   },
   forklift: {
@@ -970,7 +970,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1100,
     npcMaxHp: 616,
     trafficCruiseSpeed: 6.5,
-    suspension: { rollGain: 0.18, pitchGain: 0.1, stiffness: 34, damping: 7.0, bounceGain: 1.05 },
+    suspension: { rollGain: 0.16, pitchGain: 0.055, stiffness: 34, damping: 7.0, bounceGain: 1.0 },
     palettes: [null],
   },
   foodTruckBurger: {
@@ -990,7 +990,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1220,
     npcMaxHp: 683,
     trafficCruiseSpeed: 8.4,
-    suspension: { rollGain: 0.18, pitchGain: 0.1, stiffness: 34, damping: 7.0, bounceGain: 1.05 },
+    suspension: { rollGain: 0.17, pitchGain: 0.05, stiffness: 34, damping: 7.0, bounceGain: 1.0 },
     palettes: [null],
   },
   foodTruckTaco: {
@@ -1010,7 +1010,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1220,
     npcMaxHp: 683,
     trafficCruiseSpeed: 8.4,
-    suspension: { rollGain: 0.18, pitchGain: 0.1, stiffness: 34, damping: 7.0, bounceGain: 1.05 },
+    suspension: { rollGain: 0.17, pitchGain: 0.05, stiffness: 34, damping: 7.0, bounceGain: 1.0 },
     palettes: [null],
   },
   foodTruckSushi: {
@@ -1030,7 +1030,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1220,
     npcMaxHp: 683,
     trafficCruiseSpeed: 8.4,
-    suspension: { rollGain: 0.18, pitchGain: 0.1, stiffness: 34, damping: 7.0, bounceGain: 1.05 },
+    suspension: { rollGain: 0.17, pitchGain: 0.05, stiffness: 34, damping: 7.0, bounceGain: 1.0 },
     palettes: [null],
   },
   rvCamper: {
@@ -1050,7 +1050,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1300,
     npcMaxHp: 728,
     trafficCruiseSpeed: 8.6,
-    suspension: { rollGain: 0.18, pitchGain: 0.1, stiffness: 34, damping: 7.0, bounceGain: 1.05 },
+    suspension: { rollGain: 0.17, pitchGain: 0.05, stiffness: 34, damping: 7.0, bounceGain: 1.0 },
     palettes: [null],
   },
   monsterTruck: {
@@ -1070,7 +1070,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 1800,
     npcMaxHp: 1008,
     trafficCruiseSpeed: 0,
-    suspension: { rollGain: 0.24, pitchGain: 0.13, stiffness: 26, damping: 6.2, bounceGain: 1.1 },
+    suspension: { rollGain: 0.22, pitchGain: 0.065, stiffness: 26, damping: 6.2, bounceGain: 1.1 },
     palettes: [null],
   },
   limousine: {
@@ -1210,7 +1210,7 @@ export const VEHICLE_SPECS = Object.freeze({
     maxHp: 3200,
     npcMaxHp: 1792,
     trafficCruiseSpeed: 0,
-    suspension: { rollGain: 0.24, pitchGain: 0.13, stiffness: 26, damping: 6.2, bounceGain: 1.1 },
+    suspension: { rollGain: 0.10, pitchGain: 0.04, stiffness: 26, damping: 6.2, bounceGain: 0.8 },
     palettes: [null],
   },
 

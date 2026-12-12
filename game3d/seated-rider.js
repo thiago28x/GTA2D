@@ -35,7 +35,7 @@ export const SEATED_VEHICLE_CONFIGS = {
     tagOffsetY: 1.65,
   },
   scooter: {
-    seatLocal: { x: -0.12, y: 0.82, z: 0 },
+    seatLocal: { x: -0.14, y: 0.80, z: 0 },
     poseActive: "sit_scooter",
     poseIdle: "sit_scooter_idle",
     tagOffsetY: 1.60,
