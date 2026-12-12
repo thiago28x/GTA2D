@@ -13,6 +13,12 @@ export const SEATED_VEHICLE_CONFIGS = {
     poseIdle: "sit_jetski_idle",
     tagOffsetY: 1.55,
   },
+  quadBike: {
+    seatLocal: { x: -0.20, y: 0.91, z: 0 },
+    poseActive: "sit_jetski",
+    poseIdle: "sit_jetski_idle",
+    tagOffsetY: 1.65,
+  },
   speedboat: {
     seatLocal: { x: -0.08, y: 0.98, z: -0.32 },
     poseActive: "sit_speedboat",
@@ -21,9 +27,19 @@ export const SEATED_VEHICLE_CONFIGS = {
   },
 };
 
-export function getSeatedVehicleConfig(vehicle) {
+const FALLBACK_SEATED_CONFIG = {
+  seatLocal: { x: -0.10, y: 0.62, z: -0.28 },
+  poseActive: "sit_speedboat",
+  poseIdle: "sit_speedboat_idle",
+  tagOffsetY: 1.65,
+};
+
+export function getSeatedVehicleConfig(vehicle, { allowFallback = false } = {}) {
   const carId = vehicle?.carId || vehicle?.spec?.id || null;
-  return carId ? SEATED_VEHICLE_CONFIGS[carId] || null : null;
+  if (carId && SEATED_VEHICLE_CONFIGS[carId]) {
+    return SEATED_VEHICLE_CONFIGS[carId];
+  }
+  return allowFallback && vehicle ? FALLBACK_SEATED_CONFIG : null;
 }
 
 export function isSeatedOpenVehicle(vehicle) {
@@ -33,8 +49,8 @@ export function isSeatedOpenVehicle(vehicle) {
 /**
  * Returns the procedural pose name & options for a rider on an open watercraft.
  */
-export function getSeatedRiderPose(vehicle, speed = 0, steer = 0) {
-  const cfg = getSeatedVehicleConfig(vehicle);
+export function getSeatedRiderPose(vehicle, speed = 0, steer = 0, opts = {}) {
+  const cfg = getSeatedVehicleConfig(vehicle, opts);
   if (!cfg) return null;
   const absSpeed = Math.abs(speed || 0);
   return {
@@ -49,8 +65,8 @@ export function getSeatedRiderPose(vehicle, speed = 0, steer = 0) {
  * Computes the world-space seat position and orientation (matching vehicle
  * heading, pitch, roll, and suspension bounce) for a seated rider.
  */
-export function computeSeatedRiderWorldTransform(vehicle, outPos = new THREE.Vector3()) {
-  const cfg = getSeatedVehicleConfig(vehicle);
+export function computeSeatedRiderWorldTransform(vehicle, outPos = new THREE.Vector3(), opts = {}) {
+  const cfg = getSeatedVehicleConfig(vehicle, opts);
   if (!cfg || !vehicle) return null;
 
   if (vehicle.bodyGroup && vehicle.group) {
@@ -82,8 +98,8 @@ export function computeSeatedRiderWorldTransform(vehicle, outPos = new THREE.Vec
  * Applies the vehicle's seat position and tilt (pitch/roll/heading) to a
  * Three.js group whose local +Z is forward.
  */
-export function applySeatedRiderTransform(targetGroup, vehicle) {
-  const tr = computeSeatedRiderWorldTransform(vehicle, _seatVec);
+export function applySeatedRiderTransform(targetGroup, vehicle, opts = {}) {
+  const tr = computeSeatedRiderWorldTransform(vehicle, _seatVec, opts);
   if (!tr || !targetGroup) return false;
 
   targetGroup.position.copy(tr.position);
