@@ -7,9 +7,9 @@ let sharedPilingMat = null;
 
 function getPierMaterials() {
   if (!sharedWoodMat) {
-    const woodTex = createWoodPlankTexture("#7d522f", "#54351c", 64);
-    sharedWoodMat = createPixelMaterial("#ffffff", woodTex);
-    sharedPilingMat = createPixelMaterial("#4a321e");
+    const woodTex = createWoodPlankTexture("#9c6b42", 903);
+    sharedWoodMat = createPixelMaterial(woodTex);
+    sharedPilingMat = createPixelMaterial("#664428");
   }
   return { woodMat: sharedWoodMat, pilingMat: sharedPilingMat };
 }
