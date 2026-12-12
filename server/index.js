@@ -466,6 +466,9 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
+        // /v2/ is a cache-busting prefix handled by nginx in production.
+        // In local dev Bun serves it directly, so strip it before validation.
+        if (relPath.startsWith("/v2/")) relPath = relPath.slice(3);
         if (!isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
