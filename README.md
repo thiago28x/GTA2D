@@ -55,6 +55,12 @@ buildings3d/              Standalone Procedural 3D Building System
 2. Set `ADMIN_EMAILS=you@mail.com` in `.env` and restart the launcher to grant that account access to `/admin.html`.
 3. Run `bun test server/test` for server tests or `bun run loadtest` for the load test.
 
+### Playtest Dockside Drop
+
+Join **Vice Key** from the lobby. Open **Player Menu** with **Esc** or the mobile **MENU** button, select **Missions**, and start **Dockside Drop**. Enter a vehicle with **F** or **E**. Drive through the gold pickup ring on the marina road, then reach the cyan drop-off ring within 45 seconds. Follow the matching diamonds on the minimap. The first clear pays **$750**, shown in **Profile**. You can replay the route or abandon it from **Missions**. Leaving the room ends the current run.
+
+Contracts live in `data/missions/contracts.json` and reference region-specific zones in `data/mission-anchors.json`. Add entries using the existing menu trigger, sequential `reach_zone` objectives, optional per-step timers, and cash rewards. The server publishes a contract in regions with every required anchor. Run `bun test server/test/missions.test.js` to check the catalog and online flow.
+
 
 ### Local PostgreSQL (no install)
 

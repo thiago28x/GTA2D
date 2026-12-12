@@ -653,9 +653,41 @@
     .profile-stat span { display: block; color: #aeb8c6; font-size: 10px; text-transform: uppercase; }
     .profile-stat strong { display: block; margin-top: 5px; color: #eef2f6; font-size: 15px; }
     .mission-list, .people-list { display: grid; gap: 10px; }
-    .mission-card { min-height: 92px; border-style: dashed; }
+    .mission-card button { margin-top: 10px; }
     .mission-card strong, .person-card strong { display: block; color: #eef2f6; font-size: 12px; }
     .mission-card span, .person-card span { display: block; margin-top: 6px; color: #aeb8c6; font-size: 11px; }
+    .mission-hud {
+      position: fixed;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 4px 14px;
+      width: max-content;
+      max-width: min(72vw, 340px);
+      padding: 8px 12px;
+      background: rgba(18, 23, 30, 0.92);
+      color: #eef2f6;
+      box-shadow: 0 3px 10px #0006;
+      border: 1px solid #ffffff36;
+      border-left: 3px solid #ffd166;
+      border-radius: 6px;
+      pointer-events: none;
+      font-size: 12px;
+    }
+    .mission-hud[hidden], body.game-ui-hidden .mission-hud { display: none; }
+    .mission-hud strong { grid-column: 1; color: #ffd166; }
+    .mission-hud [role=status] { grid-column: 1; }
+    .mission-hud time {
+      grid-area: 1 / 2 / span 2;
+      color: #5bf4ed;
+      font-size: 19px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .mission-hud.urgent time { color: #ff8074; }
     .person-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .people-empty { padding: 18px 12px; color: #aeb8c6; font-size: 11px; text-align: center; }
     @media (max-width: 380px) {
@@ -999,6 +1031,12 @@
     Press <kbd>F</kbd> or <kbd>E</kbd> to enter vehicle
   </div>
 
+  <aside id="missionHud" class="mission-hud" aria-label="Current contract" hidden>
+    <strong></strong>
+    <span role="status"></span>
+    <time hidden></time>
+  </aside>
+
   <div id="settingsOverlay" class="settings-overlay" hidden>
     <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="settings-heading">
@@ -1029,12 +1067,7 @@
         </section>
         <section id="missionsPanel" class="settings-panel" role="tabpanel" aria-labelledby="missionsTab" hidden>
           <h3>Missions</h3>
-          <p>Mission details will appear here.</p>
-          <div class="mission-list" aria-label="Mission placeholders">
-            <div class="mission-card"><strong>Mission slot</strong><span>Coming soon</span></div>
-            <div class="mission-card"><strong>Mission slot</strong><span>Coming soon</span></div>
-            <div class="mission-card"><strong>Mission slot</strong><span>Coming soon</span></div>
-          </div>
+          <div id="missionList" class="mission-list"></div>
         </section>
         <section id="peoplePanel" class="settings-panel" role="tabpanel" aria-labelledby="peopleTab" hidden>
           <h3>People</h3>

@@ -14,6 +14,7 @@ import {
   encodeMessage,
 } from "../../shared/protocol.js";
 import { VehicleRegistry } from "./vehicle-registry.js";
+import { MissionService } from "../services/mission-service.js";
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -50,6 +51,7 @@ export class GameRoom {
     this.dayCycleSeconds = dayCycleSeconds;
     this.worldClockOffsetSec = worldClockOffsetSec;
     this.store = store;
+    this.missions = new MissionService(store, regionId);
     this.map = map;
 
     this.colliders = colliders;
@@ -139,6 +141,8 @@ export class GameRoom {
       closeFn: closeFn || (() => {}),
     };
 
+    await this.missions.attach(player);
+
     const allVehicles = this.vehicles.getAllMeta();
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
@@ -164,6 +168,7 @@ export class GameRoom {
         avatar: player.avatar,
         playerMesh: player.playerMesh,
         money: player.money,
+        missions: this.missions.view(player),
         tickRate: this.tickRate,
         snapshotRate: this.snapshotRate,
         interestRadius: this.interestRadius,
@@ -224,6 +229,11 @@ export class GameRoom {
     return res;
   }
 
+  handleMissionAction(playerId, message) {
+    const player = this.players.get(playerId);
+    if (player) this.missions.action(player, message);
+  }
+
   async removePlayer(playerId) {
     const player = this.players.get(playerId);
     if (!player) return false;
@@ -240,11 +250,10 @@ export class GameRoom {
       other.knownPlayerNetIds.delete(player.netId);
     }
 
-    await this.store.savePlayerCheckpoint(playerId, {
-      x: player.x,
-      z: player.z,
-      heading: player.heading,
-    });
+    await Promise.all([
+      this.missions.detach(player),
+      this.store.savePlayerCheckpoint(playerId, { x: player.x, z: player.z, heading: player.heading }),
+    ]);
     return true;
   }
 
@@ -323,6 +332,8 @@ export class GameRoom {
 
     // 2. Step ambient traffic & coasting vehicles
     this.vehicles.step(clampedDt, this.tickCount, this.players);
+
+    for (const player of this.players.values()) this.missions.step(player, clampedDt);
 
     this.lastTickMs = performance.now() - start;
   }

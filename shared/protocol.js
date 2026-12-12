@@ -18,6 +18,7 @@ export const C2S = {
   INPUT: "input",
   VEHICLE_ENTER: "vehicle_enter",
   VEHICLE_EXIT: "vehicle_exit",
+  MISSION_ACTION: "mission_action",
   PING: "ping",
   CHAT: "chat",
 };
@@ -27,6 +28,7 @@ export const S2C = {
   SNAPSHOT: "snapshot",
   PLAYER_META: "player_meta",
   VEHICLE_META: "vehicle_meta",
+  MISSION_STATE: "mission_state",
   PONG: "pong",
   ERROR: "error",
   CHAT: "chat",

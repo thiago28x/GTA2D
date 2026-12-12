@@ -60,6 +60,7 @@ export class NetClient {
     onSnapshot,
     onPlayerMeta,
     onVehicleMeta,
+    onMissionState,
     onChat,
     onStatusChange,
     onAuthClosed,
@@ -73,6 +74,7 @@ export class NetClient {
     this.onSnapshot = onSnapshot || (() => {});
     this.onPlayerMeta = onPlayerMeta || (() => {});
     this.onVehicleMeta = onVehicleMeta || (() => {});
+    this.onMissionState = onMissionState || (() => {});
     this.onChat = onChat || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
@@ -185,6 +187,8 @@ export class NetClient {
         this.onPlayerMeta(msg);
       } else if (msg.type === S2C.VEHICLE_META) {
         this.onVehicleMeta(msg);
+      } else if (msg.type === S2C.MISSION_STATE) {
+        this.onMissionState(msg);
       } else if (msg.type === S2C.SNAPSHOT) {
         this.playerCount = msg.playerCount || 1;
         this.acknowledge(msg.self?.lastSeq || 0);
@@ -288,6 +292,12 @@ export class NetClient {
   sendVehicleExit() {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
+    return true;
+  }
+
+  sendMissionAction(action, missionId) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.MISSION_ACTION, action, missionId }));
     return true;
   }
 
