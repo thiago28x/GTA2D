@@ -126,6 +126,7 @@
   <button id="btnDuplicate" title="Ctrl+D">Duplicate</button>
   <button id="btnDelete" class="danger" title="Delete">Delete</button>
   <span class="sep"></span>
+  <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit"><input type="checkbox" id="chkAutoSave" checked /> Auto-save</label>
   <button id="btnSaveProject" class="primary" title="Save directly to data/island-maps/<regionId>.json (dev server)">Save File</button>
   <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
   <button id="btnExport">Export JSON</button>
@@ -652,7 +653,13 @@ function setDirty(flag) {
   btn.textContent = hasUnsavedChanges ? "Save File *" : "Save File";
   btn.classList.toggle("dirty", hasUnsavedChanges);
   btn.classList.toggle("primary", !hasUnsavedChanges);
+  clearTimeout(autoSaveTimer);
+  if (hasUnsavedChanges && $("chkAutoSave").checked) {
+    autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), AUTO_SAVE_DELAY_MS);
+  }
 }
+let autoSaveTimer = null;
+const AUTO_SAVE_DELAY_MS = 2500;
 
 function readStoredDraft(mapId) {
   let draft = null;
@@ -1476,7 +1483,17 @@ $("inScale").addEventListener("change", () => {
   scaleSelection(target / recs[0].obj.scale.x); pushHistory();
 });
 
-$("btnSaveProject").addEventListener("click", async () => {
+$("btnSaveProject").addEventListener("click", () => saveToServer());
+$("chkAutoSave").checked = localStorage.getItem("turboHeatMapEditor.autoSave") !== "0";
+$("chkAutoSave").addEventListener("change", (e) => {
+  try { localStorage.setItem("turboHeatMapEditor.autoSave", e.currentTarget.checked ? "1" : "0"); } catch {}
+  if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
+  else clearTimeout(autoSaveTimer);
+});
+
+async function saveToServer({ auto = false } = {}) {
+  clearTimeout(autoSaveTimer);
+  const savedMapId = activeMapId;
   const state = serializeState();
   try {
     const res = await fetch(`/__save-map/${encodeURIComponent(activeMapId)}`, {
@@ -1488,15 +1505,18 @@ $("btnSaveProject").addEventListener("click", async () => {
     if (!res.ok || !body.ok) {
       throw new Error(body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
     }
+    if (savedMapId !== activeMapId) return;
     clearStoredDraft(activeMapId);
     pendingDraft = null;
     $("btnRestoreDraft").hidden = true;
-    setDirty(false);
-    setStatus(`Saved ${state.name} directly to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
+    // If edits happened while the request was in flight, stay dirty and re-arm.
+    if (JSON.stringify(serializeState()) !== JSON.stringify(state)) setDirty(true);
+    else setDirty(false);
+    setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
-    setStatus(`Direct file save unavailable (${err.message}). Use Export JSON and save to data/island-maps/${activeMapId}.json.`);
+    setStatus(`${auto ? "Auto-save" : "Save"} failed (${err.message}). Use Export JSON and save to data/island-maps/${activeMapId}.json.`);
   }
-});
+}
 
 $("btnExport").addEventListener("click", () => {
   const state = serializeState();
