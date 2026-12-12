@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { renderEjection } from "./ejection.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import {
   computeSeatedRiderWorldTransform,
@@ -53,13 +54,7 @@ export class NpcRenderer {
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
           entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
         } else if (npc.ejection) {
-          const p = npc.ejectionProgress || 0;
-          const tilt = Math.sin(Math.min(1, p / 0.58) * Math.PI * 0.5) * 0.85;
-          const roll = (npc.ejection.side || 1) * Math.sin(p * Math.PI) * 0.72;
-          entry.built.group.position.set(npc.x, 0.04 + Math.sin(p * Math.PI) * 0.42, npc.z);
-          entry.built.group.rotation.order = "YXZ";
-          entry.built.group.rotation.set(npc.pose === "eject" ? tilt : 0, npc.heading, npc.pose === "eject" ? roll : 0);
-          entry.built.setPose(npc.pose || "eject", npc.animPhase || 0, { flail: 0.8 });
+          renderEjection(entry.built.group, entry.built, npc.ejection, npc.x, 0.04, npc.z);
         } else if (npc.dead) {
           entry.built.group.position.set(npc.x, 0.24, npc.z);
           entry.built.group.rotation.set(Math.PI * 0.5, npc.heading, 0);

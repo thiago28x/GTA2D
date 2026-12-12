@@ -366,7 +366,7 @@ const damageVfx = new DamageVfxManager(renderer.scene);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
 
-// Ambient sidewalk pedestrians stay client-local for zero VPS overhead (drivers: 0 so parked cars stay synced).
+// Drivers are assigned once the first vehicle snapshots arrive.
 setLoadProgress(80, "Waking the locals...");
 await nextFrame();
 const npcManager = new NpcManager({
@@ -375,7 +375,7 @@ const npcManager = new NpcManager({
   drivableVehicles: worldVehicles.list,
   map: regionMap,
 });
-npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 4 });
+npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
@@ -537,6 +537,7 @@ const net = new NetClient({
     const drivenNetId = player.isInVehicle && msg.self?.vehicleId === player.vehicle.netId
       ? player.vehicle.netId : 0;
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders);
+    npcManager.syncDrivers(player.vehicle?.id, player.isEnteringVehicle);
     if (tracked && tracked === (player.vehicle ?? player)) {
       // Measure only the displacement applied by reconciliation, excluding
       // normal movement and deliberate changes of vehicle.
@@ -746,7 +747,11 @@ function toggleVehicleInteraction() {
       nearby.carId === "dirtBike" ||
       nearby.carId === "sportBike" ||
       nearby.carId === "quadBike";
-    npcManager.notifyVehicleStolen(nearby.id, { x: player.x, z: player.z });
+    const approach = { x: player.x, z: player.z };
+    const deferEjection = Math.abs(nearby.speed) > 0 && npcManager.isVehicleControlledByNpc(nearby.id);
+    const mountSide = Math.sign((player.x - nearby.x) * Math.cos(nearby.heading)
+      - (player.z - nearby.z) * Math.sin(nearby.heading)) || 1;
+    if (!deferEjection) npcManager.notifyVehicleStolen(nearby.id, approach);
     lastUsedVehicle = nearby;
     pendingVehicleActionUntil = performance.now() + 900;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
@@ -754,6 +759,7 @@ function toggleVehicleInteraction() {
     player.enterVehicle(nearby, {
       animate: true,
       onComplete: () => {
+        if (deferEjection) npcManager.notifyVehicleStolen(nearby.id, approach, mountSide);
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
         sfxEngineStart();
@@ -2577,7 +2583,6 @@ function tick(now) {
   damageVfx.syncVehicles(simVehicles, dt);
   damageVfx.update(dt);
 
-  npcManager.ensureDrivers(4);
   npcManager.update(dt, {
     player,
     trafficVehicles: simVehicles,

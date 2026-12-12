@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { createEjection } from "../shared/ejection.js";
+import { renderEjection } from "./ejection.js";
 import { buildNpc, generateRandomNpcConfig, normalizeNpcConfig } from "../npcs3d/index.js";
 import {
   DEFAULT_PLAYER_SPEC,
@@ -28,11 +30,6 @@ function nearbyObstacles(x, z, vehicles) {
 
 // Quick "flying out" transition between driving and on-foot states.
 const EJECT_MIN_SPEED = 12;
-const EJECT_VARIANTS = {
-  speed: { dur: 0.62, fallSplit: 0.56, arc: 0.22, sideKick: 0.55, backCarry: 0.06, tilt: 1.2, spins: 0, lockInput: 0.5 },
-  explosion: { dur: 0.85, fallSplit: 0.58, arc: 0.65, sideKick: 1.1, backCarry: 0.1, tilt: 1.25, spins: 1.5, lockInput: 0.72 },
-  water: { dur: 0.68, fallSplit: 0.58, arc: 0.32, sideKick: 0.65, backCarry: 0.07, tilt: 1.2, spins: 0, lockInput: 0.55 },
-};
 
 // Vehicle entry animation styles & timings.
 const BIKE_VEHICLE_IDS = new Set([
@@ -607,31 +604,7 @@ export class UserPlayer {
       this.eject = null;
       return;
     }
-    const cfg = EJECT_VARIANTS[variant];
-    const dir = Math.sign(speedSigned) || 1;
-    const h = prevVehicle.heading || 0;
-    const startDx = prevVehicle.x - spot.x;
-    const startDz = prevVehicle.z - spot.z;
-    const outLen = Math.hypot(startDx, startDz) || 1;
-    // Turn toward the vehicle's travel direction while pushing up off the ground.
-    const rawTurn = Math.atan2(Math.sin(h - spot.heading), Math.cos(h - spot.heading));
-    const turnDelta = Math.abs(rawTurn) > 0.25 && Math.abs(rawTurn) < 2.6 ? rawTurn : Math.PI * 0.45;
-    this.eject = {
-      variant,
-      cfg,
-      t: 0,
-      startDx,
-      startDz,
-      sx: -startDx / outLen,
-      sz: -startDz / outLen,
-      fx: Math.sin(h) * dir,
-      fz: Math.cos(h) * dir,
-      backCarry: Math.min(2.2, Math.abs(speedSigned) * cfg.backCarry),
-      startHeading: spot.heading,
-      turnDelta,
-      endHeading: spot.heading + turnDelta,
-      rollSide: Math.sign(turnDelta) || 1,
-    };
+    this.eject = createEjection(prevVehicle, spot, speedSigned, variant);
     this._updateEject(0);
   }
 
@@ -648,43 +621,7 @@ export class UserPlayer {
       return;
     }
 
-    const split = e.cfg.fallSplit;
-    if (u <= split) {
-      // Phase 1: Ejected sideways out of the car and hitting the ground.
-      const p = u / split;
-      const back = (1 - p) * (1 - p);
-      const arcSin = Math.sin(p * Math.PI);
-      const ox = e.startDx * back + e.sx * arcSin * e.cfg.sideKick - e.fx * arcSin * e.backCarry;
-      const oz = e.startDz * back + e.sz * arcSin * e.cfg.sideKick - e.fz * arcSin * e.backCarry;
-      const arcY = arcSin * e.cfg.arc;
-
-      const lean = Math.sin(p * Math.PI * 0.5) * e.cfg.tilt;
-      const spin = e.cfg.spins ? p * Math.PI * 2 * e.cfg.spins : 0;
-      const pitch = lean + spin;
-
-      this.group.position.set(this.x + ox, this.y + arcY + Math.abs(Math.sin(lean)) * 0.1, this.z + oz);
-      this.group.rotation.order = "YXZ";
-      this.group.rotation.set(pitch, e.startHeading, 0);
-      this.npc.setPose("eject", e.t * 14, { flail: 1 - p * 0.5 });
-      return;
-    }
-
-    // Phase 2: Roll/push up off the ground while turning to face forward.
-    const g = (u - split) / (1 - split);
-    const gs = g * g * (3 - 2 * g);
-    const pitch = e.cfg.tilt * Math.pow(1 - g, 1.8);
-    const roll = Math.sin(g * Math.PI) * 0.45 * e.rollSide;
-    const yaw = e.startHeading + e.turnDelta * gs;
-    this.heading = yaw;
-
-    this.group.position.set(this.x, this.y + Math.abs(Math.sin(pitch)) * 0.08, this.z);
-    this.group.rotation.order = "YXZ";
-    this.group.rotation.set(pitch, yaw, roll);
-    if (e.variant === "water") {
-      this.npc.setPose("swim_idle", e.t * 4);
-    } else {
-      this.npc.setPose("eject_getup", g, { side: e.rollSide });
-    }
+    this.heading = renderEjection(this.group, this.npc, e, this.x, this.y, this.z);
   }
 
   exitVehicle(colliders = [], otherVehicles = []) {
