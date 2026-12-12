@@ -46,8 +46,8 @@ const els = {
   copyJsonBtn: document.getElementById("copyJsonBtn"),
 };
 
-// Populate preset dropdown in clean Ref #1..#7 order (defaulting to Ref #6)
-const PRESET_ORDER = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7"];
+// Populate preset dropdown in clean Ref #1..#7 + custom presets order (defaulting to Ref #6)
+const PRESET_ORDER = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "redban"];
 for (const key of PRESET_ORDER) {
   const preset = PRESETS[key];
   const opt = document.createElement("option");
@@ -77,9 +77,11 @@ function syncUIFromRecipe(recipe) {
   els.seedInput.value = recipe.seed;
 
   // Show/hide archetype-specific controls cleanly
-  setVisible(els.signSection, arch === "roadsideStand");
+  setVisible(els.signSection, arch === "roadsideStand" || arch === "redbanMarina");
   if (arch === "roadsideStand") {
     els.signTextInput.value = recipe.stand?.signText || "HONEY";
+  } else if (arch === "redbanMarina") {
+    els.signTextInput.value = recipe.marina?.signText || "REDBAN";
   }
 
   setVisible(els.wrapSideWing, arch === "bungalow");
@@ -133,6 +135,9 @@ els.paletteSelect.addEventListener("change", () => {
 els.signTextInput.addEventListener("input", () => {
   if (currentRecipe.stand) {
     currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
+    rebuildHouse();
+  } else if (currentRecipe.marina) {
+    currentRecipe.marina.signText = els.signTextInput.value || "REDBAN";
     rebuildHouse();
   }
 });
