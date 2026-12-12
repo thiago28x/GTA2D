@@ -8,6 +8,11 @@ import {
 } from "../shared/player-physics.js";
 import { isOnPier } from "../shared/island-math.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
+import {
+  applySeatedRiderTransform,
+  getSeatedRiderPose,
+  isSeatedOpenVehicle,
+} from "./seated-rider.js";
 
 function createRandomSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
@@ -145,8 +150,16 @@ export class UserPlayer {
     this.x = vehicle.x;
     this.z = vehicle.z;
     this.heading = vehicle.heading;
-    this.animState = "idle";
-    this.group.visible = false;
+    const seated = isSeatedOpenVehicle(vehicle);
+    this.group.visible = seated;
+    if (seated) {
+      const pose = getSeatedRiderPose(vehicle, this.speed, 0);
+      this.animState = pose.state;
+      this.animPhase = 0;
+      this.npc.setPose(this.animState, this.animPhase, pose);
+    } else {
+      this.animState = "idle";
+    }
     this.syncTransform();
     return true;
   }
@@ -180,6 +193,17 @@ export class UserPlayer {
       this.z = this.vehicle.z;
       this.heading = this.vehicle.heading;
       this.speed = Math.abs(this.vehicle.speed || 0);
+      if (isSeatedOpenVehicle(this.vehicle)) {
+        const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+        const pose = getSeatedRiderPose(this.vehicle, this.speed, steer);
+        const rate = pose.isIdle ? 1.8 : 3.2 + Math.min(4.0, this.speed * 0.14);
+        this.animPhase = (this.animPhase + dt * rate) % (Math.PI * 2);
+        this.animState = pose.state;
+        this.group.visible = true;
+        this.npc.setPose(this.animState, this.animPhase, pose);
+      } else {
+        this.group.visible = false;
+      }
       this.syncTransform();
       return {
         mode: "vehicle",
@@ -221,8 +245,13 @@ export class UserPlayer {
   }
 
   syncTransform() {
+    if (this.isInVehicle && isSeatedOpenVehicle(this.vehicle)) {
+      applySeatedRiderTransform(this.group, this.vehicle);
+      return;
+    }
     this.group.position.set(this.x, this.y, this.z);
-    this.group.rotation.y = this.heading;
+    this.group.rotation.order = "YXZ";
+    this.group.rotation.set(0, this.heading, 0);
   }
 
   setPosition(x, z, heading = 0) {

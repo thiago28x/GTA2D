@@ -322,8 +322,9 @@ export function buildNpc(configOrId = {}, options = {}) {
   /**
    * Unified procedural animation controller across all 3 body archetypes.
    * Supports: "idle" | "walk" | "run" | "dodge" | "panic" | "downed" | "swim" | "swim_idle"
+   *           | "sit_jetski" | "sit_jetski_idle" | "sit_speedboat" | "sit_speedboat_idle"
    */
-  function setPose(state = "walk", phase = 0) {
+  function setPose(state = "walk", phase = 0, opts = {}) {
     // Reset base transforms
     bodyPivot.position.set(0, hipY, 0);
     bodyPivot.rotation.set(0, 0, 0);
@@ -426,6 +427,65 @@ export function buildNpc(configOrId = {}, options = {}) {
       leftLegPivot.rotation.x = Math.sin(phase * 3.0) * 0.42;
       rightLegPivot.rotation.x = -Math.sin(phase * 3.0) * 0.42;
       headPivot.rotation.x = -0.68;
+      return;
+    }
+
+    if (state === "sit_jetski" || state === "sit_jetski_idle") {
+      const isIdle = state === "sit_jetski_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 3.2));
+      const sway = Math.sin(phase * 1.1);
+
+      // Lower pelvis onto the jet ski saddle and lean forward toward the handlebars
+      bodyPivot.position.set(0, 0.05 + breath * (isIdle ? 0.014 : 0.016), 0);
+      bodyPivot.rotation.x = (isIdle ? 0.16 : 0.25) + breath * 0.015;
+      bodyPivot.rotation.z = isIdle ? sway * 0.025 : -steer * 0.14 + sway * 0.02;
+
+      // Legs straddling the saddle toward the footwells
+      leftLegPivot.rotation.x = -0.92;
+      rightLegPivot.rotation.x = -0.92;
+      leftLegPivot.rotation.z = 0.36;
+      rightLegPivot.rotation.z = -0.36;
+
+      // Arms reaching forward to grip the handlebars
+      const armReach = isIdle ? -1.02 : -1.08;
+      leftArmPivot.rotation.x = armReach + breath * 0.02 + steer * 0.08;
+      rightArmPivot.rotation.x = armReach + breath * 0.02 - steer * 0.08;
+      leftArmPivot.rotation.z = 0.14;
+      rightArmPivot.rotation.z = -0.14;
+
+      // Keep head level and looking ahead (or subtly scanning when idle)
+      headPivot.rotation.x = isIdle ? -0.12 : -0.20;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.16 : steer * 0.18;
+      return;
+    }
+
+    if (state === "sit_speedboat" || state === "sit_speedboat_idle") {
+      const isIdle = state === "sit_speedboat_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 2.8));
+      const sway = Math.sin(phase * 0.95);
+
+      // Seated in the bucket seat with a relaxed, slightly reclined posture
+      bodyPivot.position.set(0, 0.04 + breath * (isIdle ? 0.012 : 0.014), 0);
+      bodyPivot.rotation.x = -0.08 + breath * 0.012;
+      bodyPivot.rotation.z = isIdle ? sway * 0.02 : -steer * 0.08 + sway * 0.015;
+
+      // Legs bent forward into the cockpit footwell
+      leftLegPivot.rotation.x = -1.38;
+      rightLegPivot.rotation.x = -1.38;
+      leftLegPivot.rotation.z = 0.06;
+      rightLegPivot.rotation.z = -0.06;
+
+      // Hands gripping the steering wheel
+      leftArmPivot.rotation.x = -1.10 + breath * 0.02 + steer * 0.10;
+      rightArmPivot.rotation.x = -1.10 + breath * 0.02 - steer * 0.10;
+      leftArmPivot.rotation.z = -0.06;
+      rightArmPivot.rotation.z = 0.06;
+
+      // Level head gaze
+      headPivot.rotation.x = 0.06;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.7) * 0.18 : steer * 0.16;
     }
   }
 
