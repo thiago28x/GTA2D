@@ -23,6 +23,14 @@ function nearbyObstacles(x, z, vehicles) {
   return obstacles;
 }
 
+// Quick "flying out" transition between driving and on-foot states.
+const EJECT_MIN_SPEED = 12;
+const EJECT_VARIANTS = {
+  speed: { dur: 0.55, arc: 1.5, carry: 0.16, tilt: 1.15, spins: 0, lockInput: 0.45 },
+  explosion: { dur: 0.8, arc: 3.0, carry: 0.2, tilt: 0.9, spins: 1.5, lockInput: 0.7 },
+  water: { dur: 0.7, arc: 1.9, carry: 0.2, tilt: 1.15, spins: 0, lockInput: 0.7 },
+};
+
 function createRandomSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
@@ -53,6 +61,7 @@ export class UserPlayer {
     this.animState = "idle";
     this.animPhase = 0;
 
+    this.eject = null;
     this.npcConfig = null;
     this.npc = null;
     this._setAppearance(npcConfig || generateRandomNpcConfig(seed));
@@ -151,6 +160,7 @@ export class UserPlayer {
 
   enterVehicle(vehicle) {
     if (!vehicle || this.isInVehicle) return false;
+    this.eject = null;
     this.mode = "vehicle";
     this.vehicle = vehicle;
     this.vx = 0;
@@ -173,9 +183,67 @@ export class UserPlayer {
     return true;
   }
 
+  _startEject(prevVehicle, spot, inWater, speedSigned) {
+    const exploded = Boolean(prevVehicle?.damage?.exploded);
+    const fast = Math.abs(speedSigned) >= EJECT_MIN_SPEED;
+    const watercraft = prevVehicle?.spec?.category === "watercraft";
+    let variant = null;
+    if (exploded) variant = "explosion";
+    else if (inWater && !watercraft) variant = "water"; // car driven/dropped into the water
+    else if (fast) variant = "speed";
+    if (!variant) {
+      this.eject = null;
+      return;
+    }
+    const cfg = EJECT_VARIANTS[variant];
+    const dir = Math.sign(speedSigned) || 1;
+    const h = prevVehicle.heading || 0;
+    this.eject = {
+      variant,
+      cfg,
+      t: 0,
+      startDx: prevVehicle.x - spot.x,
+      startDz: prevVehicle.z - spot.z,
+      fx: Math.sin(h) * dir,
+      fz: Math.cos(h) * dir,
+      carry: Math.min(6, Math.abs(speedSigned) * cfg.carry),
+      dir,
+    };
+  }
+
+  _updateEject(dt) {
+    const e = this.eject;
+    e.t += dt;
+    const u = Math.min(1, e.t / e.cfg.dur);
+    if (u >= 1) {
+      this.eject = null;
+      this.group.rotation.set(0, this.heading, 0);
+      return;
+    }
+    // Start at the car, travel to the exit spot while inertia carries the body forward.
+    const back = 1 - u * u * (3 - 2 * u);
+    const carry = Math.sin(u * Math.PI) * e.carry;
+    const ox = e.startDx * back + e.fx * carry;
+    const oz = e.startDz * back + e.fz * carry;
+    const arcY = Math.sin(u * Math.PI) * e.cfg.arc;
+    let plunge = 0;
+    if (e.variant === "water") plunge = 0; // y blends to the water level through _getTargetY
+
+    // Body goes near-vertical (head leading) then straightens out before landing.
+    const lean = Math.sin(Math.min(1, u * 1.15) * Math.PI) * e.cfg.tilt * e.dir;
+    const spin = e.cfg.spins ? u * Math.PI * 2 * e.cfg.spins * e.dir : 0;
+    const pitch = lean + spin;
+
+    this.group.position.set(this.x + ox, this.y + arcY + plunge + Math.abs(Math.sin(lean)) * 0.45, this.z + oz);
+    this.group.rotation.order = "YXZ";
+    this.group.rotation.set(pitch, this.heading, 0);
+    this.npc.setPose("eject", e.t * 14, { flail: 1 - u });
+  }
+
   exitVehicle(colliders = [], otherVehicles = []) {
     if (!this.isInVehicle) return false;
     const prevVehicle = this.vehicle;
+    const prevSpeed = prevVehicle.speed || 0;
     const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles, this.map);
     const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
 
@@ -192,6 +260,7 @@ export class UserPlayer {
     this.animPhase = 0;
     this.group.visible = true;
     this.npc.setPose(this.animState, 0);
+    this._startEject(prevVehicle, spot, inWater, prevSpeed);
     this.syncTransform();
     return true;
   }
@@ -220,6 +289,8 @@ export class UserPlayer {
       };
     }
 
+    if (this.eject && this.eject.t < this.eject.cfg.lockInput) input = {};
+
     const vehicleObstacles = nearbyObstacles(this.x, this.z, vehicles);
     const context = { azimuth, colliders, vehicleObstacles, spec: this.spec, map: this.map };
     const step = 1 / NET_DEFAULTS.TICK_RATE;
@@ -232,6 +303,7 @@ export class UserPlayer {
 
     this.npc.setPose(this.animState, this.animPhase);
     this.syncTransform();
+    if (this.eject) this._updateEject(dt);
 
     return {
       mode: this.mode,
@@ -240,6 +312,7 @@ export class UserPlayer {
   }
 
   syncTransform() {
+    if (this.eject && !this.isInVehicle) return;
     if (this.isInVehicle && isSeatedOpenVehicle(this.vehicle)) {
       applySeatedRiderTransform(this.group, this.vehicle);
       return;
@@ -250,6 +323,7 @@ export class UserPlayer {
   }
 
   setPosition(x, z, heading = 0) {
+    this.eject = null;
     const inWater = isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;

@@ -404,6 +404,21 @@ export function buildNpc(configOrId = {}, options = {}) {
       return;
     }
 
+    if (state === "eject") {
+      // Airborne ragdoll-ish flail: arms thrown up/back, legs kicking.
+      const f = Number.isFinite(opts.flail) ? opts.flail : 1;
+      const s = Math.sin(phase);
+      bodyPivot.position.y = hipY;
+      leftArmPivot.rotation.x = -Math.PI * 0.8 + s * 0.35 * f;
+      rightArmPivot.rotation.x = -Math.PI * 0.8 - s * 0.35 * f;
+      leftArmPivot.rotation.z = 0.5 + s * 0.2 * f;
+      rightArmPivot.rotation.z = -(0.5 - s * 0.2 * f);
+      leftLegPivot.rotation.x = 0.5 + s * 0.45 * f;
+      rightLegPivot.rotation.x = -0.1 - s * 0.45 * f;
+      headPivot.rotation.x = -0.3;
+      return;
+    }
+
     if (state === "swim_idle") {
       const bob = Math.sin(phase * 1.4) * 0.045;
       bodyPivot.position.y = hipY + bob;
