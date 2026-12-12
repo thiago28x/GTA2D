@@ -249,6 +249,8 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     return { collided: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
   }
 
+  const startSpeed = state.speed;
+  const startHeading = state.heading;
   const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
   const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
 
@@ -276,10 +278,11 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   state.speed = clamp(state.speed, effectiveReverse, effectiveMaxSpeed);
 
   // Responsive arcade steering (plus fun handbrake powerslide boost when turning + braking)
-  if (Math.abs(state.speed) > 0.2) {
-    const speedFactor = Math.min(1, Math.abs(state.speed) / 5.2);
+  const midSpeed = (startSpeed + state.speed) * 0.5;
+  if (Math.abs(midSpeed) > 0.2) {
+    const speedFactor = Math.min(1, Math.abs(midSpeed) / 5.2);
     const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
-    const dir = state.speed >= 0 ? 1 : -1;
+    const dir = midSpeed >= 0 ? 1 : -1;
     state.heading += steer * turnRate * speedFactor * driftBoost * dir * clampedDt;
   }
 
@@ -289,10 +292,10 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   if (Math.abs(bumpVx) < 0.05) bumpVx = 0;
   if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
 
-  const fwdX = Math.sin(state.heading);
-  const fwdZ = Math.cos(state.heading);
-  const vx = fwdX * state.speed + bumpVx;
-  const vz = fwdZ * state.speed + bumpVz;
+  // Sample the middle of the turn so displacement depends less on frame rate.
+  const midHeading = (startHeading + state.heading) * 0.5;
+  const vx = Math.sin(midHeading) * midSpeed + bumpVx;
+  const vz = Math.cos(midHeading) * midSpeed + bumpVz;
 
   const prevX = state.x;
   const prevZ = state.z;

@@ -1,12 +1,6 @@
 import * as THREE from "three";
-import {
-  getIslandHalfLen,
-  getBridgeExtent,
-  getCrossStreetsX,
-  getSouthRoadZ,
-  getMainRoadZ,
-  getNorthRoadZ,
-} from "../shared/island-math.js";
+import { VEHICLE_STATE } from "../shared/protocol.js";
+import { getLampSpots } from "../shared/road-furniture.js";
 
 // =====================================================================
 // Night lighting — cozy warm sodium street lamps + car headlights /
@@ -133,52 +127,8 @@ export class NightLighting {
   // ---------------------------------------------------------------
   // Street lamps
   // ---------------------------------------------------------------
-  _lampSpots() {
-    const map = this.map;
-    const halfLen = getIslandHalfLen(map);
-    const bridgeExtent = getBridgeExtent(map);
-    const crossXs = getCrossStreetsX(map);
-    const southRoadZ = getSouthRoadZ(map);
-    const mainSpan = Math.max(40, halfLen - 16);
-    const secSpan = Math.max(30, halfLen - 34);
-
-    const spots = []; // { x, z, dirX, dirZ } dir = arm direction toward road
-    // Main Boulevard, alternating sides.
-    let side = 1;
-    for (let x = -mainSpan; x <= mainSpan; x += 18) {
-      spots.push({ x, z: getMainRoadZ(x, map) + side * 6.3, dirX: 0, dirZ: -side });
-      side *= -1;
-    }
-    // North & South waterfront roads.
-    side = 1;
-    for (let x = -secSpan; x <= secSpan; x += 24) {
-      spots.push({ x, z: southRoadZ + side * 4.45, dirX: 0, dirZ: -side });
-      spots.push({ x: x + 12, z: getNorthRoadZ(x + 12, map) - side * 4.45, dirX: 0, dirZ: side });
-      side *= -1;
-    }
-    // Cross streets.
-    for (const cx of crossXs) {
-      let s = 1;
-      for (let z = getNorthRoadZ(cx, map) + 9; z <= southRoadZ - 7; z += 17) {
-        if (Math.abs(z - getMainRoadZ(cx, map)) < 8) continue; // main blvd lamps cover it
-        spots.push({ x: cx + s * 4.25, z, dirX: -s, dirZ: 0 });
-        s *= -1;
-      }
-    }
-    // Bridges.
-    for (const sign of [-1, 1]) {
-      for (let x = halfLen + 6; x <= bridgeExtent - 8; x += 16) {
-        const bx = sign * x;
-        const bz = getMainRoadZ(bx, map);
-        spots.push({ x: bx, z: bz + 5.1, dirX: 0, dirZ: -1 });
-        spots.push({ x: bx + sign * 8, z: bz - 5.1, dirX: 0, dirZ: 1 });
-      }
-    }
-    return spots;
-  }
-
   _buildStreetLamps() {
-    const spots = this._lampSpots();
+    const spots = getLampSpots(this.map);
     const count = spots.length;
     const dummy = new THREE.Object3D();
 
@@ -439,7 +389,7 @@ export class NightLighting {
   }
 
   // ---------------------------------------------------------------
-  update(dt, { worldTime, camera, player, input, drivableVehicles = [], trafficVehicles = [], isNpcControlled = () => false }) {
+  update(dt, { worldTime, camera, player, input, vehicles = [], isNpcControlled = () => false }) {
     this.time += dt;
     const { lamp: lampFactor, headlight: headlightFactor } = nightFactors(worldTime);
     const activeVehicle = player?.isInVehicle ? player.vehicle : null;
@@ -523,7 +473,7 @@ export class NightLighting {
       let engineOn = false;
       let braking = false;
       let indicating = false;
-      if (kind === "traffic") {
+      if (kind === VEHICLE_STATE.TRAFFIC) {
         engineOn = true;
         braking = decel > 1.1 && speed > 0.4;
       } else if (vehicle === activeVehicle) {
@@ -555,8 +505,7 @@ export class NightLighting {
         entry.tailGlow.quaternion.copy(local);
       }
     };
-    for (const vehicle of drivableVehicles) updateOne(vehicle, "drivable");
-    for (const vehicle of trafficVehicles) updateOne(vehicle, "traffic");
+    for (const vehicle of vehicles) updateOne(vehicle, vehicle.netState);
 
     // Drop rigs for vehicles that left the world (recycled traffic).
     for (const [key, entry] of this.carRigs.entries()) {

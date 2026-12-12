@@ -1,6 +1,7 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
 import { stepVehicle } from "../../shared/vehicle-physics.js";
 import { stepPlayerOnFoot } from "../../shared/player-physics.js";
+import { roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { StaticColliderGrid } from "../../shared/island-layout.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 import {
@@ -22,6 +23,32 @@ function round2(n) {
 
 function round3(n) {
   return Math.round(n * 1000) / 1000;
+}
+
+// Let a slow frame arrive in a burst without inserting extra idle physics.
+// Only consume whole commands. Credit is earned exclusively from room ticks.
+function advanceInputs(player, dt, simulate) {
+  const queue = player.inputQueue;
+  const limit = NET_DEFAULTS.MAX_CATCHUP_SECONDS;
+  const credit = player.inputCredit + dt;
+  player.inputCredit = Math.min(limit, credit);
+  if (!queue.length && credit > limit + 1e-9) {
+    simulate({}, Math.min(dt, credit - limit));
+    return;
+  }
+  while (queue.length && queue[0].dt <= player.inputCredit + 1e-9) {
+    const input = queue.shift();
+    simulate(input, input.dt);
+    player.inputCredit = Math.max(0, player.inputCredit - input.dt);
+    player.lastSeq = input.seq;
+  }
+}
+
+function resetMovement(player) {
+  // Commands before the ordered enter/exit message belong to the old mode.
+  player.inputQueue.length = 0;
+  player.lastSeq = player.lastReceivedSeq;
+  player.inputCredit = 0;
 }
 
 export class GameRoom {
@@ -55,7 +82,8 @@ export class GameRoom {
     this.map = map;
 
     this.colliders = colliders;
-    this.colliderGrid = new StaticColliderGrid(colliders, 24);
+    const obstacles = map ? colliders.concat(roadFurnitureColliders(map)) : colliders;
+    this.colliderGrid = new StaticColliderGrid(obstacles, 24);
     this.vehicles = new VehicleRegistry({
       colliderGrid: this.colliderGrid,
       parkedVehicles,
@@ -134,7 +162,7 @@ export class GameRoom {
       lastSavedX: saved.x,
       lastSavedZ: saved.z,
       dirtyCheckpoint: false,
-      lastSnapshotTick: -1,
+      parkedTicks: new Map(),
       knownPlayerNetIds: new Set(),
       knownVehicleNetIds: new Set(),
       sendFn: sendFn || (() => {}),
@@ -214,6 +242,7 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
     if (res.ok) {
+      resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
     }
     return res;
@@ -224,6 +253,7 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
+      resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
     }
     return res;
@@ -264,66 +294,46 @@ export class GameRoom {
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
-      // Leaky-bucket input time credit: absorbs brief jitter without allowing >1.05x speedhack
-      player.inputCredit = Math.min(clampedDt * 1.15, player.inputCredit + clampedDt);
-
       if (player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
         if (!v || v.driverId !== player.id) {
           this.vehicles.exitVehicle(player, this.tickCount);
+          resetMovement(player);
           continue;
         }
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
-        if (player.inputQueue.length > 0) {
-          while (player.inputQueue.length > 0 && player.inputCredit > 0.0001) {
-            const inp = player.inputQueue.shift();
-            const stepDt = Math.min(inp.dt, player.inputCredit);
-            stepVehicle(v, inp, stepDt, colliders, v.spec, this.map);
-            if (inp.seq > player.lastSeq) player.lastSeq = inp.seq;
-            player.inputCredit -= stepDt;
-          }
-        } else {
-          stepVehicle(v, { up: false, down: false, left: false, right: false, brake: false }, clampedDt, colliders, v.spec, this.map);
-          player.inputCredit = 0;
-        }
+        advanceInputs(player, clampedDt, (input, seconds) => {
+          stepVehicle(v, input, seconds, colliders, v.spec, this.map);
+          this.vehicles.resolveDrivenContacts(v, this.tickCount);
+        });
         v.dirtyTick = this.tickCount;
         this.vehicles.grid.upsert(v.netId, v.x, v.z);
-        player.x = v.x;
-        player.z = v.z;
-        player.heading = v.heading;
-        player.speed = v.speed;
       } else {
         const colliders = this.colliderGrid.query(player.x, player.z, 8);
         const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
-        if (player.inputQueue.length > 0) {
-          while (player.inputQueue.length > 0 && player.inputCredit > 0.0001) {
-            const inp = player.inputQueue.shift();
-            const stepDt = Math.min(inp.dt, player.inputCredit);
-            stepPlayerOnFoot(player, inp, stepDt, {
-              azimuth: inp.azimuth,
-              colliders,
-              vehicleObstacles: vehicleObs,
-              map: this.map,
-            });
-            if (inp.seq > player.lastSeq) player.lastSeq = inp.seq;
-            player.inputCredit -= stepDt;
-          }
-        } else {
-          stepPlayerOnFoot(
-            player,
-            { up: false, down: false, left: false, right: false, sprint: false },
-            clampedDt,
-            {
-              azimuth: 0,
-              colliders,
-              vehicleObstacles: vehicleObs,
-              map: this.map,
-            }
-          );
-          player.inputCredit = 0;
+        advanceInputs(player, clampedDt, (input, seconds) => {
+          stepPlayerOnFoot(player, input, seconds, {
+            azimuth: input.azimuth ?? 0,
+            colliders,
+            vehicleObstacles: vehicleObs,
+            map: this.map,
+          });
+        });
+      }
+    }
+
+    // A later driver can push a vehicle that already took its turn.
+    // Publish the final position of both drivers for this tick.
+    for (const player of this.players.values()) {
+      if (player.vehicleId !== null) {
+        const v = this.vehicles.get(player.vehicleId);
+        if (v) {
+          player.x = v.x;
+          player.z = v.z;
+          player.heading = v.heading;
+          player.speed = v.speed;
         }
       }
-
       if (Math.hypot(player.x - player.lastSavedX, player.z - player.lastSavedZ) >= 0.5) {
         player.dirtyCheckpoint = true;
       }
@@ -385,14 +395,16 @@ export class GameRoom {
         self.knownVehicleNetIds.add(v.netId);
         newVehicleMetas.push(this.vehicles.serializeMeta(v));
       }
-      // Sleeping parked cars are skipped in hot 15 Hz snapshots unless just dirtied
-      if (v.state === VEHICLE_STATE.PARKED && v.dirtyTick <= self.lastSnapshotTick) {
-        continue;
+      // A car may have moved and gone back to sleep outside this player's
+      // interest radius. Send its final position once when it comes back.
+      if (v.state === VEHICLE_STATE.PARKED) {
+        if (self.parkedTicks.get(v.netId) === v.dirtyTick) continue;
+        self.parkedTicks.set(v.netId, v.dirtyTick);
+      } else {
+        self.parkedTicks.delete(v.netId);
       }
       activeVehicles.push(this.vehicles.serializeHot(v));
     }
-
-    self.lastSnapshotTick = this.tickCount;
 
     return {
       newPlayerMetas,
@@ -403,6 +415,8 @@ export class GameRoom {
         serverTime: Date.now(),
         playerCount: this.players.size,
         self: {
+          vx: round2(self.vx),
+          vz: round2(self.vz),
           x: round2(self.x),
           z: round2(self.z),
           heading: round3(self.heading),
@@ -519,7 +533,20 @@ export class GameRoom {
   start() {
     if (this._tickTimer) return;
     const fixedDt = 1 / this.tickRate;
-    this._tickTimer = setInterval(() => this.step(fixedDt), Math.round(1000 / this.tickRate));
+    // setInterval can run consistently late. Keep fixed simulation steps,
+    // carrying fractional time forward, with bounded catch-up after stalls.
+    const tickMs = 1000 / this.tickRate;
+    let last = performance.now();
+    let elapsed = 0;
+    this._tickTimer = setInterval(() => {
+      const now = performance.now();
+      elapsed = Math.min(4 * tickMs, elapsed + now - last);
+      last = now;
+      while (elapsed >= tickMs) {
+        this.step(fixedDt);
+        elapsed -= tickMs;
+      }
+    }, Math.ceil(tickMs));
     this._snapshotTimer = setInterval(() => this.broadcastSnapshots(), Math.round(1000 / this.snapshotRate));
     this._checkpointTimer = setInterval(() => {
       this.checkpointAll();

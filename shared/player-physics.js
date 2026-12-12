@@ -22,6 +22,16 @@ function shortestAngleDiff(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+// Use the physics footprint on both peers, independent of the rendered model.
+export function vehicleObstacle(v) {
+  const r = v.spec?.radius;
+  return {
+    id: v.netId, x: v.x, z: v.z, heading: v.heading || 0,
+    halfW: r ? r * 0.72 : v.halfW ?? 0.82,
+    halfD: r ? r * 1.48 : v.halfD ?? 1.62,
+  };
+}
+
 function overlapsOrientedBox(x, z, radius, box) {
   const dx = x - box.x;
   const dz = z - box.z;
@@ -145,6 +155,8 @@ export function stepPlayerOnFoot(
   const targetVz = dir.moving ? dir.z * maxSpeed : 0;
   const accelRate = dir.moving ? spec.accel : spec.decel;
 
+  const startVx = state.vx;
+  const startVz = state.vz;
   const dvx = targetVx - state.vx;
   const dvz = targetVz - state.vz;
   const dvLen = Math.hypot(dvx, dvz);
@@ -158,8 +170,12 @@ export function stepPlayerOnFoot(
     state.vz += (dvz / dvLen) * maxStep;
   }
 
-  const nextX = state.x + state.vx * clampedDt;
-  const nextZ = state.z + state.vz * clampedDt;
+  // Integrate the acceleration ramp, including a possible mid-step stop.
+  // Using final velocity for the whole frame made 20 Hz starts and stops
+  // land at different positions than 60/144 Hz prediction.
+  const rampTime = accelRate > 0 ? Math.min(clampedDt, dvLen / accelRate) : 0;
+  const nextX = state.x + state.vx * clampedDt + (startVx - state.vx) * rampTime * 0.5;
+  const nextZ = state.z + state.vz * clampedDt + (startVz - state.vz) * rampTime * 0.5;
   const moveOpts = { allowWater, map };
   let collided = false;
 
@@ -227,8 +243,7 @@ export function findSafeVehicleExitPoint(
   const heading = vehicle.heading || 0;
   const sinH = Math.sin(heading);
   const cosH = Math.cos(heading);
-  const halfW = vehicle.halfW ?? 0.82;
-  const halfD = vehicle.halfD ?? 1.62;
+  const { halfW, halfD } = vehicleObstacle(vehicle);
   const sideOffset = Math.max(spec.exitOffset, halfW + spec.radius + 0.35);
   const endOffset = halfD + spec.radius + 0.5;
 
@@ -259,13 +274,7 @@ export function findSafeVehicleExitPoint(
   for (let i = 0; i < extraVehicleObstacles.length; i++) {
     const ov = extraVehicleObstacles[i];
     if (!ov || ov === vehicle) continue;
-    vehicleObstacles.push({
-      x: ov.x,
-      z: ov.z,
-      heading: ov.heading || 0,
-      halfW: ov.halfW ?? 0.82,
-      halfD: ov.halfD ?? 1.62,
-    });
+    vehicleObstacles.push(vehicleObstacle(ov));
   }
 
   for (const allowWater of [false, true]) {

@@ -3,6 +3,11 @@ import { buildNpc } from "../npcs3d/index.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
 import { isOnPier } from "../shared/island-math.js";
 import { createNameTag } from "./nametag.js";
+import {
+  computeSeatedRiderWorldTransform,
+  getSeatedRiderPose,
+  isSeatedOpenVehicle,
+} from "./seated-rider.js";
 
 function disposeEntry(entry) {
   entry.tag?.userData.dispose?.();
@@ -141,12 +146,16 @@ export class RemotePlayersManager {
     for (const entry of this.players.values()) {
       const inVehicle = entry.mode === PLAYER_MODE.IN_VEHICLE;
 
+      let seatedVehicle = null;
       if (inVehicle && entry.vehicleId && getVehiclePos) {
         const vp = getVehiclePos(entry.vehicleId);
         if (vp) {
           entry.x = vp.x;
           entry.z = vp.z;
           entry.heading = vp.heading;
+          if (isSeatedOpenVehicle(vp)) {
+            seatedVehicle = vp;
+          }
         } else {
           entry.x += (entry.targetX - entry.x) * alpha;
           entry.z += (entry.targetZ - entry.z) * alpha;
@@ -168,8 +177,34 @@ export class RemotePlayersManager {
         entry.mode === PLAYER_MODE.SWIMMING ||
         entry.animState === "swim" ||
         entry.animState === "swim_idle";
+      const seatedTransform = seatedVehicle ? computeSeatedRiderWorldTransform(seatedVehicle) : null;
+      if (seatedTransform) {
+        entry.root.position.copy(seatedTransform.position);
+        entry.root.rotation.order = "YXZ";
+        entry.root.rotation.set(seatedTransform.pitch, seatedTransform.heading, seatedTransform.roll);
+
+        if (entry.npc) {
+          entry.npc.group.visible = true;
+          entry.npc.group.rotation.set(0, 0, 0);
+          const pose = getSeatedRiderPose(
+            seatedVehicle,
+            seatedVehicle.speed || 0,
+            seatedVehicle.suspension?.steerVisual || 0
+          );
+          const rate = pose.isIdle ? 1.8 : 3.2 + Math.min(4.0, pose.speed * 0.14);
+          entry.animPhase = (entry.animPhase + dt * rate) % (Math.PI * 2);
+          entry.npc.setPose?.(pose.state, entry.animPhase, pose);
+        }
+
+        if (entry.tag) {
+          entry.tag.position.y = seatedTransform.tagOffsetY;
+        }
+        continue;
+      }
+
       const targetY = !inVehicle && isSwimming ? -1.70 : isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0;
       entry.root.position.set(entry.x, targetY, entry.z);
+      entry.root.rotation.set(0, 0, 0);
 
       if (entry.npc) {
         entry.npc.group.visible = !inVehicle;

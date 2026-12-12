@@ -28,12 +28,11 @@ import {
   isOnLandOrBridge,
 } from "../shared/island-math.js";
 import {
-  getEffectiveRoadPaths,
   getRoadTypeSpec,
   getSidewalkSpec,
-  sampleRoadCurve,
-  computeRoadIntersections,
 } from "../shared/road-network.js";
+
+import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
 
 export {
   ISLAND_HALF_LEN,
@@ -47,20 +46,6 @@ export {
   getNorthRoadZ,
   isOnLandOrBridge,
 };
-
-/**
- * Checks whether (x, z) is inside any intersection exclusion zone.
- */
-function isNearJunction(x, z, junctions, extraPad = 1.2) {
-  for (let i = 0; i < junctions.length; i++) {
-    const jc = junctions[i];
-    const r = jc.radius + extraPad;
-    const dx = x - jc.x;
-    const dz = z - jc.z;
-    if (dx * dx + dz * dz < r * r) return true;
-  }
-  return false;
-}
 
 /**
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
@@ -245,29 +230,11 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
  */
 function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   const halfLen = getIslandHalfLen(map);
-  const roadPaths = getEffectiveRoadPaths(map);
+  const { sampledRoads, junctions, lines } = getRoadLayout(map);
   const roadGroup = new THREE.Group();
   roadGroup.name = "RoadNetwork";
   const poleGroup = new THREE.Group();
   poleGroup.name = "UtilityPoles";
-
-  const sampledRoads = roadPaths
-    .map((road) => {
-      const spec = getRoadTypeSpec(road.type);
-      const samples = sampleRoadCurve(road.points, road.smooth, 4.2);
-      return {
-        road,
-        spec,
-        id: road.id,
-        type: road.type,
-        width: spec.width,
-        crosswalks: road.crosswalks,
-        samples,
-      };
-    })
-    .filter((entry) => entry.samples.length >= 2);
-
-  const junctions = computeRoadIntersections(sampledRoads);
 
   // Render roads in elevation order so dirt/alley sit cleanly under paved streets
   const ordered = [...sampledRoads].sort((a, b) => a.spec.yOffset - b.spec.yOffset);
@@ -291,7 +258,6 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     poleGroup.add(pole);
     poleColliders.push({ x, z, halfW: 0.28, halfD: 0.28 });
     cullables.push({ obj: pole, x, z, tier: "pole" });
-    return { x, z, armRotY };
   }
 
   function wirePointsForPole(p) {
@@ -303,66 +269,13 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     ];
   }
 
-  const poleSpacing = 32;
-  for (const entry of sampledRoads) {
-    const { road, spec, samples } = entry;
-    if (!road.poles) continue;
-    const swSpec = getSidewalkSpec(road.sidewalk);
-    const sideOffset = spec.width * 0.5 + swSpec.extraWidth * 0.5 + 0.55;
-    const sides = spec.id === "boulevard" || spec.id === "avenue" ? [-1, 1] : [1];
-    const poleLines = Object.fromEntries(sides.map((s) => [s, []]));
-
-    let distSincePole = poleSpacing * 0.65;
-    for (let i = 0; i < samples.length - 1; i++) {
-      const [x1, z1] = samples[i];
-      const [x2, z2] = samples[i + 1];
-      const dx = x2 - x1;
-      const dz = z2 - z1;
-      const segLen = Math.hypot(dx, dz);
-      if (segLen < 0.05) continue;
-      const nx = -dz / segLen;
-      const nz = dx / segLen;
-      const angle = Math.atan2(dx, dz);
-
-      let walk = 0;
-      while (walk + (poleSpacing - distSincePole) <= segLen) {
-        const step = poleSpacing - distSincePole;
-        walk += step;
-        const frac = walk / segLen;
-        const px = x1 + dx * frac;
-        const pz = z1 + dz * frac;
-        distSincePole = 0;
-
-        if (Math.abs(px) > halfLen - 6) continue;
-        if (isNearJunction(px, pz, junctions, 2.4)) continue;
-
-        for (const s of sides) {
-          const ox = px + nx * sideOffset * s;
-          const oz = pz + nz * sideOffset * s;
-          if (!isOnLandOrBridge(ox, oz, 1.4, map)) continue;
-          // Avoid overlapping poles from intersecting roads
-          let tooClose = false;
-          for (let k = 0; k < poleColliders.length; k++) {
-            if (Math.hypot(poleColliders[k].x - ox, poleColliders[k].z - oz) < 7.5) {
-              tooClose = true;
-              break;
-            }
-          }
-          if (tooClose) continue;
-          poleLines[s].push(addPoleAt(ox, oz, angle));
-        }
-      }
-      distSincePole += segLen - walk;
-    }
-
-    for (const s of sides) {
-      const line = poleLines[s];
-      for (let i = 0; i < line.length - 1; i++) {
-        if (Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z) > 48) continue;
-        const a = wirePointsForPole(line[i]);
-        const b = wirePointsForPole(line[i + 1]);
-        addPowerWire(poleGroup, a[0], b[0], mats.wireMat, 0.28, 4, cullables);
-      }
+  for (const line of lines) {
+    for (const p of line) addPoleAt(p.x, p.z, p.armRotY);
+    for (let i = 0; i < line.length - 1; i++) {
+      if (Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z) > 48) continue;
+      const a = wirePointsForPole(line[i]);
+      const b = wirePointsForPole(line[i + 1]);
+      addPowerWire(poleGroup, a[0], b[0], mats.wireMat, 0.28, 4, cullables);
     }
   }
 

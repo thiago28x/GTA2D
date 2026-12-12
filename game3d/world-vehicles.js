@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
+import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
-import { stepVehicle, canMoveTo } from "../shared/vehicle-physics.js";
+import { replayDriving } from "./vehicle-prediction.js";
+import { canMoveTo } from "../shared/vehicle-physics.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 
 function shortestAngleDiff(from, to) {
@@ -40,6 +42,7 @@ export class WorldVehiclesManager {
       let v = this.byNetId.get(m.n);
       if (!v) {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
+        batchVehicleBody(built);
         v = new DrivableVehicle({
           id: `veh_${m.n}`,
           carId: m.model,
@@ -75,6 +78,7 @@ export class WorldVehiclesManager {
   }
 
   applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map) {
+    let driven;
     for (let i = 0; i < vehiclesList.length; i++) {
       const sv = vehiclesList[i];
       const v = this.byNetId.get(sv.n);
@@ -87,27 +91,17 @@ export class WorldVehiclesManager {
       v.targetHeading = sv.h;
       v.targetSpeed = sv.s || 0;
 
-      if (sv.n === localDrivenNetId) {
-        this._reconcileDriven(v, sv, pendingInputs, colliders, map);
-      }
+      v.targetBumpX = sv.bx ?? 0;
+      v.targetBumpZ = sv.bz ?? 0;
+      v.contactTarget = null;
+      if (sv.n === localDrivenNetId) driven = sv;
     }
+    // Replay only after every nearby vehicle has its target for this tick.
+    if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
   }
 
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
-    const sim = {
-      x: serverState.x,
-      z: serverState.z,
-      heading: serverState.h,
-      speed: serverState.s || 0,
-      bumpVx: 0,
-      bumpVz: 0,
-      damage: v.damage,
-      speedMultiplier: v.speedMultiplier,
-    };
-
-    for (let i = 0; i < pendingInputs.length; i++) {
-      stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, v.spec, map);
-    }
+    const sim = replayDriving(v, serverState, pendingInputs, this.list, colliders, map);
 
     if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 1.5, map)) {
       return;
@@ -119,6 +113,8 @@ export class WorldVehiclesManager {
       v.z = sim.z;
       v.heading = sim.heading;
       v.speed = sim.speed;
+      v.bumpVx = sim.bumpVx;
+      v.bumpVz = sim.bumpVz;
     } else if (errDist > 0.04) {
       const blend = Math.min(0.45, 0.16 + errDist * 0.08);
       v.x += (sim.x - v.x) * blend;
@@ -135,21 +131,27 @@ export class WorldVehiclesManager {
       const v = this.list[i];
       if (v.netId === localDrivenNetId) continue;
 
+      const target = localDrivenNetId ? v.contactTarget : null;
+      const tx = target?.x ?? v.targetX;
+      const tz = target?.z ?? v.targetZ;
+      const speed = target?.speed ?? v.targetSpeed;
+      v.bumpVx = target?.bumpVx ?? v.targetBumpX ?? 0;
+      v.bumpVz = target?.bumpVz ?? v.targetBumpZ ?? 0;
       const prevX = v.x;
       const prevZ = v.z;
-      const dist = Math.hypot(v.targetX - v.x, v.targetZ - v.z);
+      const dist = Math.hypot(tx - v.x, tz - v.z);
       if (dist > 14) {
-        v.x = v.targetX;
-        v.z = v.targetZ;
+        v.x = tx;
+        v.z = tz;
         v.heading = v.targetHeading;
-        v.speed = v.targetSpeed;
+        v.speed = speed;
       } else if (dist > 0.005 || Math.abs(shortestAngleDiff(v.heading, v.targetHeading)) > 0.002) {
-        v.x += (v.targetX - v.x) * alpha;
-        v.z += (v.targetZ - v.z) * alpha;
+        v.x += (tx - v.x) * alpha;
+        v.z += (tz - v.z) * alpha;
         v.heading += shortestAngleDiff(v.heading, v.targetHeading) * alpha;
-        v.speed += (v.targetSpeed - v.speed) * alpha;
+        v.speed += (speed - v.speed) * alpha;
       } else {
-        v.speed = v.targetSpeed;
+        v.speed = speed;
       }
 
       if (dt > 0.0001 && Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005) {
@@ -157,14 +159,6 @@ export class WorldVehiclesManager {
       } else if (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) {
         v.syncTransform();
       }
-    }
-  }
-
-  setHeadlights(isNight) {
-    for (let i = 0; i < this.list.length; i++) {
-      const v = this.list[i];
-      const active = isNight && (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN);
-      v.setHeadlights?.(active);
     }
   }
 
