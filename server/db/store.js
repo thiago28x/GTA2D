@@ -262,10 +262,6 @@ class PostgresStore {
     if (!idempotencyKey) throw new Error("idempotencyKey is required");
 
     return await this.sql.begin(async (tx) => {
-      const existing = await tx`
-        SELECT id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
-      `;
-
       const playerRows = await tx`
         SELECT money FROM players WHERE id = ${playerId} FOR UPDATE
       `;
@@ -274,6 +270,9 @@ class PostgresStore {
       }
 
       const curMoney = Number(playerRows[0].money);
+      const existing = await tx`
+        SELECT id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
+      `;
 
       if (existing.length > 0) {
         let itemQuantity = null;

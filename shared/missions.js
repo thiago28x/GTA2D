@@ -1,0 +1,107 @@
+import anchorsByRegion from "../data/mission-anchors.json" with { type: "json" };
+import contracts from "../data/missions/contracts.json" with { type: "json" };
+import { PLAYER_MODE } from "./protocol.js";
+
+const objectives = {
+  reach_zone: (step, anchor, player) => {
+    if (step.mode && player.mode !== step.mode) return false;
+    return Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius;
+  },
+};
+
+function hasMissionAnchors(mission, anchors) {
+  return mission.steps.every((step) => Object.hasOwn(anchors, step.anchor));
+}
+
+const catalog = new Map();
+for (const [regionId, anchors] of Object.entries(anchorsByRegion)) {
+  for (const [id, { x, z, radius }] of Object.entries(anchors)) {
+    if (![x, z, radius].every(Number.isFinite) || radius <= 0) {
+      throw new Error(`Invalid mission anchor ${regionId}/${id}`);
+    }
+  }
+}
+for (const mission of contracts) {
+  if (!mission.id || catalog.has(mission.id) || !Number.isInteger(mission.version)
+      || mission.version < 1 || !mission.title || !mission.briefing
+      || mission.trigger?.type !== "menu" || !Number.isSafeInteger(mission.reward?.cash)
+      || mission.reward.cash < 0 || !mission.steps?.length) {
+    throw new Error(`Invalid mission definition ${mission.id}`);
+  }
+  const stepIds = new Set();
+  for (const step of mission.steps) {
+    const limit = step.modifiers?.timeLimitSec;
+    if (!step.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
+        || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
+        || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))) {
+      throw new Error(`Invalid objective ${mission.id}/${step.id}`);
+    }
+    stepIds.add(step.id);
+  }
+  if (!Object.values(anchorsByRegion).some((anchors) => hasMissionAnchors(mission, anchors))) {
+    throw new Error(`No region supplies all anchors for mission ${mission.id}`);
+  }
+  catalog.set(mission.id, mission);
+}
+
+export const MISSIONS = Object.freeze(Object.fromEntries(catalog));
+
+export function createMissionRunner(regionId) {
+  const anchors = Object.hasOwn(anchorsByRegion, regionId) ? anchorsByRegion[regionId] : {};
+  return {
+    anchors,
+    catalog: Object.values(MISSIONS).filter((mission) => hasMissionAnchors(mission, anchors)),
+    run: null,
+  };
+}
+
+export function startMission(runner, missionId) {
+  if (runner.run?.status === "active") return false;
+  const mission = runner.catalog.find((entry) => entry.id === missionId);
+  if (!mission || mission.trigger.type !== "menu") return false;
+  runner.run = { mission, status: "active", stepIndex: 0, elapsed: 0 };
+  return true;
+}
+
+export function abandonMission(runner) {
+  if (runner.run?.status !== "active") return false;
+  runner.run.status = "abandoned";
+  return true;
+}
+
+export function getMissionState(runner) {
+  const run = runner.run;
+  if (!run) return null;
+  const { mission, status, stepIndex, elapsed } = run;
+  const step = status === "active" ? mission.steps[stepIndex] : null;
+  const limit = step?.modifiers?.timeLimitSec;
+  return {
+    missionId: mission.id,
+    status,
+    stepIndex,
+    stepCount: mission.steps.length,
+    objective: step ? { ...runner.anchors[step.anchor], label: step.label } : null,
+    remainingSec: limit === undefined ? null : Math.max(0, Math.ceil(limit - elapsed)),
+  };
+}
+
+export function stepMission(runner, player, dt) {
+  const run = runner.run;
+  if (run?.status !== "active") return false;
+  const step = run.mission.steps[run.stepIndex];
+  const limit = step.modifiers?.timeLimitSec;
+  const previousSecond = limit === undefined ? null : Math.ceil(limit - run.elapsed);
+  run.elapsed += dt;
+
+  if (limit !== undefined && run.elapsed >= limit) {
+    run.status = "failed";
+    return true;
+  }
+  if (objectives[step.type](step, runner.anchors[step.anchor], player)) {
+    run.stepIndex += 1;
+    run.elapsed = 0;
+    if (run.stepIndex === run.mission.steps.length) run.status = "succeeded";
+    return true;
+  }
+  return limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed);
+}

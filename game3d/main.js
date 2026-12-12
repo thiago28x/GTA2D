@@ -18,6 +18,8 @@ import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
+import { MissionHUD } from "./mission-ui.js";
+import { MissionMarker } from "./mission-world.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
@@ -289,6 +291,7 @@ let lastUsedVehicle = null;
 setLoadProgress(70, "Spawning your character...");
 await nextFrame();
 const authUser = window.__AUTH__?.user || null;
+let profileMoney = authUser?.money ?? 0;
 const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null, map: regionMap });
 if (authUser?.username) {
   player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 1.75 }));
@@ -306,7 +309,7 @@ function updateProfilePanel() {
   document.getElementById("profileRole").textContent = authUser?.role || "Player account";
   document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
   document.getElementById("profileMoney").textContent =
-    `$${new Intl.NumberFormat("en-US").format(Number(authUser?.money) || 0)}`;
+    `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
   document.getElementById("profileCharacter").textContent =
     authUser?.playerMesh ? authUser.playerMesh.split("_").join(" ") : "Default";
 }
@@ -366,6 +369,29 @@ world.colliders.push(...nightLights.colliders);
 let initialWelcomeDone = false;
 let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
+let missionState = null;
+const missionMarker = new MissionMarker(renderer.scene);
+const missionHud = new MissionHUD({
+  list: document.getElementById("missionList"),
+  banner: document.getElementById("missionHud"),
+  onAction(action, missionId) {
+    if (net.sendMissionAction(action, missionId) && action === "start") setSettingsOpen(false);
+  },
+});
+
+function applyMissionState(state, notify = false) {
+  const currentId = state?.run?.missionId;
+  const paid = notify && currentId && state.run.status === "succeeded"
+    && missionState?.run?.status === "reward_pending";
+  missionState = state;
+  missionHud.update(state, { paid });
+  missionMarker.update(state?.run);
+  if (Number.isFinite(state?.money) && state.money !== profileMoney) {
+    profileMoney = state.money;
+    updateProfilePanel();
+  }
+}
+
 const net = new NetClient({
   token: window.__AUTH__?.token || "",
   onAuthClosed(code) {
@@ -383,7 +409,10 @@ const net = new NetClient({
   onStatusChange({ status, detail, rttMs, playerCount }) {
     // No server means there is no saved checkpoint to restore: the default
     // spawn is already the final one, so loading can complete.
-    if (status === "offline") markSpawnSettled("offline");
+    if (status === "offline") {
+      markSpawnSettled("offline");
+      if (missionState) applyMissionState(null);
+    }
     if (!netStatus) return;
     netStatus.className = `net-badge ${status}`;
     if (status === "online") {
@@ -408,7 +437,15 @@ const net = new NetClient({
   onChat(msg) {
     chat.addMessage(msg);
   },
+  onMissionState(msg) {
+    applyMissionState(msg, true);
+  },
   onWelcome(msg) {
+    if (Number.isFinite(msg.money)) {
+      profileMoney = msg.money;
+      updateProfilePanel();
+    }
+    applyMissionState(msg.missions ?? null);
     const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
       dayNight.syncServerClock(msg.worldClock);
@@ -2126,6 +2163,7 @@ function drawMinimapOverlay() {
     mmCtx.stroke();
   }
 
+  missionMarker.drawMinimap(mmCtx, worldToMap);
   const [px, py] = worldToMap(player.x, player.z);
 
   mmCtx.save();

@@ -1,0 +1,27 @@
+[
+  {
+    "id": "dockside_drop",
+    "version": 1,
+    "title": "Dockside Drop",
+    "briefing": "Pick up a package on the marina road. Then you have 45 seconds to get it to the bait shop.",
+    "trigger": { "type": "menu" },
+    "reward": { "cash": 750 },
+    "steps": [
+      {
+        "id": "pickup",
+        "type": "reach_zone",
+        "anchor": "MARINA",
+        "mode": "vehicle",
+        "label": "Drive through the marina pickup"
+      },
+      {
+        "id": "delivery",
+        "type": "reach_zone",
+        "anchor": "BAIT_SHOP",
+        "mode": "vehicle",
+        "modifiers": { "timeLimitSec": 45 },
+        "label": "Get the package to the bait shop"
+      }
+    ]
+  }
+]
