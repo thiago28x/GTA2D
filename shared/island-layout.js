@@ -104,9 +104,12 @@ export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWi
   return true;
 }
 
+const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse"]);
+const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
+
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) {
-    return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264" };
+    return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264", archetype: null };
   }
   const key = assetType.slice("house:".length);
   const recipe =
@@ -114,7 +117,7 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
       ? generateRecipeFromSeed(seed || 1)
       : PRESETS[key] || generateRecipeFromSeed(seed || 1);
   const sz = getApproxBuildingSize(recipe, scale);
-  return { ...sz, roofColor: recipe?.palette?.roof || "#318264" };
+  return { ...sz, roofColor: recipe?.palette?.roof || "#318264", archetype: recipe?.archetype || "bungalow" };
 }
 
 export function getViceKeyLots(map = null) {
@@ -260,6 +263,11 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const colliders = [];
   const parkingLotSpots = [];
   const drivewaySpots = [];
+  const backyardSpots = [];
+
+  function addHouseBackyardSpot(x, z, rotY, sz) {
+    backyardSpots.push({ x, z, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+  }
 
   for (const lot of lots) {
     const ov = overridesById.get(lot.id);
@@ -275,6 +283,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
     colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+
+    if (HOUSE_ARCHETYPES.has(arch)) {
+      addHouseBackyardSpot(x, z, rotY, sz);
+    }
 
     const facingSouth = Math.abs(rotY) < Math.PI * 0.5;
     const frontDirZ = facingSouth ? 1 : -1;
@@ -335,16 +347,27 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
 
+      if (HOUSE_ARCHETYPES.has(sz.archetype)) {
+        addHouseBackyardSpot(x, z, rotY, sz);
+      }
+
       // Editor-added homes get real yard parking candidates, including on regions
       // whose authored default lots are not usable (for example Miami Core).
+      // Keep the backyard side reserved for backyard bikes on house archetypes.
       const offsetX = rotExt.halfW + 3.4;
       const offsetZ = rotExt.halfD + 3.4;
+      const isHouse = HOUSE_ARCHETYPES.has(sz.archetype);
+      const facingSouth = Math.cos(rotY) >= 0;
       drivewaySpots.push(
         { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
-        { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
-        { x, z: z - offsetZ, rotY: 0, axis: "ns" },
-        { x, z: z + offsetZ, rotY: 0, axis: "ns" }
+        { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" }
       );
+      if (!isHouse || !facingSouth) {
+        drivewaySpots.push({ x, z: z - offsetZ, rotY: 0, axis: "ns" });
+      }
+      if (!isHouse || facingSouth) {
+        drivewaySpots.push({ x, z: z + offsetZ, rotY: 0, axis: "ns" });
+      }
     }
   }
 
@@ -359,6 +382,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
+        addHouseBackyardSpot(x, z, rotY, sz);
+      }
     }
   }
 
@@ -373,14 +399,14 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
 
-  function canPlace(px, pz, heading, halfLength, halfWidth) {
+  function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15 } = {}) {
     if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
-    if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads)) return false;
+    if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads, roadClearance)) return false;
     for (const c of colliders) {
-      if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) return false;
+      if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     for (const c of parkedCarBounds) {
-      if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) return false;
+      if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     return true;
   }
@@ -423,6 +449,40 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     if (rng() < 0.72) {
       const forced = signatureResidential.length > 0 ? signatureResidential.shift() : null;
       addParked(spot, 0.04, "residential", forced);
+    }
+  }
+
+  // 50% chance for any house to have a bicycle, BMX, or scooter parked in its backyard
+  const backyardRng = makeRng((seed ^ 0x9e3779b9) >>> 0);
+  for (const spot of backyardSpots) {
+    if (backyardRng() >= 0.5) continue;
+    const modelId = BACKYARD_BIKE_IDS[Math.floor(backyardRng() * BACKYARD_BIKE_IDS.length) % BACKYARD_BIKE_IDS.length];
+    const spec = getVehicleSpec(modelId);
+    const backX = -Math.sin(spot.rotY);
+    const backZ = -Math.cos(spot.rotY);
+    const rightX = Math.cos(spot.rotY);
+    const rightZ = -Math.sin(spot.rotY);
+    const backDist = spot.radiusZ + 1.35;
+    const lateralJitter = (backyardRng() - 0.5) * spot.radiusX * 0.7;
+    const heading = spot.rotY + Math.PI * 0.5 + (backyardRng() - 0.5) * 0.6;
+    const halfLength = (spec.radius || 0.7) * 1.2;
+    const halfWidth = (spec.radius || 0.7) * 0.55;
+    const rotExt = getRotatedAabbExtents(halfWidth, halfLength, heading);
+
+    const lateralCandidates = [lateralJitter, 0, -spot.radiusX * 0.45, spot.radiusX * 0.45];
+    for (const lat of lateralCandidates) {
+      const bx = spot.x + backX * backDist + rightX * lat;
+      const bz = spot.z + backZ * backDist + rightZ * lat;
+      if (!canPlace(bx, bz, heading, halfLength, halfWidth, { colliderPad: 0.8, roadClearance: 0.55 })) continue;
+      parkedCarBounds.push({ x: bx, z: bz, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      initialParkedVehicles.push({
+        modelId,
+        colorHex: null,
+        x: Math.round(bx * 100) / 100,
+        z: Math.round(bz * 100) / 100,
+        heading: Math.round(heading * 1000) / 1000,
+      });
+      break;
     }
   }
 

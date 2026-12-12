@@ -346,4 +346,78 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test("houses have ~50% chance of spawning a bmxBike, bicycle, or scooter in their backyard", () => {
+    const allowedBackyardIds = new Set(["bmxBike", "bicycle", "scooter"]);
+    const baseMap = createDefaultIslandMap("vice-key-1");
+
+    // Isolate backyard spawns from driveway cars by using a single added house and a single commercial stand
+    const isolatedMap = {
+      ...baseMap,
+      objects: [
+        ...Array.from({ length: 34 }, (_, i) => {
+          const ids = [
+            "lot-01-ref6", "lot-02-cottage-3105", "lot-03-ref5", "lot-04-mobile-3202", "lot-05-ref7",
+            "lot-06-bungalow-3106", "lot-07-market-6101", "lot-08-bait-3102", "lot-09-cottage-3103",
+            "lot-10-bungalow-3101", "lot-11-tacos-3110", "lot-12-ref4", "lot-13-bungalow-4106",
+            "lot-14-ref1", "lot-15-mobile-4202", "lot-16-diner-6102", "lot-17-surf-6103",
+            "lot-18-juice-4109", "lot-19-cottage-4110", "lot-20-cottage-4101", "lot-21-marina-6201",
+            "lot-22-mobile-2201", "lot-23-cottage-2104", "lot-24-ref2", "lot-25-mobile-2203",
+            "lot-26-ref3", "lot-27-stilt-2106", "lot-28-boats-6202", "lot-29-stilt-2109",
+            "lot-30-stilt-5101", "lot-31-stilt-5102", "lot-32-cottage-5103", "lot-33-stilt-5104",
+            "lot-34-fish-5202",
+          ];
+          return { id: ids[i], source: "default", deleted: true };
+        }),
+        {
+          id: "added-house-test",
+          source: "added",
+          category: "building",
+          assetType: "house:ref1",
+          seed: 1,
+          deleted: false,
+          pos: [0, 0, -34],
+          rotY: 0,
+          scale: 1,
+        },
+        {
+          id: "added-stand-test",
+          source: "added",
+          category: "building",
+          assetType: "house:ref5",
+          seed: 1,
+          deleted: false,
+          pos: [30, 0, -34],
+          rotY: 0,
+          scale: 1,
+        },
+      ],
+    };
+
+    let houseBackyardSpawns = 0;
+    let standBackyardSpawns = 0;
+    const seenModels = new Set();
+    const trials = 120;
+
+    for (let s = 1; s <= trials; s++) {
+      const { initialParkedVehicles } = buildIslandStaticLayout({ seed: s * 31 + 7, map: isolatedMap });
+      for (const v of initialParkedVehicles) {
+        // Backyard of added-house-test (pos [0,0,-34], rotY=0, radiusZ=2.8) is at z = -34 - (2.8 + 1.35) = -38.15
+        if (Math.abs(v.x) < 4 && Math.abs(v.z - (-38.15)) < 0.25) {
+          houseBackyardSpawns++;
+          seenModels.add(v.modelId);
+          expect(allowedBackyardIds.has(v.modelId)).toBe(true);
+        }
+        // Backyard of added-stand-test (pos [30,0,-34], rotY=0, radiusZ=1.9) is at z = -34 - (1.9 + 1.35) = -37.25
+        if (Math.abs(v.x - 30) < 4 && Math.abs(v.z - (-37.25)) < 0.25) {
+          standBackyardSpawns++;
+        }
+      }
+    }
+
+    expect(houseBackyardSpawns).toBeGreaterThan(trials * 0.35);
+    expect(houseBackyardSpawns).toBeLessThan(trials * 0.65);
+    expect(standBackyardSpawns).toBe(0);
+    expect(seenModels).toEqual(allowedBackyardIds);
+  });
 });
