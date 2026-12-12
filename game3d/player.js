@@ -20,6 +20,7 @@ import {
 } from "./seated-rider.js";
 import { WEAPONS_BY_ID, isDriveByWeapon } from "../shared/weapons.js";
 import { buildWeaponMesh, getWeaponMuzzleWorldPosition } from "./weapon-models.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 
 function nearbyObstacles(x, z, vehicles) {
   const obstacles = [];
@@ -45,7 +46,7 @@ const BIKE_VEHICLE_IDS = new Set([
 const _enterSeatVec = new THREE.Vector3();
 
 function getVehicleEnterStyle(vehicle) {
-  if (vehicle?.spec?.category === "watercraft") return "watercraft";
+  if (isWaterCapableVehicle(vehicle?.spec)) return "watercraft";
   const id = vehicle?.carId || vehicle?.spec?.id || "";
   if (BIKE_VEHICLE_IDS.has(id)) return "bike";
   if (isSeatedOpenVehicle(vehicle)) return "open_car";
@@ -349,7 +350,7 @@ export class UserPlayer {
 
   _getEnterRadius(vehicle) {
     const base = this.spec.enterVehicleRadius;
-    return vehicle?.spec?.category === "watercraft" ? Math.max(base, 4.8) : base;
+    return isWaterCapableVehicle(vehicle?.spec) ? Math.max(base, 5.2) : base;
   }
 
   canEnterVehicle(vehicle) {
@@ -597,7 +598,7 @@ export class UserPlayer {
   _startEject(prevVehicle, spot, inWater, speedSigned) {
     const exploded = Boolean(prevVehicle?.damage?.exploded);
     const fast = Math.abs(speedSigned) >= EJECT_MIN_SPEED;
-    const watercraft = prevVehicle?.spec?.category === "watercraft";
+    const watercraft = isWaterCapableVehicle(prevVehicle?.spec);
     let variant = null;
     if (exploded) variant = "explosion";
     else if (inWater && !watercraft) variant = "water"; // car driven/dropped into the water
@@ -635,7 +636,7 @@ export class UserPlayer {
     const preferWater = Boolean(
       !wasEntering &&
         prevVehicle &&
-        prevVehicle.category !== "watercraft" &&
+        !isWaterCapableVehicle(prevVehicle.spec) &&
         (prevVehicle.sinking || isVehicleInWater(prevVehicle.x, prevVehicle.z, this.map))
     );
     const spot = wasEntering

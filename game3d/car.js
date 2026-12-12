@@ -6,6 +6,7 @@ import {
   canMoveTo,
   stepVehicle,
 } from "../shared/vehicle-physics.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import {
   applyImpactDamage,
@@ -56,6 +57,7 @@ export class DrivableVehicle {
     this.group = model.group;
     this.bodyGroup = model.bodyGroup || model.group.userData?.bodyGroup || null;
     this.wheels = model.wheels || model.group.userData?.wheels || [];
+    this.rotors = model.rotors || model.group.userData?.rotors || [];
     this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
     this._disposeModel = model.dispose;
 
@@ -64,6 +66,8 @@ export class DrivableVehicle {
     this.heading = heading;
     this.speed = speed;
     this.prevSpeed = speed;
+    this.altitude = 0;
+    this.flightPhase = "water";
     this.groundY = groundY;
     this.baseGroundY = groundY;
     this.sinking = false;
@@ -128,15 +132,30 @@ export class DrivableVehicle {
       brake: Boolean(input?.brake),
     });
     this.suspension.applyToMesh(this.bodyGroup, "x");
+    if (this.carId === "seaplane" && this.bodyGroup) {
+      if ((this.altitude || 0) > 0.05) {
+        const targetPitch = this.flightPhase === "takeoff" ? -0.1 : this.flightPhase === "landing" ? 0.08 : 0;
+        const targetRoll = -steer * 0.22;
+        this.bodyGroup.rotation.z += (targetPitch - this.bodyGroup.rotation.z) * Math.min(1, dt * 6);
+        this.bodyGroup.rotation.x += (targetRoll - this.bodyGroup.rotation.x) * Math.min(1, dt * 6);
+      }
+    }
     this.suspension.animateWheels(this.wheels, this.speed, dt);
     this.suspension.animateKickstand(this.kickstand, this.speed, dt);
+    if (this.rotors.length > 0 && !this.damage?.exploded) {
+      const spinScale = (this.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(this.speed) / 14);
+      for (let i = 0; i < this.rotors.length; i++) {
+        const r = this.rotors[i];
+        r.group.rotation[r.axis] += (r.speed || 20) * spinScale * dt;
+      }
+    }
 
     this.syncTransform();
     return { ...res, damageResult };
   }
 
   startSinking() {
-    if (this.sinking || this.category === "watercraft") return false;
+    if (this.sinking || isWaterCapableVehicle(this.spec)) return false;
     this.sinking = true;
     this.sinkTimer = 0;
     return true;
@@ -159,7 +178,7 @@ export class DrivableVehicle {
   }
 
   syncTransform() {
-    this.group.position.set(this.x, this.groundY, this.z);
+    this.group.position.set(this.x, this.groundY + (this.altitude || 0), this.z);
     this.group.rotation.y = this.heading;
   }
 

@@ -1,5 +1,6 @@
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
+import { stepSeaplane } from "./seaplane-physics.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 24,
@@ -219,6 +220,9 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
  * Mutates state.x, state.z, state.heading, and state.speed in place.
  */
 export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC, map = null) {
+  if (spec?.id === "seaplane") {
+    return stepSeaplane(state, input, dt, colliders, spec, map);
+  }
   if (spec?.category === "watercraft") {
     return stepWaterVehicle(state, input, dt, spec, map);
   }

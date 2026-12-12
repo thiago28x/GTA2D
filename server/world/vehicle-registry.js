@@ -5,6 +5,7 @@ import {
   stepVehicle,
   VEHICLE_SINK_DURATION,
 } from "../../shared/vehicle-physics.js";
+import { isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "../../shared/seaplane-physics.js";
 import { findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import {
@@ -45,6 +46,7 @@ export class VehicleRegistry {
     this.rng = makeRng(seed);
     this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map, colliderGrid?.all) : null;
     this.trafficCount = trafficCount;
+    this.pendingRespawns = [];
 
     for (let i = 0; i < parkedVehicles.length; i++) {
       const p = parkedVehicles[i];
@@ -55,6 +57,7 @@ export class VehicleRegistry {
         z: p.z,
         heading: p.heading,
         state: VEHICLE_STATE.PARKED,
+        respawnDelay: p.respawnDelay ?? (p.modelId === "seaplane" ? SEAPLANE_RESPAWN_DELAY : 0),
       });
     }
 
@@ -86,6 +89,7 @@ export class VehicleRegistry {
     state = VEHICLE_STATE.PARKED,
     trafficData = null,
     tick = 0,
+    respawnDelay = 0,
   }) {
     const netId = this.nextNetId++;
     const spec = getVehicleSpec(modelId);
@@ -101,6 +105,8 @@ export class VehicleRegistry {
       z,
       heading,
       speed,
+      altitude: 0,
+      flightPhase: "water",
       bumpVx: 0,
       bumpVz: 0,
       idleTimer: 0,
@@ -108,6 +114,7 @@ export class VehicleRegistry {
       trafficData,
       originalTraffic: trafficData,
       parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
+      respawnDelay: Number(respawnDelay) || 0,
       abandoned: false,
       sinking: state === VEHICLE_STATE.SINKING,
       sinkTimer: 0,
@@ -127,7 +134,7 @@ export class VehicleRegistry {
   }
 
   startSinking(v, tick, playersMap = null) {
-    if (!v || v.spec?.category === "watercraft") return false;
+    if (!v || isWaterCapableVehicle(v.spec)) return false;
     if (v.state === VEHICLE_STATE.SINKING || v.sinking) return false;
 
     let ejectedDriver = null;
@@ -152,6 +159,49 @@ export class VehicleRegistry {
     return ejectedDriver || true;
   }
 
+  destroyVehicle(v, tick, playersMap = null) {
+    if (!v || v.state === VEHICLE_STATE.WRECKED) return false;
+
+    if (v.driverId !== null && playersMap) {
+      const driver = playersMap.get(v.driverId);
+      if (driver) {
+        this.exitVehicle(driver, tick, { preferWater: isVehicleInWater(v.x, v.z, this.map) });
+      }
+    }
+
+    v.state = VEHICLE_STATE.WRECKED;
+    v.speed = 0;
+    v.altitude = 0;
+    v.flightPhase = "water";
+    v.bumpVx = 0;
+    v.bumpVz = 0;
+    v.driverId = null;
+    v.driverNetId = 0;
+    v.trafficData = null;
+    v.abandoned = false;
+    v.damage = { ...(v.damage || {}), exploded: true, stage: "wrecked", hp: 0 };
+    v.dirtyTick = tick;
+    this.grid.upsert(v.netId, v.x, v.z);
+
+    if (v.respawnDelay > 0 && v.parkingSpot) {
+      const alreadyQueued = this.pendingRespawns.some((r) => r.replaceNetId === v.netId);
+      if (!alreadyQueued) {
+        this.pendingRespawns.push({
+          modelId: v.modelId,
+          colorHex: v.colorHex ?? null,
+          x: v.parkingSpot.x,
+          z: v.parkingSpot.z,
+          heading: v.parkingSpot.heading,
+          respawnDelay: v.respawnDelay,
+          timer: v.respawnDelay,
+          replaceNetId: v.netId,
+        });
+      }
+    }
+
+    return true;
+  }
+
   get(netId) {
     return this.vehicles.get(netId) || null;
   }
@@ -172,9 +222,11 @@ export class VehicleRegistry {
   // The client predicts this impulse immediately. Persist both sides so the
   // next snapshot doesn't drive through a car or restore its old parking spot.
   resolveDrivenContacts(driver, tick, colliders = [], input = null) {
+    if ((driver.altitude || 0) > 3.5) return;
     for (const id of this.grid.queryRadius(driver.x, driver.z, 8)) {
       const other = this.get(id);
       if (!other || other === driver) continue;
+      if ((other.altitude || 0) > 3.5) continue;
       const traffic = other.trafficData;
       if (traffic) {
         other.knockbackVx = traffic.knockbackVx;
@@ -198,7 +250,7 @@ export class VehicleRegistry {
         other.abandoned = true;
         other.idleTimer = 0;
       }
-      if (other.spec?.category !== "watercraft" && isVehicleInWater(other.x, other.z, this.map)) {
+      if (!isWaterCapableVehicle(other.spec) && isVehicleInWater(other.x, other.z, this.map)) {
         this.startSinking(other, tick);
       }
       other.dirtyTick = tick;
@@ -256,7 +308,7 @@ export class VehicleRegistry {
 
     if (v) {
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
-      const inWaterExit = preferWater || (v.spec?.category !== "watercraft" && isVehicleInWater(v.x, v.z, this.map));
+      const inWaterExit = preferWater || (!isWaterCapableVehicle(v.spec) && isVehicleInWater(v.x, v.z, this.map));
       spot = findSafeVehicleExitPoint(
         v,
         colliders,
@@ -334,7 +386,7 @@ export class VehicleRegistry {
       const traffic = [];
       const owners = [];
       for (const v of this.vehicles.values()) {
-        if (v.abandoned && v.state === VEHICLE_STATE.PARKED && v.spec.category !== "watercraft") {
+        if (v.abandoned && v.state === VEHICLE_STATE.PARKED && !isWaterCapableVehicle(v.spec)) {
           v.idleTimer += dt;
           if (v.idleTimer >= 8) {
             this.recoverAbandoned(v, tick, observers);
@@ -344,7 +396,7 @@ export class VehicleRegistry {
         if (v.state === VEHICLE_STATE.TRAFFIC && v.trafficData) {
           traffic.push(v.trafficData);
           owners.push(v);
-        } else if (v.spec.category !== "watercraft") {
+        } else if (!isWaterCapableVehicle(v.spec)) {
           obstacles.push(v);
         }
       }
@@ -363,7 +415,7 @@ export class VehicleRegistry {
     // 2. Step coasting & sinking vehicles
     const toRemove = [];
     for (const v of this.vehicles.values()) {
-      if (v.state !== VEHICLE_STATE.SINKING && v.spec?.category !== "watercraft" && isVehicleInWater(v.x, v.z, this.map)) {
+      if (v.state !== VEHICLE_STATE.SINKING && !isWaterCapableVehicle(v.spec) && isVehicleInWater(v.x, v.z, this.map)) {
         this.startSinking(v, tick, playersMap);
       }
 
@@ -381,7 +433,11 @@ export class VehicleRegistry {
 
       if (v.state !== VEHICLE_STATE.COASTING) continue;
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
-      stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
+      const res = stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
+      if (res?.crashed) {
+        this.destroyVehicle(v, tick, playersMap);
+        continue;
+      }
       this.grid.upsert(v.netId, v.x, v.z);
       v.dirtyTick = tick;
 
@@ -402,6 +458,30 @@ export class VehicleRegistry {
     for (let i = 0; i < toRemove.length; i++) {
       this.removeVehicle(toRemove[i]);
     }
+
+    // 3. Step pending respawns (e.g., 20s delay for destroyed marina seaplane)
+    if (this.pendingRespawns.length > 0) {
+      for (let i = this.pendingRespawns.length - 1; i >= 0; i--) {
+        const entry = this.pendingRespawns[i];
+        entry.timer -= dt;
+        if (entry.timer <= 0) {
+          this.pendingRespawns.splice(i, 1);
+          if (entry.replaceNetId) {
+            this.removeVehicle(entry.replaceNetId);
+          }
+          this.spawnVehicle({
+            modelId: entry.modelId,
+            colorHex: entry.colorHex,
+            x: entry.x,
+            z: entry.z,
+            heading: entry.heading,
+            state: VEHICLE_STATE.PARKED,
+            tick,
+            respawnDelay: entry.respawnDelay,
+          });
+        }
+      }
+    }
   }
 
   serializeMeta(v) {
@@ -413,6 +493,7 @@ export class VehicleRegistry {
       z: round2(v.z),
       h: round3(v.heading),
       s: round2(v.speed),
+      y: v.altitude ? round2(v.altitude) : undefined,
       st: v.state,
       d: v.driverNetId || 0,
     };
@@ -425,6 +506,7 @@ export class VehicleRegistry {
       z: round2(v.z),
       h: round3(v.heading),
       s: round2(v.speed),
+      y: v.altitude ? round2(v.altitude) : undefined,
       bx: v.bumpVx ? round2(v.bumpVx) : undefined,
       bz: v.bumpVz ? round2(v.bumpVz) : undefined,
       st: v.state,

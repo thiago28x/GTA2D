@@ -1,0 +1,295 @@
+import { isOnLandOrBridge } from "./island-math.js";
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function circleOverlapsAabb(cx, cz, radius, box) {
+  const minX = box.x - box.halfW;
+  const maxX = box.x + box.halfW;
+  const minZ = box.z - box.halfD;
+  const maxZ = box.z + box.halfD;
+  const closestX = clamp(cx, minX, maxX);
+  const closestZ = clamp(cz, minZ, maxZ);
+  const dx = cx - closestX;
+  const dz = cz - closestZ;
+  const distSq = dx * dx + dz * dz;
+  if (distSq >= radius * radius) return null;
+  const dist = Math.sqrt(distSq);
+  if (dist > 1e-6) {
+    return { nx: dx / dist, nz: dz / dist };
+  }
+  return { nx: 0, nz: -1 };
+}
+
+export const SEAPLANE_CRUISE_ALTITUDE = 10.5;
+export const SEAPLANE_TAKEOFF_SPEED = 20;
+export const SEAPLANE_LANDING_SPEED = 15;
+export const SEAPLANE_CRUISE_HOLD_SPEED = 28;
+export const SEAPLANE_CLIMB_RATE = 5.5;
+export const SEAPLANE_DESCENT_RATE = 4.5;
+export const SEAPLANE_WATER_DRAG = 3.2;
+export const SEAPLANE_LAND_CRASH_SPEED = 8.0;
+export const SEAPLANE_RESPAWN_DELAY = 20.0;
+
+/**
+ * Returns true if the vehicle spec can float/operate on water without sinking.
+ */
+export function isWaterCapableVehicle(spec) {
+  return spec?.category === "watercraft" || spec?.id === "seaplane";
+}
+
+function checkBuildingCollision(x, z, radius, colliders) {
+  if (!Array.isArray(colliders) || colliders.length === 0) return null;
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (!c) continue;
+    if ((c.halfW ?? 0) < 0.3 && (c.halfD ?? 0) < 0.3) continue;
+    const hit = circleOverlapsAabb(x, z, radius * 0.8, c);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * Specialized driving/flight module for the Miami seaplane.
+ * - On water: W/Up accelerates; reaching takeoff speed lifts off into the air.
+ * - In air: maintains a steady cruising altitude (no ascend/descend controls);
+ *   A/D (left/right) steers sideways.
+ * - Landing: S/Down reduces speed until below landing threshold, then descends
+ *   to water. Landing on water is safe; colliding with land crashes & explodes.
+ */
+export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = null) {
+  const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
+  if (!Number.isFinite(state.altitude)) state.altitude = 0;
+  if (!state.flightPhase) {
+    state.flightPhase = state.altitude > 0.05 ? "cruise" : "water";
+  }
+
+  if (clampedDt === 0) {
+    return { collided: false, crashed: false, landed: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
+  }
+
+  const speedMult = state.damage?.exploded
+    ? 0
+    : Number.isFinite(state.speedMultiplier)
+      ? Math.max(0, state.speedMultiplier)
+      : 1;
+
+  if (speedMult <= 0) {
+    state.speed = 0;
+    state.altitude = 0;
+    state.flightPhase = "water";
+    state.bumpVx = (state.bumpVx || 0) * Math.exp(-8 * clampedDt);
+    state.bumpVz = (state.bumpVz || 0) * Math.exp(-8 * clampedDt);
+    return { collided: false, crashed: false, landed: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
+  }
+
+  const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
+  const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+
+  const maxSpeed = (spec.maxSpeed ?? 48) * speedMult;
+  const reverseMax = -6.5 * Math.max(0.4, speedMult);
+  const accel = (spec.accel ?? 16) * (0.65 + 0.35 * speedMult);
+  const brakeDecel = spec.brakeDecel ?? 24.8;
+  const turnRate = spec.turnRate ?? 1.2;
+  const radius = spec.radius ?? 2.0;
+
+  let phase = state.flightPhase;
+  const wasAirborne = phase !== "water" || state.altitude > 0.05;
+
+  // 1. Speed & phase transitions
+  if (phase === "water") {
+    if (throttle > 0) {
+      state.speed += accel * clampedDt;
+    } else if (throttle < 0) {
+      state.speed -= (state.speed > 0 ? brakeDecel * 0.75 : accel * 0.5) * clampedDt;
+    } else {
+      const sign = Math.sign(state.speed);
+      state.speed -= sign * Math.min(Math.abs(state.speed), SEAPLANE_WATER_DRAG * clampedDt);
+    }
+
+    if (input?.brake) {
+      const sign = Math.sign(state.speed);
+      state.speed -= sign * Math.min(Math.abs(state.speed), brakeDecel * clampedDt);
+    }
+
+    state.speed = clamp(state.speed, reverseMax, maxSpeed);
+
+    if (state.speed >= SEAPLANE_TAKEOFF_SPEED && throttle > 0) {
+      phase = "takeoff";
+    }
+  } else if (phase === "takeoff") {
+    if (throttle > 0) {
+      state.speed = clamp(state.speed + accel * 0.85 * clampedDt, SEAPLANE_TAKEOFF_SPEED, maxSpeed);
+    } else if (throttle < 0) {
+      state.speed = clamp(state.speed - brakeDecel * 0.8 * clampedDt, 0, maxSpeed);
+      if (state.speed <= SEAPLANE_LANDING_SPEED) {
+        phase = "landing";
+      }
+    } else {
+      // Keep minimum climb speed while ascending to cruise altitude
+      state.speed = clamp(Math.max(state.speed, SEAPLANE_TAKEOFF_SPEED), SEAPLANE_TAKEOFF_SPEED, maxSpeed);
+    }
+
+    if (phase === "takeoff") {
+      state.altitude = Math.min(SEAPLANE_CRUISE_ALTITUDE, state.altitude + SEAPLANE_CLIMB_RATE * clampedDt);
+      if (state.altitude >= SEAPLANE_CRUISE_ALTITUDE - 1e-4) {
+        state.altitude = SEAPLANE_CRUISE_ALTITUDE;
+        phase = "cruise";
+      }
+    }
+  } else if (phase === "cruise") {
+    // Always keep the same steady height during air travel
+    state.altitude = SEAPLANE_CRUISE_ALTITUDE;
+
+    if (throttle > 0) {
+      state.speed = clamp(state.speed + accel * 0.75 * clampedDt, SEAPLANE_LANDING_SPEED, maxSpeed);
+    } else if (throttle < 0) {
+      state.speed = clamp(state.speed - brakeDecel * 0.72 * clampedDt, 0, maxSpeed);
+      if (state.speed <= SEAPLANE_LANDING_SPEED) {
+        phase = "landing";
+      }
+    } else {
+      // Steady airspeed when neither accelerating nor slowing down
+      if (state.speed < SEAPLANE_CRUISE_HOLD_SPEED) {
+        state.speed = Math.min(SEAPLANE_CRUISE_HOLD_SPEED, state.speed + accel * 0.35 * clampedDt);
+      } else if (state.speed > SEAPLANE_CRUISE_HOLD_SPEED) {
+        state.speed = Math.max(SEAPLANE_CRUISE_HOLD_SPEED, state.speed - 4.0 * clampedDt);
+      }
+    }
+  } else if (phase === "landing") {
+    if (throttle > 0) {
+      state.speed = clamp(state.speed + accel * 0.85 * clampedDt, 0, maxSpeed);
+      if (state.speed >= SEAPLANE_TAKEOFF_SPEED) {
+        phase = "takeoff";
+      }
+    } else if (throttle < 0) {
+      state.speed = clamp(state.speed - brakeDecel * 0.55 * clampedDt, 8, maxSpeed);
+    } else {
+      state.speed = clamp(Math.max(8, state.speed - 2.0 * clampedDt), 8, maxSpeed);
+    }
+
+    if (phase === "landing") {
+      state.altitude = Math.max(0, state.altitude - SEAPLANE_DESCENT_RATE * clampedDt);
+    }
+  }
+
+  // 2. Sideways steering (A/D or Left/Right)
+  if (phase !== "water") {
+    // Smooth, responsive banking turn in the air
+    state.heading += steer * turnRate * clampedDt;
+  } else if (Math.abs(state.speed) > 0.25) {
+    const speedFactor = Math.min(1, Math.abs(state.speed) / 4.5);
+    const dir = state.speed >= 0 ? 1 : -1;
+    state.heading += steer * turnRate * 0.9 * speedFactor * dir * clampedDt;
+  }
+
+  // 3. Horizontal movement
+  let bumpVx = (state.bumpVx || 0) * Math.exp(-6.0 * clampedDt);
+  let bumpVz = (state.bumpVz || 0) * Math.exp(-6.0 * clampedDt);
+  if (Math.abs(bumpVx) < 0.05) bumpVx = 0;
+  if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
+
+  const fwdX = Math.sin(state.heading);
+  const fwdZ = Math.cos(state.heading);
+  const vx = fwdX * state.speed + bumpVx;
+  const vz = fwdZ * state.speed + bumpVz;
+
+  const prevX = state.x;
+  const prevZ = state.z;
+  let nextX = prevX + vx * clampedDt;
+  let nextZ = prevZ + vz * clampedDt;
+
+  let collided = false;
+  let crashed = false;
+  let landed = false;
+  let impactSpeed = 0;
+  let hitNx = 0;
+  let hitNz = 0;
+
+  // 4. Land / building collision & touchdown logic
+  const isLow = state.altitude <= 2.5;
+  if (isLow) {
+    const bHit = checkBuildingCollision(nextX, nextZ, radius, colliders);
+    if (bHit) {
+      collided = true;
+      crashed = true;
+      impactSpeed = Math.abs(state.speed);
+      hitNx = bHit.nx;
+      hitNz = bHit.nz;
+    }
+  }
+
+  if (!crashed && phase === "landing" && state.altitude <= 0) {
+    state.altitude = 0;
+    if (isOnLandOrBridge(nextX, nextZ, radius * 0.65, map)) {
+      collided = true;
+      crashed = true;
+      impactSpeed = Math.abs(state.speed);
+      hitNx = -fwdX;
+      hitNz = -fwdZ;
+    } else {
+      phase = "water";
+      landed = true;
+    }
+  } else if (!crashed && phase === "water") {
+    const hitsLand = !isOnLandOrBridge(prevX, prevZ, radius * 0.75, map)
+      && isOnLandOrBridge(nextX, nextZ, radius * 0.75, map);
+    const alreadyOnLand = isOnLandOrBridge(nextX, nextZ, radius * 0.5, map);
+
+    if (hitsLand || (wasAirborne && alreadyOnLand)) {
+      collided = true;
+      const dx = prevX - nextX;
+      const dz = prevZ - nextZ;
+      const len = Math.hypot(dx, dz) || 1;
+      hitNx = dx / len;
+      hitNz = dz / len;
+      impactSpeed = Math.abs(state.speed);
+
+      if (wasAirborne || impactSpeed >= SEAPLANE_LAND_CRASH_SPEED) {
+        crashed = true;
+      } else {
+        // Gentle taxi bump against pier/shore: deflect back into water
+        nextX = prevX;
+        nextZ = prevZ;
+        bumpVx = hitNx * clamp(1.5 + impactSpeed * 0.25, 1.2, 4.0);
+        bumpVz = hitNz * clamp(1.5 + impactSpeed * 0.25, 1.2, 4.0);
+        state.speed *= 0.3;
+      }
+    }
+  } else if (!crashed && phase === "takeoff" && state.altitude < 2.0) {
+    if (isOnLandOrBridge(nextX, nextZ, radius * 0.65, map)) {
+      collided = true;
+      crashed = true;
+      impactSpeed = Math.abs(state.speed);
+      hitNx = -fwdX;
+      hitNz = -fwdZ;
+    }
+  }
+
+  if (crashed) {
+    state.speed = 0;
+    state.altitude = 0;
+    state.flightPhase = "water";
+    bumpVx = 0;
+    bumpVz = 0;
+  } else {
+    state.flightPhase = phase;
+  }
+
+  state.x = nextX;
+  state.z = nextZ;
+  state.bumpVx = clamp(bumpVx, -16, 16);
+  state.bumpVz = clamp(bumpVz, -16, 16);
+
+  return {
+    collided,
+    crashed,
+    landed,
+    impactSpeed,
+    normalX: hitNx,
+    normalZ: hitNz,
+    glancing: false,
+  };
+}

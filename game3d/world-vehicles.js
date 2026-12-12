@@ -4,6 +4,7 @@ import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 
 function shortestAngleDiff(from, to) {
@@ -112,6 +113,7 @@ export class WorldVehiclesManager {
       v.targetZ = sv.z;
       v.targetHeading = sv.h;
       v.targetSpeed = sv.s || 0;
+      v.targetAltitude = sv.y ?? 0;
 
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
@@ -120,6 +122,13 @@ export class WorldVehiclesManager {
         if (v.startSinking()) {
           onWaterSplash?.(v);
         }
+      }
+      if (sv.st === VEHICLE_STATE.WRECKED && !v.damage?.exploded) {
+        v.damage.exploded = true;
+        v.damage.stage = "wrecked";
+        v.damage.hp = 0;
+        v.altitude = 0;
+        v.flightPhase = "water";
       }
       if (sv.n === localDrivenNetId) driven = v;
     }
@@ -130,7 +139,7 @@ export class WorldVehiclesManager {
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
     const sim = replayDriving(v, serverState, pendingInputs, this.list, colliders, map);
 
-    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 0, map, { allowWater: true })) {
+    if (!isWaterCapableVehicle(v.spec) && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 0, map, { allowWater: true })) {
       return;
     }
 
@@ -140,6 +149,8 @@ export class WorldVehiclesManager {
       v.z = sim.z;
       v.heading = sim.heading;
       v.speed = sim.speed;
+      v.altitude = sim.altitude ?? 0;
+      v.flightPhase = sim.flightPhase ?? "water";
       v.bumpVx = sim.bumpVx;
       v.bumpVz = sim.bumpVz;
     } else if (errDist > 0.04) {
@@ -148,6 +159,7 @@ export class WorldVehiclesManager {
       v.z += (sim.z - v.z) * blend;
       v.heading += shortestAngleDiff(v.heading, sim.heading) * blend;
       v.speed += (sim.speed - v.speed) * blend;
+      v.altitude += ((sim.altitude ?? 0) - (v.altitude ?? 0)) * blend;
     }
     v.syncTransform();
   }
@@ -166,6 +178,8 @@ export class WorldVehiclesManager {
       v.bumpVz = target?.bumpVz ?? v.targetBumpZ ?? 0;
       const prevX = v.x;
       const prevZ = v.z;
+      const prevAlt = v.altitude || 0;
+      v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
       const dist = Math.hypot(tx - v.x, tz - v.z);
       if (dist > 14) {
         v.x = tx;
@@ -181,9 +195,17 @@ export class WorldVehiclesManager {
         v.speed = speed;
       }
 
+      if (v.rotors?.length > 0 && !v.damage?.exploded && (v.netState === VEHICLE_STATE.DRIVEN || Math.abs(v.speed) > 0.2)) {
+        const spinScale = (v.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(v.speed) / 14);
+        for (let rIdx = 0; rIdx < v.rotors.length; rIdx++) {
+          const r = v.rotors[rIdx];
+          r.group.rotation[r.axis] += (r.speed || 20) * spinScale * dt;
+        }
+      }
+
       if (v.sinking) {
         v.updateSinking(dt);
-      } else if (dt > 0.0001 && Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005) {
+      } else if (dt > 0.0001 && (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 || Math.abs((v.altitude || 0) - prevAlt) > 0.0005)) {
         v.syncTransform();
       } else if (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) {
         v.syncTransform();

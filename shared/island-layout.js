@@ -537,6 +537,18 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   // Water vehicles moored next to piers (30% chance per pier)
   const pierDefs = getPierDefs(map);
+  const seaplaneSpawn = findMarinaPierSeaplaneSpawn(map);
+
+  if (seaplaneSpawn) {
+    initialParkedVehicles.push({
+      modelId: "seaplane",
+      colorHex: null,
+      x: seaplaneSpawn.x,
+      z: seaplaneSpawn.z,
+      heading: seaplaneSpawn.heading,
+      respawnDelay: 20,
+    });
+  }
 
   for (const pier of pierDefs) {
     if (rng() >= 0.3) continue;
@@ -548,7 +560,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
     if (spec.category !== "watercraft") continue;
 
-    const side = rng() < 0.5 ? -1 : 1;
+    let side = rng() < 0.5 ? -1 : 1;
+    if (seaplaneSpawn && pier.id === seaplaneSpawn.pierId && side === seaplaneSpawn.side) {
+      side = -seaplaneSpawn.side;
+    }
     const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) * 0.85 + 0.35);
     const vz = pier.shoreZ + pier.dirZ * (pier.length * 0.65);
     const heading = (pier.dirZ > 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.14;
@@ -615,4 +630,59 @@ export class StaticColliderGrid {
     }
     return out;
   }
+}
+
+/**
+ * Finds the marina building's pier on Map 1 (vice-key-1) and returns a safe
+ * water spawn point next to it for the seaplane, or null if not found.
+ */
+export function findMarinaPierSeaplaneSpawn(map = null) {
+  if (!map || map.regionId !== "vice-key-1") return null;
+  const objects = Array.isArray(map.objects) ? map.objects : [];
+  const marinas = objects.filter((o) => {
+    if (!o || o.deleted) return false;
+    const isBuilding = o.category === "building" || o.assetType?.startsWith("house:");
+    if (!isBuilding) return false;
+    const name = String(o.name || "").toLowerCase();
+    const id = String(o.id || "").toLowerCase();
+    return name.includes("marina") || id.includes("marina") || o.assetType === "house:redban";
+  });
+  if (marinas.length === 0) return null;
+
+  const piers = getPierDefs(map);
+  if (piers.length === 0) return null;
+
+  let bestPier = null;
+  let bestDist = 40; // max coastal search radius from marina building
+  for (const m of marinas) {
+    const mx = Number(m.pos?.[0]) || 0;
+    const mz = Number(m.pos?.[2]) || 0;
+    for (const pier of piers) {
+      const dist = Math.hypot(pier.x - mx, pier.shoreZ - mz);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        bestPier = pier;
+      }
+    }
+  }
+  if (!bestPier) return null;
+
+  const vz = bestPier.shoreZ + bestPier.dirZ * (bestPier.length * 0.72);
+  const heading = bestPier.dirZ >= 0 ? 0 : Math.PI;
+  const offset = bestPier.width * 0.5 + 3.2;
+
+  for (const side of [1, -1]) {
+    const vx = bestPier.x + side * offset;
+    if (!isOnLandOrBridge(vx, vz, 2.2, map)) {
+      return {
+        pierId: bestPier.id,
+        side,
+        x: Math.round(vx * 100) / 100,
+        z: Math.round(vz * 100) / 100,
+        heading: Math.round(heading * 1000) / 1000,
+      };
+    }
+  }
+
+  return null;
 }
