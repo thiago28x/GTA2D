@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildRocketProjectileMesh } from "./weapon-models.js";
 
 const HIT_MARKER_STYLE_ID = "turbo-hit-marker-styles";
 
@@ -8,6 +9,64 @@ function ensureHitMarkerStyles() {
   const style = document.createElement("style");
   style.id = HIT_MARKER_STYLE_ID;
   style.textContent = `
+    .shooting-reticle {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 34px;
+      height: 34px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 24;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      --gap: 6px;
+    }
+    .shooting-reticle.visible {
+      opacity: 0.85;
+    }
+    .shooting-reticle-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #fff6d6;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+      transform: translate(-50%, -50%);
+    }
+    .shooting-reticle-arm {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
+      border-radius: 1px;
+    }
+    .shooting-reticle-arm.top {
+      left: 50%; bottom: calc(50% + var(--gap));
+      width: 2px; height: 7px; transform: translateX(-50%);
+    }
+    .shooting-reticle-arm.bottom {
+      left: 50%; top: calc(50% + var(--gap));
+      width: 2px; height: 7px; transform: translateX(-50%);
+    }
+    .shooting-reticle-arm.left {
+      top: 50%; right: calc(50% + var(--gap));
+      width: 7px; height: 2px; transform: translateY(-50%);
+    }
+    .shooting-reticle-arm.right {
+      top: 50%; left: calc(50% + var(--gap));
+      width: 7px; height: 2px; transform: translateY(-50%);
+    }
+    .shooting-reticle.melee .shooting-reticle-arm {
+      display: none;
+    }
+    .shooting-reticle.melee .shooting-reticle-dot {
+      width: 6px;
+      height: 6px;
+      background: rgba(246, 198, 103, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+    }
     .shooting-hit-marker {
       position: fixed;
       left: 50%;
@@ -36,6 +95,11 @@ function ensureHitMarkerStyles() {
       box-shadow: 0 0 6px rgba(255, 89, 94, 0.85);
       border-radius: 2px;
     }
+    .shooting-hit-marker.kill::before,
+    .shooting-hit-marker.kill::after {
+      background: #ffd166;
+      box-shadow: 0 0 8px rgba(255, 209, 102, 0.95);
+    }
     .shooting-hit-marker::before {
       transform: translate(-50%, -50%) rotate(45deg);
     }
@@ -57,10 +121,12 @@ function toVec3(point, defaultY = 1.05) {
 }
 
 /**
- * Manages transient 3D shooting feedback:
- * - Muzzle flashes & brief flash point light
- * - Glowing tracer lines & impact sparks
- * - Screen-space hit-marker reticle pop
+ * Manages transient 3D shooting & combat feedback:
+ * - Muzzle flashes, smoke wisps, & brief flash point light
+ * - Glowing tracer lines, flying brass shell casings, & impact sparks
+ * - Melee slash swipe arcs for knife & baseball bat
+ * - Physical flying RPG rockets with smoke trails & blast fireballs
+ * - Dynamic crosshair reticle & hit/kill marker pop
  * - Decaying camera screen-shake offset { offsetX, offsetY }
  */
 export class ShootingFxManager {
@@ -72,12 +138,22 @@ export class ShootingFxManager {
       this.scene.add(this.group);
     }
 
-    this._flashGeo = new THREE.OctahedronGeometry(0.24, 0);
-    this._sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    this._flashGeo = new THREE.OctahedronGeometry(0.22, 0);
+    this._sparkGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    this._smokeGeo = new THREE.DodecahedronGeometry(0.18, 0);
+    this._casingGeo = new THREE.BoxGeometry(0.032, 0.032, 0.075);
+    this._blastGeo = new THREE.IcosahedronGeometry(0.65, 1);
+    this._ringGeo = new THREE.RingGeometry(0.45, 0.72, 24);
+    this._ringGeo.rotateX(-Math.PI / 2);
 
     this.flashes = [];
     this.tracers = [];
     this.sparks = [];
+    this.smoke = [];
+    this.casings = [];
+    this.slashes = [];
+    this.rockets = [];
+    this.blasts = [];
 
     this.shakeIntensity = 0;
     this.shakeTime = 0;
@@ -85,9 +161,23 @@ export class ShootingFxManager {
 
     this.hitMarkerTimer = 0;
     this.hitMarkerEl = null;
+    this.reticleEl = null;
 
     if (typeof document !== "undefined" && parent) {
       ensureHitMarkerStyles();
+
+      const reticle = document.createElement("div");
+      reticle.className = "shooting-reticle";
+      reticle.setAttribute("aria-hidden", "true");
+      reticle.innerHTML =
+        `<span class="shooting-reticle-dot"></span>` +
+        `<span class="shooting-reticle-arm top"></span>` +
+        `<span class="shooting-reticle-arm bottom"></span>` +
+        `<span class="shooting-reticle-arm left"></span>` +
+        `<span class="shooting-reticle-arm right"></span>`;
+      parent.appendChild(reticle);
+      this.reticleEl = reticle;
+
       const el = document.createElement("div");
       el.className = "shooting-hit-marker";
       el.setAttribute("aria-hidden", "true");
@@ -97,14 +187,210 @@ export class ShootingFxManager {
   }
 
   setReticlePosition(clientX, clientY) {
-    if (!this.hitMarkerEl) return;
-    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
-      this.hitMarkerEl.style.left = `${clientX}px`;
-      this.hitMarkerEl.style.top = `${clientY}px`;
-    } else {
-      this.hitMarkerEl.style.left = "50%";
-      this.hitMarkerEl.style.top = "50%";
+    const left = Number.isFinite(clientX) ? `${clientX}px` : "50%";
+    const top = Number.isFinite(clientY) ? `${clientY}px` : "50%";
+    if (this.hitMarkerEl) {
+      this.hitMarkerEl.style.left = left;
+      this.hitMarkerEl.style.top = top;
     }
+    if (this.reticleEl) {
+      this.reticleEl.style.left = left;
+      this.reticleEl.style.top = top;
+    }
+  }
+
+  setReticleState({ visible = false, spread = 2, isMelee = false } = {}) {
+    if (!this.reticleEl) return;
+    this.reticleEl.classList.toggle("visible", Boolean(visible));
+    this.reticleEl.classList.toggle("melee", Boolean(isMelee));
+    const gap = Math.max(4, Math.min(20, 4 + (Number(spread) || 0) * 1.15));
+    this.reticleEl.style.setProperty("--gap", `${gap.toFixed(1)}px`);
+  }
+
+  triggerHitMarker(isKill = false) {
+    this.hitMarkerTimer = isKill ? 0.24 : 0.16;
+    if (this.hitMarkerEl) {
+      this.hitMarkerEl.classList.toggle("kill", Boolean(isKill));
+      this.hitMarkerEl.classList.add("active");
+    }
+  }
+
+  addCameraShake(strength = 0.3) {
+    if (strength > 0) {
+      this.shakeIntensity = Math.min(1.4, Math.max(this.shakeIntensity, strength));
+    }
+  }
+
+  /**
+   * Spawns a brief curved slash arc for knife and baseball bat swings.
+   */
+  spawnMeleeSlash(origin, heading, { color = "#e5f0ff", radius = 1.15, swingAlt = 1 } = {}) {
+    const pos = toVec3(origin, 0.92);
+    const arcGeo = new THREE.RingGeometry(radius * 0.52, radius, 14, 1, -Math.PI * 0.36, Math.PI * 0.72);
+    arcGeo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color),
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(arcGeo, mat);
+    mesh.position.copy(pos);
+    mesh.rotation.y = heading - Math.PI * 0.5;
+    mesh.rotation.z = swingAlt > 0 ? 0.24 : -0.24;
+    this.group.add(mesh);
+
+    this.slashes.push({
+      mesh,
+      geo: arcGeo,
+      mat,
+      swingAlt,
+      age: 0,
+      life: 0.16,
+    });
+  }
+
+  /**
+   * Spawns a tiny tumbling brass/red shell casing ejecting to the right of the gun.
+   */
+  spawnShellCasing(origin, heading, { isShotgun = false } = {}) {
+    if (this.casings.length > 36) return;
+    const pos = toVec3(origin, 0.95);
+    const mat = new THREE.MeshStandardMaterial({
+      color: isShotgun ? 0xc8372d : 0xdcb452,
+      roughness: 0.35,
+      metalness: isShotgun ? 0.2 : 0.78,
+    });
+    const mesh = new THREE.Mesh(this._casingGeo, mat);
+    mesh.position.copy(pos);
+    if (isShotgun) mesh.scale.set(1.4, 1.4, 1.4);
+    this.group.add(mesh);
+
+    // Eject to character's right (-X in local => (-cosH, +sinH) in world)
+    const rightX = -Math.cos(heading);
+    const rightZ = Math.sin(heading);
+    const speed = 1.8 + Math.random() * 1.4;
+    this.casings.push({
+      mesh,
+      mat,
+      vx: rightX * speed + (Math.random() - 0.5) * 0.6,
+      vy: 1.7 + Math.random() * 1.2,
+      vz: rightZ * speed + (Math.random() - 0.5) * 0.6,
+      rx: (Math.random() - 0.5) * 24,
+      ry: (Math.random() - 0.5) * 24,
+      age: 0,
+      life: 1.1,
+    });
+  }
+
+  _spawnSmokePuff(pos, { scale = 0.7, life = 0.45, color = 0xcfd6de, opacity = 0.45, vy = 1.1 } = {}) {
+    if (this.smoke.length > 60) return;
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this._smokeGeo, mat);
+    mesh.position.copy(pos);
+    mesh.scale.setScalar(scale);
+    this.group.add(mesh);
+    this.smoke.push({
+      mesh,
+      mat,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: vy + Math.random() * 0.4,
+      vz: (Math.random() - 0.5) * 0.5,
+      baseScale: scale,
+      baseOpacity: opacity,
+      age: 0,
+      life,
+    });
+  }
+
+  /**
+   * Spawns a physical flying RPG rocket that detonates on impact or max range.
+   */
+  spawnRocket(projectile, muzzlePos, onDetonate = null) {
+    const start = toVec3(muzzlePos || projectile.origin, 1.05);
+    const built = buildRocketProjectileMesh();
+    built.group.position.copy(start);
+    built.group.rotation.y = projectile.heading;
+    this.group.add(built.group);
+
+    const light = new THREE.PointLight(0xff8c33, 3.2, 12, 2);
+    light.position.copy(start);
+    this.group.add(light);
+
+    // Backblast smoke behind launcher
+    const backPos = start.clone().addScaledVector(
+      new THREE.Vector3(projectile.dir.x, 0, projectile.dir.z),
+      -0.9
+    );
+    for (let i = 0; i < 4; i++) {
+      this._spawnSmokePuff(backPos, { scale: 1.1 + i * 0.25, life: 0.55, color: 0xb8bec6, opacity: 0.5, vy: 1.3 });
+    }
+
+    this.addCameraShake(0.85);
+    this.rockets.push({
+      built,
+      light,
+      projectile,
+      pos: start,
+      traveled: 0,
+      smokeAcc: 0,
+      onDetonate,
+    });
+  }
+
+  spawnExplosionFx(center, radius = 7.5) {
+    const pos = toVec3(center, 0.7);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffa033,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    });
+    const core = new THREE.Mesh(this._blastGeo, coreMat);
+    core.position.copy(pos);
+    this.group.add(core);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffe29a,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(this._ringGeo, ringMat);
+    ring.position.set(pos.x, 0.14, pos.z);
+    this.group.add(ring);
+
+    const light = new THREE.PointLight(0xff8c2b, 7.5, Math.max(18, radius * 3), 1.8);
+    light.position.set(pos.x, pos.y + 1.2, pos.z);
+    this.group.add(light);
+
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+      const r = 0.6 + Math.random() * 1.4;
+      this._spawnSmokePuff(
+        new THREE.Vector3(pos.x + Math.cos(angle) * r, pos.y + 0.4, pos.z + Math.sin(angle) * r),
+        { scale: 1.5 + Math.random() * 1.2, life: 0.95 + Math.random() * 0.45, color: 0x454952, opacity: 0.65, vy: 2.8 }
+      );
+    }
+
+    this.addCameraShake(1.25);
+    this.blasts.push({
+      core,
+      coreMat,
+      ring,
+      ringMat,
+      light,
+      maxRadius: Math.max(3.5, radius * 0.75),
+      age: 0,
+      life: 0.42,
+    });
   }
 
   /**
@@ -120,9 +406,9 @@ export class ShootingFxManager {
     const tracerColor = options.tracerColor || "#ffe394";
     const shakeStrength = Number.isFinite(options.shake) ? options.shake : 0.3;
 
-    // 1. Muzzle flash
+    // 1. Muzzle flash + light + subtle smoke wisp
     if (flashStyle !== "none") {
-      const baseScale = flashStyle === "large" ? 1.55 : flashStyle === "medium" ? 1.2 : 0.95;
+      const baseScale = flashStyle === "large" ? 1.65 : flashStyle === "medium" ? 1.25 : 0.92;
       const mat = new THREE.MeshBasicMaterial({
         color: flashStyle === "large" ? 0xffb347 : 0xfff0a6,
         transparent: true,
@@ -137,7 +423,7 @@ export class ShootingFxManager {
 
       let light = null;
       if (this.flashes.length < 3) {
-        light = new THREE.PointLight(0xffd27a, flashStyle === "large" ? 4.0 : 2.5, 9, 2);
+        light = new THREE.PointLight(0xffd27a, flashStyle === "large" ? 4.4 : 2.6, 10, 2);
         light.position.copy(start);
         this.group.add(light);
       }
@@ -149,6 +435,14 @@ export class ShootingFxManager {
         age: 0,
         life: 0.065,
         baseScale,
+      });
+
+      this._spawnSmokePuff(start, {
+        scale: flashStyle === "large" ? 0.95 : 0.5,
+        life: 0.32,
+        color: 0xd8dee6,
+        opacity: 0.3,
+        vy: 0.9,
       });
     }
 
@@ -199,19 +493,36 @@ export class ShootingFxManager {
 
     // 4. Hit marker reticle pop
     if (hasHit) {
-      this.hitMarkerTimer = 0.16;
-      if (this.hitMarkerEl) {
-        this.hitMarkerEl.classList.add("active");
-      }
+      this.triggerHitMarker(Boolean(options.isKill));
     }
 
     // 5. Screen shake impulse
-    if (shakeStrength > 0) {
-      this.shakeIntensity = Math.min(1.2, Math.max(this.shakeIntensity, shakeStrength));
-    }
+    this.addCameraShake(shakeStrength);
   }
 
-  update(dt = 0) {
+  _checkRocketCollision(prevPos, nextPos, targets = []) {
+    const dx = nextPos.x - prevPos.x;
+    const dz = nextPos.z - prevPos.z;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 1e-5) return null;
+    const midX = (prevPos.x + nextPos.x) * 0.5;
+    const midZ = (prevPos.z + nextPos.z) * 0.5;
+
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || t.inactive === true || t.dead === true) continue;
+      const hitRadius = t.radius != null
+        ? t.radius + 0.35
+        : Math.max(t.halfW || 0.6, t.halfD || 0.6) + 0.35;
+      const dist = Math.hypot(t.x - midX, t.z - midZ);
+      if (dist <= hitRadius + segLen * 0.5) {
+        return { x: nextPos.x, y: nextPos.y, z: nextPos.z, hitTarget: t };
+      }
+    }
+    return null;
+  }
+
+  update(dt = 0, rocketTargets = null) {
     const step = Math.max(0, Math.min(0.1, Number(dt) || 0));
 
     // Update muzzle flashes
@@ -266,11 +577,129 @@ export class ShootingFxManager {
       }
     }
 
+    // Update smoke puffs
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const sm = this.smoke[i];
+      sm.age += step;
+      const t = sm.age / sm.life;
+      if (t >= 1) {
+        this.group.remove(sm.mesh);
+        sm.mat.dispose();
+        this.smoke.splice(i, 1);
+      } else {
+        sm.mesh.position.x += sm.vx * step;
+        sm.mesh.position.y += sm.vy * step;
+        sm.mesh.position.z += sm.vz * step;
+        sm.mesh.scale.setScalar(sm.baseScale * (1 + t * 1.4));
+        sm.mat.opacity = sm.baseOpacity * (1 - t);
+      }
+    }
+
+    // Update tumbling shell casings
+    for (let i = this.casings.length - 1; i >= 0; i--) {
+      const c = this.casings[i];
+      c.age += step;
+      if (c.age >= c.life) {
+        this.group.remove(c.mesh);
+        c.mat.dispose();
+        this.casings.splice(i, 1);
+      } else {
+        c.vy -= 11.5 * step;
+        c.mesh.position.x += c.vx * step;
+        c.mesh.position.y += c.vy * step;
+        c.mesh.position.z += c.vz * step;
+        if (c.mesh.position.y < 0.05) {
+          c.mesh.position.y = 0.05;
+          c.vy = -c.vy * 0.38;
+          c.vx *= 0.65;
+          c.vz *= 0.65;
+        }
+        c.mesh.rotation.x += c.rx * step;
+        c.mesh.rotation.y += c.ry * step;
+      }
+    }
+
+    // Update melee slash arcs
+    for (let i = this.slashes.length - 1; i >= 0; i--) {
+      const sl = this.slashes[i];
+      sl.age += step;
+      const t = sl.age / sl.life;
+      if (t >= 1) {
+        this.group.remove(sl.mesh);
+        sl.geo.dispose();
+        sl.mat.dispose();
+        this.slashes.splice(i, 1);
+      } else {
+        sl.mesh.rotation.y += sl.swingAlt * step * 9.5;
+        sl.mesh.scale.setScalar(0.85 + t * 0.45);
+        sl.mat.opacity = (1 - t) * 0.72;
+      }
+    }
+
+    // Update physical RPG rockets
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      const prevPos = r.pos.clone();
+      const move = r.projectile.speed * step;
+      r.pos.x += r.projectile.dir.x * move;
+      r.pos.z += r.projectile.dir.z * move;
+      r.traveled += move;
+
+      r.built.group.position.copy(r.pos);
+      r.light.position.copy(r.pos);
+      if (r.built.flame) {
+        r.built.flame.scale.setScalar(0.8 + Math.random() * 0.45);
+      }
+
+      r.smokeAcc += step;
+      if (r.smokeAcc >= 0.025) {
+        r.smokeAcc = 0;
+        this._spawnSmokePuff(r.pos, { scale: 0.75, life: 0.48, color: 0xc2c8d0, opacity: 0.5, vy: 0.65 });
+      }
+
+      const targets = typeof rocketTargets === "function" ? rocketTargets() : rocketTargets;
+      const hit = Array.isArray(targets) ? this._checkRocketCollision(prevPos, r.pos, targets) : null;
+      if (hit || r.traveled >= r.projectile.range) {
+        const impact = hit || { x: r.pos.x, y: r.pos.y, z: r.pos.z };
+        this.group.remove(r.built.group);
+        this.group.remove(r.light);
+        r.built.dispose();
+        this.rockets.splice(i, 1);
+
+        this.spawnExplosionFx(impact, r.projectile.splashRadius);
+        if (typeof r.onDetonate === "function") {
+          r.onDetonate(impact, r.projectile);
+        }
+      }
+    }
+
+    // Update explosion fireballs & shockwave rings
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i];
+      b.age += step;
+      const t = b.age / b.life;
+      if (t >= 1) {
+        this.group.remove(b.core);
+        this.group.remove(b.ring);
+        this.group.remove(b.light);
+        b.coreMat.dispose();
+        b.ringMat.dispose();
+        this.blasts.splice(i, 1);
+      } else {
+        const ease = 1 - Math.pow(1 - t, 3);
+        b.core.scale.setScalar(0.6 + ease * b.maxRadius * 0.55);
+        b.coreMat.opacity = (1 - t) * 0.95;
+        b.ring.scale.setScalar(0.5 + ease * b.maxRadius * 1.45);
+        b.ringMat.opacity = (1 - t) * 0.8;
+        b.light.intensity = 7.5 * (1 - t);
+      }
+    }
+
     // Update hit marker
     if (this.hitMarkerTimer > 0) {
       this.hitMarkerTimer = Math.max(0, this.hitMarkerTimer - step);
       if (this.hitMarkerTimer <= 0 && this.hitMarkerEl) {
-        this.hitMarkerEl.classList.remove("active");
+        this.hitMarkerEl.classList.remove("active", "kill");
       }
     }
 
@@ -310,17 +739,55 @@ export class ShootingFxManager {
       this.group.remove(sp.mesh);
       sp.mat.dispose();
     }
+    for (const sm of this.smoke) {
+      this.group.remove(sm.mesh);
+      sm.mat.dispose();
+    }
+    for (const c of this.casings) {
+      this.group.remove(c.mesh);
+      c.mat.dispose();
+    }
+    for (const sl of this.slashes) {
+      this.group.remove(sl.mesh);
+      sl.geo.dispose();
+      sl.mat.dispose();
+    }
+    for (const r of this.rockets) {
+      this.group.remove(r.built.group);
+      this.group.remove(r.light);
+      r.built.dispose();
+    }
+    for (const b of this.blasts) {
+      this.group.remove(b.core);
+      this.group.remove(b.ring);
+      this.group.remove(b.light);
+      b.coreMat.dispose();
+      b.ringMat.dispose();
+    }
     this.flashes.length = 0;
     this.tracers.length = 0;
     this.sparks.length = 0;
+    this.smoke.length = 0;
+    this.casings.length = 0;
+    this.slashes.length = 0;
+    this.rockets.length = 0;
+    this.blasts.length = 0;
     this._flashGeo.dispose();
     this._sparkGeo.dispose();
+    this._smokeGeo.dispose();
+    this._casingGeo.dispose();
+    this._blastGeo.dispose();
+    this._ringGeo.dispose();
     if (this.scene) {
       this.scene.remove(this.group);
     }
     if (this.hitMarkerEl && this.hitMarkerEl.parentNode) {
       this.hitMarkerEl.parentNode.removeChild(this.hitMarkerEl);
     }
+    if (this.reticleEl && this.reticleEl.parentNode) {
+      this.reticleEl.parentNode.removeChild(this.reticleEl);
+    }
     this.hitMarkerEl = null;
+    this.reticleEl = null;
   }
 }

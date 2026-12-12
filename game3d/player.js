@@ -15,6 +15,8 @@ import {
   getSeatedRiderPose,
   isSeatedOpenVehicle,
 } from "./seated-rider.js";
+import { WEAPONS_BY_ID, isDriveByWeapon } from "../shared/weapons.js";
+import { buildWeaponMesh, getWeaponMuzzleWorldPosition } from "./weapon-models.js";
 
 function nearbyObstacles(x, z, vehicles) {
   const obstacles = [];
@@ -96,6 +98,22 @@ export class UserPlayer {
     this.entering = null;
     this.npcConfig = null;
     this.npc = null;
+
+    this.equippedWeaponId = "pistol";
+    this.weaponMesh = null;
+    this.weaponAnim = {
+      aimTimer: 0,
+      aimHeld: false,
+      aimYaw: 0,
+      recoil: 0,
+      swingTimer: 0,
+      swingDuration: 0.3,
+      swingAlt: 1,
+      reloadProgress: 0,
+      pumpTimer: 0,
+      pumpDuration: 0.34,
+    };
+
     this._setAppearance(npcConfig || generateRandomNpcConfig(seed));
     this.syncTransform();
   }
@@ -110,6 +128,14 @@ export class UserPlayer {
 
   get isSwimming() {
     return this.mode === PLAYER_MODE.SWIMMING;
+  }
+
+  get isDriveByVehicle() {
+    return this.isInVehicle && !this.isEnteringVehicle && isSeatedOpenVehicle(this.vehicle);
+  }
+
+  canDriveBy(weaponId = this.equippedWeaponId) {
+    return this.isDriveByVehicle && isDriveByWeapon(weaponId);
   }
 
   _getTargetY() {
@@ -127,6 +153,7 @@ export class UserPlayer {
   }
 
   _setAppearance(config) {
+    this._detachWeaponMesh();
     if (this.npc) {
       this.group.remove(this.npc.group);
       this.npc.dispose();
@@ -135,8 +162,164 @@ export class UserPlayer {
 
     this.npcConfig = normalizeNpcConfig(config);
     this.npc = buildNpc(this.npcConfig);
-    this.npc.setPose(this.animState, this.animPhase);
+    this._attachWeaponMesh();
+    this.npc.setPose(this.animState, this.animPhase, { weapon: this._buildWeaponPoseOpts(false) });
     this.group.add(this.npc.group);
+  }
+
+  _detachWeaponMesh() {
+    if (this.weaponMesh) {
+      if (this.weaponMesh.group.parent) {
+        this.weaponMesh.group.parent.remove(this.weaponMesh.group);
+      }
+      this.weaponMesh.dispose();
+      this.weaponMesh = null;
+    }
+  }
+
+  _attachWeaponMesh() {
+    this._detachWeaponMesh();
+    const mount = this.npc?.parts?.rightHandMount;
+    if (!mount) return;
+    const built = buildWeaponMesh(this.equippedWeaponId);
+    if (built) {
+      mount.add(built.group);
+      this.weaponMesh = built;
+      this._syncWeaponVisibility();
+    }
+  }
+
+  _syncWeaponVisibility() {
+    if (!this.weaponMesh) return;
+    if (this.isSwimming || this.isEnteringVehicle || this.eject) {
+      this.weaponMesh.group.visible = false;
+      return;
+    }
+    if (this.isInVehicle) {
+      const a = this.weaponAnim;
+      const activeDriveBy =
+        this.canDriveBy() && (a.aimTimer > 0 || a.aimHeld || a.reloadProgress > 0 || a.recoil > 0.02);
+      this.weaponMesh.group.visible = activeDriveBy;
+      return;
+    }
+    this.weaponMesh.group.visible = true;
+  }
+
+  setEquippedWeapon(weaponId) {
+    if (!WEAPONS_BY_ID[weaponId]) return false;
+    if (this.equippedWeaponId === weaponId && (this.weaponMesh || weaponId === "fists")) {
+      this._syncWeaponVisibility();
+      return true;
+    }
+    this.equippedWeaponId = weaponId;
+    this.weaponAnim.swingTimer = 0;
+    this.weaponAnim.pumpTimer = 0;
+    this.weaponAnim.reloadProgress = 0;
+    this.weaponAnim.recoil = 0;
+    this._attachWeaponMesh();
+    return true;
+  }
+
+  triggerWeaponAttack(weapon = WEAPONS_BY_ID[this.equippedWeaponId]) {
+    if (!weapon) return;
+    const a = this.weaponAnim;
+    a.aimTimer = this.isInVehicle ? 1.8 : 1.5;
+    if (weapon.category === "melee") {
+      const dur = weapon.id === "bat" ? 0.48 : weapon.id === "knife" ? 0.28 : 0.26;
+      a.swingDuration = dur;
+      a.swingTimer = dur;
+      a.swingAlt = -a.swingAlt;
+    } else {
+      a.recoil = Math.min(1.4, a.recoil + (weapon.recoilKick || 0.3));
+      if (weapon.id === "shotgun") {
+        a.pumpDuration = 0.36;
+        a.pumpTimer = 0.36;
+      }
+    }
+    this._syncWeaponVisibility();
+  }
+
+  setReloadProgress(progress = 0) {
+    this.weaponAnim.reloadProgress = Math.max(0, Math.min(1, Number(progress) || 0));
+    if (this.weaponAnim.reloadProgress > 0) {
+      this.weaponAnim.aimTimer = Math.max(this.weaponAnim.aimTimer, 0.5);
+    }
+    this._syncWeaponVisibility();
+  }
+
+  setAimState({ worldHeading = null, active = false } = {}) {
+    const a = this.weaponAnim;
+    a.aimHeld = Boolean(active);
+    if (active) {
+      a.aimTimer = Math.max(a.aimTimer, this.isInVehicle ? 1.2 : 0.45);
+    }
+    if (Number.isFinite(worldHeading)) {
+      const diff = Math.atan2(
+        Math.sin(worldHeading - this.heading),
+        Math.cos(worldHeading - this.heading)
+      );
+      a.aimYaw = diff;
+    }
+    this._syncWeaponVisibility();
+  }
+
+  getMuzzleWorldPosition(out = new THREE.Vector3()) {
+    if (this.weaponMesh && this.weaponMesh.group.visible) {
+      this.group.updateMatrixWorld(true);
+      const pos = getWeaponMuzzleWorldPosition(this.weaponMesh, out);
+      if (pos) return pos;
+    }
+    const h = this.heading || 0;
+    return out.set(this.x + Math.sin(h) * 0.45, this.y + 0.92, this.z + Math.cos(h) * 0.45);
+  }
+
+  _stepWeaponAnim(dt) {
+    const a = this.weaponAnim;
+    if (a.aimTimer > 0 && !a.aimHeld) {
+      a.aimTimer = Math.max(0, a.aimTimer - dt);
+    }
+    if (a.recoil > 0) {
+      a.recoil = Math.max(0, a.recoil * Math.exp(-13 * dt) - dt * 0.15);
+    }
+    if (a.swingTimer > 0) {
+      a.swingTimer = Math.max(0, a.swingTimer - dt);
+    }
+    if (a.pumpTimer > 0) {
+      a.pumpTimer = Math.max(0, a.pumpTimer - dt);
+    }
+  }
+
+  _buildWeaponPoseOpts(driveBy = false) {
+    const weapon = WEAPONS_BY_ID[this.equippedWeaponId];
+    if (!weapon) return null;
+    const a = this.weaponAnim;
+    if (driveBy) {
+      const active = this.canDriveBy() && (a.aimTimer > 0 || a.aimHeld || a.reloadProgress > 0 || a.recoil > 0.02);
+      if (!active) return null;
+      return {
+        id: weapon.id,
+        holdStyle: weapon.holdStyle,
+        driveBy: true,
+        aimActive: true,
+        aimYaw: a.aimYaw,
+        recoil: a.recoil,
+        reloadProgress: a.reloadProgress,
+      };
+    }
+    const swingPhase = a.swingTimer > 0 ? 1 - a.swingTimer / Math.max(0.01, a.swingDuration) : 0;
+    const pumpPhase = a.pumpTimer > 0 ? 1 - a.pumpTimer / Math.max(0.01, a.pumpDuration) : 0;
+    return {
+      id: weapon.id,
+      holdStyle: weapon.holdStyle,
+      driveBy: false,
+      aimActive: a.aimHeld || a.aimTimer > 0,
+      aimYaw: 0,
+      recoil: a.recoil,
+      swingPhase,
+      swingAlt: a.swingAlt,
+      reloadProgress: a.reloadProgress,
+      pumpPhase,
+    };
   }
 
   rerollAppearance(seed = createRandomSeed()) {
@@ -536,6 +719,9 @@ export class UserPlayer {
   }
 
   update(dt, input, { azimuth = Math.PI * 0.25, colliders = [], vehicles = [], enterable = vehicles } = {}) {
+    this._stepWeaponAnim(dt);
+    this._syncWeaponVisibility();
+
     if (this.isInVehicle) {
       if (this.entering) {
         this._updateEntering(dt);
@@ -555,7 +741,8 @@ export class UserPlayer {
         this.animPhase = (this.animPhase + dt * rate) % (Math.PI * 2);
         this.animState = pose.state;
         this.group.visible = true;
-        this.npc.setPose(this.animState, this.animPhase, pose);
+        const driveByWeapon = this._buildWeaponPoseOpts(true);
+        this.npc.setPose(this.animState, this.animPhase, driveByWeapon ? { ...pose, weapon: driveByWeapon } : pose);
       } else {
         this.group.visible = false;
       }
@@ -578,7 +765,9 @@ export class UserPlayer {
     const targetY = this._getTargetY();
     this.y += (targetY - this.y) * Math.min(1, dt * 14);
 
-    this.npc.setPose(this.animState, this.animPhase);
+    this.npc.setPose(this.animState, this.animPhase, {
+      weapon: this._buildWeaponPoseOpts(false),
+    });
     this.syncTransform();
     if (this.eject) this._updateEject(dt);
 
@@ -665,6 +854,7 @@ export class UserPlayer {
   }
 
   dispose() {
+    this._detachWeaponMesh();
     if (this.npc) {
       this.group.remove(this.npc.group);
       this.npc.dispose();

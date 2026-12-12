@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   WEAPONS,
   WEAPONS_BY_ID,
@@ -7,12 +8,30 @@ import {
   fireWeapon,
   reloadWeapon,
   getAmmo,
+  isDriveByWeapon,
+  isMeleeWeapon,
+  resolveExplosion,
+  getWeaponBloom,
 } from "../../shared/weapons.js";
 
 describe("weapons catalogue & shooting simulation", () => {
-  test("defines the complete 5-weapon roster with required combat stats", () => {
+  test("defines the complete 10-weapon roster from melee to heavy and matches data/weapons.json", () => {
     const ids = WEAPONS.map((w) => w.id);
-    expect(ids).toEqual(["fists", "pistol", "smg", "shotgun", "rifle"]);
+    expect(ids).toEqual([
+      "fists",
+      "knife",
+      "bat",
+      "pistol",
+      "revolver",
+      "smg",
+      "shotgun",
+      "rifle",
+      "sniper",
+      "rpg",
+    ]);
+
+    const jsonData = JSON.parse(readFileSync(new URL("../../data/weapons.json", import.meta.url), "utf8"));
+    expect(jsonData.weapons.map((w) => w.id)).toEqual(ids);
 
     for (const weapon of WEAPONS) {
       expect(typeof weapon.damage).toBe("number");
@@ -22,7 +41,28 @@ describe("weapons catalogue & shooting simulation", () => {
       expect(typeof weapon.pellets).toBe("number");
       expect(typeof weapon.magSize).toBe("number");
       expect(typeof weapon.reloadSec).toBe("number");
+      expect(typeof weapon.holdStyle).toBe("string");
+      expect(typeof weapon.driveBy).toBe("boolean");
     }
+  });
+
+  test("marks light one-handed firearms as drive-by capable and heavy/melee as non-drive-by", () => {
+    expect(isDriveByWeapon("pistol")).toBe(true);
+    expect(isDriveByWeapon("revolver")).toBe(true);
+    expect(isDriveByWeapon("smg")).toBe(true);
+
+    expect(isDriveByWeapon("fists")).toBe(false);
+    expect(isDriveByWeapon("knife")).toBe(false);
+    expect(isDriveByWeapon("bat")).toBe(false);
+    expect(isDriveByWeapon("shotgun")).toBe(false);
+    expect(isDriveByWeapon("rifle")).toBe(false);
+    expect(isDriveByWeapon("sniper")).toBe(false);
+    expect(isDriveByWeapon("rpg")).toBe(false);
+
+    expect(isMeleeWeapon("fists")).toBe(true);
+    expect(isMeleeWeapon("knife")).toBe(true);
+    expect(isMeleeWeapon("bat")).toBe(true);
+    expect(isMeleeWeapon("pistol")).toBe(false);
   });
 
   test("enforces fire-rate cooldown gating", () => {
@@ -117,18 +157,70 @@ describe("weapons catalogue & shooting simulation", () => {
     expect(clearShot.hits[0].targetId).toBe("npc_hidden");
   });
 
-  test("fists have infinite ammo and respect short melee range", () => {
-    const loadout = createLoadout({ selected: "fists" });
-    const nearNpc = { id: "npc_near", type: "npc", x: 0, z: 1.5, radius: 0.5 };
-    const farNpc = { id: "npc_far", type: "npc", x: 0, z: 8, radius: 0.5 };
+  test("fists, knife, and baseball bat sweep melee arcs and respect range & wall occlusion", () => {
+    const loadout = createLoadout({ selected: "bat" });
+    const nearLeft = { id: "npc_l", type: "npc", x: -0.7, z: 2.0, radius: 0.5 };
+    const nearRight = { id: "npc_r", type: "npc", x: 0.7, z: 2.0, radius: 0.5 };
+    const behind = { id: "npc_back", type: "npc", x: 0, z: -2.0, radius: 0.5 };
+    const far = { id: "npc_far", type: "npc", x: 0, z: 8, radius: 0.5 };
 
-    const miss = fireWeapon(loadout, "fists", { x: 0, z: 0 }, 0, [farNpc], 1000, () => 0.5);
-    expect(miss.fired).toBe(true);
-    expect(miss.hits.length).toBe(0);
+    // Baseball bat wide arc hits both targets in front, ignores behind & far
+    const batSwing = fireWeapon(loadout, "bat", { x: 0, z: 0 }, 0, [nearLeft, nearRight, behind, far], 1000);
+    expect(batSwing.fired).toBe(true);
+    expect(batSwing.hits.length).toBe(2);
+    expect(batSwing.hits[0].damage).toBe(WEAPONS_BY_ID.bat.damage);
 
-    const punch = fireWeapon(loadout, "fists", { x: 0, z: 0 }, 0, [nearNpc], 2000, () => 0.5);
-    expect(punch.fired).toBe(true);
-    expect(punch.hits.length).toBe(1);
-    expect(punch.hits[0].damage).toBe(WEAPONS_BY_ID.fists.damage);
+    // Combat knife deals crisp melee damage and respects short range
+    const knifeSlash = fireWeapon(loadout, "knife", { x: 0, z: 0 }, 0, [nearLeft, far], 2000);
+    expect(knifeSlash.fired).toBe(true);
+    expect(knifeSlash.hits.length).toBe(1);
+    expect(knifeSlash.hits[0].damage).toBe(WEAPONS_BY_ID.knife.damage);
+
+    // Fists have infinite ammo and miss far targets
+    const fistMiss = fireWeapon(loadout, "fists", { x: 0, z: 0 }, 0, [far], 3000);
+    expect(fistMiss.fired).toBe(true);
+    expect(fistMiss.hits.length).toBe(0);
+  });
+
+  test("RPG launches explosive projectile and resolveExplosion applies splash damage with occlusion", () => {
+    const loadout = createLoadout({ selected: "rpg" });
+    const launch = fireWeapon(loadout, "rpg", { x: 0, z: 0 }, 0, [], 1000, () => 0.5);
+    expect(launch.fired).toBe(true);
+    expect(launch.projectile).not.toBeNull();
+    expect(launch.projectile.weaponId).toBe("rpg");
+    expect(launch.projectile.splashRadius).toBeGreaterThan(5);
+    expect(launch.ammoLeft).toBe(0);
+
+    const closeNpc = { id: "npc_close", type: "npc", x: 1, z: 0, radius: 0.5 };
+    const edgeNpc = { id: "npc_edge", type: "npc", x: 6, z: 0, radius: 0.5 };
+    const wall = { id: "wall", type: "building", x: 0, z: 3, halfW: 5, halfD: 0.5 };
+    const shieldedNpc = { id: "npc_safe", type: "npc", x: 0, z: 5, radius: 0.5 };
+
+    const hits = resolveExplosion(
+      { x: 0, z: 0 },
+      launch.projectile.splashRadius,
+      launch.projectile.damage,
+      [closeNpc, edgeNpc, wall, shieldedNpc]
+    );
+    const byId = Object.fromEntries(hits.map((h) => [h.targetId, h]));
+    expect(byId.npc_close).toBeDefined();
+    expect(byId.npc_edge).toBeDefined();
+    expect(byId.npc_safe).toBeUndefined();
+    expect(byId.npc_close.damage).toBeGreaterThan(byId.npc_edge.damage);
+  });
+
+  test("tracks weapon recoil bloom on rapid shots and resets bloom on reload", () => {
+    const loadout = createLoadout({ selected: "rifle" });
+    expect(getWeaponBloom(loadout, "rifle", 1000)).toBe(0);
+
+    fireWeapon(loadout, "rifle", { x: 0, z: 0 }, 0, [], 1000, () => 0.5);
+    const bloomAfterShot = getWeaponBloom(loadout, "rifle", 1010);
+    expect(bloomAfterShot).toBeGreaterThan(0);
+
+    const bloomLater = getWeaponBloom(loadout, "rifle", 2500);
+    expect(bloomLater).toBeLessThan(bloomAfterShot);
+
+    reloadWeapon(loadout, "rifle");
+    expect(getWeaponBloom(loadout, "rifle", 2500)).toBe(0);
   });
 });

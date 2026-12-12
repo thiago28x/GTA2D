@@ -3,11 +3,16 @@ import { WEAPONS, WEAPONS_BY_ID } from "../shared/weapons.js";
 const STYLE_ID = "turbo-weapon-wheel-styles";
 
 const WEAPON_ICONS = {
-  fists: `<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V9a2 2 0 0 1 4 0v4m0-5a2 2 0 0 1 4 0v5m0-4a2 2 0 0 1 4 0v5m0-2a2 2 0 0 1 3 1.7V19a7 7 0 0 1-7 7h-3a6 6 0 0 1-6-6v-4a2 2 0 0 1 1-1.7z"/></svg>`,
-  pistol: `<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h20l2 3-2 2H14l-2 7H7l2-7H5z"/><path d="M14 17h4l-1 3h-3"/></svg>`,
-  smg: `<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h22v4H18v6h-4v-6H9l-1 4H5l1-4H4z"/><path d="M26 14h3"/><path d="M9 10h8v3H9z"/></svg>`,
-  shotgun: `<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-2h19v3H14l-2 3H8l1-2-5 1z"/><path d="M14 14h11v-2H14"/></svg>`,
-  rifle: `<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16l5-2h18v2h5v1h-5v1h-7l1 5h-3l-2-5H9l-2 3H4l1-3H2z"/><path d="M12 11h6v3h-6z"/></svg>`,
+  fists: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V9a2 2 0 0 1 4 0v4m0-5a2 2 0 0 1 4 0v5m0-4a2 2 0 0 1 4 0v5m0-2a2 2 0 0 1 3 1.7V19a7 7 0 0 1-7 7h-3a6 6 0 0 1-6-6v-4a2 2 0 0 1 1-1.7z"/></svg>`,
+  knife: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M26 6L12 20l-4-4L21 5c2-1 4-1 5 1z"/><path d="M12 20l-5 5-2-2 5-5"/><path d="M9 15l5 5"/></svg>`,
+  bat: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 5c1.5 1.5 1.2 3.8-.5 5.5L13 22l-3-3L21.5 7.5C23.2 5.8 24 4 25 5z"/><path d="M10 19l-4 4 2 2 4-4"/><path d="M5 24l2 2"/></svg>`,
+  pistol: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h20l2 3-2 2H14l-2 7H7l2-7H5z"/><path d="M14 17h4l-1 3h-3"/></svg>`,
+  revolver: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h24v3H16l-2 8H9l2-8H6l-2-1z"/><circle cx="15" cy="14" r="3"/><path d="M15 17h4l-1 3h-3"/></svg>`,
+  smg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h22v4H18v7h-4v-7H9l-1 4H5l1-4H4z"/><path d="M26 14h3"/><path d="M9 10h8v3H9z"/></svg>`,
+  shotgun: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-2h20v3H14l-2 3H8l1-2-5 1z"/><path d="M14 14h11v-2H14"/></svg>`,
+  rifle: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16l5-2h18v2h5v1h-5v1h-7l1 5h-3l-2-5H9l-2 3H4l1-3H2z"/><path d="M12 11h6v3h-6z"/></svg>`,
+  sniper: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17l5-2h22v2H14l-2 4H9l1-3H2z"/><path d="M10 11h11v2H10z"/><path d="M13 13v2m5-2v2"/><path d="M21 17l2 4"/></svg>`,
+  rpg: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3 2h16l5-2 3 3-3 3-5-2H6l-3 2z"/><path d="M12 17l-1 5h3l1-5m4 0v4"/></svg>`,
 };
 
 function ensureStyles() {
@@ -22,7 +27,7 @@ function ensureStyles() {
       z-index: 30;
       display: grid;
       place-items: center;
-      background: rgba(8, 12, 18, 0.34);
+      background: rgba(8, 12, 18, 0.38);
       backdrop-filter: blur(2px);
       opacity: 0;
       pointer-events: none;
@@ -36,12 +41,12 @@ function ensureStyles() {
     }
     .weapon-wheel-ring {
       position: relative;
-      width: 300px;
-      height: 300px;
+      width: 392px;
+      height: 392px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(16, 22, 30, 0.25) 0%, rgba(16, 22, 30, 0.86) 44%, rgba(12, 16, 24, 0.94) 100%);
+      background: radial-gradient(circle, rgba(16, 22, 30, 0.25) 0%, rgba(16, 22, 30, 0.88) 44%, rgba(12, 16, 24, 0.95) 100%);
       border: 2px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58);
       transform: scale(0.92);
       transition: transform 0.12s ease;
     }
@@ -52,32 +57,40 @@ function ensureStyles() {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 112px;
-      height: 112px;
+      width: 132px;
+      height: 132px;
       transform: translate(-50%, -50%);
       border-radius: 50%;
-      background: rgba(14, 19, 27, 0.94);
-      border: 1px solid rgba(246, 198, 103, 0.45);
+      background: rgba(14, 19, 27, 0.96);
+      border: 1px solid rgba(246, 198, 103, 0.5);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 8px;
+      padding: 10px;
       pointer-events: none;
     }
     .weapon-wheel-center-name {
       color: #f6c667;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
+      line-height: 1.15;
     }
     .weapon-wheel-center-ammo {
-      margin-top: 3px;
+      margin-top: 4px;
       color: #eef2f6;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
+    }
+    .weapon-wheel-center-meta {
+      margin-top: 3px;
+      color: #88d4ff;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
     .weapon-wheel-center-hint {
       margin-top: 4px;
@@ -88,35 +101,37 @@ function ensureStyles() {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 82px;
-      height: 68px;
-      margin-left: -41px;
-      margin-top: -34px;
+      width: 78px;
+      height: 62px;
+      margin-left: -39px;
+      margin-top: -31px;
       border-radius: 10px;
-      background: rgba(27, 36, 49, 0.9);
+      background: rgba(27, 36, 49, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.18);
       color: #dce4ee;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 1px;
       cursor: pointer;
       padding: 4px;
       transition: transform 0.1s ease, background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
     }
     .weapon-wheel-slot:hover,
     .weapon-wheel-slot.hovered {
-      background: rgba(217, 107, 39, 0.34);
+      background: rgba(217, 107, 39, 0.36);
       border-color: #f6c667;
       color: #fff;
       transform: translate(var(--tx), var(--ty)) scale(1.08);
+      z-index: 2;
     }
     .weapon-wheel-slot.selected {
-      background: rgba(217, 107, 39, 0.88);
+      background: rgba(217, 107, 39, 0.9);
       border-color: #ffe09e;
       color: #fff;
       box-shadow: 0 0 18px rgba(242, 148, 86, 0.45);
+      z-index: 1;
     }
     .weapon-wheel-slot-key {
       position: absolute;
@@ -127,11 +142,21 @@ function ensureStyles() {
       color: #f6c667;
       opacity: 0.9;
     }
-    .weapon-wheel-slot.selected .weapon-wheel-slot-key {
+    .weapon-wheel-slot-driveby {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 8px;
+      font-weight: 700;
+      color: #7ee3ff;
+      opacity: 0.9;
+    }
+    .weapon-wheel-slot.selected .weapon-wheel-slot-key,
+    .weapon-wheel-slot.selected .weapon-wheel-slot-driveby {
       color: #fff;
     }
     .weapon-wheel-slot-name {
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 700;
       letter-spacing: 0.03em;
       text-transform: uppercase;
@@ -150,7 +175,7 @@ function ensureStyles() {
 
 /**
  * Interactive radial weapon selector HUD overlay.
- * Hold Tab or Q to open, hover/click a wedge or press 1-5 to switch weapons.
+ * Hold Tab or Q to open, hover/click a wedge or press 1-9 / 0 to switch weapons.
  */
 export class WeaponWheelUI {
   constructor({
@@ -172,6 +197,7 @@ export class WeaponWheelUI {
     this.slotEls = new Map();
     this.centerNameEl = null;
     this.centerAmmoEl = null;
+    this.centerMetaEl = null;
     this._activeHoldKey = null;
     this._boundKeyDown = null;
     this._boundKeyUp = null;
@@ -202,17 +228,20 @@ export class WeaponWheelUI {
     centerName.className = "weapon-wheel-center-name";
     const centerAmmo = document.createElement("div");
     centerAmmo.className = "weapon-wheel-center-ammo";
+    const centerMeta = document.createElement("div");
+    centerMeta.className = "weapon-wheel-center-meta";
     const centerHint = document.createElement("div");
     centerHint.className = "weapon-wheel-center-hint";
-    centerHint.textContent = "Click or 1-5";
-    center.append(centerName, centerAmmo, centerHint);
+    centerHint.textContent = "Click or 1-9, 0";
+    center.append(centerName, centerAmmo, centerMeta, centerHint);
     ring.appendChild(center);
 
     this.centerNameEl = centerName;
     this.centerAmmoEl = centerAmmo;
+    this.centerMetaEl = centerMeta;
 
     const count = this.weapons.length;
-    const radius = 104;
+    const radius = count > 6 ? 148 : 108;
     for (let i = 0; i < count; i++) {
       const weapon = this.weapons[i];
       const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
@@ -229,19 +258,27 @@ export class WeaponWheelUI {
 
       const keyBadge = document.createElement("span");
       keyBadge.className = "weapon-wheel-slot-key";
-      keyBadge.textContent = String(weapon.wheelSlot ?? i + 1);
+      keyBadge.textContent = weapon.hotkey ?? String(weapon.wheelSlot ?? i + 1);
 
       const iconWrap = document.createElement("span");
       iconWrap.innerHTML = WEAPON_ICONS[weapon.id] || WEAPON_ICONS.pistol;
 
       const nameEl = document.createElement("span");
       nameEl.className = "weapon-wheel-slot-name";
-      nameEl.textContent = weapon.name;
+      nameEl.textContent = weapon.shortName || weapon.name;
 
       const ammoEl = document.createElement("span");
       ammoEl.className = "weapon-wheel-slot-ammo";
 
       slot.append(keyBadge, iconWrap, nameEl, ammoEl);
+
+      if (weapon.driveBy) {
+        const dbBadge = document.createElement("span");
+        dbBadge.className = "weapon-wheel-slot-driveby";
+        dbBadge.textContent = "DB";
+        dbBadge.title = "Usable on bikes, ATVs & open vehicles";
+        slot.append(dbBadge);
+      }
 
       slot.addEventListener("pointerenter", () => {
         this.hovered = weapon.id;
@@ -290,9 +327,9 @@ export class WeaponWheelUI {
         return;
       }
 
-      if (key >= "1" && key <= "9") {
-        const slotIndex = Number(key) - 1;
-        const targetWeapon = this.weapons[slotIndex];
+      if ((key >= "1" && key <= "9") || key === "0") {
+        const targetWeapon = this.weapons.find((w) => w.hotkey === key)
+          || this.weapons[key === "0" ? 9 : Number(key) - 1];
         if (targetWeapon) {
           this.select(targetWeapon.id);
           if (this.isOpen) this.close();
@@ -340,6 +377,12 @@ export class WeaponWheelUI {
     if (this.centerAmmoEl) {
       this.centerAmmoEl.textContent = this._formatAmmo(previewWeapon);
     }
+    if (this.centerMetaEl) {
+      const tags = [previewWeapon.tier || previewWeapon.category];
+      if (previewWeapon.driveBy) tags.push("DRIVE-BY");
+      if (previewWeapon.explosive) tags.push("EXPLOSIVE");
+      this.centerMetaEl.textContent = tags.join(" • ");
+    }
 
     for (const weapon of this.weapons) {
       const entry = this.slotEls.get(weapon.id);
@@ -348,6 +391,13 @@ export class WeaponWheelUI {
       entry.slot.classList.toggle("selected", weapon.id === this.selected);
       entry.slot.classList.toggle("hovered", weapon.id === this.hovered);
     }
+  }
+
+  cycle(delta = 1) {
+    if (!this.weapons.length) return false;
+    const idx = this.weapons.findIndex((w) => w.id === this.selected);
+    const nextIdx = ((idx < 0 ? 0 : idx) + delta + this.weapons.length) % this.weapons.length;
+    return this.select(this.weapons[nextIdx].id);
   }
 
   open() {
