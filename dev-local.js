@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { createConnection } from "node:net";
+import { networkInterfaces } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { SQL } from "bun";
 
@@ -9,6 +10,16 @@ const gitDir = Bun.spawnSync(["git", "rev-parse", "--path-format=absolute", "--g
   cwd: root, stderr: "ignore",
 }).stdout.toString().trim();
 const mainCheckout = gitDir ? dirname(gitDir) : root;
+
+function lanUrls(port) {
+  const urls = [];
+  for (const list of Object.values(networkInterfaces())) {
+    for (const ni of list || []) {
+      if (ni.family === "IPv4" && !ni.internal) urls.push(`http://${ni.address}:${port}/landing.html`);
+    }
+  }
+  return urls;
+}
 
 function canConnect(port) {
   return new Promise((resolve) => {
@@ -100,30 +111,55 @@ async function ensureDatabase(databaseUrl, pgPort) {
 }
 
 try {
-  const { port, running } = await selectPort(process.argv[2]);
+  const args = process.argv.slice(2);
+  const useDb = args.includes("--db");
+  const requestedArg = args.find((arg) => /^\d+$/.test(arg));
+  const requested = requestedArg ? Number(requestedArg) : undefined;
+
+  let { port, running } = await selectPort(requested);
   if (running) {
-    console.log(`[dev] This checkout is already running at http://localhost:${port}/landing.html`);
-  } else {
-    if (root !== mainCheckout && !existsSync(join(root, ".env")) && existsSync(join(mainCheckout, ".env"))) {
-      process.loadEnvFile(join(mainCheckout, ".env"));
+    // Always restart stale instances from this checkout so code/env changes take effect.
+    try {
+      await fetch(`http://127.0.0.1:${port}/__stop`, {
+        method: "POST", signal: AbortSignal.timeout(2000),
+      });
+      for (let i = 0; i < 40 && (await canConnect(port)); i++) await Bun.sleep(100);
+    } catch { /* older instance without /__stop */ }
+    if (await canConnect(port)) {
+      console.error(`[dev] Port ${port} is still in use. Stop that process and run bun run dev again.`);
+      process.exit(1);
     }
-    const pgPort = Number(process.env.PG_PORT) || 54329;
-    const databaseUrl = process.env.DATABASE_URL?.trim() ?? `postgres://vicekey:vicekey@127.0.0.1:${pgPort}/vicekey`;
-    await ensureDatabase(databaseUrl, pgPort);
-    const game = Bun.spawn([process.execPath, "--watch", "--no-clear-screen", "server/local-game.js", String(port)], {
-      cwd: root,
-      env: { ...process.env, DATABASE_URL: databaseUrl },
-      stdin: "inherit", stdout: "inherit", stderr: "inherit",
-    });
-    // The game process also receives terminal Ctrl+C and closes its active connections.
-    const onInterrupt = () => {};
-    const onTerminate = () => game.kill("SIGTERM");
-    process.on("SIGINT", onInterrupt);
-    process.on("SIGTERM", onTerminate);
-    process.exitCode = await game.exited;
-    process.removeListener("SIGINT", onInterrupt);
-    process.removeListener("SIGTERM", onTerminate);
+    port = (await selectPort(requested)).port;
   }
+
+  if (root !== mainCheckout && !existsSync(join(root, ".env")) && existsSync(join(mainCheckout, ".env"))) {
+    process.loadEnvFile(join(mainCheckout, ".env"));
+  }
+  const pgPort = Number(process.env.PG_PORT) || 54329;
+  // Memory mode is the default: one process, no PostgreSQL child, no extra window.
+  // Use `bun run dev:db` for persistent accounts via the embedded database.
+  const databaseUrl = useDb
+    ? (process.env.DATABASE_URL?.trim() || `postgres://vicekey:vicekey@127.0.0.1:${pgPort}/vicekey`)
+    : "";
+  if (useDb) await ensureDatabase(databaseUrl, pgPort);
+
+  const game = Bun.spawn([process.execPath, "--watch", "--no-clear-screen", "server/local-game.js", String(port)], {
+    cwd: root,
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdin: "inherit", stdout: "inherit", stderr: "inherit",
+    windowsHide: true,
+  });
+  console.log(`[dev] mode: ${useDb ? "postgres (persistent accounts)" : "memory (accounts reset on restart)"}`);
+  console.log(`[dev] Local: http://localhost:${port}/landing.html`);
+  for (const url of lanUrls(port)) console.log(`[dev] LAN:   ${url}`);
+  // The game process also receives terminal Ctrl+C and closes its active connections.
+  const onInterrupt = () => {};
+  const onTerminate = () => game.kill("SIGTERM");
+  process.on("SIGINT", onInterrupt);
+  process.on("SIGTERM", onTerminate);
+  process.exitCode = await game.exited;
+  process.removeListener("SIGINT", onInterrupt);
+  process.removeListener("SIGTERM", onTerminate);
 } catch (error) {
   console.error(`[dev] ${error.message}`);
   process.exitCode = 1;

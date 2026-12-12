@@ -339,6 +339,14 @@ export async function createGameServer(overrides = {}) {
         }
       }
 
+      // Lets `bun run dev` replace a stale instance of this same checkout.
+      if (localDev && req.method === "POST" && url.pathname === "/__stop") {
+        const directIp = srv.requestIP(req)?.address || "";
+        if (!isLoopbackIp(directIp)) return err(403, "forbidden", "Local loopback only.", cors);
+        queueMicrotask(() => { void localDev.stop?.(); });
+        return Response.json({ ok: true });
+      }
+
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
         const directIp = srv.requestIP(req)?.address || "";
         const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
