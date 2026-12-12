@@ -1,0 +1,125 @@
+ISLAND MAP EDITOR / GAME LINK - HANDOFF
+Updated: 2026-12-11
+
+PURPOSE
+
+Finish connecting map-editor.html to the real ten online-game islands. The
+editor should let the developer author each region's map, and the game client
+and authoritative server must consume the same source-controlled map data.
+
+USER-APPROVED REQUIREMENTS
+
+- The ten islands are canonical online regions, not generic map slots.
+- Use the IDs and names from shared/regions.js:
+  1. vice-key-1          Vice Key
+  2. mangrove-bay-2      Mangrove Bay
+  3. rust-harbor-3       Rust Harbor
+  4. pelican-strip-4     Pelican Strip
+  5. coral-heights-5     Coral Heights
+  6. neon-marina-6       Neon Marina
+  7. sunset-blvd-7       Sunset Blvd
+  8. starlight-isle-8    Starlight Isle
+  9. emerald-keys-9      Emerald Keys
+ 10. miami-core-10       Miami Core
+- The maps are WIP placeholders. Seed each from the current Vice Key map, then
+  allow each region to diverge through the editor. Do not treat missing/custom
+  content as an error or invent final island designs.
+- Each island is expected to grow in size/progression. shared/regions.js
+  already has mapScale defaults from 1.0 through 2.5; runtime does not currently
+  consume them.
+- Land/terrain and roads must be independently editable per island, in addition
+  to the existing movable/addable objects.
+- Map data should be source-controlled and shared by editor, game client, and
+  server. Preserve the existing level gates and region IDs.
+- Scope was explicitly expanded beyond map-editor.html for this work.
+
+WHAT IS ALREADY PRESENT IN map-editor.html
+
+- I toggles all editor panels; key repeat is ignored.
+- The toolbar has a map selector and per-map local autosave/undo history.
+- The first map begins with the generated Vice Key world. Maps 2-10 begin with
+  the default editable objects hidden, but still use the same locked terrain.
+- Reset, import, and export operate on the selected editor map.
+- Recent changes replace generic map IDs/names with REGIONS entries, include
+  regionId in exported JSON, and migrate old active-map/localStorage IDs
+  (main/map-2 through map-10) to canonical region IDs.
+
+The map selector/localStorage work is not game integration. Editor data still
+does not affect the running game or authoritative server.
+
+CURRENT WORKTREE
+
+- map-editor.html is modified and contains the recent canonical-region changes.
+- No other files are currently reported modified.
+- The editor module passed node --check after extracting its module script.
+- git diff --check passed.
+- No browser interaction test or server/game test has been run for this feature.
+
+REPOSITORY FACTS / ROOT CAUSE
+
+- shared/regions.js defines the ten level-gated regions, but every region has
+  layoutKey: "vice-key". mapScale exists but is unused.
+- game3d/main.js calls buildIslandTerrain() and populateIslandWorld() without
+  selecting a region-specific map.
+- game3d/island.js and shared/island-math.js hard-code the island boundary,
+  roads, bridges, and related geometry/math.
+- shared/island-layout.js builds a fixed Vice Key static server layout.
+- server/index.js creates its layoutFactory without using the requested
+  regionId, so room colliders/parked vehicles are not region-specific.
+- Server movement/vehicle collision and client prediction use the shared fixed
+  island math. Changing only rendered meshes would cause visual/physics drift.
+- Editor default object IDs use creation order (default-0001, etc.). These are
+  fragile if world generation order changes; prefer stable authored IDs in the
+  shared map schema.
+- Browser localStorage is per-browser and is not a source-controlled game map.
+  Use versioned map files in the repository as the shared source of truth.
+  Browser editing should have an explicit export/save workflow; it cannot
+  silently write files into the repository.
+
+REMAINING IMPLEMENTATION
+
+1. Define and validate a versioned per-region map schema.
+   Include terrain boundary/shape, scale, roads/bridges/piers as required,
+   object placements, and stable object identifiers. Seed all ten layouts from
+   the current Vice Key setup. Store the files in a clear source-controlled
+   location, e.g. data/island-maps/<regionId>.json.
+
+2. Make the editor author that schema.
+   Load/select by canonical regionId. Add tools for editing island land shape
+   and road layout, retain existing asset placement/editing, and include map
+   data in undo/redo/import/export. Keep localStorage only as a working
+   autosave/recovery layer. Export filenames should use the canonical regionId.
+
+3. Make the game client load the selected region's map.
+   Read regionId from the existing game URL/network flow. Build terrain,
+   roads, and map objects from that region's source-controlled data. Update
+   world-dependent rendering such as the minimap/culling where necessary.
+
+4. Make server simulation use the same region data.
+   Pass regionId through layoutFactory; derive static colliders, vehicle/spawn
+   placement, and drivable/land bounds from the same map definition. Update
+   shared physics/road helpers to accept region map data rather than relying on
+   one module-global Vice Key shape. Preserve per-region room isolation and
+   existing level unlock checks.
+
+5. Add validation/tests and verify a full workflow.
+   - Every REGIONS entry has exactly one valid map file.
+   - Editor changes export/import for the selected region without affecting
+     another region.
+   - A changed region map is what game3d renders after loading that regionId.
+   - Server colliders/vehicle placement and client rendering agree.
+   - Land boundaries, roads, player movement, and vehicle movement remain
+     consistent for each region.
+   - Level gating and existing region lobby behavior remain unchanged.
+
+RECOMMENDED IMPLEMENTATION ORDER
+
+1. Map schema + default files + validation helper.
+2. Editor load/save/export using canonical region IDs and terrain/road tools.
+3. Client map loading/rendering.
+4. Server layout/physics integration.
+5. Focused tests, then browser smoke test on at least two different regions.
+
+Do not call the work complete after only renaming the editor dropdown. The
+definition of done is that an edited source-controlled island file is used by
+both its online game room and the authoritative server simulation.

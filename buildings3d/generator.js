@@ -1,4 +1,4 @@
-﻿import { buildBungalow } from "./archetypes/bungalow.js";
+import { buildBungalow } from "./archetypes/bungalow.js";
 import { buildPorchCottage } from "./archetypes/porchCottage.js";
 import { buildStiltHouse } from "./archetypes/stiltHouse.js";
 import { buildRoadsideStand } from "./archetypes/roadsideStand.js";

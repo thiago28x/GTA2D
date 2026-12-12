@@ -27,7 +27,1431 @@
       20,
       54,
       86
+    ],
+    "paths": [
+      {
+        "id": "road-main-boulevard",
+        "name": "Main Boulevard",
+        "type": "boulevard",
+        "sidewalk": "standard",
+        "median": "planter",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "skipSidewalkAtBridge": true,
+        "points": [
+          [
+            -175,
+            -0.46
+          ],
+          [
+            -124,
+            -0.46
+          ],
+          [
+            -80.6,
+            -4.83
+          ],
+          [
+            -37.2,
+            -4.73
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            37.2,
+            4.73
+          ],
+          [
+            80.6,
+            4.83
+          ],
+          [
+            124,
+            0.46
+          ],
+          [
+            175,
+            0.46
+          ]
+        ]
+      },
+      {
+        "id": "road-south-waterfront",
+        "name": "South Waterfront",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -106,
+            -2.38
+          ],
+          [
+            -92,
+            27
+          ],
+          [
+            -82,
+            31
+          ],
+          [
+            -48,
+            31
+          ],
+          [
+            -14,
+            31
+          ],
+          [
+            20,
+            31
+          ],
+          [
+            54,
+            31
+          ],
+          [
+            86,
+            31
+          ],
+          [
+            98,
+            25
+          ],
+          [
+            108,
+            2.15
+          ]
+        ]
+      },
+      {
+        "id": "road-north-loop",
+        "name": "North Beachfront",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -106,
+            -2.38
+          ],
+          [
+            -92,
+            -22
+          ],
+          [
+            -82,
+            -27
+          ],
+          [
+            -48,
+            -27
+          ],
+          [
+            -14,
+            -27
+          ],
+          [
+            20,
+            -27
+          ],
+          [
+            54,
+            -25
+          ],
+          [
+            86,
+            -19
+          ],
+          [
+            100,
+            -4.97
+          ],
+          [
+            108,
+            2.15
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-1",
+        "name": "Cross Street 1",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -82,
+            -27
+          ],
+          [
+            -82,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-2",
+        "name": "Cross Street 2",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -48,
+            -27
+          ],
+          [
+            -48,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-3",
+        "name": "Cross Street 3",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -14,
+            -27
+          ],
+          [
+            -14,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-4",
+        "name": "Cross Street 4",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            20,
+            -27
+          ],
+          [
+            20,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-5",
+        "name": "Cross Street 5",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            54,
+            -25
+          ],
+          [
+            54,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-6",
+        "name": "Cross Street 6",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            86,
+            -19
+          ],
+          [
+            86,
+            31
+          ]
+        ]
+      }
     ]
   },
-  "objects": []
+  "objects": [
+    {
+      "id": "lot-10-bungalow-3101",
+      "source": "default",
+      "name": "Bungalow #3101",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -113,
+        0,
+        21.5
+      ],
+      "rotY": 2.094,
+      "scale": 0.92
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_1",
+      "source": "default",
+      "name": "Building 16",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -113,
+        0.018,
+        21.5
+      ],
+      "rotY": -1.047,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_2",
+      "source": "default",
+      "name": "Pad / drive 43",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -104.543,
+        0.017,
+        19.724
+      ],
+      "rotY": -1.047,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_3",
+      "source": "default",
+      "name": "Pad / drive 44",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -105.712,
+        0.017,
+        16.484
+      ],
+      "rotY": -1.047,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_4",
+      "source": "default",
+      "name": "Fence / hedge 24",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -115.566,
+        0,
+        17.056
+      ],
+      "rotY": 0.524,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_5",
+      "source": "default",
+      "name": "Fence / hedge 25",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -110.434,
+        0,
+        25.944
+      ],
+      "rotY": 0.524,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_6",
+      "source": "default",
+      "name": "Fence / hedge 26",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -110.869,
+        0,
+        16.887
+      ],
+      "rotY": -1.047,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110",
+      "source": "default",
+      "name": "Roadside \"BAIT\" #3110",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        93.5,
+        0,
+        19
+      ],
+      "rotY": 3.142,
+      "scale": 0.95
+    },
+    {
+      "id": "lot-11-tacos-3110__part_1",
+      "source": "default",
+      "name": "Pad / drive 45",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        93.5,
+        0.018,
+        16.004
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_2",
+      "source": "default",
+      "name": "Pad / drive 46",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        89.05,
+        0.022,
+        12.554
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_3",
+      "source": "default",
+      "name": "Pad / drive 47",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        90.2,
+        0.05,
+        13.804
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_4",
+      "source": "default",
+      "name": "Pad / drive 48",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        91.85,
+        0.022,
+        12.554
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_5",
+      "source": "default",
+      "name": "Pad / drive 49",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        93,
+        0.05,
+        13.804
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_6",
+      "source": "default",
+      "name": "Pad / drive 50",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        94.65,
+        0.022,
+        12.554
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_7",
+      "source": "default",
+      "name": "Pad / drive 51",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        95.8,
+        0.05,
+        13.804
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_8",
+      "source": "default",
+      "name": "Pad / drive 52",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        96.95,
+        0.022,
+        12.554
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_9",
+      "source": "default",
+      "name": "Foliage 8",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        96.468,
+        0,
+        15.595
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_10",
+      "source": "default",
+      "name": "Foliage 9",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.048,
+        0,
+        11.104
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_11",
+      "source": "default",
+      "name": "Fence / hedge 27",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        88.35,
+        0,
+        16.004
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-11-tacos-3110__part_12",
+      "source": "default",
+      "name": "Fence / hedge 28",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        98.65,
+        0,
+        16.004
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4",
+      "source": "default",
+      "name": "Ref #4 â€” Brick-Chimney Farmhouse",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -3.3,
+        0,
+        -15.5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4__part_1",
+      "source": "default",
+      "name": "Building 19",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -3.3,
+        0.018,
+        -15.5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4__part_2",
+      "source": "default",
+      "name": "Pad / drive 53",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -1.35,
+        0.017,
+        -10.734
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4__part_3",
+      "source": "default",
+      "name": "Pad / drive 54",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -4,
+        0.017,
+        -10.174
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4__part_4",
+      "source": "default",
+      "name": "Fence / hedge 29",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -7.1,
+        0,
+        -15.5
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4__part_5",
+      "source": "default",
+      "name": "Fence / hedge 30",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        0.5,
+        0,
+        -15.5
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-12-ref4__part_6",
+      "source": "default",
+      "name": "Fence / hedge 31",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -5.484,
+        0,
+        -11.5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101",
+      "source": "default",
+      "name": "Porch Cottage #4101",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -107.5,
+        0,
+        -42
+      ],
+      "rotY": 0.785,
+      "scale": 0.94
+    },
+    {
+      "id": "lot-20-cottage-4101__part_1",
+      "source": "default",
+      "name": "Building 33",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -107.5,
+        0.018,
+        -42
+      ],
+      "rotY": 0.785,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_2",
+      "source": "default",
+      "name": "Pad / drive 86",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -103.79,
+        0.017,
+        -40.883
+      ],
+      "rotY": 0.785,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_3",
+      "source": "default",
+      "name": "Pad / drive 87",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -105.209,
+        0.017,
+        -38.719
+      ],
+      "rotY": 0.785,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_4",
+      "source": "default",
+      "name": "Fence / hedge 50",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -110.064,
+        0,
+        -39.436
+      ],
+      "rotY": 2.356,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_5",
+      "source": "default",
+      "name": "Fence / hedge 51",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -104.936,
+        0,
+        -44.564
+      ],
+      "rotY": 2.356,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_6",
+      "source": "default",
+      "name": "Fence / hedge 52",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -106.262,
+        0,
+        -37.811
+      ],
+      "rotY": 0.785,
+      "scale": 1
+    },
+    {
+      "id": "foliage-cluster-16",
+      "source": "default",
+      "name": "Foliage 33",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -107,
+        0,
+        30.5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "foliage-cluster-19",
+      "source": "default",
+      "name": "Foliage 36",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92.5,
+        0,
+        -5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "foliage-cluster-31",
+      "source": "default",
+      "name": "Foliage 48",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        96.862,
+        0,
+        -12.135
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "foliage-cluster-37",
+      "source": "default",
+      "name": "Foliage 54",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        97.079,
+        0,
+        24.617
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "foliage-shrub-48",
+      "source": "default",
+      "name": "Prop 2",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -100.821,
+        0,
+        20.015
+      ],
+      "rotY": -1.047,
+      "scale": 1.109
+    },
+    {
+      "id": "foliage-shrub-67",
+      "source": "default",
+      "name": "Prop 8",
+      "category": "prop",
+      "deleted": true,
+      "pos": [
+        100.212,
+        0,
+        -8.047
+      ],
+      "rotY": 0,
+      "scale": 1.184
+    },
+    {
+      "id": "foliage-tuft-142",
+      "source": "default",
+      "name": "Foliage 146",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        97.402,
+        0,
+        -9.358
+      ],
+      "rotY": 2.855,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-148",
+      "source": "default",
+      "name": "Foliage 152",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        100.869,
+        0,
+        -9.348
+      ],
+      "rotY": 1.613,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-160",
+      "source": "default",
+      "name": "Foliage 164",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88,
+        0,
+        -17.5
+      ],
+      "rotY": 4.347,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-167",
+      "source": "default",
+      "name": "Foliage 171",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        102.58,
+        0,
+        -5.896
+      ],
+      "rotY": 3.544,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-174",
+      "source": "default",
+      "name": "Foliage 178",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -90.746,
+        0,
+        -19.54
+      ],
+      "rotY": 4.3,
+      "scale": 1
+    },
+    {
+      "id": "parked-car-29",
+      "source": "default",
+      "name": "Police SUV",
+      "category": "car",
+      "deleted": true,
+      "pos": [
+        -58,
+        0.06,
+        -1.837
+      ],
+      "rotY": 1.578,
+      "scale": 1
+    },
+    {
+      "id": "added-1-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        122,
+        0,
+        8.5
+      ],
+      "rotY": 5.312,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 50599
+    },
+    {
+      "id": "added-2-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        119,
+        0,
+        9
+      ],
+      "rotY": 3.804,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 954
+    },
+    {
+      "id": "added-3-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        114,
+        0,
+        9.5
+      ],
+      "rotY": 4.79,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 19421
+    },
+    {
+      "id": "added-4-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        111.5,
+        0,
+        10
+      ],
+      "rotY": 3.673,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 37024
+    },
+    {
+      "id": "added-5-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        122.5,
+        0,
+        -7.5
+      ],
+      "rotY": 2.118,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 59608
+    },
+    {
+      "id": "added-6-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        119.5,
+        0,
+        -7.5
+      ],
+      "rotY": 0.624,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 92538
+    },
+    {
+      "id": "added-7-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        117,
+        0,
+        -7
+      ],
+      "rotY": 5.521,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 6820
+    },
+    {
+      "id": "added-8-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        112.5,
+        0,
+        -7
+      ],
+      "rotY": 0.653,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 69327
+    },
+    {
+      "id": "added-9-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        109.5,
+        0,
+        -6.5
+      ],
+      "rotY": 1.76,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 18176
+    },
+    {
+      "id": "added-10-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        107.5,
+        0,
+        -6
+      ],
+      "rotY": 3.812,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 86107
+    },
+    {
+      "id": "added-11-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -108,
+        0,
+        5.5
+      ],
+      "rotY": 0.56,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 84603
+    },
+    {
+      "id": "added-12-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -111.5,
+        0,
+        7
+      ],
+      "rotY": 5.787,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 60042
+    },
+    {
+      "id": "added-13-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -116,
+        0,
+        6.5
+      ],
+      "rotY": 5.477,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 63963
+    },
+    {
+      "id": "added-14-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -119,
+        0,
+        7
+      ],
+      "rotY": 0.204,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 51784
+    },
+    {
+      "id": "added-15-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -122.5,
+        0,
+        7
+      ],
+      "rotY": 3.108,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 26972
+    },
+    {
+      "id": "added-16-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -106.5,
+        0,
+        -10.5
+      ],
+      "rotY": 3.881,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 19381
+    },
+    {
+      "id": "added-17-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -110,
+        0,
+        -10
+      ],
+      "rotY": 5.103,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 42111
+    },
+    {
+      "id": "added-18-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -113.5,
+        0,
+        -9.5
+      ],
+      "rotY": 4.576,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 35121
+    },
+    {
+      "id": "added-19-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -117,
+        0,
+        -8.5
+      ],
+      "rotY": 2.597,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 67724
+    },
+    {
+      "id": "added-20-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -121.5,
+        0,
+        -9
+      ],
+      "rotY": 5.027,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 37512
+    },
+    {
+      "id": "added-21-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -104.5,
+        0,
+        -13.5
+      ],
+      "rotY": 6.257,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 55385
+    },
+    {
+      "id": "added-22-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -103,
+        0,
+        -18
+      ],
+      "rotY": 5.435,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 82342
+    },
+    {
+      "id": "added-23-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -100.5,
+        0,
+        -22
+      ],
+      "rotY": 1.821,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 47627
+    },
+    {
+      "id": "added-24-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -95.5,
+        0,
+        -26.5
+      ],
+      "rotY": 0.597,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 25873
+    },
+    {
+      "id": "added-25-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -90.5,
+        0,
+        -29.5
+      ],
+      "rotY": 5.819,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 80838
+    },
+    {
+      "id": "added-26-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -97,
+        0,
+        -24
+      ],
+      "rotY": 4.536,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 79785
+    },
+    {
+      "id": "added-27-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -105.5,
+        0,
+        11.5
+      ],
+      "rotY": 3.789,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 97227
+    },
+    {
+      "id": "added-28-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -101.5,
+        0,
+        20.5
+      ],
+      "rotY": 3.703,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 33992
+    },
+    {
+      "id": "added-29-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -99,
+        0,
+        25
+      ],
+      "rotY": 3.15,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 15531
+    },
+    {
+      "id": "added-30-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -94,
+        0,
+        32.5
+      ],
+      "rotY": 1.445,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 49567
+    },
+    {
+      "id": "added-31-palm",
+      "source": "added",
+      "name": "Palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88,
+        0,
+        34.5
+      ],
+      "rotY": 1.117,
+      "scale": 1,
+      "assetType": "palm",
+      "seed": 83579
+    }
+  ]
 }
