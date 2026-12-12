@@ -223,20 +223,27 @@ export function getNorthRoadZ(x, map = null) {
   return baseZ + 8;
 }
 
-const PIER_CACHE = new WeakMap();
+export const PIER_PRESETS = Object.freeze({
+  "pier:short": { label: "Short Pier (8m)", length: 8.5, width: 2.5 },
+  "pier:medium": { label: "Medium Pier (12m)", length: 11.5, width: 2.6 },
+  "pier:long": { label: "Long Pier (16m)", length: 15.5, width: 2.8 },
+  "pier:wide": { label: "Wide Marina Pier", length: 14.0, width: 3.6 },
+});
 
 /**
- * Returns the list of wooden boat docks / piers around the coastline.
+ * Generates the default coastline pier definitions (before map.objects overrides).
+ * Each pier has a stable `id`, world center `(x, zCenter)`, `rotY`, `length`, `width`, `shoreZ`, `dirZ`.
  */
-export function getPierDefs(map = null) {
-  if (map && typeof map === "object") {
-    const cached = PIER_CACHE.get(map);
-    if (cached) return cached;
-  }
-
+export function getBasePierDefs(map = null) {
   const halfLen = getIslandHalfLen(map);
   const scale = halfLen / ISLAND_HALF_LEN;
   const piers = [];
+
+  const pushPier = (id, name, px, shoreZ, dirZ, length, width) => {
+    const zCenter = Math.round((shoreZ + dirZ * (length * 0.5 - 1.0)) * 1000) / 1000;
+    const rotY = dirZ >= 0 ? 0 : Math.PI;
+    piers.push({ id, name, x: px, zCenter, shoreZ, dirZ, rotY, length, width });
+  };
 
   const southPierXs = [-96, -82, -65, -52, -38, -24, -10, 6, 22, 37, 56, 72, 88, 102];
   southPierXs.forEach((rawPx, idx) => {
@@ -244,7 +251,8 @@ export function getPierDefs(map = null) {
     const b = getIslandBoundsZ(px, map);
     if (!b) return;
     const len = idx % 3 === 0 ? 15.5 : idx % 2 === 0 ? 11.5 : 8.5;
-    piers.push({ x: px, shoreZ: b.southZ, dirZ: 1, length: len, width: rawPx === -65 || rawPx === 37 ? 3.2 : 2.5 });
+    const width = rawPx === -65 || rawPx === 37 ? 3.2 : 2.5;
+    pushPier(`pier-south-${idx + 1}`, `South Pier ${idx + 1}`, px, b.southZ, 1, len, width);
   });
 
   const nwPierXs = [-98, -84, -70, -56, -42];
@@ -252,20 +260,124 @@ export function getPierDefs(map = null) {
     const px = Math.round(rawPx * scale * 100) / 100;
     const b = getIslandBoundsZ(px, map);
     if (!b) return;
-    piers.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: idx % 2 === 0 ? 11.0 : 8.0, width: 2.4 });
+    pushPier(`pier-nw-${idx + 1}`, `NW Pier ${idx + 1}`, px, b.northZ, -1, idx % 2 === 0 ? 11.0 : 8.0, 2.4);
   });
 
-  for (const rawPx of [12, 46, 76]) {
+  const nePierXs = [12, 46, 76];
+  nePierXs.forEach((rawPx, idx) => {
     const px = Math.round(rawPx * scale * 100) / 100;
     const b = getIslandBoundsZ(px, map);
-    if (!b) continue;
-    piers.push({ x: px, shoreZ: b.northZ, dirZ: -1, length: 14.5, width: 2.8 });
+    if (!b) return;
+    pushPier(`pier-ne-${idx + 1}`, `NE Pier ${idx + 1}`, px, b.northZ, -1, 14.5, 2.8);
+  });
+
+  return piers;
+}
+
+const PIER_CACHE = new WeakMap();
+
+/**
+ * Returns the effective list of wooden boat docks / piers around the island,
+ * applying any deleted, moved, rotated, scaled, cloned, or added piers from `map.objects`.
+ */
+export function getPierDefs(map = null) {
+  const hasObjects = Array.isArray(map?.objects) && map.objects.length > 0;
+  if (map && typeof map === "object" && !hasObjects) {
+    const cached = PIER_CACHE.get(map);
+    if (cached) return cached;
   }
 
-  if (map && typeof map === "object") {
-    PIER_CACHE.set(map, piers);
+  const basePiers = getBasePierDefs(map);
+  if (!hasObjects) {
+    if (map && typeof map === "object") PIER_CACHE.set(map, basePiers);
+    return basePiers;
   }
-  return piers;
+
+  const baseById = new Map(basePiers.map((p) => [p.id, p]));
+  const overridesById = new Map();
+  const addedPiers = [];
+
+  for (const entry of map.objects) {
+    if (!entry || typeof entry !== "object") continue;
+    if (entry.source === "default" && baseById.has(entry.id)) {
+      overridesById.set(entry.id, entry);
+    } else if (!entry.deleted && entry.source === "added" && typeof entry.assetType === "string" && PIER_PRESETS[entry.assetType]) {
+      const preset = PIER_PRESETS[entry.assetType];
+      const pos = Array.isArray(entry.pos) ? entry.pos : [0, 0, 0];
+      const cx = Number(pos[0]) || 0;
+      const cz = Number(pos[2]) || 0;
+      const rotY = Number.isFinite(Number(entry.rotY)) ? Number(entry.rotY) : 0;
+      const sc = Number.isFinite(Number(entry.scale)) && Number(entry.scale) > 0 ? Number(entry.scale) : 1;
+      const length = preset.length * sc;
+      const width = preset.width * sc;
+      const dirZ = Math.cos(rotY) >= 0 ? 1 : -1;
+      const shoreZ = cz - Math.cos(rotY) * (length * 0.5 - 1.0);
+      addedPiers.push({
+        id: entry.id,
+        name: entry.name || preset.label,
+        x: cx,
+        zCenter: cz,
+        shoreZ,
+        dirZ,
+        rotY,
+        length,
+        width,
+      });
+    } else if (!entry.deleted && entry.source === "clone" && baseById.has(entry.cloneFrom)) {
+      const src = baseById.get(entry.cloneFrom);
+      const pos = Array.isArray(entry.pos) ? entry.pos : [src.x, 0, src.zCenter];
+      const cx = Number(pos[0]) || 0;
+      const cz = Number(pos[2]) || 0;
+      const rotY = Number.isFinite(Number(entry.rotY)) ? Number(entry.rotY) : src.rotY;
+      const sc = Number.isFinite(Number(entry.scale)) && Number(entry.scale) > 0 ? Number(entry.scale) : 1;
+      const length = src.length * sc;
+      const width = src.width * sc;
+      const dirZ = Math.cos(rotY) >= 0 ? 1 : -1;
+      const shoreZ = cz - Math.cos(rotY) * (length * 0.5 - 1.0);
+      addedPiers.push({
+        id: entry.id,
+        name: entry.name || src.name,
+        x: cx,
+        zCenter: cz,
+        shoreZ,
+        dirZ,
+        rotY,
+        length,
+        width,
+      });
+    }
+  }
+
+  const effective = [];
+  for (const p of basePiers) {
+    const ov = overridesById.get(p.id);
+    if (!ov) {
+      effective.push(p);
+      continue;
+    }
+    if (ov.deleted) continue;
+    const pos = Array.isArray(ov.pos) ? ov.pos : [p.x, 0, p.zCenter];
+    const cx = Number(pos[0]) || 0;
+    const cz = Number(pos[2]) || 0;
+    const rotY = Number.isFinite(Number(ov.rotY)) ? Number(ov.rotY) : p.rotY;
+    const sc = Number.isFinite(Number(ov.scale)) && Number(ov.scale) > 0 ? Number(ov.scale) : 1;
+    const length = p.length * sc;
+    const width = p.width * sc;
+    const dirZ = Math.cos(rotY) >= 0 ? 1 : -1;
+    const shoreZ = cz - Math.cos(rotY) * (length * 0.5 - 1.0);
+    effective.push({
+      ...p,
+      x: cx,
+      zCenter: cz,
+      shoreZ,
+      dirZ,
+      rotY,
+      length,
+      width,
+    });
+  }
+
+  return effective.concat(addedPiers);
 }
 
 const CACHED_PIERS = getPierDefs();
@@ -275,12 +387,17 @@ export function isOnPier(x, z, margin = 0.4, map = null) {
   for (let i = 0; i < piers.length; i++) {
     const p = piers[i];
     const halfW = Math.max(0.25, p.width * 0.5 - margin * 0.25);
-    if (Math.abs(x - p.x) > halfW) continue;
-    const zStart = p.shoreZ - p.dirZ * 1.0;
-    const zEnd = p.shoreZ + p.dirZ * (p.length - 1.0 - margin * 0.3);
-    const minZ = Math.min(zStart, zEnd);
-    const maxZ = Math.max(zStart, zEnd);
-    if (z >= minZ && z <= maxZ) return true;
+    const halfL = p.length * 0.5;
+    const dx = x - p.x;
+    const dz = z - p.zCenter;
+    const rotY = p.rotY || 0;
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    if (Math.abs(lx) <= halfW && lz >= -halfL && lz <= halfL - margin * 0.3) {
+      return true;
+    }
   }
   return false;
 }

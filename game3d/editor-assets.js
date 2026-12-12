@@ -22,6 +22,8 @@ import {
   createSatelliteDish,
 } from "../buildings3d/props.js";
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
+import { PIER_PRESETS } from "../shared/island-math.js";
+import { createPierObject } from "./pier.js";
 
 export function rngFromSeed(seed) {
   let s = (seed >>> 0) || 1;
@@ -90,6 +92,15 @@ export const ASSETS = [
       { type: "clothesline", label: "Clothesline", category: "prop", make: () => createClothesline() },
       { type: "dish", label: "Satellite dish", category: "prop", make: () => createSatelliteDish() },
     ],
+  },
+  {
+    section: "Piers & Docks",
+    items: Object.entries(PIER_PRESETS).map(([type, spec]) => ({
+      type,
+      label: spec.label,
+      category: "pier",
+      make: () => createPierObject(spec.length, spec.width),
+    })),
   },
 ];
 

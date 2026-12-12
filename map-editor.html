@@ -240,6 +240,7 @@
       <input type="text" id="inSearch" placeholder="Search objects…" />
       <select id="selCategory">
         <option value="">All types</option><option value="building">Buildings</option>
+        <option value="pier">Piers</option>
         <option value="car">Cars</option><option value="foliage">Foliage</option>
         <option value="flat">Pads / drives</option><option value="fence">Fences</option>
         <option value="prop">Props</option><option value="added">Added by me</option>
@@ -398,7 +399,7 @@ const defaultObjects = new Map(); // id -> original Object3D (for clones)
 let addedSeq = 0;
 
 const CATEGORY_LABEL = {
-  building: "Building", car: "Car", foliage: "Foliage",
+  building: "Building", pier: "Pier", car: "Car", foliage: "Foliage",
   flat: "Pad / drive", fence: "Fence / hedge", prop: "Prop",
 };
 
@@ -411,6 +412,7 @@ function snapshotTransform(obj) {
 }
 
 function classify(obj, parkedCarGroups, footprintKeys) {
+  if (obj.userData?.isPier) return "pier";
   if (parkedCarGroups.has(obj)) return "car";
   if (obj.userData?.isBuilding || footprintKeys.has(`${obj.position.x.toFixed(2)},${obj.position.z.toFixed(2)}`)) {
     return "building";

@@ -16,8 +16,10 @@ import {
   getNorthRoadBaseZ,
   getNorthRoadZ,
   getSouthRoadZ,
+  getBasePierDefs,
   isOnLandOrBridge,
 } from "../shared/island-math.js";
+import { createPierObject } from "./pier.js";
 import {
   getApproxBuildingSize,
   getAssetApproxSize,
@@ -504,6 +506,19 @@ export function populateIslandWorld(
   }
 
   // =========================================================
+  // WOODEN BOAT DOCKS / PIERS (editable world objects)
+  // =========================================================
+  for (const p of getBasePierDefs(map)) {
+    const pier = createPierObject(p.length, p.width);
+    pier.name = p.name;
+    pier.position.set(p.x, 0, p.zCenter);
+    pier.rotation.y = p.rotY;
+    pier.userData.stableId = p.id;
+    root.add(pier);
+    cullables.push({ obj: pier, x: p.x, z: p.zCenter, tier: "pier" });
+  }
+
+  // =========================================================
   // OPTIONAL LOCAL PARKED CARS (map-editor / offline preview)
   // =========================================================
   if (spawnLocalParkedCars) {
@@ -715,11 +730,13 @@ export function populateIslandWorld(
         const tier =
           def.category === "building"
             ? "building"
-            : def.category === "foliage"
-              ? "tree"
-              : def.category === "fence"
-                ? "fence"
-                : "prop";
+            : def.category === "pier"
+              ? "pier"
+              : def.category === "foliage"
+                ? "tree"
+                : def.category === "fence"
+                  ? "fence"
+                  : "prop";
         if (def.category !== "car") {
           cullables.push({ obj, x: obj.position.x, z: obj.position.z, tier });
         }

@@ -795,52 +795,12 @@ export function buildIslandTerrain(map = null) {
   gantryBoard.position.set(gantryX - 0.15, 4.8, gantryZ);
   root.add(gantryBoard);
 
-  // =========================================================
-  // 7. WOODEN BOAT DOCKS / PIERS AROUND THE COASTLINE
-  // =========================================================
-  function buildPierGroup(activeMap) {
-    const grp = new THREE.Group();
-    function addPier(x, shoreZ, dirZ, length, width = 2.6) {
-      const pier = new THREE.Group();
-      const zCenter = shoreZ + dirZ * (length * 0.5 - 1.0);
-      const deck = createWorldBox(width, 0.18, length, woodMat, 2.0);
-      deck.position.set(x, -0.15, zCenter);
-      pier.add(deck);
-
-      const steps = Math.max(2, Math.floor(length / 4.2));
-      for (let i = 1; i <= steps; i++) {
-        const pz = shoreZ + dirZ * (i * (length / steps) - 1.2);
-        for (const px of [-width * 0.42, width * 0.42]) {
-          const post = createWorldBox(0.24, 1.35, 0.24, pilingMat);
-          post.position.set(x + px, -0.45, pz);
-          pier.add(post);
-        }
-      }
-      grp.add(pier);
-      cullables.push({ obj: pier, x, z: zCenter, tier: "pier" });
-    }
-    for (const p of getPierDefs(activeMap)) {
-      addPier(p.x, p.shoreZ, p.dirZ, p.length, p.width);
-    }
-    return grp;
-  }
-
-  let pierGroup = buildPierGroup(map);
-  root.add(pierGroup);
-
+  // Piers are now spawned as editable world objects in game3d/world.js
   function rebuildTerrain(nextMap) {
     root.remove(landGroup);
     disposeGroupGeometries(landGroup);
     landGroup = buildLandMeshes(nextMap);
     root.add(landGroup);
-
-    root.remove(pierGroup);
-    disposeGroupGeometries(pierGroup);
-    for (let i = cullables.length - 1; i >= 0; i--) {
-      if (cullables[i].tier === "pier") cullables.splice(i, 1);
-    }
-    pierGroup = buildPierGroup(nextMap);
-    root.add(pierGroup);
 
     water.updateTerrain(nextMap);
   }
