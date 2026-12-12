@@ -52,9 +52,10 @@ export function getIslandBoundsZ(x, map = null) {
     (tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth) * taper +
     (tCfg.tipHalfWidth ?? DEFAULT_TERRAIN.tipHalfWidth);
 
-  // Gentle organic barrier-island S-curve
+  // Gentle organic barrier-island S-curve + U-curve
   const centerShift =
     Math.sin(t * Math.PI) * (tCfg.curveAmp ?? DEFAULT_TERRAIN.curveAmp) +
+    Math.cos(t * Math.PI * 0.5) * (tCfg.curveCosAmp ?? DEFAULT_TERRAIN.curveCosAmp) +
     t * (tCfg.curveTilt ?? DEFAULT_TERRAIN.curveTilt);
 
   return {

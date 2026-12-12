@@ -33,6 +33,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uTipHalfWidth;
   uniform float uTaperPow;
   uniform float uCurveAmp;
+  uniform float uCurveCosAmp;
   uniform float uCurveTilt;
   uniform float uNorthFactor;
   uniform float uSouthFactor;
@@ -65,7 +66,7 @@ const OCEAN_FRAG = /* glsl */ `
     float t = cx / uHalfLen;
     float taper = pow(max(0.0, 1.0 - t * t), uTaperPow);
     float halfW = uHalfWidth * taper + uTipHalfWidth;
-    float centerShift = sin(t * 3.14159265) * uCurveAmp + t * uCurveTilt;
+    float centerShift = sin(t * 3.14159265) * uCurveAmp + cos(t * 1.5707963) * uCurveCosAmp + t * uCurveTilt;
     float northZ = centerShift - halfW * uNorthFactor;
     float southZ = centerShift + halfW * uSouthFactor;
     float dx = max(abs(p.x) - uHalfLen, 0.0);
@@ -238,6 +239,7 @@ export class WaterSystem {
       uTipHalfWidth: { value: tCfg.tipHalfWidth ?? DEFAULT_TERRAIN.tipHalfWidth },
       uTaperPow: { value: tCfg.taperPow ?? DEFAULT_TERRAIN.taperPow },
       uCurveAmp: { value: tCfg.curveAmp ?? DEFAULT_TERRAIN.curveAmp },
+      uCurveCosAmp: { value: tCfg.curveCosAmp ?? DEFAULT_TERRAIN.curveCosAmp },
       uCurveTilt: { value: tCfg.curveTilt ?? DEFAULT_TERRAIN.curveTilt },
       uNorthFactor: { value: tCfg.northFactor ?? DEFAULT_TERRAIN.northFactor },
       uSouthFactor: { value: tCfg.southFactor ?? DEFAULT_TERRAIN.southFactor },

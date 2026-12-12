@@ -4,15 +4,16 @@
   "name": "Miami Core",
   "mapScale": 2.5,
   "terrain": {
-    "halfLen": 124,
-    "bridgeExtent": 175,
-    "halfWidth": 52,
-    "tipHalfWidth": 9,
-    "taperPow": 0.42,
-    "curveAmp": 5.5,
-    "curveTilt": 4,
-    "northFactor": 0.96,
-    "southFactor": 1.04
+    "halfLen": 165,
+    "bridgeExtent": 215,
+    "halfWidth": 34,
+    "tipHalfWidth": 10,
+    "taperPow": 0.32,
+    "curveAmp": -5,
+    "curveCosAmp": 28,
+    "curveTilt": -2,
+    "northFactor": 0.95,
+    "southFactor": 1.05
   },
   "roads": {
     "mainCurveAmp": 4.5,
@@ -27,7 +28,8 @@
       20,
       54,
       86
-    ]
+    ],
+    "paths": []
   },
   "objects": [
     {
@@ -7565,7 +7567,7 @@
     {
       "id": "parked-car-4",
       "source": "default",
-      "name": "Red Hatchback",
+      "name": "Ambulance",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7579,7 +7581,7 @@
     {
       "id": "parked-car-5",
       "source": "default",
-      "name": "Bicycle",
+      "name": "Slate Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7593,7 +7595,7 @@
     {
       "id": "parked-car-6",
       "source": "default",
-      "name": "Scooter",
+      "name": "Harley Cruiser",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7607,7 +7609,7 @@
     {
       "id": "parked-car-7",
       "source": "default",
-      "name": "Slate Sedan",
+      "name": "Tow Truck",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7621,7 +7623,7 @@
     {
       "id": "parked-car-8",
       "source": "default",
-      "name": "Tow Truck",
+      "name": "Silver Luxury Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7635,7 +7637,7 @@
     {
       "id": "parked-car-9",
       "source": "default",
-      "name": "Classic Beetle",
+      "name": "Forklift",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7649,7 +7651,7 @@
     {
       "id": "parked-car-10",
       "source": "default",
-      "name": "Tan Compact Sedan",
+      "name": "Police SUV",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7663,7 +7665,7 @@
     {
       "id": "parked-car-11",
       "source": "default",
-      "name": "Dump Truck",
+      "name": "Yellow Taxi Cab",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7677,7 +7679,7 @@
     {
       "id": "parked-car-12",
       "source": "default",
-      "name": "Sport Bike",
+      "name": "Golf Cart",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7691,7 +7693,7 @@
     {
       "id": "parked-car-13",
       "source": "default",
-      "name": "Pickup Truck",
+      "name": "Tan Compact Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7705,7 +7707,7 @@
     {
       "id": "parked-car-14",
       "source": "default",
-      "name": "Offroad Jeep",
+      "name": "Pickup Truck",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7719,7 +7721,7 @@
     {
       "id": "parked-car-15",
       "source": "default",
-      "name": "Silver Luxury Sedan",
+      "name": "Golf Cart",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7733,7 +7735,7 @@
     {
       "id": "parked-car-16",
       "source": "default",
-      "name": "Scooter",
+      "name": "SWAT Van",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7761,7 +7763,7 @@
     {
       "id": "parked-car-18",
       "source": "default",
-      "name": "Bicycle",
+      "name": "Tan Compact Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7775,7 +7777,7 @@
     {
       "id": "parked-car-19",
       "source": "default",
-      "name": "Bicycle",
+      "name": "Brown SUV",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7789,7 +7791,7 @@
     {
       "id": "parked-car-20",
       "source": "default",
-      "name": "Silver Luxury Sedan",
+      "name": "Cement Mixer",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7803,7 +7805,7 @@
     {
       "id": "parked-car-21",
       "source": "default",
-      "name": "Red Convertible",
+      "name": "Police Cruiser",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7817,7 +7819,7 @@
     {
       "id": "parked-car-22",
       "source": "default",
-      "name": "Classic Muscle",
+      "name": "SWAT Van",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7831,7 +7833,7 @@
     {
       "id": "parked-car-23",
       "source": "default",
-      "name": "Golf Cart",
+      "name": "Silver Luxury Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7845,7 +7847,7 @@
     {
       "id": "parked-car-24",
       "source": "default",
-      "name": "Lime Exotic",
+      "name": "Offroad Jeep",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7859,7 +7861,7 @@
     {
       "id": "parked-car-25",
       "source": "default",
-      "name": "Fire Truck",
+      "name": "Red Hatchback",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7873,7 +7875,7 @@
     {
       "id": "parked-car-26",
       "source": "default",
-      "name": "Police SUV",
+      "name": "Dirt Bike",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7887,7 +7889,7 @@
     {
       "id": "parked-car-27",
       "source": "default",
-      "name": "Garbage Truck",
+      "name": "El Camino",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7901,7 +7903,7 @@
     {
       "id": "parked-car-28",
       "source": "default",
-      "name": "Bugatti Hypercar",
+      "name": "Fire Truck",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7915,7 +7917,7 @@
     {
       "id": "parked-car-29",
       "source": "default",
-      "name": "Ambulance",
+      "name": "Police SUV",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7929,7 +7931,7 @@
     {
       "id": "parked-car-30",
       "source": "default",
-      "name": "Sand Buggy",
+      "name": "Garbage Truck",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7943,7 +7945,7 @@
     {
       "id": "parked-car-31",
       "source": "default",
-      "name": "City Bus",
+      "name": "Bugatti Hypercar",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7957,7 +7959,7 @@
     {
       "id": "parked-car-32",
       "source": "default",
-      "name": "Red Hatchback",
+      "name": "Yellow Taxi Cab",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7971,7 +7973,7 @@
     {
       "id": "parked-car-33",
       "source": "default",
-      "name": "Red Convertible",
+      "name": "Tan Compact Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7983,100 +7985,46 @@
       "scale": 1
     },
     {
-      "id": "added-1-house-ref2",
-      "source": "added",
-      "name": "Ref #2 â€” Coastal Stilt House",
-      "category": "building",
-      "deleted": false,
+      "id": "parked-car-34",
+      "source": "default",
+      "name": "Slate Sedan",
+      "category": "car",
+      "deleted": true,
       "pos": [
-        -15,
-        0,
-        42.5
+        12,
+        0.06,
+        5.583
       ],
-      "rotY": 1.571,
-      "scale": 1,
-      "assetType": "house:ref2",
-      "seed": 59570
+      "rotY": 1.428,
+      "scale": 1
     },
     {
-      "id": "added-2-car-silverLuxurySedan",
-      "source": "added",
-      "name": "Silver Luxury Sedan",
+      "id": "parked-car-35",
+      "source": "default",
+      "name": "Red Convertible",
       "category": "car",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -28,
         0.06,
-        18
+        -0.042
       ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "car:silverLuxurySedan",
-      "seed": 35431
+      "rotY": 1.444,
+      "scale": 1
     },
     {
-      "id": "added-3-car-limeExotic",
-      "source": "added",
-      "name": "Lime Exotic",
+      "id": "parked-car-36",
+      "source": "default",
+      "name": "Classic Beetle",
       "category": "car",
-      "deleted": false,
+      "deleted": true,
       "pos": [
-        -57.5,
+        82,
         0.06,
-        -35.5
+        1.209
       ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "car:limeExotic",
-      "seed": 41363
-    },
-    {
-      "id": "added-4-house-ref6",
-      "source": "added",
-      "name": "Ref #6 â€” Coastal Bungalow",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -29,
-        0,
-        43.5
-      ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "house:ref6",
-      "seed": 21116
-    },
-    {
-      "id": "added-5-house-ref6",
-      "source": "added",
-      "name": "Ref #6 â€” Coastal Bungalow",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        39,
-        0,
-        24
-      ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "house:ref6",
-      "seed": 92089
-    },
-    {
-      "id": "added-6-house-ref3",
-      "source": "added",
-      "name": "Ref #3 â€” Bayou Stilt Cabin",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        1.5,
-        0,
-        43
-      ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "house:ref3",
-      "seed": 13760
+      "rotY": 4.754,
+      "scale": 1
     }
   ]
 }
