@@ -43,6 +43,7 @@ export class RoadEditorController {
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
     this.drawingPoints = [];
+    this.drawingRoadId = null;
     this.hoverPoint = null;
     this.hoverSnap = null;
     this.draggingNode = null;
@@ -94,6 +95,7 @@ export class RoadEditorController {
   setTool(tool) {
     this.tool = tool === "draw" ? "draw" : "select";
     if (this.tool !== "draw") {
+      if (this.drawingRoadId) this.cancelDrawing(false);
       this.drawingPoints = [];
       this.hoverPoint = null;
       this.hoverSnap = null;
@@ -261,10 +263,16 @@ export class RoadEditorController {
         return true;
       }
       this.drawingPoints.push([snapped.x, snapped.z]);
+      if (this.drawingRoadId) {
+        this.onRoadsLiveChange?.();
+      } else if (this.drawingPoints.length >= 2) {
+        this.createLiveRoad();
+        this.onRoadsLiveChange?.();
+      }
       this.rebuildOverlay();
       this.onSelectionChange?.();
       this.onStatus?.(
-        `Drawing ${getRoadTypeSpec(this.drawOptions.type).label}: ${this.drawingPoints.length} point(s). Click to add bend, Enter / Right-click to finish, Esc to cancel.`
+        `Drawing ${getRoadTypeSpec(this.drawOptions.type).label}: ${this.drawingPoints.length} point(s), road is live. Click to extend, Enter / Right-click to finish.`
       );
       return true;
     }
@@ -366,19 +374,15 @@ export class RoadEditorController {
   }
 
   // ---------- drawing actions ----------
-  finishDrawing() {
-    if (this.drawingPoints.length < 2) {
-      this.cancelDrawing();
-      return null;
-    }
+  /** Creates the road in the live network as soon as it has two points; further clicks extend it. */
+  createLiveRoad() {
     const spec = getRoadTypeSpec(this.drawOptions.type);
     const roads = this.getRoads();
-    let num = roads.length + 1;
+    const num = roads.length + 1;
     let id = `road-${this.drawOptions.type}-${Date.now().toString(36)}-${this.roadSeq++}`;
     while (roads.some((r) => r.id === id)) {
       id = `road-${this.drawOptions.type}-${Date.now().toString(36)}-${this.roadSeq++}`;
     }
-
     const newRoad = createRoadPath({
       id,
       name: `${spec.shortLabel} ${num}`,
@@ -390,12 +394,27 @@ export class RoadEditorController {
       smooth: this.drawOptions.smooth,
       points: this.drawingPoints.map((p) => [round2(p[0]), round2(p[1])]),
     });
-
     roads.push(newRoad);
+    this.drawingRoadId = newRoad.id;
+    // Share the array so further clicks extend the real road.
+    this.drawingPoints = newRoad.points;
+    return newRoad;
+  }
+
+  finishDrawing() {
+    if (this.drawingPoints.length < 2) {
+      this.cancelDrawing();
+      return null;
+    }
+    if (!this.drawingRoadId) this.createLiveRoad();
+    const newRoad = this.getRoads().find((r) => r.id === this.drawingRoadId);
+    const spec = getRoadTypeSpec(this.drawOptions.type);
+    this.drawingRoadId = null;
     this.drawingPoints = [];
     this.hoverPoint = null;
     this.hoverSnap = null;
     this.snapRing.visible = false;
+    if (!newRoad) return null;
     this.selectedRoadId = newRoad.id;
     this.selectedNodeIndex = newRoad.points.length - 1;
     this.tool = "select";
@@ -408,18 +427,34 @@ export class RoadEditorController {
   }
 
   cancelDrawing(notify = true) {
+    const keptRoad = this.drawingRoadId
+      ? this.getRoads().find((r) => r.id === this.drawingRoadId)
+      : null;
+    this.drawingRoadId = null;
     this.drawingPoints = [];
     this.hoverPoint = null;
     this.hoverSnap = null;
     this.snapRing.visible = false;
     this.rebuildOverlay();
     this.onSelectionChange?.();
-    if (notify) this.onStatus?.("Road drawing cancelled.");
+    if (keptRoad) {
+      this.onRoadsCommit?.(`Kept ${keptRoad.name} (${keptRoad.points.length} nodes).`);
+    } else if (notify) {
+      this.onStatus?.("Road drawing cancelled.");
+    }
   }
 
   undoLastDrawPoint() {
     if (this.tool === "draw" && this.drawingPoints.length > 0) {
       this.drawingPoints.pop();
+      if (this.drawingRoadId && this.drawingPoints.length < 2) {
+        const roads = this.getRoads();
+        const idx = roads.findIndex((r) => r.id === this.drawingRoadId);
+        if (idx >= 0) roads.splice(idx, 1);
+        this.drawingRoadId = null;
+        this.drawingPoints = this.drawingPoints.map((p) => [...p]);
+      }
+      this.onRoadsLiveChange?.();
       this.rebuildOverlay();
       this.onSelectionChange?.();
       return true;
