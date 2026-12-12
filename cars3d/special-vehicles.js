@@ -69,6 +69,18 @@ function addMesh(parent, geo, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz 
   return mesh;
 }
 
+/** Retractable kickstand pivoted at its upper frame mount (ax, ay, az). */
+function kickstand(parent, ctx, ax, ay, az, bx, by, bz, r, color) {
+  const pivot = new THREE.Group();
+  pivot.name = "KickstandPivot";
+  pivot.position.set(ax, ay, az);
+  pivot.rotation.order = "ZYX";
+  tube(pivot, 0, 0, 0, bx - ax, by - ay, bz - az, r, color);
+  parent.add(pivot);
+  if (ctx) ctx.kickstand = pivot;
+  return pivot;
+}
+
 function box(parent, w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) {
   return addMesh(parent, new THREE.BoxGeometry(w, h, d), mat(color), x, y, z, rx, ry, rz);
 }
@@ -88,6 +100,18 @@ function tube(parent, ax, ay, az, bx, by, bz, r, color, seg = 6) {
   return mesh;
 }
 
+/** Retractable kickstand pivoted at its upper frame mount (ax, ay, az). */
+function kickstand(parent, ctx, ax, ay, az, bx, by, bz, r, color) {
+  const pivot = new THREE.Group();
+  pivot.name = "KickstandPivot";
+  pivot.position.set(ax, ay, az);
+  pivot.rotation.order = "ZYX";
+  tube(pivot, 0, 0, 0, bx - ax, by - ay, bz - az, r, color);
+  parent.add(pivot);
+  if (ctx) ctx.kickstand = pivot;
+  return pivot;
+}
+
 /** Tapered tube between two points (tail boom, mufflers, floats struts). */
 function taperedTube(parent, ax, ay, az, bx, by, bz, rA, rB, color, seg = 8) {
   const a = new THREE.Vector3(ax, ay, az);
@@ -102,6 +126,18 @@ function taperedTube(parent, ax, ay, az, bx, by, bz, rA, rB, color, seg = 8) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+/** Retractable kickstand pivoted at its upper frame mount (ax, ay, az). */
+function kickstand(parent, ctx, ax, ay, az, bx, by, bz, r, color) {
+  const pivot = new THREE.Group();
+  pivot.name = "KickstandPivot";
+  pivot.position.set(ax, ay, az);
+  pivot.rotation.order = "ZYX";
+  tube(pivot, 0, 0, 0, bx - ax, by - ay, bz - az, r, color);
+  parent.add(pivot);
+  if (ctx) ctx.kickstand = pivot;
+  return pivot;
 }
 
 /** Cylinder with axis along Z (wheel hubs, air cleaners, chainrings). */
@@ -218,7 +254,7 @@ function signTexture(draw) {
 
 // ------------------------------------------------------------------- bikes
 
-function buildHarley(body, wheels) {
+function buildHarley(body, wheels, ctx) {
   const maroon = "#7a1f2b";
   const leather = "#2b211c";
   wheels.push(bikeWheel(body, -0.78, 0.3, 0.3, { tireTube: 0.078, rim: CHROME, spokes: 4, spokeW: 0.02 }));
@@ -266,7 +302,7 @@ function buildHarley(body, wheels) {
     box(body, 0.46, 0.07, 0.16, "#3d2d24", -0.66, 0.68, s * 0.24);
     box(body, 0.3, 0.04, 0.16, DARK, 0.08, 0.24, s * 0.24);
   }
-  tube(body, -0.15, 0.3, -0.14, -0.34, 0.02, -0.34, 0.024, STEEL);
+  kickstand(body, ctx, -0.15, 0.3, -0.14, -0.34, 0.02, -0.34, 0.024, STEEL);
 
   // Ape-ish bars, grips, mirrors, headlight, taillight
   for (const s of [-1, 1]) {
@@ -281,7 +317,7 @@ function buildHarley(body, wheels) {
   box(body, 0.05, 0.08, 0.12, "#e52b2b", -1.08, 0.52, 0);
 }
 
-function buildSportBike(body, wheels) {
+function buildSportBike(body, wheels, ctx) {
   const red = "#d8232a";
   wheels.push(bikeWheel(body, -0.78, 0.29, 0.29, { tireTube: 0.068, rim: "#2b2f36", spokes: 3, spokeW: 0.055 }));
   wheels.push(bikeWheel(body, 0.8, 0.29, 0.29, { tireTube: 0.06, rim: "#2b2f36", spokes: 3, spokeW: 0.055, isFront: true }));
@@ -318,7 +354,7 @@ function buildSportBike(body, wheels) {
   }
   taperedTube(body, -0.35, 0.5, 0.16, -0.92, 0.78, 0.14, 0.04, 0.06, "#b9c1ca", 10);
   box(body, 0.05, 0.06, 0.14, "#e52b2b", -0.95, 0.88, 0);
-  tube(body, -0.1, 0.34, -0.12, -0.26, 0.02, -0.3, 0.02, STEEL);
+  kickstand(body, ctx, -0.1, 0.34, -0.12, -0.26, 0.02, -0.3, 0.02, STEEL);
 }
 
 function buildDirtBike(body, wheels) {
@@ -363,7 +399,7 @@ function buildDirtBike(body, wheels) {
   box(body, 0.09, 0.09, 0.22, DARK, 0.45, 1.06, 0);
 }
 
-function buildBicycle(body, wheels) {
+function buildBicycle(body, wheels, ctx) {
   const teal = "#1f8a8c";
   const brown = "#7a4a2b";
   wheels.push(bikeWheel(body, -0.72, 0.34, 0.34, { tireTube: 0.024, rim: CHROME, spokes: 4, spokeW: 0.01 }));
@@ -417,7 +453,7 @@ function buildBicycle(body, wheels) {
   tube(body, 0.7, 0.62, -0.12, 0.72, 0.34, -0.04, 0.016, STEEL);
   for (let i = 0; i < 4; i++) box(body, 0.04, 0.025, 0.3, CHROME, -0.86 + i * 0.14, 0.76, 0);
   for (const s of [-1, 1]) tube(body, -0.9, 0.75, s * 0.14, -0.72, 0.36, s * 0.04, 0.014, STEEL);
-  tube(body, -0.2, 0.34, -0.06, -0.38, 0.02, -0.26, 0.018, STEEL);
+  kickstand(body, ctx, -0.2, 0.34, -0.06, -0.38, 0.02, -0.26, 0.018, STEEL);
 }
 
 // -------------------------------------------------------------- sand buggy
@@ -1353,11 +1389,11 @@ function buildTank(body, ctx) {
 // ------------------------------------------------------------------- entry
 
 const BUILDERS = {
-  harleyCruiser: (body, ctx) => buildHarley(body, ctx.wheels),
-  sportBike: (body, ctx) => buildSportBike(body, ctx.wheels),
+  harleyCruiser: (body, ctx) => buildHarley(body, ctx.wheels, ctx),
+  sportBike: (body, ctx) => buildSportBike(body, ctx.wheels, ctx),
   dirtBike: (body, ctx) => buildDirtBike(body, ctx.wheels),
   sandBuggy: (body, ctx) => buildSandBuggy(body, ctx.wheels, ctx.textures),
-  bicycle: (body, ctx) => buildBicycle(body, ctx.wheels),
+  bicycle: (body, ctx) => buildBicycle(body, ctx.wheels, ctx),
   helicopter: (body, ctx) => buildHelicopter(body, ctx.rotors),
   seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors),
   jetSki: (body) => buildJetSki(body),
@@ -1405,7 +1441,7 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [] };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null };
   BUILDERS[entry.id](bodyGroup, ctx);
 
   const meta = { ...entry, wheelBase: 0, trackWidth: entry.width };
@@ -1417,12 +1453,14 @@ export function buildSpecialVehicle(id, options = {}) {
   root.userData.bodyGroup = bodyGroup;
   root.userData.wheels = ctx.wheels;
   root.userData.rotors = ctx.rotors;
+  root.userData.kickstand = ctx.kickstand;
 
   return {
     group: root,
     bodyGroup,
     wheels: ctx.wheels,
     rotors: ctx.rotors,
+    kickstand: ctx.kickstand,
     meta,
     dispose() {
       root.traverse((obj) => {

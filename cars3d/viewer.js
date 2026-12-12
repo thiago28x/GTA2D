@@ -5,7 +5,7 @@ import { VehicleSuspension } from "../game3d/suspension.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
-  isHiddenRiderVehicle,
+  isSeatedOpenVehicle,
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
 import { PixelCarRenderer } from "./renderer.js";
@@ -225,24 +225,26 @@ function resetEntryPose(entry) {
   entry.suspension.bounceY = 0;
   entry.suspension.bounceVel = 0;
   entry.suspension.steerVisual = 0;
+  entry.suspension.kickstandT = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  entry.suspension.animateKickstand(entry.kickstand, 0, 1);
   entry.group.position.set(entry.x, entry.groundY, entry.z);
   entry.group.rotation.y = entry.heading;
 }
 
 function mountRandomNpc(entry) {
   clearRider();
-  if (!entry || isHiddenRiderVehicle(entry)) return;
+  if (!entry || !isSeatedOpenVehicle(entry)) return;
   const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   const cfg = generateRandomNpcConfig(seed);
   riderNpc = buildNpc(cfg);
   riderAnimPhase = 0;
-  const pose = getSeatedRiderPose(entry, entry.speed, 0, { allowFallback: true });
+  const pose = getSeatedRiderPose(entry, entry.speed, 0);
   if (pose) {
     riderNpc.setPose(pose.state, 0, pose);
   }
   renderer.scene.add(riderNpc.group);
-  applySeatedRiderTransform(riderNpc.group, entry, { allowFallback: true });
+  applySeatedRiderTransform(riderNpc.group, entry);
 }
 
 function stepStudioDrive(entry, dt) {
@@ -308,18 +310,19 @@ function stepStudioDrive(entry, dt) {
   });
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   entry.suspension.animateWheels(entry.wheels, entry.speed, dt);
+  entry.suspension.animateKickstand(entry.kickstand, entry.speed, dt);
 
   entry.group.position.set(entry.x, entry.groundY, entry.z);
   entry.group.rotation.y = entry.heading;
 
   if (riderNpc) {
-    const pose = getSeatedRiderPose(entry, entry.speed, steer, { allowFallback: true });
+    const pose = getSeatedRiderPose(entry, entry.speed, steer);
     if (pose) {
       const rate = pose.isIdle ? 1.8 : 3.2 + Math.min(4.0, pose.speed * 0.14);
       riderAnimPhase = (riderAnimPhase + dt * rate) % (Math.PI * 2);
       riderNpc.setPose(pose.state, riderAnimPhase, pose);
     }
-    applySeatedRiderTransform(riderNpc.group, entry, { allowFallback: true });
+    applySeatedRiderTransform(riderNpc.group, entry);
   }
 }
 
@@ -355,7 +358,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "r" && !e.repeat) {
     resetEntryPose(activeEntry);
     if (riderNpc) {
-      applySeatedRiderTransform(riderNpc.group, activeEntry, { allowFallback: true });
+      applySeatedRiderTransform(riderNpc.group, activeEntry);
     }
     return;
   }

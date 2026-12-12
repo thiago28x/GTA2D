@@ -25,6 +25,7 @@ export class VehicleSuspension {
     this.bounceVel = 0;
     this.rumblePhase = Math.random() * Math.PI * 2;
     this.steerVisual = 0;
+    this.kickstandT = 0;
   }
 
   /**
@@ -139,5 +140,17 @@ export class VehicleSuspension {
         w.mesh.rotation.z -= (speed * step) / r;
       }
     }
+  }
+
+  /**
+   * Smoothly retracts a bike's kickstand when moving and deploys it when stopped.
+   */
+  animateKickstand(kickstand, speed, dt) {
+    if (!kickstand) return;
+    const step = clamp(Number(dt) || 0, 0, 0.06);
+    const targetT = Math.abs(speed || 0) > 0.35 ? 1 : 0;
+    this.kickstandT += (targetT - this.kickstandT) * Math.min(1, step * 12);
+    kickstand.rotation.z = -1.15 * this.kickstandT;
+    kickstand.rotation.x = -0.42 * this.kickstandT;
   }
 }

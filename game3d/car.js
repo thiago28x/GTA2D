@@ -55,6 +55,7 @@ export class DrivableVehicle {
     this.group = model.group;
     this.bodyGroup = model.bodyGroup || model.group.userData?.bodyGroup || null;
     this.wheels = model.wheels || model.group.userData?.wheels || [];
+    this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
     this._disposeModel = model.dispose;
 
     this.x = x;
@@ -124,6 +125,7 @@ export class DrivableVehicle {
     });
     this.suspension.applyToMesh(this.bodyGroup, "x");
     this.suspension.animateWheels(this.wheels, this.speed, dt);
+    this.suspension.animateKickstand(this.kickstand, this.speed, dt);
 
     this.syncTransform();
     return { ...res, damageResult };
