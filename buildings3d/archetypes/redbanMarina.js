@@ -121,10 +121,98 @@ function create3DRooftopLetters(text = "REDBAN", {
 }
 
 /**
- * Stylized compact motorboat / skiff for the boat racks and boatyard.
+ * Builds a lofted V-hull BufferGeometry with a sharp tapered bow, chined sides,
+ * gentle sheer rise toward the prow, and flat transom stern.
+ * Bow points +X, stern at -X, keel at y=0.
+ */
+function buildLoftedHullGeometry(sections) {
+  const positions = [];
+  const pushTri = (a, b, c) => {
+    positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  const pushQuad = (a, b, c, d) => {
+    pushTri(a, b, c);
+    pushTri(a, c, d);
+  };
+
+  // Profile per section: 5 points from port gunwale (-Z) around keel to starboard gunwale (+Z)
+  const rings = sections.map((s) => [
+    [s.x, s.yG, -s.halfW],   // 0: port gunwale
+    [s.x, s.yC, -s.chineW],  // 1: port chine
+    [s.x, s.yK, 0],          // 2: keel
+    [s.x, s.yC, s.chineW],   // 3: starboard chine
+    [s.x, s.yG, s.halfW],    // 4: starboard gunwale
+  ]);
+
+  // Hull sides & V-bottom quads between consecutive sections (outward normals)
+  for (let i = 0; i < rings.length - 1; i++) {
+    const r0 = rings[i];
+    const r1 = rings[i + 1];
+    for (let j = 0; j < 4; j++) {
+      pushQuad(r0[j], r1[j], r1[j + 1], r0[j + 1]);
+    }
+  }
+
+  // Flat transom stern cap at rings[0] (facing -X)
+  const stern = rings[0];
+  const sternTopCenter = [sections[0].x, sections[0].yG, 0];
+  pushTri(sternTopCenter, stern[1], stern[0]);
+  pushTri(sternTopCenter, stern[2], stern[1]);
+  pushTri(sternTopCenter, stern[3], stern[2]);
+  pushTri(sternTopCenter, stern[4], stern[3]);
+
+  // Bow stem cap at rings[last] (facing +X)
+  const bow = rings[rings.length - 1];
+  const bowTopCenter = [sections[sections.length - 1].x, sections[sections.length - 1].yG, 0];
+  pushTri(bowTopCenter, bow[0], bow[1]);
+  pushTri(bowTopCenter, bow[1], bow[2]);
+  pushTri(bowTopCenter, bow[2], bow[3]);
+  pushTri(bowTopCenter, bow[3], bow[4]);
+
+  // Top deck surface (facing +Y)
+  for (let i = 0; i < rings.length - 1; i++) {
+    pushQuad(rings[i][0], rings[i][4], rings[i + 1][4], rings[i + 1][0]);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a sleek 2D-extruded tapered deck/cockpit shape matching the boat's planform.
+ */
+function buildTaperedDeckMesh(length, beam, height, inset, material) {
+  const L = length - inset * 2;
+  const B = Math.max(0.12, beam - inset * 2);
+  const shape = new THREE.Shape();
+  shape.moveTo(-L * 0.5, -B * 0.42);
+  shape.lineTo(-L * 0.14, -B * 0.48);
+  shape.lineTo(L * 0.16, -B * 0.44);
+  shape.lineTo(L * 0.36, -B * 0.25);
+  shape.lineTo(L * 0.5, 0);
+  shape.lineTo(L * 0.36, B * 0.25);
+  shape.lineTo(L * 0.16, B * 0.44);
+  shape.lineTo(-L * 0.14, B * 0.48);
+  shape.lineTo(-L * 0.5, B * 0.42);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+  // Rotate so shape XY lies in XZ plane and extrusion goes +Y
+  geo.rotateX(-Math.PI * 0.5);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Proper sleek coastal motorboat / skiff with lofted V-hull, pointed bow,
+ * colored sheer stripe, cockpit, sloped windshield, and outboard motor.
  * Local origin: bottom-center, bow pointing +X.
  */
-function createBoatHull({
+export function createBoatHull({
   length = 2.75,
   beam = 1.05,
   hullColor = "#f0f2f4",
@@ -136,44 +224,81 @@ function createBoatHull({
   const hullMat = createPixelMaterial(hullColor);
   const trimMat = createPixelMaterial(trimColor);
   const deckMat = createPixelMaterial(deckColor);
+  const seatMat = createPixelMaterial("#ede8dc");
   const glassMat = createPixelMaterial("#2c4c63");
+  const motorMat = createPixelMaterial("#262b33");
 
-  const yOff = withCradle ? 0.34 : 0;
+  const yOff = withCradle ? 0.3 : 0;
 
   if (withCradle) {
     const woodMat = createPixelMaterial("#6e472b");
-    for (const cx of [-length * 0.28, length * 0.24]) {
-      const stand = createWorldBox(0.14, 0.36, beam * 0.86, woodMat);
-      stand.position.set(cx, 0.18, 0);
+    for (const cx of [-length * 0.26, length * 0.18]) {
+      const stand = createWorldBox(0.14, 0.32, beam * 0.78, woodMat);
+      stand.position.set(cx, 0.16, 0);
       group.add(stand);
     }
+    const runner = createWorldBox(length * 0.58, 0.08, 0.12, woodMat);
+    runner.position.set(-length * 0.04, 0.06, 0);
+    group.add(runner);
   }
 
-  // Main hull body
-  const mainLen = length * 0.72;
-  const mainHull = createWorldBox(mainLen, 0.42, beam, hullMat);
-  mainHull.position.set(-length * 0.12, yOff + 0.22, 0);
-  group.add(mainHull);
+  // 5-station lofted V-hull with sharp pointed bow and sheer rise
+  const sections = [
+    { x: -length * 0.5,  halfW: beam * 0.44, chineW: beam * 0.34, yK: 0.0,  yC: 0.14, yG: 0.44 },
+    { x: -length * 0.15, halfW: beam * 0.50, chineW: beam * 0.38, yK: 0.0,  yC: 0.13, yG: 0.46 },
+    { x:  length * 0.16, halfW: beam * 0.46, chineW: beam * 0.31, yK: 0.02, yC: 0.16, yG: 0.50 },
+    { x:  length * 0.36, halfW: beam * 0.26, chineW: beam * 0.14, yK: 0.10, yC: 0.24, yG: 0.55 },
+    { x:  length * 0.50, halfW: 0.02,        chineW: 0.01,        yK: 0.26, yC: 0.36, yG: 0.59 },
+  ];
 
-  // Tapered bow
-  const bow = createWorldBox(length * 0.32, 0.38, beam * 0.62, hullMat);
-  bow.position.set(length * 0.34, yOff + 0.24, 0);
-  group.add(bow);
+  const hullMesh = new THREE.Mesh(buildLoftedHullGeometry(sections), hullMat);
+  hullMesh.position.y = yOff;
+  hullMesh.castShadow = true;
+  hullMesh.receiveShadow = true;
+  group.add(hullMesh);
 
-  // Colored stripe along gunwale
-  const stripe = createWorldBox(mainLen + 0.04, 0.11, beam + 0.03, trimMat);
-  stripe.position.set(-length * 0.12, yOff + 0.35, 0);
-  group.add(stripe);
+  // Colored sheer / gunwale trim band wrapping the upper hull
+  const stripeSections = sections.map((s) => ({
+    x: s.x,
+    halfW: s.halfW + 0.018,
+    chineW: s.halfW + 0.014,
+    yK: s.yG - 0.11,
+    yC: s.yG - 0.11,
+    yG: s.yG - 0.01,
+  }));
+  const stripeMesh = new THREE.Mesh(buildLoftedHullGeometry(stripeSections), trimMat);
+  stripeMesh.position.y = yOff;
+  stripeMesh.castShadow = true;
+  group.add(stripeMesh);
 
-  // Cockpit / deck recess
-  const deck = createWorldBox(mainLen * 0.72, 0.08, beam * 0.74, deckMat);
-  deck.position.set(-length * 0.14, yOff + 0.44, 0);
-  group.add(deck);
+  // Tapered cockpit deck pad
+  const deckMesh = buildTaperedDeckMesh(length * 0.92, beam * 0.88, 0.05, 0.04, deckMat);
+  deckMesh.position.set(-length * 0.02, yOff + 0.45, 0);
+  group.add(deckMesh);
 
-  // Small center console / windshield
-  const windshield = createWorldBox(0.32, 0.26, beam * 0.56, glassMat);
-  windshield.position.set(length * 0.02, yOff + 0.54, 0);
+  // Sloped wrap-around windshield + helm console
+  const consoleBox = createWorldBox(0.32, 0.22, beam * 0.5, seatMat);
+  consoleBox.position.set(length * 0.04, yOff + 0.56, 0);
+  group.add(consoleBox);
+
+  const windshield = createWorldBox(0.18, 0.24, beam * 0.58, glassMat);
+  windshield.position.set(length * 0.09, yOff + 0.68, 0);
+  windshield.rotation.z = 0.42;
   group.add(windshield);
+
+  // Aft bench seat
+  const bench = createWorldBox(0.28, 0.16, beam * 0.62, seatMat);
+  bench.position.set(-length * 0.32, yOff + 0.54, 0);
+  group.add(bench);
+
+  // Compact outboard motor on the stern transom (-X)
+  const motorHead = createWorldBox(0.26, 0.24, 0.2, motorMat);
+  motorHead.position.set(-length * 0.5 - 0.12, yOff + 0.46, 0);
+  group.add(motorHead);
+
+  const motorShaft = createWorldBox(0.1, 0.36, 0.08, motorMat);
+  motorShaft.position.set(-length * 0.5 - 0.1, yOff + 0.22, 0);
+  group.add(motorShaft);
 
   return group;
 }

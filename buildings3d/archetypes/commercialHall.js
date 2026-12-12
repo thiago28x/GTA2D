@@ -7,6 +7,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { createBoatHull } from "./redbanMarina.js";
 import {
   createWindow,
   createFrontDoor,
@@ -146,13 +147,17 @@ export function buildCommercialHall(recipe, textures) {
     barrel.position.set(-w * 0.5 - 0.65, 0, d * 0.35);
     root.add(barrel);
 
-    // Stylized hull of a small boat on blocks outside the boat-shed
-    const boatHull = createWorldBox(1.35, 0.46, 3.1, createPixelMaterial("#eef0f2"));
-    boatHull.position.set(-w * 0.5 - 0.68, 0.45, -0.1);
-    root.add(boatHull);
-    const boatStripe = createWorldBox(1.4, 0.14, 2.95, createPixelMaterial(pal.awning || "#d9503b"));
-    boatStripe.position.set(-w * 0.5 - 0.68, 0.6, -0.1);
-    root.add(boatStripe);
+    // Proper lofted V-hull boat on blocks outside the boat-shed
+    const mooredBoat = createBoatHull({
+      length: 3.1,
+      beam: 1.25,
+      hullColor: "#eef0f2",
+      trimColor: pal.awning || "#d9503b",
+      withCradle: true,
+    });
+    mooredBoat.rotation.y = Math.PI * 0.5;
+    mooredBoat.position.set(-w * 0.5 - 0.68, 0.05, -0.1);
+    root.add(mooredBoat);
   } else {
     // Wide commercial store / diner / market
     const roofType = cfg.flatRoof ? "flat" : "gable";
