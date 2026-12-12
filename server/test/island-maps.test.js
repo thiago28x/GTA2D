@@ -5,7 +5,10 @@ import { tmpdir } from "os";
 import { REGIONS } from "../../shared/regions.js";
 import { createDefaultIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
 import { getIslandBoundsZ, getMainRoadZ, isOnLandOrBridge } from "../../shared/island-math.js";
-import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { closestPointOnSegment2D } from "../../shared/road-network.js";
+import { getRoadLayout } from "../../shared/road-furniture.js";
+import { buildIslandStaticLayout, isVehicleFootprintClearOfRoads } from "../../shared/island-layout.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { C2S, PROTOCOL_VERSION, S2C, decodeMessage, encodeMessage } from "../../shared/protocol.js";
 import { clearMapCache, loadRegionMap } from "../world/map-loader.js";
 import { createGameServer } from "../index.js";
@@ -114,6 +117,18 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
         assetType: "car:policeCruiser",
         seed: 2,
         deleted: false,
+        pos: [0, 0.06, 54],
+        rotY: 1.57,
+        scale: 1,
+      },
+      {
+        id: "added-3-car-street",
+        source: "added",
+        name: "Street Car",
+        category: "car",
+        assetType: "car:policeCruiser",
+        seed: 3,
+        deleted: false,
         pos: [2, 0.06, 4],
         rotY: 1.57,
         scale: 1,
@@ -125,7 +140,41 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
     expect(customLayout.colliders.length).toBe(baseLayout.colliders.length);
     expect(customLayout.colliders.some((c) => Math.abs(c.x - 8.5) < 0.1 && Math.abs(c.z - 18.2) < 0.1)).toBe(false);
     expect(customLayout.colliders.some((c) => Math.abs(c.x - 0) < 0.1 && Math.abs(c.z - -34) < 0.1)).toBe(true);
-    expect(customLayout.initialParkedVehicles.some((v) => v.modelId === "policeCruiser" && Math.abs(v.x - 2) < 0.1 && Math.abs(v.z - 4) < 0.1)).toBe(true);
+    expect(customLayout.initialParkedVehicles.some((v) => v.modelId === "policeCruiser" && Math.abs(v.x) < 0.1 && Math.abs(v.z - 54) < 0.1)).toBe(true);
+    expect(customLayout.initialParkedVehicles.some((v) => v.modelId === "policeCruiser" && Math.abs(v.x - 2) < 0.1 && Math.abs(v.z - 4) < 0.1)).toBe(false);
+  });
+
+  test("ambient cars use lot parking across regions, with no roadside shoulder spawns", () => {
+    for (const region of REGIONS) {
+      const rawMap = JSON.parse(readFileSync(join(MAPS_DIR, `${region.id}.json`), "utf8"));
+      const map = validateIslandMap(rawMap, region.id).map;
+      const { initialParkedVehicles } = buildIslandStaticLayout({ map });
+      const { sampledRoads } = getRoadLayout(map);
+
+      let landCarCount = 0;
+      for (const vehicle of initialParkedVehicles) {
+        const isWatercraft = ["jetSki", "speedboat", "sailboat"].includes(vehicle.modelId);
+        if (isWatercraft) continue;
+        landCarCount++;
+        const radius = getVehicleSpec(vehicle.modelId).radius || 1.44;
+        expect(isVehicleFootprintClearOfRoads(
+          vehicle.x, vehicle.z, vehicle.heading, radius * 1.38, radius * 0.672, sampledRoads
+        )).toBe(true);
+        for (const road of sampledRoads) {
+          let nearestRoadDistance = Infinity;
+          for (let i = 0; i < road.samples.length - 1; i++) {
+            const a = road.samples[i];
+            const b = road.samples[i + 1];
+            nearestRoadDistance = Math.min(
+              nearestRoadDistance,
+              closestPointOnSegment2D(vehicle.x, vehicle.z, a[0], a[1], b[0], b[1]).dist
+            );
+          }
+          expect(nearestRoadDistance).toBeGreaterThan(road.width * 0.5 + 0.5);
+        }
+      }
+      if (region.id === "miami-core-10") expect(landCarCount).toBeGreaterThan(0);
+    }
   });
 
   test("server loads distinct per-region map colliders into GameRoom", async () => {

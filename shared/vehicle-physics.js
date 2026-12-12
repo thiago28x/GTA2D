@@ -136,26 +136,23 @@ function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5, map = null) {
  * Resolves a dynamic collision between two vehicles using mass-weighted push-out
  * and momentum transfer so heavy trucks bully compact cars and neither gets stuck.
  */
-export function resolveVehiclePairCollision(a, b, map = null) {
+export function resolveVehiclePairCollision(a, b, map = null, colliders = [], escapeInput = null) {
   const radA = a.spec?.radius ?? a.radius ?? 1.4;
   const radB = b.spec?.radius ?? b.radius ?? 1.4;
   const minDist = (radA + radB) * 0.88;
 
-  let dx = b.x - a.x;
-  let dz = b.z - a.z;
-  let distSq = dx * dx + dz * dz;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const distSq = dx * dx + dz * dz;
   if (distSq >= minDist * minDist) {
     return { collided: false, impactSpeed: 0, nx: 0, nz: 0 };
   }
 
-  let dist = Math.sqrt(distSq);
-  if (dist < 1e-4) {
-    dx = 1;
-    dz = 0;
-    dist = 1;
-  }
-  const nx = dx / dist;
-  const nz = dz / dist;
+  const dist = Math.sqrt(distSq);
+  // Pick a stable normal for coincident centres without losing a metre
+  // of push-out by pretending the cars are already separated.
+  const nx = dist < 1e-4 ? 1 : dx / dist;
+  const nz = dist < 1e-4 ? 0 : dz / dist;
   const overlap = minDist - dist + 0.04;
 
   const massA = Math.max(0.5, a.spec?.mass ?? a.mass ?? 1.2);
@@ -166,21 +163,50 @@ export function resolveVehiclePairCollision(a, b, map = null) {
   const invB = lockedB ? 0.05 : 1 / massB;
   const invSum = invA + invB || 1;
 
-  // Mass-weighted positional separation (so neither car overlaps or pins the other)
-  const moveA = overlap * (invA / invSum);
-  const moveB = overlap * (invB / invSum);
-  const nextAx = a.x - nx * moveA;
-  const nextAz = a.z - nz * moveA;
-  const nextBx = b.x + nx * moveB;
-  const nextBz = b.z + nz * moveB;
+  // Keep pair push-out clear of static walls. If one side is pinned, transfer
+  // its share of the separation to the other vehicle before trying a tangent
+  // escape around the contact.
+  const safe = (x, z, radius) => canMoveTo(x, z, colliders, radius, 1.3, map);
+  const trySeparation = (ax, az, bx, bz) => {
+    if (!safe(ax, az, radA) || !safe(bx, bz, radB)) return false;
+    a.x = ax;
+    a.z = az;
+    b.x = bx;
+    b.z = bz;
+    return true;
+  };
 
-  if (isOnLandOrBridge(nextAx, nextAz, 1.3, map)) {
-    a.x = nextAx;
-    a.z = nextAz;
+  const preferredA = overlap * (invA / invSum);
+  const sharesA = [preferredA, overlap, 0, overlap * 0.25, overlap * 0.75];
+  let separated = false;
+  for (const moveA of sharesA) {
+    const moveB = overlap - moveA;
+    if (trySeparation(
+      a.x - nx * moveA, a.z - nz * moveA,
+      b.x + nx * moveB, b.z + nz * moveB
+    )) {
+      separated = true;
+      break;
+    }
   }
-  if (isOnLandOrBridge(nextBx, nextBz, 1.3, map)) {
-    b.x = nextBx;
-    b.z = nextBz;
+
+  if (!separated) {
+    // Both normal exits may be blocked (for example, a car pinned between a
+    // parked truck and a wall). Use a bounded, deterministic tangent move.
+    const tx = -nz;
+    const tz = nx;
+    const steer = (escapeInput?.left ? 1 : 0) - (escapeInput?.right ? 1 : 0);
+    const forwardAlongTangent = Math.sin(a.heading || 0) * tx + Math.cos(a.heading || 0) * tz;
+    const tangentSign = steer || (forwardAlongTangent < 0 ? 1 : -1);
+    const tangentDistance = Math.min(2.5, Math.sqrt(Math.max(0, minDist * minDist - dist * dist)) + 0.04);
+    const moveA = tangentDistance * (invA / invSum);
+    const moveB = tangentDistance * (invB / invSum);
+    for (const sign of [tangentSign, -tangentSign]) {
+      if (trySeparation(
+        a.x - tx * sign * moveA, a.z - tz * sign * moveA,
+        b.x + tx * sign * moveB, b.z + tz * sign * moveB
+      )) break;
+    }
   }
 
   // Relative velocity along collision normal
@@ -367,10 +393,19 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
           bumpVx += hit.nx * peel;
           bumpVz += hit.nz * peel;
         } else {
-          // Head-on or steep hit: crisp bump-out push away from wall so you never get pinned!
+          // Head-on or steep hit: bump away from the wall. If the driver is
+          // steering, add a small impulse along the wall and turn toward that
+          // opening. This gives a pinned car a way to peel out even after its
+          // forward speed has been cancelled by repeated contact.
           const bouncePush = clamp(2.4 + vIntoWall * 0.34, 2.2, 7.5);
-          bumpVx = hit.nx * bouncePush;
-          bumpVz = hit.nz * bouncePush;
+          const escapePush = steer * Math.min(2.8, 1.1 + bouncePush * 0.22);
+          const tx = -hit.nz;
+          const tz = hit.nx;
+          bumpVx = hit.nx * bouncePush + tx * escapePush;
+          bumpVz = hit.nz * bouncePush + tz * escapePush;
+          if (steer !== 0) {
+            state.heading += steer * Math.min(0.12, turnRate * clampedDt * 0.65);
+          }
           nextX += hit.nx * 0.08;
           nextZ += hit.nz * 0.08;
           state.speed = clamp(-state.speed * 0.22, effectiveReverse * 0.6, effectiveMaxSpeed * 0.4);

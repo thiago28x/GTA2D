@@ -23,11 +23,14 @@ export class WorldVehiclesManager {
     this.group.name = "AuthoritativeVehicles";
     this.scene.add(this.group);
     this.byNetId = new Map(); // netId -> DrivableVehicle
+    this.metadata = new Map();
+    this.inactive = new Map();
     this.list = []; // cached array for physics/HUD iteration
   }
 
   _rebuildList() {
-    this.list = Array.from(this.byNetId.values());
+    this.list.length = 0;
+    for (const v of this.byNetId.values()) this.list.push(v);
   }
 
   get(netId) {
@@ -35,12 +38,34 @@ export class WorldVehiclesManager {
   }
 
   applyMetaList(metaList = []) {
-    let added = false;
-    for (let i = 0; i < metaList.length; i++) {
-      const m = metaList[i];
-      if (!m || !m.n) continue;
-      let v = this.byNetId.get(m.n);
-      if (!v) {
+    // Welcome describes the entire island. Build meshes lazily when the
+    // first nearby snapshot arrives, including parked vehicles.
+    for (const m of metaList) if (m?.n) this.metadata.set(m.n, m);
+  }
+
+  updateInterest(snapshot = [], removed = []) {
+    let changed = false;
+    for (const id of removed) {
+      const v = this.byNetId.get(id);
+      if (!v) continue;
+      this.group.remove(v.group);
+      this.byNetId.delete(id);
+      this.inactive.set(id, v);
+      changed = true;
+    }
+    for (const sv of snapshot) {
+      if (this.byNetId.has(sv.n)) continue;
+      const m = this.metadata.get(sv.n);
+      if (!m) continue;
+      let v = this.inactive.get(sv.n);
+      if (v) {
+        this.inactive.delete(sv.n);
+        v.x = sv.x;
+        v.z = sv.z;
+        v.heading = sv.h;
+        v.speed = sv.s;
+        v.syncTransform();
+      } else {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
         batchVehicleBody(built);
         v = new DrivableVehicle({
@@ -48,33 +73,26 @@ export class WorldVehiclesManager {
           carId: m.model,
           colorHex: m.color ?? null,
           name: built.meta.name,
-          x: m.x,
-          z: m.z,
-          heading: m.h,
-          speed: m.s || 0,
+          x: sv.x,
+          z: sv.z,
+          heading: sv.h,
+          speed: sv.s || 0,
           groundY: 0.06,
           built,
         });
         v.netId = m.n;
-        v.netState = m.st || VEHICLE_STATE.PARKED;
-        v.driverNetId = m.d || 0;
-        v.targetX = m.x;
-        v.targetZ = m.z;
-        v.targetHeading = m.h;
-        v.targetSpeed = m.s || 0;
-        this.group.add(v.group);
-        this.byNetId.set(m.n, v);
-        added = true;
-      } else {
-        v.netState = m.st || v.netState;
-        v.driverNetId = m.d || 0;
-        v.targetX = m.x;
-        v.targetZ = m.z;
-        v.targetHeading = m.h;
-        v.targetSpeed = m.s || 0;
       }
+      this.group.add(v.group);
+      this.byNetId.set(m.n, v);
+      changed = true;
     }
-    if (added) this._rebuildList();
+    // Avoid rebuilding cars that briefly cross the visibility boundary.
+    while (this.inactive.size > 12) {
+      const id = this.inactive.keys().next().value;
+      this.inactive.get(id).dispose();
+      this.inactive.delete(id);
+    }
+    if (changed) this._rebuildList();
   }
 
   applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map) {
@@ -168,6 +186,9 @@ export class WorldVehiclesManager {
       v.dispose?.();
     }
     this.byNetId.clear();
-    this.list = [];
+    for (const v of this.inactive.values()) v.dispose();
+    this.inactive.clear();
+    this.metadata.clear();
+    this.list.length = 0;
   }
 }

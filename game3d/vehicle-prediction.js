@@ -33,7 +33,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
   for (const input of pendingInputs) {
     stepVehicle(sim, input, input.dt, colliders, v.spec, map);
     for (const body of nearby) {
-      const hit = resolveVehiclePairCollision(sim, body, map);
+      const hit = resolveVehiclePairCollision(sim, body, map, colliders, input);
       if (hit.collided && body.other.netState === VEHICLE_STATE.PARKED) body.coasting = true;
       if (body.coasting) stepVehicle(body, { brake: true }, input.dt, colliders, body.spec, map);
     }

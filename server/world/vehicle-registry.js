@@ -2,7 +2,9 @@ import { SpatialGrid } from "../../shared/spatial-grid.js";
 import { resolveVehiclePairCollision, stepVehicle } from "../../shared/vehicle-physics.js";
 import { findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
-import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../../shared/traffic-ai.js";
+import {
+  buildRoadLaneGraph, resetTrafficRoute, spawnTrafficFleet, stepTraffic, trafficFromAbandonedCar,
+} from "../../shared/traffic-ai.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
 
 const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
@@ -29,14 +31,14 @@ function makeRng(seed) {
  * player-driven, coasting, and wrecked) with an explicit VehicleState lifecycle.
  */
 export class VehicleRegistry {
-  constructor({ colliderGrid, parkedVehicles = [], trafficCount = 20, seed = 2027, map = null } = {}) {
+  constructor({ colliderGrid, parkedVehicles = [], trafficCount = 32, seed = 2027, map = null } = {}) {
     this.colliderGrid = colliderGrid;
     this.map = map;
     this.vehicles = new Map(); // netId -> Vehicle
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.nextNetId = 1;
     this.rng = makeRng(seed);
-    this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map) : null;
+    this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map, colliderGrid?.all) : null;
     this.trafficCount = trafficCount;
 
     for (let i = 0; i < parkedVehicles.length; i++) {
@@ -52,7 +54,7 @@ export class VehicleRegistry {
     }
 
     if (trafficCount > 0 && this.trafficGraph) {
-      const fleet = spawnTrafficFleet(trafficCount, this.trafficGraph, this.rng);
+      const fleet = spawnTrafficFleet(trafficCount, this.trafficGraph, this.rng, parkedVehicles);
       for (let i = 0; i < fleet.length; i++) {
         const tv = fleet[i];
         this.spawnVehicle({
@@ -99,6 +101,9 @@ export class VehicleRegistry {
       idleTimer: 0,
       dirtyTick: tick,
       trafficData,
+      originalTraffic: trafficData,
+      parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
+      abandoned: false,
     };
     this.vehicles.set(netId, v);
     this.grid.upsert(netId, x, z);
@@ -124,7 +129,7 @@ export class VehicleRegistry {
 
   // The client predicts this impulse immediately. Persist both sides so the
   // next snapshot doesn't drive through a car or restore its old parking spot.
-  resolveDrivenContacts(driver, tick) {
+  resolveDrivenContacts(driver, tick, colliders = [], input = null) {
     for (const id of this.grid.queryRadius(driver.x, driver.z, 8)) {
       const other = this.get(id);
       if (!other || other === driver) continue;
@@ -133,15 +138,22 @@ export class VehicleRegistry {
         other.knockbackVx = traffic.knockbackVx;
         other.knockbackVz = traffic.knockbackVz;
       }
-      const hit = resolveVehiclePairCollision(driver, other, this.map);
+      const hit = resolveVehiclePairCollision(driver, other, this.map, colliders, input);
       if (!hit.collided) continue;
       if (traffic) {
+        // Preserve the positional separation as well as the impulse. Otherwise
+        // the lane follower immediately snaps back into the driver's bumper.
+        traffic.knockbackX += other.x - traffic.x;
+        traffic.knockbackZ += other.z - traffic.z;
+        traffic.x = other.x;
+        traffic.z = other.z;
         traffic.speed = other.speed;
         traffic.knockbackVx = other.knockbackVx;
         traffic.knockbackVz = other.knockbackVz;
         other.bumpVx = other.bumpVz = 0;
       } else if (other.state === VEHICLE_STATE.PARKED) {
         other.state = VEHICLE_STATE.COASTING;
+        other.abandoned = true;
         other.idleTimer = 0;
       }
       other.dirtyTick = tick;
@@ -171,6 +183,7 @@ export class VehicleRegistry {
     v.driverId = player.id;
     v.driverNetId = player.netId;
     v.trafficData = null;
+    v.abandoned = false;
     v.idleTimer = 0;
     v.dirtyTick = tick;
 
@@ -210,6 +223,7 @@ export class VehicleRegistry {
         v.driverNetId = 0;
       }
       if (v.state === VEHICLE_STATE.DRIVEN) {
+        v.abandoned = true;
         v.state = Math.abs(v.speed) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
         v.idleTimer = 0;
         v.dirtyTick = tick;
@@ -231,43 +245,70 @@ export class VehicleRegistry {
     return { ok: true, vehicle: v || null };
   }
 
+  // Reuse the existing vehicle slot. A recent driver can always get back
+  // in. Relocation is allowed only outside every player's interest area.
+  recoverAbandoned(v, tick, observers) {
+    const visible = point => observers.some(p =>
+      Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS);
+    if (visible(v)) {
+      if (observers.some(p => Math.hypot(p.x - v.x, p.z - v.z) < 10)) return;
+      if (this.grid.queryRadius(v.x, v.z, 6).some(id => id !== v.netId)) return;
+      const route = trafficFromAbandonedCar(v, this.trafficGraph);
+      if (!route) return;
+      v.state = VEHICLE_STATE.TRAFFIC;
+      v.trafficData = route;
+    } else if (v.originalTraffic) {
+      const all = Array.from(this.vehicles.values());
+      if (!resetTrafficRoute(v.originalTraffic, this.trafficGraph, all, observers, this.rng)) return;
+      v.trafficData = v.originalTraffic;
+      v.state = VEHICLE_STATE.TRAFFIC;
+      const { x, z, heading, speed } = v.trafficData;
+      Object.assign(v, { x, z, heading, speed });
+    } else {
+      const spot = v.parkingSpot;
+      if (!spot || visible(spot)) return;
+      if (this.grid.queryRadius(spot.x, spot.z, 3.8).some(id => id !== v.netId)) return;
+      Object.assign(v, spot, { speed: 0 });
+    }
+    v.abandoned = false;
+    v.bumpVx = v.bumpVz = 0;
+    v.dirtyTick = tick;
+    this.grid.upsert(v.netId, v.x, v.z);
+  }
+
   step(dt, tick, playersMap) {
-    // 1. Step ambient traffic vehicles
     if (this.trafficGraph) {
-      const trafficList = [];
-      const trafficOwners = [];
+      const observers = Array.from(playersMap.values(), p => ({
+        x: p.x, z: p.z, heading: p.heading, speed: p.speed, radius: 0.5,
+        observer: true, passive: p.mode !== PLAYER_MODE.ON_FOOT,
+      }));
+      const obstacles = observers.slice();
+      const traffic = [];
+      const owners = [];
       for (const v of this.vehicles.values()) {
+        if (v.abandoned && v.state === VEHICLE_STATE.PARKED && v.spec.category !== "watercraft") {
+          v.idleTimer += dt;
+          if (v.idleTimer >= 8) {
+            this.recoverAbandoned(v, tick, observers);
+            v.idleTimer = v.abandoned ? 7 : 0; // retry at most once per second
+          }
+        }
         if (v.state === VEHICLE_STATE.TRAFFIC && v.trafficData) {
-          trafficList.push(v.trafficData);
-          trafficOwners.push(v);
+          traffic.push(v.trafficData);
+          owners.push(v);
+        } else if (v.spec.category !== "watercraft") {
+          obstacles.push(v);
         }
       }
 
-      if (trafficList.length > 0) {
-        // Only pass active player/coasting vehicles as obstacles for traffic braking
-        const obstacles = [];
-        for (const v of this.vehicles.values()) {
-          if (v.state === VEHICLE_STATE.DRIVEN || v.state === VEHICLE_STATE.COASTING) {
-            obstacles.push({ x: v.x, z: v.z, heading: v.heading, speed: v.speed });
-          }
-        }
-        for (const p of playersMap.values()) {
-          if (p.mode === PLAYER_MODE.ON_FOOT) {
-            obstacles.push({ x: p.x, z: p.z, heading: p.heading, speed: p.speed });
-          }
-        }
-
-        stepTraffic(trafficList, this.trafficGraph, dt, obstacles, this.rng);
-
-        for (let i = 0; i < trafficOwners.length; i++) {
-          const v = trafficOwners[i];
-          const td = trafficList[i];
-          v.x = td.x;
-          v.z = td.z;
-          v.heading = td.heading;
-          v.speed = td.speed;
-          this.grid.upsert(v.netId, v.x, v.z);
-        }
+      stepTraffic(traffic, this.trafficGraph, dt, obstacles, this.rng, this.colliderGrid);
+      for (const v of owners) {
+        const td = v.trafficData;
+        v.x = td.x;
+        v.z = td.z;
+        v.heading = td.heading;
+        v.speed = td.speed;
+        this.grid.upsert(v.netId, v.x, v.z);
       }
     }
 

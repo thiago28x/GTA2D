@@ -21,11 +21,14 @@ import {
 } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
 import {
+  buildIslandStaticLayout,
   getApproxBuildingSize,
   getAssetApproxSize,
   getRotatedAabbExtents,
   getViceKeyLots,
+  isVehicleFootprintClearOfRoads,
 } from "../shared/island-layout.js";
+import { getRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
 import {
   createPalmTree,
@@ -35,7 +38,7 @@ import {
   createHedgeRow,
 } from "./foliage.js";
 import { buildCar } from "../cars3d/builders.js";
-import { pickWeightedVehicle } from "../shared/vehicle-catalog.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -68,11 +71,10 @@ export function populateIslandWorld(
   const footprints = []; // for minimap rendering
   const noFoliageRects = []; // { xMin, xMax, zMin, zMax }
   const parkedCars = [];
-  const drivewaySpots = [];
-  const parkingLotSpots = [];
   const pois = []; // Points of interest for NPC routines (stores, homes, waterfronts)
   const cullables = []; // Distance-culled & LOD-managed static world entries
   const lotEntriesById = new Map(); // lotId -> { lot, group, sz, colliderRef, footprintRef }
+  const sampledRoads = spawnLocalParkedCars && applyMapObjects ? getRoadLayout(map).sampledRoads : [];
 
   // Shared ground-integration materials
   const concreteTex = createConcreteTexture("#ded5bc", 811);
@@ -149,7 +151,6 @@ export function populateIslandWorld(
       scale = 1.0,
       lotKind = "residential",
       borderStyle = "picket",
-      parkCar = false,
     } = lot;
 
     const childStartIdx = root.children.length;
@@ -276,15 +277,6 @@ export function populateIslandWorld(
       endLine.castShadow = false;
       root.add(endLine);
 
-      for (let i = 0; i < stallXs.length; i++) {
-        if (i === 1 && stallCount === 2 && arch === "roadsideStand") continue;
-        parkingLotSpots.push({
-          x: stallXs[i],
-          z: stallBaseZ,
-          rotY: facingSouth ? -Math.PI * 0.5 : Math.PI * 0.5,
-          axis: "ns",
-        });
-      }
 
       if (arch === "roadsideStand") {
         const picnic = createPicnicTable();
@@ -329,14 +321,6 @@ export function populateIslandWorld(
         root.add(drive);
         registerNoFoliage(driveX, driveZ, 3.2, driveLen + 0.8);
 
-        if (parkCar) {
-          drivewaySpots.push({
-            x: driveX,
-            z: driveZ - frontDirZ * Math.min(1.1, driveLen * 0.2),
-            rotY: facingSouth ? -Math.PI * 0.5 : Math.PI * 0.5,
-            axis: "ns",
-          });
-        }
       }
 
       addBorderSegment("wood", padD * 0.72, x - padW * 0.48, z, Math.PI * 0.5);
@@ -362,14 +346,6 @@ export function populateIslandWorld(
         root.add(drive);
         registerNoFoliage(driveX, driveZ, 3.3, driveLen + 0.8);
 
-        if (parkCar && driveLen > 4.0) {
-          drivewaySpots.push({
-            x: driveX,
-            z: driveZ - frontDirZ * 0.5,
-            rotY: facingSouth ? -Math.PI * 0.5 : Math.PI * 0.5,
-            axis: "ns",
-          });
-        }
       }
 
       const walkX = x - (facingSouth ? driveSide : -driveSide) * 0.7;
@@ -522,106 +498,21 @@ export function populateIslandWorld(
   // OPTIONAL LOCAL PARKED CARS (map-editor / offline preview)
   // =========================================================
   if (spawnLocalParkedCars) {
-    const playerSpawnX = -6;
-    const playerSpawnZ = getMainRoadZ(playerSpawnX, map) + 2.2;
-
-    function shuffleInPlace(arr) {
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-      }
-      return arr;
-    }
-
-    const parkedCarBounds = [];
-
-    function canPlaceParkedCar(px, pz) {
-      if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
-      if (Math.hypot(px - playerSpawnX, pz - playerSpawnZ) < 8.5) return false;
-      for (const c of colliders) {
-        if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) {
-          return false;
-        }
-      }
-      for (const c of parkedCarBounds) {
-        if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    let parkedCarSeq = 0;
-    function spawnParkedCar(spot, jitter = 0.04, pool = "all", forcedCarId = null) {
-      if (!canPlaceParkedCar(spot.x, spot.z)) return false;
-
-      const picked = forcedCarId
-        ? { modelId: forcedCarId, colorHex: null }
-        : pickWeightedVehicle(rng, { pool });
-      const carId = picked.modelId;
-      const colorHex = picked.colorHex ?? null;
+    // The editor creates its own authored objects below. Use the same
+    // generated stalls, model selection and clearance as the server.
+    const { initialParkedVehicles } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
+    for (const { modelId: carId, colorHex, x, z, heading } of initialParkedVehicles) {
       const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
-      const rotY = spot.rotY + (rng() - 0.5) * jitter;
-      const heading = rotY + Math.PI * 0.5;
-
-      built.group.position.set(spot.x, 0.06, spot.z);
+      const seq = parkedCars.length + 1;
+      built.group.position.set(x, 0.06, z);
       built.group.rotation.y = heading;
-      built.group.userData.stableId = `parked-car-${++parkedCarSeq}`;
+      built.group.userData.stableId = `parked-car-${seq}`;
       root.add(built.group);
-
-      const halfW = spot.axis === "ew" ? built.meta.length * 0.46 : built.meta.width * 0.48;
-      const halfD = spot.axis === "ew" ? built.meta.width * 0.48 : built.meta.length * 0.46;
-      parkedCarBounds.push({ x: spot.x, z: spot.z, halfW, halfD });
-
       parkedCars.push({
-        id: `parked_${parkedCarSeq}_${carId}`,
-        carId,
-        colorHex,
-        name: built.meta.name,
-        x: spot.x,
-        z: spot.z,
-        heading,
-        rotY,
-        built,
-        group: built.group,
-        dispose: built.dispose,
+        id: `parked_${seq}_${carId}`,
+        carId, colorHex, name: built.meta.name, x, z, heading,
+        rotY: heading - Math.PI * 0.5, built, group: built.group, dispose: built.dispose,
       });
-      return true;
-    }
-
-    shuffleInPlace(parkingLotSpots);
-    const signatureCommercial = ["policeCruiser", "iceCreamTruck", "cargoVan", "towTruck", "ambulance"];
-    for (const spot of parkingLotSpots) {
-      if (rng() < 0.8) {
-        const forced = signatureCommercial.length > 0 ? signatureCommercial.shift() : null;
-        spawnParkedCar(spot, 0.06, "commercial", forced);
-      }
-    }
-
-    shuffleInPlace(drivewaySpots);
-    const signatureResidential = ["offroadJeep", "redConvertible", "beachBuggy", "classicMuscle"];
-    for (const spot of drivewaySpots) {
-      if (rng() < 0.72) {
-        const forced = signatureResidential.length > 0 ? signatureResidential.shift() : null;
-        spawnParkedCar(spot, 0.04, "residential", forced);
-      }
-    }
-
-    const roadsideSpots = [];
-    for (const x of [-90, -58, -28, 12, 48, 78]) {
-      const mz = getMainRoadZ(x, map);
-      const slope = (getMainRoadZ(x + 1, map) - getMainRoadZ(x - 1, map)) * 0.5;
-      const baseAngle = Math.atan2(-slope, 1);
-      roadsideSpots.push({ x, z: mz + 3.8, rotY: baseAngle, axis: "ew" });
-      roadsideSpots.push({ x: x + 4, z: mz - 3.8, rotY: baseAngle + Math.PI, axis: "ew" });
-    }
-    shuffleInPlace(roadsideSpots);
-    const signatureRoadside = ["fireTruck", "policeSUV", "garbageTruck", "bugattiHypercar"];
-    let roadCars = 0;
-    for (const spot of roadsideSpots) {
-      if (roadCars >= 9) break;
-      const forced = signatureRoadside.length > 0 ? signatureRoadside.shift() : null;
-      if (spawnParkedCar(spot, 0.05, "roadside", forced)) roadCars++;
     }
   }
 
@@ -718,6 +609,16 @@ export function populateIslandWorld(
         }
       } else if (entry.source === "added" && !entry.deleted) {
         if (!spawnLocalParkedCars && entry.assetType?.startsWith("car:")) continue;
+        if (entry.assetType?.startsWith("car:")) {
+          const modelId = entry.assetType.slice("car:".length);
+          const spec = getVehicleSpec(modelId);
+          if (spec?.category !== "watercraft") {
+            const radius = spec?.radius || 1.44;
+            if (!isVehicleFootprintClearOfRoads(
+              Number(pos[0]) || 0, Number(pos[2]) || 0, rotY, radius * 1.5, radius * 0.7, sampledRoads
+            )) continue;
+          }
+        }
         const created = createAssetObject(entry.assetType, entry.seed ?? 1);
         if (!created) continue;
         const { obj, def } = created;
@@ -762,6 +663,16 @@ export function populateIslandWorld(
         const src = resolveDefaultChild(entry.cloneFrom);
         if (!src) continue;
         if (!spawnLocalParkedCars && entry.category === "car") continue;
+        if (entry.category === "car") {
+          const parked = parkedCars.find((car) => car.group === src);
+          const spec = parked ? getVehicleSpec(parked.carId) : null;
+          if (spec && spec.category !== "watercraft") {
+            const radius = spec.radius || 1.44;
+            if (!isVehicleFootprintClearOfRoads(
+              Number(pos[0]) || 0, Number(pos[2]) || 0, rotY, radius * 1.5, radius * 0.7, sampledRoads
+            )) continue;
+          }
+        }
         const obj = src.clone(true);
         obj.visible = true;
         obj.userData.deletedByMap = false;

@@ -8,6 +8,8 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { closestPointOnSegment2D } from "./road-network.js";
+import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 
 function makeRng(seed) {
@@ -60,6 +62,46 @@ export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
     halfW: radiusX * c + radiusZ * s,
     halfD: radiusX * s + radiusZ * c,
   };
+}
+
+/** Returns false when an oriented car footprint overlaps a sampled road surface. */
+export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWidth, sampledRoads, clearance = 0.15) {
+  const forwardX = Math.sin(heading);
+  const forwardZ = Math.cos(heading);
+  const rightX = Math.cos(heading);
+  const rightZ = -Math.sin(heading);
+
+  for (const road of sampledRoads || []) {
+    const roadHalfWidth = road.width * 0.5 + clearance;
+    const samples = road.samples;
+    for (let i = 0; i < samples.length - 1; i++) {
+      const [ax, az] = samples[i];
+      const [bx, bz] = samples[i + 1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-5) continue;
+      const tx = dx / len;
+      const tz = dz / len;
+      const nx = -tz;
+      const nz = tx;
+      const halfAlong = Math.abs(forwardX * tx + forwardZ * tz) * halfLength +
+        Math.abs(rightX * tx + rightZ * tz) * halfWidth;
+      const halfAcross = Math.abs(forwardX * nx + forwardZ * nz) * halfLength +
+        Math.abs(rightX * nx + rightZ * nz) * halfWidth;
+      const along = (x - ax) * tx + (z - az) * tz;
+      const across = Math.abs((x - ax) * nx + (z - az) * nz);
+      if (
+        along >= -halfAlong && along <= len + halfAlong &&
+        across <= roadHalfWidth + halfAcross
+      ) return false;
+
+      // Account for the rounded ends of an individual sampled segment.
+      const closest = closestPointOnSegment2D(x, z, ax, az, bx, bz);
+      if (closest.dist <= roadHalfWidth && closest.t >= 0 && closest.t <= 1) return false;
+    }
+  }
+  return true;
 }
 
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
@@ -196,6 +238,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   const rng = makeRng(seed);
   const lots = getViceKeyLots(map);
+  const sampledRoads = getRoadLayout(map).sampledRoads;
   const lotById = new Map(lots.map((l) => [l.id, l]));
   const overridesById = new Map();
   const addedObjects = [];
@@ -291,6 +334,17 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+
+      // Editor-added homes get real yard parking candidates, including on regions
+      // whose authored default lots are not usable (for example Miami Core).
+      const offsetX = rotExt.halfW + 3.4;
+      const offsetZ = rotExt.halfD + 3.4;
+      drivewaySpots.push(
+        { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
+        { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
+        { x, z: z - offsetZ, rotY: 0, axis: "ns" },
+        { x, z: z + offsetZ, rotY: 0, axis: "ns" }
+      );
     }
   }
 
@@ -319,8 +373,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
 
-  function canPlace(px, pz) {
+  function canPlace(px, pz, heading, halfLength, halfWidth) {
     if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
+    if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads)) return false;
     for (const c of colliders) {
       if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) return false;
     }
@@ -331,7 +386,6 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   function addParked(spot, jitter = 0.04, pool = "all", forcedModelId = null) {
-    if (!canPlace(spot.x, spot.z)) return false;
     const picked = forcedModelId
       ? { modelId: forcedModelId, colorHex: null }
       : pickWeightedVehicle(rng, { pool });
@@ -342,6 +396,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const estWid = (spec.radius || 1.44) * 1.4;
     const halfW = spot.axis === "ew" ? estLen * 0.46 : estWid * 0.48;
     const halfD = spot.axis === "ew" ? estWid * 0.48 : estLen * 0.46;
+    if (!canPlace(spot.x, spot.z, heading, estLen * 0.46, estWid * 0.48)) return false;
     parkedCarBounds.push({ x: spot.x, z: spot.z, halfW, halfD });
     initialParkedVehicles.push({
       modelId: picked.modelId,
@@ -371,22 +426,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
   }
 
-  const roadsideSpots = [];
-  for (const x of [-90, -58, -28, 12, 48, 78]) {
-    const mz = getMainRoadZ(x, map);
-    const slope = (getMainRoadZ(x + 1, map) - getMainRoadZ(x - 1, map)) * 0.5;
-    const baseAngle = Math.atan2(-slope, 1);
-    roadsideSpots.push({ x, z: mz + 3.8, rotY: baseAngle, axis: "ew" });
-    roadsideSpots.push({ x: x + 4, z: mz - 3.8, rotY: baseAngle + Math.PI, axis: "ew" });
-  }
-  shuffleInPlace(roadsideSpots);
-  const signatureRoadside = ["fireTruck", "policeSUV", "garbageTruck", "bugattiHypercar"];
-  let roadCars = 0;
-  for (const spot of roadsideSpots) {
-    if (roadCars >= 9) break;
-    const forced = signatureRoadside.length > 0 ? signatureRoadside.shift() : null;
-    if (addParked(spot, 0.05, "roadside", forced)) roadCars++;
-  }
+  if (opts.generatedLotsOnly) return { colliders, initialParkedVehicles, map };
 
   // Editor-added parked cars
   for (const entry of addedObjects) {
@@ -395,6 +435,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const x = Number(entry.pos?.[0]) || 0;
     const z = Number(entry.pos?.[2]) || 0;
     const heading = Number(entry.rotY) || 0;
+    const spec = getVehicleSpec(modelId);
+    if (
+      spec?.category !== "watercraft" &&
+      !isVehicleFootprintClearOfRoads(
+        x, z, heading, (spec.radius || 1.44) * 1.5, (spec.radius || 1.44) * 0.7, sampledRoads
+      )
+    ) continue;
     initialParkedVehicles.push({
       modelId,
       colorHex: null,

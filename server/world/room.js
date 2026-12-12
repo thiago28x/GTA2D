@@ -65,7 +65,7 @@ export class GameRoom {
     store,
     colliders = [],
     parkedVehicles = [],
-    trafficCount = 20,
+    trafficCount = 32,
     map = null,
   }) {
     this.roomId = roomId;
@@ -165,6 +165,7 @@ export class GameRoom {
       parkedTicks: new Map(),
       knownPlayerNetIds: new Set(),
       knownVehicleNetIds: new Set(),
+      nearbyVehicleNetIds: new Set(),
       sendFn: sendFn || (() => {}),
       closeFn: closeFn || (() => {}),
     };
@@ -304,7 +305,7 @@ export class GameRoom {
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
         advanceInputs(player, clampedDt, (input, seconds) => {
           stepVehicle(v, input, seconds, colliders, v.spec, this.map);
-          this.vehicles.resolveDrivenContacts(v, this.tickCount);
+          this.vehicles.resolveDrivenContacts(v, this.tickCount, colliders, input);
         });
         v.dirtyTick = this.tickCount;
         this.vehicles.grid.upsert(v.netId, v.x, v.z);
@@ -385,6 +386,16 @@ export class GameRoom {
     }
 
     const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius);
+    // A sleeping car missing from the hot list is still present. Explicitly
+    // retire only vehicles that actually left this player's interest area.
+    const nearby = new Set(nearbyVehIds);
+    const removedVehicles = [];
+    for (const id of self.nearbyVehicleNetIds) {
+      if (nearby.has(id)) continue;
+      removedVehicles.push(id);
+      self.parkedTicks.delete(id);
+    }
+    self.nearbyVehicleNetIds = nearby;
     const activeVehicles = [];
     const newVehicleMetas = [];
 
@@ -429,6 +440,7 @@ export class GameRoom {
         },
         players: nearbyPlayers,
         vehicles: activeVehicles,
+        removedVehicles: removedVehicles.length ? removedVehicles : undefined,
       },
     };
   }

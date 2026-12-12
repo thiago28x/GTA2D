@@ -464,6 +464,8 @@ const net = new NetClient({
       dayNight.syncServerClock(msg.worldClock);
     }
     if (msg.vehicles) {
+      worldVehicles.clear();
+      lastUsedVehicle = null;
       worldVehicles.applyMetaList(msg.vehicles);
     }
     if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
@@ -486,6 +488,8 @@ const net = new NetClient({
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
+    worldVehicles.updateInterest(msg.vehicles, msg.removedVehicles);
+    if (lastUsedVehicle && !worldVehicles.get(lastUsedVehicle.netId)) lastUsedVehicle = null;
     const tracked = measureMovement ? player.vehicle ?? player : null;
     const oldX = tracked?.x;
     const oldZ = tracked?.z;
@@ -556,7 +560,7 @@ function armSpawnWatchdog() {
 armSpawnWatchdog();
 
 function updateStatsHud() {
-  const vehCount = worldVehicles.list.length;
+  const vehCount = worldVehicles.metadata.size;
   statsOut.textContent = `${world.buildingCount} Bldgs • ${vehCount} Vehicles • ${npcManager.npcs.length} NPCs`;
 }
 updateStatsHud();
@@ -2320,11 +2324,11 @@ function drawMinimapOverlay() {
   mmCtx.restore();
 }
 
-function predictVehicleContacts(activeVehicle, simVehicles) {
+function predictVehicleContacts(activeVehicle, simVehicles, input) {
   for (let j = 0; j < simVehicles.length; j++) {
     const b = simVehicles[j];
     if (!b || b === activeVehicle) continue;
-    const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap);
+    const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap, world.colliders, input);
     if (!pair.collided) continue;
 
     activeVehicle.syncTransform();
@@ -2384,7 +2388,7 @@ function tick(now) {
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     for (let left = movementDt; left > 1e-9; left -= step) {
       const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
-      predictVehicleContacts(activeVehicle, simVehicles);
+      predictVehicleContacts(activeVehicle, simVehicles, activeInput);
       if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
     }
     if (res?.collided && res.impactSpeed > 4.2) {
