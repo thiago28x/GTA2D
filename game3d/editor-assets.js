@@ -1,4 +1,4 @@
-import { PRESETS, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { PRESETS, BUILDING_CATEGORIES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
   createPalmTree,
   createLeafyTree,
@@ -33,24 +33,44 @@ export function rngFromSeed(seed) {
   };
 }
 
+function buildingPresetsForCategory(catId) {
+  return Object.entries(PRESETS)
+    .filter(([, p]) => (p.category || "houses") === catId)
+    .map(([key, p]) => ({
+      type: `house:${key}`,
+      label: p.label.replace(/^Ref #\d+ — /, ""),
+      category: p.archetype === "parkingLot" ? "flat" : "building",
+      make: () => buildProceduralHouse(structuredClone(p)).group,
+    }));
+}
+
 export const ASSETS = [
-  {
-    section: "Houses",
-    items: [
-      ...Object.entries(PRESETS).map(([key, p]) => ({
-        type: `house:${key}`,
-        label: p.label.replace(/^Ref #\d+ — /, ""),
-        category: "building",
-        make: () => buildProceduralHouse(structuredClone(p)).group,
-      })),
-      {
+  ...BUILDING_CATEGORIES.map((cat) => {
+    const items = buildingPresetsForCategory(cat.id);
+    if (cat.id === "houses") {
+      items.push({
         type: "house:random",
         label: "Random house",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed)).group,
-      },
-    ],
-  },
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "bungalow")).group,
+      });
+    } else if (cat.id === "shops") {
+      items.push({
+        type: "house:randomShop",
+        label: "Random shop",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "roadsideStand")).group,
+      });
+    } else if (cat.id === "commercial") {
+      items.push({
+        type: "house:randomCommercial",
+        label: "Random commercial",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "commercialHall")).group,
+      });
+    }
+    return { section: cat.label, items };
+  }),
   {
     section: "Cars",
     items: CAR_CATALOG.map((car) => ({

@@ -1,6 +1,7 @@
 import {
   PALETTES,
   PRESETS,
+  BUILDING_CATEGORIES,
   generateRecipeFromSeed,
   buildProceduralHouse,
 } from "./generator.js";
@@ -46,14 +47,20 @@ const els = {
   copyJsonBtn: document.getElementById("copyJsonBtn"),
 };
 
-// Populate preset dropdown in clean Ref #1..#7 + custom presets order (defaulting to Ref #6)
-const PRESET_ORDER = ["ref1", "ref2", "ref3", "ref4", "ref5", "ref6", "ref7", "redban"];
-for (const key of PRESET_ORDER) {
-  const preset = PRESETS[key];
-  const opt = document.createElement("option");
-  opt.value = key;
-  opt.textContent = preset.label;
-  els.presetSelect.appendChild(opt);
+// Populate preset dropdown grouped by BUILDING_CATEGORIES (defaulting to Ref #6)
+for (const cat of BUILDING_CATEGORIES) {
+  const groupEl = document.createElement("optgroup");
+  groupEl.label = cat.label;
+  for (const [key, preset] of Object.entries(PRESETS)) {
+    if ((preset.category || "houses") !== cat.id) continue;
+    const opt = document.createElement("option");
+    opt.value = key;
+    opt.textContent = preset.label;
+    groupEl.appendChild(opt);
+  }
+  if (groupEl.children.length > 0) {
+    els.presetSelect.appendChild(groupEl);
+  }
 }
 els.presetSelect.value = "ref6";
 
@@ -77,11 +84,18 @@ function syncUIFromRecipe(recipe) {
   els.seedInput.value = recipe.seed;
 
   // Show/hide archetype-specific controls cleanly
-  setVisible(els.signSection, arch === "roadsideStand" || arch === "redbanMarina");
+  setVisible(
+    els.signSection,
+    arch === "roadsideStand" || arch === "redbanMarina" || arch === "commercialHall" || arch === "civicStation"
+  );
   if (arch === "roadsideStand") {
     els.signTextInput.value = recipe.stand?.signText || "HONEY";
   } else if (arch === "redbanMarina") {
     els.signTextInput.value = recipe.marina?.signText || "REDBAN";
+  } else if (arch === "commercialHall") {
+    els.signTextInput.value = recipe.commercial?.signText || "MARKET";
+  } else if (arch === "civicStation") {
+    els.signTextInput.value = recipe.civic?.signText || "POLICE";
   }
 
   setVisible(els.wrapSideWing, arch === "bungalow");

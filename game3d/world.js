@@ -645,12 +645,14 @@ export function populateIslandWorld(
         if (entry.assetType?.startsWith("house:")) {
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-          colliders.push({
-            x: obj.position.x,
-            z: obj.position.z,
-            halfW: rotExt.halfW,
-            halfD: rotExt.halfD,
-          });
+          if (!sz.isFlat) {
+            colliders.push({
+              x: obj.position.x,
+              z: obj.position.z,
+              halfW: rotExt.halfW,
+              halfD: rotExt.halfD,
+            });
+          }
           footprints.push({
             x: obj.position.x,
             z: obj.position.z,

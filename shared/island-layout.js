@@ -49,6 +49,25 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
       radiusZ: ((cfg.depth || 2.85) * 0.5 + 0.5) * scale,
     };
   }
+  if (arch === "civicStation") {
+    const cfg = recipe.civic || {};
+    return {
+      w: ((cfg.width || 9.0) + 1.2) * scale,
+      d: ((cfg.depth || 6.0) + 1.2) * scale,
+      radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * scale,
+      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * scale,
+    };
+  }
+  if (arch === "parkingLot") {
+    const cfg = recipe.parking || {};
+    return {
+      w: ((cfg.width || 8.6) + 0.5) * scale,
+      d: ((cfg.depth || 6.8) + 0.5) * scale,
+      radiusX: ((cfg.width || 8.6) * 0.5 + 0.25) * scale,
+      radiusZ: ((cfg.depth || 6.8) * 0.5 + 0.25) * scale,
+      isFlat: true,
+    };
+  }
   if (arch === "bungalow") return { w: 9.2 * scale, d: 6.2 * scale, radiusX: 4.5 * scale, radiusZ: 3.3 * scale };
   if (arch === "stiltHouse") return { w: 6.8 * scale, d: 5.6 * scale, radiusX: 3.5 * scale, radiusZ: 2.9 * scale };
   if (arch === "roadsideStand") return { w: 4.6 * scale, d: 3.6 * scale, radiusX: 2.4 * scale, radiusZ: 1.9 * scale };
@@ -115,7 +134,11 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
   const recipe =
     key === "random"
       ? generateRecipeFromSeed(seed || 1)
-      : PRESETS[key] || generateRecipeFromSeed(seed || 1);
+      : key === "randomShop"
+        ? generateRecipeFromSeed(seed || 1, "roadsideStand")
+        : key === "randomCommercial"
+          ? generateRecipeFromSeed(seed || 1, "commercialHall")
+          : PRESETS[key] || generateRecipeFromSeed(seed || 1);
   const sz = getApproxBuildingSize(recipe, scale);
   return { ...sz, roofColor: recipe?.palette?.roof || "#318264", archetype: recipe?.archetype || "bungalow" };
 }
@@ -344,6 +367,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
+      if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
 
@@ -435,7 +459,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   shuffleInPlace(parkingLotSpots);
-  const signatureCommercial = ["policeCruiser", "iceCreamTruck", "cargoVan", "towTruck", "ambulance"];
+  const signatureCommercial = ["iceCreamTruck", "cargoVan", "towTruck", "foodTruckBurger", "foodTruckTaco"];
   for (const spot of parkingLotSpots) {
     if (rng() < 0.8) {
       const forced = signatureCommercial.length > 0 ? signatureCommercial.shift() : null;
