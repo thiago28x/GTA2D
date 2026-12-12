@@ -1,7 +1,8 @@
-import { mkdirSync, watch, writeFileSync } from "fs";
-import { extname, join, resolve } from "path";
+import { mkdirSync, writeFileSync } from "fs";
+import { extname, resolve } from "path";
 import { REGIONS_BY_ID } from "./shared/regions.js";
 import { validateIslandMap } from "./shared/island-map-schema.js";
+import { createLocalReload } from "./server/local-reload.js";
 
 const ROOT = resolve(import.meta.dir);
 const PORT = 5173;
@@ -18,51 +19,11 @@ const MIME: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
-const clients = new Set<ReadableStreamDefaultController<Uint8Array>>();
-const encoder = new TextEncoder();
-
-const LIVE_RELOAD_SCRIPT = `
-<script>
-(function () {
-  var es = new EventSource("/__reload");
-  es.onmessage = function (e) {
-    if (e.data === "reload") location.reload();
-  };
-})();
-</script>
-`;
-
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-function notifyReload() {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => {
-    const payload = encoder.encode("data: reload\n\n");
-    for (const controller of clients) {
-      try {
-        controller.enqueue(payload);
-      } catch {
-        clients.delete(controller);
-      }
-    }
-  }, 80);
-}
-
-for (const dir of [".", "assets", "assets/buildings", "buildings3d", "buildings3d/archetypes", "cars3d", "npcs3d", "game3d", "shared"]) {
-  try {
-    watch(join(ROOT, dir), (_event, filename) => {
-      if (!filename || filename.startsWith(".")) return;
-      if (/\.(html|js|css|png|jpg|json)$/i.test(filename)) {
-        notifyReload();
-      }
-    });
-  } catch {
-    // Ignore missing optional folders
-  }
-}
+const reload = createLocalReload(ROOT);
 
 Bun.serve({
   port: PORT,
-  async fetch(req) {
+  async fetch(req, server) {
     const url = new URL(req.url);
     if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
       const regionId = decodeURIComponent(url.pathname.slice("/__save-map/".length)).trim();
@@ -86,24 +47,8 @@ Bun.serve({
       return Response.json({ ok: true, regionId, path: `data/island-maps/${regionId}.json` });
     }
     if (url.pathname === "/__reload") {
-      let streamController: ReadableStreamDefaultController<Uint8Array>;
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          streamController = controller;
-          clients.add(controller);
-          controller.enqueue(encoder.encode("data: connected\n\n"));
-        },
-        cancel() {
-          clients.delete(streamController);
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream",
-          "Cache-Control": "no-cache",
-          Connection: "keep-alive",
-        },
-      });
+      server.timeout(req, 0);
+      return reload.subscribe(req.signal);
     }
 
     const relPath = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
@@ -134,10 +79,7 @@ Bun.serve({
       const withConfig = html.includes("</head>")
         ? html.replace("</head>", `${configScript}</head>`)
         : configScript + html;
-      const injected = withConfig.includes("</body>")
-        ? withConfig.replace("</body>", `${LIVE_RELOAD_SCRIPT}</body>`)
-        : withConfig + LIVE_RELOAD_SCRIPT;
-      return new Response(injected, { headers });
+      return new Response(reload.inject(withConfig), { headers });
     }
 
     return new Response(file, { headers });

@@ -4,35 +4,25 @@ A 3D pixel-art coastal island driving sandbox and procedural building studio bui
 
 ## Running Locally
 
-Start the Bun live-reload dev server:
+Run `bun install` once, then start the game from the checkout you want to test.
 
 ```bash
-bun dev-server.ts
+bun run dev
 ```
 
-To enable multiplayer, also start the authoritative Bun WebSocket server in a second terminal:
+Open the URL printed in the terminal. The launcher serves the website, API, and multiplayer connection on one port. It prefers `http://localhost:5173` and picks another port if a different checkout already uses it. Use `bun run dev 5180` to pin a port. On Windows, double-click `dev-servers.bat` for the same launcher.
 
-```bash
-bun run server
-```
+The terminal shows the running branch and checkout. Browser assets live-reload, and Bun restarts the game server when backend modules change. Press **Ctrl+C** to stop the game. After a branch switch, run the command from the checkout you intend to play.
 
-Run server & shared simulation tests:
-
-```bash
-bun test
-```
-
-Then open:
-- **Lobby & Island Select:** `http://localhost:5173/lobby.html`
-- **Game World:** `http://localhost:5173/game.html`
-- **Procedural 3D Building Studio:** `http://localhost:5173/buildings3d/index.html`
+The launcher uses `DATABASE_URL` from `.env`. Linked worktrees use the main checkout’s `.env` if they have no local one. The built-in PostgreSQL database starts on demand and keeps accounts in the main checkout’s `.pgdata` across restarts. A blank `DATABASE_URL` selects disposable in-memory accounts. Changing ports can require signing in again with the same account.
 
 ## Project Structure
 
 ```
 game.html                 Main 3D coastal island game entry point
 index.html                Reserved for landing / login screen
-dev-server.ts             Bun static + live-reload dev server (port 5173)
+dev-local.js              One-command local game launcher
+dev-server.ts             Standalone static live-reload server
 
 game3d/                   3D Island World & Driving Engine
   island.js               2x-wide coastal island terrain, beach, bridges, piers & roads
@@ -61,12 +51,11 @@ buildings3d/              Standalone Procedural 3D Building System
 
 ## Accounts (dev)
 
-1. `bun run server` (API/WS on :3001, memory DB unless `DATABASE_URL` is set) and `bun run dev` (static on :5173).
-2. Open http://localhost:5173/landing.html, sign up, press Play. `game.html` redirects to landing without a valid session.
-3. Set `ADMIN_EMAILS=you@mail.com` in `.env`; that account gets role admin and can use http://localhost:5173/admin.html.
-4. `bun test server/test`, `bun run loadtest`.
+1. Run `bun run dev`, open the printed URL, and sign in or create an account.
+2. Set `ADMIN_EMAILS=you@mail.com` in `.env` and restart the launcher to grant that account access to `/admin.html`.
+3. Run `bun test server/test` for server tests or `bun run loadtest` for the load test.
 
 
 ### Local PostgreSQL (no install)
 
-`bun run db` starts an embedded PostgreSQL on port 54329 (data in `.pgdata/`). `.env` -> `DATABASE_URL=postgres://vicekey:vicekey@localhost:54329/vicekey`. Start it first, then `bun run server`. `bun run test:pg` runs the account tests against it (WIPES that DB's public schema).
+`bun run db` is available for starting the embedded database separately on port 54329. `bun run test:pg` wipes the configured test database’s public schema. Give it a separate test database to preserve local accounts.
