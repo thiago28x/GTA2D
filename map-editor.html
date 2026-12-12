@@ -103,9 +103,9 @@
 <div id="topbar" class="panel">
   <strong>MAP EDITOR</strong>
   <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain)">
-    <button id="btnModeObjects" class="active">Objects</button>
-    <button id="btnModeRoads">Roads</button>
-    <button id="btnModeTerrain">Terrain</button>
+    <button id="btnModeObjects" class="active" title="Objects mode (1)">1 Objects</button>
+    <button id="btnModeRoads" title="Roads mode (2)">2 Roads</button>
+    <button id="btnModeTerrain" title="Terrain mode (3)">3 Terrain</button>
   </div>
   <label class="check">Map
     <select id="selMap"></select>
@@ -1761,8 +1761,17 @@ function toggleEditorUI() {
 }
 addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   const key = e.key.toLowerCase();
+  const modeKey = (key === "1" || key === "2" || key === "3") && !e.ctrlKey && !e.metaKey && !e.altKey;
+  const activeType = document.activeElement?.type;
+  const typing = tag === "TEXTAREA" || (tag === "INPUT" && ["text", "number", "search"].includes(activeType));
+  if (modeKey && !typing) {
+    e.preventDefault();
+    if (tag === "SELECT" || tag === "INPUT") document.activeElement.blur();
+    setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : "terrain");
+    return;
+  }
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
   if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
   if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
