@@ -419,6 +419,32 @@ export function buildNpc(configOrId = {}, options = {}) {
       return;
     }
 
+    if (state === "eject_getup") {
+      // Quick push-up / lunge recovery from ground to standing (phase = 0..1).
+      const g = Math.max(0, Math.min(1, phase));
+      const inv = 1 - g;
+      const push = Math.sin(g * Math.PI);
+      const side = Number.isFinite(opts.side) ? opts.side : 1;
+
+      // Crouch low at start and rise smoothly to standing height
+      bodyPivot.position.y = hipY - inv * 0.26;
+      bodyPivot.rotation.x = inv * 0.38;
+      bodyPivot.rotation.z = push * 0.14 * side;
+
+      // One arm plants/pushes off the ground, the other balances, then both relax to sides
+      leftArmPivot.rotation.x = -inv * 1.15 - push * 0.25;
+      rightArmPivot.rotation.x = -inv * 0.75 + push * 0.2;
+      leftArmPivot.rotation.z = 0.28 * inv + 0.06;
+      rightArmPivot.rotation.z = -(0.28 * inv + 0.06);
+
+      // Lunge/plant legs: one knee tucked forward, back leg pushing off
+      leftLegPivot.rotation.x = -inv * 0.85 * side;
+      rightLegPivot.rotation.x = inv * 0.55 * side;
+      headPivot.rotation.x = -inv * 0.28;
+      headPivot.rotation.y = push * 0.2 * side;
+      return;
+    }
+
     if (state === "swim_idle") {
       const bob = Math.sin(phase * 1.4) * 0.045;
       bodyPivot.position.y = hipY + bob;
