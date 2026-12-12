@@ -228,4 +228,36 @@ describe("NPC Manager & Phase 1 Routines", () => {
 
     expect(npc.x).toBeGreaterThan(3.0);
   });
+
+  test("moving vehicle colliding with an on-foot NPC runs them over and kills at high speed", () => {
+    const z = getMainRoadZ(0);
+    const fastCar = {
+      id: "player_car",
+      x: 0,
+      z,
+      heading: Math.PI * 0.5, // +X
+      speed: 12,
+      spec: { width: 1.9, length: 4.0, radius: 2.0 },
+    };
+    const manager = new NpcManager({ drivableVehicles: [fastCar], seed: 808 });
+    const npc = manager.spawnNpc({
+      presetId: "jason_coastal",
+      routineId: "stroll",
+      x: 0.5,
+      z,
+    });
+
+    let hitEvent = null;
+    manager.update(0.05, {
+      onNpcHit: (evt) => {
+        hitEvent = evt;
+      },
+    });
+
+    expect(hitEvent).not.toBeNull();
+    expect(hitEvent.killed).toBe(true);
+    expect(npc.dead).toBe(true);
+    expect(npc.hp).toBe(0);
+    expect(npc.respawnTimer).toBe(15);
+  });
 });

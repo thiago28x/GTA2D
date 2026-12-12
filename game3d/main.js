@@ -2587,6 +2587,9 @@ function tick(now) {
     player,
     trafficVehicles: simVehicles,
     activePlayerVehicleId: activeVehicle ? activeVehicle.id : null,
+    onNpcHit: ({ killed }) => {
+      sfxHitNpc(killed);
+    },
   });
   npcRenderer.sync(npcManager.npcs, worldVehicles.list);
 

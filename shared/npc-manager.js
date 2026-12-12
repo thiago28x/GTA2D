@@ -1044,7 +1044,7 @@ export class NpcManager {
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, trafficVehicles = [], activePlayerVehicleId = null } = {}) {
+  update(dt, { player = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null } = {}) {
     if (!dt || dt <= 0) return;
 
     const movingVehicles = [];
@@ -1090,7 +1090,18 @@ export class NpcManager {
         continue;
       }
 
-      // 1) Check reactive near-miss dodge for on-foot NPCs
+      if (npc.hitCooldown > 0) {
+        npc.hitCooldown = Math.max(0, npc.hitCooldown - dt);
+      }
+
+      // 1) Check vehicle-to-NPC impact (running over NPCs)
+      if (!npc.inVehicle && (!npc.hitCooldown || npc.hitCooldown <= 0)) {
+        if (this._checkVehicleImpact(npc, movingVehicles, onNpcHit)) {
+          continue;
+        }
+      }
+
+      // 2) Check reactive near-miss dodge for on-foot NPCs
       if (!npc.inVehicle && (!npc.reaction || npc.reaction.type !== "panic")) {
         this._checkVehicleDodge(npc, movingVehicles);
       }
@@ -1119,6 +1130,74 @@ export class NpcManager {
         }
       }
     }
+  }
+
+  _checkVehicleImpact(npc, movingVehicles, onNpcHit) {
+    for (let i = 0; i < movingVehicles.length; i++) {
+      const v = movingVehicles[i];
+      const spd = Math.abs(v.speed || 0);
+      if (spd <= 2.2) continue;
+
+      const dx = npc.x - v.x;
+      const dz = npc.z - v.z;
+      const maxRange = (v.spec?.radius ?? 2.2) + 1.5;
+      if (dx * dx + dz * dz > maxRange * maxRange) continue;
+
+      const fwdX = Math.sin(v.heading);
+      const fwdZ = Math.cos(v.heading);
+      const rightX = Math.cos(v.heading);
+      const rightZ = -Math.sin(v.heading);
+
+      const forwardDist = dx * fwdX + dz * fwdZ;
+      const lateralDist = dx * rightX + dz * rightZ;
+
+      const halfW = (v.spec?.width ? v.spec.width * 0.5 : (v.spec?.radius ? v.spec.radius * 0.7 : 0.95)) + 0.25;
+      const halfL = (v.spec?.length ? v.spec.length * 0.5 : (v.spec?.radius ? v.spec.radius * 1.35 : 1.95)) + 0.25;
+
+      if (Math.abs(forwardDist) <= halfL && Math.abs(lateralDist) <= halfW) {
+        const damage = spd >= 6.5 ? 100 : Math.max(15, Math.round((spd - 1.5) * 18));
+        npc.hp = (npc.hp ?? 100) - damage;
+        const killed = npc.hp <= 0;
+
+        const travelSign = (v.speed || 0) >= 0 ? 1 : -1;
+        const sideSign = lateralDist >= 0 ? 1 : -1;
+        const rawPushX = fwdX * travelSign * 0.6 + rightX * sideSign * 0.8;
+        const rawPushZ = fwdZ * travelSign * 0.6 + rightZ * sideSign * 0.8;
+        const pushLen = Math.hypot(rawPushX, rawPushZ) || 1;
+        const pushDirX = rawPushX / pushLen;
+        const pushDirZ = rawPushZ / pushLen;
+
+        const kb = Math.min(2.2, 0.7 + spd * 0.12);
+        const nx = npc.x + pushDirX * kb;
+        const nz = npc.z + pushDirZ * kb;
+        const resolved = resolveNpcCollisions(nx, nz, this.colliders, 0.42);
+        if (isOnLandOrBridge(resolved.x, resolved.z, 1.2, this.map)) {
+          npc.x = resolved.x;
+          npc.z = resolved.z;
+        }
+
+        if (killed) {
+          npc.hp = 0;
+          npc.dead = true;
+          npc.reaction = null;
+          npc.respawnTimer = 15;
+        } else {
+          npc.hitCooldown = 0.45;
+          npc.reaction = {
+            type: "panic",
+            timer: 3.5,
+            dirX: pushDirX,
+            dirZ: pushDirZ,
+          };
+        }
+
+        if (typeof onNpcHit === "function") {
+          onNpcHit({ npc, vehicle: v, killed, damage, speed: spd });
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   _checkVehicleDodge(npc, movingVehicles) {
