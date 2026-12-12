@@ -294,16 +294,55 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     const bedLen = Math.max(0.4, bedEnd - bedStart);
     const bedMidX = (bedStart + bedEnd) * 0.5;
     const bedFloorY = f.bedFloorY ?? 0.62;
-    const railH = 0.22;
-    const wallT = 0.11;
+    const railH = f.bedRailH ?? 0.22;
+    const wallT = f.bedWallT ?? 0.11;
+    const bedFloorMat = f.bedFloorColor ? createPixelMaterial(f.bedFloorColor) : darkMat;
+    const bedInnerMat = f.bedInnerColor ? createPixelMaterial(f.bedInnerColor) : darkMat;
 
-    // Dark truck bed liner floor
-    addBox(bodyGroup, bedLen - 0.06, 0.05, spec.width - wallT * 2, darkMat, bedMidX, bedFloorY, 0);
+    // Truck bed liner floor
+    addBox(bodyGroup, bedLen - 0.06, 0.04, spec.width - wallT * 2, bedFloorMat, bedMidX, bedFloorY + 0.01, 0);
+    if (f.bedInnerColor) {
+      // Front bed bulkhead inner shadow wall
+      addBox(bodyGroup, 0.05, railH * 0.85, spec.width - wallT * 2, bedInnerMat, bedEnd - 0.03, bedFloorY + railH * 0.42, 0);
+    }
     // Side walls & tailgate
     for (const sz of [-(halfW - wallT * 0.5), halfW - wallT * 0.5]) {
       addBox(bodyGroup, bedLen, railH, wallT, bodyMat, bedMidX, bedFloorY + railH * 0.5, sz);
     }
     addBox(bodyGroup, wallT, railH, spec.width, bodyMat, bedStart + wallT * 0.5, bedFloorY + railH * 0.5, 0);
+
+    // Iconic sloped El Camino C-pillar sail panels / buttresses bridging roof to bed rails
+    if (f.elCaminoSailPanels) {
+      const sailShape = new THREE.Shape();
+      sailShape.moveTo(-0.36, 0.99);
+      sailShape.lineTo(-0.36, bedFloorY + railH - 0.02);
+      sailShape.lineTo(-0.82, bedFloorY + railH - 0.02);
+      sailShape.lineTo(-0.82, bedFloorY + railH + 0.01);
+      sailShape.closePath();
+
+      const sailGeo = new THREE.ExtrudeGeometry(sailShape, {
+        depth: wallT,
+        bevelEnabled: false,
+      });
+      sailGeo.translate(0, 0, -wallT * 0.5);
+
+      for (const side of [-1, 1]) {
+        const sail = new THREE.Mesh(sailGeo, bodyMat);
+        sail.position.set(0, 0, side * (halfW - wallT * 0.5 - 0.02));
+        sail.castShadow = true;
+        sail.receiveShadow = true;
+        bodyGroup.add(sail);
+      }
+    }
+  }
+
+  // 11b. Prominent 3D Chrome Front & Rear Bumpers
+  if (f.chromeBumperBars) {
+    const bumperH = 0.11;
+    const bumperY = spec.yBottom + 0.11;
+    const bumperW = spec.width + 0.06;
+    addBox(bodyGroup, 0.11, bumperH, bumperW, chromeMat, b.xMax + 0.03, bumperY, 0);
+    addBox(bodyGroup, 0.11, bumperH, bumperW, chromeMat, b.xMin - 0.03, bumperY, 0);
   }
 
   // 12. Flatbed / Tow Truck Rear Deck & Headache Rack

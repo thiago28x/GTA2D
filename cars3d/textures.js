@@ -244,6 +244,16 @@ export function createCarWrapTexture(spec) {
       ctx.fillRect(8, y0, 3, bh);
       ctx.fillRect(w - 11, y0, 3, bh);
     }
+    if (features.elCaminoLivery) {
+      // Wide central burnt-red hood stripe flanked by a thin yellow gap and 1px red pinstripes
+      ctx.fillStyle = accent;
+      ctx.fillRect(7, y0, w - 14, bh);
+      ctx.fillRect(5, y0, 1, bh);
+      ctx.fillRect(w - 6, y0, 1, bh);
+      // Subtle center hood crease / scoop detail
+      ctx.fillStyle = "#7a1f0e";
+      ctx.fillRect(10, y0 + Math.round(bh * 0.45), w - 20, 1);
+    }
     if (features.hoodScoop) {
       ctx.fillStyle = trim;
       ctx.fillRect(9, y0 + 5, 6, 5);
@@ -308,6 +318,16 @@ export function createCarWrapTexture(spec) {
       ctx.fillStyle = accent;
       ctx.fillRect(8, y0, 3, bh);
       ctx.fillRect(w - 11, y0, 3, bh);
+    }
+    if (features.elCaminoLivery) {
+      // Wide central burnt-red hood stripe flanked by a thin yellow gap and 1px red pinstripes
+      ctx.fillStyle = accent;
+      ctx.fillRect(7, y0, w - 14, bh);
+      ctx.fillRect(5, y0, 1, bh);
+      ctx.fillRect(w - 6, y0, 1, bh);
+      // Subtle center hood crease / scoop detail
+      ctx.fillStyle = "#7a1f0e";
+      ctx.fillRect(10, y0 + Math.round(bh * 0.45), w - 20, 1);
     }
 
     if (features.bugattiTwoTone) {
@@ -393,9 +413,9 @@ export function createCarWrapTexture(spec) {
     if (features.pickupBed) {
       ctx.fillStyle = body;
       ctx.fillRect(0, y0, w, bh);
-      ctx.fillStyle = "#20232b";
+      ctx.fillStyle = palette.bedFloor || "#20232b";
       ctx.fillRect(2, y0 + 1, w - 4, bh - 2);
-      ctx.fillStyle = "#2d313c";
+      ctx.fillStyle = palette.bedDark || "#2d313c";
       for (let rx = 4; rx < w - 4; rx += 3) {
         ctx.fillRect(rx, y0 + 2, 1, bh - 4);
       }
@@ -649,6 +669,36 @@ export function createCarSideTexture(spec) {
     const sy = Math.round(toPxY(bounds.yMin + 0.42));
     ctx.fillStyle = "#1c1f26";
     ctx.fillRect(Math.round(texW * 0.48), sy, Math.round(texW * 0.32), 2);
+  }
+
+  if (features.elCaminoLivery) {
+    // Burnt-red hockey-stick side stripe: drops diagonally from windshield cowl / fender
+    // behind the front wheel arch, then runs horizontally along the lower body to the rear bumper.
+    const yBelt = toPxY(spec.beltlineY ?? 0.64);
+    const yStripeTop = Math.round(toPxY(0.39));
+    const yStripeBot = Math.round(toPxY(0.25));
+    const xDiagTopFront = toPxX(0.76);
+    const xDiagTopRear = toPxX(0.58);
+    const xDiagBotFront = toPxX(0.64);
+    const xDiagBotRear = toPxX(0.46);
+
+    ctx.fillStyle = accent;
+    // Lower horizontal stripe from rear bumper forward to diagonal junction
+    ctx.fillRect(0, yStripeTop, Math.ceil(xDiagBotFront), Math.max(2, yStripeBot - yStripeTop));
+    // Diagonal slash from cowl/beltline down to lower stripe
+    ctx.beginPath();
+    ctx.moveTo(xDiagTopRear, yBelt);
+    ctx.lineTo(xDiagTopFront, yBelt);
+    ctx.lineTo(xDiagBotFront, yStripeBot);
+    ctx.lineTo(xDiagBotRear, yStripeBot);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp chrome bumper side wrap corners
+    const bumpY = Math.round(toPxY(0.34));
+    ctx.fillStyle = bumper;
+    ctx.fillRect(0, bumpY, 3, texH - bumpY);
+    ctx.fillRect(texW - 3, bumpY, 3, texH - bumpY);
   }
 
   // Side molding / chrome rub strip

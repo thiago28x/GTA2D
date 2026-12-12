@@ -315,9 +315,11 @@ export const CAR_SPECS = {
   ...REFERENCE_CAR_SPECS,
 };
 
-// Roster #1-26 are spec-built cars; #27-33 are hand-built special vehicles
-// (motorcycles, bicycle, sand buggy, helicopter, seaplane).
-export const CAR_ORDER = [...Object.keys(CAR_SPECS), ...SPECIAL_VEHICLE_ORDER];
+// Roster #1-26 are spec-built cars; #27-58 are hand-built special vehicles;
+// #59+ are post-special spec-built additions (kept after #58 so numbering stays intact).
+const POST_SPECIAL_SPEC_IDS = ["elCamino"];
+const CORE_SPEC_IDS = Object.keys(CAR_SPECS).filter((id) => !POST_SPECIAL_SPEC_IDS.includes(id));
+export const CAR_ORDER = [...CORE_SPEC_IDS, ...SPECIAL_VEHICLE_ORDER, ...POST_SPECIAL_SPEC_IDS];
 
 export const CAR_CATALOG = CAR_ORDER.map((id) => {
   if (isSpecialVehicle(id)) {
