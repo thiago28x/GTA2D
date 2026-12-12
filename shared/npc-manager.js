@@ -65,6 +65,18 @@ const CIVILIAN_PRESET_IDS = [
   "bikini_lilas",
 ];
 
+const NON_DRIVING_VEHICLE_CATEGORIES = new Set(["aircraft", "watercraft"]);
+const TWO_WHEEL_VEHICLE_IDS = new Set([
+  "bicycle", "bmxBike", "scooter", "harleyCruiser", "dirtBike", "sportBike", "quadBike",
+]);
+
+function isNpcDriveableVehicle(vehicle) {
+  const category = vehicle?.spec?.category ?? vehicle?.category;
+  const id = vehicle?.carId ?? vehicle?.spec?.id ?? vehicle?.modelId ?? "";
+  const isAircraft = /plane|helicopter|aircraft/i.test(id);
+  return Boolean(vehicle && !isAircraft && !NON_DRIVING_VEHICLE_CATEGORIES.has(category));
+}
+
 function makeRng(seed = 2027) {
   let s = (Number(seed) || 1) >>> 0;
   return () => {
@@ -553,8 +565,8 @@ registerRoutine({
   weight: 5,
   allowedPresets: CIVILIAN_PRESET_IDS,
   create(npc, ctx) {
-    const vehicle = ctx.claimAvailableVehicle(npc);
     const store = ctx.pickDestinationPoi("store", npc.x, npc.z, 24);
+    const vehicle = store ? ctx.claimAvailableVehicle(npc) : null;
     if (!vehicle || !store) {
       // Fallback gracefully to strolling if no car or store is available
       ctx.assignRoutine(npc, "stroll");
@@ -562,13 +574,15 @@ registerRoutine({
     }
 
     npc.vehicleId = vehicle.id;
+    const homePause = npc.homePause === true;
+    delete npc.homePause;
     npc.routineState = {
-      phase: "walk_to_car",
+      phase: homePause ? "at_home" : "walk_to_car",
       targetPoi: store,
       homePos: { x: vehicle.x, z: vehicle.z, heading: vehicle.heading },
       route: [],
       routeIndex: 0,
-      waitTimer: 0,
+      waitTimer: homePause ? 8 + ctx.rng() * 24 : 0,
       returningHome: false,
       stuckTimer: 0,
       walkSpeed: 2.25,
@@ -875,7 +889,7 @@ export class NpcManager {
     return this.npcs;
   }
 
-  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0 } = {}) {
+  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false } = {}) {
     const id = `npc_${++this._seq}`;
     const npc = {
       id,
@@ -890,11 +904,32 @@ export class NpcManager {
       inVehicle: false,
       vehicleId: null,
       reaction: null, // { type: "dodge" | "panic", timer, dirX, dirZ }
+      homePause,
     };
     this.npcs.push(npc);
     this.npcById.set(id, npc);
     this._assignRoutine(npc, routineId);
     return npc;
+  }
+
+  ensureDrivers(count = 4) {
+    const active = this.npcs.filter((npc) => npc.routineId === "drive_to_store").length;
+    const needed = Math.max(0, count - active);
+    if (!needed || !this.pois.some((poi) => poi.kind === "store")) return;
+    const available = this.drivableVehicles.filter(
+      (vehicle) => vehicle.id !== "player_coupe" && isNpcDriveableVehicle(vehicle) &&
+        !this.vehicleClaims.has(vehicle.id) && !vehicle.damage?.exploded && vehicle.damage?.stage !== "burning"
+    );
+    const add = Math.min(needed, available.length);
+    for (let i = 0; i < add; i++) {
+      const vehicle = available[i];
+      this.spawnNpc({
+        routineId: "drive_to_store",
+        x: vehicle.x - Math.cos(vehicle.heading || 0) * 2.2,
+        z: vehicle.z + Math.sin(vehicle.heading || 0) * 2.2,
+        homePause: true,
+      });
+    }
   }
 
   /**
@@ -920,10 +955,38 @@ export class NpcManager {
       return null;
     }
 
+    const wasInVehicle = npc.inVehicle;
+    const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
     if (routine && typeof routine.onInterrupt === "function") {
       routine.onInterrupt(npc, { type: "car_stolen", vehicleId, thiefPos }, ctx);
+    }
+
+    if (wasInVehicle && vehicle) {
+      const h = vehicle.heading || 0;
+      const id = vehicle.carId ?? vehicle.spec?.id ?? vehicle.modelId;
+      let side = -1; // Cars: owner falls through the passenger side.
+      if (TWO_WHEEL_VEHICLE_IDS.has(id) && thiefPos) {
+        const dx = thiefPos.x - vehicle.x;
+        const dz = thiefPos.z - vehicle.z;
+        const localX = dx * Math.cos(h) - dz * Math.sin(h);
+        side = localX >= 0 ? -1 : 1; // Bikes/ATVs: opposite the player's boarding side.
+      }
+      npc.x = vehicle.x;
+      npc.z = vehicle.z;
+      npc.heading = h;
+      npc.ejection = {
+        t: 0,
+        duration: 0.9,
+        startX: vehicle.x,
+        startZ: vehicle.z,
+        dx: Math.cos(h) * side * 1.55,
+        dz: -Math.sin(h) * side * 1.55,
+        side,
+      };
+      npc.ejectionProgress = 0;
+      npc.pose = "eject";
     }
 
     const dx = thiefPos ? npc.x - thiefPos.x : Math.cos(npc.heading);
@@ -964,6 +1027,25 @@ export class NpcManager {
 
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
+
+      if (npc.ejection) {
+        const e = npc.ejection;
+        e.t = Math.min(e.duration, e.t + dt);
+        const p = e.t / e.duration;
+        const eased = p * p * (3 - 2 * p);
+        npc.x = e.startX + e.dx * eased;
+        npc.z = e.startZ + e.dz * eased;
+        npc.ejectionProgress = p;
+        npc.animPhase += dt * 12;
+        npc.pose = p < 0.58 ? "eject" : "eject_getup";
+        if (p >= 1) {
+          npc.ejection = null;
+          npc.ejectionProgress = 0;
+          npc.pose = "idle";
+        } else {
+          continue;
+        }
+      }
 
       if (npc.dead) {
         if (typeof npc.respawnTimer === "number") {
@@ -1093,6 +1175,7 @@ export class NpcManager {
     const available = this.drivableVehicles.filter(
       (v) =>
         v.id !== "player_coupe" &&
+        isNpcDriveableVehicle(v) &&
         !this.vehicleClaims.has(v.id) &&
         !v.damage?.exploded &&
         v.damage?.stage !== "burning"
@@ -1115,7 +1198,7 @@ export class NpcManager {
       assignRoutine: (npc, routineId) => this._assignRoutine(npc, routineId),
       claimAvailableVehicle: (npc) => {
         const available = this.drivableVehicles.filter(
-          (v) => v.id !== "player_coupe" && !this.vehicleClaims.has(v.id) && v.id !== activePlayerVehicleId
+          (v) => v.id !== "player_coupe" && isNpcDriveableVehicle(v) && !this.vehicleClaims.has(v.id) && v.id !== activePlayerVehicleId
         );
         if (available.length === 0) return null;
         available.sort((a, b) => dist2D(npc.x, npc.z, a.x, a.z) - dist2D(npc.x, npc.z, b.x, b.z));

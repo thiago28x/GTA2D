@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
+import {
+  computeSeatedRiderWorldTransform,
+  getSeatedRiderPose,
+  isSeatedOpenVehicle,
+} from "./seated-rider.js";
 
 /**
  * Visual counterpart of shared/npc-manager.js. Keeps one modular 3D pixel-art
@@ -15,7 +20,7 @@ export class NpcRenderer {
     this.entries = new Map();
   }
 
-  sync(npcs = []) {
+  sync(npcs = [], vehicles = []) {
     const seen = new Set();
 
     for (let i = 0; i < npcs.length; i++) {
@@ -34,10 +39,28 @@ export class NpcRenderer {
         this.entries.set(npc.id, entry);
       }
 
-      const visible = !npc.inVehicle;
+      const vehicle = npc.inVehicle ? vehicles.find((v) => v.id === npc.vehicleId) : null;
+      const seated = vehicle && isSeatedOpenVehicle(vehicle)
+        ? computeSeatedRiderWorldTransform(vehicle)
+        : null;
+      const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
       entry.built.group.visible = visible;
       if (visible) {
-        if (npc.dead) {
+        if (seated) {
+          entry.built.group.position.copy(seated.position);
+          entry.built.group.rotation.order = "YXZ";
+          entry.built.group.rotation.set(seated.pitch, seated.heading, seated.roll);
+          const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
+          entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
+        } else if (npc.ejection) {
+          const p = npc.ejectionProgress || 0;
+          const tilt = Math.sin(Math.min(1, p / 0.58) * Math.PI * 0.5) * 0.85;
+          const roll = (npc.ejection.side || 1) * Math.sin(p * Math.PI) * 0.72;
+          entry.built.group.position.set(npc.x, 0.04 + Math.sin(p * Math.PI) * 0.42, npc.z);
+          entry.built.group.rotation.order = "YXZ";
+          entry.built.group.rotation.set(npc.pose === "eject" ? tilt : 0, npc.heading, npc.pose === "eject" ? roll : 0);
+          entry.built.setPose(npc.pose || "eject", npc.animPhase || 0, { flail: 0.8 });
+        } else if (npc.dead) {
           entry.built.group.position.set(npc.x, 0.24, npc.z);
           entry.built.group.rotation.set(Math.PI * 0.5, npc.heading, 0);
           entry.built.setPose("idle", 0);

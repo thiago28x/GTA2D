@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -374,7 +375,7 @@ const npcManager = new NpcManager({
   drivableVehicles: worldVehicles.list,
   map: regionMap,
 });
-npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
+npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 4 });
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
@@ -745,6 +746,7 @@ function toggleVehicleInteraction() {
       nearby.carId === "dirtBike" ||
       nearby.carId === "sportBike" ||
       nearby.carId === "quadBike";
+    npcManager.notifyVehicleStolen(nearby.id, { x: player.x, z: player.z });
     lastUsedVehicle = nearby;
     pendingVehicleActionUntil = performance.now() + 900;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
@@ -2575,12 +2577,13 @@ function tick(now) {
   damageVfx.syncVehicles(simVehicles, dt);
   damageVfx.update(dt);
 
+  npcManager.ensureDrivers(4);
   npcManager.update(dt, {
     player,
     trafficVehicles: simVehicles,
     activePlayerVehicleId: activeVehicle ? activeVehicle.id : null,
   });
-  npcRenderer.sync(npcManager.npcs);
+  npcRenderer.sync(npcManager.npcs, worldVehicles.list);
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
