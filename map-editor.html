@@ -1144,8 +1144,8 @@ canvas.addEventListener("pointerdown", (e) => {
       selection.clear(); selection.add(rec.id);
       refreshList(); refreshSelectionUI(); pushHistory();
       setStatus(`Placed ${rec.name} at ${rec.obj.position.x.toFixed(1)}, ${rec.obj.position.z.toFixed(1)}.` +
-        (e.shiftKey ? " Keep clicking to place more." : ""));
-      if (!e.shiftKey) setPlacing(null);
+        (e.shiftKey || rec.category === "foliage" ? " Keep clicking to place more (Esc to stop)." : ""));
+      if (!e.shiftKey && rec.category !== "foliage") setPlacing(null);
     }
     return;
   }

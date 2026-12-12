@@ -78,6 +78,7 @@ const netStatus = document.getElementById("netStatus");
 const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
 const controlsHint = document.getElementById("controlsHint");
+const mapNameOut = document.getElementById("map-name");
 const interactPrompt = document.getElementById("interactPrompt");
 const mobileControls = document.getElementById("mobileControls");
 const orientationBlocker = document.getElementById("orientationBlocker");
@@ -264,6 +265,7 @@ const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const regionMap = await fetchRegionMap(activeRegionId);
+if (mapNameOut) mapNameOut.textContent = regionMap.name || activeRegion.name;
 
 setLoadProgress(42, `Building ${activeRegion.name}...`);
 await nextFrame();
