@@ -26,6 +26,13 @@ import {
   getPierDefs,
   isOnLandOrBridge,
 } from "../shared/island-math.js";
+import {
+  getEffectiveRoadPaths,
+  getRoadTypeSpec,
+  getSidewalkSpec,
+  sampleRoadCurve,
+  computeRoadIntersections,
+} from "../shared/road-network.js";
 
 export {
   ISLAND_HALF_LEN,
@@ -40,37 +47,54 @@ export {
 };
 
 /**
- * Builds an asphalt road ribbon along 2D [x, z] waypoints with:
- * - Light-gray sidewalk/curb borders
- * - White/light-gray shoulder edge stripes
- * - Dashed yellow or white centerline
+ * Checks whether (x, z) is inside any intersection exclusion zone.
  */
-function createRoadRibbon(
-  points,
-  width,
-  asphaltTopY,
-  {
-    roadMat,
-    sidewalkMat,
-    lineMat,
-    shoulderMat,
-    dashed = true,
-    sidewalkExtra = 2.2,
-    skipSidewalkAtBridge = false,
-    map = null,
+function isNearJunction(x, z, junctions, extraPad = 1.2) {
+  for (let i = 0; i < junctions.length; i++) {
+    const jc = junctions[i];
+    const r = jc.radius + extraPad;
+    const dx = x - jc.x;
+    const dz = z - jc.z;
+    if (dx * dx + dz * dz < r * r) return true;
   }
-) {
-  const group = new THREE.Group();
-  const halfLen = getIslandHalfLen(map);
-  const crossStreetsX = getCrossStreetsX(map);
-  const southRoadZ = getSouthRoadZ(map);
-  const sidewalkTopY = 0.062;
-  const shoulderTopY = asphaltTopY + 0.002;
-  const centerTopY = asphaltTopY + 0.005;
+  return false;
+}
 
-  for (let i = 0; i < points.length - 1; i++) {
-    const [x1, z1] = points[i];
-    const [x2, z2] = points[i + 1];
+/**
+ * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
+ * lane stripes, boulevard median, or dirt ruts).
+ */
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
+  const spec = getRoadTypeSpec(road.type);
+  const swSpec = getSidewalkSpec(road.sidewalk);
+  const group = new THREE.Group();
+  group.name = `Road:${road.id}`;
+  group.userData.roadId = road.id;
+
+  const width = spec.width;
+  const asphaltTopY = spec.yOffset;
+  const sidewalkTopY = swSpec.id === "boardwalk" ? 0.066 : swSpec.id === "wide" ? 0.064 : 0.062;
+  const shoulderTopY = asphaltTopY + 0.003;
+  const centerTopY = asphaltTopY + 0.006;
+
+  const surfaceMat =
+    spec.surface === "dirt"
+      ? mats.dirtMat
+      : spec.surface === "cobble"
+        ? mats.cobbleMat
+        : mats.roadMat;
+  const sidewalkMat =
+    swSpec.material === "wood"
+      ? mats.woodMat
+      : swSpec.material === "concrete"
+        ? mats.sidewalkMat
+        : null;
+
+  let accumDist = 0;
+
+  for (let i = 0; i < samples.length - 1; i++) {
+    const [x1, z1] = samples[i];
+    const [x2, z2] = samples[i + 1];
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.hypot(dx, dz);
@@ -81,30 +105,33 @@ function createRoadRibbon(
     const angle = Math.atan2(dx, dz);
     const nx = -dz / len;
     const nz = dx / len;
+    const onBridge = road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
 
-    // 1. Light-gray concrete sidewalk/curb border underneath asphalt
-    if (sidewalkMat && !(skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3)) {
+    // 1. Sidewalk / boardwalk border underneath road
+    if (sidewalkMat && swSpec.extraWidth > 0 && !onBridge) {
       const swH = 0.06;
-      const sw = createWorldBox(width + sidewalkExtra, swH, len + width * 0.48, sidewalkMat, 4.0);
+      const sw = createWorldBox(width + swSpec.extraWidth, swH, len + width * 0.48, sidewalkMat, 4.0);
       sw.position.set(midX, sidewalkTopY - swH * 0.5, midZ);
       sw.rotation.y = angle;
       sw.castShadow = false;
+      sw.userData.roadId = road.id;
       group.add(sw);
     }
 
-    // 2. Asphalt surface
+    // 2. Road surface
     const roadH = 0.06;
-    const seg = createWorldBox(width, roadH, len + width * 0.42, roadMat, 4.0);
+    const seg = createWorldBox(width, roadH, len + width * 0.42, surfaceMat, 4.0);
     seg.position.set(midX, asphaltTopY - roadH * 0.5, midZ);
     seg.rotation.y = angle;
     seg.castShadow = false;
+    seg.userData.roadId = road.id;
     group.add(seg);
 
     // 3. Outer shoulder stripes
-    if (shoulderMat) {
+    if (spec.shoulder) {
       const off = width * 0.5 - 0.36;
       for (const side of [-1, 1]) {
-        const sh = createWorldBox(0.16, 0.02, len + width * 0.15, shoulderMat, 2.0);
+        const sh = createWorldBox(0.16, 0.02, len + width * 0.12, mats.shoulderMat, 2.0);
         sh.position.set(midX + nx * off * side, shoulderTopY - 0.01, midZ + nz * off * side);
         sh.rotation.y = angle;
         sh.castShadow = false;
@@ -112,46 +139,232 @@ function createRoadRibbon(
       }
     }
 
-    // 4. Centerline stripe (skip right inside intersections so crosswalks stay clean)
-    if (lineMat) {
-      if (dashed) {
-        const dashCount = Math.max(1, Math.floor(len / 4.2));
-        for (let d = 0; d < dashCount; d++) {
-          const frac = (d + 0.5) / dashCount;
-          const dxPos = x1 + dx * frac;
-          const dzPos = z1 + dz * frac;
-          let nearX = false;
-          for (const cx of crossStreetsX) {
-            if (Math.abs(dxPos - cx) < 6.2) {
-              const mz = getMainRoadZ(cx, map);
-              if (
-                Math.abs(dzPos - mz) < 7.5 ||
-                Math.abs(dzPos - southRoadZ) < 5.6 ||
-                Math.abs(dzPos - getNorthRoadZ(cx, map)) < 5.6
-              ) {
-                nearX = true;
-                break;
-              }
-            }
-          }
-          if (nearX) continue;
-          const dash = createWorldBox(0.24, 0.02, 1.9, lineMat, 2.0);
-          dash.position.set(dxPos, centerTopY - 0.01, dzPos);
+    // 4. Road markings / median / dirt ruts
+    if (spec.lineStyle === "dirt-ruts") {
+      const rutOff = width * 0.24;
+      for (const side of [-1, 1]) {
+        const rut = createWorldBox(0.55, 0.014, len + 0.3, mats.dirtRutMat, 2.0);
+        rut.position.set(midX + nx * rutOff * side, asphaltTopY + 0.002 - 0.007, midZ + nz * rutOff * side);
+        rut.rotation.y = angle;
+        rut.castShadow = false;
+        group.add(rut);
+      }
+    } else if (spec.lineStyle === "boulevard") {
+      // Dashed white lane dividers in each direction (4-lane divided boulevard)
+      const laneOff = width * 0.25;
+      const dashCount = Math.max(1, Math.floor(len / 4.2));
+      for (let d = 0; d < dashCount; d++) {
+        const frac = (d + 0.5) / dashCount;
+        const px = x1 + dx * frac;
+        const pz = z1 + dz * frac;
+        if (isNearJunction(px, pz, junctions, 1.4)) continue;
+        for (const side of [-1, 1]) {
+          const dash = createWorldBox(0.2, 0.02, 1.8, mats.whiteLineMat, 2.0);
+          dash.position.set(px + nx * laneOff * side, centerTopY - 0.01, pz + nz * laneOff * side);
           dash.rotation.y = angle;
           dash.castShadow = false;
           group.add(dash);
         }
-      } else {
-        const line = createWorldBox(0.24, 0.02, len, lineMat, 2.0);
-        line.position.set(midX, centerTopY - 0.01, midZ);
-        line.rotation.y = angle;
-        line.castShadow = false;
-        group.add(line);
+      }
+
+      // Center median divider
+      if (!isNearJunction(midX, midZ, junctions, 1.6)) {
+        if (road.median === "double_yellow") {
+          for (const side of [-0.22, 0.22]) {
+            const line = createWorldBox(0.2, 0.02, len + 0.25, mats.yellowLineMat, 2.0);
+            line.position.set(midX + nx * side, centerTopY - 0.01, midZ + nz * side);
+            line.rotation.y = angle;
+            line.castShadow = false;
+            group.add(line);
+          }
+        } else if (road.median === "grass" && !onBridge) {
+          const curb = createWorldBox(1.55, 0.14, len + 0.35, mats.sidewalkMat, 2.0);
+          curb.position.set(midX, 0.08, midZ);
+          curb.rotation.y = angle;
+          curb.castShadow = false;
+          group.add(curb);
+          const turf = createWorldBox(1.05, 0.16, len + 0.2, mats.grassMat, 2.0);
+          turf.position.set(midX, 0.09, midZ);
+          turf.rotation.y = angle;
+          turf.castShadow = false;
+          group.add(turf);
+        } else if (road.median === "planter" && !onBridge) {
+          // Periodic raised concrete planter islands (with yellow edge lines on bridge)
+          const cycle = (accumDist + len * 0.5) % 24;
+          if (cycle > 4 && cycle < 18) {
+            const planter = createWorldBox(1.35, 0.16, Math.min(len + 0.2, 4.6), mats.sidewalkMat, 2.0);
+            planter.position.set(midX, 0.09, midZ);
+            planter.rotation.y = angle;
+            planter.castShadow = false;
+            group.add(planter);
+          } else {
+            const dash = createWorldBox(0.24, 0.02, Math.min(1.9, len * 0.7), mats.yellowLineMat, 2.0);
+            dash.position.set(midX, centerTopY - 0.01, midZ);
+            dash.rotation.y = angle;
+            dash.castShadow = false;
+            group.add(dash);
+          }
+        } else {
+          // On bridges, fall back to clean double yellow
+          for (const side of [-0.22, 0.22]) {
+            const line = createWorldBox(0.2, 0.02, len + 0.25, mats.yellowLineMat, 2.0);
+            line.position.set(midX + nx * side, centerTopY - 0.01, midZ + nz * side);
+            line.rotation.y = angle;
+            line.castShadow = false;
+            group.add(line);
+          }
+        }
+      }
+    } else if (spec.lineStyle === "yellow-dashed" || spec.lineStyle === "white-dashed") {
+      const lineMat = spec.lineStyle === "yellow-dashed" ? mats.yellowLineMat : mats.whiteLineMat;
+      const dashCount = Math.max(1, Math.floor(len / 4.2));
+      for (let d = 0; d < dashCount; d++) {
+        const frac = (d + 0.5) / dashCount;
+        const px = x1 + dx * frac;
+        const pz = z1 + dz * frac;
+        if (isNearJunction(px, pz, junctions, 1.3)) continue;
+        const dash = createWorldBox(0.24, 0.02, 1.9, lineMat, 2.0);
+        dash.position.set(px, centerTopY - 0.01, pz);
+        dash.rotation.y = angle;
+        dash.castShadow = false;
+        group.add(dash);
+      }
+    }
+
+    accumDist += len;
+  }
+
+  return group;
+}
+
+/**
+ * Builds the complete road network + crosswalks + road-side utility poles from map.roads.paths
+ * (or auto-seeded legacy roads).
+ */
+function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
+  const halfLen = getIslandHalfLen(map);
+  const roadPaths = getEffectiveRoadPaths(map);
+  const roadGroup = new THREE.Group();
+  roadGroup.name = "RoadNetwork";
+  const poleGroup = new THREE.Group();
+  poleGroup.name = "UtilityPoles";
+
+  const sampledRoads = roadPaths
+    .map((road) => {
+      const spec = getRoadTypeSpec(road.type);
+      const samples = sampleRoadCurve(road.points, road.smooth, 4.2);
+      return {
+        road,
+        spec,
+        id: road.id,
+        type: road.type,
+        width: spec.width,
+        crosswalks: road.crosswalks,
+        samples,
+      };
+    })
+    .filter((entry) => entry.samples.length >= 2);
+
+  const junctions = computeRoadIntersections(sampledRoads);
+
+  // Render roads in elevation order so dirt/alley sit cleanly under paved streets
+  const ordered = [...sampledRoads].sort((a, b) => a.spec.yOffset - b.spec.yOffset);
+  for (const entry of ordered) {
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, junctions, mats, halfLen));
+  }
+
+  // Render auto-populated zebra crosswalks at detected intersections
+  for (const jc of junctions) {
+    for (const arm of jc.arms) {
+      if (!arm.crosswalks) continue;
+      if (arm.type === "dirt" || arm.type === "alley") continue;
+      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(4.8, arm.width - 1.0), arm.angle, mats.whiteLineMat, 0.094);
+    }
+  }
+
+  // Render auto-populated utility poles & sagging overhead power lines along roads with poles: true
+  function addPoleAt(x, z, armRotY = 0) {
+    const pole = createUtilityPole(mats.poleMat, mats.armMat, mats.wireMat, armRotY);
+    pole.position.set(x, 0, z);
+    poleGroup.add(pole);
+    poleColliders.push({ x, z, halfW: 0.28, halfD: 0.28 });
+    cullables.push({ obj: pole, x, z, tier: "pole" });
+    return { x, z, armRotY };
+  }
+
+  function wirePointsForPole(p) {
+    const cosR = Math.cos(p.armRotY);
+    const sinR = Math.sin(p.armRotY);
+    return [
+      new THREE.Vector3(p.x - 0.58 * cosR, 4.82, p.z + 0.58 * sinR),
+      new THREE.Vector3(p.x + 0.58 * cosR, 4.82, p.z - 0.58 * sinR),
+    ];
+  }
+
+  const poleSpacing = 32;
+  for (const entry of sampledRoads) {
+    const { road, spec, samples } = entry;
+    if (!road.poles) continue;
+    const swSpec = getSidewalkSpec(road.sidewalk);
+    const sideOffset = spec.width * 0.5 + swSpec.extraWidth * 0.5 + 0.55;
+    const sides = spec.id === "boulevard" || spec.id === "avenue" ? [-1, 1] : [1];
+    const poleLines = Object.fromEntries(sides.map((s) => [s, []]));
+
+    let distSincePole = poleSpacing * 0.65;
+    for (let i = 0; i < samples.length - 1; i++) {
+      const [x1, z1] = samples[i];
+      const [x2, z2] = samples[i + 1];
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.05) continue;
+      const nx = -dz / segLen;
+      const nz = dx / segLen;
+      const angle = Math.atan2(dx, dz);
+
+      let walk = 0;
+      while (walk + (poleSpacing - distSincePole) <= segLen) {
+        const step = poleSpacing - distSincePole;
+        walk += step;
+        const frac = walk / segLen;
+        const px = x1 + dx * frac;
+        const pz = z1 + dz * frac;
+        distSincePole = 0;
+
+        if (Math.abs(px) > halfLen - 6) continue;
+        if (isNearJunction(px, pz, junctions, 2.4)) continue;
+
+        for (const s of sides) {
+          const ox = px + nx * sideOffset * s;
+          const oz = pz + nz * sideOffset * s;
+          if (!isOnLandOrBridge(ox, oz, 1.4, map)) continue;
+          // Avoid overlapping poles from intersecting roads
+          let tooClose = false;
+          for (let k = 0; k < poleColliders.length; k++) {
+            if (Math.hypot(poleColliders[k].x - ox, poleColliders[k].z - oz) < 7.5) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+          poleLines[s].push(addPoleAt(ox, oz, angle));
+        }
+      }
+      distSincePole += segLen - walk;
+    }
+
+    for (const s of sides) {
+      const line = poleLines[s];
+      for (let i = 0; i < line.length - 1; i++) {
+        if (Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z) > 48) continue;
+        const a = wirePointsForPole(line[i]);
+        const b = wirePointsForPole(line[i + 1]);
+        addPowerWire(poleGroup, a[0], b[0], mats.wireMat, 0.28, 4, cullables);
       }
     }
   }
 
-  return group;
+  return { roadGroup, poleGroup, junctions };
 }
 
 /**
@@ -272,6 +485,8 @@ export function buildIslandTerrain(map = null) {
   const sandTex = createDrivewayTexture("#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
+  const dirtTex = createDrivewayTexture("#b78f5c", 906);
+  const cobbleTex = createConcreteTexture("#666c75", 907);
 
   const grassMat = createPixelMaterial(grassTex);
   const sandMat = createPixelMaterial(sandTex);
@@ -280,6 +495,9 @@ export function buildIslandTerrain(map = null) {
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
   const roadMat = createPixelMaterial("#4d535e");
+  const dirtMat = createPixelMaterial(dirtTex);
+  const dirtRutMat = createPixelMaterial("#967145");
+  const cobbleMat = createPixelMaterial(cobbleTex);
   const sidewalkMat = createPixelMaterial(sidewalkTex);
   const yellowLineMat = createPixelMaterial("#f5ca48");
   const whiteLineMat = createPixelMaterial("#f0ede2");
@@ -290,6 +508,22 @@ export function buildIslandTerrain(map = null) {
   const poleMat = createPixelMaterial("#6b4a30");
   const armMat = createPixelMaterial("#573b26");
   const wireMat = createPixelMaterial("#252038");
+
+  const roadMaterials = {
+    grassMat,
+    roadMat,
+    dirtMat,
+    dirtRutMat,
+    cobbleMat,
+    sidewalkMat,
+    yellowLineMat,
+    whiteLineMat,
+    shoulderMat,
+    woodMat,
+    poleMat,
+    armMat,
+    wireMat,
+  };
 
   // =========================================================
   // 1. STYLIZED 2.5D OCEAN PLANE (includes analytical shallow reef, foam, and bridge/seawall AO)
@@ -391,191 +625,30 @@ export function buildIslandTerrain(map = null) {
   }
 
   // =========================================================
-  // 4. ROAD NETWORK (Sidewalks, Shoulder Stripes, Crosswalks)
+  // 4 & 5. ROAD NETWORK (Sidewalks, Medians, Crosswalks) + UTILITY POLES
   // =========================================================
-  const roadGroup = new THREE.Group();
-
-  // Central Main Boulevard
-  const mainPts = [];
-  for (let x = -bridgeExtent; x <= bridgeExtent; x += 10) {
-    mainPts.push([x, getMainRoadZ(x, map)]);
-  }
-  if (mainPts[mainPts.length - 1][0] < bridgeExtent) {
-    mainPts.push([bridgeExtent, getMainRoadZ(bridgeExtent, map)]);
-  }
-  roadGroup.add(
-    createRoadRibbon(mainPts, 10.5, 0.08, {
-      roadMat,
-      sidewalkMat,
-      lineMat: yellowLineMat,
-      shoulderMat,
-      dashed: true,
-      sidewalkExtra: 2.3,
-      skipSidewalkAtBridge: true,
-      map,
-    })
-  );
-
-  // Boulevard median planters
-  for (const rawMx of [-31, 3, 37, 70]) {
-    const mx = rawMx * scaleX;
-    const mz = getMainRoadZ(mx, map);
-    const median = createWorldBox(12.5, 0.16, 1.35, sidewalkMat, 2.0);
-    median.position.set(mx, 0.09, mz);
-    median.castShadow = false;
-    roadGroup.add(median);
-  }
-
-  // South Waterfront Road
-  const minCross = crossStreetsX[0] ?? -82;
-  const maxCross = crossStreetsX[crossStreetsX.length - 1] ?? 86;
-  const westEnd = Math.max(-(halfLen - 16), minCross - 24);
-  const eastEnd = Math.min(halfLen - 14, maxCross + 22);
-  const southRoadPts = [
-    [westEnd, getMainRoadZ(westEnd, map)],
-    [minCross - 10, southRoadZ - 4],
-    ...crossStreetsX.map((cx) => [cx, southRoadZ]),
-    [maxCross + 12, southRoadZ - 6],
-    [eastEnd, getMainRoadZ(eastEnd, map)],
-  ];
-  roadGroup.add(
-    createRoadRibbon(southRoadPts, 7.2, 0.08, {
-      roadMat,
-      sidewalkMat,
-      lineMat: whiteLineMat,
-      shoulderMat,
-      dashed: true,
-      sidewalkExtra: 2.0,
-      map,
-    })
-  );
-
-  // North Loop / Beachfront Road
-  const northRoadPts = [
-    [westEnd, getMainRoadZ(westEnd, map)],
-    [minCross - 10, northRoadBaseZ + 5],
-    ...crossStreetsX.map((cx) => [cx, getNorthRoadZ(cx, map)]),
-    [eastEnd - 8, getMainRoadZ(eastEnd - 8, map) - 8],
-    [eastEnd, getMainRoadZ(eastEnd, map)],
-  ];
-  roadGroup.add(
-    createRoadRibbon(northRoadPts, 7.2, 0.08, {
-      roadMat,
-      sidewalkMat,
-      lineMat: whiteLineMat,
-      shoulderMat,
-      dashed: true,
-      sidewalkExtra: 2.0,
-      map,
-    })
-  );
-
-  // North-South Cross Streets (slightly higher top Y so intersections layer cleanly)
-  for (const cx of crossStreetsX) {
-    const nZ = getNorthRoadZ(cx, map);
-    roadGroup.add(
-      createRoadRibbon(
-        [
-          [cx, nZ],
-          [cx, southRoadZ],
-        ],
-        6.6,
-        0.084,
-        {
-          roadMat,
-          sidewalkMat,
-          lineMat: whiteLineMat,
-          shoulderMat,
-          dashed: true,
-          sidewalkExtra: 1.9,
-          map,
-        }
-      )
-    );
-
-    // Crosswalks around Main Boulevard intersection
-    const mz = getMainRoadZ(cx, map);
-    const slope = (getMainRoadZ(cx + 1, map) - getMainRoadZ(cx - 1, map)) * 0.5;
-    const ewAngle = Math.atan2(1, slope);
-    addCrosswalk(roadGroup, cx - 5.1, mz - slope * 5.1, 9.6, ewAngle, whiteLineMat);
-    addCrosswalk(roadGroup, cx + 5.1, mz + slope * 5.1, 9.6, ewAngle, whiteLineMat);
-    addCrosswalk(roadGroup, cx, mz - 6.8, 5.8, 0, whiteLineMat);
-    addCrosswalk(roadGroup, cx, mz + 6.8, 5.8, 0, whiteLineMat);
-
-    // Crosswalks around South Road & North Road T/4-way intersections
-    addCrosswalk(roadGroup, cx - 4.7, southRoadZ, 6.4, Math.PI * 0.5, whiteLineMat);
-    addCrosswalk(roadGroup, cx + 4.7, southRoadZ, 6.4, Math.PI * 0.5, whiteLineMat);
-    addCrosswalk(roadGroup, cx, southRoadZ - 5.0, 5.8, 0, whiteLineMat);
-
-    addCrosswalk(roadGroup, cx - 4.7, nZ, 6.4, Math.PI * 0.5, whiteLineMat);
-    addCrosswalk(roadGroup, cx + 4.7, nZ, 6.4, Math.PI * 0.5, whiteLineMat);
-    addCrosswalk(roadGroup, cx, nZ + 5.0, 5.8, 0, whiteLineMat);
-  }
-
-  root.add(roadGroup);
-
-  // =========================================================
-  // 5. UTILITY POLES & OVERHEAD POWER LINES
-  // =========================================================
-  const poleGroup = new THREE.Group();
   const poleColliders = [];
   const cullables = [];
-  const poleXs = [-96, -65, -31, 3, 37, 70, 100].map((px) => px * scaleX);
-
-  function addPoleAt(x, z, armRotY = 0) {
-    const pole = createUtilityPole(poleMat, armMat, wireMat, armRotY);
-    pole.position.set(x, 0, z);
-    poleGroup.add(pole);
-    poleColliders.push({ x, z, halfW: 0.28, halfD: 0.28 });
-    cullables.push({ obj: pole, x, z, tier: "pole" });
-    return { x, z, armRotY };
-  }
-
-  function wirePointsForPole(p) {
-    const cosR = Math.cos(p.armRotY);
-    const sinR = Math.sin(p.armRotY);
-    return [
-      new THREE.Vector3(p.x - 0.58 * cosR, 4.82, p.z + 0.58 * sinR),
-      new THREE.Vector3(p.x + 0.58 * cosR, 4.82, p.z - 0.58 * sinR),
-    ];
-  }
-
-  const mainSouthPoles = [];
-  const mainNorthPoles = [];
-  for (const px of poleXs) {
-    const mz = getMainRoadZ(px, map);
-    mainSouthPoles.push(addPoleAt(px, mz + 6.45, Math.PI * 0.5));
-    mainNorthPoles.push(addPoleAt(px, mz - 6.45, Math.PI * 0.5));
-  }
-
-  for (let i = 0; i < mainSouthPoles.length - 1; i++) {
-    const a = wirePointsForPole(mainSouthPoles[i]);
-    const b = wirePointsForPole(mainSouthPoles[i + 1]);
-    addPowerWire(poleGroup, a[0], b[0], wireMat, 0.30, 4, cullables);
-
-    const na = wirePointsForPole(mainNorthPoles[i]);
-    const nb = wirePointsForPole(mainNorthPoles[i + 1]);
-    addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.30, 4, cullables);
-  }
-
-  const secPoleXs = [-76, -42, -8, 26, 60, 90].map((px) => px * scaleX);
-  const southPoles = [];
-  const northPoles = [];
-  for (const px of secPoleXs) {
-    southPoles.push(addPoleAt(px, southRoadZ - 4.65, Math.PI * 0.5));
-    northPoles.push(addPoleAt(px, getNorthRoadZ(px, map) + 4.65, Math.PI * 0.5));
-  }
-  for (let i = 0; i < southPoles.length - 1; i++) {
-    const sa = wirePointsForPole(southPoles[i]);
-    const sb = wirePointsForPole(southPoles[i + 1]);
-    addPowerWire(poleGroup, sa[0], sb[0], wireMat, 0.28, 4, cullables);
-
-    const na = wirePointsForPole(northPoles[i]);
-    const nb = wirePointsForPole(northPoles[i + 1]);
-    addPowerWire(poleGroup, na[0], nb[0], wireMat, 0.28, 4, cullables);
-  }
-
+  let { roadGroup, poleGroup } = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables);
+  root.add(roadGroup);
   root.add(poleGroup);
+
+  function rebuildRoads(nextMap) {
+    root.remove(roadGroup);
+    root.remove(poleGroup);
+    poleColliders.length = 0;
+    for (let i = cullables.length - 1; i >= 0; i--) {
+      if (cullables[i].tier === "pole" || cullables[i].tier === "wire") {
+        cullables.splice(i, 1);
+      }
+    }
+    const built = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables);
+    roadGroup = built.roadGroup;
+    poleGroup = built.poleGroup;
+    root.add(roadGroup);
+    root.add(poleGroup);
+    return { roadGroup, poleGroup, junctions: built.junctions };
+  }
 
   // =========================================================
   // 6. WEST & EAST CAUSEWAY BRIDGES + OVERHEAD HIGHWAY GANTRY
@@ -657,6 +730,9 @@ export function buildIslandTerrain(map = null) {
 
   return {
     group: root,
+    get roadGroup() { return roadGroup; },
+    get poleGroup() { return poleGroup; },
+    rebuildRoads,
     northPts,
     southPts,
     poleColliders,

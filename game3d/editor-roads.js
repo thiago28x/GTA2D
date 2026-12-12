@@ -1,0 +1,634 @@
+import * as THREE from "three";
+import {
+  ROAD_TYPE_LIST,
+  ROAD_TYPES,
+  SIDEWALK_STYLES,
+  MEDIAN_STYLES,
+  createRoadPath,
+  getRoadTypeSpec,
+  sampleRoadCurve,
+  closestPointOnSegment2D,
+} from "../shared/road-network.js";
+
+const OVERLAY_Y = 0.34;
+const NODE_Y = 0.48;
+const SNAP_RADIUS = 4.2;
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+export class RoadEditorController {
+  constructor({ scene, getCamera, getRoads, setRoads, onRoadsLiveChange, onRoadsCommit, onSelectionChange, onStatus }) {
+    this.scene = scene;
+    this.getCamera = getCamera;
+    this.getRoads = getRoads;
+    this.setRoads = setRoads;
+    this.onRoadsLiveChange = onRoadsLiveChange;
+    this.onRoadsCommit = onRoadsCommit;
+    this.onSelectionChange = onSelectionChange;
+    this.onStatus = onStatus;
+
+    this.active = false;
+    this.tool = "select"; // "select" | "draw"
+    this.drawOptions = {
+      type: "suburb",
+      sidewalk: "standard",
+      median: "planter",
+      crosswalks: true,
+      poles: false,
+      smooth: true,
+    };
+
+    this.selectedRoadId = null;
+    this.selectedNodeIndex = -1;
+    this.drawingPoints = [];
+    this.hoverPoint = null;
+    this.hoverSnap = null;
+    this.draggingNode = null;
+    this.roadSeq = 1;
+
+    this.overlayGroup = new THREE.Group();
+    this.overlayGroup.name = "RoadEditorOverlay";
+    this.overlayGroup.visible = false;
+    this.scene.add(this.overlayGroup);
+
+    this.nodeHandles = []; // { mesh, roadId, nodeIndex }
+
+    // Materials
+    this.matLineIdle = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthTest: false });
+    this.matLineSelected = new THREE.LineBasicMaterial({ color: 0xf6c667, depthTest: false });
+    this.matLineDraw = new THREE.LineBasicMaterial({ color: 0x34d399, depthTest: false });
+
+    this.geoNodeBig = new THREE.CylinderGeometry(0.95, 0.95, 0.25, 16);
+    this.geoNodeSmall = new THREE.CylinderGeometry(0.55, 0.55, 0.2, 12);
+    this.matNodeSelectedRoad = new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false });
+    this.matNodeActive = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
+    this.matNodeIdleEnd = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75, depthTest: false });
+    this.matNodeDraw = new THREE.MeshBasicMaterial({ color: 0x34d399, depthTest: false });
+
+    this.snapRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.55, 28),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, depthTest: false })
+    );
+    this.snapRing.rotation.x = -Math.PI / 2;
+    this.snapRing.position.y = NODE_Y + 0.08;
+    this.snapRing.renderOrder = 1002;
+    this.snapRing.visible = false;
+    this.scene.add(this.snapRing);
+  }
+
+  setActive(flag) {
+    this.active = Boolean(flag);
+    this.overlayGroup.visible = this.active;
+    if (!this.active) {
+      this.cancelDrawing(false);
+      this.snapRing.visible = false;
+      this.draggingNode = null;
+    } else {
+      this.rebuildOverlay();
+    }
+    this.onSelectionChange?.();
+  }
+
+  setTool(tool) {
+    this.tool = tool === "draw" ? "draw" : "select";
+    if (this.tool !== "draw") {
+      this.drawingPoints = [];
+      this.hoverPoint = null;
+      this.hoverSnap = null;
+      this.snapRing.visible = false;
+    }
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+  }
+
+  getSelectedRoad() {
+    if (!this.selectedRoadId) return null;
+    return this.getRoads().find((r) => r.id === this.selectedRoadId) || null;
+  }
+
+  selectRoad(roadId, nodeIndex = -1) {
+    const road = roadId ? this.getRoads().find((r) => r.id === roadId) : null;
+    this.selectedRoadId = road ? road.id : null;
+    this.selectedNodeIndex =
+      road && nodeIndex >= 0 && nodeIndex < road.points.length ? nodeIndex : -1;
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+  }
+
+  clearSelection() {
+    this.selectedRoadId = null;
+    this.selectedNodeIndex = -1;
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+  }
+
+  /**
+   * Snaps world (x, z) to nearby road control points or road centerlines, else grid snap.
+   */
+  snapPoint(x, z, { ignoreRoadId = null, ignoreNodeIndex = -1, gridSnap = 0.5 } = {}) {
+    const roads = this.getRoads();
+    let bestNode = null;
+    let bestNodeDist = SNAP_RADIUS;
+
+    // 1. Prefer snapping to existing control points (especially endpoints)
+    for (const road of roads) {
+      for (let i = 0; i < road.points.length; i++) {
+        if (road.id === ignoreRoadId && i === ignoreNodeIndex) continue;
+        const [px, pz] = road.points[i];
+        const d = Math.hypot(x - px, z - pz);
+        if (d < bestNodeDist) {
+          bestNodeDist = d;
+          bestNode = { x: px, z: pz, kind: "node", roadId: road.id, nodeIndex: i };
+        }
+      }
+    }
+    if (bestNode) return bestNode;
+
+    // 2. Snap to nearest point on any other road's sampled curve (clean T-junctions!)
+    let bestCurve = null;
+    let bestCurveDist = SNAP_RADIUS * 0.9;
+    for (const road of roads) {
+      if (road.id === ignoreRoadId) continue;
+      const samples = sampleRoadCurve(road.points, road.smooth, 4.0);
+      for (let i = 0; i < samples.length - 1; i++) {
+        const cp = closestPointOnSegment2D(x, z, samples[i][0], samples[i][1], samples[i + 1][0], samples[i + 1][1]);
+        if (cp.dist < bestCurveDist) {
+          bestCurveDist = cp.dist;
+          bestCurve = { x: round2(cp.x), z: round2(cp.z), kind: "road", roadId: road.id };
+        }
+      }
+    }
+    if (bestCurve) return bestCurve;
+
+    // 3. Fallback to grid snap
+    const sx = gridSnap > 0 ? Math.round(x / gridSnap) * gridSnap : x;
+    const sz = gridSnap > 0 ? Math.round(z / gridSnap) * gridSnap : z;
+    return { x: round2(sx), z: round2(sz), kind: "grid" };
+  }
+
+  /**
+   * Finds which road or control node is under a ground point (x, z).
+   */
+  pickAtGround(x, z, cameraHalfH = 50) {
+    const roads = this.getRoads();
+    const nodePickRadius = Math.max(1.8, Math.min(4.2, cameraHalfH * 0.045));
+
+    // 1. Check control nodes on the currently selected road first
+    const sel = this.getSelectedRoad();
+    if (sel) {
+      let bestIdx = -1;
+      let bestDist = nodePickRadius;
+      for (let i = 0; i < sel.points.length; i++) {
+        const d = Math.hypot(x - sel.points[i][0], z - sel.points[i][1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        return { kind: "node", road: sel, nodeIndex: bestIdx };
+      }
+    }
+
+    // 2. Check all roads by distance to their sampled centerline (within road half-width + margin)
+    let bestRoad = null;
+    let bestScore = Infinity;
+    let bestSegIdx = -1;
+    let bestProj = null;
+
+    for (const road of roads) {
+      const spec = getRoadTypeSpec(road.type);
+      const hitRadius = Math.max(spec.width * 0.55, 2.8);
+      const samples = sampleRoadCurve(road.points, road.smooth, 4.0);
+      for (let i = 0; i < samples.length - 1; i++) {
+        const cp = closestPointOnSegment2D(x, z, samples[i][0], samples[i][1], samples[i + 1][0], samples[i + 1][1]);
+        if (cp.dist <= hitRadius && cp.dist < bestScore) {
+          bestScore = cp.dist;
+          bestRoad = road;
+          bestProj = cp;
+          bestSegIdx = i;
+        }
+      }
+    }
+
+    if (bestRoad) {
+      return { kind: "road", road: bestRoad, proj: bestProj, sampleSeg: bestSegIdx };
+    }
+    return null;
+  }
+
+  /**
+   * Finds the best control-point segment index to insert a new waypoint near (x, z).
+   */
+  findInsertIndex(road, x, z) {
+    let bestIdx = road.points.length - 1;
+    let bestDist = Infinity;
+    for (let i = 0; i < road.points.length - 1; i++) {
+      const cp = closestPointOnSegment2D(
+        x,
+        z,
+        road.points[i][0],
+        road.points[i][1],
+        road.points[i + 1][0],
+        road.points[i + 1][1]
+      );
+      if (cp.dist < bestDist) {
+        bestDist = cp.dist;
+        bestIdx = i + 1;
+      }
+    }
+    return bestIdx;
+  }
+
+  // ---------- pointer handlers ----------
+  handlePointerDown(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
+    if (!this.active || !groundPt) return false;
+
+    if (this.tool === "draw") {
+      if (e.button === 2) {
+        if (this.drawingPoints.length >= 2) this.finishDrawing();
+        else this.cancelDrawing();
+        return true;
+      }
+      if (e.button !== 0) return false;
+
+      const snapped = this.snapPoint(groundPt.x, groundPt.z, { gridSnap });
+      const prev = this.drawingPoints[this.drawingPoints.length - 1];
+      if (prev && Math.hypot(snapped.x - prev[0], snapped.z - prev[1]) < 1.2) {
+        if (this.drawingPoints.length >= 2) this.finishDrawing();
+        return true;
+      }
+      this.drawingPoints.push([snapped.x, snapped.z]);
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
+      this.onStatus?.(
+        `Drawing ${getRoadTypeSpec(this.drawOptions.type).label}: ${this.drawingPoints.length} point(s). Click to add bend, Enter / Right-click to finish, Esc to cancel.`
+      );
+      return true;
+    }
+
+    // Select / Edit tool
+    if (e.button !== 0) return false;
+    const hit = this.pickAtGround(groundPt.x, groundPt.z, cameraHalfH);
+
+    // Shift+Click on selected road inserts a control point right there
+    if (e.shiftKey && hit && hit.kind === "road" && hit.road.id === this.selectedRoadId) {
+      const insertAt = this.findInsertIndex(hit.road, hit.proj.x, hit.proj.z);
+      hit.road.points.splice(insertAt, 0, [round2(hit.proj.x), round2(hit.proj.z)]);
+      this.selectedNodeIndex = insertAt;
+      this.onRoadsLiveChange?.();
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
+      this.onRoadsCommit?.(`Inserted control node #${insertAt + 1} on ${hit.road.name}.`);
+      return true;
+    }
+
+    if (hit?.kind === "node") {
+      this.selectedRoadId = hit.road.id;
+      this.selectedNodeIndex = hit.nodeIndex;
+      this.draggingNode = {
+        roadId: hit.road.id,
+        nodeIndex: hit.nodeIndex,
+        startPt: [...hit.road.points[hit.nodeIndex]],
+        moved: false,
+      };
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
+      return true;
+    }
+
+    if (hit?.kind === "road") {
+      this.selectRoad(hit.road.id, -1);
+      this.onStatus?.(`Selected ${hit.road.name} (${getRoadTypeSpec(hit.road.type).label}). Drag nodes to curve, Shift+click road to insert node.`);
+      return true;
+    }
+
+    this.clearSelection();
+    return false;
+  }
+
+  handlePointerMove(e, groundPt, { gridSnap = 0.5 } = {}) {
+    if (!this.active || !groundPt) return false;
+
+    if (this.tool === "draw") {
+      const snapped = this.snapPoint(groundPt.x, groundPt.z, { gridSnap });
+      this.hoverPoint = [snapped.x, snapped.z];
+      this.hoverSnap = snapped.kind !== "grid" ? snapped : null;
+      this.snapRing.visible = Boolean(this.hoverSnap);
+      if (this.hoverSnap) {
+        this.snapRing.position.set(this.hoverSnap.x, NODE_Y + 0.08, this.hoverSnap.z);
+      }
+      this.rebuildOverlay();
+      return true;
+    }
+
+    if (this.draggingNode) {
+      const road = this.getRoads().find((r) => r.id === this.draggingNode.roadId);
+      if (!road) {
+        this.draggingNode = null;
+        return false;
+      }
+      const snapped = this.snapPoint(groundPt.x, groundPt.z, {
+        ignoreRoadId: road.id,
+        ignoreNodeIndex: this.draggingNode.nodeIndex,
+        gridSnap,
+      });
+      const cur = road.points[this.draggingNode.nodeIndex];
+      if (Math.hypot(snapped.x - cur[0], snapped.z - cur[1]) > 0.05) {
+        this.draggingNode.moved = true;
+        road.points[this.draggingNode.nodeIndex] = [snapped.x, snapped.z];
+        this.snapRing.visible = snapped.kind !== "grid";
+        if (snapped.kind !== "grid") {
+          this.snapRing.position.set(snapped.x, NODE_Y + 0.08, snapped.z);
+        }
+        this.onRoadsLiveChange?.();
+        this.rebuildOverlay();
+        this.onSelectionChange?.();
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  handlePointerUp() {
+    if (!this.draggingNode) return false;
+    const wasMoved = this.draggingNode.moved;
+    const road = this.getRoads().find((r) => r.id === this.draggingNode.roadId);
+    this.draggingNode = null;
+    this.snapRing.visible = false;
+    if (wasMoved && road) {
+      this.onRoadsCommit?.(`Reshaped ${road.name}.`);
+    }
+    return true;
+  }
+
+  // ---------- drawing actions ----------
+  finishDrawing() {
+    if (this.drawingPoints.length < 2) {
+      this.cancelDrawing();
+      return null;
+    }
+    const spec = getRoadTypeSpec(this.drawOptions.type);
+    const roads = this.getRoads();
+    let num = roads.length + 1;
+    let id = `road-${this.drawOptions.type}-${Date.now().toString(36)}-${this.roadSeq++}`;
+    while (roads.some((r) => r.id === id)) {
+      id = `road-${this.drawOptions.type}-${Date.now().toString(36)}-${this.roadSeq++}`;
+    }
+
+    const newRoad = createRoadPath({
+      id,
+      name: `${spec.shortLabel} ${num}`,
+      type: this.drawOptions.type,
+      sidewalk: this.drawOptions.sidewalk,
+      median: this.drawOptions.median,
+      crosswalks: this.drawOptions.crosswalks,
+      poles: this.drawOptions.poles,
+      smooth: this.drawOptions.smooth,
+      points: this.drawingPoints.map((p) => [round2(p[0]), round2(p[1])]),
+    });
+
+    roads.push(newRoad);
+    this.drawingPoints = [];
+    this.hoverPoint = null;
+    this.hoverSnap = null;
+    this.snapRing.visible = false;
+    this.selectedRoadId = newRoad.id;
+    this.selectedNodeIndex = newRoad.points.length - 1;
+    this.tool = "select";
+
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(`Created ${newRoad.name} (${spec.label}, ${newRoad.points.length} nodes).`);
+    return newRoad;
+  }
+
+  cancelDrawing(notify = true) {
+    this.drawingPoints = [];
+    this.hoverPoint = null;
+    this.hoverSnap = null;
+    this.snapRing.visible = false;
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    if (notify) this.onStatus?.("Road drawing cancelled.");
+  }
+
+  undoLastDrawPoint() {
+    if (this.tool === "draw" && this.drawingPoints.length > 0) {
+      this.drawingPoints.pop();
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- road editing operations ----------
+  updateSelectedRoad(patch, { syncTypeDefaults = false, message = null } = {}) {
+    const road = this.getSelectedRoad();
+    if (!road) return false;
+
+    if (patch.type && ROAD_TYPES[patch.type] && patch.type !== road.type) {
+      const nextSpec = ROAD_TYPES[patch.type];
+      road.type = nextSpec.id;
+      if (syncTypeDefaults) {
+        road.sidewalk = nextSpec.defaultSidewalk;
+        road.crosswalks = nextSpec.defaultCrosswalks;
+        road.poles = nextSpec.defaultPoles;
+        road.median = nextSpec.defaultMedian;
+      }
+    }
+    if (patch.name !== undefined) road.name = String(patch.name).trim().slice(0, 80) || road.name;
+    if (patch.sidewalk && SIDEWALK_STYLES[patch.sidewalk]) road.sidewalk = patch.sidewalk;
+    if (patch.median && MEDIAN_STYLES[patch.median]) road.median = patch.median;
+    if (patch.crosswalks !== undefined) road.crosswalks = Boolean(patch.crosswalks);
+    if (patch.poles !== undefined) road.poles = Boolean(patch.poles);
+    if (patch.smooth !== undefined) road.smooth = Boolean(patch.smooth);
+    if (patch.skipSidewalkAtBridge !== undefined) road.skipSidewalkAtBridge = Boolean(patch.skipSidewalkAtBridge);
+
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(message || `Updated ${road.name}.`);
+    return true;
+  }
+
+  stepSelectedRoadType(delta, syncTypeDefaults = true) {
+    const road = this.getSelectedRoad();
+    if (!road) return false;
+    const ordered = [...ROAD_TYPE_LIST].sort((a, b) => a.upgradeRank - b.upgradeRank);
+    const idx = ordered.findIndex((t) => t.id === road.type);
+    const nextIdx = Math.max(0, Math.min(ordered.length - 1, idx + delta));
+    if (nextIdx === idx) return false;
+    const next = ordered[nextIdx];
+    return this.updateSelectedRoad(
+      { type: next.id },
+      {
+        syncTypeDefaults,
+        message: `${delta > 0 ? "Upgraded" : "Downgraded"} ${road.name} to ${next.label}.`,
+      }
+    );
+  }
+
+  insertNodeOnSelected() {
+    const road = this.getSelectedRoad();
+    if (!road || road.points.length < 2) return false;
+    const segIdx =
+      this.selectedNodeIndex >= 0 && this.selectedNodeIndex < road.points.length - 1
+        ? this.selectedNodeIndex
+        : Math.max(0, Math.floor((road.points.length - 1) / 2));
+    const a = road.points[segIdx];
+    const b = road.points[segIdx + 1];
+    const mid = [round2((a[0] + b[0]) * 0.5), round2((a[1] + b[1]) * 0.5)];
+    road.points.splice(segIdx + 1, 0, mid);
+    this.selectedNodeIndex = segIdx + 1;
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(`Inserted node #${segIdx + 2} on ${road.name}.`);
+    return true;
+  }
+
+  splitSelectedRoadAtNode() {
+    const road = this.getSelectedRoad();
+    if (!road || this.selectedNodeIndex <= 0 || this.selectedNodeIndex >= road.points.length - 1) {
+      this.onStatus?.("Select a middle node (not an endpoint) to split the road.");
+      return false;
+    }
+    const splitIdx = this.selectedNodeIndex;
+    const firstPts = road.points.slice(0, splitIdx + 1).map((p) => [...p]);
+    const secondPts = road.points.slice(splitIdx).map((p) => [...p]);
+    road.points = firstPts;
+
+    const copy = createRoadPath({
+      id: `${road.id}-part-${Date.now().toString(36)}`,
+      name: `${road.name} B`,
+      type: road.type,
+      sidewalk: road.sidewalk,
+      median: road.median,
+      crosswalks: road.crosswalks,
+      poles: road.poles,
+      smooth: road.smooth,
+      skipSidewalkAtBridge: road.skipSidewalkAtBridge,
+      points: secondPts,
+    });
+    this.getRoads().push(copy);
+    this.selectedRoadId = copy.id;
+    this.selectedNodeIndex = 0;
+
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(`Split road into ${road.name} and ${copy.name}.`);
+    return true;
+  }
+
+  deleteSelectedNode() {
+    const road = this.getSelectedRoad();
+    if (!road) return false;
+    if (this.selectedNodeIndex < 0 || this.selectedNodeIndex >= road.points.length) {
+      return this.deleteSelectedRoad();
+    }
+    if (road.points.length <= 2) {
+      return this.deleteSelectedRoad();
+    }
+    road.points.splice(this.selectedNodeIndex, 1);
+    this.selectedNodeIndex = Math.min(this.selectedNodeIndex, road.points.length - 1);
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(`Deleted control node from ${road.name}.`);
+    return true;
+  }
+
+  deleteSelectedRoad() {
+    const road = this.getSelectedRoad();
+    if (!road) return false;
+    const roads = this.getRoads();
+    const idx = roads.findIndex((r) => r.id === road.id);
+    if (idx < 0) return false;
+    const name = road.name;
+    roads.splice(idx, 1);
+    this.selectedRoadId = null;
+    this.selectedNodeIndex = -1;
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(`Deleted road ${name}.`);
+    return true;
+  }
+
+  // ---------- 3D overlay ----------
+  rebuildOverlay() {
+    while (this.overlayGroup.children.length > 0) {
+      const child = this.overlayGroup.children[0];
+      this.overlayGroup.remove(child);
+      if (child.geometry && child.geometry !== this.geoNodeBig && child.geometry !== this.geoNodeSmall) {
+        child.geometry.dispose();
+      }
+    }
+    this.nodeHandles.length = 0;
+    if (!this.active) return;
+
+    const roads = this.getRoads();
+    for (const road of roads) {
+      const isSel = road.id === this.selectedRoadId;
+      const samples = sampleRoadCurve(road.points, road.smooth, 3.5);
+      if (samples.length >= 2) {
+        const verts = samples.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + (isSel ? 0.04 : 0), z));
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(verts);
+        const line = new THREE.Line(lineGeo, isSel ? this.matLineSelected : this.matLineIdle);
+        line.renderOrder = isSel ? 1000 : 995;
+        this.overlayGroup.add(line);
+      }
+
+      if (isSel) {
+        road.points.forEach(([x, z], idx) => {
+          const isActiveNode = idx === this.selectedNodeIndex;
+          const m = new THREE.Mesh(
+            this.geoNodeBig,
+            isActiveNode ? this.matNodeActive : this.matNodeSelectedRoad
+          );
+          m.position.set(x, NODE_Y, z);
+          m.renderOrder = 1001;
+          this.overlayGroup.add(m);
+          this.nodeHandles.push({ mesh: m, roadId: road.id, nodeIndex: idx });
+        });
+      } else if (road.points.length >= 2) {
+        // Subtle endpoint dots on unselected roads so snap points are visible
+        for (const idx of [0, road.points.length - 1]) {
+          const [x, z] = road.points[idx];
+          const m = new THREE.Mesh(this.geoNodeSmall, this.matNodeIdleEnd);
+          m.position.set(x, NODE_Y - 0.06, z);
+          m.renderOrder = 996;
+          this.overlayGroup.add(m);
+        }
+      }
+    }
+
+    // Live drawing preview
+    if (this.tool === "draw" && this.drawingPoints.length > 0) {
+      const previewPts = this.hoverPoint
+        ? [...this.drawingPoints, this.hoverPoint]
+        : [...this.drawingPoints];
+      const sampled = sampleRoadCurve(previewPts, this.drawOptions.smooth, 3.0);
+      if (sampled.length >= 2) {
+        const verts = sampled.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + 0.08, z));
+        const geo = new THREE.BufferGeometry().setFromPoints(verts);
+        const line = new THREE.Line(geo, this.matLineDraw);
+        line.renderOrder = 1002;
+        this.overlayGroup.add(line);
+      }
+      for (const [x, z] of this.drawingPoints) {
+        const dot = new THREE.Mesh(this.geoNodeBig, this.matNodeDraw);
+        dot.position.set(x, NODE_Y + 0.04, z);
+        dot.renderOrder = 1003;
+        this.overlayGroup.add(dot);
+      }
+    }
+  }
+}

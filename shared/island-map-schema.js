@@ -1,4 +1,5 @@
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
+import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 
 export const MAP_SCHEMA_VERSION = 2;
 
@@ -108,6 +109,15 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         : DEFAULT_ROADS.crossStreetsX.filter((x) => Math.abs(x) <= maxCrossX),
   };
 
+  if (Array.isArray(rawRoads.paths)) {
+    const normalizedPaths = [];
+    for (let i = 0; i < rawRoads.paths.length; i++) {
+      const rp = normalizeRoadPath(rawRoads.paths[i], i);
+      if (rp) normalizedPaths.push(rp);
+    }
+    roads.paths = normalizedPaths;
+  }
+
   const objects = [];
   if (Array.isArray(raw.objects)) {
     for (const entry of raw.objects) {
@@ -201,6 +211,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
             }
           }
         }
+      }
+      if (raw.roads.paths !== undefined) {
+        errors.push(...validateRoadPaths(raw.roads.paths));
       }
     }
   }

@@ -10,6 +10,7 @@
 </script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #2bb5b8;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #eef2f6; }
   #editorCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
@@ -50,7 +51,23 @@
   .shape-fields input { width: 100%; padding: 4px 6px; }
   .shape-actions { display: flex; gap: 5px; margin-top: 6px; }
   .shape-actions button { flex: 1; padding: 4px 6px; }
-  #right { top: 64px; right: 10px; width: 248px; max-height: calc(100vh - 130px);
+  .mode-group { display: inline-flex; gap: 3px; background: rgba(0,0,0,.28); padding: 2px; border-radius: 5px; }
+  .mode-group button { padding: 4px 9px; border-color: transparent; background: transparent; }
+  .mode-group button.active { background: #d96b27; border-color: #f29456; color: #fff; }
+  .road-section { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .road-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 5px 0 8px; }
+  .road-type-grid button { text-align: left; padding: 5px 6px; font-size: 11px; }
+  .road-checks { display: grid; gap: 5px; margin: 6px 0 8px; }
+  .road-field { display: grid; gap: 3px; font-size: 10px; color: #aeb8c6; margin-bottom: 6px; }
+  .road-field select, .road-field input[type="text"] { width: 100%; }
+  .badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; background: rgba(255,255,255,.1); color: #cfd8e3; }
+  #roadList { overflow-y: auto; min-height: 80px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
+  #roadList .item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;
+    text-align: left; background: transparent; border: 0; border-radius: 4px; padding: 4px 6px; font-size: 11px; }
+  #roadList .item:hover { background: rgba(255,255,255,.08); }
+  #roadList .item.selected { background: #d96b27; color: #fff; }
+  #roadList .item.selected .badge { background: rgba(0,0,0,.25); color: #ffe1c4; }
+  #right { top: 64px; right: 10px; width: 256px; max-height: calc(100vh - 130px);
     display: flex; flex-direction: column; padding: 10px; }
   #selName { font-size: 12px; font-weight: 700; color: #fff; line-height: 1.4; min-height: 17px; }
   #selMeta { font-size: 10px; color: #8fa0b3; margin: 2px 0 8px; line-height: 1.5; }
@@ -85,6 +102,10 @@
 
 <div id="topbar" class="panel">
   <strong>MAP EDITOR</strong>
+  <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads)">
+    <button id="btnModeObjects" class="active">Objects</button>
+    <button id="btnModeRoads">Roads</button>
+  </div>
   <label class="check">Map
     <select id="selMap"></select>
   </label>
@@ -115,9 +136,41 @@
 </div>
 
 <aside id="palette" class="panel">
-  <h2>TERRAIN &amp; ROADS</h2>
+  <div id="roadToolPanel" class="road-section" hidden>
+    <h2>ROAD TOOL</h2>
+    <div class="row">
+      <button id="btnRoadSelect" class="active" title="Select roads and drag control nodes">Select / Edit</button>
+      <button id="btnRoadDraw" title="Click waypoints on ground to draw a new road">Draw Road</button>
+    </div>
+    <div id="drawRoadConfig" hidden>
+      <label class="road-field">New Road Type
+        <select id="selDrawRoadType"></select>
+      </label>
+      <label class="road-field">Sidewalk
+        <select id="selDrawSidewalk"></select>
+      </label>
+      <label class="road-field" id="wrapDrawMedian">Median (Boulevard)
+        <select id="selDrawMedian"></select>
+      </label>
+      <div class="road-checks">
+        <label class="check"><input type="checkbox" id="chkDrawSmooth" checked /> Smooth organic curve</label>
+        <label class="check"><input type="checkbox" id="chkDrawCrosswalks" checked /> Auto crosswalks</label>
+        <label class="check"><input type="checkbox" id="chkDrawPoles" /> Utility poles</label>
+      </div>
+      <div class="row">
+        <button id="btnFinishRoad" class="primary" title="Enter">Finish Road</button>
+        <button id="btnCancelRoad" title="Esc">Cancel</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="btnReseedRoads" title="Regenerate editable roads from island shape sliders">Re-seed Roads</button>
+      <button id="btnClearRoads" class="danger" title="Remove all roads from this island">Clear All</button>
+    </div>
+    <p class="note" style="margin-top:4px">Click a road to select · Drag orange nodes to bend · Shift+click road to insert a node · Endpoints snap to other roads.</p>
+  </div>
+  <h2>TERRAIN SHAPE</h2>
   <details id="terrainDetails" open>
-    <summary>Island &amp; Road Shape</summary>
+    <summary>Island &amp; Legacy Shape</summary>
     <div class="shape-fields">
       <label>Half Len (X) <input type="number" id="inHalfLen" step="4" min="60" max="320" /></label>
       <label>Half Width (Z) <input type="number" id="inHalfWidth" step="2" min="24" max="140" /></label>
@@ -134,42 +187,87 @@
       <button id="btnResetTerrain">Default</button>
     </div>
   </details>
-  <h2 style="margin-top:10px">ADD ASSET</h2>
-  <div id="paletteBody"></div>
-  <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
-  Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
+  <div id="assetPaletteWrap">
+    <h2 style="margin-top:10px">ADD ASSET</h2>
+    <div id="paletteBody"></div>
+    <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
+    Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
+  </div>
 </aside>
 
 <aside id="right" class="panel">
-  <h2>SELECTION</h2>
-  <div id="selName">Nothing selected</div>
-  <div id="selMeta">Click a house, tree, car or prop.</div>
-  <div class="fields">
-    <label>X <input type="number" id="inX" step="0.5" /></label>
-    <label>Z <input type="number" id="inZ" step="0.5" /></label>
-    <label>Rotation ° <input type="number" id="inRot" step="15" /></label>
-    <label>Scale <input type="number" id="inScale" step="0.05" min="0.1" /></label>
+  <div id="objectInspectorWrap" style="display:flex;flex-direction:column;min-height:0;flex:1">
+    <h2>SELECTION</h2>
+    <div id="selName">Nothing selected</div>
+    <div id="selMeta">Click a house, tree, car or prop.</div>
+    <div class="fields">
+      <label>X <input type="number" id="inX" step="0.5" /></label>
+      <label>Z <input type="number" id="inZ" step="0.5" /></label>
+      <label>Rotation ° <input type="number" id="inRot" step="15" /></label>
+      <label>Scale <input type="number" id="inScale" step="0.05" min="0.1" /></label>
+    </div>
+    <div class="row">
+      <button id="btnRotL" title="Q">⟲ 15°</button>
+      <button id="btnRotR" title="E">⟳ 15°</button>
+      <button id="btnFocus" title="F">Focus</button>
+    </div>
+    <div id="listTools">
+      <input type="text" id="inSearch" placeholder="Search objects…" />
+      <select id="selCategory">
+        <option value="">All types</option><option value="building">Buildings</option>
+        <option value="car">Cars</option><option value="foliage">Foliage</option>
+        <option value="flat">Pads / drives</option><option value="fence">Fences</option>
+        <option value="prop">Props</option><option value="added">Added by me</option>
+      </select>
+    </div>
+    <div id="objectList"></div>
   </div>
-  <div class="row">
-    <button id="btnRotL" title="Q">⟲ 15°</button>
-    <button id="btnRotR" title="E">⟳ 15°</button>
-    <button id="btnFocus" title="F">Focus</button>
+  <div id="roadInspectorWrap" hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
+    <h2>ROAD INSPECTOR</h2>
+    <div id="roadSelName" style="font-size:12px;font-weight:700;color:#fff;min-height:17px">No road selected</div>
+    <div id="roadSelMeta" style="font-size:10px;color:#8fa0b3;margin:2px 0 8px">Click a road or start drawing.</div>
+    <div id="roadInspectorControls" hidden>
+      <label class="road-field">Name
+        <input type="text" id="inRoadName" />
+      </label>
+      <div style="font-size:10px;color:#aeb8c6;margin-bottom:3px">Road Type (Upgrade / Downgrade)</div>
+      <div id="roadTypeButtons" class="road-type-grid"></div>
+      <div class="row">
+        <button id="btnRoadDowngrade">▼ Downgrade</button>
+        <button id="btnRoadUpgrade">▲ Upgrade</button>
+      </div>
+      <label class="check" style="margin-bottom:7px" title="Update sidewalk, crosswalks & poles when changing road type">
+        <input type="checkbox" id="chkSyncDefaults" checked /> Match defaults on type change
+      </label>
+      <label class="road-field">Sidewalk Style
+        <select id="selRoadSidewalk"></select>
+      </label>
+      <label class="road-field" id="wrapRoadMedian">Median Style
+        <select id="selRoadMedian"></select>
+      </label>
+      <div class="road-checks">
+        <label class="check"><input type="checkbox" id="chkRoadSmooth" /> Smooth organic curve</label>
+        <label class="check"><input type="checkbox" id="chkRoadCrosswalks" /> Auto crosswalks</label>
+        <label class="check"><input type="checkbox" id="chkRoadPoles" /> Utility poles &amp; wires</label>
+        <label class="check"><input type="checkbox" id="chkRoadBridgeSkip" /> Skip sidewalk on bridge</label>
+      </div>
+      <div class="row">
+        <button id="btnInsertNode" title="Insert a new bend point">+ Node</button>
+        <button id="btnSplitRoad" title="Split road into two at selected middle node">Split</button>
+      </div>
+      <div class="row">
+        <button id="btnDeleteNode" class="danger" title="Delete selected node">Del Node</button>
+        <button id="btnDeleteRoad" class="danger" title="Delete entire road">Del Road</button>
+      </div>
+    </div>
+    <h2 style="margin-top:6px">ISLAND ROADS</h2>
+    <div id="roadList"></div>
   </div>
-  <div id="listTools">
-    <input type="text" id="inSearch" placeholder="Search objects…" />
-    <select id="selCategory">
-      <option value="">All types</option><option value="building">Buildings</option>
-      <option value="car">Cars</option><option value="foliage">Foliage</option>
-      <option value="flat">Pads / drives</option><option value="fence">Fences</option>
-      <option value="prop">Props</option><option value="added">Added by me</option>
-    </select>
-  </div>
-  <div id="objectList"></div>
 </aside>
 
 <div id="statusbar" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">I: toggle UI · Drag object: move · Drag empty: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
 </div>
 
 <script type="module">
@@ -178,6 +276,15 @@ import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
+import { RoadEditorController } from "./game3d/editor-roads.js";
+import {
+  ROAD_TYPE_LIST,
+  ROAD_TYPES,
+  SIDEWALK_STYLE_LIST,
+  MEDIAN_STYLE_LIST,
+  getRoadTypeSpec,
+  seedRoadPathsFromLegacy,
+} from "./shared/road-network.js";
 import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
   DEFAULT_TERRAIN,
@@ -278,6 +385,10 @@ function rebuildBaseWorld(mapConfig) {
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   currentTerrain = structuredClone(normalized.terrain);
   currentRoads = structuredClone(normalized.roads);
+  if (!Array.isArray(currentRoads.paths)) {
+    currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
+    normalized.roads.paths = structuredClone(currentRoads.paths);
+  }
 
   if (island?.group) view.scene.remove(island.group);
   if (editableRoot) view.scene.remove(editableRoot);
@@ -521,6 +632,14 @@ function applyState(state) {
   syncTerrainInputs();
   clearSelection();
   refreshList();
+  if (typeof roadEditor !== "undefined" && roadEditor) {
+    if (roadEditor.selectedRoadId && !currentRoads.paths?.some((r) => r.id === roadEditor.selectedRoadId)) {
+      roadEditor.selectedRoadId = null;
+      roadEditor.selectedNodeIndex = -1;
+    }
+    roadEditor.rebuildOverlay();
+    refreshRoadUI();
+  }
   return { applied, skipped };
 }
 
@@ -829,11 +948,191 @@ function snapValue(v) {
 
 let placing = null;
 let drag = null;
+let editorMode = "objects"; // "objects" | "roads"
+
+function rebuildRoadsLive() {
+  if (!island?.rebuildRoads) return;
+  island.rebuildRoads({
+    regionId: activeMapId,
+    terrain: currentTerrain,
+    roads: currentRoads,
+  });
+}
+
+const roadEditor = new RoadEditorController({
+  scene: view.scene,
+  getCamera: () => view.camera,
+  getRoads: () => {
+    if (!Array.isArray(currentRoads.paths)) {
+      currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
+    }
+    return currentRoads.paths;
+  },
+  setRoads: (next) => { currentRoads.paths = next; },
+  onRoadsLiveChange: () => rebuildRoadsLive(),
+  onRoadsCommit: (msg) => {
+    pushHistory();
+    refreshRoadUI();
+    if (msg) setStatus(`${msg} Click Save File to update the game map.`);
+  },
+  onSelectionChange: () => refreshRoadUI(),
+  onStatus: (msg) => setStatus(msg),
+});
+
+function setEditorMode(mode) {
+  editorMode = mode === "roads" ? "roads" : "objects";
+  const isRoads = editorMode === "roads";
+  if (isRoads) {
+    setPlacing(null);
+    clearSelection();
+  }
+  roadEditor.setActive(isRoads);
+  $("btnModeObjects").classList.toggle("active", !isRoads);
+  $("btnModeRoads").classList.toggle("active", isRoads);
+  $("roadToolPanel").hidden = !isRoads;
+  $("assetPaletteWrap").hidden = isRoads;
+  $("objectInspectorWrap").hidden = isRoads;
+  $("roadInspectorWrap").hidden = !isRoads;
+  canvas.classList.toggle("placing", isRoads && roadEditor.tool === "draw");
+  if (isRoads) {
+    refreshRoadUI();
+    setStatus("Road mode: click a road to edit, drag orange nodes to curve, Shift+click road to insert node, or click Draw Road.");
+  } else {
+    setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
+  }
+}
+
+function populateRoadSelects() {
+  const fill = (el, list) => {
+    el.replaceChildren(...list.map((item) => {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.label;
+      return opt;
+    }));
+  };
+  fill($("selDrawRoadType"), ROAD_TYPE_LIST);
+  fill($("selDrawSidewalk"), SIDEWALK_STYLE_LIST);
+  fill($("selDrawMedian"), MEDIAN_STYLE_LIST);
+  fill($("selRoadSidewalk"), SIDEWALK_STYLE_LIST);
+  fill($("selRoadMedian"), MEDIAN_STYLE_LIST);
+
+  $("selDrawRoadType").value = roadEditor.drawOptions.type;
+  $("selDrawSidewalk").value = roadEditor.drawOptions.sidewalk;
+  $("selDrawMedian").value = roadEditor.drawOptions.median;
+
+  const grid = $("roadTypeButtons");
+  grid.replaceChildren(...ROAD_TYPE_LIST.map((spec) => {
+    const btn = document.createElement("button");
+    btn.dataset.roadType = spec.id;
+    btn.textContent = spec.shortLabel;
+    btn.title = `${spec.label} (${spec.width}m wide)`;
+    btn.addEventListener("click", () => {
+      roadEditor.updateSelectedRoad(
+        { type: spec.id },
+        { syncTypeDefaults: $("chkSyncDefaults").checked, message: `Changed road type to ${spec.label}.` }
+      );
+    });
+    return btn;
+  }));
+}
+populateRoadSelects();
+
+function refreshRoadUI() {
+  const isDraw = roadEditor.tool === "draw";
+  $("btnRoadSelect").classList.toggle("active", !isDraw);
+  $("btnRoadDraw").classList.toggle("active", isDraw);
+  $("drawRoadConfig").hidden = !isDraw;
+  $("wrapDrawMedian").hidden = roadEditor.drawOptions.type !== "boulevard";
+  $("btnFinishRoad").disabled = roadEditor.drawingPoints.length < 2;
+  canvas.classList.toggle("placing", editorMode === "roads" && isDraw);
+
+  const road = roadEditor.getSelectedRoad();
+  if (!road) {
+    $("roadSelName").textContent = "No road selected";
+    $("roadSelMeta").textContent = isDraw
+      ? `Drawing: ${roadEditor.drawingPoints.length} point(s) placed.`
+      : "Click a road on the map or pick one below.";
+    $("roadInspectorControls").hidden = true;
+  } else {
+    const spec = getRoadTypeSpec(road.type);
+    $("roadSelName").textContent = road.name;
+    const nodeInfo = roadEditor.selectedNodeIndex >= 0
+      ? ` · Node #${roadEditor.selectedNodeIndex + 1} (${road.points[roadEditor.selectedNodeIndex][0]}, ${road.points[roadEditor.selectedNodeIndex][1]})`
+      : "";
+    $("roadSelMeta").textContent = `${spec.label} (${spec.width}m) · ${road.points.length} nodes${nodeInfo}`;
+    $("roadInspectorControls").hidden = false;
+    if (document.activeElement !== $("inRoadName")) $("inRoadName").value = road.name;
+    $("selRoadSidewalk").value = road.sidewalk;
+    $("selRoadMedian").value = road.median || "planter";
+    $("wrapRoadMedian").hidden = road.type !== "boulevard";
+    $("chkRoadSmooth").checked = Boolean(road.smooth);
+    $("chkRoadCrosswalks").checked = Boolean(road.crosswalks);
+    $("chkRoadPoles").checked = Boolean(road.poles);
+    $("chkRoadBridgeSkip").checked = Boolean(road.skipSidewalkAtBridge);
+    $("btnSplitRoad").disabled = !(roadEditor.selectedNodeIndex > 0 && roadEditor.selectedNodeIndex < road.points.length - 1);
+    $("btnDeleteNode").disabled = roadEditor.selectedNodeIndex < 0;
+    document.querySelectorAll("#roadTypeButtons button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.roadType === road.type);
+    });
+  }
+
+  const list = $("roadList");
+  const roads = Array.isArray(currentRoads.paths) ? currentRoads.paths : [];
+  list.innerHTML = "";
+  if (!roads.length) {
+    list.innerHTML = `<div style="font-size:11px;color:#8fa0b3;padding:4px 6px">No roads. Click Draw Road or Re-seed.</div>`;
+    return;
+  }
+  for (const r of roads) {
+    const spec = getRoadTypeSpec(r.type);
+    const btn = document.createElement("button");
+    btn.className = "item" + (r.id === roadEditor.selectedRoadId ? " selected" : "");
+    btn.innerHTML = `<span></span><span class="badge">${spec.shortLabel}</span>`;
+    btn.firstChild.textContent = r.name;
+    btn.addEventListener("click", () => {
+      roadEditor.setTool("select");
+      roadEditor.selectRoad(r.id, -1);
+    });
+    btn.addEventListener("dblclick", () => {
+      roadEditor.setTool("select");
+      roadEditor.selectRoad(r.id, -1);
+      if (r.points.length) {
+        const mid = r.points[Math.floor(r.points.length / 2)];
+        cam.target.set(mid[0], 0, mid[1]);
+        cam.halfH = Math.min(cam.halfH, 34);
+      }
+    });
+    list.appendChild(btn);
+  }
+}
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   canvas.setPointerCapture(e.pointerId);
+
+  if (editorMode === "roads") {
+    if (e.button === 1) {
+      e.preventDefault();
+      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      return;
+    }
+    if (e.button === 2 && roadEditor.tool === "draw" && roadEditor.drawingPoints.length > 0) {
+      const p = groundPoint(e);
+      roadEditor.handlePointerDown(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
+      return;
+    }
+    if (e.button === 2) {
+      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (e.button === 0) {
+      const p = groundPoint(e);
+      roadEditor.handlePointerDown(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
+    }
+    return;
+  }
 
   if (placing && e.button === 0) {
     const p = groundPoint(e);
@@ -852,7 +1151,12 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (placing && e.button === 2) { setPlacing(null); return; }
 
-  if (e.button === 2 || e.button === 1) {
+  if (e.button === 1) {
+    e.preventDefault();
+    drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+    return;
+  }
+  if (e.button === 2) {
     drag = { mode: "orbit", x: e.clientX, y: e.clientY };
     return;
   }
@@ -875,12 +1179,15 @@ canvas.addEventListener("pointerdown", (e) => {
       startGround: p, primaryId: rec.id,
       starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone() })),
     };
-  } else {
-    drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false, shift: e.shiftKey };
-  }
+  } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (editorMode === "roads" && !drag) {
+    const p = groundPoint(e);
+    if (p) roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0 });
+    return;
+  }
   if (placing) {
     const p = groundPoint(e);
     if (p) placeMarker.position.set(snapValue(p.x), 0.12, snapValue(p.z));
@@ -928,13 +1235,15 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (editorMode === "roads" && roadEditor.handlePointerUp()) {
+    return;
+  }
   if (!drag) return;
   if (drag.mode === "move" && drag.moved) {
     pushHistory();
     const p = selectedRecords()[0];
     if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
   }
-  if (drag.mode === "pan" && !drag.moved && !drag.shift) clearSelection();
   drag = null;
 }, { capture: true });
 
@@ -952,6 +1261,12 @@ canvas.addEventListener("wheel", (e) => {
 }, { capture: true, passive: false });
 
 canvas.addEventListener("dblclick", (e) => {
+  if (editorMode === "roads") {
+    if (roadEditor.tool === "draw" && roadEditor.drawingPoints.length >= 2) {
+      roadEditor.finishDrawing();
+    }
+    return;
+  }
   const rec = pickRecord(e);
   if (rec) { selectRecord(rec); focusSelection(); }
 });
@@ -1023,10 +1338,13 @@ $("btnApplyTerrain").addEventListener("click", () => {
   const nextShape = readTerrainInputs();
   const current = serializeState();
   current.terrain = nextShape.terrain;
-  current.roads = nextShape.roads;
+  current.roads = {
+    ...nextShape.roads,
+    ...(Array.isArray(currentRoads.paths) ? { paths: structuredClone(currentRoads.paths) } : {}),
+  };
   applyState(current);
   pushHistory();
-  setStatus(`Updated terrain & road layout for ${REGIONS_BY_ID[activeMapId]?.name || activeMapId}.`);
+  setStatus(`Updated terrain shape for ${REGIONS_BY_ID[activeMapId]?.name || activeMapId}. (Use Re-seed Roads in Roads mode to regenerate default roads.)`);
 });
 
 $("btnResetTerrain").addEventListener("click", () => {
@@ -1038,6 +1356,87 @@ $("btnResetTerrain").addEventListener("click", () => {
   setStatus("Reset terrain & road shape to Vice Key defaults.");
 });
 
+$("btnModeObjects").addEventListener("click", () => setEditorMode("objects"));
+$("btnModeRoads").addEventListener("click", () => setEditorMode("roads"));
+
+$("btnRoadSelect").addEventListener("click", () => roadEditor.setTool("select"));
+$("btnRoadDraw").addEventListener("click", () => {
+  roadEditor.setTool("draw");
+  setStatus(`Draw mode (${getRoadTypeSpec(roadEditor.drawOptions.type).label}): click points on the island. Enter or Right-click to finish.`);
+});
+$("selDrawRoadType").addEventListener("change", (e) => {
+  const spec = getRoadTypeSpec(e.currentTarget.value);
+  roadEditor.drawOptions.type = spec.id;
+  roadEditor.drawOptions.sidewalk = spec.defaultSidewalk;
+  roadEditor.drawOptions.median = spec.defaultMedian;
+  roadEditor.drawOptions.crosswalks = spec.defaultCrosswalks;
+  roadEditor.drawOptions.poles = spec.defaultPoles;
+  $("selDrawSidewalk").value = spec.defaultSidewalk;
+  $("selDrawMedian").value = spec.defaultMedian;
+  $("chkDrawCrosswalks").checked = spec.defaultCrosswalks;
+  $("chkDrawPoles").checked = spec.defaultPoles;
+  refreshRoadUI();
+});
+$("selDrawSidewalk").addEventListener("change", (e) => { roadEditor.drawOptions.sidewalk = e.currentTarget.value; });
+$("selDrawMedian").addEventListener("change", (e) => { roadEditor.drawOptions.median = e.currentTarget.value; });
+$("chkDrawSmooth").addEventListener("change", (e) => {
+  roadEditor.drawOptions.smooth = e.currentTarget.checked;
+  roadEditor.rebuildOverlay();
+});
+$("chkDrawCrosswalks").addEventListener("change", (e) => { roadEditor.drawOptions.crosswalks = e.currentTarget.checked; });
+$("chkDrawPoles").addEventListener("change", (e) => { roadEditor.drawOptions.poles = e.currentTarget.checked; });
+$("btnFinishRoad").addEventListener("click", () => roadEditor.finishDrawing());
+$("btnCancelRoad").addEventListener("click", () => { roadEditor.cancelDrawing(); roadEditor.setTool("select"); });
+
+$("btnReseedRoads").addEventListener("click", () => {
+  if (!confirm("Replace current roads with freshly seeded roads matching the island shape sliders?")) return;
+  currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
+  roadEditor.clearSelection();
+  rebuildRoadsLive();
+  roadEditor.rebuildOverlay();
+  refreshRoadUI();
+  pushHistory();
+  setStatus(`Re-seeded ${currentRoads.paths.length} editable roads from island shape.`);
+});
+$("btnClearRoads").addEventListener("click", () => {
+  if (!confirm("Delete ALL roads on this island? (Undo brings them back)")) return;
+  currentRoads.paths = [];
+  roadEditor.clearSelection();
+  rebuildRoadsLive();
+  roadEditor.rebuildOverlay();
+  refreshRoadUI();
+  pushHistory();
+  setStatus("Cleared all roads. Use Draw Road or Undo.");
+});
+
+$("inRoadName").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ name: e.currentTarget.value }, { message: `Renamed road to ${e.currentTarget.value}.` });
+});
+$("btnRoadUpgrade").addEventListener("click", () => roadEditor.stepSelectedRoadType(1, $("chkSyncDefaults").checked));
+$("btnRoadDowngrade").addEventListener("click", () => roadEditor.stepSelectedRoadType(-1, $("chkSyncDefaults").checked));
+$("selRoadSidewalk").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ sidewalk: e.currentTarget.value }, { message: `Changed sidewalk to ${e.currentTarget.selectedOptions[0]?.textContent || e.currentTarget.value}.` });
+});
+$("selRoadMedian").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ median: e.currentTarget.value }, { message: `Changed median to ${e.currentTarget.selectedOptions[0]?.textContent || e.currentTarget.value}.` });
+});
+$("chkRoadSmooth").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ smooth: e.currentTarget.checked }, { message: e.currentTarget.checked ? "Enabled smooth organic curve." : "Switched to straight road segments." });
+});
+$("chkRoadCrosswalks").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ crosswalks: e.currentTarget.checked }, { message: e.currentTarget.checked ? "Enabled auto crosswalks." : "Disabled auto crosswalks." });
+});
+$("chkRoadPoles").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ poles: e.currentTarget.checked }, { message: e.currentTarget.checked ? "Enabled roadside utility poles." : "Disabled roadside utility poles." });
+});
+$("chkRoadBridgeSkip").addEventListener("change", (e) => {
+  roadEditor.updateSelectedRoad({ skipSidewalkAtBridge: e.currentTarget.checked });
+});
+$("btnInsertNode").addEventListener("click", () => roadEditor.insertNodeOnSelected());
+$("btnSplitRoad").addEventListener("click", () => roadEditor.splitSelectedRoadAtNode());
+$("btnDeleteNode").addEventListener("click", () => roadEditor.deleteSelectedNode());
+$("btnDeleteRoad").addEventListener("click", () => roadEditor.deleteSelectedRoad());
+
 $("btnOverview").addEventListener("click", () => setView("overview"));
 $("btnIso").addEventListener("click", () => setView("iso"));
 $("btnTop").addEventListener("click", () => setView("top"));
@@ -1047,7 +1446,10 @@ $("btnGrid").addEventListener("click", (e) => {
 });
 $("btnUndo").addEventListener("click", undo);
 $("btnRedo").addEventListener("click", redo);
-$("btnDelete").addEventListener("click", deleteSelection);
+$("btnDelete").addEventListener("click", () => {
+  if (editorMode === "roads") roadEditor.deleteSelectedNode();
+  else deleteSelection();
+});
 $("btnDuplicate").addEventListener("click", duplicateSelection);
 $("btnRotL").addEventListener("click", () => { if (rotateSelection(-15)) pushHistory(); });
 $("btnRotR").addEventListener("click", () => { if (rotateSelection(15)) pushHistory(); });
@@ -1160,11 +1562,35 @@ addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   const key = e.key.toLowerCase();
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
-  if ((e.ctrlKey || e.metaKey) && key === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
+  if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
+  if ((e.ctrlKey || e.metaKey) && key === "z") {
+    e.preventDefault();
+    if (editorMode === "roads" && roadEditor.undoLastDrawPoint()) return;
+    e.shiftKey ? redo() : undo();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && key === "y") { e.preventDefault(); redo(); return; }
-  if ((e.ctrlKey || e.metaKey) && key === "d") { e.preventDefault(); duplicateSelection(); return; }
-  if (key === "escape") { setPlacing(null); clearSelection(); return; }
-  if (key === "delete" || key === "backspace") { deleteSelection(); return; }
+  if ((e.ctrlKey || e.metaKey) && key === "d") { e.preventDefault(); if (editorMode === "objects") duplicateSelection(); return; }
+  if (key === "enter" && editorMode === "roads" && roadEditor.tool === "draw") {
+    e.preventDefault();
+    roadEditor.finishDrawing();
+    return;
+  }
+  if (key === "escape") {
+    if (editorMode === "roads") {
+      if (roadEditor.tool === "draw") { roadEditor.cancelDrawing(); roadEditor.setTool("select"); }
+      else roadEditor.clearSelection();
+    } else {
+      setPlacing(null); clearSelection();
+    }
+    return;
+  }
+  if (key === "delete" || key === "backspace") {
+    if (editorMode === "roads") roadEditor.deleteSelectedNode();
+    else deleteSelection();
+    return;
+  }
   if (key === "q") { if (rotateSelection(e.shiftKey ? -1 : -15)) pushHistory(); return; }
   if (key === "e") { if (rotateSelection(e.shiftKey ? 1 : 15)) pushHistory(); return; }
   if (key === "r") { if (rotateSelection(90)) pushHistory(); return; }
