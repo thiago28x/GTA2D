@@ -5,6 +5,7 @@ import { VehicleSuspension } from "../game3d/suspension.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
+  isHiddenRiderVehicle,
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
 import { PixelCarRenderer } from "./renderer.js";
@@ -231,7 +232,7 @@ function resetEntryPose(entry) {
 
 function mountRandomNpc(entry) {
   clearRider();
-  if (!entry) return;
+  if (!entry || isHiddenRiderVehicle(entry)) return;
   const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   const cfg = generateRandomNpcConfig(seed);
   riderNpc = buildNpc(cfg);
@@ -388,6 +389,9 @@ function focusTarget(val) {
   if (val === "all") {
     activeEntry = null;
     clearRider();
+    carEntries.forEach((e) => {
+      e.group.visible = true;
+    });
     els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
     if (els.hudHint) els.hudHint.textContent = "Drag to orbit • Scroll to zoom";
     renderer.setFocus(new THREE.Vector3(19, 0.5, 0), 0.36);
@@ -396,6 +400,9 @@ function focusTarget(val) {
     const entry = carEntries[idx];
     if (!entry) return;
     activeEntry = entry;
+    carEntries.forEach((e) => {
+      e.group.visible = e.index === idx;
+    });
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {

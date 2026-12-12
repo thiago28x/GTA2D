@@ -320,9 +320,12 @@ export function buildNpc(configOrId = {}, options = {}) {
   };
 
   /**
-   * Unified procedural animation controller across all 3 body archetypes.
+   * Unified procedural animation controller across all 4 body archetypes.
    * Supports: "idle" | "walk" | "run" | "dodge" | "panic" | "downed" | "swim" | "swim_idle"
-   *           | "sit_jetski" | "sit_jetski_idle" | "sit_speedboat" | "sit_speedboat_idle"
+   *           | "sit_jetski" | "sit_jetski_idle" | "sit_quad" | "sit_quad_idle"
+   *           | "sit_scooter" | "sit_scooter_idle" | "sit_bicycle" | "sit_bicycle_idle"
+   *           | "sit_motorcycle" | "sit_motorcycle_idle" | "sit_sportbike" | "sit_sportbike_idle"
+   *           | "sit_speedboat" | "sit_speedboat_idle"
    */
   function setPose(state = "walk", phase = 0, opts = {}) {
     // Reset base transforms
@@ -438,25 +441,174 @@ export function buildNpc(configOrId = {}, options = {}) {
 
       // Lower pelvis onto the jet ski saddle and lean forward toward the handlebars
       bodyPivot.position.set(0, 0.05 + breath * (isIdle ? 0.014 : 0.016), 0);
-      bodyPivot.rotation.x = (isIdle ? 0.16 : 0.25) + breath * 0.015;
+      bodyPivot.rotation.x = (isIdle ? 0.20 : 0.28) + breath * 0.015;
       bodyPivot.rotation.z = isIdle ? sway * 0.025 : -steer * 0.14 + sway * 0.02;
 
-      // Legs straddling the saddle toward the footwells
-      leftLegPivot.rotation.x = -0.92;
-      rightLegPivot.rotation.x = -0.92;
-      leftLegPivot.rotation.z = 0.36;
-      rightLegPivot.rotation.z = -0.36;
+      // Legs straddling wide outside the saddle into the footwells
+      leftLegPivot.rotation.x = -0.42;
+      rightLegPivot.rotation.x = -0.42;
+      leftLegPivot.rotation.z = 0.56;
+      rightLegPivot.rotation.z = -0.56;
 
       // Arms reaching forward to grip the handlebars
-      const armReach = isIdle ? -1.02 : -1.08;
+      const armReach = isIdle ? -1.12 : -1.18;
       leftArmPivot.rotation.x = armReach + breath * 0.02 + steer * 0.08;
       rightArmPivot.rotation.x = armReach + breath * 0.02 - steer * 0.08;
       leftArmPivot.rotation.z = 0.14;
       rightArmPivot.rotation.z = -0.14;
 
       // Keep head level and looking ahead (or subtly scanning when idle)
-      headPivot.rotation.x = isIdle ? -0.12 : -0.20;
+      headPivot.rotation.x = isIdle ? -0.16 : -0.22;
       headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.16 : steer * 0.18;
+      return;
+    }
+
+    if (state === "sit_quad" || state === "sit_quad_idle") {
+      const isIdle = state === "sit_quad_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 3.2));
+      const sway = Math.sin(phase * 1.1);
+
+      // Seated on the ATV saddle, leaning forward to the handlebars
+      bodyPivot.position.set(0, 0.05 + breath * (isIdle ? 0.014 : 0.016), 0);
+      bodyPivot.rotation.x = (isIdle ? 0.22 : 0.28) + breath * 0.014;
+      bodyPivot.rotation.z = isIdle ? sway * 0.022 : -steer * 0.14 + sway * 0.02;
+
+      // Wide straddle clearing the ATV bodywork cleanly onto the side footboards
+      leftLegPivot.rotation.x = -0.32;
+      rightLegPivot.rotation.x = -0.32;
+      leftLegPivot.rotation.z = 0.66;
+      rightLegPivot.rotation.z = -0.66;
+
+      // Hands squarely on the quad handlebar grips
+      const armReach = isIdle ? -1.02 : -1.06;
+      leftArmPivot.rotation.x = armReach + breath * 0.02 + steer * 0.08;
+      rightArmPivot.rotation.x = armReach + breath * 0.02 - steer * 0.08;
+      leftArmPivot.rotation.z = 0.12;
+      rightArmPivot.rotation.z = -0.12;
+
+      headPivot.rotation.x = isIdle ? -0.18 : -0.24;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.16 : steer * 0.18;
+      return;
+    }
+
+    if (state === "sit_scooter" || state === "sit_scooter_idle") {
+      const isIdle = state === "sit_scooter_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 3.0));
+      const sway = Math.sin(phase * 1.0);
+
+      // Upright step-through scooter posture
+      bodyPivot.position.set(0, 0.04 + breath * (isIdle ? 0.012 : 0.014), 0);
+      bodyPivot.rotation.x = (isIdle ? 0.06 : 0.12) + breath * 0.012;
+      bodyPivot.rotation.z = isIdle ? sway * 0.02 : -steer * 0.12 + sway * 0.015;
+
+      // Legs together resting forward on the step-through floorboard
+      leftLegPivot.rotation.x = -0.76;
+      rightLegPivot.rotation.x = -0.76;
+      leftLegPivot.rotation.z = 0.05;
+      rightLegPivot.rotation.z = -0.05;
+
+      // Hands gripping scooter handlebars
+      const armReach = isIdle ? -1.10 : -1.16;
+      leftArmPivot.rotation.x = armReach + breath * 0.02 + steer * 0.09;
+      rightArmPivot.rotation.x = armReach + breath * 0.02 - steer * 0.09;
+      leftArmPivot.rotation.z = 0.08;
+      rightArmPivot.rotation.z = -0.08;
+
+      headPivot.rotation.x = -0.06;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.18 : steer * 0.16;
+      return;
+    }
+
+    if (state === "sit_bicycle" || state === "sit_bicycle_idle") {
+      const isIdle = state === "sit_bicycle_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 3.2));
+      const sway = Math.sin(phase * 1.1);
+
+      // Forward-leaning cycling posture
+      bodyPivot.position.set(0, 0.04 + breath * (isIdle ? 0.012 : 0.016), 0);
+      bodyPivot.rotation.x = (isIdle ? 0.24 : 0.34) + breath * 0.015;
+      bodyPivot.rotation.z = isIdle ? sway * 0.02 : -steer * 0.14 + Math.sin(phase * 1.6) * 0.035;
+
+      // Animated pedaling when moving, relaxed foot balance when idle
+      if (isIdle) {
+        leftLegPivot.rotation.x = -0.25;
+        rightLegPivot.rotation.x = -0.62;
+        leftLegPivot.rotation.z = 0.22;
+        rightLegPivot.rotation.z = -0.14;
+      } else {
+        const pedal = Math.sin(phase * 1.6);
+        leftLegPivot.rotation.x = -0.45 + pedal * 0.42;
+        rightLegPivot.rotation.x = -0.45 - pedal * 0.42;
+        leftLegPivot.rotation.z = 0.14;
+        rightLegPivot.rotation.z = -0.14;
+      }
+
+      // Hands reaching forward to bicycle grips
+      const armReach = isIdle ? -1.16 : -1.24;
+      leftArmPivot.rotation.x = armReach + breath * 0.015 + steer * 0.08;
+      rightArmPivot.rotation.x = armReach + breath * 0.015 - steer * 0.08;
+      leftArmPivot.rotation.z = 0.08;
+      rightArmPivot.rotation.z = -0.08;
+
+      headPivot.rotation.x = isIdle ? -0.20 : -0.28;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.16 : steer * 0.18;
+      return;
+    }
+
+    if (state === "sit_motorcycle" || state === "sit_motorcycle_idle") {
+      const isIdle = state === "sit_motorcycle_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 3.2));
+      const sway = Math.sin(phase * 1.0);
+
+      // Upright / cruiser / dirt-bike straddle
+      bodyPivot.position.set(0, 0.05 + breath * (isIdle ? 0.013 : 0.015), 0);
+      bodyPivot.rotation.x = (isIdle ? 0.12 : 0.20) + breath * 0.014;
+      bodyPivot.rotation.z = isIdle ? sway * 0.02 : -steer * 0.16 + sway * 0.015;
+
+      leftLegPivot.rotation.x = -0.58;
+      rightLegPivot.rotation.x = -0.58;
+      leftLegPivot.rotation.z = 0.34;
+      rightLegPivot.rotation.z = -0.34;
+
+      const armReach = isIdle ? -1.18 : -1.24;
+      leftArmPivot.rotation.x = armReach + breath * 0.02 + steer * 0.08;
+      rightArmPivot.rotation.x = armReach + breath * 0.02 - steer * 0.08;
+      leftArmPivot.rotation.z = 0.16;
+      rightArmPivot.rotation.z = -0.16;
+
+      headPivot.rotation.x = isIdle ? -0.10 : -0.16;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.16 : steer * 0.18;
+      return;
+    }
+
+    if (state === "sit_sportbike" || state === "sit_sportbike_idle") {
+      const isIdle = state === "sit_sportbike_idle";
+      const steer = Number.isFinite(opts.steer) ? opts.steer : 0;
+      const breath = Math.sin(phase * (isIdle ? 2.0 : 3.4));
+      const sway = Math.sin(phase * 1.0);
+
+      // Forward sportbike tuck over tank
+      bodyPivot.position.set(0, 0.05 + breath * (isIdle ? 0.012 : 0.014), 0);
+      bodyPivot.rotation.x = (isIdle ? 0.32 : 0.46) + breath * 0.014;
+      bodyPivot.rotation.z = isIdle ? sway * 0.018 : -steer * 0.20;
+
+      leftLegPivot.rotation.x = -0.45;
+      rightLegPivot.rotation.x = -0.45;
+      leftLegPivot.rotation.z = 0.32;
+      rightLegPivot.rotation.z = -0.32;
+
+      const armReach = isIdle ? -1.28 : -1.36;
+      leftArmPivot.rotation.x = armReach + breath * 0.015 + steer * 0.07;
+      rightArmPivot.rotation.x = armReach + breath * 0.015 - steer * 0.07;
+      leftArmPivot.rotation.z = 0.08;
+      rightArmPivot.rotation.z = -0.08;
+
+      headPivot.rotation.x = isIdle ? -0.26 : -0.38;
+      headPivot.rotation.y = isIdle ? Math.sin(phase * 0.75) * 0.14 : steer * 0.18;
       return;
     }
 

@@ -4,20 +4,15 @@ const _seatVec = new THREE.Vector3();
 
 /**
  * Seat offsets (in vehicle.bodyGroup local space: +X forward, +Y up, +Z right)
- * and procedural pose names for open-top watercraft where the rider is visible.
+ * and procedural pose names for open-top / straddle vehicles where the rider is visible.
  */
 export const SEATED_VEHICLE_CONFIGS = {
+  // Watercraft
   jetSki: {
-    seatLocal: { x: -0.20, y: 0.72, z: 0 },
+    seatLocal: { x: -0.10, y: 0.72, z: 0 },
     poseActive: "sit_jetski",
     poseIdle: "sit_jetski_idle",
     tagOffsetY: 1.55,
-  },
-  quadBike: {
-    seatLocal: { x: -0.20, y: 0.91, z: 0 },
-    poseActive: "sit_jetski",
-    poseIdle: "sit_jetski_idle",
-    tagOffsetY: 1.65,
   },
   speedboat: {
     seatLocal: { x: -0.08, y: 0.98, z: -0.32 },
@@ -25,21 +20,130 @@ export const SEATED_VEHICLE_CONFIGS = {
     poseIdle: "sit_speedboat_idle",
     tagOffsetY: 1.65,
   },
+  sailboat: {
+    seatLocal: { x: -1.35, y: 0.98, z: 0 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.65,
+  },
+
+  // Quads, scooters, bicycles & motorcycles (centered on z = 0)
+  quadBike: {
+    seatLocal: { x: -0.10, y: 0.90, z: 0 },
+    poseActive: "sit_quad",
+    poseIdle: "sit_quad_idle",
+    tagOffsetY: 1.65,
+  },
+  scooter: {
+    seatLocal: { x: -0.12, y: 0.82, z: 0 },
+    poseActive: "sit_scooter",
+    poseIdle: "sit_scooter_idle",
+    tagOffsetY: 1.60,
+  },
+  bicycle: {
+    seatLocal: { x: -0.26, y: 0.96, z: 0 },
+    poseActive: "sit_bicycle",
+    poseIdle: "sit_bicycle_idle",
+    tagOffsetY: 1.60,
+  },
+  bmxBike: {
+    seatLocal: { x: -0.22, y: 0.82, z: 0 },
+    poseActive: "sit_bicycle",
+    poseIdle: "sit_bicycle_idle",
+    tagOffsetY: 1.55,
+  },
+  harleyCruiser: {
+    seatLocal: { x: -0.24, y: 0.72, z: 0 },
+    poseActive: "sit_motorcycle",
+    poseIdle: "sit_motorcycle_idle",
+    tagOffsetY: 1.60,
+  },
+  dirtBike: {
+    seatLocal: { x: -0.14, y: 0.98, z: 0 },
+    poseActive: "sit_motorcycle",
+    poseIdle: "sit_motorcycle_idle",
+    tagOffsetY: 1.65,
+  },
+  sportBike: {
+    seatLocal: { x: -0.28, y: 0.88, z: 0 },
+    poseActive: "sit_sportbike",
+    poseIdle: "sit_sportbike_idle",
+    tagOffsetY: 1.55,
+  },
+
+  // Open-cockpit 4-wheel & utility vehicles
+  golfCart: {
+    seatLocal: { x: -0.20, y: 0.48, z: -0.26 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.75,
+  },
+  sandBuggy: {
+    seatLocal: { x: -0.20, y: 0.34, z: -0.22 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.65,
+  },
+  goKart: {
+    seatLocal: { x: -0.26, y: 0.32, z: 0 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.50,
+  },
+  forklift: {
+    seatLocal: { x: -0.24, y: 0.88, z: 0 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.95,
+  },
+
+  // Open-top regular cars
+  redConvertible: {
+    seatLocal: { x: -0.05, y: 0.54, z: -0.32 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.60,
+  },
+  beachBuggy: {
+    seatLocal: { x: -0.20, y: 0.48, z: -0.24 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.55,
+  },
+  offroadJeep: {
+    seatLocal: { x: -0.20, y: 0.68, z: -0.32 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.75,
+  },
 };
 
 const FALLBACK_SEATED_CONFIG = {
-  seatLocal: { x: -0.10, y: 0.62, z: -0.28 },
+  seatLocal: { x: -0.10, y: 0.56, z: -0.28 },
   poseActive: "sit_speedboat",
   poseIdle: "sit_speedboat_idle",
   tagOffsetY: 1.65,
 };
 
+/**
+ * Returns true for enclosed aircraft (helicopters, seaplanes, any plane)
+ * where the rider character must remain hidden.
+ */
+export function isHiddenRiderVehicle(vehicle) {
+  if (!vehicle) return true;
+  if (vehicle.category === "air" || vehicle.spec?.category === "air") return true;
+  const id = String(vehicle.carId || vehicle.spec?.id || "").toLowerCase();
+  if (!id) return false;
+  return id.includes("heli") || id.includes("plane") || id.includes("aircraft") || id.includes("jet_plane");
+}
+
 export function getSeatedVehicleConfig(vehicle, { allowFallback = false } = {}) {
-  const carId = vehicle?.carId || vehicle?.spec?.id || null;
+  if (!vehicle || isHiddenRiderVehicle(vehicle)) return null;
+  const carId = vehicle.carId || vehicle.spec?.id || null;
   if (carId && SEATED_VEHICLE_CONFIGS[carId]) {
     return SEATED_VEHICLE_CONFIGS[carId];
   }
-  return allowFallback && vehicle ? FALLBACK_SEATED_CONFIG : null;
+  return allowFallback ? FALLBACK_SEATED_CONFIG : null;
 }
 
 export function isSeatedOpenVehicle(vehicle) {
@@ -47,7 +151,7 @@ export function isSeatedOpenVehicle(vehicle) {
 }
 
 /**
- * Returns the procedural pose name & options for a rider on an open watercraft.
+ * Returns the procedural pose name & options for a rider on an open vehicle.
  */
 export function getSeatedRiderPose(vehicle, speed = 0, steer = 0, opts = {}) {
   const cfg = getSeatedVehicleConfig(vehicle, opts);
