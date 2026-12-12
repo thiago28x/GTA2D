@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "../shared/island-map-schema.js";
+import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_TERRAIN_POLYGON_VERTS } from "../shared/island-map-schema.js";
 
 const OCEAN_VERT = /* glsl */ `
   varying vec3 vWorldPos;
@@ -40,6 +40,8 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uMainCurveAmp;
   uniform float uMainCurveTilt;
   uniform float uMainCurveFreq;
+  uniform int uPolyCount;
+  uniform vec2 uPoly[${MAX_TERRAIN_POLYGON_VERTS}];
 
   varying vec3 vWorldPos;
 
@@ -60,8 +62,45 @@ const OCEAN_FRAG = /* glsl */ `
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
 
+  // Exact distance (meters) from a custom island coastline polygon
+  float polygonShoreDist(vec2 p) {
+    float minDistSq = 1e9;
+    bool inside = false;
+    vec2 first = uPoly[0];
+    vec2 prev = first;
+    for (int i = 1; i < ${MAX_TERRAIN_POLYGON_VERTS}; i++) {
+      if (i >= uPolyCount) break;
+      vec2 curr = uPoly[i];
+      vec2 ab = curr - prev;
+      float lenSq = dot(ab, ab);
+      float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
+      vec2 diff = p - (prev + t * ab);
+      minDistSq = min(minDistSq, dot(diff, diff));
+      if ((prev.y > p.y) != (curr.y > p.y)) {
+        float xInt = prev.x + (p.y - prev.y) * (curr.x - prev.x) / (curr.y - prev.y);
+        if (p.x < xInt) inside = !inside;
+      }
+      prev = curr;
+    }
+    {
+      vec2 ab = first - prev;
+      float lenSq = dot(ab, ab);
+      float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
+      vec2 diff = p - (prev + t * ab);
+      minDistSq = min(minDistSq, dot(diff, diff));
+      if ((prev.y > p.y) != (first.y > p.y)) {
+        float xInt = prev.x + (p.y - prev.y) * (first.x - prev.x) / (first.y - prev.y);
+        if (p.x < xInt) inside = !inside;
+      }
+    }
+    return inside ? 0.0 : sqrt(minDistSq);
+  }
+
   // Exact analytical distance (meters) from the island seawall contour (shared/island-math.js)
   float islandShoreDist(vec2 p) {
+    if (uPolyCount >= 3) {
+      return polygonShoreDist(p);
+    }
     float cx = clamp(p.x, -uHalfLen, uHalfLen);
     float t = cx / uHalfLen;
     float taper = pow(max(0.0, 1.0 - t * t), uTaperPow);
@@ -246,7 +285,13 @@ export class WaterSystem {
       uMainCurveAmp: { value: rCfg.mainCurveAmp ?? DEFAULT_ROADS.mainCurveAmp },
       uMainCurveTilt: { value: rCfg.mainCurveTilt ?? DEFAULT_ROADS.mainCurveTilt },
       uMainCurveFreq: { value: rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq },
+      uPolyCount: { value: 0 },
+      uPoly: {
+        value: Array.from({ length: MAX_TERRAIN_POLYGON_VERTS }, () => new THREE.Vector2(0, 0)),
+      },
     };
+
+    this.updateTerrain(map);
 
     this.oceanMaterial = new THREE.ShaderMaterial({
       vertexShader: OCEAN_VERT,
@@ -254,6 +299,37 @@ export class WaterSystem {
       uniforms: this.sharedUniforms,
       fog: false,
     });
+  }
+
+  updateTerrain(map = null) {
+    const tCfg = map?.terrain || DEFAULT_TERRAIN;
+    const rCfg = map?.roads || DEFAULT_ROADS;
+    const u = this.sharedUniforms;
+    u.uHalfLen.value = tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen;
+    u.uBridgeExtent.value = tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
+    u.uHalfWidth.value = tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth;
+    u.uTipHalfWidth.value = tCfg.tipHalfWidth ?? DEFAULT_TERRAIN.tipHalfWidth;
+    u.uTaperPow.value = tCfg.taperPow ?? DEFAULT_TERRAIN.taperPow;
+    u.uCurveAmp.value = tCfg.curveAmp ?? DEFAULT_TERRAIN.curveAmp;
+    u.uCurveCosAmp.value = tCfg.curveCosAmp ?? DEFAULT_TERRAIN.curveCosAmp;
+    u.uCurveTilt.value = tCfg.curveTilt ?? DEFAULT_TERRAIN.curveTilt;
+    u.uNorthFactor.value = tCfg.northFactor ?? DEFAULT_TERRAIN.northFactor;
+    u.uSouthFactor.value = tCfg.southFactor ?? DEFAULT_TERRAIN.southFactor;
+    u.uMainCurveAmp.value = rCfg.mainCurveAmp ?? DEFAULT_ROADS.mainCurveAmp;
+    u.uMainCurveTilt.value = rCfg.mainCurveTilt ?? DEFAULT_ROADS.mainCurveTilt;
+    u.uMainCurveFreq.value = rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq;
+
+    const poly = Array.isArray(tCfg.polygon) && tCfg.polygon.length >= 3 ? tCfg.polygon : null;
+    if (poly) {
+      const count = Math.min(poly.length, MAX_TERRAIN_POLYGON_VERTS);
+      u.uPolyCount.value = count;
+      const arr = u.uPoly.value;
+      for (let i = 0; i < count; i++) {
+        arr[i].set(poly[i][0], poly[i][1]);
+      }
+    } else {
+      u.uPolyCount.value = 0;
+    }
   }
 
   setAtmosphere({

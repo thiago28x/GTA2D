@@ -21,6 +21,7 @@ import {
   getNorthRoadBaseZ,
   getSouthRoadZ,
   getIslandBoundsZ,
+  getCustomIslandPolygon,
   getMainRoadZ,
   getNorthRoadZ,
   getPierDefs,
@@ -41,6 +42,7 @@ export {
   NORTH_ROAD_Z,
   SOUTH_ROAD_Z,
   getIslandBoundsZ,
+  getCustomIslandPolygon,
   getMainRoadZ,
   getNorthRoadZ,
   isOnLandOrBridge,
@@ -535,94 +537,190 @@ export function buildIslandTerrain(map = null) {
   root.add(ocean);
 
   // =========================================================
-  // 2. EXTRUDED ISLAND LANDMASS + SAND RIM
+  // 2 & 3. EXTRUDED ISLAND LANDMASS + SAND RIM + BEACH
   // =========================================================
-  const samples = 72;
-  const islandShape = new THREE.Shape();
-  const sandRimShape = new THREE.Shape();
-
-  const northPts = [];
-  const southPts = [];
-  for (let i = 0; i <= samples; i++) {
-    const x = -halfLen + (i / samples) * (halfLen * 2);
-    const b = getIslandBoundsZ(x, map);
-    northPts.push([x, b.northZ]);
-    southPts.push([x, b.southZ]);
-  }
-
-  islandShape.moveTo(northPts[0][0], northPts[0][1]);
-  for (let i = 1; i < northPts.length; i++) islandShape.lineTo(northPts[i][0], northPts[i][1]);
-  for (let i = southPts.length - 1; i >= 0; i--) islandShape.lineTo(southPts[i][0], southPts[i][1]);
-  islandShape.closePath();
-
-  // Warm sand beach rim peeking out around the whole island edge
-  sandRimShape.moveTo(northPts[0][0] - 0.4, northPts[0][1] - 0.35);
-  for (let i = 1; i < northPts.length; i++) sandRimShape.lineTo(northPts[i][0], northPts[i][1] - 0.35);
-  for (let i = southPts.length - 1; i >= 0; i--) sandRimShape.lineTo(southPts[i][0], southPts[i][1] + 0.35);
-  sandRimShape.closePath();
-
-  const sandRimGeo = new THREE.ExtrudeGeometry(sandRimShape, { depth: 0.45, bevelEnabled: false });
-  sandRimGeo.rotateX(Math.PI / 2);
-  const sandRimMesh = new THREE.Mesh(sandRimGeo, shoreSandMat);
-  sandRimMesh.position.y = -0.22;
-  sandRimMesh.receiveShadow = true;
-  root.add(sandRimMesh);
-
-  // Main grass island plateau
-  const islandGeo = new THREE.ExtrudeGeometry(islandShape, {
-    depth: 1.0,
-    bevelEnabled: false,
-  });
-  islandGeo.rotateX(Math.PI / 2);
-
-  const uvAttr = islandGeo.attributes.uv;
-  const posAttr = islandGeo.attributes.position;
-  for (let i = 0; i < posAttr.count; i++) {
-    uvAttr.setXY(i, posAttr.getX(i) / 4.0, posAttr.getZ(i) / 4.0);
-  }
-  uvAttr.needsUpdate = true;
-
-  const islandMesh = new THREE.Mesh(islandGeo, [grassMat, shoreWallMat]);
-  islandMesh.position.y = 0.0;
-  islandMesh.receiveShadow = true;
-  root.add(islandMesh);
-
-  // =========================================================
-  // 3. NORTH-EAST GOLDEN SANDY BEACH STRIP
-  // =========================================================
-  const beachShape = new THREE.Shape();
-  const beachXStart = -24 * scaleX;
-  const beachXEnd = 108 * scaleX;
-  const beachSteps = 28;
-  const bOuter = [];
-  const bInner = [];
-  for (let i = 0; i <= beachSteps; i++) {
-    const x = beachXStart + (i / beachSteps) * (beachXEnd - beachXStart);
-    const b = getIslandBoundsZ(x, map);
-    if (!b) continue;
-    bOuter.push([x, b.northZ + 0.1]);
-    bInner.push([x, Math.min(b.northZ + 14.0, northRoadBaseZ - 4.8)]);
-  }
-  if (bOuter.length > 2) {
-    beachShape.moveTo(bOuter[0][0], bOuter[0][1]);
-    for (let i = 1; i < bOuter.length; i++) beachShape.lineTo(bOuter[i][0], bOuter[i][1]);
-    for (let i = bInner.length - 1; i >= 0; i--) beachShape.lineTo(bInner[i][0], bInner[i][1]);
-    beachShape.closePath();
-
-    const beachGeo = new THREE.ExtrudeGeometry(beachShape, { depth: 0.055, bevelEnabled: false });
-    beachGeo.rotateX(Math.PI / 2);
-    const bUv = beachGeo.attributes.uv;
-    const bPos = beachGeo.attributes.position;
-    for (let i = 0; i < bPos.count; i++) {
-      bUv.setXY(i, bPos.getX(i) / 3.0, bPos.getZ(i) / 3.0);
+  function offsetPolygonOutward(poly, dist) {
+    const n = poly.length;
+    if (n < 3) return poly;
+    let area2 = 0;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % n];
+      area2 += a[0] * b[1] - b[0] * a[1];
     }
-    bUv.needsUpdate = true;
+    const sign = area2 >= 0 ? 1 : -1;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const prev = poly[(i - 1 + n) % n];
+      const curr = poly[i];
+      const next = poly[(i + 1) % n];
+      const d1x = curr[0] - prev[0];
+      const d1z = curr[1] - prev[1];
+      const l1 = Math.hypot(d1x, d1z) || 1;
+      const n1x = (sign * d1z) / l1;
+      const n1z = (-sign * d1x) / l1;
 
-    const beachMesh = new THREE.Mesh(beachGeo, sandMat);
-    beachMesh.position.y = 0.055;
-    beachMesh.receiveShadow = true;
-    root.add(beachMesh);
+      const d2x = next[0] - curr[0];
+      const d2z = next[1] - curr[1];
+      const l2 = Math.hypot(d2x, d2z) || 1;
+      const n2x = (sign * d2z) / l2;
+      const n2z = (-sign * d2x) / l2;
+
+      let nx = n1x + n2x;
+      let nz = n1z + n2z;
+      const nl = Math.hypot(nx, nz);
+      if (nl < 1e-4) {
+        nx = n1x;
+        nz = n1z;
+      } else {
+        nx /= nl;
+        nz /= nl;
+      }
+      out.push([curr[0] + nx * dist, curr[1] + nz * dist]);
+    }
+    return out;
   }
+
+  function disposeGroupGeometries(grp) {
+    if (!grp) return;
+    grp.traverse((child) => {
+      if (child.isMesh && child.geometry) {
+        child.geometry.dispose();
+      }
+    });
+  }
+
+  let northPts = [];
+  let southPts = [];
+  let landGroup = new THREE.Group();
+  landGroup.name = "IslandLandGroup";
+  root.add(landGroup);
+
+  function buildLandMeshes(activeMap) {
+    const grp = new THREE.Group();
+    grp.name = "IslandLandGroup";
+    const activeHalfLen = getIslandHalfLen(activeMap);
+    const activeScaleX = activeHalfLen / ISLAND_HALF_LEN;
+    const activeNorthRoadBaseZ = getNorthRoadBaseZ(activeMap);
+    const customPoly = getCustomIslandPolygon(activeMap);
+
+    const islandShape = new THREE.Shape();
+    const sandRimShape = new THREE.Shape();
+
+    const nextNorthPts = [];
+    const nextSouthPts = [];
+
+    if (customPoly) {
+      islandShape.moveTo(customPoly[0][0], customPoly[0][1]);
+      for (let i = 1; i < customPoly.length; i++) {
+        islandShape.lineTo(customPoly[i][0], customPoly[i][1]);
+      }
+      islandShape.closePath();
+
+      const rimPoly = offsetPolygonOutward(customPoly, 0.38);
+      sandRimShape.moveTo(rimPoly[0][0], rimPoly[0][1]);
+      for (let i = 1; i < rimPoly.length; i++) {
+        sandRimShape.lineTo(rimPoly[i][0], rimPoly[i][1]);
+      }
+      sandRimShape.closePath();
+
+      for (let i = 0; i < customPoly.length; i++) {
+        nextNorthPts.push(customPoly[i]);
+      }
+    } else {
+      const samples = 72;
+      for (let i = 0; i <= samples; i++) {
+        const x = -activeHalfLen + (i / samples) * (activeHalfLen * 2);
+        const b = getIslandBoundsZ(x, activeMap);
+        if (!b) continue;
+        nextNorthPts.push([x, b.northZ]);
+        nextSouthPts.push([x, b.southZ]);
+      }
+
+      islandShape.moveTo(nextNorthPts[0][0], nextNorthPts[0][1]);
+      for (let i = 1; i < nextNorthPts.length; i++) islandShape.lineTo(nextNorthPts[i][0], nextNorthPts[i][1]);
+      for (let i = nextSouthPts.length - 1; i >= 0; i--) islandShape.lineTo(nextSouthPts[i][0], nextSouthPts[i][1]);
+      islandShape.closePath();
+
+      // Warm sand beach rim peeking out around the whole island edge
+      sandRimShape.moveTo(nextNorthPts[0][0] - 0.4, nextNorthPts[0][1] - 0.35);
+      for (let i = 1; i < nextNorthPts.length; i++) sandRimShape.lineTo(nextNorthPts[i][0], nextNorthPts[i][1] - 0.35);
+      for (let i = nextSouthPts.length - 1; i >= 0; i--) sandRimShape.lineTo(nextSouthPts[i][0], nextSouthPts[i][1] + 0.35);
+      sandRimShape.closePath();
+    }
+
+    northPts = nextNorthPts;
+    southPts = nextSouthPts;
+
+    const sandRimGeo = new THREE.ExtrudeGeometry(sandRimShape, { depth: 0.45, bevelEnabled: false });
+    sandRimGeo.rotateX(Math.PI / 2);
+    const sandRimMesh = new THREE.Mesh(sandRimGeo, shoreSandMat);
+    sandRimMesh.position.y = -0.22;
+    sandRimMesh.receiveShadow = true;
+    grp.add(sandRimMesh);
+
+    // Main grass island plateau
+    const islandGeo = new THREE.ExtrudeGeometry(islandShape, {
+      depth: 1.0,
+      bevelEnabled: false,
+    });
+    islandGeo.rotateX(Math.PI / 2);
+
+    const uvAttr = islandGeo.attributes.uv;
+    const posAttr = islandGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      uvAttr.setXY(i, posAttr.getX(i) / 4.0, posAttr.getZ(i) / 4.0);
+    }
+    uvAttr.needsUpdate = true;
+
+    const islandMesh = new THREE.Mesh(islandGeo, [grassMat, shoreWallMat]);
+    islandMesh.position.y = 0.0;
+    islandMesh.receiveShadow = true;
+    grp.add(islandMesh);
+
+    // North-east golden sandy beach strip (skip if custom polygon is concave/small around north)
+    if (!customPoly) {
+      const beachShape = new THREE.Shape();
+      const beachXStart = -24 * activeScaleX;
+      const beachXEnd = 108 * activeScaleX;
+      const beachSteps = 28;
+      const bOuter = [];
+      const bInner = [];
+      for (let i = 0; i <= beachSteps; i++) {
+        const x = beachXStart + (i / beachSteps) * (beachXEnd - beachXStart);
+        const b = getIslandBoundsZ(x, activeMap);
+        if (!b) continue;
+        bOuter.push([x, b.northZ + 0.1]);
+        bInner.push([x, Math.min(b.northZ + 14.0, activeNorthRoadBaseZ - 4.8)]);
+      }
+      if (bOuter.length > 2) {
+        beachShape.moveTo(bOuter[0][0], bOuter[0][1]);
+        for (let i = 1; i < bOuter.length; i++) beachShape.lineTo(bOuter[i][0], bOuter[i][1]);
+        for (let i = bInner.length - 1; i >= 0; i--) beachShape.lineTo(bInner[i][0], bInner[i][1]);
+        beachShape.closePath();
+
+        const beachGeo = new THREE.ExtrudeGeometry(beachShape, { depth: 0.055, bevelEnabled: false });
+        beachGeo.rotateX(Math.PI / 2);
+        const bUv = beachGeo.attributes.uv;
+        const bPos = beachGeo.attributes.position;
+        for (let i = 0; i < bPos.count; i++) {
+          bUv.setXY(i, bPos.getX(i) / 3.0, bPos.getZ(i) / 3.0);
+        }
+        bUv.needsUpdate = true;
+
+        const beachMesh = new THREE.Mesh(beachGeo, sandMat);
+        beachMesh.position.y = 0.055;
+        beachMesh.receiveShadow = true;
+        grp.add(beachMesh);
+      }
+    }
+
+    return grp;
+  }
+
+  root.remove(landGroup);
+  landGroup = buildLandMeshes(map);
+  root.add(landGroup);
 
   // =========================================================
   // 4 & 5. ROAD NETWORK (Sidewalks, Medians, Crosswalks) + UTILITY POLES
@@ -700,41 +798,61 @@ export function buildIslandTerrain(map = null) {
   // =========================================================
   // 7. WOODEN BOAT DOCKS / PIERS AROUND THE COASTLINE
   // =========================================================
-  const pierGroup = new THREE.Group();
+  function buildPierGroup(activeMap) {
+    const grp = new THREE.Group();
+    function addPier(x, shoreZ, dirZ, length, width = 2.6) {
+      const pier = new THREE.Group();
+      const zCenter = shoreZ + dirZ * (length * 0.5 - 1.0);
+      const deck = createWorldBox(width, 0.18, length, woodMat, 2.0);
+      deck.position.set(x, -0.15, zCenter);
+      pier.add(deck);
 
-  function addPier(x, shoreZ, dirZ, length, width = 2.6) {
-    const pier = new THREE.Group();
-    const zCenter = shoreZ + dirZ * (length * 0.5 - 1.0);
-    const deck = createWorldBox(width, 0.18, length, woodMat, 2.0);
-    deck.position.set(x, -0.15, zCenter);
-    pier.add(deck);
-
-    const steps = Math.max(2, Math.floor(length / 4.2));
-    for (let i = 1; i <= steps; i++) {
-      const pz = shoreZ + dirZ * (i * (length / steps) - 1.2);
-      for (const px of [-width * 0.42, width * 0.42]) {
-        const post = createWorldBox(0.24, 1.35, 0.24, pilingMat);
-        post.position.set(x + px, -0.45, pz);
-        pier.add(post);
+      const steps = Math.max(2, Math.floor(length / 4.2));
+      for (let i = 1; i <= steps; i++) {
+        const pz = shoreZ + dirZ * (i * (length / steps) - 1.2);
+        for (const px of [-width * 0.42, width * 0.42]) {
+          const post = createWorldBox(0.24, 1.35, 0.24, pilingMat);
+          post.position.set(x + px, -0.45, pz);
+          pier.add(post);
+        }
       }
+      grp.add(pier);
+      cullables.push({ obj: pier, x, z: zCenter, tier: "pier" });
     }
-    pierGroup.add(pier);
-    cullables.push({ obj: pier, x, z: zCenter, tier: "pier" });
+    for (const p of getPierDefs(activeMap)) {
+      addPier(p.x, p.shoreZ, p.dirZ, p.length, p.width);
+    }
+    return grp;
   }
 
-  for (const p of getPierDefs(map)) {
-    addPier(p.x, p.shoreZ, p.dirZ, p.length, p.width);
-  }
-
+  let pierGroup = buildPierGroup(map);
   root.add(pierGroup);
+
+  function rebuildTerrain(nextMap) {
+    root.remove(landGroup);
+    disposeGroupGeometries(landGroup);
+    landGroup = buildLandMeshes(nextMap);
+    root.add(landGroup);
+
+    root.remove(pierGroup);
+    disposeGroupGeometries(pierGroup);
+    for (let i = cullables.length - 1; i >= 0; i--) {
+      if (cullables[i].tier === "pier") cullables.splice(i, 1);
+    }
+    pierGroup = buildPierGroup(nextMap);
+    root.add(pierGroup);
+
+    water.updateTerrain(nextMap);
+  }
 
   return {
     group: root,
     get roadGroup() { return roadGroup; },
     get poleGroup() { return poleGroup; },
     rebuildRoads,
-    northPts,
-    southPts,
+    rebuildTerrain,
+    get northPts() { return northPts; },
+    get southPts() { return southPts; },
     poleColliders,
     water,
     cullables,

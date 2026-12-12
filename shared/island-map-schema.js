@@ -2,6 +2,7 @@ import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 
 export const MAP_SCHEMA_VERSION = 2;
+export const MAX_TERRAIN_POLYGON_VERTS = 96;
 
 export const DEFAULT_TERRAIN = Object.freeze({
   halfLen: 124,
@@ -81,6 +82,24 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     northFactor: round3(clampNum(rawTerrain.northFactor, DEFAULT_TERRAIN.northFactor, 0.4, 1.8)),
     southFactor: round3(clampNum(rawTerrain.southFactor, DEFAULT_TERRAIN.southFactor, 0.4, 1.8)),
   };
+
+  if (Array.isArray(rawTerrain.polygon) && rawTerrain.polygon.length >= 3) {
+    const poly = [];
+    for (let i = 0; i < Math.min(rawTerrain.polygon.length, MAX_TERRAIN_POLYGON_VERTS); i++) {
+      const pt = rawTerrain.polygon[i];
+      if (!Array.isArray(pt) || pt.length < 2) continue;
+      const px = Number(pt[0]);
+      const pz = Number(pt[1]);
+      if (!Number.isFinite(px) || !Number.isFinite(pz)) continue;
+      poly.push([
+        round3(Math.max(-500, Math.min(500, px))),
+        round3(Math.max(-500, Math.min(500, pz))),
+      ]);
+    }
+    if (poly.length >= 3) {
+      terrain.polygon = poly;
+    }
+  }
 
   const rawRoads = raw.roads && typeof raw.roads === "object" ? raw.roads : {};
   const maxCrossX = halfLen - 14;
@@ -189,6 +208,21 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       for (const key of Object.keys(DEFAULT_TERRAIN)) {
         if (raw.terrain[key] !== undefined && !Number.isFinite(Number(raw.terrain[key]))) {
           errors.push(`terrain.${key} must be a finite number.`);
+        }
+      }
+      if (raw.terrain.polygon !== undefined && raw.terrain.polygon !== null) {
+        if (!Array.isArray(raw.terrain.polygon) || raw.terrain.polygon.length < 3) {
+          errors.push("terrain.polygon must be an array of at least 3 [x, z] points.");
+        } else if (raw.terrain.polygon.length > MAX_TERRAIN_POLYGON_VERTS) {
+          errors.push(`terrain.polygon cannot exceed ${MAX_TERRAIN_POLYGON_VERTS} vertices.`);
+        } else {
+          for (let i = 0; i < raw.terrain.polygon.length; i++) {
+            const pt = raw.terrain.polygon[i];
+            if (!Array.isArray(pt) || pt.length < 2 || !Number.isFinite(Number(pt[0])) || !Number.isFinite(Number(pt[1]))) {
+              errors.push(`terrain.polygon[${i}] must be a [x, z] pair of finite numbers.`);
+              break;
+            }
+          }
         }
       }
     }

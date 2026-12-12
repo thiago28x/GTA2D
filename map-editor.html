@@ -97,14 +97,15 @@
 </style>
 </head>
 <body>
-<canvas id="editorCanvas"></canvas>
+<canvas id="editorCanvas" tabindex="-1"></canvas>
 <div id="loading">Loading island map…</div>
 
 <div id="topbar" class="panel">
   <strong>MAP EDITOR</strong>
-  <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads)">
+  <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain)">
     <button id="btnModeObjects" class="active">Objects</button>
     <button id="btnModeRoads">Roads</button>
+    <button id="btnModeTerrain">Terrain</button>
   </div>
   <label class="check">Map
     <select id="selMap"></select>
@@ -137,6 +138,29 @@
 </div>
 
 <aside id="palette" class="panel">
+  <div id="terrainToolPanel" class="road-section" hidden>
+    <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
+    <label class="road-field">Pull Radius (Soft Brush)
+      <select id="selTerrainPullRadius">
+        <option value="0" selected>0m — Single vertex</option>
+        <option value="12">12m — Tight curve</option>
+        <option value="24">24m — Medium curve</option>
+        <option value="45">45m — Broad coast</option>
+      </select>
+    </label>
+    <div class="row">
+      <button id="btnTerrainAddVert" title="Insert a new vertex after the selected vertex">+ Vertex</button>
+      <button id="btnTerrainDelVert" class="danger" title="Delete selected vertex (Del)">Del Vertex</button>
+    </div>
+    <div class="row">
+      <button id="btnTerrainSubdivide" title="Add midpoints between coastline vertices">Subdivide</button>
+      <button id="btnTerrainSmooth" title="Gently smooth jagged coastline corners">Smooth</button>
+    </div>
+    <div class="row">
+      <button id="btnTerrainReseed" title="Reset polygon outline from the parametric sliders below">Re-seed from Sliders</button>
+    </div>
+    <p class="note" style="margin-top:4px">Drag green vertices outward to expand land or inward to carve water · Shift+click any border edge to insert a vertex · Del removes selected vertex · Arrows nudge.</p>
+  </div>
   <div id="roadToolPanel" class="road-section" hidden>
     <h2>ROAD TOOL</h2>
     <div class="row">
@@ -264,6 +288,23 @@
     <h2 style="margin-top:6px">ISLAND ROADS</h2>
     <div id="roadList"></div>
   </div>
+  <div id="terrainInspectorWrap" hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
+    <h2>COASTLINE VERTEX</h2>
+    <div id="terrainSelName" style="font-size:12px;font-weight:700;color:#fff;min-height:17px">No vertex selected</div>
+    <div id="terrainSelMeta" style="font-size:10px;color:#8fa0b3;margin:2px 0 8px">Drag any green vertex on the island border.</div>
+    <div id="terrainVertexControls" hidden>
+      <div class="fields">
+        <label>X <input type="number" id="inVertX" step="0.5" /></label>
+        <label>Z <input type="number" id="inVertZ" step="0.5" /></label>
+      </div>
+      <div class="row">
+        <button id="btnFocusVertex" title="Center camera on selected vertex">Focus</button>
+        <button id="btnInspDelVert" class="danger" title="Delete selected vertex">Delete</button>
+      </div>
+    </div>
+    <h2 style="margin-top:6px">BORDER VERTICES</h2>
+    <div id="vertexList" style="overflow-y:auto;min-height:80px;border-top:1px solid rgba(255,255,255,.12);padding-top:6px"></div>
+  </div>
 </aside>
 
 <div id="statusbar" class="panel">
@@ -278,6 +319,7 @@ import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
+import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import {
   ROAD_TYPE_LIST,
   ROAD_TYPES,
@@ -641,6 +683,10 @@ function applyState(state) {
     roadEditor.rebuildOverlay();
     refreshRoadUI();
   }
+  if (typeof terrainEditor !== "undefined" && terrainEditor) {
+    terrainEditor.rebuildOverlay();
+    refreshTerrainUI();
+  }
   return { applied, skipped };
 }
 
@@ -955,7 +1001,7 @@ function snapValue(v) {
 
 let placing = null;
 let drag = null;
-let editorMode = "objects"; // "objects" | "roads"
+let editorMode = "objects"; // "objects" | "roads" | "terrain"
 
 function rebuildRoadsLive() {
   if (!island?.rebuildRoads) return;
@@ -965,6 +1011,32 @@ function rebuildRoadsLive() {
     roads: currentRoads,
   });
 }
+
+function rebuildTerrainLive() {
+  if (!island?.rebuildTerrain) return;
+  island.rebuildTerrain({
+    regionId: activeMapId,
+    terrain: currentTerrain,
+    roads: currentRoads,
+  });
+}
+
+const terrainEditor = new TerrainEditorController({
+  scene: view.scene,
+  getTerrain: () => currentTerrain,
+  setPolygon: (poly) => {
+    if (poly && poly.length >= 3) currentTerrain.polygon = poly;
+    else delete currentTerrain.polygon;
+  },
+  onTerrainLiveChange: () => rebuildTerrainLive(),
+  onTerrainCommit: (msg) => {
+    pushHistory();
+    refreshTerrainUI();
+    if (msg) setStatus(`${msg} Click Save File to update the game map.`);
+  },
+  onSelectionChange: () => refreshTerrainUI(),
+  onStatus: (msg) => setStatus(msg),
+});
 
 const roadEditor = new RoadEditorController({
   scene: view.scene,
@@ -987,25 +1059,77 @@ const roadEditor = new RoadEditorController({
 });
 
 function setEditorMode(mode) {
-  editorMode = mode === "roads" ? "roads" : "objects";
+  editorMode = mode === "roads" ? "roads" : mode === "terrain" ? "terrain" : "objects";
+  const isObjects = editorMode === "objects";
   const isRoads = editorMode === "roads";
-  if (isRoads) {
+  const isTerrain = editorMode === "terrain";
+  if (!isObjects) {
     setPlacing(null);
     clearSelection();
   }
   roadEditor.setActive(isRoads);
-  $("btnModeObjects").classList.toggle("active", !isRoads);
+  terrainEditor.setActive(isTerrain);
+  $("btnModeObjects").classList.toggle("active", isObjects);
   $("btnModeRoads").classList.toggle("active", isRoads);
+  $("btnModeTerrain").classList.toggle("active", isTerrain);
   $("roadToolPanel").hidden = !isRoads;
-  $("assetPaletteWrap").hidden = isRoads;
-  $("objectInspectorWrap").hidden = isRoads;
+  $("terrainToolPanel").hidden = !isTerrain;
+  $("assetPaletteWrap").hidden = !isObjects;
+  $("objectInspectorWrap").hidden = !isObjects;
   $("roadInspectorWrap").hidden = !isRoads;
+  $("terrainInspectorWrap").hidden = !isTerrain;
   canvas.classList.toggle("placing", isRoads && roadEditor.tool === "draw");
   if (isRoads) {
     refreshRoadUI();
     setStatus("Road mode: click a road to edit, drag orange nodes to curve, Shift+click road to insert node, or click Draw Road.");
+  } else if (isTerrain) {
+    refreshTerrainUI();
+    setStatus("Terrain mode: drag green coastline vertices to expand or shrink land · Shift+click border edge to add vertex · Del to remove.");
   } else {
     setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
+  }
+}
+
+function refreshTerrainUI() {
+  const poly = terrainEditor.getPolygon();
+  const count = poly ? poly.length : 0;
+  $("terrainVertBadge").textContent = `${count} verts`;
+  const idx = terrainEditor.selectedIndex;
+  const hasVert = Boolean(poly && idx >= 0 && idx < poly.length);
+  $("btnTerrainDelVert").disabled = !hasVert || count <= 3;
+
+  if (!hasVert) {
+    $("terrainSelName").textContent = "No vertex selected";
+    $("terrainSelMeta").textContent = `${count} coastline vertices · Drag a green handle or Shift+click edge to add.`;
+    $("terrainVertexControls").hidden = true;
+  } else {
+    const [vx, vz] = poly[idx];
+    $("terrainSelName").textContent = `Vertex #${idx + 1}`;
+    $("terrainSelMeta").textContent = `X: ${vx.toFixed(2)}m · Z: ${vz.toFixed(2)}m (${count} total)`;
+    $("terrainVertexControls").hidden = false;
+    if (document.activeElement !== $("inVertX")) $("inVertX").value = vx.toFixed(2);
+    if (document.activeElement !== $("inVertZ")) $("inVertZ").value = vz.toFixed(2);
+    $("btnInspDelVert").disabled = count <= 3;
+  }
+
+  const list = $("vertexList");
+  list.innerHTML = "";
+  if (!poly) return;
+  for (let i = 0; i < poly.length; i++) {
+    const [vx, vz] = poly[i];
+    const btn = document.createElement("button");
+    btn.className = "item" + (i === idx ? " selected" : "");
+    btn.style.cssText = "display:flex;justify-content:space-between;width:100%;text-align:left;background:" +
+      (i === idx ? "#d96b27" : "transparent") + ";border:0;border-radius:4px;padding:4px 6px;font-size:11px;color:" +
+      (i === idx ? "#fff" : "#eef2f6");
+    btn.innerHTML = `<span>Vertex #${i + 1}</span><span style="opacity:.75;font-size:10px">${vx.toFixed(1)}, ${vz.toFixed(1)}</span>`;
+    btn.addEventListener("click", () => terrainEditor.selectVertex(i));
+    btn.addEventListener("dblclick", () => {
+      terrainEditor.selectVertex(i);
+      cam.target.set(vx, 0, vz);
+      cam.halfH = Math.min(cam.halfH, 32);
+    });
+    list.appendChild(btn);
   }
 }
 
@@ -1117,7 +1241,25 @@ function refreshRoadUI() {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
+  canvas.focus({ preventScroll: true });
   canvas.setPointerCapture(e.pointerId);
+
+  if (editorMode === "terrain") {
+    if (e.button === 1) {
+      e.preventDefault();
+      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      return;
+    }
+    if (e.button === 2) {
+      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (e.button === 0) {
+      const p = groundPoint(e);
+      terrainEditor.handlePointerDown(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
+    }
+    return;
+  }
 
   if (editorMode === "roads") {
     if (e.button === 1) {
@@ -1191,6 +1333,11 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (editorMode === "terrain" && !drag) {
+    const p = groundPoint(e);
+    if (p) terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
+    return;
+  }
   if (editorMode === "roads" && !drag) {
     const p = groundPoint(e);
     if (p) roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0 });
@@ -1243,6 +1390,9 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (editorMode === "terrain" && terrainEditor.handlePointerUp()) {
+    return;
+  }
   if (editorMode === "roads" && roadEditor.handlePointerUp()) {
     return;
   }
@@ -1344,6 +1494,7 @@ $("btnRestoreDraft").addEventListener("click", () => {
 
 $("btnApplyTerrain").addEventListener("click", () => {
   const nextShape = readTerrainInputs();
+  delete nextShape.terrain.polygon;
   const current = serializeState();
   current.terrain = nextShape.terrain;
   current.roads = {
@@ -1366,6 +1517,34 @@ $("btnResetTerrain").addEventListener("click", () => {
 
 $("btnModeObjects").addEventListener("click", () => setEditorMode("objects"));
 $("btnModeRoads").addEventListener("click", () => setEditorMode("roads"));
+$("btnModeTerrain").addEventListener("click", () => setEditorMode("terrain"));
+
+$("selTerrainPullRadius").addEventListener("change", (e) => {
+  terrainEditor.setPullRadius(Number(e.currentTarget.value));
+});
+$("btnTerrainAddVert").addEventListener("click", () => terrainEditor.insertVertexAfterSelected());
+$("btnTerrainDelVert").addEventListener("click", () => terrainEditor.deleteSelectedVertex());
+$("btnInspDelVert").addEventListener("click", () => terrainEditor.deleteSelectedVertex());
+$("btnTerrainSubdivide").addEventListener("click", () => terrainEditor.subdividePolygon());
+$("btnTerrainSmooth").addEventListener("click", () => terrainEditor.smoothPolygon());
+$("btnTerrainReseed").addEventListener("click", () => {
+  if (!confirm("Reset coastline polygon from the parametric sliders? (Undo brings your custom shape back)")) return;
+  terrainEditor.reseedFromSliders(32);
+});
+$("inVertX").addEventListener("change", () => {
+  terrainEditor.setSelectedVertexPos(Number($("inVertX").value), Number($("inVertZ").value));
+});
+$("inVertZ").addEventListener("change", () => {
+  terrainEditor.setSelectedVertexPos(Number($("inVertX").value), Number($("inVertZ").value));
+});
+$("btnFocusVertex").addEventListener("click", () => {
+  const poly = terrainEditor.getPolygon();
+  const pt = poly?.[terrainEditor.selectedIndex];
+  if (pt) {
+    cam.target.set(pt[0], 0, pt[1]);
+    cam.halfH = Math.min(cam.halfH, 32);
+  }
+});
 
 $("btnRoadSelect").addEventListener("click", () => roadEditor.setTool("select"));
 $("btnRoadDraw").addEventListener("click", () => {
@@ -1585,6 +1764,7 @@ addEventListener("keydown", (e) => {
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
   if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
   if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
+  if (key === "3" && !e.ctrlKey && !e.metaKey) { setEditorMode("terrain"); return; }
   if ((e.ctrlKey || e.metaKey) && key === "z") {
     e.preventDefault();
     if (editorMode === "roads" && roadEditor.undoLastDrawPoint()) return;
@@ -1599,7 +1779,9 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (key === "escape") {
-    if (editorMode === "roads") {
+    if (editorMode === "terrain") {
+      terrainEditor.clearSelection();
+    } else if (editorMode === "roads") {
       if (roadEditor.tool === "draw") { roadEditor.cancelDrawing(); roadEditor.setTool("select"); }
       else roadEditor.clearSelection();
     } else {
@@ -1608,7 +1790,8 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (key === "delete" || key === "backspace") {
-    if (editorMode === "roads") roadEditor.deleteSelectedNode();
+    if (editorMode === "terrain") terrainEditor.deleteSelectedVertex();
+    else if (editorMode === "roads") roadEditor.deleteSelectedNode();
     else deleteSelection();
     return;
   }
@@ -1619,10 +1802,10 @@ addEventListener("keydown", (e) => {
   if (key === "-") { if (scaleSelection(1 / 1.1)) pushHistory(); return; }
   if (key === "f") { focusSelection(); return; }
   const step = (parseFloat($("selSnap").value) || 0.5) * (e.shiftKey ? 5 : 1);
-  if (key === "arrowleft") { e.preventDefault(); nudgeSelection(-step, 0); pushHistory(); return; }
-  if (key === "arrowright") { e.preventDefault(); nudgeSelection(step, 0); pushHistory(); return; }
-  if (key === "arrowup") { e.preventDefault(); nudgeSelection(0, -step); pushHistory(); return; }
-  if (key === "arrowdown") { e.preventDefault(); nudgeSelection(0, step); pushHistory(); return; }
+  if (key === "arrowleft") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(-step, 0); else { nudgeSelection(-step, 0); pushHistory(); } return; }
+  if (key === "arrowright") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(step, 0); else { nudgeSelection(step, 0); pushHistory(); } return; }
+  if (key === "arrowup") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, -step); else { nudgeSelection(0, -step); pushHistory(); } return; }
+  if (key === "arrowdown") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, step); else { nudgeSelection(0, step); pushHistory(); } return; }
   keysDown.add(key);
 });
 addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
@@ -1660,6 +1843,7 @@ function frame(now) {
   if (keysDown.has("w")) cam.target.addScaledVector(forward, panSpeed);
   if (keysDown.has("s")) cam.target.addScaledVector(forward, -panSpeed);
   updateCamera();
+  terrainEditor.updateScaleForCamera(cam.halfH);
   view.render();
 }
 requestAnimationFrame(frame);

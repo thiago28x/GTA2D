@@ -37,10 +37,18 @@ export function getSouthRoadZ(map = null) {
 }
 
 /**
- * Exact coastal contour of the elongated Key island (parameterized per region map).
- * Returns { northZ, southZ } for any X in [-halfLen, halfLen], or null if in open ocean.
+ * Returns the custom coastline polygon array `[[x, z], ...]` if defined on `map.terrain.polygon`,
+ * otherwise null.
  */
-export function getIslandBoundsZ(x, map = null) {
+export function getCustomIslandPolygon(map = null) {
+  const poly = map?.terrain?.polygon;
+  return Array.isArray(poly) && poly.length >= 3 ? poly : null;
+}
+
+/**
+ * Analytical (parametric) coastal bounds at X, ignoring any custom polygon override.
+ */
+export function getAnalyticalIslandBoundsZ(x, map = null) {
   const tCfg = getTerrainConfig(map);
   const halfLen = tCfg.halfLen ?? ISLAND_HALF_LEN;
   if (Math.abs(x) > halfLen) return null;
@@ -62,6 +70,130 @@ export function getIslandBoundsZ(x, map = null) {
     northZ: centerShift - halfWidth * (tCfg.northFactor ?? DEFAULT_TERRAIN.northFactor),
     southZ: centerShift + halfWidth * (tCfg.southFactor ?? DEFAULT_TERRAIN.southFactor),
   };
+}
+
+/**
+ * Samples a closed clockwise polygon `[[x, z], ...]` from the analytical island parameters.
+ * `vertexCount` is the total number of border vertices (rounded to an even count >= 8).
+ */
+export function sampleAnalyticalIslandPolygon(map = null, vertexCount = 32) {
+  const halfLen = getIslandHalfLen(map);
+  const perSide = Math.max(4, Math.round(vertexCount / 2));
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const north = [];
+  const south = [];
+  for (let i = 0; i < perSide; i++) {
+    // Cosine-spaced X gives slightly denser vertices near the rounded west/east tips
+    const u = i / (perSide - 1);
+    const x = -Math.cos(u * Math.PI) * halfLen;
+    const b = getAnalyticalIslandBoundsZ(x, map);
+    if (!b) continue;
+    north.push([round2(x), round2(b.northZ)]);
+    south.push([round2(x), round2(b.southZ)]);
+  }
+  const poly = [...north];
+  for (let i = south.length - 1; i >= 0; i--) {
+    const pt = south[i];
+    const prev = poly[poly.length - 1];
+    if (prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) < 0.05) continue;
+    poly.push(pt);
+  }
+  if (poly.length > 3) {
+    const first = poly[0];
+    const last = poly[poly.length - 1];
+    if (Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.05) {
+      poly.pop();
+    }
+  }
+  return poly;
+}
+
+/**
+ * Returns the active island outline polygon: custom `terrain.polygon` if present,
+ * otherwise sampled from the analytical curve.
+ */
+export function getIslandPolygon(map = null, analyticalVertexCount = 72) {
+  const custom = getCustomIslandPolygon(map);
+  if (custom) return custom;
+  return sampleAnalyticalIslandPolygon(map, analyticalVertexCount);
+}
+
+/**
+ * 2D point-in-polygon test (even-odd ray casting) on `[[x, z], ...]`.
+ */
+export function isPointInPolygon2D(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0];
+    const zi = poly[i][1];
+    const xj = poly[j][0];
+    const zj = poly[j][1];
+    const intersects = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Minimum Euclidean distance from (x, z) to any edge of the closed polygon `[[x, z], ...]`.
+ */
+export function distanceToPolygonEdges2D(x, z, poly) {
+  let minDistSq = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const ax = poly[j][0];
+    const az = poly[j][1];
+    const bx = poly[i][0];
+    const bz = poly[i][1];
+    const abx = bx - ax;
+    const abz = bz - az;
+    const lenSq = abx * abx + abz * abz;
+    const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq)) : 0;
+    const dx = x - (ax + t * abx);
+    const dz = z - (az + t * abz);
+    const dSq = dx * dx + dz * dz;
+    if (dSq < minDistSq) minDistSq = dSq;
+  }
+  return Math.sqrt(minDistSq);
+}
+
+/**
+ * Exact coastal contour of the elongated Key island (parameterized per region map or custom polygon).
+ * Returns { northZ, southZ } for any X overlapping the island, or null if in open ocean.
+ */
+export function getIslandBoundsZ(x, map = null) {
+  const poly = getCustomIslandPolygon(map);
+  if (poly) {
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    let hits = 0;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const ax = poly[j][0];
+      const az = poly[j][1];
+      const bx = poly[i][0];
+      const bz = poly[i][1];
+      if ((ax <= x && bx >= x) || (bx <= x && ax >= x)) {
+        const dx = bx - ax;
+        if (Math.abs(dx) < 1e-9) {
+          if (Math.abs(x - ax) < 1e-6) {
+            minZ = Math.min(minZ, az, bz);
+            maxZ = Math.max(maxZ, az, bz);
+            hits++;
+          }
+        } else {
+          const t = (x - ax) / dx;
+          if (t >= 0 && t <= 1) {
+            const z = az + t * (bz - az);
+            if (z < minZ) minZ = z;
+            if (z > maxZ) maxZ = z;
+            hits++;
+          }
+        }
+      }
+    }
+    if (hits === 0 || !Number.isFinite(minZ) || !Number.isFinite(maxZ)) return null;
+    return { northZ: minZ, southZ: maxZ };
+  }
+  return getAnalyticalIslandBoundsZ(x, map);
 }
 
 /**
@@ -164,6 +296,12 @@ export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
     return Math.abs(z - bridgeZ) < 6.2;
   }
   if (isOnPier(x, z, margin, map)) return true;
+  const poly = getCustomIslandPolygon(map);
+  if (poly) {
+    if (!isPointInPolygon2D(x, z, poly)) return false;
+    if (margin <= 0) return true;
+    return distanceToPolygonEdges2D(x, z, poly) >= margin;
+  }
   const b = getIslandBoundsZ(x, map);
   if (!b) return false;
   return z >= b.northZ + margin && z <= b.southZ - margin;
