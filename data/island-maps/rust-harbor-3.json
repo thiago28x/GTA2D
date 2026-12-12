@@ -10,6 +10,7 @@
     "tipHalfWidth": 9,
     "taperPow": 0.42,
     "curveAmp": 5.5,
+    "curveCosAmp": 0,
     "curveTilt": 4,
     "northFactor": 0.96,
     "southFactor": 1.04
@@ -27,7 +28,501 @@
       20,
       54,
       86
+    ],
+    "paths": [
+      {
+        "id": "road-main-boulevard",
+        "name": "Main Boulevard",
+        "type": "boulevard",
+        "sidewalk": "standard",
+        "median": "planter",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "skipSidewalkAtBridge": true,
+        "points": [
+          [
+            -175,
+            -0.46
+          ],
+          [
+            -124,
+            -0.46
+          ],
+          [
+            -80.6,
+            -4.83
+          ],
+          [
+            -37.2,
+            -4.73
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            37.2,
+            4.73
+          ],
+          [
+            80.6,
+            4.83
+          ],
+          [
+            124,
+            0.46
+          ],
+          [
+            175,
+            0.46
+          ]
+        ]
+      },
+      {
+        "id": "road-south-waterfront",
+        "name": "South Waterfront",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -106,
+            -2.38
+          ],
+          [
+            -92,
+            27
+          ],
+          [
+            -82,
+            31
+          ],
+          [
+            -48,
+            31
+          ],
+          [
+            -14,
+            31
+          ],
+          [
+            20,
+            31
+          ],
+          [
+            54,
+            31
+          ],
+          [
+            86,
+            31
+          ],
+          [
+            98,
+            25
+          ],
+          [
+            108,
+            2.15
+          ]
+        ]
+      },
+      {
+        "id": "road-north-loop",
+        "name": "North Beachfront",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -106,
+            -2.38
+          ],
+          [
+            -92,
+            -22
+          ],
+          [
+            -82,
+            -27
+          ],
+          [
+            -48,
+            -27
+          ],
+          [
+            -14,
+            -27
+          ],
+          [
+            20,
+            -27
+          ],
+          [
+            54,
+            -25
+          ],
+          [
+            86,
+            -19
+          ],
+          [
+            100,
+            -4.97
+          ],
+          [
+            108,
+            2.15
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-1",
+        "name": "Cross Street 1",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -82,
+            -27
+          ],
+          [
+            -82,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-2",
+        "name": "Cross Street 2",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -48,
+            -27
+          ],
+          [
+            -48,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-3",
+        "name": "Cross Street 3",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            -14,
+            -27
+          ],
+          [
+            -14,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-4",
+        "name": "Cross Street 4",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            20,
+            -27
+          ],
+          [
+            20,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-5",
+        "name": "Cross Street 5",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            54,
+            -25
+          ],
+          [
+            54,
+            31
+          ]
+        ]
+      },
+      {
+        "id": "road-cross-6",
+        "name": "Cross Street 6",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "skipSidewalkAtBridge": false,
+        "points": [
+          [
+            86,
+            -19
+          ],
+          [
+            86,
+            31
+          ]
+        ]
+      }
     ]
   },
-  "objects": []
+  "objects": [
+    {
+      "id": "lot-10-bungalow-3101",
+      "source": "default",
+      "name": "Bungalow #3101",
+      "category": "building",
+      "deleted": true,
+      "pos": [
+        -95,
+        0,
+        17.5
+      ],
+      "rotY": 3.142,
+      "scale": 0.92
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_1",
+      "source": "default",
+      "name": "Building 16",
+      "category": "building",
+      "deleted": true,
+      "pos": [
+        -95,
+        0.018,
+        17.5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_2",
+      "source": "default",
+      "name": "Pad / drive 43",
+      "category": "flat",
+      "deleted": true,
+      "pos": [
+        -92.309,
+        0.017,
+        9.288
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_3",
+      "source": "default",
+      "name": "Pad / drive 44",
+      "category": "flat",
+      "deleted": true,
+      "pos": [
+        -95.7,
+        0.017,
+        8.681
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_4",
+      "source": "default",
+      "name": "Fence / hedge 24",
+      "category": "fence",
+      "deleted": true,
+      "pos": [
+        -100.132,
+        0,
+        17.5
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_5",
+      "source": "default",
+      "name": "Fence / hedge 25",
+      "category": "fence",
+      "deleted": true,
+      "pos": [
+        -89.868,
+        0,
+        17.5
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-10-bungalow-3101__part_6",
+      "source": "default",
+      "name": "Fence / hedge 26",
+      "category": "fence",
+      "deleted": true,
+      "pos": [
+        -97.93,
+        0,
+        13.348
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101",
+      "source": "default",
+      "name": "Porch Cottage #4101",
+      "category": "building",
+      "deleted": true,
+      "pos": [
+        -95,
+        0,
+        -15.2
+      ],
+      "rotY": 0,
+      "scale": 0.94
+    },
+    {
+      "id": "lot-20-cottage-4101__part_1",
+      "source": "default",
+      "name": "Building 33",
+      "category": "building",
+      "deleted": true,
+      "pos": [
+        -95,
+        0.018,
+        -15.2
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_2",
+      "source": "default",
+      "name": "Pad / drive 86",
+      "category": "flat",
+      "deleted": true,
+      "pos": [
+        -93.167,
+        0.017,
+        -11.787
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_3",
+      "source": "default",
+      "name": "Pad / drive 87",
+      "category": "flat",
+      "deleted": true,
+      "pos": [
+        -95.7,
+        0.017,
+        -11.26
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_4",
+      "source": "default",
+      "name": "Fence / hedge 50",
+      "category": "fence",
+      "deleted": true,
+      "pos": [
+        -98.626,
+        0,
+        -15.2
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_5",
+      "source": "default",
+      "name": "Fence / hedge 51",
+      "category": "fence",
+      "deleted": true,
+      "pos": [
+        -91.374,
+        0,
+        -15.2
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-20-cottage-4101__part_6",
+      "source": "default",
+      "name": "Fence / hedge 52",
+      "category": "fence",
+      "deleted": true,
+      "pos": [
+        -97.087,
+        0,
+        -11.362
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "foliage-shrub-48",
+      "source": "default",
+      "name": "Prop 2",
+      "category": "prop",
+      "deleted": true,
+      "pos": [
+        -90.197,
+        0,
+        6.21
+      ],
+      "rotY": 0,
+      "scale": 1.109
+    }
+  ]
 }
