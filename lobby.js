@@ -205,19 +205,9 @@ async function initLobby() {
       const badge = el("span", "lv-badge", `Lv ${baseRegion.minLevel}+`);
       top.append(nameWrap, badge);
 
-      const tagline = el("p", "island-tagline", baseRegion.tagline);
-
-      const tiers = el("div", "island-tiers");
-      const housingRow = el("div", "island-tier-row");
-      housingRow.append(el("strong", null, "Housing: "), document.createTextNode(baseRegion.housingStyle));
-      const vehicleRow = el("div", "island-tier-row");
-      vehicleRow.append(el("strong", null, "Rides: "), document.createTextNode(baseRegion.vehicleTier));
-      tiers.append(housingRow, vehicleRow);
-
       const footer = el("div", "island-footer");
       footer.append(
-        el("span", "island-pop", `${playerCount} online · ${activeRooms} ${activeRooms === 1 ? "room" : "rooms"}`),
-        el("span", "island-state-tag", unlocked ? (selected ? "Selected" : "Unlocked") : `Locked · Lv ${baseRegion.minLevel}`)
+        el("span", "island-pop", `${playerCount} online · ${activeRooms} ${activeRooms === 1 ? "room" : "rooms"}`)
       );
 
       if (unlocked) {
@@ -231,9 +221,11 @@ async function initLobby() {
           requestJoin(baseRegion.id, null);
         });
         footer.append(playBtn);
+      } else {
+        footer.append(el("span", "island-state-tag", `Locked · Lv ${baseRegion.minLevel}`));
       }
 
-      card.append(top, tagline, tiers, footer);
+      card.append(top, footer);
 
       if (unlocked) {
         card.addEventListener("click", () => {
