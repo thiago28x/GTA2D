@@ -10,9 +10,10 @@ import {
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
+import { batchStaticCity } from "./static-batches.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
-import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
@@ -98,10 +99,16 @@ const mobileGyroButton = document.getElementById("mobileGyro");
 const mobileGyroCalibrateButton = document.getElementById("mobileGyroCalibrate");
 const isTouchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
 const fpsCounterEl = document.getElementById("fpscounter");
+const movementStats = document.getElementById("movementStats");
+const btnMovementStats = document.getElementById("btnMovementStats");
+let measureMovement = false;
+let correctionCount = 0;
+let peakCorrection = 0;
 const settingsOverlay = document.getElementById("settingsOverlay");
 const settingsTabs = [...document.querySelectorAll(".settings-tab")];
 const settingsPanels = [...document.querySelectorAll(".settings-panel")];
 const peopleList = document.getElementById("peopleList");
+const peoplePanel = document.getElementById("peoplePanel");
 const weaponNameEl = document.getElementById("weaponName");
 const weaponAmmoEl = document.getElementById("weaponAmmo");
 const weaponReloadBarEl = document.getElementById("weaponReloadBar");
@@ -285,6 +292,7 @@ const world = populateIslandWorld(island.poleColliders, {
   spawnLocalParkedCars: false,
   map: regionMap,
 });
+batchStaticCity(island, world);
 renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
 
@@ -319,6 +327,7 @@ function updateProfilePanel() {
 updateProfilePanel();
 
 function updatePeoplePanel() {
+  if (settingsOverlay.hidden || peoplePanel.hidden) return;
   peopleList.replaceChildren();
   const players = [...remotePlayers.players.values()];
   if (!players.length) {
@@ -461,9 +470,12 @@ const net = new NetClient({
       player._setAppearance(msg.playerMesh);
     }
     if (msg.self) {
-      if (!initialWelcomeDone || !player.isInVehicle) {
-        player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
-      }
+      // Reconnect starts a new authoritative session, including when a
+      // previous connection dropped while we were driving.
+      pendingVehicleActionUntil = 0;
+      expectedVehicleMode = null;
+      player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
+      updateControlsHud();
       if (!initialWelcomeDone) {
         initialWelcomeDone = true;
         renderer.target.set(player.x, 0.6, player.z);
@@ -474,11 +486,14 @@ const net = new NetClient({
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
+    const tracked = measureMovement ? player.vehicle ?? player : null;
+    const oldX = tracked?.x;
+    const oldZ = tracked?.z;
     if (msg.self) {
       const inGrace = performance.now() < pendingVehicleActionUntil;
       if (
         inGrace &&
-        (msg.self.mode === expectedVehicleMode ||
+        ((msg.self.mode === expectedVehicleMode && msg.self.vehicleId === player.vehicle?.netId) ||
           (expectedVehicleMode !== PLAYER_MODE.IN_VEHICLE &&
             msg.self.mode !== PLAYER_MODE.IN_VEHICLE))
       ) {
@@ -491,6 +506,7 @@ const net = new NetClient({
         if (allowModeSync) {
           const targetVeh = worldVehicles.get(msg.self.vehicleId);
           if (targetVeh && (!player.isInVehicle || player.vehicle !== targetVeh)) {
+            if (player.isInVehicle) player.exitVehicle(world.colliders, worldVehicles.list);
             player.enterVehicle(targetVeh);
             lastUsedVehicle = targetVeh;
             updateControlsHud();
@@ -498,7 +514,7 @@ const net = new NetClient({
         }
       } else if (msg.self.mode === PLAYER_MODE.ON_FOOT || msg.self.mode === PLAYER_MODE.SWIMMING) {
         if (allowModeSync && player.isInVehicle) {
-          player.exitVehicle(world.colliders, getAllEnterableVehicles());
+          player.exitVehicle(world.colliders, worldVehicles.list);
           sfxHornStop();
           sfxEngineStop();
           updateControlsHud();
@@ -508,8 +524,17 @@ const net = new NetClient({
         }
       }
     }
-    const drivenNetId = player.isInVehicle ? (player.vehicle?.netId || 0) : 0;
+    // A pre-entry snapshot must not pull the predicted car back to its parked position.
+    const drivenNetId = player.isInVehicle && msg.self?.vehicleId === player.vehicle.netId
+      ? player.vehicle.netId : 0;
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders);
+    if (tracked && tracked === (player.vehicle ?? player)) {
+      // Measure only the displacement applied by reconciliation, excluding
+      // normal movement and deliberate changes of vehicle.
+      const delta = Math.hypot(tracked.x - oldX, tracked.z - oldZ);
+      if (delta > 0) correctionCount++;
+      peakCorrection = Math.max(peakCorrection, delta);
+    }
     remotePlayers.applySnapshot(msg.players);
     updatePeoplePanel();
   },
@@ -550,6 +575,7 @@ function setSettingsOpen(open) {
   settingsOverlay.hidden = !open;
   sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
+    updatePeoplePanel();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
     settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.focus();
   } else {
@@ -572,6 +598,7 @@ function activateSettingsTab(tab, focus = false) {
   for (const panel of settingsPanels) {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   }
+  updatePeoplePanel();
   if (focus) tab.focus();
 }
 
@@ -682,7 +709,7 @@ function getVehicleDisplayName(vehicle) {
 function toggleVehicleInteraction() {
   if (player.isInVehicle) {
     lastUsedVehicle = player.vehicle;
-    player.exitVehicle(world.colliders, getAllEnterableVehicles());
+    player.exitVehicle(world.colliders, worldVehicles.list);
     pendingVehicleActionUntil = performance.now() + 350;
     expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     net.sendVehicleExit();
@@ -1917,6 +1944,16 @@ if (btnDevMenu && devMenu) {
   });
 }
 
+if (isDev && btnMovementStats) btnMovementStats.addEventListener("click", () => {
+  measureMovement = !measureMovement;
+  correctionCount = peakCorrection = 0;
+  movementStats.hidden = !measureMovement;
+  movementStats.textContent = "";
+  btnMovementStats.classList.toggle("active", measureMovement);
+  btnMovementStats.setAttribute("aria-pressed", String(measureMovement));
+  renderer.renderer.info.autoReset = !measureMovement;
+});
+
 if (btnThirdPerson) btnThirdPerson.addEventListener("click", () => setCameraMode("thirdPerson"));
 if (btnFollow) btnFollow.addEventListener("click", () => setCameraMode("follow"));
 if (btnOverview) btnOverview.addEventListener("click", () => setCameraMode("overview"));
@@ -2187,30 +2224,72 @@ function drawMinimapOverlay() {
   mmCtx.restore();
 }
 
+function predictVehicleContacts(activeVehicle, simVehicles) {
+  for (let j = 0; j < simVehicles.length; j++) {
+    const b = simVehicles[j];
+    if (!b || b === activeVehicle) continue;
+    const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap);
+    if (!pair.collided) continue;
+
+    activeVehicle.syncTransform();
+    b.syncTransform?.();
+
+    if (pair.impactSpeed > 3.2) {
+      const massA = activeVehicle.spec?.mass ?? 1.2;
+      const massB = b.spec?.mass ?? 1.2;
+      applyImpactDamage(activeVehicle, pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA)));
+      applyImpactDamage(b, pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25));
+
+      const midX = (activeVehicle.x + b.x) * 0.5;
+      const midZ = (activeVehicle.z + b.z) * 0.5;
+      const fxScale = Math.min(2.0, pair.impactSpeed / 10);
+      damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
+      activeVehicle.suspension?.triggerImpact?.(fxScale * 0.85);
+      b.suspension?.triggerImpact?.(fxScale * 1.05);
+      playVehicleSound("bump", fxScale);
+    }
+  }
+}
+
 // Main game loop
-const NET_INPUT_STEP = 1 / 20;
-let netSendAccum = 0;
 let lastTime = performance.now();
 let fpsFrameCount = 0;
+let lastClockMinute = -1;
 let fpsLastUpdatedAt = lastTime;
 function tick(now) {
   requestAnimationFrame(tick);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  // Bound resume after a suspended tab, but keep real movement time at low FPS.
+  const movementDt = Math.max(0, Math.min(NET_DEFAULTS.MAX_CATCHUP_SECONDS, (now - lastTime) / 1000));
+  const dt = Math.min(0.1, movementDt);
   lastTime = now;
   fpsFrameCount++;
   const fpsElapsed = now - fpsLastUpdatedAt;
   if (fpsElapsed >= 500) {
     fpsCounterEl.textContent = String(Math.round((fpsFrameCount * 1000) / fpsElapsed));
+    if (measureMovement) {
+      const calls = renderer.renderer.info.render.calls;
+      movementStats.textContent = ` | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
+    }
     fpsFrameCount = 0;
     fpsLastUpdatedAt = now;
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
 
+  net.recordInput(input, renderer.azimuth, movementDt);
+
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
+  const simVehicles = getAllSimulatedVehicles();
+  worldVehicles.updateRemote(dt, activeNetId);
   if (activeVehicle) {
-    const res = activeVehicle.update(dt, input, world.colliders, regionMap);
+    let res;
+    const step = 1 / NET_DEFAULTS.TICK_RATE;
+    for (let left = movementDt; left > 1e-9; left -= step) {
+      const result = activeVehicle.update(Math.min(step, left), input, world.colliders, regionMap);
+      predictVehicleContacts(activeVehicle, simVehicles);
+      if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
+    }
     if (res?.collided && res.impactSpeed > 4.2) {
       damageVfx.triggerCollisionSparks(
         activeVehicle.x - res.normalX * (activeVehicle.spec.radius * 0.7),
@@ -2218,36 +2297,6 @@ function tick(now) {
         Math.min(1.8, res.impactSpeed / 12)
       );
       playVehicleSound("bump", Math.min(1.5, res.impactSpeed / 14));
-    }
-  }
-  worldVehicles.updateRemote(dt, activeNetId);
-
-  // Local client-side collision feel between the locally driven car and other vehicles
-  const simVehicles = getAllSimulatedVehicles();
-  if (activeVehicle) {
-    for (let j = 0; j < simVehicles.length; j++) {
-      const b = simVehicles[j];
-      if (!b || b === activeVehicle) continue;
-      const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap);
-      if (!pair.collided) continue;
-
-      activeVehicle.syncTransform();
-      b.syncTransform?.();
-
-      if (pair.impactSpeed > 3.2) {
-        const massA = activeVehicle.spec?.mass ?? 1.2;
-        const massB = b.spec?.mass ?? 1.2;
-        applyImpactDamage(activeVehicle, pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA)));
-        applyImpactDamage(b, pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25));
-
-        const midX = (activeVehicle.x + b.x) * 0.5;
-        const midZ = (activeVehicle.z + b.z) * 0.5;
-        const fxScale = Math.min(2.0, pair.impactSpeed / 10);
-        damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
-        activeVehicle.suspension?.triggerImpact?.(fxScale * 0.85);
-        b.suspension?.triggerImpact?.(fxScale * 1.05);
-        playVehicleSound("bump", fxScale);
-      }
     }
   }
 
@@ -2273,7 +2322,7 @@ function tick(now) {
 
     // Safely eject player if their current car explodes so they are never stuck!
     if (player.isInVehicle && player.vehicle && player.vehicle.id === ev.id) {
-      player.exitVehicle(world.colliders, getAllEnterableVehicles());
+      player.exitVehicle(world.colliders, worldVehicles.list);
       net.sendVehicleExit();
       sfxHornStop();
       sfxEngineStop();
@@ -2284,10 +2333,11 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const playerState = player.update(dt, input, {
+  const playerState = player.update(movementDt, input, {
     azimuth: renderer.azimuth,
     colliders: world.colliders,
-    vehicles: allVehicles,
+    vehicles: worldVehicles.list,
+    enterable: allVehicles,
   });
 
   if (interactPrompt) {
@@ -2309,16 +2359,6 @@ function tick(now) {
     activePlayerVehicleId: activeVehicle ? activeVehicle.id : null,
   });
   npcRenderer.sync(npcManager.npcs);
-
-  if (net.isOnline) {
-    netSendAccum += dt;
-    while (netSendAccum >= NET_INPUT_STEP) {
-      net.sendInput({ ...input, azimuth: renderer.azimuth }, NET_INPUT_STEP);
-      netSendAccum -= NET_INPUT_STEP;
-    }
-  } else {
-    netSendAccum = 0;
-  }
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
@@ -2362,13 +2402,14 @@ function tick(now) {
     camera: renderer.camera,
     player,
     input,
-    drivableVehicles: worldVehicles.list.filter((v) => v.netState !== VEHICLE_STATE.TRAFFIC),
-    trafficVehicles: worldVehicles.list.filter((v) => v.netState === VEHICLE_STATE.TRAFFIC),
+    vehicles: worldVehicles.list,
     isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
   });
-  worldVehicles.setHeadlights(timeState.isNight);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
-  worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  if (minutes !== lastClockMinute) {
+    lastClockMinute = minutes;
+    worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  }
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
   drawDistance.update(renderer.target.x, renderer.target.z, {
@@ -2380,6 +2421,7 @@ function tick(now) {
   });
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   island.water.update(dt, renderer.camera);
+  if (measureMovement) renderer.renderer.info.reset();
   renderer.render();
   if (spawnSettledAt && !renderedAfterSpawn) {
     renderedAfterSpawn = true;

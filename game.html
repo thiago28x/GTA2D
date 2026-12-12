@@ -933,7 +933,8 @@
 
   <div class="hud-top-left">
     <strong id="map-name">Loading map...</strong> <span id="gameVersionOut" class="keys"></span><br />
-    <strong>FPS <span id="fpscounter">--</span></strong><br />
+    <strong>FPS <span id="fpscounter">--</span></strong>
+    <span id="movementStats" class="keys" hidden></span><br />
 
     <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-5: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; RMB Drag: Orbit</span>
   </div>
@@ -982,6 +983,7 @@
         <button id="btnThirdPerson" type="button" class="active">Third Person</button>
         <button id="btnFollow" type="button">Follow Cam</button>
         <button id="btnOverview" type="button">Island Map (M)</button>
+        <button id="btnMovementStats" type="button" aria-pressed="false">Movement stats</button>
       </div>
     </div>
     <label style="display:flex;align-items:center;gap:5px;color:#b4c0cf;">
