@@ -69,18 +69,6 @@ function addMesh(parent, geo, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz 
   return mesh;
 }
 
-/** Retractable kickstand pivoted at its upper frame mount (ax, ay, az). */
-function kickstand(parent, ctx, ax, ay, az, bx, by, bz, r, color) {
-  const pivot = new THREE.Group();
-  pivot.name = "KickstandPivot";
-  pivot.position.set(ax, ay, az);
-  pivot.rotation.order = "ZYX";
-  tube(pivot, 0, 0, 0, bx - ax, by - ay, bz - az, r, color);
-  parent.add(pivot);
-  if (ctx) ctx.kickstand = pivot;
-  return pivot;
-}
-
 function box(parent, w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) {
   return addMesh(parent, new THREE.BoxGeometry(w, h, d), mat(color), x, y, z, rx, ry, rz);
 }
@@ -98,18 +86,6 @@ function tube(parent, ax, ay, az, bx, by, bz, r, color, seg = 6) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
-}
-
-/** Retractable kickstand pivoted at its upper frame mount (ax, ay, az). */
-function kickstand(parent, ctx, ax, ay, az, bx, by, bz, r, color) {
-  const pivot = new THREE.Group();
-  pivot.name = "KickstandPivot";
-  pivot.position.set(ax, ay, az);
-  pivot.rotation.order = "ZYX";
-  tube(pivot, 0, 0, 0, bx - ax, by - ay, bz - az, r, color);
-  parent.add(pivot);
-  if (ctx) ctx.kickstand = pivot;
-  return pivot;
 }
 
 /** Tapered tube between two points (tail boom, mufflers, floats struts). */
@@ -192,22 +168,25 @@ function bikeWheel(parent, x, y, radius, { tireTube = 0.055, tire = "#17191f", r
   pivot.position.set(x, y, 0);
   parent.add(pivot);
 
+  const spinGroup = new THREE.Group();
+  pivot.add(spinGroup);
+
   const ringR = radius - tireTube;
-  const tireMesh = addMesh(pivot, new THREE.TorusGeometry(ringR, tireTube, 7, 18), mat(tire));
+  addMesh(spinGroup, new THREE.TorusGeometry(ringR, tireTube, 7, 18), mat(tire));
   // Rim ring just inside the tire
-  addMesh(pivot, new THREE.TorusGeometry(ringR - tireTube * 0.55, 0.016, 5, 18), mat(rim));
+  addMesh(spinGroup, new THREE.TorusGeometry(ringR - tireTube * 0.55, 0.016, 5, 18), mat(rim));
   for (let i = 0; i < spokes; i++) {
     const a = (i / spokes) * Math.PI;
-    box(pivot, ringR * 1.86, spokeW, 0.022, rim, 0, 0, 0, 0, 0, a);
+    box(spinGroup, ringR * 1.86, spokeW, 0.022, rim, 0, 0, 0, 0, 0, a);
   }
-  cylZ(pivot, 0.05, 0.09, "#3a4048", 0, 0, 0, 8);
+  cylZ(spinGroup, 0.05, 0.09, "#3a4048", 0, 0, 0, 8);
   if (knobs > 0) {
     for (let i = 0; i < knobs; i++) {
       const a = (i / knobs) * Math.PI * 2;
-      box(pivot, 0.07, 0.05, tireTube * 1.7, tire, Math.cos(a) * radius, Math.sin(a) * radius, 0, 0, 0, a);
+      box(spinGroup, 0.07, 0.05, tireTube * 1.7, tire, Math.cos(a) * radius, Math.sin(a) * radius, 0, 0, 0, a);
     }
   }
-  return { pivot, mesh: tireMesh, isFront, radius };
+  return { pivot, mesh: spinGroup, isFront, radius };
 }
 
 const CHROME = "#d8dfe6";
@@ -475,7 +454,7 @@ function buildSandBuggy(body, wheels, textures) {
     if (paddles) {
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
-        box(pivot, 0.09, 0.07, w * 0.92, "#22252d", Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a);
+        box(mesh, 0.09, 0.07, w * 0.92, "#22252d", Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a);
       }
     }
     wheels.push({ pivot, mesh, isFront, radius: r });
