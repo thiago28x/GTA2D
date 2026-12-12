@@ -1,5 +1,5 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
-import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { isVehicleInWater, stepVehicle } from "../../shared/vehicle-physics.js";
 import { stepPlayerOnFoot } from "../../shared/player-physics.js";
 import { roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { StaticColliderGrid } from "../../shared/island-layout.js";
@@ -306,9 +306,19 @@ export class GameRoom {
         advanceInputs(player, clampedDt, (input, seconds) => {
           stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           this.vehicles.resolveDrivenContacts(v, this.tickCount, colliders, input);
+          if (
+            player.mode === PLAYER_MODE.IN_VEHICLE &&
+            v.spec?.category !== "watercraft" &&
+            isVehicleInWater(v.x, v.z, this.map)
+          ) {
+            this.vehicles.startSinking(v, this.tickCount, this.players);
+            resetMovement(player);
+          }
         });
         v.dirtyTick = this.tickCount;
-        this.vehicles.grid.upsert(v.netId, v.x, v.z);
+        if (this.vehicles.get(v.netId)) {
+          this.vehicles.grid.upsert(v.netId, v.x, v.z);
+        }
       } else {
         const colliders = this.colliderGrid.query(player.x, player.z, 8);
         const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);

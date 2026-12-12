@@ -1,5 +1,10 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
-import { resolveVehiclePairCollision, stepVehicle } from "../../shared/vehicle-physics.js";
+import {
+  isVehicleInWater,
+  resolveVehiclePairCollision,
+  stepVehicle,
+  VEHICLE_SINK_DURATION,
+} from "../../shared/vehicle-physics.js";
 import { findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import {
@@ -104,10 +109,47 @@ export class VehicleRegistry {
       originalTraffic: trafficData,
       parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
       abandoned: false,
+      sinking: state === VEHICLE_STATE.SINKING,
+      sinkTimer: 0,
     };
     this.vehicles.set(netId, v);
     this.grid.upsert(netId, x, z);
     return v;
+  }
+
+  removeVehicle(netId) {
+    const id = Number(netId);
+    const v = this.vehicles.get(id);
+    if (!v) return false;
+    this.vehicles.delete(id);
+    this.grid.remove(id);
+    return true;
+  }
+
+  startSinking(v, tick, playersMap = null) {
+    if (!v || v.spec?.category === "watercraft") return false;
+    if (v.state === VEHICLE_STATE.SINKING || v.sinking) return false;
+
+    let ejectedDriver = null;
+    if (v.driverId !== null && playersMap) {
+      const driver = playersMap.get(v.driverId);
+      if (driver) {
+        this.exitVehicle(driver, tick, { preferWater: true });
+        ejectedDriver = driver;
+      }
+    }
+
+    v.state = VEHICLE_STATE.SINKING;
+    v.sinking = true;
+    v.sinkTimer = 0;
+    v.driverId = null;
+    v.driverNetId = 0;
+    v.trafficData = null;
+    v.abandoned = false;
+    v.idleTimer = 0;
+    v.dirtyTick = tick;
+    this.grid.upsert(v.netId, v.x, v.z);
+    return ejectedDriver || true;
   }
 
   get(netId) {
@@ -156,6 +198,9 @@ export class VehicleRegistry {
         other.abandoned = true;
         other.idleTimer = 0;
       }
+      if (other.spec?.category !== "watercraft" && isVehicleInWater(other.x, other.z, this.map)) {
+        this.startSinking(other, tick);
+      }
       other.dirtyTick = tick;
       this.grid.upsert(id, other.x, other.z);
     }
@@ -171,6 +216,7 @@ export class VehicleRegistry {
     const v = this.vehicles.get(Number(vehicleNetId));
     if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
     if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
+    if (v.state === VEHICLE_STATE.SINKING || v.sinking) return { ok: false, code: "VEHICLE_SINKING" };
     if (v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
 
     const dist = Math.hypot(player.x - v.x, player.z - v.z);
@@ -201,7 +247,7 @@ export class VehicleRegistry {
     return { ok: true, vehicle: v };
   }
 
-  exitVehicle(player, tick) {
+  exitVehicle(player, tick, { preferWater = false } = {}) {
     if (player.mode !== PLAYER_MODE.IN_VEHICLE || player.vehicleId === null) {
       return { ok: false, code: "NOT_IN_VEHICLE" };
     }
@@ -210,12 +256,14 @@ export class VehicleRegistry {
 
     if (v) {
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+      const inWaterExit = preferWater || (v.spec?.category !== "watercraft" && isVehicleInWater(v.x, v.z, this.map));
       spot = findSafeVehicleExitPoint(
         v,
         colliders,
         undefined,
         this.getNearbyObstacles(v.x, v.z, 12, v.netId),
-        this.map
+        this.map,
+        { preferWater: inWaterExit }
       );
 
       if (v.driverId === player.id) {
@@ -230,7 +278,7 @@ export class VehicleRegistry {
       }
     }
 
-    const inWater = isPlayerInWater(spot.x, spot.z, undefined, this.map);
+    const inWater = preferWater || isPlayerInWater(spot.x, spot.z, undefined, this.map);
     player.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     player.vehicleId = null;
     player.x = spot.x;
@@ -312,8 +360,25 @@ export class VehicleRegistry {
       }
     }
 
-    // 2. Step coasting vehicles until they settle back to PARKED (sleeping)
+    // 2. Step coasting & sinking vehicles
+    const toRemove = [];
     for (const v of this.vehicles.values()) {
+      if (v.state !== VEHICLE_STATE.SINKING && v.spec?.category !== "watercraft" && isVehicleInWater(v.x, v.z, this.map)) {
+        this.startSinking(v, tick, playersMap);
+      }
+
+      if (v.state === VEHICLE_STATE.SINKING) {
+        const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+        stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
+        v.sinkTimer = (v.sinkTimer || 0) + dt;
+        v.dirtyTick = tick;
+        this.grid.upsert(v.netId, v.x, v.z);
+        if (v.sinkTimer >= VEHICLE_SINK_DURATION) {
+          toRemove.push(v.netId);
+        }
+        continue;
+      }
+
       if (v.state !== VEHICLE_STATE.COASTING) continue;
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
       stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
@@ -332,6 +397,10 @@ export class VehicleRegistry {
       } else {
         v.idleTimer = 0;
       }
+    }
+
+    for (let i = 0; i < toRemove.length; i++) {
+      this.removeVehicle(toRemove[i]);
     }
   }
 

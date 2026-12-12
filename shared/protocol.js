@@ -46,6 +46,7 @@ export const VEHICLE_STATE = {
   TRAFFIC: "traffic",
   DRIVEN: "driven",
   COASTING: "coasting",
+  SINKING: "sinking",
   WRECKED: "wrecked",
 };
 

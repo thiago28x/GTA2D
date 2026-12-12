@@ -536,7 +536,10 @@ const net = new NetClient({
     // A pre-entry snapshot must not pull the predicted car back to its parked position.
     const drivenNetId = player.isInVehicle && msg.self?.vehicleId === player.vehicle.netId
       ? player.vehicle.netId : 0;
-    worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders);
+    worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
+      damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
+      playVehicleSound("splash", Math.max(0.8, Math.min(1.4, Math.abs(v.speed || 0) / 12)));
+    });
     npcManager.syncDrivers(player.vehicle?.id, player.isEnteringVehicle);
     if (tracked && tracked === (player.vehicle ?? player)) {
       // Measure only the displacement applied by reconciliation, excluding
@@ -665,7 +668,12 @@ function updateControlsHud() {
 
 function getAllEnterableVehicles() {
   return worldVehicles.list.filter(
-    (v) => v && !v.damage?.exploded && (!v.driverNetId || v.driverNetId === net.netId)
+    (v) =>
+      v &&
+      !v.damage?.exploded &&
+      !v.sinking &&
+      v.netState !== VEHICLE_STATE.SINKING &&
+      (!v.driverNetId || v.driverNetId === net.netId)
   );
 }
 
@@ -1464,6 +1472,11 @@ function playVehicleSound(kind = "bump", intensity = 1.0) {
   if (kind === "explosion") {
     sfxNoise({ dur: 0.65, vol: Math.min(0.32, 0.24 * intensity), freq: 520, freqEnd: 75 });
     sfxTone({ type: "sine", f0: 110, f1: 28, dur: 0.45, vol: 0.22 });
+    return;
+  }
+  if (kind === "splash") {
+    sfxNoise({ dur: 0.48, vol: Math.min(0.28, 0.16 + 0.08 * intensity), filterType: "bandpass", freq: 920, freqEnd: 260, q: 0.8 });
+    sfxTone({ type: "sine", f0: 150, f1: 48, dur: 0.26, vol: Math.min(0.2, 0.12 * intensity) });
     return;
   }
   sfxTone({
@@ -2519,8 +2532,26 @@ function tick(now) {
       const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
       predictVehicleContacts(activeVehicle, simVehicles, activeInput);
       if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
+      if (result.inWater && activeVehicle.category !== "watercraft") {
+        res = { ...res, inWater: true };
+        break;
+      }
     }
-    if (res?.collided && res.impactSpeed > 4.2) {
+    if (res?.inWater && activeVehicle.category !== "watercraft" && !activeVehicle.sinking) {
+      activeVehicle.startSinking();
+      const splashIntensity = Math.max(1.0, Math.min(1.6, Math.abs(activeVehicle.speed) / 10));
+      damageVfx.triggerWaterSplash(activeVehicle.x, activeVehicle.z, splashIntensity);
+      playVehicleSound("splash", splashIntensity);
+      player.exitVehicle(world.colliders, worldVehicles.list);
+      expectedVehicleMode = PLAYER_MODE.SWIMMING;
+      pendingVehicleActionUntil = performance.now() + 250;
+      net.sendVehicleExit();
+      sfxHornStop();
+      sfxEngineStop();
+      if (lastUsedVehicle === activeVehicle) lastUsedVehicle = null;
+      updateControlsHud();
+      updateWeaponHud();
+    } else if (res?.collided && res.impactSpeed > 4.2) {
       damageVfx.triggerCollisionSparks(
         activeVehicle.x - res.normalX * (activeVehicle.spec.radius * 0.7),
         activeVehicle.z - res.normalZ * (activeVehicle.spec.radius * 0.7),

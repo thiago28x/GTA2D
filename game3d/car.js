@@ -2,6 +2,7 @@ import { buildCar } from "../cars3d/builders.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
+  VEHICLE_SINK_DURATION,
   canMoveTo,
   stepVehicle,
 } from "../shared/vehicle-physics.js";
@@ -64,6 +65,9 @@ export class DrivableVehicle {
     this.speed = speed;
     this.prevSpeed = speed;
     this.groundY = groundY;
+    this.baseGroundY = groundY;
+    this.sinking = false;
+    this.sinkTimer = 0;
     this.bumpVx = 0;
     this.bumpVz = 0;
 
@@ -131,6 +135,29 @@ export class DrivableVehicle {
     return { ...res, damageResult };
   }
 
+  startSinking() {
+    if (this.sinking || this.category === "watercraft") return false;
+    this.sinking = true;
+    this.sinkTimer = 0;
+    return true;
+  }
+
+  updateSinking(dt) {
+    if (!this.sinking) return;
+    this.sinkTimer += Math.max(0, dt || 0);
+    const plungeT = Math.min(1, this.sinkTimer / 0.25);
+    const sinkT = Math.min(1, Math.max(0, (this.sinkTimer - 0.15) / Math.max(0.1, VEHICLE_SINK_DURATION - 0.15)));
+    const waterSurfaceY = -0.74;
+    if (this.sinkTimer < 0.25) {
+      this.groundY = this.baseGroundY + (waterSurfaceY - this.baseGroundY) * plungeT;
+    } else {
+      this.groundY = waterSurfaceY - sinkT * 2.2;
+    }
+    this.group.rotation.x = sinkT * 0.32;
+    this.group.rotation.z = Math.sin(this.sinkTimer * 2.6) * 0.08 + sinkT * 0.12;
+    this.syncTransform();
+  }
+
   syncTransform() {
     this.group.position.set(this.x, this.groundY, this.z);
     this.group.rotation.y = this.heading;
@@ -185,7 +212,7 @@ export class PlayerCar extends DrivableVehicle {
       stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, this.spec);
     }
 
-    if (!canMoveTo(sim.x, sim.z, colliders, this.spec.radius)) {
+    if (!canMoveTo(sim.x, sim.z, colliders, this.spec.radius, 0, null, { allowWater: true })) {
       return;
     }
 

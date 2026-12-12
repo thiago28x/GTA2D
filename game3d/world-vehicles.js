@@ -50,7 +50,11 @@ export class WorldVehiclesManager {
       if (!v) continue;
       this.group.remove(v.group);
       this.byNetId.delete(id);
-      this.inactive.set(id, v);
+      if (v.sinking) {
+        v.dispose?.();
+      } else {
+        this.inactive.set(id, v);
+      }
       changed = true;
     }
     for (const sv of snapshot) {
@@ -95,7 +99,7 @@ export class WorldVehiclesManager {
     if (changed) this._rebuildList();
   }
 
-  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map) {
+  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null) {
     let driven;
     for (let i = 0; i < vehiclesList.length; i++) {
       const sv = vehiclesList[i];
@@ -112,7 +116,12 @@ export class WorldVehiclesManager {
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
       v.contactTarget = null;
-      if (sv.n === localDrivenNetId) driven = sv;
+      if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
+        if (v.startSinking()) {
+          onWaterSplash?.(v);
+        }
+      }
+      if (sv.n === localDrivenNetId) driven = v;
     }
     // Replay only after every nearby vehicle has its target for this tick.
     if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
@@ -121,7 +130,7 @@ export class WorldVehiclesManager {
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
     const sim = replayDriving(v, serverState, pendingInputs, this.list, colliders, map);
 
-    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 1.5, map)) {
+    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 0, map, { allowWater: true })) {
       return;
     }
 
@@ -172,7 +181,9 @@ export class WorldVehiclesManager {
         v.speed = speed;
       }
 
-      if (dt > 0.0001 && Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005) {
+      if (v.sinking) {
+        v.updateSinking(dt);
+      } else if (dt > 0.0001 && Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005) {
         v.syncTransform();
       } else if (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) {
         v.syncTransform();

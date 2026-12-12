@@ -10,7 +10,8 @@ import {
   vehicleObstacle,
 } from "../shared/player-physics.js";
 import { isOnPier } from "../shared/island-math.js";
-import { NET_DEFAULTS, PLAYER_MODE } from "../shared/protocol.js";
+import { isVehicleInWater } from "../shared/vehicle-physics.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import {
   applySeatedRiderTransform,
   computeSeatedRiderWorldTransform,
@@ -353,6 +354,7 @@ export class UserPlayer {
 
   canEnterVehicle(vehicle) {
     if (!vehicle || this.isInVehicle) return false;
+    if (vehicle.sinking || vehicle.netState === VEHICLE_STATE.SINKING) return false;
     const dist = Math.hypot(this.x - vehicle.x, this.z - vehicle.z);
     return dist <= this._getEnterRadius(vehicle);
   }
@@ -364,7 +366,7 @@ export class UserPlayer {
 
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
-      if (!v) continue;
+      if (!v || v.sinking || v.netState === VEHICLE_STATE.SINKING) continue;
       const dist = Math.hypot(this.x - v.x, this.z - v.z);
       if (dist <= this._getEnterRadius(v) && dist < closestDist) {
         closestDist = dist;
@@ -630,10 +632,18 @@ export class UserPlayer {
     this.entering = null;
     const prevVehicle = this.vehicle;
     const prevSpeed = prevVehicle.speed || 0;
+    const preferWater = Boolean(
+      !wasEntering &&
+        prevVehicle &&
+        prevVehicle.category !== "watercraft" &&
+        (prevVehicle.sinking || isVehicleInWater(prevVehicle.x, prevVehicle.z, this.map))
+    );
     const spot = wasEntering
       ? { x: this.x, z: this.z, heading: this.heading }
-      : findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles, this.map);
-    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
+      : findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles, this.map, {
+          preferWater,
+        });
+    const inWater = preferWater || isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
 
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
