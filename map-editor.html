@@ -1147,6 +1147,7 @@ canvas.addEventListener("pointerdown", (e) => {
       const seed = Math.floor(Math.random() * 100000) + 1;
       const rec = addAssetObject(placing.type, seed, null);
       rec.obj.position.set(snapValue(p.x), rec.obj.position.y, snapValue(p.z));
+      if (rec.category === "foliage") rec.obj.rotation.y = Math.random() * Math.PI * 2;
       rec.original = snapshotTransform(rec.obj);
       selection.clear(); selection.add(rec.id);
       refreshList(); refreshSelectionUI(); pushHistory();
