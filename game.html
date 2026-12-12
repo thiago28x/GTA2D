@@ -1118,15 +1118,16 @@
     });
   </script>
   <script type="module">
-    import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
-    import { requireAuth } from "./game3d/auth.js";
+    // Versioned asset path: busts browser/Cloudflare caches after a deploy.
+    import { setLoadProgress, finishLoading, showLoadError } from "/v2/game3d/loading.js";
+    import { requireAuth } from "/v2/game3d/auth.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
       window.__AUTH__ = await requireAuth();
 
       setLoadProgress(20, "Loading game modules...");
-      const game = await import("./game3d/main.js");
+      const game = await import("/v2/game3d/main.js");
 
       setLoadProgress(96, "Entering the city...");
       await game.gameReady;
