@@ -1,6 +1,6 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
-import { stepVehicle } from "../../shared/vehicle-physics.js";
-import { findSafeVehicleExitPoint, isPlayerInWater } from "../../shared/player-physics.js";
+import { resolveVehiclePairCollision, stepVehicle } from "../../shared/vehicle-physics.js";
+import { findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../../shared/traffic-ai.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
@@ -117,17 +117,36 @@ export class VehicleRegistry {
       if (id === excludeNetId) continue;
       const v = this.vehicles.get(id);
       if (!v) continue;
-      const r = v.spec.radius || 1.44;
-      out.push({
-        id: v.netId,
-        x: v.x,
-        z: v.z,
-        heading: v.heading,
-        halfW: r * 0.72,
-        halfD: r * 1.48,
-      });
+      out.push(vehicleObstacle(v));
     }
     return out;
+  }
+
+  // The client predicts this impulse immediately. Persist both sides so the
+  // next snapshot doesn't drive through a car or restore its old parking spot.
+  resolveDrivenContacts(driver, tick) {
+    for (const id of this.grid.queryRadius(driver.x, driver.z, 8)) {
+      const other = this.get(id);
+      if (!other || other === driver) continue;
+      const traffic = other.trafficData;
+      if (traffic) {
+        other.knockbackVx = traffic.knockbackVx;
+        other.knockbackVz = traffic.knockbackVz;
+      }
+      const hit = resolveVehiclePairCollision(driver, other, this.map);
+      if (!hit.collided) continue;
+      if (traffic) {
+        traffic.speed = other.speed;
+        traffic.knockbackVx = other.knockbackVx;
+        traffic.knockbackVz = other.knockbackVz;
+        other.bumpVx = other.bumpVz = 0;
+      } else if (other.state === VEHICLE_STATE.PARKED) {
+        other.state = VEHICLE_STATE.COASTING;
+        other.idleTimer = 0;
+      }
+      other.dirtyTick = tick;
+      this.grid.upsert(id, other.x, other.z);
+    }
   }
 
   enterVehicle(vehicleNetId, player, tick) {
@@ -157,6 +176,8 @@ export class VehicleRegistry {
 
     player.mode = PLAYER_MODE.IN_VEHICLE;
     player.vehicleId = v.netId;
+    player.vx = 0;
+    player.vz = 0;
     player.x = v.x;
     player.z = v.z;
     player.heading = v.heading;
@@ -177,10 +198,10 @@ export class VehicleRegistry {
     if (v) {
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
       spot = findSafeVehicleExitPoint(
-        { x: v.x, z: v.z, heading: v.heading, spec: v.spec },
+        v,
         colliders,
         undefined,
-        [],
+        this.getNearbyObstacles(v.x, v.z, 12, v.netId),
         this.map
       );
 
@@ -201,6 +222,8 @@ export class VehicleRegistry {
     player.x = spot.x;
     player.z = spot.z;
     player.heading = spot.heading;
+    player.vx = 0;
+    player.vz = 0;
     player.speed = 0;
     player.animState = inWater ? "swim_idle" : "idle";
     player.dirtyCheckpoint = true;
@@ -292,6 +315,8 @@ export class VehicleRegistry {
       z: round2(v.z),
       h: round3(v.heading),
       s: round2(v.speed),
+      bx: v.bumpVx ? round2(v.bumpVx) : undefined,
+      bz: v.bumpVz ? round2(v.bumpVz) : undefined,
       st: v.state,
       d: v.driverNetId || 0,
     };

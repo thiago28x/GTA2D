@@ -1,0 +1,133 @@
+import * as THREE from "three";
+
+// Bake static geometry into the local space of its visibility/LOD group.
+// Copy attributes instead of modifying shared foliage and wire geometries.
+function mergeMeshes(root, meshes) {
+  let vertices = 0;
+  let indices = 0;
+  for (const { geometry: g } of meshes) {
+    vertices += g.attributes.position.count;
+    indices += g.index?.count ?? g.attributes.position.count;
+  }
+
+  const first = meshes[0];
+  const mixed = meshes.some(mesh => mesh.material !== first.material);
+  const colors = mixed ? new Float32Array(vertices * 3) : null;
+  const positions = new Float32Array(vertices * 3);
+  const normals = new Float32Array(vertices * 3);
+  const uvs = new Float32Array(vertices * 2);
+  const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  const inverse = root.matrixWorld.clone().invert();
+  const matrix = new THREE.Matrix4();
+  const normalMatrix = new THREE.Matrix3();
+  const v = new THREE.Vector3();
+  let base = 0;
+  let offset = 0;
+  for (const mesh of meshes) {
+    const g = mesh.geometry;
+    const { position, normal, uv } = g.attributes;
+    matrix.multiplyMatrices(inverse, mesh.matrixWorld);
+    normalMatrix.getNormalMatrix(matrix);
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(positions, (base + i) * 3);
+      v.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix).toArray(normals, (base + i) * 3);
+      if (colors) mesh.material.color.toArray(colors, (base + i) * 3);
+      uvs[(base + i) * 2] = uv.getX(i);
+      uvs[(base + i) * 2 + 1] = uv.getY(i);
+    }
+    const count = g.index?.count ?? position.count;
+    for (let i = 0; i < count; i++) index[offset++] = base + (g.index ? g.index.getX(i) : i);
+    base += position.count;
+    mesh.removeFromParent();
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  let material = first.material;
+  if (colors) {
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    material = material.clone();
+    material.color.setHex(0xffffff);
+    material.vertexColors = true;
+  }
+  const merged = new THREE.Mesh(geo, material);
+  merged.castShadow = first.castShadow;
+  merged.receiveShadow = first.receiveShadow;
+  merged.layers.mask = first.layers.mask;
+  merged.renderOrder = first.renderOrder;
+  root.add(merged);
+}
+
+function batchGroup(root, boundaries, spatial = false) {
+  const batches = new Map();
+  function visit(obj) {
+    if (boundaries.has(obj) || !obj.visible || obj.renderOrder !== 0) return;
+    if (!obj.isMesh) {
+      for (const child of obj.children) visit(child);
+      return;
+    }
+    // NightLighting assigns individual window materials after world creation.
+    const { material, geometry } = obj;
+    if (obj.name === "WindowGlass" || obj.children.length || obj.isInstancedMesh ||
+        !material.isMeshLambertMaterial || material.transparent || material.vertexColors ||
+        !geometry.attributes.normal || !geometry.attributes.uv || obj.matrixWorld.determinant() <= 0) return;
+    // Store plain paint as linear RGB per vertex. Textures, emissive parts
+    // and nonstandard shading still batch strictly by material identity.
+    const plain = !material.map && !material.emissive.getHex() && !material.emissiveMap &&
+      !material.normalMap && !material.bumpMap && !material.envMap && !material.lightMap &&
+      !material.aoMap && !material.alphaMap && !material.alphaTest && !material.polygonOffset &&
+      !material.flatShading && material.depthWrite && material.depthTest && material.fog &&
+      material.side === THREE.FrontSide && material.opacity === 1;
+    let key = [plain ? "paint" : material.id, obj.layers.mask, obj.castShadow, obj.receiveShadow].join("/");
+    // Keep long roads and ground decorations independently frustum-cullable.
+    if (spatial) {
+      const e = obj.matrixWorld.elements;
+      key += "/" + Math.floor(e[12] / 24) + "/" + Math.floor(e[14] / 24);
+    }
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(obj);
+  }
+  for (const child of root.children) visit(child);
+  for (const meshes of batches.values()) {
+    if (meshes.length > 1) mergeMeshes(root, meshes);
+  }
+}
+
+// Run once after authored map edits, in gameplay only. Editor objects stay editable.
+export function batchStaticCity(island, world) {
+  for (const { group, cullables } of [island, world]) {
+    group.updateMatrixWorld(true);
+    const boundaries = new Set();
+    for (const { obj, lodNear, lodFar } of cullables) {
+      boundaries.add(obj);
+      if (lodNear) boundaries.add(lodNear);
+      if (lodFar) boundaries.add(lodFar);
+    }
+    for (const root of boundaries) {
+      if (root.parent && !root.userData.deletedByMap) batchGroup(root, boundaries);
+    }
+    batchGroup(group, boundaries, true);
+    // Both render passes otherwise recompose every static transform each frame.
+    group.updateMatrixWorld(true);
+    group.traverse(obj => {
+      obj.matrixAutoUpdate = false;
+      obj.matrixWorldAutoUpdate = false;
+    });
+  }
+}
+
+// Only the rigid parts inside the sprung body can share its transform.
+export function batchVehicleBody(model) {
+  if (!model.bodyGroup) return;
+  const boundaries = new Set();
+  for (const wheel of model.wheels ?? []) {
+    boundaries.add(wheel.pivot);
+    boundaries.add(wheel.mesh);
+  }
+  for (const rotor of model.rotors ?? []) boundaries.add(rotor.group);
+  model.group.updateMatrixWorld(true);
+  batchGroup(model.bodyGroup, boundaries);
+}

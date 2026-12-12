@@ -5,14 +5,23 @@ import {
   findSafeVehicleExitPoint,
   isPlayerInWater,
   stepPlayerOnFoot,
+  vehicleObstacle,
 } from "../shared/player-physics.js";
 import { isOnPier } from "../shared/island-math.js";
-import { PLAYER_MODE } from "../shared/protocol.js";
+import { NET_DEFAULTS, PLAYER_MODE } from "../shared/protocol.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
   isSeatedOpenVehicle,
 } from "./seated-rider.js";
+
+function nearbyObstacles(x, z, vehicles) {
+  const obstacles = [];
+  for (const v of vehicles) {
+    if (v && (v.x - x) ** 2 + (v.z - z) ** 2 <= 144) obstacles.push(vehicleObstacle(v));
+  }
+  return obstacles;
+}
 
 function createRandomSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
@@ -187,7 +196,7 @@ export class UserPlayer {
     return true;
   }
 
-  update(dt, input, { azimuth = Math.PI * 0.25, colliders = [], vehicles = [] } = {}) {
+  update(dt, input, { azimuth = Math.PI * 0.25, colliders = [], vehicles = [], enterable = vehicles } = {}) {
     if (this.isInVehicle) {
       this.x = this.vehicle.x;
       this.z = this.vehicle.z;
@@ -211,26 +220,12 @@ export class UserPlayer {
       };
     }
 
-    const vehicleObstacles = [];
-    for (let i = 0; i < vehicles.length; i++) {
-      const v = vehicles[i];
-      if (!v) continue;
-      vehicleObstacles.push({
-        x: v.x,
-        z: v.z,
-        heading: v.heading || 0,
-        halfW: v.halfW ?? 0.82,
-        halfD: v.halfD ?? 1.62,
-      });
+    const vehicleObstacles = nearbyObstacles(this.x, this.z, vehicles);
+    const context = { azimuth, colliders, vehicleObstacles, spec: this.spec, map: this.map };
+    const step = 1 / NET_DEFAULTS.TICK_RATE;
+    for (let left = dt; left > 1e-9; left -= step) {
+      stepPlayerOnFoot(this, input, Math.min(step, left), context);
     }
-
-    stepPlayerOnFoot(this, input, dt, {
-      azimuth,
-      colliders,
-      vehicleObstacles,
-      spec: this.spec,
-      map: this.map,
-    });
 
     const targetY = this._getTargetY();
     this.y += (targetY - this.y) * Math.min(1, dt * 14);
@@ -240,7 +235,7 @@ export class UserPlayer {
 
     return {
       mode: this.mode,
-      nearbyVehicle: this.findNearbyVehicle(vehicles),
+      nearbyVehicle: this.findNearbyVehicle(enterable),
     };
   }
 
@@ -274,25 +269,13 @@ export class UserPlayer {
 
   reconcileOnFoot(serverSelf, pendingInputs = [], colliders = [], vehicles = []) {
     if (this.isInVehicle) return;
-    const vehicleObstacles = [];
-    for (let i = 0; i < vehicles.length; i++) {
-      const v = vehicles[i];
-      if (!v) continue;
-      vehicleObstacles.push({
-        x: v.x,
-        z: v.z,
-        heading: v.heading || 0,
-        halfW: v.halfW ?? 0.82,
-        halfD: v.halfD ?? 1.62,
-      });
-    }
-
+    const vehicleObstacles = nearbyObstacles(serverSelf.x, serverSelf.z, vehicles);
     const sim = {
       mode: serverSelf.mode || this.mode,
       x: serverSelf.x,
       z: serverSelf.z,
-      vx: this.vx,
-      vz: this.vz,
+      vx: serverSelf.vx ?? this.vx,
+      vz: serverSelf.vz ?? this.vz,
       heading: serverSelf.heading,
       speed: serverSelf.speed || 0,
       animState: serverSelf.animState || "idle",
@@ -314,6 +297,9 @@ export class UserPlayer {
     if (errDist >= 3.0) {
       this.x = sim.x;
       this.z = sim.z;
+      this.vx = sim.vx;
+      this.vz = sim.vz;
+      this.speed = sim.speed;
       this.heading = sim.heading;
       this.mode = sim.mode;
       this.y = this._getTargetY();

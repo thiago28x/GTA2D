@@ -1,0 +1,179 @@
+import { expect, it } from "bun:test";
+import { replayDriving } from "../../game3d/vehicle-prediction.js";
+import { NetClient, NET_STATE } from "../../game3d/net.js";
+import { stepPlayerOnFoot, vehicleObstacle } from "../../shared/player-physics.js";
+import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { createStore } from "../db/store.js";
+import { GameRoom } from "../world/room.js";
+
+async function setup() {
+  const store = await createStore({ memory: true });
+  const room = new GameRoom({ store, trafficCount: 0 });
+  const { player } = await room.addPlayer({ id: "local", username: "local" });
+  player.x = player.z = 0;
+  const client = new NetClient();
+  client.state = NET_STATE.ONLINE;
+  client.ws = {
+    readyState: WebSocket.OPEN,
+    send(raw) { room.enqueueInput(player.id, JSON.parse(raw)); },
+  };
+  return { room, player, client };
+}
+
+for (const fps of [8, 14, 40, 60, 144]) {
+  it(`keeps predicted motion aligned at ${fps} FPS with 20 Hz ticks`, async () => {
+    const { room, player, client } = await setup();
+    const local = { ...player };
+    let tick = 0;
+    for (let frame = 1; frame <= fps * 3; frame++) {
+      while ((tick + 1) / 20 <= frame / fps) {
+        room.step(0.05);
+        tick++;
+      }
+      const input = frame <= fps ? { right: true, sprint: true } : frame <= 2 * fps ? { up: true } : {};
+      client.recordInput(input, 0, 1 / fps);
+      for (let left = 1 / fps; left > 1e-9; left -= 0.05) {
+        stepPlayerOnFoot(local, input, Math.min(left, 0.05), { azimuth: 0 });
+      }
+      const { self } = room.buildSnapshotFor(player.id).snapshot;
+      client.acknowledge(self.lastSeq);
+      const replay = { ...self, animPhase: 0 };
+      for (const cmd of client.predictedInputs()) {
+        stepPlayerOnFoot(replay, cmd, cmd.dt, { azimuth: cmd.azimuth });
+      }
+      expect(Math.hypot(replay.x - local.x, replay.z - local.z)).toBeLessThan(0.01);
+    }
+    room.step(0.05);
+    expect(player.lastSeq).toBe(60);
+    expect(player.x).toBeCloseTo(local.x, 6);
+    expect(player.z).toBeCloseTo(local.z, 6);
+  });
+}
+
+it("waits for a whole command and never spends the same time twice", async () => {
+  const { room, player, client } = await setup();
+  client.sendInput({ right: true }, 0.05);
+  client.sendInput({ right: true }, 0.05);
+  room.step(0.05);
+  expect(player.lastSeq).toBe(1);
+  room.step(0.025);
+  expect(player.lastSeq).toBe(1);
+  room.step(0.025);
+  expect(player.lastSeq).toBe(2);
+  expect(player.vx).toBeCloseTo(2.8);
+  for (let i = 0; i < 10; i++) room.step(0.05);
+  expect(player.vx).toBe(0);
+});
+
+it("isolates driving from queued walking and preserves batched throttle across jitter", async () => {
+  const { room, player, client } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  client.sendInput({ down: true }, 0.05);
+  expect(room.handleVehicleEnter(player.id, car.netId).ok).toBe(true);
+  const expected = { ...car };
+  for (let i = 0; i < 5; i++) {
+    room.step(0.05);
+    for (let j = 0; j < 2; j++) {
+      client.sendInput({ up: true }, 0.05);
+      stepVehicle(expected, { up: true }, 0.05, [], car.spec);
+    }
+    room.step(0.05);
+    expect(car.speed).toBeCloseTo(expected.speed, 6);
+    expect(car.z).toBeCloseTo(expected.z, 6);
+  }
+  client.sendInput({ up: true }, 0.05);
+  expect(room.handleVehicleExit(player.id).ok).toBe(true);
+  const spot = [player.x, player.z];
+  room.step(0.05);
+  expect([player.x, player.z]).toEqual(spot);
+  expect(vehicleObstacle({ ...car, halfW: 30 })).toEqual(vehicleObstacle(car));
+});
+
+it("replays a collision without jumping through the parked car", async () => {
+  const { room, player, client } = await setup();
+  const driver = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0, speed: 14 });
+  const parked = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 3 });
+  room.handleVehicleEnter(player.id, driver.netId);
+  const start = room.vehicles.serializeHot(driver);
+  const obstacle = {
+    spec: parked.spec, netState: parked.state, targetX: parked.x, targetZ: parked.z,
+    targetSpeed: 0, targetHeading: 0,
+  };
+  for (let i = 0; i < 4; i++) {
+    client.sendInput({ up: true }, 0.05);
+    room.step(0.05);
+  }
+  const replay = replayDriving(driver, start, client.predictedInputs(), [driver, obstacle], [], null);
+  expect(parked.state).toBe("coasting");
+  expect(parked.z).toBeGreaterThan(3);
+  expect(obstacle.targetZ).toBe(3);
+  expect(obstacle.contactTarget.z).toBeCloseTo(parked.z, 5);
+  expect(replay.z).toBeCloseTo(driver.z, 5);
+  expect(replay.speed).toBeCloseTo(driver.speed, 5);
+  expect(replay.bumpVz).toBeCloseTo(driver.bumpVz, 5);
+});
+
+it("keeps a partial-frame key release in order", async () => {
+  const { client } = await setup();
+  client.recordInput({ up: true }, 0.5, 0.018);
+  client.recordInput({ up: false }, 0.7, 0.01);
+  expect(client.pendingInputs).toHaveLength(1);
+  expect(client.pendingInputs[0]).toMatchObject({ up: true, azimuth: 0.5, dt: 0.018 });
+  client.acknowledge(1);
+  expect(client.predictedInputs()).toEqual([{ up: false, azimuth: 0.7, dt: 0.01 }]);
+});
+
+it("keeps a one-second accelerating turn within 3 cm of the room at different frame rates", async () => {
+  const { room, player, client } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  room.handleVehicleEnter(player.id, car.netId);
+  const start = { ...car };
+  const input = { up: true, left: true };
+  for (let i = 0; i < 20; i++) {
+    client.sendInput(input, 0.05);
+    room.step(0.05);
+  }
+  for (const fps of [14, 40, 60, 144]) {
+    const local = { ...start };
+    for (let i = 0; i < fps; i++) {
+      for (let left = 1 / fps; left > 1e-9; left -= 0.05) {
+        stepVehicle(local, input, Math.min(left, 0.05), [], car.spec);
+      }
+    }
+    expect(Math.hypot(local.x - car.x, local.z - car.z)).toBeLessThan(0.03);
+  }
+});
+
+it("refreshes a parked car that moved while out of view, then lets it sleep", async () => {
+  const { room, player } = await setup();
+  const parked = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 5, z: 0 });
+  const snapshot = () => room.buildSnapshotFor(player.id).snapshot.vehicles;
+  expect(snapshot()).toHaveLength(1);
+  expect(snapshot()).toHaveLength(0);
+  player.x = 100;
+  room.step(0.05);
+  parked.x = 7;
+  parked.dirtyTick = room.tickCount;
+  room.vehicles.grid.upsert(parked.netId, parked.x, parked.z);
+  expect(snapshot()).toHaveLength(0);
+  player.x = 0;
+  room.step(0.05);
+  expect(snapshot()[0].x).toBe(7);
+  expect(snapshot()).toHaveLength(0);
+});
+
+it("synchronizes both drivers after a collision in the same server tick", async () => {
+  const { room, player } = await setup();
+  const { player: second } = await room.addPlayer({ id: "second", username: "second" });
+  second.x = 0;
+  second.z = -3;
+  const a = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  const b = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: -3, speed: 18 });
+  room.handleVehicleEnter(player.id, a.netId);
+  room.handleVehicleEnter(second.id, b.netId);
+  room.enqueueInput(second.id, { seq: 1, up: true, dt: 0.05 });
+  room.step(0.05);
+  expect(a.z).toBeGreaterThan(0);
+  expect(player.z).toBe(a.z);
+  expect(second.z).toBe(b.z);
+});

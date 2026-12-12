@@ -1,4 +1,4 @@
-import { C2S, S2C, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
+import { NET_DEFAULTS, C2S, S2C, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
 
 function resolveDefaultWsUrl() {
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
@@ -85,6 +85,7 @@ export class NetClient {
     this.ws = null;
     this.rttMs = null;
     this.seq = 0;
+    this.unsentInput = null;
     this.pendingInputs = [];
     this.playerCount = 1;
 
@@ -161,6 +162,7 @@ export class NetClient {
         this.pendingInputs = [];
         this._startPingLoop();
         this._transition(NET_STATE.ONLINE);
+        this.unsentInput = null;
         this.onWelcome(msg);
         return;
       }
@@ -190,10 +192,11 @@ export class NetClient {
       } else if (msg.type === S2C.MISSION_STATE) {
         this.onMissionState(msg);
       } else if (msg.type === S2C.SNAPSHOT) {
+        const previousCount = this.playerCount;
         this.playerCount = msg.playerCount || 1;
         this.acknowledge(msg.self?.lastSeq || 0);
-        this.onSnapshot(msg, this.pendingInputs);
-        this._transition(NET_STATE.ONLINE);
+        this.onSnapshot(msg, this.predictedInputs());
+        if (previousCount !== this.playerCount) this._transition(NET_STATE.ONLINE);
       } else if (msg.type === S2C.PONG && typeof msg.t === "number") {
         this.rttMs = Math.max(0, Math.round(performance.now() - msg.t));
         this._transition(NET_STATE.ONLINE);
@@ -207,6 +210,7 @@ export class NetClient {
       this.ws = null;
       this._stopPingLoop();
       this.rttMs = null;
+      this.unsentInput = null;
       this.playerCount = 1;
       this.pendingInputs = [];
 
@@ -261,6 +265,33 @@ export class NetClient {
     }, delay);
   }
 
+  // The portion of this frame below the packet interval has already moved
+  // the local player. Include it in replay even before it has a sequence.
+  predictedInputs() {
+    return this.unsentInput ? this.pendingInputs.concat(this.unsentInput) : this.pendingInputs;
+  }
+
+  recordInput(input, azimuth, dt) {
+    if (!this.isOnline) return;
+    const step = 1 / NET_DEFAULTS.TICK_RATE;
+    const prev = this.unsentInput;
+    let remaining = dt;
+    if (prev) {
+      if (prev.up !== input.up || prev.down !== input.down || prev.left !== input.left ||
+          prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake) {
+        this.sendInput(prev, prev.dt);
+      } else {
+        remaining += prev.dt;
+      }
+    }
+    const sample = { ...input, azimuth };
+    while (remaining + 1e-9 >= step) {
+      this.sendInput(sample, step);
+      remaining -= step;
+    }
+    this.unsentInput = remaining > 1e-9 ? { ...sample, dt: remaining } : null;
+  }
+
   sendInput(input, dt) {
     if (!this.isOnline) return 0;
     const seq = ++this.seq;
@@ -285,12 +316,14 @@ export class NetClient {
 
   sendVehicleEnter(vehicleId) {
     if (!this.isOnline) return false;
+    this.unsentInput = null;
     this.ws.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId }));
     return true;
   }
 
   sendVehicleExit() {
     if (!this.isOnline) return false;
+    this.unsentInput = null;
     this.ws.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
     return true;
   }

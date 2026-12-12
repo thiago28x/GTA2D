@@ -1,0 +1,165 @@
+import {
+  isOnLandOrBridge,
+  getIslandHalfLen,
+  getBridgeExtent,
+  getCrossStreetsX,
+  getSouthRoadZ,
+  getMainRoadZ,
+  getNorthRoadZ,
+} from "./island-math.js";
+
+import {
+  getEffectiveRoadPaths,
+  getRoadTypeSpec,
+  getSidewalkSpec,
+  sampleRoadCurve,
+  computeRoadIntersections,
+} from "./road-network.js";
+
+/**
+ * Checks whether (x, z) is inside any intersection exclusion zone.
+ */
+export function isNearJunction(x, z, junctions, extraPad = 1.2) {
+  for (let i = 0; i < junctions.length; i++) {
+    const jc = junctions[i];
+    const r = jc.radius + extraPad;
+    const dx = x - jc.x;
+    const dz = z - jc.z;
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  return false;
+}
+
+// The server needs the same road samples and exclusion zones as the renderer.
+export function getRoadLayout(map) {
+  const halfLen = getIslandHalfLen(map);
+  const roadPaths = getEffectiveRoadPaths(map);
+  const sampledRoads = roadPaths
+    .map((road) => {
+      const spec = getRoadTypeSpec(road.type);
+      const samples = sampleRoadCurve(road.points, road.smooth, 4.2);
+      return {
+        road,
+        spec,
+        id: road.id,
+        type: road.type,
+        width: spec.width,
+        crosswalks: road.crosswalks,
+        samples,
+      };
+    })
+    .filter((entry) => entry.samples.length >= 2);
+
+  const junctions = computeRoadIntersections(sampledRoads);
+
+  const lines = [];
+  const poles = [];
+  const poleSpacing = 32;
+  for (const entry of sampledRoads) {
+    const { road, spec, samples } = entry;
+    if (!road.poles) continue;
+    const swSpec = getSidewalkSpec(road.sidewalk);
+    const sideOffset = spec.width * 0.5 + swSpec.extraWidth * 0.5 + 0.55;
+    const sides = spec.id === "boulevard" || spec.id === "avenue" ? [-1, 1] : [1];
+    const poleLines = Object.fromEntries(sides.map((s) => [s, []]));
+
+    let distSincePole = poleSpacing * 0.65;
+    for (let i = 0; i < samples.length - 1; i++) {
+      const [x1, z1] = samples[i];
+      const [x2, z2] = samples[i + 1];
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.05) continue;
+      const nx = -dz / segLen;
+      const nz = dx / segLen;
+      const angle = Math.atan2(dx, dz);
+
+      let walk = 0;
+      while (walk + (poleSpacing - distSincePole) <= segLen) {
+        const step = poleSpacing - distSincePole;
+        walk += step;
+        const frac = walk / segLen;
+        const px = x1 + dx * frac;
+        const pz = z1 + dz * frac;
+        distSincePole = 0;
+
+        if (Math.abs(px) > halfLen - 6) continue;
+        if (isNearJunction(px, pz, junctions, 2.4)) continue;
+
+        for (const s of sides) {
+          const ox = px + nx * sideOffset * s;
+          const oz = pz + nz * sideOffset * s;
+          if (!isOnLandOrBridge(ox, oz, 1.4, map)) continue;
+          // Avoid overlapping poles from intersecting roads
+          let tooClose = false;
+          for (let k = 0; k < poles.length; k++) {
+            if (Math.hypot(poles[k].x - ox, poles[k].z - oz) < 7.5) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+          const pole = { x: ox, z: oz, armRotY: angle };
+          poles.push(pole);
+          poleLines[s].push(pole);
+        }
+      }
+      distSincePole += segLen - walk;
+    }
+
+    for (const side of sides) lines.push(poleLines[side]);
+  }
+  return { sampledRoads, junctions, lines, poles };
+}
+
+export function getLampSpots(map) {
+  const halfLen = getIslandHalfLen(map);
+  const bridgeExtent = getBridgeExtent(map);
+  const crossXs = getCrossStreetsX(map);
+  const southRoadZ = getSouthRoadZ(map);
+  const mainSpan = Math.max(40, halfLen - 16);
+  const secSpan = Math.max(30, halfLen - 34);
+
+  const spots = []; // { x, z, dirX, dirZ } dir = arm direction toward road
+  // Main Boulevard, alternating sides.
+  let side = 1;
+  for (let x = -mainSpan; x <= mainSpan; x += 18) {
+    spots.push({ x, z: getMainRoadZ(x, map) + side * 6.3, dirX: 0, dirZ: -side });
+    side *= -1;
+  }
+  // North & South waterfront roads.
+  side = 1;
+  for (let x = -secSpan; x <= secSpan; x += 24) {
+    spots.push({ x, z: southRoadZ + side * 4.45, dirX: 0, dirZ: -side });
+    spots.push({ x: x + 12, z: getNorthRoadZ(x + 12, map) - side * 4.45, dirX: 0, dirZ: side });
+    side *= -1;
+  }
+  // Cross streets.
+  for (const cx of crossXs) {
+    let s = 1;
+    for (let z = getNorthRoadZ(cx, map) + 9; z <= southRoadZ - 7; z += 17) {
+      if (Math.abs(z - getMainRoadZ(cx, map)) < 8) continue; // main blvd lamps cover it
+      spots.push({ x: cx + s * 4.25, z, dirX: -s, dirZ: 0 });
+      s *= -1;
+    }
+  }
+  // Bridges.
+  for (const sign of [-1, 1]) {
+    for (let x = halfLen + 6; x <= bridgeExtent - 8; x += 16) {
+      const bx = sign * x;
+      const bz = getMainRoadZ(bx, map);
+      spots.push({ x: bx, z: bz + 5.1, dirX: 0, dirZ: -1 });
+      spots.push({ x: bx + sign * 8, z: bz - 5.1, dirX: 0, dirZ: 1 });
+    }
+  }
+  return spots;
+}
+
+export function roadFurnitureColliders(map) {
+  const { poles } = getRoadLayout(map);
+  return [
+    ...poles.map(({ x, z }) => ({ x, z, halfW: 0.28, halfD: 0.28 })),
+    ...getLampSpots(map).map(({ x, z }) => ({ x, z, halfW: 0.22, halfD: 0.22 })),
+  ];
+}

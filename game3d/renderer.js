@@ -202,6 +202,7 @@ export class PixelGameRenderer {
     });
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -594,13 +595,18 @@ export class PixelGameRenderer {
   render() {
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
+    // Color and outline passes share the same geometry and sunlight.
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
     this.camera.layers.disable(1);
     this.scene.overrideMaterial = this.normalMaterial;
     this.renderer.setRenderTarget(this.normalTarget);
+    // Reuse the color pass transforms for the identical scene.
+    this.scene.matrixWorldAutoUpdate = false;
     this.renderer.render(this.scene, this.camera);
+    this.scene.matrixWorldAutoUpdate = true;
     this.scene.overrideMaterial = null;
     this.camera.layers.enable(1);
 
