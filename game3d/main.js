@@ -20,6 +20,7 @@ import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { MissionMarker } from "./mission-world.js";
+import { MissionNav } from "./mission-nav.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
@@ -373,6 +374,7 @@ let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
 let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene);
+const missionNav = new MissionNav();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
@@ -2165,6 +2167,7 @@ function drawMinimapOverlay() {
     mmCtx.stroke();
   }
 
+  missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective);
   missionMarker.drawMinimap(mmCtx, worldToMap);
   const [px, py] = worldToMap(player.x, player.z);
 
