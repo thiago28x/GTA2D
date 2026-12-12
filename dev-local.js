@@ -112,7 +112,8 @@ async function ensureDatabase(databaseUrl, pgPort) {
 
 try {
   const args = process.argv.slice(2);
-  const useDb = args.includes("--db");
+  const forceDb = args.includes("--db");
+  const forceMemory = args.includes("--memory");
   const requestedArg = args.find((arg) => /^\d+$/.test(arg));
   const requested = requestedArg ? Number(requestedArg) : undefined;
 
@@ -136,10 +137,23 @@ try {
     process.loadEnvFile(join(mainCheckout, ".env"));
   }
   const pgPort = Number(process.env.PG_PORT) || 54329;
-  // Memory mode is the default: one process, no PostgreSQL child, no extra window.
-  // Use `bun run dev:db` for persistent accounts via the embedded database.
+  const envDatabaseUrl = process.env.DATABASE_URL?.trim() || "";
+  // Persistent by default when .env points at the embedded local database, so
+  // `bun run dev` does not silently discard accounts on restart. A blank or
+  // non-local DATABASE_URL still needs explicit `--db` (`bun run dev:db`);
+  // `--memory` always opts out.
+  let embeddedLocal = false;
+  if (envDatabaseUrl) {
+    try {
+      const parsed = new URL(envDatabaseUrl);
+      embeddedLocal = ["localhost", "127.0.0.1"].includes(parsed.hostname)
+        && Number(parsed.port) === pgPort && parsed.pathname === "/vicekey"
+        && parsed.username === "vicekey";
+    } catch { embeddedLocal = false; }
+  }
+  const useDb = !forceMemory && (forceDb || embeddedLocal);
   const databaseUrl = useDb
-    ? (process.env.DATABASE_URL?.trim() || `postgres://vicekey:vicekey@127.0.0.1:${pgPort}/vicekey`)
+    ? (envDatabaseUrl || `postgres://vicekey:vicekey@127.0.0.1:${pgPort}/vicekey`)
     : "";
   if (useDb) await ensureDatabase(databaseUrl, pgPort);
 

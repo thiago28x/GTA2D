@@ -1,5 +1,6 @@
 import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth.js";
 import { REGIONS, getHighestUnlockedRegion } from "./shared/regions.js";
+import { getAutoJoinRegion } from "./shared/auto-join.js";
 
 const STORAGE_TOKEN_KEY = "vk_token";
 const STORAGE_LOBBY_MSG_KEY = "vk_lobby_msg";
@@ -520,6 +521,25 @@ async function initLobby() {
   renderIslandGrid();
 
   await fetchInitialLobbyStatus();
+
+  // Skip the island picker when the user already set up their 3D character,
+  // can only access island #1 (low level), and a room there is free/empty/
+  // ready: join island #1 directly. The server still issues the ticket, or
+  // queues the player (handled by handleHttpJoinResponse) if it filled up.
+  const autoRegion = getAutoJoinRegion({
+    user: state.user,
+    regions: state.visibleRegions,
+    server: state.server,
+  });
+  if (
+    autoRegion &&
+    state.lobbyLoaded &&
+    (!requestedRegionParam || requestedRegionParam === autoRegion.id)
+  ) {
+    state.selectedRegionId = autoRegion.id;
+    await requestJoin(autoRegion.id, null);
+  }
+
   connectLobbyWs();
 }
 

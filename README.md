@@ -12,7 +12,7 @@ bun run dev
 
 Open the URL printed in the terminal — it shows both the local URL and the LAN URL for your phone. The launcher serves the website, API, and multiplayer connection on one port, binds `0.0.0.0` so other devices on your Wi-Fi can connect, and automatically replaces a stale instance of the same checkout, so repeated `bun run dev` always restarts with the current code. It prefers `http://localhost:5173` and picks another port if a different checkout already uses it. Use `bun run dev 5180` to pin a port. On Windows, double-click `dev-servers.bat` for the same launcher.
 
-By default dev runs in **memory mode**: one process, no PostgreSQL child, no extra console window, and accounts reset on restart. Use `bun run dev:db` when you need persistent accounts via the embedded PostgreSQL database.
+By default, when `.env` points `DATABASE_URL` at the embedded local PostgreSQL database, dev runs in **persistent mode**: accounts survive restarts in the main checkout’s `.pgdata`. Use `bun run dev:memory` for disposable in-memory accounts, and `bun run dev:db` to explicitly force the database (required when `DATABASE_URL` is blank or non-local).
 
 The terminal shows the running branch and checkout. Browser assets live-reload, and Bun restarts the game server when backend modules change. Press **Ctrl+C** to stop the game. After a branch switch, run the command from the checkout you intend to play.
 

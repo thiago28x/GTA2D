@@ -428,6 +428,27 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
   function api(path,opts){
     return fetch(API+path,opts).then(function(r){ return r.json().catch(function(){return {};}).then(function(b){ b._status=r.status; return b; }); });
   }
+  function ticketGameUrl(a){
+    return 'game.html?ticket='+encodeURIComponent(a.ticket)+'&roomId='+encodeURIComponent(a.roomId)+'&regionId='+encodeURIComponent(a.regionId);
+  }
+  var autoJoinCache={token:null,promise:null};
+  function tryDirectPlay(){
+    var tk=localStorage.getItem(KEY); if(!tk) return Promise.resolve(null);
+    if(autoJoinCache.token!==tk){
+      autoJoinCache={token:tk,promise:import('./game3d/auto-join.js').then(function(m){ return m.tryAutoJoinIsland1({token:tk,apiUrl:API}); }).catch(function(){ return null; })};
+    }
+    return autoJoinCache.promise;
+  }
+  function goPlay(){
+    return tryDirectPlay().then(function(a){
+      if(a&&a.ticket){ location.href=ticketGameUrl(a); return true; }
+      return false;
+    });
+  }
+  function enterAfterAuth(user){
+    if(user&&!user.onboarded){ location.href='setup.html'; return; }
+    goPlay().then(function(direct){ if(!direct) location.href='lobby.html'; });
+  }
   function checkSession(){
     var tk=localStorage.getItem(KEY); if(!tk){ setUser(null); return; }
     setAuthBtnsHidden(true); /* token present: hide login/signup now, restored by setUser(null) if /me rejects it */
@@ -443,7 +464,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     busy=true; submit.disabled=true; showMsg('Please wait...');
     api(mode==='signup'?'/auth/signup':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(b){
-        if(b.token){ localStorage.setItem(KEY,b.token); location.href=(b.user&&!b.user.onboarded)?'setup.html':'lobby.html'; }
+        if(b.token){ localStorage.setItem(KEY,b.token); enterAfterAuth(b.user); }
         else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
         else showMsg(b.message||b.error||'Something went wrong');
       }).catch(function(){ showMsg('Cannot reach the server.'); })
@@ -454,7 +475,13 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     if(tk) api('/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+tk}}).catch(function(){});
   });
   document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function(a){
-    a.addEventListener('click',function(e){ if(!localStorage.getItem(KEY)){ e.preventDefault(); open('login'); } });
+    a.addEventListener('click',function(e){
+      if(!localStorage.getItem(KEY)){ e.preventDefault(); open('login'); return; }
+      if(a.getAttribute('href')==='lobby.html'){
+        e.preventDefault();
+        goPlay().then(function(direct){ if(!direct) location.href='lobby.html'; });
+      }
+    });
   });
   try{ var reason=sessionStorage.getItem('vk_msg'); if(reason){ sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } }catch(_){}
   function handleGoogleCredential(resp){
@@ -464,7 +491,7 @@ footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
     busy=true; submit.disabled=true; showMsg('Signing in with Google...');
     api('/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(b){
-        if(b.token){ localStorage.setItem(KEY,b.token); location.href=(b.user&&!b.user.onboarded)?'setup.html':'lobby.html'; }
+        if(b.token){ localStorage.setItem(KEY,b.token); enterAfterAuth(b.user); }
         else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
         else showMsg(b.message||b.error||'Google sign-in failed');
       }).catch(function(){ showMsg('Cannot reach the server.'); })

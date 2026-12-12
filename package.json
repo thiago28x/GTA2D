@@ -5,6 +5,7 @@
     "scripts":  {
                     "dev":  "bun dev-local.js",
         "dev:db":  "bun dev-local.js --db",
+        "dev:memory":  "bun dev-local.js --memory",
                     "server":  "bun server/index.js",
                     "test":  "bun test server/test",
                     "loadtest":  "bun server/test/load-30.js",

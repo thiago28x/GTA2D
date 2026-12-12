@@ -10,6 +10,7 @@
     "tipHalfWidth": 9,
     "taperPow": 0.42,
     "curveAmp": 5.5,
+    "curveCosAmp": 0,
     "curveTilt": 4,
     "northFactor": 0.96,
     "southFactor": 1.04
@@ -946,7 +947,7 @@
     {
       "id": "parked-car-29",
       "source": "default",
-      "name": "Police SUV",
+      "name": "Garbage Truck",
       "category": "car",
       "deleted": true,
       "pos": [
