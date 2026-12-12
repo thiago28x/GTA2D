@@ -30,8 +30,6 @@ const dom = {
   queueWait: document.getElementById("queueWait"),
   queueReason: document.getElementById("queueReason"),
   cancelQueueBtn: document.getElementById("cancelQueueBtn"),
-  roomsCountBadge: document.getElementById("roomsCountBadge"),
-  roomsList: document.getElementById("roomsList"),
 };
 
 function el(tag, className, text) {
@@ -230,7 +228,6 @@ async function initLobby() {
           event.stopPropagation();
           state.selectedRegionId = baseRegion.id;
           renderIslandGrid();
-          renderRooms();
           requestJoin(baseRegion.id, null);
         });
         footer.append(playBtn);
@@ -242,7 +239,6 @@ async function initLobby() {
         card.addEventListener("click", () => {
           state.selectedRegionId = baseRegion.id;
           renderIslandGrid();
-          renderRooms();
         });
       }
 
@@ -251,60 +247,6 @@ async function initLobby() {
 
     dom.unlockSummary.textContent = `${unlockedCount} of ${regions.length} open islands unlocked`;
     dom.islandGrid.replaceChildren(...cards);
-  }
-
-  function renderRooms() {
-    const region = getSelectedVisibleRegion();
-    if (!region) {
-      dom.roomsCountBadge.textContent = "0 active";
-      dom.roomsList.replaceChildren(
-        el("div", "room-empty", state.lobbyLoaded ? "No open islands available." : "Loading rooms…")
-      );
-      return;
-    }
-    const unlocked = isRegionUnlockedForUser(region);
-    const regionRooms = state.rooms.filter((r) => r.regionId === region.id);
-
-    dom.roomsCountBadge.textContent = `${regionRooms.length} active`;
-
-    if (regionRooms.length === 0) {
-      dom.roomsList.replaceChildren(
-        el("div", "room-empty", `No active rooms on ${region.name} yet. Hit Play to spin up a fresh room!`)
-      );
-      return;
-    }
-
-    const rows = regionRooms.map((room) => {
-      const players = Number(room.players ?? 0);
-      const occupied = Number(room.occupied ?? players);
-      const maxPlayers = Number(room.maxPlayers ?? region.maxPlayers ?? 30);
-      const isFull = occupied >= maxPlayers;
-
-      const row = el("div", "room-row");
-      const info = el("div", "room-info");
-      info.append(
-        el("div", "room-id", room.roomId),
-        el("div", "room-occ", `${players} / ${maxPlayers} drivers`)
-      );
-
-      row.append(info);
-
-      if (isFull) {
-        row.append(el("span", "full-badge", "Full"));
-      } else {
-        const joinBtn = el("button", "btn btn-teal btn-small", "Join Room");
-        joinBtn.type = "button";
-        joinBtn.disabled = state.joining || !unlocked;
-        joinBtn.addEventListener("click", () => {
-          requestJoin(region.id, room.roomId);
-        });
-        row.append(joinBtn);
-      }
-
-      return row;
-    });
-
-    dom.roomsList.replaceChildren(...rows);
   }
 
   function renderQueuePanel() {
@@ -381,7 +323,6 @@ async function initLobby() {
   function setJoining(flag) {
     state.joining = flag;
     renderIslandGrid();
-    renderRooms();
   }
 
   async function apiJson(path, options = {}) {
@@ -585,7 +526,6 @@ async function initLobby() {
   renderPlayerInfo();
   renderServerHealth();
   renderIslandGrid();
-  renderRooms();
 
   await fetchInitialLobbyStatus();
   connectLobbyWs();

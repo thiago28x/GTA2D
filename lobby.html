@@ -302,7 +302,7 @@ a {
 
 .lobby-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
@@ -719,7 +719,6 @@ a {
     <div class="topbar-inner">
       <div class="brand-group">
         <a href="landing.html" class="logo display">Turbo <span>Vice</span></a>
-        <a href="landing.html" class="back-link">&larr; Home</a>
       </div>
 
       <div class="topbar-right">
@@ -782,14 +781,6 @@ a {
 
           <p class="queue-reason" id="queueReason">Waiting for server capacity...</p>
           <button type="button" class="btn btn-pink queue-cancel-btn" id="cancelQueueBtn">Cancel Queue</button>
-        </section>
-
-        <section class="panel-box" aria-labelledby="roomsHeading">
-          <div class="rooms-head">
-            <h2 class="rooms-title" id="roomsHeading">Active Rooms</h2>
-            <span class="rooms-count" id="roomsCountBadge">0 active</span>
-          </div>
-          <div class="rooms-list" id="roomsList"></div>
         </section>
       </aside>
     </div>
