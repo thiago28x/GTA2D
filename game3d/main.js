@@ -708,6 +708,7 @@ function getVehicleDisplayName(vehicle) {
 
 function toggleVehicleInteraction() {
   if (player.isInVehicle) {
+    const wasEntering = player.isEnteringVehicle;
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, worldVehicles.list);
     pendingVehicleActionUntil = performance.now() + 350;
@@ -715,19 +716,32 @@ function toggleVehicleInteraction() {
     net.sendVehicleExit();
     sfxHornStop();
     sfxEngineStop();
-    sfxDoor(false);
+    if (!wasEntering) sfxDoor(false);
   } else {
     const nearby = player.findNearbyVehicle(getAllEnterableVehicles());
     if (!nearby) return;
     const wasTraffic = nearby.netState === VEHICLE_STATE.TRAFFIC;
-    player.enterVehicle(nearby);
+    const isWatercraft = nearby.spec?.category === "watercraft";
+    const isOpenTwoWheel =
+      nearby.carId === "bicycle" ||
+      nearby.carId === "bmxBike" ||
+      nearby.carId === "scooter" ||
+      nearby.carId === "harleyCruiser" ||
+      nearby.carId === "dirtBike" ||
+      nearby.carId === "sportBike" ||
+      nearby.carId === "quadBike";
     lastUsedVehicle = nearby;
-    pendingVehicleActionUntil = performance.now() + 350;
+    pendingVehicleActionUntil = performance.now() + 900;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
     net.sendVehicleEnter(nearby.netId);
-    sfxDoor(true);
-    if (wasTraffic) sfxAlarmChirp();
-    sfxEngineStart();
+    player.enterVehicle(nearby, {
+      animate: true,
+      onComplete: () => {
+        if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
+        if (wasTraffic) sfxAlarmChirp();
+        sfxEngineStart();
+      },
+    });
   }
   updateControlsHud();
 }
@@ -789,6 +803,55 @@ try {
   if (Number.isFinite(saved)) musicVolume = Math.min(1, Math.max(0, saved));
 } catch { /* keep default */ }
 
+// All sound (music players + WebAudio SFX) pauses while the tab is hidden
+// or the window is unfocused, and resumes on return -- unless the user
+// turned music off. Suspending the WebAudio context freezes the SFX
+// loops and one-shots in place instead of letting them keep playing.
+let tabHidden = document.hidden;
+let windowBlurred = !document.hasFocus();
+function isTabInactive() {
+  return tabHidden || windowBlurred;
+}
+
+function pauseAudioForInactiveTab() {
+  if (audioCtx && audioCtx.state === "running") {
+    audioCtx.suspend()?.catch?.(() => {});
+  }
+  // A held horn must not blip back to life on resume: disconnect it now,
+  // since stop times scheduled on a suspended context all fire at once.
+  if (sfxState.horn) {
+    const { oscs, gain } = sfxState.horn;
+    sfxState.horn = null;
+    try { gain.disconnect(); } catch { /* ignore */ }
+    for (const osc of oscs) {
+      try { osc.disconnect(); osc.stop(); } catch { /* ignore */ }
+    }
+  }
+  // Cancel any crossfade; resume restarts the active track at full volume.
+  if (musicFade) {
+    musicFade.from.pause();
+    musicFade.from.volume = 0;
+    musicFade = null;
+  }
+  for (const player of musicPlayers) player.pause();
+}
+
+function resumeAudioForActiveTab() {
+  if (isTabInactive()) return;
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume()?.catch?.(() => {});
+  }
+  if (musicEnabled && musicUnlocked) {
+    updateMusicTrack(dayNight.worldTime);
+    if (selectedMusicTrack) startMusicTrack(selectedMusicTrack);
+  }
+}
+
+function syncAudioWithTabState() {
+  if (isTabInactive()) pauseAudioForInactiveTab();
+  else resumeAudioForActiveTab();
+}
+
 const musicTrackLabel = document.getElementById("musicTrack");
 const musicToggle = document.getElementById("musicToggle");
 function musicTrackForTime(time) {
@@ -799,6 +862,7 @@ function musicTrackForTime(time) {
 }
 
 function playMusic(player) {
+  if (isTabInactive()) return;
   const playPromise = player.play();
   if (playPromise?.catch) {
     playPromise.catch((error) => {
@@ -808,7 +872,7 @@ function playMusic(player) {
 }
 
 function startMusicTrack(track) {
-  if (!musicEnabled || !musicUnlocked) return;
+  if (!musicEnabled || !musicUnlocked || isTabInactive()) return;
   if (activeMusicPlayer?.dataset.track === track.id) {
     if (activeMusicPlayer.paused) {
       activeMusicPlayer.volume = musicVolume;
@@ -842,7 +906,7 @@ function startMusicTrack(track) {
 }
 
 function updateMusicFade(now = performance.now()) {
-  if (!musicFade) return;
+  if (!musicFade || isTabInactive()) return;
   const progress = Math.min(1, (now - musicFade.startedAt) / MUSIC_CROSSFADE_MS);
   musicFade.from.volume = musicVolume * (1 - progress);
   musicFade.to.volume = musicVolume * progress;
@@ -912,6 +976,7 @@ const sfxState = {
 };
 
 function ensureAudio() {
+  if (isTabInactive()) return null;
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
   if (!audioCtx) {
@@ -931,7 +996,7 @@ function ensureAudio() {
 
     buildSfxLoops();
   }
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
   return audioCtx;
 }
 
@@ -1145,7 +1210,7 @@ function sfxHornStop() {
 // ---- per-frame driving / movement audio ----
 const SFX_GEAR_EDGES = [0, 0.16, 0.34, 0.53, 0.74, 1.01];
 function updateSfx(dt) {
-  if (!audioCtx || !sfxLoops) return;
+  if (!audioCtx || !sfxLoops || isTabInactive()) return;
   const now = audioCtx.currentTime;
   const ramp = (param, value, timeConstant = 0.08) => {
     param.setTargetAtTime(Math.max(0, value), now, timeConstant);
@@ -1321,13 +1386,44 @@ function updateSfx(dt) {
 }
 
 // Unlock audio on the first user gesture (autoplay policy), UI clicks.
+// A gesture also proves the tab is focused again after a blur, so retry
+// resuming anything the browser kept suspended (e.g. a blocked play()).
 window.addEventListener("pointerdown", () => {
+  if (!document.hidden) windowBlurred = false;
   ensureAudio();
   unlockMusic();
+  resumeAudioForActiveTab();
 }, { passive: true });
 window.addEventListener("keydown", () => {
+  if (!document.hidden) windowBlurred = false;
   ensureAudio();
   unlockMusic();
+  resumeAudioForActiveTab();
+});
+
+// Pause all music and SFX whenever the tab is no longer active (switched
+// away, minimized, window/app blurred) and resume on return. Both signals
+// must clear before audio resumes.
+document.addEventListener("visibilitychange", () => {
+  tabHidden = document.hidden;
+  syncAudioWithTabState();
+});
+window.addEventListener("blur", () => {
+  windowBlurred = true;
+  syncAudioWithTabState();
+});
+window.addEventListener("focus", () => {
+  windowBlurred = false;
+  syncAudioWithTabState();
+});
+window.addEventListener("pagehide", () => {
+  tabHidden = true;
+  syncAudioWithTabState();
+});
+window.addEventListener("pageshow", () => {
+  tabHidden = document.hidden;
+  windowBlurred = !document.hasFocus();
+  syncAudioWithTabState();
 });
 musicToggle.addEventListener("click", () => setMusicEnabled(!musicEnabled));
 document.addEventListener("click", (e) => {
@@ -2275,8 +2371,9 @@ function tick(now) {
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
+  const activeInput = player.isEnteringVehicle ? {} : input;
 
-  net.recordInput(input, renderer.azimuth, movementDt);
+  net.recordInput(activeInput, renderer.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -2286,7 +2383,7 @@ function tick(now) {
     let res;
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     for (let left = movementDt; left > 1e-9; left -= step) {
-      const result = activeVehicle.update(Math.min(step, left), input, world.colliders, regionMap);
+      const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
       predictVehicleContacts(activeVehicle, simVehicles);
       if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
     }
