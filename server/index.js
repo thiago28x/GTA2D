@@ -127,6 +127,7 @@ const SOCKET_STATE = {
 
 export async function createGameServer(overrides = {}) {
   const config = { ...loadConfig(), ...overrides };
+  const localDev = overrides.localDev;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
 
@@ -330,6 +331,14 @@ export async function createGameServer(overrides = {}) {
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
+      if (localDev && req.method === "GET") {
+        if (url.pathname === "/__dev") return Response.json(localDev.checkout);
+        if (url.pathname === "/__reload") {
+          srv.timeout(req, 0);
+          return localDev.reload.subscribe(req.signal);
+        }
+      }
+
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
         const directIp = srv.requestIP(req)?.address || "";
         const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
@@ -449,7 +458,7 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
-        if (!isAllowedStaticPath(relPath)) {
+        if (!isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
         const filePath = resolve(ROOT, "." + relPath);
@@ -473,7 +482,7 @@ export async function createGameServer(overrides = {}) {
             const injected = html.includes("</head>")
               ? html.replace("</head>", `${configScript}</head>`)
               : configScript + html;
-            return new Response(injected, {
+            return new Response(localDev ? localDev.reload.inject(injected) : injected, {
               headers: {
                 "Content-Type": contentType,
                 "Cache-Control": "no-store, must-revalidate",
@@ -481,7 +490,10 @@ export async function createGameServer(overrides = {}) {
             });
           }
           return new Response(file, {
-            headers: { "Content-Type": contentType },
+            headers: {
+              "Content-Type": contentType,
+              ...(localDev ? { "Cache-Control": "no-store" } : {}),
+            },
           });
         }
       }
