@@ -1,5 +1,5 @@
 /**
- * Deterministic firearm definitions and pure combat helpers.
+ * Deterministic weapon catalogue and pure combat helpers.
  *
  * The catalogue mirrors data/weapons.json. It lives in JS so the browser build
  * needs no JSON import attributes, and every helper here is pure with respect
@@ -26,39 +26,283 @@ function defineWeapon(weapon) {
 
 const CATALOGUE = [
   defineWeapon({
-    id: "fists", name: "Fists", category: "melee", wheelSlot: 1,
-    damage: 10, fireRate: 2.2, range: 2.2, spread: 0, pellets: 1,
-    magSize: 0, reloadSec: 0, ammoType: "none", reserveMax: 0,
-    infiniteAmmo: true, auto: false,
-    fx: { muzzleFlash: "none", tracer: false, tracerColor: null, shake: 0.15 },
+    id: "fists",
+    name: "Fists",
+    shortName: "FISTS",
+    category: "melee",
+    tier: "melee",
+    holdStyle: "unarmed",
+    wheelSlot: 1,
+    hotkey: "1",
+    driveBy: false,
+    damage: 14,
+    fireRate: 2.6,
+    range: 2.2,
+    spread: 0,
+    pellets: 1,
+    meleeArcDeg: 52,
+    maxMeleeHits: 1,
+    knockback: 2.0,
+    magSize: 0,
+    reloadSec: 0,
+    ammoType: "none",
+    reserveMax: 0,
+    infiniteAmmo: true,
+    auto: false,
+    recoilKick: 0.12,
+    bloomPerShot: 0,
+    maxBloom: 0,
+    fx: { muzzleFlash: "none", tracer: false, tracerColor: null, shake: 0.14, slashColor: null },
   }),
   defineWeapon({
-    id: "pistol", name: "Pistol", category: "sidearm", wheelSlot: 2,
-    damage: 26, fireRate: 5.5, range: 60, spread: 2, pellets: 1,
-    magSize: 12, reloadSec: 1.25, ammoType: "9mm", reserveMax: 120,
-    infiniteAmmo: false, auto: false,
-    fx: { muzzleFlash: "small", tracer: false, tracerColor: null, shake: 0.3 },
+    id: "knife",
+    name: "Combat Knife",
+    shortName: "KNIFE",
+    category: "melee",
+    tier: "melee",
+    holdStyle: "knife",
+    wheelSlot: 2,
+    hotkey: "2",
+    driveBy: false,
+    damage: 34,
+    fireRate: 3.0,
+    range: 2.6,
+    spread: 0,
+    pellets: 1,
+    meleeArcDeg: 68,
+    maxMeleeHits: 2,
+    knockback: 1.5,
+    magSize: 0,
+    reloadSec: 0,
+    ammoType: "none",
+    reserveMax: 0,
+    infiniteAmmo: true,
+    auto: false,
+    recoilKick: 0.14,
+    bloomPerShot: 0,
+    maxBloom: 0,
+    fx: { muzzleFlash: "none", tracer: false, tracerColor: null, shake: 0.16, slashColor: "#d9e8ff" },
   }),
   defineWeapon({
-    id: "smg", name: "SMG", category: "smg", wheelSlot: 3,
-    damage: 14, fireRate: 11, range: 45, spread: 6, pellets: 1,
-    magSize: 30, reloadSec: 1.8, ammoType: "9mm", reserveMax: 240,
-    infiniteAmmo: false, auto: true,
-    fx: { muzzleFlash: "small", tracer: true, tracerColor: "#ffd98a", shake: 0.22 },
+    id: "bat",
+    name: "Baseball Bat",
+    shortName: "BAT",
+    category: "melee",
+    tier: "melee",
+    holdStyle: "bat",
+    wheelSlot: 3,
+    hotkey: "3",
+    driveBy: false,
+    damage: 48,
+    fireRate: 1.5,
+    range: 3.1,
+    spread: 0,
+    pellets: 1,
+    meleeArcDeg: 95,
+    maxMeleeHits: 3,
+    knockback: 4.8,
+    magSize: 0,
+    reloadSec: 0,
+    ammoType: "none",
+    reserveMax: 0,
+    infiniteAmmo: true,
+    auto: false,
+    recoilKick: 0.28,
+    bloomPerShot: 0,
+    maxBloom: 0,
+    fx: { muzzleFlash: "none", tracer: false, tracerColor: null, shake: 0.28, slashColor: "#f5d7a1" },
   }),
   defineWeapon({
-    id: "shotgun", name: "Shotgun", category: "shotgun", wheelSlot: 4,
-    damage: 11, fireRate: 1.1, range: 26, spread: 11, pellets: 8,
-    magSize: 6, reloadSec: 2.4, ammoType: "12ga", reserveMax: 60,
-    infiniteAmmo: false, auto: false,
+    id: "pistol",
+    name: "9mm Pistol",
+    shortName: "PISTOL",
+    category: "sidearm",
+    tier: "light",
+    holdStyle: "pistol",
+    wheelSlot: 4,
+    hotkey: "4",
+    driveBy: true,
+    damage: 26,
+    fireRate: 5.5,
+    range: 62,
+    spread: 2.0,
+    pellets: 1,
+    knockback: 1.2,
+    magSize: 12,
+    reloadSec: 1.25,
+    ammoType: "9mm",
+    reserveMax: 120,
+    infiniteAmmo: false,
+    auto: false,
+    recoilKick: 0.26,
+    bloomPerShot: 0.45,
+    maxBloom: 3.0,
+    fx: { muzzleFlash: "small", tracer: true, tracerColor: "#fff0b5", shake: 0.28 },
+  }),
+  defineWeapon({
+    id: "revolver",
+    name: "Heavy Magnum",
+    shortName: "MAGNUM",
+    category: "sidearm",
+    tier: "light",
+    holdStyle: "pistol",
+    wheelSlot: 5,
+    hotkey: "5",
+    driveBy: true,
+    damage: 58,
+    fireRate: 2.1,
+    range: 75,
+    spread: 1.1,
+    pellets: 1,
+    knockback: 3.0,
+    magSize: 6,
+    reloadSec: 1.9,
+    ammoType: ".44",
+    reserveMax: 60,
+    infiniteAmmo: false,
+    auto: false,
+    recoilKick: 0.62,
+    bloomPerShot: 0.9,
+    maxBloom: 3.2,
+    fx: { muzzleFlash: "medium", tracer: true, tracerColor: "#ffd17a", shake: 0.52 },
+  }),
+  defineWeapon({
+    id: "smg",
+    name: "Micro SMG",
+    shortName: "SMG",
+    category: "smg",
+    tier: "medium",
+    holdStyle: "smg",
+    wheelSlot: 6,
+    hotkey: "6",
+    driveBy: true,
+    damage: 15,
+    fireRate: 12.5,
+    range: 46,
+    spread: 5.8,
+    pellets: 1,
+    knockback: 0.8,
+    magSize: 32,
+    reloadSec: 1.75,
+    ammoType: "9mm",
+    reserveMax: 256,
+    infiniteAmmo: false,
+    auto: true,
+    recoilKick: 0.18,
+    bloomPerShot: 0.35,
+    maxBloom: 4.5,
+    fx: { muzzleFlash: "small", tracer: true, tracerColor: "#ffd98a", shake: 0.2 },
+  }),
+  defineWeapon({
+    id: "shotgun",
+    name: "Pump Shotgun",
+    shortName: "SHOTGUN",
+    category: "shotgun",
+    tier: "medium",
+    holdStyle: "rifle",
+    wheelSlot: 7,
+    hotkey: "7",
+    driveBy: false,
+    damage: 13,
+    fireRate: 1.15,
+    range: 28,
+    spread: 10.5,
+    pellets: 8,
+    knockback: 3.8,
+    magSize: 6,
+    reloadSec: 2.3,
+    ammoType: "12ga",
+    reserveMax: 60,
+    infiniteAmmo: false,
+    auto: false,
+    recoilKick: 0.72,
+    bloomPerShot: 1.0,
+    maxBloom: 3.5,
     fx: { muzzleFlash: "large", tracer: true, tracerColor: "#ffb45e", shake: 0.65 },
   }),
   defineWeapon({
-    id: "rifle", name: "Rifle", category: "rifle", wheelSlot: 5,
-    damage: 34, fireRate: 7.5, range: 120, spread: 1.2, pellets: 1,
-    magSize: 30, reloadSec: 2, ammoType: "5.56", reserveMax: 210,
-    infiniteAmmo: false, auto: true,
-    fx: { muzzleFlash: "medium", tracer: true, tracerColor: "#ffe9a8", shake: 0.4 },
+    id: "rifle",
+    name: "Assault Rifle",
+    shortName: "RIFLE",
+    category: "rifle",
+    tier: "heavy",
+    holdStyle: "rifle",
+    wheelSlot: 8,
+    hotkey: "8",
+    driveBy: false,
+    damage: 32,
+    fireRate: 8.2,
+    range: 115,
+    spread: 1.8,
+    pellets: 1,
+    knockback: 1.6,
+    magSize: 30,
+    reloadSec: 2.0,
+    ammoType: "5.56",
+    reserveMax: 210,
+    infiniteAmmo: false,
+    auto: true,
+    recoilKick: 0.34,
+    bloomPerShot: 0.38,
+    maxBloom: 4.0,
+    fx: { muzzleFlash: "medium", tracer: true, tracerColor: "#ffe9a8", shake: 0.36 },
+  }),
+  defineWeapon({
+    id: "sniper",
+    name: "Sniper Rifle",
+    shortName: "SNIPER",
+    category: "sniper",
+    tier: "heavy",
+    holdStyle: "rifle",
+    wheelSlot: 9,
+    hotkey: "9",
+    driveBy: false,
+    damage: 95,
+    fireRate: 0.85,
+    range: 185,
+    spread: 0.25,
+    pellets: 1,
+    knockback: 3.5,
+    magSize: 5,
+    reloadSec: 2.6,
+    ammoType: ".308",
+    reserveMax: 35,
+    infiniteAmmo: false,
+    auto: false,
+    recoilKick: 0.85,
+    bloomPerShot: 0.5,
+    maxBloom: 1.5,
+    fx: { muzzleFlash: "large", tracer: true, tracerColor: "#ffffff", shake: 0.72 },
+  }),
+  defineWeapon({
+    id: "rpg",
+    name: "Rocket Launcher",
+    shortName: "RPG",
+    category: "heavy",
+    tier: "heavy",
+    holdStyle: "heavy",
+    wheelSlot: 10,
+    hotkey: "0",
+    driveBy: false,
+    damage: 160,
+    fireRate: 0.55,
+    range: 140,
+    spread: 0.6,
+    pellets: 1,
+    knockback: 7.0,
+    magSize: 1,
+    reloadSec: 2.8,
+    ammoType: "rocket",
+    reserveMax: 10,
+    infiniteAmmo: false,
+    auto: false,
+    explosive: true,
+    splashRadius: 7.5,
+    projectileSpeed: 42,
+    recoilKick: 1.0,
+    bloomPerShot: 0,
+    maxBloom: 0,
+    fx: { muzzleFlash: "large", tracer: false, tracerColor: "#ff9b42", shake: 0.95 },
   }),
 ];
 
@@ -68,15 +312,27 @@ export const WEAPONS_BY_ID = Object.freeze(
 );
 export const WEAPON_IDS = Object.freeze(WEAPONS.map((weapon) => weapon.id));
 
-// Every weapon is granted on page load, but reserves are deliberately capped
-// well below each weapon's reserveMax so ammo stays a limited resource.
+// Every weapon is granted on page load with balanced starting reserves.
 export const STARTING_RESERVE = Object.freeze({
   fists: 0,
-  pistol: 36,
-  smg: 90,
-  shotgun: 18,
-  rifle: 60,
+  knife: 0,
+  bat: 0,
+  pistol: 48,
+  revolver: 24,
+  smg: 128,
+  shotgun: 24,
+  rifle: 90,
+  sniper: 15,
+  rpg: 5,
 });
+
+export function isDriveByWeapon(weaponId) {
+  return Boolean(WEAPONS_BY_ID[weaponId]?.driveBy);
+}
+
+export function isMeleeWeapon(weaponId) {
+  return WEAPONS_BY_ID[weaponId]?.category === "melee";
+}
 
 /**
  * Creates a fresh loadout containing every weapon with a limited reserve.
@@ -92,6 +348,7 @@ export function createLoadout({ seed = 0x5eed1234, selected = "pistol" } = {}) {
       mag: weapon.magSize,
       reserve,
       lastFireMs: Number.NEGATIVE_INFINITY,
+      bloom: 0,
     };
   }
   return {
@@ -112,10 +369,21 @@ export function getAmmo(loadout, weaponId = loadout?.selected) {
   return state ? { mag: state.mag, reserve: state.reserve } : null;
 }
 
+export function getWeaponBloom(loadout, weaponId = loadout?.selected, nowMs = 0) {
+  const state = loadout?.weapons?.[weaponId];
+  if (!state || !state.bloom) return 0;
+  const elapsedSec = Math.max(0, (nowMs - state.lastFireMs) / 1000);
+  return Math.max(0, state.bloom * Math.exp(-elapsedSec * 5.2));
+}
+
 function rotate2(x, z, angle) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   return [x * c - z * s, x * s + z * c];
+}
+
+function normalizeAngle(a) {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
 /** Ray (origin + unit direction) vs circle in the X/Z plane. Returns distance or null. */
@@ -177,15 +445,78 @@ function isBlocker(target) {
     || target.type === "building";
 }
 
+function distanceToTargetCenter(origin, target) {
+  const dx = target.x - origin.x;
+  const dz = target.z - origin.z;
+  const centerDist = Math.hypot(dx, dz);
+  const extent = target.radius != null
+    ? target.radius
+    : Math.max(target.halfW || 0, target.halfD || 0);
+  return {
+    dx,
+    dz,
+    centerDist,
+    surfaceDist: Math.max(0, centerDist - extent),
+  };
+}
+
+function isOccludedByBlocker(origin, targetPoint, maxDist, candidates) {
+  const dx = targetPoint.x - origin.x;
+  const dz = targetPoint.z - origin.z;
+  const len = Math.hypot(dx, dz);
+  if (len < 1e-5) return false;
+  const dir = { x: dx / len, z: dz / len };
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (!c || !isBlocker(c)) continue;
+    const d = intersectTarget(origin, dir, c);
+    if (d != null && d >= 0 && d < maxDist - 0.05) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Fires one shot (all pellets) from `origin` along `aimHeading`.
+ * Pure AoE explosion resolver for RPG rockets and explosives.
+ * Applies linear distance falloff and wall occlusion.
+ */
+export function resolveExplosion(center, radius, maxDamage, targets = [], knockback = 7.0) {
+  const hits = [];
+  const candidates = Array.isArray(targets) ? targets : [];
+  const r = Math.max(0.1, Number(radius) || 6);
+
+  for (let i = 0; i < candidates.length; i++) {
+    const target = candidates[i];
+    if (!target || target.inactive === true || target.dead === true || isBlocker(target)) continue;
+    const info = distanceToTargetCenter(center, target);
+    if (info.surfaceDist > r) continue;
+    if (isOccludedByBlocker(center, target, info.centerDist, candidates)) continue;
+
+    const falloff = Math.max(0.25, 1 - (info.surfaceDist / r) * 0.75);
+    const damage = Math.round(maxDamage * falloff);
+    hits.push({
+      targetId: target.id,
+      targetType: target.type || "target",
+      distance: info.surfaceDist,
+      point: { x: target.x, z: target.z },
+      damage,
+      knockback: knockback * falloff,
+      ref: target.ref || target,
+    });
+  }
+  return hits;
+}
+
+/**
+ * Fires one shot (all pellets), melee sweep, or explosive launch from `origin` along `aimHeading`.
  *
  * `origin` needs { x, z }, `aimHeading` uses the game convention where the
  * forward vector is (sin(heading), cos(heading)). Targets may be circles
  * (`radius`) or boxes (`halfW`/`halfD`, optional `heading`). Colliders block
  * targets behind them so shots cannot pass through walls.
  *
- * @returns {{fired: boolean, reason: string|null, hits: Array, tracers: Array, ammoLeft: number}}
+ * @returns {{fired: boolean, reason: string|null, hits: Array, tracers: Array, projectile: Object|null, ammoLeft: number}}
  */
 export function fireWeapon(
   loadout,
@@ -199,31 +530,108 @@ export function fireWeapon(
   const weapon = WEAPONS_BY_ID[weaponId];
   const state = loadout?.weapons?.[weaponId];
   if (!weapon || !state) {
-    return { fired: false, reason: "unknown", hits: [], tracers: [], ammoLeft: 0 };
+    return { fired: false, reason: "unknown", hits: [], tracers: [], projectile: null, ammoLeft: 0 };
   }
 
   const time = Number.isFinite(nowMs) ? nowMs : 0;
   const cooldownMs = 1000 / weapon.fireRate;
   if (time - state.lastFireMs < cooldownMs - 0.001) {
-    return { fired: false, reason: "cooldown", hits: [], tracers: [], ammoLeft: state.mag };
+    return { fired: false, reason: "cooldown", hits: [], tracers: [], projectile: null, ammoLeft: state.mag };
   }
   if (!weapon.infiniteAmmo && state.mag <= 0) {
-    return { fired: false, reason: "empty", hits: [], tracers: [], ammoLeft: state.mag };
+    return { fired: false, reason: "empty", hits: [], tracers: [], projectile: null, ammoLeft: state.mag };
   }
 
+  const activeBloom = getWeaponBloom(loadout, weaponId, time);
   if (!weapon.infiniteAmmo) state.mag -= 1;
   state.lastFireMs = time;
+  state.bloom = Math.min(weapon.maxBloom || 0, activeBloom + (weapon.bloomPerShot || 0));
 
+  const candidates = Array.isArray(targets) ? targets : [];
+  const random = typeof rng === "function" ? rng : Math.random;
+
+  // 1) Melee arc sweep (fists, combat knife, baseball bat)
+  if (weapon.category === "melee") {
+    const halfArcRad = ((weapon.meleeArcDeg || 55) * 0.5) * DEG_TO_RAD;
+    const maxHits = weapon.maxMeleeHits || 1;
+    const matched = [];
+
+    for (let i = 0; i < candidates.length; i++) {
+      const target = candidates[i];
+      if (!target || target.inactive === true || target.dead === true || isBlocker(target)) continue;
+      const info = distanceToTargetCenter(origin, target);
+      if (info.surfaceDist > weapon.range) continue;
+
+      const angleToTarget = Math.atan2(info.dx, info.dz);
+      const angDiff = Math.abs(normalizeAngle(angleToTarget - aimHeading));
+      // Allow close-in targets right on top of the swing origin as well as arc hits
+      const angularPadding = info.centerDist > 0.05
+        ? Math.atan2(target.radius || Math.max(target.halfW || 0, target.halfD || 0) || 0.3, info.centerDist)
+        : Math.PI;
+      if (angDiff > halfArcRad + angularPadding) continue;
+      if (isOccludedByBlocker(origin, target, info.centerDist, candidates)) continue;
+
+      matched.push({ target, dist: info.surfaceDist, centerDist: info.centerDist });
+    }
+
+    matched.sort((a, b) => a.dist - b.dist);
+    const hits = [];
+    for (let i = 0; i < Math.min(maxHits, matched.length); i++) {
+      const { target, dist } = matched[i];
+      hits.push({
+        targetId: target.id,
+        targetType: target.type || "target",
+        distance: dist,
+        point: { x: target.x, z: target.z },
+        damage: weapon.damage,
+        knockback: weapon.knockback || 1.5,
+        pellet: i,
+        ref: target.ref || target,
+      });
+    }
+
+    const dir = { x: Math.sin(aimHeading), z: Math.cos(aimHeading) };
+    const endDist = hits.length ? hits[0].distance : weapon.range;
+    const tracers = [{
+      from: { x: origin.x, z: origin.z },
+      to: { x: origin.x + dir.x * endDist, z: origin.z + dir.z * endDist },
+      hit: hits.length > 0,
+      blockerId: null,
+      distance: endDist,
+    }];
+
+    return { fired: true, reason: null, hits, tracers, projectile: null, ammoLeft: state.mag };
+  }
+
+  // 2) Explosive projectile launcher (RPG)
+  if (weapon.explosive) {
+    const spreadRad = weapon.spread * DEG_TO_RAD;
+    const angle = aimHeading + (random() * 2 - 1) * spreadRad;
+    const dir = { x: Math.sin(angle), z: Math.cos(angle) };
+    const projectile = {
+      weaponId: weapon.id,
+      origin: { x: origin.x, z: origin.z },
+      dir,
+      heading: angle,
+      speed: weapon.projectileSpeed || 42,
+      range: weapon.range,
+      damage: weapon.damage,
+      splashRadius: weapon.splashRadius || 7.5,
+      knockback: weapon.knockback || 7.0,
+    };
+    return { fired: true, reason: null, hits: [], tracers: [], projectile, ammoLeft: state.mag };
+  }
+
+  // 3) Hitscan firearms (pistol, revolver, smg, shotgun, rifle, sniper)
   const hits = [];
   const tracers = [];
-  const spreadRad = weapon.spread * DEG_TO_RAD;
-  const random = typeof rng === "function" ? rng : Math.random;
-  const candidates = Array.isArray(targets) ? targets : [];
+  const effectiveSpreadDeg = weapon.spread + activeBloom;
+  const spreadRad = effectiveSpreadDeg * DEG_TO_RAD;
 
   for (let pellet = 0; pellet < weapon.pellets; pellet++) {
     let angleOffset;
     if (weapon.pellets > 1) {
-      const spreadPosition = weapon.pellets === 1 ? 0 : (pellet / (weapon.pellets - 1)) * 2 - 1;
+      const spreadPosition = (pellet / (weapon.pellets - 1)) * 2 - 1;
       angleOffset = spreadPosition * spreadRad + (random() - 0.5) * spreadRad * 0.15;
     } else {
       angleOffset = (random() * 2 - 1) * spreadRad;
@@ -265,13 +673,14 @@ export function fireWeapon(
         distance: nearestDistance,
         point: endPoint,
         damage: weapon.damage,
+        knockback: weapon.knockback || 1.0,
         pellet,
         ref: nearest.ref || nearest,
       });
     }
   }
 
-  return { fired: true, reason: null, hits, tracers, ammoLeft: state.mag };
+  return { fired: true, reason: null, hits, tracers, projectile: null, ammoLeft: state.mag };
 }
 
 /**
@@ -296,5 +705,6 @@ export function reloadWeapon(loadout, weaponId = loadout?.selected) {
   const loaded = Math.min(needed, state.reserve);
   state.mag += loaded;
   state.reserve -= loaded;
+  state.bloom = 0;
   return { reloaded: true, reason: null, mag: state.mag, reserve: state.reserve, reloadSec: weapon.reloadSec };
 }
