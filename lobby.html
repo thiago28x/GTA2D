@@ -551,10 +551,10 @@ a {
   color: var(--ink);
 }
 
-.play-cta {
-  width: 100%;
-  padding: 13px 18px;
-  font-size: 14px;
+.island-play-btn {
+  padding: 6px 12px;
+  font-size: 11px;
+  letter-spacing: 0.6px;
 }
 
 .rooms-head {
@@ -782,36 +782,6 @@ a {
 
           <p class="queue-reason" id="queueReason">Waiting for server capacity...</p>
           <button type="button" class="btn btn-pink queue-cancel-btn" id="cancelQueueBtn">Cancel Queue</button>
-        </section>
-
-        <section class="panel-box" id="selectedIslandPanel">
-          <div class="panel-kicker" id="selectedKicker">Island #1</div>
-          <div class="detail-title-row">
-            <h2 class="detail-title display" id="selectedName">Vice Key</h2>
-            <span class="lv-badge" id="selectedLevelBadge">Lv 1+</span>
-          </div>
-          <p class="detail-tagline" id="selectedTagline"></p>
-
-          <div class="detail-specs">
-            <div class="spec-chip">
-              <span>Housing Tier</span>
-              <b id="selectedHousing">—</b>
-            </div>
-            <div class="spec-chip">
-              <span>Vehicle Tier</span>
-              <b id="selectedVehicles">—</b>
-            </div>
-            <div class="spec-chip">
-              <span>Online Drivers</span>
-              <b id="selectedPlayers">0</b>
-            </div>
-            <div class="spec-chip">
-              <span>Active Rooms</span>
-              <b id="selectedRoomsCount">0</b>
-            </div>
-          </div>
-
-          <button type="button" class="btn btn-primary play-cta" id="playIslandBtn">Play on Vice Key</button>
         </section>
 
         <section class="panel-box" aria-labelledby="roomsHeading">

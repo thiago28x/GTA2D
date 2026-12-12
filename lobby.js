@@ -30,15 +30,6 @@ const dom = {
   queueWait: document.getElementById("queueWait"),
   queueReason: document.getElementById("queueReason"),
   cancelQueueBtn: document.getElementById("cancelQueueBtn"),
-  selectedKicker: document.getElementById("selectedKicker"),
-  selectedName: document.getElementById("selectedName"),
-  selectedLevelBadge: document.getElementById("selectedLevelBadge"),
-  selectedTagline: document.getElementById("selectedTagline"),
-  selectedHousing: document.getElementById("selectedHousing"),
-  selectedVehicles: document.getElementById("selectedVehicles"),
-  selectedPlayers: document.getElementById("selectedPlayers"),
-  selectedRoomsCount: document.getElementById("selectedRoomsCount"),
-  playIslandBtn: document.getElementById("playIslandBtn"),
   roomsCountBadge: document.getElementById("roomsCountBadge"),
   roomsList: document.getElementById("roomsList"),
 };
@@ -231,13 +222,26 @@ async function initLobby() {
         el("span", "island-state-tag", unlocked ? (selected ? "Selected" : "Unlocked") : `Locked · Lv ${baseRegion.minLevel}`)
       );
 
+      if (unlocked) {
+        const playBtn = el("button", "btn btn-primary island-play-btn", state.joining && selected ? "Dispatching..." : "Play");
+        playBtn.type = "button";
+        playBtn.disabled = state.joining;
+        playBtn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          state.selectedRegionId = baseRegion.id;
+          renderIslandGrid();
+          renderRooms();
+          requestJoin(baseRegion.id, null);
+        });
+        footer.append(playBtn);
+      }
+
       card.append(top, tagline, tiers, footer);
 
       if (unlocked) {
         card.addEventListener("click", () => {
           state.selectedRegionId = baseRegion.id;
           renderIslandGrid();
-          renderSelectedIsland();
           renderRooms();
         });
       }
@@ -247,40 +251,6 @@ async function initLobby() {
 
     dom.unlockSummary.textContent = `${unlockedCount} of ${regions.length} open islands unlocked`;
     dom.islandGrid.replaceChildren(...cards);
-  }
-
-  function renderSelectedIsland() {
-    const region = getSelectedVisibleRegion();
-    if (!region) {
-      dom.selectedKicker.textContent = state.lobbyLoaded ? "No Islands" : "Loading";
-      dom.selectedName.textContent = state.lobbyLoaded ? "No open islands" : "Connecting…";
-      dom.selectedLevelBadge.textContent = "—";
-      dom.selectedTagline.textContent = state.lobbyLoaded
-        ? "All islands are currently disabled by an administrator."
-        : "Fetching active islands from the server…";
-      dom.selectedHousing.textContent = "—";
-      dom.selectedVehicles.textContent = "—";
-      dom.selectedPlayers.textContent = "0";
-      dom.selectedRoomsCount.textContent = "0";
-      dom.playIslandBtn.textContent = state.lobbyLoaded ? "Unavailable" : "Loading…";
-      dom.playIslandBtn.disabled = true;
-      return;
-    }
-
-    const live = state.regionStatsById.get(region.id) || region;
-    const unlocked = isRegionUnlockedForUser(region);
-
-    dom.selectedKicker.textContent = `Island #${region.index}`;
-    dom.selectedName.textContent = region.name;
-    dom.selectedLevelBadge.textContent = `Lv ${region.minLevel}+`;
-    dom.selectedTagline.textContent = region.tagline;
-    dom.selectedHousing.textContent = region.housingStyle;
-    dom.selectedVehicles.textContent = region.vehicleTier;
-    dom.selectedPlayers.textContent = String(Number(live?.playerCount ?? 0));
-    dom.selectedRoomsCount.textContent = String(Number(live?.activeRooms ?? 0));
-
-    dom.playIslandBtn.textContent = state.joining ? "Dispatching..." : `Play on ${region.name}`;
-    dom.playIslandBtn.disabled = state.joining || !unlocked;
   }
 
   function renderRooms() {
@@ -387,7 +357,6 @@ async function initLobby() {
 
     renderServerHealth();
     renderIslandGrid();
-    renderSelectedIsland();
     renderRooms();
   }
 
@@ -411,7 +380,7 @@ async function initLobby() {
 
   function setJoining(flag) {
     state.joining = flag;
-    renderSelectedIsland();
+    renderIslandGrid();
     renderRooms();
   }
 
@@ -599,10 +568,6 @@ async function initLobby() {
   }
 
   dom.alertCloseBtn.addEventListener("click", hideAlert);
-  dom.playIslandBtn.addEventListener("click", () => {
-    if (!state.selectedRegionId) return;
-    requestJoin(state.selectedRegionId, null);
-  });
   dom.cancelQueueBtn.addEventListener("click", cancelQueue);
   dom.logoutBtn.addEventListener("click", logout);
 
@@ -620,7 +585,6 @@ async function initLobby() {
   renderPlayerInfo();
   renderServerHealth();
   renderIslandGrid();
-  renderSelectedIsland();
   renderRooms();
 
   await fetchInitialLobbyStatus();
