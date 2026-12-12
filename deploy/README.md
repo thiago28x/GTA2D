@@ -14,8 +14,20 @@ Live URL: `https://turbovice.online` (proxied through Cloudflare → Nginx → B
 
 ### Deploy latest `main` changes
 ```bash
-ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin main && systemctl restart turbovice"
+ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin main && bun install && systemctl restart turbovice"
 ```
+
+> The live Nginx vhost is managed by Certbot (Let's Encrypt). Do **not** copy
+> `deploy/turbovice.nginx.conf` over `/etc/nginx/sites-available/turbovice.online`;
+> that would replace the Certbot-managed certificate paths and break HTTPS. Apply
+> vhost changes directly to the live file and validate with `nginx -t` before
+> `systemctl reload nginx`. In particular, both `/ws` and `/ws/lobby` need
+> WebSocket `Upgrade` headers.
+
+> Hosts running the lobby need `DEV_MODE=false`, `API_URL=https://turbovice.online`,
+> `CORS_ORIGINS=https://turbovice.online,https://www.turbovice.online`, and
+> `SERVE_STATIC=true` (Bun injects `window.__GAME_CONFIG__` into the HTML). Keep
+> `PORT=3003` on this VPS; ports 3000-3002 are used by other apps.
 
 ### View live server logs
 ```bash

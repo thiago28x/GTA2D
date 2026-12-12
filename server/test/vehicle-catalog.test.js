@@ -18,8 +18,8 @@ function seededRng(seed = 42) {
 }
 
 describe("Vehicle catalog & rarity", () => {
-  test("defines all 58 vehicles with valid physics, mass, HP, and suspension fields", () => {
-    expect(VEHICLE_IDS.length).toBe(58);
+  test("defines all 59 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(59);
     for (const id of VEHICLE_IDS) {
       const spec = getVehicleSpec(id);
       expect(spec.id).toBe(id);
