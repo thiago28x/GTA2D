@@ -132,6 +132,8 @@ export class WorldVehiclesManager {
         v.altitude = 0;
         v.flightPhase = "water";
       }
+      // Keep the raw snapshot object `sv` (not `v`): _reconcileDriven expects `sv.n`/server coords,
+      // and throwing here aborts onSnapshot before npcManager.syncDrivers() can mount traffic drivers.
       if (sv.n === localDrivenNetId) driven = sv;
     }
     // Replay only after every nearby vehicle has its target for this tick.
