@@ -15,7 +15,7 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        "three": "./game3d/vendor/three.module.min.js"
       }
     }
   </script>
@@ -102,6 +102,20 @@
     }
     #loadingPercent { color: #ff8fe0; font-variant-numeric: tabular-nums; }
 
+    #pursuit {
+      position: fixed; z-index: 8; left: 50%; top: 76px; transform: translateX(-50%);
+      min-width: 164px; text-align: center; padding: 6px 14px 10px; pointer-events: none;
+      background: #101622eb; border-radius: 8px; box-shadow: 0 4px 12px #0004;
+      font: bold 11px/1.6 system-ui; letter-spacing: .1em; color: #fff;
+    }
+    #wantedStars { font: 24px/1.2 system-ui; color: #ffca54; letter-spacing: 3px; }
+    #pursuit.search #wantedStars { animation: searching .65s infinite alternate; }
+    #pursuit.danger { box-shadow: inset 0 0 0 2px #ff5555; }
+    #pursuit .vitals { margin-top: 6px; height: 4px; background: #495268; }
+    #wantedHealth { height: 100%; background: #54e6ad; transition: width .16s; }
+    @keyframes searching { to { opacity: .35; } }
+    body.game-ui-hidden #pursuit { display: none; }
+    @media(max-height:520px) { #pursuit { top: 42px; zoom: .8; } }
     .hud-top-left {
       position: fixed;
       top: 14px;
@@ -1074,6 +1088,17 @@
     </div>
   </div>
 
+  <aside id="pursuit" hidden>
+    <div id="wantedStars"></div>
+    <strong id="wantedStatus"></strong>
+    <div class="vitals"><div id="wantedHealth"></div></div>
+  </aside>
+  <div class="hud-top-left">
+    <strong id="map-name">Loading map...</strong><br />
+
+    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
+  </div>
+
   <div id="chatWindow" class="chat-window" hidden>
     <div class="chat-header">
       <span>GLOBAL CHAT</span>
@@ -1317,7 +1342,7 @@
 
     try {
       setLoadProgress(8, "Authenticating...");
-      window.__AUTH__ = await requireAuth();
+      window.__AUTH__ = new URLSearchParams(location.search).get("offline") === "1" ? null : await requireAuth();
 
       setLoadProgress(20, "Loading game modules...");
       const game = await import("./game3d/main.js");

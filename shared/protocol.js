@@ -16,6 +16,7 @@ export const NET_DEFAULTS = {
 
 export const C2S = {
   JOIN: "join",
+  ATTACK: "attack",
   INPUT: "input",
   VEHICLE_ENTER: "vehicle_enter",
   VEHICLE_EXIT: "vehicle_exit",

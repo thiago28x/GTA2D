@@ -741,6 +741,8 @@ export async function createGameServer(overrides = {}) {
 
         if (msg.type === C2S.INPUT) {
           targetRoom.enqueueInput(playerId, msg);
+        } else if (msg.type === C2S.ATTACK) {
+          targetRoom.handleAttack(playerId, msg);
         } else if (msg.type === C2S.VEHICLE_ENTER) {
           targetRoom.handleVehicleEnter(playerId, msg.vehicleId);
         } else if (msg.type === C2S.VEHICLE_EXIT) {

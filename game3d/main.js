@@ -31,6 +31,8 @@ import { redirectToLanding } from "./auth.js";
 import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
+import { PoliceView } from "./police-view.js";
+import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import {
@@ -373,12 +375,15 @@ let explosionShakeMag = 0;
 setLoadProgress(80, "Waking the locals...");
 await nextFrame();
 const npcManager = new NpcManager({
-  pois: world.pois,
+  // Only seated traffic riders live locally. The room owns pedestrians.
+  pois: [],
   colliders: world.colliders,
   drivableVehicles: worldVehicles.list,
   map: regionMap,
 });
-npcManager.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
+const policeView = new PoliceView(renderer.scene);
+let respawns = 0;
+let confirmedKills = 0;
 const npcRenderer = new NpcRenderer(renderer.scene);
 npcRenderer.sync(npcManager.npcs);
 
@@ -431,6 +436,7 @@ const net = new NetClient({
     // No server means there is no saved checkpoint to restore: the default
     // spawn is already the final one, so loading can complete.
     if (status === "offline") {
+      policeView.sync({ units: [], people: [], stars: 0, hp: 100 }, () => {});
       markSpawnSettled("offline");
       if (missionState) applyMissionState(null);
     }
@@ -462,6 +468,8 @@ const net = new NetClient({
     applyMissionState(msg, true);
   },
   onWelcome(msg) {
+    respawns = 0;
+    confirmedKills = 0;
     if (Number.isFinite(msg.money)) {
       profileMoney = msg.money;
       updateProfilePanel();
@@ -496,6 +504,34 @@ const net = new NetClient({
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
+    if (msg.police) {
+      if (msg.police.kills > confirmedKills) {
+        confirmedKills = msg.police.kills;
+        shootingFx.triggerHitMarker(true);
+        sfxHitNpc(true);
+      }
+      policeView.sync(msg.police, (u) => {
+        shootingFx.spawnShot({ x:u.x, y:1.25, z:u.z }, { ...u.aim, y:1 }, u.hit, {
+          tracerColor:"#ff8661", shake:u.hit && u.owner===net.netId ? 0.4 : 0,
+        });
+        if (Math.hypot(u.x-player.x,u.z-player.z)<30) playWeaponSound("pistol");
+      });
+      if (respawns !== msg.police.respawns) {
+        respawns = msg.police.respawns;
+        pendingVehicleActionUntil = 0;
+        expectedVehicleMode = null;
+        pointerAim.fireHeld = false;
+        player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
+        sfxHornStop();
+        sfxEngineStop();
+        updateControlsHud();
+        updateWeaponHud();
+      }
+    }
+    if (Number.isFinite(msg.self?.money) && profileMoney!==msg.self.money) {
+      profileMoney = msg.self.money;
+      updateProfilePanel();
+    }
     worldVehicles.updateInterest(msg.vehicles, msg.removedVehicles);
     if (lastUsedVehicle && !worldVehicles.get(lastUsedVehicle.netId)) lastUsedVehicle = null;
     const tracked = measureMovement ? player.vehicle ?? player : null;
@@ -543,7 +579,7 @@ const net = new NetClient({
       damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
       playVehicleSound("splash", Math.max(0.8, Math.min(1.4, Math.abs(v.speed || 0) / 12)));
     });
-    npcManager.syncDrivers(player.vehicle?.id, player.isEnteringVehicle);
+    npcManager.syncDrivers(player.vehicle?.id);
     if (tracked && tracked === (player.vehicle ?? player)) {
       // Measure only the displacement applied by reconciliation, excluding
       // normal movement and deliberate changes of vehicle.
@@ -556,8 +592,6 @@ const net = new NetClient({
   },
 });
 const chat = createChat({ net });
-setLoadProgress(88, "Connecting to the server...");
-net.connect();
 // Safety net: never leave the player staring at the loading bar forever, but
 // keep waiting while the websocket handshake itself is still in flight.
 function armSpawnWatchdog() {
@@ -569,11 +603,9 @@ function armSpawnWatchdog() {
     markSpawnSettled("offline");
   }, 6000);
 }
-armSpawnWatchdog();
-
 function updateStatsHud() {
   const vehCount = worldVehicles.metadata.size;
-  statsOut.textContent = `${world.buildingCount} Bldgs • ${vehCount} Vehicles • ${npcManager.npcs.length} NPCs`;
+  statsOut.textContent = `${world.buildingCount} Bldgs • ${vehCount} Vehicles • ${npcManager.npcs.length + policeView.people.length} NPCs`;
 }
 updateStatsHud();
 
@@ -763,11 +795,6 @@ function toggleVehicleInteraction() {
       nearby.carId === "dirtBike" ||
       nearby.carId === "sportBike" ||
       nearby.carId === "quadBike";
-    const approach = { x: player.x, z: player.z };
-    const deferEjection = Math.abs(nearby.speed) > 0 && npcManager.isVehicleControlledByNpc(nearby.id);
-    const mountSide = Math.sign((player.x - nearby.x) * Math.cos(nearby.heading)
-      - (player.z - nearby.z) * Math.sin(nearby.heading)) || 1;
-    if (!deferEjection) npcManager.notifyVehicleStolen(nearby.id, approach);
     lastUsedVehicle = nearby;
     pendingVehicleActionUntil = performance.now() + 900;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
@@ -775,7 +802,6 @@ function toggleVehicleInteraction() {
     player.enterVehicle(nearby, {
       animate: true,
       onComplete: () => {
-        if (deferEjection) npcManager.notifyVehicleStolen(nearby.id, approach, mountSide);
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
         sfxEngineStart(getEngineProfile(nearby).kind);
@@ -1730,8 +1756,7 @@ function updateSfx(dt) {
 
   // Police siren, quiet and distance-gated.
   let policeDist = Infinity;
-  for (const npc of npcManager.npcs) {
-    if (npc.routineId !== "police_patrol" || npc.dead) continue;
+  for (const npc of policeView.units) {
     const d = Math.hypot(npc.x - player.x, npc.z - player.z);
     if (d < policeDist) policeDist = d;
   }
@@ -2062,19 +2087,9 @@ function startReload(weaponId = loadout.selected) {
 }
 
 function buildCombatTargets(excludeVehicleId = null) {
-  const targets = [];
-
-  for (let i = 0; i < npcManager.npcs.length; i++) {
-    const npc = npcManager.npcs[i];
-    if (!npc || npc.inVehicle || npc.dead) continue;
-    targets.push({
-      id: npc.id,
-      type: "npc",
-      x: npc.x,
-      z: npc.z,
-      radius: 0.65,
-      ref: npc,
-    });
+  const targets = policeView.units.map(responderTarget);
+  for (const n of policeView.people) {
+    if (!n.dead && !n.armed) targets.push({id:n.id,type:"npc",x:n.x,z:n.z,radius:0.65,ref:n});
   }
 
   const allVehicles = getAllEnterableVehicles();
@@ -2113,60 +2128,15 @@ function buildCombatTargets(excludeVehicleId = null) {
   return targets;
 }
 
-function alertNearbyNpcs(originX, originZ, radius = 18) {
-  for (let i = 0; i < npcManager.npcs.length; i++) {
-    const npc = npcManager.npcs[i];
-    if (!npc || npc.inVehicle || npc.dead) continue;
-    const dx = npc.x - originX;
-    const dz = npc.z - originZ;
-    const dist = Math.hypot(dx, dz);
-    if (dist > radius) continue;
-    const len = dist || 1;
-    npc.reaction = {
-      type: "panic",
-      timer: 3.4,
-      dirX: dx / len,
-      dirZ: dz / len,
-    };
-  }
-}
-
-function applyCombatHits(hits, sourceX, sourceZ) {
+function applyCombatHits(hits) {
   let anyHit = false;
-  let anyKill = false;
   let hitVehicle = false;
 
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i];
     anyHit = true;
-    if (hit.targetType === "npc" && hit.ref) {
-      const npc = hit.ref;
-      if (npc.dead) continue;
-      npc.hp = (npc.hp ?? 100) - hit.damage;
-      const killed = npc.hp <= 0;
-      if (killed) anyKill = true;
-      sfxHitNpc(killed);
-      const dx = npc.x - sourceX;
-      const dz = npc.z - sourceZ;
-      const len = Math.hypot(dx, dz) || 1;
-      const kb = Math.min(1.6, (hit.knockback || 1.0) * 0.22);
-      if (kb > 0.15) {
-        npc.x += (dx / len) * kb;
-        npc.z += (dz / len) * kb;
-      }
-      if (killed) {
-        npc.hp = 0;
-        npc.dead = true;
-        npc.reaction = null;
-        npc.respawnTimer = 15;
-      } else {
-        npc.reaction = {
-          type: "panic",
-          timer: 4.0,
-          dirX: dx / len,
-          dirZ: dz / len,
-        };
-      }
+    if (hit.targetType === "police" || hit.targetType === "npc") {
+      sfxHitNpc(false);
     } else if (hit.targetType === "vehicle" && hit.ref) {
       hitVehicle = true;
       const veh = hit.ref;
@@ -2177,7 +2147,7 @@ function applyCombatHits(hits, sourceX, sourceZ) {
   }
 
   if (hitVehicle) sfxHitVehicle();
-  if (anyHit) shootingFx.triggerHitMarker(anyKill);
+  if (anyHit) shootingFx.triggerHitMarker(false);
 }
 
 function getPointerAimHeading() {
@@ -2241,6 +2211,7 @@ function attemptFire(usePointerAim = true) {
     return false;
   }
 
+  net.sendAttack(weaponId, aimHeading);
   player.triggerWeaponAttack(weapon);
   playWeaponSound(weaponId, "shot");
 
@@ -2261,7 +2232,7 @@ function attemptFire(usePointerAim = true) {
       );
     }
     if (weapon.fx.shake) shootingFx.addCameraShake(weapon.fx.shake);
-    applyCombatHits(result.hits, player.x, player.z);
+    applyCombatHits(result.hits);
   } else if (result.projectile) {
     // RPG physical rocket with splash detonation
     shootingFx.spawnRocket(result.projectile, muzzle3d, (impact, proj) => {
@@ -2273,10 +2244,8 @@ function attemptFire(usePointerAim = true) {
         buildCombatTargets(null),
         proj.knockback
       );
-      applyCombatHits(splashHits, impact.x, impact.z);
-      alertNearbyNpcs(impact.x, impact.z, 34);
+      applyCombatHits(splashHits);
     });
-    alertNearbyNpcs(player.x, player.z, 26);
   } else {
     // Hitscan firearms
     if (weapon.id !== "revolver") {
@@ -2300,8 +2269,7 @@ function attemptFire(usePointerAim = true) {
       );
     }
 
-    applyCombatHits(result.hits, player.x, player.z);
-    alertNearbyNpcs(player.x, player.z, weapon.id === "sniper" ? 28 : 18);
+    applyCombatHits(result.hits);
   }
 
   // Auto-reload when the magazine runs dry and reserve remains
@@ -2778,8 +2746,8 @@ function drawMinimapOverlay() {
     mmCtx.fillRect(tx - 1.5, ty - 1.5, 3, 3);
   }
 
-  for (const npc of npcManager.npcs) {
-    if (npc.inVehicle) continue;
+  for (const npc of [...npcManager.npcs,...policeView.people]) {
+    if (npc.inVehicle || npc.armed || npc.dead) continue;
     const [nx, ny] = worldToMap(npc.x, npc.z);
     mmCtx.fillStyle = npc.reaction
       ? "#ff6b6b"
@@ -2789,6 +2757,18 @@ function drawMinimapOverlay() {
     mmCtx.fillRect(nx - 1.1, ny - 1.1, 2.2, 2.2);
   }
 
+  if (policeView.last) {
+    const [x,y] = worldToMap(policeView.last.x,policeView.last.z);
+    mmCtx.strokeStyle = "#ffca54";
+    mmCtx.beginPath();
+    mmCtx.arc(x,y,7,0,Math.PI*2);
+    mmCtx.stroke();
+  }
+  for (const u of policeView.units) {
+    const [x,y] = worldToMap(u.x,u.z);
+    mmCtx.fillStyle = u.owner!==net.netId ? "#77aaff" : performance.now()%500<250 ? "#ff374a" : "#349aff";
+    mmCtx.fillRect(x-3,y-3,6,6);
+  }
   for (const rp of remotePlayers.getMarkers()) {
     const [rx, ry] = worldToMap(rp.x, rp.z);
     mmCtx.save();
@@ -2922,7 +2902,6 @@ function tick(now) {
       activeVehicle.netState = VEHICLE_STATE.WRECKED;
       damageVfx.triggerExplosion(activeVehicle.x, activeVehicle.z, 10);
       playVehicleSound("explosion", 1.2);
-      alertNearbyNpcs(activeVehicle.x, activeVehicle.z, 26);
       explosionShakeTimer = 0.48;
       explosionShakeMag = 0.55;
       player.exitVehicle(world.colliders, worldVehicles.list);
@@ -2970,7 +2949,6 @@ function tick(now) {
     const ev = explosionEvents[i];
     damageVfx.triggerExplosion(ev.x, ev.z, ev.radius);
     playVehicleSound("explosion", 1.2);
-    alertNearbyNpcs(ev.x, ev.z, 26);
 
     const distToPlayer = Math.hypot(player.x - ev.x, player.z - ev.z);
     if (distToPlayer < 36) {
@@ -3019,7 +2997,8 @@ function tick(now) {
       sfxHitNpc(killed);
     },
   });
-  npcRenderer.sync(npcManager.npcs, worldVehicles.list);
+  policeView.update(dt,now);
+  npcRenderer.sync([...npcManager.npcs,...policeView.people], worldVehicles.list);
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
@@ -3128,4 +3107,12 @@ function tick(now) {
   drawMinimapOverlay();
 }
 
+setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Connecting to the server...");
+if (urlParams.get("offline") === "1") {
+  const { connectSolo } = await import("./solo.js");
+  await connectSolo(net, regionMap, activeRegionId);
+} else {
+  net.connect();
+}
+armSpawnWatchdog();
 requestAnimationFrame(tick);

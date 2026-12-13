@@ -1076,6 +1076,7 @@ export class NpcManager {
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
 
+      if (npc.dispatched) continue;
       if (npc.routineId === "traffic_driver" ||
           (npc.inVehicle && player?.isEnteringVehicle && npc.vehicleId === player.vehicle?.id)) {
         npc.animPhase += dt * 4;

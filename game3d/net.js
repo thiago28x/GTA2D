@@ -314,6 +314,10 @@ export class NetClient {
     return seq;
   }
 
+  sendAttack(weaponId, heading) {
+    if (this.isOnline) this.ws.send(encodeMessage({ type: C2S.ATTACK, weaponId, heading }));
+  }
+
   sendVehicleEnter(vehicleId) {
     if (!this.isOnline) return false;
     this.unsentInput = null;

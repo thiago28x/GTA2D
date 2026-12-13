@@ -1,5 +1,7 @@
 # Police and Crime Systems: Implementation Plan
 
+> Historical design brief. The shipped [five-star rules and verification guide](police-gameplay.md) supersede the six-star and witness proposals below.
+
 ## Purpose
 
 This document plans the complete police and crime gameplay loop for the current 3D island driving game. It is a design and implementation sequence only; it does not implement the systems.

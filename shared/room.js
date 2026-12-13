@@ -1,0 +1,664 @@
+import { Police, newCase } from "./police.js";
+import { Combat } from "./combat.js";
+import { SpatialGrid } from "./spatial-grid.js";
+import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
+import { isWaterCapableVehicle } from "./seaplane-physics.js";
+import { stepPlayerOnFoot } from "./player-physics.js";
+import { roadFurnitureColliders } from "./road-furniture.js";
+import { StaticColliderGrid } from "./island-layout.js";
+import { getRandomRoadsideSpawn } from "./island-math.js";
+import {
+  PROTOCOL_VERSION,
+  NET_DEFAULTS,
+  S2C,
+  PLAYER_MODE,
+  VEHICLE_STATE,
+  sanitizeUsername,
+  sanitizeInput,
+  encodeMessage,
+} from "./protocol.js";
+import { VehicleRegistry } from "./vehicle-registry.js";
+
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function round3(n) {
+  return Math.round(n * 1000) / 1000;
+}
+
+// Let a slow frame arrive in a burst without inserting extra idle physics.
+// Only consume whole commands. Credit is earned exclusively from room ticks.
+function advanceInputs(player, dt, simulate) {
+  const queue = player.inputQueue;
+  const limit = NET_DEFAULTS.MAX_CATCHUP_SECONDS;
+  const credit = player.inputCredit + dt;
+  player.inputCredit = Math.min(limit, credit);
+  if (!queue.length && credit > limit + 1e-9) {
+    simulate({}, Math.min(dt, credit - limit));
+    return;
+  }
+  while (queue.length && queue[0].dt <= player.inputCredit + 1e-9) {
+    const input = queue.shift();
+    simulate(input, input.dt);
+    player.inputCredit = Math.max(0, player.inputCredit - input.dt);
+    player.lastSeq = input.seq;
+  }
+}
+
+function resetMovement(player) {
+  // Commands before the ordered enter/exit message belong to the old mode.
+  player.inputQueue.length = 0;
+  player.lastSeq = player.lastReceivedSeq;
+  player.inputCredit = 0;
+}
+
+export class GameRoom {
+  constructor({
+    roomId = "vice-key-1",
+    regionId = "vice-key-1",
+    maxPlayers = 30,
+    tickRate = NET_DEFAULTS.TICK_RATE,
+    snapshotRate = NET_DEFAULTS.SNAPSHOT_RATE,
+    interestRadius = NET_DEFAULTS.INTEREST_RADIUS,
+    checkpointIntervalMs = 30000,
+    dayCycleSeconds = NET_DEFAULTS.DAY_CYCLE_SECONDS,
+    worldClockOffsetSec = 0,
+    store,
+    missions = null,
+    colliders = [],
+    parkedVehicles = [],
+    trafficCount = 32,
+    map = null,
+  }) {
+    this.roomId = roomId;
+    this.regionId = regionId;
+    this.maxPlayers = maxPlayers;
+    this.tickRate = tickRate;
+    this.snapshotRate = snapshotRate;
+    this.interestRadius = interestRadius;
+    this.checkpointIntervalMs = checkpointIntervalMs;
+    this.dayCycleSeconds = dayCycleSeconds;
+    this.worldClockOffsetSec = worldClockOffsetSec;
+    this.store = store;
+    this.missions = missions;
+    this.map = map;
+
+    this.colliders = colliders;
+    const obstacles = map ? colliders.concat(roadFurnitureColliders(map)) : colliders;
+    this.colliderGrid = new StaticColliderGrid(obstacles, 24);
+    this.vehicles = new VehicleRegistry({
+      colliderGrid: this.colliderGrid,
+      parkedVehicles,
+      trafficCount,
+      map: this.map,
+    });
+
+    this.players = new Map(); // playerId -> Player
+    this.playersByNetId = new Map(); // netId -> Player
+    this.nextPlayerNetId = 1;
+    this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
+    this.police = new Police(this);
+    this.combat = new Combat(this);
+    this.tickCount = 0;
+    this.lastTickMs = 0;
+    this._checkpointInFlight = false;
+
+    this._tickTimer = null;
+    this._snapshotTimer = null;
+    this._checkpointTimer = null;
+  }
+
+  /**
+   * Epoch-anchored world time in [0, 1). Survives restarts with zero timer drift.
+   */
+  getWorldTime(nowMs = Date.now()) {
+    const sec = nowMs / 1000 + this.worldClockOffsetSec;
+    const mod = ((sec % this.dayCycleSeconds) + this.dayCycleSeconds) % this.dayCycleSeconds;
+    return mod / this.dayCycleSeconds;
+  }
+
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn }) {
+    if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
+      return {
+        ok: false,
+        code: "ROOM_FULL",
+        message: `Room is full (${this.players.size}/${this.maxPlayers}).`,
+      };
+    }
+
+    if (this.players.has(id)) {
+      await this.removePlayer(id);
+    }
+
+    const fallbackSpawn = getRandomRoadsideSpawn(Math.random, this.map);
+    const cleanName = sanitizeUsername(username);
+
+    const saved = await this.store.loadOrCreatePlayer({
+      id,
+      username: cleanName,
+      spawn: fallbackSpawn,
+      vehicleModel: "redHatchback",
+    });
+
+    const netId = this.nextPlayerNetId++;
+    const player = {
+      id: saved.id,
+      law: newCase(),
+      netId,
+      username: saved.username,
+      money: saved.money,
+      level: saved.level ?? profile.level ?? 1,
+      avatar: saved.avatar ?? profile.avatar ?? null,
+      playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
+      mode: PLAYER_MODE.ON_FOOT,
+      vehicleId: null,
+      x: saved.x,
+      z: saved.z,
+      vx: 0,
+      vz: 0,
+      heading: saved.heading,
+      speed: 0,
+      animState: "idle",
+      animPhase: 0,
+      lastSeq: 0,
+      lastReceivedSeq: 0,
+      inputQueue: [],
+      inputCredit: 0,
+      lastSavedX: saved.x,
+      lastSavedZ: saved.z,
+      dirtyCheckpoint: false,
+      parkedTicks: new Map(),
+      knownPlayerNetIds: new Set(),
+      knownVehicleNetIds: new Set(),
+      nearbyVehicleNetIds: new Set(),
+      sendFn: sendFn || (() => {}),
+      closeFn: closeFn || (() => {}),
+    };
+
+    await this.missions?.attach(player);
+
+    const allVehicles = this.vehicles.getAllMeta();
+    for (let i = 0; i < allVehicles.length; i++) {
+      player.knownVehicleNetIds.add(allVehicles[i].n);
+    }
+
+    this.players.set(player.id, player);
+    this.playersByNetId.set(player.netId, player);
+    this.grid.upsert(player.id, player.x, player.z);
+
+    const nowMs = Date.now();
+    return {
+      ok: true,
+      player,
+      welcomePayload: {
+        type: S2C.WELCOME,
+        protocol: PROTOCOL_VERSION,
+        roomId: this.roomId,
+        regionId: this.regionId,
+        playerId: player.id,
+        netId: player.netId,
+        username: player.username,
+        level: player.level,
+        avatar: player.avatar,
+        playerMesh: player.playerMesh,
+        money: player.money,
+        missions: this.missions?.view(player),
+        tickRate: this.tickRate,
+        snapshotRate: this.snapshotRate,
+        interestRadius: this.interestRadius,
+        worldTime: round3(this.getWorldTime(nowMs)),
+        worldClock: {
+          serverTime: nowMs,
+          dayCycleSeconds: this.dayCycleSeconds,
+          offsetSec: this.worldClockOffsetSec,
+        },
+        self: {
+          x: round2(player.x),
+          z: round2(player.z),
+          heading: round3(player.heading),
+          speed: 0,
+          mode: player.mode,
+          vehicleId: null,
+          animState: player.animState,
+          lastSeq: 0,
+        },
+        vehicles: allVehicles,
+      },
+    };
+  }
+
+  enqueueInput(playerId, rawInput) {
+    const player = this.players.get(playerId);
+    if (!player) return false;
+    const input = sanitizeInput(rawInput);
+    // Strict monotonic sequence enforcement (rejects seq <= 0 and replays)
+    if (input.seq <= 0 || input.seq <= player.lastReceivedSeq) {
+      return false;
+    }
+    player.lastReceivedSeq = input.seq;
+    if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
+      player.inputQueue.shift();
+    }
+    player.inputQueue.push(input);
+    return true;
+  }
+
+  handleVehicleEnter(playerId, vehicleNetId) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    const target = this.vehicles.get(Number(vehicleNetId));
+    const theft = target?.state === VEHICLE_STATE.TRAFFIC;
+    const approach = { x: player.x, z: player.z };
+    const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
+    if (res.ok) {
+      resetMovement(player);
+      this.grid.upsert(player.id, player.x, player.z);
+    }
+    if (res.ok && theft) this.police.carjack(player, target, approach);
+    return res;
+  }
+
+  handleAttack(playerId, message) {
+    const p = this.players.get(playerId);
+    return !!p && this.combat.attack(p, message);
+  }
+
+  issueFine(p, amount, outcome) {
+    const law = p.law;
+    const charge = {
+      playerId: p.id, idempotencyKey: "police:" + crypto.randomUUID(),
+      deltaMoney: -amount, reason: "police_fine", meta: { outcome },
+    };
+    p.finePending = (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const result = await this.store.applyEconomyTx(charge);
+          if (!result.ok) throw new Error(result.error);
+          p.money = result.money;
+          law.fine = amount;
+          return;
+        } catch (error) {
+          if (attempt === 2) console.error("Police fine failed", error);
+        }
+      }
+    })();
+  }
+
+  respawn(p, spawn) {
+    if (p.vehicleId != null) this.handleVehicleExit(p.id);
+    resetMovement(p);
+    Object.assign(p, spawn, {
+      mode: PLAYER_MODE.ON_FOOT, vehicleId: null, speed: 0, vx: 0, vz: 0,
+      animState: "idle", dirtyCheckpoint: true,
+    });
+    this.grid.upsert(p.id, p.x, p.z);
+  }
+
+  handleVehicleExit(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    const res = this.vehicles.exitVehicle(player, this.tickCount);
+    if (res.ok) {
+      resetMovement(player);
+      this.grid.upsert(player.id, player.x, player.z);
+    }
+    return res;
+  }
+
+  handleMissionAction(playerId, message) {
+    const player = this.players.get(playerId);
+    if (player) this.missions?.action(player, message);
+  }
+
+  async removePlayer(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return false;
+
+    if (player.mode === PLAYER_MODE.IN_VEHICLE) {
+      this.vehicles.exitVehicle(player, this.tickCount);
+    }
+
+    this.police.remove(player);
+    this.players.delete(playerId);
+    this.playersByNetId.delete(player.netId);
+    this.grid.remove(playerId);
+
+    for (const other of this.players.values()) {
+      other.knownPlayerNetIds.delete(player.netId);
+    }
+
+    await Promise.all([
+      this.missions?.detach(player),
+      player.finePending,
+      this.store.savePlayerCheckpoint(playerId, { x: player.x, z: player.z, heading: player.heading }),
+    ]);
+    return true;
+  }
+
+  step(dt) {
+    const start = performance.now();
+    const clampedDt = Math.max(0, Math.min(0.1, dt));
+    this.tickCount += 1;
+
+    // 1. Step all connected players (on foot or driving an authoritative vehicle)
+    for (const player of this.players.values()) {
+      if (player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId !== null) {
+        const v = this.vehicles.get(player.vehicleId);
+        if (!v || v.driverId !== player.id) {
+          this.vehicles.exitVehicle(player, this.tickCount);
+          resetMovement(player);
+          continue;
+        }
+        const colliders = this.colliderGrid.query(v.x, v.z, 10);
+        advanceInputs(player, clampedDt, (input, seconds) => {
+          const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
+          if (res?.crashed) {
+            this.vehicles.destroyVehicle(v, this.tickCount, this.players);
+            resetMovement(player);
+            return;
+          }
+          this.vehicles.resolveDrivenContacts(v, this.tickCount, colliders, input);
+          if (
+            player.mode === PLAYER_MODE.IN_VEHICLE &&
+            !isWaterCapableVehicle(v.spec) &&
+            isVehicleInWater(v.x, v.z, this.map)
+          ) {
+            this.vehicles.startSinking(v, this.tickCount, this.players);
+            resetMovement(player);
+          }
+        });
+        v.dirtyTick = this.tickCount;
+        if (this.vehicles.get(v.netId)) {
+          this.vehicles.grid.upsert(v.netId, v.x, v.z);
+        }
+      } else {
+        const colliders = this.colliderGrid.query(player.x, player.z, 8);
+        const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
+        advanceInputs(player, clampedDt, (input, seconds) => {
+          stepPlayerOnFoot(player, input, seconds, {
+            azimuth: input.azimuth ?? 0,
+            colliders,
+            vehicleObstacles: vehicleObs,
+            map: this.map,
+          });
+        });
+      }
+    }
+
+    // A later driver can push a vehicle that already took its turn.
+    // Publish the final position of both drivers for this tick.
+    for (const player of this.players.values()) {
+      if (player.vehicleId !== null) {
+        const v = this.vehicles.get(player.vehicleId);
+        if (v) {
+          player.x = v.x;
+          player.z = v.z;
+          player.heading = v.heading;
+          player.speed = v.speed;
+        }
+      }
+      if (Math.hypot(player.x - player.lastSavedX, player.z - player.lastSavedZ) >= 0.5) {
+        player.dirtyCheckpoint = true;
+      }
+      this.grid.upsert(player.id, player.x, player.z);
+    }
+
+    // 2. Step ambient traffic & coasting vehicles
+    this.vehicles.step(clampedDt, this.tickCount, this.players);
+
+    this.combat.step(clampedDt);
+    this.police.step(clampedDt);
+    for (const player of this.players.values()) this.missions?.step(player, clampedDt);
+
+    this.lastTickMs = performance.now() - start;
+  }
+
+  buildSnapshotFor(playerId) {
+    const self = this.players.get(playerId);
+    if (!self) return null;
+
+    const nearbyPlayerIds = this.grid.queryRadius(self.x, self.z, this.interestRadius);
+    const nearbyPlayers = [];
+    const newPlayerMetas = [];
+
+    for (let i = 0; i < nearbyPlayerIds.length; i++) {
+      const id = nearbyPlayerIds[i];
+      if (id === playerId) continue;
+      const other = this.players.get(id);
+      if (!other) continue;
+      if (!self.knownPlayerNetIds.has(other.netId)) {
+        self.knownPlayerNetIds.add(other.netId);
+        newPlayerMetas.push({
+          n: other.netId,
+          id: other.id,
+          username: other.username,
+          level: other.level,
+          avatar: other.avatar,
+          playerMesh: other.playerMesh,
+        });
+      }
+      nearbyPlayers.push({
+        n: other.netId,
+        id: other.id,
+        x: round2(other.x),
+        z: round2(other.z),
+        h: round3(other.heading),
+        m: other.mode,
+        v: other.vehicleId || 0,
+        a: other.animState,
+      });
+    }
+
+    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius);
+    // A sleeping car missing from the hot list is still present. Explicitly
+    // retire only vehicles that actually left this player's interest area.
+    const nearby = new Set(nearbyVehIds);
+    const removedVehicles = [];
+    for (const id of self.nearbyVehicleNetIds) {
+      if (nearby.has(id)) continue;
+      removedVehicles.push(id);
+      self.parkedTicks.delete(id);
+    }
+    self.nearbyVehicleNetIds = nearby;
+    const activeVehicles = [];
+    const newVehicleMetas = [];
+
+    for (let i = 0; i < nearbyVehIds.length; i++) {
+      const v = this.vehicles.get(nearbyVehIds[i]);
+      if (!v) continue;
+      if (!self.knownVehicleNetIds.has(v.netId)) {
+        self.knownVehicleNetIds.add(v.netId);
+        newVehicleMetas.push(this.vehicles.serializeMeta(v));
+      }
+      // A car may have moved and gone back to sleep outside this player's
+      // interest radius. Send its final position once when it comes back.
+      if (v.state === VEHICLE_STATE.PARKED) {
+        if (self.parkedTicks.get(v.netId) === v.dirtyTick) continue;
+        self.parkedTicks.set(v.netId, v.dirtyTick);
+      } else {
+        self.parkedTicks.delete(v.netId);
+      }
+      activeVehicles.push(this.vehicles.serializeHot(v));
+    }
+
+    return {
+      newPlayerMetas,
+      newVehicleMetas,
+      snapshot: {
+        type: S2C.SNAPSHOT,
+        police: this.police.snapshot(self),
+        tick: this.tickCount,
+        serverTime: Date.now(),
+        playerCount: this.players.size,
+        self: {
+          vx: round2(self.vx),
+          vz: round2(self.vz),
+          x: round2(self.x),
+          z: round2(self.z),
+          heading: round3(self.heading),
+          speed: round2(self.speed),
+          mode: self.mode,
+          vehicleId: self.vehicleId,
+          animState: self.animState,
+          lastSeq: self.lastSeq,
+          money: self.money,
+        },
+        players: nearbyPlayers,
+        vehicles: activeVehicles,
+        removedVehicles: removedVehicles.length ? removedVehicles : undefined,
+      },
+    };
+  }
+
+  broadcastSnapshots() {
+    for (const player of this.players.values()) {
+      const built = this.buildSnapshotFor(player.id);
+      if (!built) continue;
+      try {
+        if (built.newPlayerMetas.length > 0) {
+          player.sendFn(encodeMessage({ type: S2C.PLAYER_META, players: built.newPlayerMetas }));
+        }
+        if (built.newVehicleMetas.length > 0) {
+          player.sendFn(encodeMessage({ type: S2C.VEHICLE_META, vehicles: built.newVehicleMetas }));
+        }
+        player.sendFn(encodeMessage(built.snapshot));
+      } catch {
+        // Ignore broken sockets; close event handles cleanup
+      }
+    }
+  }
+
+  broadcastNearbyChat(playerId, rawText) {
+    const sender = this.players.get(playerId);
+    if (!sender) return;
+    const text = String(rawText ?? "").trim().slice(0, 140);
+    if (!text) return;
+
+    const payload = encodeMessage({
+      type: S2C.CHAT,
+      fromId: sender.id,
+      username: sender.username,
+      text,
+      time: Date.now(),
+    });
+
+    const nearbyIds = this.grid.queryRadius(sender.x, sender.z, this.interestRadius);
+    for (const id of nearbyIds) {
+      const target = this.players.get(id);
+      if (!target) continue;
+      try {
+        target.sendFn(payload);
+      } catch {}
+    }
+  }
+
+  /** Global chat: deliver a message to every connected player, regardless of position. */
+  broadcastGlobalChat(playerId, rawText) {
+    const sender = this.players.get(playerId);
+    if (!sender) return;
+    const text = String(rawText ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 140);
+    if (!text) return;
+
+    const payload = encodeMessage({
+      type: S2C.CHAT,
+      fromId: sender.id,
+      username: sender.username,
+      text,
+      time: Date.now(),
+    });
+
+    for (const target of this.players.values()) {
+      try {
+        target.sendFn(payload);
+      } catch {}
+    }
+  }
+
+  async checkpointAll() {
+    if (this._checkpointInFlight) return;
+    this._checkpointInFlight = true;
+    try {
+      const dirty = [];
+      for (const player of this.players.values()) {
+        if (!player.dirtyCheckpoint) continue;
+        dirty.push({
+          playerId: player.id,
+          x: player.x,
+          z: player.z,
+          heading: player.heading,
+          _ref: player,
+        });
+      }
+      if (dirty.length === 0) return;
+      await this.store.savePlayerCheckpointsBatch(dirty);
+      for (let i = 0; i < dirty.length; i++) {
+        const p = dirty[i]._ref;
+        p.lastSavedX = dirty[i].x;
+        p.lastSavedZ = dirty[i].z;
+        p.dirtyCheckpoint = false;
+      }
+    } catch (e) {
+      console.error("[room] checkpointAll failed:", e);
+    } finally {
+      this._checkpointInFlight = false;
+    }
+  }
+
+  start() {
+    if (this._tickTimer) return;
+    const fixedDt = 1 / this.tickRate;
+    // setInterval can run consistently late. Keep fixed simulation steps,
+    // carrying fractional time forward, with bounded catch-up after stalls.
+    const tickMs = 1000 / this.tickRate;
+    let last = performance.now();
+    let elapsed = 0;
+    this._tickTimer = setInterval(() => {
+      const now = performance.now();
+      elapsed = Math.min(4 * tickMs, elapsed + now - last);
+      last = now;
+      while (elapsed >= tickMs) {
+        this.step(fixedDt);
+        elapsed -= tickMs;
+      }
+    }, Math.ceil(tickMs));
+    this._snapshotTimer = setInterval(() => this.broadcastSnapshots(), Math.round(1000 / this.snapshotRate));
+    this._checkpointTimer = setInterval(() => {
+      this.checkpointAll();
+    }, this.checkpointIntervalMs);
+  }
+
+  async stop() {
+    if (this._tickTimer) {
+      clearInterval(this._tickTimer);
+      this._tickTimer = null;
+    }
+    if (this._snapshotTimer) {
+      clearInterval(this._snapshotTimer);
+      this._snapshotTimer = null;
+    }
+    if (this._checkpointTimer) {
+      clearInterval(this._checkpointTimer);
+      this._checkpointTimer = null;
+    }
+    await this.checkpointAll();
+  }
+
+  getStats() {
+    return {
+      roomId: this.roomId,
+      regionId: this.regionId,
+      players: this.players.size,
+      maxPlayers: this.maxPlayers,
+      vehicles: this.vehicles.getStats(),
+      tickCount: this.tickCount,
+      lastTickMs: Number(this.lastTickMs.toFixed(3)),
+      worldTime: round3(this.getWorldTime()),
+      interestRadius: this.interestRadius,
+    };
+  }
+}

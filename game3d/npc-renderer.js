@@ -1,3 +1,4 @@
+import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
 import { buildNpc } from "../npcs3d/builders.js";
@@ -37,6 +38,10 @@ export class NpcRenderer {
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
         entry = { presetId: npc.presetId, built };
+        if (npc.armed) {
+          entry.sidearm = buildWeaponMesh("pistol");
+          built.parts.rightHandMount.add(entry.sidearm.group);
+        }
         this.entries.set(npc.id, entry);
       }
 
@@ -63,7 +68,8 @@ export class NpcRenderer {
         } else {
           entry.built.group.position.set(npc.x, 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
-          entry.built.setPose(npc.pose || "idle", npc.animPhase || 0);
+          entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
+            ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
         }
       }
     }
@@ -78,6 +84,8 @@ export class NpcRenderer {
 
   _remove(entry) {
     this.group.remove(entry.built.group);
+    entry.sidearm?.group.removeFromParent();
+    entry.sidearm?.dispose();
     entry.built.dispose();
   }
 
