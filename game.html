@@ -228,13 +228,6 @@
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.04em;
     }
-    .world-time-control {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      color: #b4c0cf;
-      white-space: nowrap;
-    }
     .music-player {
       display: inline-flex;
       align-items: center;
@@ -575,9 +568,7 @@
         padding: 4px 6px;
         font-size: 9px;
       }
-      body.touch-device .hud-top-right .world-time-control,
-      body.touch-device .hud-top-right .music-player,
-      body.touch-device .hud-top-right > label { display: none; }
+      body.touch-device .hud-top-right .music-player { display: none; }
       body.touch-device .hud-bottom-left {
         top: 40px;
         bottom: auto;
@@ -781,44 +772,82 @@
       color: #f6c667;
       font-weight: 600;
     }
-    .hud-top-right .dev-menu-wrap {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
+    /* Developer debugger overlay (press G to toggle) */
+    #debugger {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px;
+      overflow: auto;
+      background: rgba(8, 12, 18, 0.78);
+      backdrop-filter: blur(3px);
     }
-    .dev-menu {
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
-      min-width: 190px;
-      background: rgba(12, 18, 28, 0.94);
+    #debugger[hidden] { display: none; }
+    .debugger-panel {
+      width: min(840px, 100%);
+      padding: 16px 18px;
+      background: rgba(16, 22, 32, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 10px;
-      padding: 10px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+    }
+    .debugger-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f6c667;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .debugger-header #gameVersionOut {
+      color: #9bb0c9;
+      font-size: 11px;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    .debugger-hint {
+      margin-left: auto;
+      color: #aeb8c6;
+      font-size: 10px;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    #debuggerClose { padding: 2px 8px; }
+    .debugger-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .debugger-cell {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-      z-index: 30;
+      align-items: flex-start;
+      gap: 8px;
+      min-height: 76px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      font-size: 12px;
     }
-    .dev-menu[hidden] {
-      display: none;
-    }
-    .dev-menu-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+    .debugger-label {
       color: #9bb0c9;
-      padding-bottom: 4px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
-    .dev-menu button {
-      width: 100%;
-      text-align: left;
-    }
+    .debugger-cell strong { color: #f6c667; font-size: 14px; }
+    .debugger-cell select { min-width: 180px; }
+    .debugger-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+    #movementStats { color: #aeb8c6; font-size: 10px; }
+    #movementStats[hidden] { display: none; }
     .vehicle-hud {
       position: fixed;
       bottom: 68px;
@@ -932,11 +961,9 @@
   </div>
 
   <div class="hud-top-left">
-    <strong id="map-name">Loading map...</strong> <span id="gameVersionOut" class="keys"></span><br />
-    <strong>FPS <span id="fpscounter">--</span></strong>
-    <span id="movementStats" class="keys" hidden></span><br />
+    <strong id="map-name">Loading map...</strong><br />
 
-    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; RMB Drag: Orbit</span>
+    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
   </div>
 
   <div id="chatWindow" class="chat-window" hidden>
@@ -953,54 +980,18 @@
 
   <div class="hud-top-right">
     <span class="world-clock" aria-label="In-game time"><time id="worldClock">11:00</time></span>
-    <label class="world-time-control">
-      Set time:
-      <select id="worldTimeSelect" aria-label="Set world time">
-        <option value="server" selected>Follow server</option>
-        <option value="0">12:00 AM</option>
-        <option value="0.25">6:00 AM</option>
-        <option value="0.4583333333">11:00 AM</option>
-        <option value="0.5">12:00 PM</option>
-        <option value="0.75">6:00 PM</option>
-        <option value="0.8659722222">8:47 PM · Sunset</option>
-        <option value="0.875">9:00 PM</option>
-        <option value="0.16875">4:03 AM · Sunrise</option>
-      </select>
-    </label>
     <div class="music-player" aria-label="Background music">
       <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
       <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
     </div>
     <span id="netStatus" class="net-badge">Offline (Solo)</span>
     <a href="lobby.html" style="color:#00d9c0;text-decoration:none;font-weight:700;padding:3px 7px;border:1px solid rgba(0,217,192,0.45);border-radius:4px;">Lobby</a>
-    <div id="devMenuContainer" class="dev-menu-wrap" hidden>
-      <button id="btnDevMenu" type="button" aria-expanded="false" aria-controls="devMenu">Dev Debug</button>
-      <div id="devMenu" class="dev-menu" hidden>
-        <div class="dev-menu-header">
-          <span>Dev Debugger</span>
-          <span id="devVersionBadge">v0.1.0</span>
-        </div>
-        <button id="btnThirdPerson" type="button" class="active">Third Person</button>
-        <button id="btnFollow" type="button">Follow Cam</button>
-        <button id="btnOverview" type="button">Island Map (M)</button>
-        <button id="btnMovementStats" type="button" aria-pressed="false">Movement stats</button>
-      </div>
-    </div>
-    <label style="display:flex;align-items:center;gap:5px;color:#b4c0cf;">
-      Pixel:
-      <select id="selPixel">
-        <option value="2">2x</option>
-        <option value="3" selected>3x</option>
-        <option value="4">4x</option>
-      </select>
-    </label>
   </div>
 
   <div class="hud-bottom-left">
     <canvas id="minimap" width="248" height="112"></canvas>
     <div class="minimap-bar">
       <span><strong id="speedOut">ON FOOT</strong> <span id="speedUnit"></span></span>
-      <span id="statsOut">Loading island...</span>
     </div>
   </div>
 
@@ -1107,17 +1098,81 @@
     </section>
   </div>
 
+  <div id="debugger" hidden aria-label="Developer debugger">
+    <div class="debugger-panel">
+      <div class="debugger-header">
+        <span>Debugger</span>
+        <span id="gameVersionOut">v0.1.0</span>
+        <span class="debugger-hint">Press G to toggle</span>
+        <button id="debuggerClose" type="button" aria-label="Close debugger">&times;</button>
+      </div>
+      <div class="debugger-grid">
+        <div class="debugger-cell">
+          <span class="debugger-label">Performance</span>
+          <strong>FPS <span id="fpscounter">--</span></strong>
+          <span id="movementStats" hidden></span>
+        </div>
+        <div class="debugger-cell">
+          <span class="debugger-label">World entities</span>
+          <span id="statsOut">Loading island...</span>
+        </div>
+        <div class="debugger-cell">
+          <span class="debugger-label">Set time</span>
+          <select id="worldTimeSelect" aria-label="Set world time">
+            <option value="server" selected>Follow server</option>
+            <option value="0">12:00 AM</option>
+            <option value="0.25">6:00 AM</option>
+            <option value="0.4583333333">11:00 AM</option>
+            <option value="0.5">12:00 PM</option>
+            <option value="0.75">6:00 PM</option>
+            <option value="0.8659722222">8:47 PM &middot; Sunset</option>
+            <option value="0.875">9:00 PM</option>
+            <option value="0.16875">4:03 AM &middot; Sunrise</option>
+          </select>
+        </div>
+        <div class="debugger-cell">
+          <span class="debugger-label">Pixel scale</span>
+          <select id="selPixel" aria-label="Pixel scale">
+            <option value="2">2x</option>
+            <option value="3" selected>3x</option>
+            <option value="4">4x</option>
+          </select>
+        </div>
+        <div class="debugger-cell">
+          <span class="debugger-label">Camera &amp; tools</span>
+          <div class="debugger-buttons">
+            <button id="btnThirdPerson" type="button" class="active">Third Person</button>
+            <button id="btnFollow" type="button">Follow Cam</button>
+            <button id="btnOverview" type="button">Island Map (M)</button>
+            <button id="btnMovementStats" type="button" aria-pressed="false">Movement stats</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     function toggleGameUI() {
       document.body.classList.toggle("game-ui-hidden");
     }
 
+    function toggleDebugger() {
+      const debuggerEl = document.getElementById("debugger");
+      if (debuggerEl) debuggerEl.hidden = !debuggerEl.hidden;
+    }
+
     window.addEventListener("keydown", (event) => {
       const tag = document.activeElement?.tagName;
-      if (event.key.toLowerCase() !== "i" || event.repeat ||
-          tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-      toggleGameUI();
+      if (tag === "INPUT" || tag === "TEXTAREA" || event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === "i") {
+        toggleGameUI();
+      } else if (key === "g" && tag !== "SELECT") {
+        toggleDebugger();
+      }
     });
+
+    document.getElementById("debuggerClose")?.addEventListener("click", toggleDebugger);
   </script>
   <script type="module">
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";

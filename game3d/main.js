@@ -61,25 +61,18 @@ import {
 import { setLoadProgress, nextFrame } from "./loading.js";
 
 const canvas = document.getElementById("gameCanvas");
+const debuggerOverlay = document.getElementById("debugger");
 const minimapCanvas = document.getElementById("minimap");
 const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
-const isLocalhost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-const isDev = Boolean(gameConfig.devMode && isLocalhost);
 
-const devMenuContainer = document.getElementById("devMenuContainer");
-const btnDevMenu = document.getElementById("btnDevMenu");
-const devMenu = document.getElementById("devMenu");
 const btnThirdPerson = document.getElementById("btnThirdPerson");
 const btnFollow = document.getElementById("btnFollow");
 const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
-const devVersionBadge = document.getElementById("devVersionBadge");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
-if (devVersionBadge) devVersionBadge.textContent = `v${gameConfig.version}`;
-if (devMenuContainer) devMenuContainer.hidden = !isDev;
 const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
@@ -2552,15 +2545,7 @@ function setCameraMode(mode) {
   if (btnOverview) btnOverview.classList.toggle("active", mode === "overview");
 }
 
-if (btnDevMenu && devMenu) {
-  btnDevMenu.addEventListener("click", () => {
-    const nextHidden = !devMenu.hidden;
-    devMenu.hidden = nextHidden;
-    btnDevMenu.setAttribute("aria-expanded", String(!nextHidden));
-  });
-}
-
-if (isDev && btnMovementStats) btnMovementStats.addEventListener("click", () => {
+if (btnMovementStats) btnMovementStats.addEventListener("click", () => {
   measureMovement = !measureMovement;
   correctionCount = peakCorrection = 0;
   movementStats.hidden = !measureMovement;
@@ -2587,6 +2572,10 @@ worldTimeSelect.addEventListener("change", () => {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
+    if (!debuggerOverlay.hidden) {
+      debuggerOverlay.hidden = true;
+      return;
+    }
     if (chat.isVisible) {
       chat.setVisible(false);
     } else {
@@ -2594,7 +2583,7 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (!settingsOverlay.hidden) return;
+  if (!settingsOverlay.hidden || !debuggerOverlay.hidden) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -2623,7 +2612,7 @@ window.addEventListener("keydown", (e) => {
     toggleVehicleInteraction();
     updateWeaponHud();
   }
-  if (k === "m" && !e.repeat && isDev) {
+  if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
   }
   if (k === "h" && !e.repeat && player.isInVehicle) {
@@ -2884,7 +2873,7 @@ function tick(now) {
     fpsCounterEl.textContent = String(Math.round((fpsFrameCount * 1000) / fpsElapsed));
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
-      movementStats.textContent = ` | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
+      movementStats.textContent = `${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
     }
     fpsFrameCount = 0;
     fpsLastUpdatedAt = now;
