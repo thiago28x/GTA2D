@@ -1250,9 +1250,7 @@ function buildSfxLoops() {
   sirenGain.gain.value = 0;
   sirenOsc.connect(sirenGain);
   sirenGain.connect(sfxMaster);
-  // SIREN DISABLED: oscillator was started here. Left stopped so it never
-  // produces sound. Re-enable by restoring the line below.
-  // sirenOsc.start();
+  sirenOsc.start();
 
   // Noise loop whose gain is chopped by an LFO (helicopter rotor wop,
   // seaplane prop buzz). updateSfx sets the mean level + LFO depth/rate.
