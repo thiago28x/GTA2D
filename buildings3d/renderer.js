@@ -204,6 +204,14 @@ export class PixelBuildingRenderer {
     );
   }
 
+  /** Frame either a whole house (zoom 1) or a single small prop. */
+  setView(zoom, targetY) {
+    this.zoom = zoom;
+    this.target.y = targetY;
+    this._updateCamera();
+    this.render();
+  }
+
   setPixelScale(scale) {
     this.pixelScale = Math.max(1, Math.min(6, Math.round(scale)));
     this.resize();

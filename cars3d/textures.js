@@ -177,6 +177,25 @@ export function createCarWrapTexture(spec) {
       ctx.fillRect(3, y0 + 5, w - 6, 4);
       ctx.fillStyle = "#2d3340";
       ctx.fillRect(4, y0 + 6, w - 8, 1);
+    } else if (features.twinGrille) {
+      // Split twin grille panels with a body-color center divider (Sabre-style)
+      for (const gx of [5, w - 11]) {
+        ctx.fillStyle = chrome || trim;
+        ctx.fillRect(gx - 1, y0 + 3, 8, 6);
+        ctx.fillStyle = grille;
+        ctx.fillRect(gx, y0 + 4, 6, 4);
+        ctx.fillStyle = "#59626e";
+        for (let sx = gx; sx < gx + 6; sx += 2) {
+          ctx.fillRect(sx, y0 + 4, 1, 4);
+        }
+        ctx.fillStyle = "#39414c";
+        ctx.fillRect(gx, y0 + 6, 6, 1);
+      }
+      // Chrome center divider + nose badge
+      ctx.fillStyle = chrome || trim;
+      ctx.fillRect(11, y0 + 3, 2, 6);
+      ctx.fillStyle = "#c22a1c";
+      ctx.fillRect(11, y0 + 5, 2, 2);
     } else if (!features.noFrontGrille) {
       const gx = features.narrowGrille ? 8 : 6;
       const gw = w - gx * 2;
@@ -201,10 +220,20 @@ export function createCarWrapTexture(spec) {
     }
 
     // Headlights
-    const hlColor = "#f4eed2";
+    const hlColor = palette.headlight || "#f4eed2";
     const hlGlow = "#ffffff";
     const amber = "#e08b2c";
-    if (features.roundHeadlights) {
+    if (features.twinGrille) {
+      ctx.fillStyle = hlColor;
+      ctx.fillRect(1, y0 + 4, 3, 3);
+      ctx.fillRect(w - 4, y0 + 4, 3, 3);
+      ctx.fillStyle = hlGlow;
+      ctx.fillRect(2, y0 + 5, 1, 1);
+      ctx.fillRect(w - 3, y0 + 5, 1, 1);
+      ctx.fillStyle = amber;
+      ctx.fillRect(1, y0 + 7, 3, 1);
+      ctx.fillRect(w - 4, y0 + 7, 3, 1);
+    } else if (features.roundHeadlights) {
       ctx.fillStyle = hlColor;
       ctx.fillRect(2, y0 + 4, 3, 3);
       ctx.fillRect(w - 5, y0 + 4, 3, 3);
@@ -228,8 +257,8 @@ export function createCarWrapTexture(spec) {
   {
     const { y0, y1 } = WRAP_BANDS.hood;
     const bh = y1 - y0;
-    const hoodBase = features.bugattiTwoTone ? accent : body;
-    const hoodLight = features.bugattiTwoTone ? shadeHex(accent, 0.08) : bodyLight;
+    const hoodBase = features.livery === "bean" ? "#14161c" : features.bugattiTwoTone ? accent : body;
+    const hoodLight = features.livery === "bean" ? "#23262e" : features.flameLivery ? body : features.bugattiTwoTone ? shadeHex(accent, 0.08) : bodyLight;
     ctx.fillStyle = hoodBase;
     ctx.fillRect(0, y0, w, bh);
 
@@ -699,6 +728,160 @@ export function createCarSideTexture(spec) {
     ctx.fillStyle = bumper;
     ctx.fillRect(0, bumpY, 3, texH - bumpY);
     ctx.fillRect(texW - 3, bumpY, 3, texH - bumpY);
+  }
+
+  if (features.flameLivery) {
+    // Layered pixel flames along the rockers: red tips on top, orange body,
+    // yellow-white hot core at the bottom edge. Low at the nose, licking
+    // higher up the rear quarter, tongues pointing rearward.
+    const layers = [
+      { color: "#c81e12", scale: 1.0 },
+      { color: "#f06414", scale: 0.72 },
+      { color: "#f8b71c", scale: 0.38 },
+      { color: "#ffe98a", scale: 0.18 },
+    ];
+    // Distinct licks: [peakX, peakY, rearTaperLen, frontDropLen]. Each tongue
+    // peaks near its front edge and tapers to a point toward the rear.
+    const licks = [
+      [-1.56, 0.63, 0.36, 0.15],
+      [-0.7, 0.56, 0.42, 0.18],
+      [-0.3, 0.52, 0.44, 0.17],
+      [0.18, 0.5, 0.42, 0.16],
+      [0.64, 0.47, 0.4, 0.15],
+      [1.08, 0.44, 0.36, 0.14],
+      [1.48, 0.4, 0.3, 0.12],
+    ];
+    const flameTopY = (x) => {
+      const noseTaper = x > 1.62 ? Math.max(0.3, 1 - (x - 1.62) * 2.2) : 1;
+      let top = 0.31 + Math.max(0, (-x - 0.6) / 1.26) * 0.07;
+      for (const [peakX, peakY, rearLen, frontLen] of licks) {
+        const dx = x - peakX;
+        const t = dx < 0 ? 1 + dx / rearLen : 1 - dx / frontLen;
+        if (t > 0) top = Math.max(top, 0.3 + (peakY - 0.3) * Math.pow(t, 0.72));
+      }
+      return top * noseTaper;
+    };
+    for (const layer of layers) {
+      ctx.fillStyle = layer.color;
+      for (let px = 0; px < texW; px++) {
+        const x = bounds.xMin + ((px + 0.5) / texW) * spanX;
+        const topWorld = 0.14 + (flameTopY(x) - 0.14) * layer.scale;
+        const topPx = Math.round(toPxY(topWorld));
+        ctx.fillRect(px, topPx, 1, texH - topPx);
+      }
+    }
+    // Chrome bumper side-wrap corners over the flame ends
+    const bumpY = Math.round(toPxY(0.33));
+    ctx.fillStyle = bumper;
+    ctx.fillRect(0, bumpY, 3, texH - bumpY);
+    ctx.fillRect(texW - 3, bumpY, 3, texH - bumpY);
+  }
+
+  // Famous-car liveries (#62-82): one paint job per icon, keyed by
+  // features.livery so each spec stays a one-liner.
+  if (features.livery) {
+    const L = features.livery;
+    const band = (color, yWorld, hPx) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, Math.round(toPxY(yWorld)), texW, hPx);
+    };
+    const lower = (color, yWorld) => {
+      ctx.fillStyle = color;
+      const y = Math.round(toPxY(yWorld));
+      ctx.fillRect(0, y, texW, texH - y);
+    };
+    const upper = (color, yWorld) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, texW, Math.round(toPxY(yWorld)));
+    };
+    if (L === "delorean") {
+      lower("#7d8794", 0.42);
+      band("#2ee6e0", 0.5, 1);
+      // Rear engine vents
+      ctx.fillStyle = "#2b2e35";
+      for (let i = 0; i < 4; i++) ctx.fillRect(2 + i * 3, Math.round(toPxY(0.76)), 2, 6);
+    } else if (L === "mystery") {
+      upper("#8fd14a", 1.02);
+      band("#f06414", 0.62, 3);
+      // Orange flowers with yellow centers
+      for (const fx of [-1.45, -0.55, 0.35, 1.25]) {
+        const px = Math.round(toPxX(fx));
+        const py = Math.round(toPxY(0.86));
+        ctx.fillStyle = "#f06414";
+        ctx.fillRect(px - 2, py - 1, 5, 3);
+        ctx.fillRect(px - 1, py - 2, 3, 5);
+        ctx.fillStyle = "#f8e04a";
+        ctx.fillRect(px, py, 1, 1);
+      }
+      drawTinyPixelText(ctx, "MYSTERY", Math.round(toPxX(-0.62)), Math.round(toPxY(0.56)), "#e8f6d8", 1);
+    } else if (L === "ecto") {
+      band("#d92b20", 0.52, 3);
+      // Ghost logo disc on the door
+      const px = Math.round(toPxX(0.05));
+      const py = Math.round(toPxY(0.68));
+      ctx.fillStyle = "#d92b20";
+      ctx.fillRect(px - 3, py - 3, 7, 7);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(px - 1, py - 2, 3, 4);
+    } else if (L === "batmobile") {
+      band("#e03428", 0.46, 1);
+      band("#e03428", 0.34, 1);
+    } else if (L === "kitt") {
+      band("#2c313c", 0.4, 2);
+    } else if (L === "jurassic") {
+      band("#c22a1c", 0.56, 4);
+      drawTinyPixelText(ctx, "JP", Math.round(toPxX(-0.15)), Math.round(toPxY(0.66)), "#c22a1c", 1);
+    } else if (L === "ateam") {
+      upper("#5a626e", 1.04);
+      band("#e03428", 0.78, 3);
+      lower("#14161c", 0.42);
+    } else if (L === "mach5") {
+      band("#d92b20", 0.44, 2);
+      drawTinyPixelText(ctx, "5", Math.round(toPxX(-0.05)), Math.round(toPxY(0.58)), "#d92b20", 2);
+    } else if (L === "flintstone") {
+      band("#65401f", 0.52, 2);
+      band("#a5713f", 0.4, 2);
+    } else if (L === "testarossa") {
+      lower("#e8e4da", 0.4);
+    } else if (L === "hippie") {
+      upper("#f6f2e4", 1.06);
+      band("#f2c230", 0.6, 2);
+      for (const fx of [-1.3, -0.3, 0.7]) {
+        const px = Math.round(toPxX(fx));
+        const py = Math.round(toPxY(0.84));
+        ctx.fillStyle = "#f064a8";
+        ctx.fillRect(px - 2, py - 1, 5, 3);
+        ctx.fillRect(px - 1, py - 2, 3, 5);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(px, py, 1, 1);
+      }
+    } else if (L === "donk") {
+      band("#f2c230", 0.62, 2);
+      upper("#2c1a3a", 0.94);
+    } else if (L === "conch") {
+      band("#f2c230", 0.58, 2);
+      upper("#f6e8c8", 1.06);
+    } else if (L === "cyber") {
+      band("#7d8794", 0.5, 1);
+      lower("#2b2e35", 0.38);
+    } else if (L === "countach") {
+      lower("#14161c", 0.4);
+    } else if (L === "gulf") {
+      band("#f06414", 0.48, 3);
+      const px = Math.round(toPxX(0.0));
+      const py = Math.round(toPxY(0.66));
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(px - 4, py - 4, 9, 9);
+      drawTinyPixelText(ctx, "9", px - 2, py - 3, "#14161c", 1);
+    } else if (L === "ae86") {
+      lower("#14161c", 0.46);
+      drawTinyPixelText(ctx, "TOFU", Math.round(toPxX(-0.45)), Math.round(toPxY(0.62)), "#14161c", 1);
+    } else if (L === "bean") {
+      // Black hood panel
+      ctx.fillStyle = "#14161c";
+      const hx = Math.round(toPxX(0.72));
+      ctx.fillRect(hx, Math.round(toPxY(0.68)), texW - hx, Math.round(toPxY(0.5)) - Math.round(toPxY(0.68)));
+    }
   }
 
   // Side molding / chrome rub strip
