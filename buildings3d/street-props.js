@@ -330,8 +330,9 @@ export function createRoadWorkBarricade() {
   group.add(board);
   box(group, 2.0, 0.3, 0.06, "#f4f6f8", 0, 0.42, 0);
   for (const sx of [-0.82, 0.82]) {
-    box(group, 0.09, 1.05, 0.09, "#8a929c", sx, 0.52, 0.22, 0.42);
-    box(group, 0.09, 1.05, 0.09, "#8a929c", sx, 0.52, -0.22, -0.42);
+    box(group, 0.09, 1.0, 0.09, "#8a929c", sx, 0.48, 0.18, -0.38);
+    box(group, 0.09, 1.0, 0.09, "#8a929c", sx, 0.48, -0.18, 0.38);
+    box(group, 0.09, 0.07, 0.78, "#8a929c", sx, 0.05, 0);
   }
   box(group, 0.2, 0.16, 0.14, "#f59e0b", 0, 1.24, 0);
   box(group, 0.1, 0.12, 0.1, "#2b2e35", 0, 1.12, 0);
@@ -653,19 +654,30 @@ export function createShoppingCart() {
 
 export function createAFrameSign() {
   const group = new THREE.Group();
-  const tex = createSignTexture("OPEN", {
-    bgColor: "#243b34", textColor: "#f6e8c8", borderColor: "#9a6538",
+  const tex = signFace((ctx) => {
+    ctx.fillStyle = "#243b34";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "#f6e8c8";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(14, 14, 228, 228);
+    ctx.fillStyle = "#f6e8c8";
+    ctx.font = "bold 74px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("OPEN", 128, 112);
+    ctx.font = "bold 30px Arial, sans-serif";
+    ctx.fillText("COME IN", 128, 178);
   });
   for (const side of [-1, 1]) {
     const board = new THREE.Group();
-    box(board, 0.72, 0.95, 0.06, "#9a6538", 0, 0, 0);
-    facePlane(board, 0.62, 0.82, tex, 0, 0, 0.04);
-    board.position.set(0, 0.46, side * 0.2);
-    board.rotation.x = side * 0.38;
+    box(board, 0.74, 0.98, 0.06, "#9a6538", 0, 0, 0);
+    facePlane(board, 0.64, 0.86, tex, 0, 0, 0.04);
+    board.position.set(0, 0.46, side * 0.155);
+    board.rotation.x = -side * 0.32;
     if (side < 0) board.rotation.y = Math.PI;
     group.add(board);
   }
-  cyl(group, 0.035, 0.035, 0.72, "#6d452c", 0, 0.94, 0, 7, 0, 0, Math.PI / 2);
+  cyl(group, 0.035, 0.035, 0.78, "#6d452c", 0, 0.94, 0, 7, 0, 0, Math.PI / 2);
   return group;
 }
 
@@ -822,8 +834,9 @@ export function createLifeguardStand() {
   box(group, 1.55, 0.1, 1.15, white, 0, 1.88, 0);
   box(group, 1.2, 0.12, 0.5, "#e03428", 0, 2.14, -0.18);
   box(group, 1.2, 0.62, 0.1, white, 0, 2.42, -0.42, -0.12);
-  for (const sx of [-0.55, 0.55]) {
-    box(group, 0.08, 0.55, 0.08, white, sx, 2.2, 0.42);
+  for (const sx of [-0.62, 0.62]) {
+    box(group, 0.08, 1.0, 0.08, white, sx, 2.42, 0.42);
+    box(group, 0.08, 1.0, 0.08, white, sx, 2.42, -0.42);
   }
   box(group, 1.55, 0.08, 0.95, "#e03428", 0, 2.92, -0.05, 0.14);
   // Ladder steps up the front
@@ -1051,24 +1064,28 @@ export function createHammock() {
       ctx.fillRect(0, i * 26, 256, 26);
     }
   });
-  // Sagging fabric: five segments following a curve
-  for (let i = 0; i < 5; i++) {
-    const t = i / 4;
-    const x = -1.15 + t * 2.3;
-    const y = 1.02 - Math.sin(t * Math.PI) * 0.42;
-    const seg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.74, 0.09, 1.12),
-      createPixelMaterial(stripeTex)
-    );
-    seg.position.set(x, y, 0);
-    seg.rotation.z = Math.cos(t * Math.PI) * 0.62;
-    seg.castShadow = true;
-    group.add(seg);
+  // Sagging fabric: one bent sheet, gathered narrow at the posts
+  const fabricGeo = new THREE.PlaneGeometry(2.5, 1.15, 16, 6);
+  const pos = fabricGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const t = (x + 1.25) / 2.5;
+    const gather = 0.25 + 0.75 * Math.sin(t * Math.PI);
+    pos.setY(i, pos.getY(i) * gather);
+    pos.setZ(i, 1.05 - Math.sin(t * Math.PI) * 0.45);
   }
+  fabricGeo.computeVertexNormals();
+  const fabric = new THREE.Mesh(
+    fabricGeo,
+    new THREE.MeshLambertMaterial({ map: stripeTex, side: THREE.DoubleSide })
+  );
+  fabric.rotation.x = -Math.PI / 2;
+  fabric.castShadow = true;
+  group.add(fabric);
   for (const sx of [-1.42, 1.42]) {
     cyl(group, 0.02, 0.02, 0.55, "#e8e0cc", sx, 1.12, 0, 5, 0, 0, sx > 0 ? 1.1 : -1.1);
   }
-  box(group, 0.42, 0.14, 0.55, "#ffffff", -0.82, 0.82, 0, 0, 0, 0.4);
+  box(group, 0.42, 0.13, 0.55, "#ffffff", -0.8, 0.78, 0, 0, 0, 0.3);
   return group;
 }
 
