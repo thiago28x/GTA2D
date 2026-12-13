@@ -4,9 +4,9 @@
   "name": "Coral Heights",
   "mapScale": 1.6,
   "terrain": {
-    "halfLen": 177,
-    "bridgeExtent": 229,
-    "halfWidth": 98,
+    "halfLen": 162,
+    "bridgeExtent": 214,
+    "halfWidth": 140,
     "tipHalfWidth": 9,
     "taperPow": 0.42,
     "curveAmp": 5.5,
@@ -16,404 +16,978 @@
     "southFactor": 1.04,
     "polygon": [
       [
-        -161.75,
-        -33
+        -109.2,
+        -164.64
       ],
       [
-        -160.25,
-        -43
+        -99.43,
+        -172.44
       ],
       [
-        -157.75,
-        -52.12
+        -95.11,
+        -175.09
       ],
       [
-        -154.25,
-        -60.38
+        -89.5,
+        -176.71
       ],
       [
-        -149.75,
-        -67.75
+        -85.07,
+        -176.59
       ],
       [
-        -144.25,
-        -74.25
+        -74.91,
+        -174.53
       ],
       [
-        -137.62,
-        -79.75
+        -70.2,
+        -174.25
       ],
       [
-        -129.88,
-        -84.25
+        -63.6,
+        -175.29
       ],
       [
-        -121,
-        -87.75
+        -57.99,
+        -177.21
       ],
       [
-        -111,
-        -90.25
+        -44.67,
+        -182.97
       ],
       [
-        -100.62,
-        -91.75
+        -38.68,
+        -184.93
       ],
       [
-        -89.88,
-        -92.25
+        -30.7,
+        -186.14
       ],
       [
-        -78.75,
-        -91.75
+        -24.23,
+        -186.07
       ],
       [
-        -67.25,
-        -90.25
+        -9.19,
+        -184.62
       ],
       [
-        -55.75,
-        -89.62
+        -2.72,
+        -184.48
       ],
       [
-        -44.25,
-        -89.88
+        5.29,
+        -185.47
       ],
       [
-        -32.75,
-        -91
+        11.32,
+        -187.14
       ],
       [
-        -21.25,
-        -93
+        24.74,
+        -192.09
       ],
       [
-        -9.75,
-        -94.12
+        30.72,
+        -193.62
       ],
       [
-        1.75,
-        -94.38
+        38.55,
+        -194.11
       ],
       [
-        13.25,
-        -93.75
+        44.81,
+        -193.36
       ],
       [
-        24.75,
-        -92.25
+        59.23,
+        -190.18
       ],
       [
-        36,
-        -91.38
+        65.23,
+        -189.39
       ],
       [
-        47,
-        -91.12
+        72.15,
+        -189.78
       ],
       [
-        57.75,
-        -91.5
+        76.95,
+        -191.16
       ],
       [
-        68.25,
-        -92.5
+        87.12,
+        -195.71
       ],
       [
-        78.38,
-        -92.38
+        91.57,
+        -196.86
       ],
       [
-        88.12,
-        -91.12
+        97.19,
+        -196.39
       ],
       [
-        97.5,
-        -88.75
+        101.55,
+        -194.51
       ],
       [
-        106.5,
-        -85.25
+        111.39,
+        -188.29
       ],
       [
-        114,
-        -82.88
+        115.31,
+        -185.12
       ],
       [
-        120,
-        -81.62
+        119.42,
+        -180.05
       ],
       [
-        125.25,
-        -81.75
+        121.91,
+        -175.31
       ],
       [
-        132,
-        -84
+        126.66,
+        -163.51
       ],
       [
-        136,
-        -58
+        128.16,
+        -158.25
       ],
       [
-        150,
-        -60
+        128.78,
+        -151.37
       ],
       [
-        162,
-        -78
+        128.23,
+        -145.86
       ],
       [
-        169.88,
-        -60
+        125.66,
+        -133.16
       ],
       [
-        173.5,
-        -49.38
+        125.24,
+        -127.67
       ],
       [
-        175.5,
-        -40.12
+        126.31,
+        -120.84
       ],
       [
-        176.75,
-        -30.25
+        128.4,
+        -115.65
       ],
       [
-        177.25,
-        -19.75
+        134.78,
+        -104.06
       ],
       [
-        176.88,
+        136.94,
+        -98.88
+      ],
+      [
+        138.24,
+        -92.08
+      ],
+      [
+        137.97,
+        -85.62
+      ],
+      [
+        135.09,
+        -64.95
+      ],
+      [
+        148.67,
+        -36.39
+      ],
+      [
+        144.63,
+        -3.65
+      ],
+      [
+        158.46,
+        26.89
+      ],
+      [
+        155.74,
+        48.9
+      ],
+      [
+        155.33,
+        55.8
+      ],
+      [
+        156,
+        63.15
+      ],
+      [
+        157.33,
+        68.79
+      ],
+      [
+        161.36,
+        81.5
+      ],
+      [
+        162.49,
+        87.16
+      ],
+      [
+        162.48,
+        94.59
+      ],
+      [
+        161.32,
+        100.54
+      ],
+      [
+        157.23,
+        114.24
+      ],
+      [
+        154.72,
+        119.83
+      ],
+      [
+        149.91,
+        125.99
+      ],
+      [
+        144.89,
+        130.03
+      ],
+      [
+        131.87,
+        138.24
+      ],
+      [
+        126.22,
+        141.9
+      ],
+      [
+        119.15,
+        146.71
+      ],
+      [
+        113.75,
+        150.57
+      ],
+      [
+        101.64,
+        159.49
+      ],
+      [
+        96.2,
+        162.44
+      ],
+      [
+        88.97,
+        164.03
+      ],
+      [
+        83.1,
+        163.55
+      ],
+      [
+        69.5,
+        160.27
+      ],
+      [
+        63.75,
+        159.65
+      ],
+      [
+        56.91,
+        160.72
+      ],
+      [
+        51.99,
+        163.01
+      ],
+      [
+        41.3,
+        170.1
+      ],
+      [
+        36.31,
+        172.4
+      ],
+      [
+        29.25,
+        173.5
+      ],
+      [
+        23.21,
+        172.92
+      ],
+      [
+        8.79,
+        169.74
+      ],
+      [
+        2.67,
+        169.09
+      ],
+      [
+        -4.64,
+        169.99
+      ],
+      [
+        -9.96,
+        172.04
+      ],
+      [
+        -21.56,
+        178.42
+      ],
+      [
+        -26.82,
+        180.45
+      ],
+      [
+        -33.91,
+        181.32
+      ],
+      [
+        -39.73,
+        180.65
+      ],
+      [
+        -53.34,
+        177.36
+      ],
+      [
+        -59.07,
+        175.76
+      ],
+      [
+        -65.87,
+        173.35
+      ],
+      [
+        -70.75,
+        171.18
+      ],
+      [
+        -81.31,
+        165.87
+      ],
+      [
+        -84.83,
+        163.07
+      ],
+      [
+        -86.79,
+        158.44
+      ],
+      [
+        -86.33,
+        153.99
+      ],
+      [
+        -82.75,
+        142.82
+      ],
+      [
+        -82.38,
+        138.26
+      ],
+      [
+        -84.62,
+        133.2
+      ],
+      [
+        -88.51,
+        129.85
+      ],
+      [
+        -100.08,
+        123.02
+      ],
+      [
+        -103.77,
+        119.65
+      ],
+      [
+        -105.33,
+        114.5
+      ],
+      [
+        -104.08,
+        109.83
+      ],
+      [
+        -98.06,
+        98.36
+      ],
+      [
+        -96.82,
+        93.56
+      ],
+      [
+        -98.44,
+        87.95
+      ],
+      [
+        -102.2,
+        84
+      ],
+      [
+        -113.97,
+        75.54
+      ],
+      [
+        -117.74,
+        71.52
+      ],
+      [
+        -119.39,
+        65.68
+      ],
+      [
+        -118.18,
+        60.59
+      ],
+      [
+        -112.26,
+        48.31
+      ],
+      [
+        -111.06,
+        43.21
+      ],
+      [
+        -112.71,
+        37.38
+      ],
+      [
+        -116.48,
+        33.36
+      ],
+      [
+        -128.25,
+        24.9
+      ],
+      [
+        -132.03,
+        20.82
+      ],
+      [
+        -133.7,
+        14.75
+      ],
+      [
+        -132.53,
+        9.37
+      ],
+      [
+        -126.71,
+        -3.73
+      ],
+      [
+        -125.56,
         -9.25
       ],
       [
-        175.62,
-        1.25
+        -127.29,
+        -15.77
       ],
       [
-        173.5,
-        11.75
+        -131.14,
+        -20.44
       ],
       [
-        170.5,
-        22.25
+        -143.11,
+        -30.52
       ],
       [
-        166.88,
-        32.12
+        -146.96,
+        -35.19
       ],
       [
-        162.62,
-        41.38
+        -148.69,
+        -41.71
       ],
       [
-        157.75,
-        50
+        -147.54,
+        -47.23
       ],
       [
-        152.25,
-        58
+        -141.72,
+        -60.32
       ],
       [
-        145.88,
-        65.25
+        -140.51,
+        -65.85
       ],
       [
-        138.62,
-        71.75
+        -142.01,
+        -72.39
       ],
       [
-        130.5,
-        77.5
+        -145.57,
+        -77.1
       ],
       [
-        121.5,
-        82.5
+        -156.72,
+        -87.29
       ],
       [
-        112,
-        86.88
+        -160.29,
+        -92.06
       ],
       [
-        102,
-        90.62
+        -161.82,
+        -98.83
       ],
       [
-        91.5,
-        93.75
+        -160.64,
+        -104.65
       ],
       [
-        80.5,
-        96.25
+        -154.92,
+        -118.56
       ],
       [
-        69.62,
-        97.62
+        -151.74,
+        -124.56
       ],
       [
-        58.88,
-        97.88
+        -146.15,
+        -131.97
       ],
       [
-        48.25,
-        97
+        -140.6,
+        -137.57
       ],
       [
-        37.75,
-        95
+        -126.44,
+        -150.03
       ],
       [
-        27.25,
-        94
+        -120.57,
+        -155.14
       ],
       [
-        16.75,
-        94
+        -113.84,
+        -160.84
+      ]
+    ],
+    "holes": [
+      [
+        [
+          36.91,
+          -100.45
+        ],
+        [
+          48.62,
+          -105.51
+        ],
+        [
+          54.85,
+          -106.68
+        ],
+        [
+          61.81,
+          -105.12
+        ],
+        [
+          67.19,
+          -101.34
+        ],
+        [
+          76.37,
+          -91.59
+        ],
+        [
+          80.33,
+          -85.55
+        ],
+        [
+          83.05,
+          -77.18
+        ],
+        [
+          83.62,
+          -69.27
+        ],
+        [
+          82.61,
+          -53.91
+        ],
+        [
+          82.82,
+          -45.63
+        ],
+        [
+          84.46,
+          -36.16
+        ],
+        [
+          87,
+          -28.66
+        ],
+        [
+          92.95,
+          -15.6
+        ],
+        [
+          95.42,
+          -8.01
+        ],
+        [
+          96.85,
+          1.73
+        ],
+        [
+          96.78,
+          10.36
+        ],
+        [
+          95.14,
+          26.52
+        ],
+        [
+          94.92,
+          35.25
+        ],
+        [
+          95.91,
+          45.29
+        ],
+        [
+          97.78,
+          53.28
+        ],
+        [
+          102.4,
+          67.22
+        ],
+        [
+          103.53,
+          74.5
+        ],
+        [
+          102.32,
+          82.38
+        ],
+        [
+          99.17,
+          88.25
+        ],
+        [
+          90.94,
+          97.97
+        ],
+        [
+          86.11,
+          101.95
+        ],
+        [
+          79.85,
+          104.17
+        ],
+        [
+          74.25,
+          103.89
+        ],
+        [
+          63.72,
+          100.83
+        ],
+        [
+          58.36,
+          97.86
+        ],
+        [
+          52.81,
+          92.01
+        ],
+        [
+          48.91,
+          85.23
+        ],
+        [
+          42.78,
+          70.75
+        ],
+        [
+          40.24,
+          62.52
+        ],
+        [
+          38.74,
+          52.31
+        ],
+        [
+          38.79,
+          43.52
+        ],
+        [
+          40.44,
+          27.36
+        ],
+        [
+          40.46,
+          18.41
+        ],
+        [
+          38.91,
+          7.72
+        ],
+        [
+          36.29,
+          -1.15
+        ],
+        [
+          29.98,
+          -17.06
+        ],
+        [
+          27.32,
+          -25.6
+        ],
+        [
+          25.65,
+          -35.31
+        ],
+        [
+          25.52,
+          -42.95
+        ],
+        [
+          26.8,
+          -56.16
+        ],
+        [
+          27.31,
+          -63.16
+        ],
+        [
+          27.56,
+          -70.93
+        ],
+        [
+          27.48,
+          -76.88
+        ],
+        [
+          26.96,
+          -86.97
+        ],
+        [
+          28.03,
+          -92.02
+        ],
+        [
+          31.77,
+          -97.07
+        ]
+      ]
+    ],
+    "islets": [
+      [
+        [
+          [
+            179.36,
+            -81.47
+          ],
+          [
+            179.17,
+            -74.73
+          ],
+          [
+            178.31,
+            -68.44
+          ],
+          [
+            176.84,
+            -63.02
+          ],
+          [
+            174.86,
+            -58.85
+          ],
+          [
+            172.51,
+            -56.19
+          ],
+          [
+            169.94,
+            -55.25
+          ],
+          [
+            167.33,
+            -56.08
+          ],
+          [
+            164.86,
+            -58.62
+          ],
+          [
+            162.7,
+            -62.71
+          ],
+          [
+            160.99,
+            -68.06
+          ],
+          [
+            159.85,
+            -74.3
+          ],
+          [
+            159.36,
+            -81.02
+          ],
+          [
+            159.55,
+            -87.76
+          ],
+          [
+            160.41,
+            -94.05
+          ],
+          [
+            161.88,
+            -99.47
+          ],
+          [
+            163.86,
+            -103.65
+          ],
+          [
+            166.22,
+            -106.3
+          ],
+          [
+            168.78,
+            -107.24
+          ],
+          [
+            171.39,
+            -106.41
+          ],
+          [
+            173.86,
+            -103.87
+          ],
+          [
+            176.02,
+            -99.78
+          ],
+          [
+            177.73,
+            -94.43
+          ],
+          [
+            178.87,
+            -88.19
+          ]
+        ]
       ],
       [
-        6.25,
-        95
-      ],
-      [
-        -4.25,
-        97
-      ],
-      [
-        -14.75,
-        97.88
-      ],
-      [
-        -25.25,
-        97.62
-      ],
-      [
-        -35.75,
-        96.25
-      ],
-      [
-        -46.25,
-        93.75
-      ],
-      [
-        -56.5,
-        92
-      ],
-      [
-        -66.5,
-        91
-      ],
-      [
-        -76.25,
-        90.75
-      ],
-      [
-        -85.75,
-        91.25
-      ],
-      [
-        -94.75,
-        90.62
-      ],
-      [
-        -103.25,
-        88.88
-      ],
-      [
-        -111.25,
-        86
-      ],
-      [
-        -118.75,
-        82
-      ],
-      [
-        -125.5,
-        77.62
-      ],
-      [
-        -131.5,
-        72.88
-      ],
-      [
-        -136.75,
-        67.75
-      ],
-      [
-        -141.25,
-        62.25
-      ],
-      [
-        -143.62,
-        57.12
-      ],
-      [
-        -143.88,
-        52.38
-      ],
-      [
-        -142,
-        48
-      ],
-      [
-        -138,
-        44
-      ],
-      [
-        -136.12,
-        40.12
-      ],
-      [
-        -136.38,
-        36.38
-      ],
-      [
-        -138.75,
-        32.75
-      ],
-      [
-        -143.25,
-        29.25
-      ],
-      [
-        -147.62,
-        25.25
-      ],
-      [
-        -151.88,
-        20.75
-      ],
-      [
-        -156,
-        15.75
-      ],
-      [
-        -160,
-        10.25
-      ],
-      [
-        -162.88,
-        4.88
-      ],
-      [
-        -164.62,
-        -0.38
-      ],
-      [
-        -165.25,
-        -5.5
-      ],
-      [
-        -164.75,
-        -10.5
-      ],
-      [
-        -164,
-        -16.75
-      ],
-      [
-        -163,
-        -24.25
+        [
+          [
+            193.7,
+            59.94
+          ],
+          [
+            194.55,
+            65.06
+          ],
+          [
+            194.73,
+            69.96
+          ],
+          [
+            194.25,
+            74.32
+          ],
+          [
+            193.13,
+            77.83
+          ],
+          [
+            191.45,
+            80.26
+          ],
+          [
+            189.33,
+            81.43
+          ],
+          [
+            186.91,
+            81.28
+          ],
+          [
+            184.35,
+            79.81
+          ],
+          [
+            181.83,
+            77.12
+          ],
+          [
+            179.53,
+            73.4
+          ],
+          [
+            177.59,
+            68.89
+          ],
+          [
+            176.15,
+            63.91
+          ],
+          [
+            175.3,
+            58.79
+          ],
+          [
+            175.12,
+            53.89
+          ],
+          [
+            175.6,
+            49.53
+          ],
+          [
+            176.72,
+            46.02
+          ],
+          [
+            178.4,
+            43.59
+          ],
+          [
+            180.52,
+            42.42
+          ],
+          [
+            182.94,
+            42.57
+          ],
+          [
+            185.5,
+            44.04
+          ],
+          [
+            188.02,
+            46.73
+          ],
+          [
+            190.32,
+            50.45
+          ],
+          [
+            192.26,
+            54.96
+          ]
+        ]
       ]
     ],
     "beachWidths": [
@@ -431,76 +1005,116 @@
       0,
       0,
       0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0.2,
-      0.8,
-      1.5,
-      2.5,
-      3,
-      3,
-      2.2,
-      0,
-      0,
-      0,
-      8,
-      13.6,
-      16.8,
-      19.2,
-      21.8,
-      24.2,
-      26.4,
-      28.1,
-      29.5,
-      30.5,
-      31.2,
-      31.8,
+      0.1,
+      0.6,
+      1.2,
+      2.8,
+      3.7,
+      5.1,
+      6.4,
+      9.6,
+      11.1,
+      12.9,
+      14.4,
+      17.6,
+      19.1,
+      20.9,
+      22.4,
+      25.6,
+      26.9,
+      28.3,
+      29.2,
+      30.8,
+      31.4,
+      31.9,
+      32,
+      32,
+      32,
+      32,
       32,
       32,
       31.9,
-      31.6,
-      31.2,
-      30.8,
-      30.1,
-      29.4,
-      28.5,
-      27.5,
-      26.4,
-      25.1,
-      23.8,
-      22.2,
-      20.8,
-      19.2,
+      31.7,
+      31.3,
+      30,
+      30,
+      30,
+      30,
+      28.7,
+      28.2,
+      27.8,
+      27.4,
+      26.6,
+      26.2,
+      25.5,
+      24.8,
+      23.2,
+      22.4,
+      21.2,
+      20.2,
       17.8,
-      16.2,
-      14.8,
-      13.2,
+      16.7,
+      15.3,
+      14.2,
       11.8,
-      10.2,
-      8.9,
-      7.6,
-      6.5,
-      5.5,
-      4.6,
+      10.7,
+      9.3,
+      8.2,
+      5.8,
+      4.8,
       3.9,
-      3.2,
-      2.8,
+      3.4,
+      2.6,
       2.2,
       1.8,
-      1.2,
-      0.8,
-      0.4,
+      1.4,
+      0.6,
+      0.3,
       0.1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
       0,
       0,
       0,
@@ -523,17 +1137,326 @@
     "mainCurveAmp": 4.5,
     "mainCurveTilt": 2.5,
     "mainCurveFreq": 1.15,
-    "northRoadZ": -51,
-    "southRoadZ": 59,
+    "northRoadZ": -73,
+    "southRoadZ": 84,
     "crossStreetsX": [
-      -117,
-      -69,
-      -19,
-      28,
-      78,
-      122
+      -107,
+      -63,
+      -18,
+      26,
+      71,
+      112
     ],
-    "paths": []
+    "paths": [
+      {
+        "id": "road-parkway",
+        "name": "Miami Parkway",
+        "type": "parkway",
+        "sidewalk": "wide",
+        "median": "grass_wide",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -89.95,
+            -158.22
+          ],
+          [
+            -72.19,
+            -112.04
+          ],
+          [
+            -80.24,
+            -62.69
+          ],
+          [
+            -62.48,
+            -16.51
+          ],
+          [
+            -68.54,
+            32.6
+          ],
+          [
+            -50.78,
+            78.78
+          ],
+          [
+            -56.84,
+            127.88
+          ],
+          [
+            -37.58,
+            169.85
+          ]
+        ]
+      },
+      {
+        "id": "road-beach-ave",
+        "name": "Beach Avenue",
+        "type": "avenue",
+        "sidewalk": "wide",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            97.62,
+            -173.19
+          ],
+          [
+            109.67,
+            -124.29
+          ],
+          [
+            107.82,
+            -73.69
+          ],
+          [
+            123.84,
+            -25.28
+          ],
+          [
+            122,
+            25.32
+          ],
+          [
+            136.03,
+            73.97
+          ],
+          [
+            130.21,
+            125.06
+          ]
+        ]
+      },
+      {
+        "id": "road-causeway-north",
+        "name": "North Causeway",
+        "type": "avenue",
+        "sidewalk": "wide",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -74.18,
+            -111.79
+          ],
+          [
+            -25.52,
+            -125.83
+          ],
+          [
+            34.76,
+            -127.18
+          ],
+          [
+            101.73,
+            -123.32
+          ]
+        ]
+      },
+      {
+        "id": "road-causeway-mid",
+        "name": "Mid Causeway",
+        "type": "avenue",
+        "sidewalk": "wide",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -62.48,
+            -16.51
+          ],
+          [
+            -8.15,
+            -17.13
+          ],
+          [
+            52.66,
+            -30.65
+          ],
+          [
+            123.84,
+            -25.28
+          ]
+        ]
+      },
+      {
+        "id": "road-causeway-south",
+        "name": "South Causeway",
+        "type": "avenue",
+        "sidewalk": "wide",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -50.78,
+            78.78
+          ],
+          [
+            5.78,
+            79.89
+          ],
+          [
+            66.59,
+            66.38
+          ],
+          [
+            136.03,
+            73.97
+          ]
+        ]
+      },
+      {
+        "id": "road-west-loop",
+        "name": "West Loop",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -80.24,
+            -62.69
+          ],
+          [
+            -110.29,
+            -44.89
+          ],
+          [
+            -109.39,
+            -4.7
+          ],
+          [
+            -62.48,
+            -16.51
+          ]
+        ]
+      },
+      {
+        "id": "road-south-loop",
+        "name": "South Loop",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -56.84,
+            127.88
+          ],
+          [
+            -84.42,
+            149.4
+          ],
+          [
+            -63.63,
+            171.03
+          ],
+          [
+            -37.58,
+            169.85
+          ]
+        ]
+      }
+    ]
   },
   "objects": [
     {
@@ -5271,8 +6194,8 @@
     {
       "id": "foliage-shrub-46",
       "source": "default",
-      "name": "Prop 1",
-      "category": "prop",
+      "name": "Foliage 63",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -107.785,
@@ -5285,7 +6208,7 @@
     {
       "id": "foliage-shrub-47",
       "source": "default",
-      "name": "Foliage 63",
+      "name": "Foliage 64",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5299,7 +6222,7 @@
     {
       "id": "foliage-shrub-48",
       "source": "default",
-      "name": "Foliage 64",
+      "name": "Foliage 65",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5313,7 +6236,7 @@
     {
       "id": "foliage-shrub-49",
       "source": "default",
-      "name": "Prop 2",
+      "name": "Prop 1",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -5327,7 +6250,7 @@
     {
       "id": "foliage-shrub-50",
       "source": "default",
-      "name": "Prop 3",
+      "name": "Prop 2",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -5341,7 +6264,7 @@
     {
       "id": "foliage-shrub-51",
       "source": "default",
-      "name": "Foliage 65",
+      "name": "Foliage 66",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5355,8 +6278,8 @@
     {
       "id": "foliage-shrub-52",
       "source": "default",
-      "name": "Foliage 66",
-      "category": "foliage",
+      "name": "Prop 3",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -149.09,
@@ -5383,8 +6306,8 @@
     {
       "id": "foliage-shrub-54",
       "source": "default",
-      "name": "Prop 4",
-      "category": "prop",
+      "name": "Foliage 68",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         47.644,
@@ -5397,7 +6320,7 @@
     {
       "id": "foliage-shrub-55",
       "source": "default",
-      "name": "Foliage 68",
+      "name": "Foliage 69",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5411,7 +6334,7 @@
     {
       "id": "foliage-shrub-56",
       "source": "default",
-      "name": "Foliage 69",
+      "name": "Foliage 70",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5425,8 +6348,8 @@
     {
       "id": "foliage-shrub-57",
       "source": "default",
-      "name": "Prop 5",
-      "category": "prop",
+      "name": "Foliage 71",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         153.072,
@@ -5439,8 +6362,8 @@
     {
       "id": "foliage-shrub-58",
       "source": "default",
-      "name": "Prop 6",
-      "category": "prop",
+      "name": "Foliage 72",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         112.879,
@@ -5453,7 +6376,7 @@
     {
       "id": "foliage-shrub-59",
       "source": "default",
-      "name": "Foliage 70",
+      "name": "Foliage 73",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5467,7 +6390,7 @@
     {
       "id": "foliage-shrub-60",
       "source": "default",
-      "name": "Foliage 71",
+      "name": "Foliage 74",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5481,8 +6404,8 @@
     {
       "id": "foliage-shrub-61",
       "source": "default",
-      "name": "Foliage 72",
-      "category": "foliage",
+      "name": "Prop 4",
+      "category": "prop",
       "deleted": true,
       "pos": [
         109.853,
@@ -5495,8 +6418,8 @@
     {
       "id": "foliage-shrub-62",
       "source": "default",
-      "name": "Prop 7",
-      "category": "prop",
+      "name": "Foliage 75",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -106.838,
@@ -5509,8 +6432,8 @@
     {
       "id": "foliage-shrub-63",
       "source": "default",
-      "name": "Foliage 73",
-      "category": "foliage",
+      "name": "Prop 5",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -123.641,
@@ -5523,8 +6446,8 @@
     {
       "id": "foliage-shrub-64",
       "source": "default",
-      "name": "Foliage 74",
-      "category": "foliage",
+      "name": "Prop 6",
+      "category": "prop",
       "deleted": true,
       "pos": [
         60.31,
@@ -5537,7 +6460,7 @@
     {
       "id": "foliage-shrub-65",
       "source": "default",
-      "name": "Foliage 75",
+      "name": "Foliage 76",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5551,7 +6474,7 @@
     {
       "id": "foliage-shrub-66",
       "source": "default",
-      "name": "Foliage 76",
+      "name": "Foliage 77",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5565,7 +6488,7 @@
     {
       "id": "foliage-shrub-67",
       "source": "default",
-      "name": "Foliage 77",
+      "name": "Foliage 78",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5579,7 +6502,7 @@
     {
       "id": "foliage-shrub-68",
       "source": "default",
-      "name": "Prop 8",
+      "name": "Prop 7",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -5593,7 +6516,7 @@
     {
       "id": "foliage-shrub-69",
       "source": "default",
-      "name": "Foliage 78",
+      "name": "Foliage 79",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5607,7 +6530,7 @@
     {
       "id": "foliage-shrub-70",
       "source": "default",
-      "name": "Foliage 79",
+      "name": "Foliage 80",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5621,8 +6544,8 @@
     {
       "id": "foliage-shrub-71",
       "source": "default",
-      "name": "Foliage 80",
-      "category": "foliage",
+      "name": "Prop 8",
+      "category": "prop",
       "deleted": true,
       "pos": [
         10.627,
@@ -5635,8 +6558,8 @@
     {
       "id": "foliage-shrub-72",
       "source": "default",
-      "name": "Prop 9",
-      "category": "prop",
+      "name": "Foliage 81",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         66.818,
@@ -5649,7 +6572,7 @@
     {
       "id": "foliage-shrub-73",
       "source": "default",
-      "name": "Prop 10",
+      "name": "Prop 9",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -5663,8 +6586,8 @@
     {
       "id": "foliage-shrub-74",
       "source": "default",
-      "name": "Foliage 81",
-      "category": "foliage",
+      "name": "Prop 10",
+      "category": "prop",
       "deleted": true,
       "pos": [
         111.671,
@@ -5691,8 +6614,8 @@
     {
       "id": "foliage-shrub-76",
       "source": "default",
-      "name": "Prop 11",
-      "category": "prop",
+      "name": "Foliage 83",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -123.674,
@@ -5705,7 +6628,7 @@
     {
       "id": "foliage-shrub-77",
       "source": "default",
-      "name": "Foliage 83",
+      "name": "Foliage 84",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5719,7 +6642,7 @@
     {
       "id": "foliage-shrub-78",
       "source": "default",
-      "name": "Foliage 84",
+      "name": "Foliage 85",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5733,8 +6656,8 @@
     {
       "id": "foliage-shrub-79",
       "source": "default",
-      "name": "Prop 12",
-      "category": "prop",
+      "name": "Foliage 86",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -4.88,
@@ -5747,7 +6670,7 @@
     {
       "id": "foliage-shrub-80",
       "source": "default",
-      "name": "Foliage 85",
+      "name": "Foliage 87",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5761,7 +6684,7 @@
     {
       "id": "foliage-shrub-81",
       "source": "default",
-      "name": "Prop 13",
+      "name": "Prop 11",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -5775,8 +6698,8 @@
     {
       "id": "foliage-shrub-82",
       "source": "default",
-      "name": "Prop 14",
-      "category": "prop",
+      "name": "Foliage 88",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         139.15,
@@ -5789,8 +6712,8 @@
     {
       "id": "foliage-shrub-83",
       "source": "default",
-      "name": "Prop 15",
-      "category": "prop",
+      "name": "Foliage 89",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -49.64,
@@ -5803,8 +6726,8 @@
     {
       "id": "foliage-shrub-84",
       "source": "default",
-      "name": "Prop 16",
-      "category": "prop",
+      "name": "Foliage 90",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         159.556,
@@ -5817,7 +6740,7 @@
     {
       "id": "foliage-shrub-85",
       "source": "default",
-      "name": "Foliage 86",
+      "name": "Foliage 91",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5831,7 +6754,7 @@
     {
       "id": "foliage-shrub-86",
       "source": "default",
-      "name": "Foliage 87",
+      "name": "Foliage 92",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5845,7 +6768,7 @@
     {
       "id": "foliage-shrub-87",
       "source": "default",
-      "name": "Foliage 88",
+      "name": "Foliage 93",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5859,7 +6782,7 @@
     {
       "id": "foliage-tuft-88",
       "source": "default",
-      "name": "Foliage 89",
+      "name": "Foliage 94",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5873,7 +6796,7 @@
     {
       "id": "foliage-tuft-89",
       "source": "default",
-      "name": "Foliage 90",
+      "name": "Foliage 95",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5887,7 +6810,7 @@
     {
       "id": "foliage-tuft-90",
       "source": "default",
-      "name": "Foliage 91",
+      "name": "Foliage 96",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5901,7 +6824,7 @@
     {
       "id": "foliage-tuft-91",
       "source": "default",
-      "name": "Foliage 92",
+      "name": "Foliage 97",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5915,7 +6838,7 @@
     {
       "id": "foliage-tuft-92",
       "source": "default",
-      "name": "Foliage 93",
+      "name": "Foliage 98",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5929,7 +6852,7 @@
     {
       "id": "foliage-tuft-93",
       "source": "default",
-      "name": "Foliage 94",
+      "name": "Foliage 99",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5943,7 +6866,7 @@
     {
       "id": "foliage-tuft-94",
       "source": "default",
-      "name": "Foliage 95",
+      "name": "Foliage 100",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5957,7 +6880,7 @@
     {
       "id": "foliage-tuft-95",
       "source": "default",
-      "name": "Foliage 96",
+      "name": "Foliage 101",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5971,7 +6894,7 @@
     {
       "id": "foliage-tuft-96",
       "source": "default",
-      "name": "Foliage 97",
+      "name": "Foliage 102",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5985,7 +6908,7 @@
     {
       "id": "foliage-tuft-97",
       "source": "default",
-      "name": "Foliage 98",
+      "name": "Foliage 103",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5999,7 +6922,7 @@
     {
       "id": "foliage-tuft-98",
       "source": "default",
-      "name": "Foliage 99",
+      "name": "Foliage 104",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6013,7 +6936,7 @@
     {
       "id": "foliage-tuft-99",
       "source": "default",
-      "name": "Foliage 100",
+      "name": "Foliage 105",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6027,7 +6950,7 @@
     {
       "id": "foliage-tuft-100",
       "source": "default",
-      "name": "Foliage 101",
+      "name": "Foliage 106",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6041,7 +6964,7 @@
     {
       "id": "foliage-tuft-101",
       "source": "default",
-      "name": "Foliage 102",
+      "name": "Foliage 107",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6055,7 +6978,7 @@
     {
       "id": "foliage-tuft-102",
       "source": "default",
-      "name": "Foliage 103",
+      "name": "Foliage 108",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6069,7 +6992,7 @@
     {
       "id": "foliage-tuft-103",
       "source": "default",
-      "name": "Foliage 104",
+      "name": "Foliage 109",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6083,7 +7006,7 @@
     {
       "id": "foliage-tuft-104",
       "source": "default",
-      "name": "Foliage 105",
+      "name": "Foliage 110",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6097,7 +7020,7 @@
     {
       "id": "foliage-tuft-105",
       "source": "default",
-      "name": "Foliage 106",
+      "name": "Foliage 111",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6111,7 +7034,7 @@
     {
       "id": "foliage-tuft-106",
       "source": "default",
-      "name": "Foliage 107",
+      "name": "Foliage 112",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6125,7 +7048,7 @@
     {
       "id": "foliage-tuft-107",
       "source": "default",
-      "name": "Foliage 108",
+      "name": "Foliage 113",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6139,7 +7062,7 @@
     {
       "id": "foliage-tuft-108",
       "source": "default",
-      "name": "Foliage 109",
+      "name": "Foliage 114",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6153,7 +7076,7 @@
     {
       "id": "foliage-tuft-109",
       "source": "default",
-      "name": "Foliage 110",
+      "name": "Foliage 115",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6167,7 +7090,7 @@
     {
       "id": "foliage-tuft-110",
       "source": "default",
-      "name": "Foliage 111",
+      "name": "Foliage 116",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6181,7 +7104,7 @@
     {
       "id": "foliage-tuft-111",
       "source": "default",
-      "name": "Foliage 112",
+      "name": "Foliage 117",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6195,7 +7118,7 @@
     {
       "id": "foliage-tuft-112",
       "source": "default",
-      "name": "Foliage 113",
+      "name": "Foliage 118",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6209,7 +7132,7 @@
     {
       "id": "foliage-tuft-113",
       "source": "default",
-      "name": "Foliage 114",
+      "name": "Foliage 119",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6223,7 +7146,7 @@
     {
       "id": "foliage-tuft-114",
       "source": "default",
-      "name": "Foliage 115",
+      "name": "Foliage 120",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6237,7 +7160,7 @@
     {
       "id": "foliage-tuft-115",
       "source": "default",
-      "name": "Foliage 116",
+      "name": "Foliage 121",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6251,7 +7174,7 @@
     {
       "id": "foliage-tuft-116",
       "source": "default",
-      "name": "Foliage 117",
+      "name": "Foliage 122",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6265,7 +7188,7 @@
     {
       "id": "foliage-tuft-117",
       "source": "default",
-      "name": "Foliage 118",
+      "name": "Foliage 123",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6279,7 +7202,7 @@
     {
       "id": "foliage-tuft-118",
       "source": "default",
-      "name": "Foliage 119",
+      "name": "Foliage 124",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6293,7 +7216,7 @@
     {
       "id": "foliage-tuft-119",
       "source": "default",
-      "name": "Foliage 120",
+      "name": "Foliage 125",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6307,7 +7230,7 @@
     {
       "id": "foliage-tuft-120",
       "source": "default",
-      "name": "Foliage 121",
+      "name": "Foliage 126",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6321,7 +7244,7 @@
     {
       "id": "foliage-tuft-121",
       "source": "default",
-      "name": "Foliage 122",
+      "name": "Foliage 127",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6335,7 +7258,7 @@
     {
       "id": "foliage-tuft-122",
       "source": "default",
-      "name": "Foliage 123",
+      "name": "Foliage 128",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6349,7 +7272,7 @@
     {
       "id": "foliage-tuft-123",
       "source": "default",
-      "name": "Foliage 124",
+      "name": "Foliage 129",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6363,7 +7286,7 @@
     {
       "id": "foliage-tuft-124",
       "source": "default",
-      "name": "Foliage 125",
+      "name": "Foliage 130",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6377,7 +7300,7 @@
     {
       "id": "foliage-tuft-125",
       "source": "default",
-      "name": "Foliage 126",
+      "name": "Foliage 131",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6391,7 +7314,7 @@
     {
       "id": "foliage-tuft-126",
       "source": "default",
-      "name": "Foliage 127",
+      "name": "Foliage 132",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6405,7 +7328,7 @@
     {
       "id": "foliage-tuft-127",
       "source": "default",
-      "name": "Foliage 128",
+      "name": "Foliage 133",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6419,7 +7342,7 @@
     {
       "id": "foliage-tuft-128",
       "source": "default",
-      "name": "Foliage 129",
+      "name": "Foliage 134",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6433,7 +7356,7 @@
     {
       "id": "foliage-tuft-129",
       "source": "default",
-      "name": "Foliage 130",
+      "name": "Foliage 135",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6447,7 +7370,7 @@
     {
       "id": "foliage-tuft-130",
       "source": "default",
-      "name": "Foliage 131",
+      "name": "Foliage 136",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6461,7 +7384,7 @@
     {
       "id": "foliage-tuft-131",
       "source": "default",
-      "name": "Foliage 132",
+      "name": "Foliage 137",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6475,7 +7398,7 @@
     {
       "id": "foliage-tuft-132",
       "source": "default",
-      "name": "Foliage 133",
+      "name": "Foliage 138",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6489,7 +7412,7 @@
     {
       "id": "foliage-tuft-133",
       "source": "default",
-      "name": "Foliage 134",
+      "name": "Foliage 139",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6503,7 +7426,7 @@
     {
       "id": "foliage-tuft-134",
       "source": "default",
-      "name": "Foliage 135",
+      "name": "Foliage 140",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6517,7 +7440,7 @@
     {
       "id": "foliage-tuft-135",
       "source": "default",
-      "name": "Foliage 136",
+      "name": "Foliage 141",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6531,7 +7454,7 @@
     {
       "id": "foliage-tuft-136",
       "source": "default",
-      "name": "Foliage 137",
+      "name": "Foliage 142",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6545,7 +7468,7 @@
     {
       "id": "foliage-tuft-137",
       "source": "default",
-      "name": "Foliage 138",
+      "name": "Foliage 143",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6559,7 +7482,7 @@
     {
       "id": "foliage-tuft-138",
       "source": "default",
-      "name": "Foliage 139",
+      "name": "Foliage 144",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6573,7 +7496,7 @@
     {
       "id": "foliage-tuft-139",
       "source": "default",
-      "name": "Foliage 140",
+      "name": "Foliage 145",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6587,7 +7510,7 @@
     {
       "id": "foliage-tuft-140",
       "source": "default",
-      "name": "Foliage 141",
+      "name": "Foliage 146",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6601,7 +7524,7 @@
     {
       "id": "foliage-tuft-141",
       "source": "default",
-      "name": "Foliage 142",
+      "name": "Foliage 147",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6615,7 +7538,7 @@
     {
       "id": "foliage-tuft-142",
       "source": "default",
-      "name": "Foliage 143",
+      "name": "Foliage 148",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6629,7 +7552,7 @@
     {
       "id": "foliage-tuft-143",
       "source": "default",
-      "name": "Foliage 144",
+      "name": "Foliage 149",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6643,7 +7566,7 @@
     {
       "id": "foliage-tuft-144",
       "source": "default",
-      "name": "Foliage 145",
+      "name": "Foliage 150",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6657,7 +7580,7 @@
     {
       "id": "foliage-tuft-145",
       "source": "default",
-      "name": "Foliage 146",
+      "name": "Foliage 151",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6671,7 +7594,7 @@
     {
       "id": "foliage-tuft-146",
       "source": "default",
-      "name": "Foliage 147",
+      "name": "Foliage 152",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6685,7 +7608,7 @@
     {
       "id": "foliage-tuft-147",
       "source": "default",
-      "name": "Foliage 148",
+      "name": "Foliage 153",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6699,7 +7622,7 @@
     {
       "id": "foliage-tuft-148",
       "source": "default",
-      "name": "Foliage 149",
+      "name": "Foliage 154",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6713,7 +7636,7 @@
     {
       "id": "foliage-tuft-149",
       "source": "default",
-      "name": "Foliage 150",
+      "name": "Foliage 155",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6727,7 +7650,7 @@
     {
       "id": "foliage-tuft-150",
       "source": "default",
-      "name": "Foliage 151",
+      "name": "Foliage 156",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6741,7 +7664,7 @@
     {
       "id": "foliage-tuft-151",
       "source": "default",
-      "name": "Foliage 152",
+      "name": "Foliage 157",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6755,7 +7678,7 @@
     {
       "id": "foliage-tuft-152",
       "source": "default",
-      "name": "Foliage 153",
+      "name": "Foliage 158",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6769,7 +7692,7 @@
     {
       "id": "foliage-tuft-153",
       "source": "default",
-      "name": "Foliage 154",
+      "name": "Foliage 159",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6783,7 +7706,7 @@
     {
       "id": "foliage-tuft-154",
       "source": "default",
-      "name": "Foliage 155",
+      "name": "Foliage 160",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6797,7 +7720,7 @@
     {
       "id": "foliage-tuft-155",
       "source": "default",
-      "name": "Foliage 156",
+      "name": "Foliage 161",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6811,7 +7734,7 @@
     {
       "id": "foliage-tuft-156",
       "source": "default",
-      "name": "Foliage 157",
+      "name": "Foliage 162",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6825,7 +7748,7 @@
     {
       "id": "foliage-tuft-157",
       "source": "default",
-      "name": "Foliage 158",
+      "name": "Foliage 163",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6839,7 +7762,7 @@
     {
       "id": "foliage-tuft-158",
       "source": "default",
-      "name": "Foliage 159",
+      "name": "Foliage 164",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6853,7 +7776,7 @@
     {
       "id": "foliage-tuft-159",
       "source": "default",
-      "name": "Foliage 160",
+      "name": "Foliage 165",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6867,7 +7790,7 @@
     {
       "id": "foliage-tuft-160",
       "source": "default",
-      "name": "Foliage 161",
+      "name": "Foliage 166",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6881,7 +7804,7 @@
     {
       "id": "foliage-tuft-161",
       "source": "default",
-      "name": "Foliage 162",
+      "name": "Foliage 167",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6895,7 +7818,7 @@
     {
       "id": "foliage-tuft-162",
       "source": "default",
-      "name": "Foliage 163",
+      "name": "Foliage 168",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6909,7 +7832,7 @@
     {
       "id": "foliage-tuft-163",
       "source": "default",
-      "name": "Foliage 164",
+      "name": "Foliage 169",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6923,7 +7846,7 @@
     {
       "id": "foliage-tuft-164",
       "source": "default",
-      "name": "Foliage 165",
+      "name": "Foliage 170",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6937,7 +7860,7 @@
     {
       "id": "foliage-tuft-165",
       "source": "default",
-      "name": "Foliage 166",
+      "name": "Foliage 171",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6951,7 +7874,7 @@
     {
       "id": "foliage-tuft-166",
       "source": "default",
-      "name": "Foliage 167",
+      "name": "Foliage 172",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6965,7 +7888,7 @@
     {
       "id": "foliage-tuft-167",
       "source": "default",
-      "name": "Foliage 168",
+      "name": "Foliage 173",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6979,7 +7902,7 @@
     {
       "id": "foliage-tuft-168",
       "source": "default",
-      "name": "Foliage 169",
+      "name": "Foliage 174",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6993,7 +7916,7 @@
     {
       "id": "foliage-tuft-169",
       "source": "default",
-      "name": "Foliage 170",
+      "name": "Foliage 175",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7007,7 +7930,7 @@
     {
       "id": "foliage-tuft-170",
       "source": "default",
-      "name": "Foliage 171",
+      "name": "Foliage 176",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7021,7 +7944,7 @@
     {
       "id": "foliage-tuft-171",
       "source": "default",
-      "name": "Foliage 172",
+      "name": "Foliage 177",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7035,7 +7958,7 @@
     {
       "id": "foliage-tuft-172",
       "source": "default",
-      "name": "Foliage 173",
+      "name": "Foliage 178",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7049,7 +7972,7 @@
     {
       "id": "foliage-tuft-173",
       "source": "default",
-      "name": "Foliage 174",
+      "name": "Foliage 179",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7063,7 +7986,7 @@
     {
       "id": "foliage-tuft-174",
       "source": "default",
-      "name": "Foliage 175",
+      "name": "Foliage 180",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7077,7 +8000,7 @@
     {
       "id": "foliage-tuft-175",
       "source": "default",
-      "name": "Foliage 176",
+      "name": "Foliage 181",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7091,7 +8014,7 @@
     {
       "id": "foliage-tuft-176",
       "source": "default",
-      "name": "Foliage 177",
+      "name": "Foliage 182",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7105,7 +8028,7 @@
     {
       "id": "foliage-tuft-177",
       "source": "default",
-      "name": "Foliage 178",
+      "name": "Foliage 183",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7119,7 +8042,7 @@
     {
       "id": "foliage-tuft-178",
       "source": "default",
-      "name": "Foliage 179",
+      "name": "Foliage 184",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7133,7 +8056,7 @@
     {
       "id": "foliage-tuft-179",
       "source": "default",
-      "name": "Foliage 180",
+      "name": "Foliage 185",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7147,7 +8070,7 @@
     {
       "id": "foliage-tuft-180",
       "source": "default",
-      "name": "Foliage 181",
+      "name": "Foliage 186",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7161,7 +8084,7 @@
     {
       "id": "foliage-tuft-181",
       "source": "default",
-      "name": "Foliage 182",
+      "name": "Foliage 187",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7175,7 +8098,7 @@
     {
       "id": "foliage-tuft-182",
       "source": "default",
-      "name": "Foliage 183",
+      "name": "Foliage 188",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7189,7 +8112,7 @@
     {
       "id": "foliage-tuft-183",
       "source": "default",
-      "name": "Foliage 184",
+      "name": "Foliage 189",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7203,7 +8126,7 @@
     {
       "id": "foliage-tuft-184",
       "source": "default",
-      "name": "Foliage 185",
+      "name": "Foliage 190",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7217,7 +8140,7 @@
     {
       "id": "foliage-tuft-185",
       "source": "default",
-      "name": "Foliage 186",
+      "name": "Foliage 191",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7231,7 +8154,7 @@
     {
       "id": "foliage-tuft-186",
       "source": "default",
-      "name": "Foliage 187",
+      "name": "Foliage 192",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7245,7 +8168,7 @@
     {
       "id": "foliage-tuft-187",
       "source": "default",
-      "name": "Foliage 188",
+      "name": "Foliage 193",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7259,7 +8182,7 @@
     {
       "id": "foliage-tuft-188",
       "source": "default",
-      "name": "Foliage 189",
+      "name": "Foliage 194",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7273,7 +8196,7 @@
     {
       "id": "foliage-tuft-189",
       "source": "default",
-      "name": "Foliage 190",
+      "name": "Foliage 195",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7287,7 +8210,7 @@
     {
       "id": "foliage-tuft-190",
       "source": "default",
-      "name": "Foliage 191",
+      "name": "Foliage 196",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7301,7 +8224,7 @@
     {
       "id": "foliage-tuft-191",
       "source": "default",
-      "name": "Foliage 192",
+      "name": "Foliage 197",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7315,7 +8238,7 @@
     {
       "id": "foliage-tuft-192",
       "source": "default",
-      "name": "Foliage 193",
+      "name": "Foliage 198",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7329,7 +8252,7 @@
     {
       "id": "foliage-tuft-193",
       "source": "default",
-      "name": "Foliage 194",
+      "name": "Foliage 199",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7343,7 +8266,7 @@
     {
       "id": "foliage-tuft-194",
       "source": "default",
-      "name": "Foliage 195",
+      "name": "Foliage 200",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7357,7 +8280,7 @@
     {
       "id": "foliage-tuft-195",
       "source": "default",
-      "name": "Foliage 196",
+      "name": "Foliage 201",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7371,7 +8294,7 @@
     {
       "id": "foliage-tuft-196",
       "source": "default",
-      "name": "Foliage 197",
+      "name": "Foliage 202",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7385,7 +8308,7 @@
     {
       "id": "foliage-tuft-197",
       "source": "default",
-      "name": "Foliage 198",
+      "name": "Foliage 203",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7399,7 +8322,7 @@
     {
       "id": "foliage-tuft-198",
       "source": "default",
-      "name": "Foliage 199",
+      "name": "Foliage 204",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7413,7 +8336,7 @@
     {
       "id": "foliage-tuft-199",
       "source": "default",
-      "name": "Foliage 200",
+      "name": "Foliage 205",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7427,7 +8350,7 @@
     {
       "id": "foliage-tuft-200",
       "source": "default",
-      "name": "Foliage 201",
+      "name": "Foliage 206",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7441,7 +8364,7 @@
     {
       "id": "foliage-tuft-201",
       "source": "default",
-      "name": "Foliage 202",
+      "name": "Foliage 207",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7455,7 +8378,7 @@
     {
       "id": "foliage-tuft-202",
       "source": "default",
-      "name": "Foliage 203",
+      "name": "Foliage 208",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7469,7 +8392,7 @@
     {
       "id": "foliage-tuft-203",
       "source": "default",
-      "name": "Foliage 204",
+      "name": "Foliage 209",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7483,7 +8406,7 @@
     {
       "id": "foliage-tuft-204",
       "source": "default",
-      "name": "Foliage 205",
+      "name": "Foliage 210",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7497,7 +8420,7 @@
     {
       "id": "foliage-tuft-205",
       "source": "default",
-      "name": "Foliage 206",
+      "name": "Foliage 211",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7511,7 +8434,7 @@
     {
       "id": "foliage-tuft-206",
       "source": "default",
-      "name": "Foliage 207",
+      "name": "Foliage 212",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7525,7 +8448,7 @@
     {
       "id": "foliage-tuft-207",
       "source": "default",
-      "name": "Foliage 208",
+      "name": "Foliage 213",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7539,7 +8462,7 @@
     {
       "id": "foliage-tuft-208",
       "source": "default",
-      "name": "Foliage 209",
+      "name": "Foliage 214",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7553,7 +8476,7 @@
     {
       "id": "foliage-tuft-209",
       "source": "default",
-      "name": "Foliage 210",
+      "name": "Foliage 215",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7567,7 +8490,7 @@
     {
       "id": "foliage-tuft-210",
       "source": "default",
-      "name": "Foliage 211",
+      "name": "Foliage 216",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7581,7 +8504,7 @@
     {
       "id": "foliage-tuft-211",
       "source": "default",
-      "name": "Foliage 212",
+      "name": "Foliage 217",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7595,7 +8518,7 @@
     {
       "id": "foliage-tuft-212",
       "source": "default",
-      "name": "Foliage 213",
+      "name": "Foliage 218",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7609,7 +8532,7 @@
     {
       "id": "foliage-tuft-213",
       "source": "default",
-      "name": "Foliage 214",
+      "name": "Foliage 219",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7623,7 +8546,7 @@
     {
       "id": "foliage-tuft-214",
       "source": "default",
-      "name": "Foliage 215",
+      "name": "Foliage 220",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7637,7 +8560,7 @@
     {
       "id": "foliage-tuft-215",
       "source": "default",
-      "name": "Foliage 216",
+      "name": "Foliage 221",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7651,7 +8574,7 @@
     {
       "id": "foliage-tuft-216",
       "source": "default",
-      "name": "Foliage 217",
+      "name": "Foliage 222",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7665,7 +8588,7 @@
     {
       "id": "foliage-tuft-217",
       "source": "default",
-      "name": "Foliage 218",
+      "name": "Foliage 223",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7679,7 +8602,7 @@
     {
       "id": "foliage-tuft-218",
       "source": "default",
-      "name": "Foliage 219",
+      "name": "Foliage 224",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7693,7 +8616,7 @@
     {
       "id": "foliage-tuft-219",
       "source": "default",
-      "name": "Foliage 220",
+      "name": "Foliage 225",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7707,7 +8630,7 @@
     {
       "id": "foliage-tuft-220",
       "source": "default",
-      "name": "Foliage 221",
+      "name": "Foliage 226",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7721,7 +8644,7 @@
     {
       "id": "foliage-tuft-221",
       "source": "default",
-      "name": "Foliage 222",
+      "name": "Foliage 227",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7735,7 +8658,7 @@
     {
       "id": "foliage-tuft-222",
       "source": "default",
-      "name": "Foliage 223",
+      "name": "Foliage 228",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7749,7 +8672,7 @@
     {
       "id": "foliage-tuft-223",
       "source": "default",
-      "name": "Foliage 224",
+      "name": "Foliage 229",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7763,7 +8686,7 @@
     {
       "id": "foliage-tuft-224",
       "source": "default",
-      "name": "Foliage 225",
+      "name": "Foliage 230",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7777,7 +8700,7 @@
     {
       "id": "foliage-tuft-225",
       "source": "default",
-      "name": "Foliage 226",
+      "name": "Foliage 231",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7791,7 +8714,7 @@
     {
       "id": "foliage-tuft-226",
       "source": "default",
-      "name": "Foliage 227",
+      "name": "Foliage 232",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7805,7 +8728,7 @@
     {
       "id": "foliage-tuft-227",
       "source": "default",
-      "name": "Foliage 228",
+      "name": "Foliage 233",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7819,7 +8742,7 @@
     {
       "id": "foliage-tuft-228",
       "source": "default",
-      "name": "Foliage 229",
+      "name": "Foliage 234",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7833,7 +8756,7 @@
     {
       "id": "foliage-tuft-229",
       "source": "default",
-      "name": "Foliage 230",
+      "name": "Foliage 235",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7847,7 +8770,7 @@
     {
       "id": "foliage-tuft-230",
       "source": "default",
-      "name": "Foliage 231",
+      "name": "Foliage 236",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7861,7 +8784,7 @@
     {
       "id": "foliage-tuft-231",
       "source": "default",
-      "name": "Foliage 232",
+      "name": "Foliage 237",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7875,7 +8798,7 @@
     {
       "id": "foliage-tuft-232",
       "source": "default",
-      "name": "Foliage 233",
+      "name": "Foliage 238",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7889,7 +8812,7 @@
     {
       "id": "foliage-tuft-233",
       "source": "default",
-      "name": "Foliage 234",
+      "name": "Foliage 239",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7903,7 +8826,7 @@
     {
       "id": "foliage-tuft-234",
       "source": "default",
-      "name": "Foliage 235",
+      "name": "Foliage 240",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7917,7 +8840,7 @@
     {
       "id": "foliage-tuft-235",
       "source": "default",
-      "name": "Foliage 236",
+      "name": "Foliage 241",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7931,7 +8854,7 @@
     {
       "id": "foliage-tuft-236",
       "source": "default",
-      "name": "Foliage 237",
+      "name": "Foliage 242",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7945,7 +8868,7 @@
     {
       "id": "foliage-tuft-237",
       "source": "default",
-      "name": "Foliage 238",
+      "name": "Foliage 243",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7959,7 +8882,7 @@
     {
       "id": "foliage-tuft-238",
       "source": "default",
-      "name": "Foliage 239",
+      "name": "Foliage 244",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7973,7 +8896,7 @@
     {
       "id": "foliage-tuft-239",
       "source": "default",
-      "name": "Foliage 240",
+      "name": "Foliage 245",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -7987,7 +8910,7 @@
     {
       "id": "foliage-tuft-240",
       "source": "default",
-      "name": "Foliage 241",
+      "name": "Foliage 246",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8001,7 +8924,7 @@
     {
       "id": "foliage-tuft-241",
       "source": "default",
-      "name": "Foliage 242",
+      "name": "Foliage 247",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8015,7 +8938,7 @@
     {
       "id": "foliage-tuft-242",
       "source": "default",
-      "name": "Foliage 243",
+      "name": "Foliage 248",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8029,7 +8952,7 @@
     {
       "id": "foliage-tuft-243",
       "source": "default",
-      "name": "Foliage 244",
+      "name": "Foliage 249",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8043,7 +8966,7 @@
     {
       "id": "foliage-tuft-244",
       "source": "default",
-      "name": "Foliage 245",
+      "name": "Foliage 250",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8057,7 +8980,7 @@
     {
       "id": "foliage-tuft-245",
       "source": "default",
-      "name": "Foliage 246",
+      "name": "Foliage 251",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8071,7 +8994,7 @@
     {
       "id": "foliage-tuft-246",
       "source": "default",
-      "name": "Foliage 247",
+      "name": "Foliage 252",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8085,7 +9008,7 @@
     {
       "id": "foliage-tuft-247",
       "source": "default",
-      "name": "Foliage 248",
+      "name": "Foliage 253",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8099,7 +9022,7 @@
     {
       "id": "foliage-tuft-248",
       "source": "default",
-      "name": "Foliage 249",
+      "name": "Foliage 254",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8113,7 +9036,7 @@
     {
       "id": "foliage-tuft-249",
       "source": "default",
-      "name": "Foliage 250",
+      "name": "Foliage 255",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8127,7 +9050,7 @@
     {
       "id": "foliage-tuft-250",
       "source": "default",
-      "name": "Foliage 251",
+      "name": "Foliage 256",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8141,7 +9064,7 @@
     {
       "id": "foliage-tuft-251",
       "source": "default",
-      "name": "Foliage 252",
+      "name": "Foliage 257",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8155,7 +9078,7 @@
     {
       "id": "foliage-tuft-252",
       "source": "default",
-      "name": "Foliage 253",
+      "name": "Foliage 258",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8169,7 +9092,7 @@
     {
       "id": "foliage-tuft-253",
       "source": "default",
-      "name": "Foliage 254",
+      "name": "Foliage 259",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8183,7 +9106,7 @@
     {
       "id": "foliage-tuft-254",
       "source": "default",
-      "name": "Foliage 255",
+      "name": "Foliage 260",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8197,7 +9120,7 @@
     {
       "id": "foliage-tuft-255",
       "source": "default",
-      "name": "Foliage 256",
+      "name": "Foliage 261",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8211,7 +9134,7 @@
     {
       "id": "foliage-tuft-256",
       "source": "default",
-      "name": "Foliage 257",
+      "name": "Foliage 262",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8225,7 +9148,7 @@
     {
       "id": "foliage-tuft-257",
       "source": "default",
-      "name": "Foliage 258",
+      "name": "Foliage 263",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8239,7 +9162,7 @@
     {
       "id": "foliage-tuft-258",
       "source": "default",
-      "name": "Foliage 259",
+      "name": "Foliage 264",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8253,7 +9176,7 @@
     {
       "id": "foliage-tuft-259",
       "source": "default",
-      "name": "Foliage 260",
+      "name": "Foliage 265",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8267,7 +9190,7 @@
     {
       "id": "foliage-tuft-260",
       "source": "default",
-      "name": "Foliage 261",
+      "name": "Foliage 266",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8281,7 +9204,7 @@
     {
       "id": "foliage-tuft-261",
       "source": "default",
-      "name": "Foliage 262",
+      "name": "Foliage 267",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8295,7 +9218,7 @@
     {
       "id": "foliage-tuft-262",
       "source": "default",
-      "name": "Foliage 263",
+      "name": "Foliage 268",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8309,7 +9232,7 @@
     {
       "id": "foliage-tuft-263",
       "source": "default",
-      "name": "Foliage 264",
+      "name": "Foliage 269",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8323,7 +9246,7 @@
     {
       "id": "foliage-tuft-264",
       "source": "default",
-      "name": "Foliage 265",
+      "name": "Foliage 270",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8337,7 +9260,7 @@
     {
       "id": "foliage-tuft-265",
       "source": "default",
-      "name": "Foliage 266",
+      "name": "Foliage 271",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8351,7 +9274,7 @@
     {
       "id": "foliage-tuft-266",
       "source": "default",
-      "name": "Foliage 267",
+      "name": "Foliage 272",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8365,7 +9288,7 @@
     {
       "id": "foliage-tuft-267",
       "source": "default",
-      "name": "Foliage 268",
+      "name": "Foliage 273",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8379,7 +9302,7 @@
     {
       "id": "foliage-tuft-268",
       "source": "default",
-      "name": "Foliage 269",
+      "name": "Foliage 274",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8393,7 +9316,7 @@
     {
       "id": "foliage-tuft-269",
       "source": "default",
-      "name": "Foliage 270",
+      "name": "Foliage 275",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8407,7 +9330,7 @@
     {
       "id": "foliage-tuft-270",
       "source": "default",
-      "name": "Foliage 271",
+      "name": "Foliage 276",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8421,7 +9344,7 @@
     {
       "id": "foliage-tuft-271",
       "source": "default",
-      "name": "Foliage 272",
+      "name": "Foliage 277",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8435,7 +9358,7 @@
     {
       "id": "foliage-tuft-272",
       "source": "default",
-      "name": "Foliage 273",
+      "name": "Foliage 278",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8449,7 +9372,7 @@
     {
       "id": "foliage-tuft-273",
       "source": "default",
-      "name": "Foliage 274",
+      "name": "Foliage 279",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8463,7 +9386,7 @@
     {
       "id": "foliage-tuft-274",
       "source": "default",
-      "name": "Foliage 275",
+      "name": "Foliage 280",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8477,7 +9400,7 @@
     {
       "id": "foliage-tuft-275",
       "source": "default",
-      "name": "Foliage 276",
+      "name": "Foliage 281",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8491,7 +9414,7 @@
     {
       "id": "foliage-tuft-276",
       "source": "default",
-      "name": "Foliage 277",
+      "name": "Foliage 282",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8505,7 +9428,7 @@
     {
       "id": "foliage-tuft-277",
       "source": "default",
-      "name": "Foliage 278",
+      "name": "Foliage 283",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8519,7 +9442,7 @@
     {
       "id": "foliage-tuft-278",
       "source": "default",
-      "name": "Foliage 279",
+      "name": "Foliage 284",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8533,7 +9456,7 @@
     {
       "id": "foliage-tuft-279",
       "source": "default",
-      "name": "Foliage 280",
+      "name": "Foliage 285",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8547,7 +9470,7 @@
     {
       "id": "foliage-tuft-280",
       "source": "default",
-      "name": "Foliage 281",
+      "name": "Foliage 286",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8561,7 +9484,7 @@
     {
       "id": "foliage-tuft-281",
       "source": "default",
-      "name": "Foliage 282",
+      "name": "Foliage 287",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8575,7 +9498,7 @@
     {
       "id": "foliage-tuft-282",
       "source": "default",
-      "name": "Foliage 283",
+      "name": "Foliage 288",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8589,7 +9512,7 @@
     {
       "id": "foliage-tuft-283",
       "source": "default",
-      "name": "Foliage 284",
+      "name": "Foliage 289",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8603,7 +9526,7 @@
     {
       "id": "foliage-tuft-284",
       "source": "default",
-      "name": "Foliage 285",
+      "name": "Foliage 290",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8617,7 +9540,7 @@
     {
       "id": "foliage-tuft-285",
       "source": "default",
-      "name": "Foliage 286",
+      "name": "Foliage 291",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8631,7 +9554,7 @@
     {
       "id": "foliage-tuft-286",
       "source": "default",
-      "name": "Foliage 287",
+      "name": "Foliage 292",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8645,7 +9568,7 @@
     {
       "id": "foliage-tuft-287",
       "source": "default",
-      "name": "Foliage 288",
+      "name": "Foliage 293",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8659,7 +9582,7 @@
     {
       "id": "foliage-tuft-288",
       "source": "default",
-      "name": "Foliage 289",
+      "name": "Foliage 294",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8673,7 +9596,7 @@
     {
       "id": "foliage-tuft-289",
       "source": "default",
-      "name": "Foliage 290",
+      "name": "Foliage 295",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8687,7 +9610,7 @@
     {
       "id": "foliage-tuft-290",
       "source": "default",
-      "name": "Foliage 291",
+      "name": "Foliage 296",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8701,7 +9624,7 @@
     {
       "id": "foliage-tuft-291",
       "source": "default",
-      "name": "Foliage 292",
+      "name": "Foliage 297",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8715,7 +9638,7 @@
     {
       "id": "foliage-tuft-292",
       "source": "default",
-      "name": "Foliage 293",
+      "name": "Foliage 298",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8729,7 +9652,7 @@
     {
       "id": "foliage-tuft-293",
       "source": "default",
-      "name": "Foliage 294",
+      "name": "Foliage 299",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8743,7 +9666,7 @@
     {
       "id": "foliage-tuft-294",
       "source": "default",
-      "name": "Foliage 295",
+      "name": "Foliage 300",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8757,7 +9680,7 @@
     {
       "id": "foliage-tuft-295",
       "source": "default",
-      "name": "Foliage 296",
+      "name": "Foliage 301",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8771,7 +9694,7 @@
     {
       "id": "foliage-tuft-296",
       "source": "default",
-      "name": "Foliage 297",
+      "name": "Foliage 302",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -8785,7 +9708,7 @@
     {
       "id": "foliage-tuft-297",
       "source": "default",
-      "name": "Foliage 298",
+      "name": "Foliage 303",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -9102,538 +10025,6 @@
         -90.874
       ],
       "rotY": 3.142,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-1",
-      "source": "default",
-      "name": "Ice Cream Truck",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        33.5,
-        0.06,
-        -4.99
-      ],
-      "rotY": -0.013,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-2",
-      "source": "default",
-      "name": "Cargo Van",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -22.2,
-        0.06,
-        5.85
-      ],
-      "rotY": 3.162,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-3",
-      "source": "default",
-      "name": "Tow Truck",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        44.8,
-        0.06,
-        12.38
-      ],
-      "rotY": 3.164,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-4",
-      "source": "default",
-      "name": "Taco Food Truck",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -71.5,
-        0.06,
-        2.88
-      ],
-      "rotY": 3.141,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-5",
-      "source": "default",
-      "name": "El Camino",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        93.2,
-        0.06,
-        13.86
-      ],
-      "rotY": 3.16,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-6",
-      "source": "default",
-      "name": "Bicycle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -27.8,
-        0.06,
-        5.85
-      ],
-      "rotY": 3.113,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-7",
-      "source": "default",
-      "name": "Silver Luxury Sedan",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        63.5,
-        0.06,
-        -3.1
-      ],
-      "rotY": -0.024,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-8",
-      "source": "default",
-      "name": "El Camino",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        66.3,
-        0.06,
-        -3.1
-      ],
-      "rotY": 0.027,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-9",
-      "source": "default",
-      "name": "Uno Mille",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        38.8,
-        0.06,
-        -4.78
-      ],
-      "rotY": 0.007,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-10",
-      "source": "default",
-      "name": "Opala Diplomata",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -62.7,
-        0.06,
-        3.07
-      ],
-      "rotY": 3.151,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-11",
-      "source": "default",
-      "name": "Tan Compact Sedan",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        98.8,
-        0.06,
-        13.86
-      ],
-      "rotY": 3.119,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-12",
-      "source": "default",
-      "name": "Limousine",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -68.3,
-        0.06,
-        3.07
-      ],
-      "rotY": 3.127,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-13",
-      "source": "default",
-      "name": "Ice Cream Truck",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        60.7,
-        0.06,
-        -3.1
-      ],
-      "rotY": -0.004,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-14",
-      "source": "default",
-      "name": "Red Convertible",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -22.93,
-        0.06,
-        23.68
-      ],
-      "rotY": 3.123,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-15",
-      "source": "default",
-      "name": "Beach Buggy",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -59.33,
-        0.06,
-        9.43
-      ],
-      "rotY": 3.126,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-16",
-      "source": "default",
-      "name": "Classic Muscle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -6.33,
-        0.06,
-        11.67
-      ],
-      "rotY": 3.141,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-17",
-      "source": "default",
-      "name": "Silver Luxury Sedan",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -70.81,
-        0.06,
-        -25.73
-      ],
-      "rotY": 0.006,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-18",
-      "source": "default",
-      "name": "Slate Sedan",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        7.25,
-        0.06,
-        -9.68
-      ],
-      "rotY": -0.005,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-19",
-      "source": "default",
-      "name": "Pickup Truck",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        31.28,
-        0.06,
-        13.48
-      ],
-      "rotY": 3.138,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-20",
-      "source": "default",
-      "name": "Red Hatchback",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        29.93,
-        0.06,
-        26.54
-      ],
-      "rotY": 3.133,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-21",
-      "source": "default",
-      "name": "Classic Muscle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -39.64,
-        0.06,
-        10.52
-      ],
-      "rotY": 3.153,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-22",
-      "source": "default",
-      "name": "Saveiro",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -39.69,
-        0.06,
-        22.5
-      ],
-      "rotY": 3.161,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-23",
-      "source": "default",
-      "name": "Uno Mille",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -3.57,
-        0.06,
-        24.58
-      ],
-      "rotY": 3.144,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-24",
-      "source": "default",
-      "name": "Offroad Jeep",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -92.31,
-        0.06,
-        8.8
-      ],
-      "rotY": 3.124,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-25",
-      "source": "default",
-      "name": "Gol Quadrado",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        44.33,
-        0.06,
-        26.93
-      ],
-      "rotY": 3.129,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-26",
-      "source": "default",
-      "name": "Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        9.01,
-        0.06,
-        22.85
-      ],
-      "rotY": 4.985,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-27",
-      "source": "default",
-      "name": "Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -5.77,
-        0.06,
-        21.98
-      ],
-      "rotY": 4.44,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-28",
-      "source": "default",
-      "name": "Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -37.21,
-        0.06,
-        21.65
-      ],
-      "rotY": 4.89,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-29",
-      "source": "default",
-      "name": "Bicycle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        27.37,
-        0.06,
-        22.99
-      ],
-      "rotY": 4.545,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-30",
-      "source": "default",
-      "name": "BMX",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -94.17,
-        0.06,
-        21.89
-      ],
-      "rotY": 4.708,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-31",
-      "source": "default",
-      "name": "Bicycle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        11.26,
-        0.06,
-        -19.25
-      ],
-      "rotY": 1.362,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-32",
-      "source": "default",
-      "name": "BMX",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -23.14,
-        0.06,
-        -18.49
-      ],
-      "rotY": 1.752,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-33",
-      "source": "default",
-      "name": "Bicycle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -95.39,
-        0.06,
-        -19.18
-      ],
-      "rotY": 1.847,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-34",
-      "source": "default",
-      "name": "BMX",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -24.85,
-        0.06,
-        47.01
-      ],
-      "rotY": 4.685,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-35",
-      "source": "default",
-      "name": "Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -6.29,
-        0.06,
-        47.25
-      ],
-      "rotY": 4.511,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-36",
-      "source": "default",
-      "name": "Bicycle",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        28.24,
-        0.06,
-        47.75
-      ],
-      "rotY": 4.433,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-37",
-      "source": "default",
-      "name": "Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -69.9,
-        0.06,
-        -43.28
-      ],
-      "rotY": 1.289,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-38",
-      "source": "default",
-      "name": "Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -56.79,
-        0.06,
-        -43.18
-      ],
-      "rotY": 1.468,
       "scale": 1
     }
   ]

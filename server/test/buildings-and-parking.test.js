@@ -31,7 +31,7 @@ describe("Building presets, categories & non-emergency shop parking", () => {
 
   test("all building presets belong to valid categories with valid archetype configs", () => {
     const categoryIds = new Set(BUILDING_CATEGORIES.map((c) => c.id));
-    expect(categoryIds).toEqual(new Set(["houses", "shops", "commercial", "civic", "parking"]));
+    expect(categoryIds).toEqual(new Set(["family", "stilt", "trailer", "rich", "hotels", "marina", "shops", "commercial", "landmarks", "civic", "parking"]));
 
     const requiredPresets = [
       "policeStation",
