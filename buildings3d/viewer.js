@@ -5,6 +5,8 @@ import {
   buildProceduralHouse,
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
+import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
+import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelBuildingRenderer(canvas);
@@ -13,6 +15,7 @@ const els = {
   title: document.getElementById("houseTitle"),
   presetSelect: document.getElementById("presetSelect"),
   paletteSelect: document.getElementById("paletteSelect"),
+  propSelect: document.getElementById("propSelect"),
   seedInput: document.getElementById("seedInput"),
   randomStyleBtn: document.getElementById("randomStyleBtn"),
   randomAnyBtn: document.getElementById("randomAnyBtn"),
@@ -64,6 +67,25 @@ for (const [key, pal] of Object.entries(PALETTES)) {
   els.paletteSelect.appendChild(opt);
 }
 
+// Street props roster, grouped by category; empty value = back to the house
+{
+  const houseOpt = document.createElement("option");
+  houseOpt.value = "";
+  houseOpt.textContent = "— House (no prop) —";
+  els.propSelect.appendChild(houseOpt);
+  for (const section of STREET_PROP_ROSTER) {
+    const group = document.createElement("optgroup");
+    group.label = section.category;
+    for (const item of section.items) {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.label;
+      group.appendChild(opt);
+    }
+    els.propSelect.appendChild(group);
+  }
+}
+
 let currentRecipe = structuredClone(PRESETS.ref6);
 let currentBuild = null;
 
@@ -109,14 +131,69 @@ function syncUIFromRecipe(recipe) {
   if (palEntry) els.paletteSelect.value = palEntry[0];
 }
 
+let currentProp = null;
+
+function clearProp() {
+  if (currentProp) {
+    renderer.scene.remove(currentProp);
+    currentProp = null;
+  }
+}
+
+function showProp(id) {
+  const def = streetPropById.get(id);
+  if (!def) return;
+  clearProp();
+  if (currentBuild) renderer.scene.remove(currentBuild.group);
+
+  // Sidewalk slab so the prop reads at street scale
+  const display = new THREE.Group();
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 0.14, 3.4),
+    new THREE.MeshLambertMaterial({ color: "#c9ced4" })
+  );
+  slab.position.y = -0.07;
+  slab.receiveShadow = true;
+  display.add(slab);
+  const road = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 0.1, 1.3),
+    new THREE.MeshLambertMaterial({ color: "#3c4149" })
+  );
+  road.position.set(0, -0.09, 2.35);
+  road.receiveShadow = true;
+  display.add(road);
+  display.add(def.make());
+  currentProp = display;
+  renderer.scene.add(display);
+
+  const size = new THREE.Box3().setFromObject(display).getSize(new THREE.Vector3());
+  const halfH = Math.max(size.y, size.x * 0.62) / 2 + 0.55;
+  const zoom = Math.max(0.7, Math.min(2.4, 5.8 / halfH));
+  els.title.textContent = `${def.label} — ${def.category}`;
+  renderer.setView(zoom, Math.min(size.y / 2, 1.6));
+}
+
+els.propSelect.addEventListener("change", () => {
+  if (els.propSelect.value) {
+    showProp(els.propSelect.value);
+  } else {
+    clearProp();
+    if (currentBuild) renderer.scene.add(currentBuild.group);
+    els.title.textContent = currentRecipe.label;
+    renderer.setView(1.0, 1.1);
+  }
+});
+
 function rebuildHouse() {
+  clearProp();
+  els.propSelect.value = "";
   if (currentBuild) {
     renderer.scene.remove(currentBuild.group);
     currentBuild.dispose();
   }
   currentBuild = buildProceduralHouse(currentRecipe);
   renderer.scene.add(currentBuild.group);
-  renderer.render();
+  renderer.setView(1.0, 1.1);
 }
 
 // Event handlers

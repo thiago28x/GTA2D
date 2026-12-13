@@ -177,6 +177,25 @@ export function createCarWrapTexture(spec) {
       ctx.fillRect(3, y0 + 5, w - 6, 4);
       ctx.fillStyle = "#2d3340";
       ctx.fillRect(4, y0 + 6, w - 8, 1);
+    } else if (features.twinGrille) {
+      // Split twin grille panels with a body-color center divider (Sabre-style)
+      for (const gx of [5, w - 11]) {
+        ctx.fillStyle = chrome || trim;
+        ctx.fillRect(gx - 1, y0 + 3, 8, 6);
+        ctx.fillStyle = grille;
+        ctx.fillRect(gx, y0 + 4, 6, 4);
+        ctx.fillStyle = "#59626e";
+        for (let sx = gx; sx < gx + 6; sx += 2) {
+          ctx.fillRect(sx, y0 + 4, 1, 4);
+        }
+        ctx.fillStyle = "#39414c";
+        ctx.fillRect(gx, y0 + 6, 6, 1);
+      }
+      // Chrome center divider + nose badge
+      ctx.fillStyle = chrome || trim;
+      ctx.fillRect(11, y0 + 3, 2, 6);
+      ctx.fillStyle = "#c22a1c";
+      ctx.fillRect(11, y0 + 5, 2, 2);
     } else if (!features.noFrontGrille) {
       const gx = features.narrowGrille ? 8 : 6;
       const gw = w - gx * 2;
@@ -201,10 +220,20 @@ export function createCarWrapTexture(spec) {
     }
 
     // Headlights
-    const hlColor = "#f4eed2";
+    const hlColor = palette.headlight || "#f4eed2";
     const hlGlow = "#ffffff";
     const amber = "#e08b2c";
-    if (features.roundHeadlights) {
+    if (features.twinGrille) {
+      ctx.fillStyle = hlColor;
+      ctx.fillRect(1, y0 + 4, 3, 3);
+      ctx.fillRect(w - 4, y0 + 4, 3, 3);
+      ctx.fillStyle = hlGlow;
+      ctx.fillRect(2, y0 + 5, 1, 1);
+      ctx.fillRect(w - 3, y0 + 5, 1, 1);
+      ctx.fillStyle = amber;
+      ctx.fillRect(1, y0 + 7, 3, 1);
+      ctx.fillRect(w - 4, y0 + 7, 3, 1);
+    } else if (features.roundHeadlights) {
       ctx.fillStyle = hlColor;
       ctx.fillRect(2, y0 + 4, 3, 3);
       ctx.fillRect(w - 5, y0 + 4, 3, 3);
@@ -229,7 +258,7 @@ export function createCarWrapTexture(spec) {
     const { y0, y1 } = WRAP_BANDS.hood;
     const bh = y1 - y0;
     const hoodBase = features.bugattiTwoTone ? accent : body;
-    const hoodLight = features.bugattiTwoTone ? shadeHex(accent, 0.08) : bodyLight;
+    const hoodLight = features.flameLivery ? body : features.bugattiTwoTone ? shadeHex(accent, 0.08) : bodyLight;
     ctx.fillStyle = hoodBase;
     ctx.fillRect(0, y0, w, bh);
 
@@ -696,6 +725,53 @@ export function createCarSideTexture(spec) {
 
     // Crisp chrome bumper side wrap corners
     const bumpY = Math.round(toPxY(0.34));
+    ctx.fillStyle = bumper;
+    ctx.fillRect(0, bumpY, 3, texH - bumpY);
+    ctx.fillRect(texW - 3, bumpY, 3, texH - bumpY);
+  }
+
+  if (features.flameLivery) {
+    // Layered pixel flames along the rockers: red tips on top, orange body,
+    // yellow-white hot core at the bottom edge. Low at the nose, licking
+    // higher up the rear quarter, tongues pointing rearward.
+    const layers = [
+      { color: "#c81e12", scale: 1.0 },
+      { color: "#f06414", scale: 0.72 },
+      { color: "#f8b71c", scale: 0.38 },
+      { color: "#ffe98a", scale: 0.18 },
+    ];
+    // Distinct licks: [peakX, peakY, rearTaperLen, frontDropLen]. Each tongue
+    // peaks near its front edge and tapers to a point toward the rear.
+    const licks = [
+      [-1.56, 0.63, 0.36, 0.15],
+      [-0.7, 0.56, 0.42, 0.18],
+      [-0.3, 0.52, 0.44, 0.17],
+      [0.18, 0.5, 0.42, 0.16],
+      [0.64, 0.47, 0.4, 0.15],
+      [1.08, 0.44, 0.36, 0.14],
+      [1.48, 0.4, 0.3, 0.12],
+    ];
+    const flameTopY = (x) => {
+      const noseTaper = x > 1.62 ? Math.max(0.3, 1 - (x - 1.62) * 2.2) : 1;
+      let top = 0.31 + Math.max(0, (-x - 0.6) / 1.26) * 0.07;
+      for (const [peakX, peakY, rearLen, frontLen] of licks) {
+        const dx = x - peakX;
+        const t = dx < 0 ? 1 + dx / rearLen : 1 - dx / frontLen;
+        if (t > 0) top = Math.max(top, 0.3 + (peakY - 0.3) * Math.pow(t, 0.72));
+      }
+      return top * noseTaper;
+    };
+    for (const layer of layers) {
+      ctx.fillStyle = layer.color;
+      for (let px = 0; px < texW; px++) {
+        const x = bounds.xMin + ((px + 0.5) / texW) * spanX;
+        const topWorld = 0.14 + (flameTopY(x) - 0.14) * layer.scale;
+        const topPx = Math.round(toPxY(topWorld));
+        ctx.fillRect(px, topPx, 1, texH - topPx);
+      }
+    }
+    // Chrome bumper side-wrap corners over the flame ends
+    const bumpY = Math.round(toPxY(0.33));
     ctx.fillStyle = bumper;
     ctx.fillRect(0, bumpY, 3, texH - bumpY);
     ctx.fillRect(texW - 3, bumpY, 3, texH - bumpY);

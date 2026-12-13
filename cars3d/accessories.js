@@ -189,17 +189,19 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     // Dark recessed cabin floor
     addBox(bodyGroup, cabinLen, 0.07, cabinW, floorMat, cabinX, floorY, 0);
 
-    // Two front bucket seats
+    // Two front bucket seats (seatBackH/seatBackY lower them for bench-seat sedans)
     const seatX = cabinX - 0.14;
+    const backH = f.seatBackH ?? 0.38;
+    const backY = f.seatBackY ?? 0.27;
     for (const sz of [-cabinW * 0.24, cabinW * 0.24]) {
       addBox(bodyGroup, 0.36, 0.12, cabinW * 0.36, seatMat, seatX, floorY + 0.09, sz);
-      addBox(bodyGroup, 0.12, 0.38, cabinW * 0.36, seatMat, seatX - 0.14, floorY + 0.27, sz, 0, 0, 0.16);
+      addBox(bodyGroup, 0.12, backH, cabinW * 0.36, seatMat, seatX - 0.14, floorY + backY, sz, 0, 0, 0.16);
     }
 
     // Optional rear bench seat (convertible / jeep)
     if (f.rearBench) {
       addBox(bodyGroup, 0.32, 0.12, cabinW * 0.82, seatMat, seatX - 0.56, floorY + 0.1, 0);
-      addBox(bodyGroup, 0.11, 0.34, cabinW * 0.82, seatMat, seatX - 0.7, floorY + 0.26, 0, 0, 0, 0.12);
+      addBox(bodyGroup, 0.11, f.seatBackH ?? 0.34, cabinW * 0.82, seatMat, seatX - 0.7, floorY + backY - 0.01, 0, 0, 0, 0.12);
     }
 
     // Dashboard & steering wheel
@@ -343,6 +345,71 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     const bumperW = spec.width + 0.06;
     addBox(bodyGroup, 0.11, bumperH, bumperW, chromeMat, b.xMax + 0.03, bumperY, 0);
     addBox(bodyGroup, 0.11, bumperH, bumperW, chromeMat, b.xMin - 0.03, bumperY, 0);
+  }
+
+  // 11c. Chrome supercharger blower bursting through the hood (Flame Sabre)
+  if (f.superchargerBlower) {
+    const blowerX = 1.02;
+    const hoodY = 0.6;
+    const polishedMat = createPixelMaterial("#aeb9c6");
+    const beltMat = createPixelMaterial("#14161b");
+    const redMat = createPixelMaterial("#c22a1c");
+
+    // Dark cut-out in the hood the blower pokes through
+    addBox(bodyGroup, 0.58, 0.03, 0.48, beltMat, blowerX, hoodY + 0.005, 0);
+    // Intake manifold + ribbed blower case
+    addBox(bodyGroup, 0.4, 0.1, 0.34, steelMat, blowerX, hoodY + 0.06, 0);
+    addBox(bodyGroup, 0.42, 0.16, 0.32, polishedMat, blowerX, hoodY + 0.18, 0);
+    for (const ribY of [hoodY + 0.135, hoodY + 0.245]) {
+      addBox(bodyGroup, 0.44, 0.03, 0.34, steelMat, blowerX, ribY, 0);
+    }
+    // Front drive snout, belt and pulleys dropping to the crank
+    addBox(bodyGroup, 0.12, 0.15, 0.22, steelMat, blowerX + 0.27, hoodY + 0.18, 0);
+    addBox(bodyGroup, 0.05, 0.36, 0.11, beltMat, blowerX + 0.34, hoodY - 0.02, 0);
+    for (const [pulleyY, pulleyR] of [[hoodY + 0.18, 0.095], [hoodY - 0.2, 0.075]]) {
+      const pulley = new THREE.Mesh(
+        new THREE.CylinderGeometry(pulleyR, pulleyR, 0.06, 10),
+        polishedMat
+      );
+      pulley.rotation.z = Math.PI * 0.5;
+      pulley.position.set(blowerX + 0.34, pulleyY, 0);
+      pulley.castShadow = true;
+      bodyGroup.add(pulley);
+    }
+    // Bug-catcher scoop hat with dark front opening + butterfly dividers
+    addBox(bodyGroup, 0.46, 0.05, 0.4, steelMat, blowerX, hoodY + 0.285, 0);
+    addBox(bodyGroup, 0.48, 0.1, 0.42, polishedMat, blowerX + 0.02, hoodY + 0.355, 0);
+    addBox(bodyGroup, 0.04, 0.07, 0.33, beltMat, blowerX + 0.27, hoodY + 0.355, 0);
+    for (const dz of [-0.13, 0, 0.13]) {
+      addBox(bodyGroup, 0.045, 0.07, 0.025, polishedMat, blowerX + 0.27, hoodY + 0.355, dz);
+    }
+    // Red fuel lines down both sides of the case
+    for (const side of [-1, 1]) {
+      addBox(bodyGroup, 0.34, 0.03, 0.03, redMat, blowerX - 0.02, hoodY + 0.12, side * 0.2);
+    }
+  }
+
+  // 11d. Whip antenna with ball tip on the front fender (Homer's Pink Sedan)
+  if (f.fenderAntenna) {
+    const antX = b.xMax - 0.42;
+    const antZ = -(halfW - 0.07);
+    const baseY = 0.58;
+    addBox(bodyGroup, 0.07, 0.05, 0.07, chromeMat, antX, baseY, antZ);
+    const whip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.014, 0.66, 5),
+      darkMat
+    );
+    whip.position.set(antX - 0.03, baseY + 0.35, antZ);
+    whip.rotation.z = 0.09;
+    whip.castShadow = true;
+    bodyGroup.add(whip);
+    const tip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.037, 8, 6),
+      createPixelMaterial("#f4f7fa")
+    );
+    tip.position.set(antX - 0.06, baseY + 0.69, antZ);
+    tip.castShadow = true;
+    bodyGroup.add(tip);
   }
 
   // 12. Flatbed / Tow Truck Rear Deck & Headache Rack
