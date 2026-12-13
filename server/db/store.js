@@ -1,3 +1,4 @@
+import { DEFAULT_REGION_ID } from "../../shared/regions.js";
 import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { SQL } from "bun";
@@ -7,6 +8,7 @@ class MemoryStore {
   constructor() {
     this.mode = "memory";
     this.players = new Map();
+    this.positions = new Map();
     this.inventory = new Map(); // playerId -> Map(itemId -> qty)
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
@@ -17,7 +19,7 @@ class MemoryStore {
 
   async close() {}
 
-  async loadOrCreatePlayer({ id, username, spawn, vehicleModel }) {
+  async loadOrCreatePlayer({ id, username, spawn, vehicleModel, regionId = DEFAULT_REGION_ID }) {
     let player = this.players.get(id);
     if (!player) {
       player = {
@@ -35,12 +37,16 @@ class MemoryStore {
     } else if (username) {
       player.username = username;
     }
-    return { ...player };
+    return { ...player, ...(this.positions.get(id)?.get(regionId) ?? spawn) };
   }
 
   async savePlayerCheckpoint(playerId, state) {
     const player = this.players.get(playerId);
     if (!player) return;
+    if (!this.positions.has(playerId)) this.positions.set(playerId, new Map());
+    this.positions.get(playerId).set(state.regionId ?? DEFAULT_REGION_ID, {
+      x: state.x, z: state.z, heading: state.heading,
+    });
     player.x = state.x;
     player.z = state.z;
     player.heading = state.heading;
@@ -184,14 +190,14 @@ class PostgresStore {
     await this.sql.close();
   }
 
-  async loadOrCreatePlayer({ id, username, spawn, vehicleModel }) {
+  async loadOrCreatePlayer({ id, username, spawn, vehicleModel, regionId = DEFAULT_REGION_ID }) {
     const rows = await this.sql`
       INSERT INTO players (id, username, vehicle_model, pos_x, pos_z, heading)
       VALUES (${id}, ${username}, ${vehicleModel}, ${spawn.x}, ${spawn.z}, ${spawn.heading})
       ON CONFLICT (id) DO UPDATE
         SET username = EXCLUDED.username,
             updated_at = NOW()
-      RETURNING id, username, money, vehicle_model, pos_x, pos_z, heading, level, avatar, player_mesh, role
+      RETURNING id, username, money, vehicle_model, island_positions -> ${regionId}::text AS position, level, avatar, player_mesh, role
     `;
     const r = rows[0];
     return {
@@ -199,9 +205,7 @@ class PostgresStore {
       username: r.username,
       money: Number(r.money),
       vehicleModel: r.vehicle_model,
-      x: Number(r.pos_x),
-      z: Number(r.pos_z),
-      heading: Number(r.heading),
+      ...(r.position ?? spawn),
       level: Number(r.level),
       avatar: r.avatar,
       playerMesh: r.player_mesh,
@@ -212,7 +216,10 @@ class PostgresStore {
   async savePlayerCheckpoint(playerId, state) {
     await this.sql`
       UPDATE players
-      SET pos_x = ${state.x},
+      SET island_positions = island_positions || jsonb_build_object(
+            ${state.regionId ?? DEFAULT_REGION_ID}::text,
+            jsonb_build_object('x', ${state.x}::float8, 'z', ${state.z}::float8, 'heading', ${state.heading}::float8)),
+          pos_x = ${state.x},
           pos_z = ${state.z},
           heading = ${state.heading},
           vehicle_model = COALESCE(${state.vehicleModel ?? null}, vehicle_model),
@@ -227,14 +234,16 @@ class PostgresStore {
     const tuples = [];
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      const base = i * 4;
-      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision)`);
-      params.push(e.playerId, e.x, e.z, e.heading);
+      const base = i * 5;
+      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision, $${base + 5}::text)`);
+      params.push(e.playerId, e.x, e.z, e.heading, e.regionId ?? DEFAULT_REGION_ID);
     }
     await this.sql.unsafe(
       `UPDATE players AS p
-       SET pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
-       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading)
+       SET island_positions = p.island_positions || jsonb_build_object(
+             v.region_id, jsonb_build_object('x', v.pos_x, 'z', v.pos_z, 'heading', v.heading)),
+           pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
+       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading, region_id)
        WHERE p.id = v.id`,
       params
     );

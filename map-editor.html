@@ -23,6 +23,7 @@
   #editorCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
     image-rendering: pixelated; cursor: grab; touch-action: none; }
   #editorCanvas.placing { cursor: crosshair; }
+  #selectionRect { position: fixed; z-index: 5; border: 1px solid #79dcff; background: rgba(75,190,255,.14); pointer-events: none; display: none; }
   #editorCanvas:active { cursor: grabbing; }
   .panel { position: fixed; z-index: 10; background: rgba(18,23,30,.92);
     border: 1px solid rgba(255,255,255,.16); border-radius: 8px; backdrop-filter: blur(6px);
@@ -60,6 +61,7 @@
   #palette .grid { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 5px; }
   #palette .grid button { text-align: left; overflow: hidden; text-overflow: ellipsis; padding: 7px 9px; }
   #palette .note, .note { font-size: 12px; color: #a9bacd; line-height: 1.55; margin-top: 8px; }
+  #foliageBrushControls { margin: 8px 0; padding: 9px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.12); border-radius: 7px; }
   .shape-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 6px; }
   .shape-fields label { font-size: 12px; font-weight: 600; color: #dbe4ef; display: grid; gap: 3px; }
   .shape-fields label.full { grid-column: 1 / -1; }
@@ -130,6 +132,7 @@
 </head>
 <body>
 <canvas id="editorCanvas" tabindex="-1"></canvas>
+<div id="selectionRect" aria-hidden="true"></div>
 <div id="loading">Loading island map…</div>
 
 <div id="topbar" class="panel">
@@ -274,6 +277,14 @@
   </details>
   <div id="assetPaletteWrap">
     <h2 style="margin-top:10px">ADD ASSET</h2>
+    <div id="foliageBrushControls">
+      <div class="row" style="align-items:center;margin-bottom:4px">
+        <button id="btnFoliageBrush" title="Paint a random mix of trees, bushes and grass (B)">Foliage Brush</button>
+        <span class="badge" id="foliageBrushSize">12 m radius</span>
+      </div>
+      <input id="foliageBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
+      <p class="note">Drag to scatter random foliage. Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+    </div>
     <div id="paletteBody"></div>
     <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
@@ -897,6 +908,7 @@ function pushHistory({ markDirty = true } = {}) {
 }
 function undo() {
   finishStroke();
+  finishFoliageStroke();
   if (historyIndex <= 0) return;
   historyIndex--;
   applyState(JSON.parse(history[historyIndex]));
@@ -904,6 +916,7 @@ function undo() {
 }
 function redo() {
   finishStroke();
+  finishFoliageStroke();
   if (historyIndex >= history.length - 1) return;
   historyIndex++;
   applyState(JSON.parse(history[historyIndex]));
@@ -1003,6 +1016,10 @@ function setView(name) {
 const selection = new Set();
 let helpers = [];
 function clearSelection() { selection.clear(); refreshSelectionUI(); }
+function clearActiveSelection() {
+  if (editorMode === "roads") roadEditor.clearSelection();
+  else if (editorMode === "objects") clearSelection();
+}
 function lotIdsFor(rec) {
   if (!$("chkLot").checked || !rec.lotId) return [rec.id];
   return [...records.values()]
@@ -1013,6 +1030,20 @@ function selectRecord(rec, { additive = false, lot = true } = {}) {
   const ids = lot ? lotIdsFor(rec) : [rec.id];
   if (!additive) selection.clear();
   for (const id of ids) selection.add(id);
+  refreshSelectionUI();
+}
+function selectObjectsInScreenRect(rect, additive = true) {
+  if (!additive) selection.clear();
+  const p = new THREE.Vector3();
+  for (const rec of records.values()) {
+    if (rec.deleted || !rec.obj.visible) continue;
+    p.set(rec.obj.position.x, rec.obj.position.y, rec.obj.position.z).project(view.camera);
+    const sx = (p.x + 1) * 0.5 * canvas.clientWidth + canvas.getBoundingClientRect().left;
+    const sy = (1 - p.y) * 0.5 * canvas.clientHeight + canvas.getBoundingClientRect().top;
+    if (p.z >= -1 && p.z <= 1 && sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+      for (const id of lotIdsFor(rec)) selection.add(id);
+    }
+  }
   refreshSelectionUI();
 }
 // Selecting a building implicitly selects its child cars (home -> parking spot
@@ -1512,6 +1543,108 @@ let placingPreviewSeed = 1; // reused on click so the placed asset matches the p
 let placingPreviewRotY = 0;
 let drag = null;
 let editorMode = "objects"; // "objects" | "roads" | "terrain"
+let foliageBrushing = false;
+let foliageStroke = null;
+const foliageBrushAssets = ["palm", "leafy", "poinciana", "cluster", "bush", "grass"]
+  .map((type) => assetByType.get(type)).filter(Boolean);
+
+function paintFoliageAt(point, force = false) {
+  if (!foliageStroke || !point) return;
+  const radius = Number($("foliageBrushRadius").value) || 12;
+  const spacing = Math.max(1.4, radius * 0.42);
+  if (!force && foliageStroke.last && Math.hypot(point.x - foliageStroke.last.x, point.z - foliageStroke.last.z) < spacing) return;
+  foliageStroke.last = point.clone();
+  const angle = Math.random() * Math.PI * 2;
+  const distance = Math.sqrt(Math.random()) * radius;
+  const x = snapValue(point.x + Math.cos(angle) * distance);
+  const z = snapValue(point.z + Math.sin(angle) * distance);
+  const map = { terrain: currentTerrain, roads: currentRoads };
+  if (!onCustomLand(x, z, 0, currentTerrain)) return;
+  if (isRoadPavement(x, z, map)) return;
+  const onBeach = isBeachPoint(x, z);
+  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
+  const asset = onBeach
+    ? assetByType.get("palm")
+    : foliageBrushAssets[Math.floor(Math.random() * foliageBrushAssets.length)];
+  if (!asset) return;
+  const seed = Math.floor(Math.random() * 100000) + 1;
+  const rec = addAssetObject(asset.type, seed);
+  if (!rec) return;
+  rec.obj.position.x = x;
+  rec.obj.position.z = z;
+  rec.obj.rotation.y = Math.random() * Math.PI * 2;
+  rec.original = snapshotTransform(rec.obj);
+  foliageStroke.changed = true;
+}
+
+function isBeachPoint(x, z) {
+  const terrain = currentTerrain;
+  if (terrain.beachStrokes?.length) {
+    const radiusAt = (px, pz, stroke) => {
+      const points = stroke.points || [];
+      if (!points.length) return Infinity;
+      let distance = Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[Math.min(i + 1, points.length - 1)];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const len2 = dx * dx + dz * dz;
+        const t = len2 ? THREE.MathUtils.clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / len2, 0, 1) : 0;
+        distance = Math.min(distance, Math.hypot(px - (a[0] + dx * t), pz - (a[1] + dz * t)));
+      }
+      return distance <= stroke.radius;
+    };
+    let beach = false;
+    for (const stroke of terrain.beachStrokes) {
+      if (!radiusAt(x, z, stroke)) continue;
+      beach = stroke.erase ? false : true;
+    }
+    if (beach) return true;
+  }
+  const poly = terrain.polygon;
+  if (poly?.length >= 3 && terrain.beachWidths?.length === poly.length) {
+    let best = Infinity, width = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const len2 = dx * dx + dz * dz;
+      const t = len2 ? THREE.MathUtils.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1) : 0;
+      const distance = Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
+      if (distance < best) { best = distance; width = terrain.beachWidths[i] + t * (terrain.beachWidths[(i + 1) % poly.length] - terrain.beachWidths[i]); }
+    }
+    if (best <= width) return true;
+  }
+  return false;
+}
+
+function finishFoliageStroke() {
+  if (!foliageStroke) return;
+  const changed = foliageStroke.changed;
+  foliageStroke = null;
+  if (!changed) return;
+  selection.clear();
+  refreshList();
+  refreshSelectionUI();
+  pushHistory();
+  setStatus("Painted foliage. Click Save File to update the game map.");
+}
+
+function setFoliageBrush(active) {
+  foliageBrushing = Boolean(active);
+  $("btnFoliageBrush").classList.toggle("active", foliageBrushing);
+  canvas.classList.toggle("placing", foliageBrushing || !!placing);
+  if (foliageBrushing) {
+    setPlacing(null);
+    clearSelection();
+    setStatus("Foliage brush: drag to scatter random trees, bushes and grass. Esc to stop.");
+  } else {
+    finishFoliageStroke();
+    setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
+  }
+}
+
+function sizeFoliageBrush() {
+  $("foliageBrushSize").textContent = `${$("foliageBrushRadius").value} m radius`;
+}
 
 function rebuildRoadsLive() {
   if (!island?.rebuildRoads) return;
@@ -1800,9 +1933,12 @@ function finishStroke() {
   }
 }
 canvas.addEventListener("lostpointercapture", finishStroke);
-canvas.addEventListener("pointercancel", finishStroke);
+canvas.addEventListener("pointercancel", (e) => {
+  finishStroke();
+  if (foliageStroke?.pointerId === e.pointerId) finishFoliageStroke();
+});
 canvas.addEventListener("pointerleave", () => { brushPreview.visible = false; });
-window.addEventListener("blur", finishStroke);
+window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); });
 $("btnLand").onclick = () => setEditorMode("land");
 $("btnBrush").onclick = () => setEditorMode("beach");
 $("btnWater").onclick = () => setEditorMode("water");
@@ -1810,6 +1946,11 @@ $("btnCoast").onclick = () => setEditorMode("terrain");
 
 function setEditorMode(mode) {
   finishStroke();
+  finishFoliageStroke();
+  if (editorMode === "roads") roadEditor.clearSelection();
+  else clearSelection();
+  foliageBrushing = false;
+  $("btnFoliageBrush").classList.remove("active");
   grassBrush = mode === "land";
   waterBrush = mode === "water";
   brushing = grassBrush || waterBrush || mode === "beach";
@@ -2086,6 +2227,14 @@ canvas.addEventListener("pointerdown", (e) => {
   canvas.focus({ preventScroll: true });
   canvas.setPointerCapture(e.pointerId);
 
+  if (editorMode === "objects" && foliageBrushing && e.button === 0) {
+    const p = groundPoint(e);
+    if (!p || foliageStroke) return;
+    foliageStroke = { pointerId: e.pointerId, changed: false, last: null };
+    paintFoliageAt(p, true);
+    return;
+  }
+
   if (editorMode === "terrain") {
     if (e.button === 1) {
       e.preventDefault();
@@ -2127,6 +2276,10 @@ canvas.addEventListener("pointerdown", (e) => {
       return;
     }
     if (e.button === 0) {
+      if (e.shiftKey && roadEditor.tool === "select") {
+        drag = { mode: "selectRect", pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, additive: true, active: "roads" };
+        return;
+      }
       const p = groundPoint(e);
       roadEditor.handlePointerDown(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
     }
@@ -2138,9 +2291,19 @@ canvas.addEventListener("pointerdown", (e) => {
     if (p) {
       const x = snapValue(p.x), z = snapValue(p.z);
       const map = { terrain: currentTerrain, roads: currentRoads };
-      if (placing.category === "foliage" && isRoadPavement(x, z, map)) {
-        setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
-        return;
+      if (placing.category === "foliage") {
+        if (!onCustomLand(x, z, 0, currentTerrain)) {
+          setStatus("Foliage cannot be placed in the ocean.");
+          return;
+        }
+        if (isRoadPavement(x, z, map)) {
+          setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
+          return;
+        }
+        if (isBeachPoint(x, z) && placing.type !== "palm") {
+          setStatus("Only palm trees can be placed on the beach.");
+          return;
+        }
       }
       // Reuse the ghost's seed/rotation so the placed asset matches what was previewed.
       const rec = addAssetObject(placing.type, placingPreviewSeed, null);
@@ -2169,15 +2332,14 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (e.button !== 0) return;
 
+  if (e.shiftKey) {
+    drag = { mode: "selectRect", pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, additive: true, active: "objects" };
+    return;
+  }
+
   const rec = pickRecord(e);
   if (rec) {
-    if (e.shiftKey) {
-      for (const id of lotIdsFor(rec)) {
-        if (selection.has(id) && id === rec.id) selection.delete(id);
-        else selection.add(id);
-      }
-      refreshSelectionUI();
-    } else if (!selection.has(rec.id)) {
+    if (!selection.has(rec.id)) {
       selectRecord(rec);
     }
     const p = groundPoint(e);
@@ -2190,6 +2352,11 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (editorMode === "objects" && foliageBrushing && foliageStroke?.pointerId === e.pointerId) {
+    const p = groundPoint(e);
+    if (p) paintFoliageAt(p);
+    return;
+  }
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
     if (brushing && p) {
@@ -2210,9 +2377,11 @@ canvas.addEventListener("pointermove", (e) => {
     if (p) {
       placingPreview.position.x = snapValue(p.x);
       placingPreview.position.z = snapValue(p.z);
-      const blocked = placing.category === "foliage" && isRoadPavement(
-        placingPreview.position.x, placingPreview.position.z,
-        { terrain: currentTerrain, roads: currentRoads });
+      const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
+      const blocked = placing.category === "foliage" && (
+        !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
+        isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
+        (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
       placingPreview.visible = !blocked;
     } else {
       placingPreview.visible = false;
@@ -2220,6 +2389,16 @@ canvas.addEventListener("pointermove", (e) => {
   }
   if (!drag) return;
   e.stopPropagation();
+  if (drag.mode === "selectRect") {
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
+    const left = Math.min(drag.startX, e.clientX), right = Math.max(drag.startX, e.clientX);
+    const top = Math.min(drag.startY, e.clientY), bottom = Math.max(drag.startY, e.clientY);
+    const el = $("selectionRect");
+    el.style.left = `${left}px`; el.style.top = `${top}px`;
+    el.style.width = `${right - left}px`; el.style.height = `${bottom - top}px`;
+    el.style.display = "block";
+    return;
+  }
   const dx = e.clientX - drag.x;
   const dy = e.clientY - drag.y;
 
@@ -2265,6 +2444,12 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (foliageStroke?.pointerId === e.pointerId) {
+    const p = groundPoint(e);
+    if (p) paintFoliageAt(p, true);
+    finishFoliageStroke();
+    return;
+  }
   if (stroke?.pointerId === e.pointerId) {
     const p = groundPoint(e);
     if (p) paintPoint(p, e.shiftKey, true);
@@ -2278,6 +2463,25 @@ canvas.addEventListener("pointerup", (e) => {
     return;
   }
   if (!drag) return;
+  if (drag.mode === "selectRect") {
+    const rect = { left: Math.min(drag.startX, e.clientX), right: Math.max(drag.startX, e.clientX), top: Math.min(drag.startY, e.clientY), bottom: Math.max(drag.startY, e.clientY) };
+    $("selectionRect").style.display = "none";
+    if (drag.moved && drag.active === "objects" && editorMode === "objects") selectObjectsInScreenRect(rect, drag.additive);
+    if (drag.moved && drag.active === "roads" && editorMode === "roads") {
+      let selected = roadEditor.selectedRoadId;
+      for (const road of currentRoads.paths || []) {
+        const pts = road.points.map(([x, z]) => {
+          const q = new THREE.Vector3(x, 0, z).project(view.camera);
+          return [(q.x + 1) * 0.5 * canvas.clientWidth + canvas.getBoundingClientRect().left,
+            (1 - q.y) * 0.5 * canvas.clientHeight + canvas.getBoundingClientRect().top];
+        });
+        if (pts.some(([x, y]) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) selected = road.id;
+      }
+      roadEditor.selectRoad(selected, -1);
+    }
+    drag = null;
+    return;
+  }
   if (drag.mode === "move" && drag.moved) {
     clearRoadFoliage();
     pushHistory();
@@ -2290,6 +2494,13 @@ canvas.addEventListener("pointerup", (e) => {
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   e.stopPropagation();
+  if (foliageBrushing && (e.ctrlKey || e.metaKey)) {
+    if (!foliageStroke) {
+      $("foliageBrushRadius").valueAsNumber -= Math.sign(e.deltaY);
+      sizeFoliageBrush();
+    }
+    return;
+  }
   if (brushing && (e.ctrlKey || e.metaKey)) {
     if (!stroke) {
       $("brushRadius").valueAsNumber -= Math.sign(e.deltaY);
@@ -2370,10 +2581,14 @@ function setPlacing(def, btn) {
   placing = def;
   if (def) refreshPlacingPreview();
   else clearPlacingPreview();
-  canvas.classList.toggle("placing", !!def);
+  canvas.classList.toggle("placing", !!def || foliageBrushing);
   document.querySelectorAll("#paletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
   if (def) setStatus(`Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
 }
+
+$("btnFoliageBrush").addEventListener("click", () => setFoliageBrush(!foliageBrushing));
+$("foliageBrushRadius").addEventListener("input", sizeFoliageBrush);
+sizeFoliageBrush();
 {
   const body = $("paletteBody");
   for (const section of ASSETS) {
@@ -2759,6 +2974,13 @@ addEventListener("keydown", (e) => {
     return;
   }
   if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && document.activeElement !== $("brushRadius")) return;
+  if (foliageBrushing && (e.ctrlKey || e.metaKey) && key === "z") {
+    e.preventDefault();
+    foliageStroke = null;
+    undo();
+    return;
+  }
+  if (foliageBrushing && key === "escape") { setFoliageBrush(false); return; }
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
   if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
   if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
@@ -2874,6 +3096,7 @@ addEventListener("keydown", (e) => {
   }
   if (editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     switch (key) {
+      case "b": if (!e.repeat) setFoliageBrush(!foliageBrushing); return;
       case "4": if (!e.repeat) $("btnOverview").click(); return;
       case "5": if (!e.repeat) $("btnIso").click(); return;
       case "6": if (!e.repeat) $("btnTop").click(); return;
@@ -2897,15 +3120,18 @@ addEventListener("keydown", (e) => {
       terrainEditor.clearSelection();
     } else if (editorMode === "roads") {
       if (roadEditor.tool === "draw") { roadEditor.cancelDrawing(); roadEditor.setTool("select"); }
-      else roadEditor.clearSelection();
+      else { roadEditor.clearSelection(); clearSelection(); }
     } else {
-      setPlacing(null); clearSelection();
+      setPlacing(null); clearSelection(); roadEditor.clearSelection();
     }
     return;
   }
   if (key === "delete" || key === "backspace") {
     if (editorMode === "terrain") terrainEditor.deleteSelectedVertex();
-    else if (editorMode === "roads") roadEditor.deleteSelectedNode();
+    else if (editorMode === "roads") {
+      const road = roadEditor.getSelectedRoad();
+      if (road) roadEditor.deleteSelectedRoad();
+    }
     else deleteSelection();
     return;
   }

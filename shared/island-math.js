@@ -634,5 +634,25 @@ export function getRandomRoadsideSpawn(rng = Math.random, map = null) {
       };
     }
   }
-  return { x: -6, z: getMainRoadZ(-6, map) + 5.2, heading: Math.PI * 0.5 };
+  const fallback = { x: -6, z: getMainRoadZ(-6, map) + 5.2, heading: Math.PI * 0.5 };
+  const polygon = getCustomIslandPolygon(map);
+  if (!polygon || isOnLandOrBridge(fallback.x, fallback.z, 2.2, map)) return fallback;
+
+  // Small or offset islands can miss every sample along the default roads.
+  const xs = polygon.map(([x]) => x);
+  const zs = polygon.map(([, z]) => z);
+  const left = Math.min(...xs), top = Math.min(...zs);
+  const width = Math.max(...xs) - left, depth = Math.max(...zs) - top;
+  for (const margin of [2.2, 0.4]) {
+    for (let n = 1; n <= 32; n *= 2) {
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const x = left + width * (i + 0.5) / n;
+          const z = top + depth * (j + 0.5) / n;
+          if (onCustomLand(x, z, margin, map.terrain)) return { x, z, heading: fallback.heading };
+        }
+      }
+    }
+  }
+  return fallback;
 }

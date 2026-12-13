@@ -11,6 +11,10 @@ export function createAuthRoutes({ auth, kickPlayer }) {
     const p = url.pathname;
     if (p !== "/me" && p !== "/me/setup" && !p.startsWith("/auth/")) return null;
 
+    if (p === "/auth/config" && req.method === "GET") {
+      return json({ googleClientId: auth.googleClientId || "" }, 200, cors);
+    }
+
     if (p === "/me" && req.method === "GET") {
       const user = await auth.authenticate(bearer(req));
       if (!user) return err(401, "unauthorized", "Not logged in.", cors);

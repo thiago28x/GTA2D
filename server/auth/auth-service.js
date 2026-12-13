@@ -49,6 +49,7 @@ export function createAuthService({
   }
 
   return {
+    googleClientId,
     async signup({ email, password, username }) {
       const emailNorm = normalizeEmail(email);
       if (!EMAIL_RE.test(emailNorm)) return { ok: false, status: 400, error: "invalid_email", message: "Invalid email." };
