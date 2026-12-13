@@ -1,75 +1,230 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<title>Admin — Turbo Vice</title>
-<style>
-body{font:14px system-ui,sans-serif;margin:16px;background:#f4f4f6;color:#111}
-header{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
-header a{display:inline-block;padding:6px 10px;border-radius:4px;background:#2563eb;color:#fff;text-decoration:none}
-header a:hover{background:#1d4ed8}
-h1{font-size:18px;margin:0}
-table{border-collapse:collapse;width:100%;background:#fff}
-th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:middle}
-th{background:#e8e8ee}
-td input{width:100%;box-sizing:border-box;min-width:60px}
-td input.num{width:70px}
-tr.banned{background:#fde8e8}
-button{cursor:pointer;margin:1px}
-#msg{color:#b00;margin:6px 0;min-height:1em}
-.on{color:#080;font-weight:bold}
-.tabs{display:flex;gap:4px;border-bottom:1px solid #bbb;margin:10px 0}
-.tab{padding:7px 14px;border:1px solid #bbb;border-bottom:0;border-radius:5px 5px 0 0;background:#e8e8ee}
-.tab[aria-selected="true"]{background:#fff;font-weight:bold}
-.panel{background:#fff;padding:12px;border:1px solid #ccc}
-.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:900px}
-.setting{display:flex;flex-direction:column;gap:4px}.setting input{box-sizing:border-box;padding:6px;width:100%}.setting small{color:#666}
-</style>
+  <meta charset="utf-8">
+  <title>Admin — Turbo Vice</title>
+  <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp" />
+  <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
+  <meta property="og:image:type" content="image/webp">
+  <meta property="og:image:width" content="394">
+  <meta property="og:image:height" content="366">
+  <meta property="og:image:alt" content="Turbo Vice gator logo">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
+  <style>
+    body {
+      font: 14px system-ui, sans-serif;
+      margin: 16px;
+      background: #f4f4f6;
+      color: #111
+    }
+
+    header {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap
+    }
+
+    header a {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 4px;
+      background: #2563eb;
+      color: #fff;
+      text-decoration: none
+    }
+
+    header a:hover {
+      background: #1d4ed8
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      background: #fff
+    }
+
+    th,
+    td {
+      border: 1px solid #ccc;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: middle
+    }
+
+    th {
+      background: #e8e8ee
+    }
+
+    td input {
+      width: 100%;
+      box-sizing: border-box;
+      min-width: 60px
+    }
+
+    td input.num {
+      width: 70px
+    }
+
+    tr.banned {
+      background: #fde8e8
+    }
+
+    button {
+      cursor: pointer;
+      margin: 1px
+    }
+
+    #msg {
+      color: #b00;
+      margin: 6px 0;
+      min-height: 1em
+    }
+
+    .on {
+      color: #080;
+      font-weight: bold
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid #bbb;
+      margin: 10px 0
+    }
+
+    .tab {
+      padding: 7px 14px;
+      border: 1px solid #bbb;
+      border-bottom: 0;
+      border-radius: 5px 5px 0 0;
+      background: #e8e8ee
+    }
+
+    .tab[aria-selected="true"] {
+      background: #fff;
+      font-weight: bold
+    }
+
+    .panel {
+      background: #fff;
+      padding: 12px;
+      border: 1px solid #ccc
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      max-width: 900px
+    }
+
+    .setting {
+      display: flex;
+      flex-direction: column;
+      gap: 4px
+    }
+
+    .setting input {
+      box-sizing: border-box;
+      padding: 6px;
+      width: 100%
+    }
+
+    .setting small {
+      color: #666
+    }
+  </style>
 </head>
+
 <body>
-<header>
-  <h1>Admin</h1>
-  <span id="online">Online: …</span>
-  <a href="landing.html" target="_blank" rel="noopener">← Landing</a>
-  <a href="map-editor.html" target="_blank" rel="noopener">Map editor</a>
-  <a href="npcs3d/index.html" target="_blank" rel="noopener">NPCs 3D</a>
-  <a href="cars3d/index.html" target="_blank" rel="noopener">Cars 3D</a>
-</header>
-<div id="msg"></div>
-<nav class="tabs" role="tablist" aria-label="Admin sections">
-  <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
-  <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
-  <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
-</nav>
-<section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
-<div class="users-tools"><input id="q" type="search" placeholder="Search username/email"><button id="refresh">Refresh</button><span id="total"></span></div>
-<table id="users-table">
-  <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Level</th><th>Role</th><th>Money</th><th>Avatar</th><th>Mesh</th><th>Banned</th><th>Last login</th><th>Actions</th></tr></thead>
-  <tbody id="rows"></tbody>
-</table>
-</section>
-<section class="panel" id="islands-panel" role="tabpanel" aria-labelledby="islands-tab" hidden>
-  <h2>Island availability</h2>
-  <p style="margin:6px 0 10px;color:#555">Enable or disable each island independently of player level. Disabled islands are hidden from the lobby list and cannot be joined.</p>
-  <table id="islands-table">
-    <thead><tr><th>#</th><th>Island</th><th>Region ID</th><th>Min Lv</th><th>Scale</th><th>Rooms</th><th>Players</th><th>Status</th><th>Action</th></tr></thead>
-    <tbody id="island-rows"></tbody>
-  </table>
-</section>
-<section class="panel" id="server-panel" role="tabpanel" aria-labelledby="server-tab" hidden>
-  <h2>Server variables</h2>
-  <div class="settings-grid">
-    <label class="setting">Room<input id="setting-room" placeholder="vice-key-1" readonly><small>Current room identifier</small></label>
-    <label class="setting">Cap<input id="setting-cap" type="number" min="1" max="10000" placeholder="30"><small>Player capacity, applied to all active rooms immediately</small></label>
-    <label class="setting">MaxRooms<input id="setting-max-rooms" type="number" min="1" max="1000" placeholder="8"><small>Maximum active rooms allowed</small></label>
-    <label class="setting">DB<input id="setting-db" placeholder="postgres" readonly><small>Database mode</small></label>
-    <label class="setting">Vehicles<input id="setting-vehicles" placeholder="49" readonly><small>Vehicles in the current room</small></label>
-    <label class="setting">Colliders<input id="setting-colliders" placeholder="34" readonly><small>World colliders in the current room</small></label>
-    <label class="setting">HTTP<input id="setting-http" placeholder="http://127.0.0.1:3001" readonly></label>
-    <label class="setting">WS<input id="setting-ws" placeholder="ws://127.0.0.1:3001/ws" readonly></label>
-  </div>
-  <p><button id="save-settings" type="button">Save</button></p>
-</section>
-<script src="admin.js"></script>
+  <header>
+    <h1>Admin</h1>
+    <span id="online">Online: …</span>
+    <a href="landing.html" target="_blank" rel="noopener">← Landing</a>
+    <a href="map-editor.html" target="_blank" rel="noopener">Map editor</a>
+    <a href="npcs3d/index.html" target="_blank" rel="noopener">NPCs 3D</a>
+    <a href="cars3d/index.html" target="_blank" rel="noopener">Vehicles</a>
+    <a href="/buildings3d/index.html" target="_blank" rel="noopener">Buildings editor</a>
+  </header>
+  <div id="msg"></div>
+  <nav class="tabs" role="tablist" aria-label="Admin sections">
+    <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
+    <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
+    <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
+  </nav>
+  <section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
+    <div class="users-tools"><input id="q" type="search" placeholder="Search username/email"><button
+        id="refresh">Refresh</button><span id="total"></span></div>
+    <table id="users-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Level</th>
+          <th>Role</th>
+          <th>Money</th>
+          <th>Avatar</th>
+          <th>Mesh</th>
+          <th>Banned</th>
+          <th>Last login</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <section class="panel" id="islands-panel" role="tabpanel" aria-labelledby="islands-tab" hidden>
+    <h2>Island availability</h2>
+    <p style="margin:6px 0 10px;color:#555">Enable or disable each island independently of player level. Disabled
+      islands are hidden from the lobby list and cannot be joined.</p>
+    <table id="islands-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Island</th>
+          <th>Region ID</th>
+          <th>Min Lv</th>
+          <th>Scale</th>
+          <th>Rooms</th>
+          <th>Players</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="island-rows"></tbody>
+    </table>
+  </section>
+  <section class="panel" id="server-panel" role="tabpanel" aria-labelledby="server-tab" hidden>
+    <h2>Server variables</h2>
+    <div class="settings-grid">
+      <label class="setting">Room<input id="setting-room" placeholder="vice-key-1" readonly><small>Current room
+          identifier</small></label>
+      <label class="setting">Cap<input id="setting-cap" type="number" min="1" max="10000" placeholder="30"><small>Player
+          capacity, applied to all active rooms immediately</small></label>
+      <label class="setting">MaxRooms<input id="setting-max-rooms" type="number" min="1" max="1000"
+          placeholder="8"><small>Maximum active rooms allowed</small></label>
+      <label class="setting">DB<input id="setting-db" placeholder="postgres" readonly><small>Database
+          mode</small></label>
+      <label class="setting">Vehicles<input id="setting-vehicles" placeholder="49" readonly><small>Vehicles in the
+          current room</small></label>
+      <label class="setting">Colliders<input id="setting-colliders" placeholder="34" readonly><small>World colliders in
+          the current room</small></label>
+      <label class="setting">HTTP<input id="setting-http" placeholder="http://127.0.0.1:3001" readonly></label>
+      <label class="setting">WS<input id="setting-ws" placeholder="ws://127.0.0.1:3001/ws" readonly></label>
+    </div>
+    <p><button id="save-settings" type="button">Save</button></p>
+  </section>
+  <script src="admin.js"></script>
 </body>
+
 </html>

@@ -4,7 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Turbo Vice</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%232c9ea3'/><polygon points='8,2 14,7 2,7' fill='%23d47c64'/><rect x='4' y='7' width='8' height='6' fill='%23f2c144'/></svg>" />
+  <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp" />
+  <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
+  <meta property="og:image:type" content="image/webp">
+  <meta property="og:image:width" content="394">
+  <meta property="og:image:height" content="366">
+  <meta property="og:image:alt" content="Turbo Vice gator logo">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
   <script type="importmap">
     {
       "imports": {
@@ -425,6 +432,26 @@
     .settings-panel[hidden] { display: none; }
     .settings-panel h3 { margin-bottom: 6px; color: #eef2f6; font-size: 14px; }
     .settings-panel > p { margin-bottom: 18px; }
+    .settings-subheading {
+      margin-top: 20px;
+      color: #f6c667;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    #settingsPanel .hud-top-left {
+      position: static;
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      backdrop-filter: none;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    #settingsPanel .hud-top-left #controlsHint { display: inline; }
+    body.game-ui-hidden #settingsPanel .hud-top-left { display: block !important; }
     .settings-control { display: grid; gap: 8px; margin-top: 20px; }
     .settings-control label {
       display: flex;
@@ -960,12 +987,6 @@
     </div>
   </div>
 
-  <div class="hud-top-left">
-    <strong id="map-name">Loading map...</strong><br />
-
-    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
-  </div>
-
   <div id="chatWindow" class="chat-window" hidden>
     <div class="chat-header">
       <span>GLOBAL CHAT</span>
@@ -984,14 +1005,13 @@
       <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
       <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
     </div>
-    <span id="netStatus" class="net-badge">Offline (Solo)</span>
     <a href="lobby.html" style="color:#00d9c0;text-decoration:none;font-weight:700;padding:3px 7px;border:1px solid rgba(0,217,192,0.45);border-radius:4px;">Lobby</a>
   </div>
 
   <div class="hud-bottom-left">
     <canvas id="minimap" width="248" height="112"></canvas>
     <div class="minimap-bar">
-      <span><strong id="speedOut">ON FOOT</strong> <span id="speedUnit"></span></span>
+      <span><strong id="speedOut">0</strong> <span id="speedUnit">MPH</span></span>
     </div>
   </div>
 
@@ -1092,6 +1112,12 @@
             <label for="drawDistance">Draw distance <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="1" max="4" step="1" value="2" />
           </div>
+          <h4 class="settings-subheading">Controls</h4>
+          <div class="hud-top-left">
+            <strong id="map-name">Loading map...</strong><br />
+
+            <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
+          </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
         </section>
       </div>
@@ -1115,6 +1141,10 @@
         <div class="debugger-cell">
           <span class="debugger-label">World entities</span>
           <span id="statsOut">Loading island...</span>
+        </div>
+        <div class="debugger-cell">
+          <span class="debugger-label">Connection</span>
+          <span id="netStatus" class="net-badge">Offline (Solo)</span>
         </div>
         <div class="debugger-cell">
           <span class="debugger-label">Set time</span>

@@ -5,6 +5,7 @@ import {
   SIDEWALK_STYLES,
   MEDIAN_STYLES,
   createRoadPath,
+  ROAD_BUILDING_DEFAULTS,
   getRoadTypeSpec,
   sampleRoadCurve,
   closestPointOnSegment2D,
@@ -38,7 +39,11 @@ export class RoadEditorController {
       crosswalks: true,
       poles: false,
       smooth: true,
+      lampSpacing: 30,
+      treeSpacing: 30,
+      ...ROAD_BUILDING_DEFAULTS,
     };
+    this.lastDrawnRoadId = null;
 
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
@@ -392,6 +397,12 @@ export class RoadEditorController {
       crosswalks: this.drawOptions.crosswalks,
       poles: this.drawOptions.poles,
       smooth: this.drawOptions.smooth,
+      lampSpacing: this.drawOptions.lampSpacing,
+      treeSpacing: this.drawOptions.treeSpacing,
+      homeSetback: this.drawOptions.homeSetback,
+      homeSpacing: this.drawOptions.homeSpacing,
+      commerceSetback: this.drawOptions.commerceSetback,
+      commerceSpacing: this.drawOptions.commerceSpacing,
       points: this.drawingPoints.map((p) => [round2(p[0]), round2(p[1])]),
     });
     roads.push(newRoad);
@@ -399,6 +410,28 @@ export class RoadEditorController {
     // Share the array so further clicks extend the real road.
     this.drawingPoints = newRoad.points;
     return newRoad;
+  }
+
+  // Remember a drawn road's options so the next Draw session starts from them
+  // (type, sidewalk, median, crosswalks, poles, smooth), including any later
+  // Inspector edits made to that road while it remains the last drawn one.
+  syncDrawOptionsFromRoad(road) {
+    if (!road) return;
+    this.drawOptions = {
+      type: road.type,
+      sidewalk: road.sidewalk,
+      median: road.median,
+      crosswalks: Boolean(road.crosswalks),
+      poles: Boolean(road.poles),
+      smooth: road.smooth !== false,
+      lampSpacing: road.lampSpacing ?? 30,
+      treeSpacing: road.treeSpacing ?? 30,
+      homeSetback: road.homeSetback ?? ROAD_BUILDING_DEFAULTS.homeSetback,
+      homeSpacing: road.homeSpacing ?? ROAD_BUILDING_DEFAULTS.homeSpacing,
+      commerceSetback: road.commerceSetback ?? ROAD_BUILDING_DEFAULTS.commerceSetback,
+      commerceSpacing: road.commerceSpacing ?? ROAD_BUILDING_DEFAULTS.commerceSpacing,
+    };
+    this.lastDrawnRoadId = road.id;
   }
 
   finishDrawing() {
@@ -418,6 +451,7 @@ export class RoadEditorController {
     this.selectedRoadId = newRoad.id;
     this.selectedNodeIndex = newRoad.points.length - 1;
     this.tool = "select";
+    this.syncDrawOptionsFromRoad(newRoad);
 
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
@@ -435,6 +469,7 @@ export class RoadEditorController {
     this.hoverPoint = null;
     this.hoverSnap = null;
     this.snapRing.visible = false;
+    if (keptRoad) this.syncDrawOptionsFromRoad(keptRoad);
     this.rebuildOverlay();
     this.onSelectionChange?.();
     if (keptRoad) {
@@ -484,7 +519,19 @@ export class RoadEditorController {
     if (patch.poles !== undefined) road.poles = Boolean(patch.poles);
     if (patch.smooth !== undefined) road.smooth = Boolean(patch.smooth);
     if (patch.skipSidewalkAtBridge !== undefined) road.skipSidewalkAtBridge = Boolean(patch.skipSidewalkAtBridge);
+    if (patch.lampSpacing !== undefined && Number.isFinite(Number(patch.lampSpacing))) {
+      road.lampSpacing = Math.max(0, Math.min(80, Number(patch.lampSpacing)));
+    }
+    if (patch.treeSpacing !== undefined && Number.isFinite(Number(patch.treeSpacing))) {
+      road.treeSpacing = Math.max(0, Math.min(80, Number(patch.treeSpacing)));
+    }
+    for (const key of ["homeSetback", "homeSpacing", "commerceSetback", "commerceSpacing"]) {
+      if (patch[key] !== undefined && Number.isFinite(Number(patch[key]))) {
+        road[key] = Math.max(0, Math.min(20, Number(patch[key])));
+      }
+    }
 
+    if (road.id === this.lastDrawnRoadId) this.syncDrawOptionsFromRoad(road);
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();

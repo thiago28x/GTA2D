@@ -178,6 +178,10 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (typeof entry.roadGen === "string" && entry.roadGen.trim()) {
         normalized.roadGen = entry.roadGen.trim().slice(0, 120);
       }
+      // Parked cars point at the building (home) whose parking spot they occupy.
+      if (typeof entry.parentId === "string" && entry.parentId.trim()) {
+        normalized.parentId = entry.parentId.trim().slice(0, 160);
+      }
       objects.push(normalized);
     }
   }

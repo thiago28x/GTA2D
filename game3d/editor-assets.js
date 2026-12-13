@@ -1,4 +1,4 @@
-import { PRESETS, BUILDING_CATEGORIES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { PRESETS, PALETTES, BUILDING_CATEGORIES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
   createPalmTree,
   createLeafyTree,
@@ -33,6 +33,28 @@ export function rngFromSeed(seed) {
   };
 }
 
+const PALETTE_LIST = Object.values(PALETTES);
+
+function varyPresetRecipe(base, seed) {
+  const recipe = structuredClone(base);
+  if (!seed || seed === 1) return recipe;
+  const rng = rngFromSeed(seed);
+  recipe.seed = seed;
+  if (PALETTE_LIST.length) {
+    recipe.palette = structuredClone(PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)]);
+  }
+  if (recipe.features && typeof recipe.features === "object") {
+    for (const k of Object.keys(recipe.features)) {
+      if (k === "yardBase" || typeof recipe.features[k] !== "boolean") continue;
+      recipe.features[k] = rng() > 0.35;
+    }
+  }
+  if (recipe.roofStyle === "shingles" || recipe.roofStyle === "corrugated") {
+    if (rng() < 0.25) recipe.roofStyle = recipe.roofStyle === "shingles" ? "corrugated" : "shingles";
+  }
+  return recipe;
+}
+
 function buildingPresetsForCategory(catId) {
   return Object.entries(PRESETS)
     .filter(([, p]) => (p.category || "houses") === catId)
@@ -40,7 +62,7 @@ function buildingPresetsForCategory(catId) {
       type: `house:${key}`,
       label: p.label.replace(/^Ref #\d+ — /, ""),
       category: p.archetype === "parkingLot" ? "flat" : "building",
-      make: () => buildProceduralHouse(structuredClone(p)).group,
+      make: (seed) => buildProceduralHouse(varyPresetRecipe(p, seed)).group,
     }));
 }
 

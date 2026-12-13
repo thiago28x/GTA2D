@@ -3112,21 +3112,10 @@ function tick(now) {
   }
   updateNameTags(renderer.camera);
 
-  if (player.isInVehicle) {
-    speedOut.textContent = Math.round(Math.abs(player.vehicle.speed) * 2.4);
-    if (speedUnit) speedUnit.textContent = "MPH";
-    updateVehicleHud(player.vehicle);
-  } else {
-    speedOut.textContent = player.isSwimming
-      ? "SWIMMING"
-      : player.animState === "run"
-        ? "SPRINT"
-        : player.animState === "walk"
-          ? "WALK"
-          : "ON FOOT";
-    if (speedUnit) speedUnit.textContent = "";
-    updateVehicleHud(null);
-  }
+  const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
+  speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
+  if (speedUnit) speedUnit.textContent = "MPH";
+  updateVehicleHud(player.isInVehicle ? player.vehicle : null);
   drawMinimapOverlay();
 }
 

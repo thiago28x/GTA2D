@@ -371,6 +371,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
 
+      // Editor road-generated lots have authored parking (explicit car objects
+      // parented to the lot), so no random yard cars/bikes are spawned for them.
+      if (entry.roadGen) continue;
+
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }

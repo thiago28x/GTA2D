@@ -4,6 +4,7 @@ import {
   createCorrugatedTexture,
   createGrassTexture,
   createDrivewayTexture,
+  pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
@@ -135,7 +136,7 @@ export function buildRoadsideStand(recipe, textures) {
   if (f.yardBase) {
     const yardGroup = new THREE.Group();
     const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
-    const lotTex = createDrivewayTexture("#c8be9f", recipe.seed + 88);
+    const lotTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, lotTex);
 
     const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
@@ -151,6 +152,7 @@ export function buildRoadsideStand(recipe, textures) {
     const lot = createWorldBox(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
     lot.position.set(lotX, 0.015, lotZ);
     lot.castShadow = false;
+    lot.userData.isDriveway = true;
     yardGroup.add(lot);
 
     // Painted white parking stall stripes
