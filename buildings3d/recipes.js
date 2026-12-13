@@ -504,6 +504,37 @@ export const BUILDING_CATEGORIES = [
 /**
  * Building Presets grouped by category (Houses, Shops, Commercial, Civic & Emergency, Parking Lots).
  */
+// Miami hotel color schemes: every placed hotel picks one by its seed, so
+// two of the same preset never populate side by side in the same color.
+const HOTEL_SCHEMES = [
+  { name: "hotelWhiteTeal", wall: "#f4f1e6", trim: "#2e8a94", sign: "#c22e3e" },
+  { name: "hotelYellowRed", wall: "#f2e39a", trim: "#c22e3e", sign: "#c22e3e" },
+  { name: "hotelPinkBlue", wall: "#f6cdd3", trim: "#2c6ea8", sign: "#2c4a8a" },
+  { name: "hotelCreamPink", wall: "#f6ecd8", trim: "#e88aa8", sign: "#c22e5e" },
+  { name: "hotelMintCoral", wall: "#cde8d8", trim: "#e86a5a", sign: "#c23e2e" },
+  { name: "hotelPeachTeal", wall: "#f6d3b3", trim: "#1f7a6e", sign: "#1f5a52" },
+  { name: "hotelLavender", wall: "#ddd3f0", trim: "#6a4a9e", sign: "#4a2e7a" },
+  { name: "hotelSkyNavy", wall: "#c3dff2", trim: "#24507e", sign: "#16365a" },
+  { name: "hotelCoralCream", wall: "#f2a794", trim: "#f7edd0", sign: "#8a3a2a" },
+  { name: "hotelAquaNavy", wall: "#b8e6e0", trim: "#1e4a6e", sign: "#c22e3e" },
+  { name: "hotelSandBrown", wall: "#ead9b8", trim: "#8a5a34", sign: "#6e4526" },
+  { name: "hotelWhiteGold", wall: "#f6f5f0", trim: "#c9a227", sign: "#8a6e14" },
+];
+export const HOTEL_PALETTES = HOTEL_SCHEMES.map((scheme) => ({
+  ...PALETTES.colonyDeco,
+  name: scheme.name,
+  wall: scheme.wall,
+  roof: scheme.trim,
+  roofTrim: scheme.trim,
+  door: scheme.trim,
+  awning: scheme.trim,
+  awningTrim: scheme.trim,
+  shutter: scheme.trim,
+  signBg: scheme.wall,
+  signText: scheme.sign,
+  signBorder: scheme.sign,
+}));
+
 export const PRESETS = {
   ref6: {
     archetype: "bungalow",

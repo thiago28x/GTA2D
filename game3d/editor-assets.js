@@ -1,4 +1,4 @@
-import { PRESETS, PALETTES, BUILDING_CATEGORIES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
   createPalmTree,
   createLeafyTree,
@@ -37,6 +37,16 @@ const PALETTE_LIST = Object.values(PALETTES);
 
 function varyPresetRecipe(base, seed) {
   const recipe = structuredClone(base);
+  if (base.category === "hotels") {
+    // Hotels always pick a Miami pastel scheme from the placement seed
+    // (even the default seed), so duplicates never populate in one color.
+    const rng = rngFromSeed(((seed ?? 1) >>> 0) * 2654435761 + (base.seed ?? 0));
+    recipe.seed = seed ?? 1;
+    recipe.palette = structuredClone(
+      HOTEL_PALETTES[Math.floor(rng() * HOTEL_PALETTES.length)]
+    );
+    return recipe;
+  }
   if (!seed || seed === 1) return recipe;
   const rng = rngFromSeed(seed);
   recipe.seed = seed;

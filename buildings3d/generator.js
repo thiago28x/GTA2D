@@ -13,7 +13,7 @@ import { buildLandmark } from "./archetypes/landmarks.js";
 import { buildMansion } from "./archetypes/mansions.js";
 import { buildTrailerHome } from "./archetypes/trailers.js";
 
-export { PALETTES, PRESETS, BUILDING_CATEGORIES, generateRecipeFromSeed } from "./recipes.js";
+export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
 const ARCHETYPE_BUILDERS = {
   bungalow: buildBungalow,
