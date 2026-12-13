@@ -8706,7 +8706,7 @@
       "scale": 1
     },
     {
-      "id": "added-1402-house-jake-blue-stilt",
+      "id": "added-1-house-jake-blue-stilt",
       "source": "added",
       "name": "Jake Blue Stilt",
       "category": "building",
@@ -8723,7 +8723,7 @@
       "roadGen": "road-suburb-mxmb9j1h-3|residential"
     },
     {
-      "id": "added-1403-car-redConvertible",
+      "id": "added-2-car-redConvertible",
       "source": "added",
       "name": "Red Convertible",
       "category": "car",
@@ -8738,10 +8738,10 @@
       "assetType": "car:redConvertible",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9j1h-3|residential",
-      "parentId": "added-1402-house-jake-blue-stilt"
+      "parentId": "added-1-house-jake-blue-stilt"
     },
     {
-      "id": "added-1404-house-ref4",
+      "id": "added-3-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -8758,7 +8758,7 @@
       "roadGen": "road-suburb-mxmb9j1h-3|residential"
     },
     {
-      "id": "added-1405-car-tanCompactSedan",
+      "id": "added-4-car-tanCompactSedan",
       "source": "added",
       "name": "Tan Compact Sedan",
       "category": "car",
@@ -8773,10 +8773,10 @@
       "assetType": "car:tanCompactSedan",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9j1h-3|residential",
-      "parentId": "added-1404-house-ref4"
+      "parentId": "added-3-house-ref4"
     },
     {
-      "id": "added-1406-house-ref1",
+      "id": "added-5-house-ref1",
       "source": "added",
       "name": "Front-Porch Cottage",
       "category": "building",
@@ -8793,7 +8793,7 @@
       "roadGen": "road-suburb-mxmb9j1h-3|residential"
     },
     {
-      "id": "added-1407-car-pickupTruck",
+      "id": "added-6-car-pickupTruck",
       "source": "added",
       "name": "Pickup Truck",
       "category": "car",
@@ -8808,10 +8808,10 @@
       "assetType": "car:pickupTruck",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9j1h-3|residential",
-      "parentId": "added-1406-house-ref1"
+      "parentId": "added-5-house-ref1"
     },
     {
-      "id": "added-1408-house-jake-blue-stilt",
+      "id": "added-7-house-jake-blue-stilt",
       "source": "added",
       "name": "Jake Blue Stilt",
       "category": "building",
@@ -8828,7 +8828,7 @@
       "roadGen": "road-suburb-mxmb9j1h-3|residential"
     },
     {
-      "id": "added-1409-car-tanCompactSedan",
+      "id": "added-8-car-tanCompactSedan",
       "source": "added",
       "name": "Tan Compact Sedan",
       "category": "car",
@@ -8843,10 +8843,10 @@
       "assetType": "car:tanCompactSedan",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9j1h-3|residential",
-      "parentId": "added-1408-house-jake-blue-stilt"
+      "parentId": "added-7-house-jake-blue-stilt"
     },
     {
-      "id": "added-1410-house-ref3",
+      "id": "added-9-house-ref3",
       "source": "added",
       "name": "Bayou Stilt Cabin",
       "category": "building",
@@ -8863,7 +8863,7 @@
       "roadGen": "road-suburb-mxmb9di4-1|residential"
     },
     {
-      "id": "added-1411-car-rvCamper",
+      "id": "added-10-car-rvCamper",
       "source": "added",
       "name": "RV Camper",
       "category": "car",
@@ -8878,10 +8878,10 @@
       "assetType": "car:rvCamper",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9di4-1|residential",
-      "parentId": "added-1410-house-ref3"
+      "parentId": "added-9-house-ref3"
     },
     {
-      "id": "added-1412-house-ref4",
+      "id": "added-11-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -8898,7 +8898,7 @@
       "roadGen": "road-suburb-mxmb9di4-1|residential"
     },
     {
-      "id": "added-1413-house-mobileHome",
+      "id": "added-12-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -8915,7 +8915,7 @@
       "roadGen": "road-suburb-mxmb9di4-1|residential"
     },
     {
-      "id": "added-1414-house-jake-blue-stilt",
+      "id": "added-13-house-jake-blue-stilt",
       "source": "added",
       "name": "Jake Blue Stilt",
       "category": "building",
@@ -8932,7 +8932,7 @@
       "roadGen": "road-suburb-mxmb9di4-1|residential"
     },
     {
-      "id": "added-1415-car-pickupTruck",
+      "id": "added-14-car-pickupTruck",
       "source": "added",
       "name": "Pickup Truck",
       "category": "car",
@@ -8947,10 +8947,10 @@
       "assetType": "car:pickupTruck",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9di4-1|residential",
-      "parentId": "added-1414-house-jake-blue-stilt"
+      "parentId": "added-13-house-jake-blue-stilt"
     },
     {
-      "id": "added-1416-house-ref4",
+      "id": "added-15-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -8967,7 +8967,7 @@
       "roadGen": "road-suburb-mxmb9di4-1|residential"
     },
     {
-      "id": "added-1417-car-tractor",
+      "id": "added-16-car-tractor",
       "source": "added",
       "name": "Tractor",
       "category": "car",
@@ -8982,10 +8982,10 @@
       "assetType": "car:tractor",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9di4-1|residential",
-      "parentId": "added-1416-house-ref4"
+      "parentId": "added-15-house-ref4"
     },
     {
-      "id": "added-1418-palm",
+      "id": "added-17-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9001,7 +9001,7 @@
       "seed": 34561
     },
     {
-      "id": "added-1419-cluster",
+      "id": "added-18-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9017,7 +9017,7 @@
       "seed": 27703
     },
     {
-      "id": "added-1420-leafy",
+      "id": "added-19-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9033,7 +9033,7 @@
       "seed": 2128
     },
     {
-      "id": "added-1421-leafy",
+      "id": "added-20-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9049,7 +9049,7 @@
       "seed": 45090
     },
     {
-      "id": "added-1422-leafy",
+      "id": "added-21-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9065,7 +9065,7 @@
       "seed": 75849
     },
     {
-      "id": "added-1423-grass",
+      "id": "added-22-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9081,7 +9081,7 @@
       "seed": 21104
     },
     {
-      "id": "added-1424-leafy",
+      "id": "added-23-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9097,7 +9097,7 @@
       "seed": 16988
     },
     {
-      "id": "added-1425-palm",
+      "id": "added-24-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9113,7 +9113,7 @@
       "seed": 62134
     },
     {
-      "id": "added-1426-palm",
+      "id": "added-25-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9129,7 +9129,7 @@
       "seed": 43606
     },
     {
-      "id": "added-1427-palm",
+      "id": "added-26-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9145,7 +9145,7 @@
       "seed": 36523
     },
     {
-      "id": "added-1428-leafy",
+      "id": "added-27-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9161,7 +9161,7 @@
       "seed": 48364
     },
     {
-      "id": "added-1429-cluster",
+      "id": "added-28-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9177,7 +9177,7 @@
       "seed": 39497
     },
     {
-      "id": "added-1430-leafy",
+      "id": "added-29-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9193,7 +9193,7 @@
       "seed": 16025
     },
     {
-      "id": "added-1431-cluster",
+      "id": "added-30-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9209,7 +9209,7 @@
       "seed": 10107
     },
     {
-      "id": "added-1432-grass",
+      "id": "added-31-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9225,7 +9225,7 @@
       "seed": 81851
     },
     {
-      "id": "added-1433-grass",
+      "id": "added-32-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9241,7 +9241,7 @@
       "seed": 17664
     },
     {
-      "id": "added-1434-leafy",
+      "id": "added-33-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9257,7 +9257,7 @@
       "seed": 40607
     },
     {
-      "id": "added-1435-cluster",
+      "id": "added-34-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9273,7 +9273,7 @@
       "seed": 56562
     },
     {
-      "id": "added-1436-palm",
+      "id": "added-35-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9289,7 +9289,7 @@
       "seed": 50489
     },
     {
-      "id": "added-1437-leafy",
+      "id": "added-36-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9305,7 +9305,7 @@
       "seed": 66150
     },
     {
-      "id": "added-1438-grass",
+      "id": "added-37-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9321,7 +9321,7 @@
       "seed": 59004
     },
     {
-      "id": "added-1439-leafy",
+      "id": "added-38-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9337,7 +9337,7 @@
       "seed": 45072
     },
     {
-      "id": "added-1440-palm",
+      "id": "added-39-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9353,7 +9353,7 @@
       "seed": 21671
     },
     {
-      "id": "added-1441-palm",
+      "id": "added-40-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9369,7 +9369,7 @@
       "seed": 81789
     },
     {
-      "id": "added-1442-bush",
+      "id": "added-41-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9385,7 +9385,7 @@
       "seed": 11588
     },
     {
-      "id": "added-1443-poinciana",
+      "id": "added-42-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9401,7 +9401,7 @@
       "seed": 25401
     },
     {
-      "id": "added-1444-bush",
+      "id": "added-43-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9417,7 +9417,7 @@
       "seed": 42428
     },
     {
-      "id": "added-1445-leafy",
+      "id": "added-44-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9433,7 +9433,7 @@
       "seed": 9099
     },
     {
-      "id": "added-1446-leafy",
+      "id": "added-45-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9449,7 +9449,7 @@
       "seed": 15023
     },
     {
-      "id": "added-1447-poinciana",
+      "id": "added-46-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9465,7 +9465,7 @@
       "seed": 20441
     },
     {
-      "id": "added-1448-cluster",
+      "id": "added-47-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9481,7 +9481,7 @@
       "seed": 1263
     },
     {
-      "id": "added-1449-cluster",
+      "id": "added-48-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9497,7 +9497,7 @@
       "seed": 69817
     },
     {
-      "id": "added-1450-poinciana",
+      "id": "added-49-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9513,7 +9513,7 @@
       "seed": 62713
     },
     {
-      "id": "added-1451-palm",
+      "id": "added-50-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9529,7 +9529,7 @@
       "seed": 85064
     },
     {
-      "id": "added-1452-leafy",
+      "id": "added-51-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9545,7 +9545,7 @@
       "seed": 16684
     },
     {
-      "id": "added-1453-bush",
+      "id": "added-52-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9561,7 +9561,7 @@
       "seed": 88275
     },
     {
-      "id": "added-1454-poinciana",
+      "id": "added-53-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9577,7 +9577,7 @@
       "seed": 46249
     },
     {
-      "id": "added-1455-grass",
+      "id": "added-54-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9593,7 +9593,7 @@
       "seed": 73856
     },
     {
-      "id": "added-1456-bush",
+      "id": "added-55-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9609,7 +9609,7 @@
       "seed": 42210
     },
     {
-      "id": "added-1457-grass",
+      "id": "added-56-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9625,7 +9625,7 @@
       "seed": 76493
     },
     {
-      "id": "added-1458-bush",
+      "id": "added-57-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9641,7 +9641,7 @@
       "seed": 20319
     },
     {
-      "id": "added-1459-grass",
+      "id": "added-58-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9657,7 +9657,7 @@
       "seed": 10653
     },
     {
-      "id": "added-1460-bush",
+      "id": "added-59-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9673,7 +9673,7 @@
       "seed": 15619
     },
     {
-      "id": "added-1461-leafy",
+      "id": "added-60-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -9689,7 +9689,7 @@
       "seed": 97990
     },
     {
-      "id": "added-1462-bush",
+      "id": "added-61-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9705,7 +9705,7 @@
       "seed": 62487
     },
     {
-      "id": "added-1463-grass",
+      "id": "added-62-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9721,7 +9721,7 @@
       "seed": 15773
     },
     {
-      "id": "added-1464-poinciana",
+      "id": "added-63-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9737,7 +9737,7 @@
       "seed": 27602
     },
     {
-      "id": "added-1465-cluster",
+      "id": "added-64-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9753,7 +9753,7 @@
       "seed": 52132
     },
     {
-      "id": "added-1466-palm",
+      "id": "added-65-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9769,7 +9769,7 @@
       "seed": 98182
     },
     {
-      "id": "added-1467-poinciana",
+      "id": "added-66-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9785,7 +9785,7 @@
       "seed": 11716
     },
     {
-      "id": "added-1468-grass",
+      "id": "added-67-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9801,7 +9801,7 @@
       "seed": 46594
     },
     {
-      "id": "added-1469-cluster",
+      "id": "added-68-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9817,7 +9817,7 @@
       "seed": 40738
     },
     {
-      "id": "added-1470-palm",
+      "id": "added-69-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9833,7 +9833,7 @@
       "seed": 57725
     },
     {
-      "id": "added-1471-bush",
+      "id": "added-70-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9849,7 +9849,7 @@
       "seed": 54924
     },
     {
-      "id": "added-1472-bush",
+      "id": "added-71-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -9865,7 +9865,7 @@
       "seed": 75771
     },
     {
-      "id": "added-1473-grass",
+      "id": "added-72-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9881,7 +9881,7 @@
       "seed": 50970
     },
     {
-      "id": "added-1474-grass",
+      "id": "added-73-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9897,7 +9897,7 @@
       "seed": 91174
     },
     {
-      "id": "added-1475-grass",
+      "id": "added-74-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9913,7 +9913,7 @@
       "seed": 41258
     },
     {
-      "id": "added-1476-grass",
+      "id": "added-75-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -9929,7 +9929,7 @@
       "seed": 19837
     },
     {
-      "id": "added-1477-cluster",
+      "id": "added-76-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -9945,7 +9945,7 @@
       "seed": 67045
     },
     {
-      "id": "added-1478-palm",
+      "id": "added-77-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9961,7 +9961,7 @@
       "seed": 31724
     },
     {
-      "id": "added-1479-poinciana",
+      "id": "added-78-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -9977,7 +9977,7 @@
       "seed": 30196
     },
     {
-      "id": "added-1480-palm",
+      "id": "added-79-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -9993,7 +9993,7 @@
       "seed": 18861
     },
     {
-      "id": "added-1481-cluster",
+      "id": "added-80-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10009,7 +10009,7 @@
       "seed": 95073
     },
     {
-      "id": "added-1482-bush",
+      "id": "added-81-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10025,7 +10025,7 @@
       "seed": 16426
     },
     {
-      "id": "added-1483-palm",
+      "id": "added-82-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10041,7 +10041,7 @@
       "seed": 37185
     },
     {
-      "id": "added-1484-leafy",
+      "id": "added-83-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10057,7 +10057,7 @@
       "seed": 3005
     },
     {
-      "id": "added-1485-bush",
+      "id": "added-84-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10073,7 +10073,7 @@
       "seed": 31591
     },
     {
-      "id": "added-1486-grass",
+      "id": "added-85-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10089,7 +10089,7 @@
       "seed": 79328
     },
     {
-      "id": "added-1487-cluster",
+      "id": "added-86-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10105,7 +10105,7 @@
       "seed": 32409
     },
     {
-      "id": "added-1488-cluster",
+      "id": "added-87-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10121,7 +10121,7 @@
       "seed": 89528
     },
     {
-      "id": "added-1489-bush",
+      "id": "added-88-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10137,7 +10137,7 @@
       "seed": 8975
     },
     {
-      "id": "added-1490-leafy",
+      "id": "added-89-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10153,7 +10153,7 @@
       "seed": 24836
     },
     {
-      "id": "added-1491-bush",
+      "id": "added-90-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10169,7 +10169,7 @@
       "seed": 64633
     },
     {
-      "id": "added-1492-grass",
+      "id": "added-91-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10185,7 +10185,7 @@
       "seed": 37363
     },
     {
-      "id": "added-1493-cluster",
+      "id": "added-92-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10201,7 +10201,7 @@
       "seed": 16086
     },
     {
-      "id": "added-1494-grass",
+      "id": "added-93-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10217,7 +10217,7 @@
       "seed": 77027
     },
     {
-      "id": "added-1495-bush",
+      "id": "added-94-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10233,7 +10233,7 @@
       "seed": 33628
     },
     {
-      "id": "added-1496-grass",
+      "id": "added-95-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10249,7 +10249,7 @@
       "seed": 96628
     },
     {
-      "id": "added-1497-poinciana",
+      "id": "added-96-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10265,7 +10265,7 @@
       "seed": 54316
     },
     {
-      "id": "added-1498-bush",
+      "id": "added-97-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10281,7 +10281,7 @@
       "seed": 23847
     },
     {
-      "id": "added-1499-palm",
+      "id": "added-98-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10297,7 +10297,7 @@
       "seed": 89267
     },
     {
-      "id": "added-1500-cluster",
+      "id": "added-99-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10313,7 +10313,7 @@
       "seed": 99231
     },
     {
-      "id": "added-1501-bush",
+      "id": "added-100-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10329,7 +10329,7 @@
       "seed": 57307
     },
     {
-      "id": "added-1502-leafy",
+      "id": "added-101-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10345,7 +10345,7 @@
       "seed": 46340
     },
     {
-      "id": "added-1503-bush",
+      "id": "added-102-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10361,7 +10361,7 @@
       "seed": 40553
     },
     {
-      "id": "added-1504-palm",
+      "id": "added-103-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10377,7 +10377,7 @@
       "seed": 53429
     },
     {
-      "id": "added-1505-poinciana",
+      "id": "added-104-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10393,7 +10393,7 @@
       "seed": 81682
     },
     {
-      "id": "added-1506-grass",
+      "id": "added-105-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10409,7 +10409,7 @@
       "seed": 66015
     },
     {
-      "id": "added-1507-bush",
+      "id": "added-106-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10425,7 +10425,7 @@
       "seed": 47903
     },
     {
-      "id": "added-1508-leafy",
+      "id": "added-107-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10441,7 +10441,7 @@
       "seed": 65261
     },
     {
-      "id": "added-1509-poinciana",
+      "id": "added-108-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10457,7 +10457,7 @@
       "seed": 85127
     },
     {
-      "id": "added-1510-bush",
+      "id": "added-109-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10473,7 +10473,7 @@
       "seed": 90708
     },
     {
-      "id": "added-1511-bush",
+      "id": "added-110-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10489,7 +10489,7 @@
       "seed": 13992
     },
     {
-      "id": "added-1512-poinciana",
+      "id": "added-111-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10505,7 +10505,7 @@
       "seed": 69619
     },
     {
-      "id": "added-1513-poinciana",
+      "id": "added-112-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10521,7 +10521,7 @@
       "seed": 76681
     },
     {
-      "id": "added-1514-leafy",
+      "id": "added-113-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10537,23 +10537,7 @@
       "seed": 24992
     },
     {
-      "id": "added-1515-cluster",
-      "source": "added",
-      "name": "Tree cluster",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        50.5,
-        0,
-        -3
-      ],
-      "rotY": 2.474,
-      "scale": 1,
-      "assetType": "cluster",
-      "seed": 70735
-    },
-    {
-      "id": "added-1516-cluster",
+      "id": "added-114-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10569,7 +10553,7 @@
       "seed": 71455
     },
     {
-      "id": "added-1517-cluster",
+      "id": "added-115-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10585,7 +10569,7 @@
       "seed": 87323
     },
     {
-      "id": "added-1518-palm",
+      "id": "added-116-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10601,7 +10585,7 @@
       "seed": 11487
     },
     {
-      "id": "added-1519-cluster",
+      "id": "added-117-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10617,7 +10601,7 @@
       "seed": 95285
     },
     {
-      "id": "added-1520-leafy",
+      "id": "added-118-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10633,7 +10617,7 @@
       "seed": 80674
     },
     {
-      "id": "added-1521-grass",
+      "id": "added-119-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10649,7 +10633,7 @@
       "seed": 36503
     },
     {
-      "id": "added-1522-palm",
+      "id": "added-120-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10665,7 +10649,7 @@
       "seed": 90357
     },
     {
-      "id": "added-1523-leafy",
+      "id": "added-121-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10681,7 +10665,7 @@
       "seed": 5939
     },
     {
-      "id": "added-1524-leafy",
+      "id": "added-122-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10697,7 +10681,7 @@
       "seed": 68132
     },
     {
-      "id": "added-1525-cluster",
+      "id": "added-123-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10713,7 +10697,7 @@
       "seed": 54198
     },
     {
-      "id": "added-1526-grass",
+      "id": "added-124-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10729,7 +10713,7 @@
       "seed": 49942
     },
     {
-      "id": "added-1527-grass",
+      "id": "added-125-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10745,7 +10729,7 @@
       "seed": 63604
     },
     {
-      "id": "added-1528-grass",
+      "id": "added-126-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10761,7 +10745,7 @@
       "seed": 11505
     },
     {
-      "id": "added-1529-grass",
+      "id": "added-127-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10777,7 +10761,7 @@
       "seed": 25022
     },
     {
-      "id": "added-1530-grass",
+      "id": "added-128-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10793,7 +10777,7 @@
       "seed": 92832
     },
     {
-      "id": "added-1531-grass",
+      "id": "added-129-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10809,7 +10793,7 @@
       "seed": 63181
     },
     {
-      "id": "added-1532-palm",
+      "id": "added-130-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10825,7 +10809,7 @@
       "seed": 13714
     },
     {
-      "id": "added-1533-grass",
+      "id": "added-131-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -10841,7 +10825,7 @@
       "seed": 55596
     },
     {
-      "id": "added-1534-cluster",
+      "id": "added-132-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -10857,7 +10841,7 @@
       "seed": 72317
     },
     {
-      "id": "added-1535-bush",
+      "id": "added-133-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10873,7 +10857,7 @@
       "seed": 15096
     },
     {
-      "id": "added-1536-poinciana",
+      "id": "added-134-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10889,7 +10873,7 @@
       "seed": 3038
     },
     {
-      "id": "added-1537-palm",
+      "id": "added-135-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -10905,7 +10889,7 @@
       "seed": 48508
     },
     {
-      "id": "added-1538-bush",
+      "id": "added-136-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -10921,7 +10905,7 @@
       "seed": 90091
     },
     {
-      "id": "added-1539-poinciana",
+      "id": "added-137-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -10937,7 +10921,7 @@
       "seed": 68750
     },
     {
-      "id": "added-1540-leafy",
+      "id": "added-138-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10953,7 +10937,7 @@
       "seed": 98406
     },
     {
-      "id": "added-1541-leafy",
+      "id": "added-139-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10969,7 +10953,7 @@
       "seed": 89520
     },
     {
-      "id": "added-1542-leafy",
+      "id": "added-140-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -10985,7 +10969,7 @@
       "seed": 29282
     },
     {
-      "id": "added-1543-cluster",
+      "id": "added-141-cluster",
       "source": "added",
       "name": "Tree cluster",
       "category": "foliage",
@@ -11001,7 +10985,7 @@
       "seed": 77013
     },
     {
-      "id": "added-1544-grass",
+      "id": "added-142-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -11017,7 +11001,7 @@
       "seed": 48282
     },
     {
-      "id": "added-1545-bush",
+      "id": "added-143-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -11033,7 +11017,7 @@
       "seed": 95829
     },
     {
-      "id": "added-1546-poinciana",
+      "id": "added-144-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -11049,7 +11033,7 @@
       "seed": 14212
     },
     {
-      "id": "added-1547-palm",
+      "id": "added-145-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -11065,7 +11049,7 @@
       "seed": 33285
     },
     {
-      "id": "added-1548-poinciana",
+      "id": "added-146-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -11081,7 +11065,7 @@
       "seed": 5331
     },
     {
-      "id": "added-1549-palm",
+      "id": "added-147-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -11097,7 +11081,7 @@
       "seed": 90764
     },
     {
-      "id": "added-1550-leafy",
+      "id": "added-148-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -11113,7 +11097,7 @@
       "seed": 6909
     },
     {
-      "id": "added-1551-leafy",
+      "id": "added-149-leafy",
       "source": "added",
       "name": "Leafy tree",
       "category": "foliage",
@@ -11129,7 +11113,7 @@
       "seed": 70280
     },
     {
-      "id": "added-1552-bush",
+      "id": "added-150-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -11145,7 +11129,7 @@
       "seed": 87596
     },
     {
-      "id": "added-1553-grass",
+      "id": "added-151-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -11161,7 +11145,7 @@
       "seed": 84046
     },
     {
-      "id": "added-1554-bush",
+      "id": "added-152-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -11177,7 +11161,7 @@
       "seed": 62747
     },
     {
-      "id": "added-1555-palm",
+      "id": "added-153-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -11193,7 +11177,7 @@
       "seed": 91521
     },
     {
-      "id": "added-1556-poinciana",
+      "id": "added-154-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -11209,7 +11193,7 @@
       "seed": 10560
     },
     {
-      "id": "added-1557-poinciana",
+      "id": "added-155-poinciana",
       "source": "added",
       "name": "Red tree",
       "category": "foliage",
@@ -11225,7 +11209,7 @@
       "seed": 96407
     },
     {
-      "id": "added-1558-grass",
+      "id": "added-156-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -11241,7 +11225,7 @@
       "seed": 97778
     },
     {
-      "id": "added-1559-palm",
+      "id": "added-157-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -11257,7 +11241,7 @@
       "seed": 16620
     },
     {
-      "id": "added-1560-house-surfShop",
+      "id": "added-158-house-surfShop",
       "source": "added",
       "name": "Surf Shop",
       "category": "building",
@@ -11274,7 +11258,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1561-house-colony-deco",
+      "id": "added-159-house-colony-deco",
       "source": "added",
       "name": "Colony Deco Hotel",
       "category": "building",
@@ -11291,7 +11275,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1562-house-policeStation",
+      "id": "added-160-house-policeStation",
       "source": "added",
       "name": "Police Station",
       "category": "building",
@@ -11308,7 +11292,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1563-house-collins-tower",
+      "id": "added-161-house-collins-tower",
       "source": "added",
       "name": "Collins Balcony Tower",
       "category": "building",
@@ -11325,7 +11309,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1564-house-fireStation",
+      "id": "added-162-house-fireStation",
       "source": "added",
       "name": "Fire Station",
       "category": "building",
@@ -11342,7 +11326,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1565-house-collins-tower",
+      "id": "added-163-house-collins-tower",
       "source": "added",
       "name": "Collins Balcony Tower",
       "category": "building",
@@ -11359,7 +11343,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1566-house-colony-deco",
+      "id": "added-164-house-colony-deco",
       "source": "added",
       "name": "Colony Deco Hotel",
       "category": "building",
@@ -11376,7 +11360,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1567-house-redban",
+      "id": "added-165-house-redban",
       "source": "added",
       "name": "Redban Marina & Boatyard",
       "category": "building",
@@ -11393,7 +11377,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1568-house-fireStation",
+      "id": "added-166-house-fireStation",
       "source": "added",
       "name": "Fire Station",
       "category": "building",
@@ -11410,7 +11394,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1569-house-tacoStand",
+      "id": "added-167-house-tacoStand",
       "source": "added",
       "name": "Taco Stand",
       "category": "building",
@@ -11427,7 +11411,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1570-car-tanCompactSedan",
+      "id": "added-168-car-tanCompactSedan",
       "source": "added",
       "name": "Tan Compact Sedan",
       "category": "car",
@@ -11442,10 +11426,10 @@
       "assetType": "car:tanCompactSedan",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9mvn-4|commerce",
-      "parentId": "added-1569-house-tacoStand"
+      "parentId": "added-167-house-tacoStand"
     },
     {
-      "id": "added-1571-house-groceryStore",
+      "id": "added-169-house-groceryStore",
       "source": "added",
       "name": "Grocery Store",
       "category": "building",
@@ -11462,7 +11446,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1572-house-fontaine-curve",
+      "id": "added-170-house-fontaine-curve",
       "source": "added",
       "name": "Fontaine Curve Resort",
       "category": "building",
@@ -11479,7 +11463,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1573-house-hospital",
+      "id": "added-171-house-hospital",
       "source": "added",
       "name": "Hospital & Clinic",
       "category": "building",
@@ -11496,7 +11480,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1574-house-boulevard-pastel",
+      "id": "added-172-house-boulevard-pastel",
       "source": "added",
       "name": "Boulevard Pastel Hotel",
       "category": "building",
@@ -11513,7 +11497,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1575-house-hospital",
+      "id": "added-173-house-hospital",
       "source": "added",
       "name": "Hospital & Clinic",
       "category": "building",
@@ -11530,7 +11514,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1576-house-boulevard-pastel",
+      "id": "added-174-house-boulevard-pastel",
       "source": "added",
       "name": "Boulevard Pastel Hotel",
       "category": "building",
@@ -11547,7 +11531,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1577-house-policeStation",
+      "id": "added-175-house-policeStation",
       "source": "added",
       "name": "Police Station",
       "category": "building",
@@ -11564,7 +11548,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1578-house-randomShop",
+      "id": "added-176-house-randomShop",
       "source": "added",
       "name": "Random shop",
       "category": "building",
@@ -11581,7 +11565,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1579-car-slateBoxySedan",
+      "id": "added-177-car-slateBoxySedan",
       "source": "added",
       "name": "Slate Sedan",
       "category": "car",
@@ -11596,10 +11580,10 @@
       "assetType": "car:slateBoxySedan",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9mvn-4|commerce",
-      "parentId": "added-1578-house-randomShop"
+      "parentId": "added-176-house-randomShop"
     },
     {
-      "id": "added-1580-house-groceryStore",
+      "id": "added-178-house-groceryStore",
       "source": "added",
       "name": "Grocery Store",
       "category": "building",
@@ -11616,7 +11600,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1581-house-barberShop",
+      "id": "added-179-house-barberShop",
       "source": "added",
       "name": "Barber Shop",
       "category": "building",
@@ -11633,7 +11617,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1582-house-diner",
+      "id": "added-180-house-diner",
       "source": "added",
       "name": "Roadside Diner",
       "category": "building",
@@ -11650,7 +11634,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1583-house-barberShop",
+      "id": "added-181-house-barberShop",
       "source": "added",
       "name": "Barber Shop",
       "category": "building",
@@ -11667,7 +11651,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1584-house-tacoStand",
+      "id": "added-182-house-tacoStand",
       "source": "added",
       "name": "Taco Stand",
       "category": "building",
@@ -11684,7 +11668,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1585-car-silverLuxurySedan",
+      "id": "added-183-car-silverLuxurySedan",
       "source": "added",
       "name": "Silver Luxury Sedan",
       "category": "car",
@@ -11699,10 +11683,10 @@
       "assetType": "car:silverLuxurySedan",
       "seed": 1,
       "roadGen": "road-suburb-mxmb9mvn-4|commerce",
-      "parentId": "added-1584-house-tacoStand"
+      "parentId": "added-182-house-tacoStand"
     },
     {
-      "id": "added-1586-house-beacon-pink",
+      "id": "added-184-house-beacon-pink",
       "source": "added",
       "name": "Beacon Pink Hotel",
       "category": "building",
@@ -11719,7 +11703,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1587-house-randomCommercial",
+      "id": "added-185-house-randomCommercial",
       "source": "added",
       "name": "Random commercial",
       "category": "building",
@@ -11736,7 +11720,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1588-house-redban",
+      "id": "added-186-house-redban",
       "source": "added",
       "name": "Redban Marina & Boatyard",
       "category": "building",
@@ -11753,7 +11737,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1589-house-beacon-pink",
+      "id": "added-187-house-beacon-pink",
       "source": "added",
       "name": "Beacon Pink Hotel",
       "category": "building",
@@ -11770,7 +11754,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1590-house-redban",
+      "id": "added-188-house-redban",
       "source": "added",
       "name": "Redban Marina & Boatyard",
       "category": "building",
@@ -11787,7 +11771,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1591-house-randomCommercial",
+      "id": "added-189-house-randomCommercial",
       "source": "added",
       "name": "Random commercial",
       "category": "building",
@@ -11804,7 +11788,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1592-house-redban",
+      "id": "added-190-house-redban",
       "source": "added",
       "name": "Redban Marina & Boatyard",
       "category": "building",
@@ -11821,7 +11805,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1593-house-randomCommercial",
+      "id": "added-191-house-randomCommercial",
       "source": "added",
       "name": "Random commercial",
       "category": "building",
@@ -11838,7 +11822,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1594-house-fontaine-curve",
+      "id": "added-192-house-fontaine-curve",
       "source": "added",
       "name": "Fontaine Curve Resort",
       "category": "building",
@@ -11855,7 +11839,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1595-house-policeStation",
+      "id": "added-193-house-policeStation",
       "source": "added",
       "name": "Police Station",
       "category": "building",
@@ -11872,7 +11856,7 @@
       "roadGen": "road-suburb-mxmb9mvn-4|commerce"
     },
     {
-      "id": "added-1596-house-boulevard-pastel",
+      "id": "added-194-house-boulevard-pastel",
       "source": "added",
       "name": "Boulevard Pastel Hotel",
       "category": "building",
