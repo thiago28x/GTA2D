@@ -265,6 +265,8 @@ export function normalizeRoadPath(raw, index = 0) {
     poles: raw.poles === undefined ? spec.defaultPoles : Boolean(raw.poles),
     smooth: raw.smooth === undefined ? true : Boolean(raw.smooth),
     skipSidewalkAtBridge: Boolean(raw.skipSidewalkAtBridge),
+    bridgeStyle: ["coral", "teal"].includes(raw.bridgeStyle) ? raw.bridgeStyle : "concrete",
+    bridgeHeight: Number.isFinite(Number(raw.bridgeHeight)) ? Math.max(0.25, Math.min(6, Number(raw.bridgeHeight))) : 0.85,
     lampSpacing: clampSpacing(raw.lampSpacing),
     treeSpacing: clampSpacing(raw.treeSpacing),
     homeSetback: clampBuildingGap(raw.homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
@@ -304,6 +306,10 @@ export function validateRoadPaths(paths) {
     }
     if (r.median !== undefined && !MEDIAN_STYLES[r.median]) {
       errors.push(`roads.paths[${i}].median '${r.median}' is not a valid median style.`);
+    }
+    if (r.bridgeHeight !== undefined && (!Number.isFinite(Number(r.bridgeHeight)) ||
+        Number(r.bridgeHeight) < 0.25 || Number(r.bridgeHeight) > 6)) {
+      errors.push(`roads.paths[${i}].bridgeHeight must be from 0.25 to 6 meters.`);
     }
     for (const key of ["lampSpacing", "treeSpacing", "homeSetback", "homeSpacing", "commerceSetback", "commerceSpacing"]) {
       if (r[key] !== undefined && !Number.isFinite(Number(r[key]))) {

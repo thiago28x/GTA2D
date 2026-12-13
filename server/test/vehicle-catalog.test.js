@@ -44,18 +44,25 @@ describe("Vehicle catalog & rarity", () => {
     }
   });
 
-  test("tank and monster truck never spawn in normal city pools; boats stay in water", () => {
+  test("tank, monster truck, and famous icon cars never spawn in normal city pools; boats stay in water", () => {
+    const famousIconCars = [
+      "deloreanTimeMachine", "mysteryMachine", "ectoWagon", "batmobile66",
+      "kittTransAm", "jurassicJeep", "aTeamVan", "mach5", "flintstoneCar",
+      "testarossaVice", "hippieBus", "donkCaprice", "conchTrain", "cybertruck",
+      "countachWing", "shelbyCobra", "gt40Gulf", "ae86Tofu", "r34Skyline",
+      "beanMini",
+    ];
     for (const pool of ["all", "traffic", "commercial", "residential", "roadside"]) {
       const rng = seededRng(777);
       for (let i = 0; i < 4000; i++) {
         const picked = pickWeightedVehicle(rng, { pool });
-        expect(["tank", "monsterTruck", "jetSki", "speedboat", "sailboat", "helicopter"]).not.toContain(picked.modelId);
+        expect(["tank", "monsterTruck", "jetSki", "speedboat", "sailboat", "helicopter", ...famousIconCars]).not.toContain(picked.modelId);
       }
     }
     const rng = seededRng(99);
     const special = new Set();
     for (let i = 0; i < 200; i++) special.add(pickWeightedVehicle(rng, { pool: "special" }).modelId);
-    expect(special).toEqual(new Set(["tank", "monsterTruck"]));
+    expect(special).toEqual(new Set(["tank", "monsterTruck", ...famousIconCars]));
   });
 
   test("utility vans and heavy trucks feel noticeably slower and heavier than regular and sports cars", () => {

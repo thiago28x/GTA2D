@@ -515,6 +515,10 @@ export class RoadEditorController {
     if (patch.name !== undefined) road.name = String(patch.name).trim().slice(0, 80) || road.name;
     if (patch.sidewalk && SIDEWALK_STYLES[patch.sidewalk]) road.sidewalk = patch.sidewalk;
     if (patch.median && MEDIAN_STYLES[patch.median]) road.median = patch.median;
+    if (patch.bridgeStyle) road.bridgeStyle = patch.bridgeStyle;
+    if (patch.bridgeHeight !== undefined && Number.isFinite(Number(patch.bridgeHeight))) {
+      road.bridgeHeight = Math.max(0.25, Math.min(6, Number(patch.bridgeHeight)));
+    }
     if (patch.crosswalks !== undefined) road.crosswalks = Boolean(patch.crosswalks);
     if (patch.poles !== undefined) road.poles = Boolean(patch.poles);
     if (patch.smooth !== undefined) road.smooth = Boolean(patch.smooth);

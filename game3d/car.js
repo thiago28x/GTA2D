@@ -1,4 +1,5 @@
 import { buildCar } from "../cars3d/builders.js";
+import { bridgeHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
@@ -42,6 +43,7 @@ export class DrivableVehicle {
     heading = 0,
     speed = 0,
     groundY = 0.05,
+    map = null,
     spec = {},
     built = null,
     isNpc = false,
@@ -70,6 +72,7 @@ export class DrivableVehicle {
     this.flightPhase = "water";
     this.groundY = groundY;
     this.baseGroundY = groundY;
+    this.map = map;
     this.sinking = false;
     this.sinkTimer = 0;
     this.bumpVx = 0;
@@ -178,6 +181,9 @@ export class DrivableVehicle {
   }
 
   syncTransform() {
+    if (!this.sinking && !isWaterCapableVehicle(this.spec)) {
+      this.groundY = this.baseGroundY + bridgeHeight(this.x, this.z, this.map);
+    }
     this.group.position.set(this.x, this.groundY + (this.altitude || 0), this.z);
     this.group.rotation.y = this.heading;
   }

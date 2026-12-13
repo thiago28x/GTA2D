@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/index.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
-import { isOnPier } from "../shared/island-math.js";
+import { bridgeHeight, isOnPier } from "../shared/island-math.js";
 import { createNameTag } from "./nametag.js";
 import {
   computeSeatedRiderWorldTransform,
@@ -202,7 +202,8 @@ export class RemotePlayersManager {
         continue;
       }
 
-      const targetY = !inVehicle && isSwimming ? -1.70 : isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0;
+      const targetY = !inVehicle && isSwimming ? -1.70 :
+        bridgeHeight(entry.x, entry.z, this.map) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0);
       entry.root.position.set(entry.x, targetY, entry.z);
       entry.root.rotation.set(0, 0, 0);
 

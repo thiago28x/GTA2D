@@ -1,0 +1,118 @@
+import * as THREE from "three";
+
+// Each station holds the center, the right vector per meter of lateral offset,
+// and the deck lift. All layers sample these same stations, including the two
+// sides of a join. Coordinates stay in world space through the Float32 upload.
+export function roadSections(samples, profile, smooth, halfWidth) {
+  const directions = samples.slice(1).map(([x,z], i) => {
+    const dx = x - samples[i][0], dz = z - samples[i][1];
+    const len = Math.hypot(dx, dz) || 1;
+    return [dx / len, dz / len];
+  });
+  const nodes = samples.map(([x,z], i) => {
+    const [ax, az] = directions[i-1] ?? directions[i];
+    const [bx, bz] = directions[i] ?? directions[i-1];
+    // Intersection of the two offset lines. Bound the shared vector at
+    // hairpins, never trim the two faces independently.
+    const dx = ax + bx, dz = az + bz;
+    const scale = 1 / Math.max(1 + ax*bx + az*bz, Math.hypot(dx,dz) / 1.5, 1e-6);
+    return [x, z, dz * scale, -dx * scale, 0];
+  });
+  const raised = i => profile?.heights[i] > 0 || profile?.heights[i+1] > 0;
+  const round = i => smooth && i > 0 && i < nodes.length-1 && !raised(i-1) && !raised(i);
+  // The end of a ramp must match its existing support polygon exactly.
+  function deckFace(i, end) {
+    const span = profile.joins[i];
+    const j = end ? i+1 : i;
+    const trim = end ? span.end : span.start;
+    return [...samples[j], span.uz - span.ux*trim, -span.ux - span.uz*trim, profile.heights[j]];
+  }
+  for (let i = 0; i < directions.length; i++) {
+    if (!raised(i) || !profile.joins[i]) continue;
+    nodes[i] = deckFace(i, false);
+    nodes[i+1] = deckFace(i, true);
+  }
+
+  // When a turn is tighter than the curb radius, the inside edge can fold
+  // back. Relax only the affected stations, keeping ramp faces and ends fixed.
+  for (let pass = 0; pass < 48; pass++) {
+    const folds = new Map();
+    for (let i = 0; i < directions.length; i++) {
+      if (raised(i)) continue;
+      const a = nodes[i], b = nodes[i+1];
+      for (const n of [a,b]) {
+        const run = (b[1]-a[1])*n[2] - (b[0]-a[0])*n[3];
+        const sweep = (b[3]-a[3])*n[2] - (b[2]-a[2])*n[3];
+        if (run >= Math.abs(sweep) * halfWidth * 1.06) continue;
+        const side = sweep > 0 ? -halfWidth : halfWidth;
+        if (round(i)) folds.set(i,side);
+        if (round(i+1)) folds.set(i+1,side);
+      }
+    }
+    if (!folds.size) break;
+    // Move just the inside curb. Keep the outside edge beside its streetlights.
+    for (const [i,side] of folds) {
+      const n = nodes[i], target = arc(i, 0.5);
+      for (let k = 0; k < 2; k++) {
+        const delta = (target[k]-n[k] + side*(target[k+2]-n[k+2])) / 2;
+        n[k] += delta;
+        n[k+2] += delta / side;
+      }
+    }
+  }
+
+  // A quadratic arc runs from midpoint to midpoint around each curved node.
+  // Store both halves with a common endpoint so even a very short span seals.
+  function arc(i, t) {
+    const a = 0.5 * (1-t) ** 2, b = 0.5 * t ** 2;
+    return nodes[i].map((v,k) => a*nodes[i-1][k] + (1-a-b)*v + b*nodes[i+1][k]);
+  }
+  return directions.map((_, i) => {
+    if (raised(i) && profile.joins[i]) return [deckFace(i, false), deckFace(i, true)];
+    const a = nodes[i], b = nodes[i+1];
+    const bend = Math.hypot(a[2]-b[2], a[3]-b[3]);
+    const steps = Math.min(6, Math.ceil(bend * 9));
+    const first = round(i) ? arc(i, 0.5) : a;
+    const last = round(i+1) ? arc(i+1, 0.5) : b;
+    if (steps <= 1 || (!round(i) && !round(i+1))) return [first, last];
+    const row = [first];
+    for (let k = 1; k < steps; k++) {
+      const t = 0.5 + k / (2*steps);
+      row.push(round(i) ? arc(i,t) : a.map((v,j) => v + (b[j]-v)*(t-0.5)));
+    }
+    row.push(a.map((v,k) => (v+b[k])/2));
+    for (let k = 1; k < steps; k++) {
+      const t = k / (2*steps);
+      row.push(round(i+1) ? arc(i+1,t) : a.map((v,j) => v + (b[j]-v)*(t+0.5)));
+    }
+    row.push(last);
+    return row;
+  });
+}
+
+export function sliceRoadSection(row, from, to) {
+  const last = row.length - 1;
+  const at = t => {
+    const u = t * last, i = Math.min(last-1, Math.floor(u));
+    return row[i].map((v,k) => v + (row[i+1][k]-v)*(u-i));
+  };
+  return [at(from), ...row.slice(Math.floor(from*last)+1, Math.ceil(to*last)), at(to)];
+}
+
+export function roadStrip(row, offset, width, top, thickness, material, distance, length) {
+  const steps = row.length - 1;
+  const geo = new THREE.BoxGeometry(1, 1, 1, 1, 1, steps);
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const t = position.getZ(i) + 0.5;
+    const [x,z,rx,rz,lift] = row[Math.round(t * steps)];
+    const side = offset + position.getX(i)*width;
+    const y = top + lift + (position.getY(i)-0.5)*thickness;
+    position.setXYZ(i, x + rx*side, y, z + rz*side);
+    uv.setXY(i, (side + width/2)/4, (distance + t*length)/4);
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}

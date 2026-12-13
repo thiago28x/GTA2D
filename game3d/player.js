@@ -9,7 +9,7 @@ import {
   stepPlayerOnFoot,
   vehicleObstacle,
 } from "../shared/player-physics.js";
-import { isOnPier } from "../shared/island-math.js";
+import { bridgeHeight, isOnPier } from "../shared/island-math.js";
 import { isVehicleInWater } from "../shared/vehicle-physics.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import {
@@ -141,6 +141,8 @@ export class UserPlayer {
     if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -1.70;
     }
+    const lift = bridgeHeight(this.x, this.z, this.map);
+    if (lift) return 0.04 + lift;
     if (isOnPier(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -0.06;
     }
@@ -444,7 +446,7 @@ export class UserPlayer {
       }
 
       // Smooth Y height while approaching (ground, pier, or water).
-      const targetY = inWater ? -1.70 : isOnPier(this.x, this.z, this.spec.boundsMargin, this.map) ? -0.06 : 0.04;
+      const targetY = inWater ? -1.70 : this._getTargetY();
       this.y += (targetY - this.y) * Math.min(1, dt * 14);
 
       this.animState = inWater ? "swim" : "run";

@@ -1,4 +1,5 @@
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
+import { getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
 
 export const ISLAND_HALF_LEN = DEFAULT_TERRAIN.halfLen; // X: -124 .. +124 (248m long)
 export const BRIDGE_EXTENT = DEFAULT_TERRAIN.bridgeExtent; // Bridges extend out to +/-175
@@ -417,10 +418,160 @@ export function onCustomLand(x, z, margin, terrain) {
     !!terrain.islets?.some(([outer, ...holes]) => insidePart(x, z, margin, outer, holes));
 }
 
+// The outer corners of two angled road ends can be meters apart even when
+// their centers coincide. Fill only the area bounded by their actual end faces.
+function joinOutline(ends, pavement) {
+  const points = [];
+  for (const { span, atEnd, roadHalf } of ends) {
+    const { x, z, ux, uz, len, half, start, end } = span;
+    const radius = pavement ? roadHalf : half;
+    for (const side of [-radius, radius]) {
+      const along = atEnd ? len - side * end : -side * start;
+      points.push([x + ux * along + uz * side, z + uz * along - ux * side]);
+    }
+  }
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const chain = list => {
+    const hull = [];
+    for (const p of list) {
+      while (hull.length >= 2) {
+        const a = hull.at(-2), b = hull.at(-1);
+        if ((b[0]-a[0])*(p[1]-a[1]) - (b[1]-a[1])*(p[0]-a[0]) > 1e-7) break;
+        hull.pop();
+      }
+      hull.push(p);
+    }
+    return hull.slice(0, -1);
+  };
+  return chain(points).concat(chain(points.reverse()));
+}
+
+function bridgeJoints(profiles) {
+  const nodes = new Map();
+  for (const [road, { joins, heights }] of profiles) {
+    const roadHalf = getRoadTypeSpec(road.type).width / 2;
+    for (const span of joins) {
+      if (!span) continue;
+      for (const atEnd of [false, true]) {
+        const i = span.i + Number(atEnd);
+        const x = span.x + (atEnd ? span.ux * span.len : 0);
+        const z = span.z + (atEnd ? span.uz * span.len : 0);
+        // Editor waypoints snap to hundredths of a meter. A free end gets no cap.
+        const key = Math.round(x * 100) + "," + Math.round(z * 100);
+        if (!nodes.has(key)) nodes.set(key, []);
+        nodes.get(key).push({ span, atEnd, roadHalf, road, height: heights[i] });
+      }
+    }
+  }
+  const joints = [];
+  for (const ends of nodes.values()) {
+    if (ends.length < 2) continue;
+    const height = Math.max(...ends.map(e => e.height));
+    if (!height) continue;
+    const deck = joinOutline(ends, false);
+    if (deck.length < 3) continue; // Ordinary mitered cross sections already meet.
+    const pavement = joinOutline(ends, true);
+    joints.push({ deck, pavement, height, road: ends[0].road,
+      sidewalk: ends.some(e => e.span.half > e.roadHalf) });
+  }
+  return joints;
+}
+
+// Runtime maps are immutable. Editor rebuilds supply a fresh map after each edit.
+const bridgeCache = new WeakMap();
+export function bridgeProfiles(map) {
+  if (!Array.isArray(map?.roads?.paths)) return null;
+  if (bridgeCache.has(map)) return bridgeCache.get(map);
+  const profiles = new Map(), spans = [];
+  const dry = (x, z) => {
+    if (map.terrain?.polygon) return onCustomLand(x, z, 0, map.terrain);
+    const bounds = getIslandBoundsZ(x, map);
+    return bounds && z >= bounds.northZ && z <= bounds.southZ;
+  };
+  for (const road of map.roads.paths) {
+    const pts = sampleRoadCurve(road.points, road.smooth, 4.2);
+    const width = getRoadTypeSpec(road.type).width;
+    const fullHalf = (width + getSidewalkSpec(road.sidewalk).extraWidth) / 2;
+    const heights = pts.map(() => 0);
+    const wet = [], joins = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x,z] = pts[i], dx = pts[i+1][0]-x, dz = pts[i+1][1]-z;
+      const len = Math.hypot(dx,dz);
+      if (len < 0.05) continue;
+      const ux = dx/len, uz = dz/len;
+      const mx = x+dx/2, mz = z+dz/2;
+      wet[i] = !dry(x,z) || !dry(...pts[i+1]) || !dry(mx,mz) ||
+        !dry(mx-uz*fullHalf,mz+ux*fullHalf) || !dry(mx+uz*fullHalf,mz-ux*fullHalf);
+      const half = wet[i] && road.skipSidewalkAtBridge ? width/2 : fullHalf;
+      if (wet[i]) heights[i] = heights[i+1] = Math.max(0.25, Math.min(6, road.bridgeHeight ?? 0.85));
+      const span = { x,z,ux,uz,len,half,pad:width*(half > width/2 ? 0.24 : 0.21),heights,i, start:0, end:0 };
+      const prev = joins[i-1];
+      if (prev) {
+        const turn = Math.atan2(ux,uz) - Math.atan2(prev.ux,prev.uz);
+        const limit = Math.min(len,prev.len)/(2*Math.max(half,prev.half));
+        span.start = Math.max(-limit, Math.min(limit, -Math.tan(turn/2)));
+        prev.end = -span.start;
+      }
+      joins[i] = span;
+      spans.push(span);
+    }
+    // Grade the approaches over about nine meters on each bank.
+    for (const dir of [1,-1]) {
+      for (let i = dir > 0 ? 1 : pts.length-2; i >= 0 && i < pts.length; i += dir) {
+        const j = i-dir;
+        const distance = Math.hypot(pts[i][0]-pts[j][0], pts[i][1]-pts[j][1]);
+        heights[i] = Math.max(heights[i], heights[j]-distance*0.10);
+      }
+    }
+    profiles.set(road, { heights, wet, joins });
+  }
+  const data = { profiles, spans, joints: bridgeJoints(profiles) };
+  bridgeCache.set(map, data);
+  return data;
+}
+
+function roadHeight(x, z, map) {
+  const data = bridgeProfiles(map);
+  if (!data) return -1;
+  let height = -1;
+  for (const joint of data.joints) {
+    // Inclusive convex containment also supports the exact seam and curb edges.
+    const ring = joint.deck;
+    let inside = true;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i+1) % ring.length];
+      if ((b[0]-a[0])*(z-a[1]) - (b[1]-a[1])*(x-a[0]) < -1e-6) {
+        inside = false;
+        break;
+      }
+    }
+    if (inside) height = Math.max(height, joint.height);
+  }
+  for (const s of data.spans) {
+    const dx = x-s.x, dz = z-s.z;
+    const along = dx*s.ux+dz*s.uz;
+    const lateral = dx*s.uz-dz*s.ux;
+    if (Math.abs(lateral) > s.half+1e-6) continue;
+    const raised = s.heights[s.i] || s.heights[s.i+1];
+    const start = raised ? -lateral*s.start : -s.pad;
+    const end = s.len + (raised ? -lateral*s.end : s.pad);
+    if (along < start-1e-6 || along > end+1e-6) continue;
+    const t = Math.max(0, Math.min(1, (along-start)/Math.max(1e-6,end-start)));
+    height = Math.max(height, s.heights[s.i]*(1-t)+s.heights[s.i+1]*t);
+  }
+  return height;
+}
+
+export function bridgeHeight(x, z, map) {
+  return Math.max(0, roadHeight(x, z, map));
+}
+
 export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
   const halfLen = getIslandHalfLen(map);
   const bridgeExtent = getBridgeExtent(map);
-  if (Math.abs(x) > halfLen - 4 && Math.abs(x) <= bridgeExtent - 4) {
+  if (Array.isArray(map?.roads?.paths)) {
+    if (roadHeight(x, z, map) >= 0) return true;
+  } else if (Math.abs(x) > halfLen - 4 && Math.abs(x) <= bridgeExtent - 4) {
     const bridgeZ = getMainRoadZ(x, map);
     if (Math.abs(z - bridgeZ) < 6.2) return true;
     if (!getCustomIslandPolygon(map)) return false;

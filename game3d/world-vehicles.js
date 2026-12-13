@@ -76,6 +76,7 @@ export class WorldVehiclesManager {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
         batchVehicleBody(built);
         v = new DrivableVehicle({
+          map: this.map,
           id: `veh_${m.n}`,
           carId: m.model,
           colorHex: m.color ?? null,

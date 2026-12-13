@@ -327,6 +327,16 @@
       <label class="check" style="margin-bottom:4px" title="Update sidewalk, crosswalks & poles when changing road type (M)">
         <input type="checkbox" id="chkSyncDefaults" checked /> [M] Match defaults on type change
       </label>
+      <label class="road-field">Automatic bridges
+        <select id="selBridgeStyle">
+          <option value="concrete">Ivory concrete</option>
+          <option value="teal">Teal steel</option>
+          <option value="coral">Coral steel</option>
+        </select>
+      </label>
+      <label class="road-field">Bridge height (m)
+        <input id="inBridgeHeight" type="number" min="0.25" max="6" step="0.1" value="0.85">
+      </label>
       <div class="section-title">Sidewalk &amp; median</div>
       <label class="road-field">Sidewalk Style (O cycles)
         <select id="selRoadSidewalk"></select>
@@ -423,6 +433,7 @@ import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { growLand, carveWater } from "./game3d/land-brush.js";
+import { isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
@@ -797,6 +808,7 @@ function applyState(state) {
 
   syncTerrainInputs();
   clearSelection();
+  clearRoadFoliage();
   refreshList();
   if (typeof roadEditor !== "undefined" && roadEditor) {
     if (roadEditor.selectedRoadId && !currentRoads.paths?.some((r) => r.id === roadEditor.selectedRoadId)) {
@@ -1501,11 +1513,30 @@ let editorMode = "objects"; // "objects" | "roads" | "terrain"
 
 function rebuildRoadsLive() {
   if (!island?.rebuildRoads) return;
+  clearRoadFoliage();
   island.rebuildRoads({
     regionId: activeMapId,
     terrain: currentTerrain,
     roads: currentRoads,
   });
+}
+
+function clearRoadFoliage() {
+  let cleared = 0;
+  const map = { terrain: currentTerrain, roads: currentRoads };
+  for (const rec of records.values()) {
+    if (rec.deleted || rec.category !== "foliage") continue;
+    if (!isRoadPavement(rec.obj.position.x, rec.obj.position.z, map, 0.35)) continue;
+    rec.deleted = true;
+    rec.obj.visible = false;
+    selection.delete(rec.id);
+    cleared++;
+  }
+  if (cleared) {
+    refreshList();
+    refreshSelectionUI();
+  }
+  return cleared;
 }
 
 function rebuildTerrainLive() {
@@ -1544,6 +1575,7 @@ const terrainEditor = new TerrainEditorController({
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
   onTerrainCommit: (msg) => {
+    rebuildRoadsLive();
     pushHistory();
     refreshTerrainUI();
     if (msg) setStatus(`${msg} Click Save File to update the game map.`);
@@ -1760,7 +1792,10 @@ function finishStroke() {
   if (!stroke) return;
   const changed = stroke.changed;
   stroke = null;
-  if (changed) pushHistory();
+  if (changed) {
+    rebuildRoadsLive();
+    pushHistory();
+  }
 }
 canvas.addEventListener("lostpointercapture", finishStroke);
 canvas.addEventListener("pointercancel", finishStroke);
@@ -1979,6 +2014,8 @@ function refreshRoadUI() {
     $("roadInspectorControls").hidden = false;
     if (document.activeElement !== $("inRoadName")) $("inRoadName").value = road.name;
     $("selRoadSidewalk").value = road.sidewalk;
+    $("selBridgeStyle").value = road.bridgeStyle || "concrete";
+    if (document.activeElement !== $("inBridgeHeight")) $("inBridgeHeight").value = road.bridgeHeight ?? 0.85;
     $("selRoadMedian").value = road.median || "planter";
     $("wrapRoadMedian").hidden = !(road.type === "boulevard" || road.type === "parkway");
     $("roadAccessoryControls").hidden = !isGrassMedianRoad(road.type, road.median);
@@ -2091,9 +2128,15 @@ canvas.addEventListener("pointerdown", (e) => {
   if (placing && e.button === 0) {
     const p = groundPoint(e);
     if (p) {
+      const x = snapValue(p.x), z = snapValue(p.z);
+      const map = { terrain: currentTerrain, roads: currentRoads };
+      if (placing.category === "foliage" && isRoadPavement(x, z, map)) {
+        setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
+        return;
+      }
       // Reuse the ghost's seed/rotation so the placed asset matches what was previewed.
       const rec = addAssetObject(placing.type, placingPreviewSeed, null);
-      rec.obj.position.set(snapValue(p.x), rec.obj.position.y, snapValue(p.z));
+      rec.obj.position.set(x, rec.obj.position.y, z);
       rec.obj.rotation.y = placingPreviewRotY;
       rec.original = snapshotTransform(rec.obj);
       selection.clear(); selection.add(rec.id);
@@ -2159,7 +2202,10 @@ canvas.addEventListener("pointermove", (e) => {
     if (p) {
       placingPreview.position.x = snapValue(p.x);
       placingPreview.position.z = snapValue(p.z);
-      placingPreview.visible = true;
+      const blocked = placing.category === "foliage" && isRoadPavement(
+        placingPreview.position.x, placingPreview.position.z,
+        { terrain: currentTerrain, roads: currentRoads });
+      placingPreview.visible = !blocked;
     } else {
       placingPreview.visible = false;
     }
@@ -2225,6 +2271,7 @@ canvas.addEventListener("pointerup", (e) => {
   }
   if (!drag) return;
   if (drag.mode === "move" && drag.moved) {
+    clearRoadFoliage();
     pushHistory();
     const p = selectedRecords()[0];
     if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
@@ -2519,6 +2566,15 @@ bindRoadBuildingSlider("inCommerceSpacing", "commerceSpacingVal", "commerceSpaci
 $("selRoadSidewalk").addEventListener("change", (e) => {
   roadEditor.updateSelectedRoad({ sidewalk: e.currentTarget.value }, { message: `Changed sidewalk to ${e.currentTarget.selectedOptions[0]?.textContent || e.currentTarget.value}.` });
 });
+$("selBridgeStyle").onchange = e => roadEditor.updateSelectedRoad({ bridgeStyle: e.target.value });
+$("inBridgeHeight").onchange = e => {
+  const height = Number(e.target.value);
+  if (!Number.isFinite(height) || height < 0.25 || height > 6) {
+    e.target.value = roadEditor.getSelectedRoad()?.bridgeHeight ?? 0.85;
+    return setStatus("Bridge height must be between 0.25 and 6 meters.");
+  }
+  roadEditor.updateSelectedRoad({ bridgeHeight: height }, { message: `Bridge height set to ${height.toFixed(1)} m.` });
+};
 $("selRoadMedian").addEventListener("change", (e) => {
   roadEditor.updateSelectedRoad({ median: e.currentTarget.value }, { message: `Changed median to ${e.currentTarget.selectedOptions[0]?.textContent || e.currentTarget.value}.` });
 });

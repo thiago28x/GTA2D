@@ -293,7 +293,7 @@ export class WaterSystem {
     const rCfg = map?.roads || DEFAULT_ROADS;
     const u = this.sharedUniforms;
     u.uHalfLen.value = tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen;
-    u.uBridgeExtent.value = tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
+    u.uBridgeExtent.value = Array.isArray(rCfg.paths) ? -2 : tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
     u.uHalfWidth.value = tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth;
     u.uTipHalfWidth.value = tCfg.tipHalfWidth ?? DEFAULT_TERRAIN.tipHalfWidth;
     u.uTaperPow.value = tCfg.taperPow ?? DEFAULT_TERRAIN.taperPow;
