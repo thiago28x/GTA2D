@@ -496,6 +496,104 @@
   },
   "objects": [
     {
+      "id": "lot-02-cottage-3105",
+      "source": "default",
+      "name": "Farmhouse #3105",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -39.5,
+        0,
+        15.5
+      ],
+      "rotY": 3.142,
+      "scale": 0.94
+    },
+    {
+      "id": "lot-02-cottage-3105__part_1",
+      "source": "default",
+      "name": "Building 4",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -39.5,
+        0.018,
+        15.5
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-02-cottage-3105__part_2",
+      "source": "default",
+      "name": "Pad / drive 3",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -41.333,
+        0.017,
+        8.568
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-02-cottage-3105__part_3",
+      "source": "default",
+      "name": "Pad / drive 4",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -38.8,
+        0.017,
+        8.042
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": "lot-02-cottage-3105__part_4",
+      "source": "default",
+      "name": "Fence / hedge 4",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -43.126,
+        0,
+        15.5
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-02-cottage-3105__part_5",
+      "source": "default",
+      "name": "Fence / hedge 5",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -35.874,
+        0,
+        15.5
+      ],
+      "rotY": 1.571,
+      "scale": 1
+    },
+    {
+      "id": "lot-02-cottage-3105__part_6",
+      "source": "default",
+      "name": "Fence / hedge 6",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        -37.413,
+        0,
+        11.662
+      ],
+      "rotY": 0,
+      "scale": 1
+    },
+    {
       "id": "lot-07-market-6101",
       "source": "default",
       "name": "Boat Shed #6101",
@@ -2836,7 +2934,7 @@
     {
       "id": "parked-car-7",
       "source": "default",
-      "name": "Yellow Taxi Cab",
+      "name": "Classic Muscle",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2850,7 +2948,7 @@
     {
       "id": "parked-car-9",
       "source": "default",
-      "name": "Offroad Jeep",
+      "name": "Testarossa Vice",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2864,7 +2962,7 @@
     {
       "id": "parked-car-12",
       "source": "default",
-      "name": "Red Hatchback",
+      "name": "Classic Muscle",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -2878,7 +2976,7 @@
     {
       "id": "parked-car-13",
       "source": "default",
-      "name": "Pickup Truck",
+      "name": "Jurassic Jeep",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -2892,7 +2990,7 @@
     {
       "id": "parked-car-15",
       "source": "default",
-      "name": "Quad / ATV",
+      "name": "Slate Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2906,7 +3004,7 @@
     {
       "id": "parked-car-16",
       "source": "default",
-      "name": "Brown SUV",
+      "name": "R34 Skyline",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2920,7 +3018,7 @@
     {
       "id": "parked-car-17",
       "source": "default",
-      "name": "El Camino",
+      "name": "Go-Kart",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2934,7 +3032,7 @@
     {
       "id": "parked-car-21",
       "source": "default",
-      "name": "Brown SUV",
+      "name": "Ecto Wagon",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2948,7 +3046,7 @@
     {
       "id": "parked-car-22",
       "source": "default",
-      "name": "Red Convertible",
+      "name": "Tan Compact Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -2960,7 +3058,7 @@
       "scale": 1
     },
     {
-      "id": "added-102-palm",
+      "id": "added-1-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -2976,7 +3074,7 @@
       "seed": 50599
     },
     {
-      "id": "added-103-palm",
+      "id": "added-2-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -2992,7 +3090,7 @@
       "seed": 954
     },
     {
-      "id": "added-104-palm",
+      "id": "added-3-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3008,7 +3106,7 @@
       "seed": 19421
     },
     {
-      "id": "added-105-palm",
+      "id": "added-4-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3024,7 +3122,7 @@
       "seed": 37024
     },
     {
-      "id": "added-106-palm",
+      "id": "added-5-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3040,7 +3138,7 @@
       "seed": 59608
     },
     {
-      "id": "added-107-palm",
+      "id": "added-6-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3056,7 +3154,7 @@
       "seed": 92538
     },
     {
-      "id": "added-108-palm",
+      "id": "added-7-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3072,7 +3170,7 @@
       "seed": 6820
     },
     {
-      "id": "added-109-palm",
+      "id": "added-8-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3088,7 +3186,7 @@
       "seed": 69327
     },
     {
-      "id": "added-110-palm",
+      "id": "added-9-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3104,7 +3202,7 @@
       "seed": 18176
     },
     {
-      "id": "added-111-palm",
+      "id": "added-10-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3120,7 +3218,7 @@
       "seed": 86107
     },
     {
-      "id": "added-112-palm",
+      "id": "added-11-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3136,7 +3234,7 @@
       "seed": 84603
     },
     {
-      "id": "added-113-palm",
+      "id": "added-12-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3152,7 +3250,7 @@
       "seed": 60042
     },
     {
-      "id": "added-114-palm",
+      "id": "added-13-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3168,7 +3266,7 @@
       "seed": 63963
     },
     {
-      "id": "added-115-palm",
+      "id": "added-14-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3184,7 +3282,7 @@
       "seed": 51784
     },
     {
-      "id": "added-116-palm",
+      "id": "added-15-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3200,7 +3298,7 @@
       "seed": 26972
     },
     {
-      "id": "added-117-palm",
+      "id": "added-16-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3216,7 +3314,7 @@
       "seed": 19381
     },
     {
-      "id": "added-118-palm",
+      "id": "added-17-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3232,7 +3330,7 @@
       "seed": 42111
     },
     {
-      "id": "added-119-palm",
+      "id": "added-18-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3248,7 +3346,7 @@
       "seed": 35121
     },
     {
-      "id": "added-120-palm",
+      "id": "added-19-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3264,7 +3362,7 @@
       "seed": 67724
     },
     {
-      "id": "added-121-palm",
+      "id": "added-20-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3280,7 +3378,7 @@
       "seed": 37512
     },
     {
-      "id": "added-122-palm",
+      "id": "added-21-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3296,7 +3394,7 @@
       "seed": 55385
     },
     {
-      "id": "added-123-palm",
+      "id": "added-22-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3312,7 +3410,7 @@
       "seed": 82342
     },
     {
-      "id": "added-124-palm",
+      "id": "added-23-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3328,7 +3426,7 @@
       "seed": 47627
     },
     {
-      "id": "added-125-palm",
+      "id": "added-24-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3344,7 +3442,7 @@
       "seed": 25873
     },
     {
-      "id": "added-126-palm",
+      "id": "added-25-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3360,7 +3458,7 @@
       "seed": 80838
     },
     {
-      "id": "added-127-palm",
+      "id": "added-26-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3376,7 +3474,7 @@
       "seed": 79785
     },
     {
-      "id": "added-128-palm",
+      "id": "added-27-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3392,7 +3490,7 @@
       "seed": 97227
     },
     {
-      "id": "added-129-palm",
+      "id": "added-28-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3408,7 +3506,7 @@
       "seed": 33992
     },
     {
-      "id": "added-130-palm",
+      "id": "added-29-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3424,7 +3522,7 @@
       "seed": 15531
     },
     {
-      "id": "added-131-palm",
+      "id": "added-30-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3440,7 +3538,7 @@
       "seed": 49567
     },
     {
-      "id": "added-132-palm",
+      "id": "added-31-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3456,7 +3554,7 @@
       "seed": 83579
     },
     {
-      "id": "added-133-palm",
+      "id": "added-32-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3472,7 +3570,7 @@
       "seed": 81892
     },
     {
-      "id": "added-134-palm",
+      "id": "added-33-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3488,7 +3586,7 @@
       "seed": 88926
     },
     {
-      "id": "added-135-palm",
+      "id": "added-34-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3504,7 +3602,7 @@
       "seed": 42956
     },
     {
-      "id": "added-136-palm",
+      "id": "added-35-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3520,7 +3618,7 @@
       "seed": 66664
     },
     {
-      "id": "added-137-palm",
+      "id": "added-36-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3536,7 +3634,7 @@
       "seed": 26525
     },
     {
-      "id": "added-138-palm",
+      "id": "added-37-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3552,7 +3650,7 @@
       "seed": 59677
     },
     {
-      "id": "added-139-palm",
+      "id": "added-38-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3568,7 +3666,7 @@
       "seed": 84086
     },
     {
-      "id": "added-140-palm",
+      "id": "added-39-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3584,7 +3682,7 @@
       "seed": 7177
     },
     {
-      "id": "added-141-palm",
+      "id": "added-40-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3600,7 +3698,7 @@
       "seed": 51881
     },
     {
-      "id": "added-142-palm",
+      "id": "added-41-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3616,7 +3714,7 @@
       "seed": 26664
     },
     {
-      "id": "added-143-palm",
+      "id": "added-42-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3632,7 +3730,7 @@
       "seed": 13869
     },
     {
-      "id": "added-144-palm",
+      "id": "added-43-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3648,7 +3746,7 @@
       "seed": 10843
     },
     {
-      "id": "added-145-palm",
+      "id": "added-44-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3664,7 +3762,7 @@
       "seed": 70630
     },
     {
-      "id": "added-146-palm",
+      "id": "added-45-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3680,7 +3778,7 @@
       "seed": 95933
     },
     {
-      "id": "added-147-palm",
+      "id": "added-46-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3696,7 +3794,7 @@
       "seed": 94071
     },
     {
-      "id": "added-148-palm",
+      "id": "added-47-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3712,7 +3810,7 @@
       "seed": 7070
     },
     {
-      "id": "added-149-palm",
+      "id": "added-48-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3728,7 +3826,7 @@
       "seed": 66999
     },
     {
-      "id": "added-150-palm",
+      "id": "added-49-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3744,7 +3842,7 @@
       "seed": 25911
     },
     {
-      "id": "added-151-palm",
+      "id": "added-50-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3760,7 +3858,7 @@
       "seed": 12147
     },
     {
-      "id": "added-152-palm",
+      "id": "added-51-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3776,7 +3874,7 @@
       "seed": 1416
     },
     {
-      "id": "added-153-palm",
+      "id": "added-52-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3792,7 +3890,7 @@
       "seed": 70783
     },
     {
-      "id": "added-154-palm",
+      "id": "added-53-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3808,7 +3906,7 @@
       "seed": 64537
     },
     {
-      "id": "added-155-palm",
+      "id": "added-54-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3824,7 +3922,7 @@
       "seed": 99821
     },
     {
-      "id": "added-156-palm",
+      "id": "added-55-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -3840,7 +3938,7 @@
       "seed": 24913
     },
     {
-      "id": "added-157-house-redban",
+      "id": "added-56-house-redban",
       "source": "added",
       "name": "Redban Marina & Boatyard",
       "category": "building",
@@ -3856,7 +3954,7 @@
       "seed": 79455
     },
     {
-      "id": "added-158-palm",
+      "id": "added-57-palm",
       "source": "added",
       "name": "Palm copy",
       "category": "foliage",
@@ -3872,7 +3970,7 @@
       "seed": 81892
     },
     {
-      "id": "added-159-palm",
+      "id": "added-58-palm",
       "source": "added",
       "name": "Palm copy copy",
       "category": "foliage",
@@ -3888,7 +3986,7 @@
       "seed": 81892
     },
     {
-      "id": "added-160-palm",
+      "id": "added-59-palm",
       "source": "added",
       "name": "Palm copy copy copy",
       "category": "foliage",
@@ -3904,7 +4002,7 @@
       "seed": 81892
     },
     {
-      "id": "added-161-palm",
+      "id": "added-60-palm",
       "source": "added",
       "name": "Palm copy copy copy copy",
       "category": "foliage",
@@ -3920,7 +4018,7 @@
       "seed": 81892
     },
     {
-      "id": "added-162-bush",
+      "id": "added-61-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -3936,7 +4034,7 @@
       "seed": 73600
     },
     {
-      "id": "added-163-bush",
+      "id": "added-62-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -3952,7 +4050,7 @@
       "seed": 69863
     },
     {
-      "id": "added-164-bush",
+      "id": "added-63-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -3968,7 +4066,7 @@
       "seed": 11112
     },
     {
-      "id": "added-165-bush",
+      "id": "added-64-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -3984,7 +4082,7 @@
       "seed": 995
     },
     {
-      "id": "added-166-bush",
+      "id": "added-65-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4000,7 +4098,7 @@
       "seed": 1139
     },
     {
-      "id": "added-167-bush",
+      "id": "added-66-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4016,7 +4114,7 @@
       "seed": 8492
     },
     {
-      "id": "added-168-bush",
+      "id": "added-67-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4032,7 +4130,7 @@
       "seed": 86198
     },
     {
-      "id": "added-169-bush",
+      "id": "added-68-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4048,7 +4146,7 @@
       "seed": 50481
     },
     {
-      "id": "added-170-bush",
+      "id": "added-69-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4064,7 +4162,7 @@
       "seed": 53532
     },
     {
-      "id": "added-171-bush",
+      "id": "added-70-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4080,7 +4178,7 @@
       "seed": 38948
     },
     {
-      "id": "added-172-bush",
+      "id": "added-71-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4096,7 +4194,7 @@
       "seed": 80223
     },
     {
-      "id": "added-173-bush",
+      "id": "added-72-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4112,7 +4210,7 @@
       "seed": 85341
     },
     {
-      "id": "added-174-bush",
+      "id": "added-73-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4128,7 +4226,7 @@
       "seed": 70528
     },
     {
-      "id": "added-175-bush",
+      "id": "added-74-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4144,7 +4242,7 @@
       "seed": 82
     },
     {
-      "id": "added-176-bush",
+      "id": "added-75-bush",
       "source": "added",
       "name": "Bush",
       "category": "foliage",
@@ -4160,7 +4258,7 @@
       "seed": 39591
     },
     {
-      "id": "added-177-grass",
+      "id": "added-76-grass",
       "source": "added",
       "name": "Grass tuft",
       "category": "foliage",
@@ -4176,7 +4274,7 @@
       "seed": 46401
     },
     {
-      "id": "added-178-hedge",
+      "id": "added-77-hedge",
       "source": "added",
       "name": "Hedge row",
       "category": "fence",
@@ -4192,7 +4290,7 @@
       "seed": 89825
     },
     {
-      "id": "added-179-hedge",
+      "id": "added-78-hedge",
       "source": "added",
       "name": "Hedge row copy",
       "category": "fence",
@@ -4208,7 +4306,7 @@
       "seed": 89825
     },
     {
-      "id": "added-180-hedge",
+      "id": "added-79-hedge",
       "source": "added",
       "name": "Hedge row copy copy",
       "category": "fence",
@@ -4224,7 +4322,7 @@
       "seed": 89825
     },
     {
-      "id": "added-181-hedge",
+      "id": "added-80-hedge",
       "source": "added",
       "name": "Hedge row copy copy",
       "category": "fence",
@@ -4240,7 +4338,7 @@
       "seed": 89825
     },
     {
-      "id": "added-182-crates",
+      "id": "added-81-crates",
       "source": "added",
       "name": "Crates",
       "category": "prop",
@@ -4256,7 +4354,7 @@
       "seed": 47999
     },
     {
-      "id": "added-183-crates",
+      "id": "added-82-crates",
       "source": "added",
       "name": "Crates",
       "category": "prop",
@@ -4272,7 +4370,7 @@
       "seed": 17542
     },
     {
-      "id": "added-184-crates",
+      "id": "added-83-crates",
       "source": "added",
       "name": "Crates copy",
       "category": "prop",
@@ -4288,7 +4386,7 @@
       "seed": 17542
     },
     {
-      "id": "added-185-palm",
+      "id": "added-84-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4304,7 +4402,7 @@
       "seed": 52025
     },
     {
-      "id": "added-186-palm",
+      "id": "added-85-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4320,7 +4418,7 @@
       "seed": 2398
     },
     {
-      "id": "added-187-palm",
+      "id": "added-86-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4336,7 +4434,7 @@
       "seed": 99588
     },
     {
-      "id": "added-188-palm",
+      "id": "added-87-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4352,7 +4450,7 @@
       "seed": 99127
     },
     {
-      "id": "added-189-palm",
+      "id": "added-88-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4368,7 +4466,7 @@
       "seed": 42140
     },
     {
-      "id": "added-190-palm",
+      "id": "added-89-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4384,7 +4482,7 @@
       "seed": 23898
     },
     {
-      "id": "added-191-palm",
+      "id": "added-90-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4400,7 +4498,7 @@
       "seed": 8331
     },
     {
-      "id": "added-192-palm",
+      "id": "added-91-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4416,7 +4514,7 @@
       "seed": 91915
     },
     {
-      "id": "added-193-palm",
+      "id": "added-92-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4432,7 +4530,7 @@
       "seed": 5701
     },
     {
-      "id": "added-194-palm",
+      "id": "added-93-palm",
       "source": "added",
       "name": "Palm",
       "category": "foliage",
@@ -4448,7 +4546,7 @@
       "seed": 85413
     },
     {
-      "id": "added-195-house-ref7",
+      "id": "added-94-house-ref7",
       "source": "added",
       "name": "Ref #7 â€” Fruit Stand",
       "category": "building",
@@ -4464,7 +4562,7 @@
       "seed": 60178
     },
     {
-      "id": "added-196-house-ref5",
+      "id": "added-95-house-ref5",
       "source": "added",
       "name": "Ref #5 â€” Honey Stand",
       "category": "building",
@@ -4480,7 +4578,7 @@
       "seed": 23959
     },
     {
-      "id": "added-197-house-ref3",
+      "id": "added-96-house-ref3",
       "source": "added",
       "name": "Bayou Stilt Cabin",
       "category": "building",
@@ -4496,7 +4594,7 @@
       "seed": 45168
     },
     {
-      "id": "added-198-house-mobileHome",
+      "id": "added-97-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -4512,7 +4610,7 @@
       "seed": 1019
     },
     {
-      "id": "added-199-house-barberShop",
+      "id": "added-98-house-barberShop",
       "source": "added",
       "name": "Barber Shop",
       "category": "building",
@@ -4528,7 +4626,7 @@
       "seed": 87417
     },
     {
-      "id": "added-200-house-hospital",
+      "id": "added-99-house-hospital",
       "source": "added",
       "name": "Hospital & Clinic",
       "category": "building",
@@ -4544,7 +4642,7 @@
       "seed": 81268
     },
     {
-      "id": "added-201-house-parkingMedium",
+      "id": "added-100-house-parkingMedium",
       "source": "added",
       "name": "Medium Parking Lot",
       "category": "flat",
@@ -4560,7 +4658,7 @@
       "seed": 57879
     },
     {
-      "id": "added-202-pier-long",
+      "id": "added-101-pier-long",
       "source": "added",
       "name": "Long Pier (16m)",
       "category": "pier",

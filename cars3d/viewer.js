@@ -18,6 +18,7 @@ const renderer = new PixelCarRenderer(canvas, {
   frustumHalfH: 9.2,
   sunAngle: 120,
   background: "#76777a",
+  distance: 160, // far pull-back so the lot never clips through the near plane
 });
 
 const els = {
@@ -31,6 +32,8 @@ const els = {
   rngSun: document.getElementById("rngSun"),
   valSun: document.getElementById("valSun"),
   carList: document.getElementById("carList"),
+  btnTrackSpawn: document.getElementById("btnTrackSpawn"),
+  btnTrackView: document.getElementById("btnTrackView"),
 };
 
 /**
@@ -41,8 +44,11 @@ function buildCheckeredRoadPad() {
   padGroup.name = "CheckeredRoadPad";
 
   const roadTex = createRoadCheckerTexture("#727376", "#808184");
-  const roadW = 68;
-  const roadD = 64;
+  // 10x the original 68x64 pad (texture repeat scales with size, so the
+  // checker squares stay the same world size — there's just 10x more lot
+  // to drive around on, with the test track east of the lineup).
+  const roadW = 680;
+  const roadD = 640;
   roadTex.repeat.set(roadW / 1.9, roadD / 1.9);
 
   const roadMesh = new THREE.Mesh(
@@ -78,51 +84,140 @@ function buildCheckeredRoadPad() {
 const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 
-// Arrange the 26 cars in two clean parallel rows, then the special vehicles
-// (#27-58) in rows of 8 with wider spacing so rotors, wings, masts and
-// trailers don't overlap their neighbours.
-const PER_ROW = 13;
-const ROW_SPACING_X = 7.2;
-const CAR_SPACING_Z = 2.55;
-const SPECIAL_PER_ROW = 8;
-const SPECIAL_SPACING_X = 8.4;
-const SPECIAL_SPACING_Z = 4.0;
+// --- Super-simple test track: one flat oval loop east of the lineup --------
+// Dark asphalt ribbon with white edge lines, a dashed centre line and a
+// checkered start/finish strip, laid flat on the checker lot (no walls or
+// collision — drive on/off it freely, like an open test pad). Spawn sits on
+// the south straight at the start line, heading +X along the track.
+const TRACK_CENTER = new THREE.Vector3(110, 0, 0); // east of the category-sorted lineup (ends ~x=25)
+const TRACK_OUTER = { x: 62, z: 32 };
+const TRACK_WIDTH = 11;
+const TRACK_INNER = { x: TRACK_OUTER.x - TRACK_WIDTH, z: TRACK_OUTER.z - TRACK_WIDTH };
+const TRACK_MID = {
+  x: (TRACK_OUTER.x + TRACK_INNER.x) * 0.5,
+  z: (TRACK_OUTER.z + TRACK_INNER.z) * 0.5,
+};
+const TRACK_SPAWN = {
+  x: TRACK_CENTER.x,
+  z: TRACK_CENTER.z + TRACK_MID.z, // southmost point of the oval
+  heading: Math.PI * 0.5, // +X, along the south straight
+  onTrack: true,
+};
+
+function ellipseRingGeometry(rxOuter, rzOuter, rxInner, rzInner) {
+  const shape = new THREE.Shape();
+  shape.absellipse(0, 0, rxOuter, rzOuter, 0, Math.PI * 2, false, 0);
+  const hole = new THREE.Path();
+  hole.absellipse(0, 0, rxInner, rzInner, 0, Math.PI * 2, true, 0);
+  shape.holes.push(hole);
+  const geo = new THREE.ShapeGeometry(shape, 72);
+  geo.rotateX(-Math.PI * 0.5);
+  return geo;
+}
+
+function buildTestTrack() {
+  const group = new THREE.Group();
+  group.name = "TestTrack";
+
+  const asphalt = new THREE.Mesh(
+    ellipseRingGeometry(TRACK_OUTER.x, TRACK_OUTER.z, TRACK_INNER.x, TRACK_INNER.z),
+    createPixelMaterial("#4a4c50")
+  );
+  asphalt.position.set(TRACK_CENTER.x, 0.02, TRACK_CENTER.z);
+  asphalt.receiveShadow = true;
+  group.add(asphalt);
+
+  const edgeMat = createPixelMaterial("#e8e6df");
+  const outerEdge = new THREE.Mesh(
+    ellipseRingGeometry(TRACK_OUTER.x, TRACK_OUTER.z, TRACK_OUTER.x - 0.7, TRACK_OUTER.z - 0.7),
+    edgeMat
+  );
+  outerEdge.position.set(TRACK_CENTER.x, 0.035, TRACK_CENTER.z);
+  group.add(outerEdge);
+
+  const innerEdge = new THREE.Mesh(
+    ellipseRingGeometry(TRACK_INNER.x + 0.7, TRACK_INNER.z + 0.7, TRACK_INNER.x, TRACK_INNER.z),
+    edgeMat
+  );
+  innerEdge.position.set(TRACK_CENTER.x, 0.035, TRACK_CENTER.z);
+  group.add(innerEdge);
+
+  // Dashed centre line (skip the southmost dash so the start strip stands out)
+  const dashGeo = new THREE.PlaneGeometry(3, 0.5);
+  dashGeo.rotateX(-Math.PI * 0.5);
+  const dashMat = createPixelMaterial("#f2f0e8");
+  const DASH_COUNT = 36;
+  for (let i = 0; i < DASH_COUNT; i++) {
+    if (i === DASH_COUNT / 4) continue; // southmost point = start/finish
+    const t = (i / DASH_COUNT) * Math.PI * 2;
+    const dx = -TRACK_MID.x * Math.sin(t);
+    const dz = TRACK_MID.z * Math.cos(t);
+    const dash = new THREE.Mesh(dashGeo, dashMat);
+    dash.position.set(
+      TRACK_CENTER.x + TRACK_MID.x * Math.cos(t),
+      0.045,
+      TRACK_CENTER.z + TRACK_MID.z * Math.sin(t)
+    );
+    dash.rotation.y = Math.atan2(-dz, dx);
+    group.add(dash);
+  }
+
+  // Checkered start/finish strip across the track at the spawn point:
+  // 16 squares across the width, 4 rows along the driving direction.
+  const sq = TRACK_WIDTH / 16;
+  const sqGeo = new THREE.PlaneGeometry(sq, sq);
+  sqGeo.rotateX(-Math.PI * 0.5);
+  const sqBlack = createPixelMaterial("#17181c");
+  const sqWhite = createPixelMaterial("#f2f0e8");
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 16; col++) {
+      const tile = new THREE.Mesh(sqGeo, (row + col) % 2 === 0 ? sqBlack : sqWhite);
+      tile.position.set(
+        TRACK_SPAWN.x + (row - 1.5) * sq,
+        0.045,
+        TRACK_SPAWN.z + (col - 7.5) * sq
+      );
+      group.add(tile);
+    }
+  }
+
+  return group;
+}
+
+renderer.scene.add(buildTestTrack());
+
+// Arrange the lineup in category bands: sort the roster by vehicle
+// category (spec.category) so same-type cars sit side by side — one band
+// per category running north-south (along Z), bands packed into two
+// columns advancing east (+X). Band spacing follows the widest body in
+// the band; aircraft/watercraft/special get extra room for rotors,
+// wings and masts.
+const CATEGORY_ORDER = [
+  "economy", "sedan", "sports", "exotic", "hypercar", "luxury", "classic",
+  "utility", "offroad", "heavy", "emergency", "motorcycle", "bicycle",
+  "kart", "watercraft", "aircraft", "special",
+];
+const CATEGORY_SPACING = { aircraft: 6, watercraft: 5.5, special: 5 };
 const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
   const spec = getVehicleSpec(carId);
-  let xPos;
-  let zPos;
-  if (idx < PER_ROW * 2) {
-    const row = Math.floor(idx / PER_ROW);
-    const col = idx % PER_ROW;
-    xPos = row * ROW_SPACING_X;
-    zPos = ((PER_ROW - 1) * 0.5 - col) * CAR_SPACING_Z;
-  } else {
-    const sIdx = idx - PER_ROW * 2;
-    const row = Math.floor(sIdx / SPECIAL_PER_ROW);
-    const col = sIdx % SPECIAL_PER_ROW;
-    xPos = 2 * ROW_SPACING_X + row * SPECIAL_SPACING_X;
-    zPos = ((SPECIAL_PER_ROW - 1) * 0.5 - col) * SPECIAL_SPACING_Z;
-  }
   const homeHeading = Math.PI * 0.5;
-  built.group.position.set(xPos, 0, zPos);
-  built.group.rotation.y = homeHeading;
-  renderer.scene.add(built.group);
   carEntries.push({
     ...built,
     carId,
     spec,
+    category: spec.category || "special",
     suspension: new VehicleSuspension(spec.suspension),
     index: idx,
-    homeX: xPos,
-    homeZ: zPos,
+    homeX: 0,
+    homeZ: 0,
     homeHeading,
-    xPos,
-    zPos,
-    x: xPos,
-    z: zPos,
+    xPos: 0,
+    zPos: 0,
+    x: 0,
+    z: 0,
     groundY: 0,
     heading: homeHeading,
     speed: 0,
@@ -130,7 +225,70 @@ CAR_ORDER.forEach((carId, idx) => {
   });
 });
 
-// Expand shadow frustum to cover the full 2-row lineup
+// Assign home positions band by band. carEntries stays in catalog order
+// (only homeX/homeZ change), so chips/picking by index are unaffected.
+// Bands are packed into two columns (balanced by length) so the overall
+// footprint stays compact enough to read at the load zoom.
+{
+  const categoryRank = (cat) => {
+    const r = CATEGORY_ORDER.indexOf(cat);
+    return r === -1 ? CATEGORY_ORDER.length : r;
+  };
+  const byCategory = new Map();
+  const sorted = [...carEntries].sort(
+    (a, b) => categoryRank(a.category) - categoryRank(b.category) || a.index - b.index
+  );
+  for (const entry of sorted) {
+    const list = byCategory.get(entry.category) || [];
+    list.push(entry);
+    byCategory.set(entry.category, list);
+  }
+
+  const BAND_GAP_Z = 3;
+  const bands = [];
+  for (const [category, group] of byCategory) {
+    const maxLen = Math.max(...group.map((e) => e.meta.length));
+    const maxWid = Math.max(...group.map((e) => e.meta.width));
+    const spacingZ = Math.max(2.7, maxWid + 0.9, CATEGORY_SPACING[category] || 0);
+    bands.push({ category, group, maxLen, spacingZ, spanZ: (group.length - 1) * spacingZ });
+  }
+
+  const columns = [
+    { bands: [], total: 0 },
+    { bands: [], total: 0 },
+  ];
+  for (const band of bands) {
+    const col = columns[0].total <= columns[1].total ? columns[0] : columns[1];
+    if (col.bands.length) col.total += BAND_GAP_Z;
+    col.bands.push(band);
+    col.total += band.spanZ;
+  }
+
+  let cursorX = 0;
+  for (const col of columns) {
+    if (!col.bands.length) continue;
+    const colWidth = Math.max(...col.bands.map((b) => b.maxLen));
+    let cursorZ = col.total * 0.5;
+    for (const band of col.bands) {
+      const centerX = cursorX + band.maxLen * 0.5;
+      band.group.forEach((entry, i) => {
+        entry.homeX = centerX;
+        entry.homeZ = cursorZ - i * band.spacingZ;
+        entry.xPos = entry.homeX;
+        entry.zPos = entry.homeZ;
+        entry.x = entry.homeX;
+        entry.z = entry.homeZ;
+        entry.group.position.set(entry.homeX, 0, entry.homeZ);
+        entry.group.rotation.y = entry.homeHeading;
+        renderer.scene.add(entry.group);
+      });
+      cursorZ -= band.spanZ + BAND_GAP_Z;
+    }
+    cursorX += colWidth + 3;
+  }
+}
+
+// Expand shadow frustum to cover the full lineup
 renderer.sunLight.shadow.camera.left = -42;
 renderer.sunLight.shadow.camera.right = 42;
 renderer.sunLight.shadow.camera.top = 42;
@@ -211,11 +369,12 @@ function clearRider() {
   riderNpc = null;
 }
 
-function resetEntryPose(entry) {
+function resetEntryPose(entry, at = null) {
   if (!entry) return;
-  entry.x = entry.homeX;
-  entry.z = entry.homeZ;
-  entry.heading = entry.homeHeading;
+  entry.x = at ? at.x : entry.homeX;
+  entry.z = at ? at.z : entry.homeZ;
+  entry.heading = at ? at.heading : entry.homeHeading;
+  entry.onTrack = Boolean(at?.onTrack);
   entry.speed = 0;
   entry.prevSpeed = 0;
   entry.suspension.pitch = 0;
@@ -298,8 +457,9 @@ function stepStudioDrive(entry, dt) {
     entry.heading += steer * turnRate * speedFactor * dir * dt;
   }
 
-  entry.x = Math.max(-10, Math.min(50, entry.x + Math.sin(entry.heading) * entry.speed * dt));
-  entry.z = Math.max(-30, Math.min(30, entry.z + Math.cos(entry.heading) * entry.speed * dt));
+  // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
+  entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(entry.heading) * entry.speed * dt));
+  entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(entry.heading) * entry.speed * dt));
 
   entry.suspension.update(dt, {
     speed: entry.speed,
@@ -352,11 +512,15 @@ function setDriveKey(code, key, pressed) {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (!activeEntry) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (e.key.toLowerCase() === "t" && !e.repeat) {
+    spawnOnTestTrack();
+    return;
+  }
+  if (!activeEntry) return;
   if (e.key.toLowerCase() === "r" && !e.repeat) {
-    resetEntryPose(activeEntry);
+    resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
     if (riderNpc) {
       applySeatedRiderTransform(riderNpc.group, activeEntry);
     }
@@ -379,6 +543,44 @@ window.addEventListener("blur", () => {
   driveKeys.brake = false;
 });
 
+function frameLineupOverview() {
+  // Fit the whole lineup into the visible area left of the sidebar,
+  // derived from the actual car positions (category bands) so the framing
+  // stays correct if the layout changes.
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0;
+  for (const e of carEntries) {
+    minX = Math.min(minX, e.homeX - e.meta.length * 0.5);
+    maxX = Math.max(maxX, e.homeX + e.meta.length * 0.5);
+    minZ = Math.min(minZ, e.homeZ - e.meta.width * 0.5);
+    maxZ = Math.max(maxZ, e.homeZ + e.meta.width * 0.5);
+    maxH = Math.max(maxH, e.meta.height);
+  }
+  const center = new THREE.Vector3((minX + maxX) * 0.5, 0.5, (minZ + maxZ) * 0.5);
+  const halfDx = (maxX - minX) * 0.5 + 1.5;
+  const halfDz = (maxZ - minZ) * 0.5 + 2;
+  const sinA = Math.sin(renderer.azimuth), cosA = Math.cos(renderer.azimuth);
+  const sinE = Math.sin(renderer.elevation), cosE = Math.cos(renderer.elevation);
+  const halfRight = Math.abs(cosA) * halfDx + Math.abs(sinA) * halfDz;
+  const halfUp = sinE * (Math.abs(sinA) * halfDx + Math.abs(cosA) * halfDz) + cosE * maxH;
+  const aspect = Math.max(0.5, canvas.clientWidth / Math.max(1, canvas.clientHeight));
+  const visibleFrac = THREE.MathUtils.clamp(
+    (canvas.clientWidth - 300) / Math.max(1, canvas.clientWidth),
+    0.45,
+    0.85
+  );
+  const halfH = Math.max(halfUp, halfRight / (aspect * visibleFrac));
+  const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
+  const shift = (0.5 - visibleFrac * 0.5) * 2 * aspect * halfH;
+  const target = center.addScaledVector(right, shift);
+  renderer.setFocus(target, renderer.baseFrustumHalfH / halfH);
+}
+
+function carFocusZoom(entry) {
+  // Big specials (helicopter rotor, seaplane wingspan) need a wider frame
+  const size = Math.max(entry.meta.length, entry.meta.width, entry.meta.height * 1.15);
+  return size > 3.5 ? 1.8 : size > 2.4 ? 2.6 : 3.3;
+}
+
 function focusTarget(val) {
   els.focusSelect.value = val;
   document.querySelectorAll(".car-chip").forEach((chip) => {
@@ -396,8 +598,8 @@ function focusTarget(val) {
       e.group.visible = true;
     });
     els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
-    if (els.hudHint) els.hudHint.textContent = "Drag to orbit • Scroll to zoom";
-    renderer.setFocus(new THREE.Vector3(19, 0.5, 0), 0.36);
+    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Drag to orbit • Middle-drag to pan • Scroll to zoom • T test track";
+    frameLineupOverview();
   } else {
     const idx = Number(val);
     const entry = carEntries[idx];
@@ -409,14 +611,101 @@ function focusTarget(val) {
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
-      els.hudHint.textContent = "WASD / Arrows drive • Space brake • R reset • Drag orbit • Scroll zoom";
+      els.hudHint.textContent = "WASD / Arrows drive • Space brake • R reset • T test track • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
     }
-    // Big specials (helicopter rotor, seaplane wingspan) need a wider frame
-    const size = Math.max(entry.meta.length, entry.meta.width, entry.meta.height * 1.15);
-    const zoom = size > 3.5 ? 1.8 : size > 2.4 ? 2.6 : 3.3;
-    renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), zoom);
+    renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
 }
+
+// Left-click (press + release without dragging) in the viewport selects the
+// car under the cursor — identical to clicking its card in the sidebar.
+// A drag beyond the threshold is an orbit, not a click, so orbiting never
+// accidentally switches the focused vehicle.
+const CLICK_DRAG_THRESHOLD_PX = 6;
+const carRaycaster = new THREE.Raycaster();
+const carPointerNDC = new THREE.Vector2();
+let clickDownPos = null;
+
+function pickCarEntryAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  carPointerNDC.set(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  renderer.camera.updateMatrixWorld();
+  carRaycaster.setFromCamera(carPointerNDC, renderer.camera);
+
+  const visibleEntries = carEntries.filter((entry) => entry.group.visible);
+  if (!visibleEntries.length) return null;
+
+  const hits = carRaycaster.intersectObjects(
+    visibleEntries.map((entry) => entry.group),
+    true
+  );
+  if (!hits.length) return null;
+
+  const byGroup = new Map(visibleEntries.map((entry) => [entry.group, entry]));
+  let node = hits[0].object;
+  while (node) {
+    const entry = byGroup.get(node);
+    if (entry) return entry;
+    node = node.parent;
+  }
+  return null;
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return; // LMB only — middle-drag pan / right-click untouched
+  clickDownPos = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener("pointerup", (e) => {
+  if (e.button !== 0 || !clickDownPos) return;
+  const dx = e.clientX - clickDownPos.x;
+  const dy = e.clientY - clickDownPos.y;
+  clickDownPos = null;
+  if (Math.hypot(dx, dy) > CLICK_DRAG_THRESHOLD_PX) return; // it was an orbit drag
+  const entry = pickCarEntryAt(e.clientX, e.clientY);
+  if (entry) focusTarget(String(entry.index));
+});
+
+canvas.addEventListener("pointercancel", () => {
+  clickDownPos = null;
+});
+
+function spawnOnTestTrack() {
+  if (!activeEntry) focusTarget("0"); // default to the first car
+  const entry = activeEntry;
+  if (!entry) return;
+  resetEntryPose(entry, TRACK_SPAWN);
+  if (riderNpc) {
+    applySeatedRiderTransform(riderNpc.group, entry);
+  }
+  renderer.setFocus(
+    new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z),
+    carFocusZoom(entry)
+  );
+}
+
+function viewTestTrack() {
+  // Frame the whole oval, shifted left on screen so the east curve isn't
+  // hidden behind the sidebar panel.
+  const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
+  const target = TRACK_CENTER.clone().addScaledVector(right, 20);
+  target.y = 0.5;
+  renderer.setFocus(target, 0.18);
+}
+
+els.btnTrackSpawn?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  spawnOnTestTrack();
+});
+
+els.btnTrackView?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  viewTestTrack();
+});
 
 els.focusSelect.addEventListener("change", () => {
   focusTarget(els.focusSelect.value);
