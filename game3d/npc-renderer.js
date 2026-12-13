@@ -45,6 +45,7 @@ export class NpcRenderer {
         ? computeSeatedRiderWorldTransform(vehicle)
         : null;
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
+      entry.seated = Boolean(seated);
       entry.built.group.visible = visible;
       if (visible) {
         if (seated) {

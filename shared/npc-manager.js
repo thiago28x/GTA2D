@@ -918,7 +918,15 @@ export class NpcManager {
   syncDrivers(playerVehicleId, entering = false) {
     const traffic = new Set();
     for (const vehicle of this.drivableVehicles) {
-      if (vehicle.netState !== "traffic") vehicle.ownerEjected = false;
+      if (vehicle.netState !== "traffic") {
+        vehicle.ownerEjected = false;
+        vehicle.ownerEjectedAt = 0;
+      } else if (vehicle.ownerEjected && vehicle.id !== playerVehicleId &&
+                 vehicle.ownerEjectedAt && Date.now() - vehicle.ownerEjectedAt > 1500) {
+        // Clear stale hijack ejection if the server kept the vehicle in traffic (e.g. failed enter).
+        vehicle.ownerEjected = false;
+        vehicle.ownerEjectedAt = 0;
+      }
       if (vehicle.id === playerVehicleId || vehicle.driverNetId || vehicle.damage?.exploded ||
           vehicle.damage?.stage === "burning" || !isNpcDriveableVehicle(vehicle)) continue;
 
@@ -928,11 +936,11 @@ export class NpcManager {
         let npc = this.trafficDrivers.get(vehicle.id);
         if (!npc) {
           npc = this.spawnNpc({ routineId: "traffic_driver", x: vehicle.x, z: vehicle.z });
-          npc.inVehicle = true;
-          npc.vehicleId = vehicle.id;
           this.trafficDrivers.set(vehicle.id, npc);
           this.vehicleClaims.set(vehicle.id, npc.id);
         }
+        npc.inVehicle = true;
+        npc.vehicleId = vehicle.id;
         npc.x = vehicle.x;
         npc.z = vehicle.z;
         npc.heading = vehicle.heading;
@@ -958,7 +966,8 @@ export class NpcManager {
       this.trafficDrivers.delete(id);
       this.vehicleClaims.delete(id);
       this.npcById.delete(npc.id);
-      this.npcs.splice(this.npcs.indexOf(npc), 1);
+      const idx = this.npcs.indexOf(npc);
+      if (idx !== -1) this.npcs.splice(idx, 1);
     }
   }
 
@@ -990,7 +999,10 @@ export class NpcManager {
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
     if (this.trafficDrivers.delete(vehicleId)) {
-      if (vehicle) vehicle.ownerEjected = true;
+      if (vehicle) {
+        vehicle.ownerEjected = true;
+        vehicle.ownerEjectedAt = Date.now();
+      }
       npc.inVehicle = false;
       ctx.releaseVehicle(npc);
     }

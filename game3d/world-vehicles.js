@@ -69,6 +69,8 @@ export class WorldVehiclesManager {
         v.z = sv.z;
         v.heading = sv.h;
         v.speed = sv.s;
+        v.ownerEjected = false;
+        v.ownerEjectedAt = 0;
         v.syncTransform();
       } else {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
@@ -130,7 +132,7 @@ export class WorldVehiclesManager {
         v.altitude = 0;
         v.flightPhase = "water";
       }
-      if (sv.n === localDrivenNetId) driven = v;
+      if (sv.n === localDrivenNetId) driven = sv;
     }
     // Replay only after every nearby vehicle has its target for this tick.
     if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);

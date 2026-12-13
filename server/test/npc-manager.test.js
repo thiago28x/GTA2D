@@ -260,4 +260,57 @@ describe("NPC Manager & Phase 1 Routines", () => {
     expect(npc.hp).toBe(0);
     expect(npc.respawnTimer).toBe(15);
   });
+
+  test("syncDrivers mounts traffic_driver NPCs on traffic bikes and recovers stale ownerEjected", () => {
+    const z = getMainRoadZ(0);
+    const harley = {
+      id: "veh_10",
+      carId: "harleyCruiser",
+      category: "motorcycle",
+      netState: "traffic",
+      x: 10,
+      z,
+      heading: Math.PI * 0.5,
+      speed: 10,
+      driverNetId: 0,
+      spec: { id: "harleyCruiser", category: "motorcycle" },
+    };
+    const dirt = {
+      id: "veh_11",
+      carId: "dirtBike",
+      category: "motorcycle",
+      netState: "traffic",
+      x: 25,
+      z,
+      heading: Math.PI * 0.5,
+      speed: 12,
+      driverNetId: 0,
+      spec: { id: "dirtBike", category: "motorcycle" },
+    };
+
+    const manager = new NpcManager({ drivableVehicles: [harley, dirt], seed: 909 });
+    manager.syncDrivers(null, false);
+
+    const harleyDriver = manager.trafficDrivers.get("veh_10");
+    const dirtDriver = manager.trafficDrivers.get("veh_11");
+    expect(harleyDriver).toBeDefined();
+    expect(harleyDriver.inVehicle).toBe(true);
+    expect(harleyDriver.vehicleId).toBe("veh_10");
+    expect(dirtDriver).toBeDefined();
+    expect(dirtDriver.inVehicle).toBe(true);
+    expect(dirtDriver.vehicleId).toBe("veh_11");
+
+    // Simulate a failed hijack leaving stale ownerEjected on a moving traffic bike
+    manager.notifyVehicleStolen("veh_10", { x: 8, z });
+    expect(harley.ownerEjected).toBe(true);
+    expect(manager.trafficDrivers.has("veh_10")).toBe(false);
+
+    harley.ownerEjectedAt = Date.now() - 2000;
+    manager.syncDrivers(null, false);
+    const recoveredDriver = manager.trafficDrivers.get("veh_10");
+    expect(harley.ownerEjected).toBe(false);
+    expect(recoveredDriver).toBeDefined();
+    expect(recoveredDriver.inVehicle).toBe(true);
+    expect(recoveredDriver.vehicleId).toBe("veh_10");
+  });
 });
