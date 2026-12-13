@@ -90,6 +90,59 @@ export function roadSections(samples, profile, smooth, halfWidth) {
   });
 }
 
+// Two tangent arcs flare the street out into the turning circle. The open
+// contour starts and ends exactly on the cut cross section of the street.
+export function turnaroundShape(width, walk) {
+  const radius = width * 0.9, half = width/2;
+  const flare = Math.max(walk + 0.9, width * 0.42);
+  const angle = Math.acos((half + flare)/(radius + flare));
+  const center = (radius + flare)*Math.sin(angle);
+  const side = [];
+  for (let i = 0; i < 10; i++) {
+    const t = angle*i/10;
+    side.push([half + flare*(1-Math.cos(t)), flare*Math.sin(t), Math.cos(t), -Math.sin(t)]);
+  }
+  for (let i = 0; i <= 32; i++) {
+    const t = -angle + (Math.PI/2 + angle)*i/32;
+    side.push([radius*Math.cos(t), center + radius*Math.sin(t), Math.cos(t), Math.sin(t)]);
+  }
+  const edge = side.concat(side.slice(0,-1).reverse().map(([x,z,u,v]) => [-x,z,-u,v]));
+  return {edge, center, trim: center - radius*0.35};
+}
+
+export function turnaroundMeshes(shape, station, start, spec, walk, walkTop, materials) {
+  const [x,z,rx,rz,h] = station;
+  const u = start ? -rx : rx, v = start ? -rz : rz;
+  const edge = shape.edge.map(([a,b,c,d]) =>
+    [x+u*a-v*b, z+v*a+u*b, u*c-v*d, v*c+u*d, h]);
+  const top = spec.yOffset;
+  const vertices = [x-v*shape.center, top+h, z+u*shape.center];
+  const indices = [];
+  let length = 0;
+  edge.forEach(([px,pz],i) => {
+    vertices.push(px,top+h,pz);
+    if (i) {
+      indices.push(0,i+1,i);
+      length += Math.hypot(px-edge[i-1][0],pz-edge[i-1][1]);
+    }
+  });
+  indices.push(0,1,edge.length);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const surface = new THREE.Mesh(geo, materials.asphalt);
+  surface.receiveShadow = true;
+  const meshes = [surface];
+  if (walk && materials.walk) {
+    meshes.push(roadStrip(edge, walk/2, walk, walkTop, 0.06, materials.walk, 0, length));
+  }
+  if (spec.shoulder) {
+    meshes.push(roadStrip(edge, -0.36, 0.16, top+0.003, 0.02, materials.paint, 0, length));
+  }
+  return meshes;
+}
+
 export function sliceRoadSection(row, from, to) {
   const last = row.length - 1;
   const at = t => {

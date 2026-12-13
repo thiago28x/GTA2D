@@ -238,6 +238,7 @@
       </div>
       <div class="road-checks inspector-options">
         <label class="check"><input type="checkbox" id="chkDrawSmooth" checked /> [G] Smooth organic curve</label>
+        <label class="check"><input type="checkbox" id="chkDrawCulDeSac" /> Cul-de-sac bulb at road end</label>
         <label class="check"><input type="checkbox" id="chkDrawCrosswalks" checked /> [X] Auto crosswalks</label>
         <label class="check"><input type="checkbox" id="chkDrawPoles" /> [L] Utility poles</label>
       </div>
@@ -376,6 +377,7 @@
         <input type="range" id="inCommerceSpacing" min="0" max="100" step="1" value="90" style="width:100%" />
       </label>
       <div class="section-title">Road options</div>
+      <button id="btnRoadCulDeSac">Add cul-de-sac at selected endpoint</button>
       <div class="road-checks inspector-options">
         <label class="check"><input type="checkbox" id="chkRoadSmooth" /> [G] Smooth organic curve</label>
         <label class="check"><input type="checkbox" id="chkRoadCrosswalks" /> [X] Auto crosswalks</label>
@@ -1987,6 +1989,7 @@ function refreshRoadUI() {
   $("selDrawSidewalk").value = roadEditor.drawOptions.sidewalk;
   $("selDrawMedian").value = roadEditor.drawOptions.median || "planter";
   $("chkDrawSmooth").checked = Boolean(roadEditor.drawOptions.smooth);
+  $("chkDrawCulDeSac").checked = Boolean(roadEditor.drawOptions.culDeSac);
   $("chkDrawCrosswalks").checked = Boolean(roadEditor.drawOptions.crosswalks);
   $("chkDrawPoles").checked = Boolean(roadEditor.drawOptions.poles);
   $("drawAccessoryControls").hidden = !isGrassMedianRoad(roadEditor.drawOptions.type, roadEditor.drawOptions.median);
@@ -2035,6 +2038,11 @@ function refreshRoadUI() {
     $("chkRoadCrosswalks").checked = Boolean(road.crosswalks);
     $("chkRoadPoles").checked = Boolean(road.poles);
     $("chkRoadBridgeSkip").checked = Boolean(road.skipSidewalkAtBridge);
+    const node = roadEditor.selectedNodeIndex;
+    const atStart = node === 0;
+    const atEnd = node === road.points.length-1;
+    $("btnRoadCulDeSac").disabled = !(atStart || atEnd) || !["boulevard","parkway","avenue","suburb","residential"].includes(road.type);
+    $("btnRoadCulDeSac").textContent = atStart && road.culDeSacStart || atEnd && road.culDeSacEnd ? "Remove cul-de-sac at selected endpoint" : "Add cul-de-sac at selected endpoint";
     $("btnSplitRoad").disabled = !(roadEditor.selectedNodeIndex > 0 && roadEditor.selectedNodeIndex < road.points.length - 1);
     $("btnDeleteNode").disabled = roadEditor.selectedNodeIndex < 0;
     document.querySelectorAll("#roadTypeButtons button").forEach((b) => {
@@ -2500,6 +2508,7 @@ $("chkDrawSmooth").addEventListener("change", (e) => {
   roadEditor.drawOptions.smooth = e.currentTarget.checked;
   roadEditor.rebuildOverlay();
 });
+$("chkDrawCulDeSac").addEventListener("change", (e) => { roadEditor.drawOptions.culDeSac = e.currentTarget.checked; roadEditor.onRoadsLiveChange?.(); });
 $("chkDrawCrosswalks").addEventListener("change", (e) => { roadEditor.drawOptions.crosswalks = e.currentTarget.checked; });
 $("chkDrawPoles").addEventListener("change", (e) => { roadEditor.drawOptions.poles = e.currentTarget.checked; });
 $("btnFinishRoad").addEventListener("click", () => roadEditor.finishDrawing());
@@ -2589,6 +2598,13 @@ $("chkRoadPoles").addEventListener("change", (e) => {
 });
 $("chkRoadBridgeSkip").addEventListener("change", (e) => {
   roadEditor.updateSelectedRoad({ skipSidewalkAtBridge: e.currentTarget.checked });
+});
+$("btnRoadCulDeSac").addEventListener("click", () => {
+  const road = roadEditor.getSelectedRoad();
+  const node = roadEditor.selectedNodeIndex;
+  if (!road || (node !== 0 && node !== road.points.length-1)) return;
+  const key = node === 0 ? "culDeSacStart" : "culDeSacEnd";
+  roadEditor.updateSelectedRoad({ [key]: !road[key] }, { message: road[key] ? "Removed cul-de-sac." : "Added cul-de-sac." });
 });
 $("btnInsertNode").addEventListener("click", () => roadEditor.insertNodeOnSelected());
 $("btnSplitRoad").addEventListener("click", () => roadEditor.splitSelectedRoadAtNode());

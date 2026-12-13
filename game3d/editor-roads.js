@@ -39,6 +39,7 @@ export class RoadEditorController {
       crosswalks: true,
       poles: false,
       smooth: true,
+      culDeSac: false,
       lampSpacing: 30,
       treeSpacing: 30,
       ...ROAD_BUILDING_DEFAULTS,
@@ -397,6 +398,7 @@ export class RoadEditorController {
       crosswalks: this.drawOptions.crosswalks,
       poles: this.drawOptions.poles,
       smooth: this.drawOptions.smooth,
+      culDeSac: this.drawOptions.culDeSac,
       lampSpacing: this.drawOptions.lampSpacing,
       treeSpacing: this.drawOptions.treeSpacing,
       homeSetback: this.drawOptions.homeSetback,
@@ -424,6 +426,7 @@ export class RoadEditorController {
       crosswalks: Boolean(road.crosswalks),
       poles: Boolean(road.poles),
       smooth: road.smooth !== false,
+      culDeSac: Boolean(road.culDeSac),
       lampSpacing: road.lampSpacing ?? 30,
       treeSpacing: road.treeSpacing ?? 30,
       homeSetback: road.homeSetback ?? ROAD_BUILDING_DEFAULTS.homeSetback,
@@ -522,6 +525,8 @@ export class RoadEditorController {
     if (patch.crosswalks !== undefined) road.crosswalks = Boolean(patch.crosswalks);
     if (patch.poles !== undefined) road.poles = Boolean(patch.poles);
     if (patch.smooth !== undefined) road.smooth = Boolean(patch.smooth);
+    if (patch.culDeSacStart !== undefined) road.culDeSacStart = Boolean(patch.culDeSacStart);
+    if (patch.culDeSacEnd !== undefined) road.culDeSacEnd = Boolean(patch.culDeSacEnd);
     if (patch.skipSidewalkAtBridge !== undefined) road.skipSidewalkAtBridge = Boolean(patch.skipSidewalkAtBridge);
     if (patch.lampSpacing !== undefined && Number.isFinite(Number(patch.lampSpacing))) {
       road.lampSpacing = Math.max(0, Math.min(80, Number(patch.lampSpacing)));

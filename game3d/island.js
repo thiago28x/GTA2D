@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { roadSections, roadStrip, sliceRoadSection } from "./road-strips.js";
+import { roadSections, roadStrip, sliceRoadSection, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
 import { createBeachSurface } from "./beach.js";
 import {
   createGrassTexture,
@@ -92,47 +92,66 @@ function visibleMarking(row, offset, nearby, includeWalk = false, openings = nul
   return paths;
 }
 
-// Extend a road end to the neighboring road's near edge. Keeping this in the
-// station data makes asphalt, curb and paint meet at the same junction shape.
-function connectRoadEnds(sections, road, otherRoads, profile) {
-  if (!sections.length || !otherRoads.length) return sections;
-  const result = sections.map(row => row.map(station => station.slice()));
-  for (const atStart of [true, false]) {
-    const i = atStart ? 0 : result.length-1;
-    if (profile?.heights[i] > 0) continue;
-    const row = result[i];
-    const end = atStart ? 0 : row.length-1;
-    const station = row[end];
-    const tangent = atStart ? row[Math.min(1,row.length-1)] : row[Math.max(0,row.length-2)];
-    let best = null;
-    for (const seg of otherRoads) {
-      if (seg.road === road) continue;
-      const along = (station[0]-seg.x)*seg.u + (station[1]-seg.z)*seg.v;
-      if (along < -2 || along > seg.len+2) continue;
-      const lateral = (station[0]-seg.x)*seg.v - (station[1]-seg.z)*seg.u;
-      const reach = Math.abs((tangent[0]-station[0])*seg.v-(tangent[1]-station[1])*seg.u);
-      const gap = Math.abs(lateral)-seg.half-reach;
-      if (gap < -0.15 || gap > road.width*1.2+1) continue;
-      if (!best || gap < best.gap) best = {seg,gap,lateral};
+// Build a snapped bend once in travel order, then give each editable path
+// its own half. Reversing a path also reverses its lateral axis.
+function joinedRoadSections(entries, bridges) {
+  const ends = [];
+  const layouts = new Map();
+  for (const {road, samples, width} of entries) {
+    const profile = bridges?.profiles.get(road);
+    const half = (width + getSidewalkSpec(road.sidewalk).extraWidth)/2;
+    const rows = roadSections(samples, profile, road.smooth !== false, half);
+    const layout = {rows, neighbors: new Map()};
+    layouts.set(road, layout);
+    for (const start of [true,false]) {
+      const point = samples[start ? 0 : samples.length-1];
+      ends.push({road, samples, profile, half, layout, start, point});
     }
-    if (!best) continue;
-    const {seg,lateral}=best;
-    const sign=Math.sign(lateral)||1;
-    const target=Math.max(0,Math.abs(lateral)-seg.half+0.35);
-    const denom=Math.max(0.001,Math.abs(station[2]*seg.v-station[3]*seg.u));
-    const dist=Math.max(0,(target-Math.abs((station[0]-seg.x)*seg.v-(station[1]-seg.z)*seg.u))/denom);
-    const move=sign*dist;
-    station[0]+=station[2]*move;
-    station[1]+=station[3]*move;
   }
-  return result;
+  const reverse = row => row.slice().reverse().map(([x,z,u,v,h]) => [x,z,-u,-v,h]);
+  for (const a of ends) {
+    const matches = ends.filter(b => Math.hypot(a.point[0]-b.point[0], a.point[1]-b.point[1]) <= 0.08);
+    if (matches.length !== 2 || matches[0] !== a) continue;
+    const b = matches[1];
+    if (a.road.type !== b.road.type) continue;
+    // Use up to two dry spans per side. Keep the remote faces fixed so
+    // neighboring curves and bridge ramps still meet their original edges.
+    const approach = end => {
+      const {samples, start, profile, layout} = end;
+      const pts = [end.point], indices = [];
+      for (let k = 0; k < Math.min(2,layout.rows.length); k++) {
+        const i = start ? k : layout.rows.length-1-k;
+        if (profile?.heights[i] || profile?.heights[i+1]) break;
+        indices.push(i);
+        pts.push(samples[start ? i+1 : i]);
+      }
+      return {pts, indices};
+    };
+    const left = approach(a), right = approach(b);
+    if (!left.indices.length || !right.indices.length) continue;
+    const points = left.pts.reverse().concat(right.pts.slice(1));
+    const curve = roadSections(points, null, true, Math.max(a.half,b.half));
+    const split = left.indices.length;
+    for (const [end, part, other] of [[a,left,b],[b,right,a]]) {
+      const {rows, neighbors} = end.layout;
+      part.indices.forEach((i,k) => {
+        let row = end === a ? curve[split-1-k] : curve[split+k];
+        if (end.start === (end === a)) row = reverse(row);
+        const far = end.start ? row.length-1 : 0;
+        if (k === part.indices.length-1) row[far] = end.start ? rows[i].at(-1) : rows[i][0];
+        rows[i] = row;
+        neighbors.set(i,other.road);
+      });
+    }
+  }
+  return layouts;
 }
 
 /**
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -158,19 +177,49 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         ? mats.sidewalkMat
         : null;
 
-  const sections = connectRoadEnds(
-    roadSections(samples, profile, road.smooth !== false, (width + swSpec.extraWidth)/2),
-    road, pavement, profile
-  );
+  const sections = layout.rows;
   let accumDist = 0;
 
+  const ends = [];
+  if (spec.surface === "asphalt") {
+    for (const start of [true,false]) {
+      if (!(start ? road.culDeSacStart : road.culDeSacEnd)) continue;
+      const idx = start ? 0 : samples.length-1;
+      if (profile?.heights[idx]) continue;
+      const [x,z] = samples[idx];
+      const joins = pavement.some(s => {
+        if (s.road === road) return false;
+        const t = Math.max(0,Math.min(s.len,(x-s.x)*s.u+(z-s.z)*s.v));
+        return Math.hypot(x-s.x-t*s.u,z-s.z-t*s.v) < 2;
+      });
+      if (!joins) ends.push(start);
+    }
+  }
+  const walkWidth = swSpec.extraWidth/2;
+  const shape = ends.length ? turnaroundShape(width, walkWidth) : null;
+  const distances = [0];
+  for (let i = 1; i < samples.length; i++) {
+    distances.push(distances[i-1]+Math.hypot(samples[i][0]-samples[i-1][0],samples[i][1]-samples[i-1][1]));
+  }
+  const total = distances.at(-1);
+  const trim = Math.min(shape?.trim ?? 0, total*0.42);
+  const begin = ends.includes(true) ? trim : 0;
+  const finish = total - (ends.includes(false) ? trim : 0);
+  const mouths = new Map();
   for (let i = 0; i < samples.length - 1; i++) {
-    const [x1, z1] = samples[i];
-    const [x2, z2] = samples[i + 1];
+    const size = distances[i+1]-distances[i];
+    if (size < 0.05 || distances[i+1] <= begin || distances[i] >= finish) continue;
+    const from = Math.max(0,(begin-distances[i])/size);
+    const to = Math.min(1,(finish-distances[i])/size);
+    const path = from === 0 && to === 1 ? sections[i] : sliceRoadSection(sections[i],from,to);
+    if (!mouths.has(true)) mouths.set(true,path[0]);
+    mouths.set(false,path.at(-1));
+    const [x1, z1] = from ? path[0] : samples[i];
+    const [x2, z2] = to < 1 ? path.at(-1) : samples[i + 1];
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.hypot(dx, dz);
-    if (len < 0.05) continue;
+    if (len < 1e-7) continue;
 
     const midX = (x1 + x2) * 0.5;
     const midZ = (z1 + z2) * 0.5;
@@ -178,12 +227,12 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const nx = -dz / len;
     const nz = dx / len;
     const onBridge = profile ? profile.wet[i] : road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
-    const nearby = pavement.filter(s => s.road !== road &&
+    const nearby = pavement.filter(s => s.road !== road && s.road !== layout.neighbors.get(i) &&
       Math.abs(midX-s.x) < s.range+width && Math.abs(midZ-s.z) < s.range+width);
     const paved = spec.surface === "dirt" ? nearby.filter(s => s.road.type !== "dirt") : [];
     // Recess only the unpaved approach beneath the paved entrance. Use each
     // station's distance so adjacent spans meet at exactly the same height.
-    const row = !paved.length ? sections[i] : sections[i].map(([x,z,rx,rz,h]) => {
+    const row = !paved.length ? path : path.map(([x,z,rx,rz,h]) => {
       let dip = 0;
       for (const s of paved) {
         const t = Math.max(0, Math.min(s.len, (x-s.x)*s.u + (z-s.z)*s.v));
@@ -304,6 +353,16 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     accumDist += len;
   }
 
+  for (const start of ends) {
+    const mouth = mouths.get(start);
+    if (!mouth) continue;
+    const materials = {asphalt: surfaceMat, walk: sidewalkMat, paint: mats.shoulderMat};
+    for (const mesh of turnaroundMeshes(shape,mouth,start,spec,walkWidth,sidewalkTopY,materials)) {
+      mesh.userData.roadId = road.id;
+      group.add(mesh);
+    }
+  }
+
   // Parkway grass medians carry interleaved streetlamps and trees, spaced by
   // the road's lampSpacing/treeSpacing (meters; 0 = off). They are derived
   // from the sampled centerline on every rebuild, so stretching, moving, or
@@ -355,6 +414,10 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         const nz = dx / segLen;
         while (nextDist <= acc + segLen) {
           const frac = (nextDist - acc) / segLen;
+          if (nextDist < begin+1 && begin > 0 || nextDist > finish-1 && finish < total) {
+            nextDist += spacing;
+            continue;
+          }
           const px = x1 + dx * frac;
           const pz = z1 + dz * frac;
           const lateral = (rng() - 0.5) * 1.4;
@@ -442,6 +505,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   }
 
   const bridges = bridgeProfiles(map);
+  const layouts = joinedRoadSections(sampledRoads, bridges);
   const pavement = [];
   for (const { road, samples, width } of sampledRoads) {
     for (let i = 1; i < samples.length; i++) {
@@ -460,7 +524,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     const openings = planted ? junctions.filter(j => crossings.includes(j) ||
       j.arms.filter(a => a.roadId !== entry.id).length >= 2) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road)));
   }
   for (const joint of bridges?.joints ?? []) addBridgeJoint(roadGroup, joint, mats);
 

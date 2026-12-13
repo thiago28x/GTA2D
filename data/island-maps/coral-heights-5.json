@@ -3811,6 +3811,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 1.15,
@@ -3868,6 +3871,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -3897,6 +3903,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -3930,6 +3939,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "teal",
         "bridgeHeight": 2.25,
@@ -3983,6 +3995,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4004,35 +4019,6 @@
         ]
       },
       {
-        "id": "road-suburb-mxm4lt2j-4",
-        "name": "Suburb 6",
-        "type": "suburb",
-        "sidewalk": "standard",
-        "median": "double_yellow",
-        "crosswalks": true,
-        "poles": false,
-        "smooth": true,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 0,
-        "commerceSetback": 2,
-        "commerceSpacing": 0,
-        "points": [
-          [
-            11.51,
-            -59.75
-          ],
-          [
-            4,
-            -81.5
-          ]
-        ]
-      },
-      {
         "id": "road-suburb-mxm4lvn2-5",
         "name": "Suburb 7",
         "type": "suburb",
@@ -4041,6 +4027,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4082,6 +4071,9 @@
         "crosswalks": false,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4123,6 +4115,9 @@
         "crosswalks": false,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4156,6 +4151,9 @@
         "crosswalks": false,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4193,6 +4191,9 @@
         "crosswalks": false,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4222,6 +4223,9 @@
         "crosswalks": false,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4259,6 +4263,9 @@
         "crosswalks": false,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4292,6 +4299,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4325,6 +4335,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4354,6 +4367,9 @@
         "crosswalks": true,
         "poles": false,
         "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -4371,6 +4387,142 @@
           [
             -84,
             -86.5
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxmaams3-1",
+        "name": "Suburb 17",
+        "type": "residential",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 13.3,
+        "commerceSetback": 2,
+        "commerceSpacing": 0,
+        "points": [
+          [
+            -25,
+            -85
+          ],
+          [
+            -32.5,
+            -96
+          ],
+          [
+            -47.5,
+            -102
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxmaas3q-3",
+        "name": "Suburb 18",
+        "type": "residential",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 13.3,
+        "commerceSetback": 2,
+        "commerceSpacing": 0,
+        "points": [
+          [
+            -25,
+            -85
+          ],
+          [
+            -17,
+            -79.5
+          ],
+          [
+            4,
+            -81.5
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxmaecjx-1",
+        "name": "Suburb 18",
+        "type": "residential",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 13.3,
+        "commerceSetback": 2,
+        "commerceSpacing": 0,
+        "points": [
+          [
+            4,
+            -81.5
+          ],
+          [
+            11,
+            -66
+          ]
+        ]
+      },
+      {
+        "id": "road-residential-mxmaf8o1-2",
+        "name": "Residential 19",
+        "type": "residential",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 13.3,
+        "commerceSetback": 2,
+        "commerceSpacing": 0,
+        "points": [
+          [
+            -45,
+            -73.5
+          ],
+          [
+            -19.5,
+            -71
           ]
         ]
       }
@@ -8998,7 +9150,7 @@
       "scale": 1.082
     },
     {
-      "id": "added-1-house-random",
+      "id": "added-60-house-random",
       "source": "added",
       "name": "Random house",
       "category": "building",
@@ -9015,7 +9167,7 @@
       "roadGen": "road-dirt-mxm4mk0w-8|residential"
     },
     {
-      "id": "added-2-car-pickupTruck",
+      "id": "added-61-car-pickupTruck",
       "source": "added",
       "name": "Pickup Truck",
       "category": "car",
@@ -9030,10 +9182,10 @@
       "assetType": "car:pickupTruck",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mk0w-8|residential",
-      "parentId": "added-1-house-random"
+      "parentId": "added-60-house-random"
     },
     {
-      "id": "added-3-house-ref3",
+      "id": "added-62-house-ref3",
       "source": "added",
       "name": "Bayou Stilt Cabin",
       "category": "building",
@@ -9050,7 +9202,7 @@
       "roadGen": "road-dirt-mxm4mk0w-8|residential"
     },
     {
-      "id": "added-4-car-silverLuxurySedan",
+      "id": "added-63-car-silverLuxurySedan",
       "source": "added",
       "name": "Silver Luxury Sedan",
       "category": "car",
@@ -9065,10 +9217,10 @@
       "assetType": "car:silverLuxurySedan",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mk0w-8|residential",
-      "parentId": "added-3-house-ref3"
+      "parentId": "added-62-house-ref3"
     },
     {
-      "id": "added-5-house-ref6",
+      "id": "added-64-house-ref6",
       "source": "added",
       "name": "Coastal Bungalow",
       "category": "building",
@@ -9085,7 +9237,7 @@
       "roadGen": "road-dirt-mxm4mk0w-8|residential"
     },
     {
-      "id": "added-6-car-tanCompactSedan",
+      "id": "added-65-car-tanCompactSedan",
       "source": "added",
       "name": "Tan Compact Sedan",
       "category": "car",
@@ -9100,10 +9252,10 @@
       "assetType": "car:tanCompactSedan",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mk0w-8|residential",
-      "parentId": "added-5-house-ref6"
+      "parentId": "added-64-house-ref6"
     },
     {
-      "id": "added-7-house-ref1",
+      "id": "added-66-house-ref1",
       "source": "added",
       "name": "Front-Porch Cottage",
       "category": "building",
@@ -9120,7 +9272,7 @@
       "roadGen": "road-dirt-mxm4mk0w-8|residential"
     },
     {
-      "id": "added-8-car-countachWing",
+      "id": "added-67-car-countachWing",
       "source": "added",
       "name": "Countach Wing",
       "category": "car",
@@ -9135,10 +9287,10 @@
       "assetType": "car:countachWing",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mk0w-8|residential",
-      "parentId": "added-7-house-ref1"
+      "parentId": "added-66-house-ref1"
     },
     {
-      "id": "added-9-house-ref4",
+      "id": "added-68-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9155,7 +9307,7 @@
       "roadGen": "road-dirt-mxm4mk0w-8|residential"
     },
     {
-      "id": "added-10-car-testarossaVice",
+      "id": "added-69-car-testarossaVice",
       "source": "added",
       "name": "Testarossa Vice",
       "category": "car",
@@ -9170,10 +9322,10 @@
       "assetType": "car:testarossaVice",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mk0w-8|residential",
-      "parentId": "added-9-house-ref4"
+      "parentId": "added-68-house-ref4"
     },
     {
-      "id": "added-11-house-mobileHome",
+      "id": "added-70-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9190,7 +9342,7 @@
       "roadGen": "road-dirt-mxm4mk0w-8|residential"
     },
     {
-      "id": "added-12-house-random",
+      "id": "added-71-house-random",
       "source": "added",
       "name": "Random house",
       "category": "building",
@@ -9207,7 +9359,7 @@
       "roadGen": "road-dirt-mxm4n3hc-12|residential"
     },
     {
-      "id": "added-13-car-classicMuscle",
+      "id": "added-72-car-classicMuscle",
       "source": "added",
       "name": "Classic Muscle",
       "category": "car",
@@ -9222,10 +9374,10 @@
       "assetType": "car:classicMuscle",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n3hc-12|residential",
-      "parentId": "added-12-house-random"
+      "parentId": "added-71-house-random"
     },
     {
-      "id": "added-14-house-ref4",
+      "id": "added-73-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9242,7 +9394,7 @@
       "roadGen": "road-dirt-mxm4n3hc-12|residential"
     },
     {
-      "id": "added-15-car-deloreanTimeMachine",
+      "id": "added-74-car-deloreanTimeMachine",
       "source": "added",
       "name": "DeLorean Time Machine",
       "category": "car",
@@ -9257,10 +9409,10 @@
       "assetType": "car:deloreanTimeMachine",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n3hc-12|residential",
-      "parentId": "added-14-house-ref4"
+      "parentId": "added-73-house-ref4"
     },
     {
-      "id": "added-16-house-mobileHome",
+      "id": "added-75-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9277,7 +9429,7 @@
       "roadGen": "road-dirt-mxm4n3hc-12|residential"
     },
     {
-      "id": "added-17-house-ref4",
+      "id": "added-76-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9294,7 +9446,7 @@
       "roadGen": "road-dirt-mxm4n3hc-12|residential"
     },
     {
-      "id": "added-18-car-hippieBus",
+      "id": "added-77-car-hippieBus",
       "source": "added",
       "name": "Hippie Bus",
       "category": "car",
@@ -9309,10 +9461,10 @@
       "assetType": "car:hippieBus",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n3hc-12|residential",
-      "parentId": "added-17-house-ref4"
+      "parentId": "added-76-house-ref4"
     },
     {
-      "id": "added-19-house-ref1",
+      "id": "added-78-house-ref1",
       "source": "added",
       "name": "Front-Porch Cottage",
       "category": "building",
@@ -9329,7 +9481,7 @@
       "roadGen": "road-dirt-mxm4n3hc-12|residential"
     },
     {
-      "id": "added-20-car-batmobile66",
+      "id": "added-79-car-batmobile66",
       "source": "added",
       "name": "Batmobile '66",
       "category": "car",
@@ -9344,10 +9496,10 @@
       "assetType": "car:batmobile66",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n3hc-12|residential",
-      "parentId": "added-19-house-ref1"
+      "parentId": "added-78-house-ref1"
     },
     {
-      "id": "added-21-house-random",
+      "id": "added-80-house-random",
       "source": "added",
       "name": "Random house",
       "category": "building",
@@ -9364,7 +9516,7 @@
       "roadGen": "road-dirt-mxm4n3hc-12|residential"
     },
     {
-      "id": "added-22-car-offroadJeep",
+      "id": "added-81-car-offroadJeep",
       "source": "added",
       "name": "Offroad Jeep",
       "category": "car",
@@ -9379,10 +9531,10 @@
       "assetType": "car:offroadJeep",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n3hc-12|residential",
-      "parentId": "added-21-house-random"
+      "parentId": "added-80-house-random"
     },
     {
-      "id": "added-23-house-random",
+      "id": "added-82-house-random",
       "source": "added",
       "name": "Random house",
       "category": "building",
@@ -9399,7 +9551,7 @@
       "roadGen": "road-dirt-mxm4n7g2-13|residential"
     },
     {
-      "id": "added-24-house-ref4",
+      "id": "added-83-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9416,7 +9568,7 @@
       "roadGen": "road-dirt-mxm4n7g2-13|residential"
     },
     {
-      "id": "added-25-car-hotRod",
+      "id": "added-84-car-hotRod",
       "source": "added",
       "name": "Hot Rod",
       "category": "car",
@@ -9431,10 +9583,10 @@
       "assetType": "car:hotRod",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n7g2-13|residential",
-      "parentId": "added-24-house-ref4"
+      "parentId": "added-83-house-ref4"
     },
     {
-      "id": "added-26-house-ref2",
+      "id": "added-85-house-ref2",
       "source": "added",
       "name": "Coastal Stilt House",
       "category": "building",
@@ -9451,7 +9603,7 @@
       "roadGen": "road-dirt-mxm4n7g2-13|residential"
     },
     {
-      "id": "added-27-car-testarossaVice",
+      "id": "added-86-car-testarossaVice",
       "source": "added",
       "name": "Testarossa Vice",
       "category": "car",
@@ -9466,10 +9618,10 @@
       "assetType": "car:testarossaVice",
       "seed": 1,
       "roadGen": "road-dirt-mxm4n7g2-13|residential",
-      "parentId": "added-26-house-ref2"
+      "parentId": "added-85-house-ref2"
     },
     {
-      "id": "added-28-house-mobileHome",
+      "id": "added-87-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9486,7 +9638,7 @@
       "roadGen": "road-dirt-mxm4mts9-9|residential"
     },
     {
-      "id": "added-29-house-ref1",
+      "id": "added-88-house-ref1",
       "source": "added",
       "name": "Front-Porch Cottage",
       "category": "building",
@@ -9503,7 +9655,7 @@
       "roadGen": "road-dirt-mxm4mts9-9|residential"
     },
     {
-      "id": "added-30-car-homerPinkSedan",
+      "id": "added-89-car-homerPinkSedan",
       "source": "added",
       "name": "Homer's Pink Sedan",
       "category": "car",
@@ -9518,10 +9670,10 @@
       "assetType": "car:homerPinkSedan",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mts9-9|residential",
-      "parentId": "added-29-house-ref1"
+      "parentId": "added-88-house-ref1"
     },
     {
-      "id": "added-31-house-ref2",
+      "id": "added-90-house-ref2",
       "source": "added",
       "name": "Coastal Stilt House",
       "category": "building",
@@ -9538,7 +9690,7 @@
       "roadGen": "road-dirt-mxm4mts9-9|residential"
     },
     {
-      "id": "added-32-car-flintstoneCar",
+      "id": "added-91-car-flintstoneCar",
       "source": "added",
       "name": "Flintstone Car",
       "category": "car",
@@ -9553,10 +9705,10 @@
       "assetType": "car:flintstoneCar",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mts9-9|residential",
-      "parentId": "added-31-house-ref2"
+      "parentId": "added-90-house-ref2"
     },
     {
-      "id": "added-33-house-mobileHome",
+      "id": "added-92-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9573,7 +9725,7 @@
       "roadGen": "road-dirt-mxm4mts9-9|residential"
     },
     {
-      "id": "added-34-house-ref1",
+      "id": "added-93-house-ref1",
       "source": "added",
       "name": "Front-Porch Cottage",
       "category": "building",
@@ -9590,7 +9742,7 @@
       "roadGen": "road-dirt-mxm4mts9-9|residential"
     },
     {
-      "id": "added-35-car-brownSUV",
+      "id": "added-94-car-brownSUV",
       "source": "added",
       "name": "Brown SUV",
       "category": "car",
@@ -9605,10 +9757,10 @@
       "assetType": "car:brownSUV",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mts9-9|residential",
-      "parentId": "added-34-house-ref1"
+      "parentId": "added-93-house-ref1"
     },
     {
-      "id": "added-36-house-ref2",
+      "id": "added-95-house-ref2",
       "source": "added",
       "name": "Coastal Stilt House",
       "category": "building",
@@ -9625,7 +9777,7 @@
       "roadGen": "road-dirt-mxm4mts9-9|residential"
     },
     {
-      "id": "added-37-car-pickupTruck",
+      "id": "added-96-car-pickupTruck",
       "source": "added",
       "name": "Pickup Truck",
       "category": "car",
@@ -9640,10 +9792,10 @@
       "assetType": "car:pickupTruck",
       "seed": 1,
       "roadGen": "road-dirt-mxm4mts9-9|residential",
-      "parentId": "added-36-house-ref2"
+      "parentId": "added-95-house-ref2"
     },
     {
-      "id": "added-38-house-ref4",
+      "id": "added-97-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9660,7 +9812,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-39-car-silverLuxurySedan",
+      "id": "added-98-car-silverLuxurySedan",
       "source": "added",
       "name": "Silver Luxury Sedan",
       "category": "car",
@@ -9675,10 +9827,10 @@
       "assetType": "car:silverLuxurySedan",
       "seed": 1,
       "roadGen": "road-suburb-mxm4kqyt-1|residential",
-      "parentId": "added-38-house-ref4"
+      "parentId": "added-97-house-ref4"
     },
     {
-      "id": "added-40-house-ref6",
+      "id": "added-99-house-ref6",
       "source": "added",
       "name": "Coastal Bungalow",
       "category": "building",
@@ -9695,7 +9847,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-41-house-mobileHome",
+      "id": "added-100-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9712,7 +9864,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-42-house-ref2",
+      "id": "added-101-house-ref2",
       "source": "added",
       "name": "Coastal Stilt House",
       "category": "building",
@@ -9729,7 +9881,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-43-car-pickupTruck",
+      "id": "added-102-car-pickupTruck",
       "source": "added",
       "name": "Pickup Truck",
       "category": "car",
@@ -9744,10 +9896,10 @@
       "assetType": "car:pickupTruck",
       "seed": 1,
       "roadGen": "road-suburb-mxm4kqyt-1|residential",
-      "parentId": "added-42-house-ref2"
+      "parentId": "added-101-house-ref2"
     },
     {
-      "id": "added-44-house-ref4",
+      "id": "added-103-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9764,7 +9916,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-45-house-mobileHome",
+      "id": "added-104-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9781,7 +9933,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-46-house-ref2",
+      "id": "added-105-house-ref2",
       "source": "added",
       "name": "Coastal Stilt House",
       "category": "building",
@@ -9798,7 +9950,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-47-car-tanCompactSedan",
+      "id": "added-106-car-tanCompactSedan",
       "source": "added",
       "name": "Tan Compact Sedan",
       "category": "car",
@@ -9813,10 +9965,10 @@
       "assetType": "car:tanCompactSedan",
       "seed": 1,
       "roadGen": "road-suburb-mxm4kqyt-1|residential",
-      "parentId": "added-46-house-ref2"
+      "parentId": "added-105-house-ref2"
     },
     {
-      "id": "added-48-house-ref6",
+      "id": "added-107-house-ref6",
       "source": "added",
       "name": "Coastal Bungalow",
       "category": "building",
@@ -9833,7 +9985,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-49-car-redWedgeSuper",
+      "id": "added-108-car-redWedgeSuper",
       "source": "added",
       "name": "Red Wedge Supercar",
       "category": "car",
@@ -9848,10 +10000,10 @@
       "assetType": "car:redWedgeSuper",
       "seed": 1,
       "roadGen": "road-suburb-mxm4kqyt-1|residential",
-      "parentId": "added-48-house-ref6"
+      "parentId": "added-107-house-ref6"
     },
     {
-      "id": "added-50-house-ref3",
+      "id": "added-109-house-ref3",
       "source": "added",
       "name": "Bayou Stilt Cabin",
       "category": "building",
@@ -9868,7 +10020,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-51-car-beanMini",
+      "id": "added-110-car-beanMini",
       "source": "added",
       "name": "Bean Mini",
       "category": "car",
@@ -9883,10 +10035,10 @@
       "assetType": "car:beanMini",
       "seed": 1,
       "roadGen": "road-suburb-mxm4kqyt-1|residential",
-      "parentId": "added-50-house-ref3"
+      "parentId": "added-109-house-ref3"
     },
     {
-      "id": "added-52-house-ref4",
+      "id": "added-111-house-ref4",
       "source": "added",
       "name": "Brick-Chimney Farmhouse",
       "category": "building",
@@ -9903,7 +10055,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-53-car-pickupTruck",
+      "id": "added-112-car-pickupTruck",
       "source": "added",
       "name": "Pickup Truck",
       "category": "car",
@@ -9918,10 +10070,10 @@
       "assetType": "car:pickupTruck",
       "seed": 1,
       "roadGen": "road-suburb-mxm4kqyt-1|residential",
-      "parentId": "added-52-house-ref4"
+      "parentId": "added-111-house-ref4"
     },
     {
-      "id": "added-54-house-mobileHome",
+      "id": "added-113-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9938,7 +10090,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-55-house-ref6",
+      "id": "added-114-house-ref6",
       "source": "added",
       "name": "Coastal Bungalow",
       "category": "building",
@@ -9955,7 +10107,7 @@
       "roadGen": "road-suburb-mxm4kqyt-1|residential"
     },
     {
-      "id": "added-56-house-mobileHome",
+      "id": "added-115-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
@@ -9972,7 +10124,7 @@
       "roadGen": "road-suburb-mxm4lqen-3|residential"
     },
     {
-      "id": "added-57-house-ref2",
+      "id": "added-116-house-ref2",
       "source": "added",
       "name": "Coastal Stilt House",
       "category": "building",
@@ -9989,7 +10141,7 @@
       "roadGen": "road-suburb-mxm4mapo-7|residential"
     },
     {
-      "id": "added-58-car-tanCompactSedan",
+      "id": "added-117-car-tanCompactSedan",
       "source": "added",
       "name": "Tan Compact Sedan",
       "category": "car",
@@ -10004,10 +10156,10 @@
       "assetType": "car:tanCompactSedan",
       "seed": 1,
       "roadGen": "road-suburb-mxm4mapo-7|residential",
-      "parentId": "added-57-house-ref2"
+      "parentId": "added-116-house-ref2"
     },
     {
-      "id": "added-59-house-mobileHome",
+      "id": "added-118-house-mobileHome",
       "source": "added",
       "name": "Coastal Mobile Home",
       "category": "building",
