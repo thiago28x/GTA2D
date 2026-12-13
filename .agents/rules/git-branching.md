@@ -1,38 +1,79 @@
-# Git Branching & Integration
+# Git Branching & Integration — Multi-Agent Workflow
 
-* **`main` = production / known-good baseline.** Only verified, tested features land here. When you deploy or share a stable build, it comes from `main`.
-* **`dev` = integration / localhost testing.** Multiple feature branches (`feat/...`) merge into `dev` first so you can run the app locally, see how agents' changes behave together, and catch regressions before touching `main`.
+Thiago edits `dev` directly from his machine, often several times an hour,
+sometimes with Codex / Gemini alongside. Agents (Rumi, Codex, Gemini, ...)
+work in parallel without ever making Thiago reconcile their work for them.
 
-### Keeping It Simple Without Over-Complicating Git
+**Core principle: `dev` is a river, not a throne. Nobody "wins".**
+The latest `dev` is the shared truth at any moment. Whoever integrates
+last does the merging work — and that is always the agent, never Thiago.
 
-You do not need a heavy enterprise Git workflow. Just keep three rules tight:
+## Branches
 
-* **Cut new agent branches from `dev` (or `main` when starting clean):** If `dev` already has accepted features you want the next agent to build on, branch from `dev`. If `dev` has experimental clutter you do not want in a feature yet, branch from `main`.
-* **Test integrated features on `dev` locally:** Run your local build and smoke test on `dev` after merging feature branches there.
-* **Promote `dev` to `main` only when stable:** Once `dev` feels solid on `localhost` and passes your checks, merge `dev` into `main`—and reset/recreate `dev` from `main` if `dev` ever gets messy or experimental.
+* **`main` = production / known-good baseline.** Only verified, tested
+  features land here. Promote `dev` -> `main` when `dev` feels solid.
+* **`dev` = integration.** Thiago commits here directly. Agents do not.
+* **Agent task branches:** `feat/<agent>-<task>`
+  (e.g. `feat/rumi-mission-ui`, `feat/codex-traffic-flow`,
+  `feat/gemini-landing-hero`). One task = one branch = ideally one commit.
+  - Cut from the **latest** `origin/dev` after `git fetch origin`.
+    Never branch from a stale base.
+  - Push the branch early, even as WIP: a pushed branch is the visible
+    claim on those files. Before starting, check `git branch -r` and the
+    recent `dev` log for another agent already touching the same files;
+    if so, split the work or coordinate instead of colliding.
+  - Short-lived: hours, not days. A branch older than a day gets rebased
+    onto current `dev` or re-cut from scratch — never merged blindly.
+  - Delete the branch after it is integrated.
 
-One small catch with `localhost`: you can test **any** branch on `localhost` by checking it out locally. `dev` just gives you a shared place where combined agent work lives before becoming your release baseline on `main`.
+## Attribution — who did what, when
 
----
+Git already records author + timestamp on every commit; use it properly
+instead of typing it into messages by hand.
 
-## Pro-Tips: Bringing Cloud-Agent Work Into `dev` (Learned The Hard Way)
+* Each agent commits under its **own author identity**, set once:
+  `git config user.name "Rumi (Muse)"` / a matching email.
+  Codex and Gemini do the same on Thiago's machine (per-session
+  `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` if they share his checkout).
+  Thiago's own commits stay under his name. `git log` then answers
+  "which agent did what, and when" with no extra bookkeeping.
+* Commit messages (English, Conventional Commits) carry trailers:
 
-Core rule: **`dev` always wins.** Agent work is added *on top of* the latest `dev`; `dev` is never replaced or dragged backwards by an agent branch.
+  ```
+  feat(missions): add Dockside Drop contract + minimap diamonds
 
-### Rules for the agent (before starting work)
+  What changed and why, in 1-3 lines. Systems/files touched.
 
-* Run `git fetch origin` first, then cut your branch from the **latest `dev`** (or `main` only if the user explicitly says "start clean from main"). Never branch from an old/stale base — a stale base drags unrelated old commits into every later merge.
-* One task = one branch = ideally **one commit**. Small changes only, nothing unrelated bundled in.
-* Do **not** commit directly to `dev` or `main` unless the user explicitly tells you to. Prefer a feature branch / pull request for the user to integrate.
-* Write commit messages in English, Conventional Commits format (see `regular-commits.md`).
+  Agent: Rumi (Muse)
+  Base: dev@83f1f5d
+  Tests: bun test server/test — 116 pass, 4 pre-existing fail; in-game screenshot verified
+  ```
 
-### Rules for integrating agent work locally (for the user)
+  `Base:` is the `dev` commit the branch was cut from, so anyone can see
+  how far `dev` has moved since. `Tests:` is the proof, not a promise.
 
-* Start clean: run `git status` first and stash/commit any unrelated dirty files before merging, pulling, or cherry-picking.
-* **Safest default — fast-forward only:** if you have *no local commits of your own* on `dev`, use `git pull --ff-only` (or `git merge --ff-only <branch>`). This takes the agent's newest commit(s) exactly, with no merge commit and no surprises.
-* **Normal `git merge` brings the whole branch**, not just the newest commit: every commit not already on `dev` since the branches split. Do not use it blindly on a branch cut from an old base (e.g. old `main`) — it will drag in unrelated old commits and conflict in files the task never touched.
-* **Cherry-pick = copy one commit.** When only the newest agent commit is wanted, put it on top of current `dev` with `git switch dev` then `git cherry-pick <commit-hash>`. The copy gets a new hash; afterwards delete the old branch and never merge it later, or the same change lands twice and conflicts.
-* **Squash and merge (GitHub PRs):** if the agent opened a PR, use GitHub's "Squash and merge" button. It turns all of the agent's commits into one neat commit on `dev`. Delete the branch afterwards.
-* **If `dev` and `origin/dev` have diverged** (both ahead and behind, usually because both sides contain a version of the same feature): do not hand-mix conflict markers in files both sides rewrote. Instead: `git merge --abort` if a merge is stuck → back up local work first with `git branch backup-<name> HEAD` → if the remote version is the newer/complete one, `git reset --hard origin/dev` → verify with `git log --oneline -3`.
-* After integrating, always verify: `git status` is clean, `git log --oneline -3` shows the expected history, and run the relevant tests (e.g. `bun test server/test/vehicle-catalog.test.js`, or `bun run test` for the full suite).
-* Delete merged feature branches (and old backup branches once verified unneeded) so stale copies can't be merged by accident later.
+## Integration — the agent does the work
+
+Before reporting a task ready, the agent MUST:
+
+1. `git fetch origin`, then rebase the branch onto latest `origin/dev`.
+2. Resolve conflicts **semantically**: keep both intents. Never blindly
+   keep-mine / keep-theirs, never drop Thiago's newer work to make a
+   rebase pass. If two changes genuinely cannot coexist, stop and ask
+   Thiago — that is a product decision, not a merge decision.
+3. Re-run the relevant tests and visual checks **after** the rebase.
+4. Push the branch and report: branch name, diff stat, base `dev` SHA,
+   test proof. Then Thiago either merges it himself (squash is fine) or
+   says "merge" and the agent fast-forwards `dev` and pushes.
+
+## Hard rules
+
+* Agents never commit directly to `dev` or `main` unless Thiago
+  explicitly says so for that task (e.g. "push it to dev").
+* Never force-push `dev` / `main`. Never reset `dev` to an agent branch.
+  History Thiago can see is history that stays.
+* No unrelated changes bundled into a task branch. Scratch files,
+  screenshots and preview pages stay out of commits.
+* If `dev` and a branch have both rewritten the same feature, the newer
+  intent is discussed with Thiago before either side is discarded —
+  there is no automatic winner.
