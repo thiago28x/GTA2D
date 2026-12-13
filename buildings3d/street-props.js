@@ -180,11 +180,23 @@ export function createStreetNameSign() {
   const group = new THREE.Group();
   cyl(group, 0.05, 0.05, 2.7, "#5d6a72", 0, 1.35, 0, 7);
   const blade = (text, y, ry) => {
-    const tex = createSignTexture(text, {
-      bgColor: "#1e7a4a",
-      textColor: "#ffffff",
-      borderColor: "#ffffff",
-    });
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#1e7a4a";
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, 502, 86);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 58px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 256, 52);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
     const holder = new THREE.Group();
     box(holder, 1.7, 0.3, 0.05, "#17613b", 0, 0, 0);
     facePlane(holder, 1.7, 0.3, tex, 0, 0, 0.032);
@@ -295,7 +307,7 @@ export function createTrafficCones() {
     const c = new THREE.Group();
     box(c, 0.44, 0.06, 0.44, "#d94f16", 0, 0.03, 0);
     cone(c, 0.24, 0.72, "#f06414", 0, 0.42, 0, 12);
-    cyl(c, 0.155, 0.19, 0.16, "#f4f6f8", 0, 0.42, 0, 12);
+    cyl(c, 0.092, 0.162, 0.24, "#f4f6f8", 0, 0.44, 0, 12);
     c.position.set(x, 0, z);
     c.rotation.y = ry;
     group.add(c);
@@ -461,8 +473,23 @@ export function createBusShelter() {
     box(group, 0.09, 0.55, 0.36, frame, sx, 0.27, -0.18);
   }
   // Ad panel on the right end
-  const adTex = createSignTexture("BEACH", {
-    bgColor: "#f064a8", textColor: "#ffffff", borderColor: "#ffffff",
+  const adTex = signFace((ctx) => {
+    ctx.fillStyle = "#f064a8";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 236, 236);
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.scale(1, 0.55);
+    ctx.font = "bold 60px Arial, sans-serif";
+    ctx.fillText("BEACH", 0, -52);
+    ctx.font = "bold 44px Arial, sans-serif";
+    ctx.fillText("BUS", 0, 62);
+    ctx.restore();
   });
   const adFace = createPixelMaterial(adTex);
   const adEdge = createPixelMaterial("#2e4a42");
@@ -575,8 +602,10 @@ export function createBikeRack() {
   cyl(bike, 0.035, 0.035, 0.78, frameC, 0.02, 0.66, 0, 6, 0, 0, Math.PI / 2 - 0.12);
   cyl(bike, 0.035, 0.035, 0.62, frameC, -0.3, 0.58, 0, 6, 0, 0, 0.7);
   cyl(bike, 0.035, 0.035, 0.66, frameC, 0.34, 0.58, 0, 6, 0, 0, -0.55);
-  box(bike, 0.3, 0.07, 0.16, "#3a2a1e", -0.38, 0.92, 0);
-  cyl(bike, 0.03, 0.03, 0.5, "#3a3f47", 0.52, 0.94, 0, 6, Math.PI / 2);
+  cyl(bike, 0.028, 0.028, 0.3, "#3a3f47", -0.36, 0.78, 0, 6, 0, 0, 0.25);
+  box(bike, 0.3, 0.07, 0.16, "#3a2a1e", -0.4, 0.93, 0);
+  cyl(bike, 0.028, 0.028, 0.34, "#3a3f47", 0.47, 0.8, 0, 6, 0, 0, -0.4);
+  cyl(bike, 0.03, 0.03, 0.5, "#3a3f47", 0.54, 0.95, 0, 6, Math.PI / 2);
   bike.position.set(0.1, 0, 0.52);
   bike.rotation.y = 0.06;
   group.add(bike);
@@ -616,7 +645,7 @@ export function createTrashBags() {
   bag(0.28, -0.18, 0.92, "#2c3138");
   bag(0.42, 0.38, 0.78, "#1b1f24");
   box(group, 0.62, 0.48, 0.62, "#b07c48", -0.62, 0.24, -0.42, 0, 0.3);
-  box(group, 0.56, 0.06, 0.56, "#96683a", -0.62, 0.5, -0.42, 0.12, 0.3);
+  box(group, 0.58, 0.06, 0.58, "#96683a", -0.62, 0.51, -0.42, 0, 0.3);
   return group;
 }
 
@@ -1082,10 +1111,21 @@ export function createHammock() {
   fabric.rotation.x = -Math.PI / 2;
   fabric.castShadow = true;
   group.add(fabric);
-  for (const sx of [-1.42, 1.42]) {
-    cyl(group, 0.02, 0.02, 0.55, "#e8e0cc", sx, 1.12, 0, 5, 0, 0, sx > 0 ? 1.1 : -1.1);
+  for (const sx of [-1, 1]) {
+    const a = new THREE.Vector3(sx * 1.22, 1.04, 0);
+    const b = new THREE.Vector3(sx * 1.52, 1.3, 0);
+    const rope = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, a.distanceTo(b), 5),
+      createPixelMaterial("#e8e0cc")
+    );
+    rope.position.copy(a).add(b).multiplyScalar(0.5);
+    rope.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      b.clone().sub(a).normalize()
+    );
+    group.add(rope);
   }
-  box(group, 0.42, 0.13, 0.55, "#ffffff", -0.8, 0.78, 0, 0, 0, 0.3);
+  box(group, 0.42, 0.13, 0.5, "#ffffff", -0.82, 0.86, 0, 0, 0, 0.38);
   return group;
 }
 
@@ -1107,8 +1147,9 @@ export function createPropaneTank() {
 export function createDockBuoyRope() {
   const group = new THREE.Group();
   // Weathered piling
-  cyl(group, 0.17, 0.19, 1.5, "#7a5c3e", -0.62, 0.75, -0.2, 9);
-  cyl(group, 0.19, 0.19, 0.1, "#8a6a48", -0.62, 1.52, -0.2, 9);
+  cyl(group, 0.17, 0.19, 1.25, "#7a5c3e", -0.62, 0.62, -0.2, 9);
+  cyl(group, 0.19, 0.19, 0.1, "#8a6a48", -0.62, 1.28, -0.2, 9);
+  cyl(group, 0.2, 0.2, 0.14, "#c9a86a", -0.62, 1.08, -0.2, 9);
   cyl(group, 0.185, 0.185, 0.16, "#4c6b5a", -0.62, 0.22, -0.2, 9);
   // Buoy leaning against it
   const buoy = new THREE.Group();
