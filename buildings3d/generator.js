@@ -7,6 +7,7 @@ import { buildMobileHome } from "./archetypes/mobileHome.js";
 import { buildRedbanMarina } from "./archetypes/redbanMarina.js";
 import { buildParkingLot } from "./archetypes/parkingLot.js";
 import { buildCivicStation } from "./archetypes/civicStation.js";
+import { buildMiamiHotel } from "./archetypes/miamiHotel.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -20,6 +21,7 @@ const ARCHETYPE_BUILDERS = {
   redbanMarina: buildRedbanMarina,
   parkingLot: buildParkingLot,
   civicStation: buildCivicStation,
+  miamiHotel: buildMiamiHotel,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder
