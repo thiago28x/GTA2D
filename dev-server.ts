@@ -52,7 +52,8 @@ Bun.serve({
       return reload.subscribe(req.signal);
     }
 
-    const relPath = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
+    const decodedPath = decodeURIComponent(url.pathname);
+    const relPath = decodedPath === "/" || decodedPath === "/index.html" ? "/landing.html" : decodedPath;
     const filePath = resolve(ROOT, "." + relPath);
     if (!filePath.startsWith(ROOT)) {
       return new Response("Forbidden", { status: 403 });

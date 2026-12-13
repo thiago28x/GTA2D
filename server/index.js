@@ -61,8 +61,12 @@ const PUBLIC_ROOT_FILES = new Set([
   "setup.js",
   "admin.html",
   "admin.js",
-  "index.html",
 ]);
+
+// "/", "/index.html" and "/landing.html" all serve landing.html.
+// (The file on disk named index.html is a legacy prototype page and is
+// intentionally not served.)
+const LANDING_PATHS = new Set(["/", "/index.html", "/landing.html"]);
 
 const PUBLIC_STATIC_DIRS = new Set([
   "assets",
@@ -454,7 +458,8 @@ export async function createGameServer(overrides = {}) {
       if (config.serveStatic) {
         let relPath;
         try {
-          relPath = decodeURIComponent(url.pathname === "/" ? "/game.html" : url.pathname);
+          const decodedPath = decodeURIComponent(url.pathname);
+          relPath = LANDING_PATHS.has(decodedPath) ? "/landing.html" : decodedPath;
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
