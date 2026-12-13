@@ -947,9 +947,20 @@ export function createFlamingoOrnament() {
   ball(group, 0.34, pink, 0, 0.82, 0, 1.25, 0.85, 0.8);
   ball(group, 0.26, "#e0559a", -0.05, 0.86, 0.16, 1.2, 0.7, 0.45);
   cone(group, 0.13, 0.4, "#e0559a", -0.46, 0.9, 0, 8, 0, 0, 1.9);
-  // S-neck: two angled segments
-  cyl(group, 0.055, 0.065, 0.52, pink, 0.42, 1.05, 0, 7, 0, 0, -0.5);
-  cyl(group, 0.05, 0.055, 0.44, pink, 0.56, 1.38, 0, 7, 0, 0, 0.35);
+  // S-neck: one smooth curved tube from chest up to the head
+  const neckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.3, 0.78, 0),
+    new THREE.Vector3(0.48, 0.98, 0),
+    new THREE.Vector3(0.52, 1.22, 0),
+    new THREE.Vector3(0.46, 1.45, 0),
+    new THREE.Vector3(0.5, 1.6, 0),
+  ]);
+  const neck = new THREE.Mesh(
+    new THREE.TubeGeometry(neckCurve, 20, 0.058, 8),
+    createPixelMaterial(pink)
+  );
+  neck.castShadow = true;
+  group.add(neck);
   ball(group, 0.13, pink, 0.5, 1.62, 0, 1.15, 0.9, 0.85);
   cone(group, 0.07, 0.3, "#f6e8c8", 0.72, 1.54, 0, 7, 0, 0, -1.85);
   cone(group, 0.045, 0.14, "#1e2126", 0.86, 1.47, 0, 7, 0, 0, -1.85);
@@ -959,36 +970,54 @@ export function createFlamingoOrnament() {
 
 export function createInflatableFlamingo() {
   const group = new THREE.Group();
-  const pink = "#f278b0";
-  const deep = "#e0559a";
-  // Inflatable ring float with a white inner seat disc
+  const pink = "#f22e9e"; // hot inflatable pink, like the real pool float
+  const deep = "#d81b84";
+  // Giant ring float, open center (you sit in the hole)
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.62, 0.24, 10, 22),
+    new THREE.TorusGeometry(0.78, 0.3, 12, 26),
     createPixelMaterial(pink)
   );
   ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.26;
+  ring.position.y = 0.32;
   ring.castShadow = true;
   ring.receiveShadow = true;
   group.add(ring);
-  cyl(group, 0.46, 0.46, 0.1, "#fbe3ef", 0, 0.3, 0, 18);
-  // Chubby body rising off the back of the ring
-  ball(group, 0.44, pink, -0.32, 0.62, 0, 1.2, 0.85, 0.9);
-  for (const sz of [-0.34, 0.34]) {
-    ball(group, 0.3, deep, -0.36, 0.7, sz, 1.25, 0.62, 0.42);
+  // Molded wings hugging both sides of the ring
+  for (const sz of [-0.72, 0.72]) {
+    ball(group, 0.42, deep, -0.28, 0.52, sz, 1.35, 0.55, 0.38);
   }
-  cone(group, 0.16, 0.42, deep, -0.86, 0.82, 0, 8, 0, 0, 1.75);
-  // S-neck and head with the classic bent beak
-  cyl(group, 0.11, 0.14, 0.72, pink, 0.28, 0.95, 0, 9, 0, 0, -0.42);
-  cyl(group, 0.1, 0.11, 0.55, pink, 0.5, 1.42, 0, 9, 0, 0, 0.38);
-  ball(group, 0.19, pink, 0.42, 1.72, 0, 1.2, 0.92, 0.88);
-  cone(group, 0.1, 0.34, "#f6e8c8", 0.68, 1.66, 0, 8, 0, 0, -1.75);
-  cone(group, 0.065, 0.2, "#1e2126", 0.84, 1.54, 0, 8, 0, 0, -2.35);
-  for (const sz of [-0.14, 0.14]) {
-    ball(group, 0.045, "#1e2126", 0.48, 1.78, sz);
+  // Tail feathers kicked up at the back
+  const tail = ball(group, 0.34, deep, -1.0, 0.66, 0, 1.15, 0.72, 0.55);
+  tail.rotation.z = 0.55;
+  const tailL = ball(group, 0.26, pink, -0.95, 0.58, 0.26, 1.1, 0.65, 0.45);
+  tailL.rotation.z = 0.5;
+  const tailR = ball(group, 0.26, pink, -0.95, 0.58, -0.26, 1.1, 0.65, 0.45);
+  tailR.rotation.z = 0.5;
+  // Tall S-neck rising from the front of the ring, head bent down
+  const neckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.72, 0.42, 0),
+    new THREE.Vector3(0.88, 0.95, 0),
+    new THREE.Vector3(0.86, 1.5, 0),
+    new THREE.Vector3(0.68, 1.92, 0),
+    new THREE.Vector3(0.78, 2.14, 0),
+  ]);
+  const neck = new THREE.Mesh(
+    new THREE.TubeGeometry(neckCurve, 24, 0.17, 10),
+    createPixelMaterial(pink)
+  );
+  neck.castShadow = true;
+  group.add(neck);
+  ball(group, 0.24, pink, 0.82, 2.18, 0, 1.15, 0.95, 0.85);
+  // Bent beak: orange base pointing down, black tip
+  cone(group, 0.13, 0.42, "#f59a1c", 1.04, 1.98, 0, 9, 0, 0, -2.75);
+  cone(group, 0.085, 0.3, "#1e2126", 1.13, 1.76, 0, 9, 0, 0, -2.95);
+  // Big cartoon eyes with white ring
+  for (const sz of [-0.17, 0.17]) {
+    ball(group, 0.08, "#ffffff", 0.86, 2.28, sz * 0.92);
+    ball(group, 0.048, "#1e2126", 0.91, 2.28, sz);
   }
   // Little valve cap on the ring
-  cyl(group, 0.05, 0.05, 0.09, "#ffffff", 0.55, 0.48, 0.42, 8, 0.5, 0, -0.5);
+  cyl(group, 0.05, 0.05, 0.09, "#ffffff", 0.35, 0.6, 0.72, 8, 0.5, 0, -0.5);
   return group;
 }
 
@@ -1012,7 +1041,7 @@ export function createBbqGrill() {
 export function createHammock() {
   const group = new THREE.Group();
   for (const sx of [-1.55, 1.55]) {
-    cyl(group, 0.09, 0.12, 1.5, "#6d452c", sx, 0.75, 0, 8, 0, 0, sx > 0 ? -0.14 : 0.14);
+    cyl(group, 0.06, 0.09, 1.5, "#6d452c", sx, 0.75, 0, 8, 0, 0, sx > 0 ? -0.14 : 0.14);
     ball(group, 0.1, "#8a5a34", sx * 1.04, 1.54, 0);
   }
   const stripeTex = signFace((ctx) => {
@@ -1028,7 +1057,7 @@ export function createHammock() {
     const x = -1.15 + t * 2.3;
     const y = 1.02 - Math.sin(t * Math.PI) * 0.42;
     const seg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.72, 0.05, 0.92),
+      new THREE.BoxGeometry(0.74, 0.09, 1.12),
       createPixelMaterial(stripeTex)
     );
     seg.position.set(x, y, 0);

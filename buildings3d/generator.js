@@ -8,6 +8,10 @@ import { buildRedbanMarina } from "./archetypes/redbanMarina.js";
 import { buildParkingLot } from "./archetypes/parkingLot.js";
 import { buildCivicStation } from "./archetypes/civicStation.js";
 import { buildMiamiHotel } from "./archetypes/miamiHotel.js";
+import { buildWaterTower } from "./archetypes/waterTower.js";
+import { buildLandmark } from "./archetypes/landmarks.js";
+import { buildMansion } from "./archetypes/mansions.js";
+import { buildTrailerHome } from "./archetypes/trailers.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -22,6 +26,10 @@ const ARCHETYPE_BUILDERS = {
   parkingLot: buildParkingLot,
   civicStation: buildCivicStation,
   miamiHotel: buildMiamiHotel,
+  waterTower: buildWaterTower,
+  landmark: buildLandmark,
+  mansion: buildMansion,
+  trailerHome: buildTrailerHome,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder

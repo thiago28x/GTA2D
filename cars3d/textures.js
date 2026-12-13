@@ -876,6 +876,46 @@ export function createCarSideTexture(spec) {
     } else if (L === "ae86") {
       lower("#14161c", 0.46);
       drawTinyPixelText(ctx, "TOFU", Math.round(toPxX(-0.45)), Math.round(toPxY(0.62)), "#14161c", 1);
+    } else if (L === "corsa") {
+      // Black side molding through the doors + Wind script + fuel cap
+      band("#1c1e24", 0.52, 2);
+      ctx.fillStyle = "#8f121c";
+      ctx.fillRect(Math.round(toPxX(-1.42)), Math.round(toPxY(0.66)), 2, 2);
+    } else if (L === "uno" || L === "fiorino2" || L === "chevette" || L === "monza" || L === "palio") {
+      band("#1c1e24", L === "uno" || L === "fiorino2" ? 0.44 : 0.5, 2);
+    } else if (L === "gol") {
+      band("#5a626e", 0.42, 2);
+      ctx.fillStyle = "#1c1e24";
+      ctx.fillRect(Math.round(toPxX(-1.52)), Math.round(toPxY(0.58)), 2, 2);
+    } else if (L === "brasilia") {
+      band("#4a2c14", 0.62, 3);
+      band("#f2c230", 0.665, 1);
+      band("#e03428", 0.69, 1);
+      ctx.fillStyle = "#2c1a0c";
+      for (let i = 0; i < 7; i++) {
+        ctx.fillRect(Math.round(toPxX(-1.52 + i * 0.09)), Math.round(toPxY(0.78)), 1, 4);
+      }
+    } else if (L === "opala") {
+      lower("#14161c", 0.44);
+      band("#8a939e", 0.47, 1);
+    } else if (L === "kombi2") {
+      ctx.fillStyle = "#3a404c";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(Math.round(toPxX(-1.68)), Math.round(toPxY(1.28 - i * 0.09)), 3, 1);
+      }
+    } else if (L === "kombiT1") {
+      upper("#f2f2ee", 0.95);
+      band("#c22a3a", 0.97, 1);
+      ctx.fillStyle = "#e8f6fa";
+      for (const wx of [0.4, -0.38, -1.16]) {
+        ctx.fillRect(Math.round(toPxX(wx)), Math.round(toPxY(1.34)), 2, 5);
+      }
+    } else if (L === "kombi") {
+      lower("#2c6ea8", 0.62);
+      band("#f2f2ee", 0.66, 2);
+    } else if (L === "fiorino") {
+      band("#c22a1c", 0.58, 3);
+      drawTinyPixelText(ctx, "ENTREGA", Math.round(toPxX(-1.15)), Math.round(toPxY(0.92)), "#c22a1c", 1);
     } else if (L === "bean") {
       // Black hood panel
       ctx.fillStyle = "#14161c";

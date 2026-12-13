@@ -144,7 +144,7 @@ export const FAMOUS_CAR_SPECS = {
     width: 1.6,
     wheels: [W(-1.12, 0.25), W(1.12, 0.25)],
     palette: pal("#2aa8a0", "#f06414", {
-      bodyLight: "#3ec2b8", bodyDark: "#1d7d76", roof: "#8fd14a",
+      bodyLight: "#3ec2b8", bodyDark: "#1d7d76", roof: "#2aa8a0",
       bumper: "#d8dde2", chrome: "#eef3f8", grille: "#2b2e35", rim: "#e8edf2",
     }),
     pillarsX: [0.14, -0.68],

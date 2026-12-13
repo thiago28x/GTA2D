@@ -292,14 +292,14 @@ export function buildMiamiHotel(recipe, textures) {
     const word = cfg.sign || "HOTEL";
     const signTex = verticalSignTexture(word, pal.signBg, pal.signText);
     textures.push(signTex);
-    const signH = Math.min(h + 0.9, word.length * 0.78);
+    const signH = Math.min(h + 1.6, word.length * 0.6);
     const finSide = createPixelMaterial(pal.signBg);
     const finFace = createPixelMaterial(signTex);
     const fin = new THREE.Mesh(
       new THREE.BoxGeometry(0.78, signH, 0.34),
       [finSide, finSide, finSide, finSide, finFace, finFace]
     );
-    fin.position.set(0, signH / 2 + 0.35, d / 2 + 0.18);
+    fin.position.set(0, signH / 2 + 1.35, d / 2 + 0.18);
     fin.castShadow = true;
     root.add(fin);
     // cafe awnings over the ground floor
