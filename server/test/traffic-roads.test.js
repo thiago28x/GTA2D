@@ -2,8 +2,51 @@ import { describe, expect, test } from "bun:test";
 import { REGIONS } from "../../shared/regions.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { trafficRoadSegments } from "../../shared/traffic-roads.js";
+import { ROAD_TYPE_LIST } from "../../shared/road-network.js";
+import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../../shared/traffic-ai.js";
+import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 
 describe("traffic road geometry adapter", () => {
+  test("every mixed road pair connects in both directions at crossings, curbside T joins and bends", () => {
+    for (const main of ROAD_TYPE_LIST) {
+      for (const side of ROAD_TYPE_LIST) {
+        if (main === side) continue;
+        for (const [endX, startZ, arms] of [[40, -36, 4], [40, main.width / 2, 3], [0, 0, 2]]) {
+          const paths = [
+            { id: "main", type: main.id, points: [[-40, 0], [endX, 0]] },
+            { id: "side", type: side.id, points: [[0, 36], [0, startZ]] },
+          ];
+          const graph = buildRoadLaneGraph({ roads: { paths } });
+          const label = `${main.id} to ${side.id}, ${arms} arms`;
+          expect(graph.intersections.length, label).toBe(1);
+          const node = graph.nodesById.get(graph.intersections[0].id);
+          expect(node.lanesIn.length, label).toBe(arms);
+          for (const lane of node.lanesIn) {
+            const turns = graph.turnsByFromLane.get(lane.id);
+            expect(turns.length, label).toBe(arms - 1);
+            expect(turns.some(t => graph.lanesById.get(t.toLane).corridor !== lane.corridor), label).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  test("cars complete each mixed-road maneuver on Sunset Blvd with buildings present", () => {
+    const map = loadRegionMap("sunset-blvd-7");
+    const graph = buildRoadLaneGraph(map, buildIslandStaticLayout({ map }).colliders);
+    const types = new Map(map.roads.paths.map(r => [r.id, r.type]));
+    expect(new Set(graph.lanes.map(l => l.corridor)).size).toBe(types.size);
+    const [car] = spawnTrafficFleet(1, graph, () => 0.5);
+    for (const turn of graph.turns) {
+      const from = graph.lanesById.get(turn.fromLane);
+      const to = graph.lanesById.get(turn.toLane);
+      if (types.get(from.corridor) === types.get(to.corridor)) continue;
+      const v = { ...car, pathId: from.id, laneId: from.id, pathS: from.length - 2, plannedTurnId: turn.id };
+      for (let i = 0; i < 120 && v.pathId !== to.id; i++) stepTraffic([v], graph, 0.05);
+      expect(v.pathId, turn.id).toBe(to.id);
+    }
+  });
+
   test("builds rendered-road lanes for all ten island maps", () => {
     for (const { id } of REGIONS) {
       const segments = trafficRoadSegments(loadRegionMap(id));

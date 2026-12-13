@@ -1,5 +1,5 @@
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
-import { getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
+import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
 
 export const ISLAND_HALF_LEN = DEFAULT_TERRAIN.halfLen; // X: -124 .. +124 (248m long)
 export const BRIDGE_EXTENT = DEFAULT_TERRAIN.bridgeExtent; // Bridges extend out to +/-175
@@ -456,7 +456,7 @@ function bridgeJoints(profiles) {
         const i = span.i + Number(atEnd);
         const x = span.x + (atEnd ? span.ux * span.len : 0);
         const z = span.z + (atEnd ? span.uz * span.len : 0);
-        // Editor waypoints snap to hundredths of a meter. A free end gets no cap.
+        // Editor waypoints snap to hundredths of a meter.
         const key = Math.round(x * 100) + "," + Math.round(z * 100);
         if (!nodes.has(key)) nodes.set(key, []);
         nodes.get(key).push({ span, atEnd, roadHalf, road, height: heights[i] });
@@ -523,9 +523,28 @@ export function bridgeProfiles(map) {
         heights[i] = Math.max(heights[i], heights[j]-distance*0.10);
       }
     }
-    profiles.set(road, { heights, wet, joins });
+    profiles.set(road, { heights, wet, joins, road, width, samples: pts });
   }
   const data = { profiles, spans, joints: bridgeJoints(profiles) };
+  // Use the same convex deck outline for rendering and supporting vehicles.
+  for (const entry of profiles.values()) {
+    const { road, joins, heights, width } = entry;
+    if (!joins.length || getRoadTypeSpec(road.type).surface === "dirt") continue;
+    for (const start of [true, false]) {
+      const height = start ? heights[0] : heights.at(-1);
+      if (!height || !exposedRoadEnd(entry, start, profiles.values())) continue;
+      const span = start ? joins[0] : joins.at(-1);
+      const [x, z] = start ? entry.samples[0] : entry.samples.at(-1);
+      const u = start ? -span.ux : span.ux, v = start ? -span.uz : span.uz;
+      const arc = radius => Array.from({ length: 33 }, (_, i) => {
+        const theta = Math.PI * i / 32;
+        const a = radius * Math.sin(theta), b = radius * Math.cos(theta);
+        return [x + u*a + v*b, z + v*a - u*b];
+      });
+      data.joints.push({ deck: arc(span.half), pavement: arc(width / 2),
+        height, road, sidewalk: span.half > width / 2 });
+    }
+  }
   bridgeCache.set(map, data);
   return data;
 }

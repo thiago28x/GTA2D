@@ -148,6 +148,35 @@ export const ROAD_TYPES = Object.freeze(
   Object.fromEntries(ROAD_TYPE_LIST.map((t) => [t.id, t]))
 );
 
+// A divided road needs a paved crossover before its rounded end. Measure
+// both the lane center and the clearance from the same median edges.
+export function dividedRoadLayout(spec) {
+  if (!spec.hasMedian) return null;
+  const medianWidth = spec.id === "parkway" ? 3.4 : 1.55;
+  const stripe = spec.id === "parkway" ? (spec.width + medianWidth) / 4 : spec.width / 4;
+  const innerEdge = spec.id === "parkway" ? 2 : medianWidth / 2;
+  const offset = Math.max(innerEdge + 1.45, (innerEdge + stripe) / 2);
+  return { medianWidth, stripe, innerEdge, offset, turnSetback: offset, clearLength: offset + 3.5 };
+}
+
+function joinDistance(sourceWidth, targetWidth) {
+  return Math.max((sourceWidth + targetWidth) * 0.35, targetWidth / 2);
+}
+
+export function exposedRoadEnd(entry, start, roads) {
+  const [x, z] = start ? entry.samples[0] : entry.samples.at(-1);
+  const opposite = start ? entry.samples.at(-1) : entry.samples[0];
+  if (Math.hypot(x - opposite[0], z - opposite[1]) < 0.08) return false;
+  for (const other of roads) {
+    if (other.road === entry.road) continue;
+    const limit = joinDistance(entry.width, other.width);
+    for (let i = 1; i < other.samples.length; i++) {
+      if (closestPointOnSegment2D(x, z, ...other.samples[i - 1], ...other.samples[i]).dist <= limit) return false;
+    }
+  }
+  return true;
+}
+
 export const SIDEWALK_STYLE_LIST = Object.freeze([
   { id: "none", label: "None", extraWidth: 0, material: null },
   { id: "standard", label: "Standard Curb", extraWidth: 2.0, material: "concrete" },
@@ -611,32 +640,18 @@ export function computeRoadIntersections(sampledRoads) {
       }
 
       // 2. Endpoint-to-segment T-junctions
-      const snapDist = (rA.width + rB.width) * 0.35;
-      const endsA = [ptsA[0], ptsA[ptsA.length - 1]];
-      for (const ep of endsA) {
-        for (let sb = 0; sb < ptsB.length - 1; sb++) {
-          const cp = closestPointOnSegment2D(ep[0], ep[1], ptsB[sb][0], ptsB[sb][1], ptsB[sb + 1][0], ptsB[sb + 1][1]);
-          if (cp.dist <= snapDist) {
-            rawHits.push({
-              x: cp.x,
-              z: cp.z,
-              radius: Math.max(rA.width, rB.width) * 0.62,
-            });
-            break;
+      // A wide road can cover several samples. Only the nearest projection
+      // represents the connection, independent of the order of the points.
+      for (const [source, target, limit] of [[ptsA, ptsB, joinDistance(rA.width, rB.width)],
+                                            [ptsB, ptsA, joinDistance(rB.width, rA.width)]]) {
+        for (const [x, z] of [source[0], source.at(-1)]) {
+          let closest = null;
+          for (let k = 1; k < target.length; k++) {
+            const cp = closestPointOnSegment2D(x, z, ...target[k - 1], ...target[k]);
+            if (!closest || cp.dist < closest.dist) closest = cp;
           }
-        }
-      }
-      const endsB = [ptsB[0], ptsB[ptsB.length - 1]];
-      for (const ep of endsB) {
-        for (let sa = 0; sa < ptsA.length - 1; sa++) {
-          const cp = closestPointOnSegment2D(ep[0], ep[1], ptsA[sa][0], ptsA[sa][1], ptsA[sa + 1][0], ptsA[sa + 1][1]);
-          if (cp.dist <= snapDist) {
-            rawHits.push({
-              x: cp.x,
-              z: cp.z,
-              radius: Math.max(rA.width, rB.width) * 0.62,
-            });
-            break;
+          if (closest.dist <= limit) {
+            rawHits.push({ x: closest.x, z: closest.z, radius: Math.max(rA.width, rB.width) * 0.62 });
           }
         }
       }

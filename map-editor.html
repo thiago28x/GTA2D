@@ -35,6 +35,9 @@
   #topbar .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); }
   #topbar button, #topbar select { font-size: 12px; padding: 5px 8px; }
   #topbar label.check { font-size: 12px; }
+  @media (min-width: 1280px) {
+    #topbar { width: calc(100vw - 610px); }
+  }
   button, select, input[type="text"], input[type="number"] {
     background: #273242; color: #eef2f6; border: 1px solid rgba(255,255,255,.22);
     border-radius: 5px; padding: 6px 9px; font-family: inherit; font-size: 13px; line-height: 1.35; }
@@ -150,6 +153,10 @@
   <button id="btnTop" title="Top-down (Objects mode: 6)">Top</button>
   <span class="sep"></span>
   <button id="btnGrid" title="Toggle grid (Objects mode: 7)">Grid</button>
+  <div class="mode-group">
+    <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic.">Simulate traffic</button>
+    <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn.">Flow</button>
+  </div>
   <label class="check" title="Cycle snap step (Objects mode: G)">Snap
     <select id="selSnap"><option value="0">off</option><option value="0.5" selected>0.5m</option>
     <option value="1">1m</option><option value="2">2m</option></select>
@@ -445,6 +452,7 @@ import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
+import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { growLand, carveWater } from "./game3d/land-brush.js";
 import { isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
@@ -517,6 +525,18 @@ grid.material.opacity = 0.13;
 grid.position.y = 0.09;
 grid.visible = false;
 view.scene.add(grid);
+
+const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
+  $("btnTraffic").textContent = count == null ? "Simulate traffic" : `Stop (${count}/${target} cars)`;
+}, setStatus);
+for (const [id, option] of [["btnTraffic", "running"], ["btnFlow", "showFlow"]]) {
+  const button = $(id);
+  button.addEventListener("click", () => {
+    traffic[option] = !traffic[option];
+    button.classList.toggle("active", traffic[option]);
+    button.setAttribute("aria-pressed", String(traffic[option]));
+  });
+}
 
 // Placement preview: a ghost mesh of the selected asset (see `placingPreview` below).
 
@@ -770,6 +790,7 @@ function resolveDefaultRecord(entryId) {
 }
 
 function applyState(state) {
+  traffic.invalidate();
   const normalized = normalizeIslandMap(state, activeMapId);
   const shapeChanged =
     JSON.stringify(normalized.terrain) !== JSON.stringify(currentTerrain) ||
@@ -896,6 +917,7 @@ async function loadMapForRegion(mapId) {
 let history = [];
 let historyIndex = -1;
 function pushHistory({ markDirty = true } = {}) {
+  traffic.invalidate();
   history = history.slice(0, historyIndex + 1);
   history.push(JSON.stringify(serializeState()));
   if (history.length > 80) history.shift();
@@ -3190,6 +3212,7 @@ function frame(now) {
   }
   updateCamera();
   terrainEditor.updateScaleForCamera(cam.halfH);
+  traffic.update(dt);
   view.render();
 }
 requestAnimationFrame(frame);

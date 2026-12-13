@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { roadSections, roadStrip, sliceRoadSection, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
+import { roadSections, roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
 import { createBeachSurface } from "./beach.js";
 import {
   createGrassTexture,
@@ -36,6 +36,8 @@ import {
 import {
   getRoadTypeSpec,
   getSidewalkSpec,
+  dividedRoadLayout,
+  exposedRoadEnd,
 } from "../shared/road-network.js";
 
 import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
@@ -97,11 +99,12 @@ function visibleMarking(row, offset, nearby, includeWalk = false, openings = nul
 function joinedRoadSections(entries, bridges) {
   const ends = [];
   const layouts = new Map();
-  for (const {road, samples, width} of entries) {
+  for (const entry of entries) {
+    const {road, samples, width} = entry;
     const profile = bridges?.profiles.get(road);
     const half = (width + getSidewalkSpec(road.sidewalk).extraWidth)/2;
     const rows = roadSections(samples, profile, road.smooth !== false, half);
-    const layout = {rows, neighbors: new Map()};
+    const layout = {rows, neighbors: new Map(), freeEnds: [true, false].filter(start => exposedRoadEnd(entry, start, entries))};
     layouts.set(road, layout);
     for (const start of [true,false]) {
       const point = samples[start ? 0 : samples.length-1];
@@ -180,31 +183,24 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   const sections = layout.rows;
   let accumDist = 0;
 
-  const ends = [];
-  if (spec.surface === "asphalt") {
-    for (const start of [true,false]) {
-      if (!(start ? road.culDeSacStart : road.culDeSacEnd)) continue;
-      const idx = start ? 0 : samples.length-1;
-      if (profile?.heights[idx]) continue;
-      const [x,z] = samples[idx];
-      const joins = pavement.some(s => {
-        if (s.road === road) return false;
-        const t = Math.max(0,Math.min(s.len,(x-s.x)*s.u+(z-s.z)*s.v));
-        return Math.hypot(x-s.x-t*s.u,z-s.z-t*s.v) < 2;
-      });
-      if (!joins) ends.push(start);
-    }
-  }
+  const divided = dividedRoadLayout(spec);
+  // Raised ends have their own supported deck in bridgeProfiles.
+  const ends = layout.freeEnds.filter(start => spec.surface !== "dirt" &&
+    !profile?.heights[start ? 0 : samples.length - 1]);
+  const bulbs = ends.filter(start => start ? road.culDeSacStart : road.culDeSacEnd);
   const walkWidth = swSpec.extraWidth/2;
-  const shape = ends.length ? turnaroundShape(width, walkWidth) : null;
+  const shape = bulbs.length ? turnaroundShape(width, walkWidth) : null;
   const distances = [0];
   for (let i = 1; i < samples.length; i++) {
     distances.push(distances[i-1]+Math.hypot(samples[i][0]-samples[i-1][0],samples[i][1]-samples[i-1][1]));
   }
   const total = distances.at(-1);
   const trim = Math.min(shape?.trim ?? 0, total*0.42);
-  const begin = ends.includes(true) ? trim : 0;
-  const finish = total - (ends.includes(false) ? trim : 0);
+  const begin = bulbs.includes(true) ? trim : 0;
+  const finish = total - (bulbs.includes(false) ? trim : 0);
+  const inTurnaround = (from, to) => divided && (
+    (layout.freeEnds.includes(true) && from < divided.clearLength) ||
+    (layout.freeEnds.includes(false) && total - to < divided.clearLength));
   const mouths = new Map();
   for (let i = 0; i < samples.length - 1; i++) {
     const size = distances[i+1]-distances[i];
@@ -305,8 +301,8 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     }
 
     const parkway = spec.lineStyle === "parkway";
-    const divided = parkway || spec.lineStyle === "boulevard";
-    const medianW = parkway ? 3.4 : 1.55;
+    const medianW = divided?.medianWidth;
+    const turning = inTurnaround(distances[i], distances[i+1]);
     const planter = divided && !onBridge && road.median === "planter";
     const cycle = (accumDist + len/2) % 24;
     const planterGap = planter && (cycle <= 4 || cycle >= 18);
@@ -317,7 +313,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
           strip(offset, 0.55, asphaltTopY + 0.005, 0.014, mats.dirtRutMat, path);
         }
       }
-    } else if (divided && !isNearJunction(midX, midZ, junctions, 1.6)) {
+    } else if (divided && !turning && !isNearJunction(midX, midZ, junctions, 1.6)) {
       if (!onBridge && (road.median === "grass" || road.median === "grass_wide")) {
         strip(0, parkway ? medianW + 0.6 : 1.55, 0.15, 0.14, mats.sidewalkMat);
         strip(0, parkway ? medianW : 1.05, 0.17, 0.16, mats.grassMat);
@@ -329,9 +325,9 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     }
 
     // Clip the continuous dash pattern to each span, keeping its phase through bends.
-    if (divided || spec.lineStyle === "yellow-dashed" || spec.lineStyle === "white-dashed") {
+    if (!turning && (divided || spec.lineStyle === "yellow-dashed" || spec.lineStyle === "white-dashed")) {
       const period = 4.2, dashLen = divided ? 1.8 : 1.9;
-      const laneOff = parkway ? (width + medianW)/4 : width/4;
+      const laneOff = divided?.stripe;
       for (let d = Math.floor(accumDist/period)*period; d < accumDist+len; d += period) {
         const center = d + period/2;
         const from = Math.max(0, (center - dashLen/2 - accumDist)/len);
@@ -356,8 +352,12 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   for (const start of ends) {
     const mouth = mouths.get(start);
     if (!mouth) continue;
-    const materials = {asphalt: surfaceMat, walk: sidewalkMat, paint: mats.shoulderMat};
-    for (const mesh of turnaroundMeshes(shape,mouth,start,spec,walkWidth,sidewalkTopY,materials)) {
+    const bulb = bulbs.includes(start);
+    const materials = {asphalt: surfaceMat, walk: sidewalkMat || mats.sidewalkMat, paint: mats.shoulderMat};
+    const cap = bulb ? shape : semicircleShape(width);
+    const curb = bulb ? walkWidth : walkWidth || 0.45;
+    for (const mesh of turnaroundMeshes(cap,mouth,start,spec,curb,sidewalkTopY,materials)) {
+      mesh.name = bulb ? "CulDeSac" : "RoadEndCap";
       mesh.userData.roadId = road.id;
       group.add(mesh);
     }
@@ -414,7 +414,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         const nz = dx / segLen;
         while (nextDist <= acc + segLen) {
           const frac = (nextDist - acc) / segLen;
-          if (nextDist < begin+1 && begin > 0 || nextDist > finish-1 && finish < total) {
+          if (inTurnaround(nextDist-1, nextDist+1) || nextDist < begin+1 && begin > 0 || nextDist > finish-1 && finish < total) {
             nextDist += spacing;
             continue;
           }
@@ -480,8 +480,7 @@ function addBridgeJoint(group, joint, mats) {
 function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines } = getRoadLayout(map);
-  // A driveway meeting the outside lane or a two-arm road continuation
-  // shouldn't cut a hole in a planted divider. Keep real through crossings open.
+  // Only paved approaches count toward automatic crosswalks.
   const paved = arm => arm.type !== "dirt" && arm.type !== "alley";
   const crossings = junctions.filter(j => j.arms.filter(paved).length >= 3);
   const roadGroup = new THREE.Group();
@@ -521,8 +520,10 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   for (const entry of ordered) {
     const profile = bridges?.profiles.get(entry.road);
     const planted = ["grass", "grass_wide", "planter"].includes(entry.road.median);
-    const openings = planted ? junctions.filter(j => crossings.includes(j) ||
-      j.arms.filter(a => a.roadId !== entry.id).length >= 2) : junctions;
+    // Traffic can turn across the median from dirt roads and alleys too.
+    // Preserve a continuous divider only between two divided approaches.
+    const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
+      j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
     roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road)));
   }

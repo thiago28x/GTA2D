@@ -32,6 +32,9 @@ export const TRAFFIC_CAR_MODELS = VEHICLE_IDS;
 const TURN_SETBACK = 5;
 
 const MAX_LOOKAHEAD = 28;
+// Opposing lanes on the narrowest roads are 2.8 m apart. Reserving
+// both for one car can lock the entrance and exit of a short street.
+const CONFLICT_DISTANCE = 2.65;
 const ACCEL = 9;
 const BRAKE_DECEL = 17;
 const TURN_SPEED = Object.freeze({
@@ -159,7 +162,9 @@ function buildTurn(node, fromLane, toLane) {
   } else {
     const handle =
       type === "uturn"
-        ? fromLane.corridor === "main"
+        ? fromLane.divided && node.kind === "terminal"
+          ? distance * 2 / 3
+          : fromLane.corridor === "main"
           ? 7
           : 4.5
         : Math.max(1.4, Math.min(6, distance * 0.44));
@@ -205,8 +210,12 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
     nodesById.set(id, node);
   }
 
-  function addLane(id, corridor, direction, from, to, points) {
+  function addLane(id, corridor, direction, from, to, points, segment) {
     const lane = buildLane({ id, corridor, direction, from, to, samples: points });
+    if (segment?.divided) {
+      lane.divided = segment.divided;
+      lane.halfWidth = segment.width / 2;
+    }
     lanes.push(lane);
     lanesById.set(id, lane);
     nodesById.get(from).lanesOut.push(lane);
@@ -219,7 +228,7 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
         if (!nodesById.has(n.id)) addNode(n.id, n.kind, n.corridor, n.x, n.z);
       }
       addLane(segment.id, segment.corridor, segment.direction,
-        segment.from.id, segment.to.id, segment.samples);
+        segment.from.id, segment.to.id, segment.samples, segment);
     }
   } else {
     // Preserve named routes for standalone simulations without a map.
@@ -346,7 +355,7 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
       if (lane.id === turn.fromLane) continue;
       for (const p of exit.samples) {
         if (p.s > 5) break;
-        if (lane.samples.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 3 ** 2)) {
+        if (lane.samples.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < CONFLICT_DISTANCE ** 2)) {
           turn.exitBuffer = p.s + 2;
         }
       }
@@ -356,13 +365,13 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
       if (other.toLane !== turn.toLane) {
         for (const p of exit.samples) {
           if (p.s > 4) break;
-          if (other.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 3.1 ** 2)) {
+          if (other.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < CONFLICT_DISTANCE ** 2)) {
             turn.exitBuffer = Math.max(turn.exitBuffer, p.s + 2);
           }
         }
       }
       if (other.toLane === turn.toLane || other.fromLane === turn.fromLane ||
-          turn.samples.some(a => other.samples.some(b => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < 3.05 ** 2))) {
+          turn.samples.some(a => other.samples.some(b => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < CONFLICT_DISTANCE ** 2))) {
         turn.conflicts.add(id);
       }
     }
@@ -377,7 +386,7 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
     lane.stopGap = 0.6;
     for (const p of lane.samples) {
       if (lane.length - p.s > 6) continue;
-      if (crossing.some(t => t.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 3.1 ** 2))) {
+      if (crossing.some(t => t.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < CONFLICT_DISTANCE ** 2))) {
         lane.stopGap = Math.min(lane.length * 0.65, lane.length - p.s + 1.6);
         break;
       }
@@ -447,7 +456,11 @@ function chooseTurn(lane, graph, rng) {
   const options = graph.turnsByFromLane.get(lane.id) || [];
   if (options.length === 0) return null;
   if (options.length === 1) return options[0];
-  const weight = t => t.type === "straight" ? 0.62 : 0.19;
+  const weight = t => {
+    const exit = graph.lanesById.get(t.toLane);
+    if (graph.nodesById.get(exit.to).lanesOut.length === 1) return 0.12;
+    return t.type === "straight" ? 0.62 : 0.32;
+  };
   let roll = rng() * options.reduce((sum, t) => sum + weight(t), 0);
   for (const turn of options) {
     roll -= weight(turn);
@@ -558,6 +571,20 @@ function junctionOwners(vehicles, graph, groups) {
   return owners;
 }
 
+// Positive lateral offsets point toward the center divider. Keep the body
+// between the curbs and ease back onto the turn path before a junction.
+function roadOffset(path, s, offset, graph) {
+  if (path.kind === "turn") {
+    return graph.lanesById.get(path.fromLane).divided || graph.lanesById.get(path.toLane).divided ? 0 : offset;
+  }
+  if (!path.divided) return offset;
+  const { innerEdge, offset: center } = path.divided;
+  const margin = 1.15;
+  const taper = Math.max(0, Math.min(1, s / 7, (path.length - s) / 7));
+  return Math.max((center - path.halfWidth + margin) * taper,
+    Math.min((center - innerEdge - margin) * taper, offset));
+}
+
 function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid) {
   const { side, width, distance } = obstacle;
   // Prefer the side away from the blocker. Check both the approach and
@@ -566,6 +593,7 @@ function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid)
   for (const sign of [preferred, -preferred]) {
     const offset = side + sign * (width + 0.55);
     if (Math.abs(offset) > 3.45) continue;
+    if (roadOffset(graph.pathsById[v.pathId], v.pathS, offset, graph) !== offset) continue;
     let clear = true;
     for (const d of [0, distance, distance + 3]) {
       const x = here.x + here.dx * d + here.dz * offset;
@@ -597,13 +625,15 @@ function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid)
 function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false) {
   let best = null;
   let bestScore = 7;
-  for (let attempt = 0; attempt < 48; attempt++) {
-    const lane = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
-    const s = (0.1 + rng() * 0.8) * lane.length;
+  function consider(lane, s) {
     const point = samplePathAt(lane, s);
     let nearest = Infinity;
     for (const other of vehicles) {
-      nearest = Math.min(nearest, Math.hypot(other.x - point.x, other.z - point.z));
+      const distance = Math.hypot(other.x - point.x, other.z - point.z);
+      // Allow side-by-side spawns on opposing lanes, keeping a physical gap.
+      const opposite = graph.lanesById.get(other.pathId);
+      const across = opposite?.from === lane.to && opposite.to === lane.from && opposite.corridor === lane.corridor;
+      nearest = Math.min(nearest, across && distance > CONFLICT_DISTANCE ? distance + 7 : distance);
     }
     for (const o of obstacles) {
       const distance = Math.hypot(o.x - point.x, o.z - point.z);
@@ -612,7 +642,19 @@ function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false)
     if (nearest > bestScore) {
       best = { lane, s };
       bestScore = nearest;
-      if (nearest >= 16) break;
+    }
+  }
+  for (let attempt = 0; attempt < 96; attempt++) {
+    const lane = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
+    consider(lane, (0.05 + rng() * 0.9) * lane.length);
+    if (bestScore >= 16) break;
+  }
+  // A densely populated map may only have a few viable gaps left.
+  // Search them explicitly at startup, never during runtime recovery.
+  if (!best && !avoidPlayers) {
+    bestScore = 6;
+    for (const lane of graph.lanes) {
+      for (let s = 1; s < lane.length - 1; s += 0.5) consider(lane, s);
     }
   }
   return best;
@@ -699,7 +741,8 @@ function advanceVehicle(vehicle, path, distance, graph, rng) {
   }
 
   const point = samplePathAt(current, vehicle.pathS);
-  const offset = vehicle.lateralOffset || 0;
+  const offset = roadOffset(current, vehicle.pathS, vehicle.lateralOffset || 0, graph);
+  vehicle.lateralOffset = offset;
   const rightX = point.dz;
   const rightZ = -point.dx;
   const baseX = point.x + rightX * offset + (vehicle.knockbackX || 0);

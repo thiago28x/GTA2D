@@ -1,6 +1,6 @@
 import { getRoadLayout } from "./road-furniture.js";
 import { isOnLandOrBridge } from "./island-math.js";
-import { closestPointOnSegment2D } from "./road-network.js";
+import { closestPointOnSegment2D, dividedRoadLayout } from "./road-network.js";
 
 const JUNCTION_TRIM = 6.5;
 // The playable bridge ends 4 m before the visual road. Leave room for
@@ -47,6 +47,17 @@ function projectToPolyline(x, z, samples, arc) {
     }
   }
   return best;
+}
+
+// Broad-phase AABBs include empty corners on rotated roadside houses.
+function blocksLane(c, p) {
+  const x = p.x - c.x, z = p.z - c.z;
+  if (c.halfW < 0.36 && c.halfD < 0.36) return false;
+  if (Math.abs(x) >= c.halfW + 1 || Math.abs(z) >= c.halfD + 1) return false;
+  if (!c.rotY || c.radiusX == null || c.radiusZ == null) return true;
+  const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
+  return Math.abs(x * cos - z * sin) < c.radiusX + 1 &&
+    Math.abs(x * sin + z * cos) < c.radiusZ + 1;
 }
 
 function sampleLane(center, offset, map) {
@@ -118,6 +129,7 @@ export function trafficRoadSegments(map = null, colliders = []) {
   };
 
   for (const entry of sampledRoads) {
+    const divided = dividedRoadLayout(entry.spec);
     const center = entry.samples;
     if (center.length < 2) continue;
     const arc = buildArc(center);
@@ -150,7 +162,7 @@ export function trafficRoadSegments(map = null, colliders = []) {
     }
     // Slanted feeder roads need a longer setback than perpendicular
     // crossings so waiting cars stay clear of both boulevard lanes.
-    const endTrim = node => node.kind === "terminal" ? TERMINAL_TRIM :
+    const endTrim = node => node.kind === "terminal" ? (divided?.turnSetback ?? TERMINAL_TRIM) :
       junctions.some(j => j.x === node.x && j.z === node.z && j.radius > 7) ? 10 : JUNCTION_TRIM;
     cuts.unshift({ s: 0, node: startNode, trim: endTrim(startNode) });
     cuts.push({
@@ -168,12 +180,15 @@ export function trafficRoadSegments(map = null, colliders = []) {
       } else unique.push(cut);
     }
 
-    const laneOffset = Math.max(0.8, entry.width * 0.25);
+    const laneOffset = divided?.offset ?? Math.max(1.4, entry.width * 0.25);
     for (let i = 0; i < unique.length - 1; i++) {
       const left = unique[i];
       const right = unique[i + 1];
       const available = right.s - left.s;
-      const flexibleTrim = Math.max(0, (available - MIN_SEGMENT_LENGTH) * 0.5);
+      // Leave extra length for the inside lane of curved connectors.
+      const isolated = left.node.kind === "terminal" && right.node.kind === "terminal";
+      const minCenter = isolated ? MIN_SEGMENT_LENGTH + 2 * laneOffset : 8;
+      const flexibleTrim = Math.max(0, (available - minCenter) * 0.5);
       const fromS = left.s + Math.min(left.trim, flexibleTrim);
       const toS = right.s - Math.min(right.trim, flexibleTrim);
       if (toS - fromS < MIN_SEGMENT_LENGTH) continue;
@@ -190,10 +205,7 @@ export function trafficRoadSegments(map = null, colliders = []) {
       if (laneSamples.some((samples) => !samples || samples.length < 2)) continue;
       // Some older layouts put buildings across the diagonal end roads.
       // Removing both directions keeps drivers on connected, open streets.
-      if (laneSamples.some(samples => samples.some(p => colliders.some(c =>
-        (c.halfW >= 0.36 || c.halfD >= 0.36) &&
-        Math.abs(c.x - p.x) < c.halfW + 1 && Math.abs(c.z - p.z) < c.halfD + 1
-      )))) continue;
+      if (laneSamples.some(samples => samples.some(p => colliders.some(c => blocksLane(c, p))))) continue;
       for (let laneIndex = 0; laneIndex < directions.length; laneIndex++) {
         const lane = directions[laneIndex];
         const samples = laneSamples[laneIndex];
@@ -201,6 +213,8 @@ export function trafficRoadSegments(map = null, colliders = []) {
         segments.push({
           id: `traffic:${entry.id}:${i}:${direction}`,
           corridor: entry.id,
+          divided,
+          width: entry.width,
           direction,
           from: lane.from,
           to: lane.to,

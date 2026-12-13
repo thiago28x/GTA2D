@@ -305,7 +305,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+    colliders.push({ x, z, ...rotExt, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -369,7 +369,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      colliders.push({ x, z, ...rotExt, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot), so no random yard cars/bikes are spawned for them.
@@ -409,7 +409,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      colliders.push({ x, z, ...rotExt, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
       if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }

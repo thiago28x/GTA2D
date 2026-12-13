@@ -90,6 +90,16 @@ export function roadSections(samples, profile, smooth, halfWidth) {
   });
 }
 
+export function semicircleShape(width) {
+  const edge = [];
+  for (let i = 0; i <= 32; i++) {
+    const angle = Math.PI * i / 32;
+    const u = Math.cos(angle), v = i === 32 ? 0 : Math.sin(angle);
+    edge.push([width / 2 * u, width / 2 * v, u, v]);
+  }
+  return { edge, center: 0, trim: 0 };
+}
+
 // Two tangent arcs flare the street out into the turning circle. The open
 // contour starts and ends exactly on the cut cross section of the street.
 export function turnaroundShape(width, walk) {
@@ -126,9 +136,12 @@ export function turnaroundMeshes(shape, station, start, spec, walk, walkTop, mat
       length += Math.hypot(px-edge[i-1][0],pz-edge[i-1][1]);
     }
   });
-  indices.push(0,1,edge.length);
+  if (shape.center) indices.push(0,1,edge.length);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices,3));
+  const uv = [];
+  for (let i = 0; i < vertices.length; i += 3) uv.push(vertices[i]/4, vertices[i+2]/4);
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const surface = new THREE.Mesh(geo, materials.asphalt);
