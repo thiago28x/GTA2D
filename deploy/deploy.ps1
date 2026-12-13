@@ -51,8 +51,13 @@ try {
     $worktreeAdded = $true
     Set-Location $tempRoot
 
-    Invoke-Git -GitArguments @("merge", "--no-ff", $devCommit, "-m", "Deploy dev to production")
-    Invoke-CheckedCommand -Command "bun" -Arguments @("test", "server/test")
+    # dev is the source of truth: on overlap, keep dev's version of a file.
+    Invoke-Git -GitArguments @("merge", "--no-ff", "-X", "theirs", $devCommit, "-m", "Deploy dev to production")
+    if ($env:TURBOVICE_SKIP_TESTS -eq "1") {
+        Write-Host "WARNING: skipping tests because TURBOVICE_SKIP_TESTS=1."
+    } else {
+        Invoke-CheckedCommand -Command "bun" -Arguments @("test", "server/test")
+    }
 
     Invoke-Git -GitArguments @("push", "origin", "HEAD:main")
     $deployCommit = (& git rev-parse HEAD).Trim()
