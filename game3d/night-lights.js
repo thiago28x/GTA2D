@@ -337,6 +337,93 @@ export class NightLighting {
       lensMat, brakeMat, reverseMat, indicatorMat, beamMat, poolMat, tailGlowMat, headGlowMat,
       headGlows: rig.children.filter((c) => c.material === headGlowMat),
       tailGlow,
+      isSeaplane: false,
+    };
+  }
+
+  _buildSeaplaneRig(vehicle) {
+    const rig = new THREE.Group();
+    rig.name = "SeaplaneLights";
+
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: "#6b5322", emissive: HEADLIGHT_COLOR, emissiveIntensity: 0, roughness: 0.35,
+    });
+    const brakeMat = new THREE.MeshStandardMaterial({
+      color: "#4a0d08", emissive: BRAKE_COLOR, emissiveIntensity: 0.25, roughness: 0.35,
+    });
+    const reverseMat = new THREE.MeshStandardMaterial({
+      color: "#555555", emissive: new THREE.Color("#fff6e0"), emissiveIntensity: 0, roughness: 0.35,
+    });
+    const indicatorMat = new THREE.MeshStandardMaterial({
+      color: "#5a3a08", emissive: INDICATOR_COLOR, emissiveIntensity: 0, roughness: 0.35,
+    });
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: this.beamTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const tailGlowMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: BRAKE_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const headGlowMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+
+    // Twin landing lights mounted on the wing leading edge
+    const lensGeo = new THREE.BoxGeometry(0.22, 0.11, 0.08);
+    for (const side of [-1, 1]) {
+      const lens = new THREE.Mesh(lensGeo, lensMat);
+      lens.position.set(side * 1.05, 1.48, 0.74);
+      rig.add(lens);
+
+      const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), headGlowMat);
+      headGlow.position.set(side * 1.05, 1.48, 0.85);
+      headGlow.renderOrder = 22;
+      headGlow.layers.set(1);
+      rig.add(headGlow);
+    }
+
+    // Single tail beacon mounted on top of the vertical stabilizer
+    const tailBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.14), brakeMat);
+    tailBeacon.position.set(0, 1.74, -1.98);
+    rig.add(tailBeacon);
+
+    const tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), tailGlowMat);
+    tailGlow.position.set(0, 1.74, -2.06);
+    tailGlow.rotation.y = Math.PI;
+    tailGlow.renderOrder = 22;
+    tailGlow.layers.set(1);
+    rig.add(tailGlow);
+
+    // Forward landing beam & water pool (fades out when airborne)
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 10.5), beamMat);
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(0, 0.09, 7.0);
+    beam.renderOrder = 20;
+    beam.layers.set(1);
+    rig.add(beam);
+
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.scale.set(2.7, 5.2, 1);
+    pool.position.set(0, 0.08, 5.6);
+    pool.renderOrder = 19;
+    pool.layers.set(1);
+    rig.add(pool);
+
+    rig.visible = false;
+    vehicle.group.add(rig);
+    return {
+      rig, group: vehicle.group, level: 0, brakeLevel: 0, prevSpeed: vehicle.speed || 0,
+      lensMat, brakeMat, reverseMat, indicatorMat, beamMat, poolMat, tailGlowMat, headGlowMat,
+      headGlows: rig.children.filter((c) => c.material === headGlowMat),
+      tailGlow,
+      isSeaplane: true,
     };
   }
 
@@ -350,7 +437,7 @@ export class NightLighting {
       entry = null;
     }
     if (!entry) {
-      entry = this._buildCarRig(vehicle);
+      entry = vehicle.carId === "seaplane" ? this._buildSeaplaneRig(vehicle) : this._buildCarRig(vehicle);
       this.carRigs.set(key, entry);
     }
     return entry;
@@ -377,12 +464,17 @@ export class NightLighting {
     entry.rig.visible = level > 0.015 || brake > 0.015 || tailBase > 0.015;
     if (!entry.rig.visible) return;
 
+    const groundFactor = entry.isSeaplane ? Math.max(0, 1 - (vehicle.altitude || 0) / 3.0) : 1;
     entry.lensMat.emissiveIntensity = level * 2.2;
-    entry.beamMat.opacity = level * 0.18;
-    entry.poolMat.opacity = level * 0.16;
+    entry.beamMat.opacity = level * 0.18 * groundFactor;
+    entry.poolMat.opacity = level * 0.16 * groundFactor;
     entry.headGlowMat.opacity = level * 0.4;
-    entry.brakeMat.emissiveIntensity = 0.25 + tailBase * 1.1 + brake * 4.2;
-    entry.tailGlowMat.opacity = Math.min(0.85, tailBase * 0.22 + brake * 0.62);
+    entry.brakeMat.emissiveIntensity = entry.isSeaplane
+      ? 0.25 + tailBase * 1.4
+      : 0.25 + tailBase * 1.1 + brake * 4.2;
+    entry.tailGlowMat.opacity = entry.isSeaplane
+      ? Math.min(0.45, tailBase * 0.3)
+      : Math.min(0.85, tailBase * 0.22 + brake * 0.62);
     entry.reverseMat.emissiveIntensity = reversing && engineOn ? 2.6 : 0;
     const blink = indicating && Math.sin(this.time * Math.PI * 2 * 1.5) > 0 ? 1 : 0;
     entry.indicatorMat.emissiveIntensity = blink * (0.4 + headlightFactor * 2.4);
@@ -520,7 +612,8 @@ export class NightLighting {
       const heading = activeVehicle.heading || 0;
       const fx = Math.sin(heading);
       const fz = Math.cos(heading);
-      this.headSpot.position.set(activeVehicle.x + fx * 1.2, 0.85, activeVehicle.z + fz * 1.2);
+      const alt = activeVehicle.altitude || 0;
+      this.headSpot.position.set(activeVehicle.x + fx * 1.2, alt + 0.85, activeVehicle.z + fz * 1.2);
       this.headSpotTarget.position.set(activeVehicle.x + fx * 17, 0, activeVehicle.z + fz * 17);
       this.headSpot.intensity = headlightFactor * 45;
     } else {

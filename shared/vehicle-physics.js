@@ -1,5 +1,6 @@
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
+import { stepSeaplane } from "./seaplane-physics.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 24,
@@ -28,12 +29,21 @@ function shortestAngle(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+export const VEHICLE_SINK_DURATION = 2.6;
+
+/**
+ * Returns true if a land vehicle at (x, z) has left land/bridges/piers and entered water.
+ */
+export function isVehicleInWater(x, z, map = null) {
+  return !isOnLandOrBridge(x, z, 0, map);
+}
+
 /**
  * Returns true if a vehicle circle at (x, z) is on drivable land/bridge
- * and free of static AABB colliders.
+ * (unless allowWater is true) and free of static AABB colliders.
  */
-export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null) {
-  if (!isOnLandOrBridge(x, z, boundsMargin, map)) return false;
+export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null, { allowWater = false } = {}) {
+  if (!allowWater && !isOnLandOrBridge(x, z, boundsMargin, map)) return false;
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     if (!c) continue;
@@ -91,71 +101,26 @@ function computeCircleAabbOverlap(x, z, radius, c) {
 }
 
 /**
- * Finds the nearest safe point on land/bridge when a vehicle touches shoreline bounds.
- */
-function pushBackOntoLand(x, z, prevX, prevZ, boundsMargin = 1.5, map = null) {
-  if (isOnLandOrBridge(x, z, boundsMargin, map)) {
-    return { x, z, hitWater: false, nx: 0, nz: 0 };
-  }
-
-  // Probe outward in 8 directions at increasing radii to find nearest valid land point
-  const dirs = [
-    [0, -1],
-    [0, 1],
-    [1, 0],
-    [-1, 0],
-    [0.707, -0.707],
-    [-0.707, -0.707],
-    [0.707, 0.707],
-    [-0.707, 0.707],
-  ];
-  const radii = [0.45, 0.95, 1.65, 2.6, 3.8];
-
-  for (let rIdx = 0; rIdx < radii.length; rIdx++) {
-    const r = radii[rIdx];
-    for (let dIdx = 0; dIdx < dirs.length; dIdx++) {
-      const [dx, dz] = dirs[dIdx];
-      const tx = x + dx * r;
-      const tz = z + dz * r;
-      if (isOnLandOrBridge(tx, tz, boundsMargin, map)) {
-        return { x: tx, z: tz, hitWater: true, nx: dx, nz: dz };
-      }
-    }
-  }
-
-  // Fallback toward previous valid position
-  const px = isOnLandOrBridge(prevX, prevZ, boundsMargin, map) ? prevX : x;
-  const pz = isOnLandOrBridge(prevX, prevZ, boundsMargin, map) ? prevZ : z;
-  const bx = px - x;
-  const bz = pz - z;
-  const len = Math.hypot(bx, bz) || 1;
-  return { x: px, z: pz, hitWater: true, nx: bx / len, nz: bz / len };
-}
-
-/**
  * Resolves a dynamic collision between two vehicles using mass-weighted push-out
  * and momentum transfer so heavy trucks bully compact cars and neither gets stuck.
  */
-export function resolveVehiclePairCollision(a, b, map = null) {
+export function resolveVehiclePairCollision(a, b, map = null, colliders = [], escapeInput = null) {
   const radA = a.spec?.radius ?? a.radius ?? 1.4;
   const radB = b.spec?.radius ?? b.radius ?? 1.4;
   const minDist = (radA + radB) * 0.88;
 
-  let dx = b.x - a.x;
-  let dz = b.z - a.z;
-  let distSq = dx * dx + dz * dz;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const distSq = dx * dx + dz * dz;
   if (distSq >= minDist * minDist) {
     return { collided: false, impactSpeed: 0, nx: 0, nz: 0 };
   }
 
-  let dist = Math.sqrt(distSq);
-  if (dist < 1e-4) {
-    dx = 1;
-    dz = 0;
-    dist = 1;
-  }
-  const nx = dx / dist;
-  const nz = dz / dist;
+  const dist = Math.sqrt(distSq);
+  // Pick a stable normal for coincident centres without losing a metre
+  // of push-out by pretending the cars are already separated.
+  const nx = dist < 1e-4 ? 1 : dx / dist;
+  const nz = dist < 1e-4 ? 0 : dz / dist;
   const overlap = minDist - dist + 0.04;
 
   const massA = Math.max(0.5, a.spec?.mass ?? a.mass ?? 1.2);
@@ -166,21 +131,50 @@ export function resolveVehiclePairCollision(a, b, map = null) {
   const invB = lockedB ? 0.05 : 1 / massB;
   const invSum = invA + invB || 1;
 
-  // Mass-weighted positional separation (so neither car overlaps or pins the other)
-  const moveA = overlap * (invA / invSum);
-  const moveB = overlap * (invB / invSum);
-  const nextAx = a.x - nx * moveA;
-  const nextAz = a.z - nz * moveA;
-  const nextBx = b.x + nx * moveB;
-  const nextBz = b.z + nz * moveB;
+  // Keep pair push-out clear of static walls. If one side is pinned, transfer
+  // its share of the separation to the other vehicle before trying a tangent
+  // escape around the contact.
+  const safe = (x, z, radius) => canMoveTo(x, z, colliders, radius, 0, map, { allowWater: true });
+  const trySeparation = (ax, az, bx, bz) => {
+    if (!safe(ax, az, radA) || !safe(bx, bz, radB)) return false;
+    a.x = ax;
+    a.z = az;
+    b.x = bx;
+    b.z = bz;
+    return true;
+  };
 
-  if (isOnLandOrBridge(nextAx, nextAz, 1.3, map)) {
-    a.x = nextAx;
-    a.z = nextAz;
+  const preferredA = overlap * (invA / invSum);
+  const sharesA = [preferredA, overlap, 0, overlap * 0.25, overlap * 0.75];
+  let separated = false;
+  for (const moveA of sharesA) {
+    const moveB = overlap - moveA;
+    if (trySeparation(
+      a.x - nx * moveA, a.z - nz * moveA,
+      b.x + nx * moveB, b.z + nz * moveB
+    )) {
+      separated = true;
+      break;
+    }
   }
-  if (isOnLandOrBridge(nextBx, nextBz, 1.3, map)) {
-    b.x = nextBx;
-    b.z = nextBz;
+
+  if (!separated) {
+    // Both normal exits may be blocked (for example, a car pinned between a
+    // parked truck and a wall). Use a bounded, deterministic tangent move.
+    const tx = -nz;
+    const tz = nx;
+    const steer = (escapeInput?.left ? 1 : 0) - (escapeInput?.right ? 1 : 0);
+    const forwardAlongTangent = Math.sin(a.heading || 0) * tx + Math.cos(a.heading || 0) * tz;
+    const tangentSign = steer || (forwardAlongTangent < 0 ? 1 : -1);
+    const tangentDistance = Math.min(2.5, Math.sqrt(Math.max(0, minDist * minDist - dist * dist)) + 0.04);
+    const moveA = tangentDistance * (invA / invSum);
+    const moveB = tangentDistance * (invB / invSum);
+    for (const sign of [tangentSign, -tangentSign]) {
+      if (trySeparation(
+        a.x - tx * sign * moveA, a.z - tz * sign * moveA,
+        b.x + tx * sign * moveB, b.z + tz * sign * moveB
+      )) break;
+    }
   }
 
   // Relative velocity along collision normal
@@ -226,6 +220,9 @@ export function resolveVehiclePairCollision(a, b, map = null) {
  * Mutates state.x, state.z, state.heading, and state.speed in place.
  */
 export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC, map = null) {
+  if (spec?.id === "seaplane") {
+    return stepSeaplane(state, input, dt, colliders, spec, map);
+  }
   if (spec?.category === "watercraft") {
     return stepWaterVehicle(state, input, dt, spec, map);
   }
@@ -249,10 +246,11 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     return { collided: false, impactSpeed: 0, normalX: 0, normalZ: 0, glancing: false };
   }
 
+  const sinking = Boolean(state.sinking || state.state === "sinking");
   const startSpeed = state.speed;
   const startHeading = state.heading;
-  const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
-  const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+  const throttle = sinking ? 0 : (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
+  const steer = sinking ? 0 : (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
 
   const effectiveMaxSpeed = (spec.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * speedMult;
   const effectiveReverse = (spec.reverseMax ?? DEFAULT_VEHICLE_SPEC.reverseMax) * Math.max(0.4, speedMult);
@@ -261,7 +259,12 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
 
-  if (throttle > 0) {
+  if (sinking) {
+    // High water drag slows the sinking car down quickly
+    const waterDecay = Math.exp(-3.6 * clampedDt);
+    state.speed *= waterDecay;
+    if (Math.abs(state.speed) < 0.05) state.speed = 0;
+  } else if (throttle > 0) {
     state.speed += accel * clampedDt;
   } else if (throttle < 0) {
     state.speed -= (state.speed > 0 ? brakeDecel : accel * 0.72) * clampedDt;
@@ -270,7 +273,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     state.speed -= sign * Math.min(Math.abs(state.speed), drag * clampedDt);
   }
 
-  if (input?.brake) {
+  if (!sinking && input?.brake) {
     const sign = Math.sign(state.speed);
     state.speed -= sign * Math.min(Math.abs(state.speed), brakeDecel * 1.25 * clampedDt);
   }
@@ -367,10 +370,19 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
           bumpVx += hit.nx * peel;
           bumpVz += hit.nz * peel;
         } else {
-          // Head-on or steep hit: crisp bump-out push away from wall so you never get pinned!
+          // Head-on or steep hit: bump away from the wall. If the driver is
+          // steering, add a small impulse along the wall and turn toward that
+          // opening. This gives a pinned car a way to peel out even after its
+          // forward speed has been cancelled by repeated contact.
           const bouncePush = clamp(2.4 + vIntoWall * 0.34, 2.2, 7.5);
-          bumpVx = hit.nx * bouncePush;
-          bumpVz = hit.nz * bouncePush;
+          const escapePush = steer * Math.min(2.8, 1.1 + bouncePush * 0.22);
+          const tx = -hit.nz;
+          const tz = hit.nx;
+          bumpVx = hit.nx * bouncePush + tx * escapePush;
+          bumpVz = hit.nz * bouncePush + tz * escapePush;
+          if (steer !== 0) {
+            state.heading += steer * Math.min(0.12, turnRate * clampedDt * 0.65);
+          }
           nextX += hit.nx * 0.08;
           nextZ += hit.nz * 0.08;
           state.speed = clamp(-state.speed * 0.22, effectiveReverse * 0.6, effectiveMaxSpeed * 0.4);
@@ -380,25 +392,12 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     if (!anyHit) break;
   }
 
-  // 2. Shoreline / bridge rail anti-stuck bounce-back
-  const landFix = pushBackOntoLand(nextX, nextZ, prevX, prevZ, 1.5, map);
-  if (landFix.hitWater) {
-    nextX = landFix.x;
-    nextZ = landFix.z;
-    collided = true;
-    const vIntoWater = -(vx * landFix.nx + vz * landFix.nz);
-    if (vIntoWater > maxImpactSpeed) maxImpactSpeed = vIntoWater;
-    hitNx = landFix.nx;
-    hitNz = landFix.nz;
-    bumpVx = landFix.nx * clamp(2.5 + vIntoWater * 0.3, 2.2, 6.5);
-    bumpVz = landFix.nz * clamp(2.5 + vIntoWater * 0.3, 2.2, 6.5);
-    state.speed *= 0.45;
-  }
-
   state.x = nextX;
   state.z = nextZ;
   state.bumpVx = clamp(bumpVx, -16, 16);
   state.bumpVz = clamp(bumpVz, -16, 16);
+
+  const inWater = isVehicleInWater(nextX, nextZ, map);
 
   return {
     collided,
@@ -406,5 +405,6 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     normalX: hitNx,
     normalZ: hitNz,
     glancing,
+    inWater,
   };
 }

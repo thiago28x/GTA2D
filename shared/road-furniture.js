@@ -122,10 +122,15 @@ export function getLampSpots(map) {
   const secSpan = Math.max(30, halfLen - 34);
 
   const spots = []; // { x, z, dirX, dirZ } dir = arm direction toward road
-  // Main Boulevard, alternating sides.
+  // Main Boulevard, alternating sides. Offset follows the main road's actual
+  // type width (e.g. a wider Parkway), so lamps stay off the carriageway.
+  const mainRoad = getEffectiveRoadPaths(map).find((r) => r.id === "road-main-boulevard");
+  const mainLampOffset = mainRoad
+    ? (getRoadTypeSpec(mainRoad.type).width + getSidewalkSpec(mainRoad.sidewalk).extraWidth) / 2 + 0.25
+    : 6.3;
   let side = 1;
   for (let x = -mainSpan; x <= mainSpan; x += 18) {
-    spots.push({ x, z: getMainRoadZ(x, map) + side * 6.3, dirX: 0, dirZ: -side });
+    spots.push({ x, z: getMainRoadZ(x, map) + side * mainLampOffset, dirX: 0, dirZ: -side });
     side *= -1;
   }
   // North & South waterfront roads.

@@ -9,6 +9,8 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     z: serverState.z,
     heading: serverState.h,
     speed: serverState.s || 0,
+    altitude: serverState.y ?? 0,
+    flightPhase: (serverState.y ?? 0) > 0.05 ? (v.flightPhase || "cruise") : "water",
     bumpVx: serverState.bx ?? 0,
     bumpVz: serverState.bz ?? 0,
     damage: v.damage,
@@ -33,7 +35,8 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
   for (const input of pendingInputs) {
     stepVehicle(sim, input, input.dt, colliders, v.spec, map);
     for (const body of nearby) {
-      const hit = resolveVehiclePairCollision(sim, body, map);
+      if ((sim.altitude || 0) > 3.5 || (body.altitude || 0) > 3.5) continue;
+      const hit = resolveVehiclePairCollision(sim, body, map, colliders, input);
       if (hit.collided && body.other.netState === VEHICLE_STATE.PARKED) body.coasting = true;
       if (body.coasting) stepVehicle(body, { brake: true }, input.dt, colliders, body.spec, map);
     }

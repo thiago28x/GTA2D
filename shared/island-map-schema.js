@@ -173,6 +173,15 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       } else if (source === "clone") {
         normalized.cloneFrom = typeof entry.cloneFrom === "string" ? entry.cloneFrom : null;
       }
+      // Optional tag for buildings generated along a road by the map editor
+      // ("<roadId>|<mode>"), so re-running generation can clear/replace them.
+      if (typeof entry.roadGen === "string" && entry.roadGen.trim()) {
+        normalized.roadGen = entry.roadGen.trim().slice(0, 120);
+      }
+      // Parked cars point at the building (home) whose parking spot they occupy.
+      if (typeof entry.parentId === "string" && entry.parentId.trim()) {
+        normalized.parentId = entry.parentId.trim().slice(0, 160);
+      }
       objects.push(normalized);
     }
   }

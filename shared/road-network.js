@@ -41,6 +41,23 @@ export const ROAD_TYPE_LIST = Object.freeze([
     upgradeRank: 4,
   },
   {
+    id: "parkway",
+    label: "Parkway Avenue (Grass Median)",
+    shortLabel: "Parkway",
+    width: 15.8,
+    lanes: 4,
+    hasMedian: true,
+    lineStyle: "parkway",
+    shoulder: true,
+    defaultSidewalk: "wide",
+    defaultMedian: "grass_wide",
+    defaultCrosswalks: true,
+    defaultPoles: false,
+    surface: "asphalt",
+    yOffset: 0.087,
+    upgradeRank: 5,
+  },
+  {
     id: "avenue",
     label: "Avenue / Highway",
     shortLabel: "Avenue",
@@ -128,6 +145,7 @@ export const SIDEWALK_STYLES = Object.freeze(
 export const MEDIAN_STYLE_LIST = Object.freeze([
   { id: "planter", label: "Concrete Planters" },
   { id: "grass", label: "Grass Strip" },
+  { id: "grass_wide", label: "Wide Grass Planter" },
   { id: "double_yellow", label: "Double Yellow" },
 ]);
 
@@ -143,6 +161,35 @@ function clampCoord(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return 0;
   return round2(Math.max(-500, Math.min(500, n)));
+}
+
+// Median accessory spacing in meters for grass-median parkways (0 = off).
+export const MEDIAN_ACCESSORY_DEFAULT_SPACING = 30;
+export const MEDIAN_ACCESSORY_MAX_SPACING = 80;
+
+function clampSpacing(v, fallback = MEDIAN_ACCESSORY_DEFAULT_SPACING) {
+  if (v === null || v === undefined || v === "") return fallback;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return round2(Math.max(0, Math.min(MEDIAN_ACCESSORY_MAX_SPACING, n)));
+}
+
+// Per-road preferences for buildings generated along a road (Add Commerce /
+// Add Residential in the map editor): setback from the road edge and extra
+// spacing between lots, in meters.
+export const ROAD_BUILDING_MAX_GAP = 20;
+export const ROAD_BUILDING_DEFAULTS = Object.freeze({
+  homeSetback: 3.2,
+  homeSpacing: 3.5,
+  commerceSetback: 1.8,
+  commerceSpacing: 2,
+});
+
+function clampBuildingGap(v, fallback) {
+  if (v === null || v === undefined || v === "") return fallback;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return round2(Math.max(0, Math.min(ROAD_BUILDING_MAX_GAP, n)));
 }
 
 export function getRoadTypeSpec(type) {
@@ -163,6 +210,12 @@ export function createRoadPath({
   poles = null,
   smooth = true,
   skipSidewalkAtBridge = false,
+  lampSpacing = null,
+  treeSpacing = null,
+  homeSetback = null,
+  homeSpacing = null,
+  commerceSetback = null,
+  commerceSpacing = null,
   points = [],
 } = {}) {
   const spec = getRoadTypeSpec(type);
@@ -178,6 +231,12 @@ export function createRoadPath({
     poles: poles === null || poles === undefined ? spec.defaultPoles : Boolean(poles),
     smooth: smooth !== false,
     skipSidewalkAtBridge: Boolean(skipSidewalkAtBridge),
+    lampSpacing: clampSpacing(lampSpacing),
+    treeSpacing: clampSpacing(treeSpacing),
+    homeSetback: clampBuildingGap(homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
+    homeSpacing: clampBuildingGap(homeSpacing, ROAD_BUILDING_DEFAULTS.homeSpacing),
+    commerceSetback: clampBuildingGap(commerceSetback, ROAD_BUILDING_DEFAULTS.commerceSetback),
+    commerceSpacing: clampBuildingGap(commerceSpacing, ROAD_BUILDING_DEFAULTS.commerceSpacing),
     points: Array.isArray(points)
       ? points
           .filter((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
@@ -206,6 +265,12 @@ export function normalizeRoadPath(raw, index = 0) {
     poles: raw.poles === undefined ? spec.defaultPoles : Boolean(raw.poles),
     smooth: raw.smooth === undefined ? true : Boolean(raw.smooth),
     skipSidewalkAtBridge: Boolean(raw.skipSidewalkAtBridge),
+    lampSpacing: clampSpacing(raw.lampSpacing),
+    treeSpacing: clampSpacing(raw.treeSpacing),
+    homeSetback: clampBuildingGap(raw.homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
+    homeSpacing: clampBuildingGap(raw.homeSpacing, ROAD_BUILDING_DEFAULTS.homeSpacing),
+    commerceSetback: clampBuildingGap(raw.commerceSetback, ROAD_BUILDING_DEFAULTS.commerceSetback),
+    commerceSpacing: clampBuildingGap(raw.commerceSpacing, ROAD_BUILDING_DEFAULTS.commerceSpacing),
     points: pts,
   };
 }
@@ -239,6 +304,11 @@ export function validateRoadPaths(paths) {
     }
     if (r.median !== undefined && !MEDIAN_STYLES[r.median]) {
       errors.push(`roads.paths[${i}].median '${r.median}' is not a valid median style.`);
+    }
+    for (const key of ["lampSpacing", "treeSpacing", "homeSetback", "homeSpacing", "commerceSetback", "commerceSpacing"]) {
+      if (r[key] !== undefined && !Number.isFinite(Number(r[key]))) {
+        errors.push(`roads.paths[${i}].${key} must be a finite number.`);
+      }
     }
   }
   return errors;

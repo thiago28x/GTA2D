@@ -238,7 +238,8 @@ export function findSafeVehicleExitPoint(
   colliders = [],
   spec = DEFAULT_PLAYER_SPEC,
   extraVehicleObstacles = [],
-  map = null
+  map = null,
+  { preferWater = false } = {}
 ) {
   const heading = vehicle.heading || 0;
   const sinH = Math.sin(heading);
@@ -277,12 +278,17 @@ export function findSafeVehicleExitPoint(
     vehicleObstacles.push(vehicleObstacle(ov));
   }
 
-  for (const allowWater of [false, true]) {
+  const waterPasses = preferWater ? [true] : [false, true];
+  for (const allowWater of waterPasses) {
     for (let i = 0; i < localCandidates.length; i++) {
       const c = localCandidates[i];
       // Local +X -> (cosH, -sinH), Local +Z -> (sinH, cosH)
       const wx = vehicle.x + c.lx * cosH + c.lz * sinH;
       const wz = vehicle.z - c.lx * sinH + c.lz * cosH;
+
+      if (preferWater && !isPlayerInWater(wx, wz, spec.boundsMargin, map)) {
+        continue;
+      }
 
       if (
         canPlayerMoveTo(wx, wz, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, {

@@ -12,7 +12,24 @@ Live URL: `https://turbovice.online` (proxied through Cloudflare → Nginx → B
 
 ## Common Operations
 
-### Deploy latest `main` changes
+### Deploy `dev` to production
+
+From a clean `dev` working tree, run this once the changes are ready:
+
+```powershell
+bun run deploy
+```
+
+The command fetches GitHub, prepares a temporary worktree from the latest `main`,
+merges your local `dev` commit, runs the server tests, pushes the merge to
+`main`, then pulls and restarts production. It checks the health endpoint before
+reporting success. Your current worktree stays on `dev`. Commit or stash local
+edits first. If local `dev` is missing commits from `origin/dev`, push or
+reconcile it before deploying. SSH and GitHub authentication must already work.
+
+Set `TURBOVICE_DEPLOY_HOST` in PowerShell to override the default SSH host.
+
+### Deploy latest `main` changes manually
 ```bash
 ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin main && bun install && systemctl restart turbovice"
 ```

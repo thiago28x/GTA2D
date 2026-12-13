@@ -44,7 +44,7 @@ describe("Shared simulation & spatial grid", () => {
     expect(grid.queryRadius(0, 0, 20).sort()).toEqual(["a", "c"]);
   });
 
-  test("stepVehicle moves forward and respects shoreline bounds", () => {
+  test("stepVehicle moves forward and allows driving directly into water", () => {
     const car = { x: -6, z: 2.2, heading: Math.PI * 0.5, speed: 0 };
     for (let i = 0; i < 10; i++) {
       stepVehicle(car, { up: true, down: false, left: false, right: false, brake: false }, 0.05, []);
@@ -52,11 +52,15 @@ describe("Shared simulation & spatial grid", () => {
     expect(car.x).toBeGreaterThan(-6);
     expect(car.speed).toBeGreaterThan(0);
 
-    // Shoreline clamping: open ocean north of island should be invalid
+    // Driving off shoreline into open ocean should NOT bounce back onto land
     expect(isOnLandOrBridge(0, -100, 1.5)).toBe(false);
     const oceanCar = { x: 0, z: -48, heading: Math.PI, speed: 20 };
-    stepVehicle(oceanCar, { up: true }, 0.1, []);
-    expect(isOnLandOrBridge(oceanCar.x, oceanCar.z, 1.5)).toBe(true);
+    let res;
+    for (let i = 0; i < 14; i++) {
+      res = stepVehicle(oceanCar, { up: true }, 0.05, []);
+    }
+    expect(oceanCar.z).toBeLessThan(-60);
+    expect(res.inWater).toBe(true);
   });
 });
 

@@ -178,12 +178,14 @@ export class DrawDistanceManager {
 
     if (npcEntries) {
       const npcMaxSq = distSqMap.npc;
+      const vehMaxSq = distSqMap.vehicle;
       for (const entry of npcEntries.values()) {
         const grp = entry?.built?.group;
         if (!grp || !grp.visible) continue; // respect inVehicle hidden state
         const dx = grp.position.x - refX;
         const dz = grp.position.z - refZ;
-        if (dx * dx + dz * dz > npcMaxSq) {
+        const maxSq = entry.seated ? vehMaxSq : npcMaxSq;
+        if (dx * dx + dz * dz > maxSq) {
           grp.visible = false;
         }
       }

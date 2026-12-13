@@ -1,0 +1,2298 @@
+{
+  "version": 1,
+  "game": "Turbo Vice",
+  "notes": "Design catalogue only. Not loaded by any game code. Lists every common NPC sound reaction worth recording for a typical GTA-style sandbox, from the obvious (car hijack, near-miss, run over) down to everyday minor incidents. Super-rare edge cases are intentionally excluded.",
+  "howToUse": {
+    "id": "Stable snake_case key, e.g. almost_run_over. Use this as the reaction/event name later.",
+    "label": "Human-readable name for the reaction.",
+    "category": "One of the keys in the categories object below.",
+    "tier": "core = most obvious, implement/record first. common = should have. supporting = nice to have.",
+    "subject": "Who makes the sound: the victim, the car's owner/driver/passenger, or a bystander/witness.",
+    "trigger": "Plain-language description of what causes this reaction. Source can be the player, another NPC, police, an animal, or the world itself.",
+    "severity": "low | medium | high | critical - how dangerous/motivating the reaction is.",
+    "soundTypes": "Vocal sound families needed for this reaction. See soundTypeVocabulary.",
+    "behavior": "Suggested (not mandatory) movement response that would normally pair with the sound.",
+    "variantsRecommended": "How many distinct recordings/lines to make so the reaction does not get repetitive.",
+    "exampleLines": "Placeholder bark lines written for this project, to guide voice recording / TTS generation. Not final recordings."
+  },
+  "soundTypeVocabulary": {
+    "scream": "Short sharp scream of fear, pain or shock.",
+    "shout": "Loud raised-voice burst, e.g. alarm, warning, anger.",
+    "yell": "Sustained yelling, usually anger or calling out over distance.",
+    "gasp": "Audible intake of breath, shock/startle.",
+    "grunt": "Short effort/pain grunt.",
+    "groan": "Pain, frustration or exhaustion groan.",
+    "pain_yelp": "Sharp yelp when struck or injured.",
+    "angry_shout": "Aggressive/hostile shouting, insults, road rage.",
+    "surrender_plea": "Panicked pleading, begging to not be hurt/killed.",
+    "call_for_help": "Urgent calls for help, first aid, or police.",
+    "whimper": "Quiet frightened whimpering, cowering.",
+    "cough": "Coughing from smoke, dust, injury.",
+    "choking": "Choking/gurgling, serious injury, drowning, death sounds.",
+    "phone_mutter": "Quiet anxious muttering while reporting a crime on a phone.",
+    "nervous_laugh": "Uneasy or mocking laugh, e.g. at a wipeout.",
+    "startled_yelp": "Tiny jump-scare bark from a sudden loud noise."
+  },
+  "categories": {
+    "vehicle_theft": "Someone steals, breaks into, or is pulled from a vehicle.",
+    "vehicle_threat": "A moving vehicle threatens a pedestrian or another driver, without necessarily hitting them.",
+    "vehicle_collision": "A vehicle actually hits a person, another vehicle, or property, or a crash is witnessed.",
+    "weapons_threat": "Guns, melee weapons or explosives are used directly against this NPC.",
+    "physical_attack": "Direct physical contact or verbal aggression against this NPC on foot.",
+    "witnessed_violence": "An NPC sees violence, death or a serious crime happen to someone else nearby.",
+    "fire_and_explosion": "Fire, burning vehicles and explosions, as victim, occupant or witness.",
+    "property_damage": "An NPC's own car or nearby property is damaged, vandalised or alarms go off.",
+    "police_encounter": "Police pursuits, arrivals, arrests and sirens affecting nearby NPCs.",
+    "health_and_injury": "Sounds made because the NPC themselves is hurt, dying or dead, or found injured.",
+    "animal": "Dogs and other animals threatening or attacking people.",
+    "driver_reaction": "NPC drivers/passengers reacting to traffic, their own vehicle, or the player driving them.",
+    "crowd_reaction": "Group reactions: panic, gawking, confronting the player.",
+    "minor_and_social": "Everyday low-stakes incidents: bumps, blockages, startles, greetings, wipeouts."
+  },
+  "reactions": [
+    {
+      "id": "car_hijack_occupied",
+      "label": "Car hijacked while occupied",
+      "category": "vehicle_theft",
+      "tier": "core",
+      "subject": "driver",
+      "trigger": "Player or anyone steals the car while the driver is still in it, e.g. pulls them out of the driver's seat.",
+      "severity": "high",
+      "soundTypes": [
+        "shout",
+        "scream",
+        "grunt",
+        "angry_shout"
+      ],
+      "behavior": [
+        "struggle",
+        "stumble_out",
+        "flee_or_fight_back"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey! Get off my car!",
+        "Thief! That's my car!",
+        "Get out of my car, man!"
+      ]
+    },
+    {
+      "id": "driver_fights_back_after_hijack",
+      "label": "Driver fights back against hijacker",
+      "category": "vehicle_theft",
+      "tier": "core",
+      "subject": "driver",
+      "trigger": "The victim of a car hijack physically attacks or tries to drag out the hijacker instead of just giving up the car.",
+      "severity": "high",
+      "soundTypes": [
+        "grunt",
+        "angry_shout",
+        "pain_yelp",
+        "shout"
+      ],
+      "behavior": [
+        "punch_attacker",
+        "grapple",
+        "shove"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Get off me!",
+        "Let go of my car, you punk!",
+        "I ain't giving you nothing!"
+      ]
+    },
+    {
+      "id": "car_stolen_parked_seen_by_owner",
+      "label": "Owner sees their parked car being stolen",
+      "category": "vehicle_theft",
+      "tier": "core",
+      "subject": "owner",
+      "trigger": "The NPC watches their own unoccupied parked car get broken into and driven away.",
+      "severity": "high",
+      "soundTypes": [
+        "shout",
+        "scream",
+        "call_for_help"
+      ],
+      "behavior": [
+        "run_after_car",
+        "call_police",
+        "wave_arms"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey, that's my car!",
+        "Stop! Thief!",
+        "Somebody call the cops!"
+      ]
+    },
+    {
+      "id": "driver_chases_thief_after_car_stolen",
+      "label": "Former driver chases the thief on foot",
+      "category": "vehicle_theft",
+      "tier": "common",
+      "subject": "driver",
+      "trigger": "Seconds after a hijack or theft, the victim runs after the speeding car shouting at the thief.",
+      "severity": "medium",
+      "soundTypes": [
+        "shout",
+        "yell",
+        "call_for_help"
+      ],
+      "behavior": [
+        "chase_on_foot",
+        "wave_arms"
+      ],
+      "variantsRecommended": 5,
+      "exampleLines": [
+        "Come back here!",
+        "That's my car, come back!",
+        "Thief! Stop that car!"
+      ]
+    },
+    {
+      "id": "passenger_during_car_hijack",
+      "label": "Passenger during a car hijack",
+      "category": "vehicle_theft",
+      "tier": "core",
+      "subject": "passenger",
+      "trigger": "A passenger is inside when their car is hijacked; they may be dragged out, stay frozen, or plead.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "surrender_plea",
+        "shout"
+      ],
+      "behavior": [
+        "cower",
+        "scramble_out",
+        "hands_up"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Oh God, please don't hurt us!",
+        "Just take the car, take it!",
+        "Help! Get out of the car!"
+      ]
+    },
+    {
+      "id": "parked_car_broken_into_seen_by_owner",
+      "label": "Owner sees someone breaking into their parked car",
+      "category": "vehicle_theft",
+      "tier": "common",
+      "subject": "owner",
+      "trigger": "NPC sees a smashed window or forced lock on their own parked car and the thief trying to take it.",
+      "severity": "high",
+      "soundTypes": [
+        "shout",
+        "angry_shout"
+      ],
+      "behavior": [
+        "run_at_thief",
+        "shout_warning",
+        "call_police"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Hey, what are you doing to my car?!",
+        "Get away from my car!",
+        "I'm calling the cops, buddy!"
+      ]
+    },
+    {
+      "id": "vehicle_theft_witnessed_by_bystander",
+      "label": "Bystander witnesses a vehicle theft",
+      "category": "vehicle_theft",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "A nearby pedestrian sees someone else's car get hijacked or stolen.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "call_for_help"
+      ],
+      "behavior": [
+        "step_back",
+        "point",
+        "phone_police",
+        "flee"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Hey! He's stealing that car!",
+        "Someone's stealing a car!",
+        "Call the police!"
+      ]
+    },
+    {
+      "id": "almost_run_over",
+      "label": "Almost run over (near miss)",
+      "category": "vehicle_threat",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "A fast vehicle passes inches from the NPC or bears down on them and misses at the last second.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "startled_yelp",
+        "shout"
+      ],
+      "behavior": [
+        "dive_aside",
+        "jump_back",
+        "freeze_then_stagger"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "Whoa! Watch it!",
+        "Are you trying to kill me?!",
+        "Jesus! Slow down!"
+      ]
+    },
+    {
+      "id": "vehicle_bearing_down_head_on",
+      "label": "Vehicle bearing down head-on",
+      "category": "vehicle_threat",
+      "tier": "core",
+      "subject": "pedestrian or driver",
+      "trigger": "A wrong-way/oncoming vehicle is heading straight at the NPC with no sign of stopping, before impact or a last-second swerve.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout"
+      ],
+      "behavior": [
+        "dive_aside",
+        "brake_and_swerve",
+        "freeze"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Look out! Look out!",
+        "He's coming straight at us!",
+        "Move, move, move!"
+      ]
+    },
+    {
+      "id": "vehicle_speeding_through_sidewalk",
+      "label": "Vehicle speeding through a sidewalk crowd",
+      "category": "vehicle_threat",
+      "tier": "common",
+      "subject": "pedestrian",
+      "trigger": "A car mounts the sidewalk/pavement or races through a pedestrian area scattering people.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "startled_yelp"
+      ],
+      "behavior": [
+        "scatter",
+        "dive_aside",
+        "run"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Watch out, car on the sidewalk!",
+        "Get out of the way!",
+        "Oh my God, he's on the sidewalk!"
+      ]
+    },
+    {
+      "id": "honked_at",
+      "label": "Honked at by a driver",
+      "category": "vehicle_threat",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "A driver honks their horn directly at the NPC, who is in the road or too close to the vehicle.",
+      "severity": "medium",
+      "soundTypes": [
+        "startled_yelp",
+        "gasp",
+        "angry_shout",
+        "shout"
+      ],
+      "behavior": [
+        "jump_aside",
+        "hurry_off_road",
+        "shout_back"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Okay, okay, I'm moving!",
+        "Alright, jeez!",
+        "I'm walking here!"
+      ]
+    },
+    {
+      "id": "vehicle_bump_pedestrian_low_speed",
+      "label": "Bumped by a slow vehicle",
+      "category": "vehicle_threat",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "A slow-moving vehicle nudges/knocks the NPC down without seriously injuring them.",
+      "severity": "medium",
+      "soundTypes": [
+        "grunt",
+        "pain_yelp",
+        "angry_shout",
+        "groan"
+      ],
+      "behavior": [
+        "stumble",
+        "fall_down",
+        "get_up_angry"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Hey! Watch where you're going!",
+        "Ow! You hit me, buddy!",
+        "Look where you're driving!"
+      ]
+    },
+    {
+      "id": "reckless_driving_nearby",
+      "label": "Reckless driving nearby",
+      "category": "vehicle_threat",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "Burnouts, swerving, racing or speeding near the sidewalk scares nearby pedestrians even without a direct near-miss.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "scream"
+      ],
+      "behavior": [
+        "step_back",
+        "cover_ears",
+        "watch_nervously"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "That guy's driving like a maniac!",
+        "Watch it, you're gonna hit somebody!",
+        "Oh, that was close!"
+      ]
+    },
+    {
+      "id": "player_cut_off_or_blocked_npc_driver",
+      "label": "NPC driver cut off or blocked by player",
+      "category": "vehicle_threat",
+      "tier": "common",
+      "subject": "driver",
+      "trigger": "The player pulls out in front of, blocks, or tailgates the NPC's car in traffic.",
+      "severity": "medium",
+      "soundTypes": [
+        "angry_shout",
+        "shout",
+        "grunt"
+      ],
+      "behavior": [
+        "brake_honk",
+        "swear_gesture",
+        "shout_from_window"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey, watch it, idiot!",
+        "You cut me off!",
+        "Learn to drive, will ya?"
+      ]
+    },
+    {
+      "id": "npc_hit_by_vehicle",
+      "label": "NPC hit / run over by a vehicle (survives)",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "A vehicle strikes the NPC and knocks them down; they are injured but alive.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "pain_yelp",
+        "groan",
+        "call_for_help"
+      ],
+      "behavior": [
+        "fall_down",
+        "roll_aside",
+        "lie_injured"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Ahh! Help! Somebody help!",
+        "Ow, oh God... my leg...",
+        "He ran me over! Help!"
+      ]
+    },
+    {
+      "id": "npc_fatally_hit_by_vehicle",
+      "label": "NPC fatally hit by a vehicle",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "A vehicle strikes the NPC fatally; includes the scream/cry at impact just before death sounds.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "choking",
+        "groan"
+      ],
+      "behavior": [
+        "fall_down",
+        "lie_still"
+      ],
+      "variantsRecommended": 5,
+      "exampleLines": [
+        "Oh God—!",
+        "Ahh—!",
+        "Help me... please..."
+      ]
+    },
+    {
+      "id": "npc_driver_rammed_by_other_vehicle",
+      "label": "NPC driver rammed by another vehicle",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "driver",
+      "trigger": "Another vehicle deliberately rear-ends or side-swipes the NPC's car hard enough to jolt them.",
+      "severity": "high",
+      "soundTypes": [
+        "shout",
+        "grunt",
+        "angry_shout",
+        "scream"
+      ],
+      "behavior": [
+        "brake",
+        "get_out_angry",
+        "check_damage"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey! What the hell was that?!",
+        "You just hit my car!",
+        "Watch it, you idiot!"
+      ]
+    },
+    {
+      "id": "npc_driver_crashed_own_vehicle",
+      "label": "NPC driver crashes their own vehicle",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "driver",
+      "trigger": "The NPC's own driving ends in a crash into a car, wall, pole or building; reaction in the seconds after impact.",
+      "severity": "high",
+      "soundTypes": [
+        "grunt",
+        "groan",
+        "angry_shout",
+        "pain_yelp"
+      ],
+      "behavior": [
+        "sit_stunned",
+        "get_out_checking_damage",
+        "kick_tyre"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Oh no, my car...",
+        "Ow! Dammit!",
+        "Great, just great... look at that."
+      ]
+    },
+    {
+      "id": "passenger_in_vehicle_crash",
+      "label": "Passenger in a vehicle crash",
+      "category": "vehicle_collision",
+      "tier": "common",
+      "subject": "passenger",
+      "trigger": "The car the NPC is riding in crashes; they are jolted, hurt or terrified.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "grunt",
+        "groan",
+        "call_for_help"
+      ],
+      "behavior": [
+        "brace",
+        "get_out_stumbling",
+        "hold_injury"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Oh God, are you okay?!",
+        "Ow! Watch out!",
+        "Call an ambulance!"
+      ]
+    },
+    {
+      "id": "own_parked_car_hit_by_player",
+      "label": "Owner sees their parked car get hit",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "owner",
+      "trigger": "The player (or anyone) crashes into the NPC's parked car while the owner is nearby watching.",
+      "severity": "high",
+      "soundTypes": [
+        "shout",
+        "angry_shout",
+        "gasp"
+      ],
+      "behavior": [
+        "run_to_car",
+        "confront_driver",
+        "check_damage"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey! You just hit my car!",
+        "My car! Look what you did!",
+        "You're gonna pay for that!"
+      ]
+    },
+    {
+      "id": "vehicle_crash_witnessed_nearby",
+      "label": "Vehicle crash witnessed nearby",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "bystander",
+      "trigger": "A car crashes into another car or a building near the NPC.",
+      "severity": "high",
+      "soundTypes": [
+        "gasp",
+        "scream",
+        "shout"
+      ],
+      "behavior": [
+        "flinch",
+        "run_toward_or_away",
+        "phone_police"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Oh my God, did you see that?!",
+        "Crash! Call an ambulance!",
+        "Hope nobody's hurt..."
+      ]
+    },
+    {
+      "id": "pedestrian_hit_by_vehicle_witnessed",
+      "label": "Pedestrian hit by a vehicle, witnessed",
+      "category": "vehicle_collision",
+      "tier": "core",
+      "subject": "witness",
+      "trigger": "The NPC watches a vehicle run over another pedestrian.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "call_for_help",
+        "shout"
+      ],
+      "behavior": [
+        "run_to_victim",
+        "phone_police",
+        "flee_panicked"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Oh God, he hit that man!",
+        "Somebody help him!",
+        "Call an ambulance, quick!"
+      ]
+    },
+    {
+      "id": "gun_aimed_at_npc",
+      "label": "Gun aimed at NPC (held at gunpoint)",
+      "category": "weapons_threat",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "A gun is pointed directly at the NPC up close; the classic hands-up moment.",
+      "severity": "critical",
+      "soundTypes": [
+        "gasp",
+        "surrender_plea",
+        "whimper"
+      ],
+      "behavior": [
+        "hands_up",
+        "freeze",
+        "step_back_slowly"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "Okay, okay! Don't shoot!",
+        "Please don't kill me!",
+        "Take it, just take it!"
+      ]
+    },
+    {
+      "id": "robbed_at_gunpoint",
+      "label": "Robbed at gunpoint",
+      "category": "weapons_threat",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "The NPC hands over cash/wallet/valuables because a weapon is held on them.",
+      "severity": "critical",
+      "soundTypes": [
+        "surrender_plea",
+        "whimper",
+        "shout"
+      ],
+      "behavior": [
+        "hand_over_wallet",
+        "toss_bag",
+        "run_after_giving"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Here, take my wallet!",
+        "Okay! Okay! It's all yours!",
+        "Please, just leave me alone!"
+      ]
+    },
+    {
+      "id": "heavy_weapon_brandished_nearby",
+      "label": "Heavy weapon brandished nearby",
+      "category": "weapons_threat",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "Someone pulls out a rifle, shotgun, rocket launcher or similar in public right next to the NPC, without aiming at them.",
+      "severity": "high",
+      "soundTypes": [
+        "gasp",
+        "whimper",
+        "shout"
+      ],
+      "behavior": [
+        "back_away",
+        "flee",
+        "stare_nervously"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Whoa... is that a rocket launcher?",
+        "Man, get that thing away from me.",
+        "I'm outta here..."
+      ]
+    },
+    {
+      "id": "shot_at_and_missed",
+      "label": "Shot at, bullets miss",
+      "category": "weapons_threat",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "Shots are fired at the NPC and miss; rounds crack past them.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout"
+      ],
+      "behavior": [
+        "duck",
+        "dive_for_cover",
+        "run"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "He's shooting at me!",
+        "Get down! He's firing!",
+        "Oh God, he's trying to kill me!"
+      ]
+    },
+    {
+      "id": "shot_and_wounded",
+      "label": "Shot and wounded (survives)",
+      "category": "weapons_threat",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "A bullet hits the NPC; they are injured but not immediately killed.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "pain_yelp",
+        "groan",
+        "call_for_help"
+      ],
+      "behavior": [
+        "clutch_wound",
+        "fall_or_stagger",
+        "crawl_to_cover"
+      ],
+      "variantsRecommended": 9,
+      "exampleLines": [
+        "Ahh! I've been shot!",
+        "He shot me! Help!",
+        "Oh God, I'm bleeding..."
+      ]
+    },
+    {
+      "id": "mortally_shot",
+      "label": "Mortally shot (dying)",
+      "category": "weapons_threat",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "A gunshot wound is fatal; the NPC's final shocked/pleading cries before death.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "choking",
+        "surrender_plea",
+        "groan"
+      ],
+      "behavior": [
+        "collapse",
+        "grab_wound",
+        "reach_out"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Oh God, no...",
+        "Help me... please...",
+        "Ahh... I can't..."
+      ]
+    },
+    {
+      "id": "ducking_under_fire",
+      "label": "Ducking / taking cover under fire",
+      "category": "weapons_threat",
+      "tier": "core",
+      "subject": "bystander or target",
+      "trigger": "Bullets are flying around/over the NPC during a shootout, whether aimed at them or not.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "whimper"
+      ],
+      "behavior": [
+        "crouch_behind_cover",
+        "cover_head",
+        "stay_down"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Get down! Get down!",
+        "Shots fired! Take cover!",
+        "Stay down, stay down!"
+      ]
+    },
+    {
+      "id": "explosive_thrown_at_npc",
+      "label": "Explosive thrown at NPC",
+      "category": "weapons_threat",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "A grenade, molotov or rocket is thrown/launched directly at the NPC and lands near them.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout"
+      ],
+      "behavior": [
+        "run_from_it",
+        "dive_aside",
+        "duck"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Grenade! Run!",
+        "He's throwing bombs!",
+        "Get away from it!"
+      ]
+    },
+    {
+      "id": "punched_or_struck_by_melee_weapon",
+      "label": "Punched or struck with a melee weapon",
+      "category": "physical_attack",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "The NPC is hit by a fist, kick, bat, knife or similar melee attack.",
+      "severity": "high",
+      "soundTypes": [
+        "pain_yelp",
+        "grunt",
+        "angry_shout",
+        "groan"
+      ],
+      "behavior": [
+        "stagger",
+        "fall_down",
+        "fight_back_or_flee"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "Ow! Stop that!",
+        "He's hitting me!",
+        "You'll pay for that, buddy!"
+      ]
+    },
+    {
+      "id": "melee_attack_missed_close",
+      "label": "Melee weapon swung at NPC and missed",
+      "category": "physical_attack",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "A punch/bat/knife swing whooshes past the NPC; they dodge or flinch.",
+      "severity": "high",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "startled_yelp"
+      ],
+      "behavior": [
+        "dodge",
+        "back_away",
+        "raise_hands"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Whoa, hey! Calm down!",
+        "Watch it with that thing!",
+        "Back off, man!"
+      ]
+    },
+    {
+      "id": "shoved_hard",
+      "label": "Shoved hard by player",
+      "category": "physical_attack",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "The player deliberately shoves, pushes or shoulders the NPC aside on foot.",
+      "severity": "medium",
+      "soundTypes": [
+        "grunt",
+        "angry_shout",
+        "shout"
+      ],
+      "behavior": [
+        "stumble",
+        "shove_back",
+        "complain"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey! What's your problem?!",
+        "Watch it, buddy!",
+        "Easy with the pushing!"
+      ]
+    },
+    {
+      "id": "accidental_collision_on_foot",
+      "label": "Accidental collision on foot (bumped into)",
+      "category": "physical_attack",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "Two people walk into each other by accident; who apologises depends on the NPC's mood.",
+      "severity": "low",
+      "soundTypes": [
+        "grunt",
+        "shout",
+        "startled_yelp"
+      ],
+      "behavior": [
+        "step_aside",
+        "steady_each_other",
+        "walk_on"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "Sorry, excuse me!",
+        "Hey, watch where you're going!",
+        "Oh! Sorry about that buddy."
+      ]
+    },
+    {
+      "id": "tripped_and_fell",
+      "label": "Tripped and fell",
+      "category": "physical_attack",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "The NPC trips, is shoved over, or is knocked off balance and falls to the ground.",
+      "severity": "medium",
+      "soundTypes": [
+        "grunt",
+        "pain_yelp",
+        "groan",
+        "angry_shout"
+      ],
+      "behavior": [
+        "fall_down",
+        "get_up_angry_or_embarrassed"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Ow! Dammit!",
+        "Hey, you pushed me!",
+        "I'm alright, I'm alright..."
+      ]
+    },
+    {
+      "id": "cornered_by_aggressive_player",
+      "label": "Cornered by aggressive player",
+      "category": "physical_attack",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "The player backs the NPC against a wall/vehicle while threatening them, leaving no escape route.",
+      "severity": "high",
+      "soundTypes": [
+        "surrender_plea",
+        "whimper",
+        "shout"
+      ],
+      "behavior": [
+        "hands_up",
+        "plead",
+        "try_to_slip_past"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey, ease up, man...",
+        "Please, I don't want any trouble!",
+        "Back off, I got nothing for you!"
+      ]
+    },
+    {
+      "id": "verbally_insulted_or_shouted_at",
+      "label": "Verbally insulted / shouted at by player",
+      "category": "physical_attack",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "The player shouts abuse, insults or threats at the NPC without touching them.",
+      "severity": "medium",
+      "soundTypes": [
+        "angry_shout",
+        "shout",
+        "yell"
+      ],
+      "behavior": [
+        "shout_back",
+        "insult_back",
+        "walk_away_mutering"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "What'd you say to me?!",
+        "Shut up, you idiot!",
+        "Go on, get out of here!"
+      ]
+    },
+    {
+      "id": "shooting_seen_or_heard_nearby",
+      "label": "Shooting seen/heard nearby",
+      "category": "witnessed_violence",
+      "tier": "core",
+      "subject": "bystander",
+      "trigger": "Gunfire erupts near the NPC, but they are not the target.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "gasp"
+      ],
+      "behavior": [
+        "duck",
+        "run_from_area",
+        "call_police"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "Shots fired! Run!",
+        "Somebody's shooting! Get down!",
+        "Oh my God, gunshots!"
+      ]
+    },
+    {
+      "id": "saw_someone_shot_or_killed",
+      "label": "Saw someone shot or killed",
+      "category": "witnessed_violence",
+      "tier": "core",
+      "subject": "witness",
+      "trigger": "The NPC watches another person get shot or murdered right in front of them.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "call_for_help"
+      ],
+      "behavior": [
+        "flee",
+        "phone_police",
+        "run_to_victim"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Oh my God, he shot him!",
+        "He just killed that man!",
+        "Call the cops! Call an ambulance!"
+      ]
+    },
+    {
+      "id": "discovered_dead_body",
+      "label": "Discovered a dead body",
+      "category": "witnessed_violence",
+      "tier": "core",
+      "subject": "witness",
+      "trigger": "The NPC stumbles across a corpse on the street, beach, alley or lot.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "call_for_help"
+      ],
+      "behavior": [
+        "jump_back",
+        "phone_police",
+        "run_away_screaming"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "There's a dead body here!",
+        "Oh God, he's dead!",
+        "Somebody call the police!"
+      ]
+    },
+    {
+      "id": "saw_gunpoint_robbery_of_another",
+      "label": "Saw someone else held up / robbed",
+      "category": "witnessed_violence",
+      "tier": "common",
+      "subject": "witness",
+      "trigger": "The NPC watches a third person get held at gunpoint or mugged.",
+      "severity": "high",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "call_for_help"
+      ],
+      "behavior": [
+        "freeze",
+        "duck_away",
+        "phone_police"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "He's robbing that guy!",
+        "Give him your wallet, just give it!",
+        "Somebody call the cops!"
+      ]
+    },
+    {
+      "id": "saw_fistfight_or_brawl_nearby",
+      "label": "Saw a fistfight / brawl nearby",
+      "category": "witnessed_violence",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "Two or more people start fighting near the NPC (street fight, brawl outside a bar, etc.).",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "nervous_laugh"
+      ],
+      "behavior": [
+        "back_away",
+        "watch",
+        "call_police_if_bad"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Fight! Fight!",
+        "Whoa, they're fighting!",
+        "Break it up, you two!"
+      ]
+    },
+    {
+      "id": "caught_in_crossfire",
+      "label": "Caught in crossfire between others",
+      "category": "witnessed_violence",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "Two sides are shooting at each other and the NPC is stuck in the middle.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "whimper"
+      ],
+      "behavior": [
+        "shelter_in_place",
+        "crawl_to_cover",
+        "hands_over_head"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "I'm stuck in the middle of this!",
+        "Don't shoot, I'm just passing through!",
+        "Get me out of here!"
+      ]
+    },
+    {
+      "id": "witnessed_major_crime_calls_police",
+      "label": "Witness flees and calls police after a major crime",
+      "category": "witnessed_violence",
+      "tier": "common",
+      "subject": "witness",
+      "trigger": "After seeing a murder, robbery, hijack or explosion, the witness runs off muttering into their phone.",
+      "severity": "medium",
+      "soundTypes": [
+        "phone_mutter",
+        "whimper",
+        "shout"
+      ],
+      "behavior": [
+        "run_while_phoning",
+        "hide_and_report"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Yeah, it just happened right here...",
+        "Send somebody quick, he's still around...",
+        "Okay okay, I'm hiding, just send the cops..."
+      ]
+    },
+    {
+      "id": "found_injured_person_calls_for_help",
+      "label": "Found an injured person and calls for help",
+      "category": "witnessed_violence",
+      "tier": "common",
+      "subject": "witness",
+      "trigger": "The NPC finds someone bleeding/wounded on the ground who is still alive.",
+      "severity": "high",
+      "soundTypes": [
+        "gasp",
+        "call_for_help",
+        "shout"
+      ],
+      "behavior": [
+        "kneel",
+        "phone_ambulance",
+        "apply_pressure"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Stay with me, buddy!",
+        "Somebody's hurt here, call an ambulance!",
+        "You're gonna be okay, hang on!"
+      ]
+    },
+    {
+      "id": "car_explosion_witnessed_nearby",
+      "label": "Car explosion witnessed nearby",
+      "category": "fire_and_explosion",
+      "tier": "core",
+      "subject": "bystander",
+      "trigger": "A vehicle explodes near the NPC (not their own car).",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "shout"
+      ],
+      "behavior": [
+        "flinch_or_duck",
+        "run_from_fireball",
+        "stare_in_shock"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Oh my God, the car blew up!",
+        "It exploded! Run!",
+        "That car just exploded!"
+      ]
+    },
+    {
+      "id": "explosion_blast_nearby_not_hit",
+      "label": "Explosion blast nearby (not directly hit)",
+      "category": "fire_and_explosion",
+      "tier": "core",
+      "subject": "bystander",
+      "trigger": "An explosion goes off close enough to deafen/startle the NPC, but they are not injured by it.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "startled_yelp",
+        "cough"
+      ],
+      "behavior": [
+        "cover_ears",
+        "fall_to_knees",
+        "flee"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "What the hell was that?!",
+        "An explosion! Get down!",
+        "My ears! Oh God!"
+      ]
+    },
+    {
+      "id": "own_vehicle_catches_fire_occupant_escapes",
+      "label": "Own vehicle catches fire, occupant escapes",
+      "category": "fire_and_explosion",
+      "tier": "core",
+      "subject": "driver or passenger",
+      "trigger": "The NPC's car catches fire while they are in it; they bail out urgently.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "cough"
+      ],
+      "behavior": [
+        "jump_out",
+        "roll_away_from_car",
+        "run"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Fire! Get out, get out!",
+        "My car's on fire!",
+        "It's burning, move!"
+      ]
+    },
+    {
+      "id": "vehicle_about_to_explode_occupant_escapes",
+      "label": "Vehicle about to explode, occupant escapes",
+      "category": "fire_and_explosion",
+      "tier": "common",
+      "subject": "driver or passenger",
+      "trigger": "The NPC's heavily damaged, smoking vehicle is about to blow; they panic and bail before it explodes.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout"
+      ],
+      "behavior": [
+        "jump_out_and_run",
+        "dive_for_cover"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "It's gonna blow! Run!",
+        "Get out! Get out now!",
+        "She's gonna explode!"
+      ]
+    },
+    {
+      "id": "burning_vehicle_witnessed_nearby",
+      "label": "Burning vehicle witnessed nearby",
+      "category": "fire_and_explosion",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "A car on fire rolls past, is parked nearby, or is burning just down the street.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "cough"
+      ],
+      "behavior": [
+        "back_away_from_smoke",
+        "call_fire_or_police",
+        "watch_warily"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "That car's on fire!",
+        "Stay back from it!",
+        "Somebody call the fire brigade!"
+      ]
+    },
+    {
+      "id": "caught_on_fire",
+      "label": "NPC set on fire / catches fire",
+      "category": "fire_and_explosion",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "The NPC themselves is ablaze (molotov, explosion, burning vehicle).",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "call_for_help"
+      ],
+      "behavior": [
+        "run_flailing",
+        "drop_and_roll"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "I'm on fire! Help!",
+        "Ahh! Get it off me!",
+        "Water! Somebody help!"
+      ]
+    },
+    {
+      "id": "saw_person_on_fire_nearby",
+      "label": "Saw a person on fire nearby",
+      "category": "fire_and_explosion",
+      "tier": "common",
+      "subject": "witness",
+      "trigger": "Another person is burning alive near the NPC.",
+      "severity": "critical",
+      "soundTypes": [
+        "scream",
+        "gasp",
+        "call_for_help"
+      ],
+      "behavior": [
+        "back_away_in_horror",
+        "shout_warning",
+        "run_for_help"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "He's on fire! Oh my God!",
+        "Help that man, he's burning!",
+        "Don't just stand there, call someone!"
+      ]
+    },
+    {
+      "id": "fire_on_ground_nearby_flees",
+      "label": "Fire burning on the ground nearby",
+      "category": "fire_and_explosion",
+      "tier": "common",
+      "subject": "pedestrian",
+      "trigger": "A molotov pool, wreck or spill fire is burning on the pavement right next to the NPC.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "cough"
+      ],
+      "behavior": [
+        "jump_away",
+        "run_around_fire",
+        "back_off"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Watch it, fire on the ground!",
+        "Whoa! It's spreading!",
+        "Get away from the flames!"
+      ]
+    },
+    {
+      "id": "survived_blast_knocked_down",
+      "label": "Survived an explosion blast, knocked down",
+      "category": "fire_and_explosion",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "The NPC is thrown off their feet by a nearby blast but lives.",
+      "severity": "critical",
+      "soundTypes": [
+        "groan",
+        "cough",
+        "pain_yelp",
+        "scream"
+      ],
+      "behavior": [
+        "get_up_stunned",
+        "stagger_away",
+        "sit_ringed_ears"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "My ears... I can't hear...",
+        "Ow... what hit me...?",
+        "Get... get away from here..."
+      ]
+    },
+    {
+      "id": "own_parked_car_vandalised_by_player",
+      "label": "Owner sees their parked car vandalised",
+      "category": "property_damage",
+      "tier": "common",
+      "subject": "owner",
+      "trigger": "The player keys, kicks, smashes or otherwise damages the NPC's parked car while the owner watches.",
+      "severity": "high",
+      "soundTypes": [
+        "angry_shout",
+        "shout",
+        "gasp"
+      ],
+      "behavior": [
+        "confront_vandal",
+        "run_to_car",
+        "call_police"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey! Stop ruining my car!",
+        "You just messed up my paint, buddy!",
+        "I'm calling the cops on you!"
+      ]
+    },
+    {
+      "id": "vandalism_witnessed_nearby",
+      "label": "Vandalism witnessed nearby",
+      "category": "property_damage",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "The NPC watches someone smash a car window, trash a shopfront, or wreck street furniture.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout"
+      ],
+      "behavior": [
+        "step_back",
+        "phone_police",
+        "shout_warning"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Hey, stop that!",
+        "He's smashing that car up!",
+        "Security! Somebody do something!"
+      ]
+    },
+    {
+      "id": "window_smashed_nearby_startle",
+      "label": "Window/glass smashed nearby",
+      "category": "property_damage",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "Glass shatters loudly right next to the NPC (car, shop, bottle).",
+      "severity": "medium",
+      "soundTypes": [
+        "startled_yelp",
+        "gasp",
+        "shout"
+      ],
+      "behavior": [
+        "flinch",
+        "look_toward_noise",
+        "back_away_from_glass"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Whoa! What broke?",
+        "Watch out for the glass!",
+        "Hey, easy with that!"
+      ]
+    },
+    {
+      "id": "car_alarm_triggered_by_bumped_car",
+      "label": "Car alarm triggered by bumping a parked car",
+      "category": "property_damage",
+      "tier": "common",
+      "subject": "owner or bystander",
+      "trigger": "The player bumps/jostles a parked car and its alarm starts blaring; the owner (if nearby) comes out annoyed.",
+      "severity": "low",
+      "soundTypes": [
+        "angry_shout",
+        "shout",
+        "groan"
+      ],
+      "behavior": [
+        "look_over",
+        "walk_to_car",
+        "shout_at_player"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Hey, watch my car!",
+        "That's my alarm, what's going on?",
+        "Man, I'm gonna kill that alarm..."
+      ]
+    },
+    {
+      "id": "police_pursuit_passing_nearby",
+      "label": "Police pursuit passing nearby",
+      "category": "police_encounter",
+      "tier": "core",
+      "subject": "bystander",
+      "trigger": "Police cars race past in pursuit of someone, sirens blaring, near the NPC.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "startled_yelp"
+      ],
+      "behavior": [
+        "dive_out_of_way",
+        "watch_chase",
+        "cover_ears"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Cops are chasing someone!",
+        "Watch out, here they come!",
+        "Get off the road!"
+      ]
+    },
+    {
+      "id": "police_arriving_at_crime_scene",
+      "label": "Police arriving at a crime scene",
+      "category": "police_encounter",
+      "tier": "core",
+      "subject": "bystander",
+      "trigger": "Cruisers screech in and officers pile out at a shooting/crash/robbery scene near the NPC.",
+      "severity": "high",
+      "soundTypes": [
+        "shout",
+        "gasp",
+        "call_for_help"
+      ],
+      "behavior": [
+        "scatter",
+        "hands_up_if_suspect",
+        "step_aside_for_police"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Cops are here! Move!",
+        "Police, everybody back!",
+        "What's happening, is it the guy who did this?"
+      ]
+    },
+    {
+      "id": "saw_player_fleeing_police_on_foot",
+      "label": "Saw the player fleeing police on foot",
+      "category": "police_encounter",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "The player sprints past the NPC being chased by police; the NPC has to dodge them.",
+      "severity": "medium",
+      "soundTypes": [
+        "shout",
+        "startled_yelp",
+        "gasp"
+      ],
+      "behavior": [
+        "dodge_aside",
+        "point_at_runner"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Hey, watch it!",
+        "He's running from the cops!",
+        "Out of the way, coming through!"
+      ]
+    },
+    {
+      "id": "startled_by_close_siren",
+      "label": "Startled by a close siren",
+      "category": "police_encounter",
+      "tier": "common",
+      "subject": "pedestrian",
+      "trigger": "A siren wails suddenly right next to the NPC with no warning.",
+      "severity": "low",
+      "soundTypes": [
+        "startled_yelp",
+        "gasp"
+      ],
+      "behavior": [
+        "jump",
+        "cover_ears",
+        "look_around"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Whoa! That siren!",
+        "Jeez, right in my ear!",
+        "Cops coming through!"
+      ]
+    },
+    {
+      "id": "fleeing_suspect_ordered_to_halt",
+      "label": "Fleeing NPC suspect ordered to halt by police",
+      "category": "police_encounter",
+      "tier": "common",
+      "subject": "suspect npc",
+      "trigger": "Police shout at a fleeing NPC (not the player) to stop; the NPC panics and may keep running or freeze.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "surrender_plea"
+      ],
+      "behavior": [
+        "freeze_then_run",
+        "hands_up",
+        "trip_in_panic"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Don't shoot, I'm stopping!",
+        "Okay okay, I give up!",
+        "Leave me alone!"
+      ]
+    },
+    {
+      "id": "suspect_npc_surrenders_to_police",
+      "label": "Suspect NPC surrenders to police",
+      "category": "police_encounter",
+      "tier": "common",
+      "subject": "suspect npc",
+      "trigger": "A cornered NPC criminal puts their hands up and pleads with police.",
+      "severity": "high",
+      "soundTypes": [
+        "surrender_plea",
+        "whimper",
+        "shout"
+      ],
+      "behavior": [
+        "kneel_hands_up",
+        "lie_face_down"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "I surrender! Don't shoot!",
+        "Okay, you got me, just don't hurt me!",
+        "Please, I'm coming quietly!"
+      ]
+    },
+    {
+      "id": "saw_arrest_of_another_person_nearby",
+      "label": "Saw an arrest nearby",
+      "category": "police_encounter",
+      "tier": "supporting",
+      "subject": "bystander",
+      "trigger": "Police handcuff or drag away another person right in front of the NPC.",
+      "severity": "low",
+      "soundTypes": [
+        "gasp",
+        "nervous_laugh"
+      ],
+      "behavior": [
+        "stop_and_watch",
+        "keep_distance"
+      ],
+      "variantsRecommended": 5,
+      "exampleLines": [
+        "Wow, they're arresting him...",
+        "Shouldn't have done the crime, buddy.",
+        "Hope he's alright..."
+      ]
+    },
+    {
+      "id": "knocked_down_and_hurt_on_ground",
+      "label": "Knocked down and hurt, lying on the ground",
+      "category": "health_and_injury",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "After a crash, blast, shove or vehicle hit, the NPC is down and injured but conscious.",
+      "severity": "high",
+      "soundTypes": [
+        "groan",
+        "pain_yelp",
+        "call_for_help",
+        "angry_shout"
+      ],
+      "behavior": [
+        "try_to_get_up",
+        "lie_holding_injury",
+        "crawl"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Ow... somebody help me up...",
+        "My back... my back...",
+        "Help! I'm hurt here!"
+      ]
+    },
+    {
+      "id": "wounded_npc_calls_for_help",
+      "label": "Wounded NPC calls for help",
+      "category": "health_and_injury",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "A non-fatally wounded NPC (shot, hit, stabbed, burned) shouts for an ambulance/police/aid.",
+      "severity": "critical",
+      "soundTypes": [
+        "call_for_help",
+        "groan",
+        "pain_yelp",
+        "scream"
+      ],
+      "behavior": [
+        "sit_or_stagger",
+        "clutch_wound",
+        "wave_for_attention"
+      ],
+      "variantsRecommended": 9,
+      "exampleLines": [
+        "Help me! I'm bleeding!",
+        "Somebody call an ambulance!",
+        "Please, I need help!"
+      ]
+    },
+    {
+      "id": "dying_npc_begs_for_help",
+      "label": "Dying NPC begs for help",
+      "category": "health_and_injury",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "A fatally injured NPC realises they are dying and pleads weakly.",
+      "severity": "critical",
+      "soundTypes": [
+        "choking",
+        "surrender_plea",
+        "groan",
+        "call_for_help"
+      ],
+      "behavior": [
+        "reach_out",
+        "grab_at_rescuer",
+        "collapse_still"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Please... don't leave me...",
+        "Help me... I don't want to die...",
+        "Stay... stay with me..."
+      ]
+    },
+    {
+      "id": "npc_death_sound",
+      "label": "NPC death sound",
+      "category": "health_and_injury",
+      "tier": "core",
+      "subject": "victim",
+      "trigger": "The final sound an NPC makes as they die from shots, a vehicle hit, fire or a blast.",
+      "severity": "critical",
+      "soundTypes": [
+        "choking",
+        "scream",
+        "groan"
+      ],
+      "behavior": [
+        "collapse",
+        "go_limp"
+      ],
+      "variantsRecommended": 5,
+      "exampleLines": [
+        "Ahh—!",
+        "Oh God—!",
+        "Ugh..."
+      ]
+    },
+    {
+      "id": "hurt_npc_shouts_angrily_at_attacker",
+      "label": "Hurt NPC shouts angrily at attacker",
+      "category": "health_and_injury",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "After surviving a beating, shooting or vehicle hit, the NPC curses out whoever hurt them.",
+      "severity": "medium",
+      "soundTypes": [
+        "angry_shout",
+        "yell",
+        "groan"
+      ],
+      "behavior": [
+        "point_at_attacker",
+        "lurch_toward_them",
+        "shake_fist"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "You bastard, I'll get you for that!",
+        "You're dead, you hear me?!",
+        "Come back here, coward!"
+      ]
+    },
+    {
+      "id": "dog_barking_and_charging_at_npc",
+      "label": "Dog barking/charging at NPC",
+      "category": "animal",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "A dog lunges at the NPC barking and snapping, forcing them to back off or flee.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "startled_yelp"
+      ],
+      "behavior": [
+        "back_away_hands_up",
+        "run_from_dog",
+        "climb_something"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Get that dog away from me!",
+        "Hey! Call your dog off!",
+        "Oh God, it's coming at me!"
+      ]
+    },
+    {
+      "id": "dog_bites_npc",
+      "label": "Dog bites NPC",
+      "category": "animal",
+      "tier": "common",
+      "subject": "victim",
+      "trigger": "A dog actually bites/latches onto the NPC.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "pain_yelp",
+        "groan"
+      ],
+      "behavior": [
+        "shake_leg",
+        "fall_down",
+        "kick_at_dog"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Ow! It's biting me!",
+        "Get off! Get off me!",
+        "Help, this dog's got me!"
+      ]
+    },
+    {
+      "id": "dog_attack_witnessed_nearby",
+      "label": "Dog attack witnessed nearby",
+      "category": "animal",
+      "tier": "supporting",
+      "subject": "witness",
+      "trigger": "The NPC watches a dog maul or chase another person/animal.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "call_for_help"
+      ],
+      "behavior": [
+        "shout_warning",
+        "call_owner",
+        "back_away"
+      ],
+      "variantsRecommended": 5,
+      "exampleLines": [
+        "That dog's attacking him!",
+        "Call your dog, lady!",
+        "Somebody get that animal off him!"
+      ]
+    },
+    {
+      "id": "other_driver_road_rage",
+      "label": "Other driver road rage at player",
+      "category": "driver_reaction",
+      "tier": "core",
+      "subject": "driver",
+      "trigger": "The player cuts off, tailgates, insults or repeatedly honks at another driver, who explodes with rage.",
+      "severity": "medium",
+      "soundTypes": [
+        "angry_shout",
+        "yell",
+        "shout"
+      ],
+      "behavior": [
+        "lean_out_window",
+        "gesture",
+        "get_out_to_confront"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "You wanna die, buddy?!",
+        "Learn how to drive, jerk!",
+        "Get outta the car, come here!"
+      ]
+    },
+    {
+      "id": "npc_driver_shouts_at_pedestrian_blocking_road",
+      "label": "NPC driver shouts at pedestrian blocking the road",
+      "category": "driver_reaction",
+      "tier": "common",
+      "subject": "driver",
+      "trigger": "A pedestrian (anyone, including the player) stands/wanders in the road in front of the NPC's car.",
+      "severity": "medium",
+      "soundTypes": [
+        "angry_shout",
+        "shout",
+        "yell"
+      ],
+      "behavior": [
+        "honk_and_yell",
+        "lean_out_window"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey, get out of the road!",
+        "Move it, you're blocking traffic!",
+        "Walk on the sidewalk, idiot!"
+      ]
+    },
+    {
+      "id": "driver_frustrated_by_disabled_smoking_vehicle",
+      "label": "Driver frustrated by disabled/smoking vehicle",
+      "category": "driver_reaction",
+      "tier": "common",
+      "subject": "driver",
+      "trigger": "The NPC's car breaks down, stalls or starts smoking heavily; the driver gets out swearing.",
+      "severity": "medium",
+      "soundTypes": [
+        "groan",
+        "angry_shout",
+        "grunt"
+      ],
+      "behavior": [
+        "get_out",
+        "kick_tyre",
+        "slam_hood",
+        "phone_for_help"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Aw, come on, not now!",
+        "Piece of junk...",
+        "Great, just what I needed..."
+      ]
+    },
+    {
+      "id": "driver_honks_impatiently_in_traffic_jam",
+      "label": "Driver honking impatiently in a traffic jam",
+      "category": "driver_reaction",
+      "tier": "common",
+      "subject": "driver",
+      "trigger": "Stuck in stopped traffic, the NPC driver honks and moans about the delay.",
+      "severity": "low",
+      "soundTypes": [
+        "angry_shout",
+        "groan",
+        "shout"
+      ],
+      "behavior": [
+        "honk",
+        "lean_on_horn",
+        "grip_steering_wheel"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Come on, move already!",
+        "What's the holdup up front?!",
+        "I've been here forever..."
+      ]
+    },
+    {
+      "id": "passenger_terrified_by_reckless_player_driving",
+      "label": "Passenger terrified by reckless player driving",
+      "category": "driver_reaction",
+      "tier": "core",
+      "subject": "passenger",
+      "trigger": "After a hijack (or as a willing passenger), the player drives maniacally and the passenger begs them to stop/slow down.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "surrender_plea",
+        "shout"
+      ],
+      "behavior": [
+        "grab_dashboard",
+        "close_eyes",
+        "beg_driver_to_stop"
+      ],
+      "variantsRecommended": 9,
+      "exampleLines": [
+        "Slow down! Slow down!",
+        "You're gonna kill us both!",
+        "Please stop the car!"
+      ]
+    },
+    {
+      "id": "crowd_panic_scream_and_flee",
+      "label": "Crowd panic: scream and flee",
+      "category": "crowd_reaction",
+      "tier": "core",
+      "subject": "crowd of bystanders",
+      "trigger": "A nearby shooting, explosion or fatal crash triggers mass screaming and running in a group of pedestrians.",
+      "severity": "high",
+      "soundTypes": [
+        "scream",
+        "shout",
+        "call_for_help"
+      ],
+      "behavior": [
+        "scatter_in_all_directions",
+        "duck_and_run"
+      ],
+      "variantsRecommended": 10,
+      "exampleLines": [
+        "Run! Everybody run!",
+        "Gunfire! Move, move!",
+        "Oh my God, get outta here!"
+      ]
+    },
+    {
+      "id": "crowd_gathers_to_gawk",
+      "label": "Crowd gathers to gawk at a crash/crime",
+      "category": "crowd_reaction",
+      "tier": "common",
+      "subject": "crowd of bystanders",
+      "trigger": "After a crash, fire or arrest, curious pedestrians stop and cluster around to watch and gossip.",
+      "severity": "low",
+      "soundTypes": [
+        "gasp",
+        "nervous_laugh"
+      ],
+      "behavior": [
+        "stop_and_stare",
+        "form_half_circle",
+        "point_and_comment"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "What happened here?",
+        "Wow, look at that mess...",
+        "Is anybody hurt?"
+      ]
+    },
+    {
+      "id": "nearby_peds_confront_player_after_hit_and_run",
+      "label": "Nearby peds confront player after hit-and-run",
+      "category": "crowd_reaction",
+      "tier": "common",
+      "subject": "bystanders",
+      "trigger": "The player hits a pedestrian with a car and nearby people shout at the driver, point, and chase/shame them.",
+      "severity": "high",
+      "soundTypes": [
+        "angry_shout",
+        "shout",
+        "call_for_help"
+      ],
+      "behavior": [
+        "run_at_car",
+        "point_at_driver",
+        "chase_on_foot"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "You hit that man! Stop!",
+        "Come back here, you coward!",
+        "Call an ambulance!"
+      ]
+    },
+    {
+      "id": "crowd_oohs_at_nearby_crash_or_stunt",
+      "label": "Crowd reacts to a spectacular nearby stunt/crash",
+      "category": "crowd_reaction",
+      "tier": "supporting",
+      "subject": "crowd of bystanders",
+      "trigger": "A huge jump, rollover, near-miss with a crowd, or multi-car pileup happens right in front of onlookers.",
+      "severity": "medium",
+      "soundTypes": [
+        "gasp",
+        "shout",
+        "scream"
+      ],
+      "behavior": [
+        "flinch_together",
+        "cover_mouths",
+        "applaud_or_gasp"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Ohhh!",
+        "Did you see that?!",
+        "Whoa, that was insane!"
+      ]
+    },
+    {
+      "id": "player_blocking_path_on_foot",
+      "label": "Player blocking NPC's path on foot",
+      "category": "minor_and_social",
+      "tier": "core",
+      "subject": "pedestrian",
+      "trigger": "The player stands in a doorway, sidewalk or corridor refusing to step aside.",
+      "severity": "low",
+      "soundTypes": [
+        "shout",
+        "angry_shout",
+        "grunt"
+      ],
+      "behavior": [
+        "squeeze_past",
+        "gesture_move_aside",
+        "huff"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Excuse me, coming through...",
+        "Mind moving, buddy?",
+        "You're in the way here."
+      ]
+    },
+    {
+      "id": "startled_by_loud_noise_nearby",
+      "label": "Startled by a loud noise nearby",
+      "category": "minor_and_social",
+      "tier": "common",
+      "subject": "pedestrian",
+      "trigger": "A backfire, car door slam, dropped crate, bottle breaking or similar bang goes off right next to the NPC.",
+      "severity": "low",
+      "soundTypes": [
+        "startled_yelp",
+        "gasp"
+      ],
+      "behavior": [
+        "jump",
+        "clutch_chest",
+        "look_around"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Whoa! What was that?!",
+        "Jeez, you scared me!",
+        "That bang nearly gave me a heart attack!"
+      ]
+    },
+    {
+      "id": "saw_player_wipe_out_or_fall",
+      "label": "Saw player wipe out / fall over",
+      "category": "minor_and_social",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "The player faceplants, falls off a bike, trips or stacks it in front of the NPC.",
+      "severity": "low",
+      "soundTypes": [
+        "gasp",
+        "nervous_laugh"
+      ],
+      "behavior": [
+        "rush_over",
+        "point_and_laugh",
+        "help_up"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "Whoa! You okay, man?",
+        "Ouch, that looked painful!",
+        "Ha! You alright buddy?"
+      ]
+    },
+    {
+      "id": "player_shouting_close_startles_pedestrian",
+      "label": "Player shouting/screaming close by startles pedestrian",
+      "category": "minor_and_social",
+      "tier": "common",
+      "subject": "pedestrian",
+      "trigger": "The player yells/screams near (not at) the NPC for no obvious reason.",
+      "severity": "low",
+      "soundTypes": [
+        "startled_yelp",
+        "nervous_laugh",
+        "shout"
+      ],
+      "behavior": [
+        "jump_away",
+        "stare_warily"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Hey, calm down will ya?",
+        "What's your problem, man?!",
+        "You scared the hell out of me!"
+      ]
+    },
+    {
+      "id": "repeated_honking_annoyance",
+      "label": "Annoyed by repeated honking",
+      "category": "minor_and_social",
+      "tier": "supporting",
+      "subject": "pedestrian or driver",
+      "trigger": "Someone honks over and over right next to the NPC (traffic jam, impatient driver behind them).",
+      "severity": "low",
+      "soundTypes": [
+        "angry_shout",
+        "groan",
+        "shout"
+      ],
+      "behavior": [
+        "cover_ears",
+        "shout_back",
+        "gesture"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Okay, we heard you the first ten times!",
+        "Stop honking, we're stuck too!",
+        "Enough with the horn already!"
+      ]
+    },
+    {
+      "id": "player_starts_talking_to_npc",
+      "label": "Player greets / starts talking to NPC",
+      "category": "minor_and_social",
+      "tier": "common",
+      "subject": "pedestrian",
+      "trigger": "The player walks up and initiates conversation (greeting, compliment, small talk).",
+      "severity": "low",
+      "soundTypes": [
+        "shout",
+        "nervous_laugh"
+      ],
+      "behavior": [
+        "stop_and_chat",
+        "nod",
+        "keep_walking_while_talking"
+      ],
+      "variantsRecommended": 8,
+      "exampleLines": [
+        "Hey, how's it going?",
+        "Nice day for a walk, huh?",
+        "You need something, buddy?"
+      ]
+    },
+    {
+      "id": "pedestrian_apologises_or_complains_after_bump",
+      "label": "Pedestrian apologises or complains after a bump",
+      "category": "minor_and_social",
+      "tier": "supporting",
+      "subject": "pedestrian",
+      "trigger": "Immediately after an accidental on-foot collision, the NPC either apologises politely or complains (mood variant of accidental_collision_on_foot).",
+      "severity": "low",
+      "soundTypes": [
+        "grunt",
+        "shout"
+      ],
+      "behavior": [
+        "nod_apology",
+        "keep_walking"
+      ],
+      "variantsRecommended": 6,
+      "exampleLines": [
+        "Sorry about that!",
+        "Watch it, will ya?",
+        "My bad, my bad."
+      ]
+    },
+    {
+      "id": "bystander_reacts_to_player_aiming_at_someone_else",
+      "label": "Bystander reacts to player aiming at someone else",
+      "category": "minor_and_social",
+      "tier": "common",
+      "subject": "bystander",
+      "trigger": "The player pulls a gun on a third person right in front of this NPC, who is neither victim nor attacker.",
+      "severity": "high",
+      "soundTypes": [
+        "gasp",
+        "scream",
+        "shout"
+      ],
+      "behavior": [
+        "duck_away",
+        "run",
+        "phone_police"
+      ],
+      "variantsRecommended": 7,
+      "exampleLines": [
+        "He's got a gun on that guy!",
+        "Call the cops, quick!",
+        "I'm getting out of here!"
+      ]
+    }
+  ]
+}

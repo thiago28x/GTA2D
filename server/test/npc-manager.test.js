@@ -228,4 +228,89 @@ describe("NPC Manager & Phase 1 Routines", () => {
 
     expect(npc.x).toBeGreaterThan(3.0);
   });
+
+  test("moving vehicle colliding with an on-foot NPC runs them over and kills at high speed", () => {
+    const z = getMainRoadZ(0);
+    const fastCar = {
+      id: "player_car",
+      x: 0,
+      z,
+      heading: Math.PI * 0.5, // +X
+      speed: 12,
+      spec: { width: 1.9, length: 4.0, radius: 2.0 },
+    };
+    const manager = new NpcManager({ drivableVehicles: [fastCar], seed: 808 });
+    const npc = manager.spawnNpc({
+      presetId: "jason_coastal",
+      routineId: "stroll",
+      x: 0.5,
+      z,
+    });
+
+    let hitEvent = null;
+    manager.update(0.05, {
+      onNpcHit: (evt) => {
+        hitEvent = evt;
+      },
+    });
+
+    expect(hitEvent).not.toBeNull();
+    expect(hitEvent.killed).toBe(true);
+    expect(npc.dead).toBe(true);
+    expect(npc.hp).toBe(0);
+    expect(npc.respawnTimer).toBe(15);
+  });
+
+  test("syncDrivers mounts traffic_driver NPCs on traffic bikes and recovers stale ownerEjected", () => {
+    const z = getMainRoadZ(0);
+    const harley = {
+      id: "veh_10",
+      carId: "harleyCruiser",
+      category: "motorcycle",
+      netState: "traffic",
+      x: 10,
+      z,
+      heading: Math.PI * 0.5,
+      speed: 10,
+      driverNetId: 0,
+      spec: { id: "harleyCruiser", category: "motorcycle" },
+    };
+    const dirt = {
+      id: "veh_11",
+      carId: "dirtBike",
+      category: "motorcycle",
+      netState: "traffic",
+      x: 25,
+      z,
+      heading: Math.PI * 0.5,
+      speed: 12,
+      driverNetId: 0,
+      spec: { id: "dirtBike", category: "motorcycle" },
+    };
+
+    const manager = new NpcManager({ drivableVehicles: [harley, dirt], seed: 909 });
+    manager.syncDrivers(null, false);
+
+    const harleyDriver = manager.trafficDrivers.get("veh_10");
+    const dirtDriver = manager.trafficDrivers.get("veh_11");
+    expect(harleyDriver).toBeDefined();
+    expect(harleyDriver.inVehicle).toBe(true);
+    expect(harleyDriver.vehicleId).toBe("veh_10");
+    expect(dirtDriver).toBeDefined();
+    expect(dirtDriver.inVehicle).toBe(true);
+    expect(dirtDriver.vehicleId).toBe("veh_11");
+
+    // Simulate a failed hijack leaving stale ownerEjected on a moving traffic bike
+    manager.notifyVehicleStolen("veh_10", { x: 8, z });
+    expect(harley.ownerEjected).toBe(true);
+    expect(manager.trafficDrivers.has("veh_10")).toBe(false);
+
+    harley.ownerEjectedAt = Date.now() - 2000;
+    manager.syncDrivers(null, false);
+    const recoveredDriver = manager.trafficDrivers.get("veh_10");
+    expect(harley.ownerEjected).toBe(false);
+    expect(recoveredDriver).toBeDefined();
+    expect(recoveredDriver.inVehicle).toBe(true);
+    expect(recoveredDriver.vehicleId).toBe("veh_10");
+  });
 });

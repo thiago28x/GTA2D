@@ -7,6 +7,8 @@ import {
   createPixelMaterial,
 } from "../buildings3d/textures.js";
 import { createWorldBox } from "../buildings3d/geometry.js";
+import { createStreetlight } from "../buildings3d/props.js";
+import { createPalmTree, createLeafyTree } from "./foliage.js";
 import { WaterSystem } from "./water.js";
 
 import {
@@ -51,7 +53,7 @@ export {
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders = null) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -136,9 +138,12 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
         rut.castShadow = false;
         group.add(rut);
       }
-    } else if (spec.lineStyle === "boulevard") {
-      // Dashed white lane dividers in each direction (4-lane divided boulevard)
-      const laneOff = width * 0.25;
+    } else if (spec.lineStyle === "boulevard" || spec.lineStyle === "parkway") {
+      // Dashed white lane dividers in each direction (4-lane divided road).
+      // Parkway carriageways sit either side of a wider center median.
+      const isParkway = spec.lineStyle === "parkway";
+      const medianW = isParkway ? 3.4 : 1.55;
+      const laneOff = isParkway ? medianW / 2 + (width - medianW) / 4 : width * 0.25;
       const dashCount = Math.max(1, Math.floor(len / 4.2));
       for (let d = 0; d < dashCount; d++) {
         const frac = (d + 0.5) / dashCount;
@@ -164,13 +169,13 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
             line.castShadow = false;
             group.add(line);
           }
-        } else if (road.median === "grass" && !onBridge) {
-          const curb = createWorldBox(1.55, 0.14, len + 0.35, mats.sidewalkMat, 2.0);
+        } else if ((road.median === "grass" || road.median === "grass_wide") && !onBridge) {
+          const curb = createWorldBox(isParkway ? medianW + 0.6 : 1.55, 0.14, len + 0.35, mats.sidewalkMat, 2.0);
           curb.position.set(midX, 0.08, midZ);
           curb.rotation.y = angle;
           curb.castShadow = false;
           group.add(curb);
-          const turf = createWorldBox(1.05, 0.16, len + 0.2, mats.grassMat, 2.0);
+          const turf = createWorldBox(isParkway ? medianW : 1.05, 0.16, len + 0.2, mats.grassMat, 2.0);
           turf.position.set(midX, 0.09, midZ);
           turf.rotation.y = angle;
           turf.castShadow = false;
@@ -179,7 +184,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
           // Periodic raised concrete planter islands (with yellow edge lines on bridge)
           const cycle = (accumDist + len * 0.5) % 24;
           if (cycle > 4 && cycle < 18) {
-            const planter = createWorldBox(1.35, 0.16, Math.min(len + 0.2, 4.6), mats.sidewalkMat, 2.0);
+            const planter = createWorldBox(isParkway ? medianW - 0.2 : 1.35, 0.16, Math.min(len + 0.2, 4.6), mats.sidewalkMat, 2.0);
             planter.position.set(midX, 0.09, midZ);
             planter.rotation.y = angle;
             planter.castShadow = false;
@@ -221,6 +226,83 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen) {
     accumDist += len;
   }
 
+  // Parkway grass medians carry interleaved streetlamps and trees, spaced by
+  // the road's lampSpacing/treeSpacing (meters; 0 = off). They are derived
+  // from the sampled centerline on every rebuild, so stretching, moving, or
+  // editing the road (including the spacing sliders) re-renders them in place.
+  if (spec.lineStyle === "parkway" && (road.median === "grass_wide" || road.median === "grass")) {
+    let seed = 2166136261;
+    for (const ch of String(road.id)) {
+      seed ^= ch.charCodeAt(0);
+      seed = Math.imul(seed, 16777619);
+    }
+    const rng = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const placedPts = [];
+    let lampIndex = 0;
+    const placeLamp = (ax, az, angle) => {
+      const lamp = createStreetlight();
+      lamp.position.set(ax, 0.16, az);
+      lamp.rotation.y = angle + (lampIndex % 2 === 0 ? 0 : Math.PI);
+      lampIndex++;
+      lamp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+      lamp.userData.roadId = road.id;
+      group.add(lamp);
+    };
+    const placeTree = (ax, az) => {
+      const roll = rng();
+      const tree = roll < 0.3
+        ? createPalmTree(0.95 + rng() * 0.25, rng() * Math.PI * 2)
+        : createLeafyTree(roll < 0.85 ? "green" : "poinciana", 0.9 + rng() * 0.3);
+      if (roll >= 0.3) tree.rotation.y = rng() * Math.PI * 2;
+      tree.position.set(ax, 0.16, az);
+      tree.userData.roadId = road.id;
+      group.add(tree);
+    };
+    const walkSpacing = (spacing, startDist, place) => {
+      if (!(spacing > 0)) return;
+      let acc = 0;
+      let nextDist = startDist;
+      for (let i = 0; i < samples.length - 1; i++) {
+        const [x1, z1] = samples[i];
+        const [x2, z2] = samples[i + 1];
+        const dx = x2 - x1;
+        const dz = z2 - z1;
+        const segLen = Math.hypot(dx, dz);
+        if (segLen < 0.05) continue;
+        const angle = Math.atan2(dx, dz);
+        const nx = -dz / segLen;
+        const nz = dx / segLen;
+        while (nextDist <= acc + segLen) {
+          const frac = (nextDist - acc) / segLen;
+          const px = x1 + dx * frac;
+          const pz = z1 + dz * frac;
+          const lateral = (rng() - 0.5) * 1.4;
+          const ax = px + nx * lateral;
+          const az = pz + nz * lateral;
+          nextDist += spacing;
+          if (Math.abs(px) > halfLen - 3) continue; // no grass median on the bridges
+          if (isNearJunction(px, pz, junctions, 3.2)) continue;
+          // At high density allow tighter packing; at low density keep the
+          // original 7m breathing room between lamps and trees.
+          const minSep = Math.min(7, spacing * 0.5);
+          if (placedPts.some((p) => Math.hypot(ax - p.x, az - p.z) < minSep)) continue;
+          placedPts.push({ x: ax, z: az });
+          place(ax, az, angle);
+          accessoryColliders?.push({ x: ax, z: az, halfW: 0.3, halfD: 0.3 });
+        }
+        acc += segLen;
+      }
+    };
+    const lampSpacing = road.lampSpacing ?? 30;
+    const treeSpacing = road.treeSpacing ?? 30;
+    // Offset the two passes by half a cycle so lamps/trees interleave by default.
+    walkSpacing(lampSpacing, lampSpacing * 0.5, placeLamp);
+    walkSpacing(treeSpacing, treeSpacing, placeTree);
+  }
+
   return group;
 }
 
@@ -239,7 +321,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   // Render roads in elevation order so dirt/alley sit cleanly under paved streets
   const ordered = [...sampledRoads].sort((a, b) => a.spec.yOffset - b.spec.yOffset);
   for (const entry of ordered) {
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, junctions, mats, halfLen));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, junctions, mats, halfLen, poleColliders));
   }
 
   // Render auto-populated zebra crosswalks at detected intersections

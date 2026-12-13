@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -14,6 +15,7 @@ import { batchStaticCity } from "./static-batches.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
@@ -37,8 +39,12 @@ import {
   createLoadout,
   selectWeapon,
   getAmmo,
+  getWeaponBloom,
   fireWeapon,
   reloadWeapon,
+  isDriveByWeapon,
+  isMeleeWeapon,
+  resolveExplosion,
 } from "../shared/weapons.js";
 import { WeaponWheelUI } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
@@ -55,25 +61,18 @@ import {
 import { setLoadProgress, nextFrame } from "./loading.js";
 
 const canvas = document.getElementById("gameCanvas");
+const debuggerOverlay = document.getElementById("debugger");
 const minimapCanvas = document.getElementById("minimap");
 const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
-const isLocalhost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-const isDev = Boolean(gameConfig.devMode && isLocalhost);
 
-const devMenuContainer = document.getElementById("devMenuContainer");
-const btnDevMenu = document.getElementById("btnDevMenu");
-const devMenu = document.getElementById("devMenu");
 const btnThirdPerson = document.getElementById("btnThirdPerson");
 const btnFollow = document.getElementById("btnFollow");
 const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
-const devVersionBadge = document.getElementById("devVersionBadge");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
-if (devVersionBadge) devVersionBadge.textContent = `v${gameConfig.version}`;
-if (devMenuContainer) devMenuContainer.hidden = !isDev;
 const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
@@ -361,7 +360,7 @@ const damageVfx = new DamageVfxManager(renderer.scene);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
 
-// Ambient sidewalk pedestrians stay client-local for zero VPS overhead (drivers: 0 so parked cars stay synced).
+// Drivers are assigned once the first vehicle snapshots arrive.
 setLoadProgress(80, "Waking the locals...");
 await nextFrame();
 const npcManager = new NpcManager({
@@ -464,6 +463,8 @@ const net = new NetClient({
       dayNight.syncServerClock(msg.worldClock);
     }
     if (msg.vehicles) {
+      worldVehicles.clear();
+      lastUsedVehicle = null;
       worldVehicles.applyMetaList(msg.vehicles);
     }
     if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
@@ -486,6 +487,8 @@ const net = new NetClient({
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
+    worldVehicles.updateInterest(msg.vehicles, msg.removedVehicles);
+    if (lastUsedVehicle && !worldVehicles.get(lastUsedVehicle.netId)) lastUsedVehicle = null;
     const tracked = measureMovement ? player.vehicle ?? player : null;
     const oldX = tracked?.x;
     const oldZ = tracked?.z;
@@ -527,7 +530,11 @@ const net = new NetClient({
     // A pre-entry snapshot must not pull the predicted car back to its parked position.
     const drivenNetId = player.isInVehicle && msg.self?.vehicleId === player.vehicle.netId
       ? player.vehicle.netId : 0;
-    worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders);
+    worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
+      damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
+      playVehicleSound("splash", Math.max(0.8, Math.min(1.4, Math.abs(v.speed || 0) / 12)));
+    });
+    npcManager.syncDrivers(player.vehicle?.id, player.isEnteringVehicle);
     if (tracked && tracked === (player.vehicle ?? player)) {
       // Measure only the displacement applied by reconciliation, excluding
       // normal movement and deliberate changes of vehicle.
@@ -556,7 +563,7 @@ function armSpawnWatchdog() {
 armSpawnWatchdog();
 
 function updateStatsHud() {
-  const vehCount = worldVehicles.list.length;
+  const vehCount = worldVehicles.metadata.size;
   statsOut.textContent = `${world.buildingCount} Bldgs • ${vehCount} Vehicles • ${npcManager.npcs.length} NPCs`;
 }
 updateStatsHud();
@@ -626,20 +633,32 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-5: Weapons • F / E: Car • C: Chat • RMB Drag: Orbit";
+  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F / E: Car • C: Chat • RMB Drag: Orbit";
+const DRIVEBY_CONTROLS_HINT =
+  "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F / E: Exit";
 const VEHICLE_CONTROLS_HINT =
   "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
+const SEAPLANE_CONTROLS_HINT =
+  "W / Up: Accelerate & Take Off • S / Down: Slow & Land on Water • A / D: Steer • F / E: Exit • M: Map View";
 
 function updateControlsHud() {
+  const canShootInVeh = player.isDriveByVehicle;
+  const isSeaplane = player.isInVehicle && player.vehicle?.carId === "seaplane";
   if (controlsHint) {
-    controlsHint.textContent = player.isInVehicle ? VEHICLE_CONTROLS_HINT : FOOT_CONTROLS_HINT;
+    controlsHint.textContent = !player.isInVehicle
+      ? FOOT_CONTROLS_HINT
+      : isSeaplane
+        ? SEAPLANE_CONTROLS_HINT
+        : canShootInVeh
+          ? DRIVEBY_CONTROLS_HINT
+          : VEHICLE_CONTROLS_HINT;
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
     mobileActionButton.textContent = inVehicle ? "EXIT" : "ENTER";
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
-    mobileFireButton.hidden = inVehicle;
-    mobileReloadButton.hidden = inVehicle;
+    mobileFireButton.hidden = inVehicle && !canShootInVeh;
+    mobileReloadButton.hidden = inVehicle && !canShootInVeh;
     mobileRunButton.hidden = inVehicle;
     mobileBrakeButton.hidden = !inVehicle;
     mobileHornButton.hidden = !inVehicle;
@@ -648,7 +667,12 @@ function updateControlsHud() {
 
 function getAllEnterableVehicles() {
   return worldVehicles.list.filter(
-    (v) => v && !v.damage?.exploded && (!v.driverNetId || v.driverNetId === net.netId)
+    (v) =>
+      v &&
+      !v.damage?.exploded &&
+      !v.sinking &&
+      v.netState !== VEHICLE_STATE.SINKING &&
+      (!v.driverNetId || v.driverNetId === net.netId)
   );
 }
 
@@ -708,6 +732,7 @@ function getVehicleDisplayName(vehicle) {
 
 function toggleVehicleInteraction() {
   if (player.isInVehicle) {
+    const wasEntering = player.isEnteringVehicle;
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, worldVehicles.list);
     pendingVehicleActionUntil = performance.now() + 350;
@@ -715,19 +740,40 @@ function toggleVehicleInteraction() {
     net.sendVehicleExit();
     sfxHornStop();
     sfxEngineStop();
-    sfxDoor(false);
+    if (!wasEntering) sfxDoor(false);
   } else {
     const nearby = player.findNearbyVehicle(getAllEnterableVehicles());
     if (!nearby) return;
     const wasTraffic = nearby.netState === VEHICLE_STATE.TRAFFIC;
-    player.enterVehicle(nearby);
+    const isWatercraft = isWaterCapableVehicle(nearby.spec);
+    const isOpenTwoWheel =
+      nearby.carId === "bicycle" ||
+      nearby.carId === "bmxBike" ||
+      nearby.carId === "scooter" ||
+      nearby.carId === "harleyCruiser" ||
+      nearby.carId === "dirtBike" ||
+      nearby.carId === "sportBike" ||
+      nearby.carId === "quadBike";
+    const approach = { x: player.x, z: player.z };
+    const deferEjection = Math.abs(nearby.speed) > 0 && npcManager.isVehicleControlledByNpc(nearby.id);
+    const mountSide = Math.sign((player.x - nearby.x) * Math.cos(nearby.heading)
+      - (player.z - nearby.z) * Math.sin(nearby.heading)) || 1;
+    if (!deferEjection) npcManager.notifyVehicleStolen(nearby.id, approach);
     lastUsedVehicle = nearby;
-    pendingVehicleActionUntil = performance.now() + 350;
+    pendingVehicleActionUntil = performance.now() + 900;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
     net.sendVehicleEnter(nearby.netId);
-    sfxDoor(true);
-    if (wasTraffic) sfxAlarmChirp();
-    sfxEngineStart();
+    player.enterVehicle(nearby, {
+      animate: true,
+      onComplete: () => {
+        if (deferEjection) npcManager.notifyVehicleStolen(nearby.id, approach, mountSide);
+        if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
+        if (wasTraffic) sfxAlarmChirp();
+        sfxEngineStart(getEngineProfile(nearby).kind);
+        updateControlsHud();
+        updateWeaponHud();
+      },
+    });
   }
   updateControlsHud();
 }
@@ -736,7 +782,9 @@ updateControlsHud();
 
 // Weapons, loadout, radial wheel & shooting FX
 const loadout = createLoadout({ selected: "pistol" });
+player.setEquippedWeapon(loadout.selected);
 const shootingFx = new ShootingFxManager(renderer.scene);
+const _muzzleVec = new THREE.Vector3();
 
 let reloadState = null; // { weaponId, elapsed, duration }
 const pointerAim = {
@@ -789,6 +837,55 @@ try {
   if (Number.isFinite(saved)) musicVolume = Math.min(1, Math.max(0, saved));
 } catch { /* keep default */ }
 
+// All sound (music players + WebAudio SFX) pauses while the tab is hidden
+// or the window is unfocused, and resumes on return -- unless the user
+// turned music off. Suspending the WebAudio context freezes the SFX
+// loops and one-shots in place instead of letting them keep playing.
+let tabHidden = document.hidden;
+let windowBlurred = !document.hasFocus();
+function isTabInactive() {
+  return tabHidden || windowBlurred;
+}
+
+function pauseAudioForInactiveTab() {
+  if (audioCtx && audioCtx.state === "running") {
+    audioCtx.suspend()?.catch?.(() => {});
+  }
+  // A held horn must not blip back to life on resume: disconnect it now,
+  // since stop times scheduled on a suspended context all fire at once.
+  if (sfxState.horn) {
+    const { oscs, gain } = sfxState.horn;
+    sfxState.horn = null;
+    try { gain.disconnect(); } catch { /* ignore */ }
+    for (const osc of oscs) {
+      try { osc.disconnect(); osc.stop(); } catch { /* ignore */ }
+    }
+  }
+  // Cancel any crossfade; resume restarts the active track at full volume.
+  if (musicFade) {
+    musicFade.from.pause();
+    musicFade.from.volume = 0;
+    musicFade = null;
+  }
+  for (const player of musicPlayers) player.pause();
+}
+
+function resumeAudioForActiveTab() {
+  if (isTabInactive()) return;
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume()?.catch?.(() => {});
+  }
+  if (musicEnabled && musicUnlocked) {
+    updateMusicTrack(dayNight.worldTime);
+    if (selectedMusicTrack) startMusicTrack(selectedMusicTrack);
+  }
+}
+
+function syncAudioWithTabState() {
+  if (isTabInactive()) pauseAudioForInactiveTab();
+  else resumeAudioForActiveTab();
+}
+
 const musicTrackLabel = document.getElementById("musicTrack");
 const musicToggle = document.getElementById("musicToggle");
 function musicTrackForTime(time) {
@@ -799,6 +896,7 @@ function musicTrackForTime(time) {
 }
 
 function playMusic(player) {
+  if (isTabInactive()) return;
   const playPromise = player.play();
   if (playPromise?.catch) {
     playPromise.catch((error) => {
@@ -808,7 +906,7 @@ function playMusic(player) {
 }
 
 function startMusicTrack(track) {
-  if (!musicEnabled || !musicUnlocked) return;
+  if (!musicEnabled || !musicUnlocked || isTabInactive()) return;
   if (activeMusicPlayer?.dataset.track === track.id) {
     if (activeMusicPlayer.paused) {
       activeMusicPlayer.volume = musicVolume;
@@ -842,7 +940,7 @@ function startMusicTrack(track) {
 }
 
 function updateMusicFade(now = performance.now()) {
-  if (!musicFade) return;
+  if (!musicFade || isTabInactive()) return;
   const progress = Math.min(1, (now - musicFade.startedAt) / MUSIC_CROSSFADE_MS);
   musicFade.from.volume = musicVolume * (1 - progress);
   musicFade.to.volume = musicVolume * progress;
@@ -909,9 +1007,11 @@ const sfxState = {
   brakeWasHeld: false,
   horn: null,
   sirenPhase: 0,
+  engineKind: "car", // profile kind of the currently driven vehicle (for start/stop sounds)
 };
 
 function ensureAudio() {
+  if (isTabInactive()) return null;
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
   if (!audioCtx) {
@@ -931,8 +1031,149 @@ function ensureAudio() {
 
     buildSfxLoops();
   }
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
   return audioCtx;
+}
+
+// ---- per-vehicle engine profiles ----
+// One shared procedural voice (saw + square + sub through a lowpass) retuned
+// per vehicle kind, plus type-specific noise loops for water / rotor / prop /
+// handbrake skid. Levels are capped at or below the car voice (max ~0.13)
+// so bikes, boats and aircraft never overpower the mix.
+//   gain*      -> engine gain at idle / full throttle / top speed
+//   lopeDepth  -> amplitude "putt-putt" modulation (V-twin lope, 2-stroke putter)
+//   waterGain  -> spray / hull noise coefficient (boats, seaplane floats)
+//   handbrakeGain -> locked-wheel skid loop level while the brake is held
+const ENGINE_PROFILE_CAR = {
+  kind: "car", gearbox: true,
+  idleFreq: 47, topFreq: 219, squareMult: 2.01, squareGain: 0.35, subMult: 0.5, subGain: 0.8, sawGain: 1,
+  filterBase: 320, filterRange: 980, filterThrottle: 420, filterQ: 2.2,
+  gainBase: 0.042, gainThrottle: 0.052, gainSpeed: 0.034, rpmAttack: 5.5, rpmDecay: 3.2, wobble: 1,
+  windGain: 0.13, roadGain: 0.05, roadFilterFreq: 190, waterGain: 0,
+  screechScale: 1, reverseBeep: true, landWheeled: true, handbrakeGain: 0.085, brakeSqueal: true,
+};
+const ENGINE_PROFILE_NO_ENGINE = {
+  kind: "none", noEngine: true, gearbox: false,
+  idleFreq: 47, topFreq: 120, squareMult: 2, squareGain: 0, subMult: 0.5, subGain: 0, sawGain: 0,
+  filterBase: 320, filterRange: 0, filterThrottle: 0, filterQ: 1,
+  gainBase: 0, gainThrottle: 0, gainSpeed: 0, wobble: 0,
+  windGain: 0, roadGain: 0, roadFilterFreq: 500, waterGain: 0,
+  screechScale: 0, reverseBeep: false, landWheeled: false, handbrakeGain: 0, brakeSqueal: false,
+};
+const ENGINE_PROFILES = {
+  // Bikes (motorised). Bicycle/BMX below stay silent: no engine at all.
+  harleyCruiser: { // big V-twin: low, lopey potato-potato rumble
+    kind: "harleyCruiser",
+    idleFreq: 34, topFreq: 102, squareMult: 2, squareGain: 0.5, subMult: 0.5, subGain: 1.05, sawGain: 1,
+    filterBase: 210, filterRange: 430, filterThrottle: 160, filterQ: 3.2,
+    gainBase: 0.05, gainThrottle: 0.045, gainSpeed: 0.02, rpmAttack: 4.5, wobble: 2.6,
+    lopeDepth: 0.42, lopeRateBase: 7, lopeRateRange: 9,
+    windGain: 0.05, roadGain: 0.02, roadFilterFreq: 620, screechScale: 0.3,
+    landWheeled: true, handbrakeGain: 0.05,
+  },
+  sportBike: { // inline-4: thin high-revving screamer
+    kind: "sportBike",
+    idleFreq: 92, topFreq: 335, squareMult: 2, squareGain: 0.24, subMult: 0.5, subGain: 0.32, sawGain: 1.08,
+    filterBase: 680, filterRange: 1850, filterThrottle: 650, filterQ: 1.5,
+    gainBase: 0.025, gainThrottle: 0.05, gainSpeed: 0.03, rpmAttack: 8, wobble: 0.5,
+    windGain: 0.1, roadGain: 0.018, roadFilterFreq: 700, screechScale: 0.35,
+    landWheeled: true, handbrakeGain: 0.05,
+  },
+  dirtBike: { // single-cylinder 2-stroke: braaap with a resonant pipe bark
+    kind: "dirtBike",
+    idleFreq: 56, topFreq: 205, squareMult: 3.01, squareGain: 0.42, subMult: 0.5, subGain: 0.5, sawGain: 1,
+    filterBase: 480, filterRange: 1350, filterThrottle: 480, filterQ: 4.2,
+    gainBase: 0.032, gainThrottle: 0.04, gainSpeed: 0.02, rpmAttack: 7, wobble: 1.2,
+    lopeDepth: 0.2, lopeRateBase: 11, lopeRateRange: 20,
+    windGain: 0.06, roadGain: 0.03, roadFilterFreq: 560, screechScale: 0.25,
+    landWheeled: true, handbrakeGain: 0.045,
+  },
+  scooter: { // small CVT single: buzzy lawnmower putter, no gear steps
+    kind: "scooter",
+    idleFreq: 66, topFreq: 172, squareMult: 2, squareGain: 0.5, subMult: 0.5, subGain: 0.55, sawGain: 1,
+    filterBase: 400, filterRange: 680, filterThrottle: 240, filterQ: 2.8,
+    gainBase: 0.025, gainThrottle: 0.035, gainSpeed: 0.014, rpmAttack: 6, wobble: 1,
+    lopeDepth: 0.28, lopeRateBase: 13, lopeRateRange: 15,
+    windGain: 0.045, roadGain: 0.016, roadFilterFreq: 680, screechScale: 0.2,
+    landWheeled: true, handbrakeGain: 0.04,
+  },
+  quadBike: { // ATV single: lazy thump (bike-adjacent, listed with the bikes)
+    kind: "quadBike",
+    idleFreq: 47, topFreq: 148, squareMult: 2, squareGain: 0.4, subMult: 0.5, subGain: 0.95, sawGain: 1,
+    filterBase: 300, filterRange: 620, filterThrottle: 280, filterQ: 2.5,
+    gainBase: 0.04, gainThrottle: 0.04, gainSpeed: 0.02, rpmAttack: 5, wobble: 1.4,
+    lopeDepth: 0.22, lopeRateBase: 8, lopeRateRange: 9,
+    windGain: 0.06, roadGain: 0.028, roadFilterFreq: 540, screechScale: 0.6,
+    landWheeled: true, handbrakeGain: 0.055,
+  },
+  goKart: { // tiny kart motor: buzzy and quick (bonus, same treatment)
+    kind: "goKart",
+    idleFreq: 84, topFreq: 258, squareMult: 2, squareGain: 0.3, subMult: 0.5, subGain: 0.35, sawGain: 1.05,
+    filterBase: 620, filterRange: 1450, filterThrottle: 500, filterQ: 2,
+    gainBase: 0.02, gainThrottle: 0.035, gainSpeed: 0.025, rpmAttack: 8, wobble: 0.6,
+    windGain: 0.05, roadGain: 0.03, roadFilterFreq: 420, screechScale: 0.7,
+    landWheeled: true, handbrakeGain: 0.06,
+  },
+  bicycle: { // pedal bike: NO engine — faint tyre whir + wind only
+    ...ENGINE_PROFILE_NO_ENGINE, kind: "none",
+    windGain: 0.035, roadGain: 0.014, roadFilterFreq: 720,
+    landWheeled: true, handbrakeGain: 0.028, brakeSqueal: true,
+  },
+  bmxBike: { // BMX: NO engine — faint tyre whir + wind only
+    ...ENGINE_PROFILE_NO_ENGINE, kind: "none",
+    windGain: 0.035, roadGain: 0.014, roadFilterFreq: 720,
+    landWheeled: true, handbrakeGain: 0.028, brakeSqueal: true,
+  },
+
+  // Boats / watercraft.
+  jetSki: { // 2-stroke jet-drive: piercing whine + spray hiss, no gears/road
+    kind: "jetSki",
+    idleFreq: 78, topFreq: 295, squareMult: 2, squareGain: 0.3, subMult: 0.5, subGain: 0.38, sawGain: 1.12,
+    filterBase: 760, filterRange: 2100, filterThrottle: 750, filterQ: 1.7,
+    gainBase: 0.025, gainThrottle: 0.045, gainSpeed: 0.03, rpmAttack: 7, wobble: 0.7,
+    lopeDepth: 0.1, lopeRateBase: 17, lopeRateRange: 18,
+    windGain: 0.05, waterGain: 0.1, waterFilterFreq: 950,
+  },
+  speedboat: { // outboard V6: deep marine rumble + hull/wake wash
+    kind: "speedboat",
+    idleFreq: 41, topFreq: 162, squareMult: 2, squareGain: 0.38, subMult: 0.5, subGain: 0.95, sawGain: 1,
+    filterBase: 250, filterRange: 600, filterThrottle: 280, filterQ: 2.4,
+    gainBase: 0.04, gainThrottle: 0.04, gainSpeed: 0.025, rpmAttack: 4, wobble: 1.6,
+    lopeDepth: 0.06, lopeRateBase: 7, lopeRateRange: 7,
+    windGain: 0.04, waterGain: 0.065, waterFilterFreq: 540,
+  },
+  sailboat: { // pure sail (no motor in the model): wind + water lap only
+    ...ENGINE_PROFILE_NO_ENGINE, kind: "sailboat",
+    windGain: 0.07, waterGain: 0.032, waterFilterFreq: 420,
+  },
+
+  // Aircraft.
+  seaplane: { // piston floatplane: governed prop putter + slipstream rush
+    kind: "seaplane",
+    idleFreq: 63, topFreq: 136, squareMult: 2, squareGain: 0.38, subMult: 0.5, subGain: 0.65, sawGain: 1,
+    filterBase: 460, filterRange: 850, filterThrottle: 320, filterQ: 2,
+    gainBase: 0.035, gainThrottle: 0.04, gainSpeed: 0.018, rpmAttack: 2.8, rpmDecay: 2, wobble: 0.8,
+    windGain: 0.16, windFilterBase: 600, windFilterRange: 1600,
+    roadGain: 0.015, roadFilterFreq: 300, waterGain: 0.035, waterFilterFreq: 700,
+  },
+  helicopter: { // turbine whine (quiet) under a loud chopped rotor — see rotor loop
+    kind: "helicopter",
+    idleFreq: 175, topFreq: 410, squareMult: 2, squareGain: 0.12, subMult: 0.5, subGain: 0.14, sawGain: 0.55,
+    filterBase: 880, filterRange: 1700, filterThrottle: 380, filterQ: 1.3,
+    gainBase: 0.014, gainThrottle: 0.014, gainSpeed: 0.008, rpmAttack: 3.5, wobble: 0,
+    windGain: 0.055,
+  },
+};
+
+function getEngineProfile(vehicle) {
+  const id = vehicle?.carId || vehicle?.spec?.id || "";
+  if (ENGINE_PROFILES[id]) return ENGINE_PROFILES[id];
+  const category = vehicle?.spec?.category || vehicle?.category;
+  if (category === "bicycle") return ENGINE_PROFILES.bicycle;
+  if (category === "watercraft") return ENGINE_PROFILES.speedboat;
+  if (category === "aircraft") return ENGINE_PROFILES.seaplane;
+  if (category === "motorcycle") return ENGINE_PROFILES.sportBike;
+  return ENGINE_PROFILE_CAR;
 }
 
 function makeLoopNoise(filterType, freq, q = 0.7) {
@@ -954,6 +1195,9 @@ function makeLoopNoise(filterType, freq, q = 0.7) {
 
 function buildSfxLoops() {
   // Engine: saw fundamental + square harmonic + sine sub through a lowpass.
+  // Per-vehicle profiles (ENGINE_PROFILES) retune pitches, oscillator mix,
+  // filter and gains; the lope LFO adds amplitude putter on top of the
+  // engine gain (depth is kept proportional to level, so gain stays >= 0).
   const engineFilter = audioCtx.createBiquadFilter();
   engineFilter.type = "lowpass";
   engineFilter.frequency.value = 420;
@@ -966,6 +1210,8 @@ function buildSfxLoops() {
   const oscSaw = audioCtx.createOscillator();
   oscSaw.type = "sawtooth";
   oscSaw.frequency.value = 62;
+  const sawGain = audioCtx.createGain();
+  sawGain.gain.value = 1;
   const oscSquare = audioCtx.createOscillator();
   oscSquare.type = "square";
   oscSquare.frequency.value = 124;
@@ -976,7 +1222,8 @@ function buildSfxLoops() {
   oscSub.frequency.value = 31;
   const subGain = audioCtx.createGain();
   subGain.gain.value = 0.8;
-  oscSaw.connect(engineFilter);
+  oscSaw.connect(sawGain);
+  sawGain.connect(engineFilter);
   oscSquare.connect(squareGain);
   squareGain.connect(engineFilter);
   oscSub.connect(subGain);
@@ -984,6 +1231,16 @@ function buildSfxLoops() {
   oscSaw.start();
   oscSquare.start();
   oscSub.start();
+
+  // Lope / putter AM (Harley V-twin idle, 2-stroke putter). Depth 0 = off.
+  const lopeOsc = audioCtx.createOscillator();
+  lopeOsc.type = "sine";
+  lopeOsc.frequency.value = 8;
+  const lopeGain = audioCtx.createGain();
+  lopeGain.gain.value = 0;
+  lopeOsc.connect(lopeGain);
+  lopeGain.connect(engineGain.gain);
+  lopeOsc.start();
 
   // Police siren (distance-gated in updateSfx, kept very quiet).
   const sirenOsc = audioCtx.createOscillator();
@@ -997,11 +1254,30 @@ function buildSfxLoops() {
   // produces sound. Re-enable by restoring the line below.
   // sirenOsc.start();
 
+  // Noise loop whose gain is chopped by an LFO (helicopter rotor wop,
+  // seaplane prop buzz). updateSfx sets the mean level + LFO depth/rate.
+  function makeModLoop(filterType, freq, q, lfoFreq) {
+    const loop = makeLoopNoise(filterType, freq, q);
+    const lfo = audioCtx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = lfoFreq;
+    const lfoGain = audioCtx.createGain();
+    lfoGain.gain.value = 0;
+    lfo.connect(lfoGain);
+    lfoGain.connect(loop.gain.gain);
+    lfo.start();
+    return { ...loop, lfo, lfoGain };
+  }
+
   sfxLoops = {
-    engine: { oscSaw, oscSquare, oscSub, filter: engineFilter, gain: engineGain },
+    engine: { oscSaw, oscSquare, oscSub, sawGain, squareGain, subGain, filter: engineFilter, gain: engineGain, lopeOsc, lopeGain },
     wind: makeLoopNoise("bandpass", 700, 0.5),
     road: makeLoopNoise("lowpass", 190, 0.6),
     screech: makeLoopNoise("bandpass", 950, 9),
+    water: makeLoopNoise("bandpass", 650, 0.6),
+    rotor: makeModLoop("bandpass", 420, 0.7, 11),
+    prop: makeModLoop("bandpass", 950, 0.9, 24),
+    handbrake: makeLoopNoise("bandpass", 1150, 6),
     siren: { osc: sirenOsc, gain: sirenGain },
   };
 }
@@ -1059,16 +1335,110 @@ function sfxDoor(opening) {
   sfxNoise({ dur: 0.1, vol: 0.07, freq: opening ? 900 : 520, freqEnd: 240 });
   sfxTone({ type: "sine", f0: opening ? 120 : 95, f1: 52, dur: 0.16, vol: 0.1, delay: opening ? 0 : 0.05 });
 }
-function sfxEngineStart() {
+function sfxEngineStart(kind = sfxState.engineKind || "car") {
+  // Pedal bikes and the sailboat have no engine to start.
+  if (kind === "none" || kind === "sailboat") return;
+  if (kind === "harleyCruiser") { // starter chug-chug, then a lopey blip
+    for (let i = 0; i < 4; i++) {
+      sfxTone({ type: "sawtooth", f0: 52, f1: 40, dur: 0.09, vol: 0.05, delay: i * 0.17, filterFreq: 380 });
+    }
+    sfxTone({ type: "sawtooth", f0: 68, f1: 165, dur: 0.3, vol: 0.06, delay: 0.75, filterFreq: 700 });
+    sfxTone({ type: "sawtooth", f0: 92, f1: 68, dur: 0.25, vol: 0.04, delay: 1.05, filterFreq: 560 });
+    return;
+  }
+  if (kind === "sportBike") { // starter whir, snappy rev catch
+    sfxTone({ type: "square", f0: 320, f1: 540, dur: 0.18, vol: 0.028, filterFreq: 2400 });
+    sfxTone({ type: "sawtooth", f0: 140, f1: 420, dur: 0.28, vol: 0.055, delay: 0.22, filterFreq: 2200 });
+    sfxTone({ type: "sawtooth", f0: 420, f1: 205, dur: 0.25, vol: 0.05, delay: 0.5, filterFreq: 2400 });
+    return;
+  }
+  if (kind === "dirtBike") { // kick coughs, then a braaap
+    sfxTone({ type: "sawtooth", f0: 95, f1: 160, dur: 0.13, vol: 0.055, delay: 0, filterFreq: 1100 });
+    sfxTone({ type: "sawtooth", f0: 95, f1: 170, dur: 0.13, vol: 0.055, delay: 0.18, filterFreq: 1100 });
+    sfxTone({ type: "sawtooth", f0: 160, f1: 330, dur: 0.35, vol: 0.06, delay: 0.38, filterFreq: 1500 });
+    return;
+  }
+  if (kind === "scooter") { // little putter-putter, settles to idle buzz
+    for (let i = 0; i < 3; i++) {
+      sfxTone({ type: "sawtooth", f0: 85, f1: 105, dur: 0.08, vol: 0.045, delay: i * 0.12, filterFreq: 800 });
+    }
+    sfxTone({ type: "sawtooth", f0: 105, f1: 175, dur: 0.3, vol: 0.05, delay: 0.4, filterFreq: 900 });
+    return;
+  }
+  if (kind === "quadBike") {
+    sfxTone({ type: "sawtooth", f0: 60, f1: 48, dur: 0.12, vol: 0.05, delay: 0, filterFreq: 450 });
+    sfxTone({ type: "sawtooth", f0: 60, f1: 52, dur: 0.12, vol: 0.05, delay: 0.16, filterFreq: 450 });
+    sfxTone({ type: "sawtooth", f0: 75, f1: 170, dur: 0.32, vol: 0.055, delay: 0.36, filterFreq: 700 });
+    return;
+  }
+  if (kind === "goKart") { // pull-start buzz
+    sfxTone({ type: "sawtooth", f0: 120, f1: 300, dur: 0.3, vol: 0.05, delay: 0.1, filterFreq: 1600 });
+    sfxTone({ type: "square", f0: 300, f1: 410, dur: 0.18, vol: 0.03, delay: 0.42, filterFreq: 2200 });
+    return;
+  }
+  if (kind === "jetSki") { // electric starter screams, 2-stroke catches and rings
+    sfxTone({ type: "square", f0: 260, f1: 480, dur: 0.25, vol: 0.035, filterFreq: 2600 });
+    sfxTone({ type: "sawtooth", f0: 150, f1: 340, dur: 0.3, vol: 0.055, delay: 0.3, filterFreq: 2200 });
+    sfxTone({ type: "sawtooth", f0: 210, f1: 135, dur: 0.3, vol: 0.04, delay: 0.62, filterFreq: 1800 });
+    return;
+  }
+  if (kind === "speedboat") { // crank-crank, low outboard rumble settles
+    sfxTone({ type: "sawtooth", f0: 70, f1: 58, dur: 0.16, vol: 0.05, delay: 0, filterFreq: 500 });
+    sfxTone({ type: "sawtooth", f0: 70, f1: 60, dur: 0.16, vol: 0.05, delay: 0.2, filterFreq: 500 });
+    sfxTone({ type: "sawtooth", f0: 58, f1: 120, dur: 0.45, vol: 0.055, delay: 0.45, filterFreq: 450 });
+    sfxTone({ type: "sawtooth", f0: 95, f1: 78, dur: 0.3, vol: 0.04, delay: 0.92, filterFreq: 420 });
+    return;
+  }
+  if (kind === "seaplane") { // prop coughs a few times, catches, steadies
+    for (let i = 0; i < 3; i++) {
+      sfxTone({ type: "sawtooth", f0: 72, f1: 55, dur: 0.12, vol: 0.055, delay: i * 0.22, filterFreq: 700 });
+      sfxNoise({ dur: 0.08, vol: 0.028, delay: i * 0.22, freq: 900, filterType: "bandpass", q: 2 });
+    }
+    sfxTone({ type: "sawtooth", f0: 80, f1: 150, dur: 0.8, vol: 0.05, delay: 0.7, filterFreq: 900 });
+    sfxTone({ type: "sawtooth", f0: 122, f1: 104, dur: 0.4, vol: 0.04, delay: 1.5, filterFreq: 820 });
+    return;
+  }
+  if (kind === "helicopter") { // turbine spool-up + rotor flicks coming up to speed
+    sfxTone({ type: "sine", f0: 130, f1: 880, dur: 1.5, vol: 0.03, filterFreq: 2400 });
+    sfxTone({ type: "sawtooth", f0: 220, f1: 640, dur: 1.4, vol: 0.016, delay: 0.15, filterFreq: 1800 });
+    sfxNoise({ dur: 1.3, vol: 0.02, freq: 280, freqEnd: 1600, filterType: "bandpass", q: 1.2 });
+    for (let i = 0; i < 6; i++) {
+      sfxNoise({ dur: 0.05, vol: 0.018, delay: 0.3 + i * 0.19, freq: 420, filterType: "bandpass", q: 2 });
+    }
+    return;
+  }
+  // Car (existing recipe, unchanged).
   for (let i = 0; i < 3; i++) {
     sfxTone({ type: "sawtooth", f0: 68, f1: 112, dur: 0.09, vol: 0.055, delay: i * 0.13, filterFreq: 520 });
   }
   sfxTone({ type: "sawtooth", f0: 82, f1: 235, dur: 0.34, vol: 0.075, delay: 0.4, filterFreq: 900 });
   sfxTone({ type: "sawtooth", f0: 235, f1: 88, dur: 0.42, vol: 0.06, delay: 0.74, filterFreq: 760 });
 }
-function sfxEngineStop() {
-  sfxTone({ type: "sawtooth", f0: 96, f1: 34, dur: 0.45, vol: 0.06, filterFreq: 480 });
-  sfxNoise({ dur: 0.08, vol: 0.03, delay: 0.42, freq: 1400, filterType: "bandpass", q: 4 });
+function sfxEngineStop(kind = sfxState.engineKind || "car") {
+  if (kind === "none" || kind === "sailboat") return;
+  if (kind === "helicopter") { // turbine spool-down
+    sfxTone({ type: "sine", f0: 820, f1: 95, dur: 1.1, vol: 0.028, filterFreq: 2200 });
+    sfxNoise({ dur: 0.9, vol: 0.018, freq: 1500, freqEnd: 300, filterType: "bandpass", q: 1.2 });
+    return;
+  }
+  if (kind === "seaplane") { // prop sputters out
+    sfxTone({ type: "sawtooth", f0: 130, f1: 55, dur: 0.45, vol: 0.05, filterFreq: 700 });
+    sfxTone({ type: "sawtooth", f0: 62, f1: 38, dur: 0.3, vol: 0.04, delay: 0.42, filterFreq: 620 });
+    return;
+  }
+  const stops = {
+    harleyCruiser: [56, 28, 0.5, 0.055, 420],
+    sportBike: [300, 110, 0.35, 0.05, 2000],
+    dirtBike: [190, 60, 0.4, 0.055, 1200],
+    scooter: [150, 55, 0.4, 0.05, 800],
+    quadBike: [130, 48, 0.45, 0.055, 550],
+    goKart: [240, 80, 0.35, 0.045, 1500],
+    jetSki: [260, 90, 0.4, 0.05, 2000],
+    speedboat: [105, 36, 0.5, 0.055, 450],
+  };
+  const [f0, f1, dur, vol, filterFreq] = stops[kind] || [96, 34, 0.45, 0.06, 480];
+  sfxTone({ type: "sawtooth", f0, f1, dur, vol, filterFreq });
+  sfxNoise({ dur: 0.08, vol: 0.025, delay: dur - 0.03, freq: 1400, filterType: "bandpass", q: 4 });
 }
 function sfxAlarmChirp() {
   sfxTone({ type: "square", f0: 880, dur: 0.09, vol: 0.045, filterFreq: 2600 });
@@ -1090,6 +1460,20 @@ function sfxGearShift() {
 }
 function sfxBrakeSqueal() {
   sfxNoise({ dur: 0.38, vol: 0.038, filterType: "bandpass", freq: 2450, freqEnd: 1900, q: 13 });
+}
+// Handbrake lever: ratchet clack-clack-clack on pull, single click + thunk
+// on release. The continuous locked-wheel skid while held is the
+// sfxLoops.handbrake loop, driven per-frame in updateSfx.
+function sfxHandbrakePull(released) {
+  if (released) {
+    sfxNoise({ dur: 0.04, vol: 0.035, filterType: "bandpass", freq: 2100, q: 6 });
+    sfxTone({ type: "triangle", f0: 170, f1: 95, dur: 0.09, vol: 0.04, delay: 0.04 });
+    return;
+  }
+  for (let i = 0; i < 3; i++) {
+    sfxNoise({ dur: 0.03, vol: 0.032, delay: i * 0.045, filterType: "bandpass", freq: 2200 + i * 300, q: 6 });
+  }
+  sfxTone({ type: "triangle", f0: 190, f1: 100, dur: 0.1, vol: 0.045, delay: 0.1 });
 }
 function sfxFootstep(running) {
   sfxState.stepSide *= -1;
@@ -1147,7 +1531,7 @@ function sfxHornStop() {
 // ---- per-frame driving / movement audio ----
 const SFX_GEAR_EDGES = [0, 0.16, 0.34, 0.53, 0.74, 1.01];
 function updateSfx(dt) {
-  if (!audioCtx || !sfxLoops) return;
+  if (!audioCtx || !sfxLoops || isTabInactive()) return;
   const now = audioCtx.currentTime;
   const ramp = (param, value, timeConstant = 0.08) => {
     param.setTargetAtTime(Math.max(0, value), now, timeConstant);
@@ -1164,35 +1548,96 @@ function updateSfx(dt) {
     const throttle = input.up ? 1 : input.down ? (speed > 0.5 ? 0.25 : 0.85) : 0;
     const steering = input.left || input.right;
 
-    // Fake gearbox: RPM climbs inside each gear, drops on shift.
-    let gear = 1;
-    while (gear < 5 && speedNorm > SFX_GEAR_EDGES[gear]) gear++;
-    if (gear !== sfxState.gear) {
-      if (throttle > 0 && absSpeed > 2) sfxGearShift();
-      sfxState.gear = gear;
+    // Per-vehicle-kind voice: cars keep the fake gearbox (RPM climbs inside
+    // each gear, drops on shift); bikes/boats/aircraft rev continuously.
+    const profile = getEngineProfile(vehicle);
+    sfxState.engineKind = profile.kind;
+    let targetRpm;
+    if (profile.gearbox) {
+      let gear = 1;
+      while (gear < 5 && speedNorm > SFX_GEAR_EDGES[gear]) gear++;
+      if (gear !== sfxState.gear) {
+        if (throttle > 0 && absSpeed > 2) sfxGearShift();
+        sfxState.gear = gear;
+      }
+      const gearLo = SFX_GEAR_EDGES[gear - 1];
+      const gearHi = SFX_GEAR_EDGES[gear];
+      const gearProgress = Math.min(1, Math.max(0, (speedNorm - gearLo) / (gearHi - gearLo)));
+      targetRpm = speed < -0.5
+        ? 0.3 + Math.min(1, absSpeed / 9) * 0.55
+        : throttle > 0
+          ? 0.34 + gearProgress * 0.66
+          : 0.18 + speedNorm * 0.42;
+    } else if (profile.kind === "helicopter") {
+      targetRpm = 0.8 + throttle * 0.18; // governed rotor: near-constant RPM
+    } else if (speed < -0.5) {
+      targetRpm = 0.3 + Math.min(1, absSpeed / 9) * 0.5;
+    } else if (throttle > 0) {
+      // Includes a standstill rev blip (clutch in / throttle open at 0 mph).
+      targetRpm = Math.min(0.98, 0.38 + speedNorm * 0.5 + (speedNorm < 0.15 ? 0.22 : 0));
+    } else {
+      targetRpm = 0.2 + speedNorm * 0.45;
     }
-    const gearLo = SFX_GEAR_EDGES[gear - 1];
-    const gearHi = SFX_GEAR_EDGES[gear];
-    const gearProgress = Math.min(1, Math.max(0, (speedNorm - gearLo) / (gearHi - gearLo)));
-    const targetRpm = speed < -0.5
-      ? 0.3 + Math.min(1, absSpeed / 9) * 0.55
-      : throttle > 0
-        ? 0.34 + gearProgress * 0.66
-        : 0.18 + speedNorm * 0.42;
-    sfxState.rpm += (targetRpm - sfxState.rpm) * Math.min(1, dt * (throttle > 0 ? 5.5 : 3.2));
+    const rpmRate = throttle > 0 ? (profile.rpmAttack || 5.5) : (profile.rpmDecay || 3.2);
+    sfxState.rpm += (targetRpm - sfxState.rpm) * Math.min(1, dt * rpmRate);
 
-    const wobble = Math.sin(now * 47) * 1.6 + Math.sin(now * 31) * 1.1; // idle roughness
-    const freq = 47 + sfxState.rpm * 172 + (absSpeed < 0.4 ? wobble : 0);
+    const wobble = profile.wobble
+      ? (Math.sin(now * 47) * 1.6 + Math.sin(now * 31) * 1.1) * profile.wobble // idle roughness
+      : 0;
+    const freq = profile.idleFreq + sfxState.rpm * (profile.topFreq - profile.idleFreq)
+      + (absSpeed < 0.4 ? wobble : 0);
     const engine = sfxLoops.engine;
     engine.oscSaw.frequency.setTargetAtTime(freq, now, 0.045);
-    engine.oscSquare.frequency.setTargetAtTime(freq * 2.01, now, 0.045);
-    engine.oscSub.frequency.setTargetAtTime(freq * 0.5, now, 0.045);
-    engine.filter.frequency.setTargetAtTime(320 + sfxState.rpm * 980 + throttle * 420, now, 0.07);
-    ramp(engine.gain.gain, 0.042 + throttle * 0.052 + speedNorm * 0.034, 0.07);
+    engine.oscSquare.frequency.setTargetAtTime(freq * profile.squareMult, now, 0.045);
+    engine.oscSub.frequency.setTargetAtTime(freq * profile.subMult, now, 0.045);
+    engine.sawGain.gain.setTargetAtTime(profile.sawGain || 0, now, 0.06);
+    engine.squareGain.gain.setTargetAtTime(profile.squareGain || 0, now, 0.06);
+    engine.subGain.gain.setTargetAtTime(profile.subGain || 0, now, 0.06);
+    engine.filter.frequency.setTargetAtTime(
+      profile.filterBase + sfxState.rpm * profile.filterRange + throttle * profile.filterThrottle, now, 0.07);
+    engine.filter.Q.setTargetAtTime(profile.filterQ || 1, now, 0.06);
+    const engineLevel = profile.noEngine
+      ? 0
+      : profile.gainBase + throttle * profile.gainThrottle + speedNorm * profile.gainSpeed;
+    ramp(engine.gain.gain, engineLevel, 0.07);
+    // Putter/lope AM, depth proportional to level so it can never blare past it.
+    engine.lopeOsc.frequency.setTargetAtTime(
+      (profile.lopeRateBase || 8) + sfxState.rpm * (profile.lopeRateRange || 0), now, 0.08);
+    engine.lopeGain.gain.setTargetAtTime(engineLevel * (profile.lopeDepth || 0), now, 0.08);
 
-    ramp(sfxLoops.wind.gain.gain, speedNorm * speedNorm * 0.13, 0.12);
-    sfxLoops.wind.filter.frequency.setTargetAtTime(420 + speedNorm * 1350, now, 0.12);
-    ramp(sfxLoops.road.gain.gain, speedNorm * 0.05, 0.1);
+    ramp(sfxLoops.wind.gain.gain, (profile.windGain || 0) * speedNorm * speedNorm, 0.12);
+    sfxLoops.wind.filter.frequency.setTargetAtTime(
+      (profile.windFilterBase || 420) + speedNorm * (profile.windFilterRange || 1350), now, 0.12);
+    // Road/tyre hiss on land (pedal bikes: faint tyre whir only, no engine).
+    ramp(sfxLoops.road.gain.gain, (profile.roadGain || 0) * speedNorm, 0.1);
+    sfxLoops.road.filter.frequency.setTargetAtTime(profile.roadFilterFreq || 190, now, 0.12);
+    // Water spray / hull wash on boats and seaplane floats.
+    ramp(sfxLoops.water.gain.gain,
+      (profile.waterGain || 0) * (0.35 * throttle + speedNorm), 0.12);
+    sfxLoops.water.filter.frequency.setTargetAtTime(profile.waterFilterFreq || 650, now, 0.12);
+    // Helicopter rotor chop: mean level + ~11 Hz LFO (2-blade pass frequency).
+    const rotor = sfxLoops.rotor;
+    if (profile.kind === "helicopter") {
+      const rotorLevel = 0.055 + throttle * 0.015 + speedNorm * 0.02;
+      ramp(rotor.gain.gain, rotorLevel, 0.1);
+      rotor.lfoGain.gain.setTargetAtTime(rotorLevel * 0.82, now, 0.1);
+      rotor.filter.frequency.setTargetAtTime(340 + speedNorm * 260 + throttle * 80, now, 0.12);
+    } else {
+      ramp(rotor.gain.gain, 0, 0.12);
+      rotor.lfoGain.gain.setTargetAtTime(0, now, 0.12);
+    }
+    // Seaplane prop buzz under the slipstream wind.
+    const prop = sfxLoops.prop;
+    if (profile.kind === "seaplane") {
+      const propLevel = 0.02 + throttle * 0.025 + speedNorm * 0.02;
+      ramp(prop.gain.gain, propLevel, 0.1);
+      prop.lfo.frequency.setTargetAtTime(20 + sfxState.rpm * 10, now, 0.1);
+      prop.lfoGain.gain.setTargetAtTime(propLevel * 0.55, now, 0.1);
+      prop.filter.frequency.setTargetAtTime(800 + speedNorm * 600, now, 0.12);
+    } else {
+      ramp(prop.gain.gain, 0, 0.12);
+      prop.lfoGain.gain.setTargetAtTime(0, now, 0.12);
+    }
 
     // Tire screech: hard steering / handbrake at speed, or fast heading change.
     let headingRate = 0;
@@ -1203,15 +1648,30 @@ function updateSfx(dt) {
     }
     let screech = 0;
     if (steering && absSpeed > 8.5) screech = Math.min(0.13, ((absSpeed - 8.5) / 15) * 0.13);
-    if (input.brake && absSpeed > 11) screech = Math.max(screech, 0.1);
     if (headingRate > 1.25 && absSpeed > 8) screech = Math.max(screech, 0.11);
+    // (Handbrake-held skid is the dedicated handbrake loop below, not this.)
+    screech *= profile.screechScale || 0;
     ramp(sfxLoops.screech.gain.gain, screech, screech > 0 ? 0.05 : 0.14);
     sfxLoops.screech.filter.frequency.setTargetAtTime(880 + speedNorm * 260, now, 0.08);
 
-    // Brake squeal on the press, reverse beeper while backing up.
-    if (input.brake && !sfxState.brakeWasHeld && absSpeed > 10) sfxBrakeSqueal();
-    sfxState.brakeWasHeld = !!input.brake;
-    if (speed < -1.2) {
+    // Handbrake: lever clack on pull/release, brake squeal on a fast press,
+    // and a locked-wheel skid loop while held and moving (land vehicles only).
+    const brakeHeld = !!input.brake;
+    if (brakeHeld && !sfxState.brakeWasHeld) {
+      if (profile.landWheeled) sfxHandbrakePull(false);
+      if (profile.brakeSqueal && absSpeed > 10) sfxBrakeSqueal();
+    } else if (!brakeHeld && sfxState.brakeWasHeld && profile.landWheeled) {
+      sfxHandbrakePull(true);
+    }
+    sfxState.brakeWasHeld = brakeHeld;
+    const handbrakeSkid = profile.landWheeled && brakeHeld && absSpeed > 2.5;
+    ramp(sfxLoops.handbrake.gain.gain,
+      handbrakeSkid ? (profile.handbrakeGain || 0) * (0.35 + 0.65 * speedNorm) : 0,
+      handbrakeSkid ? 0.04 : 0.12);
+    sfxLoops.handbrake.filter.frequency.setTargetAtTime(950 + speedNorm * 550, now, 0.08);
+
+    // Reverse beeper while backing up (road vehicles only — not bikes/boats/aircraft).
+    if (profile.reverseBeep && speed < -1.2) {
       sfxState.reverseBeepTimer -= dt;
       if (sfxState.reverseBeepTimer <= 0) {
         sfxTone({ type: "square", f0: 1180, dur: 0.11, vol: 0.026, filterFreq: 2800 });
@@ -1235,9 +1695,16 @@ function updateSfx(dt) {
     sfxState.stepTimer = 0;
   } else {
     ramp(sfxLoops.engine.gain.gain, 0, 0.09);
+    sfxLoops.engine.lopeGain.gain.setTargetAtTime(0, now, 0.09);
     ramp(sfxLoops.wind.gain.gain, 0, 0.15);
     ramp(sfxLoops.road.gain.gain, 0, 0.12);
     ramp(sfxLoops.screech.gain.gain, 0, 0.1);
+    ramp(sfxLoops.water.gain.gain, 0, 0.12);
+    ramp(sfxLoops.rotor.gain.gain, 0, 0.12);
+    sfxLoops.rotor.lfoGain.gain.setTargetAtTime(0, now, 0.12);
+    ramp(sfxLoops.prop.gain.gain, 0, 0.12);
+    sfxLoops.prop.lfoGain.gain.setTargetAtTime(0, now, 0.12);
+    ramp(sfxLoops.handbrake.gain.gain, 0, 0.1);
     sfxState.prevSpeed = 0;
     sfxState.brakeWasHeld = false;
     if (sfxState.horn) sfxHornStop();
@@ -1323,13 +1790,44 @@ function updateSfx(dt) {
 }
 
 // Unlock audio on the first user gesture (autoplay policy), UI clicks.
+// A gesture also proves the tab is focused again after a blur, so retry
+// resuming anything the browser kept suspended (e.g. a blocked play()).
 window.addEventListener("pointerdown", () => {
+  if (!document.hidden) windowBlurred = false;
   ensureAudio();
   unlockMusic();
+  resumeAudioForActiveTab();
 }, { passive: true });
 window.addEventListener("keydown", () => {
+  if (!document.hidden) windowBlurred = false;
   ensureAudio();
   unlockMusic();
+  resumeAudioForActiveTab();
+});
+
+// Pause all music and SFX whenever the tab is no longer active (switched
+// away, minimized, window/app blurred) and resume on return. Both signals
+// must clear before audio resumes.
+document.addEventListener("visibilitychange", () => {
+  tabHidden = document.hidden;
+  syncAudioWithTabState();
+});
+window.addEventListener("blur", () => {
+  windowBlurred = true;
+  syncAudioWithTabState();
+});
+window.addEventListener("focus", () => {
+  windowBlurred = false;
+  syncAudioWithTabState();
+});
+window.addEventListener("pagehide", () => {
+  tabHidden = true;
+  syncAudioWithTabState();
+});
+window.addEventListener("pageshow", () => {
+  tabHidden = document.hidden;
+  windowBlurred = !document.hasFocus();
+  syncAudioWithTabState();
 });
 musicToggle.addEventListener("click", () => setMusicEnabled(!musicEnabled));
 document.addEventListener("click", (e) => {
@@ -1345,6 +1843,11 @@ function playVehicleSound(kind = "bump", intensity = 1.0) {
     sfxTone({ type: "sine", f0: 110, f1: 28, dur: 0.45, vol: 0.22 });
     return;
   }
+  if (kind === "splash") {
+    sfxNoise({ dur: 0.48, vol: Math.min(0.28, 0.16 + 0.08 * intensity), filterType: "bandpass", freq: 920, freqEnd: 260, q: 0.8 });
+    sfxTone({ type: "sine", f0: 150, f1: 48, dur: 0.26, vol: Math.min(0.2, 0.12 * intensity) });
+    return;
+  }
   sfxTone({
     type: "triangle",
     f0: 125 + Math.min(80, intensity * 30),
@@ -1352,6 +1855,16 @@ function playVehicleSound(kind = "bump", intensity = 1.0) {
     dur: 0.12,
     vol: Math.min(0.14, 0.06 + intensity * 0.04),
   });
+}
+
+function playExplosionSound() {
+  try {
+    if (!ensureAudio()) return;
+    sfxNoise({ dur: 0.55, vol: 0.24, filterType: "lowpass", freq: 520, freqEnd: 95 });
+    sfxTone({ type: "sine", f0: 110, f1: 32, dur: 0.48, vol: 0.22 });
+  } catch {
+    // Ignore audio errors
+  }
 }
 
 function playWeaponSound(weaponId, kind = "shot") {
@@ -1363,46 +1876,51 @@ function playWeaponSound(weaponId, kind = "shot") {
     gain.connect(sfxMaster);
 
     if (kind === "reload") {
-      const osc = audioCtx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain);
-      osc.start(now);
-      osc.stop(now + 0.095);
+      sfxTone({ type: "triangle", f0: 520, f1: 760, dur: 0.08, vol: 0.06 });
+      sfxTone({ type: "triangle", f0: 660, f1: 920, dur: 0.07, vol: 0.05, delay: 0.12 });
       return;
     }
 
     if (kind === "empty") {
-      const osc = audioCtx.createOscillator();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(260, now);
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-      osc.connect(gain);
-      osc.start(now);
-      osc.stop(now + 0.05);
+      sfxTone({ type: "square", f0: 260, f1: 220, dur: 0.045, vol: 0.04 });
       return;
     }
 
     if (weaponId === "fists") {
-      const osc = audioCtx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(170, now);
-      osc.frequency.exponentialRampToValueAtTime(65, now + 0.08);
-      gain.gain.setValueAtTime(0.11, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain);
-      osc.start(now);
-      osc.stop(now + 0.095);
+      sfxTone({ type: "sine", f0: 170, f1: 65, dur: 0.085, vol: 0.11 });
       return;
     }
 
-    // Short filtered noise burst for firearms
-    const duration = weaponId === "shotgun" ? 0.16 : weaponId === "rifle" ? 0.11 : 0.08;
-    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+    if (weaponId === "knife") {
+      sfxNoise({ dur: 0.09, vol: 0.09, filterType: "bandpass", freq: 3400, freqEnd: 1400, q: 1.6 });
+      sfxTone({ type: "triangle", f0: 980, f1: 420, dur: 0.06, vol: 0.04 });
+      return;
+    }
+
+    if (weaponId === "bat") {
+      sfxNoise({ dur: 0.13, vol: 0.1, filterType: "bandpass", freq: 620, freqEnd: 240, q: 1.1 });
+      sfxTone({ type: "sine", f0: 210, f1: 75, dur: 0.12, vol: 0.12 });
+      return;
+    }
+
+    if (weaponId === "rpg") {
+      sfxNoise({ dur: 0.34, vol: 0.18, filterType: "bandpass", freq: 720, freqEnd: 280, q: 0.7 });
+      sfxTone({ type: "sawtooth", f0: 140, f1: 58, dur: 0.24, vol: 0.13, filterFreq: 420 });
+      return;
+    }
+
+    // Short filtered noise burst + punch tone tailored per firearm
+    const profiles = {
+      pistol: { dur: 0.08, freq: 1450, vol: 0.1, punchF0: 220, punchVol: 0.06 },
+      revolver: { dur: 0.15, freq: 1100, vol: 0.17, punchF0: 165, punchVol: 0.14 },
+      smg: { dur: 0.055, freq: 2200, vol: 0.085, punchF0: 280, punchVol: 0.04 },
+      shotgun: { dur: 0.19, freq: 880, vol: 0.19, punchF0: 125, punchVol: 0.16 },
+      rifle: { dur: 0.11, freq: 1680, vol: 0.12, punchF0: 195, punchVol: 0.09 },
+      sniper: { dur: 0.22, freq: 1950, vol: 0.2, punchF0: 145, punchVol: 0.16 },
+    };
+    const p = profiles[weaponId] || profiles.pistol;
+
+    const bufferSize = Math.floor(audioCtx.sampleRate * p.dur);
     const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
@@ -1413,15 +1931,25 @@ function playWeaponSound(weaponId, kind = "shot") {
 
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value =
-      weaponId === "shotgun" ? 950 : weaponId === "rifle" ? 1600 : weaponId === "smg" ? 2100 : 1400;
+    filter.frequency.value = p.freq;
 
-    gain.gain.setValueAtTime(weaponId === "shotgun" ? 0.16 : 0.1, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.setValueAtTime(p.vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
 
     noise.connect(filter);
     filter.connect(gain);
     noise.start(now);
+
+    sfxTone({ type: "sine", f0: p.punchF0, f1: 48, dur: Math.min(0.14, p.dur), vol: p.punchVol });
+
+    // Shotgun pump rack & sniper bolt cycle mechanical clicks
+    if (weaponId === "shotgun") {
+      sfxNoise({ dur: 0.05, vol: 0.05, delay: 0.22, filterType: "bandpass", freq: 1900, q: 2.2 });
+      sfxNoise({ dur: 0.05, vol: 0.05, delay: 0.32, filterType: "bandpass", freq: 2400, q: 2.2 });
+    } else if (weaponId === "sniper") {
+      sfxNoise({ dur: 0.045, vol: 0.045, delay: 0.34, filterType: "bandpass", freq: 2600, q: 2.4 });
+      sfxNoise({ dur: 0.045, vol: 0.045, delay: 0.46, filterType: "bandpass", freq: 2100, q: 2.4 });
+    }
   } catch {
     // Ignore audio errors when autoplay is blocked or unsupported
   }
@@ -1433,8 +1961,8 @@ if (weaponSlotsEl) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "weapon-hud-slot";
-    btn.textContent = `${weapon.wheelSlot}`;
-    btn.title = `${weapon.wheelSlot}: ${weapon.name}`;
+    btn.textContent = weapon.hotkey ?? `${weapon.wheelSlot}`;
+    btn.title = `${weapon.hotkey ?? weapon.wheelSlot}: ${weapon.name}${weapon.driveBy ? " (Drive-By)" : ""}`;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       weaponWheel.select(weapon.id);
@@ -1471,7 +1999,15 @@ function updateWeaponHud() {
       weaponReloadFillEl.style.width = "0%";
       if (weaponStatusEl) {
         if (player.isInVehicle) {
-          weaponStatusEl.textContent = "EXIT CAR TO SHOOT";
+          if (player.isDriveByVehicle) {
+            weaponStatusEl.textContent = isDriveByWeapon(loadout.selected)
+              ? "DRIVE-BY READY"
+              : "USE PISTOL / MAGNUM / SMG";
+          } else {
+            weaponStatusEl.textContent = "EXIT CAR TO SHOOT";
+          }
+        } else if (player.isSwimming) {
+          weaponStatusEl.textContent = "SWIMMING";
         } else if (weapon && !weapon.infiniteAmmo && ammo && ammo.mag === 0 && ammo.reserve === 0) {
           weaponStatusEl.textContent = "OUT OF AMMO";
         } else {
@@ -1489,8 +2025,10 @@ const weaponWheel = new WeaponWheelUI({
   getAmmo: (id) => getAmmo(loadout, id),
   onSelect: (weaponId) => {
     selectWeapon(loadout, weaponId);
+    player.setEquippedWeapon(weaponId);
     if (reloadState && reloadState.weaponId !== weaponId) {
       reloadState = null;
+      player.setReloadProgress(0);
     }
     updateWeaponHud();
   },
@@ -1502,6 +2040,7 @@ function startReload(weaponId = loadout.selected) {
   const weapon = WEAPONS_BY_ID[weaponId];
   const ammo = getAmmo(loadout, weaponId);
   if (!weapon || !ammo || weapon.infiniteAmmo) return false;
+  if (player.isInVehicle && !player.canDriveBy(weaponId)) return false;
   if (reloadState && reloadState.weaponId === weaponId) return false;
   if (ammo.mag >= weapon.magSize || ammo.reserve <= 0) return false;
   reloadState = {
@@ -1509,12 +2048,13 @@ function startReload(weaponId = loadout.selected) {
     elapsed: 0,
     duration: Math.max(0.15, weapon.reloadSec),
   };
+  player.setReloadProgress(0.01);
   playWeaponSound(weaponId, "reload");
   updateWeaponHud();
   return true;
 }
 
-function buildCombatTargets() {
+function buildCombatTargets(excludeVehicleId = null) {
   const targets = [];
 
   for (let i = 0; i < npcManager.npcs.length; i++) {
@@ -1534,6 +2074,7 @@ function buildCombatTargets() {
   for (let i = 0; i < allVehicles.length; i++) {
     const v = allVehicles[i];
     if (!v) continue;
+    if (excludeVehicleId != null && v.id === excludeVehicleId) continue;
     targets.push({
       id: v.id || `vehicle_${i}`,
       type: "vehicle",
@@ -1583,30 +2124,92 @@ function alertNearbyNpcs(originX, originZ, radius = 18) {
   }
 }
 
+function applyCombatHits(hits, sourceX, sourceZ) {
+  let anyHit = false;
+  let anyKill = false;
+  let hitVehicle = false;
+
+  for (let i = 0; i < hits.length; i++) {
+    const hit = hits[i];
+    anyHit = true;
+    if (hit.targetType === "npc" && hit.ref) {
+      const npc = hit.ref;
+      if (npc.dead) continue;
+      npc.hp = (npc.hp ?? 100) - hit.damage;
+      const killed = npc.hp <= 0;
+      if (killed) anyKill = true;
+      sfxHitNpc(killed);
+      const dx = npc.x - sourceX;
+      const dz = npc.z - sourceZ;
+      const len = Math.hypot(dx, dz) || 1;
+      const kb = Math.min(1.6, (hit.knockback || 1.0) * 0.22);
+      if (kb > 0.15) {
+        npc.x += (dx / len) * kb;
+        npc.z += (dz / len) * kb;
+      }
+      if (killed) {
+        npc.hp = 0;
+        npc.dead = true;
+        npc.reaction = null;
+        npc.respawnTimer = 15;
+      } else {
+        npc.reaction = {
+          type: "panic",
+          timer: 4.0,
+          dirX: dx / len,
+          dirZ: dz / len,
+        };
+      }
+    } else if (hit.targetType === "vehicle" && hit.ref) {
+      hitVehicle = true;
+      const veh = hit.ref;
+      applyDirectDamage(veh, hit.damage);
+      damageVfx.triggerCollisionSparks(hit.point?.x ?? veh.x, hit.point?.z ?? veh.z, 0.75);
+      veh.suspension?.triggerImpact?.(0.55);
+    }
+  }
+
+  if (hitVehicle) sfxHitVehicle();
+  if (anyHit) shootingFx.triggerHitMarker(anyKill);
+}
+
+function getPointerAimHeading() {
+  if (!pointerAim.hasPointer) return player.heading;
+  const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, 1.0);
+  if (!aimWorld) return player.heading;
+  const dx = aimWorld.x - player.x;
+  const dz = aimWorld.z - player.z;
+  if (dx * dx + dz * dz <= 0.04) return player.heading;
+  return Math.atan2(dx, dz);
+}
+
 function attemptFire(usePointerAim = true) {
   if (!settingsOverlay.hidden || weaponWheel.isOpen) return false;
-  if (player.isInVehicle || renderer.mode === "overview") return false;
+  if (renderer.mode === "overview" || player.isSwimming) return false;
   if (reloadState) return false;
 
   const weaponId = loadout.selected;
   const weapon = WEAPONS_BY_ID[weaponId];
   if (!weapon) return false;
 
+  const inDriveBy = player.isInVehicle;
+  if (inDriveBy && !player.canDriveBy(weaponId)) return false;
+
   let aimHeading = player.heading;
   if (usePointerAim && pointerAim.hasPointer) {
-    const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, 1.0);
-    if (aimWorld) {
-      const dx = aimWorld.x - player.x;
-      const dz = aimWorld.z - player.z;
-      if (dx * dx + dz * dz > 0.04) {
-        aimHeading = Math.atan2(dx, dz);
-        player.heading = aimHeading;
-        player.syncTransform();
-      }
+    aimHeading = getPointerAimHeading();
+    if (!inDriveBy) {
+      player.heading = aimHeading;
+      player.syncTransform();
+    } else {
+      player.setAimState({ worldHeading: aimHeading, active: true });
     }
+  } else if (inDriveBy) {
+    player.setAimState({ worldHeading: aimHeading, active: true });
   }
 
-  const muzzleOffset = weaponId === "fists" ? 0.35 : 0.6;
+  const excludeVehId = inDriveBy ? player.vehicle?.id : null;
+  const muzzleOffset = weapon.category === "melee" ? 0.35 : 0.65;
   const origin = {
     x: player.x + Math.sin(aimHeading) * muzzleOffset,
     z: player.z + Math.cos(aimHeading) * muzzleOffset,
@@ -1617,7 +2220,7 @@ function attemptFire(usePointerAim = true) {
     weaponId,
     origin,
     aimHeading,
-    buildCombatTargets(),
+    buildCombatTargets(excludeVehId),
     performance.now(),
     loadout.rng
   );
@@ -1631,61 +2234,67 @@ function attemptFire(usePointerAim = true) {
     return false;
   }
 
+  player.triggerWeaponAttack(weapon);
   playWeaponSound(weaponId, "shot");
-  if (weaponId !== "fists") sfxShellCasing();
 
-  const muzzle3d = { x: origin.x, y: 0.80, z: origin.z };
-  for (let i = 0; i < result.tracers.length; i++) {
-    const tr = result.tracers[i];
-    shootingFx.spawnShot(
-      muzzle3d,
-      { x: tr.to.x, y: 1.0, z: tr.to.z },
-      tr.hit,
-      {
-        muzzleFlash: i === 0 ? weapon.fx.muzzleFlash : "none",
-        tracer: weapon.id !== "fists",
-        tracerColor: weapon.fx.tracerColor || "#ffe394",
-        shake: i === 0 ? weapon.fx.shake : 0,
-        impact: Boolean(tr.hit || tr.blockerId),
-      }
-    );
-  }
+  // Compute exact 3D weapon barrel tip after updating pose
+  const muzzleWorld = player.getMuzzleWorldPosition(_muzzleVec);
+  const muzzle3d = { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z };
 
-  if (result.hits.some((hit) => hit.targetType === "vehicle")) sfxHitVehicle();
-
-  // Apply damage & reactions to hit NPCs and vehicles
-  for (let i = 0; i < result.hits.length; i++) {
-    const hit = result.hits[i];
-    if (hit.targetType === "npc" && hit.ref) {
-      const npc = hit.ref;
-      npc.hp = (npc.hp ?? 100) - hit.damage;
-      sfxHitNpc(npc.hp <= 0);
-      if (npc.hp <= 0) {
-        npc.hp = 0;
-        npc.dead = true;
-        npc.reaction = null;
-        npc.respawnTimer = 15;
-      } else {
-        const dx = npc.x - player.x;
-        const dz = npc.z - player.z;
-        const len = Math.hypot(dx, dz) || 1;
-        npc.reaction = {
-          type: "panic",
-          timer: 4.0,
-          dirX: dx / len,
-          dirZ: dz / len,
-        };
-      }
-    } else if (hit.targetType === "vehicle" && hit.ref) {
-      const veh = hit.ref;
-      applyDirectDamage(veh, hit.damage);
-      damageVfx.triggerCollisionSparks(hit.point?.x ?? veh.x, hit.point?.z ?? veh.z, 0.75);
-      veh.suspension?.triggerImpact?.(0.55);
+  if (weapon.category === "melee") {
+    if (weapon.fx.slashColor) {
+      shootingFx.spawnMeleeSlash(
+        { x: player.x, y: player.y + 0.9, z: player.z },
+        aimHeading,
+        {
+          color: weapon.fx.slashColor,
+          radius: weapon.id === "bat" ? 1.45 : 1.0,
+          swingAlt: player.weaponAnim.swingAlt,
+        }
+      );
     }
-  }
+    if (weapon.fx.shake) shootingFx.addCameraShake(weapon.fx.shake);
+    applyCombatHits(result.hits, player.x, player.z);
+  } else if (result.projectile) {
+    // RPG physical rocket with splash detonation
+    shootingFx.spawnRocket(result.projectile, muzzle3d, (impact, proj) => {
+      playExplosionSound();
+      const splashHits = resolveExplosion(
+        impact,
+        proj.splashRadius,
+        proj.damage,
+        buildCombatTargets(null),
+        proj.knockback
+      );
+      applyCombatHits(splashHits, impact.x, impact.z);
+      alertNearbyNpcs(impact.x, impact.z, 34);
+    });
+    alertNearbyNpcs(player.x, player.z, 26);
+  } else {
+    // Hitscan firearms
+    if (weapon.id !== "revolver") {
+      sfxShellCasing();
+      shootingFx.spawnShellCasing(muzzle3d, aimHeading, { isShotgun: weapon.id === "shotgun" });
+    }
 
-  if (weaponId !== "fists") {
-    alertNearbyNpcs(player.x, player.z, 18);
+    for (let i = 0; i < result.tracers.length; i++) {
+      const tr = result.tracers[i];
+      shootingFx.spawnShot(
+        muzzle3d,
+        { x: tr.to.x, y: 1.0, z: tr.to.z },
+        tr.hit,
+        {
+          muzzleFlash: i === 0 ? weapon.fx.muzzleFlash : "none",
+          tracer: weapon.fx.tracer !== false,
+          tracerColor: weapon.fx.tracerColor || "#ffe394",
+          shake: i === 0 ? weapon.fx.shake : 0,
+          impact: Boolean(tr.hit || tr.blockerId),
+        }
+      );
+    }
+
+    applyCombatHits(result.hits, player.x, player.z);
+    alertNearbyNpcs(player.x, player.z, weapon.id === "sniper" ? 28 : 18);
   }
 
   // Auto-reload when the magazine runs dry and reserve remains
@@ -1938,15 +2547,7 @@ function setCameraMode(mode) {
   if (btnOverview) btnOverview.classList.toggle("active", mode === "overview");
 }
 
-if (btnDevMenu && devMenu) {
-  btnDevMenu.addEventListener("click", () => {
-    const nextHidden = !devMenu.hidden;
-    devMenu.hidden = nextHidden;
-    btnDevMenu.setAttribute("aria-expanded", String(!nextHidden));
-  });
-}
-
-if (isDev && btnMovementStats) btnMovementStats.addEventListener("click", () => {
+if (btnMovementStats) btnMovementStats.addEventListener("click", () => {
   measureMovement = !measureMovement;
   correctionCount = peakCorrection = 0;
   movementStats.hidden = !measureMovement;
@@ -1973,6 +2574,10 @@ worldTimeSelect.addEventListener("change", () => {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
+    if (!debuggerOverlay.hidden) {
+      debuggerOverlay.hidden = true;
+      return;
+    }
     if (chat.isVisible) {
       chat.setVisible(false);
     } else {
@@ -1980,7 +2585,7 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (!settingsOverlay.hidden) return;
+  if (!settingsOverlay.hidden || !debuggerOverlay.hidden) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -2001,7 +2606,7 @@ window.addEventListener("keydown", (e) => {
       attemptFire(false);
     }
   }
-  if (k === "r" && !e.repeat && !player.isInVehicle) {
+  if (k === "r" && !e.repeat && (!player.isInVehicle || player.canDriveBy())) {
     startReload();
   }
   if (k === "shift") input.sprint = true;
@@ -2009,7 +2614,7 @@ window.addEventListener("keydown", (e) => {
     toggleVehicleInteraction();
     updateWeaponHud();
   }
-  if (k === "m" && !e.repeat && isDev) {
+  if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
   }
   if (k === "h" && !e.repeat && player.isInVehicle) {
@@ -2226,11 +2831,11 @@ function drawMinimapOverlay() {
   mmCtx.restore();
 }
 
-function predictVehicleContacts(activeVehicle, simVehicles) {
+function predictVehicleContacts(activeVehicle, simVehicles, input) {
   for (let j = 0; j < simVehicles.length; j++) {
     const b = simVehicles[j];
     if (!b || b === activeVehicle) continue;
-    const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap);
+    const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap, world.colliders, input);
     if (!pair.collided) continue;
 
     activeVehicle.syncTransform();
@@ -2270,15 +2875,16 @@ function tick(now) {
     fpsCounterEl.textContent = String(Math.round((fpsFrameCount * 1000) / fpsElapsed));
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
-      movementStats.textContent = ` | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
+      movementStats.textContent = `${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
     }
     fpsFrameCount = 0;
     fpsLastUpdatedAt = now;
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
+  const activeInput = player.isEnteringVehicle ? {} : input;
 
-  net.recordInput(input, renderer.azimuth, movementDt);
+  net.recordInput(activeInput, renderer.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -2288,11 +2894,54 @@ function tick(now) {
     let res;
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     for (let left = movementDt; left > 1e-9; left -= step) {
-      const result = activeVehicle.update(Math.min(step, left), input, world.colliders, regionMap);
-      predictVehicleContacts(activeVehicle, simVehicles);
+      const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
+      predictVehicleContacts(activeVehicle, simVehicles, activeInput);
       if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
+      if (result.crashed) {
+        res = { ...res, crashed: true };
+        break;
+      }
+      if (result.inWater && !isWaterCapableVehicle(activeVehicle.spec)) {
+        res = { ...res, inWater: true };
+        break;
+      }
     }
-    if (res?.collided && res.impactSpeed > 4.2) {
+    if (res?.crashed && !activeVehicle.damage?.exploded) {
+      activeVehicle.damage.hp = 0;
+      activeVehicle.damage.exploded = true;
+      activeVehicle.damage.stage = "wrecked";
+      activeVehicle.altitude = 0;
+      activeVehicle.flightPhase = "water";
+      activeVehicle.netState = VEHICLE_STATE.WRECKED;
+      damageVfx.triggerExplosion(activeVehicle.x, activeVehicle.z, 10);
+      playVehicleSound("explosion", 1.2);
+      alertNearbyNpcs(activeVehicle.x, activeVehicle.z, 26);
+      explosionShakeTimer = 0.48;
+      explosionShakeMag = 0.55;
+      player.exitVehicle(world.colliders, worldVehicles.list);
+      expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
+      pendingVehicleActionUntil = performance.now() + 250;
+      net.sendVehicleExit();
+      sfxHornStop();
+      sfxEngineStop();
+      if (lastUsedVehicle === activeVehicle) lastUsedVehicle = null;
+      updateControlsHud();
+      updateWeaponHud();
+    } else if (res?.inWater && !isWaterCapableVehicle(activeVehicle.spec) && !activeVehicle.sinking) {
+      activeVehicle.startSinking();
+      const splashIntensity = Math.max(1.0, Math.min(1.6, Math.abs(activeVehicle.speed) / 10));
+      damageVfx.triggerWaterSplash(activeVehicle.x, activeVehicle.z, splashIntensity);
+      playVehicleSound("splash", splashIntensity);
+      player.exitVehicle(world.colliders, worldVehicles.list);
+      expectedVehicleMode = PLAYER_MODE.SWIMMING;
+      pendingVehicleActionUntil = performance.now() + 250;
+      net.sendVehicleExit();
+      sfxHornStop();
+      sfxEngineStop();
+      if (lastUsedVehicle === activeVehicle) lastUsedVehicle = null;
+      updateControlsHud();
+      updateWeaponHud();
+    } else if (res?.collided && res.impactSpeed > 4.2) {
       damageVfx.triggerCollisionSparks(
         activeVehicle.x - res.normalX * (activeVehicle.spec.radius * 0.7),
         activeVehicle.z - res.normalZ * (activeVehicle.spec.radius * 0.7),
@@ -2359,31 +3008,64 @@ function tick(now) {
     player,
     trafficVehicles: simVehicles,
     activePlayerVehicleId: activeVehicle ? activeVehicle.id : null,
+    onNpcHit: ({ killed }) => {
+      sfxHitNpc(killed);
+    },
   });
-  npcRenderer.sync(npcManager.npcs);
+  npcRenderer.sync(npcManager.npcs, worldVehicles.list);
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
-  // Automatic weapon fire while left mouse button is held
-  if (pointerAim.fireHeld && !player.isInVehicle && !weaponWheel.isOpen && settingsOverlay.hidden) {
-    const equipped = WEAPONS_BY_ID[loadout.selected];
-    if (equipped && equipped.auto) {
-      attemptFire(true);
+  // Smooth aim tracking & automatic weapon fire (on foot and bike/ATV drive-by)
+  const canFireNow =
+    !weaponWheel.isOpen &&
+    settingsOverlay.hidden &&
+    renderer.mode !== "overview" &&
+    !player.isSwimming &&
+    (!player.isInVehicle || player.canDriveBy());
+
+  if (canFireNow && pointerAim.hasPointer) {
+    const aimHeading = getPointerAimHeading();
+    if (player.isInVehicle) {
+      player.setAimState({ worldHeading: aimHeading, active: pointerAim.fireHeld });
+    } else if (pointerAim.fireHeld) {
+      player.heading = aimHeading;
+      player.setAimState({ worldHeading: aimHeading, active: true });
+    } else {
+      player.setAimState({ active: false });
     }
+  } else {
+    player.setAimState({ active: false });
   }
 
-  // Timed reload progress
+  const equipped = WEAPONS_BY_ID[loadout.selected];
+  if (pointerAim.fireHeld && canFireNow && equipped && equipped.auto) {
+    attemptFire(true);
+  }
+
+  // Timed reload progress & character reload animation
   if (reloadState) {
     reloadState.elapsed += dt;
+    const pct = Math.min(1, reloadState.elapsed / Math.max(0.01, reloadState.duration));
+    player.setReloadProgress(pct);
     if (reloadState.elapsed >= reloadState.duration) {
       reloadWeapon(loadout, reloadState.weaponId);
       reloadState = null;
+      player.setReloadProgress(0);
     }
     updateWeaponHud();
   }
 
+  // Dynamic crosshair reticle
+  const activeBloom = equipped ? getWeaponBloom(loadout, equipped.id, performance.now()) : 0;
+  shootingFx.setReticleState({
+    visible: Boolean(canFireNow && pointerAim.hasPointer && !isTouchDevice),
+    spread: (equipped?.spread || 0) + activeBloom,
+    isMelee: isMeleeWeapon(loadout.selected),
+  });
+
   updateSfx(dt);
-  shootingFx.update(dt);
+  shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;
   let expY = 0;
@@ -2413,7 +3095,8 @@ function tick(now) {
     worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed);
+  const targetY = player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0;
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,
@@ -2431,21 +3114,10 @@ function tick(now) {
   }
   updateNameTags(renderer.camera);
 
-  if (player.isInVehicle) {
-    speedOut.textContent = Math.round(Math.abs(player.vehicle.speed) * 2.4);
-    if (speedUnit) speedUnit.textContent = "MPH";
-    updateVehicleHud(player.vehicle);
-  } else {
-    speedOut.textContent = player.isSwimming
-      ? "SWIMMING"
-      : player.animState === "run"
-        ? "SPRINT"
-        : player.animState === "walk"
-          ? "WALK"
-          : "ON FOOT";
-    if (speedUnit) speedUnit.textContent = "";
-    updateVehicleHud(null);
-  }
+  const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
+  speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
+  if (speedUnit) speedUnit.textContent = "MPH";
+  updateVehicleHud(player.isInVehicle ? player.vehicle : null);
   drawMinimapOverlay();
 }
 

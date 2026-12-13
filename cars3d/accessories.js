@@ -189,17 +189,19 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     // Dark recessed cabin floor
     addBox(bodyGroup, cabinLen, 0.07, cabinW, floorMat, cabinX, floorY, 0);
 
-    // Two front bucket seats
+    // Two front bucket seats (seatBackH/seatBackY lower them for bench-seat sedans)
     const seatX = cabinX - 0.14;
+    const backH = f.seatBackH ?? 0.38;
+    const backY = f.seatBackY ?? 0.27;
     for (const sz of [-cabinW * 0.24, cabinW * 0.24]) {
       addBox(bodyGroup, 0.36, 0.12, cabinW * 0.36, seatMat, seatX, floorY + 0.09, sz);
-      addBox(bodyGroup, 0.12, 0.38, cabinW * 0.36, seatMat, seatX - 0.14, floorY + 0.27, sz, 0, 0, 0.16);
+      addBox(bodyGroup, 0.12, backH, cabinW * 0.36, seatMat, seatX - 0.14, floorY + backY, sz, 0, 0, 0.16);
     }
 
     // Optional rear bench seat (convertible / jeep)
     if (f.rearBench) {
       addBox(bodyGroup, 0.32, 0.12, cabinW * 0.82, seatMat, seatX - 0.56, floorY + 0.1, 0);
-      addBox(bodyGroup, 0.11, 0.34, cabinW * 0.82, seatMat, seatX - 0.7, floorY + 0.26, 0, 0, 0, 0.12);
+      addBox(bodyGroup, 0.11, f.seatBackH ?? 0.34, cabinW * 0.82, seatMat, seatX - 0.7, floorY + backY - 0.01, 0, 0, 0, 0.12);
     }
 
     // Dashboard & steering wheel
@@ -345,6 +347,71 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     addBox(bodyGroup, 0.11, bumperH, bumperW, chromeMat, b.xMin - 0.03, bumperY, 0);
   }
 
+  // 11c. Chrome supercharger blower bursting through the hood (Flame Sabre)
+  if (f.superchargerBlower) {
+    const blowerX = 1.02;
+    const hoodY = 0.6;
+    const polishedMat = createPixelMaterial("#aeb9c6");
+    const beltMat = createPixelMaterial("#14161b");
+    const redMat = createPixelMaterial("#c22a1c");
+
+    // Dark cut-out in the hood the blower pokes through
+    addBox(bodyGroup, 0.58, 0.03, 0.48, beltMat, blowerX, hoodY + 0.005, 0);
+    // Intake manifold + ribbed blower case
+    addBox(bodyGroup, 0.4, 0.1, 0.34, steelMat, blowerX, hoodY + 0.06, 0);
+    addBox(bodyGroup, 0.42, 0.16, 0.32, polishedMat, blowerX, hoodY + 0.18, 0);
+    for (const ribY of [hoodY + 0.135, hoodY + 0.245]) {
+      addBox(bodyGroup, 0.44, 0.03, 0.34, steelMat, blowerX, ribY, 0);
+    }
+    // Front drive snout, belt and pulleys dropping to the crank
+    addBox(bodyGroup, 0.12, 0.15, 0.22, steelMat, blowerX + 0.27, hoodY + 0.18, 0);
+    addBox(bodyGroup, 0.05, 0.36, 0.11, beltMat, blowerX + 0.34, hoodY - 0.02, 0);
+    for (const [pulleyY, pulleyR] of [[hoodY + 0.18, 0.095], [hoodY - 0.2, 0.075]]) {
+      const pulley = new THREE.Mesh(
+        new THREE.CylinderGeometry(pulleyR, pulleyR, 0.06, 10),
+        polishedMat
+      );
+      pulley.rotation.z = Math.PI * 0.5;
+      pulley.position.set(blowerX + 0.34, pulleyY, 0);
+      pulley.castShadow = true;
+      bodyGroup.add(pulley);
+    }
+    // Bug-catcher scoop hat with dark front opening + butterfly dividers
+    addBox(bodyGroup, 0.46, 0.05, 0.4, steelMat, blowerX, hoodY + 0.285, 0);
+    addBox(bodyGroup, 0.48, 0.1, 0.42, polishedMat, blowerX + 0.02, hoodY + 0.355, 0);
+    addBox(bodyGroup, 0.04, 0.07, 0.33, beltMat, blowerX + 0.27, hoodY + 0.355, 0);
+    for (const dz of [-0.13, 0, 0.13]) {
+      addBox(bodyGroup, 0.045, 0.07, 0.025, polishedMat, blowerX + 0.27, hoodY + 0.355, dz);
+    }
+    // Red fuel lines down both sides of the case
+    for (const side of [-1, 1]) {
+      addBox(bodyGroup, 0.34, 0.03, 0.03, redMat, blowerX - 0.02, hoodY + 0.12, side * 0.2);
+    }
+  }
+
+  // 11d. Whip antenna with ball tip on the front fender (Homer's Pink Sedan)
+  if (f.fenderAntenna) {
+    const antX = b.xMax - 0.42;
+    const antZ = -(halfW - 0.07);
+    const baseY = 0.58;
+    addBox(bodyGroup, 0.07, 0.05, 0.07, chromeMat, antX, baseY, antZ);
+    const whip = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.014, 0.66, 5),
+      darkMat
+    );
+    whip.position.set(antX - 0.03, baseY + 0.35, antZ);
+    whip.rotation.z = 0.09;
+    whip.castShadow = true;
+    bodyGroup.add(whip);
+    const tip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.037, 8, 6),
+      createPixelMaterial("#f4f7fa")
+    );
+    tip.position.set(antX - 0.06, baseY + 0.69, antZ);
+    tip.castShadow = true;
+    bodyGroup.add(tip);
+  }
+
   // 12. Flatbed / Tow Truck Rear Deck & Headache Rack
   if (f.towFlatbed) {
     const deckStart = b.xMin;
@@ -431,6 +498,233 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     for (const hx of [-0.15, 1.15]) {
       addBox(bodyGroup, 0.46, 0.07, 0.54, acMat, hx, roofY + 0.03, 0);
       addBox(bodyGroup, 0.34, 0.04, 0.4, ventMat, hx, roofY + 0.07, 0);
+    }
+  }
+
+  // 16. Famous-car signature gear (#62-82, features.famousGear)
+  if (f.famousGear) {
+    const M = (c, extra) => createPixelMaterial(c, extra);
+    const cyl = (rT, rB, h, mat, x, y, z, seg = 10, rx = 0, ry = 0, rz = 0) => {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rT, rB, h, seg), mat);
+      mesh.position.set(x, y, z);
+      if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      bodyGroup.add(mesh);
+      return mesh;
+    };
+    const ball = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      mesh.castShadow = true;
+      bodyGroup.add(mesh);
+      return mesh;
+    };
+    const cone = (r, h, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const mesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), mat);
+      mesh.position.set(x, y, z);
+      if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = true;
+      bodyGroup.add(mesh);
+      return mesh;
+    };
+    const redMat = M("#d92b20");
+    const glowCyan = M("#2ee6e0", { emissive: "#0b5550" });
+    const glowRed = M("#ff2a20", { emissive: "#660b08" });
+
+    switch (f.famousGear) {
+      case "delorean": {
+        // Twin rear vent stacks + Mr Fusion + glowing side cables
+        for (const sz of [-0.34, 0.34]) {
+          addBox(bodyGroup, 0.52, 0.3, 0.34, darkMat, -1.42, 0.92, sz, 0, 0, 0.28);
+          addBox(bodyGroup, 0.4, 0.06, 0.28, steelMat, -1.5, 1.06, sz, 0, 0, 0.28);
+          addBox(bodyGroup, 2.5, 0.035, 0.035, glowCyan, -0.1, 0.52, sz > 0 ? halfW + 0.02 : -halfW - 0.02);
+        }
+        cyl(0.11, 0.14, 0.3, M("#f2f0e8"), -0.95, 1.0, 0, 9);
+        addBox(bodyGroup, 0.16, 0.1, 0.16, glowCyan, -0.95, 1.18, 0);
+        addBox(bodyGroup, 0.3, 0.22, 0.5, darkMat, -0.62, 0.92, 0);
+        break;
+      }
+      case "ecto": {
+        // Roof rack with tanks, dome light, antenna; red tail fins
+        addBox(bodyGroup, 1.7, 0.07, 1.15, steelMat, -0.55, roofY + 0.06, 0);
+        cyl(0.17, 0.17, 1.1, M("#7ec8e8"), -0.95, roofY + 0.26, -0.28, 10, 0, 0, Math.PI / 2);
+        cyl(0.14, 0.14, 0.85, M("#f2c230"), -0.85, roofY + 0.24, 0.3, 10, 0, 0, Math.PI / 2);
+        addBox(bodyGroup, 0.5, 0.22, 0.6, darkMat, -0.1, roofY + 0.2, 0);
+        ball(0.13, M("#2274ff", { emissive: "#0b2255" }), 0.42, roofY + 0.16, 0, 1, 0.75, 1);
+        cyl(0.012, 0.012, 0.85, darkMat, -1.35, roofY + 0.45, 0.45, 5, 0, 0, 0.12);
+        for (const sz of [-halfW + 0.06, halfW - 0.06]) {
+          addBox(bodyGroup, 0.72, 0.34, 0.07, redMat, -1.58, 0.82, sz, 0, 0, -0.18);
+        }
+        break;
+      }
+      case "batmobile": {
+        // Twin bubble canopies, rear turbine + flame, bat fins
+        const bubbleMat = M("#5ea8c8", { transparent: true, opacity: 0.72 });
+        for (const sz of [-0.36, 0.36]) {
+          ball(0.34, bubbleMat, -0.12, 0.72, sz, 1.25, 0.85, 0.95);
+          addBox(bodyGroup, 0.66, 0.42, 0.07, darkMat, -1.62, 0.78, sz * 1.9, 0, 0, -0.22);
+          addBox(bodyGroup, 0.5, 0.03, 0.03, redMat, 1.55, 0.5, sz * 2.05);
+        }
+        cyl(0.17, 0.2, 0.42, steelMat, -1.95, 0.58, 0, 12, 0, 0, Math.PI / 2);
+        cone(0.13, 0.55, M("#f06414", { emissive: "#5a2405" }), -2.42, 0.58, 0, 0, 0, Math.PI / 2);
+        cone(0.07, 0.38, M("#f8c832", { emissive: "#5a4405" }), -2.38, 0.58, 0, 0, 0, Math.PI / 2);
+        break;
+      }
+      case "kitt": {
+        // Red scanner bar in the nose + rear lip spoiler
+        addBox(bodyGroup, 0.06, 0.07, 0.72, darkMat, b.xMax + 0.01, 0.5, 0);
+        addBox(bodyGroup, 0.04, 0.045, 0.34, glowRed, b.xMax + 0.04, 0.5, 0.1);
+        addBox(bodyGroup, 0.3, 0.05, spec.width * 0.92, darkMat, b.xMin + 0.16, 0.78, 0, 0, 0, 0.18);
+        break;
+      }
+      case "ateam": {
+        // Roof spoiler, sun visor, front guard
+        addBox(bodyGroup, 0.42, 0.07, spec.width * 0.94, darkMat, b.xMin + 0.24, roofY + 0.16, 0, 0, 0, 0.14);
+        for (const sz of [-0.55, 0.55]) {
+          addBox(bodyGroup, 0.08, 0.18, 0.08, darkMat, b.xMin + 0.3, roofY + 0.05, sz);
+        }
+        addBox(bodyGroup, 0.3, 0.05, spec.width * 0.9, darkMat, 1.32, roofY - 0.04, 0, 0, 0, -0.3);
+        addBox(bodyGroup, 0.09, 0.09, spec.width * 0.8, steelMat, b.xMax + 0.09, 0.62, 0);
+        addBox(bodyGroup, 0.09, 0.09, spec.width * 0.8, steelMat, b.xMax + 0.09, 0.36, 0);
+        for (const sz of [-0.45, 0.45]) {
+          addBox(bodyGroup, 0.09, 0.42, 0.09, steelMat, b.xMax + 0.09, 0.49, sz);
+        }
+        break;
+      }
+      case "mach5": {
+        for (const sz of [-halfW + 0.08, halfW - 0.08]) {
+          addBox(bodyGroup, 0.62, 0.3, 0.06, M("#f4f6f8"), -1.56, 0.72, sz, 0, 0, -0.15);
+          addBox(bodyGroup, 0.34, 0.16, 0.05, redMat, 1.62, 0.52, sz, 0, 0, 0.2);
+        }
+        for (const sz of [-0.3, 0.3]) {
+          cyl(0.07, 0.09, 0.3, steelMat, -1.92, 0.42, sz, 9, 0, 0, Math.PI / 2);
+        }
+        break;
+      }
+      case "flintstone": {
+        // Fabric canopy on wooden posts + log axles
+        const woodMat = M("#6d452c");
+        for (const sx of [-0.95, 0.75]) {
+          for (const sz of [-0.62, 0.62]) {
+            cyl(0.045, 0.05, 0.85, woodMat, sx, 1.05, sz, 7);
+          }
+        }
+        addBox(bodyGroup, 2.05, 0.07, 1.5, M("#e8dcc0"), -0.1, 1.5, 0, 0, 0, 0.03);
+        addBox(bodyGroup, 2.05, 0.16, 0.05, M("#d8c8a8"), -0.1, 1.4, 0.74);
+        addBox(bodyGroup, 2.05, 0.16, 0.05, M("#d8c8a8"), -0.1, 1.4, -0.74);
+        for (const sx of [-0.98, 0.98]) {
+          cyl(0.09, 0.09, 1.7, woodMat, sx, 0.34, 0, 8, Math.PI / 2);
+        }
+        break;
+      }
+      case "hippie": {
+        // Surfboard on the roof
+        const board = ball(0.5, M("#f2c230"), -0.25, roofY + 0.14, 0, 2.1, 0.14, 0.52);
+        board.rotation.y = 0.05;
+        addBox(bodyGroup, 1.7, 0.03, 0.16, M("#e0345a"), -0.25, roofY + 0.2, 0);
+        for (const sx of [-0.85, 0.35]) {
+          addBox(bodyGroup, 0.08, 0.1, 0.9, steelMat, sx, roofY + 0.04, 0);
+        }
+        break;
+      }
+      case "airboat": {
+        // Engine block, fan cage with blades, twin rudders
+        addBox(bodyGroup, 0.5, 0.55, 0.8, darkMat, -1.28, 0.82, 0);
+        const cage = new THREE.Mesh(
+          new THREE.TorusGeometry(0.72, 0.045, 8, 24),
+          steelMat
+        );
+        cage.position.set(-1.52, 1.28, 0);
+        cage.rotation.y = Math.PI / 2;
+        cage.castShadow = true;
+        bodyGroup.add(cage);
+        for (let i = 0; i < 3; i++) {
+          const blade = addBox(bodyGroup, 0.04, 1.3, 0.17, M("#3a404c"), -1.52, 1.28, 0);
+          blade.rotation.x = (i / 3) * Math.PI;
+        }
+        ball(0.14, steelMat, -1.52, 1.28, 0);
+        for (const sz of [-0.42, 0.42]) {
+          addBox(bodyGroup, 0.34, 0.62, 0.05, M("#f2c230"), -1.86, 1.05, sz);
+          cyl(0.035, 0.035, 0.95, steelMat, -1.35, 0.85, sz, 6, 0, 0, 0.5);
+        }
+        break;
+      }
+      case "conch": {
+        // Smokestack, bell, cowcatcher + two trailing tour cars
+        cyl(0.09, 0.13, 0.5, darkMat, 1.28, 1.2, 0, 10);
+        cyl(0.17, 0.1, 0.16, darkMat, 1.28, 1.5, 0, 10);
+        ball(0.1, M("#f2c230"), 0.82, 1.22, 0, 1, 1.15, 1);
+        addBox(bodyGroup, 0.42, 0.4, 1.15, M("#f2c230"), 1.82, 0.34, 0, 0, 0, -0.55);
+        const carColors = ["#2aa8a0", "#f06414"];
+        carColors.forEach((color, i) => {
+          const cx = -2.35 - i * 1.95;
+          addBox(bodyGroup, 1.7, 0.16, 1.3, M(color), cx, 0.52, 0);
+          addBox(bodyGroup, 1.78, 0.08, 1.42, M("#f6e8c8"), cx, 1.42, 0);
+          for (const px of [-0.78, 0.78]) {
+            for (const pz of [-0.6, 0.6]) {
+              cyl(0.04, 0.04, 0.85, steelMat, cx + px, 1.0, pz, 6);
+            }
+          }
+          for (const bx of [-0.45, 0.15]) {
+            addBox(bodyGroup, 0.34, 0.09, 1.12, M("#8a5a34"), cx + bx, 0.78, 0);
+            addBox(bodyGroup, 0.08, 0.34, 1.12, M("#8a5a34"), cx + bx - 0.18, 0.94, 0);
+          }
+          for (const wx of [-0.58, 0.58]) {
+            for (const wz of [-0.62, 0.62]) {
+              cyl(0.22, 0.22, 0.1, darkMat, cx + wx, 0.22, wz, 12, Math.PI / 2);
+            }
+          }
+          addBox(bodyGroup, 0.5, 0.07, 0.12, steelMat, cx + 1.05, 0.44, 0);
+        });
+        break;
+      }
+      case "cyber": {
+        addBox(bodyGroup, 0.05, 0.07, spec.width * 0.92, M("#e8f4ff", { emissive: "#4a5a66" }), b.xMax + 0.02, 0.58, 0);
+        addBox(bodyGroup, 0.05, 0.07, spec.width * 0.92, glowRed, b.xMin - 0.02, 0.8, 0);
+        break;
+      }
+      case "countach": {
+        // Fender flares + roof intake
+        for (const wx of [-1.12, 1.12]) {
+          for (const sz of [-halfW - 0.02, halfW + 0.02]) {
+            addBox(bodyGroup, 0.72, 0.34, 0.09, darkMat, wx, 0.42, sz);
+          }
+        }
+        addBox(bodyGroup, 0.4, 0.12, 0.5, darkMat, -0.15, roofY + 0.03, 0);
+        break;
+      }
+      case "cobra": {
+        // Chrome side pipes, roll hoop, hood scoop
+        for (const sz of [-halfW - 0.03, halfW + 0.03]) {
+          cyl(0.055, 0.055, 1.35, chromeMat, -0.15, 0.34, sz, 9, 0, 0, Math.PI / 2);
+        }
+        const hoop = new THREE.Mesh(
+          new THREE.TorusGeometry(0.3, 0.04, 8, 16, Math.PI),
+          chromeMat
+        );
+        hoop.position.set(-0.62, 0.62, -0.34);
+        hoop.rotation.y = Math.PI / 2;
+        hoop.castShadow = true;
+        bodyGroup.add(hoop);
+        addBox(bodyGroup, 0.42, 0.12, 0.4, bodyMat, 0.95, 0.62, 0);
+        addBox(bodyGroup, 0.3, 0.07, 0.3, darkMat, 1.02, 0.66, 0);
+        break;
+      }
+      case "bean": {
+        // Armchair strapped to the roof
+        const chairMat = M("#c98d54");
+        addBox(bodyGroup, 0.62, 0.14, 0.62, chairMat, -0.15, roofY + 0.12, 0);
+        addBox(bodyGroup, 0.14, 0.68, 0.62, chairMat, -0.46, roofY + 0.45, 0, 0, 0, 0.1);
+        for (const sz of [-0.36, 0.36]) {
+          addBox(bodyGroup, 0.62, 0.3, 0.12, chairMat, -0.15, roofY + 0.32, sz);
+        }
+        cyl(0.025, 0.025, 0.95, M("#8a6a48"), 0.35, roofY + 0.3, 0.3, 6, 0, 0, 0.9);
+        break;
+      }
+      default:
+        break;
     }
   }
 }

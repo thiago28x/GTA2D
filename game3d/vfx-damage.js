@@ -20,6 +20,7 @@ export class DamageVfxManager {
 
     this._particles = [];
     this._explosions = [];
+    this._splashes = [];
     this._emitTimers = new Map();
     this._charredMeshes = new WeakSet();
   }
@@ -37,6 +38,7 @@ export class DamageVfxManager {
     maxLife = 0.8,
     gravity = 0,
     emissive = false,
+    minY = 0.08,
   }) {
     if (this._particles.length >= MAX_PARTICLES) return;
     const mat = emissive
@@ -58,8 +60,59 @@ export class DamageVfxManager {
       gravity,
       life: 0,
       maxLife,
+      minY,
       spin: (Math.random() - 0.5) * 4.5,
     });
+  }
+
+  /**
+   * Spawns a stylized water splash burst and expanding foam rings when a car hits the water.
+   */
+  triggerWaterSplash(x, z, intensity = 1.0) {
+    const scaleBoost = Math.max(0.8, Math.min(1.8, intensity));
+    const waterY = -0.71;
+
+    for (let r = 0; r < 2; r++) {
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: r === 0 ? 0xffffff : 0x9ef0ff,
+        transparent: true,
+        opacity: r === 0 ? 0.85 : 0.65,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(this._ringGeo, ringMat);
+      ring.position.set(x, waterY + r * 0.02, z);
+      ring.scale.setScalar(0.5);
+      this.group.add(ring);
+
+      this._splashes.push({
+        ring,
+        life: r * -0.1,
+        maxLife: 0.9 + r * 0.25,
+        scaleBoost: scaleBoost * (1 + r * 0.35),
+      });
+    }
+
+    const count = Math.min(26, Math.max(14, Math.round(18 * scaleBoost)));
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = (1.6 + Math.random() * 3.8) * scaleBoost;
+      this._spawnParticle({
+        x: x + Math.cos(ang) * (0.3 + Math.random() * 0.6),
+        y: waterY + 0.1 + Math.random() * 0.25,
+        z: z + Math.sin(ang) * (0.3 + Math.random() * 0.6),
+        vx: Math.cos(ang) * spd,
+        vy: (2.8 + Math.random() * 3.6) * Math.min(1.4, scaleBoost),
+        vz: Math.sin(ang) * spd,
+        size: 0.16 + Math.random() * 0.18,
+        grow: 1.4,
+        color: i % 3 === 0 ? 0xffffff : i % 3 === 1 ? 0xb5f5ff : 0x52d6f4,
+        maxLife: 0.45 + Math.random() * 0.35,
+        gravity: 11.5,
+        emissive: i % 3 === 0,
+        minY: -0.82,
+      });
+    }
   }
 
   /**
@@ -327,7 +380,7 @@ export class DamageVfxManager {
       const t = p.life / p.maxLife;
       p.vy -= p.gravity * step;
       p.mesh.position.x += p.vx * step;
-      p.mesh.position.y = Math.max(0.08, p.mesh.position.y + p.vy * step);
+      p.mesh.position.y = Math.max(p.minY, p.mesh.position.y + p.vy * step);
       p.mesh.position.z += p.vz * step;
       p.mesh.rotation.x += p.spin * step;
       p.mesh.rotation.y += p.spin * step;
@@ -367,6 +420,23 @@ export class DamageVfxManager {
       ex.ring.scale.setScalar(ringScale);
       ex.ring.material.opacity = Math.max(0, 0.78 * (1 - t));
     }
+
+    // Update expanding water splash foam rings
+    for (let i = this._splashes.length - 1; i >= 0; i--) {
+      const sp = this._splashes[i];
+      sp.life += step;
+      if (sp.life < 0) continue;
+      if (sp.life >= sp.maxLife) {
+        this.group.remove(sp.ring);
+        sp.ring.material.dispose();
+        this._splashes.splice(i, 1);
+        continue;
+      }
+      const t = sp.life / sp.maxLife;
+      const easeOut = 1 - (1 - t) * (1 - t);
+      sp.ring.scale.setScalar((0.7 + easeOut * 4.6) * sp.scaleBoost);
+      sp.ring.material.opacity = Math.max(0, 0.82 * (1 - t));
+    }
   }
 
   dispose() {
@@ -383,6 +453,11 @@ export class DamageVfxManager {
       ex.fireball.material.dispose();
       ex.ring.material.dispose();
     }
+    for (const sp of this._splashes) {
+      this.group.remove(sp.ring);
+      sp.ring.material.dispose();
+    }
+    this._splashes.length = 0;
     this._explosions.length = 0;
     this._boxGeo.dispose();
     this._sphereGeo.dispose();

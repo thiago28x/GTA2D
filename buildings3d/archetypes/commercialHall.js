@@ -237,6 +237,36 @@ export function buildCommercialHall(recipe, textures) {
     const trash = createTrashCan();
     trash.position.set(w * 0.5 + 0.45, 0, d * 0.42);
     root.add(trash);
+
+    if (cfg.theme === "barber") {
+      // Classic red/white/blue barber pole beside the front entrance
+      const poleX = -w * 0.38;
+      const poleZ = d * 0.5 + 0.16;
+      const poleCapTop = createWorldBox(0.24, 0.12, 0.24, createPixelMaterial("#cfd6dc"));
+      poleCapTop.position.set(poleX, slabH + 1.85, poleZ);
+      root.add(poleCapTop);
+      const poleCapBot = createWorldBox(0.24, 0.12, 0.24, createPixelMaterial("#cfd6dc"));
+      poleCapBot.position.set(poleX, slabH + 0.85, poleZ);
+      root.add(poleCapBot);
+      const stripeColors = ["#d93838", "#f7f9fb", "#2c67c7", "#f7f9fb"];
+      for (let i = 0; i < 6; i++) {
+        const seg = createWorldBox(0.18, 0.15, 0.18, createPixelMaterial(stripeColors[i % stripeColors.length]));
+        seg.position.set(poleX, slabH + 0.98 + i * 0.15, poleZ);
+        root.add(seg);
+      }
+    } else if (cfg.theme === "grocery") {
+      // Produce crate bins out front under the awning
+      const binColors = ["#d9503b", "#6aa83f", "#e8a838"];
+      for (let i = 0; i < 3; i++) {
+        const crate = createCrateStack();
+        crate.scale.set(0.65, 0.65, 0.65);
+        crate.position.set(w * 0.04 + i * 1.1, slabH, d * 0.5 + 0.58);
+        root.add(crate);
+        const fruitTop = createWorldBox(0.45, 0.12, 0.45, createPixelMaterial(binColors[i]));
+        fruitTop.position.set(w * 0.04 + i * 1.1, slabH + 0.52, d * 0.5 + 0.58);
+        root.add(fruitTop);
+      }
+    }
   }
 
   // Prominent commercial / marina rooftop billboard sign

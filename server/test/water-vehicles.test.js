@@ -3,7 +3,8 @@ import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { getPierDefs, isOnLandOrBridge, isOnPier } from "../../shared/island-math.js";
 import { stepPlayerOnFoot } from "../../shared/player-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
-import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { stepVehicle, VEHICLE_SINK_DURATION } from "../../shared/vehicle-physics.js";
+import { PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
 
@@ -182,5 +183,65 @@ describe("Water vehicles: pier spawning & driving physics", () => {
     const reboardRes = room.handleVehicleEnter(joined.player.id, boatVehicle.netId);
     expect(reboardRes.ok).toBe(true);
     expect(joined.player.mode).toBe("vehicle");
+  });
+
+  it("cars can drive off piers/beaches into water, set driver to swimming, sink slowly, and get removed", async () => {
+    const store = createStore();
+    const room = new GameRoom({ store, trafficCount: 0 });
+    const piers = getPierDefs(room.map);
+    const pier = piers[0];
+    const car = room.vehicles.spawnVehicle({
+      modelId: "blueSportGT",
+      x: pier.x,
+      z: pier.zCenter,
+      heading: pier.dirZ > 0 ? 0 : Math.PI,
+      speed: 14,
+      state: VEHICLE_STATE.PARKED,
+    });
+
+    const joined = await room.addPlayer({
+      playerId: "car_diver",
+      username: "CarDiver",
+      sendFn: () => {},
+    });
+    joined.player.x = car.x;
+    joined.player.z = car.z;
+    expect(room.handleVehicleEnter(joined.player.id, car.netId).ok).toBe(true);
+    expect(joined.player.mode).toBe(PLAYER_MODE.IN_VEHICLE);
+
+    // Build snapshot so client tracks this vehicle
+    const preSnap = room.buildSnapshotFor(joined.player.id);
+    expect(preSnap.snapshot.vehicles.some((v) => v.n === car.netId)).toBe(true);
+
+    // Drive straight off the end of the pier into water
+    let seq = 1;
+    for (let i = 0; i < 30 && joined.player.mode === PLAYER_MODE.IN_VEHICLE; i++) {
+      room.enqueueInput(joined.player.id, { seq: seq++, dt: 0.05, up: true });
+      room.step(0.05);
+    }
+
+    // Driver is ejected into swimming mode and car is sinking
+    expect(joined.player.mode).toBe(PLAYER_MODE.SWIMMING);
+    expect(joined.player.vehicleId).toBeNull();
+    expect(car.state).toBe(VEHICLE_STATE.SINKING);
+    expect(car.sinking).toBe(true);
+    const speedAtSplash = Math.abs(car.speed);
+
+    // Cannot re-enter a sinking car
+    expect(room.handleVehicleEnter(joined.player.id, car.netId).ok).toBe(false);
+
+    // Step partway through sinking: car slows down and remains in world
+    room.step(0.5);
+    expect(Math.abs(car.speed)).toBeLessThan(speedAtSplash);
+    expect(room.vehicles.get(car.netId)).toBeTruthy();
+
+    // Step past VEHICLE_SINK_DURATION: car is deleted and removed from map
+    for (let t = 0; t < VEHICLE_SINK_DURATION; t += 0.1) {
+      room.step(0.1);
+    }
+    expect(room.vehicles.get(car.netId)).toBeNull();
+
+    const postSnap = room.buildSnapshotFor(joined.player.id);
+    expect(postSnap.snapshot.removedVehicles).toContain(car.netId);
   });
 });

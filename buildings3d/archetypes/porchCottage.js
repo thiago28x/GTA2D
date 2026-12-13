@@ -7,6 +7,7 @@ import {
   createBrickTexture,
   createGrassTexture,
   createDrivewayTexture,
+  pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof, createRailing } from "../geometry.js";
@@ -236,7 +237,7 @@ export function buildPorchCottage(recipe, textures) {
   if (f.yardBase) {
     const yardGroup = new THREE.Group();
     const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
-    const driveTex = createDrivewayTexture("#c8be9f", recipe.seed + 88);
+    const driveTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, driveTex);
 
     const grass = createWorldBox(15, 0.24, 14, createPixelMaterial(grassTex), 3.0);
@@ -248,6 +249,7 @@ export function buildPorchCottage(recipe, textures) {
     const drive = createWorldBox(3.4, 0.04, 11, createPixelMaterial(driveTex), 2.0);
     drive.position.set(-w * 0.5 - 2.3, 0.015, 0.5);
     drive.castShadow = false;
+    drive.userData.isDriveway = true;
     yardGroup.add(drive);
 
     if (!isFarmhouse) {

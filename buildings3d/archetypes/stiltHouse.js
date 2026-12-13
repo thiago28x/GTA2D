@@ -7,6 +7,7 @@ import {
   createWoodPlankTexture,
   createGrassTexture,
   createDrivewayTexture,
+  pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
 import {
@@ -361,7 +362,7 @@ export function buildStiltHouse(recipe, textures) {
   if (f.yardBase) {
     const yardGroup = new THREE.Group();
     const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
-    const sandTex = createDrivewayTexture(isBayou ? "#e0c88a" : "#c8be9f", recipe.seed + 88);
+    const sandTex = createDrivewayTexture(isBayou ? "#e0c88a" : pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, sandTex);
 
     const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
@@ -370,16 +371,12 @@ export function buildStiltHouse(recipe, textures) {
     yardGroup.add(grass);
 
     if (isBayou) {
-      // Sandy yard pad + turquoise bayou water edge + clothesline (Ref #3!)
+      // Sandy yard pad + clothesline (Ref #3!)
       const sandPad = createWorldBox(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
       sandPad.position.set(0.8, 0.015, 2.2);
       sandPad.castShadow = false;
+      sandPad.userData.isDriveway = true;
       yardGroup.add(sandPad);
-
-      const water = createWorldBox(4.0, 0.06, 15, createPixelMaterial("#2ca6a4"));
-      water.position.set(-6.0, 0.01, 0.5);
-      water.castShadow = false;
-      yardGroup.add(water);
 
       const clothesline = createClothesline();
       clothesline.position.set(1.2, 0, zMax + 2.1);
@@ -390,6 +387,7 @@ export function buildStiltHouse(recipe, textures) {
       const road = createWorldBox(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
       road.position.set(0, 0.015, zMax + 2.4);
       road.castShadow = false;
+      road.userData.isDriveway = true;
       yardGroup.add(road);
     }
 

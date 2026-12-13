@@ -107,7 +107,13 @@ export class PixelCarRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(options.background ?? "#737579");
 
-    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 80);
+    // Distance is free with an ortho camera (frustum size unchanged), so sit
+    // far back that foreground ground never crosses the near plane and
+    // vanishes into the background colour at wide zooms.
+    const camNear = Math.max(0.1, this.distance - 140);
+    const camFar = this.distance + 180;
+    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, camNear, camFar);
+    this._depthRange = camFar - camNear;
 
     // Warm sun + cool purple-slate ambient fill (matching buildings3d & cars.png)
     this.hemiLight = new THREE.HemisphereLight(0xdce4ff, 0x675a8f, 0.98);
@@ -117,7 +123,7 @@ export class PixelCarRenderer {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 45;
+    this.sunLight.shadow.camera.far = 80;
     const s = 11;
     this.sunLight.shadow.camera.left = -s;
     this.sunLight.shadow.camera.right = s;
@@ -125,6 +131,7 @@ export class PixelCarRenderer {
     this.sunLight.shadow.camera.bottom = -s;
     this.sunLight.shadow.bias = -0.0008;
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
     this.setSunAngle(options.sunAngle ?? 120, false);
 
     // Post-process fullscreen quad
@@ -138,7 +145,7 @@ export class PixelCarRenderer {
       tNormal: { value: null },
       uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
       uOutlineStrength: { value: this.outlineStrength },
-      uDepthThreshold: { value: 0.0032 },
+      uDepthThreshold: { value: 0.256 / this._depthRange },
       uNormalThreshold: { value: 0.55 },
       uOutlineColor: { value: new THREE.Color("#1b1926") },
     };
@@ -163,31 +170,76 @@ export class PixelCarRenderer {
 
   _setupPointerControls() {
     let dragging = false;
+    let dragMode = null; // "orbit" (left button) | "pan" (middle button)
     let lastX = 0;
     let lastY = 0;
 
+    // Suppress the browser's middle-click autoscroll and the context menu
+    // so middle-drag can pan unobstructed.
+    this.canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+    this.canvas.addEventListener("auxclick", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
     this.canvas.addEventListener("pointerdown", (e) => {
+      if (e.button === 1) {
+        // Middle button → pan
+        e.preventDefault();
+        dragMode = "pan";
+      } else if (e.button === 0) {
+        dragMode = "orbit";
+      } else {
+        return; // ignore other buttons (e.g. right-click)
+      }
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      this.canvas.setPointerCapture(e.pointerId);
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic / inactive pointers have nothing to capture.
+      }
+      this.canvas.style.cursor = dragMode === "pan" ? "move" : "grabbing";
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
+      if (!dragging || !dragMode) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
 
-      this.azimuth -= dx * 0.008;
-      this.elevation = Math.max(0.18, Math.min(1.28, this.elevation + dy * 0.006));
+      if (dragMode === "pan") {
+        const frustumHalfH = this.baseFrustumHalfH / this.zoom;
+        const h = this.canvas.clientHeight || window.innerHeight;
+        const scale = (2 * frustumHalfH) / Math.max(1, h);
+        const cosA = Math.cos(this.azimuth);
+        const sinA = Math.sin(this.azimuth);
+        const cosE = Math.cos(this.elevation);
+        const sinE = Math.sin(this.elevation);
+        // Camera right (screen +X in world) and up (screen +Y in world)
+        const rightX = cosA, rightY = 0, rightZ = -sinA;
+        const upX = -sinE * sinA, upY = cosE, upZ = -sinE * cosA;
+        // Dragging right/down should move the scene with the cursor,
+        // so the target moves opposite to the drag on screen.
+        this.target.x += (-dx * rightX + dy * upX) * scale;
+        this.target.y += (-dx * rightY + dy * upY) * scale;
+        this.target.z += (-dx * rightZ + dy * upZ) * scale;
+      } else {
+        this.azimuth -= dx * 0.008;
+        this.elevation = Math.max(0.18, Math.min(1.28, this.elevation + dy * 0.006));
+      }
       this._updateCamera();
       this.render();
     });
 
     const endDrag = () => {
       dragging = false;
+      dragMode = null;
+      this.canvas.style.cursor = "";
     };
     this.canvas.addEventListener("pointerup", endDrag);
     this.canvas.addEventListener("pointercancel", endDrag);
@@ -233,8 +285,19 @@ export class PixelCarRenderer {
 
   setSunAngle(deg, shouldRender = true) {
     const rad = (deg * Math.PI) / 180;
-    this.sunLight.position.set(Math.cos(rad) * 14, 19, Math.sin(rad) * 14);
+    this._sunOffset = new THREE.Vector3(Math.cos(rad) * 14, 19, Math.sin(rad) * 14);
+    this._positionSun();
     if (shouldRender) this.render();
+  }
+
+  // Keep the shadow camera centred on the camera target so car shadows stay
+  // crisp wherever you pan/drive (the 10x lot + test track reach far past the
+  // original ±42-unit shadow box around the origin).
+  _positionSun() {
+    if (!this.sunLight || !this._sunOffset) return;
+    this.sunLight.position.copy(this.target).add(this._sunOffset);
+    this.sunLight.target.position.copy(this.target);
+    this.sunLight.target.updateMatrixWorld();
   }
 
   _updateCamera() {
@@ -255,6 +318,7 @@ export class PixelCarRenderer {
     const z = this.target.z + this.distance * cosE * Math.cos(this.azimuth);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(this.target);
+    this._positionSun();
   }
 
   resize() {
@@ -296,6 +360,19 @@ export class PixelCarRenderer {
   }
 
   render() {
+    // Depth-outline threshold must scale with the world size of a pixel:
+    // on flat ground the view-depth change between vertically adjacent
+    // low-res pixels grows as you zoom out, and past a fixed threshold
+    // every ground pixel reads as an "edge" and gets inked black.
+    if (this.colorTarget) {
+      const halfH = this.baseFrustumHalfH / this.zoom;
+      const groundStep =
+        ((2 * halfH) / Math.max(1, this.colorTarget.height)) *
+        (Math.cos(this.elevation) / Math.max(0.05, Math.sin(this.elevation)));
+      this.postUniforms.uDepthThreshold.value =
+        Math.max(0.256, groundStep * 3) / this._depthRange;
+    }
+
     this.scene.overrideMaterial = null;
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);

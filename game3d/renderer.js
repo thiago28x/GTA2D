@@ -466,7 +466,7 @@ export class PixelGameRenderer {
     this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
   }
 
-  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0) {
+  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0) {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
@@ -493,7 +493,7 @@ export class PixelGameRenderer {
       this.orthoCamera.lookAt(this.target);
     } else {
       this.camera = this.perspectiveCamera;
-      this.desiredTarget.set(carX, isWalking ? 1.1 : 1.2, carZ);
+      this.desiredTarget.set(carX, (targetY || 0) + (isWalking ? 1.1 : 1.2), carZ);
 
       // Keep the walking camera's orbit stable: foot movement is camera-relative,
       // so auto-rotating toward player heading would create a spin feedback loop.

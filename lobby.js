@@ -292,7 +292,6 @@ async function initLobby() {
 
     renderServerHealth();
     renderIslandGrid();
-    renderRooms();
   }
 
   function handleQueueUpdate(msg) {

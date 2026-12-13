@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { createEjection } from "../shared/ejection.js";
+import { renderEjection } from "./ejection.js";
 import { buildNpc, generateRandomNpcConfig, normalizeNpcConfig } from "../npcs3d/index.js";
 import {
   DEFAULT_PLAYER_SPEC,
@@ -8,12 +10,17 @@ import {
   vehicleObstacle,
 } from "../shared/player-physics.js";
 import { isOnPier } from "../shared/island-math.js";
-import { NET_DEFAULTS, PLAYER_MODE } from "../shared/protocol.js";
+import { isVehicleInWater } from "../shared/vehicle-physics.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import {
   applySeatedRiderTransform,
+  computeSeatedRiderWorldTransform,
   getSeatedRiderPose,
   isSeatedOpenVehicle,
 } from "./seated-rider.js";
+import { WEAPONS_BY_ID, isDriveByWeapon } from "../shared/weapons.js";
+import { buildWeaponMesh, getWeaponMuzzleWorldPosition } from "./weapon-models.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 
 function nearbyObstacles(x, z, vehicles) {
   const obstacles = [];
@@ -21,6 +28,39 @@ function nearbyObstacles(x, z, vehicles) {
     if (v && (v.x - x) ** 2 + (v.z - z) ** 2 <= 144) obstacles.push(vehicleObstacle(v));
   }
   return obstacles;
+}
+
+// Quick "flying out" transition between driving and on-foot states.
+const EJECT_MIN_SPEED = 12;
+
+// Vehicle entry animation styles & timings.
+const BIKE_VEHICLE_IDS = new Set([
+  "bicycle",
+  "bmxBike",
+  "scooter",
+  "harleyCruiser",
+  "dirtBike",
+  "sportBike",
+  "quadBike",
+]);
+const _enterSeatVec = new THREE.Vector3();
+
+function getVehicleEnterStyle(vehicle) {
+  if (isWaterCapableVehicle(vehicle?.spec)) return "watercraft";
+  const id = vehicle?.carId || vehicle?.spec?.id || "";
+  if (BIKE_VEHICLE_IDS.has(id)) return "bike";
+  if (isSeatedOpenVehicle(vehicle)) return "open_car";
+  return "car";
+}
+
+function vehicleLocalToWorld(vehicle, lx, lz) {
+  const h = vehicle.heading || 0;
+  const sinH = Math.sin(h);
+  const cosH = Math.cos(h);
+  return {
+    x: vehicle.x + lx * cosH + lz * sinH,
+    z: vehicle.z - lx * sinH + lz * cosH,
+  };
 }
 
 function createRandomSeed() {
@@ -53,8 +93,26 @@ export class UserPlayer {
     this.animState = "idle";
     this.animPhase = 0;
 
+    this.eject = null;
+    this.entering = null;
     this.npcConfig = null;
     this.npc = null;
+
+    this.equippedWeaponId = "pistol";
+    this.weaponMesh = null;
+    this.weaponAnim = {
+      aimTimer: 0,
+      aimHeld: false,
+      aimYaw: 0,
+      recoil: 0,
+      swingTimer: 0,
+      swingDuration: 0.3,
+      swingAlt: 1,
+      reloadProgress: 0,
+      pumpTimer: 0,
+      pumpDuration: 0.34,
+    };
+
     this._setAppearance(npcConfig || generateRandomNpcConfig(seed));
     this.syncTransform();
   }
@@ -63,8 +121,20 @@ export class UserPlayer {
     return this.mode === PLAYER_MODE.IN_VEHICLE && this.vehicle !== null;
   }
 
+  get isEnteringVehicle() {
+    return this.isInVehicle && this.entering !== null;
+  }
+
   get isSwimming() {
     return this.mode === PLAYER_MODE.SWIMMING;
+  }
+
+  get isDriveByVehicle() {
+    return this.isInVehicle && !this.isEnteringVehicle && isSeatedOpenVehicle(this.vehicle);
+  }
+
+  canDriveBy(weaponId = this.equippedWeaponId) {
+    return this.isDriveByVehicle && isDriveByWeapon(weaponId);
   }
 
   _getTargetY() {
@@ -82,6 +152,7 @@ export class UserPlayer {
   }
 
   _setAppearance(config) {
+    this._detachWeaponMesh();
     if (this.npc) {
       this.group.remove(this.npc.group);
       this.npc.dispose();
@@ -90,8 +161,164 @@ export class UserPlayer {
 
     this.npcConfig = normalizeNpcConfig(config);
     this.npc = buildNpc(this.npcConfig);
-    this.npc.setPose(this.animState, this.animPhase);
+    this._attachWeaponMesh();
+    this.npc.setPose(this.animState, this.animPhase, { weapon: this._buildWeaponPoseOpts(false) });
     this.group.add(this.npc.group);
+  }
+
+  _detachWeaponMesh() {
+    if (this.weaponMesh) {
+      if (this.weaponMesh.group.parent) {
+        this.weaponMesh.group.parent.remove(this.weaponMesh.group);
+      }
+      this.weaponMesh.dispose();
+      this.weaponMesh = null;
+    }
+  }
+
+  _attachWeaponMesh() {
+    this._detachWeaponMesh();
+    const mount = this.npc?.parts?.rightHandMount;
+    if (!mount) return;
+    const built = buildWeaponMesh(this.equippedWeaponId);
+    if (built) {
+      mount.add(built.group);
+      this.weaponMesh = built;
+      this._syncWeaponVisibility();
+    }
+  }
+
+  _syncWeaponVisibility() {
+    if (!this.weaponMesh) return;
+    if (this.isSwimming || this.isEnteringVehicle || this.eject) {
+      this.weaponMesh.group.visible = false;
+      return;
+    }
+    if (this.isInVehicle) {
+      const a = this.weaponAnim;
+      const activeDriveBy =
+        this.canDriveBy() && (a.aimTimer > 0 || a.aimHeld || a.reloadProgress > 0 || a.recoil > 0.02);
+      this.weaponMesh.group.visible = activeDriveBy;
+      return;
+    }
+    this.weaponMesh.group.visible = true;
+  }
+
+  setEquippedWeapon(weaponId) {
+    if (!WEAPONS_BY_ID[weaponId]) return false;
+    if (this.equippedWeaponId === weaponId && (this.weaponMesh || weaponId === "fists")) {
+      this._syncWeaponVisibility();
+      return true;
+    }
+    this.equippedWeaponId = weaponId;
+    this.weaponAnim.swingTimer = 0;
+    this.weaponAnim.pumpTimer = 0;
+    this.weaponAnim.reloadProgress = 0;
+    this.weaponAnim.recoil = 0;
+    this._attachWeaponMesh();
+    return true;
+  }
+
+  triggerWeaponAttack(weapon = WEAPONS_BY_ID[this.equippedWeaponId]) {
+    if (!weapon) return;
+    const a = this.weaponAnim;
+    a.aimTimer = this.isInVehicle ? 1.8 : 1.5;
+    if (weapon.category === "melee") {
+      const dur = weapon.id === "bat" ? 0.48 : weapon.id === "knife" ? 0.28 : 0.26;
+      a.swingDuration = dur;
+      a.swingTimer = dur;
+      a.swingAlt = -a.swingAlt;
+    } else {
+      a.recoil = Math.min(1.4, a.recoil + (weapon.recoilKick || 0.3));
+      if (weapon.id === "shotgun") {
+        a.pumpDuration = 0.36;
+        a.pumpTimer = 0.36;
+      }
+    }
+    this._syncWeaponVisibility();
+  }
+
+  setReloadProgress(progress = 0) {
+    this.weaponAnim.reloadProgress = Math.max(0, Math.min(1, Number(progress) || 0));
+    if (this.weaponAnim.reloadProgress > 0) {
+      this.weaponAnim.aimTimer = Math.max(this.weaponAnim.aimTimer, 0.5);
+    }
+    this._syncWeaponVisibility();
+  }
+
+  setAimState({ worldHeading = null, active = false } = {}) {
+    const a = this.weaponAnim;
+    a.aimHeld = Boolean(active);
+    if (active) {
+      a.aimTimer = Math.max(a.aimTimer, this.isInVehicle ? 1.2 : 0.45);
+    }
+    if (Number.isFinite(worldHeading)) {
+      const diff = Math.atan2(
+        Math.sin(worldHeading - this.heading),
+        Math.cos(worldHeading - this.heading)
+      );
+      a.aimYaw = diff;
+    }
+    this._syncWeaponVisibility();
+  }
+
+  getMuzzleWorldPosition(out = new THREE.Vector3()) {
+    if (this.weaponMesh && this.weaponMesh.group.visible) {
+      this.group.updateMatrixWorld(true);
+      const pos = getWeaponMuzzleWorldPosition(this.weaponMesh, out);
+      if (pos) return pos;
+    }
+    const h = this.heading || 0;
+    return out.set(this.x + Math.sin(h) * 0.45, this.y + 0.92, this.z + Math.cos(h) * 0.45);
+  }
+
+  _stepWeaponAnim(dt) {
+    const a = this.weaponAnim;
+    if (a.aimTimer > 0 && !a.aimHeld) {
+      a.aimTimer = Math.max(0, a.aimTimer - dt);
+    }
+    if (a.recoil > 0) {
+      a.recoil = Math.max(0, a.recoil * Math.exp(-13 * dt) - dt * 0.15);
+    }
+    if (a.swingTimer > 0) {
+      a.swingTimer = Math.max(0, a.swingTimer - dt);
+    }
+    if (a.pumpTimer > 0) {
+      a.pumpTimer = Math.max(0, a.pumpTimer - dt);
+    }
+  }
+
+  _buildWeaponPoseOpts(driveBy = false) {
+    const weapon = WEAPONS_BY_ID[this.equippedWeaponId];
+    if (!weapon) return null;
+    const a = this.weaponAnim;
+    if (driveBy) {
+      const active = this.canDriveBy() && (a.aimTimer > 0 || a.aimHeld || a.reloadProgress > 0 || a.recoil > 0.02);
+      if (!active) return null;
+      return {
+        id: weapon.id,
+        holdStyle: weapon.holdStyle,
+        driveBy: true,
+        aimActive: true,
+        aimYaw: a.aimYaw,
+        recoil: a.recoil,
+        reloadProgress: a.reloadProgress,
+      };
+    }
+    const swingPhase = a.swingTimer > 0 ? 1 - a.swingTimer / Math.max(0.01, a.swingDuration) : 0;
+    const pumpPhase = a.pumpTimer > 0 ? 1 - a.pumpTimer / Math.max(0.01, a.pumpDuration) : 0;
+    return {
+      id: weapon.id,
+      holdStyle: weapon.holdStyle,
+      driveBy: false,
+      aimActive: a.aimHeld || a.aimTimer > 0,
+      aimYaw: 0,
+      recoil: a.recoil,
+      swingPhase,
+      swingAlt: a.swingAlt,
+      reloadProgress: a.reloadProgress,
+      pumpPhase,
+    };
   }
 
   rerollAppearance(seed = createRandomSeed()) {
@@ -123,11 +350,12 @@ export class UserPlayer {
 
   _getEnterRadius(vehicle) {
     const base = this.spec.enterVehicleRadius;
-    return vehicle?.spec?.category === "watercraft" ? Math.max(base, 4.8) : base;
+    return isWaterCapableVehicle(vehicle?.spec) ? Math.max(base, 5.2) : base;
   }
 
   canEnterVehicle(vehicle) {
     if (!vehicle || this.isInVehicle) return false;
+    if (vehicle.sinking || vehicle.netState === VEHICLE_STATE.SINKING) return false;
     const dist = Math.hypot(this.x - vehicle.x, this.z - vehicle.z);
     return dist <= this._getEnterRadius(vehicle);
   }
@@ -139,7 +367,7 @@ export class UserPlayer {
 
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
-      if (!v) continue;
+      if (!v || v.sinking || v.netState === VEHICLE_STATE.SINKING) continue;
       const dist = Math.hypot(this.x - v.x, this.z - v.z);
       if (dist <= this._getEnterRadius(v) && dist < closestDist) {
         closestDist = dist;
@@ -149,16 +377,16 @@ export class UserPlayer {
     return closest;
   }
 
-  enterVehicle(vehicle) {
-    if (!vehicle || this.isInVehicle) return false;
-    this.mode = "vehicle";
-    this.vehicle = vehicle;
-    this.vx = 0;
-    this.vz = 0;
-    this.speed = Math.abs(vehicle.speed || 0);
+  _finalizeEnterVehicle() {
+    const vehicle = this.vehicle;
+    const onComplete = this.entering?.onComplete || null;
+    this.entering = null;
+    if (!vehicle) return;
+
     this.x = vehicle.x;
     this.z = vehicle.z;
     this.heading = vehicle.heading;
+    this.speed = Math.abs(vehicle.speed || 0);
     const seated = isSeatedOpenVehicle(vehicle);
     this.group.visible = seated;
     if (seated) {
@@ -170,14 +398,253 @@ export class UserPlayer {
       this.animState = "idle";
     }
     this.syncTransform();
+    if (onComplete) onComplete(vehicle);
+  }
+
+  _updateEntering(dt) {
+    const ent = this.entering;
+    const v = this.vehicle;
+    if (!ent || !v) {
+      this.entering = null;
+      return;
+    }
+
+    ent.t += dt;
+
+    if (ent.phase === "approach") {
+      // Pick current target point in world space (follows moving/drifting vehicles).
+      const targetLocal = ent.useWaypoint ? ent.waypointLocal : ent.doorLocal;
+      const target = vehicleLocalToWorld(v, targetLocal.lx, targetLocal.lz);
+      const dx = target.x - this.x;
+      const dz = target.z - this.z;
+      const dist = Math.hypot(dx, dz);
+
+      const inWater = isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map);
+      const moveSpeed = inWater ? 5.2 : 8.5;
+      const stepDist = moveSpeed * dt;
+
+      if (dist > 0.05) {
+        const desiredHeading = Math.atan2(dx, dz);
+        const hDelta = Math.atan2(Math.sin(desiredHeading - this.heading), Math.cos(desiredHeading - this.heading));
+        this.heading += hDelta * Math.min(1, dt * 18);
+      }
+
+      if (dist <= Math.max(0.28, stepDist)) {
+        this.x = target.x;
+        this.z = target.z;
+        if (ent.useWaypoint) {
+          ent.useWaypoint = false;
+        } else {
+          this._beginBoardPhase();
+          return;
+        }
+      } else {
+        this.x += (dx / dist) * stepDist;
+        this.z += (dz / dist) * stepDist;
+      }
+
+      // Smooth Y height while approaching (ground, pier, or water).
+      const targetY = inWater ? -1.70 : isOnPier(this.x, this.z, this.spec.boundsMargin, this.map) ? -0.06 : 0.04;
+      this.y += (targetY - this.y) * Math.min(1, dt * 14);
+
+      this.animState = inWater ? "swim" : "run";
+      this.animPhase = (this.animPhase + dt * (inWater ? 5.5 : 8.5)) % (Math.PI * 2);
+      this.group.visible = true;
+      this.npc.setPose(this.animState, this.animPhase);
+      this.group.position.set(this.x, this.y, this.z);
+      this.group.rotation.order = "YXZ";
+      this.group.rotation.set(0, this.heading, 0);
+
+      // For watercraft approached from a pier/shore, leap aboard once close to the water edge or seat.
+      if (ent.style === "watercraft" && !inWater) {
+        const seatDist = Math.hypot(v.x - this.x, v.z - this.z);
+        if (seatDist <= 1.9 || isPlayerInWater(target.x, target.z, this.spec.boundsMargin, this.map) && dist < 0.75) {
+          this._beginBoardPhase();
+          return;
+        }
+      }
+
+      if (ent.t >= ent.maxApproachDur) {
+        this._beginBoardPhase();
+      }
+      return;
+    }
+
+    // Phase 2: Hop/mount onto seat for bikes, open-top cars, and watercraft.
+    ent.boardT += dt;
+    const u = Math.min(1, ent.boardT / ent.boardDur);
+    if (u >= 1) {
+      this._finalizeEnterVehicle();
+      return;
+    }
+
+    const tr = computeSeatedRiderWorldTransform(v, _enterSeatVec);
+    if (!tr) {
+      this._finalizeEnterVehicle();
+      return;
+    }
+
+    const ease = u * u * (3 - 2 * u);
+    const arcY = Math.sin(u * Math.PI) * ent.hopHeight;
+    const px = ent.boardStartX + (tr.position.x - ent.boardStartX) * ease;
+    const py = ent.boardStartY + (tr.position.y - ent.boardStartY) * ease + arcY;
+    const pz = ent.boardStartZ + (tr.position.z - ent.boardStartZ) * ease;
+    const hDelta = Math.atan2(Math.sin(tr.heading - ent.boardStartHeading), Math.cos(tr.heading - ent.boardStartHeading));
+    const yaw = ent.boardStartHeading + hDelta * ease;
+
+    this.x = px;
+    this.y = py;
+    this.z = pz;
+    this.heading = yaw;
+    this.group.visible = true;
+    this.group.position.set(px, py, pz);
+    this.group.rotation.order = "YXZ";
+    this.group.rotation.set(tr.pitch * ease, yaw, tr.roll * ease);
+
+    const pose = getSeatedRiderPose(v, 0, 0);
+    if (pose) {
+      this.npc.setPose(pose.state, this.animPhase, pose);
+    }
+  }
+
+  _beginBoardPhase() {
+    const ent = this.entering;
+    if (!ent) return;
+    // Enclosed cars hide immediately upon reaching the driver door.
+    if (ent.style === "car") {
+      this._finalizeEnterVehicle();
+      return;
+    }
+    ent.phase = "board";
+    ent.boardT = 0;
+    ent.boardStartX = this.x;
+    ent.boardStartY = this.y;
+    ent.boardStartZ = this.z;
+    ent.boardStartHeading = this.heading;
+  }
+
+  enterVehicle(vehicle, { animate = false, onComplete = null } = {}) {
+    if (!vehicle || this.isInVehicle) return false;
+    this.eject = null;
+    this.mode = "vehicle";
+    this.vehicle = vehicle;
+    this.vx = 0;
+    this.vz = 0;
+
+    if (!animate) {
+      this.entering = null;
+      this._finalizeEnterVehicle();
+      if (onComplete) onComplete(vehicle);
+      return true;
+    }
+
+    const style = getVehicleEnterStyle(vehicle);
+    const h = vehicle.heading || 0;
+    const sinH = Math.sin(h);
+    const cosH = Math.cos(h);
+    const { halfW, halfD } = vehicleObstacle(vehicle);
+    const relX = this.x - vehicle.x;
+    const relZ = this.z - vehicle.z;
+    // Vehicle local coordinates: +X is driver side (left), +Z is forward.
+    const localX = relX * cosH - relZ * sinH;
+    const localZ = relX * sinH + relZ * cosH;
+
+    let doorLocal;
+    let waypointLocal = null;
+    if (style === "bike") {
+      const side = localX >= 0 ? 1 : -1;
+      doorLocal = { lx: side * (halfW + 0.32), lz: -0.1 };
+    } else if (style === "watercraft") {
+      const side = localX >= 0 ? 1 : -1;
+      doorLocal = { lx: side * (halfW + 0.4), lz: -0.15 };
+    } else {
+      // Enclosed & open-top cars: always sprint to the driver door (+X side).
+      doorLocal = { lx: halfW + 0.35, lz: -0.05 };
+      if (localX < -0.2) {
+        const endLz = localZ >= 0 ? halfD + 0.45 : -(halfD + 0.45);
+        waypointLocal = { lx: 0.25, lz: endLz };
+      }
+    }
+
+    const doorWorld = vehicleLocalToWorld(vehicle, doorLocal.lx, doorLocal.lz);
+    const alreadyAtDoor = !waypointLocal && Math.hypot(doorWorld.x - this.x, doorWorld.z - this.z) < 0.38;
+
+    this.entering = {
+      style,
+      phase: "approach",
+      t: 0,
+      maxApproachDur: style === "watercraft" ? 1.0 : 0.75,
+      doorLocal,
+      waypointLocal,
+      useWaypoint: Boolean(waypointLocal),
+      boardT: 0,
+      boardDur: style === "watercraft" ? 0.24 : style === "bike" ? 0.16 : 0.14,
+      hopHeight: style === "watercraft" ? 0.55 : style === "bike" ? 0.35 : 0.22,
+      boardStartX: this.x,
+      boardStartY: this.y,
+      boardStartZ: this.z,
+      boardStartHeading: this.heading,
+      onComplete,
+    };
+
+    if (alreadyAtDoor) {
+      this._beginBoardPhase();
+    } else {
+      this._updateEntering(0);
+    }
     return true;
+  }
+
+  _startEject(prevVehicle, spot, inWater, speedSigned) {
+    const exploded = Boolean(prevVehicle?.damage?.exploded);
+    const fast = Math.abs(speedSigned) >= EJECT_MIN_SPEED;
+    const watercraft = isWaterCapableVehicle(prevVehicle?.spec);
+    let variant = null;
+    if (exploded) variant = "explosion";
+    else if (inWater && !watercraft) variant = "water"; // car driven/dropped into the water
+    else if (fast) variant = "speed";
+    if (!variant) {
+      this.eject = null;
+      return;
+    }
+    this.eject = createEjection(prevVehicle, spot, speedSigned, variant);
+    this._updateEject(0);
+  }
+
+  _updateEject(dt) {
+    const e = this.eject;
+    e.t += dt;
+    const u = Math.min(1, e.t / e.cfg.dur);
+    if (u >= 1) {
+      this.heading = e.endHeading;
+      this.eject = null;
+      this.group.position.set(this.x, this.y, this.z);
+      this.group.rotation.order = "YXZ";
+      this.group.rotation.set(0, this.heading, 0);
+      return;
+    }
+
+    this.heading = renderEjection(this.group, this.npc, e, this.x, this.y, this.z);
   }
 
   exitVehicle(colliders = [], otherVehicles = []) {
     if (!this.isInVehicle) return false;
+    const wasEntering = Boolean(this.entering);
+    this.entering = null;
     const prevVehicle = this.vehicle;
-    const spot = findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles, this.map);
-    const inWater = isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
+    const prevSpeed = prevVehicle.speed || 0;
+    const preferWater = Boolean(
+      !wasEntering &&
+        prevVehicle &&
+        !isWaterCapableVehicle(prevVehicle.spec) &&
+        (prevVehicle.sinking || isVehicleInWater(prevVehicle.x, prevVehicle.z, this.map))
+    );
+    const spot = wasEntering
+      ? { x: this.x, z: this.z, heading: this.heading }
+      : findSafeVehicleExitPoint(prevVehicle, colliders, this.spec, otherVehicles, this.map, {
+          preferWater,
+        });
+    const inWater = preferWater || isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
 
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
@@ -192,12 +659,25 @@ export class UserPlayer {
     this.animPhase = 0;
     this.group.visible = true;
     this.npc.setPose(this.animState, 0);
+    if (!wasEntering || prevVehicle?.damage?.exploded) {
+      this._startEject(prevVehicle, spot, inWater, prevSpeed);
+    }
     this.syncTransform();
     return true;
   }
 
   update(dt, input, { azimuth = Math.PI * 0.25, colliders = [], vehicles = [], enterable = vehicles } = {}) {
+    this._stepWeaponAnim(dt);
+    this._syncWeaponVisibility();
+
     if (this.isInVehicle) {
+      if (this.entering) {
+        this._updateEntering(dt);
+        return {
+          mode: "vehicle",
+          nearbyVehicle: null,
+        };
+      }
       this.x = this.vehicle.x;
       this.z = this.vehicle.z;
       this.heading = this.vehicle.heading;
@@ -209,7 +689,8 @@ export class UserPlayer {
         this.animPhase = (this.animPhase + dt * rate) % (Math.PI * 2);
         this.animState = pose.state;
         this.group.visible = true;
-        this.npc.setPose(this.animState, this.animPhase, pose);
+        const driveByWeapon = this._buildWeaponPoseOpts(true);
+        this.npc.setPose(this.animState, this.animPhase, driveByWeapon ? { ...pose, weapon: driveByWeapon } : pose);
       } else {
         this.group.visible = false;
       }
@@ -219,6 +700,8 @@ export class UserPlayer {
         nearbyVehicle: null,
       };
     }
+
+    if (this.eject && this.eject.t < this.eject.cfg.lockInput) input = {};
 
     const vehicleObstacles = nearbyObstacles(this.x, this.z, vehicles);
     const context = { azimuth, colliders, vehicleObstacles, spec: this.spec, map: this.map };
@@ -230,8 +713,11 @@ export class UserPlayer {
     const targetY = this._getTargetY();
     this.y += (targetY - this.y) * Math.min(1, dt * 14);
 
-    this.npc.setPose(this.animState, this.animPhase);
+    this.npc.setPose(this.animState, this.animPhase, {
+      weapon: this._buildWeaponPoseOpts(false),
+    });
     this.syncTransform();
+    if (this.eject) this._updateEject(dt);
 
     return {
       mode: this.mode,
@@ -240,6 +726,8 @@ export class UserPlayer {
   }
 
   syncTransform() {
+    if (this.entering) return;
+    if (this.eject && !this.isInVehicle) return;
     if (this.isInVehicle && isSeatedOpenVehicle(this.vehicle)) {
       applySeatedRiderTransform(this.group, this.vehicle);
       return;
@@ -250,6 +738,8 @@ export class UserPlayer {
   }
 
   setPosition(x, z, heading = 0) {
+    this.eject = null;
+    this.entering = null;
     const inWater = isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
@@ -312,6 +802,7 @@ export class UserPlayer {
   }
 
   dispose() {
+    this._detachWeaponMesh();
     if (this.npc) {
       this.group.remove(this.npc.group);
       this.npc.dispose();

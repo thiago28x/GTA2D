@@ -162,6 +162,20 @@ it("refreshes a parked car that moved while out of view, then lets it sleep", as
   expect(snapshot()).toHaveLength(0);
 });
 
+it("retires out-of-range cars once and wakes even unchanged parked cars on return", async () => {
+  const { room, player } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 5, z: 0 });
+  const snapshot = () => room.buildSnapshotFor(player.id).snapshot;
+  expect(snapshot().vehicles[0].n).toBe(car.netId);
+  expect(snapshot().removedVehicles).toBeUndefined();
+  player.x = 100;
+  expect(snapshot().removedVehicles).toEqual([car.netId]);
+  expect(snapshot().removedVehicles).toBeUndefined();
+  player.x = 0;
+  expect(snapshot().vehicles[0].n).toBe(car.netId);
+  expect(snapshot().vehicles).toHaveLength(0);
+});
+
 it("synchronizes both drivers after a collision in the same server tick", async () => {
   const { room, player } = await setup();
   const { player: second } = await room.addPlayer({ id: "second", username: "second" });

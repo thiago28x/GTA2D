@@ -1,3 +1,4 @@
+import { createEjection } from "./ejection.js";
 import {
   getCrossStreetsX,
   getIslandHalfLen,
@@ -64,6 +65,18 @@ const CIVILIAN_PRESET_IDS = [
   "bikini_vermelho",
   "bikini_lilas",
 ];
+
+const NON_DRIVING_VEHICLE_CATEGORIES = new Set(["aircraft", "watercraft"]);
+const TWO_WHEEL_VEHICLE_IDS = new Set([
+  "bicycle", "bmxBike", "scooter", "harleyCruiser", "dirtBike", "sportBike", "quadBike",
+]);
+
+function isNpcDriveableVehicle(vehicle) {
+  const category = vehicle?.spec?.category ?? vehicle?.category;
+  const id = vehicle?.carId ?? vehicle?.spec?.id ?? vehicle?.modelId ?? "";
+  const isAircraft = /plane|helicopter|aircraft/i.test(id);
+  return Boolean(vehicle && !isAircraft && !NON_DRIVING_VEHICLE_CATEGORIES.has(category));
+}
 
 function makeRng(seed = 2027) {
   let s = (Number(seed) || 1) >>> 0;
@@ -553,8 +566,8 @@ registerRoutine({
   weight: 5,
   allowedPresets: CIVILIAN_PRESET_IDS,
   create(npc, ctx) {
-    const vehicle = ctx.claimAvailableVehicle(npc);
     const store = ctx.pickDestinationPoi("store", npc.x, npc.z, 24);
+    const vehicle = store ? ctx.claimAvailableVehicle(npc) : null;
     if (!vehicle || !store) {
       // Fallback gracefully to strolling if no car or store is available
       ctx.assignRoutine(npc, "stroll");
@@ -562,13 +575,15 @@ registerRoutine({
     }
 
     npc.vehicleId = vehicle.id;
+    const homePause = npc.homePause === true;
+    delete npc.homePause;
     npc.routineState = {
-      phase: "walk_to_car",
+      phase: homePause ? "at_home" : "walk_to_car",
       targetPoi: store,
       homePos: { x: vehicle.x, z: vehicle.z, heading: vehicle.heading },
       route: [],
       routeIndex: 0,
-      waitTimer: 0,
+      waitTimer: homePause ? 8 + ctx.rng() * 24 : 0,
       returningHome: false,
       stuckTimer: 0,
       walkSpeed: 2.25,
@@ -819,6 +834,8 @@ export class NpcManager {
     this.npcs = [];
     this.npcById = new Map();
     this.vehicleClaims = new Map(); // vehicleId -> npcId
+    this.trafficDrivers = new Map();
+    this.residentsSpawned = 0;
     this._seq = 0;
   }
 
@@ -875,7 +892,7 @@ export class NpcManager {
     return this.npcs;
   }
 
-  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0 } = {}) {
+  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null } = {}) {
     const id = `npc_${++this._seq}`;
     const npc = {
       id,
@@ -888,13 +905,70 @@ export class NpcManager {
       pose: "idle",
       animPhase: this.rng() * 10,
       inVehicle: false,
-      vehicleId: null,
+      vehicleId,
       reaction: null, // { type: "dodge" | "panic", timer, dirX, dirZ }
+      homePause,
     };
     this.npcs.push(npc);
     this.npcById.set(id, npc);
     this._assignRoutine(npc, routineId);
     return npc;
+  }
+
+  syncDrivers(playerVehicleId, entering = false) {
+    const traffic = new Set();
+    for (const vehicle of this.drivableVehicles) {
+      if (vehicle.netState !== "traffic") {
+        vehicle.ownerEjected = false;
+        vehicle.ownerEjectedAt = 0;
+      } else if (vehicle.ownerEjected && vehicle.id !== playerVehicleId &&
+                 vehicle.ownerEjectedAt && Date.now() - vehicle.ownerEjectedAt > 1500) {
+        // Clear stale hijack ejection if the server kept the vehicle in traffic (e.g. failed enter).
+        vehicle.ownerEjected = false;
+        vehicle.ownerEjectedAt = 0;
+      }
+      if (vehicle.id === playerVehicleId || vehicle.driverNetId || vehicle.damage?.exploded ||
+          vehicle.damage?.stage === "burning" || !isNpcDriveableVehicle(vehicle)) continue;
+
+      // Traffic already moves on the server. Its occupant only follows the seat.
+      if (vehicle.netState === "traffic" && !vehicle.ownerEjected) {
+        traffic.add(vehicle.id);
+        let npc = this.trafficDrivers.get(vehicle.id);
+        if (!npc) {
+          npc = this.spawnNpc({ routineId: "traffic_driver", x: vehicle.x, z: vehicle.z });
+          this.trafficDrivers.set(vehicle.id, npc);
+          this.vehicleClaims.set(vehicle.id, npc.id);
+        }
+        npc.inVehicle = true;
+        npc.vehicleId = vehicle.id;
+        npc.x = vehicle.x;
+        npc.z = vehicle.z;
+        npc.heading = vehicle.heading;
+        continue;
+      }
+
+      // A resident who loses a car stays in the population as a pedestrian.
+      if (this.residentsSpawned >= 4 || vehicle.netState !== "parked" ||
+          this.vehicleClaims.has(vehicle.id) || !this.pois.some(p => p.kind === "store")) continue;
+      this.residentsSpawned++;
+      this.spawnNpc({
+        routineId: "drive_to_store",
+        vehicleId: vehicle.id,
+        x: vehicle.x - Math.cos(vehicle.heading) * 2.2,
+        z: vehicle.z + Math.sin(vehicle.heading) * 2.2,
+        homePause: true,
+      });
+    }
+    for (const [id, npc] of this.trafficDrivers) {
+      // The server can transfer control before the local boarding animation ends.
+      if (entering && id === playerVehicleId) continue;
+      if (traffic.has(id)) continue;
+      this.trafficDrivers.delete(id);
+      this.vehicleClaims.delete(id);
+      this.npcById.delete(npc.id);
+      const idx = this.npcs.indexOf(npc);
+      if (idx !== -1) this.npcs.splice(idx, 1);
+    }
   }
 
   /**
@@ -911,7 +985,7 @@ export class NpcManager {
    * Call this when the player enters/hijacks any vehicle.
    * If an NPC owns or is driving that vehicle, they react in panic!
    */
-  notifyVehicleStolen(vehicleId, thiefPos = null) {
+  notifyVehicleStolen(vehicleId, thiefPos = null, mountSide = null) {
     const ownerId = this.vehicleClaims.get(vehicleId);
     if (!ownerId) return null;
     const npc = this.npcById.get(ownerId);
@@ -920,10 +994,47 @@ export class NpcManager {
       return null;
     }
 
+    const wasInVehicle = npc.inVehicle;
+    const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
+    if (this.trafficDrivers.delete(vehicleId)) {
+      if (vehicle) {
+        vehicle.ownerEjected = true;
+        vehicle.ownerEjectedAt = Date.now();
+      }
+      npc.inVehicle = false;
+      ctx.releaseVehicle(npc);
+    }
     if (routine && typeof routine.onInterrupt === "function") {
       routine.onInterrupt(npc, { type: "car_stolen", vehicleId, thiefPos }, ctx);
+    }
+
+    if (wasInVehicle && vehicle) {
+      const h = vehicle.heading || 0;
+      const id = vehicle.carId ?? vehicle.spec?.id ?? vehicle.modelId;
+      let side = -1; // Cars: owner falls through the passenger side.
+      if (TWO_WHEEL_VEHICLE_IDS.has(id) && thiefPos) {
+        const dx = thiefPos.x - vehicle.x;
+        const dz = thiefPos.z - vehicle.z;
+        const localX = dx * Math.cos(h) - dz * Math.sin(h);
+        side = -(mountSide ?? (localX >= 0 ? 1 : -1));
+      }
+      const dirX = Math.cos(h) * side;
+      const dirZ = -Math.sin(h) * side;
+      const distance = (vehicle.halfW ?? 0.85) + 1.25;
+      const landing = resolveNpcCollisions(
+        vehicle.x + dirX * distance, vehicle.z + dirZ * distance, this.colliders
+      );
+      npc.x = landing.x;
+      npc.z = landing.z;
+      npc.heading = h;
+      npc.ejection = createEjection(vehicle, npc, vehicle.speed || 0, "speed", Math.atan2(dirX, dirZ));
+      npc.pose = "eject";
+      // Start in the running phase as soon as the owner gets back up.
+      npc.reaction = { type: "panic", timer: 1.8, dirX, dirZ, resumeStroll: true };
+      this._assignRoutine(npc, "stroll");
+      return npc;
     }
 
     const dx = thiefPos ? npc.x - thiefPos.x : Math.cos(npc.heading);
@@ -945,7 +1056,7 @@ export class NpcManager {
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, trafficVehicles = [], activePlayerVehicleId = null } = {}) {
+  update(dt, { player = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null } = {}) {
     if (!dt || dt <= 0) return;
 
     const movingVehicles = [];
@@ -965,6 +1076,20 @@ export class NpcManager {
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
 
+      if (npc.routineId === "traffic_driver" ||
+          (npc.inVehicle && player?.isEnteringVehicle && npc.vehicleId === player.vehicle?.id)) {
+        npc.animPhase += dt * 4;
+        continue;
+      }
+
+      if (npc.ejection) {
+        const e = npc.ejection;
+        e.t += dt;
+        if (e.t < e.cfg.dur) continue;
+        npc.heading = e.endHeading;
+        npc.ejection = null;
+      }
+
       if (npc.dead) {
         if (typeof npc.respawnTimer === "number") {
           npc.respawnTimer -= dt;
@@ -977,7 +1102,18 @@ export class NpcManager {
         continue;
       }
 
-      // 1) Check reactive near-miss dodge for on-foot NPCs
+      if (npc.hitCooldown > 0) {
+        npc.hitCooldown = Math.max(0, npc.hitCooldown - dt);
+      }
+
+      // 1) Check vehicle-to-NPC impact (running over NPCs)
+      if (!npc.inVehicle && (!npc.hitCooldown || npc.hitCooldown <= 0)) {
+        if (this._checkVehicleImpact(npc, movingVehicles, onNpcHit)) {
+          continue;
+        }
+      }
+
+      // 2) Check reactive near-miss dodge for on-foot NPCs
       if (!npc.inVehicle && (!npc.reaction || npc.reaction.type !== "panic")) {
         this._checkVehicleDodge(npc, movingVehicles);
       }
@@ -1006,6 +1142,74 @@ export class NpcManager {
         }
       }
     }
+  }
+
+  _checkVehicleImpact(npc, movingVehicles, onNpcHit) {
+    for (let i = 0; i < movingVehicles.length; i++) {
+      const v = movingVehicles[i];
+      const spd = Math.abs(v.speed || 0);
+      if (spd <= 2.2) continue;
+
+      const dx = npc.x - v.x;
+      const dz = npc.z - v.z;
+      const maxRange = (v.spec?.radius ?? 2.2) + 1.5;
+      if (dx * dx + dz * dz > maxRange * maxRange) continue;
+
+      const fwdX = Math.sin(v.heading);
+      const fwdZ = Math.cos(v.heading);
+      const rightX = Math.cos(v.heading);
+      const rightZ = -Math.sin(v.heading);
+
+      const forwardDist = dx * fwdX + dz * fwdZ;
+      const lateralDist = dx * rightX + dz * rightZ;
+
+      const halfW = (v.spec?.width ? v.spec.width * 0.5 : (v.spec?.radius ? v.spec.radius * 0.7 : 0.95)) + 0.25;
+      const halfL = (v.spec?.length ? v.spec.length * 0.5 : (v.spec?.radius ? v.spec.radius * 1.35 : 1.95)) + 0.25;
+
+      if (Math.abs(forwardDist) <= halfL && Math.abs(lateralDist) <= halfW) {
+        const damage = spd >= 6.5 ? 100 : Math.max(15, Math.round((spd - 1.5) * 18));
+        npc.hp = (npc.hp ?? 100) - damage;
+        const killed = npc.hp <= 0;
+
+        const travelSign = (v.speed || 0) >= 0 ? 1 : -1;
+        const sideSign = lateralDist >= 0 ? 1 : -1;
+        const rawPushX = fwdX * travelSign * 0.6 + rightX * sideSign * 0.8;
+        const rawPushZ = fwdZ * travelSign * 0.6 + rightZ * sideSign * 0.8;
+        const pushLen = Math.hypot(rawPushX, rawPushZ) || 1;
+        const pushDirX = rawPushX / pushLen;
+        const pushDirZ = rawPushZ / pushLen;
+
+        const kb = Math.min(2.2, 0.7 + spd * 0.12);
+        const nx = npc.x + pushDirX * kb;
+        const nz = npc.z + pushDirZ * kb;
+        const resolved = resolveNpcCollisions(nx, nz, this.colliders, 0.42);
+        if (isOnLandOrBridge(resolved.x, resolved.z, 1.2, this.map)) {
+          npc.x = resolved.x;
+          npc.z = resolved.z;
+        }
+
+        if (killed) {
+          npc.hp = 0;
+          npc.dead = true;
+          npc.reaction = null;
+          npc.respawnTimer = 15;
+        } else {
+          npc.hitCooldown = 0.45;
+          npc.reaction = {
+            type: "panic",
+            timer: 3.5,
+            dirX: pushDirX,
+            dirZ: pushDirZ,
+          };
+        }
+
+        if (typeof onNpcHit === "function") {
+          onNpcHit({ npc, vehicle: v, killed, damage, speed: spd });
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   _checkVehicleDodge(npc, movingVehicles) {
@@ -1077,6 +1281,7 @@ export class NpcManager {
 
     if (r.timer <= 0) {
       npc.reaction = null;
+      if (r.resumeStroll) this._assignRoutine(npc, "stroll");
     }
   }
 
@@ -1093,6 +1298,7 @@ export class NpcManager {
     const available = this.drivableVehicles.filter(
       (v) =>
         v.id !== "player_coupe" &&
+        isNpcDriveableVehicle(v) &&
         !this.vehicleClaims.has(v.id) &&
         !v.damage?.exploded &&
         v.damage?.stage !== "burning"
@@ -1115,7 +1321,10 @@ export class NpcManager {
       assignRoutine: (npc, routineId) => this._assignRoutine(npc, routineId),
       claimAvailableVehicle: (npc) => {
         const available = this.drivableVehicles.filter(
-          (v) => v.id !== "player_coupe" && !this.vehicleClaims.has(v.id) && v.id !== activePlayerVehicleId
+          (v) => (!npc.vehicleId || v.id === npc.vehicleId) &&
+            v.id !== "player_coupe" && isNpcDriveableVehicle(v) && !this.vehicleClaims.has(v.id) &&
+            !v.driverNetId && (!v.netState || v.netState === "parked") && v.id !== activePlayerVehicleId &&
+            !v.damage?.exploded && v.damage?.stage !== "burning"
         );
         if (available.length === 0) return null;
         available.sort((a, b) => dist2D(npc.x, npc.z, a.x, a.z) - dist2D(npc.x, npc.z, b.x, b.z));

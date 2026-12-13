@@ -247,6 +247,19 @@ export function createGrassTexture(baseColor = "#7dc243", seed = 505) {
   return finalizeTexture(canvas, true);
 }
 
+const DRIVEWAY_COLORS = [
+  "#c8be9f", // sandy tan
+  "#b8b5ad", // concrete gray
+  "#464d56", // dark asphalt
+  "#6e737b", // slate gray
+  "#a87b68", // terracotta paver
+];
+
+export function pickDrivewayColor(seed = 0) {
+  const idx = Math.abs(Math.floor(Number(seed) || 0)) % DRIVEWAY_COLORS.length;
+  return DRIVEWAY_COLORS[idx];
+}
+
 /**
  * Sandy beige driveway texture
  */

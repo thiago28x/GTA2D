@@ -8,6 +8,8 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { closestPointOnSegment2D } from "./road-network.js";
+import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 
 function makeRng(seed) {
@@ -47,6 +49,25 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
       radiusZ: ((cfg.depth || 2.85) * 0.5 + 0.5) * scale,
     };
   }
+  if (arch === "civicStation") {
+    const cfg = recipe.civic || {};
+    return {
+      w: ((cfg.width || 9.0) + 1.2) * scale,
+      d: ((cfg.depth || 6.0) + 1.2) * scale,
+      radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * scale,
+      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * scale,
+    };
+  }
+  if (arch === "parkingLot") {
+    const cfg = recipe.parking || {};
+    return {
+      w: ((cfg.width || 8.6) + 0.5) * scale,
+      d: ((cfg.depth || 6.8) + 0.5) * scale,
+      radiusX: ((cfg.width || 8.6) * 0.5 + 0.25) * scale,
+      radiusZ: ((cfg.depth || 6.8) * 0.5 + 0.25) * scale,
+      isFlat: true,
+    };
+  }
   if (arch === "bungalow") return { w: 9.2 * scale, d: 6.2 * scale, radiusX: 4.5 * scale, radiusZ: 3.3 * scale };
   if (arch === "stiltHouse") return { w: 6.8 * scale, d: 5.6 * scale, radiusX: 3.5 * scale, radiusZ: 2.9 * scale };
   if (arch === "roadsideStand") return { w: 4.6 * scale, d: 3.6 * scale, radiusX: 2.4 * scale, radiusZ: 1.9 * scale };
@@ -62,17 +83,64 @@ export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
   };
 }
 
+/** Returns false when an oriented car footprint overlaps a sampled road surface. */
+export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWidth, sampledRoads, clearance = 0.15) {
+  const forwardX = Math.sin(heading);
+  const forwardZ = Math.cos(heading);
+  const rightX = Math.cos(heading);
+  const rightZ = -Math.sin(heading);
+
+  for (const road of sampledRoads || []) {
+    const roadHalfWidth = road.width * 0.5 + clearance;
+    const samples = road.samples;
+    for (let i = 0; i < samples.length - 1; i++) {
+      const [ax, az] = samples[i];
+      const [bx, bz] = samples[i + 1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-5) continue;
+      const tx = dx / len;
+      const tz = dz / len;
+      const nx = -tz;
+      const nz = tx;
+      const halfAlong = Math.abs(forwardX * tx + forwardZ * tz) * halfLength +
+        Math.abs(rightX * tx + rightZ * tz) * halfWidth;
+      const halfAcross = Math.abs(forwardX * nx + forwardZ * nz) * halfLength +
+        Math.abs(rightX * nx + rightZ * nz) * halfWidth;
+      const along = (x - ax) * tx + (z - az) * tz;
+      const across = Math.abs((x - ax) * nx + (z - az) * nz);
+      if (
+        along >= -halfAlong && along <= len + halfAlong &&
+        across <= roadHalfWidth + halfAcross
+      ) return false;
+
+      // Account for the rounded ends of an individual sampled segment.
+      const closest = closestPointOnSegment2D(x, z, ax, az, bx, bz);
+      if (closest.dist <= roadHalfWidth && closest.t >= 0 && closest.t <= 1) return false;
+    }
+  }
+  return true;
+}
+
+const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse"]);
+const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
+
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) {
-    return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264" };
+    return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264", archetype: null };
   }
   const key = assetType.slice("house:".length);
   const recipe =
     key === "random"
       ? generateRecipeFromSeed(seed || 1)
-      : PRESETS[key] || generateRecipeFromSeed(seed || 1);
+      : key === "randomShop"
+        ? generateRecipeFromSeed(seed || 1, "roadsideStand")
+        : key === "randomCommercial"
+          ? generateRecipeFromSeed(seed || 1, "commercialHall")
+          : PRESETS[key] || generateRecipeFromSeed(seed || 1);
   const sz = getApproxBuildingSize(recipe, scale);
-  return { ...sz, roofColor: recipe?.palette?.roof || "#318264" };
+  return { ...sz, roofColor: recipe?.palette?.roof || "#318264", archetype: recipe?.archetype || "bungalow" };
 }
 
 export function getViceKeyLots(map = null) {
@@ -196,6 +264,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   const rng = makeRng(seed);
   const lots = getViceKeyLots(map);
+  const sampledRoads = getRoadLayout(map).sampledRoads;
   const lotById = new Map(lots.map((l) => [l.id, l]));
   const overridesById = new Map();
   const addedObjects = [];
@@ -217,6 +286,11 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const colliders = [];
   const parkingLotSpots = [];
   const drivewaySpots = [];
+  const backyardSpots = [];
+
+  function addHouseBackyardSpot(x, z, rotY, sz) {
+    backyardSpots.push({ x, z, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+  }
 
   for (const lot of lots) {
     const ov = overridesById.get(lot.id);
@@ -232,6 +306,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
     colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+
+    if (HOUSE_ARCHETYPES.has(arch)) {
+      addHouseBackyardSpot(x, z, rotY, sz);
+    }
 
     const facingSouth = Math.abs(rotY) < Math.PI * 0.5;
     const frontDirZ = facingSouth ? 1 : -1;
@@ -289,8 +367,35 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
+      if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+
+      // Editor road-generated lots have authored parking (explicit car objects
+      // parented to the lot), so no random yard cars/bikes are spawned for them.
+      if (entry.roadGen) continue;
+
+      if (HOUSE_ARCHETYPES.has(sz.archetype)) {
+        addHouseBackyardSpot(x, z, rotY, sz);
+      }
+
+      // Editor-added homes get real yard parking candidates, including on regions
+      // whose authored default lots are not usable (for example Miami Core).
+      // Keep the backyard side reserved for backyard bikes on house archetypes.
+      const offsetX = rotExt.halfW + 3.4;
+      const offsetZ = rotExt.halfD + 3.4;
+      const isHouse = HOUSE_ARCHETYPES.has(sz.archetype);
+      const facingSouth = Math.cos(rotY) >= 0;
+      drivewaySpots.push(
+        { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
+        { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" }
+      );
+      if (!isHouse || !facingSouth) {
+        drivewaySpots.push({ x, z: z - offsetZ, rotY: 0, axis: "ns" });
+      }
+      if (!isHouse || facingSouth) {
+        drivewaySpots.push({ x, z: z + offsetZ, rotY: 0, axis: "ns" });
+      }
     }
   }
 
@@ -305,6 +410,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
+        addHouseBackyardSpot(x, z, rotY, sz);
+      }
     }
   }
 
@@ -319,19 +427,19 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
 
-  function canPlace(px, pz) {
+  function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15 } = {}) {
     if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
+    if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads, roadClearance)) return false;
     for (const c of colliders) {
-      if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) return false;
+      if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     for (const c of parkedCarBounds) {
-      if (Math.abs(px - c.x) < c.halfW + 1.8 && Math.abs(pz - c.z) < c.halfD + 1.8) return false;
+      if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     return true;
   }
 
   function addParked(spot, jitter = 0.04, pool = "all", forcedModelId = null) {
-    if (!canPlace(spot.x, spot.z)) return false;
     const picked = forcedModelId
       ? { modelId: forcedModelId, colorHex: null }
       : pickWeightedVehicle(rng, { pool });
@@ -342,6 +450,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const estWid = (spec.radius || 1.44) * 1.4;
     const halfW = spot.axis === "ew" ? estLen * 0.46 : estWid * 0.48;
     const halfD = spot.axis === "ew" ? estWid * 0.48 : estLen * 0.46;
+    if (!canPlace(spot.x, spot.z, heading, estLen * 0.46, estWid * 0.48)) return false;
     parkedCarBounds.push({ x: spot.x, z: spot.z, halfW, halfD });
     initialParkedVehicles.push({
       modelId: picked.modelId,
@@ -354,7 +463,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   shuffleInPlace(parkingLotSpots);
-  const signatureCommercial = ["policeCruiser", "iceCreamTruck", "cargoVan", "towTruck", "ambulance"];
+  const signatureCommercial = ["iceCreamTruck", "cargoVan", "towTruck", "foodTruckBurger", "foodTruckTaco"];
   for (const spot of parkingLotSpots) {
     if (rng() < 0.8) {
       const forced = signatureCommercial.length > 0 ? signatureCommercial.shift() : null;
@@ -371,22 +480,41 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
   }
 
-  const roadsideSpots = [];
-  for (const x of [-90, -58, -28, 12, 48, 78]) {
-    const mz = getMainRoadZ(x, map);
-    const slope = (getMainRoadZ(x + 1, map) - getMainRoadZ(x - 1, map)) * 0.5;
-    const baseAngle = Math.atan2(-slope, 1);
-    roadsideSpots.push({ x, z: mz + 3.8, rotY: baseAngle, axis: "ew" });
-    roadsideSpots.push({ x: x + 4, z: mz - 3.8, rotY: baseAngle + Math.PI, axis: "ew" });
+  // 50% chance for any house to have a bicycle, BMX, or scooter parked in its backyard
+  const backyardRng = makeRng((seed ^ 0x9e3779b9) >>> 0);
+  for (const spot of backyardSpots) {
+    if (backyardRng() >= 0.5) continue;
+    const modelId = BACKYARD_BIKE_IDS[Math.floor(backyardRng() * BACKYARD_BIKE_IDS.length) % BACKYARD_BIKE_IDS.length];
+    const spec = getVehicleSpec(modelId);
+    const backX = -Math.sin(spot.rotY);
+    const backZ = -Math.cos(spot.rotY);
+    const rightX = Math.cos(spot.rotY);
+    const rightZ = -Math.sin(spot.rotY);
+    const backDist = spot.radiusZ + 1.35;
+    const lateralJitter = (backyardRng() - 0.5) * spot.radiusX * 0.7;
+    const heading = spot.rotY + Math.PI * 0.5 + (backyardRng() - 0.5) * 0.6;
+    const halfLength = (spec.radius || 0.7) * 1.2;
+    const halfWidth = (spec.radius || 0.7) * 0.55;
+    const rotExt = getRotatedAabbExtents(halfWidth, halfLength, heading);
+
+    const lateralCandidates = [lateralJitter, 0, -spot.radiusX * 0.45, spot.radiusX * 0.45];
+    for (const lat of lateralCandidates) {
+      const bx = spot.x + backX * backDist + rightX * lat;
+      const bz = spot.z + backZ * backDist + rightZ * lat;
+      if (!canPlace(bx, bz, heading, halfLength, halfWidth, { colliderPad: 0.8, roadClearance: 0.55 })) continue;
+      parkedCarBounds.push({ x: bx, z: bz, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      initialParkedVehicles.push({
+        modelId,
+        colorHex: null,
+        x: Math.round(bx * 100) / 100,
+        z: Math.round(bz * 100) / 100,
+        heading: Math.round(heading * 1000) / 1000,
+      });
+      break;
+    }
   }
-  shuffleInPlace(roadsideSpots);
-  const signatureRoadside = ["fireTruck", "policeSUV", "garbageTruck", "bugattiHypercar"];
-  let roadCars = 0;
-  for (const spot of roadsideSpots) {
-    if (roadCars >= 9) break;
-    const forced = signatureRoadside.length > 0 ? signatureRoadside.shift() : null;
-    if (addParked(spot, 0.05, "roadside", forced)) roadCars++;
-  }
+
+  if (opts.generatedLotsOnly) return { colliders, initialParkedVehicles, map };
 
   // Editor-added parked cars
   for (const entry of addedObjects) {
@@ -395,6 +523,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const x = Number(entry.pos?.[0]) || 0;
     const z = Number(entry.pos?.[2]) || 0;
     const heading = Number(entry.rotY) || 0;
+    const spec = getVehicleSpec(modelId);
+    if (
+      spec?.category !== "watercraft" &&
+      !isVehicleFootprintClearOfRoads(
+        x, z, heading, (spec.radius || 1.44) * 1.5, (spec.radius || 1.44) * 0.7, sampledRoads
+      )
+    ) continue;
     initialParkedVehicles.push({
       modelId,
       colorHex: null,
@@ -406,6 +541,18 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   // Water vehicles moored next to piers (30% chance per pier)
   const pierDefs = getPierDefs(map);
+  const seaplaneSpawn = findMarinaPierSeaplaneSpawn(map);
+
+  if (seaplaneSpawn) {
+    initialParkedVehicles.push({
+      modelId: "seaplane",
+      colorHex: null,
+      x: seaplaneSpawn.x,
+      z: seaplaneSpawn.z,
+      heading: seaplaneSpawn.heading,
+      respawnDelay: 20,
+    });
+  }
 
   for (const pier of pierDefs) {
     if (rng() >= 0.3) continue;
@@ -417,7 +564,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
     if (spec.category !== "watercraft") continue;
 
-    const side = rng() < 0.5 ? -1 : 1;
+    let side = rng() < 0.5 ? -1 : 1;
+    if (seaplaneSpawn && pier.id === seaplaneSpawn.pierId && side === seaplaneSpawn.side) {
+      side = -seaplaneSpawn.side;
+    }
     const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) * 0.85 + 0.35);
     const vz = pier.shoreZ + pier.dirZ * (pier.length * 0.65);
     const heading = (pier.dirZ > 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.14;
@@ -484,4 +634,59 @@ export class StaticColliderGrid {
     }
     return out;
   }
+}
+
+/**
+ * Finds the marina building's pier on Map 1 (vice-key-1) and returns a safe
+ * water spawn point next to it for the seaplane, or null if not found.
+ */
+export function findMarinaPierSeaplaneSpawn(map = null) {
+  if (!map || map.regionId !== "vice-key-1") return null;
+  const objects = Array.isArray(map.objects) ? map.objects : [];
+  const marinas = objects.filter((o) => {
+    if (!o || o.deleted) return false;
+    const isBuilding = o.category === "building" || o.assetType?.startsWith("house:");
+    if (!isBuilding) return false;
+    const name = String(o.name || "").toLowerCase();
+    const id = String(o.id || "").toLowerCase();
+    return name.includes("marina") || id.includes("marina") || o.assetType === "house:redban";
+  });
+  if (marinas.length === 0) return null;
+
+  const piers = getPierDefs(map);
+  if (piers.length === 0) return null;
+
+  let bestPier = null;
+  let bestDist = 40; // max coastal search radius from marina building
+  for (const m of marinas) {
+    const mx = Number(m.pos?.[0]) || 0;
+    const mz = Number(m.pos?.[2]) || 0;
+    for (const pier of piers) {
+      const dist = Math.hypot(pier.x - mx, pier.shoreZ - mz);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        bestPier = pier;
+      }
+    }
+  }
+  if (!bestPier) return null;
+
+  const vz = bestPier.shoreZ + bestPier.dirZ * (bestPier.length * 0.72);
+  const heading = bestPier.dirZ >= 0 ? 0 : Math.PI;
+  const offset = bestPier.width * 0.5 + 3.2;
+
+  for (const side of [1, -1]) {
+    const vx = bestPier.x + side * offset;
+    if (!isOnLandOrBridge(vx, vz, 2.2, map)) {
+      return {
+        pierId: bestPier.id,
+        side,
+        x: Math.round(vx * 100) / 100,
+        z: Math.round(vz * 100) / 100,
+        heading: Math.round(heading * 1000) / 1000,
+      };
+    }
+  }
+
+  return null;
 }

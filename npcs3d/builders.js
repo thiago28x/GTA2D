@@ -224,6 +224,7 @@ export function buildNpc(configOrId = {}, options = {}) {
   function buildArm(sideSign) {
     const pivot = new THREE.Group();
     pivot.position.set(sideSign * armOffsetX, armPivotY, 0);
+    pivot.rotation.order = "YXZ";
 
     // Upper arm (sleeve slot)
     const upper = makeBox(arch.arm.w, arch.arm.upperH, arch.arm.d, upperArmMat);
@@ -236,20 +237,28 @@ export function buildNpc(configOrId = {}, options = {}) {
     pivot.add(lower);
 
     // Hand block at tip (always skin so long sleeves still show hands)
+    const handY = -(arch.arm.upperH + arch.arm.lowerH + arch.arm.handH * 0.35) + 0.04;
     const hand = makeBox(arch.arm.w * 0.84, arch.arm.handH, arch.arm.d * 0.84, handMat);
-    hand.position.set(
-      0,
-      -(arch.arm.upperH + arch.arm.lowerH + arch.arm.handH * 0.35) + 0.04,
-      0
-    );
+    hand.position.set(0, handY, 0);
     pivot.add(hand);
 
+    // Weapon / held-item mount: oriented so +Z points forward when arm raises to rotation.x = -PI/2
+    const handMount = new THREE.Group();
+    handMount.name = sideSign > 0 ? "LeftHandMount" : "RightHandMount";
+    handMount.position.set(0, handY, 0.02);
+    handMount.rotation.x = Math.PI * 0.5;
+    pivot.add(handMount);
+
     bodyPivot.add(pivot);
-    return pivot;
+    return { pivot, handMount };
   }
 
-  const leftArmPivot = buildArm(1);
-  const rightArmPivot = buildArm(-1);
+  const leftArm = buildArm(1);
+  const rightArm = buildArm(-1);
+  const leftArmPivot = leftArm.pivot;
+  const rightArmPivot = rightArm.pivot;
+  const leftHandMount = leftArm.handMount;
+  const rightHandMount = rightArm.handMount;
 
   if (config.handbagColor && !debugPlaceholder) {
     const bag = buildHandbag(config.handbagColor);
@@ -314,10 +323,233 @@ export function buildNpc(configOrId = {}, options = {}) {
     headPivot,
     leftArmPivot,
     rightArmPivot,
+    leftHandMount,
+    rightHandMount,
     leftLegPivot,
     rightLegPivot,
     hipY,
   };
+
+  function clampVal(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  /**
+   * Layers weapon-holding, aiming, recoil, reload, melee swing, and vehicle drive-by
+   * animations cleanly on top of any locomotion or seated pose.
+   */
+  function applyWeaponPoseOverlay(w, state, phase) {
+    if (!w || !w.holdStyle) return;
+    if (
+      state === "downed" ||
+      state === "eject" ||
+      state === "eject_getup" ||
+      state === "swim" ||
+      state === "swim_idle"
+    ) {
+      return;
+    }
+
+    const style = w.holdStyle;
+    const aimActive = Boolean(w.aimActive);
+    const recoil = clampVal(Number(w.recoil) || 0, 0, 1.5);
+    const swing = clampVal(Number(w.swingPhase) || 0, 0, 1);
+    const swingAlt = w.swingAlt < 0 ? -1 : 1;
+    const reload = clampVal(Number(w.reloadProgress) || 0, 0, 1);
+    const pump = clampVal(Number(w.pumpPhase) || 0, 0, 1);
+    const isMoving = state === "walk" || state === "run" || state === "dodge";
+    const sway = isMoving ? Math.sin(phase * (state === "run" ? 1.65 : 1.0)) * 0.06 : Math.sin(phase * 2.0) * 0.015;
+
+    // ── Vehicle Drive-By (Bikes, ATVs, Scooters, Bicycles, Jet Skis, Open Cars) ──
+    if (w.driveBy && state.startsWith("sit_")) {
+      const rawYaw = Number.isFinite(w.aimYaw) ? w.aimYaw : 0;
+      // Keep left hand firmly on the handlebar / steering wheel; right arm aims & fires!
+      const clampedArmYaw = clampVal(rawYaw, -1.75, 1.45);
+      const torsoTwist = clampVal(rawYaw * 0.32, -0.48, 0.48);
+      const headTurn = clampVal(rawYaw - torsoTwist, -1.05, 1.05);
+
+      bodyPivot.rotation.y += torsoTwist;
+      headPivot.rotation.y = headTurn;
+
+      if (reload > 0) {
+        const dip = Math.sin(reload * Math.PI);
+        rightArmPivot.rotation.set(-0.72 + dip * 0.35, 0.38 * dip, 0.25 * dip);
+      } else {
+        // Right arm aims out toward target; slight forward-level pitch compensating for rider torso lean
+        const armPitch = -1.52 - bodyPivot.rotation.x * 0.65 - recoil * 0.36;
+        const armRoll = clampedArmYaw < -0.35 ? -0.22 : clampedArmYaw > 0.35 ? 0.24 : 0;
+        rightArmPivot.rotation.set(armPitch, clampedArmYaw - torsoTwist * 0.65, armRoll);
+      }
+      return;
+    }
+
+    // ── On-Foot Unarmed (Fists) ──
+    if (style === "unarmed") {
+      if (swing > 0) {
+        const snap = Math.sin(swing * Math.PI);
+        const jab = Math.sin(Math.min(1, swing * 1.4) * Math.PI);
+        bodyPivot.rotation.y += swingAlt * snap * 0.36;
+        headPivot.rotation.y -= swingAlt * snap * 0.24;
+        if (swingAlt > 0) {
+          rightArmPivot.rotation.set(-1.55 * jab - 0.25, 0.18 * jab, -0.06);
+          leftArmPivot.rotation.set(-1.15, -0.22, 0.14);
+        } else {
+          leftArmPivot.rotation.set(-1.55 * jab - 0.25, -0.18 * jab, 0.06);
+          rightArmPivot.rotation.set(-1.15, 0.22, -0.14);
+        }
+      } else if (aimActive) {
+        rightArmPivot.rotation.set(-1.05 + sway, 0.22, -0.12);
+        leftArmPivot.rotation.set(-1.15 - sway, -0.24, 0.14);
+      }
+      return;
+    }
+
+    // ── Combat Knife ──
+    if (style === "knife") {
+      if (swing > 0) {
+        // Crisp diagonal slash across front
+        const wind = swing < 0.25 ? swing / 0.25 : 1;
+        const slash = swing < 0.25 ? 0 : Math.min(1, (swing - 0.25) / 0.45);
+        const recov = swing > 0.7 ? (swing - 0.7) / 0.3 : 0;
+        const easeSlash = slash * (2 - slash);
+        const yawAngle = (-0.75 * wind + 1.65 * easeSlash) * swingAlt * (1 - recov * 0.85);
+        const pitchAngle = -1.25 - 0.35 * Math.sin(slash * Math.PI);
+        bodyPivot.rotation.y += yawAngle * 0.35;
+        headPivot.rotation.y -= yawAngle * 0.22;
+        rightArmPivot.rotation.set(pitchAngle, yawAngle, -0.35 * swingAlt);
+        leftArmPivot.rotation.set(-0.75, -0.18, 0.22);
+      } else {
+        rightArmPivot.rotation.set(aimActive ? -1.05 + sway : -0.68 + sway, 0.14, -0.14);
+        if (aimActive) {
+          leftArmPivot.rotation.set(-0.65 - sway * 0.5, -0.12, 0.18);
+        }
+      }
+      return;
+    }
+
+    // ── Baseball Bat ──
+    if (style === "bat") {
+      if (swing > 0) {
+        // Classic heavy GTA bat wind-up -> full horizontal power swing -> follow-through
+        let yawAngle;
+        let pitchAngle;
+        let rollAngle;
+        if (swing < 0.24) {
+          const t = swing / 0.24;
+          yawAngle = -0.35 - t * 0.85;
+          pitchAngle = -1.95 + t * 0.35;
+          rollAngle = -0.35 - t * 0.35;
+        } else if (swing < 0.64) {
+          const t = (swing - 0.24) / 0.40;
+          const ease = t * t * (3 - 2 * t);
+          yawAngle = -1.20 + ease * 2.35;
+          pitchAngle = -1.60 + Math.sin(ease * Math.PI) * 0.32;
+          rollAngle = -0.70 + ease * 1.35;
+        } else {
+          const t = (swing - 0.64) / 0.36;
+          yawAngle = 1.15 * (1 - t) - 0.35 * t;
+          pitchAngle = -1.60 - t * 0.35;
+          rollAngle = 0.65 * (1 - t) - 0.32 * t;
+        }
+        bodyPivot.rotation.y += clampVal(yawAngle * 0.42, -0.55, 0.62);
+        headPivot.rotation.y -= clampVal(yawAngle * 0.28, -0.38, 0.42);
+        rightArmPivot.rotation.set(pitchAngle, yawAngle, rollAngle);
+        leftArmPivot.rotation.set(pitchAngle * 0.85, yawAngle * 0.6 - 0.35, rollAngle * 0.4);
+      } else if (state === "run") {
+        // Lowered slightly when sprinting
+        rightArmPivot.rotation.set(-1.05 + sway * 1.4, -0.18, -0.26);
+      } else {
+        // Cocked up over right shoulder (classic bat carry)
+        rightArmPivot.rotation.set(-1.98 + sway, -0.30, -0.34);
+        if (aimActive) {
+          leftArmPivot.rotation.set(-0.92, -0.22, 0.18);
+          bodyPivot.rotation.y += 0.16;
+          headPivot.rotation.y -= 0.14;
+        }
+      }
+      return;
+    }
+
+    // ── Pistol / Revolver ──
+    if (style === "pistol") {
+      if (reload > 0) {
+        const lift = Math.sin(reload * Math.PI);
+        rightArmPivot.rotation.set(-1.12, 0.38, 0.42);
+        leftArmPivot.rotation.set(-0.55 - lift * 0.78, -0.45 * lift, -0.15);
+        bodyPivot.rotation.y += 0.10;
+        return;
+      }
+      if (aimActive) {
+        bodyPivot.rotation.y += 0.14;
+        headPivot.rotation.y -= 0.12;
+        rightArmPivot.rotation.set(-1.52 - recoil * 0.38 + sway * 0.35, 0.08, 0.04);
+        leftArmPivot.rotation.set(-1.42 - recoil * 0.26 + sway * 0.35, -0.42, -0.18);
+      } else {
+        rightArmPivot.rotation.set(-0.68 + sway, 0.06, -0.06);
+      }
+      return;
+    }
+
+    // ── Micro SMG ──
+    if (style === "smg") {
+      if (reload > 0) {
+        const lift = Math.sin(reload * Math.PI);
+        rightArmPivot.rotation.set(-1.08, 0.42, 0.38);
+        leftArmPivot.rotation.set(-0.50 - lift * 0.82, -0.48 * lift, -0.18);
+        return;
+      }
+      if (aimActive) {
+        bodyPivot.rotation.y += 0.16;
+        headPivot.rotation.y -= 0.14;
+        const jitter = recoil * 0.28;
+        rightArmPivot.rotation.set(-1.46 - jitter + sway * 0.35, 0.10, 0.02);
+        leftArmPivot.rotation.set(-1.32 - jitter * 0.7 + sway * 0.35, -0.38, -0.16);
+      } else {
+        rightArmPivot.rotation.set(-0.82 + sway, 0.14, -0.06);
+      }
+      return;
+    }
+
+    // ── Long Guns: Pump Shotgun, Assault Rifle, Sniper Rifle ──
+    if (style === "rifle") {
+      if (reload > 0) {
+        const lift = Math.sin(reload * Math.PI);
+        bodyPivot.rotation.y += 0.18;
+        rightArmPivot.rotation.set(-1.02, 0.44, 0.28);
+        leftArmPivot.rotation.set(-0.62 - lift * 0.68, -0.56, -0.22);
+        return;
+      }
+      if (aimActive) {
+        bodyPivot.rotation.y += 0.22;
+        headPivot.rotation.y -= 0.20;
+        headPivot.rotation.x += 0.06;
+        const pumpOffset = pump > 0 ? Math.sin(pump * Math.PI) * 0.28 : 0;
+        rightArmPivot.rotation.set(-1.48 - recoil * 0.34 + sway * 0.25, 0.12, 0.02);
+        leftArmPivot.rotation.set(-1.38 - recoil * 0.24 + pumpOffset + sway * 0.25, -0.54, -0.22);
+      } else {
+        // Two-handed low-ready carry across chest
+        rightArmPivot.rotation.set(-0.86 + sway * 0.65, 0.34, -0.06);
+        leftArmPivot.rotation.set(-1.06 + sway * 0.65, -0.58, -0.18);
+      }
+      return;
+    }
+
+    // ── Heavy Shoulder-Mounted: Rocket Launcher (RPG) ──
+    if (style === "heavy") {
+      if (reload > 0) {
+        const lift = Math.sin(reload * Math.PI);
+        bodyPivot.rotation.y += 0.16;
+        rightArmPivot.rotation.set(-0.98, 0.32, 0.18);
+        leftArmPivot.rotation.set(-1.15 - lift * 0.45, -0.52, -0.22);
+        return;
+      }
+      bodyPivot.rotation.y += 0.20;
+      bodyPivot.rotation.x -= 0.07 + recoil * 0.14;
+      headPivot.rotation.y -= 0.18;
+      rightArmPivot.rotation.set(-1.62 - recoil * 0.40 + sway * 0.25, 0.06, -0.04);
+      leftArmPivot.rotation.set(-1.50 - recoil * 0.30 + sway * 0.25, -0.48, -0.20);
+    }
+  }
 
   /**
    * Unified procedural animation controller across all 4 body archetypes.
@@ -327,7 +559,7 @@ export function buildNpc(configOrId = {}, options = {}) {
    *           | "sit_motorcycle" | "sit_motorcycle_idle" | "sit_sportbike" | "sit_sportbike_idle"
    *           | "sit_speedboat" | "sit_speedboat_idle"
    */
-  function setPose(state = "walk", phase = 0, opts = {}) {
+  function setBasePose(state = "walk", phase = 0, opts = {}) {
     // Reset base transforms
     bodyPivot.position.set(0, hipY, 0);
     bodyPivot.rotation.set(0, 0, 0);
@@ -401,6 +633,47 @@ export function buildNpc(configOrId = {}, options = {}) {
       leftLegPivot.rotation.z = 0.16;
       rightLegPivot.rotation.z = -0.12;
       headPivot.rotation.z = 0.22;
+      return;
+    }
+
+    if (state === "eject") {
+      // Airborne ragdoll-ish flail: arms thrown up/back, legs kicking.
+      const f = Number.isFinite(opts.flail) ? opts.flail : 1;
+      const s = Math.sin(phase);
+      bodyPivot.position.y = hipY;
+      leftArmPivot.rotation.x = -Math.PI * 0.8 + s * 0.35 * f;
+      rightArmPivot.rotation.x = -Math.PI * 0.8 - s * 0.35 * f;
+      leftArmPivot.rotation.z = 0.5 + s * 0.2 * f;
+      rightArmPivot.rotation.z = -(0.5 - s * 0.2 * f);
+      leftLegPivot.rotation.x = 0.5 + s * 0.45 * f;
+      rightLegPivot.rotation.x = -0.1 - s * 0.45 * f;
+      headPivot.rotation.x = -0.3;
+      return;
+    }
+
+    if (state === "eject_getup") {
+      // Quick push-up / lunge recovery from ground to standing (phase = 0..1).
+      const g = Math.max(0, Math.min(1, phase));
+      const inv = 1 - g;
+      const push = Math.sin(g * Math.PI);
+      const side = Number.isFinite(opts.side) ? opts.side : 1;
+
+      // Crouch low at start and rise smoothly to standing height
+      bodyPivot.position.y = hipY - inv * 0.26;
+      bodyPivot.rotation.x = inv * 0.38;
+      bodyPivot.rotation.z = push * 0.14 * side;
+
+      // One arm plants/pushes off the ground, the other balances, then both relax to sides
+      leftArmPivot.rotation.x = -inv * 1.15 - push * 0.25;
+      rightArmPivot.rotation.x = -inv * 0.75 + push * 0.2;
+      leftArmPivot.rotation.z = 0.28 * inv + 0.06;
+      rightArmPivot.rotation.z = -(0.28 * inv + 0.06);
+
+      // Lunge/plant legs: one knee tucked forward, back leg pushing off
+      leftLegPivot.rotation.x = -inv * 0.85 * side;
+      rightLegPivot.rotation.x = inv * 0.55 * side;
+      headPivot.rotation.x = -inv * 0.28;
+      headPivot.rotation.y = push * 0.2 * side;
       return;
     }
 
@@ -638,6 +911,13 @@ export function buildNpc(configOrId = {}, options = {}) {
       // Level head gaze
       headPivot.rotation.x = 0.06;
       headPivot.rotation.y = isIdle ? Math.sin(phase * 0.7) * 0.18 : steer * 0.16;
+    }
+  }
+
+  function setPose(state = "walk", phase = 0, opts = {}) {
+    setBasePose(state, phase, opts);
+    if (opts && opts.weapon) {
+      applyWeaponPoseOverlay(opts.weapon, state, phase);
     }
   }
 

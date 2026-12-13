@@ -1,5 +1,6 @@
 import { SpatialGrid } from "../../shared/spatial-grid.js";
-import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { isVehicleInWater, stepVehicle } from "../../shared/vehicle-physics.js";
+import { isWaterCapableVehicle } from "../../shared/seaplane-physics.js";
 import { stepPlayerOnFoot } from "../../shared/player-physics.js";
 import { roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { StaticColliderGrid } from "../../shared/island-layout.js";
@@ -65,7 +66,7 @@ export class GameRoom {
     store,
     colliders = [],
     parkedVehicles = [],
-    trafficCount = 20,
+    trafficCount = 32,
     map = null,
   }) {
     this.roomId = roomId;
@@ -165,6 +166,7 @@ export class GameRoom {
       parkedTicks: new Map(),
       knownPlayerNetIds: new Set(),
       knownVehicleNetIds: new Set(),
+      nearbyVehicleNetIds: new Set(),
       sendFn: sendFn || (() => {}),
       closeFn: closeFn || (() => {}),
     };
@@ -303,11 +305,26 @@ export class GameRoom {
         }
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
         advanceInputs(player, clampedDt, (input, seconds) => {
-          stepVehicle(v, input, seconds, colliders, v.spec, this.map);
-          this.vehicles.resolveDrivenContacts(v, this.tickCount);
+          const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
+          if (res?.crashed) {
+            this.vehicles.destroyVehicle(v, this.tickCount, this.players);
+            resetMovement(player);
+            return;
+          }
+          this.vehicles.resolveDrivenContacts(v, this.tickCount, colliders, input);
+          if (
+            player.mode === PLAYER_MODE.IN_VEHICLE &&
+            !isWaterCapableVehicle(v.spec) &&
+            isVehicleInWater(v.x, v.z, this.map)
+          ) {
+            this.vehicles.startSinking(v, this.tickCount, this.players);
+            resetMovement(player);
+          }
         });
         v.dirtyTick = this.tickCount;
-        this.vehicles.grid.upsert(v.netId, v.x, v.z);
+        if (this.vehicles.get(v.netId)) {
+          this.vehicles.grid.upsert(v.netId, v.x, v.z);
+        }
       } else {
         const colliders = this.colliderGrid.query(player.x, player.z, 8);
         const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
@@ -385,6 +402,16 @@ export class GameRoom {
     }
 
     const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius);
+    // A sleeping car missing from the hot list is still present. Explicitly
+    // retire only vehicles that actually left this player's interest area.
+    const nearby = new Set(nearbyVehIds);
+    const removedVehicles = [];
+    for (const id of self.nearbyVehicleNetIds) {
+      if (nearby.has(id)) continue;
+      removedVehicles.push(id);
+      self.parkedTicks.delete(id);
+    }
+    self.nearbyVehicleNetIds = nearby;
     const activeVehicles = [];
     const newVehicleMetas = [];
 
@@ -429,6 +456,7 @@ export class GameRoom {
         },
         players: nearbyPlayers,
         vehicles: activeVehicles,
+        removedVehicles: removedVehicles.length ? removedVehicles : undefined,
       },
     };
   }

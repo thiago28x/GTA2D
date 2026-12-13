@@ -1,0 +1,233 @@
+import { describe, expect, it } from "bun:test";
+import fs from "fs";
+import path from "path";
+import { buildIslandStaticLayout, findMarinaPierSeaplaneSpawn } from "../../shared/island-layout.js";
+import { isOnLandOrBridge } from "../../shared/island-math.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
+import { stepVehicle } from "../../shared/vehicle-physics.js";
+import {
+  SEAPLANE_CRUISE_ALTITUDE,
+  SEAPLANE_LANDING_SPEED,
+  SEAPLANE_RESPAWN_DELAY,
+  SEAPLANE_TAKEOFF_SPEED,
+} from "../../shared/seaplane-physics.js";
+import { PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
+import { GameRoom } from "../world/room.js";
+import { createStore } from "../db/store.js";
+
+const VICE_KEY_MAP = JSON.parse(
+  fs.readFileSync(path.resolve("data/island-maps/vice-key-1.json"), "utf8")
+);
+
+describe("Seaplane driving module & marina pier spawn", () => {
+  it("takes off from water when accelerating, holds steady cruise altitude, steers with A/D, and lands on water with S/down", () => {
+    const spec = getVehicleSpec("seaplane");
+    const state = {
+      x: 41.8,
+      z: 95,
+      heading: 0,
+      speed: 0,
+      altitude: 0,
+      flightPhase: "water",
+      bumpVx: 0,
+      bumpVz: 0,
+    };
+
+    // Accelerate on water until takeoff and cruise
+    for (let i = 0; i < 120; i++) {
+      stepVehicle(state, { up: true }, 0.05, [], spec, VICE_KEY_MAP);
+    }
+    expect(state.speed).toBeGreaterThanOrEqual(SEAPLANE_TAKEOFF_SPEED);
+    expect(state.flightPhase).toBe("cruise");
+    expect(state.altitude).toBeCloseTo(SEAPLANE_CRUISE_ALTITUDE, 4);
+
+    // Steady height during air travel with no vertical controls (neutral input)
+    for (let i = 0; i < 40; i++) {
+      stepVehicle(state, {}, 0.05, [], spec, VICE_KEY_MAP);
+    }
+    expect(state.flightPhase).toBe("cruise");
+    expect(state.altitude).toBeCloseTo(SEAPLANE_CRUISE_ALTITUDE, 4);
+
+    // A / D sideways steering changes heading in air
+    const startHeading = state.heading;
+    for (let i = 0; i < 10; i++) {
+      stepVehicle(state, { left: true }, 0.05, [], spec, VICE_KEY_MAP);
+    }
+    expect(state.heading).toBeGreaterThan(startHeading + 0.3);
+    const turnedLeftHeading = state.heading;
+    for (let i = 0; i < 10; i++) {
+      stepVehicle(state, { right: true }, 0.05, [], spec, VICE_KEY_MAP);
+    }
+    expect(state.heading).toBeLessThan(turnedLeftHeading - 0.3);
+
+    // Keep heading pointing over open south ocean (z > 90) and hold S/down to slow & land on water
+    state.heading = 0;
+    state.x = 41.8;
+    state.z = 110;
+    let landed = false;
+    for (let i = 0; i < 140; i++) {
+      const res = stepVehicle(state, { down: true }, 0.05, [], spec, VICE_KEY_MAP);
+      if (res.landed) {
+        landed = true;
+        break;
+      }
+      expect(res.crashed).toBe(false);
+    }
+    expect(landed).toBe(true);
+    expect(state.flightPhase).toBe("water");
+    expect(state.altitude).toBe(0);
+    expect(state.speed).toBeLessThanOrEqual(SEAPLANE_LANDING_SPEED);
+  });
+
+  it("crashes and explodes when landing on or colliding with land", () => {
+    const spec = getVehicleSpec("seaplane");
+    const state = {
+      x: 0,
+      z: 0,
+      heading: 0,
+      speed: SEAPLANE_LANDING_SPEED - 1,
+      altitude: 0.4,
+      flightPhase: "landing",
+      bumpVx: 0,
+      bumpVz: 0,
+    };
+
+    // Over center of Vice Key island (land)
+    expect(isOnLandOrBridge(state.x, state.z, 1, VICE_KEY_MAP)).toBe(true);
+
+    let crashed = false;
+    for (let i = 0; i < 10; i++) {
+      const res = stepVehicle(state, { down: true }, 0.05, [], spec, VICE_KEY_MAP);
+      if (res.crashed) {
+        crashed = true;
+        break;
+      }
+    }
+    expect(crashed).toBe(true);
+    expect(state.speed).toBe(0);
+    expect(state.altitude).toBe(0);
+  });
+
+  it("always spawns a seaplane on map 1 near the marina pier, and skips if no marina pier exists", () => {
+    const spawn = findMarinaPierSeaplaneSpawn(VICE_KEY_MAP);
+    expect(spawn).not.toBeNull();
+    expect(isOnLandOrBridge(spawn.x, spawn.z, 2.0, VICE_KEY_MAP)).toBe(false);
+
+    const layout = buildIslandStaticLayout({ map: VICE_KEY_MAP });
+    const seaplanes = layout.initialParkedVehicles.filter((v) => v.modelId === "seaplane");
+    expect(seaplanes.length).toBe(1);
+    expect(seaplanes[0].x).toBe(spawn.x);
+    expect(seaplanes[0].z).toBe(spawn.z);
+    expect(seaplanes[0].respawnDelay).toBe(SEAPLANE_RESPAWN_DELAY);
+
+    // If marina building is deleted, no seaplane spawns
+    const noMarinaMap = {
+      ...VICE_KEY_MAP,
+      objects: VICE_KEY_MAP.objects.map((o) =>
+        o.assetType === "house:redban" ? { ...o, deleted: true } : o
+      ),
+    };
+    expect(findMarinaPierSeaplaneSpawn(noMarinaMap)).toBeNull();
+    const noMarinaLayout = buildIslandStaticLayout({ map: noMarinaMap });
+    expect(noMarinaLayout.initialParkedVehicles.some((v) => v.modelId === "seaplane")).toBe(false);
+
+    // If all piers are deleted, no seaplane spawns
+    const noPierMap = {
+      ...VICE_KEY_MAP,
+      objects: VICE_KEY_MAP.objects.map((o) =>
+        o.category === "pier" ? { ...o, deleted: true } : o
+      ),
+    };
+    // Also mark remaining base piers deleted
+    for (let i = 1; i <= 14; i++) {
+      noPierMap.objects.push({ id: `pier-south-${i}`, source: "default", category: "pier", deleted: true });
+    }
+    for (let i = 1; i <= 5; i++) {
+      noPierMap.objects.push({ id: `pier-nw-${i}`, source: "default", category: "pier", deleted: true });
+    }
+    for (let i = 1; i <= 3; i++) {
+      noPierMap.objects.push({ id: `pier-ne-${i}`, source: "default", category: "pier", deleted: true });
+    }
+    expect(findMarinaPierSeaplaneSpawn(noPierMap)).toBeNull();
+
+    // Non-map-1 region does not spawn the map 1 marina seaplane
+    const map2 = { ...VICE_KEY_MAP, regionId: "mangrove-bay-2" };
+    expect(findMarinaPierSeaplaneSpawn(map2)).toBeNull();
+  });
+
+  it("does not sink in water and respawns a destroyed seaplane after a 20 second delay", async () => {
+    const layout = buildIslandStaticLayout({ map: VICE_KEY_MAP });
+    const seaplaneSpot = layout.initialParkedVehicles.find((v) => v.modelId === "seaplane");
+    expect(seaplaneSpot).toBeDefined();
+
+    const store = await createStore({ memory: true });
+    const room = new GameRoom({
+      roomId: "vice-key-1",
+      regionId: "vice-key-1",
+      store,
+      colliders: layout.colliders,
+      parkedVehicles: [seaplaneSpot],
+      trafficCount: 0,
+      map: VICE_KEY_MAP,
+    });
+
+    const seaplane = Array.from(room.vehicles.vehicles.values())[0];
+    expect(seaplane.modelId).toBe("seaplane");
+    expect(seaplane.state).toBe(VEHICLE_STATE.PARKED);
+
+    // Stepping room for 2 seconds in water should NOT sink the seaplane
+    for (let i = 0; i < 40; i++) {
+      room.step(0.05);
+    }
+    expect(seaplane.state).toBe(VEHICLE_STATE.PARKED);
+    expect(seaplane.sinking).toBe(false);
+
+    // Join a player near the seaplane, board it, and crash into land
+    const joined = await room.addPlayer({
+      id: "pilot1",
+      username: "Pilot",
+      sendFn: () => {},
+      closeFn: () => {},
+    });
+    expect(joined.ok).toBe(true);
+    const pilot = joined.player;
+    pilot.x = seaplane.x;
+    pilot.z = seaplane.z;
+    const enterRes = room.vehicles.enterVehicle(seaplane.netId, pilot, room.tickCount);
+    expect(enterRes.ok).toBe(true);
+    expect(pilot.mode).toBe(PLAYER_MODE.IN_VEHICLE);
+
+    // Simulate crashing on land
+    seaplane.x = 0;
+    seaplane.z = 0;
+    seaplane.altitude = 0.1;
+    seaplane.flightPhase = "landing";
+    seaplane.speed = 12;
+    pilot.inputQueue.push({ seq: 1, dt: 0.05, down: true });
+    room.step(0.05);
+
+    expect(seaplane.state).toBe(VEHICLE_STATE.WRECKED);
+    expect(seaplane.damage?.exploded).toBe(true);
+    expect(pilot.mode).not.toBe(PLAYER_MODE.IN_VEHICLE);
+
+    // Advance 19.5 seconds: still waiting, not respawned yet
+    for (let i = 0; i < 390; i++) {
+      room.step(0.05);
+    }
+    expect(room.vehicles.pendingRespawns.length).toBe(1);
+    expect(Array.from(room.vehicles.vehicles.values()).filter((v) => v.state === VEHICLE_STATE.PARKED).length).toBe(0);
+
+    // Advance another 1.0 second (total 20.5s): new seaplane spawned at marina pier
+    for (let i = 0; i < 20; i++) {
+      room.step(0.05);
+    }
+    expect(room.vehicles.pendingRespawns.length).toBe(0);
+    const activePlanes = Array.from(room.vehicles.vehicles.values()).filter(
+      (v) => v.modelId === "seaplane" && v.state === VEHICLE_STATE.PARKED
+    );
+    expect(activePlanes.length).toBe(1);
+    expect(activePlanes[0].netId).not.toBe(seaplane.netId);
+    expect(activePlanes[0].x).toBe(seaplaneSpot.x);
+    expect(activePlanes[0].z).toBe(seaplaneSpot.z);
+  });
+});

@@ -4,6 +4,7 @@ import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 
 function shortestAngleDiff(from, to) {
@@ -23,11 +24,14 @@ export class WorldVehiclesManager {
     this.group.name = "AuthoritativeVehicles";
     this.scene.add(this.group);
     this.byNetId = new Map(); // netId -> DrivableVehicle
+    this.metadata = new Map();
+    this.inactive = new Map();
     this.list = []; // cached array for physics/HUD iteration
   }
 
   _rebuildList() {
-    this.list = Array.from(this.byNetId.values());
+    this.list.length = 0;
+    for (const v of this.byNetId.values()) this.list.push(v);
   }
 
   get(netId) {
@@ -35,12 +39,40 @@ export class WorldVehiclesManager {
   }
 
   applyMetaList(metaList = []) {
-    let added = false;
-    for (let i = 0; i < metaList.length; i++) {
-      const m = metaList[i];
-      if (!m || !m.n) continue;
-      let v = this.byNetId.get(m.n);
-      if (!v) {
+    // Welcome describes the entire island. Build meshes lazily when the
+    // first nearby snapshot arrives, including parked vehicles.
+    for (const m of metaList) if (m?.n) this.metadata.set(m.n, m);
+  }
+
+  updateInterest(snapshot = [], removed = []) {
+    let changed = false;
+    for (const id of removed) {
+      const v = this.byNetId.get(id);
+      if (!v) continue;
+      this.group.remove(v.group);
+      this.byNetId.delete(id);
+      if (v.sinking) {
+        v.dispose?.();
+      } else {
+        this.inactive.set(id, v);
+      }
+      changed = true;
+    }
+    for (const sv of snapshot) {
+      if (this.byNetId.has(sv.n)) continue;
+      const m = this.metadata.get(sv.n);
+      if (!m) continue;
+      let v = this.inactive.get(sv.n);
+      if (v) {
+        this.inactive.delete(sv.n);
+        v.x = sv.x;
+        v.z = sv.z;
+        v.heading = sv.h;
+        v.speed = sv.s;
+        v.ownerEjected = false;
+        v.ownerEjectedAt = 0;
+        v.syncTransform();
+      } else {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
         batchVehicleBody(built);
         v = new DrivableVehicle({
@@ -48,36 +80,29 @@ export class WorldVehiclesManager {
           carId: m.model,
           colorHex: m.color ?? null,
           name: built.meta.name,
-          x: m.x,
-          z: m.z,
-          heading: m.h,
-          speed: m.s || 0,
+          x: sv.x,
+          z: sv.z,
+          heading: sv.h,
+          speed: sv.s || 0,
           groundY: 0.06,
           built,
         });
         v.netId = m.n;
-        v.netState = m.st || VEHICLE_STATE.PARKED;
-        v.driverNetId = m.d || 0;
-        v.targetX = m.x;
-        v.targetZ = m.z;
-        v.targetHeading = m.h;
-        v.targetSpeed = m.s || 0;
-        this.group.add(v.group);
-        this.byNetId.set(m.n, v);
-        added = true;
-      } else {
-        v.netState = m.st || v.netState;
-        v.driverNetId = m.d || 0;
-        v.targetX = m.x;
-        v.targetZ = m.z;
-        v.targetHeading = m.h;
-        v.targetSpeed = m.s || 0;
       }
+      this.group.add(v.group);
+      this.byNetId.set(m.n, v);
+      changed = true;
     }
-    if (added) this._rebuildList();
+    // Avoid rebuilding cars that briefly cross the visibility boundary.
+    while (this.inactive.size > 12) {
+      const id = this.inactive.keys().next().value;
+      this.inactive.get(id).dispose();
+      this.inactive.delete(id);
+    }
+    if (changed) this._rebuildList();
   }
 
-  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map) {
+  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null) {
     let driven;
     for (let i = 0; i < vehiclesList.length; i++) {
       const sv = vehiclesList[i];
@@ -90,10 +115,25 @@ export class WorldVehiclesManager {
       v.targetZ = sv.z;
       v.targetHeading = sv.h;
       v.targetSpeed = sv.s || 0;
+      v.targetAltitude = sv.y ?? 0;
 
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
       v.contactTarget = null;
+      if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
+        if (v.startSinking()) {
+          onWaterSplash?.(v);
+        }
+      }
+      if (sv.st === VEHICLE_STATE.WRECKED && !v.damage?.exploded) {
+        v.damage.exploded = true;
+        v.damage.stage = "wrecked";
+        v.damage.hp = 0;
+        v.altitude = 0;
+        v.flightPhase = "water";
+      }
+      // Keep the raw snapshot object `sv` (not `v`): _reconcileDriven expects `sv.n`/server coords,
+      // and throwing here aborts onSnapshot before npcManager.syncDrivers() can mount traffic drivers.
       if (sv.n === localDrivenNetId) driven = sv;
     }
     // Replay only after every nearby vehicle has its target for this tick.
@@ -103,7 +143,7 @@ export class WorldVehiclesManager {
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
     const sim = replayDriving(v, serverState, pendingInputs, this.list, colliders, map);
 
-    if (v.spec?.category !== "watercraft" && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 1.5, map)) {
+    if (!isWaterCapableVehicle(v.spec) && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 0, map, { allowWater: true })) {
       return;
     }
 
@@ -113,6 +153,8 @@ export class WorldVehiclesManager {
       v.z = sim.z;
       v.heading = sim.heading;
       v.speed = sim.speed;
+      v.altitude = sim.altitude ?? 0;
+      v.flightPhase = sim.flightPhase ?? "water";
       v.bumpVx = sim.bumpVx;
       v.bumpVz = sim.bumpVz;
     } else if (errDist > 0.04) {
@@ -121,6 +163,7 @@ export class WorldVehiclesManager {
       v.z += (sim.z - v.z) * blend;
       v.heading += shortestAngleDiff(v.heading, sim.heading) * blend;
       v.speed += (sim.speed - v.speed) * blend;
+      v.altitude += ((sim.altitude ?? 0) - (v.altitude ?? 0)) * blend;
     }
     v.syncTransform();
   }
@@ -139,6 +182,8 @@ export class WorldVehiclesManager {
       v.bumpVz = target?.bumpVz ?? v.targetBumpZ ?? 0;
       const prevX = v.x;
       const prevZ = v.z;
+      const prevAlt = v.altitude || 0;
+      v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
       const dist = Math.hypot(tx - v.x, tz - v.z);
       if (dist > 14) {
         v.x = tx;
@@ -154,7 +199,17 @@ export class WorldVehiclesManager {
         v.speed = speed;
       }
 
-      if (dt > 0.0001 && Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005) {
+      if (v.rotors?.length > 0 && !v.damage?.exploded && (v.netState === VEHICLE_STATE.DRIVEN || Math.abs(v.speed) > 0.2)) {
+        const spinScale = (v.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(v.speed) / 14);
+        for (let rIdx = 0; rIdx < v.rotors.length; rIdx++) {
+          const r = v.rotors[rIdx];
+          r.group.rotation[r.axis] += (r.speed || 20) * spinScale * dt;
+        }
+      }
+
+      if (v.sinking) {
+        v.updateSinking(dt);
+      } else if (dt > 0.0001 && (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 || Math.abs((v.altitude || 0) - prevAlt) > 0.0005)) {
         v.syncTransform();
       } else if (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) {
         v.syncTransform();
@@ -168,6 +223,9 @@ export class WorldVehiclesManager {
       v.dispose?.();
     }
     this.byNetId.clear();
-    this.list = [];
+    for (const v of this.inactive.values()) v.dispose();
+    this.inactive.clear();
+    this.metadata.clear();
+    this.list.length = 0;
   }
 }
