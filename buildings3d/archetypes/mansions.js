@@ -314,11 +314,11 @@ function grounds(root, lotW, lotD, wallColor, gateColor = "#2c3138") {
 }
 
 const STYLES = {
-  mediterranean: { lotW: 21, lotD: 19, wall: "#f2e2c4", trim: "#ffffff", roof: "#c25a3a", glass: "#2c5a6e", arch: true },
-  colonial: { lotW: 23, lotD: 20, wall: "#f6f2e8", trim: "#ffffff", roof: "#4a5560", glass: "#2c4a63", arch: false },
-  spanish: { lotW: 25, lotD: 21, wall: "#f4e8d2", trim: "#8a5a3a", roof: "#b5502e", glass: "#2c5a6e", arch: true },
-  modern: { lotW: 27, lotD: 22, wall: "#f2f2f0", trim: "#2c3138", roof: "#2c3138", glass: "#1e3a4a", arch: false },
-  mega: { lotW: 32, lotD: 26, wall: "#f6f2ea", trim: "#c9a84c", roof: "#3a4048", glass: "#2c5a6e", arch: true },
+  mediterranean: { lotW: 30, lotD: 27, wall: "#f2e2c4", trim: "#ffffff", roof: "#c25a3a", glass: "#2c5a6e", arch: true },
+  colonial: { lotW: 32, lotD: 28, wall: "#f6f2e8", trim: "#ffffff", roof: "#4a5560", glass: "#2c4a63", arch: false },
+  spanish: { lotW: 34, lotD: 29, wall: "#f4e8d2", trim: "#8a5a3a", roof: "#b5502e", glass: "#2c5a6e", arch: true },
+  modern: { lotW: 36, lotD: 30, wall: "#f2f2f0", trim: "#2c3138", roof: "#2c3138", glass: "#1e3a4a", arch: false },
+  mega: { lotW: 40, lotD: 33, wall: "#f6f2ea", trim: "#c9a84c", roof: "#3a4048", glass: "#2c5a6e", arch: true },
 };
 
 export function buildMansion(recipe, textures) {
@@ -383,10 +383,10 @@ export function buildMansion(recipe, textures) {
     portico.position.set(-1.2, 2.85, houseZ + 3.3);
     root.add(portico);
     const p = pool(6.4, 3.1, true);
-    p.position.set(-5.6, 0, houseZ + 6.4);
+    p.position.set(-8.8, 0, houseZ + 8.2);
     root.add(p);
     const court = tennisCourt(7.2, 4.1);
-    court.position.set(5.9, 0, houseZ + 6.6);
+    court.position.set(9.2, 0, houseZ + 8.4);
     court.rotation.y = Math.PI / 2;
     root.add(court);
   } else if (variant === "colonial") {
@@ -429,10 +429,10 @@ export function buildMansion(recipe, textures) {
       root.add(wingRoof);
     }
     const p = pool(7.2, 3.4);
-    p.position.set(-6.2, 0, houseZ + 7.2);
+    p.position.set(-9.6, 0, houseZ + 8.8);
     root.add(p);
     const court = tennisCourt(7.6, 4.4, "#2c6ea8");
-    court.position.set(6.6, 0, houseZ + 7.4);
+    court.position.set(10.0, 0, houseZ + 9.0);
     court.rotation.y = Math.PI / 2;
     root.add(court);
   } else if (variant === "spanish") {
@@ -468,10 +468,10 @@ export function buildMansion(recipe, textures) {
     arcadeRoof.position.set(-1.6, 2.78, houseZ + 3.55);
     root.add(arcadeRoof);
     const p = pool(7.6, 3.6, true);
-    p.position.set(-6.4, 0, houseZ + 7.6);
+    p.position.set(-10.2, 0, houseZ + 9.2);
     root.add(p);
     const court = tennisCourt(8.0, 4.6);
-    court.position.set(7.0, 0, houseZ + 7.8);
+    court.position.set(10.6, 0, houseZ + 9.4);
     court.rotation.y = Math.PI / 2;
     root.add(court);
     const gazebo = cyl(1.5, 1.5, 0.16, M("#e8e0cc"), 10);
@@ -506,13 +506,13 @@ export function buildMansion(recipe, textures) {
     root.add(woodPanel);
     // infinity pool + sun deck + outdoor kitchen bar
     const p = pool(9.5, 3.8);
-    p.position.set(-3.4, 0, houseZ + 7.4);
+    p.position.set(-10.4, 0, houseZ + 9.0);
     root.add(p);
     const bar = createWorldBox(3.2, 1.05, 0.9, M("#2c3138"));
-    bar.position.set(5.8, 0.53, houseZ + 6.2);
+    bar.position.set(5.8, 0.53, houseZ + 5.2);
     root.add(bar);
     const barTop = createWorldBox(3.45, 0.12, 1.1, M("#e8e4da"));
-    barTop.position.set(5.8, 1.12, houseZ + 6.2);
+    barTop.position.set(5.8, 1.12, houseZ + 5.2);
     root.add(barTop);
     for (let i = 0; i < 4; i++) {
       const stool = cyl(0.26, 0.26, 0.12, M("#f2c230"), 9);
@@ -523,7 +523,7 @@ export function buildMansion(recipe, textures) {
       root.add(stoolLeg);
     }
     const court = tennisCourt(8.4, 4.8, "#2c6ea8");
-    court.position.set(8.6, 0, houseZ + 8.6);
+    court.position.set(12.4, 0, houseZ + 10.2);
     court.rotation.y = Math.PI / 2;
     root.add(court);
     // sculpture: chrome sphere on plinth
@@ -590,10 +590,10 @@ export function buildMansion(recipe, textures) {
     courtCircle.position.set(0, 0.02, houseZ + 9.2);
     root.add(courtCircle);
     const p = pool(10.5, 4.2, true);
-    p.position.set(-9.2, 0, houseZ + 9.6);
+    p.position.set(-12.6, 0, houseZ + 11.4);
     root.add(p);
     const court = tennisCourt(8.8, 5.0);
-    court.position.set(10.2, 0, houseZ + 10.0);
+    court.position.set(13.6, 0, houseZ + 11.6);
     court.rotation.y = Math.PI / 2;
     root.add(court);
     // guest house

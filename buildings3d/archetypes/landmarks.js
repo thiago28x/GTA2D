@@ -441,7 +441,7 @@ function buildArena(recipe, textures) {
     new THREE.BoxGeometry(7.6, 1.05, 0.22),
     [M("#123a4a"), M("#123a4a"), M("#123a4a"), M("#123a4a"), M(signTex), M("#123a4a")]
   );
-  sign.position.set(0, 4.6, 5.62);
+  sign.position.set(0, 4.65, 6.08);
   root.add(sign);
   // entrance: glass front, canopy, stairs, ticket windows
   const entrance = createWorldBox(6.4, 2.5, 0.5, M("#22384a"));
@@ -462,7 +462,7 @@ function buildArena(recipe, textures) {
   }
   // banners + palms + flag poles on the plaza
   const bannerColors = ["#e03428", "#2ec8c0", "#f2c230"];
-  [-6.8, -4.6, 4.6, 6.8].forEach((x, i) => {
+  [-5.9, -4.3, 4.3, 5.9].forEach((x, i) => {
     const pole = cyl(0.05, 0.06, 4.6, M("#9aa39b"), 7);
     pole.position.set(x, 2.3, 7.4);
     root.add(pole);
@@ -470,9 +470,9 @@ function buildArena(recipe, textures) {
     banner.position.set(x + 0.4, 3.5, 7.4);
     root.add(banner);
   });
-  for (const x of [-9.5, -7.8, 7.8, 9.5]) {
+  for (const x of [-10.6, -8.9, 8.9, 10.6]) {
     const p = palm(3.5, x < 0 ? 0.13 : -0.13);
-    p.position.set(x, 0, 6.6);
+    p.position.set(x, 0, 5.2);
     root.add(p);
   }
   for (const x of [-3.4, 3.4]) {

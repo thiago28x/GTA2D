@@ -91,7 +91,13 @@ function steps(g, x, z, topY, ry = 0) {
   s.position.set(x, 0, z); s.rotation.y = ry; g.add(s);
   const n = Math.max(2, Math.round(topY / 0.24));
   for (let i = 0; i < n; i++) {
-    box(s, 0.95, 0.09, 0.3, M("#9a7a54"), 0, topY - i * (topY / n) - 0.05, i * 0.3);
+    const ty = topY - i * (topY / n) - 0.05;
+    box(s, 0.95, 0.09, 0.34, M("#9a7a54"), 0, ty, i * 0.3);
+    box(s, 0.95, topY / n, 0.06, M("#7d6242"), 0, ty - topY / n / 2, i * 0.3 + 0.14);
+  }
+  for (const sx of [-0.44, 0.44]) {
+    beam(s, V(sx, topY - 0.12, -0.18), V(sx, 0.02, (n - 1) * 0.3 + 0.22), 0.055, M("#6e5136"));
+    cyl(s, 0.035, 0.035, 0.85, M("#6e5136"), sx, 0.42, (n - 1) * 0.3 + 0.18, 6);
   }
   for (const sx of [-0.48, 0.48]) {
     beam(s, V(sx, topY + 0.75, -0.15), V(sx, 0.75, (n - 1) * 0.3 + 0.15), 0.03, M("#6e5136"));
@@ -329,12 +335,45 @@ function airstream(g) {
     g.add(rib);
   }
   box(g, 6.6, 0.3, 2.2, M("#3a3e46"), -0.3, 0.62, -0.7); // chassis shadow band
+  // panoramic front windows wrapping the nose cap
+  const pano = new THREE.Mesh(
+    new THREE.SphereGeometry(1.3, 20, 10, Math.PI - 0.95, 1.9, 0.95, 0.78),
+    M("#1c2733")
+  );
+  pano.position.set(2.9, 1.78, -0.7);
+  pano.scale.set(0.72, 1, 1);
+  g.add(pano);
+  // AIRSTREAM badge above the front windows
+  const badgeCanvas = document.createElement("canvas");
+  badgeCanvas.width = 512;
+  badgeCanvas.height = 72;
+  const bctx = badgeCanvas.getContext("2d");
+  bctx.fillStyle = "#d8dde2";
+  bctx.fillRect(0, 0, 512, 72);
+  bctx.fillStyle = "#2c3138";
+  bctx.font = "bold 52px Arial, sans-serif";
+  bctx.textAlign = "center";
+  bctx.textBaseline = "middle";
+  bctx.fillText("A I R S T R E A M", 256, 40);
+  const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+  badgeTex.colorSpace = THREE.SRGBColorSpace;
+  const badge = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.4, 0.22),
+    new THREE.MeshLambertMaterial({ map: badgeTex })
+  );
+  badge.position.set(3.63, 2.62, -0.7);
+  badge.rotation.y = Math.PI / 2;
+  badge.rotation.x = 0;
+  g.add(badge);
+  // horizontal rub rail + lower panel seam along the side
+  box(g, 6.2, 0.07, 0.05, M("#9aa5b0"), -0.3, 1.42, 0.6);
+  box(g, 6.2, 0.05, 0.05, M("#b8c0c8"), -0.3, 2.42, 0.52);
   doorUnit(g, 1.6, 1.66, 0.52, "#8a929c");
-  for (const wx of [-2.6, -1.2, 0.1]) windowUnit(g, wx, 2.05, 0.55, 0.85, 0.6);
+  for (const wx of [-2.6, -1.2, 0.1]) windowUnit(g, wx, 2.05, 0.55, 0.95, 0.68);
   for (const wx of [-1.5, -0.6]) { wheel(g, wx, 0.62, 0.36); wheel(g, wx, -2.02, 0.36); }
   beam(g, V(3.6, 0.7, -1.4), V(5.0, 0.52, -0.7), 0.06, M("#3a3e46"));
   beam(g, V(3.6, 0.7, 0.0), V(5.0, 0.52, -0.7), 0.06, M("#3a3e46"));
-  cyl(g, 0.17, 0.17, 0.62, M("#e8e4da"), 4.3, 0.92, -0.7, 12);
+  box(g, 0.55, 0.85, 0.95, M("#c8cdd2"), 4.35, 1.0, -0.7);
   steps(g, 1.6, 0.85, 0.7);
   awning(g, -1.0, 2.8, 0.5, 5.8, "#e88aa8", 1.9);
   box(g, 4.2, 0.06, 2.1, M("#2e8a94"), -1.0, 0.16, 1.85);
@@ -436,14 +475,24 @@ function teardropCamp(g) {
   beam(g, V(0.1, 0.62, -1.5), V(1.5, 0.45, -0.9), 0.05, M("#3a3e46"));
   beam(g, V(0.1, 0.62, -0.3), V(1.5, 0.45, -0.9), 0.05, M("#3a3e46"));
   cyl(g, 0.04, 0.04, 0.5, M("#8a929c"), 1.35, 0.25, -0.9, 6);
-  // rear galley hatch open
-  const hatch = box(g, 0.95, 0.08, 1.7, M("#e8e0cc"), -3.45, 1.95, -0.9);
-  hatch.rotation.z = 0.85;
+  // rear galley hatch open, hinged at the top rear edge with struts
+  const hatch = box(g, 0.85, 0.07, 1.55, M("#e8e0cc"), -3.62, 2.02, -0.9);
+  hatch.rotation.z = 0.55;
   box(g, 0.5, 0.75, 1.6, M("#8a6a44"), -3.25, 0.95, -0.9);
+  for (const hz of [-1.55, -0.25]) {
+    beam(g, V(-3.35, 1.35, hz), V(-3.95, 1.95, hz), 0.025, M("#5a626e"));
+  }
   // dome tent
-  const tent = ball(g, 1.35, M("#e07a2e"), 2.9, 0.12, 1.6, 1, 0.78, 1);
+  const tent = new THREE.Mesh(
+    new THREE.SphereGeometry(1.35, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    M("#e07a2e")
+  );
+  tent.position.set(2.9, 0.12, 1.6);
+  tent.scale.set(1, 0.78, 1);
+  tent.castShadow = true;
+  g.add(tent);
   box(g, 0.75, 0.95, 0.08, M("#7a3a14"), 2.9, 0.58, 2.86);
-  cyl(g, 0.03, 0.03, 2.9, M("#5a626e"), 2.9, 1.0, 1.6, 6, 0, Math.PI / 2);
+  cyl(g, 0.03, 0.03, 2.15, M("#5a626e"), 2.9, 1.02, 1.6, 6, 0, Math.PI / 2);
   // campfire
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
@@ -459,10 +508,10 @@ function teardropCamp(g) {
   lawnChair(g, -0.75, 2.5, 1.1, "#c25a3a"); lawnChair(g, 1.55, 2.9, -2.2, "#2e8a94");
   cooler(g, -0.5, 1.55, 0.5, "#c22a3a");
   place(g, createFlamingoOrnament(), -3.9, 1.7, 0.5);
-  clothesline(g, -3.6, -2.9, 2.4, 0.4);
+  clothesline(g, -3.4, -3.3, 2.2, 0.15);
   tireStack(g, 4.3, -1.9, 2);
   mailbox(g, -4.7, 3.7);
-  stringLights(g, V(-3.3, 2.3, 0.2), V(2.9, 1.9, 2.6), 0.45);
+  stringLights(g, V(-2.85, 2.0, 0.09), V(-0.15, 1.95, 0.09), 0.13);
 }
 
 const VARIANTS = { singleWide, doubleWide, gulfstream, airstream, classC, container: containerHome, teardrop: teardropCamp };

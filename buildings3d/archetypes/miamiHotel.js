@@ -328,7 +328,7 @@ export function buildMiamiHotel(recipe, textures) {
   }
 
   // Palms along the front (the shoreline row)
-  const palmXs = variant === "curve" ? [-w * 0.62, w * 0.55, w * 0.78] : [-w / 2 - 0.9, -w * 0.28, w * 0.3, w / 2 + 0.9];
+  const palmXs = variant === "curve" ? [-w * 0.62, w * 0.55, w * 0.78] : [-w / 2 - 0.9, -w * 0.44, w * 0.44, w / 2 + 0.9];
   palmXs.forEach((x, i) => {
     const p = palm(3.1 + (i % 3) * 0.45, i % 2 ? 0.14 : -0.1);
     p.position.set(x, 0, d / 2 + 1.9);
