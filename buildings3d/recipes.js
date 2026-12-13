@@ -500,7 +500,7 @@ export const PRESETS = {
       depth: 4.3,
       wallHeight: 2.1,
       roofHeight: 1.35,
-      stiltHeight: 1.65,
+      stiltHeight: 2.35,
     },
     roofStyle: "shingles",
     features: {
@@ -523,7 +523,7 @@ export const PRESETS = {
       depth: 3.7,
       wallHeight: 2.15,
       roofHeight: 1.4,
-      stiltHeight: 1.35,
+      stiltHeight: 2.05,
     },
     roofStyle: "corrugated",
     features: {
@@ -1007,7 +1007,7 @@ export function generateRecipeFromSeed(seed, archetype = null) {
         depth: Number(range(rng, 3.6, 4.5).toFixed(2)),
         wallHeight: Number(range(rng, 2.0, 2.25).toFixed(2)),
         roofHeight: Number(range(rng, 1.25, 1.5).toFixed(2)),
-        stiltHeight: Number(range(rng, 1.3, 1.8).toFixed(2)),
+        stiltHeight: Number(range(rng, 2.0, 2.5).toFixed(2)),
       },
       roofStyle: isBayou ? "corrugated" : "shingles",
       features: {

@@ -957,6 +957,41 @@ export function createFlamingoOrnament() {
   return group;
 }
 
+export function createInflatableFlamingo() {
+  const group = new THREE.Group();
+  const pink = "#f278b0";
+  const deep = "#e0559a";
+  // Inflatable ring float with a white inner seat disc
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.62, 0.24, 10, 22),
+    createPixelMaterial(pink)
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.26;
+  ring.castShadow = true;
+  ring.receiveShadow = true;
+  group.add(ring);
+  cyl(group, 0.46, 0.46, 0.1, "#fbe3ef", 0, 0.3, 0, 18);
+  // Chubby body rising off the back of the ring
+  ball(group, 0.44, pink, -0.32, 0.62, 0, 1.2, 0.85, 0.9);
+  for (const sz of [-0.34, 0.34]) {
+    ball(group, 0.3, deep, -0.36, 0.7, sz, 1.25, 0.62, 0.42);
+  }
+  cone(group, 0.16, 0.42, deep, -0.86, 0.82, 0, 8, 0, 0, 1.75);
+  // S-neck and head with the classic bent beak
+  cyl(group, 0.11, 0.14, 0.72, pink, 0.28, 0.95, 0, 9, 0, 0, -0.42);
+  cyl(group, 0.1, 0.11, 0.55, pink, 0.5, 1.42, 0, 9, 0, 0, 0.38);
+  ball(group, 0.19, pink, 0.42, 1.72, 0, 1.2, 0.92, 0.88);
+  cone(group, 0.1, 0.34, "#f6e8c8", 0.68, 1.66, 0, 8, 0, 0, -1.75);
+  cone(group, 0.065, 0.2, "#1e2126", 0.84, 1.54, 0, 8, 0, 0, -2.35);
+  for (const sz of [-0.14, 0.14]) {
+    ball(group, 0.045, "#1e2126", 0.48, 1.78, sz);
+  }
+  // Little valve cap on the ring
+  cyl(group, 0.05, 0.05, 0.09, "#ffffff", 0.55, 0.48, 0.42, 8, 0.5, 0, -0.5);
+  return group;
+}
+
 export function createBbqGrill() {
   const group = new THREE.Group();
   ball(group, 0.42, "#22262c", 0, 0.78, 0, 1, 0.72, 1);
@@ -1128,6 +1163,7 @@ export const STREET_PROP_ROSTER = [
       { id: "surfboardRack", label: "Surfboard rack", make: createSurfboardRack },
       { id: "tikiTorches", label: "Tiki torches", make: createTikiTorches },
       { id: "flamingoOrnament", label: "Flamingo ornament", make: createFlamingoOrnament },
+      { id: "inflatableFlamingo", label: "Inflatable flamingo", make: createInflatableFlamingo },
       { id: "bbqGrill", label: "BBQ grill", make: createBbqGrill },
       { id: "hammock", label: "Hammock", make: createHammock },
       { id: "propaneTank", label: "Propane tank", make: createPropaneTank },

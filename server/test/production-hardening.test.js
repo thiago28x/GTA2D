@@ -16,17 +16,24 @@ describe("production HTTP hardening & config injection", () => {
     });
 
     try {
-      // Root serves game.html with injected __GAME_CONFIG__
+      // Root, /index.html and /landing.html all serve landing.html
+      // with injected __GAME_CONFIG__
       const resRoot = await fetch(`${srv.url}/`);
       expect(resRoot.status).toBe(200);
       expect(resRoot.headers.get("cache-control")).toContain("no-store");
       const html = await resRoot.text();
       expect(html).toContain('window.__GAME_CONFIG__ = {"version":"1.2.3","devMode":false,"apiUrl":"https://turbovice.online"};');
+      expect(html).toContain("The Better Miami sandbox");
 
-      // landing.html also gets injected config
       const resLanding = await fetch(`${srv.url}/landing.html`);
       expect(resLanding.status).toBe(200);
-      expect(await resLanding.text()).toContain("https://turbovice.online");
+      const landingHtml = await resLanding.text();
+      expect(landingHtml).toContain("https://turbovice.online");
+      expect(landingHtml).toBe(html);
+
+      const resIndex = await fetch(`${srv.url}/index.html`);
+      expect(resIndex.status).toBe(200);
+      expect(await resIndex.text()).toBe(html);
 
       // Public client JS is allowed
       const resJs = await fetch(`${srv.url}/game3d/auth.js`);
