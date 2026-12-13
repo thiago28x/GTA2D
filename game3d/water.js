@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_TERRAIN_POLYGON_VERTS } from "../shared/island-map-schema.js";
+import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_COAST_EDGES, landParts } from "../shared/island-map-schema.js";
 
 const OCEAN_VERT = /* glsl */ `
   varying vec3 vWorldPos;
@@ -41,7 +41,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uMainCurveTilt;
   uniform float uMainCurveFreq;
   uniform int uPolyCount;
-  uniform vec2 uPoly[${MAX_TERRAIN_POLYGON_VERTS}];
+  uniform highp sampler2D uEdges;
 
   varying vec3 vWorldPos;
 
@@ -66,11 +66,11 @@ const OCEAN_FRAG = /* glsl */ `
   float polygonShoreDist(vec2 p) {
     float minDistSq = 1e9;
     bool inside = false;
-    vec2 first = uPoly[0];
-    vec2 prev = first;
-    for (int i = 1; i < ${MAX_TERRAIN_POLYGON_VERTS}; i++) {
+    for (int i = 0; i < ${MAX_COAST_EDGES}; i++) {
       if (i >= uPolyCount) break;
-      vec2 curr = uPoly[i];
+      vec4 edge = texelFetch(uEdges, ivec2(i, 0), 0);
+      vec2 prev = edge.xy;
+      vec2 curr = edge.zw;
       vec2 ab = curr - prev;
       float lenSq = dot(ab, ab);
       float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
@@ -78,18 +78,6 @@ const OCEAN_FRAG = /* glsl */ `
       minDistSq = min(minDistSq, dot(diff, diff));
       if ((prev.y > p.y) != (curr.y > p.y)) {
         float xInt = prev.x + (p.y - prev.y) * (curr.x - prev.x) / (curr.y - prev.y);
-        if (p.x < xInt) inside = !inside;
-      }
-      prev = curr;
-    }
-    {
-      vec2 ab = first - prev;
-      float lenSq = dot(ab, ab);
-      float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
-      vec2 diff = p - (prev + t * ab);
-      minDistSq = min(minDistSq, dot(diff, diff));
-      if ((prev.y > p.y) != (first.y > p.y)) {
-        float xInt = prev.x + (p.y - prev.y) * (first.x - prev.x) / (first.y - prev.y);
         if (p.x < xInt) inside = !inside;
       }
     }
@@ -286,9 +274,8 @@ export class WaterSystem {
       uMainCurveTilt: { value: rCfg.mainCurveTilt ?? DEFAULT_ROADS.mainCurveTilt },
       uMainCurveFreq: { value: rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq },
       uPolyCount: { value: 0 },
-      uPoly: {
-        value: Array.from({ length: MAX_TERRAIN_POLYGON_VERTS }, () => new THREE.Vector2(0, 0)),
-      },
+      uEdges: { value: new THREE.DataTexture(new Float32Array(MAX_COAST_EDGES * 4),
+        MAX_COAST_EDGES, 1, THREE.RGBAFormat, THREE.FloatType) },
     };
 
     this.updateTerrain(map);
@@ -320,16 +307,22 @@ export class WaterSystem {
     u.uMainCurveFreq.value = rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq;
 
     const poly = Array.isArray(tCfg.polygon) && tCfg.polygon.length >= 3 ? tCfg.polygon : null;
+    let count = 0;
     if (poly) {
-      const count = Math.min(poly.length, MAX_TERRAIN_POLYGON_VERTS);
-      u.uPolyCount.value = count;
-      const arr = u.uPoly.value;
-      for (let i = 0; i < count; i++) {
-        arr[i].set(poly[i][0], poly[i][1]);
+      // Explicit edge pairs keep water between detached islands free of phantom seams.
+      const data = u.uEdges.value.image.data;
+      for (const part of landParts(tCfg)) {
+        for (const ring of part) {
+          let prev = ring.at(-1);
+          for (const p of ring) {
+            data.set([prev[0], prev[1], p[0], p[1]], count++ * 4);
+            prev = p;
+          }
+        }
       }
-    } else {
-      u.uPolyCount.value = 0;
     }
+    u.uPolyCount.value = count;
+    u.uEdges.value.needsUpdate = true;
   }
 
   setAtmosphere({

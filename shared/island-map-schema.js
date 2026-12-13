@@ -2,7 +2,29 @@ import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 
 export const MAP_SCHEMA_VERSION = 2;
-export const MAX_TERRAIN_POLYGON_VERTS = 96;
+export const MAX_TERRAIN_POLYGON_VERTS = 512;
+export const MAX_COAST_EDGES = 1024;
+
+// Each part is an outer ring followed by any enclosed water rings.
+export function landParts(terrain) {
+  return [[terrain.polygon, ...(terrain.holes ?? [])], ...(terrain.islets ?? [])];
+}
+
+function validParts(t) {
+  if (!Array.isArray(t.polygon) || !Array.isArray(t.holes ?? []) || !Array.isArray(t.islets ?? [])) return false;
+  let count = 0;
+  return landParts(t).every(part => Array.isArray(part) && part.length > 0 &&
+    part.every(ring => Array.isArray(ring) && ring.length >= 3 &&
+      (count += ring.length) <= MAX_COAST_EDGES &&
+      ring.every(p => Array.isArray(p) && p.length === 2 &&
+        p.every(v => Number.isFinite(v) && Math.abs(v) <= 500))));
+}
+
+function validBeachStroke(s) {
+  return Number.isFinite(s?.radius) && s.radius >= 1 && s.radius <= 60 &&
+    typeof s.erase === "boolean" && Array.isArray(s.points) &&
+    s.points.length >= 2 && s.points.length % 2 === 0 && s.points.every(Number.isFinite);
+}
 
 export const DEFAULT_TERRAIN = Object.freeze({
   halfLen: 124,
@@ -98,6 +120,18 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     }
     if (poly.length >= 3) {
       terrain.polygon = poly;
+      if ((rawTerrain.holes || rawTerrain.islets) && validParts(rawTerrain)) {
+        if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
+        if (rawTerrain.islets?.length) terrain.islets = structuredClone(rawTerrain.islets);
+      }
+      if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
+        terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
+          .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
+      }
+      const widths = rawTerrain.beachWidths;
+      if (Array.isArray(widths) && widths.length === poly.length && widths.some(w => w > 0)) {
+        terrain.beachWidths = widths.map(w => round3(clampNum(w, 0, 0, 60)));
+      }
     }
   }
 
@@ -218,6 +252,20 @@ export function validateIslandMap(raw, expectedRegionId = null) {
         if (raw.terrain[key] !== undefined && !Number.isFinite(Number(raw.terrain[key]))) {
           errors.push(`terrain.${key} must be a finite number.`);
         }
+      }
+      const widths = raw.terrain.beachWidths;
+      if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {
+        errors.push("Invalid land rings or too many coastline edges.");
+      }
+      const strokes = raw.terrain.beachStrokes;
+      if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||
+          !Array.isArray(strokes) || !strokes.every(validBeachStroke))) {
+        errors.push("Beach strokes require a coastline, radius from 1 to 60 m, erase flag and paired coordinates.");
+      }
+      if (widths !== undefined && (!Array.isArray(widths) ||
+          widths.length !== raw.terrain.polygon?.length ||
+          widths.some(w => !Number.isFinite(w) || w < 0 || w > 60))) {
+        errors.push("terrain.beachWidths needs one width from 0 to 60 meters per coastline vertex.");
       }
       if (raw.terrain.polygon !== undefined && raw.terrain.polygon !== null) {
         if (!Array.isArray(raw.terrain.polygon) || raw.terrain.polygon.length < 3) {

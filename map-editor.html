@@ -173,6 +173,18 @@
 
 <aside id="palette" class="panel">
   <div id="terrainToolPanel" class="road-section" hidden>
+    <div class="row">
+      <button id="btnCoast" class="active">Coastline</button>
+      <button id="btnLand">Land</button>
+      <button id="btnBrush">Beach</button>
+      <button id="btnWater">Water</button>
+    </div>
+    <div id="brushControls" hidden>
+      <h2><span id="brushLabel">Sand</span> <span class="badge" id="brushSize">12 m radius</span></h2>
+      <input id="brushRadius" type="range" min="1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
+      <p class="note">Drag over water to build land. Shift + drag removes sand only. Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+    </div>
+    <div id="coastControls">
     <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
     <label class="road-field">Pull Radius (Soft Brush) — [9] cycles
       <select id="selTerrainPullRadius">
@@ -194,6 +206,7 @@
       <button id="btnTerrainReseed" title="Reset polygon outline from the parametric sliders below (8)">[8] Re-seed from Sliders</button>
     </div>
     <p class="note" style="margin-top:4px">Drag green vertices outward to expand land or inward to carve water · Shift+click any border edge to insert a vertex · Del removes selected vertex · Arrows nudge.</p>
+    </div>
   </div>
   <div id="roadToolPanel" class="road-section" hidden>
     <h2>ROAD TOOL</h2>
@@ -409,7 +422,10 @@ import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
+import { growLand, carveWater } from "./game3d/land-brush.js";
+import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
+import { closestPointOnSegment2D } from "./shared/road-network.js";
 import {
   ROAD_TYPE_LIST,
   ROAD_TYPES,
@@ -422,7 +438,7 @@ import {
   seedRoadPathsFromLegacy,
 } from "./shared/road-network.js";
 import {
-  getIslandPolygon,
+  getIslandPolygon, onCustomLand,
   isPointInPolygon2D,
   distanceToPolygonEdges2D,
 } from "./shared/island-math.js";
@@ -866,12 +882,14 @@ function pushHistory({ markDirty = true } = {}) {
   }
 }
 function undo() {
+  finishStroke();
   if (historyIndex <= 0) return;
   historyIndex--;
   applyState(JSON.parse(history[historyIndex]));
   updateHistoryButtons(); setDirty(true); autosave(); setStatus("Undone (unsaved — click Save File).");
 }
 function redo() {
+  finishStroke();
   if (historyIndex >= history.length - 1) return;
   historyIndex++;
   applyState(JSON.parse(history[historyIndex]));
@@ -1259,6 +1277,9 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   };
 
   const islandPoly = getIslandPolygon({ terrain: currentTerrain, roads: currentRoads });
+  const containsLot = (x, z, margin = 0) => currentTerrain.polygon
+    ? onCustomLand(x, z, margin, currentTerrain)
+    : isPointInPolygon2D(x, z, islandPoly) && distanceToPolygonEdges2D(x, z, islandPoly) > margin;
   const otherRoads = (Array.isArray(currentRoads.paths) ? currentRoads.paths : [])
     .filter((r) => r.id !== road.id)
     .map((r) => {
@@ -1358,8 +1379,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
       const pad = b.own ? ownPad : 1;
       return Math.hypot(x - b.x, z - b.z) < r + b.r + pad;
     });
-    const onLand = isPointInPolygon2D(x, z, islandPoly)
-      && distanceToPolygonEdges2D(x, z, islandPoly) > Math.min(radius, 2);
+    const onLand = containsLot(x, z, Math.min(radius, 2));
     if (blocked || !onLand || nearOtherRoad(x, z, radius)) {
       editableRoot.remove(rec.obj);
       records.delete(rec.id);
@@ -1377,7 +1397,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
       const cx = x + driveSpot.cx * Math.cos(br) + driveSpot.cz * Math.sin(br);
       const cz = z - driveSpot.cx * Math.sin(br) + driveSpot.cz * Math.cos(br);
       const cRot = br + driveSpot.heading;
-      if (isPointInPolygon2D(cx, cz, islandPoly)) {
+      if (containsLot(cx, cz)) {
         carRec.rec.obj.position.set(cx, carRec.rec.obj.position.y, cz);
         carRec.rec.obj.rotation.y = cRot;
         carRec.rec.original = snapshotTransform(carRec.rec.obj);
@@ -1500,7 +1520,25 @@ function rebuildTerrainLive() {
 const terrainEditor = new TerrainEditorController({
   scene: view.scene,
   getTerrain: () => currentTerrain,
-  setPolygon: (poly) => {
+  setPolygon: (poly, remap = false) => {
+    const { polygon: old, beachWidths } = currentTerrain;
+    if (remap || old?.length !== poly?.length) {
+      // Insertions and subdivisions inherit the old edge's interpolated width.
+      if (beachWidths && old && poly) {
+        currentTerrain.beachWidths = poly.map(([x, z]) => {
+          let best = Infinity, width = 0;
+          old.forEach((a, i) => {
+            const j = (i + 1) % old.length;
+            const { dist, t } = closestPointOnSegment2D(x, z, ...a, ...old[j]);
+            if (dist < best) {
+              best = dist;
+              width = beachWidths[i] + t * (beachWidths[j] - beachWidths[i]);
+            }
+          });
+          return Math.round(width * 1000) / 1000;
+        });
+      }
+    }
     if (poly && poly.length >= 3) currentTerrain.polygon = poly;
     else delete currentTerrain.polygon;
   },
@@ -1607,7 +1645,150 @@ function bindRoadBuildingSlider(inputId, valId, field, mode, label, isDensity = 
   });
 }
 
+let brushing = false, grassBrush = false, waterBrush = false;
+let stroke = null;
+const brushPreview = new THREE.Group();
+for (const [geometry, opacity] of [
+  [new THREE.CircleGeometry(1, 64), 0.24],
+  [new THREE.RingGeometry(0.97, 1, 64), 0.95],
+]) {
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    transparent: true, opacity, depthTest: false, depthWrite: false,
+  }));
+  mesh.renderOrder = 1100 + brushPreview.children.length;
+  brushPreview.add(mesh);
+}
+brushPreview.rotation.x = -Math.PI / 2;
+brushPreview.visible = false;
+view.scene.add(brushPreview);
+
+function sizeBrush() {
+  const radius = $("brushRadius").valueAsNumber;
+  $("brushSize").textContent = radius + " m radius";
+  brushPreview.scale.setScalar(radius);
+}
+$("brushRadius").oninput = sizeBrush;
+sizeBrush();
+
+function previewBrush(p, erase) {
+  brushPreview.visible = true;
+  brushPreview.position.copy(p);
+  for (const mesh of brushPreview.children) mesh.material.color.setHex(erase ? 0xff6378 : waterBrush ? 0x54c9ff : grassBrush ? 0x8df579 : 0xffdf88);
+}
+function updateBrushModifier(e) {
+  if (brushing && brushPreview.visible && e.key === "Shift") {
+    previewBrush(brushPreview.position, e.shiftKey);
+  }
+}
+window.addEventListener("keydown", updateBrushModifier);
+window.addEventListener("keyup", updateBrushModifier);
+
+function paintPoint(p, shift, final = false) {
+  if (!stroke || stroke.failed) return;
+  const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100;
+  const radius = $("brushRadius").valueAsNumber;
+  const maxX = Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
+  const maxZ = Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
+  if (Math.abs(x) + radius > maxX || Math.abs(z) + radius > maxZ) {
+    stroke.segment = stroke.last = null;
+    setStatus("Keep the brush inside the playable world or reduce its radius.");
+    return;
+  }
+  const next = [x, z], lastPoint = stroke.last ?? next;
+  // Long strokes need only a few samples per radius. Always include the release point.
+  const spacing = final ? 0.01 : Math.min(3, radius * 0.2);
+  if (stroke.last && Math.hypot(x - lastPoint[0], z - lastPoint[1]) < spacing) return;
+  let growth;
+  if (waterBrush) {
+    try {
+      const result = carveWater(currentTerrain, lastPoint, next, radius);
+      terrainEditor.setPolygon(result.polygon, true);
+      for (const key of ["holes", "islets"]) {
+        if (result[key].length) currentTerrain[key] = result[key];
+        else delete currentTerrain[key];
+      }
+      stroke.changed = true;
+    } catch (error) {
+      stroke.failed = true;
+      setStatus(error.message);
+      return;
+    }
+  } else if (!shift) {
+    try {
+      growth = growLand(currentTerrain, lastPoint, next, radius);
+    } catch (error) {
+      stroke.failed = true;
+      setStatus(error.message);
+      return;
+    }
+    if (growth) {
+      terrainEditor.setPolygon(growth.polygon, true);
+      terrainEditor.selectedIndex = -1;
+      for (const key of ["holes", "islets"]) {
+        if (growth[key].length) currentTerrain[key] = growth[key];
+        else delete currentTerrain[key];
+      }
+      stroke.changed = true;
+    }
+  }
+  stroke.last = next;
+  const erase = shift || grassBrush || waterBrush;
+  if (waterBrush) {
+    rebuildTerrainLive();
+    return;
+  }
+  if (erase && !currentTerrain.beachStrokes?.length && !currentTerrain.beachWidths) {
+    if (growth) rebuildTerrainLive();
+    return;
+  }
+  stroke.changed = true;
+  let segment = stroke.segment;
+  if (!segment || segment.erase !== erase) {
+    const last = segment?.points.slice(-2) ?? [];
+    stroke.segment = segment = { radius, erase, points: last };
+    (currentTerrain.beachStrokes ??= []).push(segment);
+    if (last.length) island.paintBeachSegment(segment);
+  }
+  const points = segment.points;
+  points.push(x, z);
+  // Reuse the existing mask when the land geometry hasn't changed.
+  if (growth || (currentTerrain.beachStrokes.length === 1 && points.length === 2)) rebuildTerrainLive();
+  else island.paintBeachSegment(segment);
+}
+
+function finishStroke() {
+  if (!stroke) return;
+  const changed = stroke.changed;
+  stroke = null;
+  if (changed) pushHistory();
+}
+canvas.addEventListener("lostpointercapture", finishStroke);
+canvas.addEventListener("pointercancel", finishStroke);
+canvas.addEventListener("pointerleave", () => { brushPreview.visible = false; });
+window.addEventListener("blur", finishStroke);
+$("btnLand").onclick = () => setEditorMode("land");
+$("btnBrush").onclick = () => setEditorMode("beach");
+$("btnWater").onclick = () => setEditorMode("water");
+$("btnCoast").onclick = () => setEditorMode("terrain");
+
 function setEditorMode(mode) {
+  finishStroke();
+  grassBrush = mode === "land";
+  waterBrush = mode === "water";
+  brushing = grassBrush || waterBrush || mode === "beach";
+  if (brushing) {
+    terrainEditor.ensurePolygon();
+    mode = "terrain";
+  }
+  brushPreview.visible = false;
+  $("brushControls").hidden = !brushing;
+  $("coastControls").hidden = brushing;
+  $("brushLabel").textContent = waterBrush ? "Water" : grassBrush ? "Grass" : "Sand";
+  $("btnLand").classList.toggle("active", grassBrush);
+  $("btnBrush").classList.toggle("active", brushing && !grassBrush);
+  $("btnWater").classList.toggle("active", waterBrush);
+  $("btnCoast").classList.toggle("active", !brushing);
+  $("right").hidden = brushing;
   editorMode = mode === "roads" ? "roads" : mode === "terrain" ? "terrain" : "objects";
   const isObjects = editorMode === "objects";
   const isRoads = editorMode === "roads";
@@ -1617,7 +1798,7 @@ function setEditorMode(mode) {
     clearSelection();
   }
   roadEditor.setActive(isRoads);
-  terrainEditor.setActive(isTerrain);
+  terrainEditor.setActive(isTerrain && !brushing);
   $("btnModeObjects").classList.toggle("active", isObjects);
   $("btnModeRoads").classList.toggle("active", isRoads);
   $("btnModeTerrain").classList.toggle("active", isTerrain);
@@ -1627,10 +1808,12 @@ function setEditorMode(mode) {
   $("objectInspectorWrap").hidden = !isObjects;
   $("roadInspectorWrap").hidden = !isRoads;
   $("terrainInspectorWrap").hidden = !isTerrain;
-  canvas.classList.toggle("placing", isRoads && roadEditor.tool === "draw");
+  canvas.classList.toggle("placing", brushing || isRoads && roadEditor.tool === "draw");
   if (isRoads) {
     refreshRoadUI();
     setStatus("Road mode: click a road to edit, drag orange nodes to curve, Shift+click road to insert node, or click Draw Road.");
+  } else if (brushing) {
+    setStatus("Drag to build land. Shift removes sand only. Ctrl + scroll to resize. Esc for coastline.");
   } else if (isTerrain) {
     refreshTerrainUI();
     setStatus("Terrain mode: drag green coastline vertices to expand or shrink land · Shift+click border edge to add vertex · Del to remove.");
@@ -1870,6 +2053,14 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     if (e.button === 0) {
       const p = groundPoint(e);
+      if (brushing) {
+        if (!p || stroke) return;
+        terrainEditor.ensurePolygon();
+        stroke = { pointerId: e.pointerId };
+        previewBrush(p, e.shiftKey);
+        paintPoint(p, e.shiftKey);
+        return;
+      }
       terrainEditor.handlePointerDown(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
     }
     return;
@@ -1950,6 +2141,11 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
+    if (brushing && p) {
+      previewBrush(p, e.shiftKey);
+      if (stroke?.pointerId === e.pointerId) paintPoint(p, e.shiftKey);
+      return;
+    }
     if (p) terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
     return;
   }
@@ -2015,6 +2211,12 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (stroke?.pointerId === e.pointerId) {
+    const p = groundPoint(e);
+    if (p) paintPoint(p, e.shiftKey, true);
+    finishStroke();
+    return;
+  }
   if (editorMode === "terrain" && terrainEditor.handlePointerUp()) {
     return;
   }
@@ -2033,6 +2235,13 @@ canvas.addEventListener("pointerup", (e) => {
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   e.stopPropagation();
+  if (brushing && (e.ctrlKey || e.metaKey)) {
+    if (!stroke) {
+      $("brushRadius").valueAsNumber -= Math.sign(e.deltaY);
+      sizeBrush();
+    }
+    return;
+  }
   const before = groundPoint(e);
   cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, 130);
   updateCamera();
@@ -2044,6 +2253,7 @@ canvas.addEventListener("wheel", (e) => {
 }, { capture: true, passive: false });
 
 canvas.addEventListener("dblclick", (e) => {
+  if (brushing) return;
   if (editorMode === "roads") {
     if (roadEditor.tool === "draw" && roadEditor.drawingPoints.length >= 2) {
       roadEditor.finishDrawing();
@@ -2476,7 +2686,7 @@ addEventListener("keydown", (e) => {
     setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : "terrain");
     return;
   }
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && document.activeElement !== $("brushRadius")) return;
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
   if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
   if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
@@ -2504,6 +2714,11 @@ addEventListener("keydown", (e) => {
   }
   if ((e.ctrlKey || e.metaKey) && key === "s") { e.preventDefault(); saveToServer(); return; }
 
+  if (brushing) {
+    if (key === "escape") setEditorMode("terrain");
+    else keysDown.add(key);
+    return;
+  }
   // Contextual number/letter shortcuts: 1/2/3 above always switch modes; the
   // keys below dispatch the corresponding buttons, gated by the active mode
   // (and, in Roads mode, by Select vs Draw tool / a road being selected).

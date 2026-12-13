@@ -405,19 +405,30 @@ export function isOnPier(x, z, margin = 0.4, map = null) {
 /**
  * Returns true if (x, z) is on drivable land, on the West/East bridges, or on a pier.
  */
+function insidePart(x, z, margin, outer, holes) {
+  if (!isPointInPolygon2D(x, z, outer)) return false;
+  if (margin > 0 && distanceToPolygonEdges2D(x, z, outer) < margin) return false;
+  return !holes?.some(h => isPointInPolygon2D(x, z, h) ||
+    (margin > 0 && distanceToPolygonEdges2D(x, z, h) < margin));
+}
+
+export function onCustomLand(x, z, margin, terrain) {
+  return insidePart(x, z, margin, terrain.polygon, terrain.holes) ||
+    !!terrain.islets?.some(([outer, ...holes]) => insidePart(x, z, margin, outer, holes));
+}
+
 export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
   const halfLen = getIslandHalfLen(map);
   const bridgeExtent = getBridgeExtent(map);
   if (Math.abs(x) > halfLen - 4 && Math.abs(x) <= bridgeExtent - 4) {
     const bridgeZ = getMainRoadZ(x, map);
-    return Math.abs(z - bridgeZ) < 6.2;
+    if (Math.abs(z - bridgeZ) < 6.2) return true;
+    if (!getCustomIslandPolygon(map)) return false;
   }
   if (isOnPier(x, z, margin, map)) return true;
   const poly = getCustomIslandPolygon(map);
   if (poly) {
-    if (!isPointInPolygon2D(x, z, poly)) return false;
-    if (margin <= 0) return true;
-    return distanceToPolygonEdges2D(x, z, poly) >= margin;
+    return onCustomLand(x, z, margin, map.terrain);
   }
   const b = getIslandBoundsZ(x, map);
   if (!b) return false;

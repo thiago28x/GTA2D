@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createBeachSurface } from "./beach.js";
 import {
   createGrassTexture,
   createDrivewayTexture,
@@ -486,6 +487,7 @@ export function buildIslandTerrain(map = null) {
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
   const grassMat = createPixelMaterial(grassTex);
+  let beachSurface;
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial("#ecd8a4");
   const shoreWallMat = createPixelMaterial("#c9b386");
@@ -647,7 +649,25 @@ export function buildIslandTerrain(map = null) {
     northPts = nextNorthPts;
     southPts = nextSouthPts;
 
-    const sandRimGeo = new THREE.ExtrudeGeometry(sandRimShape, { depth: 0.45, bevelEnabled: false });
+    const islands = [islandShape], rims = [sandRimShape];
+    if (customPoly) {
+      const vectors = ring => ring.map(([x, z]) => new THREE.Vector2(x, z));
+      function addHoles(shape, rim, holes = []) {
+        for (const hole of holes) {
+          shape.holes.push(new THREE.Path(vectors(hole)));
+          rim.holes.push(new THREE.Path(vectors(hole)));
+        }
+      }
+      addHoles(islandShape, sandRimShape, activeMap.terrain.holes);
+      for (const [outer, ...holes] of activeMap.terrain.islets ?? []) {
+        const shape = new THREE.Shape(vectors(outer));
+        const rim = new THREE.Shape(vectors(offsetPolygonOutward(outer, 0.38)));
+        addHoles(shape, rim, holes);
+        islands.push(shape);
+        rims.push(rim);
+      }
+    }
+    const sandRimGeo = new THREE.ExtrudeGeometry(rims, { depth: 0.45, bevelEnabled: false });
     sandRimGeo.rotateX(Math.PI / 2);
     const sandRimMesh = new THREE.Mesh(sandRimGeo, shoreSandMat);
     sandRimMesh.position.y = -0.22;
@@ -655,7 +675,7 @@ export function buildIslandTerrain(map = null) {
     grp.add(sandRimMesh);
 
     // Main grass island plateau
-    const islandGeo = new THREE.ExtrudeGeometry(islandShape, {
+    const islandGeo = new THREE.ExtrudeGeometry(islands, {
       depth: 1.0,
       bevelEnabled: false,
     });
@@ -668,7 +688,14 @@ export function buildIslandTerrain(map = null) {
     }
     uvAttr.needsUpdate = true;
 
-    const islandMesh = new THREE.Mesh(islandGeo, [grassMat, shoreWallMat]);
+    const widths = activeMap?.terrain?.beachWidths;
+    let surface = grassMat;
+    const strokes = activeMap?.terrain?.beachStrokes;
+    if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
+      beachSurface ??= createBeachSurface(grassMat, sandTex);
+      surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
+    }
+    const islandMesh = new THREE.Mesh(islandGeo, [surface, shoreWallMat]);
     islandMesh.position.y = 0.0;
     islandMesh.receiveShadow = true;
     grp.add(islandMesh);
@@ -806,6 +833,9 @@ export function buildIslandTerrain(map = null) {
     get poleGroup() { return poleGroup; },
     rebuildRoads,
     rebuildTerrain,
+    paintBeachSegment(stroke) {
+      beachSurface.drawSegment(stroke, stroke.points.length - 2);
+    },
     get northPts() { return northPts; },
     get southPts() { return southPts; },
     poleColliders,
