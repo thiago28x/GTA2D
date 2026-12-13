@@ -114,6 +114,18 @@ export function buildStiltHouse(recipe, textures) {
     }
   }
 
+  // Horizontal girt beams tying the tall posts together under the deck
+  for (const gz of [zMin, zMax]) {
+    const girt = createWorldBox(xMax - xMin + 0.18, 0.14, 0.12, stiltMat);
+    girt.position.set((xMin + xMax) * 0.5, stiltH - 0.32, gz);
+    root.add(girt);
+  }
+  for (const gx of [xMin, xMax]) {
+    const girt = createWorldBox(0.12, 0.14, zMax - zMin + 0.18, stiltMat);
+    girt.position.set(gx, stiltH - 0.32, (zMin + zMax) * 0.5);
+    root.add(girt);
+  }
+
   // =========================================================
   // 2. MAIN ELEVATED HOUSE VOLUME & ROOF
   // =========================================================
@@ -235,8 +247,8 @@ export function buildStiltHouse(recipe, textures) {
     const bayouStairs = createStairs({
       width: 0.9,
       height: stiltH,
-      depth: 1.35,
-      steps: 5,
+      depth: stiltH * 0.95,
+      steps: Math.max(6, Math.round(stiltH / 0.27)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
@@ -332,8 +344,8 @@ export function buildStiltHouse(recipe, textures) {
     const stairs = createStairs({
       width: 0.92,
       height: stiltH,
-      depth: 1.45,
-      steps: 6,
+      depth: stiltH * 0.92,
+      steps: Math.max(6, Math.round(stiltH / 0.28)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
