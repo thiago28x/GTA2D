@@ -59,6 +59,7 @@ export class Police {
       this.report(p, 2);
     }
     if (!wasTraffic) return;
+    this.room.awardCrime?.(p, "carjack");
     // Seated riders are cosmetic until ejected. Reuse the existing landing
     // animation and give the room ownership of the pedestrian from here on.
     const people = this.people;
@@ -87,6 +88,9 @@ export class Police {
 
   clear(p, outcome) {
     this.remove(p);
+    // Settle the spree pool before the case resets: escape banks it,
+    // busted/wasted loses half. Banked points/level are never touched.
+    this.room.settleCrimeCase?.(p, outcome, p.law.stars);
     const captured = outcome !== "ESCAPED";
     const fine = captured ? Math.min(p.money || 0, 25 * p.law.stars) : 0;
     const respawns = p.law.respawns + Number(captured);
@@ -288,6 +292,8 @@ export class Police {
       if (!u.car) {
         u.hp = 0;
         this.report(p, 6);
+        p.kills = (p.kills ?? 0) + 1;
+        this.room.awardCrime?.(p, "killPolice");
         return;
       }
     }
@@ -329,9 +335,17 @@ export class Police {
     const { players, vehicles } = this.room;
     this.people.update(dt, {
       trafficVehicles: [...vehicles.vehicles.values()],
-      onNpcHit: ({ npc, vehicle }) => {
+      onNpcHit: ({ npc, vehicle, killed }) => {
         const p = players.get(vehicle.driverId);
-        if (p) this.report(p, npc.routineId === "police_patrol" ? 6 : 3);
+        if (!p) return;
+        const officer = npc.routineId === "police_patrol";
+        this.report(p, officer ? 6 : 3);
+        if (killed) {
+          p.kills = (p.kills ?? 0) + 1;
+          this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+        } else {
+          this.room.awardCrime?.(p, "runOver");
+        }
       },
     });
     for (let i = this.people.npcs.length - 1; i >= 0; i--) {

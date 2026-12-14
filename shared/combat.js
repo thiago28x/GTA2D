@@ -97,7 +97,10 @@ export class Combat {
       if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
       damaged.add(ref);
       ref.hp = Math.max(0, (ref.hp ?? 100) - damage);
-      if (ref.hp === 0) p.kills = (p.kills ?? 0) + 1;
+      if (ref.hp === 0) {
+        p.kills = (p.kills ?? 0) + 1;
+        this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+      }
       if (targetType === "npc") {
         const d = Math.hypot(ref.x - p.x, ref.z - p.z) || 1;
         ref.dead = !ref.hp;

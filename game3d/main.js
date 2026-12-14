@@ -18,6 +18,7 @@ import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
+import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { MissionMarker } from "./mission-world.js";
 import { MissionNav } from "./mission-nav.js";
 import { createChat } from "./chat.js";
@@ -308,8 +309,10 @@ await nextFrame();
 const authUser = window.__AUTH__?.user || null;
 let profileMoney = authUser?.money ?? 0;
 const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null, map: regionMap });
+let ownNameTag = null;
 if (authUser?.username) {
-  player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 1.75 }));
+  ownNameTag = createNameTag(authUser.username, { level: authUser.level, y: 1.75 });
+  player.group.add(ownNameTag);
 }
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
@@ -351,7 +354,7 @@ function updatePeoplePanel() {
     const username = document.createElement("strong");
     username.textContent = player.username || "Player";
     const level = document.createElement("span");
-    level.textContent = `Level ${player.level ?? 1}`;
+    level.textContent = `Level ${player.level ?? 1}${player.title ? ` · ${player.title}` : ""}`;
     identity.append(username, level);
 
     const status = document.createElement("span");
@@ -392,6 +395,7 @@ let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
 let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene);
+const crimeUi = new CrimeUI();
 const missionNav = new MissionNav();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
@@ -471,6 +475,7 @@ const net = new NetClient({
       updateProfilePanel();
     }
     applyMissionState(msg.missions ?? null);
+    if (msg.crime) crimeUi.update(msg.crime);
     const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
       dayNight.syncServerClock(msg.worldClock);
@@ -523,6 +528,10 @@ const net = new NetClient({
         updateControlsHud();
         updateWeaponHud();
       }
+    }
+    if (msg.crime) {
+      crimeUi.update(msg.crime);
+      ownNameTag?.userData.setLevelTitle?.(msg.crime.level, msg.crime.title);
     }
     if (Number.isFinite(msg.self?.money) && profileMoney!==msg.self.money) {
       profileMoney = msg.self.money;
@@ -643,6 +652,9 @@ function activateSettingsTab(tab, focus = false) {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   }
   updatePeoplePanel();
+  if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
+    loadLeaderboard(authUser?.username);
+  }
   if (focus) tab.focus();
 }
 

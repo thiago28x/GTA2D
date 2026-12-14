@@ -26,6 +26,9 @@ class MemoryStore {
         id,
         username,
         money: 500,
+        level: 1,
+        crimePoints: 0,
+        crimeCounters: { kills: 0, missions: 0, fares: 0, arrests: 0, escapes: 0, carsStolen: 0 },
         vehicleModel,
         x: spawn.x,
         z: spawn.z,
@@ -37,7 +40,11 @@ class MemoryStore {
     } else if (username) {
       player.username = username;
     }
-    return { ...player, ...(this.positions.get(id)?.get(regionId) ?? spawn) };
+    return {
+      ...player,
+      ...(this.positions.get(id)?.get(regionId) ?? spawn),
+      crime: { points: player.crimePoints ?? 0, counters: { ...(player.crimeCounters ?? {}) } },
+    };
   }
 
   async savePlayerCheckpoint(playerId, state) {
@@ -151,6 +158,28 @@ class MemoryStore {
       progress: { ...v.progress },
     }));
   }
+
+  async saveCrimeStats(playerId, { points, level, counters }) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    player.crimePoints = points;
+    if (level) player.level = level;
+    player.crimeCounters = { ...counters };
+  }
+
+  async getLeaderboard(limit = 10) {
+    return [...this.players.values()]
+      .filter((player) => (player.crimePoints ?? 0) > 0 && !player.banned)
+      .sort((a, b) => b.crimePoints - a.crimePoints)
+      .slice(0, limit)
+      .map((player) => ({
+        username: player.username,
+        points: player.crimePoints,
+        money: player.money,
+        kills: player.crimeCounters?.kills ?? 0,
+        missions: player.crimeCounters?.missions ?? 0,
+      }));
+  }
 }
 
 class PostgresStore {
@@ -197,7 +226,7 @@ class PostgresStore {
       ON CONFLICT (id) DO UPDATE
         SET username = EXCLUDED.username,
             updated_at = NOW()
-      RETURNING id, username, money, vehicle_model, island_positions -> ${regionId}::text AS position, level, avatar, player_mesh, role
+      RETURNING id, username, money, vehicle_model, island_positions -> ${regionId}::text AS position, level, avatar, player_mesh, role, crime_points, crime_kills, crime_missions, crime_fares, crime_arrests, crime_escapes, crime_cars_stolen
     `;
     const r = rows[0];
     return {
@@ -207,6 +236,17 @@ class PostgresStore {
       vehicleModel: r.vehicle_model,
       ...(r.position ?? spawn),
       level: Number(r.level),
+      crime: {
+        points: Number(r.crime_points ?? 0),
+        counters: {
+          kills: Number(r.crime_kills ?? 0),
+          missions: Number(r.crime_missions ?? 0),
+          fares: Number(r.crime_fares ?? 0),
+          arrests: Number(r.crime_arrests ?? 0),
+          escapes: Number(r.crime_escapes ?? 0),
+          carsStolen: Number(r.crime_cars_stolen ?? 0),
+        },
+      },
       avatar: r.avatar,
       playerMesh: r.player_mesh,
       role: r.role,
@@ -358,6 +398,38 @@ class PostgresStore {
       missionId: r.mission_id,
       status: r.status,
       progress: typeof r.progress === "string" ? JSON.parse(r.progress) : r.progress,
+    }));
+  }
+
+  async saveCrimeStats(playerId, { points, level, counters }) {
+    await this.sql`
+      UPDATE players
+      SET crime_points = ${points},
+          level = COALESCE(${level ?? null}, level),
+          crime_kills = ${counters.kills ?? 0},
+          crime_missions = ${counters.missions ?? 0},
+          crime_fares = ${counters.fares ?? 0},
+          crime_arrests = ${counters.arrests ?? 0},
+          crime_escapes = ${counters.escapes ?? 0},
+          crime_cars_stolen = ${counters.carsStolen ?? 0},
+          updated_at = NOW()
+      WHERE id = ${playerId}
+    `;
+  }
+  async getLeaderboard(limit = 10) {
+    const rows = await this.sql`
+      SELECT username, crime_points, money, crime_kills, crime_missions
+      FROM players
+      WHERE crime_points > 0 AND banned = FALSE
+      ORDER BY crime_points DESC, username ASC
+      LIMIT ${limit}
+    `;
+    return rows.map((r) => ({
+      username: r.username,
+      points: Number(r.crime_points),
+      money: Number(r.money),
+      kills: Number(r.crime_kills),
+      missions: Number(r.crime_missions),
     }));
   }
 }

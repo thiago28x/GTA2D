@@ -18,6 +18,17 @@ import {
   encodeMessage,
 } from "./protocol.js";
 import { VehicleRegistry } from "./vehicle-registry.js";
+import {
+  applyCrime,
+  applyJob,
+  bankSpree,
+  createCrimeState,
+  crimeSnapshot,
+  levelFromPoints,
+  loseHalfSpree,
+  titleForLevel,
+  totalXpForLevel,
+} from "./crime-levels.js";
 
 
 function round2(n) {
@@ -102,6 +113,7 @@ export class GameRoom {
     this.police = new Police(this);
     this.combat = new Combat(this);
     this.tickCount = 0;
+    this.crimeClock = 0; // seconds, drives streak/cap windows
     this.lastTickMs = 0;
     this._checkpointInFlight = false;
 
@@ -144,13 +156,19 @@ export class GameRoom {
     });
 
     const netId = this.nextPlayerNetId++;
+    const crime = createCrimeState(saved.crime ?? profile.crime ?? {});
+    // Legacy/admin-set level with no points yet: seed points so the derived
+    // level matches instead of silently demoting the player.
+    const legacyLevel = saved.level ?? profile.level ?? 1;
+    if (crime.points === 0 && legacyLevel > 1) crime.points = totalXpForLevel(legacyLevel);
     const player = {
       id: saved.id,
       law: newCase(),
+      crime,
       netId,
       username: saved.username,
       money: saved.money,
-      level: saved.level ?? profile.level ?? 1,
+      level: levelFromPoints(crime.points),
       avatar: saved.avatar ?? profile.avatar ?? null,
       playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
       mode: PLAYER_MODE.ON_FOOT,
@@ -171,13 +189,17 @@ export class GameRoom {
       lastSavedZ: saved.z,
       dirtyCheckpoint: false,
       parkedTicks: new Map(),
-      knownPlayerNetIds: new Set(),
+      knownPlayerNetIds: new Map(), // netId -> level last sent (resend meta on level-up)
       knownVehicleNetIds: new Set(),
       nearbyVehicleNetIds: new Set(),
       sendFn: sendFn || (() => {}),
       closeFn: closeFn || (() => {}),
     };
 
+    if (this.missions && !this.missions.onComplete) {
+      this.missions.onComplete = (p, mission) =>
+        this.awardJob(p, mission.steps?.some((step) => step.vehicleModel === "yellowTaxiCab"));
+    }
     await this.missions?.attach(player);
 
     const allVehicles = this.vehicles.getAllMeta();
@@ -202,6 +224,7 @@ export class GameRoom {
         netId: player.netId,
         username: player.username,
         level: player.level,
+        crime: crimeSnapshot(player.crime, { drainEvents: false }),
         avatar: player.avatar,
         playerMesh: player.playerMesh,
         money: player.money,
@@ -264,6 +287,67 @@ export class GameRoom {
   handleAttack(playerId, message) {
     const p = this.players.get(playerId);
     return !!p && this.combat.attack(p, message);
+  }
+
+  /** Crime points into the spree pool. Call AFTER police.report so heat counts. */
+  awardCrime(player, kind) {
+    if (!player.crime) player.crime = createCrimeState();
+    return applyCrime(player.crime, kind, {
+      stars: player.law?.stars ?? 1,
+      now: this.crimeClock,
+    });
+  }
+
+  /** Mission/fare points bank instantly, no wanted level needed. */
+  awardJob(player, isFare) {
+    if (!player.crime) player.crime = createCrimeState();
+    const events = applyJob(player.crime, isFare ? "fare" : "mission", { now: this.crimeClock });
+    this.afterCrimeBank(player, events);
+    return events;
+  }
+
+  /** Case closed: escape banks the pool, busted/wasted loses half of it. */
+  settleCrimeCase(player, outcome, stars) {
+    if (!player.crime) player.crime = createCrimeState();
+    const events = outcome === "ESCAPED"
+      ? bankSpree(player.crime, stars, { now: this.crimeClock })
+      : loseHalfSpree(player.crime, outcome);
+    this.afterCrimeBank(player, events);
+    return events;
+  }
+
+  afterCrimeBank(player, events) {
+    player.level = levelFromPoints(player.crime.points);
+    for (const event of events) {
+      if (event.kind !== "levelUp" || !event.cash) continue;
+      // Idempotent per level reached: points never decrease, so a level
+      // can only be paid once even across reconnects/restarts.
+      const charge = {
+        playerId: player.id,
+        idempotencyKey: `levelup:${player.id}:${event.level}`,
+        deltaMoney: event.cash,
+        reason: "level_up_bonus",
+        meta: { level: event.level },
+      };
+      player.levelUpPending = Promise.resolve()
+        .then(() => this.store.applyEconomyTx(charge))
+        .then((result) => { if (result?.ok) player.money = result.money; })
+        .catch((error) => console.error("Level-up bonus failed", error));
+    }
+    this.persistCrime(player);
+  }
+
+  persistCrime(player) {
+    if (!player.crime || !this.store.saveCrimeStats) return Promise.resolve();
+    const payload = {
+      points: player.crime.points,
+      level: levelFromPoints(player.crime.points),
+      counters: { ...player.crime.counters },
+    };
+    player.crimeSavePending = Promise.resolve()
+      .then(() => this.store.saveCrimeStats(player.id, payload))
+      .catch((error) => console.error("Crime stats save failed", error));
+    return player.crimeSavePending;
   }
 
   issueFine(p, amount, outcome) {
@@ -333,6 +417,8 @@ export class GameRoom {
     await Promise.all([
       this.missions?.detach(player),
       player.finePending,
+      player.levelUpPending,
+      this.persistCrime(player),
       this.store.savePlayerCheckpoint(playerId, { x: player.x, z: player.z, heading: player.heading }),
     ]);
     return true;
@@ -342,6 +428,7 @@ export class GameRoom {
     const start = performance.now();
     const clampedDt = Math.max(0, Math.min(0.1, dt));
     this.tickCount += 1;
+    this.crimeClock += clampedDt;
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
@@ -356,6 +443,8 @@ export class GameRoom {
         advanceInputs(player, clampedDt, (input, seconds) => {
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
+            this.police.report(player, 2);
+            this.awardCrime(player, "destroyVehicle");
             this.vehicles.destroyVehicle(v, this.tickCount, this.players);
             resetMovement(player);
             return;
@@ -436,13 +525,14 @@ export class GameRoom {
       if (id === playerId) continue;
       const other = this.players.get(id);
       if (!other) continue;
-      if (!self.knownPlayerNetIds.has(other.netId)) {
-        self.knownPlayerNetIds.add(other.netId);
+      if (self.knownPlayerNetIds.get(other.netId) !== other.level) {
+        self.knownPlayerNetIds.set(other.netId, other.level);
         newPlayerMetas.push({
           n: other.netId,
           id: other.id,
           username: other.username,
           level: other.level,
+          title: titleForLevel(other.level),
           avatar: other.avatar,
           playerMesh: other.playerMesh,
         });
@@ -497,6 +587,7 @@ export class GameRoom {
       snapshot: {
         type: S2C.SNAPSHOT,
         police: this.police.snapshot(self),
+        crime: self.crime ? crimeSnapshot(self.crime) : undefined,
         tick: this.tickCount,
         serverTime: Date.now(),
         playerCount: this.players.size,
