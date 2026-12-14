@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
+import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 
 class MemoryStore {
   constructor() {
@@ -13,6 +14,7 @@ class MemoryStore {
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
     this._initAccounts();
+    this._initAnalytics();
   }
 
   async init() {}
@@ -434,8 +436,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

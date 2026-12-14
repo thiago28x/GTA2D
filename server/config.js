@@ -27,6 +27,7 @@ export function loadConfig(env = process.env) {
     apiUrl: String(env.API_URL || "").trim().replace(/\/+$/, ""),
     devMode: String(env.DEV_MODE || "true").toLowerCase() === "true",
     googleClientId: String(env.GOOGLE_CLIENT_ID || "").trim(),
+    metaPixelId: String(env.META_PIXEL_ID || "").trim(),
     trustProxy: String(env.TRUST_PROXY ?? "true").toLowerCase() === "true",
     adminEmails: String(env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
     corsOrigins: String(env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173").split(",").map((s) => s.trim()).filter(Boolean),

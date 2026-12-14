@@ -1,6 +1,7 @@
 import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 import { verifyGoogleIdToken } from "./providers/google-oidc.js";
+import { cleanAttribution } from "../db/analytics-store.js";
 
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
@@ -33,12 +34,14 @@ export function createAuthService({
 }) {
   const admins = new Set(adminEmails.map(normalizeEmail));
 
-  async function issueSession(user, ttlMs = SESSION_TTL_MS) {
+  async function issueSession(user, ttlMs = SESSION_TTL_MS, opts = {}) {
     const token = newToken();
     await store.createSession({
       playerId: user.id,
       tokenHash: await hashToken(token),
       expiresAt: new Date(Date.now() + ttlMs),
+      isImpersonation: !!opts.isImpersonation,
+      impersonatedBy: opts.impersonatedBy ?? null,
     });
     return token;
   }
@@ -50,7 +53,7 @@ export function createAuthService({
 
   return {
     googleClientId,
-    async signup({ email, password, username }) {
+    async signup({ email, password, username, attribution }) {
       const emailNorm = normalizeEmail(email);
       if (!EMAIL_RE.test(emailNorm)) return { ok: false, status: 400, error: "invalid_email", message: "Invalid email." };
       if (typeof password !== "string" || password.length < 8 || password.length > 128) {
@@ -69,6 +72,7 @@ export function createAuthService({
       let res;
       for (let attempt = 0; attempt < 6; attempt++) {
         const name = attempt === 0 ? base : `${base.slice(0, 15)}_${Math.floor(Math.random() * 9000 + 1000)}`;
+        const isTest = emailNorm.endsWith("@test.local");
         res = await store.createAccount({
           id,
           email: String(email).trim(),
@@ -79,6 +83,9 @@ export function createAuthService({
           avatar: pickFor(id, DEFAULT_AVATARS),
           playerMesh: pickFor(id + "m", PLAYER_MESH_IDS),
           role,
+          isTest,
+          signupMethod: isTest ? "test" : "email",
+          attribution: cleanAttribution(attribution),
         });
         if (res.ok || res.error !== "USERNAME_TAKEN" || wantsName) break;
       }
@@ -112,7 +119,7 @@ export function createAuthService({
       return { ok: true, token: await issueSession(user), user };
     },
 
-    async loginWithGoogle({ credential, username }) {
+    async loginWithGoogle({ credential, username, attribution }) {
       if (!googleClientId) {
         return { ok: false, status: 503, error: "google_auth_disabled", message: "Google sign-in is not configured." };
       }
@@ -182,6 +189,8 @@ export function createAuthService({
           provider: "google",
           providerSubject: verified.sub,
           providerEmailVerified: verified.emailVerified,
+          signupMethod: "google",
+          attribution: cleanAttribution(attribution),
         });
         if (res.ok || res.error !== "USERNAME_TAKEN" || wantsName) break;
       }
@@ -205,7 +214,10 @@ export function createAuthService({
       }
       console.log(`[admin] ${admin.username} (${admin.id}) logged in as ${target.username} (${target.id})`);
       // No touchLogin: lastLoginAt should keep showing the user's own last login.
-      return { ok: true, token: await issueSession(target, 24 * 3600 * 1000), user: target };
+      const token = await issueSession(target, 24 * 3600 * 1000, {
+        isImpersonation: true, impersonatedBy: admin.id,
+      });
+      return { ok: true, token, user: { ...target, isImpersonation: true } };
     },
 
     /** Admin-only: create a throwaway test account with random credentials. */
@@ -228,6 +240,8 @@ export function createAuthService({
           avatar: pickFor(id, DEFAULT_AVATARS),
           playerMesh: pickFor(id + "m", PLAYER_MESH_IDS),
           role: "player",
+          isTest: true,
+          signupMethod: "test",
         });
         if (res.ok) {
           console.log(`[admin] ${admin.username} (${admin.id}) created test user ${res.user.username} (${id})`);
@@ -266,6 +280,12 @@ export function createAuthService({
           return { ok: false, status: 409, error: "username_taken", message: "Username already taken." };
         }
         return { ok: false, status: 404, error: "not_found", message: "User not found." };
+      }
+      if (!user.onboarded) {
+        await store.recordAnalyticsEvent?.({
+          playerId: user.id, eventName: "setup_completed",
+          isTest: user.isTest, isImpersonation: user.isImpersonation,
+        }).catch((e) => console.warn("[analytics] setup_completed failed:", e.message));
       }
       return { ok: true, user: res.user, spawn };
     },

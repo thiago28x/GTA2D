@@ -1,8 +1,19 @@
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { normalizeEmail } from "../auth/auth-service.js";
+import { deviceTypeFromUserAgent } from "../db/analytics-store.js";
 import { err, json, readJson, bearer } from "./util.js";
 
 /** Handles /auth/* and /me. Returns a Response, or null when the path isn't ours. */
+function withServerAttribution(req, body) {
+  const b = body && typeof body === "object" ? body : {};
+  const attribution = b.attribution && typeof b.attribution === "object" ? { ...b.attribution } : {};
+  attribution.deviceType = attribution.deviceType
+    || deviceTypeFromUserAgent(req.headers.get("user-agent") || "");
+  const country = req.headers.get("cf-ipcountry") || req.headers.get("x-country-code");
+  if (country && country !== "XX") attribution.countryCode = country;
+  return { ...b, attribution };
+}
+
 export function createAuthRoutes({ auth, kickPlayer }) {
   const ipLimiter = createRateLimiter({ max: 60, windowMs: 60_000 });
   const acctLimiter = createRateLimiter({ max: 10, windowMs: 60_000 });
@@ -43,7 +54,7 @@ export function createAuthRoutes({ auth, kickPlayer }) {
       if (!ipLimiter.check(`${p}:${ip}`)) return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
-      const res = await auth.loginWithGoogle(body.value || {});
+      const res = await auth.loginWithGoogle(withServerAttribution(req, body.value || {}));
       if (!res.ok) {
         const out = { error: res.error, message: res.message };
         if (res.reason) out.reason = res.reason;
@@ -58,7 +69,7 @@ export function createAuthRoutes({ auth, kickPlayer }) {
 
     const body = await readJson(req);
     if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
-    const b = body.value;
+    const b = withServerAttribution(req, body.value);
     if (!acctLimiter.check(`${p}:${ip}:${normalizeEmail(b.email)}`)) {
       return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
     }

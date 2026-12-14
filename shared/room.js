@@ -7,6 +7,7 @@ import { stepPlayerOnFoot } from "./player-physics.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
 import { getRandomRoadsideSpawn } from "./island-math.js";
+import { REGIONS } from "./regions.js";
 import {
   PROTOCOL_VERSION,
   NET_DEFAULTS,
@@ -171,6 +172,8 @@ export class GameRoom {
       level: levelFromPoints(crime.points),
       avatar: saved.avatar ?? profile.avatar ?? null,
       playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
+      isTest: !!profile.isTest,
+      isImpersonation: !!profile.isImpersonation,
       mode: PLAYER_MODE.ON_FOOT,
       vehicleId: null,
       x: saved.x,
@@ -319,6 +322,21 @@ export class GameRoom {
   afterCrimeBank(player, events) {
     player.level = levelFromPoints(player.crime.points);
     for (const event of events) {
+      if (event.kind === "levelUp" && this.store.recordAnalyticsEvent) {
+        for (const region of REGIONS) {
+          if (region.minLevel !== event.level || region.minLevel <= 1) continue;
+          player.analyticsPending = Promise.resolve(player.analyticsPending)
+            .then(() => this.store.recordAnalyticsEvent({
+              playerId: player.id,
+              eventName: "island_unlocked",
+              properties: { level: event.level },
+              regionId: region.id,
+              isTest: player.isTest,
+              isImpersonation: player.isImpersonation,
+            }))
+            .catch((e) => console.warn("[analytics] island_unlocked failed:", e.message));
+        }
+      }
       if (event.kind !== "levelUp" || !event.cash) continue;
       // Idempotent per level reached: points never decrease, so a level
       // can only be paid once even across reconnects/restarts.
