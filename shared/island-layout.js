@@ -514,6 +514,17 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
   }
 
+  // Taxi rank on the parkway verge by spawn: taxi fares require a yellow
+  // taxi, and authored lots may all be suppressed while a map is rebuilt,
+  // so guarantee two cabs. canPlace() guards land/road/collider clearance,
+  // so on maps where these spots no longer fit they simply don't spawn.
+  for (const spot of [
+    { x: -10, z: 7, rotY: 0, axis: "ew" },
+    { x: -4, z: 7, rotY: 0, axis: "ew" },
+  ]) {
+    addParked(spot, 0.02, "commercial", "yellowTaxiCab");
+  }
+
   if (opts.generatedLotsOnly) return { colliders, initialParkedVehicles, map };
 
   // Editor-added parked cars

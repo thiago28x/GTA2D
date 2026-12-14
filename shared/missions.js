@@ -5,9 +5,13 @@ import { PLAYER_MODE } from "./protocol.js";
 const objectives = {
   reach_zone: (step, anchor, player) => {
     if (step.mode && player.mode !== step.mode) return false;
+    // Taxi fares (and any model-locked step) only count in the right car.
+    if (step.vehicleModel && player.vehicleModel !== step.vehicleModel) return false;
     return Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius;
   },
 };
+
+const STEP_ROLES = new Set(["pickup", "dropoff"]);
 
 function hasMissionAnchors(mission, anchors) {
   return mission.steps.every((step) => Object.hasOwn(anchors, step.anchor));
@@ -33,6 +37,11 @@ for (const mission of contracts) {
     const limit = step.modifiers?.timeLimitSec;
     if (!step.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
+        || (step.vehicleModel !== undefined
+          && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
+        || (step.role !== undefined && !STEP_ROLES.has(step.role))
+        || (step.passenger !== undefined
+          && (!step.passenger?.name || !step.passenger?.presetId))
         || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))) {
       throw new Error(`Invalid objective ${mission.id}/${step.id}`);
     }
@@ -80,7 +89,13 @@ export function getMissionState(runner) {
     status,
     stepIndex,
     stepCount: mission.steps.length,
-    objective: step ? { ...runner.anchors[step.anchor], label: step.label } : null,
+    objective: step ? {
+      ...runner.anchors[step.anchor],
+      label: step.label,
+      ...(step.role ? { role: step.role } : {}),
+      ...(step.passenger ? { passenger: { ...step.passenger } } : {}),
+      ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
+    } : null,
     remainingSec: limit === undefined ? null : Math.max(0, Math.ceil(limit - elapsed)),
   };
 }

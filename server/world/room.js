@@ -343,6 +343,7 @@ export class GameRoom {
     // A later driver can push a vehicle that already took its turn.
     // Publish the final position of both drivers for this tick.
     for (const player of this.players.values()) {
+      player.vehicleModel = null;
       if (player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
         if (v) {
@@ -350,6 +351,8 @@ export class GameRoom {
           player.z = v.z;
           player.heading = v.heading;
           player.speed = v.speed;
+          // Model-locked mission steps (taxi fares) read this.
+          player.vehicleModel = v.modelId;
         }
       }
       if (Math.hypot(player.x - player.lastSavedX, player.z - player.lastSavedZ) >= 0.5) {

@@ -1,6 +1,44 @@
 {
   "vice-key-1": {
-    "MARINA": { "x": -48, "z": 31, "radius": 6 },
-    "BAIT_SHOP": { "x": 54, "z": -25, "radius": 6 }
+    "MARINA": {
+      "x": -48,
+      "z": 31,
+      "radius": 6
+    },
+    "BAIT_SHOP": {
+      "x": 54,
+      "z": -25,
+      "radius": 6
+    },
+    "TRAILER_HOUSE": {
+      "x": -50,
+      "z": 24,
+      "radius": 6
+    },
+    "VICE_KEY_HOTEL": {
+      "x": 70,
+      "z": -4,
+      "radius": 7
+    },
+    "NORTH_LOOP_HOUSE": {
+      "x": -44,
+      "z": -26,
+      "radius": 6
+    },
+    "SURF_SHOP": {
+      "x": 34,
+      "z": 20,
+      "radius": 6
+    },
+    "SOUTH_LOOP_HOUSE": {
+      "x": 78,
+      "z": 14,
+      "radius": 6
+    },
+    "PARKWAY_DINER": {
+      "x": -64,
+      "z": -14,
+      "radius": 6
+    }
   }
 }

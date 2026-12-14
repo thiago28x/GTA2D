@@ -3,7 +3,7 @@ const dollars = new Intl.NumberFormat("en-US", {
 });
 
 const outcomes = {
-  reward_pending: "Delivery complete. Saving payout…",
+  reward_pending: "Job done. Saving payout…",
   failed: "Time’s up. Try again from Missions.",
   abandoned: "Run abandoned.",
 };
@@ -29,7 +29,7 @@ export class MissionHUD {
     if (mission) {
       this.title.textContent = mission.title;
       const line = run.objective?.label ?? outcomes[run.status] ??
-        (paid ? `Delivered. +${dollars.format(mission.rewardCash)}` : "Delivered.");
+        (paid ? `Fare complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       if (this.objective.textContent !== line) this.objective.textContent = line;
       this.clock.hidden = run.remainingSec === null;
       this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;

@@ -3020,6 +3020,7 @@ function tick(now) {
     },
   });
   npcRenderer.sync(npcManager.npcs, worldVehicles.list);
+  missionMarker.tick(dt, player);
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
