@@ -4,6 +4,9 @@
     "version": 1,
     "title": "Dockside Drop",
     "briefing": "Pick up a package on the marina road. Then you have 45 seconds to get it to the bait shop.",
+    "giver": {
+      "npcId": "redban"
+    },
     "trigger": {
       "type": "menu"
     },
@@ -35,6 +38,9 @@
     "version": 1,
     "title": "Taxi: Hotel Run",
     "briefing": "Marta is waiting at her Trailer Row house. Get her to the Vice Key Hotel before her check-in closes.",
+    "giver": {
+      "npcId": "marta"
+    },
     "trigger": {
       "type": "menu"
     },
@@ -50,8 +56,7 @@
         "vehicleModel": "yellowTaxiCab",
         "role": "pickup",
         "passenger": {
-          "name": "Marta",
-          "presetId": "resort_sunhat"
+          "npcId": "marta"
         },
         "label": "Pick up Marta at her Trailer Row house"
       },
@@ -63,8 +68,7 @@
         "vehicleModel": "yellowTaxiCab",
         "role": "dropoff",
         "passenger": {
-          "name": "Marta",
-          "presetId": "resort_sunhat"
+          "npcId": "marta"
         },
         "modifiers": {
           "timeLimitSec": 120
@@ -78,6 +82,9 @@
     "version": 1,
     "title": "Taxi: Surf Shop Fare",
     "briefing": "Kai is waiting at his North Loop house with a busted board. Run him down to the surf shop on the South Beach Loop.",
+    "giver": {
+      "npcId": "kai"
+    },
     "trigger": {
       "type": "menu"
     },
@@ -93,8 +100,7 @@
         "vehicleModel": "yellowTaxiCab",
         "role": "pickup",
         "passenger": {
-          "name": "Kai",
-          "presetId": "beach_surfer"
+          "npcId": "kai"
         },
         "label": "Pick up Kai at his North Loop house"
       },
@@ -106,8 +112,7 @@
         "vehicleModel": "yellowTaxiCab",
         "role": "dropoff",
         "passenger": {
-          "name": "Kai",
-          "presetId": "beach_surfer"
+          "npcId": "kai"
         },
         "modifiers": {
           "timeLimitSec": 100
@@ -121,6 +126,9 @@
     "version": 1,
     "title": "Taxi: Diner Shift",
     "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house and get her to the Parkway Diner, fast.",
+    "giver": {
+      "npcId": "mrs-alvarez"
+    },
     "trigger": {
       "type": "menu"
     },
@@ -136,8 +144,7 @@
         "vehicleModel": "yellowTaxiCab",
         "role": "pickup",
         "passenger": {
-          "name": "Mrs. Alvarez",
-          "presetId": "grandma_hat"
+          "npcId": "mrs-alvarez"
         },
         "label": "Pick up Mrs. Alvarez at her South Loop house"
       },
@@ -149,8 +156,7 @@
         "vehicleModel": "yellowTaxiCab",
         "role": "dropoff",
         "passenger": {
-          "name": "Mrs. Alvarez",
-          "presetId": "grandma_hat"
+          "npcId": "mrs-alvarez"
         },
         "modifiers": {
           "timeLimitSec": 120

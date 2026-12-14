@@ -13,6 +13,7 @@ class MemoryStore {
     this.inventory = new Map(); // playerId -> Map(itemId -> qty)
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
+    this.npcStates = new Map(); // playerId -> Map(npcId -> relationship state)
     this._initAccounts();
     this._initAnalytics();
   }
@@ -159,6 +160,21 @@ class MemoryStore {
       status: v.status,
       progress: { ...v.progress },
     }));
+  }
+
+  async getNpcStates(playerId) {
+    const map = this.npcStates.get(playerId);
+    if (!map) return [];
+    return Array.from(map.values()).map((state) => structuredClone(state));
+  }
+
+  async saveNpcState(playerId, state) {
+    let map = this.npcStates.get(playerId);
+    if (!map) {
+      map = new Map();
+      this.npcStates.set(playerId, map);
+    }
+    map.set(state.npcId, structuredClone(state));
   }
 
   async saveCrimeStats(playerId, { points, level, counters }) {
@@ -401,6 +417,23 @@ class PostgresStore {
       status: r.status,
       progress: typeof r.progress === "string" ? JSON.parse(r.progress) : r.progress,
     }));
+  }
+
+  async getNpcStates(playerId) {
+    const rows = await this.sql`
+      SELECT state FROM npc_relationships WHERE player_id = ${playerId}
+    `;
+    return rows.map((r) => (typeof r.state === "string" ? JSON.parse(r.state) : r.state));
+  }
+
+  async saveNpcState(playerId, state) {
+    await this.sql`
+      INSERT INTO npc_relationships (player_id, npc_id, state, updated_at)
+      VALUES (${playerId}, ${state.npcId}, ${JSON.stringify(state)}, NOW())
+      ON CONFLICT (player_id, npc_id) DO UPDATE
+        SET state = EXCLUDED.state,
+            updated_at = NOW()
+    `;
   }
 
   async saveCrimeStats(playerId, { points, level, counters }) {

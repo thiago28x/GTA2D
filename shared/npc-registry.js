@@ -1,0 +1,173 @@
+import registryData from "../data/npcs.json" with { type: "json" };
+import anchorsByRegion from "../data/mission-anchors.json" with { type: "json" };
+import contracts from "../data/missions/contracts.json" with { type: "json" };
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
+
+/**
+ * NPC Registry: one card per NPC, the single source of truth that missions,
+ * dialogue, phone contacts, dating (later) and LLM chat (later) all read.
+ *
+ * Tiers: 0 = crowd archetype (body preset + generic lines, no name),
+ *        1 = named local (schedule anchors, friendship, favors, texts),
+ *        2 = storyline / dateable (unique portrait, story arc, missions).
+ *
+ * A card is static identity. Per-player relationship state lives in the
+ * store (see server/services/npc-service.js); the body in the world is
+ * spawned from bodyPreset at the card's spawn anchor.
+ */
+
+export const NPC_TIER = { CROWD: 0, LOCAL: 1, STORYLINE: 2 };
+
+const FAVORITE_DATES = new Set(["drive", "beach", "crime", "party", "food", "property"]);
+const DIALOGUE_STAGES = ["stranger", "talking", "friend"];
+
+// Generic lines for tier-0 crowd archetypes, keyed loosely by vibe so a
+// lifeguard does not talk like a biker. Falls back to DEFAULT_CROWD_LINES.
+const CROWD_LINES = {
+  beach: ["Watch the rip current, friend.", "Sun's out. That's the whole plan."],
+  service: ["Can I get you anything, hon?", "Shift's almost over. Almost."],
+  street: ["Nice car. Don't scratch it on my street.", "Keep it moving, yeah?"],
+  fancy: ["Darling, this island used to have standards.", "Valet? No? Then why are you talking to me?"],
+  authority: ["Move along. Nothing to see here.", "I have my eye on you. Both eyes."],
+};
+const CROWD_VIBE = [
+  [/lifeguard|surfer|swimmer|beach|sailor|yoga|jogger/, "beach"],
+  [/waitress|barista|chef|clerk|mail|mechanic|dock|fisher/, "service"],
+  [/biker|skater|rocker|clubber|dj|trailer/, "street"],
+  [/executive|golfer|resort|model|diva|muse|fashion/, "fancy"],
+  [/police/, "authority"],
+];
+const DEFAULT_CROWD_LINES = ["Nice day for it.", "You new around here?"];
+
+function crowdLines(card) {
+  const hay = `${card.id} ${card.name}`.toLowerCase();
+  for (const [pattern, vibe] of CROWD_VIBE) {
+    if (pattern.test(hay)) return CROWD_LINES[vibe];
+  }
+  return DEFAULT_CROWD_LINES;
+}
+
+function validateRegistry(cards) {
+  const missionIds = new Set(contracts.map((m) => m.id));
+  const anchorIds = new Set(
+    Object.values(anchorsByRegion).flatMap((anchors) => Object.keys(anchors)),
+  );
+  const seen = new Set();
+  for (const card of cards) {
+    const fail = (why) => { throw new Error(`Invalid NPC card ${card?.id}: ${why}`); };
+    if (!card.id || seen.has(card.id)) fail("missing or duplicate id");
+    seen.add(card.id);
+    if (!card.name) fail("missing name");
+    if (![0, 1, 2].includes(card.tier)) fail(`bad tier ${card.tier}`);
+    if (!NPC_PRESETS_BY_ID[card.bodyPreset]) fail(`unknown bodyPreset ${card.bodyPreset}`);
+    if (card.portrait !== null && card.portrait !== undefined
+        && !/^assets\/npcs\/avatars\/[a-z0-9-]+\.webp$/.test(card.portrait)) {
+      fail(`bad portrait path ${card.portrait}`);
+    }
+    if (card.tier === 2 && !card.portrait) fail("tier-2 NPC needs a portrait");
+    if (card.tier >= 1) {
+      for (const field of ["home", "work", "spawn"]) {
+        if (!anchorIds.has(card[field])) fail(`unknown ${field} anchor ${card[field]}`);
+      }
+      if (!Array.isArray(card.spawnOffset) || card.spawnOffset.length !== 2
+          || !card.spawnOffset.every(Number.isFinite)) fail("bad spawnOffset");
+      for (const stage of DIALOGUE_STAGES) {
+        if (!card.dialogue?.[stage]?.length) fail(`missing ${stage} dialogue lines`);
+      }
+    }
+    for (const missionId of card.missions ?? []) {
+      if (!missionIds.has(missionId)) fail(`unknown mission ${missionId}`);
+    }
+    if (card.dating?.dateable && !FAVORITE_DATES.has(card.dating.favoriteDate)) {
+      fail(`bad favoriteDate ${card.dating.favoriteDate}`);
+    }
+  }
+  // Every mission passenger/giver npcId must resolve to a named card.
+  for (const mission of contracts) {
+    const refs = [mission.giver, ...mission.steps.map((s) => s.passenger)].filter(Boolean);
+    for (const ref of refs) {
+      if (ref.npcId && !seen.has(ref.npcId)) {
+        throw new Error(`Mission ${mission.id} references unknown npcId ${ref.npcId}`);
+      }
+    }
+  }
+  return cards;
+}
+
+const cards = validateRegistry(registryData.npcs);
+const byId = new Map(cards.map((card) => [card.id, Object.freeze(card)]));
+
+export const NPC_CARDS = Object.freeze(cards);
+export const NPCS_BY_ID = Object.freeze(Object.fromEntries(byId));
+
+export function getNpc(npcId) {
+  return byId.get(npcId) ?? null;
+}
+
+/** Named NPCs (tier 1 + 2): the ones with world presence and contacts. */
+export function namedNpcs() {
+  return cards.filter((card) => card.tier >= 1);
+}
+
+/**
+ * World position of a named NPC in a region, from its spawn anchor + offset.
+ * Returns null for crowd archetypes or regions without that anchor.
+ */
+export function npcSpawnPosition(card, regionId = "vice-key-1") {
+  if (!card?.spawn) return null;
+  const anchor = anchorsByRegion[regionId]?.[card.spawn];
+  if (!anchor) return null;
+  const [dx, dz] = card.spawnOffset ?? [0, 0];
+  return { x: anchor.x + dx, z: anchor.z + dz, anchor: card.spawn };
+}
+
+/** Dialogue line for a relationship stage; rotates by talkCount. */
+export function npcDialogueLine(card, stage, talkCount = 0) {
+  const lines = card.tier === 0
+    ? crowdLines(card)
+    : card.dialogue?.[stage] ?? card.dialogue?.stranger ?? DEFAULT_CROWD_LINES;
+  return lines[Math.abs(talkCount) % lines.length];
+}
+
+/**
+ * Resolve a mission passenger/giver reference to display data.
+ * New shape: { npcId }. Legacy shape { name, presetId } still works.
+ */
+export function resolveMissionNpc(ref) {
+  if (!ref) return null;
+  if (ref.npcId) {
+    const card = getNpc(ref.npcId);
+    if (!card) return null;
+    return {
+      npcId: card.id,
+      name: card.name,
+      presetId: card.bodyPreset,
+      portrait: card.portrait,
+      role: card.role,
+    };
+  }
+  if (ref.name && ref.presetId) {
+    return { npcId: null, name: ref.name, presetId: ref.presetId, portrait: null, role: null };
+  }
+  return null;
+}
+
+/** Public card summary safe to send to clients (no dialogue dump). */
+export function npcCardSummary(card) {
+  return {
+    id: card.id,
+    name: card.name,
+    tier: card.tier,
+    role: card.role,
+    portrait: card.portrait,
+    bodyPreset: card.bodyPreset,
+    faction: card.faction,
+    perk: card.perk,
+    traits: card.traits,
+    likes: card.likes,
+    hates: card.hates,
+    dateable: Boolean(card.dating?.dateable),
+    favoriteDate: card.dating?.favoriteDate ?? null,
+    catchphrase: card.catchphrase ?? null,
+  };
+}

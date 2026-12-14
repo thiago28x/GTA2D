@@ -1,6 +1,7 @@
 import anchorsByRegion from "../data/mission-anchors.json" with { type: "json" };
 import contracts from "../data/missions/contracts.json" with { type: "json" };
 import { PLAYER_MODE } from "./protocol.js";
+import { resolveMissionNpc } from "./npc-registry.js";
 
 const objectives = {
   reach_zone: (step, anchor, player) => {
@@ -29,6 +30,7 @@ for (const mission of contracts) {
   if (!mission.id || catalog.has(mission.id) || !Number.isInteger(mission.version)
       || mission.version < 1 || !mission.title || !mission.briefing
       || mission.trigger?.type !== "menu" || !Number.isSafeInteger(mission.reward?.cash)
+      || (mission.giver !== undefined && !resolveMissionNpc(mission.giver))
       || mission.reward.cash < 0 || !mission.steps?.length) {
     throw new Error(`Invalid mission definition ${mission.id}`);
   }
@@ -40,8 +42,7 @@ for (const mission of contracts) {
         || (step.vehicleModel !== undefined
           && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
         || (step.role !== undefined && !STEP_ROLES.has(step.role))
-        || (step.passenger !== undefined
-          && (!step.passenger?.name || !step.passenger?.presetId))
+        || (step.passenger !== undefined && !resolveMissionNpc(step.passenger))
         || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))) {
       throw new Error(`Invalid objective ${mission.id}/${step.id}`);
     }
@@ -100,7 +101,7 @@ export function getMissionState(runner) {
       ...runner.anchors[step.anchor],
       label: step.label,
       ...(step.role ? { role: step.role } : {}),
-      ...(step.passenger ? { passenger: { ...step.passenger } } : {}),
+      ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
       ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
     } : null,
     remainingSec: limit === undefined ? null : Math.max(0, Math.ceil(limit - elapsed)),
