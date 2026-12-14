@@ -4163,6 +4163,48 @@
             -86
           ]
         ]
+      },
+      {
+        "id": "arterial-north-connector",
+        "name": "North Pelican Connector",
+        "type": "avenue",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "lampSpacing": 22,
+        "treeSpacing": 0,
+        "homeSetback": 4,
+        "homeSpacing": 3.5,
+        "commerceSetback": 4,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -16.12,
+            -160.01
+          ],
+          [
+            -24,
+            -146
+          ],
+          [
+            -30,
+            -130
+          ],
+          [
+            -32,
+            -113
+          ],
+          [
+            -35.803,
+            -109.1
+          ]
+        ]
       }
     ]
   },
@@ -4711,17 +4753,17 @@
     {"id":"added-2727-house-surfShop","source":"added","name":"Surf Shop","category":"building","deleted":false,"pos":[-48.089,0,-74.491],"rotY":1.937,"scale":1,"assetType":"house:surfShop","seed":17340,"roadGen":"road-dirt-mxmpfrjs-3|commerce"},
     {"id":"added-2728-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-31.5,0,-151.5],"rotY":1.927,"scale":1,"assetType":"cluster","seed":74891},
     {"id":"added-2729-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-28.5,0,-152.5],"rotY":2.839,"scale":1,"assetType":"palm","seed":43223},
-    {"id":"added-2730-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-30.5,0,-124],"rotY":4.569,"scale":1,"assetType":"grass","seed":82572},
+    {"id":"added-2730-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-24,0,-123.5],"rotY":4.569,"scale":1,"assetType":"grass","seed":82572},
     {"id":"added-2731-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-11,0,-131],"rotY":3.484,"scale":1,"assetType":"cluster","seed":39793},
     {"id":"added-2732-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-17.5,0,-127.5],"rotY":1.476,"scale":1,"assetType":"cluster","seed":29954},
     {"id":"added-2733-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-37,0,-147],"rotY":3.678,"scale":1,"assetType":"grass","seed":35135},
     {"id":"added-2734-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-14,0,-129.5],"rotY":2.793,"scale":1,"assetType":"cluster","seed":24005},
-    {"id":"added-2735-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-34.5,0,-117],"rotY":4.558,"scale":1,"assetType":"leafy","seed":30160},
+    {"id":"added-2735-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-42,0,-118.5],"rotY":4.558,"scale":1,"assetType":"leafy","seed":30160},
     {"id":"added-2736-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-18.5,0,-138],"rotY":0.926,"scale":1,"assetType":"leafy","seed":90071},
     {"id":"added-2737-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-44,0,-148.5],"rotY":4.426,"scale":1,"assetType":"poinciana","seed":22706},
-    {"id":"added-2738-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-26,0,-153.5],"rotY":3.121,"scale":1,"assetType":"grass","seed":55280},
-    {"id":"added-2739-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-24,0,-153],"rotY":4.916,"scale":1,"assetType":"leafy","seed":70662},
-    {"id":"added-2740-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-24.5,0,-134.5],"rotY":0.552,"scale":1,"assetType":"cluster","seed":55687},
+    {"id":"added-2738-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-28.5,0,-152.5],"rotY":3.121,"scale":1,"assetType":"grass","seed":55280},
+    {"id":"added-2739-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-28.5,0,-154.5],"rotY":4.916,"scale":1,"assetType":"leafy","seed":70662},
+    {"id":"added-2740-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-20,0,-133.5],"rotY":0.552,"scale":1,"assetType":"cluster","seed":55687},
     {"id":"added-2741-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-20,0,-130],"rotY":4.11,"scale":1,"assetType":"grass","seed":76315},
     {"id":"added-2742-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-23,0,-129.5],"rotY":1.522,"scale":1,"assetType":"poinciana","seed":81148},
     {"id":"added-2743-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-20.5,0,-120.5],"rotY":4.008,"scale":1,"assetType":"palm","seed":30741},
@@ -4730,14 +4772,14 @@
     {"id":"added-2746-bush","source":"added","name":"Bush","category":"foliage","deleted":false,"pos":[-2,0,-124.5],"rotY":3.585,"scale":1,"assetType":"bush","seed":83408},
     {"id":"added-2747-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[1,0,-124.5],"rotY":4.736,"scale":1,"assetType":"palm","seed":37104},
     {"id":"added-2748-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[2,0,-125.5],"rotY":3.132,"scale":1,"assetType":"grass","seed":75822},
-    {"id":"added-2749-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-35,0,-130],"rotY":3.868,"scale":1,"assetType":"poinciana","seed":86303},
+    {"id":"added-2749-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-38,0,-130.5],"rotY":3.868,"scale":1,"assetType":"poinciana","seed":86303},
     {"id":"added-2750-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-39.5,0,-138],"rotY":1.598,"scale":1,"assetType":"poinciana","seed":47920},
     {"id":"added-2751-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-39.5,0,-141],"rotY":1.539,"scale":1,"assetType":"poinciana","seed":40301},
     {"id":"added-2752-bush","source":"added","name":"Bush","category":"foliage","deleted":false,"pos":[-38,0,-133],"rotY":0.245,"scale":1,"assetType":"bush","seed":7875},
-    {"id":"added-2753-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-35.5,0,-121],"rotY":0.253,"scale":1,"assetType":"cluster","seed":3194},
-    {"id":"added-2754-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-28,0,-120],"rotY":0.713,"scale":1,"assetType":"leafy","seed":74753},
-    {"id":"added-2755-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-32.5,0,-121],"rotY":1.745,"scale":1,"assetType":"grass","seed":82278},
-    {"id":"added-2756-bush","source":"added","name":"Bush","category":"foliage","deleted":false,"pos":[-27,0,-119.5],"rotY":6.112,"scale":1,"assetType":"bush","seed":48540},
+    {"id":"added-2753-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[-39.5,0,-121],"rotY":0.253,"scale":1,"assetType":"cluster","seed":3194},
+    {"id":"added-2754-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-23,0,-118],"rotY":0.713,"scale":1,"assetType":"leafy","seed":74753},
+    {"id":"added-2755-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-37.5,0,-123.5],"rotY":1.745,"scale":1,"assetType":"grass","seed":82278},
+    {"id":"added-2756-bush","source":"added","name":"Bush","category":"foliage","deleted":false,"pos":[-24,0,-120],"rotY":6.112,"scale":1,"assetType":"bush","seed":48540},
     {"id":"added-2757-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-0.5,0,-105],"rotY":0.606,"scale":1,"assetType":"grass","seed":86223},
     {"id":"added-2758-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[1,0,-109],"rotY":1.459,"scale":1,"assetType":"grass","seed":97108},
     {"id":"added-2759-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[-2.5,0,-106.5],"rotY":0.233,"scale":1,"assetType":"poinciana","seed":5889},
@@ -4977,7 +5019,7 @@
     {"id":"added-2993-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[54,0,13.5],"rotY":2.633,"scale":1,"assetType":"palm","seed":72504},
     {"id":"added-2994-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[55,0,7.5],"rotY":2.29,"scale":1,"assetType":"palm","seed":24120},
     {"id":"added-2995-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[40.5,0,-56.5],"rotY":5.884,"scale":1,"assetType":"grass","seed":79784},
-    {"id":"added-2996-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-25.5,0,-156],"rotY":2.159,"scale":1,"assetType":"palm","seed":15538},
+    {"id":"added-2996-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-27,0,-157],"rotY":2.159,"scale":1,"assetType":"palm","seed":15538},
     {"id":"added-2997-bush","source":"added","name":"Bush","category":"foliage","deleted":false,"pos":[-25,0,-160],"rotY":4.255,"scale":1,"assetType":"bush","seed":37253},
     {"id":"added-2998-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-23.5,0,-168.5],"rotY":5.328,"scale":1,"assetType":"palm","seed":43430},
     {"id":"added-2999-grass","source":"added","name":"Grass tuft","category":"foliage","deleted":false,"pos":[-18.5,0,-168],"rotY":1.718,"scale":1,"assetType":"grass","seed":13243},
@@ -4997,7 +5039,7 @@
     {"id":"added-3013-bush","source":"added","name":"Bush","category":"foliage","deleted":false,"pos":[-1,0,-157],"rotY":5.709,"scale":1,"assetType":"bush","seed":78492},
     {"id":"added-3014-cluster","source":"added","name":"Tree cluster","category":"foliage","deleted":false,"pos":[7,0,-148.5],"rotY":1.267,"scale":1,"assetType":"cluster","seed":38194},
     {"id":"added-3015-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[1,0,-148.5],"rotY":3.871,"scale":1,"assetType":"palm","seed":3136},
-    {"id":"added-3016-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-17.5,0,-155],"rotY":5.63,"scale":1,"assetType":"palm","seed":4607},
+    {"id":"added-3016-palm","source":"added","name":"Palm","category":"foliage","deleted":false,"pos":[-15,0,-146],"rotY":5.63,"scale":1,"assetType":"palm","seed":4607},
     {"id":"added-3017-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[-15.5,0,-136.5],"rotY":3.135,"scale":1,"assetType":"leafy","seed":51689},
     {"id":"added-3018-leafy","source":"added","name":"Leafy tree","category":"foliage","deleted":false,"pos":[6,0,-127],"rotY":4.473,"scale":1,"assetType":"leafy","seed":98840},
     {"id":"added-3019-poinciana","source":"added","name":"Red tree","category":"foliage","deleted":false,"pos":[7,0,-126.5],"rotY":0.84,"scale":1,"assetType":"poinciana","seed":2083},

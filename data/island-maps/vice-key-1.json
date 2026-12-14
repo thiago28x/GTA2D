@@ -2322,6 +2322,72 @@
             28
           ]
         ]
+      },
+      {
+        "id": "arterial-north-ridge",
+        "name": "North Ridge Avenue",
+        "type": "avenue",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "lampSpacing": 22,
+        "treeSpacing": 0,
+        "homeSetback": 4,
+        "homeSpacing": 3.5,
+        "commerceSetback": 4,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -55.06,
+            -25.72
+          ],
+          [
+            -60,
+            -38
+          ],
+          [
+            -53,
+            -52
+          ],
+          [
+            -31,
+            -58
+          ],
+          [
+            -11,
+            -53
+          ],
+          [
+            13,
+            -47
+          ],
+          [
+            38,
+            -51
+          ],
+          [
+            60,
+            -54
+          ],
+          [
+            77,
+            -44
+          ],
+          [
+            86,
+            -25
+          ],
+          [
+            86,
+            -2
+          ]
+        ]
       }
     ]
   },
@@ -2801,7 +2867,25 @@
     {"id":"zn-boardwalk-02","source":"added","name":"Ref #2 — Coastal Stilt House","category":"building","assetType":"house:ref2","seed":50110,"pos":[57.99,0,34.17],"rotY":-3.04,"scale":0.9,"pad":{"mode":"hidden"}},
     {"id":"zn-soda-stand","source":"added","name":"Juice Bar Stand","category":"building","assetType":"house:juiceStand","seed":50111,"pos":[80.73,0,28.86],"rotY":-2.53,"scale":0.92,"pad":{"mode":"hidden"}},
     {"id":"zn-shore-homes","source":"added","name":"Ref #3 — Bayou Stilt Cabin","category":"building","assetType":"house:ref3","seed":50112,"pos":[2.68,0,-18.82],"rotY":-0.11,"scale":0.94,"pad":{"mode":"hidden"}},
-    {"id":"zn-parkway-diner","source":"added","name":"Roadside Diner","category":"building","assetType":"house:diner","seed":50113,"pos":[17.22,0,15.75],"rotY":3.03,"scale":1.05,"pad":{"mode":"hidden"}}
+    {"id":"zn-parkway-diner","source":"added","name":"Roadside Diner","category":"building","assetType":"house:diner","seed":50113,"pos":[17.22,0,15.75],"rotY":3.03,"scale":1.05,"pad":{"mode":"hidden"}},
+    {"id":"foliage-cluster-40","name":"Verge vegetation","source":"default","category":"foliage","pos":[75.945,0,-28.211],"scale":1,"rotY":0},
+    {"id":"foliage-cluster-37","name":"Verge vegetation","source":"default","category":"foliage","pos":[77.789,0,-23.111],"scale":1,"rotY":0},
+    {"id":"foliage-shrub-70","name":"Verge vegetation","source":"default","category":"prop","pos":[79.904,0,-16.016],"scale":1.1907712404616178,"rotY":0},
+    {"id":"foliage-shrub-77","name":"Verge vegetation","source":"default","category":"prop","pos":[10.641,0,-40.458],"scale":1.1649796395096927,"rotY":0},
+    {"id":"lot-31-stilt-5102__part_5","name":"Lot edge foliage","source":"default","category":"prop","pos":[-66.78,0,-42.7],"scale":1,"rotY":1.5707963267948966},
+    {"id":"foliage-shrub-85","name":"Verge vegetation","source":"default","category":"prop","pos":[71.865,0,-39.367],"scale":0.9081799071282148,"rotY":0},
+    {"id":"foliage-shrub-83","name":"Verge vegetation","source":"default","category":"prop","pos":[-2.852,0,-43.379],"scale":0.7928623362444341,"rotY":0},
+    {"id":"foliage-tuft-169","name":"Verge vegetation","source":"default","category":"prop","pos":[76.853,0,-31.399],"scale":1,"rotY":4.376029584705745},
+    {"id":"foliage-tuft-251","name":"Verge vegetation","source":"default","category":"prop","pos":[79.594,0,-17.536],"scale":1,"rotY":5.98712758419279},
+    {"id":"foliage-tuft-213","name":"Verge vegetation","source":"default","category":"prop","pos":[79.875,0,-19.432],"scale":1,"rotY":3.9919377029485896},
+    {"id":"foliage-tuft-217","name":"Verge vegetation","source":"default","category":"prop","pos":[-0.911,0,-42.821],"scale":1,"rotY":5.9663491662311365},
+    {"id":"foliage-tuft-250","name":"Verge vegetation","source":"default","category":"prop","pos":[5.254,0,-41.253],"scale":1,"rotY":2.715755032223591},
+    {"id":"foliage-tuft-214","name":"Verge vegetation","source":"default","category":"prop","pos":[75.148,0,-34.936],"scale":1,"rotY":2.803374168449453},
+    {"id":"foliage-tuft-249","name":"Verge vegetation","source":"default","category":"prop","pos":[79.576,0,-20.705],"scale":1,"rotY":3.051220314316259},
+    {"id":"foliage-tuft-254","name":"Verge vegetation","source":"default","category":"prop","pos":[85.466,0,-43.929],"scale":1,"rotY":3.9004188133337747},
+    {"id":"foliage-tuft-174","name":"Verge vegetation","source":"default","category":"prop","pos":[87.106,0,-41.254],"scale":1,"rotY":0.4699288648463282},
+    {"id":"foliage-tuft-178","name":"Verge vegetation","source":"default","category":"prop","pos":[92.862,0,-24.93],"scale":1,"rotY":2.761892712306016},
+    {"id":"foliage-tuft-240","name":"Verge vegetation","source":"default","category":"prop","pos":[93.586,0,-11.453],"scale":1,"rotY":2.36153104125826}
   ],
   "zones": {
     "cell": 8,

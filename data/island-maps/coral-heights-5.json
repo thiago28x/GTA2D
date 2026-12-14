@@ -1603,6 +1603,90 @@
             108
           ]
         ]
+      },
+      {
+        "id": "arterial-north-terrace",
+        "name": "North Terrace Avenue",
+        "type": "avenue",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "lampSpacing": 22,
+        "treeSpacing": 0,
+        "homeSetback": 4,
+        "homeSpacing": 3.5,
+        "commerceSetback": 4,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -81.36,
+            -139.35
+          ],
+          [
+            -104,
+            -144
+          ],
+          [
+            -128,
+            -137
+          ],
+          [
+            -136,
+            -116
+          ],
+          [
+            -134,
+            -89
+          ],
+          [
+            -125,
+            -64
+          ],
+          [
+            -110.14,
+            -45.1
+          ]
+        ]
+      },
+      {
+        "id": "arterial-south-link",
+        "name": "South Coral Connector",
+        "type": "avenue",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "lampSpacing": 22,
+        "treeSpacing": 0,
+        "homeSetback": 4,
+        "homeSpacing": 3.5,
+        "commerceSetback": 4,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            111.5,
+            131
+          ],
+          [
+            121,
+            130
+          ],
+          [
+            130.21,
+            125.06
+          ]
+        ]
       }
     ]
   },
@@ -2247,7 +2331,7 @@
     {"id":"added-314-house-collins-tower","source":"added","name":"Collins Balcony Tower","category":"building","deleted":false,"pos":[-34.96,0,96.708],"rotY":3.082,"scale":1,"assetType":"house:collins_tower","seed":61580,"roadGen":"road-causeway-south|commerce"},
     {"id":"added-315-house-tacoStand","source":"added","name":"Taco Stand","category":"building","deleted":false,"pos":[-17.634,0,99.815],"rotY":4.679,"scale":1,"assetType":"house:tacoStand","seed":38684,"roadGen":"road-causeway-south|commerce"},
     {"id":"added-316-house-barberShop","source":"added","name":"Barber Shop","category":"building","deleted":false,"pos":[0.251,0,94.935],"rotY":-3.094,"scale":1,"assetType":"house:barberShop","seed":57874,"roadGen":"road-causeway-south|commerce"},
-    {"id":"added-317-house-fishStand","source":"added","name":"Fish Shack","category":"building","deleted":false,"pos":[18.764,0,97.47],"rotY":-1.373,"scale":1,"assetType":"house:fishStand","seed":99430,"roadGen":"road-causeway-south|commerce"},
+    {"id":"added-317-house-fishStand","source":"added","name":"Fish Shack","category":"building","deleted":false,"pos":[19.76,0,97.47],"rotY":-1.373,"scale":1,"assetType":"house:fishStand","seed":99430,"roadGen":"road-causeway-south|commerce"},
     {"id":"added-318-house-hardwareStore","source":"added","name":"Hardware Store","category":"building","deleted":false,"pos":[33.914,0,89.232],"rotY":-2.858,"scale":1,"assetType":"house:hardwareStore","seed":11209,"roadGen":"road-causeway-south|commerce"},
     {"id":"added-319-house-ocean-view-hotel","source":"added","name":"Ocean View Hotel","category":"building","deleted":false,"pos":[105.664,0,87.1],"rotY":2.983,"scale":1,"assetType":"house:ocean_view_hotel","seed":6139,"roadGen":"road-causeway-south|commerce"},
     {"id":"added-320-house-trailer-teardrop","source":"added","name":"Teardrop Camper + Tent","category":"building","deleted":false,"pos":[-72.319,0,-160.184],"rotY":-1.161,"scale":1,"assetType":"house:trailer_teardrop","seed":11100,"roadGen":"road-parkway|residential"},
@@ -2261,7 +2345,7 @@
     {"id":"added-328-house-trailer-single-wide","source":"added","name":"Single-Wide Trailer","category":"building","deleted":false,"pos":[-49.392,0,37.192],"rotY":-1.168,"scale":1,"assetType":"house:trailer_single_wide","seed":56165,"roadGen":"road-parkway|residential"},
     {"id":"added-329-house-randomStilt","source":"added","name":"Random stilt home","category":"building","deleted":false,"pos":[-36.402,0,122.961],"rotY":-0.044,"scale":1,"assetType":"house:randomStilt","seed":84345,"roadGen":"road-parkway|residential"},
     {"id":"added-330-house-trailer-single-wide","source":"added","name":"Single-Wide Trailer","category":"building","deleted":false,"pos":[-35.08,0,137.961],"rotY":-1.094,"scale":1,"assetType":"house:trailer_single_wide","seed":69060,"roadGen":"road-parkway|residential"},
-    {"id":"added-331-house-trailer-single-wide","source":"added","name":"Single-Wide Trailer","category":"building","deleted":false,"pos":[-103.798,0,-146.356],"rotY":1.98,"scale":1,"assetType":"house:trailer_single_wide","seed":53257,"roadGen":"road-parkway|residential"},
+    {"id":"added-331-house-trailer-single-wide","source":"added","name":"Single-Wide Trailer","category":"building","deleted":false,"pos":[-103.8,0,-155.36],"rotY":1.98,"scale":1,"assetType":"house:trailer_single_wide","seed":53257,"roadGen":"road-parkway|residential"},
     {"id":"added-332-house-ref1","source":"added","name":"Front-Porch Cottage","category":"building","deleted":false,"pos":[-94.496,0,-120.035],"rotY":1.92,"scale":1,"assetType":"house:ref1","seed":73058,"roadGen":"road-parkway|residential"},
     {"id":"added-333-car-palio","source":"added","name":"Palio","category":"car","deleted":false,"pos":[-92.349,0.06,-115.602],"rotY":1.92,"scale":1,"assetType":"car:palio","seed":1,"roadGen":"road-parkway|residential","parentId":"added-332-house-ref1"},
     {"id":"added-334-house-trailer-container","source":"added","name":"Container Home","category":"building","deleted":false,"pos":[-90.497,0,-100.719],"rotY":1.331,"scale":1,"assetType":"house:trailer_container","seed":76159,"roadGen":"road-parkway|residential"},
