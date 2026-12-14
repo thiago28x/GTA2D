@@ -68,7 +68,7 @@ function clearSite(ctx,b,tag){
   }
   return true;
 }
-export function placeAlongRoad(ctx,key,x,z,scale,tag,seed,distanceLimit=48) {
+export function placeAlongRoad(ctx,key,x,z,scale,tag,seed,distanceLimit=48,accept=null) {
   const size=getAssetApproxSize("house:"+key,seed,scale);
   const opts=[];
   for(const s of ctx.segments){
@@ -85,7 +85,7 @@ export function placeAlongRoad(ctx,key,x,z,scale,tag,seed,distanceLimit=48) {
           const cx=r2(px+nx*offset),cz=r2(pz+nz*offset),dist=Math.hypot(cx-x,cz-z);
           if(dist>distanceLimit)continue;
           const b=footprint(cx,cz,size.w/2,size.d/2,yaw);
-          if(!clearSite(ctx,b,tag))continue;
+          if((accept&&!accept(cx,cz,b))||!clearSite(ctx,b,tag))continue;
           opts.push({b,road:s.road.id,px,pz,nx,nz,half:s.half,score:dist+setback*.22});
         }
       }
@@ -93,9 +93,9 @@ export function placeAlongRoad(ctx,key,x,z,scale,tag,seed,distanceLimit=48) {
   }
   return opts.sort((a,b)=>a.score-b.score)[0]??null;
 }
-export function addRoadLot(ctx,key,id,name,x,z,scale,tag,seed,range) {
+export function addRoadLot(ctx,key,id,name,x,z,scale,tag,seed,range,accept=null) {
   if(!PRESETS[key]&&!getMangroveAsset("house:"+key))throw Error("Unknown editor preset "+key);
-  const opt=placeAlongRoad(ctx,key,x,z,scale,tag,seed,range);
+  const opt=placeAlongRoad(ctx,key,x,z,scale,tag,seed,range,accept);
   if(!opt)return null;
   const m=ctx.map,b=opt.b;
   m.objects.push({id,source:"added",name,category:"building",assetType:"house:"+key,

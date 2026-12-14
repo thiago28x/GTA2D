@@ -1,64 +1,49 @@
-import { describe, expect, test } from "bun:test";
-import {
-  ZONE_BY_ID,
-  emptyZones,
-  normalizeZones,
-  paintZoneCells,
-  zoneAt,
-  zoneCellCount,
-} from "../../shared/island-zones.js";
-import { createDefaultIslandMap, normalizeIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
+import {describe,expect,test} from "bun:test";
+import {ZONE_TYPES,ZONE_BY_ID,emptyZones,normalizeZones,paintZoneCells,zoneAt,zoneCellCount,protectedCellCount} from "../../shared/island-zones.js";
+import {createDefaultIslandMap,normalizeIslandMap,validateIslandMap} from "../../shared/island-map-schema.js";
 
-describe("island zoning brush grid", () => {
-  test("paint, sample, repaint and erase cells", () => {
-    const zones = emptyZones();
-    const changed = paintZoneCells(zones, 0, 0, 16, "rich");
-    expect(changed).toBeGreaterThan(0);
-    expect(zoneAt(zones, 0, 0)).toBe("rich");
-    expect(zoneAt(zones, 100, 100)).toBeNull();
-
-    // Repainting the same area with another zone replaces it.
-    paintZoneCells(zones, 0, 0, 16, "trailer");
-    expect(zoneAt(zones, 0, 0)).toBe("trailer");
-
-    // Erase removes cells.
-    const before = zoneCellCount(zones);
-    const erased = paintZoneCells(zones, 0, 0, 16, null);
-    expect(erased).toBe(before);
-    expect(zoneCellCount(zones)).toBe(0);
-    expect(zoneAt(zones, 0, 0)).toBeNull();
+describe("four-district zoning grid",()=>{
+  test("paint, sample, repaint and erase districts",()=>{
+    const z=emptyZones();
+    expect(paintZoneCells(z,0,0,16,"housing-rich")).toBeGreaterThan(0);
+    expect(zoneAt(z,0,0)).toBe("housing-rich");
+    expect(zoneAt(z,100,100)).toBeNull();
+    paintZoneCells(z,0,0,16,"housing-budget");
+    expect(zoneAt(z,0,0)).toBe("housing-budget");
+    const before=zoneCellCount(z);
+    expect(paintZoneCells(z,0,0,16,null)).toBe(before);
+    expect(zoneCellCount(z)).toBe(0);
   });
-
-  test("every zone maps to a road auto-populate mode", () => {
-    for (const zone of Object.values(ZONE_BY_ID)) {
-      expect(["residential", "commerce"]).toContain(zone.mode);
-    }
-    expect(ZONE_BY_ID.rich.mode).toBe("residential");
-    expect(ZONE_BY_ID.trailer.mode).toBe("residential");
-    expect(ZONE_BY_ID.hotels.mode).toBe("commerce");
-    expect(ZONE_BY_ID.shops.mode).toBe("commerce");
+  test("two housing and two commercial choices with different building pools",()=>{
+    expect(ZONE_TYPES).toHaveLength(4);
+    expect(ZONE_TYPES.filter(z=>z.mode==="residential")).toHaveLength(2);
+    expect(ZONE_TYPES.filter(z=>z.mode==="commerce")).toHaveLength(2);
+    expect(ZONE_BY_ID["housing-rich"].pools).toEqual(["rich"]);
+    expect(ZONE_BY_ID["housing-budget"].pools).toContain("trailer");
+    expect(ZONE_BY_ID["commercial-budget"].pools).toContain("shops");
+    expect(ZONE_BY_ID["commercial-premium"].pools).toContain("hotels");
   });
-
-  test("normalizeZones drops junk and empty grids", () => {
+  test("migrate legacy paint and keep reserves separate",()=>{
     expect(normalizeZones(null)).toBeNull();
-    expect(normalizeZones({ cell: 8, cells: {} })).toBeNull();
-    expect(normalizeZones({ cells: { "0,0": "nope", bad: "rich", "999,0": "rich" } })).toBeNull();
-    const zones = normalizeZones({ cell: 8, cells: { "0,0": "rich", "1,-2": "hotels", "2,2": "junk" } });
-    expect(zones.cells).toEqual({ "0,0": "rich", "1,-2": "hotels" });
+    expect(normalizeZones({cell:8,cells:{}})).toBeNull();
+    expect(normalizeZones({cells:{"0,0":"nope",bad:"rich","999,0":"rich"}})).toBeNull();
+    const z=normalizeZones({cell:8,cells:{"0,0":"civic","1,-2":"hotels","2,2":"trailer"}});
+    expect(z.cells).toEqual({"1,-2":"commercial-premium","2,2":"housing-budget"});
+    expect(z.protected).toEqual({"0,0":"civic"});
+    expect(zoneAt(z,0,0)).toBe("civic");
+    expect(paintZoneCells(z,4,4,3,"housing-rich")).toBe(0);
+    expect(paintZoneCells(z,4,4,3,null)).toBe(0);
+    expect(protectedCellCount(z)).toBe(1);
   });
-
-  test("zones survive island map normalize/validate round-trip", () => {
-    const map = createDefaultIslandMap();
-    map.zones = { cell: 8, cells: { "0,0": "rich", "-3,2": "trailer" } };
-    const normalized = normalizeIslandMap(map);
-    expect(normalized.zones.cells).toEqual({ "0,0": "rich", "-3,2": "trailer" });
-
-    const check = validateIslandMap(map);
-    expect(check.ok).toBe(true);
-    expect(check.map.zones.cells["0,0"]).toBe("rich");
-
-    // Unpainted maps stay without a zones field.
+  test("districts and protected cells survive map normalize/validate",()=>{
+    const map=createDefaultIslandMap();
+    map.zones={cell:8,cells:{"0,0":"rich","-3,2":"trailer","6,0":"industrial"}};
+    const n=normalizeIslandMap(map), validated=validateIslandMap(map);
+    expect(validated.ok).toBe(true);
+    expect(n.zones.cells).toEqual({"0,0":"housing-rich","-3,2":"housing-budget"});
+    expect(n.zones.protected).toEqual({"6,0":"industrial"});
+    expect(validateIslandMap(n).map.zones).toEqual(n.zones);
     expect(normalizeIslandMap(createDefaultIslandMap()).zones).toBeUndefined();
-    expect(validateIslandMap({ ...createDefaultIslandMap(), zones: "rich" }).ok).toBe(false);
+    expect(validateIslandMap({...createDefaultIslandMap(),zones:"rich"}).ok).toBe(false);
   });
 });

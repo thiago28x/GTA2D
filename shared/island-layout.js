@@ -427,8 +427,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
 
       // Editor road-generated lots have authored parking (explicit car objects
-      // parented to the lot), so no random yard cars/bikes are spawned for them.
-      if (entry.roadGen || map?.regionId === RUST_HARBOR_ID || getMangroveAsset(entry.assetType)) continue;
+      // parented to the lot). Curated district frontage stays car-free unless
+      // parking is authored explicitly, so narrow verges remain clear.
+      if (entry.roadGen || entry.id?.startsWith("fd-") || map?.regionId === RUST_HARBOR_ID || getMangroveAsset(entry.assetType)) continue;
 
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);

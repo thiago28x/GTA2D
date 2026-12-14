@@ -384,8 +384,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
   if (raw.zones !== undefined && raw.zones !== null) {
     if (typeof raw.zones !== "object" || Array.isArray(raw.zones) ||
-        (raw.zones.cells !== undefined && (typeof raw.zones.cells !== "object" || Array.isArray(raw.zones.cells)))) {
-      errors.push("zones must be an object with a cells object.");
+        (raw.zones.cells !== undefined && (!raw.zones.cells || typeof raw.zones.cells !== "object" || Array.isArray(raw.zones.cells))) ||
+        (raw.zones.protected !== undefined && (!raw.zones.protected || typeof raw.zones.protected !== "object" || Array.isArray(raw.zones.protected)))) {
+      errors.push("zones must contain valid district and protected cell objects.");
     }
   }
 

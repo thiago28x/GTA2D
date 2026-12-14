@@ -28,7 +28,7 @@ function sign(text,bg) {
 export function buildMangroveAsset(spec,seed=1){
   const {w,d,h,kind}=spec,g=new THREE.Group();
   const yr=["#ad9f83","#89a49a","#9ea79a","#a7927d","#a58276"];
-  const color=kind==="bayhome"?yr[seed%yr.length]:spec.color;
+  const color=kind==="bayhome"&&!spec.premium?yr[seed%yr.length]:spec.color;
   const plank=timber(color);
   const add=(geo,material,x,y,z,a,b,c,receive=true,cast=true)=>{
     const o=new THREE.Mesh(geo,typeof material==="string"?painted(material):material);
@@ -48,7 +48,7 @@ export function buildMangroveAsset(spec,seed=1){
       for(const x of [-w*.414,w*.414])for(const z of [-d*.41,d*.41])b(x,floor*.45,z,.28,floor,d*.05,neutral);
     }else b(0,floor*.5,0,w+.17,floor,d+.2,neutral);
     b(0,floor+wall/2,0,w,wall,d,plank);
-    b(0,floor+.12,0,w+.25,.24,d+.25,trim);
+    b(0,floor+.12,0,w+.25,.24,d+.25,spec.premium?"#e4e0c9":trim);
     // Narrow roof strips let the painted tin grain read in the chase camera.
     for(const side of [-1,1]){
       const cover=d*.58;
@@ -60,9 +60,9 @@ export function buildMangroveAsset(spec,seed=1){
       const x=-w*.456+i*w*.151;
       for(const side of [-1,1]){const seam=b(x,h-.38,side*d*.269,.073,.16,d*.54,tin);seam.rotation.x=side*.24;}
     }
-    for(const x of [-w*.39,w*.39]){
-      b(x,2.03,face+.06,w*.18,.96,.16,trim);
-      b(x,2.03,face+.16,w*.145,.68,.11,navy);
+    for(const x of [-w*.31,w*.31]){
+      b(x,2.03,face+.06,w*(spec.premium?.24:.18),spec.premium?1.46:.96,.16,trim);
+      b(x,2.03,face+.16,w*(spec.premium?.207:.145),spec.premium?1.13:.68,.11,navy);
       b(x,2.03,face+.22,.068,.74,.05,trim);
     }
     if(shed){
@@ -85,6 +85,17 @@ export function buildMangroveAsset(spec,seed=1){
       if(home){
         for(let j=0;j<3;j++)b(w*.20,.12+j*.16,face+1.7-j*.18,1.78,.23,.61,neutral);
         cy(-w*.32,floor+.35,face+1.12,.41,.57,"#9d6f55");
+      }
+    }
+    if(spec.premium) {
+      b(0,3.43,face+.18,w+.5,.18,.51,spec.band??navy);
+      for(const x of [-w*.38,w*.38]){
+        b(x,floor+.28,face+1.25,.64,.56,.47,"#af9679");
+        cy(x,floor+.57,face+1.25,.56,.35,"#828f66");
+      }
+      if(home){
+        for(let i=-2;i<=2;i++) b(i*w*.13,floor+.50,face+1.02,.081,.63,.095,"#e0d7b7");
+        b(0,floor+.79,face+1.03,w*.67,.084,.106,"#e0d7b7");
       }
     }
     if(spec.sign)putSign(0,h-.97,face+.21,w*.84,1.06);
