@@ -1,6 +1,6 @@
 /**
  * Draws the active mission navigation path on the minimap UI.
- * Automatically renders a blue route line from the player to any active mission objective.
+ * Automatically renders a pink route line from the player to any active mission objective.
  */
 export class MissionNav {
   drawMinimap(ctx, worldToMap, player, objective) {
@@ -13,17 +13,17 @@ export class MissionNav {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Subtle dark casing so the blue route stays legible over roads and water
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
-    ctx.lineWidth = 4.5;
+    // Cream casing so the pink route stays legible over roads and water
+    ctx.strokeStyle = "#fff6e5";
+    ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.lineTo(gx, gy);
     ctx.stroke();
 
-    // Blue mission path
-    ctx.strokeStyle = "#3b82f6";
-    ctx.lineWidth = 2.5;
+    // Pink mission path
+    ctx.strokeStyle = "#f43f7f";
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.lineTo(gx, gy);
