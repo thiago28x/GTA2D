@@ -26,7 +26,8 @@ import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { MissionMarker } from "./mission-world.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { PickupWorld } from "./pickup-world.js";
-import { derivePickups } from "../shared/pickups.js";
+import { deriveCollectibles, derivePickups } from "../shared/pickups.js";
+import { getPierDefs } from "../shared/island-math.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
   INTERIOR_ENTER_RADIUS,
@@ -461,6 +462,16 @@ const interiorDoors = deriveDoors(buildingAnchors);
 const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(renderer.scene, worldPickups);
+const worldCollectibles = deriveCollectibles(buildingAnchors, getPierDefs(regionMap));
+const collectedFlamingos = new Set();
+function updateFlamingoHud() {
+  const el = document.getElementById("hudFlamingos");
+  if (!el) return;
+  el.hidden = worldCollectibles.length === 0;
+  el.textContent = `🦩 ${collectedFlamingos.size}/${worldCollectibles.length}`;
+}
+pickupWorld.addCollectibles(worldCollectibles, collectedFlamingos);
+updateFlamingoHud();
 const pickupToast = document.createElement("div");
 pickupToast.style.cssText =
   "position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(18,22,34,0.85);color:#ffd166;font:700 16px system-ui,sans-serif;padding:8px 16px;border-radius:6px;border:1px solid rgba(255,209,102,0.5);opacity:0;transition:opacity 180ms ease;pointer-events:none;z-index:55";
@@ -749,6 +760,11 @@ const net = new NetClient({
     };
     showPickupToast(labels[msg.pickupType] || "Pickup");
     sfxTone({ type: "triangle", f0: 880, f1: 1320, dur: 0.14, vol: 0.05 });
+    if (msg.pickupType === "flamingo") {
+      pickupWorld.markCollected(msg.pickupId);
+      collectedFlamingos.add(msg.pickupId);
+      updateFlamingoHud();
+    }
     if (msg.pickupType === "ammo" && msg.weaponId && loadout.weapons[msg.weaponId]) {
       if (Number.isFinite(msg.reserve)) loadout.weapons[msg.weaponId].reserve = msg.reserve;
       updateWeaponHud();
@@ -788,6 +804,15 @@ const net = new NetClient({
     applyMissionState(msg.missions ?? null);
     if (msg.npcs) npcUi.updateContacts(msg.npcs.contacts ?? []);
     if (msg.crime) crimeUi.update(msg.crime);
+    if (Array.isArray(msg.collectibles)) {
+      collectedFlamingos.clear();
+      for (const id of msg.collectibles) {
+        collectedFlamingos.add(id);
+        pickupWorld.markCollected(id);
+      }
+      updateFlamingoHud();
+    }
+    updateArmorHud(msg.self?.armor);
     const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
       dayNight.syncServerClock(msg.worldClock);

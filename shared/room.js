@@ -6,7 +6,7 @@ import { isWaterCapableVehicle } from "./seaplane-physics.js";
 import { isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
-import { getRandomRoadsideSpawn } from "./island-math.js";
+import { getPierDefs, getRandomRoadsideSpawn } from "./island-math.js";
 import { REGIONS } from "./regions.js";
 import {
   PROTOCOL_VERSION,
@@ -21,9 +21,12 @@ import {
 import { VehicleRegistry } from "./vehicle-registry.js";
 import { createLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import {
+  COLLECTIBLE_MILESTONES,
+  COLLECTIBLE_REWARD,
   PICKUP_CLAIM_RADIUS,
   PICKUP_CLAIM_TOLERANCE,
   PICKUP_TYPES,
+  deriveCollectibles,
   derivePickups,
 } from "./pickups.js";
 import {
@@ -120,6 +123,8 @@ export class GameRoom {
     this.pickupsById = new Map(this.pickups.map((p) => [p.id, p]));
     // pickupId -> { respawnAt, epoch } (epoch makes money grants idempotent)
     this.pickupState = new Map();
+    this.collectibles = deriveCollectibles(buildingAnchors, getPierDefs(map));
+    this.collectiblesById = new Map(this.collectibles.map((c) => [c.id, c]));
     const obstacles = map ? colliders.concat(roadFurnitureColliders(map)) : colliders;
     this.colliderGrid = new StaticColliderGrid(obstacles, 24);
     this.vehicles = new VehicleRegistry({
@@ -187,6 +192,9 @@ export class GameRoom {
       ? fallbackSpawn
       : saved;
 
+    const collectedFlags = this.store.getPlayerFlags
+      ? await this.store.getPlayerFlags(saved.id, "collectible:")
+      : [];
     const netId = this.nextPlayerNetId++;
     const crime = createCrimeState(saved.crime ?? profile.crime ?? {});
     // Banked points are the ONLY source of level. Never seed points from a
@@ -209,6 +217,7 @@ export class GameRoom {
       vehicleId: null,
       interior: null,
       armor: 0,
+      collected: new Set(collectedFlags),
       x: start.x,
       z: start.z,
       vx: 0,
@@ -265,6 +274,8 @@ export class GameRoom {
         avatar: player.avatar,
         playerMesh: player.playerMesh,
         money: player.money,
+        collectibles: [...player.collected],
+        collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
         npcs: this.npcs?.view(player),
         tickRate: this.tickRate,
@@ -578,6 +589,9 @@ export class GameRoom {
    */
   async handlePickupClaim(playerId, pickupId) {
     const player = this.players.get(playerId);
+    if (String(pickupId || "").startsWith("collectible:")) {
+      return this._handleCollectibleClaim(player, String(pickupId));
+    }
     const pickup = this.pickupsById.get(String(pickupId || ""));
     const reply = (result) => {
       try {
@@ -658,6 +672,61 @@ export class GameRoom {
       } catch {}
     }
     return reply({ ok: true, respawnAt, reserve });
+  }
+
+  async _handleCollectibleClaim(player, collectibleId) {
+    const item = this.collectiblesById.get(collectibleId);
+    const reply = (result) => {
+      try {
+        player?.sendFn(encodeMessage({
+          type: S2C.PICKUP_RESULT,
+          pickupId: collectibleId,
+          ok: Boolean(result.ok),
+          code: result.code || null,
+          pickupType: "flamingo",
+          amount: result.amount ?? 0,
+          collected: player ? player.collected.size : 0,
+          collectibleTotal: this.collectibles.length,
+          money: player?.money,
+          hp: player?.law.hp,
+          armor: player?.armor,
+        }));
+      } catch {}
+      return result;
+    };
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (!item) return reply({ ok: false, code: "UNKNOWN_PICKUP" });
+    const now = Date.now();
+    if (now - (player.lastPickupClaimAt || 0) < 150) return reply({ ok: false, code: "RATE_LIMITED" });
+    player.lastPickupClaimAt = now;
+    if (player.interior) return reply({ ok: false, code: "IN_INTERIOR" });
+    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
+      return reply({ ok: false, code: "NOT_ON_FOOT" });
+    }
+    if (player.collected.has(item.id)) return reply({ ok: false, code: "ALREADY_COLLECTED" });
+    const dist = Math.hypot(player.x - item.x, player.z - item.z);
+    if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
+
+    // Persist first: the flag is the no-double-claim lock across sessions.
+    const flag = this.store.setPlayerFlag
+      ? await this.store.setPlayerFlag(player.id, item.id)
+      : { ok: true, alreadySet: false };
+    if (flag.alreadySet) {
+      player.collected.add(item.id);
+      return reply({ ok: false, code: "ALREADY_COLLECTED" });
+    }
+    player.collected.add(item.id);
+    const milestone = COLLECTIBLE_MILESTONES[player.collected.size] || 0;
+    const amount = COLLECTIBLE_REWARD + milestone;
+    const tx = await this.store.applyEconomyTx({
+      playerId: player.id,
+      idempotencyKey: `collectible:${player.id}:${item.id}`,
+      deltaMoney: amount,
+      reason: "collectible_flamingo",
+      meta: { collectibleId: item.id, milestone },
+    });
+    if (tx.ok) player.money = tx.money;
+    return reply({ ok: true, amount });
   }
 
   handleMissionAction(playerId, message) {

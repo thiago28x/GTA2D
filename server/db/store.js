@@ -14,6 +14,7 @@ class MemoryStore {
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
     this.npcStates = new Map(); // playerId -> Map(npcId -> relationship state)
+    this.flags = new Map(); // playerId -> Set(flagKey)
     this._initAccounts();
     this._initAnalytics();
   }
@@ -197,6 +198,23 @@ class MemoryStore {
         kills: player.crimeCounters?.kills ?? 0,
         missions: player.crimeCounters?.missions ?? 0,
       }));
+  }
+
+  async getPlayerFlags(playerId, prefix = "") {
+    const set = this.flags.get(playerId);
+    if (!set) return [];
+    return [...set].filter((k) => k.startsWith(prefix));
+  }
+
+  async setPlayerFlag(playerId, flagKey) {
+    let set = this.flags.get(playerId);
+    if (!set) {
+      set = new Set();
+      this.flags.set(playerId, set);
+    }
+    if (set.has(flagKey)) return { ok: true, alreadySet: true };
+    set.add(flagKey);
+    return { ok: true, alreadySet: false };
   }
 }
 
@@ -466,6 +484,24 @@ class PostgresStore {
       kills: Number(r.crime_kills),
       missions: Number(r.crime_missions),
     }));
+  }
+
+  async getPlayerFlags(playerId, prefix = "") {
+    const rows = await this.sql`
+      SELECT flag_key FROM player_flags
+      WHERE player_id = ${playerId} AND flag_key LIKE ${prefix + "%"}
+    `;
+    return rows.map((r) => r.flag_key);
+  }
+
+  async setPlayerFlag(playerId, flagKey) {
+    const rows = await this.sql`
+      INSERT INTO player_flags (player_id, flag_key)
+      VALUES (${playerId}, ${flagKey})
+      ON CONFLICT (player_id, flag_key) DO NOTHING
+      RETURNING flag_key
+    `;
+    return { ok: true, alreadySet: rows.length === 0 };
   }
 }
 
