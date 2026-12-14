@@ -56,8 +56,10 @@ export const DEFAULT_NPC_CONFIG = {
 };
 
 /**
- * 44 distinct townspeople — each defined as a single compact config line
- * (just like Grenzo's 1-line JSON citizen system).
+ * 44 distinct townspeople + 3 storyline leads — each defined as a single
+ * compact config line (just like Grenzo's 1-line JSON citizen system).
+ * Presets flagged `storyline: true` are named cast bodies tuned to their
+ * portraits in assets/npcs/avatars/; they are not crowd archetypes.
  */
 export const NPC_PRESETS = [
   { id: "jason_coastal", name: "Jason (Tank Top)", body: "regular", skin: "#e8b48a", topStyle: "tank", topColor: "#f2f0e6", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "shorts", bottomColor: "#3f618c", shoesColor: "#edece6", hair: "short", hairColor: "#5c3b24", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
@@ -105,6 +107,13 @@ export const NPC_PRESETS = [
   { id: "bikini_turquesa", name: "Turquoise Bikini", body: "glam", skin: "#f5cba7", topStyle: "bikiniTop", topColor: "#1fb8c4", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#1fb8c4", shoesColor: "#edece6", hair: "highPonytail", hairColor: "#dec268", beard: "none", hat: "visor", hatColor: "#f0e8d5", glasses: "none", makeup: "soft" },
   { id: "bikini_vermelho", name: "Red Bikini", body: "glam", skin: "#e8b48a", topStyle: "bikiniTop", topColor: "#d92332", patternColor: "#f4cc4d", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#d92332", shoesColor: "#d9b468", hair: "sidePartLong", hairColor: "#18141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#c22233", earrings: true, necklace: true },
   { id: "bikini_lilas", name: "Lilac Bikini", body: "glam", skin: "#8d5636", topStyle: "bikiniTop", topColor: "#b48ce8", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#b48ce8", shoesColor: "#edece6", hair: "longWavy", hairColor: "#241f29", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "aviator", makeup: "soft", bowColor: "#b48ce8" },
+  // --- Storyline leads: unique bodies tuned to assets/npcs/avatars/ portraits ---
+  // Luana: long loose dark-brown waves, gold hoops, crimson open shirt, dark jeans.
+  { id: "luana_caminos", name: "Luana Caminos", storyline: true, body: "glam", skin: "#d69a6c", topStyle: "openShirt", topColor: "#c22233", patternColor: "#c22233", undershirtColor: "#2f1a1e", bottomStyle: "pants", bottomColor: "#2f3a56", shoesColor: "#1d1f28", shoesStyle: "heels", hair: "longWavy", hairColor: "#3a2418", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#b84a52", earrings: true },
+  // Jake: spiky dirty-blond hair, stubble, pink palm shirt over a white tank, jeans.
+  { id: "jake_duval", name: "Jake Duval", storyline: true, body: "regular", skin: "#d69a6c", topStyle: "hawaiian", topColor: "#d96a9e", patternColor: "#9e3a68", undershirtColor: "#f2f0e6", bottomStyle: "pants", bottomColor: "#3f618c", shoesColor: "#edece6", hair: "spiky", hairColor: "#7a5a34", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Redban: grey hair + full grey beard, wide straw hat, black hibiscus shirt, gold chain.
+  { id: "redban", name: "Redban", storyline: true, body: "regular", skin: "#b87a50", topStyle: "hawaiian", topColor: "#1d1f28", patternColor: "#f0644a", undershirtColor: "#1d1f28", bottomStyle: "pants", bottomColor: "#c9b18c", shoesColor: "#7d4f32", hair: "long", hairColor: "#9aa0a8", beard: "full", hat: "sunHat", hatColor: "#d9b468", glasses: "none", necklace: true },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.fromEntries(

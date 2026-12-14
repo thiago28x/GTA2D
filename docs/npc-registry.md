@@ -19,8 +19,9 @@ contacts, and later dating + LLM chat all read the same card.
 
 ## Tiers
 
-- **0 crowd archetype** — one per body preset (`archetype-<presetId>`),
-  generic lines, no name/portrait. Ambient pedestrians stay as they were.
+- **0 crowd archetype** — one per non-storyline body preset
+  (`archetype-<presetId>`), generic lines, no name/portrait. Ambient
+  pedestrians stay as they were.
 - **1 named local** — Marta, Kai, Mrs. Alvarez, Bob, Rosa, Ray, Luna,
   DJ Groove. Schedule anchors, friendship, perks, contacts. Portrait is
   `null` for now: UI shows an initials tile until art is generated from the
@@ -28,6 +29,10 @@ contacts, and later dating + LLM chat all read the same card.
 - **2 storyline/dateable** — the 24 cast members with existing portraits in
   `assets/npcs/avatars/`. `data/storyline-npcs.json` stays the landing-page
   cast list; tests enforce tier-2 cards match its ids/names/portraits.
+  Luana, Jake and Redban have unique portrait-tuned body presets
+  (`luana_caminos`, `jake_duval`, `redban`, flagged `storyline: true` in
+  `npcs3d/presets.js`) and are also playable in character select; the other
+  21 still reuse crowd presets until they get the same treatment.
 
 ## Talking
 

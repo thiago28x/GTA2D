@@ -10,7 +10,8 @@ import {
 import { MISSIONS, createMissionRunner, getMissionState, startMission } from "../../shared/missions.js";
 import { NpcService } from "../../shared/npc-service.js";
 import { createStore } from "../db/store.js";
-import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
+import { NPC_PRESETS, NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
+import { PLAYER_MESH_IDS } from "../../data/player-meshes.js";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -19,7 +20,7 @@ describe("npc registry", () => {
     expect(NPC_CARDS.filter((c) => c.tier === 2)).toHaveLength(24);
     expect(NPC_CARDS.filter((c) => c.tier === 1).length).toBeGreaterThanOrEqual(8);
     expect(NPC_CARDS.filter((c) => c.tier === 0).length)
-      .toBe(Object.keys(NPC_PRESETS_BY_ID).length);
+      .toBe(NPC_PRESETS.filter((p) => !p.storyline).length);
     expect(new Set(NPC_CARDS.map((c) => c.id)).size).toBe(NPC_CARDS.length);
   });
 
@@ -38,6 +39,29 @@ describe("npc registry", () => {
       expect(card.portrait).toBe(entry.avatar);
       expect(card.name).toBe(entry.name);
     }
+  });
+
+  test("storyline leads have unique portrait-tuned bodies, also playable", () => {
+    const trio = [
+      ["luana-caminos", "luana_caminos", "lucia_casual"],
+      ["jake-duval", "jake_duval", "jason_coastal"],
+      ["redban", "redban", "marina_fisher"],
+    ];
+    for (const [cardId, presetId, genericId] of trio) {
+      expect(getNpc(cardId).bodyPreset).toBe(presetId);
+      const preset = NPC_PRESETS_BY_ID[presetId];
+      expect(preset.storyline).toBe(true);
+      expect(preset.name).toBe(getNpc(cardId).name);
+      // Visually distinct from the generic body they used to clone.
+      const generic = NPC_PRESETS_BY_ID[genericId];
+      const look = (p) => [p.body, p.topStyle, p.topColor, p.hair, p.hairColor, p.hat].join("|");
+      expect(look(preset)).not.toBe(look(generic));
+      expect(PLAYER_MESH_IDS).toContain(presetId);
+    }
+    // No two storyline presets share a look.
+    const looks = NPC_PRESETS.filter((p) => p.storyline)
+      .map((p) => [p.body, p.topColor, p.hair, p.hat].join("|"));
+    expect(new Set(looks).size).toBe(looks.length);
   });
 
   test("named NPCs spawn at anchors and have stage dialogue", () => {
