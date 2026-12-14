@@ -63,6 +63,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "setup.js",
   "admin.html",
   "admin.js",
+  "attribution.js",
 ]);
 
 // "/", "/index.html" and "/landing.html" all serve landing.html.
@@ -487,6 +488,7 @@ export async function createGameServer(overrides = {}) {
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
+              ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { branch: localDev.checkout.branch } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
@@ -736,7 +738,19 @@ export async function createGameServer(overrides = {}) {
 
           ws.data.state = SOCKET_STATE.ACTIVE;
           ws.data.playerId = res.player.id;
+          ws.data.regionId = targetRoom.regionId;
           sockets.set(res.player.id, { ws, roomId: targetRoomId });
+          // Analytics must never block or break joining the world.
+          try {
+            const started = await store.startPlaySession({
+              playerId: user.id,
+              regionId: targetRoom.regionId,
+              isImpersonation: !!user.isImpersonation,
+            });
+            ws.data.playSessionId = started.sessionId;
+          } catch (e) {
+            console.warn("[analytics] startPlaySession failed:", e.message);
+          }
           ws.send(encodeMessage(res.welcomePayload));
           return;
         }
@@ -762,7 +776,7 @@ export async function createGameServer(overrides = {}) {
           targetRoom.broadcastGlobalChat(playerId, msg.text);
         }
       },
-      async close(ws) {
+      async close(ws, code, reason) {
         if (ws.data?.kind === "lobby") {
           clearLobbyTimer(ws);
           ws.data.state = SOCKET_STATE.CLOSED;
@@ -790,6 +804,19 @@ export async function createGameServer(overrides = {}) {
         }
 
         ws.data.state = SOCKET_STATE.CLOSED;
+        if (ws.data?.playSessionId) {
+          const playSessionId = ws.data.playSessionId;
+          ws.data.playSessionId = null;
+          try {
+            await store.endPlaySession({
+              sessionId: playSessionId,
+              regionId: ws.data.regionId || null,
+              endReason: String(reason || code || "disconnect").slice(0, 60),
+            });
+          } catch (e) {
+            console.warn("[analytics] endPlaySession failed:", e.message);
+          }
+        }
         if (playerId) {
           ws.data.playerId = null;
           ws.data.roomId = null;

@@ -69,6 +69,25 @@ export class MissionService {
     const session = player.missions;
     if (stepMission(session.runner, player, dt)) {
       const { mission, status } = session.runner.run;
+      if (status === "succeeded" || status === "failed") {
+        player.analyticsPending = Promise.resolve(player.analyticsPending)
+          .then(async () => {
+            await this.store.recordAnalyticsEvent?.({
+              playerId: player.id,
+              eventName: status === "succeeded" ? "mission_completed" : "mission_failed",
+              properties: { missionId: mission.id },
+              regionId: this.regionId,
+              isTest: player.isTest,
+              isImpersonation: player.isImpersonation,
+            });
+            if (status === "succeeded") {
+              await this.store.markActivated?.(player.id, {
+                isImpersonation: player.isImpersonation,
+              });
+            }
+          })
+          .catch((e) => console.warn("[analytics] mission event failed:", e.message));
+      }
       // Crime points pay on every completion (fares are repeatable);
       // cash below stays first-clear only.
       if (status === "succeeded") this.onComplete?.(player, mission);
@@ -132,6 +151,7 @@ export class MissionService {
   async detach(player) {
     const session = player.missions;
     session.detached = true;
+    await player.analyticsPending;
     await session.inFlight;
     if (session.pending.size) await this.flush(player, false);
   }

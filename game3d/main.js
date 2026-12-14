@@ -407,6 +407,9 @@ const missionHud = new MissionHUD({
 
 function applyMissionState(state, notify = false) {
   const currentId = state?.run?.missionId;
+  if (notify && state?.run?.status === "succeeded" && window.TurboAttribution) {
+    window.TurboAttribution.trackMetaOnce("vk_meta_activated", "Activated", {}, true);
+  }
   const paid = notify && currentId && state.run.status === "succeeded"
     && missionState?.run?.status === "reward_pending";
   missionState = state;

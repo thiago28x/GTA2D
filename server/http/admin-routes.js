@@ -51,6 +51,12 @@ export function createAdminRoutes({
     if (admin.role !== "admin") return err(403, "forbidden", "Admin only.", cors);
 
     const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
+    if (parts[1] === "analytics") {
+      if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const days = [7, 30, 90].includes(Number(url.searchParams.get("days")))
+        ? Number(url.searchParams.get("days")) : 30;
+      return json(await store.getAnalyticsSummary({ days }), 200, cors);
+    }
     if (parts[1] === "settings") {
       if (req.method === "GET") return json(getSettings(), 200, cors);
       if (req.method !== "PATCH") return err(405, "method_not_allowed", "Method not allowed.", cors);

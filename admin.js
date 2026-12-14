@@ -115,6 +115,49 @@
     return tr;
   }
 
+  function pct(num, den) {
+    return den ? Math.round((num / den) * 100) + "%" : "-";
+  }
+  function funnelLine(r, label) {
+    return label + ": " + r.signups + " signups, setup " + pct(r.setupDone, r.signups)
+      + ", played " + pct(r.played, r.signups)
+      + ", activated " + pct(r.activated, r.signups)
+      + ", D1 " + pct(r.d1, r.d1Eligible)
+      + ", D7 " + pct(r.d7, r.d7Eligible)
+      + ", avg session " + r.avgSessionMinutes + " min";
+  }
+  function loadAnalytics() {
+    var daysEl = document.getElementById("funnel-days");
+    var rowsEl2 = document.getElementById("funnel-rows");
+    if (!daysEl || !rowsEl2) return Promise.resolve();
+    return api("GET", "/admin/analytics?days=" + daysEl.value).then(function (b) {
+      document.getElementById("funnel-totals").textContent =
+        funnelLine(b.totals, "Total (" + b.days + "d)");
+      rowsEl2.textContent = "";
+      (b.rows || []).forEach(function (r) {
+        var tr = el("tr");
+        function td(n) { var c = el("td"); c.appendChild(document.createTextNode(n)); tr.appendChild(c); return c; }
+        td(r.date);
+        td(r.utmSource || "(direct)");
+        td(r.utmCampaign || "-");
+        td(r.utmContent || "-");
+        td(String(r.signups));
+        td(pct(r.setupDone, r.signups));
+        td(pct(r.played, r.signups));
+        td(pct(r.activated, r.signups));
+        td(pct(r.d1, r.d1Eligible));
+        td(pct(r.d7, r.d7Eligible));
+        td(r.avgSessionMinutes + " min");
+        rowsEl2.appendChild(tr);
+      });
+      if (!(b.rows || []).length) {
+        var tr = el("tr");
+        var c = el("td", { colSpan: 11, textContent: "No signups in this range yet." });
+        tr.appendChild(c);
+        rowsEl2.appendChild(tr);
+      }
+    });
+  }
   function load() {
     var q = encodeURIComponent(qEl.value.trim());
     return api("GET", "/admin/users?limit=200&q=" + q).then(function (b) {
@@ -128,6 +171,8 @@
         islandRowsEl.textContent = "";
         (regData.regions || []).forEach(function (r) { islandRowsEl.appendChild(renderIslandRow(r)); });
       });
+    }).then(function () {
+      return loadAnalytics();
     }).then(function () {
       return api("GET", "/admin/settings").then(function (settings) {
         Object.keys(settingsFields).forEach(function (k) {
@@ -158,6 +203,10 @@
   var timer;
   qEl.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });
   document.getElementById("refresh").addEventListener("click", load);
+  var funnelDays = document.getElementById("funnel-days");
+  if (funnelDays) funnelDays.addEventListener("change", function () {
+    loadAnalytics().catch(function (e) { say(e.message); });
+  });
   var createTestBtn = document.getElementById("create-test-user");
   createTestBtn.addEventListener("click", function () {
     createTestBtn.disabled = true;

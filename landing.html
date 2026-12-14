@@ -891,6 +891,7 @@
     }
   </style>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="attribution.js"></script>
 </head>
 
 <body>
@@ -1373,11 +1374,20 @@
         e.preventDefault(); if (busy) return;
         var email = document.getElementById('authEmail').value.trim(), pw = document.getElementById('authPassword').value;
         var body = { email: email, password: pw };
-        if (mode === 'signup') { var n = document.getElementById('authName').value.trim(); if (n) body.username = n; }
+        if (mode === 'signup') {
+          var n = document.getElementById('authName').value.trim(); if (n) body.username = n;
+          if (window.TurboAttribution) body.attribution = window.TurboAttribution.get();
+        }
         busy = true; submit.disabled = true; showMsg('Please wait...');
         api(mode === 'signup' ? '/auth/signup' : '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function (b) {
-            if (b.token) { localStorage.setItem(KEY, b.token); enterAfterAuth(b.user); }
+            if (b.token) {
+              localStorage.setItem(KEY, b.token);
+              if (mode === 'signup' && window.TurboAttribution) {
+                window.TurboAttribution.trackMetaOnce('vk_meta_registered', 'CompleteRegistration');
+              }
+              enterAfterAuth(b.user);
+            }
             else if (b.error === 'banned') showMsg('Account banned' + (b.reason ? ': ' + b.reason : ''));
             else showMsg(b.message || b.error || 'Something went wrong');
           }).catch(function () { showMsg('Cannot reach the server.'); })
@@ -1436,11 +1446,20 @@
       function handleGoogleCredential(resp) {
         if (!resp || !resp.credential || busy) return;
         var body = { credential: resp.credential };
-        if (mode === 'signup') { var n = document.getElementById('authName').value.trim(); if (n) body.username = n; }
+        if (mode === 'signup') {
+          var n = document.getElementById('authName').value.trim(); if (n) body.username = n;
+          if (window.TurboAttribution) body.attribution = window.TurboAttribution.get();
+        }
         busy = true; submit.disabled = true; showMsg('Signing in with Google...');
         api('/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function (b) {
-            if (b.token) { localStorage.setItem(KEY, b.token); enterAfterAuth(b.user); }
+            if (b.token) {
+              localStorage.setItem(KEY, b.token);
+              if (window.TurboAttribution) {
+                window.TurboAttribution.trackMetaOnce('vk_meta_registered', 'CompleteRegistration');
+              }
+              enterAfterAuth(b.user);
+            }
             else if (b.error === 'banned') showMsg('Account banned' + (b.reason ? ': ' + b.reason : ''));
             else showMsg(b.message || b.error || 'Google sign-in failed');
           }).catch(function () { showMsg('Cannot reach the server.'); })
