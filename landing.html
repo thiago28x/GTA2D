@@ -1241,7 +1241,7 @@
         tabLogin = document.getElementById('tabLogin'), tabSignup = document.getElementById('tabSignup'),
         nameField = document.getElementById('nameField'), title = document.getElementById('authTitle'),
         hint = document.getElementById('authHint'), submit = document.getElementById('authSubmit'),
-        msg = document.getElementById('authMsg'), mode = 'login';
+        msg = document.getElementById('authMsg'), mode = 'login', testBtn = null;
       function setMode(m) {
         mode = m;
         tabLogin.classList.toggle('active', m === 'login');
@@ -1251,6 +1251,7 @@
         hint.textContent = m === 'login' ? 'Log in to save your cash, cars and chaos.'
           : 'Free account. Save progress, cash and your garage.';
         submit.textContent = m === 'login' ? 'Log in' : 'Create free account';
+        if (testBtn) testBtn.hidden = m !== 'signup';
         msg.classList.remove('show');
       }
       function open(m) {
@@ -1382,6 +1383,42 @@
           }).catch(function () { showMsg('Cannot reach the server.'); })
           .then(function () { busy = false; submit.disabled = false; });
       });
+      /* Local dev only: button is injected here, not present in the HTML markup. */
+      if (location.hostname === 'localhost' || location.hostname.endsWith('.localhost') ||
+          location.hostname === '127.0.0.1' || location.hostname === '::1') {
+        testBtn = document.createElement('button');
+        testBtn.type = 'button';
+        testBtn.className = 'btn ghost';
+        testBtn.textContent = 'Create test user';
+        testBtn.hidden = mode !== 'signup';
+        submit.after(testBtn);
+        testBtn.addEventListener('click', function () {
+          if (busy) return;
+          busy = true; submit.disabled = true; testBtn.disabled = true;
+          (function attempt(left) {
+            var suffix = Date.now().toString(36) +
+              Array.from(crypto.getRandomValues(new Uint8Array(6)), function (b) { return (b % 36).toString(36); }).join('');
+            var username = 'Test_' + suffix.slice(-10);
+            var email = 'test_' + suffix + '@test.local';
+            var password = 'Test!' + suffix + 'x9';
+            document.getElementById('authName').value = username;
+            document.getElementById('authEmail').value = email;
+            document.getElementById('authPassword').value = password;
+            showMsg('Creating test user ' + username + '...');
+            api('/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: email, password: password, username: username }) })
+              .then(function (b) {
+                if (b.token) { localStorage.setItem(KEY, b.token); enterAfterAuth(b.user); return; }
+                if (b._status === 409 && left > 1) { attempt(left - 1); return; }
+                showMsg(b.message || b.error || 'Something went wrong');
+                busy = false; submit.disabled = false; testBtn.disabled = false;
+              }).catch(function () {
+                showMsg('Cannot reach the server.');
+                busy = false; submit.disabled = false; testBtn.disabled = false;
+              });
+          })(3);
+        });
+      }
       document.getElementById('navLogout').addEventListener('click', function () {
         var tk = localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
         if (tk) api('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () { });
