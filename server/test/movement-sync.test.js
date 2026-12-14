@@ -65,6 +65,19 @@ it("waits for a whole command and never spends the same time twice", async () =>
   expect(player.vx).toBe(0);
 });
 
+it("publishes the driver's vehicle model and clears it after exiting", async () => {
+  const { room, player } = await setup();
+  const taxi = room.vehicles.spawnVehicle({ modelId: "yellowTaxiCab", x: 0, z: 0 });
+  expect(room.handleVehicleEnter(player.id, taxi.netId).ok).toBe(true);
+
+  room.step(0.05);
+  expect(player.vehicleModel).toBe("yellowTaxiCab");
+
+  expect(room.handleVehicleExit(player.id).ok).toBe(true);
+  room.step(0.05);
+  expect(player.vehicleModel).toBeNull();
+});
+
 it("isolates driving from queued walking and preserves batched throttle across jitter", async () => {
   const { room, player, client } = await setup();
   const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });

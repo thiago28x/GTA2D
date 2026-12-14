@@ -2997,8 +2997,9 @@ function tick(now) {
       sfxHitNpc(killed);
     },
   });
-  policeView.update(dt,now);
-  npcRenderer.sync([...npcManager.npcs,...policeView.people], worldVehicles.list);
+  policeView.update(dt, now);
+  npcRenderer.sync([...npcManager.npcs, ...policeView.people], worldVehicles.list);
+  missionMarker.tick(dt, player);
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
