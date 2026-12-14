@@ -224,7 +224,7 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
 
       // Punchy vertical launch into the air
       if (jImpulse > 2.2) {
-        const launchVy = clamp(3.1 + jImpulse * 0.45, 3.6, 11.8);
+        const launchVy = clamp(2.8 + jImpulse * 0.40, 3.2, 10.6);
         bike.bounceVy = Math.max(bike.bounceVy || 0, launchVy);
       }
     };
@@ -347,8 +347,8 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
       state.bounceY = (state.bounceY || 0) + state.bounceVy * clampedDt;
       if (state.bounceY <= 0) {
         state.bounceY = 0;
-        if (state.bounceVy < -2.2) {
-          state.bounceVy = -state.bounceVy * 0.38;
+        if (state.bounceVy < -2.5) {
+          state.bounceVy = -state.bounceVy * 0.30;
         } else {
           state.bounceVy = 0;
         }
