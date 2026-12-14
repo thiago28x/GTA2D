@@ -132,6 +132,13 @@ CREATE TABLE IF NOT EXISTS mission_progress (
   PRIMARY KEY (player_id, mission_id)
 );
 CREATE INDEX IF NOT EXISTS mission_progress_status_idx ON mission_progress (player_id, status);
+CREATE TABLE IF NOT EXISTS npc_relationships (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  npc_id TEXT NOT NULL,
+  state JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, npc_id)
+);
 CREATE TABLE IF NOT EXISTS player_flags (
   player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   flag_key TEXT NOT NULL,

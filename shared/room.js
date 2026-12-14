@@ -78,6 +78,7 @@ export class GameRoom {
     worldClockOffsetSec = 0,
     store,
     missions = null,
+    npcs = null,
     colliders = [],
     parkedVehicles = [],
     trafficCount = 32,
@@ -94,6 +95,7 @@ export class GameRoom {
     this.worldClockOffsetSec = worldClockOffsetSec;
     this.store = store;
     this.missions = missions;
+    this.npcs = npcs;
     this.map = map;
 
     this.colliders = colliders;
@@ -201,6 +203,7 @@ export class GameRoom {
         this.awardJob(p, mission.steps?.some((step) => step.vehicleModel === "yellowTaxiCab"));
     }
     await this.missions?.attach(player);
+    await this.npcs?.attach(player);
 
     const allVehicles = this.vehicles.getAllMeta();
     for (let i = 0; i < allVehicles.length; i++) {
@@ -229,6 +232,7 @@ export class GameRoom {
         playerMesh: player.playerMesh,
         money: player.money,
         missions: this.missions?.view(player),
+        npcs: this.npcs?.view(player),
         tickRate: this.tickRate,
         snapshotRate: this.snapshotRate,
         interestRadius: this.interestRadius,
@@ -397,6 +401,11 @@ export class GameRoom {
     if (player) this.missions?.action(player, message);
   }
 
+  handleNpcAction(playerId, message) {
+    const player = this.players.get(playerId);
+    if (player) this.npcs?.action(player, message);
+  }
+
   async removePlayer(playerId) {
     const player = this.players.get(playerId);
     if (!player) return false;
@@ -416,6 +425,7 @@ export class GameRoom {
 
     await Promise.all([
       this.missions?.detach(player),
+      this.npcs?.detach(player),
       player.finePending,
       player.levelUpPending,
       this.persistCrime(player),

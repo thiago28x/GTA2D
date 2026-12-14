@@ -3,6 +3,7 @@ import {
   startMission, stepMission,
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
+import { resolveMissionNpc } from "../../shared/npc-registry.js";
 
 export class MissionService {
   constructor(store, regionId) {
@@ -39,8 +40,9 @@ export class MissionService {
           return !required || player.vehicleModel === required
             || run?.missionId === mission.id;
         })
-        .map(({ id, title, briefing, reward }) => ({
+        .map(({ id, title, briefing, reward, giver }) => ({
           id, title, briefing, rewardCash: reward.cash,
+          giver: resolveMissionNpc(giver),
           completed: completed.has(id),
           rewardPending: pending.has(id),
         })),
