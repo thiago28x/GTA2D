@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
 import { createNameTag } from "./nametag.js";
 
-const PICKUP = 0xffd166;
-const DESTINATION = 0x5bf4ed;
+const PICKUP = 0xffc61a;
+const DESTINATION = 0xf43f7f;
 
 // Curb spot inside the objective ring where the passenger waits / gets out.
 function curbSpot(objective) {
@@ -44,7 +44,7 @@ export class MissionMarker {
     if (this.passenger?.presetId === presetId && this.passenger?.name === name) return;
     this._removePassenger();
     const built = buildNpc(presetId);
-    const tag = createNameTag(name, { y: 2.05, color: "#ffd166" });
+    const tag = createNameTag(name, { y: 2.05, color: "#ffc61a" });
     built.group.add(tag);
     built.group.visible = false;
     this.scene.add(built.group);
@@ -173,7 +173,7 @@ export class MissionMarker {
     ctx.translate(x, y);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = `#${this.color.toString(16).padStart(6, "0")}`;
-    ctx.strokeStyle = "#181c22";
+    ctx.strokeStyle = "#23203a";
     ctx.lineWidth = 1.5;
     ctx.fillRect(-4, -4, 8, 8);
     ctx.strokeRect(-4, -4, 8, 8);
