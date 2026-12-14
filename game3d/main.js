@@ -122,6 +122,8 @@ const weaponReloadBarEl = document.getElementById("weaponReloadBar");
 const weaponReloadFillEl = document.getElementById("weaponReloadFill");
 const weaponSlotsEl = document.getElementById("weaponSlots");
 const weaponStatusEl = document.getElementById("weaponStatus");
+const minimapHudEl = document.getElementById("minimapHud");
+const weaponHudEl = document.getElementById("weaponHud");
 const vehicleHudEl = document.getElementById("vehicleHud");
 const vehicleHudNameEl = document.getElementById("vehicleHudName");
 const vehicleHudStageEl = document.getElementById("vehicleHudStage");
@@ -140,6 +142,11 @@ const cameraSettingsOutputs = {
 };
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
+const hudToggleInputs = {
+  minimap: document.getElementById("hudToggleMinimap"),
+  vehicle: document.getElementById("hudToggleVehicle"),
+  weapons: document.getElementById("hudToggleWeapons"),
+};
 
 if (isTouchDevice) {
   document.body.classList.add("touch-device");
@@ -263,6 +270,28 @@ if (drawDistanceInput) {
     const level = Number(drawDistanceInput.value);
     applyDrawDistanceLevel(level);
     try { localStorage.setItem("viceKeyDrawDistanceV1", String(level)); } catch {}
+  });
+}
+// HUD visibility toggles (Settings menu). Car info off still flashes for
+// 10s when entering a car — see updateVehicleHud.
+const hudSettings = { minimap: true, vehicle: true, weapons: true };
+try {
+  Object.assign(hudSettings, JSON.parse(localStorage.getItem("viceKeyHudSettingsV1") || "{}"));
+} catch { /* keep defaults */ }
+function applyHudSettings() {
+  if (minimapHudEl) minimapHudEl.style.display = hudSettings.minimap ? "" : "none";
+  if (weaponHudEl) weaponHudEl.style.display = hudSettings.weapons ? "" : "none";
+  for (const [key, input] of Object.entries(hudToggleInputs)) {
+    if (input) input.checked = Boolean(hudSettings[key]);
+  }
+}
+applyHudSettings();
+for (const [key, input] of Object.entries(hudToggleInputs)) {
+  if (!input) continue;
+  input.addEventListener("change", () => {
+    hudSettings[key] = input.checked;
+    applyHudSettings();
+    try { localStorage.setItem("viceKeyHudSettingsV1", JSON.stringify(hudSettings)); } catch { /* ignore */ }
   });
 }
 const skyWeather = new SkyWeatherSystem(renderer.scene);
@@ -801,14 +830,27 @@ function getAllSimulatedVehicles() {
   return worldVehicles.list;
 }
 
+// Car-info flash tracking: entering a (different) car restarts the clock.
+let vehicleHudVehicle = null;
+let vehicleHudEnteredAt = 0;
+const VEHICLE_HUD_FLASH_MS = 10_000;
+
 function updateVehicleHud(vehicle) {
   if (!vehicleHudEl) return;
   if (!vehicle || !vehicle.damage) {
     vehicleHudEl.hidden = true;
+    vehicleHudVehicle = null;
     return;
   }
-  vehicleHudEl.hidden = false;
+  if (vehicleHudVehicle !== vehicle) {
+    vehicleHudVehicle = vehicle;
+    vehicleHudEnteredAt = performance.now();
+  }
   const d = vehicle.damage;
+  // Toggle off = show briefly on enter, then hide. A burning car always
+  // shows, whatever the toggle says — the player has to bail.
+  const flashExpired = performance.now() - vehicleHudEnteredAt >= VEHICLE_HUD_FLASH_MS;
+  vehicleHudEl.hidden = !hudSettings.vehicle && flashExpired && d.stage !== "burning";
   const pct = Math.max(0, Math.min(100, Math.round((d.hp / Math.max(1, d.maxHp)) * 100)));
   if (vehicleHudNameEl) {
     const price = getVehiclePriceLabel(vehicle);
@@ -835,12 +877,12 @@ function updateVehicleHud(vehicle) {
       vehicleHudStageEl.textContent = "ON FIRE! PRESS F/E TO BAIL";
     } else if (d.stage === "heavy_smoke") {
       vehicleHudStageEl.classList.add("danger");
-      vehicleHudStageEl.textContent = `CRITICAL ${pct}%`;
+      vehicleHudStageEl.textContent = `DMG ${pct}%`;
     } else if (d.stage === "smoke") {
       vehicleHudStageEl.classList.add("warn");
-      vehicleHudStageEl.textContent = `DAMAGED ${pct}%`;
+      vehicleHudStageEl.textContent = `DMG ${pct}%`;
     } else {
-      vehicleHudStageEl.textContent = `${pct}%`;
+      vehicleHudStageEl.textContent = `DMG ${pct}%`;
     }
   }
 }
