@@ -115,6 +115,24 @@ export function getNpc(npcId) {
   return byId.get(npcId) ?? null;
 }
 
+// A few crowd presets are shared by a tier-0 archetype and a tier-1 local
+// (e.g. resort_sunhat = Resort Guest body, also Marta). Prefer the card
+// with a portrait, then the higher tier, so character select shows the
+// cast face for storyline presets and never a second hardcoded list.
+const byBodyPreset = new Map();
+for (const card of cards) {
+  const prev = byBodyPreset.get(card.bodyPreset);
+  const better = !prev
+    || (card.portrait && !prev.portrait)
+    || (Boolean(card.portrait) === Boolean(prev.portrait) && card.tier > prev.tier);
+  if (better) byBodyPreset.set(card.bodyPreset, card);
+}
+
+/** Registry card that owns a body preset (character select avatars). */
+export function npcCardForBodyPreset(presetId) {
+  return byBodyPreset.get(presetId) ?? null;
+}
+
 /** Named NPCs (tier 1 + 2): the ones with world presence and contacts. */
 export function namedNpcs() {
   return cards.filter((card) => card.tier >= 1);

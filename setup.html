@@ -106,20 +106,21 @@
     .right-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
       gap: 8px;
-      max-height: 360px;
+      max-height: 430px;
       overflow-y: auto;
       padding-right: 4px;
     }
     .preset-btn {
       text-align: left;
-      padding: 9px 10px;
-      font-size: 12px;
+      padding: 6px 8px;
+      min-height: 64px;
+      font-size: 13px;
       font-weight: 500;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       background: rgba(255, 255, 255, 0.05);
     }
     .preset-btn.active {
@@ -127,12 +128,51 @@
       background: rgba(46, 184, 166, 0.22);
       color: #fff;
     }
-    .swatch {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
+    .preset-avatar {
+      width: 48px;
+      height: 48px;
       flex: 0 0 auto;
-      border: 1px solid rgba(255, 255, 255, 0.3);
+      display: block;
+    }
+    .preset-avatar .npc-portrait {
+      width: 48px;
+      height: 48px;
+      display: block;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+    .preset-avatar .npc-portrait-fallback {
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 16px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+    .preset-name {
+      min-width: 0;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow-wrap: break-word;
+    }
+    .mesh-portrait {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 56px;
+      height: 56px;
+    }
+    .mesh-portrait .npc-portrait {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
     }
     .msg { min-height: 18px; font-size: 13px; color: #ff8e83; }
   </style>
@@ -146,6 +186,7 @@
       </div>
       <div class="stage">
         <canvas id="previewCanvas"></canvas>
+        <div class="mesh-portrait" id="meshPortrait" hidden></div>
         <div class="mesh-label" id="meshLabel">Loading...</div>
       </div>
       <div class="nav-row">

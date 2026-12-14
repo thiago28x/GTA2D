@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import {
-  NPC_CARDS, getNpc, namedNpcs, npcDialogueLine, npcSpawnPosition, resolveMissionNpc,
+  NPC_CARDS, getNpc, namedNpcs, npcCardForBodyPreset, npcDialogueLine,
+  npcSpawnPosition, resolveMissionNpc,
 } from "../../shared/npc-registry.js";
 import {
   TALK_COOLDOWN_MS, applyTalk, defaultNpcState, heartsFor, stageFor,
@@ -78,6 +79,25 @@ describe("npc registry", () => {
     for (const card of cast) {
       expect(ptBr[card.bodyPreset]).toContain(card.name);
     }
+  });
+
+  test("character-select avatars resolve from the registry by body preset", () => {
+    // First 24 player meshes are the cast: each resolves to its tier-2
+    // card with a portrait file that exists (setup card avatars).
+    for (const presetId of PLAYER_MESH_IDS.slice(0, 24)) {
+      const card = npcCardForBodyPreset(presetId);
+      expect(card?.tier).toBe(2);
+      expect(card.bodyPreset).toBe(presetId);
+      expect(existsSync(resolve(ROOT, card.portrait))).toBe(true);
+    }
+    // Crowd presets resolve to a card with no portrait, so setup falls
+    // back to the color/initials tile in the same slot.
+    for (const presetId of PLAYER_MESH_IDS.slice(24)) {
+      const card = npcCardForBodyPreset(presetId);
+      expect(card).toBeTruthy();
+      expect(card.portrait ?? null).toBeNull();
+    }
+    expect(npcCardForBodyPreset("no_such_preset")).toBeNull();
   });
 
   test("every one of the 76 cards is complete", () => {
