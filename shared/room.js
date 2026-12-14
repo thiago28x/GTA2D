@@ -391,6 +391,7 @@ export class GameRoom {
     // A later driver can push a vehicle that already took its turn.
     // Publish the final position of both drivers for this tick.
     for (const player of this.players.values()) {
+      const previousVehicleModel = player.vehicleModel ?? null;
       player.vehicleModel = null;
       if (player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
@@ -401,6 +402,10 @@ export class GameRoom {
           player.speed = v.speed;
           player.vehicleModel = v.modelId;
         }
+      }
+      // Vehicle-locked missions (taxi fares) appear/disappear with the car.
+      if (player.vehicleModel !== previousVehicleModel && player.missions) {
+        this.missions?.publish(player);
       }
       if (Math.hypot(player.x - player.lastSavedX, player.z - player.lastSavedZ) >= 0.5) {
         player.dirtyCheckpoint = true;

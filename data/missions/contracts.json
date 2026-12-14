@@ -34,7 +34,7 @@
     "id": "taxi_hotel_run",
     "version": 1,
     "title": "Taxi: Hotel Run",
-    "briefing": "Grab a yellow taxi (taxi rank by the parkway spawn), pick up Marta at her Trailer Row house, and get her to the Vice Key Hotel before her check-in closes.",
+    "briefing": "Marta is waiting at her Trailer Row house. Get her to the Vice Key Hotel before her check-in closes.",
     "trigger": {
       "type": "menu"
     },
@@ -77,7 +77,7 @@
     "id": "taxi_surf_shop",
     "version": 1,
     "title": "Taxi: Surf Shop Fare",
-    "briefing": "Kai is waiting at his North Loop house with a busted board. Yellow taxi only \u2014 run him down to the surf shop on the South Beach Loop.",
+    "briefing": "Kai is waiting at his North Loop house with a busted board. Run him down to the surf shop on the South Beach Loop.",
     "trigger": {
       "type": "menu"
     },
@@ -120,7 +120,7 @@
     "id": "taxi_diner_shift",
     "version": 1,
     "title": "Taxi: Diner Shift",
-    "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house in a yellow taxi and get her to the Parkway Diner, fast.",
+    "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house and get her to the Parkway Diner, fast.",
     "trigger": {
       "type": "menu"
     },

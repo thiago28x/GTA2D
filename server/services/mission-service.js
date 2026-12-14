@@ -1,5 +1,6 @@
 import {
-  abandonMission, createMissionRunner, getMissionState, startMission, stepMission,
+  abandonMission, createMissionRunner, getMissionState, requiredVehicleModel,
+  startMission, stepMission,
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
 
@@ -29,11 +30,20 @@ export class MissionService {
     if (run && pending.has(run.missionId)) run.status = "reward_pending";
     return {
       ready,
-      catalog: runner.catalog.map(({ id, title, briefing, reward }) => ({
-        id, title, briefing, rewardCash: reward.cash,
-        completed: completed.has(id),
-        rewardPending: pending.has(id),
-      })),
+      // Vehicle-locked missions (taxi fares) are only visible while driving
+      // that vehicle. The active run stays listed so it can be abandoned
+      // after stepping out mid-fare.
+      catalog: runner.catalog
+        .filter((mission) => {
+          const required = requiredVehicleModel(mission);
+          return !required || player.vehicleModel === required
+            || run?.missionId === mission.id;
+        })
+        .map(({ id, title, briefing, reward }) => ({
+          id, title, briefing, rewardCash: reward.cash,
+          completed: completed.has(id),
+          rewardPending: pending.has(id),
+        })),
       run,
       money: player.money,
     };
@@ -49,7 +59,7 @@ export class MissionService {
     const { runner, ready, pending } = player.missions;
     if (!ready) return;
     if (message.action === "start" && typeof message.missionId === "string" && !pending.size) {
-      if (startMission(runner, message.missionId)) this.publish(player);
+      if (startMission(runner, message.missionId, player)) this.publish(player);
     } else if (message.action === "abandon" && abandonMission(runner)) {
       this.publish(player);
     }

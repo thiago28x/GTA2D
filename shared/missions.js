@@ -64,10 +64,17 @@ export function createMissionRunner(regionId) {
   };
 }
 
-export function startMission(runner, missionId) {
+/** Vehicle the player must be driving for this mission to show/start (taxi fares). */
+export function requiredVehicleModel(mission) {
+  return mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null;
+}
+
+export function startMission(runner, missionId, player = null) {
   if (runner.run?.status === "active") return false;
   const mission = runner.catalog.find((entry) => entry.id === missionId);
   if (!mission || mission.trigger.type !== "menu") return false;
+  const required = requiredVehicleModel(mission);
+  if (required && player?.vehicleModel !== required) return false;
   runner.run = { mission, status: "active", stepIndex: 0, elapsed: 0 };
   return true;
 }
