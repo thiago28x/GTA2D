@@ -26,6 +26,7 @@ import {
   crimeSnapshot,
   levelFromPoints,
   loseHalfSpree,
+  titleForLevel,
   totalXpForLevel,
 } from "./crime-levels.js";
 
@@ -188,7 +189,7 @@ export class GameRoom {
       lastSavedZ: saved.z,
       dirtyCheckpoint: false,
       parkedTicks: new Map(),
-      knownPlayerNetIds: new Set(),
+      knownPlayerNetIds: new Map(), // netId -> level last sent (resend meta on level-up)
       knownVehicleNetIds: new Set(),
       nearbyVehicleNetIds: new Set(),
       sendFn: sendFn || (() => {}),
@@ -524,13 +525,14 @@ export class GameRoom {
       if (id === playerId) continue;
       const other = this.players.get(id);
       if (!other) continue;
-      if (!self.knownPlayerNetIds.has(other.netId)) {
-        self.knownPlayerNetIds.add(other.netId);
+      if (self.knownPlayerNetIds.get(other.netId) !== other.level) {
+        self.knownPlayerNetIds.set(other.netId, other.level);
         newPlayerMetas.push({
           n: other.netId,
           id: other.id,
           username: other.username,
           level: other.level,
+          title: titleForLevel(other.level),
           avatar: other.avatar,
           playerMesh: other.playerMesh,
         });

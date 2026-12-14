@@ -309,8 +309,10 @@ await nextFrame();
 const authUser = window.__AUTH__?.user || null;
 let profileMoney = authUser?.money ?? 0;
 const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null, map: regionMap });
+let ownNameTag = null;
 if (authUser?.username) {
-  player.group.add(createNameTag(authUser.username, { level: authUser.level, y: 1.75 }));
+  ownNameTag = createNameTag(authUser.username, { level: authUser.level, y: 1.75 });
+  player.group.add(ownNameTag);
 }
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
@@ -352,7 +354,7 @@ function updatePeoplePanel() {
     const username = document.createElement("strong");
     username.textContent = player.username || "Player";
     const level = document.createElement("span");
-    level.textContent = `Level ${player.level ?? 1}`;
+    level.textContent = `Level ${player.level ?? 1}${player.title ? ` · ${player.title}` : ""}`;
     identity.append(username, level);
 
     const status = document.createElement("span");
@@ -527,7 +529,10 @@ const net = new NetClient({
         updateWeaponHud();
       }
     }
-    if (msg.crime) crimeUi.update(msg.crime);
+    if (msg.crime) {
+      crimeUi.update(msg.crime);
+      ownNameTag?.userData.setLevelTitle?.(msg.crime.level, msg.crime.title);
+    }
     if (Number.isFinite(msg.self?.money) && profileMoney!==msg.self.money) {
       profileMoney = msg.self.money;
       updateProfilePanel();

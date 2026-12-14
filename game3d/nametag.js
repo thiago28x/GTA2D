@@ -32,7 +32,7 @@ function isObjectVisible(obj) {
  * Floating username tag rendered as a crisp HTML overlay element anchored to a THREE.Object3D.
  * Returns the anchor THREE.Object3D; call .userData.dispose() to remove the DOM element.
  */
-export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" } = {}) {
+export function createNameTag(text, { level = null, title = null, y = 2.6, color = "#ffffff" } = {}) {
   const container = ensureOverlay();
 
   const el = document.createElement("div");
@@ -61,14 +61,15 @@ export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" }
   nameSpan.textContent = String(text || "");
   el.appendChild(nameSpan);
 
-  if (level != null) {
-    const lvSpan = document.createElement("span");
-    lvSpan.textContent = ` Lv${level}`;
-    lvSpan.style.color = "#f6c667";
-    lvSpan.style.marginLeft = "3px";
-    lvSpan.style.fontWeight = "600";
-    el.appendChild(lvSpan);
-  }
+  const lvSpan = document.createElement("span");
+  lvSpan.style.color = "#f6c667";
+  lvSpan.style.marginLeft = "3px";
+  lvSpan.style.fontWeight = "600";
+  el.appendChild(lvSpan);
+  const renderLevel = (lv, rankTitle) => {
+    lvSpan.textContent = lv != null ? ` Lv${lv}${rankTitle ? ` ${rankTitle}` : ""}` : "";
+  };
+  renderLevel(level, title);
 
   container.appendChild(el);
 
@@ -78,6 +79,7 @@ export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" }
   const entry = { anchor, el };
   activeTags.add(entry);
 
+  anchor.userData.setLevelTitle = renderLevel;
   anchor.userData.dispose = () => {
     activeTags.delete(entry);
     el.remove();

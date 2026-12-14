@@ -42,7 +42,7 @@ export class RemotePlayersManager {
       const entry = this.players.get(m.n);
       if (
         entry &&
-        (entry.playerMesh !== m.playerMesh || entry.username !== m.username || entry.level !== m.level)
+        (entry.playerMesh !== m.playerMesh || entry.username !== m.username || entry.level !== m.level || entry.title !== m.title)
       ) {
         this._rebuildEntry(entry, m);
       }
@@ -59,7 +59,7 @@ export class RemotePlayersManager {
     } catch {
       npc = null;
     }
-    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, y: 1.75 });
+    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, title: meta?.title ?? null, y: 1.75 });
     root.add(tag);
     return { root, npc, tag };
   }
@@ -76,6 +76,7 @@ export class RemotePlayersManager {
     entry.tag = tag;
     entry.username = meta?.username || "Driver";
     entry.level = meta?.level ?? 1;
+    entry.title = meta?.title ?? null;
     entry.playerMesh = meta?.playerMesh || null;
   }
 
