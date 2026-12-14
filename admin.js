@@ -40,29 +40,33 @@
     var empty = val == null || val === "";
     return el("input", { value: empty ? "" : val, placeholder: empty ? "Not set" : "", className: cls || "" });
   }
-  function act(label, fn) {
-    return el("button", { type: "button", textContent: label, onclick: function () {
+  function act(label, fn, cls) {
+    return el("button", { type: "button", textContent: label, className: cls || "", onclick: function () {
       say("");
       Promise.resolve(fn()).then(load).catch(function (e) { say(e.message); });
     } });
   }
 
   function renderRow(u) {
-    var name = field(u.username), level = field(u.level, "num"), avatar = field(u.avatar),
-        mesh = field(u.playerMesh), money = field(u.money, "num");
+    var name = field(u.username, "name"), level = field(u.level, "num"), avatar = field(u.avatar, "mono"),
+        mesh = field(u.playerMesh, "mono"), money = field(u.money, "num");
     var role = el("select", {}, [el("option", { value: "player", textContent: "player" }), el("option", { value: "admin", textContent: "admin" })]);
     role.value = u.role;
     var tr = el("tr", { className: u.banned ? "banned" : "" });
     function td(n) { var c = el("td"); c.appendChild(typeof n === "string" ? document.createTextNode(n) : n); tr.appendChild(c); return c; }
-    td(String(u.id).slice(0, 8));
+    td(String(u.id).slice(0, 8)).className = "id";
     var nameTd = td(name);
     if (u.online) nameTd.appendChild(el("span", { className: "on", textContent: " ●" }));
-    td(u.email || "");
+    td(u.email || "").className = "email";
     td(level); td(role); td(money); td(avatar); td(mesh);
-    td(u.banned ? "BANNED" + (u.banReason ? ": " + u.banReason : "") : "no");
+    var statusTd = td(el("span", {
+      className: "badge " + (u.banned ? "badge-banned" : "badge-ok"),
+      textContent: u.banned ? "Banned" : "Active"
+    }));
+    if (u.banned && u.banReason) statusTd.appendChild(el("span", { className: "ban-reason", textContent: u.banReason }));
     td(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "-");
-    var actions = el("td");
-    var loginAs = el("button", { type: "button", textContent: "Login as...", onclick: function () {
+    var actions = el("td", { className: "actions" });
+    var loginAs = el("button", { type: "button", textContent: "Login as...", className: "btn-primary", onclick: function () {
       if (!confirm("Login as " + u.username + "? This replaces your admin session in this browser.")) return;
       loginAs.disabled = true;
       say("");
@@ -78,12 +82,12 @@
         playerMesh: mesh.value.trim(), money: Number(money.value), role: role.value
       });
     }));
-    if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }));
+    if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }, "btn-good"));
     else actions.appendChild(act("Ban", function () {
       var reason = prompt("Ban reason for " + u.username + "?");
       if (reason === null) return;
       return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
-    }));
+    }, "btn-danger"));
     actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
     actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
     tr.appendChild(actions);
@@ -100,13 +104,13 @@
     td(String(r.mapScale) + "x");
     td(String(r.activeRooms || 0));
     td(String(r.playerCount || 0));
-    td(el("span", { className: r.enabled ? "on" : "", textContent: r.enabled ? "Enabled" : "Disabled" }));
+    td(el("span", { className: "badge " + (r.enabled ? "badge-ok" : "badge-off"), textContent: r.enabled ? "Enabled" : "Disabled" }));
     var actions = el("td");
     actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
       return api("PATCH", "/admin/regions/" + encodeURIComponent(r.id), { enabled: !r.enabled }).then(function () {
         say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".");
       });
-    }));
+    }, r.enabled ? "btn-danger" : "btn-good"));
     tr.appendChild(actions);
     return tr;
   }
