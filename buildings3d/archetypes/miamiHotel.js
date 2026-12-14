@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
+import { createGlowMaterial, createNeonMaterial, createBulbMaterial, addNeonStrip, addBulbRow } from "../props.js";
 
 /**
  * Miami shoreline hotels, from Ocean Drive / Collins Ave references:
@@ -162,7 +163,11 @@ function poolDeck(w, d) {
   const water = createWorldBox(w - 0.9, 0.16, d - 0.9, createPixelMaterial("#25c2d8"));
   water.position.y = 0.1;
   g.add(water);
-  const waterTop = createWorldBox(w - 1.3, 0.17, d - 1.3, createPixelMaterial("#5fe0ee"));
+  // Underwater pool light after dusk.
+  const waterTop = createWorldBox(
+    w - 1.3, 0.17, d - 1.3,
+    createGlowMaterial("#5fe0ee", { emissive: "#18b8d8", intensity: 0.55 })
+  );
   waterTop.position.y = 0.1;
   g.add(waterTop);
   for (let i = 0; i < 4; i++) {
@@ -178,6 +183,82 @@ function poolDeck(w, d) {
     g.add(pole);
   }
   return g;
+}
+
+/**
+ * Real geometry over the painted facade so hotels stop reading as flat
+ * boxes: plinth, floor ledges, pilasters between window columns, eyebrow
+ * ledges (deco), cornice with a neon outline strip on front/sides/back.
+ */
+function addFacadeDetail(root, { w, d, h, floors, floorH, cols, sideCols, baseY = 0, bands = false, trimMat, wallMat, neonMat }) {
+  const box = (bw, bh, bd, mat, x, y, z) => {
+    const m = createWorldBox(bw, bh, bd, mat);
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  // Plinth + cornice slabs.
+  if (baseY === 0) box(w + 0.26, 0.34, d + 0.26, trimMat, 0, 0.17, 0);
+  box(w + 0.3, 0.18, d + 0.3, trimMat, 0, baseY + h + 0.04, 0);
+  // Neon outline along the cornice edge, all four sides.
+  const ny = baseY + h + 0.15;
+  addNeonStrip(root, neonMat, w + 0.34, 0.055, 0.055, 0, ny, d / 2 + 0.16);
+  addNeonStrip(root, neonMat, w + 0.34, 0.055, 0.055, 0, ny, -d / 2 - 0.16);
+  addNeonStrip(root, neonMat, 0.055, 0.055, d + 0.34, w / 2 + 0.16, ny, 0);
+  addNeonStrip(root, neonMat, 0.055, 0.055, d + 0.34, -w / 2 - 0.16, ny, 0);
+  // Floor ledges wrapping the block at every floor line.
+  for (let f = 1; f < floors; f++) {
+    const y = baseY + f * floorH;
+    box(w + 0.14, 0.07, 0.1, trimMat, 0, y, d / 2 + 0.03);
+    box(w + 0.14, 0.07, 0.1, trimMat, 0, y, -d / 2 - 0.03);
+    box(0.1, 0.07, d + 0.14, trimMat, w / 2 + 0.03, y, 0);
+    box(0.1, 0.07, d + 0.14, trimMat, -w / 2 - 0.03, y, 0);
+  }
+  // Pilasters between window columns, front and back.
+  const colW = w / cols;
+  for (let i = 0; i <= cols; i++) {
+    const x = -w / 2 + i * colW;
+    box(0.15, h, 0.09, wallMat, x, baseY + h / 2, d / 2 + 0.025);
+    box(0.15, h, 0.09, wallMat, x, baseY + h / 2, -d / 2 - 0.025);
+  }
+  // Pilasters on the side faces.
+  const sideColW = d / sideCols;
+  for (let i = 0; i <= sideCols; i++) {
+    const z = -d / 2 + i * sideColW;
+    box(0.09, h, 0.15, wallMat, w / 2 + 0.025, baseY + h / 2, z);
+    box(0.09, h, 0.15, wallMat, -w / 2 - 0.025, baseY + h / 2, z);
+  }
+  // Real eyebrow ledges over upper front windows (deco facades).
+  if (!bands) {
+    for (let f = 1; f < floors; f++) {
+      for (let col = 0; col < cols; col++) {
+        box(
+          colW * 0.68, 0.06, 0.2, trimMat,
+          -w / 2 + (col + 0.5) * colW,
+          baseY + f * floorH + floorH * 0.76,
+          d / 2 + 0.08
+        );
+      }
+    }
+  }
+}
+
+/** Entrance marquee: slab, neon edge, warm bulb rows, two columns. */
+function addMarquee(root, { width = 2.7, y, z, trimMat, neonMat, bulbMat }) {
+  const slab = createWorldBox(width, 0.13, 1.15, trimMat);
+  slab.position.set(0, y, z);
+  root.add(slab);
+  addNeonStrip(root, neonMat, width + 0.06, 0.06, 0.06, 0, y + 0.02, z + 0.6);
+  addNeonStrip(root, neonMat, 0.06, 0.06, 1.2, width / 2 + 0.02, y + 0.02, z);
+  addNeonStrip(root, neonMat, 0.06, 0.06, 1.2, -width / 2 - 0.02, y + 0.02, z);
+  const count = Math.max(7, Math.round(width / 0.3));
+  addBulbRow(root, bulbMat, [-width / 2 + 0.15, y - 0.13, z + 0.52], [width / 2 - 0.15, y - 0.13, z + 0.52], count, { r: 0.05 });
+  addBulbRow(root, bulbMat, [-width / 2 + 0.15, y - 0.13, z - 0.1], [width / 2 - 0.15, y - 0.13, z - 0.1], count, { r: 0.045 });
+  for (const cx of [-width / 2 + 0.18, width / 2 - 0.18]) {
+    const col = createWorldBox(0.13, y, 0.13, trimMat);
+    col.position.set(cx, y / 2, z + 0.45);
+    root.add(col);
+  }
 }
 
 export function buildMiamiHotel(recipe, textures) {
@@ -222,6 +303,11 @@ export function buildMiamiHotel(recipe, textures) {
   const sideMat = facadeMaterial(sideTex);
   const roofMat = createPixelMaterial(shadeHex(pal.wall, -0.063));
   const trimMat = createPixelMaterial(trim);
+  const neonMat = createNeonMaterial(cfg.neon || "#ff2e88");
+  const bulbMat = createBulbMaterial("#ffd9a0");
+  const detailWallMat = createPixelMaterial(shadeHex(pal.wall, -0.045));
+  const frontCols = Math.max(3, Math.round(w / 1.35));
+  const sideCols = Math.max(2, Math.round(d / 1.35));
 
   const boxWithFaces = (bw, bh, bd) => {
     const mesh = new THREE.Mesh(
@@ -250,9 +336,33 @@ export function buildMiamiHotel(recipe, textures) {
       cap.position.set(seg.position.x, h + 0.11, seg.position.z);
       cap.rotation.y = a;
       root.add(cap);
+      // Neon outline following the arc: roofline + ground floor line,
+      // front and back, plus a pilaster fin on each segment joint.
+      for (const [ny, off] of [[h + 0.24, d * 0.31 + 0.09], [floorH, d * 0.31 + 0.04]]) {
+        for (const sgn of [1, -1]) {
+          const strip = addNeonStrip(
+            root, neonMat, segW + 0.04, 0.055, 0.055,
+            seg.position.x + Math.sin(a) * off * sgn, ny,
+            seg.position.z + Math.cos(a) * off * sgn
+          );
+          strip.rotation.y = a;
+        }
+      }
+      const fin = createWorldBox(0.16, h, 0.14, detailWallMat);
+      const finOff = d * 0.31 + 0.03;
+      fin.position.set(
+        seg.position.x - Math.cos(a) * (segW / 2) + Math.sin(a) * finOff,
+        h / 2,
+        seg.position.z + Math.sin(a) * (segW / 2) + Math.cos(a) * finOff
+      );
+      fin.rotation.y = a;
+      root.add(fin);
     }
-    // central glass spine tower
-    const spine = createWorldBox(0.85, h + 1.5, d * 0.7, createPixelMaterial(glass));
+    // central glass spine tower (glows teal at night)
+    const spine = createWorldBox(
+      0.85, h + 1.5, d * 0.7,
+      createGlowMaterial(glass, { emissive: cfg.neon || "#22d3ee", intensity: 0.5 })
+    );
     spine.position.set(0, (h + 1.5) / 2, -0.15);
     root.add(spine);
     const spineCap = createWorldBox(1.05, 0.3, d * 0.74, trimMat);
@@ -267,6 +377,10 @@ export function buildMiamiHotel(recipe, textures) {
       col.position.set(cx, 0.88, d * 0.31 + 1.8);
       root.add(col);
     }
+    // Porte-cochere neon edge + bulb rows.
+    addNeonStrip(root, neonMat, 3.46, 0.06, 0.06, 0, 1.82, d * 0.31 + 2.02);
+    addBulbRow(root, bulbMat, [-1.55, 1.6, d * 0.31 + 1.92], [1.55, 1.6, d * 0.31 + 1.92], 11, { r: 0.05 });
+    addBulbRow(root, bulbMat, [-1.55, 1.6, d * 0.31 + 1.2], [1.55, 1.6, d * 0.31 + 1.2], 11, { r: 0.045 });
     const pool = poolDeck(5.6, 2.6);
     pool.position.set(-w * 0.42, 0, d * 0.31 + 1.5);
     root.add(pool);
@@ -278,20 +392,37 @@ export function buildMiamiHotel(recipe, textures) {
     const slab = boxWithFaces(w, h, d);
     slab.position.y = floorH * 1.15 + h / 2;
     root.add(slab);
-    // balcony slabs on the front
+    addFacadeDetail(root, {
+      w, d, h, floors, floorH, cols: frontCols, sideCols,
+      baseY: floorH * 1.15, bands: true, trimMat, wallMat: detailWallMat, neonMat,
+    });
+    // Vertical neon strips down the front corners of the slab.
+    for (const sx of [-1, 1]) {
+      addNeonStrip(root, neonMat, 0.06, h, 0.06, sx * (w / 2 + 0.05), floorH * 1.15 + h / 2, d / 2 + 0.05);
+    }
+    // balcony slabs + rails on the front
     const balcMat = createPixelMaterial(shadeHex(pal.wall, -0.039));
-    const cols = Math.max(3, Math.round(w / 1.35));
+    const railMat = createPixelMaterial(shadeHex(pal.wall, -0.11));
+    const cols = frontCols;
     for (let f = 0; f < floors; f++) {
       for (let col = 0; col < cols; col++) {
+        const bx = -w / 2 + (col + 0.5) * (w / cols);
+        const by = floorH * 1.15 + f * floorH + floorH * 0.24;
         const balc = createWorldBox(w / cols - 0.24, 0.09, 0.42, balcMat);
-        balc.position.set(
-          -w / 2 + (col + 0.5) * (w / cols),
-          floorH * 1.15 + f * floorH + floorH * 0.24,
-          d / 2 + 0.21
-        );
+        balc.position.set(bx, by, d / 2 + 0.21);
         root.add(balc);
+        const rail = createWorldBox(w / cols - 0.24, 0.05, 0.05, railMat);
+        rail.position.set(bx, by + 0.42, d / 2 + 0.4);
+        root.add(rail);
+        for (const px of [-0.42, 0, 0.42]) {
+          const post = createWorldBox(0.04, 0.42, 0.04, railMat);
+          post.position.set(bx + px * (w / cols - 0.3), by + 0.21, d / 2 + 0.4);
+          root.add(post);
+        }
       }
     }
+    // Podium entrance marquee with bulbs.
+    addMarquee(root, { width: 3.1, y: floorH * 1.02, z: (d + 1.2) / 2 + 0.55, trimMat, neonMat, bulbMat });
     const crownY = floorH * 1.15 + h;
     const crown = createWorldBox(w * 0.7, 0.5, d * 0.7, trimMat);
     crown.position.y = crownY + 0.25;
@@ -309,6 +440,10 @@ export function buildMiamiHotel(recipe, textures) {
     const main = boxWithFaces(w, h, d);
     main.position.y = h / 2;
     root.add(main);
+    addFacadeDetail(root, {
+      w, d, h, floors, floorH, cols: frontCols, sideCols,
+      bands: false, trimMat, wallMat: detailWallMat, neonMat,
+    });
     // stepped parapet
     const steps = [1.0, 0.72, 0.46];
     steps.forEach((s, i) => {
@@ -326,13 +461,18 @@ export function buildMiamiHotel(recipe, textures) {
       pylonCap.position.set(side * (w / 2 - 0.25), h + 0.65, d / 2 - 0.25);
       root.add(pylonCap);
     }
-    // central sign fin with vertical neon letters
+    // central sign fin with vertical neon letters (emissive twin glows
+    // after dusk; one deco sign in three gets a neon flicker)
     const word = cfg.sign || "HOTEL";
     const signTex = verticalSignTexture(word, pal.signBg, pal.signText);
-    textures.push(signTex);
+    const signGlowTex = verticalSignTexture(word, "#000000", cfg.neon || "#ff2e88");
+    textures.push(signTex, signGlowTex);
     const signH = Math.min(h + 1.6, word.length * 0.6);
     const finSide = createPixelMaterial(pal.signBg);
-    const finFace = createPixelMaterial(signTex);
+    const finFace = createGlowMaterial("#ffffff", {
+      map: signTex, emissiveMap: signGlowTex, emissive: "#ffffff",
+      intensity: 1.6, flicker: word === "BEACON",
+    });
     const fin = new THREE.Mesh(
       new THREE.BoxGeometry(0.78, signH, 0.34),
       [finSide, finSide, finSide, finSide, finFace, finFace]
@@ -340,6 +480,13 @@ export function buildMiamiHotel(recipe, textures) {
     fin.position.set(0, signH / 2 + 1.35, d / 2 + 0.18);
     fin.castShadow = true;
     root.add(fin);
+    // Neon tube border around the fin, front and back.
+    for (const sgn of [1, -1]) {
+      const fz = d / 2 + 0.18 + sgn * 0.19;
+      addNeonStrip(root, neonMat, 0.06, signH, 0.06, -0.42, signH / 2 + 1.35, fz);
+      addNeonStrip(root, neonMat, 0.06, signH, 0.06, 0.42, signH / 2 + 1.35, fz);
+      addNeonStrip(root, neonMat, 0.9, 0.06, 0.06, 0, signH + 1.38, fz);
+    }
     // cafe awnings over the ground floor
     const awnMat = createPixelMaterial(pal.awning);
     const cols = Math.max(3, Math.round(w / 1.35));
@@ -350,10 +497,10 @@ export function buildMiamiHotel(recipe, textures) {
       awn.rotation.x = 0.42;
       root.add(awn);
     }
-    // entrance canopy + flag
-    const canopy = createWorldBox(1.7, 0.14, 1.0, trimMat);
-    canopy.position.set(0, floorH * 0.98, d / 2 + 0.5);
-    root.add(canopy);
+    // entrance marquee (neon edge + bulbs) + flag
+    addMarquee(root, { width: 2.7, y: floorH * 0.98, z: d / 2 + 0.55, trimMat, neonMat, bulbMat });
+    // Bulb string under the cafe awnings.
+    addBulbRow(root, bulbMat, [-w / 2 + 0.3, floorH * 0.78, d / 2 + 0.78], [w / 2 - 0.3, floorH * 0.78, d / 2 + 0.78], Math.round(w / 0.42), { r: 0.045 });
     const pole = createWorldBox(0.05, 1.7, 0.05, createPixelMaterial("#9aa39b"));
     pole.position.set(w * 0.3, h + 1.35, -d * 0.12);
     root.add(pole);
@@ -372,6 +519,8 @@ export function buildMiamiHotel(recipe, textures) {
     p.position.set(x, 0, d / 2 + 1.9);
     p.rotation.y = i * 1.3;
     root.add(p);
+    // Warm uplight bulb at each palm base.
+    addBulbRow(root, bulbMat, [x, 0.16, d / 2 + 1.62], [x, 0.16, d / 2 + 1.62], 1, { r: 0.07 });
   });
 
   return root;

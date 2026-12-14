@@ -3,6 +3,55 @@ import { createWorldBox, createLeanToRoof } from "./geometry.js";
 import { createPixelMaterial, createWoodPlankTexture, createSignTexture } from "./textures.js";
 
 /**
+ * Night-glow material: dark by day, emissive after dusk. The game
+ * NightLighting system collects materials flagged userData.nightGlow
+ * and drives emissiveIntensity with the dusk factor (same system as
+ * house WindowGlass panes and hotel facade emissive maps).
+ */
+export function createGlowMaterial(color, { emissive = color, intensity = 1.6, flicker = false, map = null, emissiveMap = null } = {}) {
+  const mat = createPixelMaterial(map || color, {
+    emissive,
+    emissiveIntensity: 0,
+    ...(emissiveMap ? { emissiveMap } : {}),
+  });
+  mat.userData.nightGlow = { intensity, flicker, seed: Math.random() * 100 };
+  return mat;
+}
+
+export function createNeonMaterial(color, opts = {}) {
+  return createGlowMaterial(color, { intensity: 1.7, ...opts });
+}
+
+export function createBulbMaterial(color = "#ffd9a0") {
+  return createGlowMaterial(color, { intensity: 1.5 });
+}
+
+/** Thin neon tube strip (box) added to parent. Returns the mesh. */
+export function addNeonStrip(parent, mat, w, h, d, x, y, z, ry = 0) {
+  const strip = createWorldBox(w, h, d, mat);
+  strip.position.set(x, y, z);
+  strip.rotation.y = ry;
+  strip.castShadow = false;
+  parent.add(strip);
+  return strip;
+}
+
+/** Row/string of small glowing bulbs between two points, optional sag. */
+export function addBulbRow(parent, mat, from, to, count, { r = 0.05, sag = 0 } = {}) {
+  const geo = new THREE.SphereGeometry(r, 8, 6);
+  for (let i = 0; i < count; i++) {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const bulb = new THREE.Mesh(geo, mat);
+    bulb.position.set(
+      from[0] + (to[0] - from[0]) * t,
+      from[1] + (to[1] - from[1]) * t - Math.sin(t * Math.PI) * sag,
+      from[2] + (to[2] - from[2]) * t
+    );
+    parent.add(bulb);
+  }
+}
+
+/**
  * 4-pane window with crisp dark frame, white mullions, recessed blue-teal glass,
  * and optional protruding window AC unit.
  * Local origin: center of window, mounted flat on a wall facing +Z.
@@ -350,10 +399,19 @@ export function createRooftopSign({
   textColor = "#241d29",
   borderColor = "#241d29",
   postColor = "#2a2d34",
+  neonColor = null,
+  neonFlicker = false,
 } = {}) {
   const group = new THREE.Group();
   const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
-  const faceMat = createPixelMaterial(signTex);
+  // Neon twin: same lettering/border in neon color on black, used as the
+  // emissive map so letters + outline glow after dusk, day look unchanged.
+  const emissiveTex = neonColor
+    ? createSignTexture(text, { bgColor: "#000000", textColor: neonColor, borderColor: neonColor })
+    : null;
+  const faceMat = emissiveTex
+    ? createGlowMaterial("#ffffff", { map: signTex, emissiveMap: emissiveTex, emissive: "#ffffff", intensity: 1.55, flicker: neonFlicker })
+    : createPixelMaterial(signTex);
   const frameMat = createPixelMaterial(borderColor);
   const postMat = createPixelMaterial(postColor);
 
@@ -379,7 +437,25 @@ export function createRooftopSign({
     group.add(strut);
   }
 
-  return { group, texture: signTex };
+  // Bulb row along the bottom edge of the board (marquee style).
+  if (neonColor) {
+    const bulbMat = createBulbMaterial("#ffd9a0");
+    const count = Math.max(5, Math.round(width / 0.34));
+    addBulbRow(
+      group, bulbMat,
+      [-width / 2 + 0.14, 0.24, 0.13],
+      [width / 2 - 0.14, 0.24, 0.13],
+      count, { r: 0.045 }
+    );
+    addBulbRow(
+      group, bulbMat,
+      [-width / 2 + 0.14, 0.24, -0.13],
+      [width / 2 - 0.14, 0.24, -0.13],
+      count, { r: 0.045 }
+    );
+  }
+
+  return { group, texture: signTex, emissiveTexture: emissiveTex };
 }
 
 /**
