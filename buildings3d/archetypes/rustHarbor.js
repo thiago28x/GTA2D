@@ -312,6 +312,48 @@ export function buildHarborAsset(spec, seed = 1) {
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
     g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const flags=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));group.add(flags);
+  } else if(kind==="securitypanel"||kind==="securitygate"){
+    const gate=kind==="securitygate",base=2.85,wire="#969f9b",galv="#6f7e7d";
+    const bounds=[-w/2+.085,w/2-.085], segments=gate?5:7;
+    for(const x of [bounds[0],...(gate?[0]:[]),bounds[1]]){
+      box(x,.14,0,.39,.28,.38,CONCRETE);
+      box(x,base*.53,0,.15,base*1.06,.17,galv);
+      beam([x,base-.08,0],[x,base+.49,.25],.071,STEEL);
+      box(x,base+.22,0,.185,.13,.12,LINE);
+    }
+    for(const y of [.24,base-.10])box(0,y,0,w,.077,.093,galv);
+    // Tightly spaced, low-poly diagonal strands let the skyline remain visible.
+    for(let i=-segments;i<segments*2;i++){
+      const x=-w/2+(i+.3)*w/segments;
+      for(const dir of [-1,1]){
+        const x1=x+dir*1.32, l=Math.max(0,Math.min(1,((dir<0?w*.5:-w*.5)-x)/(x1-x)));
+        const r=Math.max(0,Math.min(1,((dir<0?-w*.5:w*.5)-x)/(x1-x)));
+        if(r-l>.047)beam([x+(x1-x)*l,.23+(base-.37)*l,.011*dir],[x+(x1-x)*r,.23+(base-.37)*r,.011*dir],.039,wire);
+      }
+    }
+    if(gate){
+      for(const x of [-w*.23,w*.23]){
+        box(x,1.46,0,w*.43,.16,.15,STEEL);
+        beam([x-w*.20,.32,0],[x+w*.20,2.74,0],.075,galv);
+      }
+      box(0,1.4,.11,.30,.28,.13,LINE);
+      label(spec.sign,0,2.02,.086,w*.70,.60,"#5d6968","#eee5ca");
+    }
+    // Silhouette of coiled wire and regular outriggers, stylized for this map.
+    for(let i=0,N=Math.ceil(w*5);i<N;i++){
+      function point(j){
+        const t=j/N,a=t*w*8.1;
+        return [-w/2+t*w,base+.28+Math.sin(a)*.218,.11+Math.cos(a)*.22];
+      }
+      beam(point(i),point(i+1),.036,wire);
+      if(i%3===1){
+        const [x,y,z]=point(i);
+        beam([x-.049,y-.057,z-.02],[x+.054,y+.063,z+.032],.031,wire);
+      }
+    }
+  } else if(kind==="securitylabel"){
+    box(0,2.15,-.055,w,.83,.16,color);
+    label(spec.sign,0,2.15,.039,w*.96,.78,color,"#ece1b8");
   } else if(kind==="trailerhome"){
     const shades=["#9ca69a","#b69c80","#b8978e","#8ba5a9","#ab9a81","#9eac86"];
     const siding=shades[Math.abs(seed)%shades.length],tape=shades[(seed+2)%shades.length];

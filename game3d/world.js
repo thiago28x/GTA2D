@@ -62,25 +62,30 @@ function makeRng(seed) {
 const foundationMat = new THREE.MeshStandardMaterial({color:"#797567", roughness:.96});
 const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","stack","jib","mast","beacon","container","wreck","panel","prison","watch","frame","crane","reactor","cooling","switchgear","depot","kiosk","shelter","districtsign","pallets","mural","cornerhall","stepshop","taproom","signalbox","fishhut","lookout","payphone","servicebin","sliphouse","showroom","atelier","art","watertower","billboard","mascotdiner","dockstack","dockreefer","docktanks","dockcrates","docklift","trailerhome"]);
 
+const CIVIC_PRESETS = new Set(["house:policeStation","house:fireStation","house:hospital"]);
+
 function groundAuthoredObject(obj, assetType, scale, map) {
   const spec = getHarborAsset(assetType);
   const {x,z} = obj.position, angle = obj.rotation.y;
   const base = landHeight(x,z,map);
-  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall"].includes(spec.kind)) {
+  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall","securitypanel","securitygate"].includes(spec.kind)) {
     drapeMeshes(obj,map);
     return;
   }
-  if (spec && FOUNDATION_KINDS.has(spec.kind)) {
+  const civic = !spec && CIVIC_PRESETS.has(assetType) ? getAssetApproxSize(assetType,1,scale).body : null;
+  if ((spec && FOUNDATION_KINDS.has(spec.kind)) || civic) {
+    const worldW=civic?civic.halfW*2:spec.w*scale, worldD=civic?civic.halfD*2:spec.d*scale;
     const c=Math.cos(angle), s=Math.sin(angle);
     let high=base, low=base;
     for(const ix of [-1,0,1]) for(const iz of [-1,0,1]) {
-      const a=spec.w*scale*ix/2, b=spec.d*scale*iz/2;
+      const a=worldW*ix/2, b=worldD*iz/2;
       const elevation=landHeight(x+a*c+b*s,z-a*s+b*c,map);
       high=Math.max(high,elevation); low=Math.min(low,elevation);
     }
     if (high-low > .15) {
-      const depth=(high-low+.10)/scale;
-      const slab=new THREE.Mesh(new THREE.BoxGeometry(spec.w,depth,spec.d),foundationMat);
+      const modelScale=obj.scale.x;
+      const depth=(high-low+.10)/modelScale;
+      const slab=new THREE.Mesh(new THREE.BoxGeometry(worldW/modelScale,depth,worldD/modelScale),foundationMat);
       slab.position.y=-depth/2;
       slab.receiveShadow=true;
       obj.add(slab);

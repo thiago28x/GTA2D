@@ -290,8 +290,6 @@ place("gate","grayside-security",342,305,0,1.13);
 for(const [i,x,z,rot,s] of [[1,360,256,E,1.17],[2,373,284,0,1.30],[3,418,277,E,1.40],
   [4,307,279,0,1.12],[5,307,307,0,1.05],[6,379,313,0,1.12],[7,355,347,0,1.37],
   [8,395,349,0,1.01]]) place("hardstand","grayside-apron-"+i,x,z,rot,s);
-for(const [i,x,z,rot,s] of [[1,300,248,0,1.36],[2,322,245,0,1.34],[3,357,310,0,1.12],
-  [4,381,310,0,1.63],[5,417,314,0,1.50],[6,430,294,E,1.75],[7,284,281,E,.71]]) place("fence","grayside-fence-"+i,x,z,rot,s);
 for(const [i,x,z] of [[1,294,249],[2,430,310],[3,380,313],[4,378,249],[5,339,337],[6,396,340]]) place("mast","grayside-light-"+i,x,z);
 
 // An ordinary neighborhood and a freight/service strip keep Grayside a place to drive through.
@@ -498,7 +496,7 @@ place("lotwork","water-tower-pad",-305,394,0,1.05,61);
 place("bench","tower-view-bench",-309,407,0,.82);
 place("signharrow","water-tower-lot-sign",-299,404,E,.84,69);
 walk("water-tower-cut","Water Tower stairs walk","concrete",2.44,
-  [[-313,417],[-311,411],[-302,411],[-292,404],[-291,392],[-296,381],[-308,381],[-318,381]]);
+  [[-313,417],[-311,411],[-302,411],[-292,404],[-291,392],[-291,383],[-294,380],[-308,380],[-318,381]]);
 // The two mascots belong to very different roadside diners.
 place("gator-diner","miss-gator-diner",-194,449,N,1.06,12);
 place("panther-diner","velvet-panther-diner",87,186,0,1.06,18);
@@ -862,6 +860,71 @@ for (const [id,model,x,z,rotY] of [
  ["deepwater-rig","dumpTruck",-24,-172,E],["deepwater-gate-van","cargoVan",-97,-149,E],
 ])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
  category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
+
+// Decorative security in the game world. Public streets, adjoining paths,
+// and the power station's usable arrival stay on the outside of the fence.
+function secureRun(id,points) {
+  const panels=[["security-panel",8.8],["security-panel-mid",6],["security-panel-short",4.2]];
+  let n=0;
+  for(let i=1;i<points.length;i++){
+    const [x,z]=points[i-1],[u,v]=points[i],dx=u-x,dz=v-z,distance=Math.hypot(dx,dz);
+    let candidate=null;
+    for(const [key,w] of panels){
+      const pieces=Math.max(1,Math.round(distance/w)),scale=distance/(pieces*w);
+      const score=Math.abs(1-scale)+pieces*.018;
+      if(!candidate||score<candidate.score)candidate={key,pieces,scale,score};
+    }
+    for(let j=0;j<candidate.pieces;j++){
+      const a=(j+.5)/candidate.pieces;
+      place(candidate.key,"security-"+id+"-"+n++,x+a*dx,z+a*dz,Math.atan2(-dz,dx),candidate.scale,19+j);
+    }
+  }
+}
+// The fenced rectangle is inside the lookout's walking loop.
+secureRun("water-station",[[-307.8,404],[-315.2,404],[-315.2,383.4],[-294.7,383.4],[-294.7,404],[-302.2,404]]);
+place("security-gate","water-works-service-gate",-305,404,0,1,29);
+place("water-fence-sign","water-works-notice",-311.5,404.26,0,.92,57);
+
+// Grayside has two lots, on opposite sides of H-6. The driveway at the
+// north site is left open between the service gates and staffed gatehouse.
+secureRun("plant-west",[[326.2,315],[283,315],[283,247],[310,246],[333,241],[358,245],[386,246.5]]);
+secureRun("plant-east",[[386,246.5],[409,254],[427,261],[435.3,276],[433.4,303],[428.7,315],[341.2,315]]);
+place("security-gate","plant-west-sliding-gate",324,315,0,.79,47);
+place("security-gate","plant-east-sliding-gate",343.5,315,0,.82,48);
+place("station-fence-sign","plant-north-notice",355,315.38,0,.95,61);
+
+secureRun("plant-south",[[348,339],[379,339],[408,339],[422,342],[420,359.5],[413,363],
+  [375,363],[340,363],[339.5,353],[339.5,346]]);
+place("security-gate","plant-annex-service-gate-west",341.625,344.25,Math.atan2(7,8.5),.98,52);
+place("security-gate","plant-annex-service-gate-east",345.875,340.75,Math.atan2(7,8.5),.98,53);
+place("station-fence-sign","plant-south-notice",369,338.6,Math.PI,.90,63);
+
+
+// Use the existing editor civic kit so these recognizable public anchors
+// stay editable with the same tool as the other islands.
+function civic(key,id,name,x,z,rotY,scale,seed){
+  objects.push({id:"rh-"+id,source:"added",name,category:"building",assetType:"house:"+key,
+    seed,pos:[x,0,z],rotY,scale,pad:{mode:"hidden"}});
+}
+civic("hospital","rust-harbor-hospital","Rust Harbor Hospital",135,192,0,2.05,9002);
+civic("policeStation","rust-harbor-police","Rust Harbor Central Police Station",-33,16,N,1.85,9001);
+civic("fireStation","rust-harbor-fire","Rust Harbor Fire Station 03",281,23,N,2.05,9003);
+place("civic-hospital-sign","hospital-directory",123,199,0,.95,51);
+place("civic-police-sign","police-directory",-44,9,N,.94,52);
+place("civic-fire-sign","fire-directory",289,11,N,.88,53);
+place("lotwork","hospital-entry-apron",136,201,0,.90,41);
+place("lotstripe","hospital-visitor-parking",154,193,E,.72,42);
+place("lotwork","police-front-apron",-33,11,0,.66,41);
+place("lotstripe","police-parking",-48,17,E,.75,43);
+place("lotwork","station-03-drive",281,12,E,.70,44);
+place("bench","hospital-waiting-bench",145,201,0,.85,21);
+place("mast","hospital-forecourt-light",150,195,0,.87,51);
+for (const [id,model,x,z,rotY] of [
+  ["hospital-ambulance","ambulance",149,200,E],
+  ["central-police-cruiser","policeCruiser",-47,15,E],
+  ["fire-station-engine","fireTruck",281,9,N],
+])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
+  category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
 
 // Grade inland neighborhoods without moving streets or lifting the terminal.
 // Bounds are [west, north, east, south] at full height, with eased shoulders.

@@ -88,3 +88,23 @@ test("all 25 pedestrian shortcuts stay on solid ground and clear the player coll
   }
   expect(distance).toBeGreaterThan(850);
 });
+
+test("public civic sites have usable vehicle parking and security leaves the roads clear", () => {
+  const layout=buildIslandStaticLayout({map});
+  const ids=["rh-rust-harbor-hospital","rh-rust-harbor-police","rh-rust-harbor-fire"];
+  expect(ids.map(id=>map.objects.find(o=>o.id===id)?.assetType)).toEqual(["house:hospital","house:policeStation","house:fireStation"]);
+  for(const id of ids){
+    const [x,,z]=map.objects.find(o=>o.id===id).pos;
+    expect(layout.colliders.some(c=>c.x===x&&c.z===z)).toBe(true);
+  }
+  for(const id of ["rh-vehicle-hospital-ambulance","rh-vehicle-central-police-cruiser","rh-vehicle-fire-station-engine"]){
+    const o=map.objects.find(o=>o.id===id);
+    expect(layout.initialParkedVehicles.some(v=>v.modelId===o.assetType.slice(4)&&v.x===o.pos[0]&&v.z===o.pos[2])).toBe(true);
+  }
+  const blockers=map.objects.filter(o=>o.assetType?.startsWith("house:rh-security-"))
+    .map(o=>layout.colliders.find(c=>c.x===o.pos[0]&&c.z===o.pos[2])).filter(Boolean);
+  expect(blockers.length).toBeGreaterThan(25);
+  for(const {samples,road} of getRoadLayout(map).sampledRoads){
+    expect(samples.every(([x,z])=>canPlayerMoveTo(x,z,blockers,[],.90,.55,{allowWater:true,map})),road.id).toBe(true);
+  }
+});
