@@ -82,7 +82,7 @@ function sidingMat(base, line, rx = 3, ry = 1, vertical = false) {
 
 // ---- shared lot props -----------------------------------------------------
 function lot(g, w, d, padW, padD) {
-  box(g, w, 0.1, d, M("#7fae56"), 0, 0.05, 0); // patchy grass
+  // No grass pad: the map's own grass shows through around the gravel pad.
   box(g, padW, 0.14, padD, M("#b8b0a0"), 0, 0.07, 0); // gravel/concrete pad
   box(g, w * 0.34, 0.12, 1.6, M("#9a9284"), -w * 0.28, 0.06, d / 2 - 0.8); // drive strip
 }
