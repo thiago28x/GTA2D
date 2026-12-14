@@ -8,7 +8,8 @@ import {
   intersectRayCircle,
 } from "./weapons.js";
 import { isSeatedOpenVehicle } from "./rider-config.js";
-import { PLAYER_MODE } from "./protocol.js";
+import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
+import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 
 export function responderTarget(u) {
   const shape = u.car ? { halfW: 1, halfD: 2.15, heading: u.heading } : { radius: 0.65 };
@@ -91,6 +92,18 @@ export class Combat {
   apply(p, hits) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
+      if (targetType === "vehicle") {
+        if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
+        if (ref.damage) {
+          applyDirectDamage(ref, damage);
+          ref.speedMultiplier = getDamageSpeedMultiplier(ref.damage.stage);
+          ref.dirtyTick = this.room.tickCount;
+          if (ref.damage.hp <= 0 && ref.damage.stage === "burning") {
+            ref.damage.burnTimer = Math.min(ref.damage.burnTimer || 3.5, 1.5);
+          }
+        }
+        continue;
+      }
       if (targetType !== "npc" && targetType !== "police") continue;
       if (ref.dead || ref.hp <= 0) continue;
       const officer = targetType === "police" || ref.routineId === "police_patrol";

@@ -651,6 +651,7 @@ export class Police {
   step(dt) {
     const { players, vehicles } = this.room;
     this.people.update(dt, {
+      players: [...players.values()],
       trafficVehicles: [...vehicles.vehicles.values()],
       onNpcHit: ({ npc, vehicle, killed }) => {
         const p = players.get(vehicle.driverId);
