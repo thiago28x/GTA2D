@@ -67,10 +67,7 @@ function palm(height = 3.2, lean = 0.12) {
 function buildFerrisPier(recipe, textures) {
   const root = new THREE.Group();
   const deckY = 1.15;
-  // water + pier deck on pilings
-  const water = createWorldBox(30, 0.12, 20, M("#1fb6cc"));
-  water.position.set(0, -0.06, 3);
-  root.add(water);
+  // pier deck on pilings (no water slab: the map's own water shows through)
   const deckMat = M("#9a6a42");
   const deck = createWorldBox(19, 0.24, 5.6, deckMat);
   deck.position.set(0, deckY, 0);
@@ -293,13 +290,8 @@ function buildFerrisPier(recipe, textures) {
 function buildLighthouse(recipe, textures) {
   const root = new THREE.Group();
   const H = 11.5;
-  // rocky point + sand
-  const sand = createWorldBox(17, 0.14, 14, M("#eed9a4"));
-  sand.position.y = -0.07;
-  root.add(sand);
-  const water = createWorldBox(17, 0.1, 5.5, M("#1fb6cc"));
-  water.position.set(0, -0.04, 6.4);
-  root.add(water);
+  // rocky point (no sand/water ground slabs: the map's own beach and
+  // water tiling shows through)
   for (let i = 0; i < 9; i++) {
     const rock = new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.55 + (i % 3) * 0.3, 0),
