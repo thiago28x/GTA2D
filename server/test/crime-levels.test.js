@@ -229,3 +229,40 @@ describe("crime leveling in the room (server-authoritative)", () => {
     expect(p.crime.counters.kills).toBe(1);
   });
 });
+
+import { createLeaderboardService } from "../services/leaderboard-service.js";
+
+describe("Most Wanted leaderboard", () => {
+  test("top 10 by points with public fields only, cached", async () => {
+    const store = createStore();
+    for (let i = 0; i < 12; i++) {
+      const id = `u${i}`;
+      await store.loadOrCreatePlayer({
+        id, username: `Driver${i}`, spawn: { x: 0, z: 0, heading: 0 }, vehicleModel: "redHatchback",
+      });
+      await store.saveCrimeStats(id, {
+        points: (i + 1) * 100,
+        level: 1,
+        counters: { kills: i, missions: i, fares: 0, arrests: 0, escapes: 0, carsStolen: 0 },
+      });
+    }
+    let queries = 0;
+    const counting = { getLeaderboard: (n) => { queries++; return store.getLeaderboard(n); } };
+    const service = createLeaderboardService(counting);
+    const board = await service.getBoard();
+    expect(board.entries.length).toBe(10);
+    expect(board.entries[0]).toMatchObject({ rank: 1, name: "Driver11", points: 1200, kills: 11 });
+    expect(board.entries[0].level).toBe(levelFromPoints(1200));
+    expect(board.entries[0].title).toBe(titleForLevel(board.entries[0].level));
+    expect(Object.keys(board.entries[0]).sort()).toEqual(
+      ["kills", "level", "missions", "money", "name", "points", "rank", "title"],
+    );
+    await service.getBoard();
+    expect(queries).toBe(1); // 60s cache
+  });
+
+  test("empty board when nobody has points", async () => {
+    const service = createLeaderboardService(createStore());
+    expect((await service.getBoard()).entries).toEqual([]);
+  });
+});

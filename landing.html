@@ -319,6 +319,42 @@
       padding: 70px 0 10px
     }
 
+    /* Most Wanted leaderboard — wanted poster */
+    .wanted-poster {
+      max-width: 760px;
+      margin: 34px auto 0;
+      background: linear-gradient(180deg, #f7e8c3, #eed9a4);
+      color: #2b1d0e;
+      border: 3px solid #2b1d0e;
+      box-shadow: 8px 8px 0 rgba(0, 0, 0, .45);
+      transform: rotate(-.6deg);
+      padding: 26px 26px 18px;
+    }
+    .wanted-poster h3 {
+      text-align: center;
+      font-size: clamp(30px, 6vw, 46px);
+      letter-spacing: 4px;
+      border-bottom: 3px double #2b1d0e;
+      padding-bottom: 8px;
+    }
+    .wanted-sub { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin: 8px 0 14px; }
+    .wanted-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    .wanted-table th { text-align: left; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; border-bottom: 2px solid #2b1d0e; padding: 6px 8px; }
+    .wanted-table td { padding: 8px; border-bottom: 1px dashed rgba(43, 29, 14, .4); font-variant-numeric: tabular-nums; }
+    .wanted-table .num { text-align: right; }
+    .wanted-table th.num { text-align: right; }
+    .wanted-rank { font-family: "Arial Black", Arial, sans-serif; font-style: italic; }
+    .wanted-name { font-weight: 900; }
+    .wanted-title { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #8a5a12; }
+    .wanted-table tr.me td { background: rgba(255, 46, 136, .18); }
+    .wanted-table tr.top1 td { font-size: 17px; }
+    .wanted-empty { text-align: center; padding: 26px 10px; font-weight: 700; }
+    .wanted-foot { text-align: center; font-size: 12px; margin-top: 12px; letter-spacing: 1px; text-transform: uppercase; }
+    @media (max-width: 560px) {
+      .wanted-table .hide-sm { display: none; }
+      .wanted-poster { padding: 18px 12px 12px; }
+    }
+
     .kicker {
       color: var(--teal);
       font-weight: 900;
@@ -1056,6 +1092,20 @@
       </div>
     </section>
  -->
+
+    <section id="most-wanted">
+      <div class="kicker">Crime pays. If you escape.</div>
+      <h2 class="display">Most Wanted</h2>
+      <p class="sub">Every crime earns points — but they only count if you lose the cops.
+        Bank your spree, climb from Petty Thug to Kingpin, and get your name on the poster.</p>
+      <div class="wanted-poster">
+        <h3 class="display">★ Most Wanted ★</h3>
+        <div class="wanted-sub">Top 10 criminals of Turbo Coast</div>
+        <div id="wantedBoard"><div class="wanted-empty">Loading the poster…</div></div>
+        <div class="wanted-foot">Reward: bragging rights · Dead or alive (alive pays more)</div>
+      </div>
+    </section>
+
     <section id="features">
       <div class="kicker">What's in the game</div>
       <h2 class="display">A whole coast to wreck</h2>
@@ -1222,8 +1272,65 @@
       function setAuthBtnsHidden(hide) {
         document.querySelectorAll('[data-open-auth]').forEach(function (b) { b.hidden = hide; });
       }
+
+      var wantedEntries = null, currentUsername = null;
+      function renderWanted() {
+        var box = document.getElementById('wantedBoard');
+        if (!box || !wantedEntries) return;
+        box.innerHTML = '';
+        if (!wantedEntries.length) {
+          var empty = document.createElement('div');
+          empty.className = 'wanted-empty';
+          empty.textContent = 'No bounties yet — be the first name on the poster.';
+          box.appendChild(empty);
+          return;
+        }
+        var table = document.createElement('table');
+        table.className = 'wanted-table';
+        var head = document.createElement('tr');
+        [['#', ''], ['Criminal', ''], ['Level', 'num'], ['Points', 'num'], ['Cash', 'num hide-sm'], ['Kills', 'num hide-sm'], ['Jobs', 'num hide-sm']].forEach(function (h) {
+          var th = document.createElement('th');
+          th.textContent = h[0]; th.className = h[1];
+          head.appendChild(th);
+        });
+        table.appendChild(head);
+        wantedEntries.forEach(function (e) {
+          var tr = document.createElement('tr');
+          if (currentUsername && e.name === currentUsername) tr.className = 'me';
+          if (e.rank === 1) tr.classList.add('top1');
+          function cell(text, cls) {
+            var td = document.createElement('td');
+            td.textContent = text; td.className = cls || '';
+            tr.appendChild(td); return td;
+          }
+          cell(String(e.rank), 'wanted-rank');
+          var nameCell = cell(e.name, 'wanted-name');
+          var title = document.createElement('span');
+          title.className = 'wanted-title';
+          title.textContent = e.title;
+          nameCell.appendChild(title);
+          cell(String(e.level), 'num');
+          cell(new Intl.NumberFormat('en-US').format(e.points), 'num');
+          cell('$' + new Intl.NumberFormat('en-US').format(e.money), 'num hide-sm');
+          cell(String(e.kills), 'num hide-sm');
+          cell(String(e.missions), 'num hide-sm');
+          table.appendChild(tr);
+        });
+        box.appendChild(table);
+      }
+      function loadWanted() {
+        api('/leaderboard').then(function (b) {
+          wantedEntries = (b && b.entries) || [];
+          renderWanted();
+        }).catch(function () {
+          wantedEntries = [];
+          renderWanted();
+        });
+      }
       function setUser(u) {
         var box = document.getElementById('navUser');
+        currentUsername = u ? u.username : null;
+        renderWanted();
         if (!u) { box.hidden = true; setAuthBtnsHidden(false); return; }
         box.hidden = false; setAuthBtnsHidden(true);
         document.getElementById('navName').textContent = u.username;
@@ -1324,6 +1431,7 @@
       }
       initGoogleAuth();
       checkSession();
+      loadWanted();
     })();
   </script>
 </body>

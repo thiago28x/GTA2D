@@ -6,6 +6,8 @@ import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { createLobbyRoutes } from "./http/lobby-routes.js";
+import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
+import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { createSystemMonitor } from "./services/system-monitor.js";
@@ -313,6 +315,9 @@ export async function createGameServer(overrides = {}) {
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
   const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
+  const leaderboardRoutes = createLeaderboardRoutes({
+    leaderboard: createLeaderboardService(store),
+  });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -411,7 +416,8 @@ export async function createGameServer(overrides = {}) {
         const res =
           (await authRoutes(req, url, cors, ip)) ||
           (await adminRoutes(req, url, cors)) ||
-          (await lobbyRoutes(req, url, cors));
+          (await lobbyRoutes(req, url, cors)) ||
+          (await leaderboardRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);

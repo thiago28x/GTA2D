@@ -18,7 +18,7 @@ import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
-import { CrimeUI } from "./crime-ui.js";
+import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { MissionMarker } from "./mission-world.js";
 import { MissionNav } from "./mission-nav.js";
 import { createChat } from "./chat.js";
@@ -647,6 +647,9 @@ function activateSettingsTab(tab, focus = false) {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   }
   updatePeoplePanel();
+  if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
+    loadLeaderboard(authUser?.username);
+  }
   if (focus) tab.focus();
 }
 

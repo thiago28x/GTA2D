@@ -166,6 +166,20 @@ class MemoryStore {
     if (level) player.level = level;
     player.crimeCounters = { ...counters };
   }
+
+  async getLeaderboard(limit = 10) {
+    return [...this.players.values()]
+      .filter((player) => (player.crimePoints ?? 0) > 0 && !player.banned)
+      .sort((a, b) => b.crimePoints - a.crimePoints)
+      .slice(0, limit)
+      .map((player) => ({
+        username: player.username,
+        points: player.crimePoints,
+        money: player.money,
+        kills: player.crimeCounters?.kills ?? 0,
+        missions: player.crimeCounters?.missions ?? 0,
+      }));
+  }
 }
 
 class PostgresStore {
@@ -401,6 +415,22 @@ class PostgresStore {
           updated_at = NOW()
       WHERE id = ${playerId}
     `;
+  }
+  async getLeaderboard(limit = 10) {
+    const rows = await this.sql`
+      SELECT username, crime_points, money, crime_kills, crime_missions
+      FROM players
+      WHERE crime_points > 0 AND banned = FALSE
+      ORDER BY crime_points DESC, username ASC
+      LIMIT ${limit}
+    `;
+    return rows.map((r) => ({
+      username: r.username,
+      points: Number(r.crime_points),
+      money: Number(r.money),
+      kills: Number(r.crime_kills),
+      missions: Number(r.crime_missions),
+    }));
   }
 }
 

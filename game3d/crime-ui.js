@@ -1,5 +1,6 @@
 // Crime leveling HUD: XP bar, spree pool indicator, +N popups, level-up toast.
 // All state comes from the server (snapshot.crime); this only renders it.
+import { API_URL } from "./auth.js";
 
 const POPUP_MS = 1600;
 const TOAST_MS = 3600;
@@ -86,7 +87,27 @@ export class CrimeUI {
         this.spreeEl.textContent = `🔥 ${crime.spree} pts at risk${streak} — escape to bank`;
       }
     }
+    this.updateProfile(crime);
     for (const event of crime.events ?? []) this.showEvent(event);
+  }
+
+  updateProfile(crime) {
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(value);
+    };
+    set("profileLevel", crime.level);
+    set("profileTitle", crime.title);
+    set("profilePoints", crime.points);
+    set("profileKills", crime.counters.kills);
+    set("profileCarsStolen", crime.counters.carsStolen);
+    set("profileMissions", crime.counters.missions);
+    set("profileFares", crime.counters.fares);
+    set("profileEscapes", crime.counters.escapes);
+    set("profileArrests", crime.counters.arrests);
+    set("profileXpText", `${crime.into}/${crime.needed} pts to level ${crime.level + 1}`);
+    const fill = document.getElementById("profileXpFill");
+    if (fill) fill.style.width = `${Math.round(crime.fraction * 100)}%`;
   }
 
   showEvent(event) {
@@ -143,5 +164,51 @@ export class CrimeUI {
     });
     layer.appendChild(el);
     setTimeout(() => el.remove(), TOAST_MS + 50);
+  }
+}
+
+/** Fetch the public top-10 and render it into the player-menu tab. */
+export async function loadLeaderboard(ownName) {
+  const list = document.getElementById("leaderboardList");
+  if (!list) return;
+  try {
+    const res = await fetch(`${API_URL}/leaderboard`);
+    const board = await res.json();
+    const entries = board.entries ?? [];
+    list.replaceChildren();
+    if (!entries.length) {
+      const empty = document.createElement("div");
+      empty.className = "people-empty";
+      empty.textContent = "No bounties yet — be the first name on the poster.";
+      list.append(empty);
+      return;
+    }
+    for (const entry of entries) {
+      const row = document.createElement("div");
+      row.className = "leaderboard-row" + (ownName && entry.name === ownName ? " me" : "");
+      const rank = document.createElement("span");
+      rank.className = "leaderboard-rank";
+      rank.textContent = `#${entry.rank}`;
+      const name = document.createElement("span");
+      name.className = "leaderboard-name";
+      name.textContent = entry.name;
+      const title = document.createElement("span");
+      title.textContent = `${entry.title} · Lv ${entry.level}`;
+      name.append(title);
+      const points = document.createElement("span");
+      points.className = "leaderboard-points";
+      points.textContent = `${new Intl.NumberFormat("en-US").format(entry.points)} pts`;
+      const meta = document.createElement("span");
+      meta.className = "leaderboard-meta";
+      meta.textContent = `$${new Intl.NumberFormat("en-US").format(entry.money)} · ${entry.kills} kills · ${entry.missions} jobs`;
+      row.append(rank, name, points, meta);
+      list.append(row);
+    }
+  } catch {
+    list.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "people-empty";
+    empty.textContent = "Leaderboard unavailable offline.";
+    list.append(empty);
   }
 }
