@@ -18,23 +18,6 @@ function ensureLayer() {
     zIndex: "6",
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   });
-  const style = document.createElement("style");
-  style.textContent = `
-    @keyframes crime-popup {
-      0% { opacity: 0; transform: translateY(8px) scale(0.9); }
-      12% { opacity: 1; transform: translateY(0) scale(1.08); }
-      30% { transform: translateY(-6px) scale(1); }
-      100% { opacity: 0; transform: translateY(-44px) scale(1); }
-    }
-    @keyframes crime-toast {
-      0% { opacity: 0; transform: translate(-50%, -16px) scale(0.92); }
-      10% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
-      18% { transform: translate(-50%, 0) scale(1); }
-      85% { opacity: 1; }
-      100% { opacity: 0; transform: translate(-50%, -10px) scale(1); }
-    }
-  `;
-  document.head.appendChild(style);
   document.body.appendChild(layer);
   return layer;
 }
@@ -128,11 +111,17 @@ export class CrimeUI {
       fontWeight: "900",
       letterSpacing: "0.02em",
       textShadow: "-2px -2px 0 #1c1821, 2px -2px 0 #1c1821, -2px 2px 0 #1c1821, 2px 2px 0 #1c1821",
-      animation: `crime-popup ${POPUP_MS}ms ease-out forwards`,
       whiteSpace: "nowrap",
+      opacity: "1",
+      transition: `opacity ${POPUP_MS}ms ease-out, transform ${POPUP_MS}ms ease-out`,
     });
     layer.appendChild(el);
-    setTimeout(() => el.remove(), POPUP_MS + 50);
+    // Visible by default; fade/rise is progressive enhancement only.
+    setTimeout(() => {
+      el.style.opacity = "0";
+      el.style.transform = "translateY(-44px)";
+    }, 60);
+    setTimeout(() => el.remove(), POPUP_MS + 100);
   }
 
   showLevelUp(event) {
@@ -159,10 +148,12 @@ export class CrimeUI {
       boxShadow: "5px 5px 0 rgba(0,0,0,0.7)",
       letterSpacing: "0.06em",
       textShadow: "2px 2px 0 #1c1821",
-      animation: `crime-toast ${TOAST_MS}ms ease-out forwards`,
       whiteSpace: "nowrap",
+      opacity: "1",
+      transition: "opacity 450ms ease-out",
     });
     layer.appendChild(el);
+    setTimeout(() => { el.style.opacity = "0"; }, TOAST_MS - 450);
     setTimeout(() => el.remove(), TOAST_MS + 50);
   }
 }
@@ -193,15 +184,12 @@ export async function loadLeaderboard(ownName) {
       name.className = "leaderboard-name";
       name.textContent = entry.name;
       const title = document.createElement("span");
-      title.textContent = `${entry.title} · Lv ${entry.level}`;
+      title.textContent = `${entry.title} · Lv ${entry.level} · $${new Intl.NumberFormat("en-US").format(entry.money)} · ${entry.kills} kills · ${entry.missions} jobs`;
       name.append(title);
       const points = document.createElement("span");
       points.className = "leaderboard-points";
       points.textContent = `${new Intl.NumberFormat("en-US").format(entry.points)} pts`;
-      const meta = document.createElement("span");
-      meta.className = "leaderboard-meta";
-      meta.textContent = `$${new Intl.NumberFormat("en-US").format(entry.money)} · ${entry.kills} kills · ${entry.missions} jobs`;
-      row.append(rank, name, points, meta);
+      row.append(rank, name, points);
       list.append(row);
     }
   } catch {

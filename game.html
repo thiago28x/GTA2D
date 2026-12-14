@@ -785,7 +785,7 @@
     .leaderboard-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
     .leaderboard-row {
       display: grid;
-      grid-template-columns: 34px 1fr auto auto;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
       gap: 10px;
       align-items: center;
       padding: 9px 11px;
@@ -795,7 +795,7 @@
     }
     .leaderboard-row.me { outline: 2px solid #f6c667; background: rgba(246, 198, 103, 0.12); }
     .leaderboard-rank { font-weight: 900; color: #f6c667; font-size: 16px; }
-    .leaderboard-name { font-weight: 700; color: #eef2f6; overflow-wrap: anywhere; }
+    .leaderboard-name { font-weight: 700; color: #eef2f6; min-width: 0; overflow-wrap: anywhere; }
     .leaderboard-name span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: #aeb8c6; }
     .leaderboard-points { font-weight: 900; color: #ff8a5c; }
     .leaderboard-meta { color: #aeb8c6; font-size: 12px; text-align: right; }
