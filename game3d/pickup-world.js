@@ -6,7 +6,9 @@ import { PICKUP_CLAIM_RADIUS, PICKUP_TYPES } from "../shared/pickups.js";
 // until then (or a taken notice) the icon stays hidden locally.
 
 function mat(color) {
-  return new THREE.MeshLambertMaterial({ color });
+  const m = new THREE.MeshLambertMaterial({ color });
+  m.emissive.setHex(color).multiplyScalar(0.45);
+  return m;
 }
 
 function box(w, h, d, color, x = 0, y = 0, z = 0) {

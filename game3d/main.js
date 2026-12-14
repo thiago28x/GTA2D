@@ -511,6 +511,8 @@ function setOutdoorVisible(visible) {
   doorMarkers.setVisible(visible);
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective);
+  if (nightLights?.group) nightLights.group.visible = visible;
+  if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
   interiorState = { type: msg.interiorType, doorId: msg.doorId, label: msg.label };
@@ -522,7 +524,7 @@ function enterInteriorLocal(msg) {
     player.setHolstered(true);
     player.setPosition(INTERIOR_ROOM.spawn.x, INTERIOR_ROOM.spawn.z, INTERIOR_ROOM.spawn.heading);
     renderer.interiorCamera = true;
-    renderer.azimuth = Math.PI;
+    renderer.azimuth = 0; // behind player, looking toward the counter (-Z)
     renderer.elevation = 0.78;
     renderer.target.set(player.x, 1.1, player.z);
     renderer.desiredTarget.copy(renderer.target);
@@ -3592,9 +3594,10 @@ function tick(now) {
 }
 
 setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Connecting to the server...");
+let soloRoom = null;
 if (urlParams.get("offline") === "1") {
   const { connectSolo } = await import("./solo.js");
-  await connectSolo(net, regionMap, activeRegionId);
+  soloRoom = await connectSolo(net, regionMap, activeRegionId);
 } else {
   net.connect();
 }
@@ -3613,6 +3616,32 @@ if (["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.
       const roomPlayer = net.soloRoom?.players.get(net.playerId);
       if (roomPlayer) { roomPlayer.x = body.x + 1.6; roomPlayer.z = body.z + 1.6; }
       return true;
+    },
+  };
+}
+
+// QA/debug hook, only with ?debug=1. Client-side only; the server still
+// validates every enter/claim/transaction.
+if (window.__turboDebug && urlParams.get("debug") === "1") {
+  window.__TV_DEBUG__ = {
+    player,
+    net,
+    renderer,
+    doors: interiorDoors,
+    pickups: worldPickups,
+    collectibles: worldCollectibles,
+    get interiorState() { return interiorState; },
+    teleport(x, z, heading = 0) {
+      player.setPosition(x, z, heading);
+      const serverPlayer = soloRoom?.players.get(net.playerId);
+      if (serverPlayer) {
+        serverPlayer.x = x;
+        serverPlayer.z = z;
+        serverPlayer.heading = heading;
+        soloRoom.grid.upsert(net.playerId, x, z);
+      }
+      renderer.target.set(x, 0.6, z);
+      renderer.desiredTarget.copy(renderer.target);
     },
   };
 }

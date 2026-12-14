@@ -46,18 +46,6 @@ export class DoorMarkers {
       const holder = new THREE.Group();
       holder.position.set(door.x, 0, door.z);
       holder.add(ring(1.15, DOOR_COLOR));
-      const beacon = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.5, 3.2, 10, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: DOOR_COLOR,
-          transparent: true,
-          opacity: 0.28,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      );
-      beacon.position.y = 1.6;
-      holder.add(beacon);
       const tag = createNameTag(door.label, { y: 2.6, color: "#ffd166" });
       holder.add(tag);
       this.group.add(holder);
@@ -98,6 +86,12 @@ export class InteriorWorld {
   show(type) {
     this.type = type;
     this._build(type);
+    this.group.traverse((node) => {
+      const m = node.material;
+      if (m?.isMeshLambertMaterial && m.color) {
+        m.emissive.copy(m.color).multiplyScalar(0.38);
+      }
+    });
     this.group.visible = true;
   }
 
@@ -144,7 +138,8 @@ export class InteriorWorld {
     const t = 0.3;
     const walls = [
       box(width + t * 2, wallHeight, t, skin.wall, 0, wallHeight / 2, -hd - t / 2),
-      box(width + t * 2, wallHeight, t, skin.wall, 0, wallHeight / 2, hd + t / 2),
+      // Front wall is a dollhouse cutaway so the player/exit ring stay visible.
+      box(width + t * 2, 0.85, t, skin.wall, 0, 0.425, hd + t / 2),
       box(t, wallHeight, depth, skin.wall, -hw - t / 2, wallHeight / 2, 0),
       box(t, wallHeight, depth, skin.wall, hw + t / 2, wallHeight / 2, 0),
     ];
@@ -153,14 +148,14 @@ export class InteriorWorld {
     this.group.add(box(width, 0.32, 0.06, skin.trim, 0, wallHeight - 0.35, -hd + 0.04));
     const sign = box(4.6, 0.85, 0.08, skin.trim, 0, wallHeight - 0.95, -hd + 0.06);
     this.group.add(sign);
-    const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: wallHeight - 0.95, color: "#ffffff" });
-    tag.position.set(0, 0, -hd + 0.2);
+    const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
+    tag.position.set(0, wallHeight - 0.95, -hd + 0.25);
     this.group.add(tag);
     this.signTag = tag;
 
     // Door slab on the front wall + exit ring in front of it.
-    this.group.add(box(1.3, 2.3, 0.1, 0x6b4a2f, 0, 1.15, hd - 0.02));
-    this.group.add(box(0.12, 0.12, 0.14, 0xffd166, 0.45, 1.05, hd - 0.1));
+    this.group.add(box(1.3, 0.85, 0.1, 0x6b4a2f, 0, 0.425, hd - 0.02));
+    this.group.add(box(0.12, 0.12, 0.14, 0xffd166, 0.45, 0.6, hd - 0.1));
     const exitRing = ring(1.05, 0x5bf4ed);
     exitRing.position.set(INTERIOR_ROOM.exit.x, 0.06, INTERIOR_ROOM.exit.z);
     this.group.add(exitRing);
@@ -172,8 +167,8 @@ export class InteriorWorld {
 
     // Shopkeeper behind the counter, client-only idle animation.
     const preset = type === "diner" ? "diner_waitress" : type === "grocery" ? "pawn_clerk" : "mechanic_bob";
-    const built = buildNpc(preset);
-    built.group.position.set(0.9, 0.04, -4.05);
+    const built = buildNpc(preset, { scale: 0.95 });
+    built.group.position.set(3.7, 0.04, -3.55);
     built.group.rotation.y = 0; // faces +Z, toward the player
     this.group.add(built.group);
     this.shopkeeper = { built };
