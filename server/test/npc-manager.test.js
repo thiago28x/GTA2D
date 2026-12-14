@@ -313,4 +313,37 @@ describe("NPC Manager & Phase 1 Routines", () => {
     expect(recoveredDriver.inVehicle).toBe(true);
     expect(recoveredDriver.vehicleId).toBe("veh_10");
   });
+
+  test("never mounts a driver on a fallen bike and garbage-collects dead NPCs after delay", () => {
+    const mgr = new NpcManager({ seed: 77, colliders: [] });
+    const fallenBike = {
+      id: "fallen_bike",
+      carId: "dirtBike",
+      x: 0,
+      z: 0,
+      heading: 0,
+      speed: 0,
+      netState: "traffic",
+      fallAngle: 1.45,
+      spec: { category: "motorcycle" },
+    };
+    mgr.drivableVehicles = [fallenBike];
+    mgr.syncDrivers(null);
+    expect(mgr.trafficDrivers.has("fallen_bike")).toBe(false);
+
+    const npc = mgr.spawnNpc({ routineId: "stroll", x: 5, z: 5 });
+    npc.dead = true;
+    npc.hp = 0;
+
+    // While player is close, dead NPC stays for 15s (under max 28s)
+    const player = { x: 8, z: 5 };
+    for (let i = 0; i < 150; i++) mgr.update(0.1, { player });
+    expect(mgr.npcById.has(npc.id)).toBe(true);
+
+    // Once player moves far (> 48m), dead NPC is deleted cleanly
+    player.x = 120;
+    mgr.update(0.1, { player });
+    expect(mgr.npcById.has(npc.id)).toBe(false);
+    expect(mgr.npcs.includes(npc)).toBe(false);
+  });
 });

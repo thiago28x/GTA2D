@@ -928,8 +928,10 @@ export class NpcManager {
         vehicle.ownerEjected = false;
         vehicle.ownerEjectedAt = 0;
       }
+      const isFallen = Math.abs(vehicle.fallAngle || 0) > 0.15 || Math.abs(vehicle.fallTarget || 0) > 0.15;
       if (vehicle.id === playerVehicleId || vehicle.driverNetId || vehicle.damage?.exploded ||
-          vehicle.damage?.stage === "burning" || !isNpcDriveableVehicle(vehicle)) continue;
+          vehicle.damage?.stage === "burning" || vehicle.netState === "wrecked" ||
+          isFallen || !isNpcDriveableVehicle(vehicle)) continue;
 
       // Traffic already moves on the server. Its occupant only follows the seat.
       if (vehicle.netState === "traffic" && !vehicle.ownerEjected) {
@@ -1122,8 +1124,9 @@ export class NpcManager {
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null } = {}) {
+  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null } = {}) {
     if (!dt || dt <= 0) return;
+    const observers = Array.isArray(players) ? players : player ? [player] : [];
 
     const movingVehicles = [];
     for (const v of this.drivableVehicles) {
@@ -1158,13 +1161,20 @@ export class NpcManager {
       }
 
       if (npc.dead) {
-        if (typeof npc.respawnTimer === "number") {
-          npc.respawnTimer -= dt;
-          if (npc.respawnTimer <= 0) {
-            npc.dead = false;
-            npc.hp = 100;
-            npc.reaction = null;
+        npc.deadTimer = (npc.deadTimer || 0) + dt;
+        const farFromAll =
+          observers.length === 0 ||
+          observers.every((obs) => Math.hypot(obs.x - npc.x, obs.z - npc.z) > 48);
+        if ((npc.deadTimer >= 10 && farFromAll) || npc.deadTimer >= 28) {
+          this.npcById.delete(npc.id);
+          if (npc.vehicleId && this.vehicleClaims.get(npc.vehicleId) === npc.id) {
+            this.vehicleClaims.delete(npc.vehicleId);
           }
+          if (npc.vehicleId && this.trafficDrivers.get(npc.vehicleId) === npc) {
+            this.trafficDrivers.delete(npc.vehicleId);
+          }
+          this.npcs.splice(i, 1);
+          i--;
         }
         continue;
       }

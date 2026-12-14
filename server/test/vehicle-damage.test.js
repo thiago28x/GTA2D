@@ -6,6 +6,8 @@ import {
   getDamageSpeedMultiplier,
   stepDamageAndExplosions,
 } from "../../shared/vehicle-damage.js";
+import { VehicleRegistry } from "../../shared/vehicle-registry.js";
+import { VEHICLE_STATE } from "../../shared/protocol.js";
 import {
   resolveVehiclePairCollision,
   stepVehicle,
@@ -204,5 +206,59 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
     expect(peakBounceY).toBeGreaterThan(0.3);
     expect(bike.bounceY).toBe(0);
     expect(Math.abs(bike.fallAngle)).toBeGreaterThan(1.3);
+  });
+
+  test("exploded vehicles stop immediately and are garbage-collected when players are far", () => {
+    const reg = new VehicleRegistry({ parkedVehicles: [], trafficCount: 0 });
+    const car = reg.spawnVehicle({
+      modelId: "redHatchback",
+      x: 0,
+      z: 0,
+      heading: 0,
+      speed: 12,
+      state: VEHICLE_STATE.TRAFFIC,
+      trafficData: { x: 0, z: 0, heading: 0, speed: 12 },
+    });
+    const players = new Map([["p1", { id: "p1", x: 10, z: 0, heading: 0, speed: 0, mode: "on_foot" }]]);
+
+    // Trigger explosion via burning countdown
+    applyDirectDamage(car, car.damage.maxHp + 100);
+    expect(car.damage.stage).toBe("burning");
+    for (let i = 0; i < 60; i++) reg.step(0.1, i, players);
+
+    // Must be wrecked, stationary, and detached from traffic AI
+    expect(car.state).toBe(VEHICLE_STATE.WRECKED);
+    expect(car.speed).toBe(0);
+    expect(car.trafficData).toBeNull();
+    expect(reg.get(car.netId)).not.toBeNull();
+
+    // Still present while player is close (after 15s)
+    for (let i = 0; i < 150; i++) reg.step(0.1, 100 + i, players);
+    expect(reg.get(car.netId)).not.toBeNull();
+
+    // Once player moves far away (> INTEREST_RADIUS), wreck is garbage-collected
+    players.get("p1").x = 200;
+    reg.step(0.1, 300, players);
+    expect(reg.get(car.netId)).toBeNull();
+  });
+
+  test("fallen bikes do not re-enter traffic while visible to a player", () => {
+    const reg = new VehicleRegistry({ parkedVehicles: [], trafficCount: 0 });
+    const bike = reg.spawnVehicle({
+      modelId: "bicycle",
+      x: 0,
+      z: 0,
+      heading: 0,
+      speed: 0,
+      state: VEHICLE_STATE.PARKED,
+    });
+    bike.abandoned = true;
+    bike.fallAngle = 1.48;
+    bike.fallTarget = 1.48;
+
+    const nearObserver = [{ x: 20, z: 0 }];
+    reg.recoverAbandoned(bike, 10, nearObserver);
+    expect(bike.state).toBe(VEHICLE_STATE.PARKED);
+    expect(bike.fallAngle).toBeCloseTo(1.48, 2);
   });
 });

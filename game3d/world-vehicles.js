@@ -5,6 +5,7 @@ import { DrivableVehicle } from "./car.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { createDamageState } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 
 function shortestAngleDiff(from, to) {
@@ -130,12 +131,24 @@ export class WorldVehiclesManager {
           onWaterSplash?.(v);
         }
       }
-      if (sv.st === VEHICLE_STATE.WRECKED && !v.damage?.exploded) {
-        v.damage.exploded = true;
-        v.damage.stage = "wrecked";
-        v.damage.hp = 0;
-        v.altitude = 0;
-        v.flightPhase = "water";
+      if (sv.st === VEHICLE_STATE.WRECKED) {
+        v.speed = 0;
+        v.targetSpeed = 0;
+        v.bumpVx = 0;
+        v.bumpVz = 0;
+        v.targetBumpX = 0;
+        v.targetBumpZ = 0;
+        if (!v.damage?.exploded) {
+          v.damage.exploded = true;
+          v.damage.stage = "wrecked";
+          v.damage.hp = 0;
+          v.altitude = 0;
+          v.flightPhase = "water";
+        }
+      } else if (v.damage?.exploded) {
+        // Vehicle slot was garbage-collected & recycled out of sight by the server
+        v.damage = createDamageState(v.spec?.maxHp ?? 800, { isNpc: v.isNpc });
+        v.speedMultiplier = 1;
       }
       // Keep the raw snapshot object `sv` (not `v`): _reconcileDriven expects `sv.n`/server coords,
       // and throwing here aborts onSnapshot before npcManager.syncDrivers() can mount traffic drivers.

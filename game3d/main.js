@@ -2940,6 +2940,16 @@ function tick(now) {
     damageVfx.triggerExplosion(ev.x, ev.z, ev.radius);
     playVehicleSound("explosion", 1.2);
 
+    const explodedVeh = simVehicles.find((v) => v.id === ev.id);
+    if (explodedVeh) {
+      explodedVeh.speed = 0;
+      explodedVeh.targetSpeed = 0;
+      explodedVeh.bumpVx = 0;
+      explodedVeh.bumpVz = 0;
+      explodedVeh.netState = VEHICLE_STATE.WRECKED;
+      npcManager?.ejectRiderFromCrash?.(explodedVeh.id, Math.cos(explodedVeh.heading || 0), -Math.sin(explodedVeh.heading || 0), 14);
+    }
+
     const distToPlayer = Math.hypot(player.x - ev.x, player.z - ev.z);
     if (distToPlayer < 36) {
       explosionShakeTimer = 0.48;
