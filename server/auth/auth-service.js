@@ -208,6 +208,36 @@ export function createAuthService({
       return { ok: true, token: await issueSession(target, 24 * 3600 * 1000), user: target };
     },
 
+    /** Admin-only: create a throwaway test account with random credentials. */
+    async createTestUser(admin) {
+      if (admin?.role !== "admin") {
+        return { ok: false, status: 403, error: "forbidden", message: "Admin only." };
+      }
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const suffix = Date.now().toString(36) +
+          Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => (b % 36).toString(36)).join("");
+        const id = crypto.randomUUID();
+        const email = `test_${suffix}@test.local`;
+        const res = await store.createAccount({
+          id,
+          email,
+          emailNorm: email,
+          passwordHash: await Bun.password.hash(`Test!${suffix}x9`, { algorithm: "argon2id" }),
+          username: `Test_${suffix.slice(-10)}`,
+          level: 1,
+          avatar: pickFor(id, DEFAULT_AVATARS),
+          playerMesh: pickFor(id + "m", PLAYER_MESH_IDS),
+          role: "player",
+        });
+        if (res.ok) {
+          console.log(`[admin] ${admin.username} (${admin.id}) created test user ${res.user.username} (${id})`);
+          return { ok: true, user: res.user };
+        }
+        if (res.error !== "USERNAME_TAKEN" && res.error !== "EMAIL_TAKEN") break;
+      }
+      return { ok: false, status: 500, error: "create_failed", message: "Could not create test user." };
+    },
+
     async logout(token) {
       await store.revokeSession(await hashToken(token));
     },

@@ -114,6 +114,11 @@
       color: #fecaca;
       font-weight: 600;
     }
+    #msg.ok {
+      border-color: rgba(52, 211, 153, .45);
+      background: rgba(52, 211, 153, .1);
+      color: #a7f3d0;
+    }
 
     /* ---------- tabs ---------- */
     .tabs {
@@ -202,7 +207,7 @@
     .btn-danger:hover { background: rgba(248, 113, 113, .12); border-color: var(--red); }
     .btn-good { background: transparent; border-color: rgba(52, 211, 153, .45); color: var(--green); }
     .btn-good:hover { background: rgba(52, 211, 153, .12); border-color: var(--green); }
-    #refresh { padding: 11px 18px; border-radius: var(--radius); font-size: 14px; }
+    #refresh, #create-test-user { padding: 11px 18px; border-radius: var(--radius); font-size: 14px; }
     #save-settings { margin-top: 16px; padding: 11px 26px; border-radius: var(--radius); font-size: 14.5px; }
 
     /* ---------- tables ---------- */
@@ -363,6 +368,7 @@
     <div class="users-tools">
       <input id="q" type="search" placeholder="Search username or email…" autocomplete="off">
       <button id="refresh">Refresh</button>
+      <button id="create-test-user" class="btn-primary" type="button">Create test user</button>
       <span id="total"></span>
     </div>
     <div class="table-wrap">

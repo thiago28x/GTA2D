@@ -13,7 +13,7 @@
   function toLanding() { location.replace("landing.html"); }
   if (!token) return toLanding();
 
-  function say(t) { msgEl.textContent = t || ""; }
+  function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
   function api(method, path, body) {
     return fetch(API + path, {
       method: method,
@@ -158,5 +158,16 @@
   var timer;
   qEl.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });
   document.getElementById("refresh").addEventListener("click", load);
+  var createTestBtn = document.getElementById("create-test-user");
+  createTestBtn.addEventListener("click", function () {
+    createTestBtn.disabled = true;
+    say("");
+    api("POST", "/admin/users/test-user").then(function (b) {
+      qEl.value = b.user.username;
+      say("Created test user " + b.user.username + " (" + b.user.email + "). Use Login as... to play as them.", true);
+      return load();
+    }).catch(function (e) { say(e.message); })
+      .then(function () { createTestBtn.disabled = false; });
+  });
   load();
 })();

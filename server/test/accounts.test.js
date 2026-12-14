@@ -134,6 +134,18 @@ describe("accounts & auth", () => {
       expect((await get(srv, "/admin/users", as.token)).status).toBe(403); // target's role, not admin
       expect((await get(srv, "/admin/users", admin.token)).status).toBe(200); // admin session untouched
 
+      // Create test user: admin-only, random Test_ account that shows up in search.
+      expect((await post(srv, "/admin/users/test-user", {}, u.token)).status).toBe(403);
+      const testRes = await post(srv, "/admin/users/test-user", {}, admin.token);
+      expect(testRes.status).toBe(200);
+      const testUser = (await testRes.json()).user;
+      expect(testUser.username).toStartWith("Test_");
+      expect(testUser.email).toEndWith("@test.local");
+      expect(testUser.role).toBe("player");
+      const found = await (await get(srv, `/admin/users?q=${testUser.username}`, admin.token)).json();
+      expect(found.total).toBe(1);
+      expect(found.users[0].id).toBe(testUser.id);
+
       const c = await openWs(srv, u.token);
       c.ws.send(JSON.stringify({ type: "join" }));
       await new Promise((r) => setTimeout(r, 100));

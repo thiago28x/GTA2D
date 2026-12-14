@@ -93,6 +93,12 @@ export function createAdminRoutes({
       return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total }, 200, cors);
     }
 
+    if (parts.length === 3 && parts[2] === "test-user" && req.method === "POST") {
+      const res = await auth.createTestUser(admin);
+      if (!res.ok) return err(res.status, res.error, res.message, cors);
+      return json({ user: { ...res.user, online: false } }, 200, cors);
+    }
+
     const id = parts[2];
     if (!id) return err(404, "not_found", "Not found.", cors);
     const target = await store.getUserById(id);
