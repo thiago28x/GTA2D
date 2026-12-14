@@ -18,6 +18,8 @@ import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
+import { NpcUI } from "./npc-ui.js";
+import { namedNpcs, npcSpawnPosition } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { MissionMarker } from "./mission-world.js";
 import { MissionNav } from "./mission-nav.js";
@@ -405,6 +407,61 @@ const missionHud = new MissionHUD({
   },
 });
 
+const npcUi = new NpcUI({ contactsList: document.getElementById("contactsList") });
+// Named NPCs stand at their registry spawn anchors (same positions the
+// server validates talk proximity against). Bodies reuse NpcRenderer;
+// nameplates attach once per NPC.
+const namedNpcBodies = namedNpcs()
+  .map((card) => {
+    const pos = npcSpawnPosition(card, activeRegionId);
+    return pos && {
+      id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
+      presetId: card.bodyPreset, x: pos.x, z: pos.z,
+      heading: Math.atan2(-pos.x, -pos.z), pose: "idle", animPhase: 0,
+    };
+  })
+  .filter(Boolean);
+const namedNpcTags = new Map();
+function syncNamedNpcs(now) {
+  // Hide a named body while that NPC is the active mission passenger, so
+  // Marta never stands at her trailer and rides in your cab at once.
+  const passengerId = missionState?.run?.objective?.passenger?.npcId;
+  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId);
+  for (const body of bodies) body.animPhase = now / 1000;
+  npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies], worldVehicles.list);
+  for (const body of bodies) {
+    if (namedNpcTags.has(body.id)) continue;
+    const entry = npcRenderer.entries.get(body.id);
+    if (!entry) continue;
+    const tag = createNameTag(body.name, {
+      y: 2.05, color: body.tier === 2 ? "#ffd166" : "#a7f3ea",
+    });
+    entry.built.group.add(tag);
+    namedNpcTags.set(body.id, tag);
+  }
+}
+function nearestNamedNpc(maxDist = 4) {
+  if (player.isInVehicle) return null;
+  let best = null;
+  for (const body of namedNpcBodies) {
+    const dist = Math.hypot(player.x - body.x, player.z - body.z);
+    if (dist <= maxDist && (!best || dist < best.dist)) best = { ...body, dist };
+  }
+  return best;
+}
+function talkToNearestNpc() {
+  const npc = nearestNamedNpc();
+  if (!npc) return false;
+  return net.sendNpcAction("talk", npc.npcId);
+}
+function openContacts() {
+  net.sendNpcAction("contacts");
+  setSettingsOpen(true);
+  const tab = document.getElementById("contactsTab");
+  if (tab) activateSettingsTab(tab);
+}
+document.getElementById("contactsButton")?.addEventListener("click", openContacts);
+
 function applyMissionState(state, notify = false) {
   const currentId = state?.run?.missionId;
   const paid = notify && currentId && state.run.status === "succeeded"
@@ -467,6 +524,10 @@ const net = new NetClient({
   onMissionState(msg) {
     applyMissionState(msg, true);
   },
+  onNpcState(msg) {
+    npcUi.updateContacts(msg.contacts ?? []);
+    if (msg.talk) npcUi.showTalk(msg.talk);
+  },
   onWelcome(msg) {
     respawns = 0;
     confirmedKills = 0;
@@ -475,6 +536,7 @@ const net = new NetClient({
       updateProfilePanel();
     }
     applyMissionState(msg.missions ?? null);
+    if (msg.npcs) npcUi.updateContacts(msg.npcs.contacts ?? []);
     if (msg.crime) crimeUi.update(msg.crime);
     const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
@@ -682,7 +744,7 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F / E: Car • C: Chat • RMB Drag: Orbit";
+  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F / E: Car • T: Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
 const DRIVEBY_CONTROLS_HINT =
   "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F / E: Exit";
 const VEHICLE_CONTROLS_HINT =
@@ -2466,7 +2528,11 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("pointercancel", endAim);
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
-  mobileActionButton.addEventListener("click", toggleVehicleInteraction);
+  mobileActionButton.addEventListener("click", () => {
+    if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
+        && talkToNearestNpc()) return;
+    toggleVehicleInteraction();
+  });
   mobileReloadButton.addEventListener("click", () => {
     if (!player.isInVehicle) startReload();
   });
@@ -2628,9 +2694,16 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "shift") input.sprint = true;
   if ((k === "f" || k === "e") && !e.repeat) {
-    toggleVehicleInteraction();
+    if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
+        && talkToNearestNpc()) {
+      // talked instead of entering a car
+    } else {
+      toggleVehicleInteraction();
+    }
     updateWeaponHud();
   }
+  if (k === "t" && !e.repeat) talkToNearestNpc();
+  if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
   }
@@ -3012,11 +3085,18 @@ function tick(now) {
 
   if (interactPrompt) {
     const nearby = playerState.nearbyVehicle;
+    const npc = nearby ? null : nearestNamedNpc();
     if (nearby) {
       interactPrompt.textContent = `Press F or E to enter ${getVehicleDisplayName(nearby)}`;
       interactPrompt.classList.remove("hidden");
+    } else if (npc) {
+      interactPrompt.textContent = `Press T to talk to ${npc.name}`;
+      interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
+    }
+    if (isTouchDevice && !player.isInVehicle) {
+      mobileActionButton.textContent = npc ? "TALK" : "ENTER";
     }
   }
 
@@ -3032,7 +3112,7 @@ function tick(now) {
     },
   });
   policeView.update(dt, now);
-  npcRenderer.sync([...npcManager.npcs, ...policeView.people], worldVehicles.list);
+  syncNamedNpcs(now);
   missionMarker.tick(dt, player);
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
@@ -3151,3 +3231,19 @@ if (urlParams.get("offline") === "1") {
 }
 armSpawnWatchdog();
 requestAnimationFrame(tick);
+
+// Localhost-only QA hook: lets headless checks teleport/talk/screenshot
+// without synthetic walking. Never exposed on the production host.
+if (["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith(".local") || location.hostname.endsWith(".test")) {
+  window.__turboDebug = {
+    player, net, npcUi, missionHud, namedNpcBodies, talkToNearestNpc, openContacts,
+    teleportToNpc(npcId) {
+      const body = namedNpcBodies.find((b) => b.npcId === npcId);
+      if (!body) return false;
+      player.setPosition(body.x + 1.6, body.z + 1.6, Math.atan2(body.x - (body.x + 1.6), body.z - (body.z + 1.6)));
+      const roomPlayer = net.soloRoom?.players.get(net.playerId);
+      if (roomPlayer) { roomPlayer.x = body.x + 1.6; roomPlayer.z = body.z + 1.6; }
+      return true;
+    },
+  };
+}
