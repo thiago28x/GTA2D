@@ -864,6 +864,7 @@
       border-radius: 8px;
       font-size: 12px;
     }
+    #branchCell[hidden] { display: none; }
     .debugger-label {
       color: #9bb0c9;
       font-size: 10px;
@@ -1145,6 +1146,10 @@
         <div class="debugger-cell">
           <span class="debugger-label">Connection</span>
           <span id="netStatus" class="net-badge">Offline (Solo)</span>
+        </div>
+        <div class="debugger-cell" id="branchCell" hidden>
+          <span class="debugger-label">Branch</span>
+          <strong id="branchOut"></strong>
         </div>
         <div class="debugger-cell">
           <span class="debugger-label">Set time</span>

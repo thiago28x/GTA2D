@@ -481,6 +481,7 @@ export async function createGameServer(overrides = {}) {
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
+              ...(localDev ? { branch: localDev.checkout.branch } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
