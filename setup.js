@@ -3,6 +3,8 @@ import { API_URL, requireAuth } from "./game3d/auth.js";
 import { buildNpc } from "./npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "./npcs3d/presets.js";
 import { PLAYER_MESH_IDS } from "./data/player-meshes.js";
+import { npcCardForBodyPreset } from "./shared/npc-registry.js";
+import { portraitElement } from "./game3d/npc-ui.js";
 
 const { token, user } = await requireAuth({ allowNotOnboarded: true });
 if (user.onboarded) {
@@ -15,6 +17,7 @@ let selectedIdx = Math.max(0, presets.findIndex((p) => p.id === user.playerMesh)
 
 const usernameInput = document.getElementById("usernameInput");
 const meshLabel = document.getElementById("meshLabel");
+const meshPortrait = document.getElementById("meshPortrait");
 const setupMsg = document.getElementById("setupMsg");
 const saveBtn = document.getElementById("saveBtn");
 const presetGrid = document.getElementById("presetGrid");
@@ -53,26 +56,61 @@ function resize() {
 resize();
 window.addEventListener("resize", resize);
 
+const displayName = (p) => p.name.replace(/^\d+\.\s*/, "");
+
+// Avatar slot: cast cards show the registry portrait, crowd presets get a
+// color/initials tile in the exact same slot so the grid stays uniform.
+function avatarSlot(p) {
+  const slot = document.createElement("span");
+  slot.className = "preset-avatar";
+  slot.setAttribute("aria-hidden", "true");
+  const card = npcCardForBodyPreset(p.id);
+  slot.appendChild(portraitElement(
+    { name: displayName(p), portrait: card?.portrait ?? null },
+    "preset-avatar-img",
+    p.topColor || "#2eb8a6",
+  ));
+  return slot;
+}
+
 const buttons = presets.map((p, idx) => {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "preset-btn";
-  const sw = document.createElement("span");
-  sw.className = "swatch";
-  sw.style.background = p.topColor || "#2eb8a6";
   const txt = document.createElement("span");
-  txt.textContent = p.name.replace(/^\d+\.\s*/, "");
-  btn.append(sw, txt);
+  txt.className = "preset-name";
+  txt.textContent = displayName(p);
+  btn.append(avatarSlot(p), txt);
   btn.addEventListener("click", () => select(idx));
   presetGrid.appendChild(btn);
   return btn;
 });
 
+function ensureCardVisible(btn) {
+  const top = btn.offsetTop - presetGrid.offsetTop;
+  const bottom = top + btn.offsetHeight;
+  if (top < presetGrid.scrollTop) presetGrid.scrollTop = top - 4;
+  else if (bottom > presetGrid.scrollTop + presetGrid.clientHeight) {
+    presetGrid.scrollTop = bottom - presetGrid.clientHeight + 4;
+  }
+}
+
 function select(idx) {
   selectedIdx = (idx + presets.length) % presets.length;
   const p = presets[selectedIdx];
-  meshLabel.textContent = p.name.replace(/^\d+\.\s*/, "");
+  meshLabel.textContent = displayName(p);
   buttons.forEach((b, i) => b.classList.toggle("active", i === selectedIdx));
+  ensureCardVisible(buttons[selectedIdx]);
+  // Corner portrait badge on the preview stage for cast characters.
+  const card = npcCardForBodyPreset(p.id);
+  if (card?.portrait) {
+    meshPortrait.replaceChildren(portraitElement(
+      { name: displayName(p), portrait: card.portrait }, "mesh-portrait-img"));
+    meshPortrait.hidden = false;
+  } else {
+    meshPortrait.replaceChildren();
+    meshPortrait.hidden = true;
+  }
   if (npcGroup) scene.remove(npcGroup);
   npcBuilt?.dispose?.();
   npcBuilt = buildNpc(p);

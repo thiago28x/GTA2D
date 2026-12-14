@@ -7,24 +7,38 @@
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
 const TILE_COLORS = ["#e85d52", "#2eb8a6", "#f2c144", "#8e63c9", "#4688d9", "#e66ca4", "#3a6e4c"];
 
-export function portraitElement(card, sizeClass = "") {
-  if (card?.portrait) {
-    const img = document.createElement("img");
-    img.className = `npc-portrait ${sizeClass}`;
-    img.src = card.portrait;
-    img.alt = card.name;
-    img.loading = "lazy";
-    return img;
-  }
+function initialsTile(card, sizeClass, fallbackColor) {
   const tile = document.createElement("div");
   tile.className = `npc-portrait npc-portrait-fallback ${sizeClass}`;
   const name = card?.name ?? "?";
-  tile.textContent = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-  let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  tile.style.background = TILE_COLORS[hash % TILE_COLORS.length];
+  tile.textContent = name.replace(/^\d+\.\s*/, "").split(/[\s(]+/)
+    .filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  if (fallbackColor) {
+    tile.style.background = fallbackColor;
+  } else {
+    let hash = 0;
+    for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    tile.style.background = TILE_COLORS[hash % TILE_COLORS.length];
+  }
   tile.setAttribute("aria-label", name);
   return tile;
+}
+
+export function portraitElement(card, sizeClass = "", fallbackColor = null) {
+  if (card?.portrait) {
+    const img = document.createElement("img");
+    img.className = `npc-portrait ${sizeClass}`;
+    img.alt = card.name;
+    img.loading = "lazy";
+    img.decoding = "async";
+    // Never show a broken-image icon: swap in the initials tile instead.
+    img.addEventListener("error", () => {
+      img.replaceWith(initialsTile(card, sizeClass, fallbackColor));
+    }, { once: true });
+    img.src = card.portrait;
+    return img;
+  }
+  return initialsTile(card, sizeClass, fallbackColor);
 }
 
 export function prettyRole(role) {
