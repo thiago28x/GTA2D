@@ -479,8 +479,9 @@ function buildOceanView(recipe, textures) {
   const root = new THREE.Group();
   const pal = recipe.palette;
   const w = 8.6, d = 4.8, floors = 4, floorH = 1.5, h = floors * floorH;
-  const sand = createWorldBox(w + 6, 0.12, d + 7, M("#eed9a4"));
-  sand.position.set(0, -0.06, 0.8);
+  // Sand pad: deep front strip (pool/palms), thin 0.8 back strip.
+  const sand = createWorldBox(w + 6, 0.12, d + 5.1, M("#eed9a4"));
+  sand.position.set(0, -0.06, 1.75);
   root.add(sand);
   // facade texture: cream stucco, pink bands, eyebrow windows
   const c = document.createElement("canvas");

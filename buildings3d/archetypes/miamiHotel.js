@@ -159,9 +159,11 @@ export function buildMiamiHotel(recipe, textures) {
   const trim = pal.roofTrim;
   const glass = cfg.glass || "#2c5a6e";
 
-  // Ground: sand pad, sidewalk strip in front, hedge
-  const pad = createWorldBox(w + 5.5, 0.12, d + 6.5, createPixelMaterial("#e9dcae"));
-  pad.position.set(0, -0.06, 0.6);
+  // Ground: sand pad, sidewalk strip in front, hedge.
+  // Front strip stays deep (pool/hedge/palms live there); back strip is
+  // thin (0.8) since nothing sits behind the building.
+  const pad = createWorldBox(w + 5.5, 0.12, d + 4.65, createPixelMaterial("#e9dcae"));
+  pad.position.set(0, -0.06, 1.53);
   root.add(pad);
   const walk = createWorldBox(w + 5.5, 0.16, 1.1, createPixelMaterial("#cfc8b8"));
   walk.position.set(0, -0.02, d / 2 + 2.2);
