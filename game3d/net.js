@@ -62,6 +62,10 @@ export class NetClient {
     onVehicleMeta,
     onMissionState,
     onNpcState,
+    onInteriorState,
+    onInteriorResult,
+    onPickupResult,
+    onPickupTaken,
     onChat,
     onStatusChange,
     onAuthClosed,
@@ -77,6 +81,10 @@ export class NetClient {
     this.onVehicleMeta = onVehicleMeta || (() => {});
     this.onMissionState = onMissionState || (() => {});
     this.onNpcState = onNpcState || (() => {});
+    this.onInteriorState = onInteriorState || (() => {});
+    this.onInteriorResult = onInteriorResult || (() => {});
+    this.onPickupResult = onPickupResult || (() => {});
+    this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
@@ -195,6 +203,14 @@ export class NetClient {
         this.onMissionState(msg);
       } else if (msg.type === S2C.NPC_STATE) {
         this.onNpcState(msg);
+      } else if (msg.type === S2C.INTERIOR_STATE) {
+        this.onInteriorState(msg);
+      } else if (msg.type === S2C.INTERIOR_RESULT) {
+        this.onInteriorResult(msg);
+      } else if (msg.type === S2C.PICKUP_RESULT) {
+        this.onPickupResult(msg);
+      } else if (msg.type === S2C.PICKUP_TAKEN) {
+        this.onPickupTaken(msg);
       } else if (msg.type === S2C.SNAPSHOT) {
         const previousCount = this.playerCount;
         this.playerCount = msg.playerCount || 1;
@@ -345,6 +361,32 @@ export class NetClient {
   sendNpcAction(action, npcId) {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.NPC_ACTION, action, npcId }));
+    return true;
+  }
+
+  sendInteriorEnter(doorId) {
+    if (!this.isOnline) return false;
+    this.unsentInput = null;
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_ENTER, doorId }));
+    return true;
+  }
+
+  sendInteriorExit() {
+    if (!this.isOnline) return false;
+    this.unsentInput = null;
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT }));
+    return true;
+  }
+
+  sendInteriorTransact(action, txId) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId }));
+    return true;
+  }
+
+  sendPickupClaim(pickupId) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.PICKUP_CLAIM, pickupId }));
     return true;
   }
 

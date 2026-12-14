@@ -171,6 +171,35 @@ export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWi
 }
 
 const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse"]);
+
+// Reverse lookup so default lots built from a PRESETS entry report their key.
+const PRESET_KEY_BY_RECIPE = new Map(Object.entries(PRESETS).map(([key, recipe]) => [recipe, key]));
+
+export function recipeSignText(recipe) {
+  return (
+    recipe?.commercial?.signText ||
+    recipe?.stand?.signText ||
+    recipe?.civic?.signText ||
+    recipe?.marina?.signText ||
+    null
+  );
+}
+
+function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz }) {
+  return {
+    id,
+    presetKey: presetKey ?? PRESET_KEY_BY_RECIPE.get(recipe) ?? null,
+    category: recipe?.category || null,
+    archetype: recipe?.archetype || "bungalow",
+    signText: recipeSignText(recipe),
+    x,
+    z,
+    rotY,
+    scale,
+    radiusX: sz.radiusX,
+    radiusZ: sz.radiusZ,
+  };
+}
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
 
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
@@ -193,7 +222,14 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
   }[key];
   const recipe = PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType);
   const sz = getApproxBuildingSize(recipe, scale);
-  return { ...sz, roofColor: recipe?.palette?.roof || "#318264", archetype: recipe?.archetype || "bungalow" };
+  return {
+    ...sz,
+    roofColor: recipe?.palette?.roof || "#318264",
+    archetype: recipe?.archetype || "bungalow",
+    presetKey: PRESETS[key] ? key : null,
+    category: recipe?.category || null,
+    signText: recipeSignText(recipe),
+  };
 }
 
 export function getViceKeyLots(map = null) {
@@ -339,6 +375,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   const colliders = [];
+  const buildingAnchors = [];
   const parkingLotSpots = [];
   const drivewaySpots = [];
   const backyardSpots = [];
@@ -361,6 +398,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
     colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -425,6 +463,19 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      buildingAnchors.push({
+        id: entry.id,
+        presetKey: sz.presetKey ?? null,
+        category: sz.category ?? null,
+        archetype: sz.archetype || "bungalow",
+        signText: sz.signText ?? null,
+        x,
+        z,
+        rotY,
+        scale,
+        radiusX: sz.radiusX,
+        radiusZ: sz.radiusZ,
+      });
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot). Curated district frontage stays car-free unless
@@ -466,6 +517,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      buildingAnchors.push(
+        buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
+      );
       if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
@@ -581,7 +635,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     addParked(spot, 0.02, "commercial", "yellowTaxiCab");
   }
 
-  if (opts.generatedLotsOnly) return { colliders, initialParkedVehicles, map };
+  if (opts.generatedLotsOnly) return { colliders, buildingAnchors, initialParkedVehicles, map };
 
   // Editor-added parked cars
   for (const entry of addedObjects) {
@@ -647,7 +701,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  return { colliders, initialParkedVehicles, map };
+  return { colliders, buildingAnchors, initialParkedVehicles, map };
 }
 
 /**

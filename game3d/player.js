@@ -100,6 +100,8 @@ export class UserPlayer {
     this.npc = null;
 
     this.equippedWeaponId = "pistol";
+    this.interiorMode = false;
+    this.holstered = false;
     this.weaponMesh = null;
     this.weaponAnim = {
       aimTimer: 0,
@@ -139,6 +141,7 @@ export class UserPlayer {
   }
 
   _getTargetY() {
+    if (this.interiorMode) return 0.04;
     if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -1.70;
     }
@@ -194,7 +197,7 @@ export class UserPlayer {
 
   _syncWeaponVisibility() {
     if (!this.weaponMesh) return;
-    if (this.isSwimming || this.isEnteringVehicle || this.eject) {
+    if (this.holstered || this.isSwimming || this.isEnteringVehicle || this.eject) {
       this.weaponMesh.group.visible = false;
       return;
     }
@@ -206,6 +209,11 @@ export class UserPlayer {
       return;
     }
     this.weaponMesh.group.visible = true;
+  }
+
+  setHolstered(holstered) {
+    this.holstered = Boolean(holstered);
+    this._syncWeaponVisibility();
   }
 
   setEquippedWeapon(weaponId) {
@@ -707,8 +715,15 @@ export class UserPlayer {
 
     if (this.eject && this.eject.t < this.eject.cfg.lockInput) input = {};
 
-    const vehicleObstacles = nearbyObstacles(this.x, this.z, vehicles);
-    const context = { azimuth, colliders, vehicleObstacles, spec: this.spec, map: this.map };
+    const vehicleObstacles = this.interiorMode ? [] : nearbyObstacles(this.x, this.z, vehicles);
+    const context = {
+      azimuth,
+      colliders,
+      vehicleObstacles,
+      spec: this.spec,
+      map: this.map,
+      interior: this.interiorMode,
+    };
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     for (let left = dt; left > 1e-9; left -= step) {
       stepPlayerOnFoot(this, input, Math.min(step, left), context);
@@ -725,7 +740,7 @@ export class UserPlayer {
 
     return {
       mode: this.mode,
-      nearbyVehicle: this.findNearbyVehicle(enterable),
+      nearbyVehicle: this.interiorMode ? null : this.findNearbyVehicle(enterable),
     };
   }
 
@@ -744,7 +759,7 @@ export class UserPlayer {
   setPosition(x, z, heading = 0) {
     this.eject = null;
     this.entering = null;
-    const inWater = isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
+    const inWater = !this.interiorMode && isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = x;
