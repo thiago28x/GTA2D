@@ -28,7 +28,6 @@ import {
   levelFromPoints,
   loseHalfSpree,
   titleForLevel,
-  totalXpForLevel,
 } from "./crime-levels.js";
 
 
@@ -160,10 +159,10 @@ export class GameRoom {
 
     const netId = this.nextPlayerNetId++;
     const crime = createCrimeState(saved.crime ?? profile.crime ?? {});
-    // Legacy/admin-set level with no points yet: seed points so the derived
-    // level matches instead of silently demoting the player.
-    const legacyLevel = saved.level ?? profile.level ?? 1;
-    if (crime.points === 0 && legacyLevel > 1) crime.points = totalXpForLevel(legacyLevel);
+    // Banked points are the ONLY source of level. Never seed points from a
+    // legacy/admin-set players.level: a level-69 test account minted
+    // 876,575 fake points that way and topped the leaderboard (2026-12-14).
+    // Admins grant level explicitly via the admin panel, which sets points.
     const player = {
       id: saved.id,
       law: newCase(),

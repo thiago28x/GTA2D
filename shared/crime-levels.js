@@ -45,9 +45,12 @@ export const CRIME = {
   // Streak: crimes chained within the window add +10% each, capped at +100%.
   streak: { windowSec: 10, step: 0.1, cap: 1 },
   // Anti-farm: max points (spree + job) earnable per rolling minute.
-  perMinuteCap: 180,
+  // 90/min is a full rampage ceiling; normal play earns ~30-60/min.
+  perMinuteCap: 90,
   // XP needed to go from `level` to `level + 1` = round(base * level^exponent).
-  curve: { base: 100, exponent: 1.35 },
+  // Pacing targets: Lv3 (island 2) ~560 pts, Lv15 (island 5) ~43k,
+  // Lv31 Kingpin ~265k — hours-to-weeks of play, not one rampage.
+  curve: { base: 150, exponent: 1.45 },
   // Cash paid on level-up, per new level reached.
   levelUpCashPerLevel: 100,
   // Rank titles by minimum level, ascending.

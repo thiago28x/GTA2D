@@ -229,7 +229,7 @@ export const memoryAccountMethods = {
     if (patch.username !== undefined && this._usernameTaken(patch.username, id)) {
       return { ok: false, error: "USERNAME_TAKEN" };
     }
-    for (const k of ["username", "level", "avatar", "playerMesh", "role", "money"]) {
+    for (const k of ["username", "level", "avatar", "playerMesh", "role", "money", "crimePoints"]) {
       if (patch[k] !== undefined) p[k] = patch[k];
     }
     return { ok: true, user: this._userOf(id) };
@@ -469,6 +469,7 @@ export const pgAccountMethods = {
           player_mesh = COALESCE(${patch.playerMesh ?? null}, player_mesh),
           role = COALESCE(${patch.role ?? null}, role),
           money = COALESCE(${patch.money ?? null}, money),
+          crime_points = COALESCE(${patch.crimePoints ?? null}, crime_points),
           updated_at = NOW()
         WHERE id = ${id} RETURNING id
       `;

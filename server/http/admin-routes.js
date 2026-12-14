@@ -1,4 +1,5 @@
 import { validUsername } from "../auth/auth-service.js";
+import { totalXpForLevel } from "../../shared/crime-levels.js";
 import { isValidMesh } from "../../data/player-meshes.js";
 import { err, json, readJson, bearer } from "./util.js";
 
@@ -11,6 +12,9 @@ function validatePatch(b) {
   if (b.level !== undefined) {
     if (!Number.isInteger(b.level) || b.level < 1 || b.level > 999) return { error: "Level must be 1-999." };
     out.level = b.level;
+    // Level derives from banked crime points, so an admin grant must set
+    // the points too — otherwise the next join overwrites level from points.
+    out.crimePoints = totalXpForLevel(b.level);
   }
   if (b.money !== undefined) {
     if (!Number.isInteger(b.money) || b.money < 0 || b.money > 1_000_000_000) return { error: "Invalid money." };
