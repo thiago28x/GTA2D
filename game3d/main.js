@@ -2,15 +2,11 @@ import * as THREE from "three";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
-  getCrossStreetsX,
-  getIslandHalfLen,
   getMainRoadZ,
-  getNorthRoadBaseZ,
-  getNorthRoadZ,
-  getSouthRoadZ,
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
+import { getRoadLayout } from "../shared/road-furniture.js";
 import { batchStaticCity } from "./static-batches.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
@@ -2636,99 +2632,74 @@ const bCtx = mmBase.getContext("2d");
 const mmHalfSpanX = Math.max(165, getBridgeExtent(regionMap) + 12);
 const mmHalfSpanZ = Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
 
-function worldToMap(wx, wz) {
+const mmScaleX = mmBase.width / (mmHalfSpanX * 2);
+const mmScaleZ = mmBase.height / (mmHalfSpanZ * 2);
+
+function worldToBaseMap(wx, wz) {
   const mx = ((wx + mmHalfSpanX) / (mmHalfSpanX * 2)) * mmBase.width;
   const my = ((wz + mmHalfSpanZ) / (mmHalfSpanZ * 2)) * mmBase.height;
   return [mx, my];
 }
 
-function drawStaticMinimap() {
-  const halfLen = getIslandHalfLen(regionMap);
-  const bridgeExtent = getBridgeExtent(regionMap);
-  const crossStreetsX = getCrossStreetsX(regionMap);
-  const northRoadBaseZ = getNorthRoadBaseZ(regionMap);
-  const southRoadZ = getSouthRoadZ(regionMap);
-  const scaleX = halfLen / 124;
+function worldToMap(wx, wz) {
+  return [
+    mmBase.width * 0.5 + (wx - player.x) * mmScaleX,
+    mmBase.height * 0.5 + (wz - player.z) * mmScaleZ,
+  ];
+}
 
+function drawStaticMinimap() {
   bCtx.fillStyle = "#2bb5b8";
   bCtx.fillRect(0, 0, mmBase.width, mmBase.height);
 
-  // Island polygon
+  // Use the exact authored terrain outline (including holes and offshore islets)
+  // and road samples used by the 3D scene.
+  const terrain = regionMap?.terrain;
+  const polygon = terrain?.polygon;
+  const outline = Array.isArray(polygon) && polygon.length >= 3
+    ? polygon
+    : [...island.northPts, ...island.southPts.slice().reverse()];
+  const traceRing = (ring) => {
+    if (!Array.isArray(ring) || ring.length < 3) return;
+    ring.forEach(([x, z], idx) => {
+      const [mx, my] = worldToBaseMap(x, z);
+      if (idx === 0) bCtx.moveTo(mx, my);
+      else bCtx.lineTo(mx, my);
+    });
+    bCtx.closePath();
+  };
   bCtx.fillStyle = "#7dc243";
   bCtx.beginPath();
-  island.northPts.forEach(([x, z], idx) => {
-    const [mx, my] = worldToMap(x, z);
-    if (idx === 0) bCtx.moveTo(mx, my);
-    else bCtx.lineTo(mx, my);
-  });
-  for (let i = island.southPts.length - 1; i >= 0; i--) {
-    const [mx, my] = worldToMap(island.southPts[i][0], island.southPts[i][1]);
-    bCtx.lineTo(mx, my);
+  traceRing(outline);
+  for (const hole of terrain?.holes ?? []) traceRing(hole);
+  for (const [outer, ...holes] of terrain?.islets ?? []) {
+    traceRing(outer);
+    for (const hole of holes) traceRing(hole);
   }
-  bCtx.closePath();
-  bCtx.fill();
-
-  // North sandy beach highlight
+  bCtx.fill("evenodd");
   bCtx.strokeStyle = "#e8d7aa";
-  bCtx.lineWidth = 4;
-  bCtx.beginPath();
-  let started = false;
-  for (const [x, z] of island.northPts) {
-    if (x >= -24 * scaleX && x <= 108 * scaleX) {
-      const [mx, my] = worldToMap(x, z + 3);
-      if (!started) {
-        bCtx.moveTo(mx, my);
-        started = true;
-      } else {
-        bCtx.lineTo(mx, my);
-      }
-    }
-  }
+  bCtx.lineWidth = 1.5;
   bCtx.stroke();
 
-  // Roads
-  bCtx.strokeStyle = "#484d57";
-  bCtx.lineWidth = 3.5;
-  bCtx.beginPath();
-  for (let x = -bridgeExtent; x <= bridgeExtent; x += 8) {
-    const [mx, my] = worldToMap(x, getMainRoadZ(x, regionMap));
-    if (x === -bridgeExtent) bCtx.moveTo(mx, my);
-    else bCtx.lineTo(mx, my);
-  }
-  bCtx.stroke();
-
-  bCtx.lineWidth = 2.2;
-  const minCross = crossStreetsX[0] ?? -82;
-  const maxCross = crossStreetsX[crossStreetsX.length - 1] ?? 86;
-  // South & North roads
-  {
-    const [sx1, sy1] = worldToMap(minCross - 6, southRoadZ);
-    const [sx2, sy2] = worldToMap(maxCross + 6, southRoadZ);
+  // Match the scene's authored road network instead of drawing the legacy grid.
+  const roadScale = (mmScaleX + mmScaleZ) * 0.5;
+  for (const { samples, width } of getRoadLayout(regionMap).sampledRoads) {
     bCtx.beginPath();
-    bCtx.moveTo(sx1, sy1);
-    bCtx.lineTo(sx2, sy2);
-    bCtx.stroke();
-
-    bCtx.beginPath();
-    for (let x = minCross - 6; x <= maxCross + 6; x += 8) {
-      const [nx, ny] = worldToMap(x, getNorthRoadZ(x, regionMap));
-      if (x === minCross - 6) bCtx.moveTo(nx, ny);
-      else bCtx.lineTo(nx, ny);
-    }
-    bCtx.stroke();
-  }
-  for (const cx of crossStreetsX) {
-    const [x1, y1] = worldToMap(cx, getNorthRoadZ(cx, regionMap));
-    const [x2, y2] = worldToMap(cx, southRoadZ);
-    bCtx.beginPath();
-    bCtx.moveTo(x1, y1);
-    bCtx.lineTo(x2, y2);
+    samples.forEach(([x, z], idx) => {
+      const [mx, my] = worldToBaseMap(x, z);
+      if (idx === 0) bCtx.moveTo(mx, my);
+      else bCtx.lineTo(mx, my);
+    });
+    bCtx.strokeStyle = "#484d57";
+    bCtx.lineWidth = Math.max(1, width * roadScale);
+    bCtx.lineCap = "round";
+    bCtx.lineJoin = "round";
     bCtx.stroke();
   }
 
   // Building footprints
   for (const fp of world.footprints) {
-    const [mx, my] = worldToMap(fp.x, fp.z);
+    const [mx, my] = worldToBaseMap(fp.x, fp.z);
     bCtx.fillStyle = fp.color;
     bCtx.fillRect(mx - 2.5, my - 2.5, 5, 5);
   }
@@ -2737,7 +2708,10 @@ function drawStaticMinimap() {
 drawStaticMinimap();
 
 function drawMinimapOverlay() {
-  mmCtx.drawImage(mmBase, 0, 0);
+  const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
+  mmCtx.fillStyle = "#2bb5b8";
+  mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+  mmCtx.drawImage(mmBase, mmBase.width * 0.5 - playerBaseX, mmBase.height * 0.5 - playerBaseY);
 
   mmCtx.fillStyle = "#ffd166";
   for (const tv of worldVehicles.list) {

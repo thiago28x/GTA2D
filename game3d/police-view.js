@@ -28,28 +28,16 @@ export class PoliceView {
     this.people = [];
     this.hud = document.getElementById("pursuit");
     this.stars = document.getElementById("wantedStars");
-    this.status = document.getElementById("wantedStatus");
-    this.health = document.getElementById("wantedHealth");
+    this.health = document.getElementById("hudHpFill");
   }
 
   sync(state, onShot) {
-    this.hud.hidden = !state.stars && !state.outcome;
+    this.hud.hidden = !state.stars;
     this.hud.classList.toggle("search", !!state.search);
-    this.hud.classList.toggle("danger", state.arrest > 0 || state.hp < 30);
     this.stars.textContent = state.stars
       ? "\u2605".repeat(state.stars) + "\u2606".repeat(5 - state.stars)
       : "";
-    this.status.textContent = state.outcome
-      ? state.outcome + (state.fine ? "  -$" + state.fine : "")
-      : state.arrest
-        ? "BREAK FREE  " + Math.round(state.arrest * 100) + "%"
-        : state.search
-          ? "HIDE  " + Math.ceil(state.search) + "s"
-          : state.stars === 1
-            ? "LOSE THE COPS"
-            : "IN PURSUIT";
-    this.health.style.width = state.hp + "%";
-    this.health.style.background = state.hp < 30 ? "#ff5868" : "#54e6ad";
+    if (this.health) this.health.style.width = state.hp + "%";
     this.last = state.last;
     if (!state.units) return;
     this.units = [];

@@ -103,40 +103,19 @@
     #loadingPercent { color: #ff8fe0; font-variant-numeric: tabular-nums; }
 
     #pursuit {
-      position: fixed; z-index: 8; left: 50%; top: 76px; transform: translateX(-50%);
-      min-width: 164px; text-align: center; padding: 6px 14px 10px; pointer-events: none;
-      background: #101622eb; border-radius: 8px; box-shadow: 0 4px 12px #0004;
-      font: bold 11px/1.6 system-ui; letter-spacing: .1em; color: #fff;
+      text-align: right;
+      pointer-events: none;
     }
-    #wantedStars { font: 24px/1.2 system-ui; color: #ffca54; letter-spacing: 3px; }
+    #wantedStars {
+      font: 22px/1.1 system-ui;
+      color: #ffca54;
+      letter-spacing: 2px;
+      text-shadow: 0 2px 0 #1c1821, 0 0 8px rgba(0, 0, 0, 0.55);
+    }
     #pursuit.search #wantedStars { animation: searching .65s infinite alternate; }
-    #pursuit.danger { box-shadow: inset 0 0 0 2px #ff5555; }
-    #pursuit .vitals { margin-top: 6px; height: 4px; background: #495268; }
-    #wantedHealth { height: 100%; background: #54e6ad; transition: width .16s; }
     @keyframes searching { to { opacity: .35; } }
     body.game-ui-hidden #pursuit { display: none; }
-    @media(max-height:520px) { #pursuit { top: 42px; zoom: .8; } }
-    .hud-top-left {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      background: rgba(18, 23, 30, 0.84);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 7px;
-      padding: 9px 13px;
-      font-size: 12px;
-      line-height: 1.5;
-      backdrop-filter: blur(6px);
-    }
-    .hud-top-left strong {
-      color: #f6c667;
-      font-size: 13px;
-      letter-spacing: 0.04em;
-    }
-    .hud-top-left .keys {
-      color: #aeb8c6;
-      font-size: 11px;
-    }
+    @media(max-height:520px) { #pursuit { zoom: .85; } }
 
     /* Semi-transparent global chat window (press C to show / hide) */
     .chat-window {
@@ -271,7 +250,7 @@
          3px  3px 0 #1c1821;
     }
     .hud-utility-bar {
-      display: flex;
+      display: none;
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 8px;
@@ -1088,17 +1067,6 @@
     </div>
   </div>
 
-  <aside id="pursuit" hidden>
-    <div id="wantedStars"></div>
-    <strong id="wantedStatus"></strong>
-    <div class="vitals"><div id="wantedHealth"></div></div>
-  </aside>
-  <div class="hud-top-left">
-    <strong id="map-name">Loading map...</strong><br />
-
-    <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
-  </div>
-
   <div id="chatWindow" class="chat-window" hidden>
     <div class="chat-header">
       <span>GLOBAL CHAT</span>
@@ -1124,6 +1092,9 @@
         </div>
       </div>
       <div id="hudMoney" class="hud-money">$0</div>
+      <aside id="pursuit" hidden>
+        <div id="wantedStars"></div>
+      </aside>
     </div>
     <div class="hud-utility-bar">
       <span class="world-clock" aria-label="In-game time"><time id="worldClock">11:00</time></span>
@@ -1241,9 +1212,7 @@
             <input id="drawDistance" type="range" min="1" max="4" step="1" value="2" />
           </div>
           <h4 class="settings-subheading">Controls</h4>
-          <div class="hud-top-left">
-            <strong id="map-name">Loading map...</strong><br />
-
+          <div class="settings-controls-hint">
             <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
