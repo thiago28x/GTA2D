@@ -158,8 +158,8 @@ export function deriveCollectibles(buildingAnchors = [], pierDefs = []) {
   for (const anchor of buildingAnchors) {
     const rx = anchor.radiusX || 3;
     if (isMarina(anchor)) {
-      add(anchor.id, "back-left", backPointForAnchor(anchor, 1.3, -rx * 0.85), 0);
-      add(anchor.id, "back-right", backPointForAnchor(anchor, 1.3, rx * 0.85), 0);
+      add(anchor.id, "back-left", backPointForAnchor(anchor, 2.3, -rx * 0.85), 0);
+      add(anchor.id, "back-right", backPointForAnchor(anchor, 2.3, rx * 0.85), 0);
     } else if (isWaterTower(anchor)) {
       add(anchor.id, "base", backPointForAnchor(anchor, 1.6), 0);
       add(anchor.id, "base-side", backPointForAnchor(anchor, 0.4, rx + 1.2), 1);
@@ -167,7 +167,7 @@ export function deriveCollectibles(buildingAnchors = [], pierDefs = []) {
       // Trailers are scenery anchors only (safehouse deferred).
       add(anchor.id, "back", backPointForAnchor(anchor, 1.3), 1);
     } else if (isCommercial(anchor)) {
-      add(anchor.id, "back", backPointForAnchor(anchor, 1.4), 1);
+      add(anchor.id, "back", backPointForAnchor(anchor, 1.5, rx * 0.45), 1);
       add(anchor.id, "back-corner", backPointForAnchor(anchor, 1.2, rx * 0.9), 2);
     } else if (isHospital(anchor) || isPolice(anchor)) {
       add(anchor.id, "back", backPointForAnchor(anchor, 1.4), 2);
