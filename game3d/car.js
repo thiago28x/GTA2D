@@ -69,7 +69,12 @@ export class DrivableVehicle {
     this.speed = speed;
     this.prevSpeed = speed;
     this.altitude = 0;
-    this.flightPhase = "water";
+    this.flightPhase = carId === "helicopter" ? "grounded" : "water";
+    this.velX = 0;
+    this.velZ = 0;
+    this.rotorSpool = 0;
+    this._heliPitch = 0;
+    this._heliRoll = 0;
     this.groundY = groundY;
     this.baseGroundY = groundY;
     this.map = map;
@@ -141,6 +146,18 @@ export class DrivableVehicle {
       brake: Boolean(input?.brake),
     });
     this.suspension.applyToMesh(this.bodyGroup, "x");
+    if (this.carId === "helicopter" && this.bodyGroup) {
+      // Nose drops under pitch input / forward speed, body banks into yaw.
+      const airborne = (this.altitude || 0) > 0.05;
+      const speedNorm = Math.min(1, Math.abs(this.speed) / Math.max(1, this.spec.maxSpeed));
+      const targetPitch = airborne ? -(throttle * 0.16 + Math.sign(this.speed) * speedNorm * 0.13) : 0;
+      const targetRoll = airborne ? -steer * (0.1 + speedNorm * 0.16) : 0;
+      const blend = Math.min(1, dt * 5);
+      this._heliPitch += (targetPitch - this._heliPitch) * blend;
+      this._heliRoll += (targetRoll - this._heliRoll) * blend;
+      this.bodyGroup.rotation.z = this._heliPitch;
+      this.bodyGroup.rotation.x = this._heliRoll;
+    }
     if (this.carId === "seaplane" && this.bodyGroup) {
       if ((this.altitude || 0) > 0.05) {
         const targetPitch = this.flightPhase === "takeoff" ? -0.1 : this.flightPhase === "landing" ? 0.08 : 0;
@@ -152,7 +169,9 @@ export class DrivableVehicle {
     this.suspension.animateWheels(this.wheels, this.speed, dt);
     this.suspension.animateKickstand(this.kickstand, this.speed, dt);
     if (this.rotors.length > 0 && !this.damage?.exploded) {
-      const spinScale = (this.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(this.speed) / 14);
+      const spinScale = this.carId === "helicopter"
+        ? Math.max(this.rotorSpool || 0, (this.altitude || 0) > 0.05 ? 1.0 : 0)
+        : (this.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(this.speed) / 14);
       for (let i = 0; i < this.rotors.length; i++) {
         const r = this.rotors[i];
         r.group.rotation[r.axis] += (r.speed || 20) * spinScale * dt;

@@ -35,12 +35,18 @@ describe("Vehicle catalog & rarity", () => {
       expect(spec.rarityWeight).toBeGreaterThan(0);
       expect(spec.suspension).toBeDefined();
 
-      // Verify full compatibility with stepVehicle
+      // Verify full compatibility with stepVehicle. The helicopter is the
+      // exception: W is pitch, so on skids it correctly does not move.
       const state = { x: -6, z: 2.2, heading: Math.PI * 0.5, speed: 0 };
       const res = stepVehicle(state, { up: true }, 0.05, [], spec);
       expect(res.collided).toBe(false);
-      expect(state.speed).toBeGreaterThan(0);
-      expect(state.x).toBeGreaterThan(-6);
+      if (spec.id === "helicopter") {
+        expect(state.speed).toBe(0);
+        expect(state.x).toBe(-6);
+      } else {
+        expect(state.speed).toBeGreaterThan(0);
+        expect(state.x).toBeGreaterThan(-6);
+      }
     }
   });
 

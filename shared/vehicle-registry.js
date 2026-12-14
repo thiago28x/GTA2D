@@ -548,7 +548,7 @@ export class VehicleRegistry {
         }
         continue;
       }
-      if (v.state !== VEHICLE_STATE.SINKING && !isWaterCapableVehicle(v.spec) && isVehicleInWater(v.x, v.z, this.map)) {
+      if (v.state !== VEHICLE_STATE.SINKING && (v.altitude || 0) <= 0 && !isWaterCapableVehicle(v.spec) && isVehicleInWater(v.x, v.z, this.map)) {
         this.startSinking(v, tick, playersMap);
       }
 
@@ -580,7 +580,7 @@ export class VehicleRegistry {
         Math.abs(v.spinVel || 0) > 0.05 ||
         Math.abs((v.fallTarget || 0) - (v.fallAngle || 0)) > 0.02;
 
-      if (!stillTumbling && Math.abs(v.speed) < 0.15 && Math.hypot(v.bumpVx || 0, v.bumpVz || 0) < 0.1) {
+      if (!stillTumbling && (v.altitude || 0) <= 0 && Math.abs(v.speed) < 0.15 && Math.hypot(v.bumpVx || 0, v.bumpVz || 0) < 0.1) {
         v.idleTimer += dt;
         if (v.idleTimer >= 1.5) {
           v.speed = 0;
