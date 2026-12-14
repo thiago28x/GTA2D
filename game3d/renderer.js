@@ -205,6 +205,8 @@ export class PixelGameRenderer {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.autoUpdateShadows = true;
+    this._shadowNeedsUpdate = true;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#2bb5b8");
@@ -593,23 +595,32 @@ export class PixelGameRenderer {
     this.postUniforms.uAspect.value = aspect;
   }
 
+  requestShadowUpdate() {
+    this._shadowNeedsUpdate = true;
+  }
+
   render() {
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     // Color and outline passes share the same geometry and sunlight.
-    this.renderer.shadowMap.needsUpdate = true;
+    if (this.autoUpdateShadows || this._shadowNeedsUpdate) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this._shadowNeedsUpdate = false;
+    }
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
-    this.camera.layers.disable(1);
-    this.scene.overrideMaterial = this.normalMaterial;
-    this.renderer.setRenderTarget(this.normalTarget);
-    // Reuse the color pass transforms for the identical scene.
-    this.scene.matrixWorldAutoUpdate = false;
-    this.renderer.render(this.scene, this.camera);
-    this.scene.matrixWorldAutoUpdate = true;
-    this.scene.overrideMaterial = null;
-    this.camera.layers.enable(1);
+    if (this.outlineStrength > 0.001) {
+      this.camera.layers.disable(1);
+      this.scene.overrideMaterial = this.normalMaterial;
+      this.renderer.setRenderTarget(this.normalTarget);
+      // Reuse the color pass transforms for the identical scene.
+      this.scene.matrixWorldAutoUpdate = false;
+      this.renderer.render(this.scene, this.camera);
+      this.scene.matrixWorldAutoUpdate = true;
+      this.scene.overrideMaterial = null;
+      this.camera.layers.enable(1);
+    }
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);

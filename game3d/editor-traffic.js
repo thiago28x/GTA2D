@@ -60,7 +60,7 @@ export class EditorTraffic {
     this.readMap = readMap;
     this.onCount = onCount;
     this.status = status;
-    this.renderer = new TrafficRenderer(scene);
+    this.renderer = new TrafficRenderer(scene, { castShadow: false, animateDetails: false });
     this.running = false;
     this.showFlow = false;
   }

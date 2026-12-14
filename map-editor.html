@@ -127,6 +127,12 @@
   #help { color: #8fa0b3; text-align: right; }
   #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
     background: #123a3d; color: #f6c667; font-size: 15px; letter-spacing: .05em; }
+  #fpsMeter { position: fixed; left: 10px; bottom: 10px; z-index: 12; pointer-events: none;
+    padding: 5px 9px; font-size: 12px; font-weight: 700; letter-spacing: .04em;
+    background: rgba(18,23,30,.86); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 6px; color: #6ef2a8; font-variant-numeric: tabular-nums; }
+  #fpsMeter.warn { color: #f6c667; }
+  #fpsMeter.low { color: #ff7b72; }
   @media (max-width: 900px) {
     #palette { display: none; } #right { width: 242px; } #help { display: none; }
     #topbar { justify-content: flex-start; left: 10px; transform: none; }
@@ -465,6 +471,7 @@
   <span id="status">Loading…</span>
   <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
 </div>
+<div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
 
 <script type="module">
 import * as THREE from "three";
@@ -540,6 +547,7 @@ function legacyAutosaveKey(mapId) {
 const view = new PixelGameRenderer(canvas);
 view.setPixelScale(2);
 view.setMode("overview");
+view.autoUpdateShadows = false;
 
 const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
 grid.material.transparent = true;
@@ -974,6 +982,7 @@ let history = [];
 let historyIndex = -1;
 function pushHistory({ markDirty = true } = {}) {
   traffic.invalidate();
+  view.requestShadowUpdate();
   history = history.slice(0, historyIndex + 1);
   history.push(JSON.stringify(serializeState()));
   if (history.length > 80) history.shift();
@@ -1083,6 +1092,7 @@ function updateCamera() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
   view.sunLight.target.position.copy(cam.target);
   view.sunLight.target.updateMatrixWorld();
+  view.requestShadowUpdate();
 }
 function setView(name) {
   if (name === "overview") Object.assign(cam, { azimuth: 0.08, elevation: 0.72, halfH: 76 });
@@ -3479,31 +3489,78 @@ setStatus(
   (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
 );
 
+const fpsMeterEl = $("fpsMeter");
+let fpsFrames = 0;
+let fpsSampleStart = performance.now();
+const _panRight = new THREE.Vector3();
+const _panForward = new THREE.Vector3();
+let lastCamX = NaN, lastCamY = NaN, lastCamZ = NaN;
+let lastCamAz = NaN, lastCamEl = NaN, lastCamHalfH = NaN;
+let cameraForceUpdate = true;
+
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const panSpeed = cam.halfH * 1.4 * dt;
-  const right = new THREE.Vector3(Math.cos(cam.azimuth), 0, -Math.sin(cam.azimuth));
-  const forward = new THREE.Vector3(-Math.sin(cam.azimuth), 0, -Math.cos(cam.azimuth));
-  if (keysDown.has("a")) cam.target.addScaledVector(right, -panSpeed);
-  if (keysDown.has("d")) cam.target.addScaledVector(right, panSpeed);
-  if (keysDown.has("w")) cam.target.addScaledVector(forward, panSpeed);
-  if (keysDown.has("s")) cam.target.addScaledVector(forward, -panSpeed);
-  const camJson = JSON.stringify(cameraState());
-  if (camJson !== lastSeenCameraJson) {
-    lastSeenCameraJson = camJson;
-    scheduleCameraSave();
+
+  fpsFrames++;
+  const fpsElapsed = now - fpsSampleStart;
+  if (fpsElapsed >= 250) {
+    const fps = Math.round((fpsFrames * 1000) / fpsElapsed);
+    fpsMeterEl.textContent = `${fps} FPS`;
+    fpsMeterEl.className = fps < 30 ? "low" : fps < 50 ? "warn" : "";
+    fpsFrames = 0;
+    fpsSampleStart = now;
   }
-  updateCamera();
-  terrainEditor.updateScaleForCamera(cam.halfH);
+
+  if (keysDown.size > 0) {
+    const panSpeed = cam.halfH * 1.4 * dt;
+    const cosA = Math.cos(cam.azimuth);
+    const sinA = Math.sin(cam.azimuth);
+    _panRight.set(cosA, 0, -sinA);
+    _panForward.set(-sinA, 0, -cosA);
+    if (keysDown.has("a")) cam.target.addScaledVector(_panRight, -panSpeed);
+    if (keysDown.has("d")) cam.target.addScaledVector(_panRight, panSpeed);
+    if (keysDown.has("w")) cam.target.addScaledVector(_panForward, panSpeed);
+    if (keysDown.has("s")) cam.target.addScaledVector(_panForward, -panSpeed);
+  }
+
+  const camChanged =
+    cameraForceUpdate ||
+    cam.target.x !== lastCamX ||
+    cam.target.y !== lastCamY ||
+    cam.target.z !== lastCamZ ||
+    cam.azimuth !== lastCamAz ||
+    cam.elevation !== lastCamEl ||
+    cam.halfH !== lastCamHalfH;
+
+  if (camChanged) {
+    const isInitial = Number.isNaN(lastCamX);
+    lastCamX = cam.target.x;
+    lastCamY = cam.target.y;
+    lastCamZ = cam.target.z;
+    lastCamAz = cam.azimuth;
+    lastCamEl = cam.elevation;
+    lastCamHalfH = cam.halfH;
+    cameraForceUpdate = false;
+    updateCamera();
+    terrainEditor.updateScaleForCamera(cam.halfH);
+    if (!isInitial) scheduleCameraSave();
+  }
+
   traffic.update(dt);
-  for (const rec of pendingPads) refreshPads(rec);
+  if (pendingPads.size > 0) {
+    for (const rec of pendingPads) refreshPads(rec);
+    view.requestShadowUpdate();
+  }
   view.render();
 }
 requestAnimationFrame(frame);
-addEventListener("resize", () => view.resize());
+addEventListener("resize", () => {
+  view.resize();
+  cameraForceUpdate = true;
+});
 </script>
 </body>
 </html>

@@ -13,16 +13,20 @@ function shortestAngle(from, to) {
  * applies subtle spring suspension + wheel rotation, and disposes old meshes cleanly.
  */
 export class TrafficRenderer {
-  constructor(scene) {
+  constructor(scene, options = {}) {
     this.scene = scene;
+    this.castShadow = options.castShadow ?? true;
+    this.animateDetails = options.animateDetails ?? true;
     this.group = new THREE.Group();
     this.group.name = "Traffic";
     this.scene.add(this.group);
     this.vehicles = new Map();
+    this._seen = new Set();
   }
 
   sync(trafficVehicles = [], dt = 0.016) {
-    const seen = new Set();
+    const seen = this._seen;
+    seen.clear();
     const step = Math.min(0.05, Number(dt) || 0.016);
 
     for (const vehicle of trafficVehicles) {
@@ -43,6 +47,11 @@ export class TrafficRenderer {
       if (needsRebuild) {
         if (entry) this._remove(entry);
         const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
+        if (!this.castShadow) {
+          built.group.traverse((obj) => {
+            if (obj.isMesh) obj.castShadow = false;
+          });
+        }
         built.group.position.set(vehicle.x, 0.04, vehicle.z);
         built.group.rotation.y = vehicle.heading;
         this.group.add(built.group);
@@ -66,17 +75,19 @@ export class TrafficRenderer {
       vehicle.halfD = (entry.built.meta?.length ?? 3.2) * 0.5;
 
       // Subtle traffic suspension pitch/roll + wheel spin
-      const dHeading = shortestAngle(entry.prevHeading, vehicle.heading || 0);
-      const steerApprox = Math.max(-1, Math.min(1, (dHeading / Math.max(0.01, step)) * 0.5));
-      entry.suspension.update(step, {
-        speed: vehicle.speed || 0,
-        prevSpeed: entry.prevSpeed,
-        steer: steerApprox,
-        throttle: (vehicle.speed || 0) > entry.prevSpeed + 0.02 ? 1 : 0,
-        brake: (vehicle.speed || 0) < entry.prevSpeed - 0.15,
-      });
-      entry.suspension.applyToMesh(entry.built.bodyGroup, "x");
-      entry.suspension.animateWheels(entry.built.wheels, vehicle.speed || 0, step);
+      if (this.animateDetails) {
+        const dHeading = shortestAngle(entry.prevHeading, vehicle.heading || 0);
+        const steerApprox = Math.max(-1, Math.min(1, (dHeading / Math.max(0.01, step)) * 0.5));
+        entry.suspension.update(step, {
+          speed: vehicle.speed || 0,
+          prevSpeed: entry.prevSpeed,
+          steer: steerApprox,
+          throttle: (vehicle.speed || 0) > entry.prevSpeed + 0.02 ? 1 : 0,
+          brake: (vehicle.speed || 0) < entry.prevSpeed - 0.15,
+        });
+        entry.suspension.applyToMesh(entry.built.bodyGroup, "x");
+        entry.suspension.animateWheels(entry.built.wheels, vehicle.speed || 0, step);
+      }
 
       entry.prevSpeed = vehicle.speed || 0;
       entry.prevHeading = vehicle.heading || 0;
