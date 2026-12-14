@@ -67,7 +67,7 @@ function varyPresetRecipe(base, seed) {
 
 function buildingPresetsForCategory(catId) {
   return Object.entries(PRESETS)
-    .filter(([, p]) => (p.category || "houses") === catId)
+    .filter(([, p]) => p.category === catId)
     .map(([key, p]) => ({
       type: `house:${key}`,
       label: p.label.replace(/^Ref #\d+ — /, ""),
@@ -79,12 +79,26 @@ function buildingPresetsForCategory(catId) {
 export const ASSETS = [
   ...BUILDING_CATEGORIES.map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
-    if (cat.id === "houses") {
+    if (cat.id === "family") {
       items.push({
         type: "house:random",
-        label: "Random house",
+        label: "Random family home",
         category: "building",
         make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "bungalow")).group,
+      });
+    } else if (cat.id === "stilt") {
+      items.push({
+        type: "house:randomStilt",
+        label: "Random stilt home",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "stiltHouse")).group,
+      });
+    } else if (cat.id === "trailer") {
+      items.push({
+        type: "house:randomTrailer",
+        label: "Random mobile home",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "mobileHome")).group,
       });
     } else if (cat.id === "shops") {
       items.push({
@@ -101,7 +115,7 @@ export const ASSETS = [
         make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "commercialHall")).group,
       });
     }
-    return { section: cat.label, items };
+    return { section: cat.label, categoryId: cat.id, zone: cat.zone, tier: cat.tier, items };
   }),
   {
     section: "Cars",

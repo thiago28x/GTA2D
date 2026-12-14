@@ -491,18 +491,24 @@ export const PALETTES = {
 const STAND_WORDS = ["HONEY", "FRUIT", "BAIT", "TACOS", "JUICE", "BOATS", "FISH", "CAFE"];
 
 export const BUILDING_CATEGORIES = [
-  { id: "houses", label: "Houses" },
-  { id: "shops", label: "Shops" },
-  { id: "commercial", label: "Commercial" },
-  { id: "civic", label: "Civic & Emergency" },
-  { id: "parking", label: "Parking Lots" },
-  { id: "hotels", label: "Miami Hotels" },
-  { id: "mansions", label: "Mansions" },
-  { id: "trailers", label: "Trailer Park" },
+  // Residential zoning, split by class/lifestyle so districts read at a glance.
+  { id: "family", label: "Family Homes — White Picket Fence", zone: "residential", tier: "middle" },
+  { id: "stilt", label: "Stilt & Waterfront Homes", zone: "residential", tier: "middle" },
+  { id: "trailer", label: "White Trash Trailer Park", zone: "residential", tier: "poor" },
+  { id: "rich", label: "Rich Condos & Mansions", zone: "residential", tier: "rich" },
+  // Tourism is its own economy: hotels cluster on the beach strip.
+  { id: "hotels", label: "Hotel Tourism", zone: "tourism", tier: "rich" },
+  // Working waterfront: marinas/boatyards are not retail commercial.
+  { id: "marina", label: "Marina & Boatyard", zone: "marina", tier: "middle" },
+  { id: "shops", label: "Roadside Stands & Small Shops", zone: "commercial", tier: "poor" },
+  { id: "commercial", label: "Commercial Zoning", zone: "commercial", tier: "middle" },
+  { id: "landmarks", label: "Landmarks", zone: "civic", tier: "rich" },
+  { id: "civic", label: "Civic & Emergency", zone: "civic", tier: "middle" },
+  { id: "parking", label: "Parking Lots", zone: "commercial", tier: "poor" },
 ];
 
 /**
- * Building Presets grouped by category (Houses, Shops, Commercial, Civic & Emergency, Parking Lots).
+ * Building Presets grouped by zoning subgroup (see BUILDING_CATEGORIES).
  */
 // Miami hotel color schemes: every placed hotel picks one by its seed, so
 // two of the same preset never populate side by side in the same color.
@@ -538,7 +544,7 @@ export const HOTEL_PALETTES = HOTEL_SCHEMES.map((scheme) => ({
 export const PRESETS = {
   ref6: {
     archetype: "bungalow",
-    category: "houses",
+    category: "family",
     label: "Ref #6 — Coastal Bungalow",
     seed: 606,
     palette: PALETTES.ref6Coastal,
@@ -581,7 +587,7 @@ export const PRESETS = {
 
   ref1: {
     archetype: "porchCottage",
-    category: "houses",
+    category: "family",
     label: "Ref #1 — Front-Porch Cottage",
     seed: 101,
     palette: PALETTES.ref1BlueCottage,
@@ -606,7 +612,7 @@ export const PRESETS = {
 
   ref2: {
     archetype: "stiltHouse",
-    category: "houses",
+    category: "stilt",
     label: "Ref #2 — Coastal Stilt House",
     seed: 202,
     palette: {
@@ -632,7 +638,7 @@ export const PRESETS = {
 
   ref3: {
     archetype: "stiltHouse",
-    category: "houses",
+    category: "stilt",
     label: "Ref #3 — Bayou Stilt Cabin",
     seed: 303,
     palette: PALETTES.ref3BayouTeal,
@@ -655,7 +661,7 @@ export const PRESETS = {
 
   jake_blue_stilt: {
     archetype: "stiltHouse",
-    category: "houses",
+    category: "stilt",
     label: "Jake Blue Stilt",
     seed: 606,
     palette: PALETTES.jakeBlue,
@@ -771,7 +777,7 @@ export const PRESETS = {
 
   key_lento_water_tower: {
     archetype: "waterTower",
-    category: "civic",
+    category: "landmarks",
     label: "Key Lento Water Tower",
     seed: 801,
     palette: PALETTES.colonyDeco,
@@ -787,7 +793,7 @@ export const PRESETS = {
 
   ferris_pier: {
     archetype: "landmark",
-    category: "civic",
+    category: "landmarks",
     label: "Ferris Wheel Fishing Pier",
     seed: 901,
     palette: PALETTES.colonyDeco,
@@ -798,7 +804,7 @@ export const PRESETS = {
 
   catalan_lighthouse: {
     archetype: "landmark",
-    category: "civic",
+    category: "landmarks",
     label: "Catalan Key Lighthouse",
     seed: 902,
     palette: PALETTES.colonyDeco,
@@ -809,7 +815,7 @@ export const PRESETS = {
 
   sahara_arena: {
     archetype: "landmark",
-    category: "commercial",
+    category: "landmarks",
     label: "Sahara Arena",
     seed: 903,
     palette: PALETTES.fontaineWhite,
@@ -831,7 +837,7 @@ export const PRESETS = {
 
   mansion_mediterranean: {
     archetype: "mansion",
-    category: "mansions",
+    category: "rich",
     label: "Mediterranean Mansion",
     seed: 1001,
     palette: PALETTES.colonyDeco,
@@ -842,7 +848,7 @@ export const PRESETS = {
 
   mansion_colonial: {
     archetype: "mansion",
-    category: "mansions",
+    category: "rich",
     label: "Colonial Mansion",
     seed: 1002,
     palette: PALETTES.colonyDeco,
@@ -853,7 +859,7 @@ export const PRESETS = {
 
   mansion_spanish: {
     archetype: "mansion",
-    category: "mansions",
+    category: "rich",
     label: "Spanish Revival Mansion",
     seed: 1003,
     palette: PALETTES.colonyDeco,
@@ -864,7 +870,7 @@ export const PRESETS = {
 
   mansion_modern: {
     archetype: "mansion",
-    category: "mansions",
+    category: "rich",
     label: "Modern Glass Mansion",
     seed: 1004,
     palette: PALETTES.colonyDeco,
@@ -875,7 +881,7 @@ export const PRESETS = {
 
   mansion_mega: {
     archetype: "mansion",
-    category: "mansions",
+    category: "rich",
     label: "Mega Palace Mansion",
     seed: 1005,
     palette: PALETTES.colonyDeco,
@@ -885,7 +891,7 @@ export const PRESETS = {
   },
   trailer_single_wide: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Single-Wide Trailer",
     seed: 1101,
     palette: PALETTES.colonyDeco,
@@ -895,7 +901,7 @@ export const PRESETS = {
   },
   trailer_double_wide: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Double-Wide Trailer",
     seed: 1102,
     palette: PALETTES.colonyDeco,
@@ -905,7 +911,7 @@ export const PRESETS = {
   },
   trailer_gulfstream: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Gulfstream Travel Trailer",
     seed: 1103,
     palette: PALETTES.colonyDeco,
@@ -915,7 +921,7 @@ export const PRESETS = {
   },
   trailer_airstream: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Airstream Trailer",
     seed: 1104,
     palette: PALETTES.colonyDeco,
@@ -925,7 +931,7 @@ export const PRESETS = {
   },
   trailer_class_c: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Class C Camper RV",
     seed: 1105,
     palette: PALETTES.colonyDeco,
@@ -935,7 +941,7 @@ export const PRESETS = {
   },
   trailer_container: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Container Home",
     seed: 1106,
     palette: PALETTES.colonyDeco,
@@ -945,7 +951,7 @@ export const PRESETS = {
   },
   trailer_teardrop: {
     archetype: "trailerHome",
-    category: "trailers",
+    category: "trailer",
     label: "Teardrop Camper + Tent",
     seed: 1107,
     palette: PALETTES.colonyDeco,
@@ -956,7 +962,7 @@ export const PRESETS = {
 
   ref4: {
     archetype: "porchCottage",
-    category: "houses",
+    category: "family",
     label: "Ref #4 — Brick-Chimney Farmhouse",
     seed: 404,
     palette: PALETTES.ref4Farmhouse,
@@ -1023,7 +1029,7 @@ export const PRESETS = {
 
   redban: {
     archetype: "redbanMarina",
-    category: "commercial",
+    category: "marina",
     label: "Redban Marina & Boatyard",
     seed: 808,
     palette: PALETTES.redbanMarina,
@@ -1042,7 +1048,7 @@ export const PRESETS = {
 
   mobileHome: {
     archetype: "mobileHome",
-    category: "houses",
+    category: "trailer",
     label: "Coastal Mobile Home",
     seed: 3202,
     palette: PALETTES.peachMint,

@@ -1221,11 +1221,15 @@ function roadBuildingPool(mode) {
   const buildingSections = ASSETS.filter((sec) => sec.items.some((item) => item.type.startsWith("house:")));
   const buildingsOnly = (items) => (items || []).filter((item) => item.category === "building");
   if (mode === "residential") {
-    return buildingsOnly(buildingSections.find((sec) => sec.section === "Houses")?.items);
+    // All residential subgroups (family, stilt, trailer, rich).
+    return buildingSections
+      .filter((sec) => sec.zone === "residential")
+      .flatMap((sec) => buildingsOnly(sec.items));
   }
-  // Commerce: random buildings from every category except normal houses.
+  // Commerce: shops, commercial, hotel tourism and marina zoning.
+  // Landmarks/civic/parking are placed by hand only.
   return buildingSections
-    .filter((sec) => sec.section !== "Houses")
+    .filter((sec) => ["commercial", "tourism", "marina"].includes(sec.zone))
     .flatMap((sec) => buildingsOnly(sec.items));
 }
 
@@ -2615,7 +2619,7 @@ sizeFoliageBrush();
   const body = $("paletteBody");
   for (const section of ASSETS) {
     const details = document.createElement("details");
-    details.open = section.section === "Houses";
+    details.open = section.categoryId === "family";
     const summary = document.createElement("summary");
     summary.textContent = section.section;
     const gridEl = document.createElement("div");

@@ -67,6 +67,13 @@ const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
 
+const branchCell = document.getElementById("branchCell");
+const branchOut = document.getElementById("branchOut");
+if (gameConfig.branch && branchCell && branchOut) {
+  branchOut.textContent = gameConfig.branch;
+  branchCell.hidden = false;
+}
+
 const btnThirdPerson = document.getElementById("btnThirdPerson");
 const btnFollow = document.getElementById("btnFollow");
 const btnOverview = document.getElementById("btnOverview");

@@ -55,7 +55,7 @@ for (const cat of BUILDING_CATEGORIES) {
   const groupEl = document.createElement("optgroup");
   groupEl.label = cat.label;
   for (const [key, preset] of Object.entries(PRESETS)) {
-    if ((preset.category || "houses") !== cat.id) continue;
+    if (preset.category !== cat.id) continue;
     const opt = document.createElement("option");
     opt.value = key;
     opt.textContent = preset.label;

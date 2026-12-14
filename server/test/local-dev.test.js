@@ -24,6 +24,10 @@ test("one local origin serves the game, map editor, API, and live-reload events"
       const html = await response.text();
       expect(html).toContain(`"apiUrl":"${game.url}"`);
       expect(html).toContain('new EventSource("/__reload")');
+      if (page === "game.html") {
+        expect(html).toContain('"branch":"local-test"');
+        expect(html).toContain('id="branchOut"');
+      }
     }
     expect((await fetch(`${game.url}/me`)).status).toBe(401);
 
