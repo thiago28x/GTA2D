@@ -17,6 +17,19 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const ctx = c.getContext("2d");
+  // Matching emissive map for the night interior-lights system: black
+  // everywhere except randomly lit windows (same 30% / warm-vs-white
+  // recipe as house WindowGlass panes; lobby glass mostly warm-lit).
+  const ec = document.createElement("canvas");
+  ec.width = W; ec.height = H;
+  const ectx = ec.getContext("2d");
+  ectx.fillStyle = "#000000";
+  ectx.fillRect(0, 0, W, H);
+  const litWindow = (x, y, w, h, lobby = false) => {
+    if (Math.random() >= (lobby ? 0.7 : 0.3)) return;
+    ectx.fillStyle = lobby || Math.random() < 0.5 ? "#f0b868" : "#dce8ff";
+    ectx.fillRect(x, y, w, h);
+  };
   ctx.fillStyle = wall;
   ctx.fillRect(0, 0, W, H);
   // subtle stucco noise
@@ -35,6 +48,9 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
       // continuous window band (Fontainebleau)
       ctx.fillStyle = glass;
       ctx.fillRect(14, yTop + floorH * 0.3, W - 28, floorH * 0.44);
+      for (let x = 14; x < W - 28; x += 26) {
+        litWindow(x + 4, yTop + floorH * 0.3, 22, floorH * 0.44, isGround);
+      }
       ctx.fillStyle = shadeHex(glass, 0.149);
       for (let x = 14; x < W - 28; x += 26) ctx.fillRect(x, yTop + floorH * 0.3, 4, floorH * 0.44);
       continue;
@@ -46,6 +62,7 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
         // storefront / lobby glass
         ctx.fillStyle = glass;
         ctx.fillRect(cx + colW * 0.14, yTop + floorH * 0.2, colW * 0.72, floorH * 0.72);
+        litWindow(cx + colW * 0.14, yTop + floorH * 0.2, colW * 0.72, floorH * 0.72, true);
         ctx.fillStyle = shadeHex(glass, 0.165);
         ctx.fillRect(cx + colW * 0.14, yTop + floorH * 0.2, colW * 0.72, 8);
         ctx.fillStyle = trim;
@@ -56,6 +73,7 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
         ctx.fillRect(cx + colW * 0.16, yTop + floorH * 0.16, colW * 0.68, 9);
         ctx.fillStyle = glass;
         ctx.fillRect(cx + colW * 0.24, yTop + floorH * 0.3, colW * 0.52, floorH * 0.52);
+        litWindow(cx + colW * 0.24, yTop + floorH * 0.3, colW * 0.52, floorH * 0.52);
         ctx.fillStyle = shadeHex(glass, 0.180);
         ctx.fillRect(cx + colW * 0.24, yTop + floorH * 0.3, colW * 0.52, 7);
         ctx.fillStyle = shadeHex(wall, -0.055);
@@ -66,7 +84,23 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
-  return tex;
+  const emissiveMap = new THREE.CanvasTexture(ec);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  emissiveMap.magFilter = THREE.NearestFilter;
+  return { map: tex, emissiveMap };
+}
+
+// Facade material wired into the night interior-lights system
+// (game3d/night-lights.js drives emissiveIntensity by dusk factor for
+// materials flagged nightWindowGlow, same as house WindowGlass panes).
+function facadeMaterial({ map, emissiveMap }) {
+  const mat = createPixelMaterial(map, {
+    emissive: 0xffffff,
+    emissiveMap,
+    emissiveIntensity: 0,
+  });
+  mat.userData.nightWindowGlow = true;
+  return mat;
 }
 
 function verticalSignTexture(word, bg, fg) {
@@ -183,9 +217,9 @@ export function buildMiamiHotel(recipe, textures) {
     cols: Math.max(2, Math.round(d / 1.35)), floors,
     bands: variant !== "deco",
   });
-  textures.push(frontTex, sideTex);
-  const frontMat = createPixelMaterial(frontTex);
-  const sideMat = createPixelMaterial(sideTex);
+  textures.push(frontTex.map, frontTex.emissiveMap, sideTex.map, sideTex.emissiveMap);
+  const frontMat = facadeMaterial(frontTex);
+  const sideMat = facadeMaterial(sideTex);
   const roofMat = createPixelMaterial(shadeHex(pal.wall, -0.063));
   const trimMat = createPixelMaterial(trim);
 

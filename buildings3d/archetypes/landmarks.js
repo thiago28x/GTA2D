@@ -493,6 +493,18 @@ function buildOceanView(recipe, textures) {
   ctx.fillRect(0, 0, 512, 512);
   const cols = 6;
   const fh = 512 / floors;
+  // Emissive twin for the night interior-lights system (30% lit windows,
+  // warm vs white, lobby mostly warm -- same recipe as houses/hotels).
+  const ec = document.createElement("canvas");
+  ec.width = 512; ec.height = 512;
+  const ectx = ec.getContext("2d");
+  ectx.fillStyle = "#000000";
+  ectx.fillRect(0, 0, 512, 512);
+  const litWindow = (x, y, w, h, lobby = false) => {
+    if (Math.random() >= (lobby ? 0.7 : 0.3)) return;
+    ectx.fillStyle = lobby || Math.random() < 0.5 ? "#f0b868" : "#dce8ff";
+    ectx.fillRect(x, y, w, h);
+  };
   for (let f = 0; f < floors; f++) {
     const yTop = f * fh;
     ctx.fillStyle = pal.roofTrim;
@@ -502,11 +514,13 @@ function buildOceanView(recipe, textures) {
       if (f === floors - 1) {
         ctx.fillStyle = "#2c5a6e";
         ctx.fillRect(cx + 12, yTop + fh * 0.22, 512 / cols - 24, fh * 0.7);
+        litWindow(cx + 12, yTop + fh * 0.22, 512 / cols - 24, fh * 0.7, true);
       } else {
         ctx.fillStyle = pal.roofTrim;
         ctx.fillRect(cx + 14, yTop + fh * 0.16, 512 / cols - 28, 9);
         ctx.fillStyle = "#2c5a6e";
         ctx.fillRect(cx + 22, yTop + fh * 0.32, 512 / cols - 44, fh * 0.5);
+        litWindow(cx + 22, yTop + fh * 0.32, 512 / cols - 44, fh * 0.5);
         ctx.fillStyle = shadeHex("#2c5a6e", 0.18);
         ctx.fillRect(cx + 22, yTop + fh * 0.32, 512 / cols - 44, 7);
       }
@@ -515,8 +529,16 @@ function buildOceanView(recipe, textures) {
   const frontTex = new THREE.CanvasTexture(c);
   frontTex.colorSpace = THREE.SRGBColorSpace;
   frontTex.magFilter = THREE.NearestFilter;
-  textures.push(frontTex);
-  const frontMat = M(frontTex);
+  const frontEmissive = new THREE.CanvasTexture(ec);
+  frontEmissive.colorSpace = THREE.SRGBColorSpace;
+  frontEmissive.magFilter = THREE.NearestFilter;
+  textures.push(frontTex, frontEmissive);
+  const frontMat = createPixelMaterial(frontTex, {
+    emissive: 0xffffff,
+    emissiveMap: frontEmissive,
+    emissiveIntensity: 0,
+  });
+  frontMat.userData.nightWindowGlow = true;
   const sideMat = M(shadeHex(pal.wall, -0.04));
   const roofMat = M(shadeHex(pal.wall, -0.08));
   const main = new THREE.Mesh(

@@ -102,6 +102,7 @@ export class NightLighting {
     this.colliders = [];
     this.carRigs = new Map(); // vehicle id -> rig
     this.windowLights = null; // lazily populated from scene WindowGlass meshes
+    this.facadeLights = null; // lazily populated from nightWindowGlow materials (hotels)
     this.time = 0;
     this.lightReassignTimer = 0;
 
@@ -525,10 +526,16 @@ export class NightLighting {
     }
 
     // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).
+    // Houses: individual WindowGlass panes. Hotels: painted facades carry a
+    // matching emissive map with the same lit-window recipe, flagged via
+    // material.userData.nightWindowGlow; both fade in with the same factor.
     if (!this.windowLights) {
       this.windowLights = [];
+      this.facadeLights = [];
+      const seenFacadeMats = new Set();
       this.scene.traverse((obj) => {
-        if (obj.isMesh && obj.name === "WindowGlass" && obj.material) {
+        if (!obj.isMesh || !obj.material) return;
+        if (obj.name === "WindowGlass") {
           if (Math.random() < 0.3) {
             const mat = obj.material.clone();
             const isWarm = Math.random() < 0.5;
@@ -537,11 +544,22 @@ export class NightLighting {
             obj.material = mat;
             this.windowLights.push(mat);
           }
+          return;
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (mat?.userData?.nightWindowGlow && !seenFacadeMats.has(mat)) {
+            seenFacadeMats.add(mat);
+            this.facadeLights.push(mat);
+          }
         }
       });
     }
     for (const mat of this.windowLights) {
       mat.emissiveIntensity = lampFactor * 0.65;
+    }
+    for (const mat of this.facadeLights) {
+      mat.emissiveIntensity = lampFactor * 0.75;
     }
 
     // Cars.
