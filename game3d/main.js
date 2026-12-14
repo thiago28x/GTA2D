@@ -20,6 +20,8 @@ import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { MissionMarker } from "./mission-world.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import { PickupWorld } from "./pickup-world.js";
+import { derivePickups } from "../shared/pickups.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
   INTERIOR_ENTER_RADIUS,
@@ -408,6 +410,23 @@ const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
 const interiorDoors = deriveDoors(buildingAnchors);
 const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors);
+const worldPickups = derivePickups(buildingAnchors);
+const pickupWorld = new PickupWorld(renderer.scene, worldPickups);
+const pickupToast = document.createElement("div");
+pickupToast.style.cssText =
+  "position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(18,22,34,0.85);color:#ffd166;font:700 16px system-ui,sans-serif;padding:8px 16px;border-radius:6px;border:1px solid rgba(255,209,102,0.5);opacity:0;transition:opacity 180ms ease;pointer-events:none;z-index:55";
+document.body.appendChild(pickupToast);
+let pickupToastTimer = 0;
+function showPickupToast(text) {
+  pickupToast.textContent = text;
+  pickupToast.style.opacity = "1";
+  clearTimeout(pickupToastTimer);
+  pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, 1800);
+}
+function updateArmorHud(armor) {
+  const fill = document.getElementById("hudArmorFill");
+  if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
+}
 const interiorWorld = new InteriorWorld(renderer.scene);
 let interiorState = null; // { type, doorId, label } while inside (private)
 let pendingInteriorDoor = null;
@@ -430,6 +449,7 @@ function setOutdoorVisible(visible) {
   remotePlayers.group.visible = visible;
   npcRenderer.group.visible = visible;
   doorMarkers.setVisible(visible);
+  pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective);
 }
 function enterInteriorLocal(msg) {
@@ -593,6 +613,38 @@ const net = new NetClient({
       pendingInteriorDoor = null;
       pendingInteriorExit = false;
     }
+  },
+  onPickupResult(msg) {
+    if (Number.isFinite(msg.money)) {
+      profileMoney = msg.money;
+      updateProfilePanel();
+    }
+    if (Number.isFinite(msg.hp)) {
+      const fill = document.getElementById("hudHpFill");
+      if (fill) fill.style.width = `${Math.max(0, Math.min(100, msg.hp))}%`;
+    }
+    updateArmorHud(msg.armor);
+    if (!msg.ok) {
+      if (msg.respawnAt) pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
+      return;
+    }
+    if (msg.respawnAt) pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
+    const labels = {
+      health: `+${msg.amount} Health`,
+      armor: `+${msg.amount} Armor`,
+      ammo: `+${msg.amount} ${String(msg.weaponId || "").toUpperCase()} ammo`,
+      money: `+$${msg.amount}`,
+      flamingo: `Golden Flamingo +$${msg.amount}`,
+    };
+    showPickupToast(labels[msg.pickupType] || "Pickup");
+    sfxTone({ type: "triangle", f0: 880, f1: 1320, dur: 0.14, vol: 0.05 });
+    if (msg.pickupType === "ammo" && msg.weaponId && loadout.weapons[msg.weaponId]) {
+      if (Number.isFinite(msg.reserve)) loadout.weapons[msg.weaponId].reserve = msg.reserve;
+      updateWeaponHud();
+    }
+  },
+  onPickupTaken(msg) {
+    pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
   },
   onInteriorResult(msg) {
     if (Number.isFinite(msg.money)) {
@@ -3125,7 +3177,12 @@ function tick(now) {
     enterable: interiorState ? [] : allVehicles,
   });
 
-  if (!interiorState) doorMarkers.update(player);
+  if (!interiorState) {
+    doorMarkers.update(player);
+    pickupWorld.update(dt, player, (pickup) => net.sendPickupClaim(pickup.id), {
+      canClaim: !player.isInVehicle && !player.isSwimming,
+    });
+  }
   interiorWorld.tick(dt);
 
   if (interactPrompt) {
