@@ -211,15 +211,9 @@ async function initLobby() {
       );
 
       if (unlocked) {
-        const playBtn = el("button", "btn btn-primary island-play-btn", state.joining && selected ? "Dispatching..." : "Play");
-        playBtn.type = "button";
-        playBtn.disabled = state.joining;
-        playBtn.addEventListener("click", (event) => {
-          event.stopPropagation();
-          state.selectedRegionId = baseRegion.id;
-          renderIslandGrid();
-          requestJoin(baseRegion.id, null);
-        });
+        // Visual only: the whole card is the button, clicking anywhere plays.
+        const playBtn = el("span", "btn btn-primary island-play-btn", state.joining && selected ? "Dispatching..." : "Play");
+        playBtn.setAttribute("aria-hidden", "true");
         footer.append(playBtn);
       } else {
         footer.append(el("span", "island-state-tag", `Locked · Lv ${baseRegion.minLevel}`));
@@ -228,9 +222,12 @@ async function initLobby() {
       card.append(top, footer);
 
       if (unlocked) {
+        card.setAttribute("aria-label", `Play ${baseRegion.name}`);
         card.addEventListener("click", () => {
+          if (state.joining) return;
           state.selectedRegionId = baseRegion.id;
           renderIslandGrid();
+          requestJoin(baseRegion.id, null);
         });
       }
 
