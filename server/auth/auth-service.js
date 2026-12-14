@@ -33,12 +33,12 @@ export function createAuthService({
 }) {
   const admins = new Set(adminEmails.map(normalizeEmail));
 
-  async function issueSession(user) {
+  async function issueSession(user, ttlMs = SESSION_TTL_MS) {
     const token = newToken();
     await store.createSession({
       playerId: user.id,
       tokenHash: await hashToken(token),
-      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+      expiresAt: new Date(Date.now() + ttlMs),
     });
     return token;
   }
@@ -193,6 +193,19 @@ export function createAuthService({
       }
       await store.touchLogin(id);
       return { ok: true, token: await issueSession(res.user), user: res.user };
+    },
+
+    /** Admin-only: mint a short-lived session as another user (support/debugging). */
+    async loginAs(admin, target) {
+      if (admin?.role !== "admin") {
+        return { ok: false, status: 403, error: "forbidden", message: "Admin only." };
+      }
+      if (target.banned) {
+        return { ok: false, status: 403, error: "banned", message: "Account banned.", reason: target.banReason };
+      }
+      console.log(`[admin] ${admin.username} (${admin.id}) logged in as ${target.username} (${target.id})`);
+      // No touchLogin: lastLoginAt should keep showing the user's own last login.
+      return { ok: true, token: await issueSession(target, 24 * 3600 * 1000), user: target };
     },
 
     async logout(token) {

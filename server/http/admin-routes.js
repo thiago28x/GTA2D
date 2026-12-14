@@ -122,6 +122,17 @@ export function createAdminRoutes({
 
     if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
 
+    if (action === "login-as") {
+      const res = await auth.loginAs(admin, target);
+      if (!res.ok) {
+        const out = { error: res.error, message: res.message };
+        if (res.reason) out.reason = res.reason;
+        return json(out, res.status, cors);
+      }
+      // Like a fresh login: the account's live connection is taken over.
+      if (id !== admin.id) kickPlayer(id, 4002, "taken_over");
+      return json({ token: res.token, user: res.user }, 200, cors);
+    }
     if (action === "ban") {
       if (id === admin.id) return err(400, "invalid", "You can't ban yourself.", cors);
       const body = await readJson(req);

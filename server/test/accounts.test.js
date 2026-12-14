@@ -123,6 +123,17 @@ describe("accounts & auth", () => {
       expect((await patch(srv, `/admin/users/${u.user.id}`, { playerMesh: "nope" }, admin.token)).status).toBe(400);
       expect((await patch(srv, `/admin/users/${admin.user.id}`, { username: "Renamed_1" }, admin.token)).status).toBe(409);
 
+      // Login as: admin-only, mints a working session for the target user.
+      expect((await post(srv, `/admin/users/${admin.user.id}/login-as`, {}, u.token)).status).toBe(403);
+      const asRes = await post(srv, `/admin/users/${u.user.id}/login-as`, {}, admin.token);
+      expect(asRes.status).toBe(200);
+      const as = await asRes.json();
+      expect(as.user.id).toBe(u.user.id);
+      expect(as.token).not.toBe(u.token);
+      expect((await (await get(srv, "/me", as.token)).json()).user.id).toBe(u.user.id);
+      expect((await get(srv, "/admin/users", as.token)).status).toBe(403); // target's role, not admin
+      expect((await get(srv, "/admin/users", admin.token)).status).toBe(200); // admin session untouched
+
       const c = await openWs(srv, u.token);
       c.ws.send(JSON.stringify({ type: "join" }));
       await new Promise((r) => setTimeout(r, 100));
@@ -134,6 +145,7 @@ describe("accounts & auth", () => {
       expect(login.status).toBe(403);
       expect((await login.json()).reason).toBe("cheating");
       expect((await get(srv, "/me", u.token)).status).toBe(401);
+      expect((await post(srv, `/admin/users/${u.user.id}/login-as`, {}, admin.token)).status).toBe(403); // banned
 
       await post(srv, `/admin/users/${u.user.id}/unban`, {}, admin.token);
       expect((await post(srv, "/auth/login", { email: "u@test.dev", password: "password123" })).status).toBe(200);
