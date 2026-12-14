@@ -62,6 +62,16 @@
     td(u.banned ? "BANNED" + (u.banReason ? ": " + u.banReason : "") : "no");
     td(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "-");
     var actions = el("td");
+    var loginAs = el("button", { type: "button", textContent: "Login as...", onclick: function () {
+      if (!confirm("Login as " + u.username + "? This replaces your admin session in this browser.")) return;
+      loginAs.disabled = true;
+      say("");
+      api("POST", "/admin/users/" + u.id + "/login-as").then(function (b) {
+        localStorage.setItem("vk_token", b.token);
+        location.href = b.user && !b.user.onboarded ? "setup.html" : "lobby.html";
+      }).catch(function (e) { say(e.message); loginAs.disabled = false; });
+    } });
+    actions.appendChild(loginAs);
     actions.appendChild(act("Save", function () {
       return api("PATCH", "/admin/users/" + u.id, {
         username: name.value.trim(), level: Number(level.value), avatar: avatar.value.trim(),
