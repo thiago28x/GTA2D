@@ -140,8 +140,8 @@ export function deriveDoors(buildingAnchors = []) {
 /**
  * Wall + furniture AABB colliders in room-local coords. The front wall is
  * solid: leaving is the exit ring interact, never walking through geometry.
- * Furniture colliders land with the themed rooms (phase 2) so phase 1's
- * empty room has no invisible blockers.
+ * Furniture colliders match the themed room visuals in
+ * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
   const { width, depth } = INTERIOR_ROOM;
@@ -154,5 +154,27 @@ export function interiorColliders(type) {
     { x: -hw - t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // left
     { x: hw + t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // right
   ];
+  if (type === "grocery") {
+    // Counter across the back, shelf rows either side of a center aisle.
+    colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });
+    for (const sx of [-4.4, -2.2, 2.2, 4.4]) {
+      colliders.push({ x: sx, z: 0.4, halfW: 0.55, halfD: 2.2 });
+    }
+    colliders.push({ x: -4.9, z: -3.4, halfW: 0.9, halfD: 0.45 });
+    colliders.push({ x: 4.9, z: -3.4, halfW: 0.9, halfD: 0.45 });
+  } else if (type === "diner") {
+    // Counter across the back, booths along both side walls, cafe tables.
+    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
+    for (const sx of [-4.9, 4.9]) {
+      for (const sz of [-1.2, 1.4]) {
+        colliders.push({ x: sx, z: sz, halfW: 0.95, halfD: 1.05 });
+      }
+    }
+    for (const sx of [-2.4, 0, 2.4]) {
+      colliders.push({ x: sx, z: 0.9, halfW: 0.55, halfD: 0.55 });
+    }
+  } else if (type === "ammuNation") {
+    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
+  }
   return colliders;
 }
