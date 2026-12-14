@@ -213,3 +213,64 @@ test("room snapshots prioritize own responders and omit distant units", async ()
   expect(room.buildSnapshotFor(p.id).snapshot.police.units).toHaveLength(1);
   expect(room.buildSnapshotFor(p.id).snapshot.police.units).toBeUndefined();
 });
+
+test("police cruisers separate from active and parked police cars without overlapping", async () => {
+  const { room, p } = await setup();
+  room.police.report(p, 20);
+  room.police.dispatch(p, room.police.units);
+  room.police.dispatch(p, room.police.units);
+  const [a, b] = room.police.units;
+  expect(a.car && b.car).toBe(true);
+  // Place two active cruisers directly overlapping nose-to-tail and step.
+  Object.assign(a, { x: p.x + 12, z: p.z, heading: -Math.PI / 2, speed: 10 });
+  Object.assign(b, { x: p.x + 13, z: p.z, heading: -Math.PI / 2, speed: 10 });
+  advance(room, 6);
+  expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(3.2);
+
+  // Convert unit `a` into a parked cruiser and drive `b` toward it.
+  a.parked = { x: p.x + 10, z: p.z, heading: -Math.PI / 2 };
+  a.car = false;
+  a.x = p.x + 10;
+  a.z = p.z + 2;
+  Object.assign(b, { x: p.x + 11.2, z: p.z, heading: -Math.PI / 2, speed: 10 });
+  advance(room, 6);
+  expect(Math.hypot(a.parked.x - b.x, a.parked.z - b.z)).toBeGreaterThanOrEqual(3.2);
+});
+
+test("police cruisers drive along their heading without sideways teleporting", async () => {
+  const { room, p } = await setup();
+  room.police.report(p, 12);
+  room.step(0.05);
+  const u = room.police.units[0];
+  Object.assign(u, { x: p.x + 24, z: p.z, heading: -Math.PI / 2, speed: 6 });
+  for (let i = 0; i < 20; i++) {
+    const prevX = u.x;
+    const prevZ = u.z;
+    const prevH = u.heading;
+    room.step(0.05);
+    if (!u.car) break;
+    const dx = u.x - prevX;
+    const dz = u.z - prevZ;
+    const moved = Math.hypot(dx, dz);
+    if (moved > 0.05) {
+      // Motion vector should align with the car's heading (forward or reverse), not crab sideways.
+      const fx = Math.sin(u.heading);
+      const fz = Math.cos(u.heading);
+      const alignment = Math.abs((dx * fx + dz * fz) / moved);
+      expect(alignment).toBeGreaterThan(0.92);
+    }
+    const dHeading = Math.abs(Math.atan2(Math.sin(u.heading - prevH), Math.cos(u.heading - prevH)));
+    expect(dHeading).toBeLessThan(0.2);
+  }
+});
+
+test("police cruisers collide and separate from world vehicles", async () => {
+  const { room, p } = await setup({ parkedVehicles: [{ x: start.x + 12, z: start.z, modelId: "redHatchback" }] });
+  const parked = room.vehicles.get(1);
+  room.police.report(p, 12);
+  room.step(0.05);
+  const u = room.police.units[0];
+  Object.assign(u, { x: parked.x + 0.5, z: parked.z, heading: -Math.PI / 2, speed: 8 });
+  room.police.step(0.05);
+  expect(Math.hypot(u.x - parked.x, u.z - parked.z)).toBeGreaterThanOrEqual(2.5);
+});

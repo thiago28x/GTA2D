@@ -8,17 +8,100 @@ import { getRandomRoadsideSpawn } from "./island-math.js";
 
 export const RESPONSE = [
   // points, units, cruiser speed, seconds unseen
-  [4, 1, 16, 5],
-  [10, 2, 19, 7],
-  [18, 3, 22, 9],
-  [28, 4, 25, 12],
-  [40, 5, 29, 15],
+  [4, 1, 12.5, 5],
+  [10, 2, 14.5, 7],
+  [18, 3, 16.5, 9],
+  [28, 4, 18.5, 12],
+  [40, 5, 21.0, 15],
 ];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const point = ({ x, z }) => ({ x, z });
 const round = (n) => Math.round(n * 100) / 100;
 const forward = (a, h, d) => ({ x: a.x + Math.sin(h) * d, z: a.z + Math.cos(h) * d });
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const shortestAngle = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const carRadius = (heavy) => (heavy ? 1.54 : 1.44);
+
+function carCircles(pose, heavy) {
+  const axle = heavy ? 0.96 : 0.92;
+  const r = heavy ? 0.9 : 0.84;
+  const sx = Math.sin(pose.heading) * axle;
+  const sz = Math.cos(pose.heading) * axle;
+  return [
+    { x: pose.x + sx, z: pose.z + sz, r },
+    { x: pose.x - sx, z: pose.z - sz, r },
+  ];
+}
+
+function carOverlap(poseA, heavyA, poseB, heavyB, pad = 0) {
+  const ca = carCircles(poseA, heavyA);
+  const cb = carCircles(poseB, heavyB);
+  const cdx = poseB.x - poseA.x;
+  const cdz = poseB.z - poseA.z;
+  const cDist = Math.hypot(cdx, cdz);
+  const cnx = cDist < 1e-4 ? Math.cos(poseA.heading) : cdx / cDist;
+  const cnz = cDist < 1e-4 ? -Math.sin(poseA.heading) : cdz / cDist;
+  let best = null;
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      const dx = cb[j].x - ca[i].x;
+      const dz = cb[j].z - ca[i].z;
+      const minD = ca[i].r + cb[j].r + pad;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq);
+        const crossed = cDist >= 1e-4 && dx * cnx + dz * cnz < 0;
+        const depth = crossed ? minD + d : minD - d;
+        if (!best || depth > best.depth) {
+          best = {
+            nx: crossed || d < 1e-4 ? cnx : dx / d,
+            nz: crossed || d < 1e-4 ? cnz : dz / d,
+            depth,
+          };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function carCircleOverlap(pose, heavy, cx, cz, cr, pad = 0) {
+  const circles = carCircles(pose, heavy);
+  const cdx = cx - pose.x;
+  const cdz = cz - pose.z;
+  const cDist = Math.hypot(cdx, cdz);
+  const cnx = cDist < 1e-4 ? Math.cos(pose.heading) : cdx / cDist;
+  const cnz = cDist < 1e-4 ? -Math.sin(pose.heading) : cdz / cDist;
+  let best = null;
+  for (let i = 0; i < 2; i++) {
+    const dx = cx - circles[i].x;
+    const dz = cz - circles[i].z;
+    const minD = circles[i].r + cr + pad;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < minD * minD) {
+      const d = Math.sqrt(dSq);
+      const crossed = cDist >= 1e-4 && dx * cnx + dz * cnz < 0;
+      const depth = crossed ? minD + d : minD - d;
+      if (!best || depth > best.depth) {
+        best = {
+          nx: crossed || d < 1e-4 ? cnx : dx / d,
+          nz: crossed || d < 1e-4 ? cnz : dz / d,
+          depth,
+        };
+      }
+    }
+  }
+  return best;
+}
+
+function roadAlignedHeading(spawn, target) {
+  const toTarget = bearing(spawn, target);
+  if (spawn.heading == null) return toTarget;
+  return Math.abs(shortestAngle(spawn.heading, toTarget)) <= Math.PI / 2
+    ? spawn.heading
+    : spawn.heading + Math.PI;
+}
 
 export function newCase() {
   return {
@@ -156,9 +239,13 @@ export class Police {
       score = Infinity;
     for (const r of this.roads) {
       const s = distance(r, goal);
-      if (s >= score || distance(r, c.last) < 18 || distance(r, c.last) > 47) continue;
-      if (this.units.some((u) => distance(u, r) < 6) || !this.valid(r, 1.1)) continue;
-      if (this.room.vehicles.grid.queryRadius(r.x, r.z, 3).length) continue;
+      if (s >= score || distance(r, c.last) < 22 || distance(r, c.last) > 52) continue;
+      if (
+        this.units.some((u) => distance(u, r) < 8 || (u.parked && distance(u.parked, r) < 8)) ||
+        !this.valid(r, 1.55)
+      )
+        continue;
+      if (this.room.vehicles.grid.queryRadius(r.x, r.z, 4).length) continue;
       spawn = r;
       score = s;
     }
@@ -197,14 +284,16 @@ export class Police {
       heavy,
       patrol,
       block: !!block && car,
-      heading: block && car ? spawn.heading + Math.PI / 2 : bearing(spawn, c.last),
+      heading: block && car ? spawn.heading + Math.PI / 2 : car ? roadAlignedHeading(spawn, c.last) : bearing(spawn, c.last),
       hp: car ? (heavy ? 220 : 135) : (patrol?.hp ?? 85),
       speed: 0,
       age: 0,
       nextContact: 0,
-      cooldown: 1.2,
+      cooldown: 1.5,
       shot: 0,
       stuck: 0,
+      reverseTimer: 0,
+      reverseTurn: 1,
       offset: ((this.sequence % 3) - 1) * 2.8,
       phase: 0,
     });
@@ -239,22 +328,152 @@ export class Police {
     return route;
   }
 
-  move(u, goal, speed, dt) {
+  carBlockedAt(u, pose, pad = 0, ignoreVehicleId = null) {
+    if (!this.valid(pose, carRadius(u.heavy))) return true;
+    for (const v of this.units) {
+      if (v === u) continue;
+      if (v.car && carOverlap(pose, u.heavy, v, v.heavy, pad)) return true;
+      if (v.parked && carOverlap(pose, u.heavy, v.parked, v.heavy, pad)) return true;
+    }
+    const nearVehIds = this.room.vehicles.grid.queryRadius(pose.x, pose.z, 5);
+    for (const id of nearVehIds) {
+      if (id === ignoreVehicleId) continue;
+      const w = this.room.vehicles.get(id);
+      if (!w || (w.altitude || 0) > 2.5) continue;
+      const wr = (w.spec?.radius ?? 1.44) * 0.85;
+      if (carCircleOverlap(pose, u.heavy, w.x, w.z, wr, pad)) return true;
+    }
+    return false;
+  }
+
+  aheadSlowdown(u, ignoreVehicleId = null) {
+    const fx = Math.sin(u.heading);
+    const fz = Math.cos(u.heading);
+    let minGap = Infinity;
+    let leadSpeed = 0;
+    const check = (ox, oz, oSpeed) => {
+      const dx = ox - u.x;
+      const dz = oz - u.z;
+      const along = dx * fx + dz * fz;
+      if (along <= 0.5 || along > 7.5) return;
+      const lateral = Math.abs(dx * fz - dz * fx);
+      if (lateral > 2.1) return;
+      if (along < minGap) {
+        minGap = along;
+        leadSpeed = oSpeed;
+      }
+    };
+    for (const v of this.units) {
+      if (v === u) continue;
+      if (v.car) check(v.x, v.z, Math.max(0, v.speed));
+      else if (v.parked) check(v.parked.x, v.parked.z, 0);
+    }
+    for (const id of this.room.vehicles.grid.queryRadius(u.x + fx * 3.5, u.z + fz * 3.5, 5)) {
+      if (id === ignoreVehicleId) continue;
+      const w = this.room.vehicles.get(id);
+      if (!w || (w.altitude || 0) > 2.5) continue;
+      check(w.x, w.z, Math.max(0, w.speed || 0));
+    }
+    if (minGap === Infinity) return null;
+    if (minGap < 4.2) return Math.min(2.0, leadSpeed * 0.6);
+    const t = (minGap - 4.2) / 3.3;
+    return leadSpeed + t * 8;
+  }
+
+  driveCar(u, goal, speed, dt, ignoreVehicleId = null) {
+    const d = distance(u, goal);
+    const rad = carRadius(u.heavy);
+    const turnRate = u.heavy ? 2.1 : 2.4;
+
+    if (u.reverseTimer > 0) {
+      u.reverseTimer = Math.max(0, u.reverseTimer - dt);
+      const desiredRev = -4.2;
+      u.speed += clamp(desiredRev - u.speed, -16 * dt, 12 * dt);
+      u.heading += u.reverseTurn * 1.9 * dt;
+      const back = forward(u, u.heading, u.speed * dt);
+      if (!this.carBlockedAt(u, { ...back, heading: u.heading }, 0, ignoreVehicleId)) {
+        Object.assign(u, back);
+        u.phase += Math.abs(u.speed * dt) * 2;
+        u.stuck = Math.max(0, u.stuck - dt);
+      } else {
+        u.reverseTimer = 0;
+        u.speed = 0;
+        u.stuck += dt;
+      }
+      return;
+    }
+
+    const rawH = bearing(u, goal);
+    let steerH = rawH;
+    const look = clamp(Math.abs(u.speed) * 0.42 + 2.4, 3.0, 7.2);
+    const checkDir = (h) => {
+      const mid = forward(u, h, look * 0.52);
+      if (this.carBlockedAt(u, { ...mid, heading: h }, 0.15, ignoreVehicleId)) return false;
+      const far = forward(u, h, look);
+      return !this.carBlockedAt(u, { ...far, heading: h }, 0.15, ignoreVehicleId);
+    };
+    if (!checkDir(rawH)) {
+      const pref = u.offset >= 0 ? 1 : -1;
+      const offsets = [0.35, -0.35, 0.72, -0.72, 1.1, -1.1].map((a) => a * pref);
+      for (const off of offsets) {
+        if (checkDir(rawH + off)) {
+          steerH = rawH + off;
+          break;
+        }
+      }
+    }
+
+    const turn = shortestAngle(u.heading, steerH);
+    const turnScale = clamp(Math.abs(u.speed) / 3.8, 0.24, 1);
+    const maxTurn = turnRate * turnScale * dt;
+    u.heading += clamp(turn, -maxTurn, maxTurn);
+
+    const turnCos = Math.cos(Math.min(Math.abs(turn), Math.PI * 0.52));
+    let desired = speed * Math.max(0.28, turnCos);
+    const gapLimit = this.aheadSlowdown(u, ignoreVehicleId);
+    if (gapLimit != null) desired = Math.min(desired, gapLimit);
+    u.speed += clamp(desired - u.speed, -18 * dt, 9.5 * dt);
+
+    const step = Math.min(d, Math.max(0, u.speed * dt));
+    if (step < 0.005) return;
+    const next = forward(u, u.heading, step);
+    if (!this.carBlockedAt(u, { ...next, heading: u.heading }, 0, ignoreVehicleId)) {
+      Object.assign(u, next);
+      u.phase += step * 2;
+      u.stuck = Math.max(0, u.stuck - dt * 2);
+      return;
+    }
+
+    // Blocked directly ahead: brake smoothly and initiate a reverse maneuver instead of sliding sideways.
+    u.speed *= 0.35;
+    u.stuck += dt;
+    if (u.stuck > 0.35) {
+      const leftClear = !this.carBlockedAt(u, { ...forward(u, u.heading + 0.7, 3.2), heading: u.heading + 0.7 }, 0, ignoreVehicleId);
+      const rightClear = !this.carBlockedAt(u, { ...forward(u, u.heading - 0.7, 3.2), heading: u.heading - 0.7 }, 0, ignoreVehicleId);
+      u.reverseTurn = leftClear && !rightClear ? -1 : rightClear && !leftClear ? 1 : u.offset >= 0 ? 1 : -1;
+      u.reverseTimer = 0.65;
+    }
+    // Keep radius referenced so wall clearances stay consistent.
+    void rad;
+  }
+
+  move(u, goal, speed, dt, ignoreVehicleId = null) {
+    if (u.car) {
+      this.driveCar(u, goal, speed, dt, ignoreVehicleId);
+      return;
+    }
     const d = distance(u, goal);
     const h = bearing(u, goal);
-    const turn = Math.atan2(Math.sin(h - u.heading), Math.cos(h - u.heading));
-    const maxTurn = dt * (u.speed > 9 ? 3.5 : 7);
-    u.heading = u.car ? u.heading + Math.max(-maxTurn, Math.min(maxTurn, turn)) : h;
-    const desired = u.car && Math.abs(turn) > 0.9 ? 3 : speed;
-    u.speed += Math.max(-25 * dt, Math.min(14 * dt, desired - u.speed));
-    const step = Math.min(d, u.speed * dt);
+    u.heading = h;
+    u.speed += clamp(speed - u.speed, -20 * dt, 14 * dt);
+    const step = Math.min(d, Math.max(0, u.speed * dt));
     if (step < 0.01) return;
     for (const angle of [0, 0.55, -0.55, 1.25, -1.25]) {
       const to = forward(u, u.heading + angle, step);
-      if (!this.valid(to, u.car ? 1.05 : 0.38)) continue;
+      if (!this.valid(to, 0.38)) continue;
       if (
         this.units.some(
-          (v) => v !== u && distance(to, v) < (u.car && v.car ? 3.3 : 1) && distance(to, v) < distance(u, v),
+          (v) => v !== u && distance(to, v) < 1 && distance(to, v) < distance(u, v),
         )
       )
         continue;
@@ -267,6 +486,96 @@ export class Police {
     u.speed = 0;
   }
 
+  resolveCarCollisions() {
+    const cars = [];
+    for (const u of this.units) {
+      if (u.car) cars.push({ unit: u, pose: u, heavy: u.heavy, movable: !u.block });
+      else if (u.parked) cars.push({ unit: u, pose: u.parked, heavy: u.heavy, movable: false });
+    }
+    const tryMove = (pose, heavy, dx, dz) => {
+      const nx = pose.x + dx;
+      const nz = pose.z + dz;
+      if (!this.valid({ x: nx, z: nz }, carRadius(heavy))) return false;
+      pose.x = nx;
+      pose.z = nz;
+      return true;
+    };
+
+    // 1. Police car vs police car (both active cruisers and parked cruisers).
+    for (let iter = 0; iter < 2; iter++) {
+      for (let i = 0; i < cars.length; i++) {
+        for (let j = i + 1; j < cars.length; j++) {
+          const a = cars[i];
+          const b = cars[j];
+          const hit = carOverlap(a.pose, a.heavy, b.pose, b.heavy, 0.04);
+          if (!hit) continue;
+          const push = hit.depth + 0.02;
+          const moveA = a.movable && b.movable ? push * 0.5 : a.movable ? push : 0;
+          const moveB = a.movable && b.movable ? push * 0.5 : b.movable ? push : 0;
+          const okA = moveA > 0 ? tryMove(a.pose, a.heavy, -hit.nx * moveA, -hit.nz * moveA) : false;
+          const okB = moveB > 0 ? tryMove(b.pose, b.heavy, hit.nx * moveB, hit.nz * moveB) : false;
+          if (!okA && moveA > 0 && b.movable) tryMove(b.pose, b.heavy, hit.nx * moveA, hit.nz * moveA);
+          if (!okB && moveB > 0 && a.movable) tryMove(a.pose, a.heavy, -hit.nx * moveB, -hit.nz * moveB);
+          // Dampen closing speed so cruisers do not grind into each other.
+          if (a.movable) {
+            const closingA = (Math.sin(a.pose.heading) * hit.nx + Math.cos(a.pose.heading) * hit.nz) * a.unit.speed;
+            if (closingA > 0) a.unit.speed = Math.max(0, a.unit.speed - closingA * 0.85);
+          }
+          if (b.movable) {
+            const closingB = (Math.sin(b.pose.heading) * -hit.nx + Math.cos(b.pose.heading) * -hit.nz) * b.unit.speed;
+            if (closingB > 0) b.unit.speed = Math.max(0, b.unit.speed - closingB * 0.85);
+          }
+        }
+      }
+    }
+
+    // 2. Police cars vs world vehicles (traffic, parked, player-driven).
+    for (const c of cars) {
+      const nearIds = this.room.vehicles.grid.queryRadius(c.pose.x, c.pose.z, 5);
+      for (const id of nearIds) {
+        const w = this.room.vehicles.get(id);
+        if (!w || (w.altitude || 0) > 2.5) continue;
+        const wr = (w.spec?.radius ?? 1.44) * 0.85;
+        const hit = carCircleOverlap(c.pose, c.heavy, w.x, w.z, wr, 0.02);
+        if (!hit) continue;
+        const push = hit.depth + 0.02;
+        const wLocked = Boolean(w.damage?.exploded);
+        const shareC = c.movable && !wLocked ? 0.5 : c.movable ? 1 : 0;
+        const shareW = 1 - shareC;
+        const okC = shareC > 0 ? tryMove(c.pose, c.heavy, -hit.nx * push * shareC, -hit.nz * push * shareC) : false;
+        const wx = w.x + hit.nx * push * (okC ? shareW : 1);
+        const wz = w.z + hit.nz * push * (okC ? shareW : 1);
+        if (!wLocked && this.valid({ x: wx, z: wz }, w.spec?.radius ?? 1.44)) {
+          const prevX = w.x;
+          const prevZ = w.z;
+          w.x = wx;
+          w.z = wz;
+          if (w.trafficData) {
+            w.trafficData.knockbackX += w.x - prevX;
+            w.trafficData.knockbackZ += w.z - prevZ;
+            w.trafficData.x = w.x;
+            w.trafficData.z = w.z;
+          }
+          if (w.driverId) {
+            const driver = this.room.players.get(w.driverId);
+            if (driver) {
+              driver.x = w.x;
+              driver.z = w.z;
+            }
+          }
+          w.dirtyTick = this.room.tickCount;
+          this.room.vehicles.grid.upsert(w.netId, w.x, w.z);
+        } else if (c.movable && shareW > 0) {
+          tryMove(c.pose, c.heavy, -hit.nx * push * shareW, -hit.nz * push * shareW);
+        }
+        if (c.movable) {
+          const closing = (Math.sin(c.pose.heading) * hit.nx + Math.cos(c.pose.heading) * hit.nz) * c.unit.speed;
+          if (closing > 0) c.unit.speed = Math.max(0, c.unit.speed - closing * 0.8);
+        }
+      }
+    }
+  }
+
   stepUnit(u, p, dt, seen) {
     const c = p.law;
     const d = distance(u, p);
@@ -275,14 +584,14 @@ export class Police {
     u.age += dt;
     u.cooldown -= dt;
     if (u.block && u.age > 7) u.block = false;
-    if (u.car && !u.block && (u.stuck > 0.8 || (seen && d < 7 && !fast))) {
+    if (u.car && !u.block && (u.stuck > 2.4 || (seen && d < 6.5 && !fast && Math.abs(u.speed) < 4.5))) {
       u.parked = { ...point(u), heading: u.heading };
       u.car = false;
       const door = forward(u, u.heading + Math.PI / 2, 1.65);
       if (this.valid(door, 0.38)) Object.assign(u, door);
       u.hp = u.heavy ? 120 : 80;
       u.speed = 0;
-      u.cooldown = 0.75;
+      u.cooldown = 0.9;
     }
     if (seen && fast && d < (u.car ? 3.3 : 1.65) && u.age >= u.nextContact) {
       const v = this.room.vehicles.get(p.vehicleId);
@@ -306,7 +615,9 @@ export class Police {
         goal = u.route[0] ?? c.last;
       }
       if (seen && fast && u.car) {
-        goal = forward(p, p.heading, Math.min(9, Math.max(-9, p.speed * 0.35)));
+        const lead = clamp(p.speed * 0.25, -6, 6) - Math.abs(u.offset) * 0.45;
+        const base = forward(p, p.heading, lead);
+        goal = d > 7 ? forward(base, p.heading + Math.PI / 2, u.offset * 0.75) : base;
       } else if (!seen && distance(u, c.last) < 6) {
         goal = forward(c.last, u.age * 0.65 + u.offset, 5);
       }
@@ -314,20 +625,26 @@ export class Police {
       if (hold) {
         u.heading = bearing(u, p);
         u.speed = 0;
-      } else this.move(u, goal, u.car ? RESPONSE[c.stars - 1][2] : 5.7, dt);
+      } else {
+        let targetSpeed = u.car ? RESPONSE[c.stars - 1][2] : 5.0;
+        if (u.car && seen && !fast && d < 11) {
+          targetSpeed = Math.min(targetSpeed, Math.max(0, (d - 4.2) * 2.1));
+        }
+        this.move(u, goal, targetSpeed, dt, p.vehicleId);
+      }
     }
     if (!seen || c.grace > 0) return;
     if ((c.stars === 1 || driving) && !u.car && !fast && d < (driving ? 3.4 : 2) && Math.abs(p.speed) < 1.8)
       c.near = true;
     if (c.stars < 2 || u.cooldown > 0 || d > 25 || (u.car && c.stars < 3 && !u.block)) return;
-    u.cooldown = 1.6 - c.stars * 0.11;
+    u.cooldown = 2.0 - c.stars * 0.12;
     u.shot++;
-    const hit = c.hitDelay <= 0 && this.random() < (fast ? 0.27 : 0.67) - d * 0.009;
+    const hit = c.hitDelay <= 0 && this.random() < (fast ? 0.2 : 0.52) - d * 0.01;
     u.aim = hit ? point(p) : forward(p, bearing(u, p) + Math.PI / 2, this.random() < 0.5 ? 2 : -2);
     u.hit = hit;
     if (hit) {
       c.hp = Math.max(0, c.hp - (driving ? 5 : 8));
-      c.hitDelay = 0.48;
+      c.hitDelay = 0.65;
     }
   }
 
@@ -399,10 +716,11 @@ export class Police {
       ) {
         this.dispatch(p, squad);
         assigned.add(p.netId);
-        c.dispatch = 1.4;
+        c.dispatch = 2.8;
       }
     }
     this.retireWhere((u) => u.hp <= 0);
+    this.resolveCarCollisions();
   }
 
   snapshot(p) {
