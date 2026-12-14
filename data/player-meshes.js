@@ -1,5 +1,8 @@
 ﻿// Valid player meshes = NPC preset ids from npcs3d/presets.js (police excluded). Server-authoritative copy.
 export const PLAYER_MESH_IDS = [
+  "luana_caminos",
+  "jake_duval",
+  "redban",
   "jason_coastal",
   "heavy_tourist",
   "lucia_casual",
