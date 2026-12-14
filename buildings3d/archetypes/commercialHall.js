@@ -16,7 +16,18 @@ import {
   createCrateStack,
   createBarrel,
   createTrashCan,
+  createGlowMaterial,
+  createNeonMaterial,
+  createBulbMaterial,
+  addNeonStrip,
+  addBulbRow,
 } from "../props.js";
+
+// Neon color per shop sign; diners/shops glow after dusk.
+const SHOP_NEON = {
+  DINER: "#ff2e88", SURF: "#22d3ee", GROCERY: "#2ee66b", BARBER: "#ff3355",
+  HARDWARE: "#ff9e2e", MARINA: "#2dd4bf", BAIT: "#2dd4bf", MARKET: "#ffd34d",
+};
 
 /**
  * Archetype: Larger Commercial Store / Warehouse / Waterfront Boat-Shed
@@ -52,6 +63,10 @@ export function buildCommercialHall(recipe, textures) {
   const trimMat = createPixelMaterial(pal.roofTrim || "#2c3240");
   const foundationMat = createPixelMaterial(pal.foundation || "#8a857e");
   const bayDoorMat = createPixelMaterial(pal.bayDoor || "#485468");
+  const signWord = cfg.signText || (isBoatShed ? "MARINA" : "MARKET");
+  const neonColor = cfg.neon || SHOP_NEON[signWord] || "#ffd34d";
+  const neonMat = createNeonMaterial(neonColor);
+  const bulbMat = createBulbMaterial("#ffd9a0");
 
   // Main concrete plinth
   const slab = createWorldBox(w + 0.24, slabH, d + 0.24, foundationMat);
@@ -98,6 +113,14 @@ export function buildCommercialHall(recipe, textures) {
         rib.position.set(-w * 0.12, slabH + ry, faceDir * (d * 0.5 + 0.06));
         root.add(rib);
       }
+      // Neon strip + bulb row over the bay door.
+      addNeonStrip(root, neonMat, bayW + 0.3, 0.06, 0.06, -w * 0.12, slabH + bayH + 0.16, faceDir * (d * 0.5 + 0.1));
+      addBulbRow(
+        root, bulbMat,
+        [-w * 0.12 - bayW / 2, slabH + bayH + 0.02, faceDir * (d * 0.5 + 0.12)],
+        [-w * 0.12 + bayW / 2, slabH + bayH + 0.02, faceDir * (d * 0.5 + 0.12)],
+        Math.round(bayW / 0.42), { r: 0.05 }
+      );
     }
 
     // Small attached side office / bait counter on +X front corner
@@ -205,6 +228,17 @@ export function buildCommercialHall(recipe, textures) {
     });
     awning.position.set(0, slabH + wallH * 0.68, d * 0.5 + 0.72);
     root.add(awning);
+    // Neon strip + warm bulb row along the awning front edge, and a
+    // neon header line over the storefront windows/door.
+    const awnEdgeY = slabH + wallH * 0.68 - 0.2;
+    addNeonStrip(root, neonMat, w + 0.44, 0.06, 0.06, 0, awnEdgeY + 0.06, d * 0.5 + 1.42);
+    addBulbRow(
+      root, bulbMat,
+      [-w / 2 - 0.05, awnEdgeY - 0.1, d * 0.5 + 1.4],
+      [w / 2 + 0.05, awnEdgeY - 0.1, d * 0.5 + 1.4],
+      Math.round(w / 0.44), { r: 0.05 }
+    );
+    addNeonStrip(root, neonMat, w * 0.82, 0.055, 0.055, w * 0.05, slabH + 2.02, d * 0.5 + 0.07);
 
     // Storefront double door & large display windows
     const door = createFrontDoor({
@@ -251,7 +285,7 @@ export function buildCommercialHall(recipe, textures) {
       root.add(poleCapBot);
       const stripeColors = ["#d93838", "#f7f9fb", "#2c67c7", "#f7f9fb"];
       for (let i = 0; i < 6; i++) {
-        const seg = createWorldBox(0.18, 0.15, 0.18, createPixelMaterial(stripeColors[i % stripeColors.length]));
+        const seg = createWorldBox(0.18, 0.15, 0.18, createGlowMaterial(stripeColors[i % stripeColors.length], { intensity: 0.9 }));
         seg.position.set(poleX, slabH + 0.98 + i * 0.15, poleZ);
         root.add(seg);
       }
@@ -270,16 +304,19 @@ export function buildCommercialHall(recipe, textures) {
     }
   }
 
-  // Prominent commercial / marina rooftop billboard sign
+  // Prominent commercial / marina rooftop billboard sign (neon at night;
+  // the diner sign flickers like a proper roadside diner)
   const sign = createRooftopSign({
-    text: cfg.signText || (isBoatShed ? "MARINA" : "MARKET"),
+    text: signWord,
     width: Math.min(w * 0.68, 4.4),
     height: 1.12,
     bgColor: pal.signBg || "#f2c144",
     textColor: pal.signText || "#241d29",
     borderColor: pal.signBorder || "#241d29",
+    neonColor,
+    neonFlicker: signWord === "DINER",
   });
-  textures.push(sign.texture);
+  textures.push(sign.texture, sign.emissiveTexture);
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
   sign.group.position.set(0, roofPeakY + 0.02, isBoatShed ? d * 0.24 : d * 0.28);
   root.add(sign.group);

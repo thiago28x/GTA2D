@@ -103,6 +103,7 @@ export class NightLighting {
     this.carRigs = new Map(); // vehicle id -> rig
     this.windowLights = null; // lazily populated from scene WindowGlass meshes
     this.facadeLights = null; // lazily populated from nightWindowGlow materials (hotels)
+    this.neonLights = null; // lazily populated from nightGlow materials (neon/bulbs/signs)
     this.time = 0;
     this.lightReassignTimer = 0;
 
@@ -532,7 +533,8 @@ export class NightLighting {
     if (!this.windowLights) {
       this.windowLights = [];
       this.facadeLights = [];
-      const seenFacadeMats = new Set();
+      this.neonLights = [];
+      const seenGlowMats = new Set();
       this.scene.traverse((obj) => {
         if (!obj.isMesh || !obj.material) return;
         if (obj.name === "WindowGlass") {
@@ -548,9 +550,13 @@ export class NightLighting {
         }
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
-          if (mat?.userData?.nightWindowGlow && !seenFacadeMats.has(mat)) {
-            seenFacadeMats.add(mat);
+          if (!mat?.userData || seenGlowMats.has(mat)) continue;
+          if (mat.userData.nightWindowGlow) {
+            seenGlowMats.add(mat);
             this.facadeLights.push(mat);
+          } else if (mat.userData.nightGlow) {
+            seenGlowMats.add(mat);
+            this.neonLights.push(mat);
           }
         }
       });
@@ -560,6 +566,17 @@ export class NightLighting {
     }
     for (const mat of this.facadeLights) {
       mat.emissiveIntensity = lampFactor * 0.75;
+    }
+    // Neon tubes, sign faces and marquee bulbs. Flicker-flagged signs get
+    // an occasional buzz/dip, everything else is steady.
+    for (const mat of this.neonLights) {
+      const glow = mat.userData.nightGlow;
+      let factor = 1;
+      if (glow.flicker && lampFactor > 0.01) {
+        const n = Math.sin(this.time * 47 + glow.seed) * Math.sin(this.time * 13.7 + glow.seed * 2.1);
+        factor = (n > 0.93 ? 0.3 : n > 0.86 ? 0.65 : 1) * (0.96 + 0.04 * Math.sin(this.time * 90 + glow.seed));
+      }
+      mat.emissiveIntensity = lampFactor * glow.intensity * factor;
     }
 
     // Cars.

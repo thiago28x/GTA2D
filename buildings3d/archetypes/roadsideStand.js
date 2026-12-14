@@ -18,7 +18,17 @@ import {
   createTrashCan,
   createStreetlight,
   createPicketFence,
+  createGlowMaterial,
+  createNeonMaterial,
+  createBulbMaterial,
+  addNeonStrip,
+  addBulbRow,
 } from "../props.js";
+
+const STAND_NEON = {
+  HONEY: "#ffb020", FRUIT: "#2ee66b", FISH: "#22d3ee", BAIT: "#2dd4bf",
+  TACOS: "#ff5a2e", JUICE: "#ff2e88",
+};
 
 /**
  * Archetype: Roadside Market Kiosk / Stand (References #5 "HONEY" & #7 "FRUIT")
@@ -54,8 +64,16 @@ export function buildRoadsideStand(recipe, textures) {
   walls.position.y = slabH + wallH * 0.5;
   root.add(walls);
 
-  // Counter opening + counter ledge on front (+Z) face
-  const counterHole = createWorldBox(w * 0.72, 0.76, 0.08, createPixelMaterial("#232933"));
+  const neonColor = cfg.neon || STAND_NEON[cfg.signText] || "#ffd34d";
+  const neonMat = createNeonMaterial(neonColor);
+  const bulbMat = createBulbMaterial("#ffd9a0");
+
+  // Counter opening + counter ledge on front (+Z) face. The opening
+  // glows warm at night like a lit interior.
+  const counterHole = createWorldBox(
+    w * 0.72, 0.76, 0.08,
+    createGlowMaterial("#232933", { emissive: "#ffb45e", intensity: 0.6 })
+  );
   counterHole.position.set(0, slabH + wallH * 0.62, d * 0.5 + 0.02);
   root.add(counterHole);
 
@@ -91,7 +109,22 @@ export function buildRoadsideStand(recipe, textures) {
     });
     awning.position.set(0, slabH + wallH - 0.32, d * 0.5 + 0.52);
     root.add(awning);
+    // Neon edge + bulb row under the awning front.
+    addNeonStrip(root, neonMat, w + 0.62, 0.055, 0.055, 0, slabH + wallH - 0.5, d * 0.5 + 0.97);
+    addBulbRow(
+      root, bulbMat,
+      [-w / 2 - 0.1, slabH + wallH - 0.64, d * 0.5 + 0.95],
+      [w / 2 + 0.1, slabH + wallH - 0.64, d * 0.5 + 0.95],
+      Math.round(w / 0.4), { r: 0.05 }
+    );
   }
+  // Bulbs over the counter opening.
+  addBulbRow(
+    root, bulbMat,
+    [-w * 0.34, slabH + wallH * 0.62 + 0.48, d * 0.5 + 0.1],
+    [w * 0.34, slabH + wallH * 0.62 + 0.48, d * 0.5 + 0.1],
+    Math.max(5, Math.round(w / 0.45)), { r: 0.045 }
+  );
 
   // Iconic pixel-art rooftop billboard sign ("HONEY", "FRUIT", or custom text!)
   const sign = createRooftopSign({
@@ -101,8 +134,9 @@ export function buildRoadsideStand(recipe, textures) {
     bgColor: pal.signBg,
     textColor: pal.signText,
     borderColor: pal.signBorder,
+    neonColor,
   });
-  textures.push(sign.texture);
+  textures.push(sign.texture, sign.emissiveTexture);
   sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
   root.add(sign.group);
 

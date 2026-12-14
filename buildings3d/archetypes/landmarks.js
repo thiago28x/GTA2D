@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
+import { createGlowMaterial, createNeonMaterial, createBulbMaterial, addNeonStrip, addBulbRow } from "../props.js";
 
 /**
  * GTA 6 iconic landmarks:
@@ -173,7 +174,7 @@ function buildFerrisPier(recipe, textures) {
       const pole = cyl(0.06, 0.08, 2.5, M("#2c4a52"), 7);
       pole.position.set(x, deckY + 1.25, z);
       root.add(pole);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), M("#ffe9a8"));
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), createBulbMaterial("#ffe9a8"));
       lamp.position.set(x, deckY + 2.62, z);
       root.add(lamp);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.24, 8), M("#2c4a52"));
@@ -183,6 +184,7 @@ function buildFerrisPier(recipe, textures) {
     }
   }
   const bulbColors = ["#ffd34d", "#ff7ba9", "#4dd8ff", "#8aff80"];
+  const bulbMats = bulbColors.map((c) => createGlowMaterial(c, { intensity: 1.4 }));
   for (let i = 0; i < lampTops.length - 1; i++) {
     const a = lampTops[i], b = lampTops[i + 1];
     const pts = [];
@@ -195,7 +197,7 @@ function buildFerrisPier(recipe, textures) {
       root.add(beam(pts[j], pts[j + 1], 0.018, M("#2c3138")));
       const bulb = new THREE.Mesh(
         new THREE.SphereGeometry(0.085, 7, 6),
-        M(bulbColors[(i + j) % bulbColors.length])
+        bulbMats[(i + j) % bulbMats.length]
       );
       bulb.position.copy(pts[j + 1]).y -= 0.1;
       root.add(bulb);
@@ -211,14 +213,18 @@ function buildFerrisPier(recipe, textures) {
   shackRoof.rotation.z = 0.06;
   root.add(shackRoof);
   const baitTex = signTexture("BAIT & TACKLE", "#f7edd0", "#c22e3e", 1024, 170);
-  textures.push(baitTex);
+  const baitGlowTex = signTexture("BAIT & TACKLE", "#000000", "#ff3355", 1024, 170);
+  textures.push(baitTex, baitGlowTex);
+  const baitFace = createGlowMaterial("#ffffff", {
+    map: baitTex, emissiveMap: baitGlowTex, emissive: "#ffffff", intensity: 1.5, flicker: true,
+  });
   const baitSign = new THREE.Mesh(
     new THREE.BoxGeometry(2.5, 0.42, 0.08),
-    [M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), M(baitTex), M("#f7edd0")]
+    [M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), baitFace, M("#f7edd0")]
   );
   baitSign.position.set(7.6, deckY + 1.72, -0.42);
   root.add(baitSign);
-  const shackWin = createWorldBox(1.5, 0.75, 0.08, M("#22384a"));
+  const shackWin = createWorldBox(1.5, 0.75, 0.08, createGlowMaterial("#22384a", { emissive: "#ffb45e", intensity: 0.65 }));
   shackWin.position.set(7.6, deckY + 1.0, -0.42);
   root.add(shackWin);
 
@@ -429,10 +435,14 @@ function buildArena(recipe, textures) {
   root.add(roofCore);
   // SAHARA sign band on the front
   const signTex = signTexture("SAHARA ARENA", "#123a4a", "#4dd8ff", 1400, 190);
-  textures.push(signTex);
+  const signGlowTex = signTexture("SAHARA ARENA", "#000000", "#4dd8ff", 1400, 190);
+  textures.push(signTex, signGlowTex);
+  const signFace = createGlowMaterial("#ffffff", {
+    map: signTex, emissiveMap: signGlowTex, emissive: "#ffffff", intensity: 1.6,
+  });
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(7.6, 1.05, 0.22),
-    [M("#123a4a"), M("#123a4a"), M("#123a4a"), M("#123a4a"), M(signTex), M("#123a4a")]
+    [M("#123a4a"), M("#123a4a"), M("#123a4a"), M("#123a4a"), signFace, M("#123a4a")]
   );
   sign.position.set(0, 4.65, 6.08);
   root.add(sign);
@@ -548,6 +558,41 @@ function buildOceanView(recipe, textures) {
   main.position.y = h / 2;
   main.castShadow = true;
   root.add(main);
+  // Facade detail so the block is not a flat box: plinth, floor ledges,
+  // pilasters between window columns, eyebrow ledges, neon cornice.
+  const neonMat = createNeonMaterial("#ff2e88");
+  const bulbMat = createBulbMaterial("#ffd9a0");
+  const trimMat = M(pal.roofTrim);
+  const detailWallMat = M(shadeHex(pal.wall, -0.045));
+  const detailBox = (bw, bh, bd, mat, x, y, z) => {
+    const m = createWorldBox(bw, bh, bd, mat);
+    m.position.set(x, y, z);
+    root.add(m);
+  };
+  detailBox(w + 0.26, 0.34, d + 0.26, trimMat, 0, 0.17, 0);
+  detailBox(w + 0.3, 0.18, d + 0.3, trimMat, 0, h + 0.04, 0);
+  addNeonStrip(root, neonMat, w + 0.34, 0.055, 0.055, 0, h + 0.15, d / 2 + 0.16);
+  addNeonStrip(root, neonMat, w + 0.34, 0.055, 0.055, 0, h + 0.15, -d / 2 - 0.16);
+  addNeonStrip(root, neonMat, 0.055, 0.055, d + 0.34, w / 2 + 0.16, h + 0.15, 0);
+  addNeonStrip(root, neonMat, 0.055, 0.055, d + 0.34, -w / 2 - 0.16, h + 0.15, 0);
+  for (let f = 1; f < floors; f++) {
+    const y = f * floorH;
+    detailBox(w + 0.14, 0.07, 0.1, trimMat, 0, y, d / 2 + 0.03);
+    detailBox(w + 0.14, 0.07, 0.1, trimMat, 0, y, -d / 2 - 0.03);
+    detailBox(0.1, 0.07, d + 0.14, trimMat, w / 2 + 0.03, y, 0);
+    detailBox(0.1, 0.07, d + 0.14, trimMat, -w / 2 - 0.03, y, 0);
+  }
+  const colW = w / cols;
+  for (let i = 0; i <= cols; i++) {
+    const x = -w / 2 + i * colW;
+    detailBox(0.15, h, 0.09, detailWallMat, x, h / 2, d / 2 + 0.025);
+    detailBox(0.15, h, 0.09, detailWallMat, x, h / 2, -d / 2 - 0.025);
+  }
+  for (let f = 1; f < floors; f++) {
+    for (let col = 0; col < cols; col++) {
+      detailBox(colW * 0.66, 0.06, 0.2, trimMat, -w / 2 + (col + 0.5) * colW, f * floorH + floorH * 0.74, d / 2 + 0.08);
+    }
+  }
   // central stepped tower (the Ocean View silhouette)
   const towerW = 2.3;
   const tower = new THREE.Mesh(
@@ -581,18 +626,25 @@ function buildOceanView(recipe, textures) {
     pylonCap.position.set(side * (w / 2 - 0.25), h + 0.71, d / 2 - 0.25);
     root.add(pylonCap);
   }
-  // vertical sign + entrance canopy
+  // Neon sign (emissive twin) + entrance canopy with bulbs
   const signTex = signTexture("OCEAN VIEW", pal.signBg, pal.signText, 1300, 180);
-  textures.push(signTex);
+  const signGlowTex = signTexture("OCEAN VIEW", "#000000", "#ff2e88", 1300, 180);
+  textures.push(signTex, signGlowTex);
+  const signFace = createGlowMaterial("#ffffff", {
+    map: signTex, emissiveMap: signGlowTex, emissive: "#ffffff", intensity: 1.6,
+  });
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(4.6, 0.64, 0.18),
-    [M(pal.signBg), M(pal.signBg), M(pal.signBg), M(pal.signBg), M(signTex), M(pal.signBg)]
+    [M(pal.signBg), M(pal.signBg), M(pal.signBg), M(pal.signBg), signFace, M(pal.signBg)]
   );
   sign.position.set(0, h + 1.15, 0.35 + d * 0.36 + 0.12);
   root.add(sign);
+  addNeonStrip(root, neonMat, towerW + 0.42, 0.055, 0.055, 0, h + 2.52, 0.35 + d * 0.36 + 0.2);
   const canopy = createWorldBox(2.6, 0.16, 1.25, M(pal.roofTrim));
   canopy.position.set(0, floorH * 1.02, d / 2 + 0.62);
   root.add(canopy);
+  addNeonStrip(root, neonMat, 2.66, 0.06, 0.06, 0, floorH * 1.02 + 0.04, d / 2 + 1.27);
+  addBulbRow(root, bulbMat, [-1.15, floorH * 1.02 - 0.16, d / 2 + 1.18], [1.15, floorH * 1.02 - 0.16, d / 2 + 1.18], 9, { r: 0.05 });
   for (const dx of [-1.15, 1.15]) {
     const col = cyl(0.07, 0.07, floorH, M("#e8e4da"), 7);
     col.position.set(dx, floorH / 2, d / 2 + 1.1);
@@ -602,7 +654,7 @@ function buildOceanView(recipe, textures) {
   const poolDeckBox = createWorldBox(5.4, 0.16, 2.7, M("#e8e0cc"));
   poolDeckBox.position.set(-1.2, 0.08, d / 2 + 2.5);
   root.add(poolDeckBox);
-  const poolWater = createWorldBox(4.6, 0.18, 2.0, M("#25c2d8"));
+  const poolWater = createWorldBox(4.6, 0.18, 2.0, createGlowMaterial("#25c2d8", { emissive: "#18b8d8", intensity: 0.55 }));
   poolWater.position.set(-1.2, 0.1, d / 2 + 2.5);
   root.add(poolWater);
   for (let i = 0; i < 3; i++) {
@@ -624,6 +676,7 @@ function buildOceanView(recipe, textures) {
     const p = palm(3.3, x < 0 ? 0.13 : -0.11);
     p.position.set(x, 0, d / 2 + 2.1);
     root.add(p);
+    addBulbRow(root, bulbMat, [x, 0.16, d / 2 + 1.82], [x, 0.16, d / 2 + 1.82], 1, { r: 0.07 });
   }
   return root;
 }
