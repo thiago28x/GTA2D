@@ -138,6 +138,7 @@ export class GameRoom {
     const saved = await this.store.loadOrCreatePlayer({
       id,
       username: cleanName,
+      regionId: this.regionId,
       spawn: fallbackSpawn,
       vehicleModel: "redHatchback",
     });
@@ -587,6 +588,7 @@ export class GameRoom {
       for (const player of this.players.values()) {
         if (!player.dirtyCheckpoint) continue;
         dirty.push({
+          regionId: this.regionId,
           playerId: player.id,
           x: player.x,
           z: player.z,

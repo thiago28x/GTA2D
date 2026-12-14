@@ -184,15 +184,15 @@
 <aside id="palette" class="panel">
   <div id="terrainToolPanel" class="road-section" hidden>
     <div class="row">
-      <button id="btnCoast" class="active">Coastline</button>
-      <button id="btnLand">Land</button>
-      <button id="btnBrush">Beach</button>
-      <button id="btnWater">Water</button>
+      <button id="btnCoast" class="active" title="Coastline tool (C)">Coastline</button>
+      <button id="btnLand" title="Grass / land brush (L)">Land</button>
+      <button id="btnBrush" title="Sand / beach brush (B)">Beach</button>
+      <button id="btnWater" title="Water brush (W)">Water</button>
     </div>
     <div id="brushControls" hidden>
       <h2><span id="brushLabel">Sand</span> <span class="badge" id="brushSize">12 m radius</span></h2>
       <input id="brushRadius" type="range" min="1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
-      <p class="note">Drag over water to build land. Shift + drag removes sand only. Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+      <p class="note">Drag over water to build land. Shift + drag removes sand only. [ / ] changes radius; Ctrl + scroll also changes it. Ctrl + Z undoes a stroke.</p>
     </div>
     <div id="coastControls">
     <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
@@ -3000,6 +3000,23 @@ addEventListener("keydown", (e) => {
     return;
   }
   if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && document.activeElement !== $("brushRadius")) return;
+  if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!e.repeat) {
+      if (key === "c") { setEditorMode("terrain"); return; }
+      if (key === "l") { setEditorMode("land"); return; }
+      if (key === "b") { setEditorMode("beach"); return; }
+      if (key === "w") { setEditorMode("water"); return; }
+    }
+    if (brushing && (key === "[" || key === "]")) {
+      e.preventDefault();
+      const radius = $("brushRadius");
+      const step = key === "[" ? -1 : 1;
+      radius.valueAsNumber = Math.max(radius.min ? Number(radius.min) : 1,
+        Math.min(radius.max ? Number(radius.max) : 60, radius.valueAsNumber + step));
+      sizeBrush();
+      return;
+    }
+  }
   if (foliageBrushing && (e.ctrlKey || e.metaKey) && key === "z") {
     e.preventDefault();
     foliageStroke = null;
