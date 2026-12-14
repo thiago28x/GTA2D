@@ -157,3 +157,75 @@ describe("jobs and level-ups", () => {
     expect(second.events).toBeUndefined();
   });
 });
+
+import { createStore } from "../db/store.js";
+import { GameRoom } from "../world/room.js";
+import { getMainRoadZ } from "../../shared/island-math.js";
+import { VEHICLE_STATE } from "../../shared/protocol.js";
+
+describe("crime leveling in the room (server-authoritative)", () => {
+  async function setup(options = {}) {
+    const store = createStore();
+    const room = new GameRoom({ store, trafficCount: 0, ...options });
+    const { player: p, welcomePayload } = await room.addPlayer({ id: "p", username: "Driver" });
+    Object.assign(p, { x: 0, z: getMainRoadZ(0), heading: Math.PI / 2 });
+    room.police.people.npcs.length = 0;
+    return { room, p, store, welcomePayload };
+  }
+
+  test("welcome carries crime state, snapshot drains popup events", async () => {
+    const { room, p, welcomePayload } = await setup();
+    expect(welcomePayload.crime.level).toBe(1);
+    expect(welcomePayload.crime.title).toBe("Petty Thug");
+    room.awardJob(p, true);
+    const snap = room.buildSnapshotFor(p.id).snapshot;
+    expect(snap.crime.points).toBe(10);
+    expect(snap.crime.events[0].kind).toBe("fare");
+    expect(room.buildSnapshotFor(p.id).snapshot.crime.events).toBeUndefined();
+  });
+
+  test("carjack fills spree pool, escape banks it with bonus and persists", async () => {
+    const { room, p, store } = await setup({
+      parkedVehicles: [{ x: 0, z: getMainRoadZ(0), heading: Math.PI / 2, modelId: "redHatchback" }],
+    });
+    const car = room.vehicles.get(1);
+    car.state = VEHICLE_STATE.TRAFFIC;
+    Object.assign(car, { x: p.x, z: p.z });
+    expect(room.handleVehicleEnter(p.id, car.netId).ok).toBe(true);
+    expect(p.crime.spree).toBe(1);
+    expect(p.crime.counters.carsStolen).toBe(1);
+    room.police.clear(p, "ESCAPED");
+    expect(p.crime.spree).toBe(0);
+    expect(p.crime.points).toBe(1 + 2); // pool + 1 star escape bonus
+    await p.crimeSavePending;
+    const saved = await store.loadOrCreatePlayer({
+      id: "p", username: "Driver", spawn: { x: 0, z: 0, heading: 0 }, vehicleModel: "redHatchback",
+    });
+    expect(saved.crime.points).toBe(3);
+    expect(saved.crime.counters.escapes).toBe(1);
+  });
+
+  test("busted loses half the pool and pays level-up cash once", async () => {
+    const { room, p } = await setup();
+    p.crime.points = 90;
+    p.crime.spree = 40;
+    room.police.report(p, 5);
+    room.police.clear(p, "BUSTED");
+    expect(p.crime.points).toBe(110); // 90 + half of 40
+    expect(p.level).toBe(2);
+    await p.levelUpPending;
+    await p.finePending;
+    // $500 start + $200 level-up bonus - fine (2 stars = $50)
+    expect(p.money).toBe(650);
+  });
+
+  test("shooting an NPC dead awards kill points into the pool", async () => {
+    const { room, p } = await setup();
+    const n = room.police.people.spawnNpc({ x: 3, z: p.z, routineId: "stroll" });
+    n.hp = 1;
+    expect(room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading })).toBe(true);
+    expect(p.kills).toBe(1);
+    expect(p.crime.spree).toBe(3);
+    expect(p.crime.counters.kills).toBe(1);
+  });
+});

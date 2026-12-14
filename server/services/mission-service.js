@@ -69,6 +69,9 @@ export class MissionService {
     const session = player.missions;
     if (stepMission(session.runner, player, dt)) {
       const { mission, status } = session.runner.run;
+      // Crime points pay on every completion (fares are repeatable);
+      // cash below stays first-clear only.
+      if (status === "succeeded") this.onComplete?.(player, mission);
       if (status === "succeeded" && !session.completed.has(mission.id)) {
         session.pending.set(mission.id, {
           progress: { version: mission.version, cash: mission.reward.cash },

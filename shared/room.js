@@ -442,6 +442,8 @@ export class GameRoom {
         advanceInputs(player, clampedDt, (input, seconds) => {
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
+            this.police.report(player, 2);
+            this.awardCrime(player, "destroyVehicle");
             this.vehicles.destroyVehicle(v, this.tickCount, this.players);
             resetMovement(player);
             return;
