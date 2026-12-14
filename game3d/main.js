@@ -874,7 +874,7 @@ function updateVehicleHud(vehicle) {
     vehicleHudStageEl.className = "vehicle-hud-stage";
     if (d.stage === "burning") {
       vehicleHudStageEl.classList.add("danger");
-      vehicleHudStageEl.textContent = "ON FIRE! PRESS F/E TO BAIL";
+      vehicleHudStageEl.textContent = "ON FIRE! F TO BAIL";
     } else if (d.stage === "heavy_smoke") {
       vehicleHudStageEl.classList.add("danger");
       vehicleHudStageEl.textContent = `DMG ${pct}%`;
@@ -896,6 +896,13 @@ function getVehicleDisplayName(vehicle) {
   if (!vehicle) return "vehicle";
   // Catalog first: parked-car map data can carry a stale name snapshot.
   return getVehicleCatalogSpec(vehicle)?.name || vehicle.name || "vehicle";
+}
+
+// Prompt-length name: brand only ("Fjord Exploder" -> "Fjord"). Screen
+// space is precious, especially on mobile — full name + price show in
+// the car-info HUD once you're in.
+function getVehicleShortName(vehicle) {
+  return getVehicleDisplayName(vehicle).split(" ")[0];
 }
 
 function getVehiclePriceLabel(vehicle) {
@@ -3141,11 +3148,15 @@ function tick(now) {
     const nearby = playerState.nearbyVehicle;
     const npc = nearby ? null : nearestNamedNpc();
     if (nearby) {
-      const price = getVehiclePriceLabel(nearby);
-      interactPrompt.textContent = `Press F or E to enter ${getVehicleDisplayName(nearby)}${price ? ` (${price})` : ""}`;
+      // Terse on purpose (Thiago, 2026-12-14): "F to enter Fjord", not a
+      // sentence with full model + price. Touch has no F key, so the
+      // prompt names the on-screen ENTER button instead.
+      interactPrompt.textContent = isTouchDevice
+        ? `ENTER: ${getVehicleShortName(nearby)}`
+        : `F to enter ${getVehicleShortName(nearby)}`;
       interactPrompt.classList.remove("hidden");
     } else if (npc) {
-      interactPrompt.textContent = `Press T to talk to ${npc.name}`;
+      interactPrompt.textContent = isTouchDevice ? `TALK: ${npc.name}` : `T to talk: ${npc.name}`;
       interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
