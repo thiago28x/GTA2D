@@ -40,7 +40,7 @@ test("shore setback, stable UVs, layer height and restoration after moving inlan
   const { position, normal, uv } = pad.geometry.attributes;
   for (let i = 0; i < position.count; i++) if (normal.getY(i) > 0.99) {
     expect(uv.getX(i)).toBeCloseTo((position.getX(i)+5)/2);
-    expect(position.getY(i)+pad.position.y).toBeCloseTo(0.01,4);
+    expect(position.getY(i)+pad.position.y).toBeCloseTo(0.012,4);
   }
   root.position.x = 20;
   expect(unsupportedArea(root,land)).toBeTruthy();
@@ -123,7 +123,7 @@ test("feet follow only visible pad triangles and saved original decks support wa
   const map = { terrain:{polygon:land[0][0]}, roads:{paths:[]} };
   updatePads([pad],land);
   indexPadFloors(map,[pad]);
-  expect(padHeight(map,69.7,70)).toBeCloseTo(0.01,4);
+  expect(padHeight(map,69.7,70)).toBeCloseTo(0.012,4);
   expect(isPlayerInWater(69.7,70,0.7,map)).toBe(false);
   expect(padHeight(map,71,70)).toBe(0);
   expect(isPlayerInWater(71,70,0.7,map)).toBe(true);

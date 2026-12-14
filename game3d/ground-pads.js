@@ -100,18 +100,20 @@ function trim(mesh, land, settings) {
 
   // Rebuild from the authored box, never from a previous cut. Lift flush
   // lawns by up to 1 cm in world space, keeping paths and road paint above them.
-  const lift = Math.abs(mesh.position.y + height/2) < 1e-5 ? Math.min(0.01/scale.y, 0.014) : 0;
+  const top = mesh.position.y + height/2;
+  // Only raise pads whose authored top is flush with the terrain.
+  const lift = Math.abs(top) < 0.025 ? Math.min(Math.max(0.012-top, 0), 0.035) : 0;
   let geo;
   if (!parts.length) {
     geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute([], 3));
-  } else if (lift && mode === "auto") {
+  } else if (lift && mode === "auto" && !trimmed) {
     // A flush yard has no exposed curb. Vertical box faces would create
     // a dotted outline where the normal pass sees a subpixel side wall.
     geo = trimmed
       ? new THREE.ShapeGeometry(shapes(parts, mesh.matrixWorld.clone().invert()))
       : new THREE.PlaneGeometry(w,d).translate(dx,-dz,0);
-    geo.rotateX(-Math.PI/2).translate(0, height/2 + lift, 0);
+    geo.rotateX(-Math.PI/2).translate(0, top + lift, 0);
   } else if (!trimmed) {
     geo = new THREE.BoxGeometry(w,height,d).translate(dx,lift,dz);
   } else {

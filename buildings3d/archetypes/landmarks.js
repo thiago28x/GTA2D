@@ -482,7 +482,7 @@ function buildOceanView(recipe, textures) {
   const w = 8.6, d = 4.8, floors = 4, floorH = 1.5, h = floors * floorH;
   root.userData.supportSize = [w, d];
   // Sand pad: deep front strip (pool/palms), thin 0.8 back strip.
-  const sand = createWorldBox(w + 6, 0.12, d + 5.1, M("#eed9a4"));
+  const sand = createGroundPad(w + 6, 0.12, d + 5.1, M("#eed9a4"));
   sand.position.set(0, -0.06, 1.75);
   root.add(sand);
   // facade texture: cream stucco, pink bands, eyebrow windows
