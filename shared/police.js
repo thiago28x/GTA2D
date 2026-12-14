@@ -1,3 +1,4 @@
+import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
@@ -7,11 +8,11 @@ import { getRandomRoadsideSpawn } from "./island-math.js";
 
 export const RESPONSE = [
   // points, units, cruiser speed, seconds unseen
-  [1, 1, 16, 5],
-  [5, 2, 19, 7],
-  [10, 3, 22, 9],
-  [17, 4, 25, 12],
-  [26, 5, 29, 15],
+  [4, 1, 16, 5],
+  [10, 2, 19, 7],
+  [18, 3, 22, 9],
+  [28, 4, 25, 12],
+  [40, 5, 29, 15],
 ];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -50,8 +51,14 @@ export class Police {
     this.roads = this.graph.lanes.flatMap((l) => l.samples);
   }
 
-  carjack(p, vehicle, approach) {
-    this.report(p, 2);
+  onVehicleEnter(p, vehicle, approach, wasTraffic) {
+    if (isPoliceVehicle(vehicle.modelId)) {
+      const targetStars = Math.min(p.law.stars + 2, RESPONSE.length);
+      this.report(p, RESPONSE[targetStars - 1][0] - p.law.points);
+    } else if (wasTraffic) {
+      this.report(p, 2);
+    }
+    if (!wasTraffic) return;
     // Seated riders are cosmetic until ejected. Reuse the existing landing
     // animation and give the room ownership of the pedestrian from here on.
     const people = this.people;

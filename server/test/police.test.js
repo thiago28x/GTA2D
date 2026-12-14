@@ -48,6 +48,23 @@ test("gunfire is rate limited and the room determines all hits", async () => {
   expect(room.police.units[0].car).toBe(true);
 });
 
+test("police entry adds two stars and only occupied cars eject an officer", async () => {
+  const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "policeCruiser" }] });
+  for (const stars of [2, 4, 5]) {
+    Object.assign(p, start);
+    if (stars === 4) room.vehicles.get(1).state = VEHICLE_STATE.TRAFFIC;
+    expect(room.handleVehicleEnter(p.id, 1).ok).toBe(true);
+    expect(room.handleVehicleEnter(p.id, 1).ok).toBe(false);
+    expect(p.law.stars).toBe(stars);
+    expect(room.police.people.npcs.length).toBe(stars === 2 ? 0 : 1);
+    room.handleVehicleExit(p.id);
+  }
+  const [driver] = room.police.people.npcs;
+  expect(driver.ejection).toBeTruthy();
+  expect(driver.routineId).toBe("police_patrol");
+  expect(["police_officer", "police_sgt"]).toContain(driver.presetId);
+});
+
 test("parked cars are free, traffic theft counts once, driver owns impacts", async () => {
   const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "redHatchback" }] });
   const car = room.vehicles.get(1);

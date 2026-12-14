@@ -1047,7 +1047,7 @@
         "treeSpacing": 30,
         "homeSetback": 3.2,
         "homeSpacing": 3.5,
-        "commerceSetback": 1.8,
+        "commerceSetback": 0.5,
         "commerceSpacing": 2,
         "points": [
           [
@@ -1245,6 +1245,126 @@
           [
             31.46,
             145.29
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxmnyrwp-1",
+        "name": "Suburb 6",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "planter",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 0,
+        "commerceSetback": 2,
+        "commerceSpacing": 0.8,
+        "points": [
+          [
+            9.5,
+            -93.5
+          ],
+          [
+            -12.5,
+            -94
+          ],
+          [
+            -28,
+            -97.5
+          ],
+          [
+            -38,
+            -113
+          ]
+        ]
+      },
+      {
+        "id": "road-residential-mxmozwfw-1",
+        "name": "Residential 7",
+        "type": "residential",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 0.5,
+        "commerceSpacing": 0,
+        "points": [
+          [
+            -14.63,
+            66.12
+          ],
+          [
+            -17,
+            87
+          ],
+          [
+            -20,
+            99.5
+          ],
+          [
+            -32.5,
+            112
+          ],
+          [
+            -40.5,
+            118.5
+          ],
+          [
+            -41.5,
+            143.5
+          ]
+        ]
+      },
+      {
+        "id": "road-residential-mxmp029x-2",
+        "name": "Residential 8",
+        "type": "residential",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 0,
+        "commerceSetback": 0.5,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -25.19,
+            105.59
+          ],
+          [
+            -47.5,
+            87
           ]
         ]
       }
@@ -7732,6 +7852,1104 @@
       ],
       "rotY": 3.142,
       "scale": 1
+    },
+    {
+      "id": "added-1-house-randomTrailer",
+      "source": "added",
+      "name": "Random mobile home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -13.246,
+        0,
+        -87.189
+      ],
+      "rotY": 3.033,
+      "scale": 1,
+      "assetType": "house:randomTrailer",
+      "seed": 52066,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential"
+    },
+    {
+      "id": "added-2-house-random",
+      "source": "added",
+      "name": "Random family home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -29.874,
+        0,
+        -83.307
+      ],
+      "rotY": 4.323,
+      "scale": 1,
+      "assetType": "house:random",
+      "seed": 94292,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential"
+    },
+    {
+      "id": "added-3-car-bugattiHypercar",
+      "source": "added",
+      "name": "Bugatti Hypercar",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -26.458,
+        0.06,
+        -90.606
+      ],
+      "rotY": 5.894,
+      "scale": 1,
+      "assetType": "car:bugattiHypercar",
+      "seed": 1,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential",
+      "parentId": "added-2-house-random"
+    },
+    {
+      "id": "added-4-house-ref2",
+      "source": "added",
+      "name": "Coastal Stilt House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -43.516,
+        0,
+        -96.911
+      ],
+      "rotY": 3.653,
+      "scale": 1,
+      "assetType": "house:ref2",
+      "seed": 83394,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential"
+    },
+    {
+      "id": "added-5-house-trailer-double-wide",
+      "source": "added",
+      "name": "Double-Wide Trailer",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -8.149,
+        0,
+        -103.156
+      ],
+      "rotY": -0.051,
+      "scale": 1,
+      "assetType": "house:trailer_double_wide",
+      "seed": 25792,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential"
+    },
+    {
+      "id": "added-6-house-randomStilt",
+      "source": "added",
+      "name": "Random stilt home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -22.449,
+        0,
+        -110.456
+      ],
+      "rotY": 0.511,
+      "scale": 1,
+      "assetType": "house:randomStilt",
+      "seed": 21407,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential"
+    },
+    {
+      "id": "added-7-car-brownSUV",
+      "source": "added",
+      "name": "Brown SUV",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -20.675,
+        0.06,
+        -108.929
+      ],
+      "rotY": 2.082,
+      "scale": 1,
+      "assetType": "car:brownSUV",
+      "seed": 1,
+      "roadGen": "road-suburb-mxmnyrwp-1|residential",
+      "parentId": "added-6-house-randomStilt"
+    },
+    {
+      "id": "added-8-house-ref1",
+      "source": "added",
+      "name": "Front-Porch Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        6.493,
+        0,
+        -118.742
+      ],
+      "rotY": 2.797,
+      "scale": 1,
+      "assetType": "house:ref1",
+      "seed": 53946,
+      "roadGen": "road-north-row|residential"
+    },
+    {
+      "id": "added-9-car-corsaWind",
+      "source": "added",
+      "name": "Corsa Wind 98",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        11.273,
+        0.06,
+        -117.556
+      ],
+      "rotY": 2.797,
+      "scale": 1,
+      "assetType": "car:corsaWind",
+      "seed": 1,
+      "roadGen": "road-north-row|residential",
+      "parentId": "added-8-house-ref1"
+    },
+    {
+      "id": "added-10-house-trailer-container",
+      "source": "added",
+      "name": "Container Home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -14.219,
+        0,
+        -134.685
+      ],
+      "rotY": 2.261,
+      "scale": 1,
+      "assetType": "house:trailer_container",
+      "seed": 34369,
+      "roadGen": "road-north-row|residential"
+    },
+    {
+      "id": "added-11-house-trailer-class-c",
+      "source": "added",
+      "name": "Class C Camper RV",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        10.796,
+        0,
+        -144.354
+      ],
+      "rotY": -0.396,
+      "scale": 1,
+      "assetType": "house:trailer_class_c",
+      "seed": 58599,
+      "roadGen": "road-north-row|residential"
+    },
+    {
+      "id": "added-12-house-mobileHome",
+      "source": "added",
+      "name": "Coastal Mobile Home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -3.637,
+        0,
+        -157.127
+      ],
+      "rotY": -1.081,
+      "scale": 1,
+      "assetType": "house:mobileHome",
+      "seed": 44411,
+      "roadGen": "road-north-row|residential"
+    },
+    {
+      "id": "added-13-house-randomShop",
+      "source": "added",
+      "name": "Random shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -18.74,
+        0,
+        -22.815
+      ],
+      "rotY": 4.029,
+      "scale": 1,
+      "assetType": "house:randomShop",
+      "seed": 8659,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-14-car-unoMille",
+      "source": "added",
+      "name": "Uno Mille",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -20.21,
+        0.06,
+        -26.077
+      ],
+      "rotY": 2.458,
+      "scale": 1,
+      "assetType": "car:unoMille",
+      "seed": 1,
+      "roadGen": "road-lagoon-loop|commerce",
+      "parentId": "added-13-house-randomShop"
+    },
+    {
+      "id": "added-15-house-randomCommercial",
+      "source": "added",
+      "name": "Random commercial",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -30.272,
+        0,
+        -1.318
+      ],
+      "rotY": -1.778,
+      "scale": 1,
+      "assetType": "house:randomCommercial",
+      "seed": 44264,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-16-house-ocean-view-hotel",
+      "source": "added",
+      "name": "Ocean View Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -20.709,
+        0,
+        54.375
+      ],
+      "rotY": -0.718,
+      "scale": 1,
+      "assetType": "house:ocean_view_hotel",
+      "seed": 55524,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-17-house-collins-tower",
+      "source": "added",
+      "name": "Collins Balcony Tower",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -21.363,
+        0,
+        -49.465
+      ],
+      "rotY": 0.124,
+      "scale": 1,
+      "assetType": "house:collins_tower",
+      "seed": 18038,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-18-house-ocean-view-hotel",
+      "source": "added",
+      "name": "Ocean View Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -41.537,
+        0,
+        -31.967
+      ],
+      "rotY": 1.088,
+      "scale": 1,
+      "assetType": "house:ocean_view_hotel",
+      "seed": 6784,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-19-house-beacon-pink",
+      "source": "added",
+      "name": "Beacon Pink Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -51.801,
+        0,
+        6.254
+      ],
+      "rotY": 1.499,
+      "scale": 1,
+      "assetType": "house:beacon_pink",
+      "seed": 99722,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-20-house-redban",
+      "source": "added",
+      "name": "Redban Marina & Boatyard",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -49.796,
+        0,
+        44.805
+      ],
+      "rotY": 1.796,
+      "scale": 1,
+      "assetType": "house:redban",
+      "seed": 97770,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-21-house-barberShop",
+      "source": "added",
+      "name": "Barber Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -41.708,
+        0,
+        59.083
+      ],
+      "rotY": 2.008,
+      "scale": 1,
+      "assetType": "house:barberShop",
+      "seed": 43606,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-22-house-diner",
+      "source": "added",
+      "name": "Roadside Diner",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -29.025,
+        0,
+        73.835
+      ],
+      "rotY": 2.71,
+      "scale": 1,
+      "assetType": "house:diner",
+      "seed": 81346,
+      "roadGen": "road-lagoon-loop|commerce"
+    },
+    {
+      "id": "added-23-house-fishStand",
+      "source": "added",
+      "name": "Fish Shack",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        46.043,
+        0,
+        107.291
+      ],
+      "rotY": 0.687,
+      "scale": 1,
+      "assetType": "house:fishStand",
+      "seed": 31313,
+      "roadGen": "road-south-row|commerce"
+    },
+    {
+      "id": "added-24-car-pickupTruck",
+      "source": "added",
+      "name": "Pickup Truck",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        46.835,
+        0.06,
+        110.78
+      ],
+      "rotY": 2.257,
+      "scale": 1,
+      "assetType": "car:pickupTruck",
+      "seed": 1,
+      "roadGen": "road-south-row|commerce",
+      "parentId": "added-23-house-fishStand"
+    },
+    {
+      "id": "added-25-house-diner",
+      "source": "added",
+      "name": "Roadside Diner",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        44.873,
+        0,
+        135.867
+      ],
+      "rotY": -1.931,
+      "scale": 1,
+      "assetType": "house:diner",
+      "seed": 76054,
+      "roadGen": "road-south-row|commerce"
+    },
+    {
+      "id": "added-26-house-diner",
+      "source": "added",
+      "name": "Roadside Diner",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        28.807,
+        0,
+        122.848
+      ],
+      "rotY": 1.982,
+      "scale": 1,
+      "assetType": "house:diner",
+      "seed": 85665,
+      "roadGen": "road-south-row|commerce"
+    },
+    {
+      "id": "added-27-house-hardwareStore",
+      "source": "added",
+      "name": "Hardware Store",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        36.8,
+        0,
+        -163.654
+      ],
+      "rotY": -1.352,
+      "scale": 1,
+      "assetType": "house:hardwareStore",
+      "seed": 12998,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-28-house-groceryStore",
+      "source": "added",
+      "name": "Grocery Store",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        40.316,
+        0,
+        -149.72
+      ],
+      "rotY": -1.335,
+      "scale": 1,
+      "assetType": "house:groceryStore",
+      "seed": 14550,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-29-house-boulevard-pastel",
+      "source": "added",
+      "name": "Boulevard Pastel Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        44.575,
+        0,
+        -134.274
+      ],
+      "rotY": -1.5,
+      "scale": 1,
+      "assetType": "house:boulevard_pastel",
+      "seed": 32638,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-30-house-fishStand",
+      "source": "added",
+      "name": "Fish Shack",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        44.794,
+        0,
+        -113.534
+      ],
+      "rotY": -0.317,
+      "scale": 1,
+      "assetType": "house:fishStand",
+      "seed": 33805,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-31-car-classicMuscle",
+      "source": "added",
+      "name": "Classic Muscle",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        42.277,
+        0.06,
+        -110.992
+      ],
+      "rotY": 1.254,
+      "scale": 1,
+      "assetType": "car:classicMuscle",
+      "seed": 1,
+      "roadGen": "road-parkway|commerce",
+      "parentId": "added-30-house-fishStand"
+    },
+    {
+      "id": "added-32-house-diner",
+      "source": "added",
+      "name": "Roadside Diner",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        32.966,
+        0,
+        -97.84
+      ],
+      "rotY": -2.014,
+      "scale": 1,
+      "assetType": "house:diner",
+      "seed": 82197,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-33-house-beacon-pink",
+      "source": "added",
+      "name": "Beacon Pink Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        31.314,
+        0,
+        -86.217
+      ],
+      "rotY": -1.446,
+      "scale": 1,
+      "assetType": "house:beacon_pink",
+      "seed": 16160,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-34-house-boulevard-pastel",
+      "source": "added",
+      "name": "Boulevard Pastel Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        35.333,
+        0,
+        -73.197
+      ],
+      "rotY": -1.226,
+      "scale": 1,
+      "assetType": "house:boulevard_pastel",
+      "seed": 75343,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-35-house-hardwareStore",
+      "source": "added",
+      "name": "Hardware Store",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        38.276,
+        0,
+        -54.584
+      ],
+      "rotY": -1.514,
+      "scale": 1,
+      "assetType": "house:hardwareStore",
+      "seed": 14610,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-36-house-groceryStore",
+      "source": "added",
+      "name": "Grocery Store",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        32.827,
+        0,
+        -30.292
+      ],
+      "rotY": -2.021,
+      "scale": 1,
+      "assetType": "house:groceryStore",
+      "seed": 19175,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-37-house-diner",
+      "source": "added",
+      "name": "Roadside Diner",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        26.36,
+        0,
+        -17.428
+      ],
+      "rotY": -1.967,
+      "scale": 1,
+      "assetType": "house:diner",
+      "seed": 1064,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-38-house-colony-deco",
+      "source": "added",
+      "name": "Colony Deco Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        28.307,
+        0,
+        -4.436
+      ],
+      "rotY": -1.248,
+      "scale": 1,
+      "assetType": "house:colony_deco",
+      "seed": 89044,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-39-house-redban",
+      "source": "added",
+      "name": "Redban Marina & Boatyard",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        36.42,
+        0,
+        26.078
+      ],
+      "rotY": -1.592,
+      "scale": 1,
+      "assetType": "house:redban",
+      "seed": 67455,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-40-house-ref5",
+      "source": "added",
+      "name": "Honey Stand",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        32.032,
+        0,
+        47.085
+      ],
+      "rotY": -0.449,
+      "scale": 1,
+      "assetType": "house:ref5",
+      "seed": 62616,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-41-car-classicBeetle",
+      "source": "added",
+      "name": "Classic Beetle",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        29.201,
+        0.06,
+        49.272
+      ],
+      "rotY": 1.121,
+      "scale": 1,
+      "assetType": "car:classicBeetle",
+      "seed": 1,
+      "roadGen": "road-parkway|commerce",
+      "parentId": "added-40-house-ref5"
+    },
+    {
+      "id": "added-42-house-beacon-pink",
+      "source": "added",
+      "name": "Beacon Pink Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        22.313,
+        0,
+        61.894
+      ],
+      "rotY": -1.821,
+      "scale": 1,
+      "assetType": "house:beacon_pink",
+      "seed": 77821,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-43-house-surfShop",
+      "source": "added",
+      "name": "Surf Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        22.535,
+        0,
+        74.491
+      ],
+      "rotY": -1.234,
+      "scale": 1,
+      "assetType": "house:surfShop",
+      "seed": 64669,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-44-house-ocean-view-hotel",
+      "source": "added",
+      "name": "Ocean View Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        29.976,
+        0,
+        89.395
+      ],
+      "rotY": -1.34,
+      "scale": 1,
+      "assetType": "house:ocean_view_hotel",
+      "seed": 28344,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-45-house-randomCommercial",
+      "source": "added",
+      "name": "Random commercial",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        18.32,
+        0,
+        135.41
+      ],
+      "rotY": -2.005,
+      "scale": 1,
+      "assetType": "house:randomCommercial",
+      "seed": 9234,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-46-house-boulevard-pastel",
+      "source": "added",
+      "name": "Boulevard Pastel Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        13.481,
+        0,
+        151.219
+      ],
+      "rotY": -1.991,
+      "scale": 1,
+      "assetType": "house:boulevard_pastel",
+      "seed": 33418,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-47-house-collins-tower",
+      "source": "added",
+      "name": "Collins Balcony Tower",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        7.224,
+        0,
+        165.431
+      ],
+      "rotY": -2.016,
+      "scale": 1,
+      "assetType": "house:collins_tower",
+      "seed": 29700,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-48-house-barberShop",
+      "source": "added",
+      "name": "Barber Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        2.603,
+        0,
+        -84.441
+      ],
+      "rotY": 1.628,
+      "scale": 1,
+      "assetType": "house:barberShop",
+      "seed": 32234,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-49-house-ocean-view-hotel",
+      "source": "added",
+      "name": "Ocean View Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        3.394,
+        0,
+        -68.562
+      ],
+      "rotY": 1.894,
+      "scale": 1,
+      "assetType": "house:ocean_view_hotel",
+      "seed": 89246,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-50-house-groceryStore",
+      "source": "added",
+      "name": "Grocery Store",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        9.785,
+        0,
+        -56.188
+      ],
+      "rotY": 1.802,
+      "scale": 1,
+      "assetType": "house:groceryStore",
+      "seed": 16195,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-51-house-surfShop",
+      "source": "added",
+      "name": "Surf Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        9.147,
+        0,
+        -44.852
+      ],
+      "rotY": 1.175,
+      "scale": 1,
+      "assetType": "house:surfShop",
+      "seed": 44452,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-52-house-diner",
+      "source": "added",
+      "name": "Roadside Diner",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -4.926,
+        0,
+        78.636
+      ],
+      "rotY": 1.871,
+      "scale": 1,
+      "assetType": "house:diner",
+      "seed": 27124,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-53-house-collins-tower",
+      "source": "added",
+      "name": "Collins Balcony Tower",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -2.668,
+        0,
+        91.672
+      ],
+      "rotY": 1.893,
+      "scale": 1,
+      "assetType": "house:collins_tower",
+      "seed": 96203,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-54-house-beacon-pink",
+      "source": "added",
+      "name": "Beacon Pink Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -0.761,
+        0,
+        104.378
+      ],
+      "rotY": 1.384,
+      "scale": 1,
+      "assetType": "house:beacon_pink",
+      "seed": 33654,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-55-house-surfShop",
+      "source": "added",
+      "name": "Surf Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -2.824,
+        0,
+        116.072
+      ],
+      "rotY": 1.165,
+      "scale": 1,
+      "assetType": "house:surfShop",
+      "seed": 12939,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-56-house-ref5",
+      "source": "added",
+      "name": "Honey Stand",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -12.53,
+        0,
+        126.529
+      ],
+      "rotY": 2.719,
+      "scale": 1,
+      "assetType": "house:ref5",
+      "seed": 84118,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-57-car-logan",
+      "source": "added",
+      "name": "Logan",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -9.76,
+        0.06,
+        124.266
+      ],
+      "rotY": 1.149,
+      "scale": 1,
+      "assetType": "car:logan",
+      "seed": 1,
+      "roadGen": "road-parkway|commerce",
+      "parentId": "added-56-house-ref5"
+    },
+    {
+      "id": "added-58-house-fishStand",
+      "source": "added",
+      "name": "Fish Shack",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -18.869,
+        0,
+        141.084
+      ],
+      "rotY": 2.708,
+      "scale": 1,
+      "assetType": "house:fishStand",
+      "seed": 18814,
+      "roadGen": "road-parkway|commerce"
+    },
+    {
+      "id": "added-59-car-brownSUV",
+      "source": "added",
+      "name": "Brown SUV",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -16.074,
+        0.06,
+        138.851
+      ],
+      "rotY": 1.138,
+      "scale": 1,
+      "assetType": "car:brownSUV",
+      "seed": 1,
+      "roadGen": "road-parkway|commerce",
+      "parentId": "added-58-house-fishStand"
+    },
+    {
+      "id": "added-233-house-barberShop",
+      "source": "added",
+      "name": "Barber Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -15.778,
+        0,
+        106.683
+      ],
+      "rotY": -2.241,
+      "scale": 1,
+      "assetType": "house:barberShop",
+      "seed": 7714,
+      "roadGen": "road-residential-mxmozwfw-1|commerce"
+    },
+    {
+      "id": "added-237-house-beacon-pink",
+      "source": "added",
+      "name": "Beacon Pink Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -32.555,
+        0,
+        123.853
+      ],
+      "rotY": -2.386,
+      "scale": 1,
+      "assetType": "house:beacon_pink",
+      "seed": 77358,
+      "roadGen": "road-residential-mxmozwfw-1|commerce"
+    },
+    {
+      "id": "added-245-house-surfShop",
+      "source": "added",
+      "name": "Surf Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -25.082,
+        0,
+        87.56
+      ],
+      "rotY": 1.413,
+      "scale": 1,
+      "assetType": "house:surfShop",
+      "seed": 59604,
+      "roadGen": "road-residential-mxmozwfw-1|commerce"
+    },
+    {
+      "id": "added-268-house-jake-blue-stilt",
+      "source": "added",
+      "name": "Jake Blue Stilt",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -47.845,
+        0,
+        102.203
+      ],
+      "rotY": 4.018,
+      "scale": 1,
+      "assetType": "house:jake_blue_stilt",
+      "seed": 75042,
+      "roadGen": "road-residential-mxmp029x-2|residential"
+    },
+    {
+      "id": "added-269-car-classicMuscle",
+      "source": "added",
+      "name": "Classic Muscle",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -52.808,
+        0.06,
+        98.067
+      ],
+      "rotY": 2.447,
+      "scale": 1,
+      "assetType": "car:classicMuscle",
+      "seed": 1,
+      "roadGen": "road-residential-mxmp029x-2|residential",
+      "parentId": "added-268-house-jake-blue-stilt"
     }
   ]
 }

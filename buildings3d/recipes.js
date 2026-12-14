@@ -685,6 +685,7 @@ export const PRESETS = {
   colony_deco: {
     archetype: "miamiHotel",
     category: "hotels",
+    modelScale: 1.25,
     label: "Colony Deco Hotel",
     seed: 701,
     palette: PALETTES.colonyDeco,
@@ -704,6 +705,7 @@ export const PRESETS = {
   boulevard_pastel: {
     archetype: "miamiHotel",
     category: "hotels",
+    modelScale: 1.25,
     label: "Boulevard Pastel Hotel",
     seed: 702,
     palette: PALETTES.boulevardPastel,
@@ -723,6 +725,7 @@ export const PRESETS = {
   beacon_pink: {
     archetype: "miamiHotel",
     category: "hotels",
+    modelScale: 1.25,
     label: "Beacon Pink Hotel",
     seed: 703,
     palette: PALETTES.beaconPink,
@@ -742,6 +745,7 @@ export const PRESETS = {
   fontaine_curve: {
     archetype: "miamiHotel",
     category: "hotels",
+    modelScale: 1.25,
     label: "Fontaine Curve Resort",
     seed: 704,
     palette: PALETTES.fontaineWhite,
@@ -760,6 +764,7 @@ export const PRESETS = {
   collins_tower: {
     archetype: "miamiHotel",
     category: "hotels",
+    modelScale: 1.25,
     label: "Collins Balcony Tower",
     seed: 705,
     palette: PALETTES.collinsWhite,
@@ -827,6 +832,7 @@ export const PRESETS = {
   ocean_view_hotel: {
     archetype: "landmark",
     category: "hotels",
+    modelScale: 1.25,
     label: "Ocean View Hotel",
     seed: 904,
     palette: PALETTES.oceanView,

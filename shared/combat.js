@@ -73,7 +73,9 @@ export class Combat {
     const result = fireWeapon(loadout, weaponId, origin, heading, this.targets(p), now, loadout.rng);
     if (!result.fired) return false;
     if (!melee) {
-      this.room.police.report(p, 1, true);
+      // Gunfire is noticeable, but firing into empty space is not itself a crime.
+      // Hits on people and officers are scored separately in apply().
+      this.room.police.report(p, 0, true);
       for (const n of this.room.police.people.npcs) {
         const d = Math.hypot(n.x - p.x, n.z - p.z);
         if (!n.dead && d > 0 && d < 18 && n.routineId !== "police_patrol") {

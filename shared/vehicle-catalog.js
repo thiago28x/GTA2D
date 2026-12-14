@@ -1924,6 +1924,10 @@ export function getVehicleSpec(id) {
   return VEHICLE_SPECS[id] || VEHICLE_SPECS.redHatchback;
 }
 
+export function isPoliceVehicle(id) {
+  return getVehicleSpec(id).pools.includes("police");
+}
+
 export function isHeavyVehicle(id) {
   const spec = getVehicleSpec(id);
   return spec.category === "heavy" || spec.category === "utility" || spec.mass >= 2.0;

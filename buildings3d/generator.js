@@ -38,10 +38,15 @@ const ARCHETYPE_BUILDERS = {
 export function buildProceduralHouse(recipe) {
   const archetype = recipe.archetype || "bungalow";
   const builder = ARCHETYPE_BUILDERS[archetype] || buildBungalow;
+  const modelScale = recipe.modelScale ?? 1;
+  if (!Number.isFinite(modelScale) || modelScale <= 0) {
+    throw new RangeError(`Invalid building modelScale: ${modelScale}`);
+  }
   const textures = [];
 
   const group = builder(recipe, textures);
   group.name = recipe.label || "ProceduralBuilding";
+  group.scale.setScalar(modelScale);
 
   return {
     group,

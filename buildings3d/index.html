@@ -150,14 +150,89 @@
     }
     label.check input { accent-color: #f6c667; }
     .hidden { display: none !important; }
+    .building-menu {
+      position: fixed;
+      z-index: 3;
+      inset: 0 auto 0 0;
+      width: min(320px, 100vw);
+      height: 100vh;
+      height: 100dvh;
+      overflow-y: auto;
+      padding: 18px 14px;
+      background: rgba(20, 24, 31, 0.96);
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(10px);
+    }
+    .building-menu-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .building-menu h2 {
+      color: #f6c667;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .building-menu-category {
+      margin-top: 16px;
+    }
+    .building-menu-category h3 {
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      color: #9aa7b8;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .building-menu-list {
+      display: grid;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .building-menu-list button {
+      width: 100%;
+      padding: 8px 9px;
+      border-color: transparent;
+      background: transparent;
+      text-align: left;
+      font-size: 12px;
+    }
+    .building-menu-list button:hover,
+    .building-menu-list button[aria-current="true"] {
+      border-color: rgba(246, 198, 103, 0.45);
+      background: #273140;
+      color: #f6c667;
+    }
+    #openBuildingMenu {
+      position: fixed;
+      z-index: 2;
+      top: 14px;
+      left: 14px;
+    }
+    @media (max-width: 640px) {
+      .panel { top: 14px; right: 10px; width: min(282px, calc(100vw - 20px)); }
+      .building-menu { width: 100vw; }
+    }
   </style>
 </head>
 <body>
   <canvas id="viewport"></canvas>
 
+  <button id="openBuildingMenu" class="hidden" type="button" aria-expanded="false" aria-controls="buildingMenu">Buildings</button>
+  <nav id="buildingMenu" class="building-menu" aria-label="Building catalog">
+    <div class="building-menu-header">
+      <h2>Buildings</h2>
+      <button id="closeBuildingMenu" type="button" aria-label="Close building catalog">Close</button>
+    </div>
+    <div id="buildingMenuList"></div>
+  </nav>
+
   <div class="hud-badge">
     <strong id="houseTitle">Ref #6 — Coastal Bungalow</strong><br />
-    Drag to orbit &bull; Scroll to zoom
+    Drag to orbit &bull; MMB drag to pan &bull; Scroll to zoom
   </div>
 
   <aside class="panel">
@@ -203,6 +278,14 @@
         <label class="check" id="wrapAntenna"><input type="checkbox" id="chkAntenna" checked /> Antenna/Dish</label>
         <label class="check" id="wrapTank"><input type="checkbox" id="chkTank" checked /> Water Tank</label>
         <label class="check" id="wrapYard"><input type="checkbox" id="chkYard" checked /> Yard Base</label>
+      </div>
+    </div>
+
+    <div class="section" id="scaleSection">
+      <div class="section-title">Building Scale</div>
+      <div class="row">
+        <span>Size (<span id="valBuildingScale">100</span>%)</span>
+        <input type="range" id="rngBuildingScale" min="50" max="200" step="5" value="100" />
       </div>
     </div>
 

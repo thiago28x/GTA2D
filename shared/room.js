@@ -257,7 +257,7 @@ export class GameRoom {
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
     }
-    if (res.ok && theft) this.police.carjack(player, target, approach);
+    if (res.ok) this.police.onVehicleEnter(player, target, approach, theft);
     return res;
   }
 

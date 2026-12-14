@@ -1,3 +1,4 @@
+import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { createEjection } from "./ejection.js";
 import {
   getCrossStreetsX,
@@ -935,7 +936,11 @@ export class NpcManager {
         traffic.add(vehicle.id);
         let npc = this.trafficDrivers.get(vehicle.id);
         if (!npc) {
-          npc = this.spawnNpc({ routineId: "traffic_driver", x: vehicle.x, z: vehicle.z });
+          const police = isPoliceVehicle(vehicle.carId ?? vehicle.spec?.id ?? vehicle.modelId);
+          npc = this.spawnNpc({
+            presetId: police ? pickRandom(POLICE_PRESET_IDS, this.rng) : undefined,
+            routineId: "traffic_driver", x: vehicle.x, z: vehicle.z,
+          });
           this.trafficDrivers.set(vehicle.id, npc);
           this.vehicleClaims.set(vehicle.id, npc.id);
         }
@@ -1039,6 +1044,11 @@ export class NpcManager {
       npc.heading = h;
       npc.ejection = createEjection(vehicle, npc, vehicle.speed || 0, "speed", Math.atan2(dirX, dirZ));
       npc.pose = "eject";
+      if (isPoliceVehicle(id)) {
+        npc.reaction = null;
+        this._assignRoutine(npc, "police_patrol");
+        return npc;
+      }
       // Start in the running phase as soon as the owner gets back up.
       npc.reaction = { type: "panic", timer: 1.8, dirX, dirZ, resumeStroll: true };
       this._assignRoutine(npc, "stroll");

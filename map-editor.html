@@ -955,6 +955,7 @@ function autosave() {
 }
 
 // ---------- camera ----------
+const CAMERA_MAX_HALF_H = 600;
 const cam = { target: new THREE.Vector3(0, 0, 2), azimuth: 0.08, elevation: 0.72, halfH: 76 };
 
 // Camera persistence: debounce-save 500ms after the last orbit/pan/zoom change
@@ -1001,7 +1002,7 @@ function restoreCameraPosition(mapId) {
     cam.target.set(num(s.x, cam.target.x), num(s.y, cam.target.y), num(s.z, cam.target.z));
     cam.azimuth = num(s.azimuth, cam.azimuth);
     cam.elevation = THREE.MathUtils.clamp(num(s.elevation, cam.elevation), 0.25, 1.45);
-    cam.halfH = THREE.MathUtils.clamp(num(s.halfH, cam.halfH), 5, 130);
+    cam.halfH = THREE.MathUtils.clamp(num(s.halfH, cam.halfH), 5, CAMERA_MAX_HALF_H);
     lastSavedCameraJson = JSON.stringify(cameraState());
     lastSeenCameraJson = lastSavedCameraJson;
     return true;
@@ -2535,7 +2536,7 @@ canvas.addEventListener("wheel", (e) => {
     return;
   }
   const before = groundPoint(e);
-  cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, 130);
+  cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, CAMERA_MAX_HALF_H);
   updateCamera();
   const after = groundPoint(e);
   if (before && after) {
