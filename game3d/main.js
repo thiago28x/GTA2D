@@ -18,6 +18,7 @@ import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
+import { CrimeUI } from "./crime-ui.js";
 import { MissionMarker } from "./mission-world.js";
 import { MissionNav } from "./mission-nav.js";
 import { createChat } from "./chat.js";
@@ -392,6 +393,7 @@ let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
 let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene);
+const crimeUi = new CrimeUI();
 const missionNav = new MissionNav();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
@@ -471,6 +473,7 @@ const net = new NetClient({
       updateProfilePanel();
     }
     applyMissionState(msg.missions ?? null);
+    if (msg.crime) crimeUi.update(msg.crime);
     const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
       dayNight.syncServerClock(msg.worldClock);
@@ -524,6 +527,7 @@ const net = new NetClient({
         updateWeaponHud();
       }
     }
+    if (msg.crime) crimeUi.update(msg.crime);
     if (Number.isFinite(msg.self?.money) && profileMoney!==msg.self.money) {
       profileMoney = msg.self.money;
       updateProfilePanel();

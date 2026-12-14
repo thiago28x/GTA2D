@@ -249,6 +249,45 @@
          0px  3px 0 #1c1821,
          3px  3px 0 #1c1821;
     }
+
+    .hud-xp {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-xp-label {
+      color: #f5efe0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+    }
+    .hud-xp-label .hud-xp-title { color: #f6c667; }
+    .hud-xp-track {
+      width: 152px;
+      height: 9px;
+      background: #1c1821;
+      border: 2px solid #1c1821;
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+      padding: 1px;
+    }
+    .hud-xp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #d96b27, #f6c667);
+      transition: width 0.25s ease;
+    }
+    .hud-spree {
+      color: #ff8a5c;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+    }
+    .hud-spree[hidden] { display: none; }
     .hud-utility-bar {
       display: none;
       flex-wrap: wrap;
@@ -1092,6 +1131,11 @@
         </div>
       </div>
       <div id="hudMoney" class="hud-money">$0</div>
+      <div class="hud-xp" aria-label="Crime level progress">
+        <div class="hud-xp-label"><span id="hudLevel">Lv 1</span> <span class="hud-xp-title" id="hudTitle">Petty Thug</span> <span id="hudXpText">0/100</span></div>
+        <div class="hud-xp-track"><div id="hudXpFill" class="hud-xp-fill"></div></div>
+        <div id="hudSpree" class="hud-spree" hidden></div>
+      </div>
       <aside id="pursuit" hidden>
         <div id="wantedStars"></div>
       </aside>

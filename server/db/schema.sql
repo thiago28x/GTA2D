@@ -269,3 +269,14 @@ ALTER TABLE owned_properties ADD COLUMN IF NOT EXISTS garage_capacity INTEGER NO
 ALTER TABLE owned_vehicles ADD COLUMN IF NOT EXISTS garage_property_id UUID REFERENCES owned_properties(id) ON DELETE SET NULL;
 ALTER TABLE owned_vehicles ADD COLUMN IF NOT EXISTS color_hex TEXT;
 CREATE INDEX IF NOT EXISTS owned_vehicles_garage_idx ON owned_vehicles (garage_property_id) WHERE garage_property_id IS NOT NULL;
+
+-- Crime leveling: banked points are the source of truth (level is derived
+-- in shared/crime-levels.js; players.level is kept in sync for lobby/admin).
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_points BIGINT NOT NULL DEFAULT 0 CHECK (crime_points >= 0);
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_kills INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_missions INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_fares INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_arrests INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_escapes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_cars_stolen INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS players_crime_points_idx ON players (crime_points DESC);
