@@ -689,18 +689,23 @@ const VEHICLE_CONTROLS_HINT =
   "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 const SEAPLANE_CONTROLS_HINT =
   "W / Up: Accelerate & Take Off • S / Down: Slow & Land on Water • A / D: Steer • F / E: Exit • M: Map View";
+const HELICOPTER_CONTROLS_HINT =
+  "Shift: Ascend • Space: Descend / Land • W / S: Pitch • A / D: Yaw • F / E: Exit • M: Map View";
 
 function updateControlsHud() {
   const canShootInVeh = player.isDriveByVehicle;
   const isSeaplane = player.isInVehicle && player.vehicle?.carId === "seaplane";
+  const isHelicopter = player.isInVehicle && player.vehicle?.carId === "helicopter";
   if (controlsHint) {
     controlsHint.textContent = !player.isInVehicle
       ? FOOT_CONTROLS_HINT
-      : isSeaplane
-        ? SEAPLANE_CONTROLS_HINT
-        : canShootInVeh
-          ? DRIVEBY_CONTROLS_HINT
-          : VEHICLE_CONTROLS_HINT;
+      : isHelicopter
+        ? HELICOPTER_CONTROLS_HINT
+        : isSeaplane
+          ? SEAPLANE_CONTROLS_HINT
+          : canShootInVeh
+            ? DRIVEBY_CONTROLS_HINT
+            : VEHICLE_CONTROLS_HINT;
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
@@ -708,8 +713,10 @@ function updateControlsHud() {
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
     mobileFireButton.hidden = inVehicle && !canShootInVeh;
     mobileReloadButton.hidden = inVehicle && !canShootInVeh;
-    mobileRunButton.hidden = inVehicle;
+    mobileRunButton.hidden = inVehicle && !isHelicopter;
+    mobileRunButton.textContent = isHelicopter ? "UP" : "RUN";
     mobileBrakeButton.hidden = !inVehicle;
+    mobileBrakeButton.textContent = isHelicopter ? "DOWN" : "BRAKE";
     mobileHornButton.hidden = !inVehicle;
   }
 }
@@ -2888,7 +2895,7 @@ function tick(now) {
       activeVehicle.damage.exploded = true;
       activeVehicle.damage.stage = "wrecked";
       activeVehicle.altitude = 0;
-      activeVehicle.flightPhase = "water";
+      activeVehicle.flightPhase = activeVehicle.carId === "helicopter" ? "grounded" : "water";
       activeVehicle.netState = VEHICLE_STATE.WRECKED;
       damageVfx.triggerExplosion(activeVehicle.x, activeVehicle.z, 10);
       playVehicleSound("explosion", 1.2);

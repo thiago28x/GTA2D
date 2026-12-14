@@ -452,6 +452,7 @@ export class GameRoom {
           this.vehicles.resolveDrivenContacts(v, this.tickCount, colliders, input);
           if (
             player.mode === PLAYER_MODE.IN_VEHICLE &&
+            (v.altitude || 0) <= 0 &&
             !isWaterCapableVehicle(v.spec) &&
             isVehicleInWater(v.x, v.z, this.map)
           ) {
