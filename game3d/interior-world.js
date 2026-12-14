@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
+import { buildNpc } from "../npcs3d/builders.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -80,7 +81,7 @@ export class DoorMarkers {
 
 /**
  * One generic open-top dollhouse room, re-skinned per interior type.
- * Phase 1 ships the empty shell; themed furniture/NPC land in phase 2.
+ * Furniture footprints match interiorColliders() in shared/interiors.js.
  */
 export class InteriorWorld {
   constructor(scene) {
@@ -164,6 +165,138 @@ export class InteriorWorld {
     exitRing.position.set(INTERIOR_ROOM.exit.x, 0.06, INTERIOR_ROOM.exit.z);
     this.group.add(exitRing);
     this.exitRing = exitRing;
+
+    if (type === "grocery") this._buildGrocery(skin);
+    else if (type === "diner") this._buildDiner(skin);
+    else this._buildCounter(skin, 3.2);
+
+    // Shopkeeper behind the counter, client-only idle animation.
+    const preset = type === "diner" ? "diner_waitress" : type === "grocery" ? "pawn_clerk" : "mechanic_bob";
+    const built = buildNpc(preset);
+    built.group.position.set(0.9, 0.04, -4.05);
+    built.group.rotation.y = 0; // faces +Z, toward the player
+    this.group.add(built.group);
+    this.shopkeeper = { built };
+  }
+
+  _buildCounter(skin, halfW) {
+    this.group.add(box(halfW * 2, 1.05, 0.9, 0x8a5a3b, 0, 0.53, -3.4));
+    this.group.add(box(halfW * 2 + 0.15, 0.09, 1.05, 0xf2e8ce, 0, 1.1, -3.4));
+    // Register + counter props.
+    this.group.add(box(0.55, 0.45, 0.45, 0x2f3542, -halfW + 0.7, 1.37, -3.45));
+    this.group.add(box(0.4, 0.28, 0.06, 0x9fe8ff, -halfW + 0.7, 1.68, -3.3));
+  }
+
+  _buildGrocery(skin) {
+    this._buildCounter(skin, 2.6);
+    // Fridge/freezer banks flanking the counter.
+    for (const sx of [-4.9, 4.9]) {
+      this.group.add(box(1.8, 2.0, 0.9, 0xdfe9ec, sx, 1.0, -3.4));
+      this.group.add(box(1.6, 1.5, 0.06, 0x9fd4e8, sx, 1.1, -2.93));
+    }
+    // Shelf rows with colorful product boxes.
+    const productColors = [0xe85d52, 0xf2c144, 0x54a852, 0x4688d9, 0xe66ca4, 0xf28b50, 0x2eb8a6, 0x8e63c9];
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (const sx of [-4.4, -2.2, 2.2, 4.4]) {
+      this.group.add(box(1.1, 1.7, 4.4, 0xb08954, sx, 0.85, 0.4));
+      for (const level of [0.45, 0.95, 1.45]) {
+        this.group.add(box(1.2, 0.07, 4.5, 0x8a5a3b, sx, level, 0.4));
+        for (let i = 0; i < 7; i++) {
+          if (rand() < 0.18) continue;
+          const color = productColors[Math.floor(rand() * productColors.length)];
+          const pz = -1.45 + i * 0.62;
+          this.group.add(box(0.42, 0.38, 0.42, color, sx - 0.3, level + 0.23, pz));
+          this.group.add(box(0.42, 0.38, 0.42, productColors[Math.floor(rand() * productColors.length)], sx + 0.3, level + 0.23, pz));
+        }
+      }
+    }
+    // Produce crates near the door.
+    for (const [cx, color] of [[-3.4, 0xf28b50], [3.4, 0x54a852]]) {
+      this.group.add(box(1.1, 0.55, 0.9, 0xa9743f, cx, 0.28, 3.3));
+      for (let i = 0; i < 4; i++) {
+        const fruit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.17, 10, 8),
+          new THREE.MeshLambertMaterial({ color }),
+        );
+        fruit.position.set(cx - 0.3 + (i % 2) * 0.6, 0.68, 3.15 + Math.floor(i / 2) * 0.35);
+        fruit.castShadow = true;
+        this.group.add(fruit);
+      }
+    }
+  }
+
+  _buildDiner(skin) {
+    this._buildCounter(skin, 3.2);
+    // Counter stools.
+    for (const sx of [-2.4, -1.2, 0, 1.2, 2.4]) {
+      const seat = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.34, 0.12, 14),
+        new THREE.MeshLambertMaterial({ color: 0xc22e3e }),
+      );
+      seat.position.set(sx, 0.78, -2.55);
+      seat.castShadow = true;
+      this.group.add(seat);
+      this.group.add(box(0.12, 0.72, 0.12, 0x9aa3ad, sx, 0.36, -2.55));
+    }
+    // Booths along both walls: bench pair + table.
+    for (const sx of [-4.9, 4.9]) {
+      for (const sz of [-1.2, 1.4]) {
+        this.group.add(box(1.9, 0.55, 0.55, 0xc22e3e, sx, 0.28, sz - 0.78));
+        this.group.add(box(1.9, 1.0, 0.18, 0xa32433, sx, 0.5, sz - 1.0));
+        this.group.add(box(1.9, 0.55, 0.55, 0xc22e3e, sx, 0.28, sz + 0.78));
+        this.group.add(box(1.9, 1.0, 0.18, 0xa32433, sx, 0.5, sz + 1.0));
+        this.group.add(box(1.5, 0.08, 0.95, 0xf6f0e2, sx, 0.78, sz));
+        this.group.add(box(0.14, 0.74, 0.14, 0x9aa3ad, sx, 0.37, sz));
+        // Plates + mugs.
+        for (const px of [-0.4, 0.4]) {
+          const plate = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.2, 0.16, 0.04, 12),
+            new THREE.MeshLambertMaterial({ color: 0xffffff }),
+          );
+          plate.position.set(sx + px, 0.84, sz);
+          this.group.add(plate);
+        }
+      }
+    }
+    // Cafe tables in the middle.
+    for (const sx of [-2.4, 0, 2.4]) {
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.58, 0.58, 0.08, 16),
+        new THREE.MeshLambertMaterial({ color: 0xf6f0e2 }),
+      );
+      top.position.set(sx, 0.8, 0.9);
+      top.castShadow = true;
+      this.group.add(top);
+      this.group.add(box(0.14, 0.76, 0.14, 0x9aa3ad, sx, 0.38, 0.9));
+      for (const cz of [0.05, 1.75]) {
+        this.group.add(box(0.5, 0.5, 0.5, 0x2e8a94, sx, 0.25, cz));
+      }
+    }
+    // Pendant lamps over the counter (visual only, sun does the lighting).
+    for (const sx of [-2.2, 0, 2.2]) {
+      this.group.add(box(0.05, 0.7, 0.05, 0x2f3542, sx, 2.9, -3.0));
+      const shade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.42, 0.4, 14, 1, true),
+        new THREE.MeshLambertMaterial({ color: 0xc22e3e, side: THREE.DoubleSide }),
+      );
+      shade.position.set(sx, 2.45, -3.0);
+      this.group.add(shade);
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffe9a8 }),
+      );
+      bulb.position.set(sx, 2.32, -3.0);
+      this.group.add(bulb);
+    }
+    // Menu board on the back wall.
+    this.group.add(box(3.4, 1.1, 0.07, 0x22303a, -2.6, 1.85, -4.42));
+    for (let i = 0; i < 4; i++) {
+      this.group.add(box(2.9, 0.09, 0.03, 0xf6e3c8, -2.6, 2.15 - i * 0.24, -4.37));
+    }
   }
 
   tick(dt) {

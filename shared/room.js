@@ -514,6 +514,52 @@ export class GameRoom {
     return res;
   }
 
+  /**
+   * Counter transaction inside a private interior. The catalog lives in
+   * INTERIOR_TYPES[type].transactions so #3 can fill Ammu-Nation without
+   * new plumbing. Money moves through applyEconomyTx with a client txId
+   * idempotency key; a replay never heals/charges twice.
+   */
+  async handleInteriorTransact(playerId, message = {}) {
+    const player = this.players.get(playerId);
+    const reply = (result) => {
+      try {
+        player?.sendFn(encodeMessage({
+          type: S2C.INTERIOR_RESULT,
+          ok: Boolean(result.ok),
+          code: result.code || null,
+          action: message.action || null,
+          money: player?.money,
+          hp: player?.law.hp,
+          armor: player?.armor,
+        }));
+      } catch {}
+      return result;
+    };
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (!player.interior) return reply({ ok: false, code: "NOT_INSIDE" });
+    const def = INTERIOR_TYPES[player.interior.type]?.transactions?.[message.action];
+    if (!def) return reply({ ok: false, code: "UNKNOWN_TRANSACTION" });
+    const now = Date.now();
+    if (now - (player.lastTransactAt || 0) < 400) return reply({ ok: false, code: "RATE_LIMITED" });
+    player.lastTransactAt = now;
+    if (def.heal && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
+    const txId = String(message.txId || "").slice(0, 64) || crypto.randomUUID();
+    const result = await this.store.applyEconomyTx({
+      playerId: player.id,
+      idempotencyKey: `interior:${player.id}:${txId}`,
+      deltaMoney: -def.price,
+      reason: `interior_${player.interior.type}_${message.action}`,
+      meta: { doorId: player.interior.doorId },
+    });
+    if (!result.ok) return reply({ ok: false, code: result.error || "TX_FAILED" });
+    player.money = result.money;
+    if (!result.idempotentReplay && def.heal) {
+      player.law.hp = def.heal === "full" ? 100 : Math.min(100, player.law.hp + def.heal);
+    }
+    return reply({ ok: true, idempotentReplay: Boolean(result.idempotentReplay) });
+  }
+
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
     if (player && !player.interior) this.missions?.action(player, message);

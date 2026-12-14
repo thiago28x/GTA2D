@@ -192,3 +192,63 @@ describe("interior enter/exit", () => {
     expect(saved.z).toBeCloseTo(4.4);
   });
 });
+
+describe("interior transactions", () => {
+  test("diner meal heals to full for $20, idempotent per txId", async () => {
+    const { room } = await makeRoom([anchor()]);
+    const { player, sent } = await addPlayer(room, "diner-guest", { x: 0, z: 4.4 });
+    player.law.hp = 35;
+    const moneyBefore = player.money;
+    room.handleInteriorEnter("diner-guest", "door:b1");
+
+    const first = await room.handleInteriorTransact("diner-guest", { action: "meal", txId: "tx-1" });
+    expect(first.ok).toBe(true);
+    expect(player.law.hp).toBe(100);
+    expect(player.money).toBe(moneyBefore - 20);
+    expect(sent.some((m) => m.type === "interior_result" && m.ok && m.hp === 100)).toBe(true);
+
+    // Replay same txId after taking damage: no second charge, no re-heal.
+    player.law.hp = 50;
+    player.lastTransactAt = 0;
+    const replay = await room.handleInteriorTransact("diner-guest", { action: "meal", txId: "tx-1" });
+    expect(replay.ok).toBe(true);
+    expect(replay.idempotentReplay).toBe(true);
+    expect(player.money).toBe(moneyBefore - 20);
+    expect(player.law.hp).toBe(50);
+  });
+
+  test("full hp, wrong shop, and outside transactions are rejected without charge", async () => {
+    const { room } = await makeRoom([anchor()]);
+    const { player } = await addPlayer(room, "picky", { x: 0, z: 4.4 });
+    const moneyBefore = player.money;
+    expect((await room.handleInteriorTransact("picky", { action: "meal", txId: "a" })).code).toBe("NOT_INSIDE");
+    room.handleInteriorEnter("picky", "door:b1");
+    player.lastTransactAt = 0;
+    expect((await room.handleInteriorTransact("picky", { action: "meal", txId: "b" })).code).toBe("FULL_HP");
+    player.law.hp = 10;
+    player.lastTransactAt = 0;
+    expect((await room.handleInteriorTransact("picky", { action: "snack", txId: "c" })).code).toBe("UNKNOWN_TRANSACTION");
+    expect(player.money).toBe(moneyBefore);
+  });
+
+  test("grocery snack heals 30 for $10; insufficient funds rejected", async () => {
+    const grocery = anchor({ id: "g1", presetKey: "groceryStore", signText: "GROCERY" });
+    const { room } = await makeRoom([grocery]);
+    const { player } = await addPlayer(room, "shopper", { x: 0, z: 4.4 });
+    player.law.hp = 40;
+    room.handleInteriorEnter("shopper", "door:g1");
+    const res = await room.handleInteriorTransact("shopper", { action: "snack", txId: "s1" });
+    expect(res.ok).toBe(true);
+    expect(player.law.hp).toBe(70);
+
+    player.law.hp = 40;
+    player.money = 5;
+    player.lastTransactAt = 0;
+    // Drain the store balance to match the room view.
+    const storePlayer = room.store.players.get("shopper");
+    if (storePlayer) storePlayer.money = 5;
+    const broke = await room.handleInteriorTransact("shopper", { action: "snack", txId: "s2" });
+    expect(broke.ok).toBe(false);
+    expect(player.law.hp).toBe(40);
+  });
+});
