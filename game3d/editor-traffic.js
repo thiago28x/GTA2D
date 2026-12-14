@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 import { buildIslandStaticLayout, StaticColliderGrid } from "../shared/island-layout.js";
 import { REGIONS_BY_ID } from "../shared/regions.js";
 import { roadFurnitureColliders } from "../shared/road-furniture.js";
