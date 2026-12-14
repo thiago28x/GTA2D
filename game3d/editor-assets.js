@@ -24,6 +24,7 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { streetPropById } from "../buildings3d/street-props.js";
 
 export function rngFromSeed(seed) {
   let s = (seed >>> 0) || 1;
@@ -167,6 +168,23 @@ export const ASSETS = [
       category: "pier",
       make: () => createPierObject(spec.length, spec.width),
     })),
+  },
+  {
+    section: "Beach Props",
+    categoryId: "beach",
+    items: [
+      "lifeguardStand", "beachUmbrellaSet", "surfboardRack", "tikiTorches",
+      "flamingoOrnament", "inflatableFlamingo", "bbqGrill", "hammock",
+      "propaneTank", "dockBuoyRope", "fishCleaningTable",
+    ].map((id) => {
+      const prop = streetPropById.get(id);
+      return {
+        type: `beach:${id}`,
+        label: prop.label,
+        category: "beach",
+        make: prop.make,
+      };
+    }),
   },
 ];
 

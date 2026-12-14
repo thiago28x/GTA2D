@@ -160,7 +160,7 @@ export function populateIslandWorld(
     const { group } = buildProceduralHouse(cleanRecipe);
     group.position.set(x, 0, z);
     group.rotation.y = rotY;
-    group.scale.setScalar(scale);
+    group.scale.setScalar(scale * (cleanRecipe.modelScale ?? 1));
     group.userData.stableId = lotId;
     group.userData.lotId = lotId;
     group.userData.isBuilding = true;
@@ -556,6 +556,7 @@ export function populateIslandWorld(
       if (entry.source === "default" || !entry.source) {
         const obj = resolveDefaultChild(entry.id);
         if (!obj) continue;
+        const lotEntry = lotEntriesById.get(obj.userData?.stableId);
         if (entry.deleted) {
           obj.visible = false;
           obj.userData.deletedByMap = true;
@@ -566,7 +567,7 @@ export function populateIslandWorld(
           obj.userData.deletedByMap = false;
           obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
           obj.rotation.y = rotY;
-          obj.scale.setScalar(scale);
+          obj.scale.setScalar(scale * (lotEntry?.recipe?.modelScale ?? 1));
           const cullEntry = cullableByObj.get(obj);
           if (cullEntry) {
             cullEntry.x = obj.position.x;
@@ -574,7 +575,6 @@ export function populateIslandWorld(
           }
         }
 
-        const lotEntry = lotEntriesById.get(obj.userData?.stableId);
         if (lotEntry) {
           if (entry.deleted) {
             removedColliders.add(lotEntry.colliderRef);
@@ -624,7 +624,8 @@ export function populateIslandWorld(
         const { obj, def } = created;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
-        obj.scale.setScalar(scale);
+        const recipeScale = entry.assetType?.startsWith("house:") ? (obj.userData?.modelScale ?? 1) : 1;
+        obj.scale.setScalar(scale * recipeScale);
         obj.userData.stableId = entry.id;
         root.add(obj);
 
@@ -676,17 +677,17 @@ export function populateIslandWorld(
           }
         }
         const obj = src.clone(true);
+        const srcLot = lotEntriesById.get(src.userData?.stableId);
         obj.visible = true;
         obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
-        obj.scale.setScalar(scale);
+        obj.scale.setScalar(scale * (srcLot?.recipe?.modelScale ?? 1));
         obj.userData.stableId = entry.id;
         root.add(obj);
 
         if (entry.category === "building") {
           cullables.push({ obj, x: obj.position.x, z: obj.position.z, tier: "building" });
-          const srcLot = lotEntriesById.get(src.userData?.stableId);
           if (srcLot) {
             const sz = getApproxBuildingSize(srcLot.recipe, scale);
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);

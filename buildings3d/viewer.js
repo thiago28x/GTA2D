@@ -41,6 +41,8 @@ const els = {
   scaleSection: document.getElementById("scaleSection"),
   rngBuildingScale: document.getElementById("rngBuildingScale"),
   valBuildingScale: document.getElementById("valBuildingScale"),
+  saveBuildingScaleBtn: document.getElementById("saveBuildingScaleBtn"),
+  buildingScaleStatus: document.getElementById("buildingScaleStatus"),
   wrapSideWing: document.getElementById("wrapSideWing"),
   wrapCarport: document.getElementById("wrapCarport"),
   wrapAwning: document.getElementById("wrapAwning"),
@@ -145,6 +147,42 @@ for (const [key, pal] of Object.entries(PALETTES)) {
 
 let currentRecipe = structuredClone(PRESETS.ref6);
 let currentBuild = null;
+const SCALE_STORAGE_KEY = "buildings3d.saved-scales";
+
+function setBuildingScaleStatus(message, isError = false) {
+  els.buildingScaleStatus.textContent = message;
+  els.buildingScaleStatus.classList.toggle("error", isError);
+}
+
+function readBuildingScaleOverrides() {
+  const saved = window.localStorage.getItem(SCALE_STORAGE_KEY);
+  if (saved === null) return {};
+  const overrides = JSON.parse(saved);
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
+    throw new Error("Saved scale data is not a building map.");
+  }
+  return overrides;
+}
+
+function loadSavedBuildingScale(recipe, presetKey) {
+  try {
+    const savedScale = readBuildingScaleOverrides()[presetKey];
+    if (savedScale === undefined) {
+      setBuildingScaleStatus("");
+      return;
+    }
+    if (!Number.isFinite(savedScale) || savedScale < 0.5 || savedScale > 2) {
+      throw new RangeError(`Saved scale for ${presetKey} must be between 50% and 200%.`);
+    }
+    recipe.modelScale = savedScale;
+    setBuildingScaleStatus(`Loaded saved scale (${Math.round(savedScale * 100)}%).`);
+  } catch (error) {
+    setBuildingScaleStatus(`Could not load saved scale: ${error.message}`, true);
+  }
+}
+
+loadSavedBuildingScale(currentRecipe, els.presetSelect.value);
+
 const scaleReferenceNpc = buildNpc(NPC_PRESETS_BY_ID.jason_coastal);
 scaleReferenceNpc.setPose("idle", 0);
 scaleReferenceNpc.group.name = "BuildingScaleReference";
@@ -291,15 +329,31 @@ els.rngBuildingScale.addEventListener("input", () => {
   const modelScale = percentage / 100;
   currentRecipe.modelScale = modelScale;
   els.valBuildingScale.textContent = String(percentage);
+  setBuildingScaleStatus("Unsaved scale changes.");
   if (currentBuild) {
     currentBuild.group.scale.setScalar(modelScale);
     showHouseView();
   }
 });
 
+els.saveBuildingScaleBtn.addEventListener("click", () => {
+  try {
+    const overrides = readBuildingScaleOverrides();
+    const presetKey = els.presetSelect.value;
+    overrides[presetKey] = currentRecipe.modelScale ?? 1;
+    window.localStorage.setItem(SCALE_STORAGE_KEY, JSON.stringify(overrides));
+    setBuildingScaleStatus(
+      `Saved ${els.presetSelect.options[els.presetSelect.selectedIndex].textContent} in this browser.`
+    );
+  } catch (error) {
+    setBuildingScaleStatus(`Could not save scale: ${error.message}`, true);
+  }
+});
+
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
   currentRecipe = structuredClone(PRESETS[key]);
+  loadSavedBuildingScale(currentRecipe, key);
   syncBuildingMenuSelection(key);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();

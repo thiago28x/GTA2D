@@ -64,7 +64,7 @@
   #palette .grid { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 5px; }
   #palette .grid button { text-align: left; overflow: hidden; text-overflow: ellipsis; padding: 7px 9px; }
   #palette .note, .note { font-size: 12px; color: #a9bacd; line-height: 1.55; margin-top: 8px; }
-  #foliageBrushControls { margin: 8px 0; padding: 9px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.12); border-radius: 7px; }
+  #foliageBrushControls, #beachPropBrushControls { margin: 8px 0; padding: 9px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.12); border-radius: 7px; }
   .shape-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 6px; }
   .shape-fields label { font-size: 12px; font-weight: 600; color: #dbe4ef; display: grid; gap: 3px; }
   .shape-fields label.full { grid-column: 1 / -1; }
@@ -292,6 +292,14 @@
       <input id="foliageBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
       <p class="note">Drag to scatter random foliage. Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
     </div>
+    <div id="beachPropBrushControls">
+      <div class="row" style="align-items:center;margin-bottom:4px">
+        <button id="btnBeachPropBrush" title="Scatter beach props on beach terrain only">Beach Prop Brush</button>
+        <span class="badge" id="beachPropBrushSize">12 m radius</span>
+      </div>
+      <input id="beachPropBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
+      <p class="note">Drag on the beach to scatter beach props only. Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+    </div>
     <div id="paletteBody"></div>
     <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
@@ -323,7 +331,8 @@
         <option value="pier">Piers</option>
         <option value="car">Cars</option><option value="foliage">Foliage</option>
         <option value="flat">Pads / drives</option><option value="fence">Fences</option>
-        <option value="prop">Props</option><option value="added">Added by me</option>
+        <option value="prop">Props</option><option value="beach">Beach props</option>
+        <option value="added">Added by me</option>
       </select>
     </div>
     <div id="objectList"></div>
@@ -554,7 +563,7 @@ let addedSeq = 0;
 
 const CATEGORY_LABEL = {
   building: "Building", pier: "Pier", car: "Car", foliage: "Foliage",
-  flat: "Pad / drive", fence: "Fence / hedge", prop: "Prop",
+  flat: "Pad / drive", fence: "Fence / hedge", prop: "Prop", beach: "Beach prop",
 };
 
 function snapshotTransform(obj) {
@@ -562,6 +571,18 @@ function snapshotTransform(obj) {
     pos: obj.position.toArray(),
     rotY: obj.rotation.y,
     scale: obj.scale.x,
+  };
+}
+
+function getObjectModelScale(obj) {
+  const scale = obj.userData?.modelScale;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
+function snapshotMapTransform(obj) {
+  return {
+    ...snapshotTransform(obj),
+    scale: obj.scale.x / getObjectModelScale(obj),
   };
 }
 
@@ -700,7 +721,7 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
   if (transform) {
     obj.position.fromArray(transform.pos);
     obj.rotation.y = transform.rotY;
-    obj.scale.setScalar(transform.scale);
+    obj.scale.setScalar(transform.scale * getObjectModelScale(obj));
   }
   editableRoot.add(obj);
   const rec = {
@@ -727,7 +748,7 @@ function addCloneObject(cloneFrom, transform, name, category) {
   obj.visible = true;
   obj.position.fromArray(transform.pos);
   obj.rotation.y = transform.rotY;
-  obj.scale.setScalar(transform.scale);
+  obj.scale.setScalar(transform.scale * getObjectModelScale(obj));
   editableRoot.add(obj);
   const rec = {
     id, obj, name: name || `${records.get(resolvedCloneFrom)?.name || "Object"} copy`,
@@ -755,7 +776,7 @@ function serializeState() {
       if (!isChanged(rec)) continue;
       objects.push({
         id: rec.id, source: "default", name: rec.name, category: rec.category,
-        deleted: rec.deleted, ...snapshotTransform(rec.obj),
+        deleted: rec.deleted, ...snapshotMapTransform(rec.obj),
       });
     } else if (!rec.deleted) {
       objects.push({
@@ -763,7 +784,7 @@ function serializeState() {
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
-        ...snapshotTransform(rec.obj),
+        ...snapshotMapTransform(rec.obj),
       });
     }
   }
@@ -825,7 +846,7 @@ function applyState(state) {
       rec.obj.visible = !rec.deleted;
       rec.obj.position.fromArray(t.pos);
       rec.obj.rotation.y = t.rotY;
-      rec.obj.scale.setScalar(t.scale);
+      rec.obj.scale.setScalar(t.scale * getObjectModelScale(rec.obj));
       applied++;
     } else if (entry.source === "added") {
       const added = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null);
@@ -1510,7 +1531,7 @@ function duplicateSelection() {
   if (!recs.length) return;
   const newIds = [];
   for (const r of recs) {
-    const t = snapshotTransform(r.obj);
+    const t = snapshotMapTransform(r.obj);
     t.pos = [t.pos[0] + 2.5, t.pos[1], t.pos[2] + 2.5];
     const copy = r.source === "added"
       ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`)
@@ -1572,8 +1593,12 @@ let drag = null;
 let editorMode = "objects"; // "objects" | "roads" | "terrain"
 let foliageBrushing = false;
 let foliageStroke = null;
+let beachPropBrushing = false;
+let beachPropStroke = null;
 const foliageBrushAssets = ["palm", "leafy", "poinciana", "cluster", "bush", "grass"]
   .map((type) => assetByType.get(type)).filter(Boolean);
+const beachPropBrushAssets = ASSETS.flatMap((section) => section.items)
+  .filter((asset) => asset.category === "beach");
 
 function paintFoliageAt(point, force = false) {
   if (!foliageStroke || !point) return;
@@ -1655,10 +1680,56 @@ function finishFoliageStroke() {
   setStatus("Painted foliage. Click Save File to update the game map.");
 }
 
+function canPlaceBeachProp(x, z) {
+  return onCustomLand(x, z, 0, currentTerrain) && isBeachPoint(x, z);
+}
+
+function paintBeachPropAt(point, force = false) {
+  if (!beachPropStroke || !point || !canPlaceBeachProp(point.x, point.z)) {
+    if (force && point) setStatus("Beach prop brush only works on beach terrain.");
+    return;
+  }
+  const radius = Number($("beachPropBrushRadius").value) || 12;
+  const spacing = Math.max(2, radius * 0.42);
+  if (!force && beachPropStroke.last && Math.hypot(point.x - beachPropStroke.last.x, point.z - beachPropStroke.last.z) < spacing) return;
+  beachPropStroke.last = point.clone();
+  const angle = Math.random() * Math.PI * 2;
+  const distance = Math.sqrt(Math.random()) * radius;
+  const x = snapValue(point.x + Math.cos(angle) * distance);
+  const z = snapValue(point.z + Math.sin(angle) * distance);
+  if (!canPlaceBeachProp(x, z)) return;
+  const asset = beachPropBrushAssets[Math.floor(Math.random() * beachPropBrushAssets.length)];
+  if (!asset) return;
+  const rec = addAssetObject(asset.type, 1);
+  if (!rec) return;
+  rec.obj.position.x = x;
+  rec.obj.position.z = z;
+  rec.obj.rotation.y = Math.random() * Math.PI * 2;
+  rec.original = snapshotTransform(rec.obj);
+  beachPropStroke.changed = true;
+}
+
+function finishBeachPropStroke() {
+  if (!beachPropStroke) return;
+  const changed = beachPropStroke.changed;
+  beachPropStroke = null;
+  if (!changed) return;
+  selection.clear();
+  refreshList();
+  refreshSelectionUI();
+  pushHistory();
+  setStatus("Painted beach props. Click Save File to update the game map.");
+}
+
 function setFoliageBrush(active) {
+  if (active && beachPropBrushing) {
+    beachPropBrushing = false;
+    $("btnBeachPropBrush").classList.remove("active");
+    finishBeachPropStroke();
+  }
   foliageBrushing = Boolean(active);
   $("btnFoliageBrush").classList.toggle("active", foliageBrushing);
-  canvas.classList.toggle("placing", foliageBrushing || !!placing);
+  canvas.classList.toggle("placing", foliageBrushing || beachPropBrushing || !!placing);
   if (foliageBrushing) {
     setPlacing(null);
     clearSelection();
@@ -1669,8 +1740,31 @@ function setFoliageBrush(active) {
   }
 }
 
+function setBeachPropBrush(active) {
+  if (active && foliageBrushing) {
+    foliageBrushing = false;
+    $("btnFoliageBrush").classList.remove("active");
+    finishFoliageStroke();
+  }
+  beachPropBrushing = Boolean(active);
+  $("btnBeachPropBrush").classList.toggle("active", beachPropBrushing);
+  canvas.classList.toggle("placing", foliageBrushing || beachPropBrushing || !!placing);
+  if (beachPropBrushing) {
+    setPlacing(null);
+    clearSelection();
+    setStatus("Beach prop brush: drag on beach terrain to scatter beach props only. Esc to stop.");
+  } else {
+    finishBeachPropStroke();
+    setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
+  }
+}
+
 function sizeFoliageBrush() {
   $("foliageBrushSize").textContent = `${$("foliageBrushRadius").value} m radius`;
+}
+
+function sizeBeachPropBrush() {
+  $("beachPropBrushSize").textContent = `${$("beachPropBrushRadius").value} m radius`;
 }
 
 function rebuildRoadsLive() {
@@ -1963,9 +2057,10 @@ canvas.addEventListener("lostpointercapture", finishStroke);
 canvas.addEventListener("pointercancel", (e) => {
   finishStroke();
   if (foliageStroke?.pointerId === e.pointerId) finishFoliageStroke();
+  if (beachPropStroke?.pointerId === e.pointerId) finishBeachPropStroke();
 });
 canvas.addEventListener("pointerleave", () => { brushPreview.visible = false; });
-window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); });
+window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); });
 $("btnLand").onclick = () => setEditorMode("land");
 $("btnBrush").onclick = () => setEditorMode("beach");
 $("btnWater").onclick = () => setEditorMode("water");
@@ -1974,10 +2069,13 @@ $("btnCoast").onclick = () => setEditorMode("terrain");
 function setEditorMode(mode) {
   finishStroke();
   finishFoliageStroke();
+  finishBeachPropStroke();
   if (editorMode === "roads") roadEditor.clearSelection();
   else clearSelection();
   foliageBrushing = false;
+  beachPropBrushing = false;
   $("btnFoliageBrush").classList.remove("active");
+  $("btnBeachPropBrush").classList.remove("active");
   grassBrush = mode === "land";
   waterBrush = mode === "water";
   brushing = grassBrush || waterBrush || mode === "beach";
@@ -2262,6 +2360,14 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
+  if (editorMode === "objects" && beachPropBrushing && e.button === 0) {
+    const p = groundPoint(e);
+    if (!p || beachPropStroke) return;
+    beachPropStroke = { pointerId: e.pointerId, changed: false, last: null };
+    paintBeachPropAt(p, true);
+    return;
+  }
+
   if (editorMode === "terrain") {
     if (e.button === 1) {
       e.preventDefault();
@@ -2318,6 +2424,10 @@ canvas.addEventListener("pointerdown", (e) => {
     if (p) {
       const x = snapValue(p.x), z = snapValue(p.z);
       const map = { terrain: currentTerrain, roads: currentRoads };
+      if (placing.category === "beach" && !canPlaceBeachProp(x, z)) {
+        setStatus("Beach props can only be placed on beach terrain.");
+        return;
+      }
       if (placing.category === "foliage") {
         if (!onCustomLand(x, z, 0, currentTerrain)) {
           setStatus("Foliage cannot be placed in the ocean.");
@@ -2384,6 +2494,11 @@ canvas.addEventListener("pointermove", (e) => {
     if (p) paintFoliageAt(p);
     return;
   }
+  if (editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) {
+    const p = groundPoint(e);
+    if (p) paintBeachPropAt(p);
+    return;
+  }
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
     if (brushing && p) {
@@ -2405,10 +2520,12 @@ canvas.addEventListener("pointermove", (e) => {
       placingPreview.position.x = snapValue(p.x);
       placingPreview.position.z = snapValue(p.z);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
-      const blocked = placing.category === "foliage" && (
-        !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
-        isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
-        (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
+      const blocked = placing.category === "beach"
+        ? !canPlaceBeachProp(previewX, previewZ)
+        : placing.category === "foliage" && (
+          !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
+          isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
+          (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
       placingPreview.visible = !blocked;
     } else {
       placingPreview.visible = false;
@@ -2471,6 +2588,12 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (beachPropStroke?.pointerId === e.pointerId) {
+    const p = groundPoint(e);
+    if (p) paintBeachPropAt(p);
+    finishBeachPropStroke();
+    return;
+  }
   if (foliageStroke?.pointerId === e.pointerId) {
     const p = groundPoint(e);
     if (p) paintFoliageAt(p, true);
@@ -2528,6 +2651,13 @@ canvas.addEventListener("wheel", (e) => {
     }
     return;
   }
+  if (beachPropBrushing && (e.ctrlKey || e.metaKey)) {
+    if (!beachPropStroke) {
+      $("beachPropBrushRadius").valueAsNumber -= Math.sign(e.deltaY);
+      sizeBeachPropBrush();
+    }
+    return;
+  }
   if (brushing && (e.ctrlKey || e.metaKey)) {
     if (!stroke) {
       $("brushRadius").valueAsNumber -= Math.sign(e.deltaY);
@@ -2576,7 +2706,7 @@ function refreshPlacingPreview(at) {
   const created = createAssetObject(placing.type, placingPreviewSeed);
   if (!created) return;
   placingPreview = created.obj;
-  placingPreviewRotY = placing.category === "foliage" ? Math.random() * Math.PI * 2 : 0;
+  placingPreviewRotY = ["foliage", "beach"].includes(placing.category) ? Math.random() * Math.PI * 2 : 0;
   placingPreview.rotation.y = placingPreviewRotY;
   placingPreview.traverse((node) => {
     if (!node.isMesh) return;
@@ -2606,16 +2736,23 @@ function refreshPlacingPreview(at) {
 
 function setPlacing(def, btn) {
   placing = def;
+  if (def && foliageBrushing) setFoliageBrush(false);
+  if (def && beachPropBrushing) setBeachPropBrush(false);
   if (def) refreshPlacingPreview();
   else clearPlacingPreview();
-  canvas.classList.toggle("placing", !!def || foliageBrushing);
+  canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
   document.querySelectorAll("#paletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
-  if (def) setStatus(`Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
+  if (def) setStatus(def.category === "beach"
+    ? `Placing: ${def.label}. Beach terrain only. Shift+click = more, Esc = cancel.`
+    : `Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
 }
 
 $("btnFoliageBrush").addEventListener("click", () => setFoliageBrush(!foliageBrushing));
 $("foliageBrushRadius").addEventListener("input", sizeFoliageBrush);
+$("btnBeachPropBrush").addEventListener("click", () => setBeachPropBrush(!beachPropBrushing));
+$("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
+sizeBeachPropBrush();
 {
   const body = $("paletteBody");
   for (const section of ASSETS) {
@@ -3166,7 +3303,10 @@ addEventListener("keydown", (e) => {
       if (roadEditor.tool === "draw") { roadEditor.cancelDrawing(); roadEditor.setTool("select"); }
       else { roadEditor.clearSelection(); clearSelection(); }
     } else {
-      setPlacing(null); clearSelection(); roadEditor.clearSelection();
+      setPlacing(null);
+      setFoliageBrush(false);
+      setBeachPropBrush(false);
+      clearSelection(); roadEditor.clearSelection();
     }
     return;
   }

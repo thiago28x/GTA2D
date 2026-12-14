@@ -198,7 +198,7 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
 
   if (relVn < 0) {
     const involvesBike = bikeA || bikeB;
-    const restitution = involvesBike ? 0.85 : 0.38;
+    const restitution = involvesBike ? 0.72 : 0.38;
     const impulse = (-(1 + restitution) * relVn) / invSum;
     const jA = impulse * invA;
     const jB = impulse * invB;
@@ -222,16 +222,16 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
       const spinKick = clamp((jImpulse * 0.72) * (sideDot >= 0 ? 1 : -1), -15, 15);
       bike.spinVel = clamp((bike.spinVel || 0) + spinKick, -18, 18);
 
-      // Explosive vertical launch into the air!
+      // Punchy vertical launch into the air
       if (jImpulse > 2.2) {
-        const launchVy = clamp(3.8 + jImpulse * 0.55, 4.5, 14.5);
+        const launchVy = clamp(3.1 + jImpulse * 0.45, 3.6, 11.8);
         bike.bounceVy = Math.max(bike.bounceVy || 0, launchVy);
       }
     };
 
     if (!lockedA) {
-      const capA = bikeA ? 36 : 16;
-      const multA = bikeA ? 1.5 : 0.72;
+      const capA = bikeA ? 26 : 16;
+      const multA = bikeA ? 1.15 : 0.72;
       a.bumpVx = clamp((a.bumpVx || 0) - nx * jA * multA, -capA, capA);
       a.bumpVz = clamp((a.bumpVz || 0) - nz * jA * multA, -capA, capA);
       // Heavy vehicle keeps plowing forward; light vehicle loses more forward speed
@@ -240,13 +240,13 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
       if (bikeA) applyBikeTumble(a, -nx, -nz, jA);
     }
     if (!lockedB) {
-      const capB = bikeB ? 36 : 18;
-      const multB = bikeB ? 1.55 : 0.85;
+      const capB = bikeB ? 26 : 18;
+      const multB = bikeB ? 1.2 : 0.85;
       b.bumpVx = clamp((b.bumpVx || 0) + nx * jB * multB, -capB, capB);
       b.bumpVz = clamp((b.bumpVz || 0) + nz * jB * multB, -capB, capB);
       if (typeof b.knockbackVx === "number" || b.pathId) {
-        const kbCap = bikeB ? 36 : 18;
-        const kbMult = bikeB ? 1.55 : 0.9;
+        const kbCap = bikeB ? 26 : 18;
+        const kbMult = bikeB ? 1.2 : 0.9;
         b.knockbackVx = clamp((b.knockbackVx || 0) + nx * jB * kbMult, -kbCap, kbCap);
         b.knockbackVz = clamp((b.knockbackVz || 0) + nz * jB * kbMult, -kbCap, kbCap);
       }
@@ -367,10 +367,10 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     }
   }
 
-  // Decay bump-out impulse smoothly (airborne/tumbling bikes sail far!)
+  // Decay bump-out impulse smoothly (airborne/tumbling bikes sail across the road)
   const bikeAirborne = bike && (state.bounceY || 0) > 0.05;
   const bikeSliding = bike && Math.abs(state.fallTarget || 0) > 0.1;
-  const bumpDecayRate = bikeAirborne ? 1.4 : bikeSliding ? 2.6 : 7.5;
+  const bumpDecayRate = bikeAirborne ? 1.8 : bikeSliding ? 3.1 : 7.5;
   let bumpVx = (state.bumpVx || 0) * Math.exp(-bumpDecayRate * clampedDt);
   let bumpVz = (state.bumpVz || 0) * Math.exp(-bumpDecayRate * clampedDt);
   if (Math.abs(bumpVx) < 0.05) bumpVx = 0;
@@ -475,7 +475,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   state.x = nextX;
   state.z = nextZ;
-  const bumpCap = bike ? 36 : 16;
+  const bumpCap = bike ? 26 : 16;
   state.bumpVx = clamp(bumpVx, -bumpCap, bumpCap);
   state.bumpVz = clamp(bumpVz, -bumpCap, bumpCap);
 

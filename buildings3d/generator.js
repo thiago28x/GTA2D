@@ -47,6 +47,7 @@ export function buildProceduralHouse(recipe) {
   const group = builder(recipe, textures);
   group.name = recipe.label || "ProceduralBuilding";
   group.scale.setScalar(modelScale);
+  group.userData.modelScale = modelScale;
 
   return {
     group,

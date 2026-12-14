@@ -140,6 +140,13 @@
       grid-template-columns: 1fr 1fr;
       gap: 5px 8px;
     }
+    .scale-status {
+      min-height: 1em;
+      color: #9aa7b8;
+      font-size: 10px;
+      line-height: 1.4;
+    }
+    .scale-status.error { color: #ff9c8a; }
     label.check {
       display: flex;
       align-items: center;
@@ -287,6 +294,8 @@
         <span>Size (<span id="valBuildingScale">100</span>%)</span>
         <input type="range" id="rngBuildingScale" min="50" max="200" step="5" value="100" />
       </div>
+      <button id="saveBuildingScaleBtn" type="button">Save Scale</button>
+      <span id="buildingScaleStatus" class="scale-status" role="status" aria-live="polite"></span>
     </div>
 
     <div class="section">

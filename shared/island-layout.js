@@ -31,47 +31,61 @@ function getTargetRoadCurbZ(x, z, facingSouth, map = null) {
 
 export function getApproxBuildingSize(recipe, scale = 1.0) {
   const arch = recipe?.archetype || "bungalow";
+  const effectiveScale = scale * (recipe?.modelScale ?? 1);
   if (arch === "commercialHall") {
     const cfg = recipe.commercial || {};
     return {
-      w: ((cfg.width || 8.4) + 1.8) * scale,
-      d: ((cfg.depth || 6.0) + 1.2) * scale,
-      radiusX: ((cfg.width || 8.4) * 0.5 + 0.8) * scale,
-      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.4) * scale,
+      w: ((cfg.width || 8.4) + 1.8) * effectiveScale,
+      d: ((cfg.depth || 6.0) + 1.2) * effectiveScale,
+      radiusX: ((cfg.width || 8.4) * 0.5 + 0.8) * effectiveScale,
+      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.4) * effectiveScale,
     };
   }
   if (arch === "mobileHome") {
     const cfg = recipe.mobile || {};
     return {
-      w: (cfg.width || 6.6) * scale,
-      d: ((cfg.depth || 2.85) + 1.1) * scale,
-      radiusX: ((cfg.width || 6.6) * 0.5) * scale,
-      radiusZ: ((cfg.depth || 2.85) * 0.5 + 0.5) * scale,
+      w: (cfg.width || 6.6) * effectiveScale,
+      d: ((cfg.depth || 2.85) + 1.1) * effectiveScale,
+      radiusX: ((cfg.width || 6.6) * 0.5) * effectiveScale,
+      radiusZ: ((cfg.depth || 2.85) * 0.5 + 0.5) * effectiveScale,
     };
   }
   if (arch === "civicStation") {
     const cfg = recipe.civic || {};
     return {
-      w: ((cfg.width || 9.0) + 1.2) * scale,
-      d: ((cfg.depth || 6.0) + 1.2) * scale,
-      radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * scale,
-      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * scale,
+      w: ((cfg.width || 9.0) + 1.2) * effectiveScale,
+      d: ((cfg.depth || 6.0) + 1.2) * effectiveScale,
+      radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * effectiveScale,
+      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
     };
   }
   if (arch === "parkingLot") {
     const cfg = recipe.parking || {};
     return {
-      w: ((cfg.width || 8.6) + 0.5) * scale,
-      d: ((cfg.depth || 6.8) + 0.5) * scale,
-      radiusX: ((cfg.width || 8.6) * 0.5 + 0.25) * scale,
-      radiusZ: ((cfg.depth || 6.8) * 0.5 + 0.25) * scale,
+      w: ((cfg.width || 8.6) + 0.5) * effectiveScale,
+      d: ((cfg.depth || 6.8) + 0.5) * effectiveScale,
+      radiusX: ((cfg.width || 8.6) * 0.5 + 0.25) * effectiveScale,
+      radiusZ: ((cfg.depth || 6.8) * 0.5 + 0.25) * effectiveScale,
       isFlat: true,
     };
   }
-  if (arch === "bungalow") return { w: 9.2 * scale, d: 6.2 * scale, radiusX: 4.5 * scale, radiusZ: 3.3 * scale };
-  if (arch === "stiltHouse") return { w: 6.8 * scale, d: 5.6 * scale, radiusX: 3.5 * scale, radiusZ: 2.9 * scale };
-  if (arch === "roadsideStand") return { w: 4.6 * scale, d: 3.6 * scale, radiusX: 2.4 * scale, radiusZ: 1.9 * scale };
-  return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale };
+  if (arch === "miamiHotel") {
+    const cfg = recipe.hotel || {};
+    const width = cfg.width || 7;
+    const depth = cfg.depth || 4.6;
+    const radiusX = (width * 0.5 + 2.75) * effectiveScale;
+    const radiusZ = (depth * 0.5 + 3.85) * effectiveScale;
+    return { w: radiusX * 2, d: radiusZ * 2, radiusX, radiusZ };
+  }
+  if (arch === "landmark" && recipe.landmark?.variant === "oceanView") {
+    const radiusX = 7.3 * effectiveScale;
+    const radiusZ = 6.7 * effectiveScale;
+    return { w: radiusX * 2, d: radiusZ * 2, radiusX, radiusZ };
+  }
+  if (arch === "bungalow") return { w: 9.2 * effectiveScale, d: 6.2 * effectiveScale, radiusX: 4.5 * effectiveScale, radiusZ: 3.3 * effectiveScale };
+  if (arch === "stiltHouse") return { w: 6.8 * effectiveScale, d: 5.6 * effectiveScale, radiusX: 3.5 * effectiveScale, radiusZ: 2.9 * effectiveScale };
+  if (arch === "roadsideStand") return { w: 4.6 * effectiveScale, d: 3.6 * effectiveScale, radiusX: 2.4 * effectiveScale, radiusZ: 1.9 * effectiveScale };
+  return { w: 5.8 * effectiveScale, d: 5.4 * effectiveScale, radiusX: 3.0 * effectiveScale, radiusZ: 2.8 * effectiveScale };
 }
 
 export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
