@@ -889,6 +889,11 @@
     [data-open-auth][hidden] {
       display: none !important
     }
+    .lang-switch { margin-top: 10px; font-size: 12px; opacity: .8 }
+    .lang-switch button {
+      background: none; border: 0; color: inherit; cursor: pointer;
+      font: inherit; font-weight: bold; padding: 2px 4px; text-decoration: underline
+    }
   </style>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="attribution.js"></script>
@@ -909,20 +914,20 @@
         <a href="#faq">FAQ</a> -->
           <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img
               id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span
-              id="navName"></span><button type="button" id="navLogout" class="btn ghost small">Log out</button></span>
-          <button class="btn ghost small" data-open-auth="login">Log in</button>
-          <a class="btn play small" href="lobby.html">▶ Play free</a>
+              id="navName"></span><button type="button" id="navLogout" class="btn ghost small" data-i18n="navLogout">Log out</button></span>
+          <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
+          <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
         </nav>
       </header>
 
       <div class="hero">
         <!-- <span class="badge">Free · Online</span> -->
         <h1 class="display">TURBO <span class="t"></span><br><span class="y">VICE</span></h1>
-        <p>The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click. Drive. Cause chaos.</p>
+        <p data-i18n="heroTagline">The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click. Drive. Cause chaos.</p>
         <div class="cta-row">
-          <a class="btn play" href="lobby.html">▶ Play free now</a>
-          <a class="btn ghost" href="game.html?offline=1">Play solo</a>
-          <button class="btn pink" data-open-auth="signup">Create account</button>
+          <a class="btn play" href="lobby.html" data-i18n="heroPlay">▶ Play free now</a>
+          <a class="btn ghost" href="game.html?offline=1" data-i18n="heroSolo">Play solo</a>
+          <button class="btn pink" data-open-auth="signup" data-i18n="heroCreate">Create account</button>
         </div>
       </div>
     </div>
@@ -931,7 +936,7 @@
   <div class="wrap">
     <figure class="hero-shot">
       <img src="assets/landing/hero-placeholder.png"
-        alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
+        data-i18n-alt="heroAlt" alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
     </figure>
 
     <!--     <div class="stats">
@@ -942,8 +947,8 @@
 
 
     <section id="cast">
-      <h2 class="display">Meet the locals</h2>
-      <p class="sub">A full storyline cast of parody characters — plus some very familiar legends
+      <h2 class="display" data-i18n="castTitle">Meet the locals</h2>
+      <p class="sub" data-i18n="castSub">A full storyline cast of parody characters — plus some very familiar legends
         who retired to the coast.</p>
       <div class="cast">
         <article class="person jake">
@@ -952,8 +957,8 @@
               alt="Comic portrait of Jake Duval in a pink palm-print shirt against a neon-pink sunset"></div>
           <div class="person-body">
             <h3 class="display">Jake Duval</h3>
-            <div class="role">The drifter</div>
-            <p>Fixes boats, breaks laws, in that order. Just wants an easy life.</p>
+            <div class="role" data-i18n="jakeRole">The drifter</div>
+            <p data-i18n="jakeBio">Fixes boats, breaks laws, in that order. Just wants an easy life.</p>
           </div>
         </article>
         <article class="person luana">
@@ -963,8 +968,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Luana Caminos</h3>
-            <div class="role">The planner</div>
-            <p>Fresh out, already planning the next score. Trust her. Mostly.</p>
+            <div class="role" data-i18n="luanaRole">The planner</div>
+            <p data-i18n="luanaBio">Fresh out, already planning the next score. Trust her. Mostly.</p>
           </div>
         </article>
         <article class="person redban">
@@ -974,8 +979,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Redban</h3>
-            <div class="role">Boat kingpin</div>
-            <p>Sunburnt rental-boat legend. Every felony is a tax deduction.</p>
+            <div class="role" data-i18n="redbanRole">Boat kingpin</div>
+            <p data-i18n="redbanBio">Sunburnt rental-boat legend. Every felony is a tax deduction.</p>
           </div>
         </article>
         <article class="person carl">
@@ -985,8 +990,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Carl Hampton</h3>
-            <div class="role">Conspiracy radio</div>
-            <p>Paranoid radio host. The government, the gators and his ex are all listening.</p>
+            <div class="role" data-i18n="carlRole">Conspiracy radio</div>
+            <p data-i18n="carlBio">Paranoid radio host. The government, the gators and his ex are all listening.</p>
           </div>
         </article>
         <article class="person bobby">
@@ -996,8 +1001,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Bobby Ice</h3>
-            <div class="role">Music mogul</div>
-            <p>Flashy mogul who calls everyone 'family' — right before he bills them.</p>
+            <div class="role" data-i18n="bobbyRole">Music mogul</div>
+            <p data-i18n="bobbyBio">Flashy mogul who calls everyone 'family' — right before he bills them.</p>
           </div>
         </article>
         <article class="person dre">
@@ -1007,8 +1012,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Dre King</h3>
-            <div class="role">Hit producer</div>
-            <p>Young producer chasing viral hits and very questionable investors.</p>
+            <div class="role" data-i18n="dreRole">Hit producer</div>
+            <p data-i18n="dreBio">Young producer chasing viral hits and very questionable investors.</p>
           </div>
         </article>
         <article class="person bia">
@@ -1018,8 +1023,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Bia Lux</h3>
-            <div class="role">Influencer rapper</div>
-            <p>Everything is content, including the felonies.</p>
+            <div class="role" data-i18n="biaRole">Influencer rapper</div>
+            <p data-i18n="biaBio">Everything is content, including the felonies.</p>
           </div>
         </article>
         <article class="person roxie">
@@ -1029,8 +1034,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Roxie</h3>
-            <div class="role">Rhyme &amp; crime</div>
-            <p>Bia's partner in rhyme and crime. Dance challenge or getaway? She's in.</p>
+            <div class="role" data-i18n="roxieRole">Rhyme &amp; crime</div>
+            <p data-i18n="roxieBio">Bia's partner in rhyme and crime. Dance challenge or getaway? She's in.</p>
           </div>
         </article>
         <article class="person raul">
@@ -1040,8 +1045,8 @@
           </div>
           <div class="person-body">
             <h3 class="display">Raul Batista</h3>
-            <div class="role">Bank-robber boss</div>
-            <p>Slick veteran bank robber. Every job is 'one last job' — for real this time.</p>
+            <div class="role" data-i18n="raulRole">Bank-robber boss</div>
+            <p data-i18n="raulBio">Slick veteran bank robber. Every job is 'one last job' — for real this time.</p>
           </div>
         </article>
       </div>
@@ -1095,58 +1100,58 @@
  -->
 
     <section id="most-wanted">
-      <div class="kicker">Crime pays. If you escape.</div>
-      <h2 class="display">Most Wanted</h2>
-      <p class="sub">Every crime earns points — but they only count if you lose the cops.
+      <div class="kicker" data-i18n="wantedKicker">Crime pays. If you escape.</div>
+      <h2 class="display" data-i18n="wantedTitle">Most Wanted</h2>
+      <p class="sub" data-i18n="wantedSub">Every crime earns points — but they only count if you lose the cops.
         Bank your spree, climb from Petty Thug to Kingpin, and get your name on the poster.</p>
       <div class="wanted-poster">
-        <h3 class="display">★ Most Wanted ★</h3>
-        <div class="wanted-sub">Top 10 criminals of Turbo Coast</div>
-        <div id="wantedBoard"><div class="wanted-empty">Loading the poster…</div></div>
-        <div class="wanted-foot">Reward: bragging rights · Dead or alive (alive pays more)</div>
+        <h3 class="display" data-i18n="posterTitle">★ Most Wanted ★</h3>
+        <div class="wanted-sub" data-i18n="posterSub">Top 10 criminals of Turbo Coast</div>
+        <div id="wantedBoard"><div class="wanted-empty" data-i18n="posterLoading">Loading the poster…</div></div>
+        <div class="wanted-foot" data-i18n="posterFoot">Reward: bragging rights · Dead or alive (alive pays more)</div>
       </div>
     </section>
 
     <section id="features">
-      <div class="kicker">What's in the game</div>
-      <h2 class="display">A whole coast to wreck</h2>
-      <p class="sub">One tropical island town: main highway full of businesses, back-street houses,
+      <div class="kicker" data-i18n="featKicker">What's in the game</div>
+      <h2 class="display" data-i18n="featTitle">A whole coast to wreck</h2>
+      <p class="sub" data-i18n="featSub">One tropical island town: main highway full of businesses, back-street houses,
         a trailer park, downtown, a harbor and a marina across the water.</p>
       <div class="grid">
         <div class="card">
           <div class="icon">🏎️</div>
-          <h3>Arcade driving</h3>
-          <p>Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that bounces.
+          <h3 data-i18n="card1Title">Arcade driving</h3>
+          <p data-i18n="card1Body">Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that bounces.
             From beat-up traffic cars to a hypercar — and yes, a seaplane.</p>
         </div>
         <div class="card">
           <div class="icon">🌐</div>
-          <h3>Online with friends</h3>
-          <p>Drop into the same town as your friends, race the highway, steal each other's cars,
+          <h3 data-i18n="card2Title">Online with friends</h3>
+          <p data-i18n="card2Body">Drop into the same town as your friends, race the highway, steal each other's cars,
             start a police chase together. No lobbies that take forever.</p>
         </div>
         <div class="card">
           <div class="icon">⭐</div>
-          <h3>Wanted system</h3>
-          <p>Steal a car, punch a witness, earn your stars. Police escalate from arrest attempts
+          <h3 data-i18n="card3Title">Wanted system</h3>
+          <p data-i18n="card3Body">Steal a car, punch a witness, earn your stars. Police escalate from arrest attempts
             to a relentless 6-star manhunt. Lose them, and the stars blink away.</p>
         </div>
         <div class="card">
           <div class="icon">💥</div>
-          <h3>Damage &amp; explosions</h3>
-          <p>Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next to them.
+          <h3 data-i18n="card4Title">Damage &amp; explosions</h3>
+          <p data-i18n="card4Body">Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next to them.
             Parking lots are basically fireworks waiting to happen.</p>
         </div>
         <div class="card">
           <div class="icon">🎯</div>
-          <h3>Story missions</h3>
-          <p>Meet Redban, chase down a fleeing ice-cream truck for rent money, and drop cargo
+          <h3 data-i18n="card5Title">Story missions</h3>
+          <p data-i18n="card5Body">Meet Redban, chase down a fleeing ice-cream truck for rent money, and drop cargo
             from a seaplane over the marina. Short, funny, straight to the point.</p>
         </div>
         <div class="card">
           <div class="icon">🌇</div>
-          <h3>Living town</h3>
-          <p>Traffic that follows lanes and turns at intersections, townspeople on the sidewalks
+          <h3 data-i18n="card6Title">Living town</h3>
+          <p data-i18n="card6Body">Traffic that follows lanes and turns at intersections, townspeople on the sidewalks
             who dive out of your way, and a full day-night cycle with neon sunsets.</p>
         </div>
       </div>
@@ -1166,25 +1171,25 @@
 
 
     <section id="faq">
-      <div class="kicker">Questions</div>
-      <h2 class="display">Before you ask</h2>
+      <div class="kicker" data-i18n="faqKicker">Questions</div>
+      <h2 class="display" data-i18n="faqTitle">Before you ask</h2>
       <div class="faq">
         <details>
-          <summary>Is it really free?</summary>
-          <p>Yes. Turbo Vice runs free in your browser. An account is optional and only saves your progress.</p>
+          <summary data-i18n="faq1Q">Is it really free?</summary>
+          <p data-i18n="faq1A">Yes. Turbo Vice runs free in your browser. An account is optional and only saves your progress.</p>
         </details>
         <details>
-          <summary>Do I need to download anything?</summary>
-          <p>No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.</p>
+          <summary data-i18n="faq2Q">Do I need to download anything?</summary>
+          <p data-i18n="faq2A">No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.</p>
         </details>
         <details>
-          <summary>Can I play with friends?</summary>
-          <p>Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars in the first
+          <summary data-i18n="faq3Q">Can I play with friends?</summary>
+          <p data-i18n="faq3A">Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars in the first
             minute.</p>
         </details>
         <details>
-          <summary>What are the controls?</summary>
-          <p>WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual required.</p>
+          <summary data-i18n="faq4Q">What are the controls?</summary>
+          <p data-i18n="faq4A">WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual required.</p>
         </details>
 
       </div>
@@ -1195,14 +1200,19 @@
     <div class="sun"></div>
     <div class="palm l">🌴</div>
     <div class="palm r">🌴</div>
-    <h2 class="display">Your car is waiting.</h2>
-    <p>Free. Online. Fast. See you on the coast.</p>
-    <a class="btn play" href="lobby.html">▶ Play free now</a>
+    <h2 class="display" data-i18n="finalTitle">Your car is waiting.</h2>
+    <p data-i18n="finalSub">Free. Online. Fast. See you on the coast.</p>
+    <a class="btn play" href="lobby.html" data-i18n="finalPlay">▶ Play free now</a>
   </div>
 
   <footer>
-    Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or Take-Two Interactive.<br>
-    Made fast, on purpose. 🌴
+    <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or Take-Two Interactive.<br>
+    Made fast, on purpose. 🌴</span>
+    <div class="lang-switch" aria-label="Language">
+      <button type="button" data-set-lang="en">EN</button> ·
+      <button type="button" data-set-lang="pt">PT</button> ·
+      <button type="button" data-set-lang="es">ES</button>
+    </div>
   </footer>
 
   <!-- Login / signup modal: FRONTEND PLACEHOLDER ONLY.
@@ -1210,32 +1220,33 @@
      store session token, then redirect to game.html. No credentials are sent anywhere yet. -->
   <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="modal">
-      <button class="close" data-close-auth aria-label="Close">×</button>
-      <h3 class="display" id="authTitle">Welcome back</h3>
-      <p class="hint" id="authHint">Log in to save your cash, cars and chaos.</p>
+      <button class="close" data-close-auth aria-label="Close" data-i18n-aria="authClose">×</button>
+      <h3 class="display" id="authTitle" data-i18n="authWelcome">Welcome back</h3>
+      <p class="hint" id="authHint" data-i18n="authHintLogin">Log in to save your cash, cars and chaos.</p>
       <div class="tabs">
-        <button type="button" id="tabLogin" class="active">Log in</button>
-        <button type="button" id="tabSignup">Sign up</button>
+        <button type="button" id="tabLogin" class="active" data-i18n="tabLogin">Log in</button>
+        <button type="button" id="tabSignup" data-i18n="tabSignup">Sign up</button>
       </div>
       <form id="authForm" novalidate>
         <div id="nameField" hidden>
-          <label for="authName">Driver name</label>
-          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99">
+          <label for="authName" data-i18n="authNameLabel">Driver name</label>
+          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99" data-i18n-placeholder="authNamePlaceholder">
         </div>
-        <label for="authEmail">Email</label>
-        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com" required>
-        <label for="authPassword">Password</label>
+        <label for="authEmail" data-i18n="authEmailLabel">Email</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com" data-i18n-placeholder="authEmailPlaceholder" required>
+        <label for="authPassword" data-i18n="authPasswordLabel">Password</label>
         <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
-        <button class="btn play" type="submit" id="authSubmit">Log in</button>
+        <button class="btn play" type="submit" id="authSubmit" data-i18n="authSubmitLogin">Log in</button>
         <div class="msg" id="authMsg"></div>
       </form>
       <div id="googleAuthSection" hidden>
-        <div class="auth-divider"><span>or</span></div>
+        <div class="auth-divider"><span data-i18n="authOr">or</span></div>
         <div id="googleBtnWrap"></div>
       </div>
     </div>
   </div>
 
+  <script src="landing-i18n.js"></script>
   <script>
     (function () {
       var modal = document.getElementById('authModal'),
@@ -1243,15 +1254,16 @@
         nameField = document.getElementById('nameField'), title = document.getElementById('authTitle'),
         hint = document.getElementById('authHint'), submit = document.getElementById('authSubmit'),
         msg = document.getElementById('authMsg'), mode = 'login', testBtn = null;
+      var I18N = window.TurboI18n || { t: function (k, f) { return f; }, rank: function (x) { return x; }, locale: 'en-US' };
       function setMode(m) {
         mode = m;
         tabLogin.classList.toggle('active', m === 'login');
         tabSignup.classList.toggle('active', m === 'signup');
         nameField.hidden = m === 'login';
-        title.textContent = m === 'login' ? 'Welcome back' : 'Join Turbo Vice';
-        hint.textContent = m === 'login' ? 'Log in to save your cash, cars and chaos.'
-          : 'Free account. Save progress, cash and your garage.';
-        submit.textContent = m === 'login' ? 'Log in' : 'Create free account';
+        title.textContent = m === 'login' ? I18N.t('authWelcome', 'Welcome back') : I18N.t('authJoin', 'Join Turbo Vice');
+        hint.textContent = m === 'login' ? I18N.t('authHintLogin', 'Log in to save your cash, cars and chaos.')
+          : I18N.t('authHintSignup', 'Free account. Save progress, cash and your garage.');
+        submit.textContent = m === 'login' ? I18N.t('authSubmitLogin', 'Log in') : I18N.t('authSubmitSignup', 'Create free account');
         if (testBtn) testBtn.hidden = m !== 'signup';
         msg.classList.remove('show');
       }
@@ -1283,14 +1295,14 @@
         if (!wantedEntries.length) {
           var empty = document.createElement('div');
           empty.className = 'wanted-empty';
-          empty.textContent = 'No bounties yet — be the first name on the poster.';
+          empty.textContent = I18N.t('wantedEmpty', 'No bounties yet — be the first name on the poster.');
           box.appendChild(empty);
           return;
         }
         var table = document.createElement('table');
         table.className = 'wanted-table';
         var head = document.createElement('tr');
-        [['#', ''], ['Criminal', ''], ['Level', 'num'], ['Points', 'num'], ['Cash', 'num hide-sm'], ['Kills', 'num hide-sm'], ['Jobs', 'num hide-sm']].forEach(function (h) {
+        [['#', ''], [I18N.t('colCriminal', 'Criminal'), ''], [I18N.t('colLevel', 'Level'), 'num'], [I18N.t('colPoints', 'Points'), 'num'], [I18N.t('colCash', 'Cash'), 'num hide-sm'], [I18N.t('colKills', 'Kills'), 'num hide-sm'], [I18N.t('colJobs', 'Jobs'), 'num hide-sm']].forEach(function (h) {
           var th = document.createElement('th');
           th.textContent = h[0]; th.className = h[1];
           head.appendChild(th);
@@ -1309,11 +1321,11 @@
           var nameCell = cell(e.name, 'wanted-name');
           var title = document.createElement('span');
           title.className = 'wanted-title';
-          title.textContent = e.title;
+          title.textContent = I18N.rank(e.title);
           nameCell.appendChild(title);
           cell(String(e.level), 'num');
-          cell(new Intl.NumberFormat('en-US').format(e.points), 'num');
-          cell('$' + new Intl.NumberFormat('en-US').format(e.money), 'num hide-sm');
+          cell(new Intl.NumberFormat(I18N.locale).format(e.points), 'num');
+          cell('$' + new Intl.NumberFormat(I18N.locale).format(e.money), 'num hide-sm');
           cell(String(e.kills), 'num hide-sm');
           cell(String(e.missions), 'num hide-sm');
           table.appendChild(tr);
@@ -1378,7 +1390,7 @@
           var n = document.getElementById('authName').value.trim(); if (n) body.username = n;
           if (window.TurboAttribution) body.attribution = window.TurboAttribution.get();
         }
-        busy = true; submit.disabled = true; showMsg('Please wait...');
+        busy = true; submit.disabled = true; showMsg(I18N.t('pleaseWait', 'Please wait...'));
         api(mode === 'signup' ? '/auth/signup' : '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function (b) {
             if (b.token) {
@@ -1388,9 +1400,9 @@
               }
               enterAfterAuth(b.user);
             }
-            else if (b.error === 'banned') showMsg('Account banned' + (b.reason ? ': ' + b.reason : ''));
-            else showMsg(b.message || b.error || 'Something went wrong');
-          }).catch(function () { showMsg('Cannot reach the server.'); })
+            else if (b.error === 'banned') showMsg(I18N.t('accountBanned', 'Account banned') + (b.reason ? ': ' + b.reason : ''));
+            else showMsg(b.message || b.error || I18N.t('somethingWrong', 'Something went wrong'));
+          }).catch(function () { showMsg(I18N.t('cannotReach', 'Cannot reach the server.')); })
           .then(function () { busy = false; submit.disabled = false; });
       });
       /* Local dev only: button is injected here, not present in the HTML markup. */
@@ -1450,7 +1462,7 @@
           var n = document.getElementById('authName').value.trim(); if (n) body.username = n;
           if (window.TurboAttribution) body.attribution = window.TurboAttribution.get();
         }
-        busy = true; submit.disabled = true; showMsg('Signing in with Google...');
+        busy = true; submit.disabled = true; showMsg(I18N.t('signingGoogle', 'Signing in with Google...'));
         api('/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function (b) {
             if (b.token) {
@@ -1461,8 +1473,8 @@
               enterAfterAuth(b.user);
             }
             else if (b.error === 'banned') showMsg('Account banned' + (b.reason ? ': ' + b.reason : ''));
-            else showMsg(b.message || b.error || 'Google sign-in failed');
-          }).catch(function () { showMsg('Cannot reach the server.'); })
+            else showMsg(b.message || b.error || I18N.t('googleFailed', 'Google sign-in failed'));
+          }).catch(function () { showMsg(I18N.t('cannotReach', 'Cannot reach the server.')); })
           .then(function () { busy = false; submit.disabled = false; });
       }
       var googleClientId = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.googleClientId) || '';
@@ -1476,7 +1488,7 @@
         sec.hidden = false;
         window.google.accounts.id.initialize({ client_id: cid, callback: handleGoogleCredential });
         window.google.accounts.id.renderButton(document.getElementById('googleBtnWrap'), {
-          theme: 'filled_black', size: 'large', width: 320, text: 'continue_with', shape: 'rectangular'
+          theme: 'filled_black', size: 'large', width: 320, text: 'continue_with', shape: 'rectangular', locale: I18N.locale
         });
       }
       function initGoogleAuth() {
@@ -1485,6 +1497,9 @@
           if (b && b.googleClientId) { googleClientId = b.googleClientId; renderGoogleBtn(googleClientId); }
         }).catch(function () { });
       }
+      document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+        b.addEventListener('click', function () { if (window.TurboI18n) window.TurboI18n.setLang(b.getAttribute('data-set-lang')); });
+      });
       initGoogleAuth();
       checkSession();
       loadWanted();
