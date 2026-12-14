@@ -853,22 +853,39 @@ let audioCtx = null;
 // "SFX volume" slider injected into the settings modal below.
 // =====================================================================
 const MUSIC_TRACKS = {
-  morning: {
+  morning: [{
     id: "morning",
     title: "Miami Sunrise Loop",
     src: new URL("../assets/music/morning/Miami Sunrise Loop.mp3", import.meta.url).href,
-  },
-  day: {
-    id: "day",
-    title: "Palm & Pastel",
-    src: new URL("../assets/music/day/Palm & Pastel.mp3", import.meta.url).href,
-  },
-  night: {
-    id: "night",
-    title: "Midnight Coastal Drive",
-    src: new URL("../assets/music/night/Midnight Coastal Drive.mp3", import.meta.url).href,
-  },
+  }],
+  day: [
+    {
+      id: "day",
+      title: "Palm & Pastel",
+      src: new URL("../assets/music/day/Palm & Pastel.mp3", import.meta.url).href,
+    },
+    {
+      id: "day-neon-coastline-cruise",
+      title: "Neon Coastline Cruise",
+      src: new URL("../assets/music/day/day-Neon Coastline Cruise.m4a", import.meta.url).href,
+    },
+  ],
+  night: [
+    {
+      id: "night",
+      title: "Midnight Coastal Drive",
+      src: new URL("../assets/music/night/Midnight Coastal Drive.mp3", import.meta.url).href,
+    },
+    {
+      id: "night-foggy-boulevard",
+      title: "Foggy Boulevard",
+      src: new URL("../assets/music/night/night-Foggy Boulevard.m4a", import.meta.url).href,
+    },
+  ],
 };
+const musicTrackIndexes = { morning: 0, day: 0, night: 0 };
+const visitedMusicPeriods = new Set();
+let lastMusicPeriod = null;
 const musicPlayers = [new Audio(), new Audio()];
 for (const player of musicPlayers) {
   player.loop = true;
@@ -940,9 +957,19 @@ const musicTrackLabel = document.getElementById("musicTrack");
 const musicToggle = document.getElementById("musicToggle");
 function musicTrackForTime(time) {
   const minutes = Math.floor((((time % 1) + 1) % 1) * 24 * 60);
-  if (minutes >= 4 * 60 + 3 && minutes < 12 * 60) return MUSIC_TRACKS.morning;
-  if (minutes >= 12 * 60 && minutes < 20 * 60 + 47) return MUSIC_TRACKS.day;
-  return MUSIC_TRACKS.night;
+  const period = minutes >= 4 * 60 + 3 && minutes < 12 * 60
+    ? "morning"
+    : minutes >= 12 * 60 && minutes < 20 * 60 + 47
+      ? "day"
+      : "night";
+  if (period !== lastMusicPeriod) {
+    if (visitedMusicPeriods.has(period)) {
+      musicTrackIndexes[period] = (musicTrackIndexes[period] + 1) % MUSIC_TRACKS[period].length;
+    }
+    visitedMusicPeriods.add(period);
+    lastMusicPeriod = period;
+  }
+  return MUSIC_TRACKS[period][musicTrackIndexes[period]];
 }
 
 function playMusic(player) {

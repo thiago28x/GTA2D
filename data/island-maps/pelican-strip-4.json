@@ -9637,7 +9637,7 @@
     {
       "id": "parked-car-2",
       "source": "default",
-      "name": "Red Convertible",
+      "name": "Beach Buggy",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -9651,7 +9651,7 @@
     {
       "id": "parked-car-4",
       "source": "default",
-      "name": "Classic Muscle",
+      "name": "Tan Compact Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -9665,7 +9665,7 @@
     {
       "id": "parked-car-5",
       "source": "default",
-      "name": "Orange Supercar",
+      "name": "Slate Sedan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -9674,34 +9674,6 @@
         92.9
       ],
       "rotY": 1.57,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-6",
-      "source": "default",
-      "name": "Tan Compact Sedan",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -95,
-        0.06,
-        80.1
-      ],
-      "rotY": 1.588,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-7",
-      "source": "default",
-      "name": "Slate Sedan",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -101.2,
-        0.06,
-        86.5
-      ],
-      "rotY": 3.149,
       "scale": 1
     },
     {
@@ -16890,7 +16862,7 @@
       "seed": 1
     },
     {
-      "id": "added-446-beach-inflatableFlamingo",
+      "id": "added-445-beach-inflatableFlamingo",
       "source": "added",
       "name": "Inflatable flamingo",
       "category": "beach",
@@ -16906,7 +16878,7 @@
       "seed": 1
     },
     {
-      "id": "added-448-beach-dockBuoyRope",
+      "id": "added-446-beach-dockBuoyRope",
       "source": "added",
       "name": "Dock buoy + rope coil",
       "category": "beach",
@@ -16922,7 +16894,7 @@
       "seed": 1
     },
     {
-      "id": "added-450-beach-inflatableFlamingo",
+      "id": "added-447-beach-inflatableFlamingo",
       "source": "added",
       "name": "Inflatable flamingo",
       "category": "beach",
@@ -16938,7 +16910,7 @@
       "seed": 1
     },
     {
-      "id": "added-452-beach-lifeguardStand",
+      "id": "added-448-beach-lifeguardStand",
       "source": "added",
       "name": "Lifeguard stand",
       "category": "beach",
@@ -16954,7 +16926,7 @@
       "seed": 1
     },
     {
-      "id": "added-454-beach-hammock",
+      "id": "added-449-beach-hammock",
       "source": "added",
       "name": "Hammock",
       "category": "beach",
@@ -16970,7 +16942,7 @@
       "seed": 1
     },
     {
-      "id": "added-455-beach-lifeguardStand",
+      "id": "added-450-beach-lifeguardStand",
       "source": "added",
       "name": "Lifeguard stand",
       "category": "beach",
@@ -16986,7 +16958,7 @@
       "seed": 1
     },
     {
-      "id": "added-456-beach-dockBuoyRope",
+      "id": "added-451-beach-dockBuoyRope",
       "source": "added",
       "name": "Dock buoy + rope coil",
       "category": "beach",
@@ -17000,6 +16972,22 @@
       "scale": 1,
       "assetType": "beach:dockBuoyRope",
       "seed": 1
+    },
+    {
+      "id": "added-452-house-ferris-pier",
+      "source": "added",
+      "name": "Ferris Wheel Fishing Pier",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -61.5,
+        0,
+        74
+      ],
+      "rotY": -0.785,
+      "scale": 1,
+      "assetType": "house:ferris_pier",
+      "seed": 29446
     }
   ]
 }
