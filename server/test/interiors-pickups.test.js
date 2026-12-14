@@ -345,3 +345,62 @@ describe("pickups", () => {
     expect(far.sent.some((m) => m.type === "pickup_taken")).toBe(false);
   });
 });
+
+import { deriveCollectibles } from "../../shared/pickups.js";
+import { getPierDefs } from "../../shared/island-math.js";
+
+describe("golden flamingos", () => {
+  test("derives 20 distinct spots from a built-up map, deterministic", () => {
+    const layout = buildIslandStaticLayout({ map: null });
+    const a = deriveCollectibles(layout.buildingAnchors, getPierDefs(null));
+    const b = deriveCollectibles([...layout.buildingAnchors].reverse(), getPierDefs(null));
+    expect(a.length).toBe(20);
+    expect(new Set(a.map((c) => c.id)).size).toBe(20);
+    expect(a.map((c) => c.id).sort()).toEqual(b.map((c) => c.id).sort());
+  });
+
+  test("claim pays $100 once, persists via player_flags, no double-claim", async () => {
+    const anchors = [
+      anchor({ id: "marina", presetKey: "redban", signText: "REDBAN", category: "marina", archetype: "redbanMarina", x: 0, z: 0 }),
+    ];
+    const { room, store } = await makeRoom(anchors);
+    expect(room.collectibles.length).toBeGreaterThan(0);
+    const item = room.collectibles[0];
+    const { player, welcomePayload } = await addPlayer(room, "hunter", { x: item.x, z: item.z });
+    expect(welcomePayload.collectibles).toEqual([]);
+    const before = player.money;
+    const got = await room.handlePickupClaim("hunter", item.id);
+    expect(got.ok).toBe(true);
+    expect(player.money).toBe(before + 100);
+    expect(await store.getPlayerFlags("hunter", "collectible:")).toEqual([item.id]);
+
+    player.lastPickupClaimAt = 0;
+    const again = await room.handlePickupClaim("hunter", item.id);
+    expect(again.code).toBe("ALREADY_COLLECTED");
+    expect(player.money).toBe(before + 100);
+
+    // Rejoin: collected set comes back in welcome, still no double-claim.
+    await room.removePlayer("hunter");
+    const rejoined = await addPlayer(room, "hunter", { x: item.x, z: item.z });
+    expect(rejoined.welcomePayload.collectibles).toEqual([item.id]);
+    rejoined.player.lastPickupClaimAt = 0;
+    expect((await room.handlePickupClaim("hunter", item.id)).code).toBe("ALREADY_COLLECTED");
+  });
+
+  test("milestone bonus at 5 collected", async () => {
+    const layout = buildIslandStaticLayout({ map: null });
+    const { room } = await makeRoom(layout.buildingAnchors);
+    const { player } = await addPlayer(room, "collector", { x: 0, z: 0 });
+    let paid = 0;
+    for (const item of room.collectibles.slice(0, 5)) {
+      player.x = item.x;
+      player.z = item.z;
+      player.lastPickupClaimAt = 0;
+      const before = player.money;
+      const res = await room.handlePickupClaim("collector", item.id);
+      expect(res.ok).toBe(true);
+      paid += player.money - before;
+    }
+    expect(paid).toBe(5 * 100 + 250);
+  });
+});

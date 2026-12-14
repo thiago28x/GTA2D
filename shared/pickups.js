@@ -117,3 +117,93 @@ export function derivePickups(buildingAnchors = []) {
   }
   return pickups;
 }
+
+// ---------------------------------------------------------------------------
+// Golden flamingo collectibles: 20 hidden spots, $100 each, milestone
+// bonuses, per-player persistence (player_flags). Same event-driven claim
+// path as pickups; never respawn for a player who collected one.
+// ---------------------------------------------------------------------------
+
+export const COLLECTIBLE_COUNT = 20;
+export const COLLECTIBLE_REWARD = 100;
+export const COLLECTIBLE_MILESTONES = Object.freeze({ 5: 250, 10: 500, 15: 750, 20: 1000 });
+
+function isWaterTower(anchor) {
+  return anchor.presetKey === "key_lento_water_tower" || anchor.archetype === "waterTower";
+}
+function isTrailer(anchor) {
+  return anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome";
+}
+
+/**
+ * Derive up to COLLECTIBLE_COUNT flamingo spots from building anchors and
+ * pier defs. Candidate spots are anchor-relative (backs, corners, pier
+ * ends, water-tower base); selection is deterministic with a minimum
+ * separation that relaxes only if the map is too sparse to reach 20.
+ * Returns [{ id, anchorId, x, z }] — fewer than 20 only when the map has
+ * almost no buildings/piers to hide behind.
+ */
+export function deriveCollectibles(buildingAnchors = [], pierDefs = []) {
+  const candidates = [];
+  const add = (anchorId, slot, point, priority) => {
+    candidates.push({
+      id: `collectible:${anchorId}:${slot}`,
+      anchorId,
+      x: Math.round(point.x * 100) / 100,
+      z: Math.round(point.z * 100) / 100,
+      priority,
+    });
+  };
+
+  for (const anchor of buildingAnchors) {
+    const rx = anchor.radiusX || 3;
+    if (isMarina(anchor)) {
+      add(anchor.id, "back-left", backPointForAnchor(anchor, 1.3, -rx * 0.85), 0);
+      add(anchor.id, "back-right", backPointForAnchor(anchor, 1.3, rx * 0.85), 0);
+    } else if (isWaterTower(anchor)) {
+      add(anchor.id, "base", backPointForAnchor(anchor, 1.6), 0);
+      add(anchor.id, "base-side", backPointForAnchor(anchor, 0.4, rx + 1.2), 1);
+    } else if (isTrailer(anchor)) {
+      // Trailers are scenery anchors only (safehouse deferred).
+      add(anchor.id, "back", backPointForAnchor(anchor, 1.3), 1);
+    } else if (isCommercial(anchor)) {
+      add(anchor.id, "back", backPointForAnchor(anchor, 1.4), 1);
+      add(anchor.id, "back-corner", backPointForAnchor(anchor, 1.2, rx * 0.9), 2);
+    } else if (isHospital(anchor) || isPolice(anchor)) {
+      add(anchor.id, "back", backPointForAnchor(anchor, 1.4), 2);
+    } else if (isResidential(anchor)) {
+      add(anchor.id, "back", backPointForAnchor(anchor, 1.3, rx * 0.5), 3);
+    }
+  }
+  for (const pier of pierDefs) {
+    const rotY = pier.rotY || 0;
+    const endDist = Math.max(0, (pier.length || 10) / 2 - 1.4);
+    add(
+      pier.id,
+      "end",
+      {
+        x: pier.x + Math.sin(rotY) * endDist,
+        z: (pier.zCenter ?? pier.shoreZ ?? 0) + Math.cos(rotY) * endDist,
+      },
+      1,
+    );
+  }
+
+  candidates.sort(
+    (a, b) => a.priority - b.priority || hashString(a.id) - hashString(b.id),
+  );
+
+  const chosen = [];
+  for (const minSep of [9, 6, 3.5, 0]) {
+    for (const cand of candidates) {
+      if (chosen.length >= COLLECTIBLE_COUNT) break;
+      if (chosen.some((c) => c.id === cand.id)) continue;
+      if (chosen.some((c) => Math.hypot(c.x - cand.x, c.z - cand.z) < minSep)) continue;
+      chosen.push(cand);
+    }
+    if (chosen.length >= COLLECTIBLE_COUNT) break;
+  }
+  return chosen
+    .slice(0, COLLECTIBLE_COUNT)
+    .map(({ id, anchorId, x, z }) => ({ id, anchorId, x, z }));
+}
