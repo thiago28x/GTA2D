@@ -97,6 +97,7 @@ export class CrimeUI {
     if (event.kind === "levelUp") return this.showLevelUp(event);
     const layer = ensureLayer();
     const el = document.createElement("div");
+    el.className = "crime-popup";
     const banked = event.banked;
     const lost = event.lost > 0;
     el.textContent = lost
@@ -105,12 +106,12 @@ export class CrimeUI {
     Object.assign(el.style, {
       position: "absolute",
       right: "22px",
-      top: `${150 + (this.popupSlot++ % 4) * 26}px`,
-      color: lost ? "#ff7a6b" : banked ? "#9ef056" : "#f6c667",
+      top: `${200 + (this.popupSlot++ % 4) * 26}px`,
+      color: lost ? "#ff5b4d" : banked ? "#8ee63a" : "#ffc61a",
       fontSize: "17px",
       fontWeight: "900",
       letterSpacing: "0.02em",
-      textShadow: "-2px -2px 0 #1c1821, 2px -2px 0 #1c1821, -2px 2px 0 #1c1821, 2px 2px 0 #1c1821",
+      textShadow: "-2px -2px 0 #23203a, 2px -2px 0 #23203a, -2px 2px 0 #23203a, 2px 2px 0 #23203a, 3px 3px 0 rgba(23,20,43,0.5)",
       whiteSpace: "nowrap",
       opacity: "1",
       transition: `opacity ${POPUP_MS}ms ease-out, transform ${POPUP_MS}ms ease-out`,
@@ -128,26 +129,25 @@ export class CrimeUI {
     levelUpSound();
     const layer = ensureLayer();
     const el = document.createElement("div");
+    el.className = "crime-toast";
     el.innerHTML = "";
     const head = document.createElement("div");
+    head.className = "crime-toast-head";
     head.textContent = `LEVEL ${event.level}`;
     Object.assign(head.style, { fontSize: "34px", fontWeight: "900", color: "#f6c667" });
     const sub = document.createElement("div");
+    sub.className = "crime-toast-sub";
     sub.textContent = `${event.title}${event.cash ? ` · +$${event.cash} bonus` : ""}`;
     Object.assign(sub.style, { fontSize: "16px", fontWeight: "800", color: "#f5efe0" });
     el.append(head, sub);
     Object.assign(el.style, {
       position: "absolute",
       left: "50%",
-      top: "18%",
-      transform: "translate(-50%, 0)",
+      top: "27%",
       textAlign: "center",
       padding: "14px 30px",
-      background: "rgba(28, 24, 33, 0.88)",
-      border: "3px solid #f6c667",
-      boxShadow: "5px 5px 0 rgba(0,0,0,0.7)",
+      transform: "translate(-50%, 0) rotate(-1.2deg)",
       letterSpacing: "0.06em",
-      textShadow: "2px 2px 0 #1c1821",
       whiteSpace: "nowrap",
       opacity: "1",
       transition: "opacity 450ms ease-out",

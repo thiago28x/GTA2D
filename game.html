@@ -1112,8 +1112,9 @@
       display: none !important;
     }
   </style>
+  <link rel="stylesheet" href="css/theme.css" />
 </head>
-<body>
+<body class="th-game">
   <div id="loadingScreen" role="status" aria-live="polite">
     <div class="loading-panel">
       <div class="loading-title">Turbo Vice</div>
@@ -1200,8 +1201,8 @@
         <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
         <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
       </div>
-      <button id="contactsButton" type="button" aria-label="Open contacts" style="color:#e66ca4;background:none;cursor:pointer;font-weight:700;padding:3px 7px;border:1px solid rgba(230,108,164,0.6);border-radius:2px;">Contacts</button>
-      <a href="lobby.html" style="color:#37b7a6;text-decoration:none;font-weight:700;padding:3px 7px;border:1px solid rgba(55,183,166,0.6);border-radius:2px;">Lobby</a>
+      <button id="contactsButton" type="button" aria-label="Open contacts">Contacts</button>
+      <a href="lobby.html">Lobby</a>
     </div>
   </div>
 
@@ -1282,9 +1283,9 @@
             <div class="profile-stat"><span>Arrests</span><strong id="profileArrests">0</strong></div>
           </div>
           <div class="profile-card">
-            <span style="display:block;color:#aeb8c6;font-size:10px;text-transform:uppercase">Next level</span>
-            <div class="hud-xp-track" style="width:100%;margin-top:6px"><div id="profileXpFill" class="hud-xp-fill"></div></div>
-            <strong id="profileXpText" style="display:block;margin-top:5px;color:#eef2f6;font-size:13px">0/100 pts</strong>
+            <span class="profile-next-label">Next level</span>
+            <div class="hud-xp-track profile-xp-track"><div id="profileXpFill" class="hud-xp-fill"></div></div>
+            <strong id="profileXpText" class="profile-xp-text">0/100 pts</strong>
           </div>
           <div class="profile-card profile-character">
             <span>Character</span>

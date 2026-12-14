@@ -36,6 +36,7 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
   const container = ensureOverlay();
 
   const el = document.createElement("div");
+  el.className = "th-nametag";
   Object.assign(el.style, {
     position: "absolute",
     left: "0",
@@ -44,7 +45,7 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
     padding: "2px 7px",
     borderRadius: "4px",
     background: "rgba(18, 22, 34, 0.78)",
-    border: "1px solid rgba(255, 255, 255, 0.16)",
+    borderLeft: `6px solid ${color}`,
     color,
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     fontSize: "12px",
@@ -62,7 +63,7 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
   el.appendChild(nameSpan);
 
   const lvSpan = document.createElement("span");
-  lvSpan.style.color = "#f6c667";
+  lvSpan.className = "th-nametag-lv";
   lvSpan.style.marginLeft = "3px";
   lvSpan.style.fontWeight = "600";
   el.appendChild(lvSpan);

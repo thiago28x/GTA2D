@@ -816,13 +816,13 @@ function updateVehicleHud(vehicle) {
   if (vehicleHpFillEl) {
     vehicleHpFillEl.style.width = `${pct}%`;
     if (d.stage === "burning" || d.stage === "wrecked") {
-      vehicleHpFillEl.style.background = "linear-gradient(90deg, #ff3b2f, #ff7a29)";
+      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #e83a2a 0 9px, #ff7a1a 9px 18px)";
     } else if (d.stage === "heavy_smoke") {
-      vehicleHpFillEl.style.background = "linear-gradient(90deg, #ff6b2b, #f6a63b)";
+      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #ff7a1a 0 9px, #ffc61a 9px 18px)";
     } else if (d.stage === "smoke") {
-      vehicleHpFillEl.style.background = "linear-gradient(90deg, #e8b931, #f6d55c)";
+      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #ffc61a 0 9px, #ffe08a 9px 18px)";
     } else {
-      vehicleHpFillEl.style.background = "linear-gradient(90deg, #43d17a, #7ee88b)";
+      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #8ee63a 0 9px, #63c41f 9px 18px)";
     }
   }
   if (vehicleHudStageEl) {

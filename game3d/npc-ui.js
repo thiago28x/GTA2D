@@ -47,9 +47,11 @@ export class NpcUI {
     box.hidden = true;
     box.setAttribute("aria-live", "polite");
     this.portraitSlot = document.createElement("div");
+    this.portraitSlot.className = "npc-dialogue-portrait";
     const body = document.createElement("div");
     body.className = "npc-dialogue-body";
     this.nameEl = document.createElement("strong");
+    this.nameEl.className = "npc-dialogue-name";
     this.metaEl = document.createElement("span");
     this.metaEl.className = "npc-dialogue-meta";
     this.lineEl = document.createElement("p");

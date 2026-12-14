@@ -27,12 +27,11 @@ function ensureStyles() {
       z-index: 30;
       display: grid;
       place-items: center;
-      background: rgba(8, 12, 18, 0.38);
-      backdrop-filter: blur(2px);
+      background: rgba(23, 20, 43, 0.45);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.12s ease;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: Verdana, Geneva, system-ui, sans-serif;
       user-select: none;
     }
     .weapon-wheel-overlay.open {
@@ -44,9 +43,9 @@ function ensureStyles() {
       width: 392px;
       height: 392px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(16, 22, 30, 0.25) 0%, rgba(16, 22, 30, 0.88) 44%, rgba(12, 16, 24, 0.95) 100%);
-      border: 2px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58);
+      background: radial-gradient(circle, rgba(255, 246, 229, 0.55) 0%, #fff6e5 46%, #ffefc2 100%);
+      border: 4px solid #23203a;
+      box-shadow: 10px 10px 0 rgba(23, 20, 43, 0.55);
       transform: scale(0.92);
       transition: transform 0.12s ease;
     }
@@ -61,8 +60,9 @@ function ensureStyles() {
       height: 132px;
       transform: translate(-50%, -50%);
       border-radius: 50%;
-      background: rgba(14, 19, 27, 0.96);
-      border: 1px solid rgba(246, 198, 103, 0.5);
+      background: #23203a;
+      border: 3px solid #ffc61a;
+      box-shadow: 4px 4px 0 rgba(23, 20, 43, 0.5);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -72,7 +72,9 @@ function ensureStyles() {
       pointer-events: none;
     }
     .weapon-wheel-center-name {
-      color: #f6c667;
+      font-family: "Arial Black", Impact, sans-serif;
+      font-style: italic;
+      color: #ffc61a;
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.04em;
@@ -81,20 +83,21 @@ function ensureStyles() {
     }
     .weapon-wheel-center-ammo {
       margin-top: 4px;
-      color: #eef2f6;
+      color: #fff6e5;
       font-size: 12px;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
     .weapon-wheel-center-meta {
       margin-top: 3px;
-      color: #88d4ff;
+      color: #12b5a5;
       font-size: 9px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     .weapon-wheel-center-hint {
       margin-top: 4px;
-      color: #8f9cad;
+      color: #b9b2cc;
       font-size: 9px;
     }
     .weapon-wheel-slot {
@@ -105,10 +108,11 @@ function ensureStyles() {
       height: 62px;
       margin-left: -39px;
       margin-top: -31px;
-      border-radius: 10px;
-      background: rgba(27, 36, 49, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #dce4ee;
+      border-radius: 0;
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      background: #23203a;
+      border: 0;
+      color: #fff6e5;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -120,17 +124,14 @@ function ensureStyles() {
     }
     .weapon-wheel-slot:hover,
     .weapon-wheel-slot.hovered {
-      background: rgba(217, 107, 39, 0.36);
-      border-color: #f6c667;
-      color: #fff;
+      background: #ffc61a;
+      color: #23203a;
       transform: translate(var(--tx), var(--ty)) scale(1.08);
       z-index: 2;
     }
     .weapon-wheel-slot.selected {
-      background: rgba(217, 107, 39, 0.9);
-      border-color: #ffe09e;
+      background: #f43f7f;
       color: #fff;
-      box-shadow: 0 0 18px rgba(242, 148, 86, 0.45);
       z-index: 1;
     }
     .weapon-wheel-slot-key {
@@ -139,8 +140,8 @@ function ensureStyles() {
       left: 6px;
       font-size: 9px;
       font-weight: 700;
-      color: #f6c667;
-      opacity: 0.9;
+      color: #ffc61a;
+      opacity: 0.95;
     }
     .weapon-wheel-slot-driveby {
       position: absolute;
@@ -148,7 +149,7 @@ function ensureStyles() {
       right: 5px;
       font-size: 8px;
       font-weight: 700;
-      color: #7ee3ff;
+      color: #12b5a5;
       opacity: 0.9;
     }
     .weapon-wheel-slot.selected .weapon-wheel-slot-key,
@@ -156,6 +157,8 @@ function ensureStyles() {
       color: #fff;
     }
     .weapon-wheel-slot-name {
+      font-family: "Arial Black", Impact, sans-serif;
+      font-style: italic;
       font-size: 9px;
       font-weight: 700;
       letter-spacing: 0.03em;
@@ -163,11 +166,11 @@ function ensureStyles() {
     }
     .weapon-wheel-slot-ammo {
       font-size: 9px;
-      color: #b4c0cf;
+      color: #b9b2cc;
       font-variant-numeric: tabular-nums;
     }
     .weapon-wheel-slot.selected .weapon-wheel-slot-ammo {
-      color: #fff6df;
+      color: #fff6e5;
     }
   `;
   document.head.appendChild(style);
