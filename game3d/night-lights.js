@@ -579,7 +579,7 @@ export class NightLighting {
         const n = Math.sin(this.time * 47 + glow.seed) * Math.sin(this.time * 13.7 + glow.seed * 2.1);
         factor = (n > 0.93 ? 0.3 : n > 0.86 ? 0.65 : 1) * (0.96 + 0.04 * Math.sin(this.time * 90 + glow.seed));
       }
-      mat.emissiveIntensity = lampFactor * glow.intensity * factor;
+      mat.emissiveIntensity = (glow.dayBase ?? 0) * (1 - lampFactor) + lampFactor * glow.intensity * factor;
     }
 
     // Cars.

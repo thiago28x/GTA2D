@@ -45,6 +45,10 @@ const fixtures=[
   ["rh-slip-house",[4.2,3.95,7.43],"#ffe0a8",13,"window"],
   ["rh-maris-atelier",[.8,3.42,4.39],"#ede4c7",11,"window"],
   ["rh-foundry-design",[3.0,4.51,6.54],"#eecb9c",13,"window"],
+  ["rh-miss-gator-diner",[-8.0,3.6,8.0],"#78d0bd",13,"sign"],
+  ["rh-miss-gator-diner",[7.0,4.0,8.0],"#f0a585",14,"window"],
+  ["rh-velvet-panther-diner",[5.2,4.1,8.5],"#efaac9",13,"sign"],
+  ["rh-velvet-panther-diner",[-5.1,4.0,8.5],"#f3b072",13,"window"],
   ["rh-shale-light",[0,8.8,0.4],"#e9b45b",15,"slow"],
 ];
 

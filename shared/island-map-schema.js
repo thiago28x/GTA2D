@@ -31,6 +31,12 @@ function validParts(t) {
         p.every(v => Number.isFinite(v) && Math.abs(v) <= 500))));
 }
 
+function validMarshTint(p) {
+  return Array.isArray(p) && p.length===4 &&
+    p.every(Number.isFinite) && Math.abs(p[0])<=500 && Math.abs(p[1])<=500 &&
+    p[2]>=6 && p[2]<=130 && p[3]>=6 && p[3]<=130;
+}
+
 function validBeachStroke(s) {
   return Number.isFinite(s?.radius) && s.radius >= 1 && s.radius <= 60 &&
     typeof s.erase === "boolean" && Array.isArray(s.points) &&
@@ -146,6 +152,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
         if (rawTerrain.islets?.length) terrain.islets = structuredClone(rawTerrain.islets);
       }
+      if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
           .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
@@ -313,6 +320,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       const widths = raw.terrain.beachWidths;
       if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {
         errors.push("Invalid land rings or too many coastline edges.");
+      }
+      if(raw.terrain.marshTint!==undefined && (!Array.isArray(raw.terrain.polygon)||!validMarshTint(raw.terrain.marshTint))){
+        errors.push("Marsh tint requires a custom coastline, a center and two finite radii.");
       }
       const strokes = raw.terrain.beachStrokes;
       if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||

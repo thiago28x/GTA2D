@@ -24,6 +24,8 @@ const OCEAN_FRAG = /* glsl */ `
   uniform vec3 uSunColor;
   uniform vec3 uSunDir;
   uniform vec3 uCameraPos;
+  uniform vec4 uMarshTint;
+  uniform float uMarshEnabled;
   uniform float uSunIntensity;
   uniform float uTwilight;
   uniform float uNightAmount;
@@ -226,6 +228,16 @@ const OCEAN_FRAG = /* glsl */ `
     foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
     col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35));
 
+    // This small sheltered marsh traps sediment. Fade it into the open bay
+    // over several metres rather than changing the ocean or the beaches.
+    if(uMarshEnabled > 0.5){
+      float dMarsh = length((p-uMarshTint.xy) / uMarshTint.zw);
+      float marsh = (1.0-smoothstep(0.64,1.14,dMarsh)) * 0.95;
+      vec3 brackish = mix(vec3(0.044,0.083,0.056),vec3(0.137,0.193,0.103),clamp(nB*0.62 + (1.0-smoothstep(0.0,10.0,shoreDist))*0.40,0.0,1.0));
+      brackish *= 1.0-(uNightAmount*0.66);
+      col = mix(col,brackish,marsh);
+    }
+
     // 6. Gentle horizon atmospheric blend (smoothly meets sky horizon with no harsh black bar)
     float horizonFog = smoothstep(230.0, 485.0, dist);
     col = mix(col, uHorizonColor, horizonFog * 0.58);
@@ -257,6 +269,8 @@ export class WaterSystem {
       uSunColor: { value: new THREE.Color("#fff2c8") },
       uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },
       uCameraPos: { value: new THREE.Vector3() },
+      uMarshEnabled: { value:tCfg.marshTint?.length===4?1:0 },
+      uMarshTint: { value:new THREE.Vector4(...(tCfg.marshTint ?? [0,0,1,1])) },
       uSunIntensity: { value: 1.0 },
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
@@ -292,6 +306,8 @@ export class WaterSystem {
     const tCfg = map?.terrain || DEFAULT_TERRAIN;
     const rCfg = map?.roads || DEFAULT_ROADS;
     const u = this.sharedUniforms;
+    u.uMarshEnabled.value=tCfg.marshTint?.length===4?1:0;
+    u.uMarshTint.value.set(...(tCfg.marshTint ?? [0,0,1,1]));
     u.uHalfLen.value = tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen;
     u.uBridgeExtent.value = Array.isArray(rCfg.paths) ? -2 : tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
     u.uHalfWidth.value = tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth;

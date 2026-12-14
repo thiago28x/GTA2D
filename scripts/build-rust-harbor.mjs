@@ -1,4 +1,4 @@
-// Rebuild the authored Rust Harbor first pass: node scripts/build-rust-harbor.mjs
+// Rebuild the authored Rust Harbor map: node scripts/build-rust-harbor.mjs
 // JSON stays checked in; neither the client nor the server runs this script.
 import { writeFileSync } from "node:fs";
 import { HARBOR_ASSETS, RUST_HARBOR_ID } from "../shared/rust-harbor.js";
@@ -9,11 +9,12 @@ import { normalizeIslandMap, validateIslandMap } from "../shared/island-map-sche
 
 const polygon = [
   [-288,-24],[-270,-57],[-248,-93],[-218,-126],[-165,-133],
-  [-125,-137],[-125,-164],[24,-164],[24,-36],[72,-36],[72,-151],
+  [-125,-137],[-125,-164],[-113,-189],[-96,-208],[8,-208],[24,-193],[24,-164],[24,-36],[72,-36],[72,-151],
   [174,-151],[174,-110],[220,-110],[220,-147],[257,-138],
   [274,-110],[284,-81],[297,-30],[305,21],[282,58],[248,83],
   [209,116],[208,139],[194,141],[187,120],[160,125],[89,125],[63,123],[59,66],[38,51],[-31,51],[-58,64],
-  [-79,95],[-101,112],[-105,134],[-129,137],[-134,122],[-163,130],[-225,114],[-259,80],[-277,47],[-295,13],
+  [-79,95],[-101,112],[-105,134],[-129,137],[-134,122],[-163,130],[-185,129],[-206,125],[-225,114],
+  [-243,105],[-257,97],[-270,82],[-281,65],[-286,51],[-294,37],[-299,24],[-295,13],
 ];
 const paths = [];
 const road = (id,name,type,points,extra={}) => paths.push({id,name,type,points,
@@ -27,7 +28,7 @@ road("worker-alleys","Tin Roof Alley","alley",[[-190,66],[-190,84],[-148,86],[-1
 road("boiler-cut","Overtime Cut","residential",[[-170,0],[-170,-39],[-151,-55],[-117,-57],[-92,-57],[-48,-62],[-3,-64]]);
 road("switchback","Switchback Lane","alley",[[-217,-39],[-170,-39],[-147,-48],[-123,-43],[-113,-26],[-92,-23]]);
 road("gate-7","Gate Seven Road","avenue",[[-30,0],[-30,-41],[-24,-74],[-24,-141]]);
-road("north-quay","Northstar Quay","suburb",[[-116,-141],[-78,-141],[-24,-141],[12,-141],[12,-55],[-3,-64]]);
+road("north-quay","Northstar Quay","suburb",[[-116,-141],[-78,-141],[-24,-141],[12,-141],[12,-70],[11,-64],[8,-61],[4,-61],[-3,-64]]);
 road("freight-loop","Manifest Loop","suburb",[[-217,-78],[-174,-96],[-115,-103],[-24,-103],[12,-103]]);
 road("spur","Seal Street","alley",[[-115,-103],[-115,-72],[-117,-57]]);
 road("red-slip","Red Slip Road","avenue",[[48,0],[76,-15],[95,-36],[112,-62],[112,-105],[112,-134]]);
@@ -73,8 +74,8 @@ for(let i=0;i<5;i++){
   place("container","manifest-stack-"+i,-205+i*13.1,-115,0,.92,32+i);
   if(i>0&&i!==3) place("container","manifest-back-"+i,-205+i*13.1,-122,0,.88,50+i);
 }
-for(let i=0;i<5;i++) place("quay","northstar-wall-"+i,-111+i*28,-161,0,1.075);
-place("ship","northstar-cargo-ship",-40,-177,0,1.02,38,-.42);
+for(let i=0;i<5;i++) place("quay","northstar-wall-"+i,-94+i*25,-205,0,1.0);
+place("ship","northstar-cargo-ship",-46,-223,0,1.48,38,-.42);
 place("beacon","red-slip-signal",20,-157,0,.83);
 for(const [i,x,z] of [[1,-113,-131],[2,-48,-133],[3,-150,-110],[4,-89,-108]]) place("mast","terminal-lights-"+i,x,z);
 // BREAKERS: angled water approaches, red crane and a moored floating scrap barge.
@@ -171,18 +172,41 @@ for(const [id, model, x, z, rotY] of [
 
 // A channel separates the original working port from two new boroughs.
 // Keep the shoreline angular: filled docks on the east, older erosion on the west.
+// Reclaimed freight quays are intentionally square. Natural ground gets
+// rounded points, little scalloped coves and a very shallow tidal inlet.
 const islets = [
-  [[[-463,203],[-428,174],[-344,158],[-254,160],[-158,149],[-82,147],[-42,184],
-    [-42,246],[-65,282],[-42,318],[-38,397],[-55,449],[-111,471],[-384,471],
-    [-441,441],[-471,397],[-478,282]]],
-  [[[24,192],[63,158],[151,151],[268,156],[353,172],[421,195],[463,244],[480,342],
-    [459,407],[421,452],[366,469],[111,469],[63,454],[31,417],[20,337],
-    [28,271],[21,233]]],
+  [[[-463,203],[-449,189],[-428,174],[-405,169],[-374,164],[-344,158],[-301,159],
+    [-254,160],[-215,156],[-158,149],[-82,147],[-62,161],[-51,175],[-43,193],
+    [-42,220],[-48,250],[-57,267],[-65,282],[-56,301],[-46,317],[-39,346],
+    [-37,387],[-42,407],[-47,431],[-55,449],[-77,464],[-111,471],[-151,472],
+    [-187,473],[-204,469],[-218,462],[-232,459],[-246,459],[-260,463],[-269,469],
+    [-286,476],[-314,479],[-340,477],[-362,470],[-387,468],[-410,462],
+    [-432,450],[-451,434],[-466,416],[-475,394],[-478,377],[-470,365],[-461,359],
+    [-460,349],[-467,338],[-477,329],[-483,309],[-483,286],[-478,266],[-470,250],
+    [-465,241],[-466,231],[-472,222],[-472,212]]],
+  [[[24,192],[42,173],[63,158],[102,154],[151,151],[208,154],[268,156],[308,160],
+    [353,172],[377,177],[400,184],[421,195],[441,214],[455,231],[463,248],
+    [466,269],[460,286],[461,301],[470,315],[478,333],[481,354],[477,374],
+    [468,392],[459,407],[444,430],[421,452],[400,464],[379,471],[356,470],
+    [338,473],[303,472],[267,468],[249,465],[226,456],[209,452],[191,453],
+    [174,460],[157,469],[137,475],[112,475],[87,469],[63,454],[45,438],[31,417],
+    [26,396],[21,366],[20,337],[23,303],[28,271],[21,233],[22,213]]],
+];
+const beachStrokes = [
+  {radius:10.3,erase:false,points:[-271,468,-258,464,-245,458,-232,458,-219,463,-206,469,-195,473]},
+  {radius:7.4,erase:false,points:[-470,217,-465,231,-465,242,-473,254]},
+  {radius:10.2,erase:false,points:[167,465,181,455,195,452,211,452,225,456,238,462]},
+  {radius:7.5,erase:false,points:[465,266,461,284,461,300,468,312]},
 ];
 const crossing = {bridgeHeight:3.0,skipSidewalkAtBridge:true,poles:false,lampSpacing:27};
 road("harrow-bridge","Union Viaduct","avenue",[[-114,101],[-116,122],[-120,147],[-125,180],[-125,210]],{...crossing,bridgeHeight:2.25});
 road("east-bridge","Grayside Bridge","avenue",[[190,107],[199,129],[204,159],[204,211]],{...crossing,bridgeHeight:2.25});
-road("cinder-bridge","Span Street","avenue",[[-125,335],[-78,334],[-44,331],[0,327],[41,324],[97,324]],crossing);
+// H-6 shares the existing Span crossing, but carries two lanes in each
+// direction all the way from Harrow to the outer power-station boulevard.
+road("cinder-bridge","H-6 Harbor Coast Expressway","parkway",
+  [[-125,335],[-78,334],[-44,331],[0,327],[41,324],[97,324],[151,324],[204,324],
+   [269,322],[333,326],[385,326],[442,326]],
+  {...crossing,bridgeHeight:3.0,bridgeStyle:"teal",median:"grass_wide",sidewalk:"none",crosswalks:false,lampSpacing:39});
 road("harrow-main","Harrow Avenue","avenue",[[-125,210],[-125,267],[-125,335],[-134,382],[-156,423]]);
 road("west-avenue","Blakely Avenue","avenue",[[-125,210],[-235,210],[-301,213],[-385,220],[-424,244],[-435,289]]);
 road("west-belt","Morrow Belt","suburb",[[-435,289],[-434,361],[-407,410],[-356,428],[-253,429],[-156,423]]);
@@ -194,7 +218,7 @@ road("cinder-service","Falsework Street","alley",[[-191,339],[-186,294],[-185,27
 road("cinder-low","Cinder Slip Road","suburb",[[-125,210],[-90,211],[-77,224],[-80,250],[-94,267],[-125,267]]);
 road("morrow-entry","Morrow Approach","residential",[[-407,410],[-389,390],[-375,383]]);
 road("grayside-blvd","Grayside Boulevard","avenue",[[67,214],[97,209],[204,211],[270,213],[330,230],[389,237],[427,249],[442,270],[442,326],[425,372],[398,398],[337,419],[285,429],[204,429],[151,420],[97,404],[74,381],[70,355],[97,324],[102,276],[97,209]]);
-road("east-borough","Ash Water Avenue","avenue",[[97,324],[151,324],[204,324],[269,322],[333,326],[385,326],[442,326]]);
+
 road("electric-ave","Electric Avenue","suburb",[[204,211],[204,266],[204,324],[203,371],[204,429]]);
 road("east-cut","Birdcage Road","suburb",[[270,213],[269,272],[269,322],[275,370],[285,429]]);
 road("east-north","High Bridge Row","residential",[[102,276],[145,272],[204,266],[269,272]]);
@@ -247,7 +271,7 @@ for(const [i,x,z,r,s] of [[1,-157,293,.09,.98],[2,-105,293,E,.76],[3,-101,361,N,
   place("hardstand","cinder-apron-"+i,x,z,r,.78+i*.034);
 }
 place("crane","cinder-orange",-174,317,.20,1.07);
-place("crane","cinder-saddle",-96,344,2.74,.84);
+place("crane","cinder-saddle",-96,349,2.74,.84);
 for(const [i,x,z,r,s] of [[1,-181,320,E,1.12],[2,-157,315,0,1.25],[3,-96,315,0,.87],
   [4,-90,370,E,1.25],[5,-102,396,0,1.15],[6,-157,365,0,.68]]) place("fence","cinder-hoarding-"+i,x,z,r,s);
 for(const [i,x,z,r,s] of [[1,-197,319,E,.75],[2,-151,321,0,.79],[3,-82,303,E,.7],[4,-90,373,0,.7],
@@ -312,7 +336,7 @@ for(const [id,model,x,z,rotY] of [
   ["market-coupe","classicMuscle",-313,239,E],["harrow-delivery","cargoVan",-225,269,E],
   ["harrow-wagon","classicMuscle",-280,345,E],["intake-van","cargoVan",-389,383,E],
   ["construction-pickup","pickupTruck",-139,319,N],["cinder-dump","dumpTruck",-102,385,E],
-  ["cinder-tow","towTruck",-109,259,0],["grayside-patrol","cargoVan",347,317,E],
+  ["cinder-tow","towTruck",-109,259,0],["grayside-patrol","cargoVan",347,312,E],
   ["east-pickup","pickupTruck",117,250,E],["grayside-coupe","classicMuscle",226,246,E],
   ["shale-semi","semiTruck",369,452,E],["east-flatbed","towTruck",140,409,E],
   ["east-resident","classicMuscle",175,412,E],["shale-shuttle","cargoVan",369,450,E],
@@ -324,7 +348,7 @@ for(const [id,model,x,z,rotY] of [
 for(const [i,k,x,z,r,s] of [
   [1,"signharrow",-136,171,N,1.14],[2,"signharrow",-115,195,E,.84],
   [3,"signmorrow",-427,388,N,1.12],[4,"signmorrow",-398,392,0,.87],
-  [5,"signcinder",-116,310,N,1.07],[6,"signcinder",-86,327,W,.91],
+  [5,"signcinder",-116,310,N,1.07],[6,"signcinder",-86,321,W,.91],
   [7,"signgrayside",192,170,N,1.12],[8,"signgrayside",341,315,0,.95],
   [9,"signgrayside",221,198,0,.91],
 ])place(k,"district-marker-"+i,x,z,r,s);
@@ -420,6 +444,89 @@ walk("mill-path","Furnace workers’ shortcut","concrete",2.0,
   [[210,86],[225,91],[233,88],[241,78],[246,66]]);
 walk("shift-cut","Night Shift cut-through","brick",2.0,
   [[-215,39],[-207,41],[-201,37],[-192,35],[-180,33]]);
+
+// Sandy shoreline approaches branch off the street rather than dumping people behind fences.
+walk("west-pocket-beach","Pocket Beach path","boardwalk",2.15,
+  [[-448,240],[-452,235],[-458,234],[-463,235]]);
+walk("morrow-sands","Morrow Sands access","boardwalk",2.65,
+  [[-245,430],[-241,436],[-236,443],[-231,453]]);
+walk("shale-sands","Shale Sands access","boardwalk",2.6,
+  [[204,431],[199,436],[195,442],[195,449]]);
+walk("reedwalk","Reedwalk salt-marsh deck","boardwalk",2.55,
+  [[-437,352],[-443,354],[-452,352],[-457,344],[-461,334],[-464,329]]);
+// Three tiny beaches and a rough salt marsh, set back from the commercial quay.
+place("beachhut","morrow-sands-hut",-221,449,0,.80,77);
+place("beachhut","shale-sands-hut",207,441,0,.75,83);
+place("beachhut","west-pocket-hut",-459,251,W,.64,88);
+place("marshhut","reedwalk-hide",-453,330,W,.82,41);
+for(const [id,x,z,r] of [
+  ["morrow", -246,451,0],["shale",185,446,0],["pocket",-461,242,W],
+])place("brightshade","beach-umbrellas-"+id,x,z,r,.99,18);
+for(const [id,x,z,r,s] of [
+ ["morrow",-225,456,.36,.67],["shale",181,451,-.24,.7],["west",-467,247,-.19,.61],
+ ["reedwalk",-463,335,.28,.73],["wetland",-472,373,.48,.54],["point",454,280,-.21,.74],
+])place("driftwood","driftwood-"+id,x,z,r,s,36);
+for(const [id,x,z,r,s] of [
+ ["sands",-238,448,E,.7],["shale",201,447,N,.76],["salt", -449,340,E,.84],
+ ["pocket",-457,227,W,.70],
+])place("bench","shore-bench-"+id,x,z,r,s);
+for(const [id,x,z,r,s] of [[1,-239,437,0,.75],[2,199,438,0,.75],[3,-442,354,W,.78]]){
+  place("rustgate","shore-marker-"+id,x,z,r,s,id+16);
+}
+for(const [j,cx,cz,rx,rz] of [[1,-476,331,9,13],[2,-468,343,11,8],[3,-468,356,10,10],
+  [4,-475,366,10,5],[5,-471,379,7,10],[6,-460,380,8,10],[7,-455,362,10,6],
+  [8,-462,324,9,5],[9,-472,312,5,6],[10,465,303,5,9],[11,458,273,4,7]]){
+  for(let i=0;i<7;i++){
+    const a=i*2.399963+j*.7, off=Math.sqrt((i+.6)/7);
+    const x=cx+Math.cos(a)*rx*off,z=cz+Math.sin(a)*rz*off, e=.74+(i%5)*.12;
+    prop("rust-reed","reed-"+j+"-"+i,x,z,e,7500+j*17+i);
+    if(!onCustomLand(x,z,.12,{polygon,islets}))objects.at(-1).pos[1]=-.27;
+  }
+}
+
+// Landmarks visible from the approach, and distinct signs at motorway speeds.
+place("water-tower","harrow-water-tower",-305,394,0,1.06,51);
+place("express-gantry","west-express-sign",-89,334,E,1.0,21);
+place("express-gantry","east-express-sign",69,324,W,1.0,22);
+place("express-gantry","plant-express-sign",297,324,E,1.0,23);
+place("bill-coast","billboard-coast",-70,321,.72,1.02,6);
+place("bill-sands","billboard-sands",112,337,N,.91,8);
+place("bill-cargo","billboard-cargo",237,312,N,1.02,9);
+place("bill-diner","billboard-main-road",-135,12,0,.90,14);
+place("mast","tower-service-light",-315,389,0,.90,22);
+place("lotwork","water-tower-pad",-305,394,0,1.05,61);
+place("bench","tower-view-bench",-309,407,0,.82);
+place("signharrow","water-tower-lot-sign",-299,404,E,.84,69);
+walk("water-tower-cut","Water Tower stairs walk","concrete",2.44,
+  [[-313,417],[-311,411],[-302,411],[-292,404],[-291,392],[-296,381],[-308,381],[-318,381]]);
+// The two mascots belong to very different roadside diners.
+place("gator-diner","miss-gator-diner",-194,449,N,1.06,12);
+place("panther-diner","velvet-panther-diner",87,186,0,1.06,18);
+place("diner-canopy","gator-car-hop",-173,435,E,.89,22);
+place("diner-canopy","velvet-car-hop",112,194,0,.89,23);
+place("diner-flags","gator-sands-flags",-193,463,0,1.02,16);
+place("diner-flags","panther-entrance-flags",73,198,N,.81,19);
+place("tidecut","harrow-tide-cut",-199,221,N,.92,11);
+place("eels","morrow-eel-shop",-226,437,0,.83,17);
+place("run-shoes","birdcage-switchback-shoes",243,244,0,.93,21);
+place("souvenir","shale-postcard-boat",183,441,0,.76,29);
+for(const [i,k,x,z,r,scale] of [
+ [1,"terrace",-198,435,0,1.10],[2,"terrace",-190,458,0,1.03],[3,"terrace",-174,443,E,.88],
+ [4,"terrace",86,196,0,1.10],[5,"terrace",105,199,0,.96],[6,"terrace",72,191,E,.87],
+ [7,"lotstripe",-170,434,E,.84],[8,"lotstripe",111,194,0,.84],[9,"lotstripe",74,203,0,.70],
+ [10,"bistro",-189,460,0,.9],[11,"bistro",-180,455,E,.92],[12,"bistro",76,195,E,.80],
+ [13,"planter",-183,435,0,.91],[14,"planter",-182,462,N,.86],[15,"planter",95,201,0,1],
+ [16,"planter",101,191,E,.87],[17,"bench",-179,448,W,.76],[18,"bench",69,188,0,.82],
+])place(k,"mascot-lot-"+i,x,z,r,scale,31+i);
+walk("panther-plaza","Velvet Panther court","brick",2.8,
+  [[70,209],[73,205],[76,202],[84,200],[94,200],[105,202],[116,201]]);
+walk("gator-beach-cut","Miss Gator’s Beach Cut","boardwalk",2.65,
+  [[-222,452],[-214,454],[-211,446],[-210,439],[-200,437],[-187,437],[-181,434]]);
+for (const [id,model,x,z,rotY] of [
+  ["gator-convertible","redConvertible",-173,437,E],["gator-pickup","pickupTruck",-167,440,E],
+  ["panther-muscle","classicMuscle",108,194,0],["panther-coupe","silverLuxurySedan",114,196,0],
+])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
+  category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
 
 // The hero route from the viaduct: a workday square, towpath and solid doors
 // at ground level. The old clock and signal box are small discoveries on foot.
@@ -527,6 +634,137 @@ for(const [id,model,x,z,rotY] of [
 ])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
   category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
 
+// Tinwater: small private plots, shared lane and a few older trailers
+// just beyond the original tow yard. None of it is a generic fill grid.
+road("tinwater-lane","Tinwater Trailer Court","alley",
+  [[-385,220],[-386,208],[-397,203],[-414,202],[-426,204],[-432,209]],
+  {poles:false,lampSpacing:28,sidewalk:"none"});
+const trailers=[
+  ["tinwater-a",-425,192,0,.87],["tinwater-b",-411,190,.05,.87],
+  ["tinwater-c",-397,190,N,.90],["tinwater-d",-378,191,-.07,.90],
+  ["tinwater-e",-419,213,N,.83],["tinwater-f",-401,217,N,.84],
+  ["tow-a",-281,-10,0,.77],["tow-b",-276,18,0,.86],["tow-c",-275,36,E,.78],
+];
+trailers.forEach(([id,x,z,r,s],i)=>place("trailer-home",id,x,z,r,s,81+i));
+place("tinwater-blue","tinwater-laundry",-369,208,0,.86,91);
+place("payphone","tinwater-payphone",-392,213,W,.68,15);
+place("servicebin","tinwater-bins",-431,215,0,.87,40);
+place("kiosk","tinwater-court-mail",-381,203,E,.89,41);
+for(const [i,x,z,r,s] of [
+ [1,-425,199,0,.88],[2,-412,197,0,.86],[3,-393,198,0,.91],[4,-382,198,0,.95],
+ [5,-422,208,0,.82],[6,-406,211,0,.90],[7,-280,-4,0,.68],[8,-271,13,E,.71],
+ [9,-269,36,E,.68],
+])place("porch-walk","tinwater-driveway-"+i,x,z,r,s,110+i);
+for(const [i,x,z,r,s] of [
+ [1,-418,187,N,.81],[2,-385,186,0,.74],[3,-410,217,N,.78],[4,-270,25,E,.76],
+ [5,-275,-16,0,.69],[6,-371,200,N,.69],
+])place("bench","tinwater-bench-"+i,x,z,r,s);
+walk("tinwater-cut","Tinwater to the bluff","gravel",1.95,
+  [[-422,201],[-427,198],[-432,194],[-438,196],[-443,204],[-446,214]]);
+for(const [id,model,x,z,rotY] of [
+ ["tinwater-pickup","pickupTruck",-410,196,E],["tinwater-hatch","redHatchback",-416,197,E],
+ ["tow-court-wagon","elCamino",-275,26,E],
+])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
+ category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
+
+// Lay out small sets of actual parcel edges. Cut breaks where a fence would
+// cross a public footway, a junction, a driveway or an occupied structure.
+road("northstar-deepwater","Northstar Deepwater Terminal Road","suburb",
+  [[12,-141],[12,-169],[9,-183],[-23,-182],[-53,-181],[-84,-181],[-103,-171],[-110,-152],[-116,-141]],
+  {sidewalk:"none",poles:false,lampSpacing:32});
+function addParcelEdges() {
+  const terrain={polygon,islets};
+  const lanes=paths.flatMap(r=>r.points.slice(1).map(([x,z],i)=>{
+    const [a,b]=r.points[i],dx=x-a,dz=z-b;
+    return [a,b,dx,dz,dx*dx+dz*dz,getRoadTypeSpec(r.type).width*.5+(r.sidewalk==="none"?.48:1.07)];
+  }));
+  const walks=walkways.flatMap(w=>sampleWalkway(w.points,1.05).map(([x,z])=>[x,z,w.width*.5+.92]));
+  const buildings=objects.flatMap(o=>{
+    const a=HARBOR_ASSETS[o.assetType.slice(9)];
+    if(!a||a.flat||a.kind==="wall"||a.kind==="fence")return [];
+    return [[o.pos[0],o.pos[2],Math.cos(o.rotY),Math.sin(o.rotY),a.w*o.scale/2+.41,a.d*o.scale/2+.41]];
+  });
+  const driveways=objects.filter(o=>o.assetType.startsWith("car:")).map(o=>[o.pos[0],o.pos[2]]);
+  const order=[
+    ["lot-pickets",[[-434,187],[-423,184],[-415,184]]],
+    ["lot-pickets",[[-411,183],[-404,182],[-392,183]]],
+    ["lot-pickets",[[-389,185],[-386,187],[-372,187],[-371,197]]],
+    ["lot-pickets",[[-432,190],[-431,195]]],
+    ["lot-pickets",[[-419,185],[-418,194],[-421,198]]],
+    ["lot-pickets",[[-404,184],[-404,195]]],
+    ["lot-pickets",[[-414,208],[-413,216],[-420,220],[-431,219]]],
+    ["lot-pickets",[[-406,213],[-406,222],[-393,224]]],
+    ["lot-wire",[[-435,184],[-428,180],[-412,178],[-402,179]]],
+    ["lot-wire",[[-278,-22],[-271,-23],[-254,-22]]],
+    ["lot-wire",[[-253,-21],[-239,-20],[-229,-22],[-214,-25]]],
+    ["lot-pickets",[[-284,16],[-283,23],[-285,36]]],
+    ["lot-pickets",[[-269,21],[-269,32],[-267,44]]],
+    ["lot-wall",[[-329,401],[-329,416],[-316,419]]],
+    ["lot-hedge",[[-317,376],[-313,375],[-299,376]]],
+    ["lot-hedge",[[-329,397],[-323,393],[-319,390]]],
+    ["lot-hedge",[[-316,415],[-299,415],[-292,411],[-284,407]]],
+    ["lot-wall",[[-296,399],[-296,390],[-284,389]]],
+    ["lot-wall",[[-347,230],[-328,230],[-317,232]]],
+    ["lot-hedge",[[-358,248],[-348,246],[-336,245],[-324,242]]],
+    ["lot-pickets",[[-350,275],[-337,274],[-322,274],[-314,272]]],
+    ["lot-wall",[[-361,298],[-356,310],[-351,312],[-339,313]]],
+    ["lot-hedge",[[-348,315],[-334,318],[-320,325],[-308,328]]],
+    ["lot-pickets",[[-282,295],[-272,294],[-257,294],[-246,296]]],
+    ["lot-hedge",[[-287,330],[-269,329],[-255,329],[-250,323]]],
+    ["lot-wall",[[-205,244],[-187,243],[-174,245]]],
+    ["lot-hedge",[[-158,243],[-153,250],[-157,259],[-154,264]]],
+    ["lot-wire",[[-430,370],[-425,380],[-416,386],[-403,387]]],
+    ["lot-wall",[[-397,393],[-387,395],[-378,397],[-368,404]]],
+    ["lot-wire",[[-440,380],[-435,393],[-426,401]]],
+    ["lot-hedge",[[-426,435],[-415,440],[-399,445],[-379,451]]],
+    ["lot-hedge",[[-223,446],[-218,439],[-213,437]]],
+    ["lot-wall",[[-207,457],[-199,464],[-179,462],[-173,453]]],
+    ["lot-pickets",[[-212,440],[-212,449],[-211,456]]],
+    ["lot-hedge",[[-174,422],[-173,430],[-167,444],[-159,452]]],
+    ["lot-wall",[[72,169],[85,169],[101,172]]],
+    ["lot-hedge",[[70,178],[68,189],[68,202],[73,206]]],
+    ["lot-wall",[[103,179],[112,181],[116,187],[116,192]]],
+    ["lot-hedge",[[114,201],[121,203],[136,204],[142,200]]],
+    ["lot-pickets",[[120,230],[132,230],[144,234],[151,237]]],
+    ["lot-hedge",[[128,252],[139,250],[152,249],[166,250]]],
+    ["lot-pickets",[[155,282],[166,282],[181,285],[190,284]]],
+    ["lot-pickets",[[218,251],[229,250],[243,251],[257,251]]],
+    ["lot-hedge",[[230,290],[244,290],[253,290],[264,290]]],
+    ["lot-wire",[[292,305],[304,314],[322,316]]],
+    ["lot-wire",[[357,315],[370,316],[389,317],[403,317]]],
+    ["lot-wire",[[426,292],[430,301],[431,310],[432,320]]],
+    ["lot-wire",[[288,381],[303,383],[318,383],[330,383]]],
+    ["lot-wall",[[214,177],[218,179],[220,184]]],
+    ["lot-hedge",[[245,190],[249,199],[262,203],[268,197]]],
+    ["lot-wire",[[-175,302],[-171,314],[-168,326]]],
+    ["lot-wire",[[-104,371],[-99,379],[-95,391]]],
+    ["lot-wire",[[-85,214],[-79,215],[-69,220]]],
+    ["lot-wire",[[-98,-171],[-86,-169],[-75,-169]]],
+    ["lot-wire",[[-28,-171],[-14,-169],[-6,-164],[-5,-156]]],
+  ];
+  const canFence=(x,z)=>{
+    if(!onCustomLand(x,z,.58,terrain) || walks.some(([u,v,w])=>Math.hypot(x-u,z-v)<w) ||
+      driveways.some(([u,v])=>Math.hypot(x-u,z-v)<3.15))return false;
+    if(buildings.some(([u,v,c,s,w,d])=>Math.abs((x-u)*c-(z-v)*s)<w&&Math.abs((x-u)*s+(z-v)*c)<d))return false;
+    for(const [a,b,dx,dz,ll,w] of lanes){
+      const t=Math.max(0,Math.min(1,ll?((x-a)*dx+(z-b)*dz)/ll:0));
+      if(Math.hypot(x-a-dx*t,z-b-dz*t)<w)return false;
+    }
+    return true;
+  };
+  for(const [i,[kind,points]] of order.entries())for(let j=1;j<points.length;j++){
+    const [x,z]=points[j-1],[u,v]=points[j],dx=u-x,dz=v-z,len=Math.hypot(dx,dz);
+    const count=Math.ceil(len/(HARBOR_ASSETS[kind].w*.96));
+    for(let k=0;k<count;k++){
+      const a=k/count,b=(k+1)/count, mid=(a+b)/2;
+      if([a,(a+mid)/2,mid,(mid+b)/2,b].some(t=>!canFence(x+dx*t,z+dz*t)))continue;
+      place(kind,"parcel-edge-"+i+"-"+j+"-"+k,x+dx*mid,z+dz*mid,Math.atan2(-dz,dx),
+        (len/count-.10)/HARBOR_ASSETS[kind].w,410+i*37+j+k*7);
+    }
+  }
+}
+addParcelEdges();
+
 // Zoned, irregular plantings. Reserve road shoulders, trail space and doors.
 // Palette and size are controlled per pocket instead of scattering one tree
 // mesh uniformly across the entire island.
@@ -575,6 +813,17 @@ const pockets=[
   ["oak",-183,93,11,19,10],["scrub",-231,89,12,23,18],["tuft",-141,-25,17,31,15],
   ["scrub",-228,-61,19,20,17],["poplar",116,98,7,22,16],["tuft",176,77,17,40,22],
   ["scrub",266,-105,14,14,23],["tuft",-73,-126,16,31,18],
+  ["oak",-321,399,22,47,27],["poplar",-291,411,16,29,19],["scrub",-324,412,22,36,14],
+  ["tuft",-311,397,18,37,21],["oak",-419,188,12,37,14],["scrub",-402,198,18,33,11],
+  ["oak",-433,234,12,19,26],["scrub",-456,357,27,18,30],["oak",-444,365,14,11,23],
+  ["tuft",-466,374,22,16,20],["oak",-209,448,12,39,19],["scrub",-204,437,15,35,17],
+  ["oak",90,187,12,41,18],["scrub",87,201,20,43,13],["tuft",72,205,16,18,18],
+  ["oak",155,414,14,25,21],["scrub",181,433,18,38,19],["poplar",183,291,15,34,13],
+  ["oak",143,267,14,25,12],["scrub",240,255,15,26,18],["tuft",255,283,18,21,15],
+  ["oak",-274,27,11,15,16],["scrub",-275,13,13,14,31],["tuft",-254,-29,19,23,14],
+  ["oak",-118,279,10,16,20],["scrub",-111,349,12,28,18],["scrub",291,408,17,23,29],
+  ["poplar",372,407,12,25,21],["tuft",292,307,18,30,21],
+
 ];
 for(const [j,[style,cx,cz,qty,sx,sz]] of pockets.entries()){
   let count=0;
@@ -584,6 +833,35 @@ for(const [j,[style,cx,cz,qty,sx,sz]] of pockets.entries()){
     if(placeGreen("rust-"+style,cx+Math.cos(a)*radius*sx,cz+Math.sin(a)*radius*sz,scale,1100+j*150+i))count++;
   }
 }
+
+// The new deepwater apron is an extension of Northstar, not a second stranded port.
+place("deepwater","deepwater-dispatch",-94,-158,0,.81,14);
+place("dockstack","terminal-blue-stack",-81,-194,0,1.01,59);
+place("dockstack","terminal-ruby-stack",-53,-195,N,1.04,65);
+place("dockstack","terminal-amber-stack",-25,-195,0,1.0,67);
+place("dockreefer","terminal-white-reefers",0,-195,0,.91,57);
+place("dockreefer","terminal-lower-reefers",-63,-167,N,.98,31);
+place("dockstack","terminal-marshalling-stack",-37,-166,0,.88,33);
+place("docktanks","terminal-tank-containers",-12,-163,N,.95,31);
+place("dockcrates","terminal-flat-rack",-13,-174,N,.83,77);
+place("docklift","terminal-stacker",-37,-173,.81,.87,45);
+place("docklift","terminal-waterside-stacker",-82,-201,E,.74,58);
+place("gantry","deepwater-gantry-west",-72,-201,0,.94,44);
+place("gantry","deepwater-gantry-east",-29,-201,0,.99,52);
+for (const [i,x,z,r,scale] of [
+  [1,-85,-200,0,1.18],[2,-56,-199,0,1.20],[3,-23,-200,0,1.20],[4,9,-196,0,.83],
+  [5,-78,-176,0,1.16],[6,-46,-177,0,1.13],[7,-15,-172,0,1.02],[8,-97,-161,E,.82],
+  [9,-75,-163,0,1.05],[10,-48,-164,0,1.08],[11,-20,-164,0,.85],
+])place("lotwork","deepwater-pad-"+i,x,z,r,scale,23+i);
+for (const [i,x,z] of [[1,-98,-198],[2,-65,-187],[3,-39,-188],[4,-8,-189],
+  [5,-78,-170],[6,-22,-168]])place("mast","deepwater-yard-light-"+i,x,z,0,1.05);
+for (const [i,x,z,r,scale] of [[1,-98,-187,E,.66],[2,-93,-188,E,.66],[3,-69,-175,0,.71],
+  [4,-40,-167,0,.78],[5,-4,-165,E,.76]])place("fence","deepwater-short-fence-"+i,x,z,r,scale);
+for (const [id,model,x,z,rotY] of [
+ ["deepwater-semi","semiTruck",-54,-174,E],["deepwater-yard-van","cargoVan",-87,-171,E],
+ ["deepwater-rig","dumpTruck",-24,-172,E],["deepwater-gate-van","cargoVan",-97,-149,E],
+])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
+ category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
 
 // Grade inland neighborhoods without moving streets or lifting the terminal.
 // Bounds are [west, north, east, south] at full height, with eased shoulders.
@@ -599,8 +877,13 @@ const elevationZones = [
   {bounds:[297,260,352,306],height:5.8,feather:69},
 ];
 const draft = {version:2,regionId:RUST_HARBOR_ID,name:"Rust Harbor",mapScale:1.3,
-  terrain:{halfLen:316,halfWidth:140,bridgeExtent:350,polygon,islets,elevationZones,walkways},roads:{paths},objects};
+  terrain:{halfLen:316,halfWidth:140,bridgeExtent:350,polygon,islets,elevationZones,walkways,beachStrokes,marshTint:[-474,351,28,51]},roads:{paths},objects};
 const validated=validateIslandMap(draft,RUST_HARBOR_ID);
 if(!validated.ok) throw new Error(validated.errors.join("\n"));
-writeFileSync(new URL("../data/island-maps/rust-harbor-3.json",import.meta.url),
-  JSON.stringify(normalizeIslandMap(draft,RUST_HARBOR_ID),null,2)+"\n");
+const normalized=normalizeIslandMap(draft,RUST_HARBOR_ID);
+// Keep a readable structural header, then one authored prop per line:
+// avoids shipping hundreds of kilobytes of indentation to browser players.
+const rows=normalized.objects.map(entry=>"    "+JSON.stringify(entry)).join(",\n");
+const serialized=JSON.stringify({...normalized,objects:[]},null,2)
+  .replace('"objects": []','"objects": [\n'+rows+'\n  ]');
+writeFileSync(new URL("../data/island-maps/rust-harbor-3.json",import.meta.url),serialized+"\n");

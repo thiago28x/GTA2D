@@ -290,7 +290,16 @@ export function createHarborPlant(type, seed) {
     mesh.rotation.y=rand()*Math.PI*2;mesh.castShadow=cast;mesh.receiveShadow=true;
     group.add(mesh);return mesh;
   }
-  if(type==="scrub"){
+  if(type==="reed"){
+    const count=7;
+    for(let i=0;i<count;i++){
+      const angle=i*2.39996, r=.13+.44*rand(), height=.62+rand()*.96;
+      const x=Math.cos(angle)*r,z=Math.sin(angle)*r;
+      const stem=piece(s.bladeGeo,pick(h.hedge),x,height*.50,z,.43,height/.34,.50,false);
+      stem.rotation.z=(rand()-.5)*.32;
+      if(i%2===0)piece(s.bushGeo,pick(h.weed),x+.035,height,z,.13,.33,.13,false);
+    }
+  } else if(type==="scrub"){
     for(let i=0;i<6;i++){
       const a=i*2.4,r=.18+rand()*.45;
       piece(s.bushGeo,pick(h.hedge),Math.cos(a)*r,.17+rand()*.22,Math.sin(a)*r,.86+rand(),.64+rand()*.55,.76+rand(),false);

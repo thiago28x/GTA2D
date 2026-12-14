@@ -1,3 +1,4 @@
+import { harborMascot } from "../harbor-mascots.js";
 import * as THREE from "three";
 import { harborFinish } from "../harbor-finishes.js";
 
@@ -23,8 +24,8 @@ export function buildHarborAsset(spec, seed = 1) {
     const {p,n} = batches.get(paint), pos = unit.attributes.position, norm = unit.attributes.normal;
     const index = unit.index;
     const v = new THREE.Vector3(), u = new THREE.Vector3();
-    for (let j=0;j<index.count;j++) {
-      const i=index.getX(j);
+    for (let j=0;j<(index?.count ?? pos.count);j++) {
+      const i=index ? index.getX(j) : j;
       v.fromBufferAttribute(pos,i); v.set(v.x*a,v.y*b,v.z*c);
       u.fromBufferAttribute(norm,i); u.set(u.x/a,u.y/b,u.z/c).normalize();
       if(r) { v.applyQuaternion(r); u.applyQuaternion(r); }
@@ -43,22 +44,63 @@ export function buildHarborAsset(spec, seed = 1) {
     const canvas=document.createElement("canvas");
     canvas.width=512; canvas.height=128;
     const ctx=canvas.getContext("2d");
+    const brand=spec.brand;
+    if(brand){bg=brand[0];ink=brand[1];}
+    const tx=brand?279:256, maxWidth=brand?395:472;
     ctx.fillStyle=bg; ctx.fillRect(0,0,512,128);
     ctx.strokeStyle=ink; ctx.lineWidth=4; ctx.strokeRect(6,6,500,116);
     const [top,bottom]=text.split(" / ");
     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=ink;
-    ctx.font="900 58px sans-serif";ctx.fillText(top,256,bottom?49:65,472);
-    if(bottom) {ctx.font="bold 27px monospace";ctx.fillText(bottom,256,97,475);}
+    ctx.font="900 58px sans-serif";ctx.fillText(top,tx,bottom?49:65,maxWidth);
+    if(bottom) {ctx.font="bold 27px monospace";ctx.fillText(bottom,tx,97,maxWidth);}
+    if(brand){
+      const icon={bolt:"⚡",mug:"◕",diamond:"◆",gear:"✺",anchor:"⚓",bubble:"◌",leaf:"❧",record:"◉",wave:"≈",star:"★",stripes:"╱"}[brand[2]]||"✦";
+      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(61,64,30,0,Math.PI*2);ctx.stroke();
+      ctx.font="900 39px sans-serif";ctx.fillText(icon,61,62,46);
+    }
     const map=new THREE.CanvasTexture(canvas);
     map.colorSpace=THREE.SRGBColorSpace;
     map.magFilter=THREE.NearestFilter;
     const lit=["stepshop","taproom","fishhut","cornerhall","depot","fuel","sliphouse","showroom","atelier"].includes(kind) ||
-      text.includes("LOW TIDE") || text.includes("NIGHT SHIFT");
+      text.includes("LOW TIDE") || text.includes("NIGHT SHIFT") || kind==="expressgantry" || kind==="watertower" || !!brand || kind==="mascotdiner";
     const material=new THREE.MeshLambertMaterial({map,emissiveMap:lit?map:null,
-      emissive:text.includes("HALF-LIGHT")?"#a2fff0":text.includes("LOW TIDE")?"#fba7cf":"#fff0d2",emissiveIntensity:lit?.06:0});
-    if(lit)material.userData.nightGlow={seed,intensity:kind==="depot"?.56:.84,flicker:false};
+      emissive:text.includes("HALF-LIGHT")?"#a2fff0":text.includes("LOW TIDE")?"#fba7cf":"#fff0d2",emissiveIntensity:lit?(kind==="expressgantry"?.34:kind==="watertower"?.24:.06):0});
+    if(lit)material.userData.nightGlow={seed,intensity:kind==="depot"?.56:.84,dayBase:kind==="expressgantry"||kind==="watertower"?.38:brand?.23:0,flicker:false};
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
-    mesh.position.set(x,y,z); group.add(mesh);
+    mesh.position.set(x,y,z); group.add(mesh);return mesh;
+  }
+  function illustratedBillboard(spec,x,y,z,width,height){
+    const canvas=document.createElement("canvas");canvas.width=768;canvas.height=256;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle=spec.color;ctx.fillRect(0,0,768,256);
+    ctx.strokeStyle="#f5e5ba";ctx.lineWidth=4;ctx.strokeRect(8,8,752,240);
+    const icon=(coords,paint)=>{ctx.fillStyle=paint;ctx.beginPath();ctx.moveTo(...coords[0]);for(const p of coords.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fill();};
+    ctx.fillStyle="#f3ce82";ctx.beginPath();ctx.arc(598,120,75,0,Math.PI*2);ctx.fill();
+    if(spec.bill==="sands"){
+      icon([[522,199],[693,199],[676,157],[602,139],[537,161]],"#efe0b3");
+      icon([[510,186],[701,186],[671,208],[503,208]],"#5d9e9b");
+      icon([[562,140],[601,92],[649,142]],"#ae6957");
+      ctx.fillStyle="#72a29f";ctx.fillRect(603,139,5,56);
+    }else if(spec.bill==="cargo"){
+      icon([[495,161],[707,161],[680,202],[521,202]],"#355960");
+      for(let j=0;j<4;j++){ctx.fillStyle=["#718d85","#e2ba6c","#9b8878","#688a9f"][j];ctx.fillRect(518+j*41,133,38,25);}
+      ctx.fillStyle="#a9b3a0";ctx.fillRect(627,102,25,30);
+    }else if(spec.bill==="diner"){
+      ctx.fillStyle="#f7ebca";ctx.fillRect(548,130,89,61);ctx.fillRect(630,136,25,31);
+      ctx.fillStyle="#6b6881";ctx.fillRect(638,143,10,15);
+      icon([[582,120],[607,111],[589,91],[607,80],[597,64],[615,52],[600,83],[592,92],[609,108]],"#f0e3bf");
+    }else{
+      icon([[518,197],[549,141],[567,141],[565,99],[576,99],[578,141],[637,141],[639,93],[650,93],[650,141],[686,197]],"#385a64");
+      icon([[512,198],[689,198],[692,211],[508,211]],"#efdfba");
+    }
+    const [title,tag]=spec.sign.split(" / ");
+    ctx.textBaseline="middle";ctx.fillStyle="#fff1c9";ctx.font="900 68px sans-serif";
+    ctx.fillText(title,29,120,465);ctx.font="800 24px monospace";ctx.fillText(tag,34,176,445);
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.NearestFilter;
+    const mat=new THREE.MeshLambertMaterial({map,emissiveMap:map,emissive:"#ffedbe",emissiveIntensity:.32});
+    const face=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat);
+    face.position.set(x,y,z);group.add(face);
+    const back=face.clone();back.rotation.y=Math.PI;back.position.z=-z;group.add(back);
   }
   const terrace = (paint, height=0.075) => box(0,height/2,0,w,height,d,paint);
   const sill = (x,y,z,a,b) => {
@@ -192,13 +234,276 @@ export function buildHarborAsset(spec, seed = 1) {
       cyl(x,.78,z,1.15,.14,color);
       cyl(x,1.37,z,.075,2.71,STEEL);
       const top=new THREE.ConeGeometry(1,1.0,8);
-      part(top,x,2.61,z,1.29,.44,1.29,x>0?"#a98267":"#d1bea1");
+      part(top,x,2.61,z,1.29,.44,1.29,spec.bright ? (x>0?"#cf7756":"#529b99") : x>0?"#a98267":"#d1bea1");
       top.dispose();
       for(const side of [-1,1]){
         box(x+side*.79,.38,z,.37,.095,.43,STEEL);
         box(x+side*.96,.60,z,.09,.43,.44,color);
       }
     }
+  } else if(kind==="mascotdiner"){
+    const croc=spec.mascot==="gator";
+    const stone=croc?"#dfd4b1":"#d3c7b9", fascia=croc?"#57968f":"#635078";
+    const trim=croc?"#bf727b":"#bd7858", accent=croc?"#8ac7b1":"#d49ab4";
+    const face=d/2, bays=croc?7:6;
+    box(0,h*.47,0,w,h*.91,d,color);
+    box(0,.46,0,w+.52,.92,d+.47,stone);
+    box(0,h-.25,0,w+1.07,.51,d+1.19,fascia);
+    box(0,h+.12,0,w+.28,.30,d+.46,trim);
+    box(0,h-.60,0,w+.86,.19,d+1.07,accent);
+    for(const faceSide of [-1,1]){
+      const z=faceSide*(face+.07);
+      const modules=w/(bays+1);
+      for(let i=0;i<bays;i++){
+        const x=(i+.5)*modules-w*.43;
+        box(x,2.43,z,modules*.92,2.86,.33,stone);
+        box(x,2.50,z+faceSide*.19,modules*.77,2.46,.079,croc?"#3e7476":"#465868");
+        box(x,2.45,z+faceSide*.24,.107,2.5,.108,fascia);
+        box(x,1.91,z+faceSide*.25,modules*.8,.11,.10,trim);
+        for(const u of [-1,1])box(x+u*modules*.22,1.75,z+faceSide*.27,.38,.27,.071,i%2===0?AMBER:accent);
+      }
+      box(0,4.42,z+faceSide*.24,w-.18,.20,.28,trim);
+    }
+    const doorX=croc?-w*.32:w*.35;
+    box(doorX,1.64,face+.29,3.16,3.11,.44,stone);
+    box(doorX,1.68,face+.55,2.43,3.16,.13,GLASS);
+    box(doorX,1.58,face+.62,.11,3.05,.12,fascia);
+    box(doorX,3.44,face+.86,4.8,.25,2.05,trim);
+    for(const x of [-w*.44,w*.44]){
+      box(x,2.60,face+1.22,.18,5.13,.20,fascia);
+      box(x,5.21,face+.72,.84,.33,1.74,stone);
+    }
+    box(0,5.58,face+.30,w-.36,1.29,.31,fascia);
+    label(spec.sign,0,5.58,face+.50,w*.82,1.43,fascia,stone);
+    box(0,4.96,face+.59,w-.21,.11,.18,trim);
+    const mascot=harborMascot(spec.mascot,croc?9.2:8.5,croc?8.7:8.5);
+    mascot.position.set(croc?-5.5:5.7,h+4.17,face*.30);group.add(mascot);
+    for(const x of [mascot.position.x-2.1,mascot.position.x+2.1]){
+      box(x,h+1.6,face*.30-.20,.22,3.29,.22,STEEL);
+      box(x,h+.15,face*.30-.20,.52,.23,.5,CONCRETE);
+    }
+    if(croc){
+      for(const x of [-w*.46,w*.46])for(let i=0;i<4;i++){
+        box(x+(x<0?-1:1)*.17,3.66-i*.31,face-.72-i*.87,.22,.20,1.18, i%2?accent:trim);
+      }
+    }else{
+      for(const x of [-w*.41,w*.41])beam([x,h-.69,face+.55],[x*.91,h+.45,face+.54],.17,AMBER);
+    }
+  } else if(kind==="dinercanopy"){
+    for(const x of [-w*.44,0,w*.44])for(const z of [-d*.36,d*.36]){
+      box(x,.18,z,.75,.36,.79,CONCRETE);
+      box(x,2.43,z,.31,4.36,.31,STEEL);
+    }
+    box(0,4.36,0,w,.52,d,color);
+    box(0,4.63,0,w+.3,.16,d+.23,"#de957b");
+    box(0,4.33,d*.51,w,.17,.13,"#f2e2bc");
+    for(const x of [-w*.37,0,w*.37])box(x,4.05,d*.28,.99,.13,.43,AMBER);
+    label(seed%2?"DRIVE-IN / PARK • ORDER":"PICK-UP / SHAKES & FRIES",0,4.37,d*.522,w*.83,.62,"#5b617c",WHITE);
+  } else if(kind==="dinerflags"){
+    for(const x of [-w*.48,w*.48])box(x,1.65,0,.12,3.3,.12,STEEL);
+    const pos=[],colors=[];
+    const c=new THREE.Color();
+    for(let i=0;i<12;i++){
+      const x=-w*.46+i*w*.077,y=3.27-Math.sin(i/11*Math.PI)*.57;
+      pos.push(x,y,0,x+w*.063,y-.03,0,x+w*.031,y-.49,.14);
+      c.set(["#d18c61","#65a6a0","#c3778a","#e1c394"][i%4]);
+      for(let n=0;n<3;n++)colors.push(c.r,c.g,c.b);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+    const flags=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));group.add(flags);
+  } else if(kind==="trailerhome"){
+    const shades=["#9ca69a","#b69c80","#b8978e","#8ba5a9","#ab9a81","#9eac86"];
+    const siding=shades[Math.abs(seed)%shades.length],tape=shades[(seed+2)%shades.length];
+    box(0,.37,0,w*.92,.74,d*.90,STEEL);
+    box(0,2.22,0,w,3.05,d,siding);
+    for(let y=.99;y<3.64;y+=.36)box(0,y,0,w+.056,.079,d+.056,"#868d83");
+    for(const z of [-d/2,d/2]){
+      box(0,2.45,z,w+.07,.33,.11,tape);
+      box(-w*.31,1.98,z,.98,2.46,.17,"#657c80");
+      box(-w*.31,2.41,z,1.35,.27,.35,CONCRETE);
+    }
+    for(let i=-1;i<3;i++)sill(i*w*.23,2.32,d/2,1.04,.86);
+    box(0,3.82,0,w+.33,.28,d+.39,STEEL);
+    box(0,4.04,0,w*.88,.15,d*.87,siding);
+    box(-w*.19,.18,d/2+.48,2.75,.37,1.34,CONCRETE);
+    box(-w*.19,.39,d/2+.34,2.25,.17,1.12,CONCRETE);
+    for(const x of [-w*.39,-w*.06])box(x,1.70,d/2+1.52,.12,3.0,.12,STEEL);
+    box(-w*.228,3.27,d/2+1.03,w*.37,.17,2.0,tape);
+    box(-w*.228,3.24,d/2+2.0,w*.37,.20,.10,WHITE);
+    box(w*.22,4.14,-d*.26,1.05,.38,.96,"#8b9390");
+    if(seed%3!==0){
+      beam([w*.31,4.02,-d*.31],[w*.32,5.09,-d*.33],.072,STEEL);
+      beam([w*.09,4.88,-d*.33],[w*.57,4.88,-d*.33],.092,STEEL);
+      beam([w*.34,5.09,-d*.68],[w*.34,5.09,d*.11],.061,STEEL);
+      for(const x of [w*.18,w*.38])beam([x,4.86,-d*.46],[x,4.86,d*.09],.053,STEEL);
+    }
+  } else if(kind==="lotpicket"||kind==="lotwire"||kind==="lotwall"||kind==="lothedge"){
+    const pieces=Math.round(w/.65);
+    if(kind==="lotpicket"){
+      const paint=seed%4===0?"#9d9f93":seed%4===1?"#98917d":color;
+      for(let i=0;i<pieces;i++){
+        const x=(i+.5)*w/pieces-w*.5,hv=h*(.88+.09*Math.sin(seed+i*.91));
+        box(x,hv/2,0,w/pieces*.63,hv,.12,paint);
+        box(x,hv-.04,.04,w/pieces*.54,.081,.17,"#c7ba9b");
+      }
+      for(const y of [.35,.72])box(0,y,-.065,w,.115,.13,STEEL);
+      for(const x of [-w*.48,0,w*.48])box(x,h*.54,0,.22,h*1.08,.24,paint);
+    }else if(kind==="lotwire"){
+      for(const z of [-.03,.03]){
+        for(let i=0;i<pieces+2;i++){
+          const x=(i-1)*w/pieces-w*.5;
+          if(x<-w*.5+.1||x>w*.5-.3)continue;
+          const f=(i%2===0?1:-1);
+          beam([x,.10,z],[x+f*.45,h-.13,z],.043,color);
+        }
+      }
+      for(const x of [-w*.48,-w*.24,0,w*.24,w*.48]){
+        cyl(x,h*.46,0,.13,h*.92,STEEL);
+        cyl(x,.10,0,.31,.23,CONCRETE);
+      }
+      for(const y of [.21,h*.94])box(0,y,0,w,.077,.075,color);
+    }else if(kind==="lotwall"){
+      box(0,h*.45,0,w,h*.9,d,color);
+      box(0,h*.94,0,w+.06,.16,d+.11,CONCRETE);
+      for(const x of [-w*.43,-w*.14,w*.16,w*.44])box(x,h*.48,0,.2,h*.94,d+.07,STEEL);
+    }else{
+      const bush=new THREE.DodecahedronGeometry(.50,0);
+      const leaves=["#728951","#879756","#637846","#a3985e"];
+      for(let i=0;i<pieces;i++){
+        const x=(i+.5)*w/pieces-w*.5;
+        const r=.72+rng()*.47;
+        part(bush,x,.57+rng()*.12,(rng()-.5)*.16,1.01,r*1.16,1.19,leaves[(i+seed)%4]);
+      }
+      bush.dispose();
+    }
+  } else if(kind==="dockstack"||kind==="dockreefer"||kind==="docktanks"||kind==="dockcrates"){
+    const shades=["#bf654e","#ba8d4e","#53848a","#648575","#6689a1","#a27772","#9b9b77","#b8a68f"];
+    for(let row=0;row<2;row++){
+      const z=(row-.5)*d*.54, reef=kind==="dockreefer", tanks=kind==="docktanks", crates=kind==="dockcrates";
+      const tiers=crates?1:reef||tanks?2:((seed+row)%3===0?3:2);
+      for(let t=0;t<tiers;t++){
+        const y=1.32+t*2.68, length=w*(t===2?.72:row===1?.91:.95), depth=d*.45, face=z+depth/2;
+        const paint=reef?(row===0?"#d0d0b8":"#b3bec1"):tanks?"#9da897":shades[(seed+row*3+t*5)%shades.length];
+        if(crates){
+          box(0,.35,z,length,.68,depth,STEEL);
+          for(let j=0;j<5;j++){
+            const x=(j/5-.4)*length;
+            const h=.85+rng()*1.40;
+            box(x,.63+h/2,z,length*.155,h,depth*.80,j%2?paint:color);
+            for(const q of [-.31,.31]) box(x+q,.65+h/2,face-.14,.10,h+.03,.11,CONCRETE);
+          }
+          box(0,.59,face,length,.16,.20,LINE);
+        }else if(tanks){
+          const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2);
+          part(UNIT_CYLINDER,0,y,z,2.06,length*.88,depth*.82,paint,rotation);
+          for(const x of [-length*.46,length*.46]){
+            for(const q of [-1,1])box(x,y,z+q*depth*.48,.18,2.48,.20,color);
+            box(x,y+1.19,z,.24,.17,depth,color);box(x,y-1.18,z,.23,.16,depth,color);
+          }
+          for(const zSide of [-1,1]){
+            box(0,y+1.21,z+zSide*depth*.48,length,.17,.15,STEEL);
+            box(0,y-1.20,z+zSide*depth*.48,length,.19,.19,STEEL);
+            beam([-length*.45,y-1.06,z+zSide*depth*.49],[-length*.33,y+1.06,z+zSide*depth*.49],.15,color);
+          }
+        }else{
+          const shift=t===2?length*.11:0;
+          box(shift,y,z,length,2.65,depth,paint);
+          for(let x=-length*.469;x<length*.47;x+=reef?.82:.53){
+            box(x+shift,y,face+.015,.09,2.34,.12,reef?"#a5aaa7":STEEL);
+          }
+          box(shift,y+1.28,face+.02,length,.14,.12,paint);
+          box(shift,y-1.26,face+.02,length,.14,.11,STEEL);
+          if(reef){
+            box(-length*.42,y,face+.18,2.03,2.10,.27,"#727f81");
+            for(let n=-.68;n<.75;n+=.19)box(-length*.42,y+n,face+.34,1.57,.051,.10,DARK);
+          }
+          if(row===1 || t===tiers-1){
+            const brands=reef?["ICEWATER / REFRIGERATED","GREYSIDE / COLD CHAIN"]:
+              ["NORTHSTAR / COAST LINE","RUST COAST / INTERMODAL","11-BELT / FREIGHT","MERIDIAN / PACIFIC","SEALANE / SHIPPING","ATLANTIC / LINE 88"];
+            label(brands[(seed+row+t)%brands.length],shift,y+.20,face+.088,Math.min(8,length*.46),.81,paint,reef?"#3c565c":"#eadbbd");
+          }
+        }
+      }
+    }
+  } else if(kind==="docklift"){
+    box(0,1.13,0,w,1.75,d,color);
+    box(-w*.24,2.47,.45,2.4,1.82,2.1,STEEL);
+    box(-w*.27,2.67,d*.39,1.72,1.12,.17,GLASS);
+    for(const x of [-w*.32,w*.31])for(const z of [-d*.44,d*.44]) {
+      const r=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+      part(UNIT_CYLINDER,x,.77,z,1.64,.68,1.64,DARK,r);
+      part(UNIT_CYLINDER,x,.77,z+(z<0?-.36:.36),.85,.11,.85,STEEL,r);
+    }
+    beam([-w*.14,2.55,0],[w*.55,7.1,0],.55,color);
+    beam([w*.55,7.1,0],[w*.81,7.12,0],.39,STEEL);
+    box(w*.81,6.85,0,.57,.37,d+.41,STEEL);
+    for(const z of [-d*.49,d*.49])box(w*.81,6.51,z,.33,.50,.20,color);
+  } else if(kind==="watertower"){
+    for(const x of [-5.6,5.6])for(const z of [-5.6,5.6]){
+      box(x,.33,z,2.15,.66,2.15,CONCRETE);
+      beam([x,.55,z],[x*.61,23.8,z*.61],.53,STEEL);
+    }
+    for(let y=2.5;y<22;y+=5.3){
+      const at=5.6*(1-.39*y/24),top=5.6*(1-.39*(y+5.3)/24);
+      for(const v of [-1,1]){
+        beam([-at,y,v*at],[top,y+5.3,v*top],.24,color);
+        beam([at,y,v*at],[-top,y+5.3,v*top],.24,STEEL);
+        beam([v*at,y,-at],[v*top,y+5.3,top],.22,STEEL);
+        beam([v*at,y,at],[v*top,y+5.3,-top],.22,color);
+      }
+    }
+    cyl(0,24.4,0,14.8,1.24,STEEL);
+    cyl(0,28.73,0,14.2,7.4,color);
+    cyl(0,31.84,0,14.41,.40,CONCRETE);
+    cyl(0,26.28,0,14.34,.28,STEEL);
+    const cap=new THREE.ConeGeometry(.5,1,24);
+    part(cap,0,33.07,0,14.62,2.5,14.62,"#5e767d");cap.dispose();
+    cyl(0,13.3,0,1.8,24.5,STEEL);
+    for(let y=1.0;y<25;y+=.61)box(-2.9,y,4.29,.47,.087,.13,LINE);
+    for(const x of [-3.15,-2.65])beam([x,0,4.29],[x,25,4.29],.06,STEEL);
+    const art=label(spec.sign,0,29.14,7.02,9.5,2.6,"#526f78","#f0eee0");
+    const back=label("HARROW / HARBOR WATER WORKS",0,29.14,-7.02,9.5,2.6,"#526f78","#f0eee0");
+    back.rotation.y=Math.PI;
+    art.visible=true;
+  } else if(kind==="expressgantry"){
+    for(const x of [-w*.46,w*.46]){
+      box(x,.36,0,.78,.72,.84,CONCRETE);
+      box(x,4.51,0,.34,9.02,.35,STEEL);
+      box(x,8.86,0,.58,.28,.54,STEEL);
+    }
+    for(const z of [-.39,.39]){
+      box(0,8.67,z,w,1.18,.13,STEEL);
+      for(let i=0;i<12;i++){
+        const x=-w*.48+i*w*.081;
+        beam([x,8.16+i%2,z],[x+w*.081,9.16-i%2,z],.085,"#929894");
+      }
+    }
+    const destinations=seed%3===0?["← HARROW WARD","H-6  WEST","↓ WEST SHORE"]:
+      seed%3===1?["H-6  EAST","GRAYSIDE →","↓ STATION ROW"]:["← WORKING PORT","H-6  WEST","↓ CINDER EXCHANGE"];
+    for(let i=0;i<3;i++){
+      const x=(i-1)*6.25, paint=i===1?"#385f8b":"#326b57";
+      box(x,8.59,0,5.86,2.2,.52,STEEL);
+      label(destinations[i]+" / HARBOR COAST EXPRESSWAY",x,8.59,.272,5.69,2.05,paint,"#f2ebd4");
+      const back=label((i===1?"H-6  COAST":i?"NORTHSTAR →":"← GRAYSIDE")+" / RUST HARBOR",x,8.59,-.272,5.69,2.05,paint,"#f2ebd4");
+      back.rotation.y=Math.PI;
+    }
+  } else if(kind==="billboard"){
+    box(0,.4,0,w,.80,d,CONCRETE);
+    cyl(0,5.97,0,1.17,11.9,STEEL);
+    cyl(0,8.12,0,1.26,.31,CONCRETE);
+    box(0,11.8,0,13.2,4.62,.49,STEEL);
+    box(0,9.3,.42,13.4,.25,1.24,STEEL);
+    for(const x of [-4.5,.1,4.45]){
+      beam([0,8.21,0],[x,9.3,.64],.21,STEEL);
+      box(x,9.65,.91,.49,.32,.53,AMBER);
+    }
+    illustratedBillboard(spec,0,11.79,.26,12.95,4.34);
+  } else if(kind==="driftwood"){
+    beam([-w*.45,.19,-.22],[w*.46,.27,.20],.37,color);
+    beam([-w*.14,.24,-.08],[w*.40,.52,-.78],.22,color);
+    beam([-w*.35,.22,-.14],[-w*.22,.41,.51],.19,CONCRETE);
+    for(let j=0;j<7;j++)box((rng()-.5)*w,.055,(rng()-.5)*d,.12+.25*rng(),.11,.16,"#afa08a");
   } else if(kind==="glassrail"){
     for(let x=-w/2;x<=w/2+.01;x+=w/6){
       box(x,.57,0,.085,1.14,.08,STEEL);
@@ -716,7 +1021,7 @@ export function buildHarborAsset(spec, seed = 1) {
   const wallStyle=({brick:"brick",duplex:"brick",shop:"brick",prison:"brick",shed:"metal",
     panel:"concrete",frame:"concrete",wall:"concrete",cooling:"concrete",reactor:"concrete",
     depot:"brick",cornerhall:"brick",taproom:"brick",stepshop:"brick",lookout:"concrete",
-    sliphouse:"concrete",showroom:"brick",atelier:"concrete",
+    sliphouse:"concrete",showroom:"brick",atelier:"concrete",lotwall:"brick",
     signalbox:"brick",paving:"pavement",hardstand:"asphalt",yard:"asphalt",gravel:"gravel"})[kind];
   for(const [paint,{p,n}] of batches){
     const geometry=new THREE.BufferGeometry();
@@ -735,8 +1040,11 @@ export function buildHarborAsset(spec, seed = 1) {
       geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
     }
     const map=finish?harborFinish(finish):null;
+    const streetPaint=(kind==="mascotdiner"||kind==="dinercanopy"||spec.brand&&kind==="shop") &&
+      ![GLASS,DARK,STEEL,CONCRETE,AMBER].includes(paint);
     const material=new THREE.MeshLambertMaterial({color:paint,map,
-      emissive:paint===AMBER?AMBER:"#000000",emissiveIntensity:paint===AMBER?.16:0});
+      emissive:paint===AMBER?AMBER:streetPaint?paint:"#000000",emissiveIntensity:paint===AMBER?.16:streetPaint?.125:0});
+    if(streetPaint)material.userData.nightGlow={seed,intensity:.025,dayBase:.125,flicker:false};
     if(paint===AMBER && ["panel","brick","duplex","cornerhall","taproom","signalbox"].includes(kind)){
       material.userData.nightWindowGlow=true;
     }

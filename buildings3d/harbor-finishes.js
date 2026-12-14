@@ -22,7 +22,13 @@ export function harborFinish(kind) {
     const s=floor?5+rand()*22:1+rand()*9, dx=rand()*n,dy=rand()*n;
     rect(dx|0,dy|0,s|0,(s*(floor?.50:1.7))|0,ink(rand()<.61?90:255,floor?.11:.09));
   }
-  if(kind==="brick") {
+  if(kind==="grass"){
+    for(let i=0;i<64;i++){
+      const x=(rand()*n)|0,z=(rand()*n)|0,c=ink(rand()>.42?140:247,.26);
+      rect(x,z,1,3,c);rect(x-1,z+1,1,2,c);rect(x+1,z+1,1,1,c);
+      if(i%5===0)rect(x-1,z+4,5,1,ink(120,.19));
+    }
+  } else if(kind==="brick") {
     for(let y=-16;y<n;y+=16) {
       for(let x=y%32===0?-32:-16;x<n;x+=32){
         rect(x+1,y+1,31,15,ink(165+rand()*85,.59));

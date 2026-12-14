@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 // Paint a mask on the existing plateau. The land triangles clip it to the coast.
-export function createBeachSurface(grass, sand) {
+export function createBeachSurface(grass, sand, uvMeters=4) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const mask = new THREE.CanvasTexture(canvas);
@@ -10,19 +10,27 @@ export function createBeachSurface(grass, sand) {
   mask.minFilter = mask.magFilter = THREE.NearestFilter;
   const bounds = new THREE.Vector4();
   const material = grass.clone();
+  material.customProgramCacheKey = () => "beach-surface:"+uvMeters;
   material.onBeforeCompile = shader => {
     shader.uniforms.beachMask = { value: mask };
     shader.uniforms.beachBounds = { value: bounds };
     shader.uniforms.beachSand = { value: sand };
-    // Plateau UVs repeat every four meters.
     shader.fragmentShader = `
       uniform sampler2D beachMask, beachSand;
       uniform vec4 beachBounds;
     ` + shader.fragmentShader.replace("#include <map_fragment>", `
-      vec2 ground = vMapUv * 4.0;
+      vec2 ground = vMapUv * ${uvMeters.toFixed(3)};
       vec2 maskUv = (ground - beachBounds.xy) / beachBounds.zw;
-      diffuseColor *= mix(texture2D(map, vMapUv), texture2D(beachSand, ground / 3.0),
-                          texture2D(beachMask, maskUv).a);
+      float sandAmount = texture2D(beachMask, maskUv).a;
+      vec4 wetSand = texture2D(beachSand, ground / 3.0);
+      diffuseColor = mix(diffuseColor * texture2D(map, vMapUv), ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandAmount);
+    `);
+    if(uvMeters!==4) shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>", `
+      #if defined( USE_COLOR_ALPHA )
+        diffuseColor *= mix(vColor, vec4(1.0), sandAmount);
+      #elif defined( USE_COLOR )
+        diffuseColor.rgb *= mix(vColor, vec3(1.0), sandAmount);
+      #endif
     `);
   };
 

@@ -1,6 +1,16 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
 
+function patchNoise(x,z) {
+  const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
+  const k=fx*fx*(3-2*fx),j=fz*fz*(3-2*fz);
+  const v=(a,b)=>{
+    let n=Math.imul(a+1298,1597334677)^Math.imul(b-930,3812015801);
+    n=Math.imul(n^(n>>>15),2246822519);return ((n^(n>>>13))>>>0)/4294967295;
+  };
+  return (v(ix,iz)*(1-k)+v(ix+1,iz)*k)*(1-j)+(v(ix,iz+1)*(1-k)+v(ix+1,iz+1)*k)*j;
+}
+
 // Split ground faces along long edges before sampling the height field. This
 // preserves every original coastline/hole edge without a rectangular mask.
 export function buildGradedCap(shapes, map, material) {
@@ -18,11 +28,16 @@ export function buildGradedCap(shapes, map, material) {
     pos.push(x,y,z);
     uv.push(x/7,z/7);
     if(material.vertexColors){
-      // Overgrown basins, cinder banks and dry street verges read as different ground.
-      const mix=(Math.sin(x*.042+Math.sin(z*.045)*1.6)+Math.cos(z*.058-x*.019))*.23+.50;
-      const industrial=z<15 || (x>278 && z>180);
-      const light=.69+mix*.32 + .08*Math.sin(x*.13+z*.104);
-      tint.setRGB(light*(industrial?1.03:.94),light*(industrial?.95:1.04),light*(industrial?.92:.77));
+      // Broad color changes turn the terrain into parcels and eroded verges,
+      // while fine mottling keeps individual patches from reading as blobs.
+      const warp=patchNoise(x*.029,z*.031)*9;
+      const macro=patchNoise((x+warp)/27,(z-warp)/23);
+      const detail=patchNoise(x*.12+14,z*.132-17);
+      const grass=THREE.MathUtils.smoothstep(macro*.81+detail*.19,.36,.69);
+      const industry=z<-45 || x>294 && z>187 && z<406;
+      const lush=grass*(industry?.45:1);
+      const light=.76+detail*.26;
+      tint.setRGB(light*(.98-lush*.24),light*(.86+lush*.29),light*(.76-lush*.23));
       colors.push(tint.r,tint.g,tint.b);
     }
     const dx = (landHeight(x+.18,z,map)-landHeight(x-.18,z,map))/.36;

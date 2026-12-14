@@ -696,13 +696,13 @@ export function buildIslandTerrain(map = null) {
 
   const harbor = map?.regionId === RUST_HARBOR_ID;
   const grassTex = createGrassTexture(harbor ? "#767d51" : "#7dc243", 901);
-  const sandTex = createDrivewayTexture("#eedca8", 902);
+  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":"#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
   const dirtTex = createDrivewayTexture("#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
-  const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#8c8968",vertexColors:true}) : createPixelMaterial(grassTex);
+  const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);
   let beachSurface;
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
@@ -905,7 +905,7 @@ export function buildIslandTerrain(map = null) {
     let surface = grassMat;
     const strokes = activeMap?.terrain?.beachStrokes;
     if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
-      beachSurface ??= createBeachSurface(grassMat, sandTex);
+      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4);
       surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
     }
     const graded = Boolean(activeMap?.terrain?.elevationZones?.length);
