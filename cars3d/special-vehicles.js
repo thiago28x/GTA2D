@@ -49,6 +49,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "goKart", name: "Go-Kart", label: "56. Go-Kart", length: 1.7, width: 1.05, height: 0.75, color: "#28518f" },
   { id: "bmxBike", name: "BMX", label: "57. BMX", length: 1.5, width: 0.55, height: 0.95, color: "#e8641b" },
   { id: "tank", name: "Tank", label: "58. Tank", length: 4.6, width: 2.3, height: 1.7, color: "#5a6644" },
+  { id: "repoTruck", name: "Repo Tow Truck", label: "59. Repo Tow Truck", length: 3.95, width: 1.64, height: 1.58, color: "#1e2128" },
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -912,6 +913,176 @@ function buildLifeguardTruck(body, ctx) {
   addMesh(body, canGeo, mat(red), -1.05, 1.02, 0.3);
 }
 
+function buildRepoTruck(body, ctx) {
+  const black = "#20242c";
+  const matteDark = "#171a21";
+  const red = "#d82828";
+  const gold = "#f4b824";
+  const amber = "#ff9818";
+  const boomYellow = "#e8b418";
+  const winchOrange = "#e8641b";
+
+  // 4 chunky pickup wheels with silver alloy rims + red center caps
+  carWheels(body, ctx.wheels, ctx.textures, {
+    frontX: 1.24,
+    rearX: -1.16,
+    z: 0.72,
+    r: 0.32,
+    width: 0.25,
+    rim: "#d2d8e0",
+  });
+  for (const w of ctx.wheels) {
+    const side = Math.sign(w.pivot.position.z) || 1;
+    cylZ(w.mesh, 0.065, 0.04, red, 0, 0, side * 0.12, 8);
+  }
+
+  // Main square-body pickup silhouette (long flat hood, raked cab, utility bed)
+  profile(
+    body,
+    [
+      [1.92, 0.4],
+      [1.9, 0.8],
+      [1.04, 0.86],
+      [0.62, 1.32],
+      [-0.24, 1.33],
+      [-0.32, 0.9],
+      [-1.9, 0.9],
+      [-1.92, 0.4],
+      [0.6, 0.32],
+    ],
+    1.58,
+    black,
+    { taper: 0.1, crown: 0.025 }
+  );
+
+  // Dark tinted cab glass (windshield + side windows + rear window)
+  profile(
+    body,
+    [
+      [0.98, 0.88],
+      [0.6, 1.28],
+      [-0.2, 1.29],
+      [-0.26, 0.92],
+    ],
+    1.62,
+    GLASS,
+    { taper: 0.12, crown: 0.02 }
+  );
+
+  // Front grille, horizontal bars, bowtie emblem, stacked headlights, chrome bumper
+  box(body, 0.08, 0.32, 1.06, matteDark, 1.92, 0.6, 0);
+  for (const gy of [0.52, 0.6, 0.68]) {
+    box(body, 0.09, 0.025, 1.02, STEEL, 1.93, gy, 0);
+  }
+  box(body, 0.1, 0.075, 0.16, gold, 1.94, 0.6, 0); // grille emblem
+  box(body, 0.15, 0.15, 1.64, CHROME, 1.96, 0.37, 0); // front chrome bumper
+  box(body, 0.16, 0.09, 0.24, "#9e2024", 1.97, 0.37, 0); // red front plate
+  // Rear chrome bumper + wheel-lift stinger bar
+  box(body, 0.14, 0.14, 1.62, CHROME, -1.94, 0.38, 0);
+  box(body, 0.36, 0.08, 0.22, STEEL, -2.02, 0.32, 0);
+  box(body, 0.12, 0.07, 0.86, matteDark, -2.16, 0.31, 0); // cross T-bar
+
+  // Hood red/amber accent pinstripes
+  for (const s of [-1, 1]) {
+    box(body, 0.72, 0.02, 0.03, red, 1.46, 0.84, s * 0.56);
+    box(body, 0.72, 0.018, 0.018, gold, 1.46, 0.842, s * 0.53);
+  }
+
+  // 5 amber cab clearance lights across the front roof edge
+  for (const lz of [-0.46, -0.23, 0, 0.23, 0.46]) {
+    box(body, 0.08, 0.055, 0.08, amber, 0.58, 1.355, lz);
+  }
+
+  // Door livery canvas texture ("Ricky's TOWING")
+  const doorTex = signTexture((c, w, h) => {
+    c.fillStyle = black;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#f4f2eb";
+    c.font = "italic bold 32px Georgia, serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("Ricky's", w / 2, h * 0.38);
+    c.fillStyle = gold;
+    c.font = "bold 16px monospace";
+    c.fillText("TOWING", w / 2, h * 0.72);
+  });
+  ctx.textures.push(doorTex);
+  const doorMat = mat(doorTex);
+
+  for (const s of [-1, 1]) {
+    // Stacked rectangular headlights + amber turn signals + fender corner marker
+    box(body, 0.08, 0.12, 0.22, "#fff2c6", 1.93, 0.68, s * 0.65);
+    box(body, 0.08, 0.07, 0.22, amber, 1.93, 0.56, s * 0.65);
+    box(body, 0.09, 0.05, 0.04, amber, 1.72, 0.66, s * 0.8);
+
+    // Rear taillights
+    box(body, 0.07, 0.2, 0.12, red, -1.92, 0.64, s * 0.68);
+    box(body, 0.07, 0.06, 0.12, amber, -1.92, 0.5, s * 0.68);
+
+    // Full-length red + gold body side stripe
+    box(body, 3.66, 0.065, 0.025, red, -0.02, 0.72, s * 0.798);
+    box(body, 3.66, 0.025, 0.028, gold, -0.02, 0.678, s * 0.8);
+
+    // Door livery sign panel
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.36), doorMat);
+    panel.position.set(0.18, 0.5, s * 0.805);
+    panel.rotation.y = s > 0 ? 0 : Math.PI;
+    body.add(panel);
+
+    // Silver rocker trim strip between wheels
+    box(body, 1.32, 0.055, 0.03, CHROME, 0.04, 0.33, s * 0.798);
+
+    // Utility bed side tool-box compartments + silver latches
+    box(body, 0.44, 0.26, 0.03, matteDark, -0.58, 0.52, s * 0.8);
+    box(body, 0.08, 0.04, 0.04, CHROME, -0.58, 0.58, s * 0.81);
+    box(body, 0.34, 0.22, 0.03, matteDark, -1.66, 0.54, s * 0.8);
+    box(body, 0.07, 0.04, 0.04, CHROME, -1.66, 0.59, s * 0.81);
+
+    // Side mirrors
+    tube(body, 0.68, 0.94, s * 0.78, 0.68, 0.98, s * 0.9, 0.016, matteDark);
+    box(body, 0.06, 0.14, 0.11, matteDark, 0.66, 1.0, s * 0.92);
+
+    // Metallic silver bed top rails
+    box(body, 1.54, 0.07, 0.1, CHROME, -1.12, 0.935, s * 0.74);
+  }
+
+  // Open tow bed floor
+  box(body, 1.54, 0.08, 1.36, matteDark, -1.12, 0.82, 0);
+
+  // Headache rack / lightbar gantry behind cab
+  for (const s of [-1, 1]) {
+    box(body, 0.1, 0.66, 0.1, matteDark, -0.36, 1.22, s * 0.7);
+    // Diagonal rear braces from gantry down to bed rails
+    tube(body, -0.36, 1.38, s * 0.68, -0.82, 0.96, s * 0.68, 0.032, STEEL);
+  }
+  box(body, 0.1, 0.1, 1.48, matteDark, -0.36, 1.5, 0);
+  // Vertical window-guard bars in the gantry
+  for (const gz of [-0.46, -0.23, 0, 0.23, 0.46]) {
+    box(body, 0.04, 0.52, 0.035, STEEL, -0.36, 1.2, gz);
+  }
+  // Top amber emergency lightbar
+  box(body, 0.16, 0.1, 1.38, matteDark, -0.36, 1.58, 0);
+  box(body, 0.17, 0.11, 0.46, amber, -0.36, 1.6, -0.44);
+  box(body, 0.17, 0.11, 0.46, amber, -0.36, 1.6, 0.44);
+  box(body, 0.18, 0.06, 0.36, "#ffd260", -0.36, 1.6, -0.44);
+  box(body, 0.18, 0.06, 0.36, "#ffd260", -0.36, 1.6, 0.44);
+
+  // Tow boom, hydraulic ram & orange winch drum inside the bed
+  cylZ(body, 0.16, 0.42, winchOrange, -0.62, 1.0, 0, 10); // winch drum
+  box(body, 0.26, 0.24, 0.56, STEEL, -0.62, 0.96, 0); // winch mount housing
+  // Angled A-frame boom arms
+  for (const s of [-1, 1]) {
+    tube(body, -0.58, 0.92, s * 0.36, -1.68, 1.18, s * 0.14, 0.045, CHROME);
+    tube(body, -1.68, 1.18, s * 0.14, -1.78, 0.88, s * 0.32, 0.038, STEEL);
+  }
+  // Central yellow hydraulic lift cylinder
+  tube(body, -0.78, 0.9, 0, -1.46, 1.16, 0, 0.055, boomYellow, 8);
+  // Boom tip pulley + hook
+  cylZ(body, 0.09, 0.22, matteDark, -1.72, 1.18, 0, 8);
+  tube(body, -1.72, 1.14, 0, -1.82, 0.74, 0, 0.018, STEEL);
+  box(body, 0.08, 0.1, 0.06, boomYellow, -1.82, 0.7, 0);
+}
+
 function buildSemiTruck(body, ctx) {
   const blue = "#28518f";
   carWheels(body, ctx.wheels, ctx.textures, { frontX: 2.95, rearX: 1.55, z: 0.72, r: 0.34, width: 0.24, rim: "#cfd5dc" });
@@ -1400,6 +1571,7 @@ const BUILDERS = {
   hotRod: buildHotRod,
   classicBeetle: buildClassicBeetle,
   tank: (body, ctx) => buildTank(body, ctx),
+  repoTruck: buildRepoTruck,
 };
 
 export function isSpecialVehicle(id) {

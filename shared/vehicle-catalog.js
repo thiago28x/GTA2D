@@ -1915,6 +1915,26 @@ export const VEHICLE_SPECS = Object.freeze({
     suspension: { rollGain: 0.10, pitchGain: 0.04, stiffness: 26, damping: 6.2, bounceGain: 0.8 },
     palettes: [null],
   },
+  repoTruck: {
+    id: "repoTruck",
+    name: "Repo Tow Truck",
+    category: "utility",
+    rarityWeight: 1.5,
+    pools: ["all", "commercial", "roadside", "repo"],
+    maxSpeed: 24.5,
+    reverseMax: -9.0,
+    accel: 20,
+    brakeDecel: 29.0,
+    drag: 7.4,
+    turnRate: 2.35,
+    radius: 1.65,
+    mass: 2.1,
+    maxHp: 1200,
+    npcMaxHp: 672,
+    trafficCruiseSpeed: 10,
+    suspension: { rollGain: 0.15, pitchGain: 0.085, stiffness: 40, damping: 8.0, bounceGain: 0.95 },
+    palettes: [null],
+  },
 
 });
 
