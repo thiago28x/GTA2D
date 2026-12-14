@@ -19,6 +19,13 @@ import {
   encodeMessage,
 } from "./protocol.js";
 import { VehicleRegistry } from "./vehicle-registry.js";
+import { createLoadout, WEAPONS_BY_ID } from "./weapons.js";
+import {
+  PICKUP_CLAIM_RADIUS,
+  PICKUP_CLAIM_TOLERANCE,
+  PICKUP_TYPES,
+  derivePickups,
+} from "./pickups.js";
 import {
   applyCrime,
   applyJob,
@@ -109,6 +116,10 @@ export class GameRoom {
     this.buildingAnchors = buildingAnchors;
     this.doors = deriveDoors(buildingAnchors);
     this.doorsById = new Map(this.doors.map((d) => [d.doorId, d]));
+    this.pickups = derivePickups(buildingAnchors);
+    this.pickupsById = new Map(this.pickups.map((p) => [p.id, p]));
+    // pickupId -> { respawnAt, epoch } (epoch makes money grants idempotent)
+    this.pickupState = new Map();
     const obstacles = map ? colliders.concat(roadFurnitureColliders(map)) : colliders;
     this.colliderGrid = new StaticColliderGrid(obstacles, 24);
     this.vehicles = new VehicleRegistry({
@@ -558,6 +569,95 @@ export class GameRoom {
       player.law.hp = def.heal === "full" ? 100 : Math.min(100, player.law.hp + def.heal);
     }
     return reply({ ok: true, idempotentReplay: Boolean(result.idempotentReplay) });
+  }
+
+  /**
+   * Event-driven pickup claim: the client detects proximity and claims once;
+   * the server validates space/distance/respawn/not-full and grants.
+   * No tick polling, taken notice only inside the interest radius.
+   */
+  async handlePickupClaim(playerId, pickupId) {
+    const player = this.players.get(playerId);
+    const pickup = this.pickupsById.get(String(pickupId || ""));
+    const reply = (result) => {
+      try {
+        player?.sendFn(encodeMessage({
+          type: S2C.PICKUP_RESULT,
+          pickupId: pickup?.id ?? String(pickupId || ""),
+          ok: Boolean(result.ok),
+          code: result.code || null,
+          pickupType: pickup?.type ?? null,
+          amount: result.amount ?? pickup?.amount ?? 0,
+          weaponId: pickup?.weaponId ?? null,
+          reserve: result.reserve ?? null,
+          respawnAt: result.respawnAt ?? null,
+          money: player?.money,
+          hp: player?.law.hp,
+          armor: player?.armor,
+        }));
+      } catch {}
+      return result;
+    };
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (!pickup) return reply({ ok: false, code: "UNKNOWN_PICKUP" });
+    const now = Date.now();
+    if (now - (player.lastPickupClaimAt || 0) < 150) return reply({ ok: false, code: "RATE_LIMITED" });
+    player.lastPickupClaimAt = now;
+    if (player.interior) return reply({ ok: false, code: "IN_INTERIOR" });
+    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
+      return reply({ ok: false, code: "NOT_ON_FOOT" });
+    }
+    const dist = Math.hypot(player.x - pickup.x, player.z - pickup.z);
+    if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
+    const state = this.pickupState.get(pickup.id) || { respawnAt: 0, epoch: 0 };
+    if (state.respawnAt > now) return reply({ ok: false, code: "RESPAWNING", respawnAt: state.respawnAt });
+
+    let reserve = null;
+    if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
+    if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
+    if (pickup.type === "ammo") {
+      const loadout = (player.loadout ??= createLoadout());
+      const weaponState = loadout.weapons[pickup.weaponId];
+      const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
+      if (!weaponState || weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
+    }
+
+    if (pickup.type === "money") {
+      const tx = await this.store.applyEconomyTx({
+        playerId: player.id,
+        idempotencyKey: `pickup:${pickup.id}:${state.epoch}:${player.id}`,
+        deltaMoney: pickup.amount,
+        reason: "pickup_money",
+        meta: { pickupId: pickup.id },
+      });
+      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED" });
+      player.money = tx.money;
+    } else if (pickup.type === "health") {
+      player.law.hp = Math.min(100, player.law.hp + pickup.amount);
+    } else if (pickup.type === "armor") {
+      // Stored + synced now; damage absorption lands with #5 health.
+      player.armor = Math.min(100, player.armor + pickup.amount);
+    } else if (pickup.type === "ammo") {
+      const weaponState = player.loadout.weapons[pickup.weaponId];
+      const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
+      weaponState.reserve = Math.min(reserveMax, weaponState.reserve + pickup.amount);
+      reserve = weaponState.reserve;
+    }
+
+    const respawnAt = now + PICKUP_TYPES[pickup.type].respawnMs;
+    this.pickupState.set(pickup.id, { respawnAt, epoch: state.epoch + 1 });
+
+    // Taken notice: interest radius only, never a broadcast.
+    const nearbyIds = this.grid.queryRadius(pickup.x, pickup.z, this.interestRadius);
+    for (const id of nearbyIds) {
+      if (id === playerId) continue;
+      const other = this.players.get(id);
+      if (!other || other.interior) continue;
+      try {
+        other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupId: pickup.id, respawnAt }));
+      } catch {}
+    }
+    return reply({ ok: true, respawnAt, reserve });
   }
 
   handleMissionAction(playerId, message) {

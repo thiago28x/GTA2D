@@ -252,3 +252,96 @@ describe("interior transactions", () => {
     expect(player.law.hp).toBe(40);
   });
 });
+
+import { derivePickups } from "../../shared/pickups.js";
+
+describe("pickups", () => {
+  const anchors = [
+    anchor({ id: "hosp", presetKey: "hospital", signText: "HOSPITAL", category: "civic", archetype: "civicStation", x: 0, z: 0 }),
+    anchor({ id: "cop", presetKey: "policeStation", signText: "POLICE", category: "civic", archetype: "civicStation", x: 30, z: 0 }),
+    anchor({ id: "marina", presetKey: "redban", signText: "REDBAN", category: "marina", archetype: "redbanMarina", x: -30, z: 0 }),
+    anchor({ id: "house", presetKey: "ref6", signText: null, category: "family", archetype: "bungalow", x: 0, z: 40 }),
+    anchor({ id: "diner1", x: 60, z: 0 }),
+  ];
+
+  test("spawns derive deterministically from anchors", () => {
+    const a = derivePickups(anchors);
+    const b = derivePickups([...anchors].reverse());
+    expect(a).toEqual(b);
+    expect(a.some((p) => p.id === "pickup:hosp:health")).toBe(true);
+    expect(a.some((p) => p.id === "pickup:diner1:health")).toBe(true);
+    expect(a.some((p) => p.id === "pickup:cop:armor")).toBe(true);
+    const ammo = a.find((p) => p.id === "pickup:marina:ammo");
+    expect(ammo.weaponId).toBeTruthy();
+    expect(ammo.z).toBeLessThan(0); // behind the marina (rotY 0 front is +Z)
+    const money = a.find((p) => p.id === "pickup:house:money");
+    expect(money.amount).toBeGreaterThanOrEqual(50);
+    expect(money.amount).toBeLessThanOrEqual(100);
+  });
+
+  test("claim validates distance, not-full, respawn; grants health/armor/ammo/money", async () => {
+    const { room } = await makeRoom(anchors);
+    const health = room.pickupsById.get("pickup:hosp:health");
+    const { player, sent } = await addPlayer(room, "claimer", { x: health.x + 20, z: health.z });
+    player.law.hp = 40;
+    expect((await room.handlePickupClaim("claimer", health.id)).code).toBe("TOO_FAR");
+
+    player.x = health.x;
+    player.z = health.z;
+    player.lastPickupClaimAt = 0;
+    const got = await room.handlePickupClaim("claimer", health.id);
+    expect(got.ok).toBe(true);
+    expect(player.law.hp).toBe(90);
+    expect(sent.some((m) => m.type === "pickup_result" && m.ok)).toBe(true);
+
+    player.lastPickupClaimAt = 0;
+    const again = await room.handlePickupClaim("claimer", health.id);
+    expect(again.code).toBe("RESPAWNING");
+    expect(again.respawnAt).toBeGreaterThan(Date.now());
+
+    const armor = room.pickupsById.get("pickup:cop:armor");
+    player.x = armor.x;
+    player.z = armor.z;
+    player.lastPickupClaimAt = 0;
+    expect((await room.handlePickupClaim("claimer", armor.id)).ok).toBe(true);
+    expect(player.armor).toBe(50);
+    const snap = room.buildSnapshotFor("claimer").snapshot;
+    expect(snap.self.armor).toBe(50);
+
+    const ammo = room.pickupsById.get("pickup:marina:ammo");
+    player.x = ammo.x;
+    player.z = ammo.z;
+    player.lastPickupClaimAt = 0;
+    const ammoRes = await room.handlePickupClaim("claimer", ammo.id);
+    expect(ammoRes.ok).toBe(true);
+    expect(ammoRes.reserve).toBe(player.loadout.weapons[ammo.weaponId].reserve);
+
+    const money = room.pickupsById.get("pickup:house:money");
+    const before = player.money;
+    player.x = money.x;
+    player.z = money.z;
+    player.lastPickupClaimAt = 0;
+    expect((await room.handlePickupClaim("claimer", money.id)).ok).toBe(true);
+    expect(player.money).toBe(before + money.amount);
+  });
+
+  test("full hp claim is rejected and pickup stays available", async () => {
+    const { room } = await makeRoom(anchors);
+    const health = room.pickupsById.get("pickup:hosp:health");
+    const { player } = await addPlayer(room, "healthy", { x: health.x, z: health.z });
+    expect(player.law.hp).toBe(100);
+    expect((await room.handlePickupClaim("healthy", health.id)).code).toBe("FULL_HP");
+    expect(room.pickupState.has(health.id)).toBe(false);
+  });
+
+  test("taken notice goes only to nearby players", async () => {
+    const { room } = await makeRoom(anchors);
+    const money = room.pickupsById.get("pickup:house:money");
+    await addPlayer(room, "taker", { x: money.x, z: money.z });
+    const near = await addPlayer(room, "nearby", { x: money.x + 5, z: money.z });
+    const far = await addPlayer(room, "faraway", { x: money.x + 500, z: money.z });
+    await room.handlePickupClaim("taker", money.id);
+    expect(near.sent.some((m) => m.type === "pickup_taken")).toBe(true);
+    expect(far.sent.some((m) => m.type === "pickup_taken")).toBe(false);
+  });
+});

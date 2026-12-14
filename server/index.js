@@ -778,6 +778,8 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleInteriorExit(playerId);
         } else if (msg.type === C2S.INTERIOR_TRANSACT) {
           targetRoom.handleInteriorTransact(playerId, msg);
+        } else if (msg.type === C2S.PICKUP_CLAIM) {
+          targetRoom.handlePickupClaim(playerId, msg.pickupId);
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
