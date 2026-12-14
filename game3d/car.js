@@ -77,6 +77,12 @@ export class DrivableVehicle {
     this.sinkTimer = 0;
     this.bumpVx = 0;
     this.bumpVz = 0;
+    this.fallAngle = 0;
+    this.fallTarget = 0;
+    this.spinVel = 0;
+    this.bounceY = 0;
+    this.bounceVy = 0;
+    this.group.rotation.order = "YXZ";
 
     this.halfW = (model.meta?.width ?? 1.52) * 0.52;
     this.halfD = (model.meta?.length ?? 3.2) * 0.5;
@@ -184,8 +190,17 @@ export class DrivableVehicle {
     if (!this.sinking && !isWaterCapableVehicle(this.spec)) {
       this.groundY = this.baseGroundY + bridgeHeight(this.x, this.z, this.map);
     }
-    this.group.position.set(this.x, this.groundY + (this.altitude || 0), this.z);
+    const fallAngle = this.fallAngle || 0;
+    const fallLift = Math.abs(Math.sin(fallAngle)) * 0.22;
+    this.group.position.set(
+      this.x,
+      this.groundY + (this.altitude || 0) + (this.bounceY || 0) + fallLift,
+      this.z
+    );
     this.group.rotation.y = this.heading;
+    if (!this.sinking) {
+      this.group.rotation.z = fallAngle;
+    }
   }
 
   dispose() {

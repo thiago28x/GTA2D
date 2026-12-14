@@ -166,4 +166,43 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
     // Light buggy gets shoved much harder than heavy fire truck!
     expect(Math.abs(buggy.bumpVx)).toBeGreaterThan(Math.abs(fireTruck.bumpVx) * 3);
   });
+
+  test("cars colliding with bikes launch, spin, bounce, and tip bikes onto their side", () => {
+    const car = {
+      id: "car1",
+      x: 0,
+      z: 0,
+      heading: Math.PI * 0.5,
+      speed: 14,
+      spec: getVehicleSpec("blueSportGT"),
+    };
+    const bike = {
+      id: "bike1",
+      x: 1.5,
+      z: 0.2,
+      heading: 0,
+      speed: 0,
+      spec: getVehicleSpec("bicycle"),
+    };
+
+    const pair = resolveVehiclePairCollision(car, bike);
+    expect(pair.collided).toBe(true);
+    expect(Math.abs(bike.bumpVx)).toBeGreaterThan(10);
+    expect(Math.abs(bike.fallTarget)).toBeGreaterThan(1.2);
+    expect(bike.bounceVy).toBeGreaterThan(1.5);
+    expect(Math.abs(bike.spinVel)).toBeGreaterThan(1);
+
+    const startX = bike.x;
+    let peakBounceY = 0;
+    for (let i = 0; i < 60; i++) {
+      stepVehicle(bike, {}, 1 / 30, [], bike.spec);
+      if (bike.bounceY > peakBounceY) peakBounceY = bike.bounceY;
+    }
+
+    // Bike should have slid several meters, bounced into the air, and settled on its side
+    expect(bike.x - startX).toBeGreaterThan(3.5);
+    expect(peakBounceY).toBeGreaterThan(0.3);
+    expect(bike.bounceY).toBe(0);
+    expect(Math.abs(bike.fallAngle)).toBeGreaterThan(1.3);
+  });
 });

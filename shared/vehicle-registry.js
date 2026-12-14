@@ -283,6 +283,11 @@ export class VehicleRegistry {
     v.trafficData = null;
     v.abandoned = false;
     v.idleTimer = 0;
+    v.fallAngle = 0;
+    v.fallTarget = 0;
+    v.spinVel = 0;
+    v.bounceY = 0;
+    v.bounceVy = 0;
     v.dirtyTick = tick;
 
     player.mode = PLAYER_MODE.IN_VEHICLE;
@@ -441,7 +446,13 @@ export class VehicleRegistry {
       this.grid.upsert(v.netId, v.x, v.z);
       v.dirtyTick = tick;
 
-      if (Math.abs(v.speed) < 0.15 && Math.hypot(v.bumpVx || 0, v.bumpVz || 0) < 0.1) {
+      const stillTumbling =
+        (v.bounceY || 0) > 0.01 ||
+        Math.abs(v.bounceVy || 0) > 0.1 ||
+        Math.abs(v.spinVel || 0) > 0.05 ||
+        Math.abs((v.fallTarget || 0) - (v.fallAngle || 0)) > 0.02;
+
+      if (!stillTumbling && Math.abs(v.speed) < 0.15 && Math.hypot(v.bumpVx || 0, v.bumpVz || 0) < 0.1) {
         v.idleTimer += dt;
         if (v.idleTimer >= 1.5) {
           v.speed = 0;
@@ -494,6 +505,8 @@ export class VehicleRegistry {
       h: round3(v.heading),
       s: round2(v.speed),
       y: v.altitude ? round2(v.altitude) : undefined,
+      fa: v.fallAngle ? round2(v.fallAngle) : undefined,
+      by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
       d: v.driverNetId || 0,
     };
@@ -509,6 +522,8 @@ export class VehicleRegistry {
       y: v.altitude ? round2(v.altitude) : undefined,
       bx: v.bumpVx ? round2(v.bumpVx) : undefined,
       bz: v.bumpVz ? round2(v.bumpVz) : undefined,
+      fa: v.fallAngle ? round2(v.fallAngle) : undefined,
+      by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
       d: v.driverNetId || 0,
     };

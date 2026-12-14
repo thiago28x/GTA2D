@@ -69,6 +69,8 @@ export class WorldVehiclesManager {
         v.z = sv.z;
         v.heading = sv.h;
         v.speed = sv.s;
+        v.fallAngle = sv.fa ?? 0;
+        v.bounceY = sv.by ?? 0;
         v.ownerEjected = false;
         v.ownerEjectedAt = 0;
         v.syncTransform();
@@ -120,6 +122,8 @@ export class WorldVehiclesManager {
 
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
+      v.targetFallAngle = sv.fa ?? 0;
+      v.targetBounceY = sv.by ?? 0;
       v.contactTarget = null;
       if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
         if (v.startSinking()) {
@@ -184,7 +188,11 @@ export class WorldVehiclesManager {
       const prevX = v.x;
       const prevZ = v.z;
       const prevAlt = v.altitude || 0;
+      const prevFall = v.fallAngle || 0;
+      const prevBounce = v.bounceY || 0;
       v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
+      v.fallAngle = prevFall + ((v.targetFallAngle || 0) - prevFall) * alpha;
+      v.bounceY = prevBounce + ((v.targetBounceY || 0) - prevBounce) * alpha;
       const dist = Math.hypot(tx - v.x, tz - v.z);
       if (dist > 14) {
         v.x = tx;
@@ -210,7 +218,13 @@ export class WorldVehiclesManager {
 
       if (v.sinking) {
         v.updateSinking(dt);
-      } else if (dt > 0.0001 && (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 || Math.abs((v.altitude || 0) - prevAlt) > 0.0005)) {
+      } else if (
+        dt > 0.0001 &&
+        (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 ||
+          Math.abs((v.altitude || 0) - prevAlt) > 0.0005 ||
+          Math.abs((v.fallAngle || 0) - prevFall) > 0.001 ||
+          Math.abs((v.bounceY || 0) - prevBounce) > 0.001)
+      ) {
         v.syncTransform();
       } else if (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) {
         v.syncTransform();
