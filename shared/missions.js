@@ -11,7 +11,11 @@ const objectives = {
   },
 };
 
-const STEP_ROLES = new Set(["pickup", "dropoff"]);
+const STEP_ROLES = new Set(["pickup", "dropoff", "repo_pickup", "repo_deliver"]);
+
+function isNamedNpc(value) {
+  return Boolean(value?.name && value?.presetId);
+}
 
 function hasMissionAnchors(mission, anchors) {
   return mission.steps.every((step) => Object.hasOwn(anchors, step.anchor));
@@ -29,20 +33,26 @@ for (const mission of contracts) {
   if (!mission.id || catalog.has(mission.id) || !Number.isInteger(mission.version)
       || mission.version < 1 || !mission.title || !mission.briefing
       || mission.trigger?.type !== "menu" || !Number.isSafeInteger(mission.reward?.cash)
-      || mission.reward.cash < 0 || !mission.steps?.length) {
+      || mission.reward.cash < 0 || !mission.steps?.length
+      || (mission.startVehicleModel !== undefined
+        && (typeof mission.startVehicleModel !== "string" || !mission.startVehicleModel))) {
     throw new Error(`Invalid mission definition ${mission.id}`);
   }
   const stepIds = new Set();
   for (const step of mission.steps) {
     const limit = step.modifiers?.timeLimitSec;
+    const heat = step.modifiers?.heatPoints;
     if (!step.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
         || (step.vehicleModel !== undefined
           && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
         || (step.role !== undefined && !STEP_ROLES.has(step.role))
-        || (step.passenger !== undefined
-          && (!step.passenger?.name || !step.passenger?.presetId))
-        || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))) {
+        || (step.passenger !== undefined && !isNamedNpc(step.passenger))
+        || (step.owner !== undefined && !isNamedNpc(step.owner))
+        || (step.ownerSpot !== undefined
+          && ![step.ownerSpot?.x, step.ownerSpot?.z].every(Number.isFinite))
+        || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))
+        || (heat !== undefined && (!Number.isSafeInteger(heat) || heat <= 0))) {
       throw new Error(`Invalid objective ${mission.id}/${step.id}`);
     }
     stepIds.add(step.id);
@@ -64,9 +74,13 @@ export function createMissionRunner(regionId) {
   };
 }
 
-/** Vehicle the player must be driving for this mission to show/start (taxi fares). */
+/**
+ * Vehicle the player must be driving for this mission to show/start (taxi
+ * fares). Explicit per contract: step vehicleModel only locks the objective
+ * to a car (repo jobs start on foot, then require the target car).
+ */
 export function requiredVehicleModel(mission) {
-  return mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null;
+  return mission.startVehicleModel ?? null;
 }
 
 export function startMission(runner, missionId, player = null) {
@@ -101,13 +115,15 @@ export function getMissionState(runner) {
       label: step.label,
       ...(step.role ? { role: step.role } : {}),
       ...(step.passenger ? { passenger: { ...step.passenger } } : {}),
+      ...(step.owner ? { owner: { ...step.owner } } : {}),
+      ...(step.ownerSpot ? { ownerSpot: { ...step.ownerSpot } } : {}),
       ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
     } : null,
     remainingSec: limit === undefined ? null : Math.max(0, Math.ceil(limit - elapsed)),
   };
 }
 
-export function stepMission(runner, player, dt) {
+export function stepMission(runner, player, dt, hooks = null) {
   const run = runner.run;
   if (run?.status !== "active") return false;
   const step = run.mission.steps[run.stepIndex];
@@ -120,6 +136,9 @@ export function stepMission(runner, player, dt) {
     return true;
   }
   if (objectives[step.type](step, runner.anchors[step.anchor], player)) {
+    // Repo pickup: taking the car is reported once, when the step completes.
+    // Abandon/fail never reach here, and the step cannot complete twice.
+    if (step.modifiers?.heatPoints) hooks?.reportHeat?.(step.modifiers.heatPoints);
     run.stepIndex += 1;
     run.elapsed = 0;
     if (run.stepIndex === run.mission.steps.length) run.status = "succeeded";

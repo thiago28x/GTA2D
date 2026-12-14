@@ -539,6 +539,19 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     addParked(spot, 0.02, "commercial", "yellowTaxiCab");
   }
 
+  // Repo Man target cars by their mission anchors (North Loop house, South
+  // Loop house, Vice Key Hotel): the contracts require driving that exact
+  // model, so guarantee one of each on the verge by its anchor. Same
+  // canPlace() guard as the taxi rank — spots that stop fitting on a rebuilt
+  // map simply don't spawn.
+  for (const { spot, modelId } of [
+    { spot: { x: -42, z: -21, rotY: 0, axis: "ew" }, modelId: "classicMuscle" },
+    { spot: { x: 82, z: 18.5, rotY: 0, axis: "ew" }, modelId: "redConvertible" },
+    { spot: { x: 72.5, z: 5, rotY: 0, axis: "ew" }, modelId: "silverLuxurySedan" },
+  ]) {
+    addParked(spot, 0.02, "residential", modelId);
+  }
+
   if (opts.generatedLotsOnly) return { colliders, initialParkedVehicles, map };
 
   // Editor-added parked cars

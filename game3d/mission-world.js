@@ -38,6 +38,12 @@ export class MissionMarker {
     this.animTime = 0;
     this.from = null;
     this.lastObjective = null;
+
+    // Repo Man owner: stands by the target car, then chases it on foot for a
+    // few seconds once taken before giving up.
+    this.owner = null; // { presetId, name, built, tag }
+    this.ownerState = "none"; // waiting | chasing
+    this.ownerTime = 0;
   }
 
   _ensurePassenger({ name, presetId }) {
@@ -60,6 +66,27 @@ export class MissionMarker {
     this.passengerState = "none";
   }
 
+  _ensureOwner({ name, presetId }) {
+    if (this.owner?.presetId === presetId && this.owner?.name === name) return;
+    this._removeOwner();
+    const built = buildNpc(presetId);
+    const tag = createNameTag(name, { y: 2.05, color: "#ff6b6b" });
+    built.group.add(tag);
+    built.group.visible = false;
+    this.scene.add(built.group);
+    this.owner = { presetId, name, built, tag };
+  }
+
+  _removeOwner() {
+    if (!this.owner) return;
+    this.owner.tag.userData.dispose?.();
+    this.scene.remove(this.owner.built.group);
+    this.owner.built.dispose();
+    this.owner = null;
+    this.ownerState = "none";
+    this.ownerTime = 0;
+  }
+
   _setPassengerState(state) {
     this.passengerState = state;
     this.stateTime = 0;
@@ -73,11 +100,33 @@ export class MissionMarker {
     this.objective = objective;
     this.group.visible = Boolean(objective);
     if (objective) {
-      this.color = objective.role === "dropoff" || run.stepIndex > 0 ? DESTINATION : PICKUP;
+      this.color = objective.role === "dropoff" || objective.role === "repo_deliver"
+        || run.stepIndex > 0 ? DESTINATION : PICKUP;
       this.group.position.set(objective.x, 0.2, objective.z);
       this.ring.scale.set(objective.radius, objective.radius, 1);
       this.ring.material.color.setHex(this.color);
       this.beacon.material.color.setHex(this.color);
+    }
+
+    // Repo owner: waiting by the car on the pickup step; the flip to the
+    // delivery step means the car was taken, so they chase. Any run end
+    // (abandon/fail/succeed/disconnect) removes them.
+    if (objective?.owner && objective.role === "repo_pickup") {
+      this._ensureOwner(objective.owner);
+      if (this.ownerState !== "waiting") {
+        const spot = objective.ownerSpot ?? curbSpot(objective);
+        this.owner.built.group.position.set(spot.x, 0.04, spot.z);
+        this.owner.built.group.visible = true;
+        this.ownerState = "waiting";
+        this.ownerTime = 0;
+      }
+    } else if (objective?.owner && objective.role === "repo_deliver") {
+      if (this.owner && this.ownerState === "waiting") {
+        this.ownerState = "chasing";
+        this.ownerTime = 0;
+      }
+    } else if (this.owner) {
+      this._removeOwner();
     }
 
     const passenger = objective?.passenger;
@@ -112,9 +161,44 @@ export class MissionMarker {
     }
   }
 
+  _tickOwner(dt, player) {
+    if (!this.owner || this.ownerState === "none") return;
+    this.ownerTime += dt;
+    const group = this.owner.built.group;
+    const target = player?.isInVehicle && player.vehicle ? player.vehicle : player;
+
+    if (this.ownerState === "waiting") {
+      // Stand by the car, arms up, watching the player.
+      if (target) {
+        group.rotation.y = Math.atan2(target.x - group.position.x, target.z - group.position.z);
+      }
+      group.position.y = 0.04 + Math.abs(Math.sin(this.animTime * 3.2)) * 0.05;
+      this.owner.built.setPose("panic", this.animTime);
+      return;
+    }
+
+    // Chasing the taken car on foot; gives up after ~4 seconds.
+    if (this.ownerTime > 4 || !target) {
+      this._removeOwner();
+      return;
+    }
+    const dx = target.x - group.position.x;
+    const dz = target.z - group.position.z;
+    const dist = Math.hypot(dx, dz);
+    group.rotation.y = Math.atan2(dx, dz);
+    if (dist > 2.4) {
+      const step = Math.min(dist - 2.4, 6.5 * dt);
+      group.position.x += (dx / dist) * step;
+      group.position.z += (dz / dist) * step;
+    }
+    group.position.y = 0.04;
+    this.owner.built.setPose("run", this.animTime * 1.6);
+  }
+
   tick(dt, player) {
-    if (!this.passenger || this.passengerState === "none" || this.passengerState === "riding") return;
     this.animTime += dt;
+    this._tickOwner(dt, player);
+    if (!this.passenger || this.passengerState === "none" || this.passengerState === "riding") return;
     this.stateTime += dt;
     const group = this.passenger.built.group;
     const vehicle = player?.isInVehicle ? player.vehicle : null;

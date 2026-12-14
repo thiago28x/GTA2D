@@ -65,9 +65,9 @@ export class MissionService {
     }
   }
 
-  step(player, dt) {
+  step(player, dt, hooks = null) {
     const session = player.missions;
-    if (stepMission(session.runner, player, dt)) {
+    if (stepMission(session.runner, player, dt, hooks)) {
       const { mission, status } = session.runner.run;
       if (status === "succeeded" && !session.completed.has(mission.id)) {
         session.pending.set(mission.id, {

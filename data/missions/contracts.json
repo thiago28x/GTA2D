@@ -35,6 +35,7 @@
     "version": 1,
     "title": "Taxi: Hotel Run",
     "briefing": "Marta is waiting at her Trailer Row house. Get her to the Vice Key Hotel before her check-in closes.",
+    "startVehicleModel": "yellowTaxiCab",
     "trigger": {
       "type": "menu"
     },
@@ -78,6 +79,7 @@
     "version": 1,
     "title": "Taxi: Surf Shop Fare",
     "briefing": "Kai is waiting at his North Loop house with a busted board. Run him down to the surf shop on the South Beach Loop.",
+    "startVehicleModel": "yellowTaxiCab",
     "trigger": {
       "type": "menu"
     },
@@ -121,6 +123,7 @@
     "version": 1,
     "title": "Taxi: Diner Shift",
     "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house and get her to the Parkway Diner, fast.",
+    "startVehicleModel": "yellowTaxiCab",
     "trigger": {
       "type": "menu"
     },
@@ -156,6 +159,156 @@
           "timeLimitSec": 120
         },
         "label": "Drop Mrs. Alvarez at the Parkway Diner"
+      }
+    ]
+  },
+  {
+    "id": "repo_muscle",
+    "version": 1,
+    "title": "Repo: Muscle Car",
+    "briefing": "Dre missed three payments on his muscle car and stopped answering. It is parked by his North Loop house. Take it and get it to the marina impound lot in 90 seconds. He will not be happy, and neither will the cops.",
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 500
+    },
+    "steps": [
+      {
+        "id": "take_car",
+        "type": "reach_zone",
+        "anchor": "NORTH_LOOP_HOUSE",
+        "mode": "vehicle",
+        "vehicleModel": "classicMuscle",
+        "role": "repo_pickup",
+        "owner": {
+          "name": "Dre",
+          "presetId": "retro_rocker"
+        },
+        "ownerSpot": {
+          "x": -42,
+          "z": -23.8
+        },
+        "modifiers": {
+          "heatPoints": 4
+        },
+        "label": "Take Dre's muscle car at the North Loop house"
+      },
+      {
+        "id": "deliver",
+        "type": "reach_zone",
+        "anchor": "REPO_LOT",
+        "mode": "vehicle",
+        "vehicleModel": "classicMuscle",
+        "role": "repo_deliver",
+        "owner": {
+          "name": "Dre",
+          "presetId": "retro_rocker"
+        },
+        "modifiers": {
+          "timeLimitSec": 90
+        },
+        "label": "Deliver the muscle car to the marina impound lot"
+      }
+    ]
+  },
+  {
+    "id": "repo_convertible",
+    "version": 1,
+    "title": "Repo: Red Convertible",
+    "briefing": "Valentina is three payments behind on her red convertible and still parks it outside her South Loop house like she owns it. Take it to the marina impound lot in 120 seconds. She will not be happy, and neither will the cops.",
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 550
+    },
+    "steps": [
+      {
+        "id": "take_car",
+        "type": "reach_zone",
+        "anchor": "SOUTH_LOOP_HOUSE",
+        "mode": "vehicle",
+        "vehicleModel": "redConvertible",
+        "role": "repo_pickup",
+        "owner": {
+          "name": "Valentina",
+          "presetId": "diva_noite"
+        },
+        "ownerSpot": {
+          "x": 82,
+          "z": 15.7
+        },
+        "modifiers": {
+          "heatPoints": 4
+        },
+        "label": "Take Valentina's red convertible at the South Loop house"
+      },
+      {
+        "id": "deliver",
+        "type": "reach_zone",
+        "anchor": "REPO_LOT",
+        "mode": "vehicle",
+        "vehicleModel": "redConvertible",
+        "role": "repo_deliver",
+        "owner": {
+          "name": "Valentina",
+          "presetId": "diva_noite"
+        },
+        "modifiers": {
+          "timeLimitSec": 120
+        },
+        "label": "Deliver the red convertible to the marina impound lot"
+      }
+    ]
+  },
+  {
+    "id": "repo_luxury",
+    "version": 1,
+    "title": "Repo: Luxury Sedan",
+    "briefing": "Mr. Castellano missed his payments but still valet-parks his luxury sedan at the Vice Key Hotel. Take it to the marina impound lot in 120 seconds. He will not be happy, and neither will the cops.",
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 700
+    },
+    "steps": [
+      {
+        "id": "take_car",
+        "type": "reach_zone",
+        "anchor": "VICE_KEY_HOTEL",
+        "mode": "vehicle",
+        "vehicleModel": "silverLuxurySedan",
+        "role": "repo_pickup",
+        "owner": {
+          "name": "Mr. Castellano",
+          "presetId": "downtown_exec"
+        },
+        "ownerSpot": {
+          "x": 72.5,
+          "z": 2.2
+        },
+        "modifiers": {
+          "heatPoints": 4
+        },
+        "label": "Take Mr. Castellano's luxury sedan at the Vice Key Hotel"
+      },
+      {
+        "id": "deliver",
+        "type": "reach_zone",
+        "anchor": "REPO_LOT",
+        "mode": "vehicle",
+        "vehicleModel": "silverLuxurySedan",
+        "role": "repo_deliver",
+        "owner": {
+          "name": "Mr. Castellano",
+          "presetId": "downtown_exec"
+        },
+        "modifiers": {
+          "timeLimitSec": 120
+        },
+        "label": "Deliver the luxury sedan to the marina impound lot"
       }
     ]
   }

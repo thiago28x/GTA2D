@@ -29,7 +29,7 @@ export class MissionHUD {
     if (mission) {
       this.title.textContent = mission.title;
       const line = run.objective?.label ?? outcomes[run.status] ??
-        (paid ? `Fare complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
+        (paid ? `Job complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       if (this.objective.textContent !== line) this.objective.textContent = line;
       this.clock.hidden = run.remainingSec === null;
       this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;

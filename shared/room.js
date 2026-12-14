@@ -418,7 +418,11 @@ export class GameRoom {
 
     this.combat.step(clampedDt);
     this.police.step(clampedDt);
-    for (const player of this.players.values()) this.missions?.step(player, clampedDt);
+    for (const player of this.players.values()) {
+      this.missions?.step(player, clampedDt, {
+        reportHeat: (points) => this.police.report(player, points),
+      });
+    }
 
     this.lastTickMs = performance.now() - start;
   }

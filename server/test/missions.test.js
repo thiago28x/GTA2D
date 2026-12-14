@@ -172,12 +172,13 @@ test("taxi fares need a yellow taxi, carry a named passenger, and anchor on clea
   const service = new MissionService(store, map.regionId);
   await service.attach(cabbie);
   const visibleIds = () => service.view(cabbie).catalog.map((entry) => entry.id);
+  const repoIds = ["repo_muscle", "repo_convertible", "repo_luxury"];
   cabbie.vehicleModel = null;
-  expect(visibleIds()).toEqual(["dockside_drop"]);
+  expect(visibleIds()).toEqual(["dockside_drop", ...repoIds]);
   cabbie.vehicleModel = "redHatchback";
-  expect(visibleIds()).toEqual(["dockside_drop"]);
+  expect(visibleIds()).toEqual(["dockside_drop", ...repoIds]);
   cabbie.vehicleModel = "yellowTaxiCab";
-  expect(visibleIds()).toEqual(["dockside_drop", ...taxiIds]);
+  expect(visibleIds()).toEqual(["dockside_drop", ...taxiIds, ...repoIds]);
 
   for (const id of taxiIds) {
     const run = createMissionRunner(map.regionId);
@@ -215,5 +216,98 @@ test("taxi fares need a yellow taxi, carry a named passenger, and anchor on clea
   service.action(cabbie, { action: "start", missionId: "taxi_hotel_run" });
   expect(service.view(cabbie).run).toMatchObject({ missionId: "taxi_hotel_run", status: "active" });
   cabbie.vehicleModel = null;
-  expect(visibleIds()).toEqual(["dockside_drop", "taxi_hotel_run"]);
+  expect(visibleIds()).toEqual(["dockside_drop", "taxi_hotel_run", ...repoIds]);
+});
+
+test("repo jobs start on foot, need the target car, report heat once, and deliver to the impound lot", async () => {
+  const map = loadRegionMap();
+  const { colliders, initialParkedVehicles } = buildIslandStaticLayout({ map });
+  const jobs = [
+    { id: "repo_muscle", model: "classicMuscle", anchor: "NORTH_LOOP_HOUSE", owner: "Dre", cash: 500, timer: 90 },
+    { id: "repo_convertible", model: "redConvertible", anchor: "SOUTH_LOOP_HOUSE", owner: "Valentina", cash: 550, timer: 120 },
+    { id: "repo_luxury", model: "silverLuxurySedan", anchor: "VICE_KEY_HOTEL", owner: "Mr. Castellano", cash: 700, timer: 120 },
+  ];
+  const probe = createMissionRunner(map.regionId);
+  const lot = probe.anchors.REPO_LOT;
+  expect(lot).toMatchObject({ x: -48, z: 31, radius: 7 });
+  expect(isOnLandOrBridge(lot.x, lot.z, 1.6, map)).toBe(true);
+
+  // Visible in the catalog on foot (unlike taxi fares) and in any car.
+  const store = createStore();
+  const repoMan = await store.loadOrCreatePlayer({
+    id: "repo_visibility", username: "Repo", spawn: { x: 0, z: 0, heading: 0 },
+  });
+  const service = new MissionService(store, map.regionId);
+  await service.attach(repoMan);
+  repoMan.vehicleModel = null;
+  const visible = service.view(repoMan).catalog;
+  for (const job of jobs) {
+    expect(visible.find((entry) => entry.id === job.id))
+      .toMatchObject({ rewardCash: job.cash, completed: false });
+  }
+  expect(visible.some((entry) => entry.id.startsWith("taxi_"))).toBe(false);
+
+  for (const job of jobs) {
+    const anchor = probe.anchors[job.anchor];
+    // A guaranteed target car actually spawns near its anchor.
+    const target = initialParkedVehicles.find((v) => v.modelId === job.model
+      && Math.hypot(v.x - anchor.x, v.z - anchor.z) <= 12);
+    expect(target).toBeTruthy();
+    expect(isOnLandOrBridge(anchor.x, anchor.z, 1.6, map)).toBe(true);
+    expect(colliders.some((c) =>
+      Math.abs(anchor.x - c.x) <= c.halfW + 1 && Math.abs(anchor.z - c.z) <= c.halfD + 1)).toBe(false);
+
+    const heat = [];
+    const hooks = { reportHeat: (points) => heat.push(points) };
+    const run = createMissionRunner(map.regionId);
+    // Starts on foot and in an unrelated car: no startVehicleModel lock.
+    expect(startMission(run, job.id, { vehicleModel: null, mode: "foot" })).toBe(true);
+    const pickup = getMissionState(run).objective;
+    expect(pickup).toMatchObject({
+      role: "repo_pickup", vehicleModel: job.model, x: anchor.x, z: anchor.z,
+    });
+    expect(pickup.owner.name).toBe(job.owner);
+    expect(pickup.owner.presetId).toBeTruthy();
+    expect(pickup.ownerSpot.x).toBeFinite();
+    expect(getMissionState(run).remainingSec).toBeNull();
+
+    // On foot or in the wrong car inside the ring does not take the car,
+    // and reports no heat.
+    stepMission(run, { ...anchor, mode: "foot", vehicleModel: job.model }, 0.05, hooks);
+    stepMission(run, { ...anchor, mode: "vehicle", vehicleModel: "redHatchback" }, 0.05, hooks);
+    expect(getMissionState(run).stepIndex).toBe(0);
+    expect(heat).toEqual([]);
+
+    // In the target car inside the ring: pickup completes, heat fires once
+    // (4 points = 1 star), delivery timer starts.
+    stepMission(run, { ...target, mode: "vehicle", vehicleModel: job.model }, 0.05, hooks);
+    // Sedan spawns just outside its ring; drive into the ring to complete.
+    if (getMissionState(run).stepIndex === 0) {
+      stepMission(run, { ...anchor, mode: "vehicle", vehicleModel: job.model }, 0.05, hooks);
+    }
+    const deliver = getMissionState(run).objective;
+    expect(deliver).toMatchObject({
+      role: "repo_deliver", vehicleModel: job.model, x: lot.x, z: lot.z,
+    });
+    expect(deliver.owner.name).toBe(job.owner);
+    expect(getMissionState(run).remainingSec).toBe(job.timer);
+    expect(heat).toEqual([4]);
+
+    // Wrong car at the impound lot does not deliver; no extra heat.
+    stepMission(run, { ...lot, mode: "vehicle", vehicleModel: "yellowTaxiCab" }, 0.05, hooks);
+    expect(getMissionState(run)).toMatchObject({ status: "active", stepIndex: 1 });
+    expect(heat).toEqual([4]);
+
+    // Timer runs out before delivery: failed, still no extra heat.
+    stepMission(run, { x: 0, z: 0, mode: "vehicle", vehicleModel: job.model }, job.timer, hooks);
+    expect(getMissionState(run)).toMatchObject({ status: "failed", objective: null });
+    expect(heat).toEqual([4]);
+
+    // Full run succeeds; heat fires exactly once per pickup.
+    expect(startMission(run, job.id, { vehicleModel: "redHatchback", mode: "vehicle" })).toBe(true);
+    stepMission(run, { ...anchor, mode: "vehicle", vehicleModel: job.model }, 0.05, hooks);
+    stepMission(run, { ...lot, mode: "vehicle", vehicleModel: job.model }, 0.05, hooks);
+    expect(getMissionState(run)).toMatchObject({ status: "succeeded", objective: null });
+    expect(heat).toEqual([4, 4]);
+  }
 });
