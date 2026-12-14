@@ -1,5 +1,6 @@
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
+import { normalizeZones } from "./island-zones.js";
 
 export const MAP_SCHEMA_VERSION = 2;
 export const MAX_TERRAIN_POLYGON_VERTS = 512;
@@ -240,6 +241,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     }
   }
 
+  const zones = normalizeZones(raw.zones);
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: base.regionId,
@@ -247,6 +249,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     mapScale: Number.isFinite(Number(raw.mapScale)) ? Number(raw.mapScale) : base.mapScale,
     terrain,
     roads,
+    // Painted zoning grid (rich/trailer/hotels/...); omitted when unpainted.
+    ...(zones ? { zones } : {}),
     objects,
   };
 }
@@ -333,6 +337,13 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
   if (raw.objects !== undefined && !Array.isArray(raw.objects)) {
     errors.push("objects must be an array.");
+  }
+
+  if (raw.zones !== undefined && raw.zones !== null) {
+    if (typeof raw.zones !== "object" || Array.isArray(raw.zones) ||
+        (raw.zones.cells !== undefined && (typeof raw.zones.cells !== "object" || Array.isArray(raw.zones.cells)))) {
+      errors.push("zones must be an object with a cells object.");
+    }
   }
 
   if (errors.length > 0) {

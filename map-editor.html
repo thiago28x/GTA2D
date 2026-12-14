@@ -146,15 +146,16 @@
 
 <div id="topbar" class="panel">
   <strong>MAP EDITOR</strong>
-  <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain)">
+  <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain, 4: Zones)">
     <button id="btnModeObjects" class="active" title="Objects mode (1)">1 Objects</button>
     <button id="btnModeRoads" title="Roads mode (2)">2 Roads</button>
     <button id="btnModeTerrain" title="Terrain mode (3)">3 Terrain</button>
+    <button id="btnModeZones" title="Zones mode (4): paint rich / trailer / hotels / shops areas for road auto-populate">4 Zones</button>
   </div>
   <label class="check">Map
     <select id="selMap"></select>
   </label>
-  <button id="btnOverview" title="Whole island (Objects mode: 4)">Overview</button>
+  <button id="btnOverview" title="Whole island">Overview</button>
   <button id="btnIso" title="Isometric close-up (Objects mode: 5)">Iso</button>
   <button id="btnTop" title="Top-down (Objects mode: 6)">Top</button>
   <span class="sep"></span>
@@ -211,7 +212,7 @@
       </select>
     </label>
     <div class="row">
-      <button id="btnTerrainAddVert" title="Insert a new vertex after the selected vertex (4)">[4] + Vertex</button>
+      <button id="btnTerrainAddVert" title="Insert a new vertex after the selected vertex">[4] + Vertex</button>
       <button id="btnTerrainDelVert" class="danger" title="Delete selected vertex (5 / Del)">[5] Del Vertex</button>
     </div>
     <div class="row">
@@ -223,6 +224,19 @@
     </div>
     <p class="note" style="margin-top:4px">Drag green vertices outward to expand land or inward to carve water · Shift+click any border edge to insert a vertex · Del removes selected vertex · Arrows nudge.</p>
     </div>
+  </div>
+  <div id="zoneToolPanel" class="road-section" hidden>
+    <h2>ZONING BRUSH</h2>
+    <p class="note" style="margin-top:0">Paint neighborhoods, then Roads → Add Residential / Add Commerce only plops buildings matching the painted zone. Unpainted = random mix. Shift+drag erases.</p>
+    <div id="zoneTypeButtons" class="road-type-grid"></div>
+    <div class="row">
+      <button id="btnZoneErase" title="Erase painted zones (E, or Shift+drag)">Erase</button>
+      <button id="btnZoneClear" class="danger" title="Remove all painted zones on this island">Clear All Zones</button>
+    </div>
+    <h2>Brush <span class="badge" id="zoneBrushSize">16 m radius</span></h2>
+    <input id="zoneBrushRadius" type="range" min="4" max="60" value="16" style="width:100%" aria-label="Zone brush radius in meters">
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="chkZoneOverlay" checked /> Show zone overlay</label>
+    <p class="note" id="zoneCellCount">0 painted cells</p>
   </div>
   <div id="roadToolPanel" class="road-section" hidden>
     <h2>ROAD TOOL</h2>
@@ -504,6 +518,9 @@ import {
   distanceToPolygonEdges2D,
 } from "./shared/island-math.js";
 import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
+import {
+  ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount,
+} from "./shared/island-zones.js";
 import { pickWeightedVehicle } from "./shared/vehicle-catalog.js";
 import {
   DEFAULT_TERRAIN,
@@ -576,6 +593,7 @@ let world = null;
 let editableRoot = null;
 let currentTerrain = { ...DEFAULT_TERRAIN };
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
+let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
 const records = new Map();        // id -> record
 const defaultOrder = [];          // creation-order list for legacy default-XXXX import
@@ -624,6 +642,8 @@ function classify(obj, parkedCarGroups, footprintKeys) {
 
 function rebuildBaseWorld(mapConfig) {
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
+  currentZones = normalizeZones(normalized.zones) || emptyZones();
+  rebuildZoneOverlay();
   currentTerrain = structuredClone(normalized.terrain);
   padLand = padTerrain(normalized);
   currentRoads = structuredClone(normalized.roads);
@@ -836,6 +856,7 @@ function serializeState() {
       mapScale: region.mapScale,
       terrain: currentTerrain,
       roads: currentRoads,
+      zones: currentZones,
       objects,
     },
     activeMapId
@@ -859,6 +880,8 @@ function applyState(state) {
   if (shapeChanged || !island) {
     rebuildBaseWorld(normalized);
   } else {
+    currentZones = normalizeZones(normalized.zones) || emptyZones();
+    rebuildZoneOverlay();
     // Remove everything added/cloned and restore defaults before replaying entries.
     for (const rec of [...records.values()]) {
       if (rec.source !== "default") {
@@ -1364,9 +1387,15 @@ function clearAllCars() {
   setStatus(`Cleared ${recs.length} car(s). Buildings, terrain and roads kept. Click Save File to save, or Undo to restore.`);
 }
 
-function roadBuildingPool(mode) {
+function roadBuildingPool(mode, zoneId = null) {
   const buildingSections = ASSETS.filter((sec) => sec.items.some((item) => item.type.startsWith("house:")));
   const buildingsOnly = (items) => (items || []).filter((item) => item.category === "building");
+  // Painted zoning: only buildings from that exact category (rich, trailer,
+  // hotels, shops, ...). Zone id === building category id.
+  if (zoneId) {
+    const sec = buildingSections.find((s) => s.categoryId === zoneId);
+    return sec ? buildingsOnly(sec.items) : [];
+  }
   if (mode === "residential") {
     // All residential subgroups (family, stilt, trailer, rich).
     return buildingSections
@@ -1524,6 +1553,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
 
   const endMargin = 4;
   let placed = 0;
+  let zonedPlaced = 0;
   let carsPlaced = 0;
   let skipped = 0;
   const carChance = mode === "commerce" ? 0.7 : 0.8;
@@ -1561,7 +1591,19 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
     const pt = pointAt(cursor);
     const px = -pt.tz * side;
     const pz = pt.tx * side;
-    const choices = pool.length > 1 && lastAssetType ? pool.filter((a) => a.type !== lastAssetType) : pool;
+    // Painted zoning: sample the zone under the estimated lot center.
+    // Compatible zone -> only that category; zone for the other mode
+    // (e.g. hotels paint + Add Residential) -> leave the lot empty;
+    // unpainted -> full random pool as before.
+    const estOffset = halfRoad + cfg.setback + 4;
+    const lotZone = zoneAt(currentZones, pt.x + px * estOffset, pt.z + pz * estOffset);
+    let lotPool = pool;
+    if (lotZone) {
+      if (ZONE_BY_ID[lotZone]?.mode !== mode) { skipped++; cursor += 6; continue; }
+      lotPool = roadBuildingPool(mode, lotZone);
+      if (!lotPool.length) { skipped++; cursor += 6; continue; }
+    }
+    const choices = lotPool.length > 1 && lastAssetType ? lotPool.filter((a) => a.type !== lastAssetType) : lotPool;
     const asset = choices[Math.floor(Math.random() * choices.length)];
     const seed = Math.floor(Math.random() * 100000) + 1;
     const rec = addAssetObject(asset.type, seed, null, null, roadGen);
@@ -1609,6 +1651,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
     }
     blockers.push({ x, z, r: facadeRadius, own: true });
     placed++;
+    if (lotZone) zonedPlaced++;
     lastAssetType = asset.type;
     if (carRec && driveSpot) {
       // Parked on the building's own driveway pad (local -> world).
@@ -1646,7 +1689,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   clearSelection(); refreshList(); if (commit) pushHistory();
   setStatus(
     `${cleared.length ? `Cleared ${cleared.length} previous object(s) along ${road.name} and re-randomized. ` : ``}` +
-    `Placed ${placed} ${cfg.label} building(s) along ${road.name}${skipped ? ` (${skipped} lot(s) skipped)` : ``}. ` +
+    `Placed ${placed} ${cfg.label} building(s) along ${road.name}${zonedPlaced ? ` (${zonedPlaced} following painted zones)` : ``}${skipped ? ` (${skipped} lot(s) skipped)` : ``}. ` +
     `${carsPlaced ? `Parked ${carsPlaced} car(s) in lot parking spots. ` : ``}` +
     `${orphanCars ? `Removed ${orphanCars} orphan car(s) not belonging to any building. ` : ``}` +
     `Press ${mode === "commerce" ? "Add Commerce" : "Add Residential"} again to re-randomize this road. Click Save File to save.`
@@ -2190,7 +2233,117 @@ canvas.addEventListener("pointercancel", (e) => {
   if (beachPropStroke?.pointerId === e.pointerId) finishBeachPropStroke();
 });
 canvas.addEventListener("pointerleave", () => { brushPreview.visible = false; });
-window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); });
+window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke(); });
+
+// ---------- zoning brush (paint rich / trailer / hotels / shops areas) ----------
+let selectedZone = "rich";
+let zoneStroke = null;
+const zoneOverlay = new THREE.Group();
+zoneOverlay.name = "ZoneOverlay";
+view.scene.add(zoneOverlay);
+
+function rebuildZoneOverlay() {
+  for (const child of [...zoneOverlay.children]) {
+    zoneOverlay.remove(child);
+    child.geometry?.dispose();
+    child.material?.dispose();
+  }
+  const cell = currentZones.cell || 8;
+  const byZone = new Map();
+  for (const [key, zoneId] of Object.entries(currentZones.cells || {})) {
+    if (!byZone.has(zoneId)) byZone.set(zoneId, []);
+    byZone.get(zoneId).push(key);
+  }
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const matrix = new THREE.Matrix4();
+  for (const [zoneId, keys] of byZone) {
+    const spec = ZONE_BY_ID[zoneId];
+    if (!spec) continue;
+    const mesh = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(cell, cell),
+      new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.42, depthWrite: false }),
+      keys.length
+    );
+    keys.forEach((key, i) => {
+      const [cx, cz] = key.split(",").map(Number);
+      matrix.compose(
+        new THREE.Vector3((cx + 0.5) * cell, 0.14, (cz + 0.5) * cell),
+        quat,
+        new THREE.Vector3(1, 1, 1)
+      );
+      mesh.setMatrixAt(i, matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.renderOrder = 900;
+    zoneOverlay.add(mesh);
+  }
+  zoneOverlay.visible = $("chkZoneOverlay")?.checked !== false;
+  const countEl = $("zoneCellCount");
+  if (countEl) countEl.textContent = `${zoneCellCount(currentZones)} painted cells`;
+}
+
+function refreshZoneUI() {
+  for (const btn of $("zoneTypeButtons").children) {
+    btn.classList.toggle("active", btn.dataset.zone === selectedZone);
+  }
+  $("btnZoneErase").classList.toggle("active", selectedZone === null);
+  $("zoneBrushSize").textContent = `${$("zoneBrushRadius").valueAsNumber} m radius`;
+}
+
+function buildZoneButtons() {
+  const grid = $("zoneTypeButtons");
+  grid.replaceChildren(...ZONE_TYPES.map((zone) => {
+    const btn = document.createElement("button");
+    btn.dataset.zone = zone.id;
+    btn.innerHTML = `<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${zone.color};margin-right:6px;vertical-align:-1px"></span>${zone.label}`;
+    btn.title = `Paint ${zone.label} — Add ${zone.mode === "residential" ? "Residential" : "Commerce"} will use this zone`;
+    btn.addEventListener("click", () => { selectedZone = zone.id; refreshZoneUI(); });
+    return btn;
+  }));
+}
+buildZoneButtons();
+$("btnZoneErase").addEventListener("click", () => { selectedZone = null; refreshZoneUI(); });
+$("btnZoneClear").addEventListener("click", () => {
+  if (!zoneCellCount(currentZones)) return;
+  currentZones = emptyZones();
+  rebuildZoneOverlay();
+  pushHistory();
+  setStatus("All painted zones cleared.");
+});
+$("zoneBrushRadius").addEventListener("input", refreshZoneUI);
+$("chkZoneOverlay").addEventListener("change", rebuildZoneOverlay);
+refreshZoneUI();
+
+function previewZoneBrush(p, erase) {
+  brushPreview.visible = true;
+  brushPreview.position.copy(p);
+  brushPreview.scale.setScalar($("zoneBrushRadius").valueAsNumber);
+  const color = erase || !selectedZone ? 0xff6378 : new THREE.Color(ZONE_BY_ID[selectedZone].color).getHex();
+  for (const mesh of brushPreview.children) mesh.material.color.setHex(color);
+}
+
+function paintZoneAt(p, erase) {
+  if (!zoneStroke || !p) return;
+  const changed = paintZoneCells(
+    currentZones, p.x, p.z,
+    $("zoneBrushRadius").valueAsNumber,
+    erase ? null : selectedZone
+  );
+  if (changed) {
+    zoneStroke.changed = true;
+    rebuildZoneOverlay();
+  }
+}
+
+function finishZoneStroke() {
+  if (!zoneStroke) return;
+  const changed = zoneStroke.changed;
+  zoneStroke = null;
+  if (changed) {
+    pushHistory();
+    setStatus(`Zones painted (${zoneCellCount(currentZones)} cells). Roads → Add Residential / Add Commerce now follows them.`);
+  }
+}
 $("btnLand").onclick = () => setEditorMode("land");
 $("btnBrush").onclick = () => setEditorMode("beach");
 $("btnWater").onclick = () => setEditorMode("water");
@@ -2200,6 +2353,7 @@ function setEditorMode(mode) {
   finishStroke();
   finishFoliageStroke();
   finishBeachPropStroke();
+  finishZoneStroke();
   if (editorMode === "roads") roadEditor.clearSelection();
   else clearSelection();
   foliageBrushing = false;
@@ -2222,10 +2376,11 @@ function setEditorMode(mode) {
   $("btnWater").classList.toggle("active", waterBrush);
   $("btnCoast").classList.toggle("active", !brushing);
   $("right").hidden = brushing;
-  editorMode = mode === "roads" ? "roads" : mode === "terrain" ? "terrain" : "objects";
+  editorMode = mode === "roads" ? "roads" : mode === "terrain" ? "terrain" : mode === "zones" ? "zones" : "objects";
   const isObjects = editorMode === "objects";
   const isRoads = editorMode === "roads";
   const isTerrain = editorMode === "terrain";
+  const isZones = editorMode === "zones";
   if (!isObjects) {
     setPlacing(null);
     clearSelection();
@@ -2235,13 +2390,16 @@ function setEditorMode(mode) {
   $("btnModeObjects").classList.toggle("active", isObjects);
   $("btnModeRoads").classList.toggle("active", isRoads);
   $("btnModeTerrain").classList.toggle("active", isTerrain);
+  $("btnModeZones").classList.toggle("active", isZones);
   $("roadToolPanel").hidden = !isRoads;
   $("terrainToolPanel").hidden = !isTerrain;
+  $("zoneToolPanel").hidden = !isZones;
+  if (isZones) { $("chkZoneOverlay").checked = true; rebuildZoneOverlay(); refreshZoneUI(); }
   $("assetPaletteWrap").hidden = !isObjects;
   $("objectInspectorWrap").hidden = !isObjects;
   $("roadInspectorWrap").hidden = !isRoads;
   $("terrainInspectorWrap").hidden = !isTerrain;
-  canvas.classList.toggle("placing", brushing || isRoads && roadEditor.tool === "draw");
+  canvas.classList.toggle("placing", brushing || isZones || isRoads && roadEditor.tool === "draw");
   if (isRoads) {
     refreshRoadUI();
     setStatus("Road mode: click a road to edit, drag orange nodes to curve, Shift+click road to insert node, or click Draw Road.");
@@ -2250,6 +2408,8 @@ function setEditorMode(mode) {
   } else if (isTerrain) {
     refreshTerrainUI();
     setStatus("Terrain mode: drag green coastline vertices to expand or shrink land · Shift+click border edge to add vertex · Del to remove.");
+  } else if (isZones) {
+    setStatus("Zones mode: drag to paint neighborhoods (Shift erases). Then Roads → Add Residential / Add Commerce follows the paint.");
   } else {
     setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
   }
@@ -2498,6 +2658,26 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
+  if (editorMode === "zones") {
+    if (e.button === 1) {
+      e.preventDefault();
+      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      return;
+    }
+    if (e.button === 2) {
+      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (e.button === 0) {
+      const p = groundPoint(e);
+      if (!p || zoneStroke) return;
+      zoneStroke = { pointerId: e.pointerId, changed: false };
+      previewZoneBrush(p, e.shiftKey);
+      paintZoneAt(p, e.shiftKey);
+    }
+    return;
+  }
+
   if (editorMode === "terrain") {
     if (e.button === 1) {
       e.preventDefault();
@@ -2629,6 +2809,14 @@ canvas.addEventListener("pointermove", (e) => {
     if (p) paintBeachPropAt(p);
     return;
   }
+  if (editorMode === "zones" && !drag) {
+    const p = groundPoint(e);
+    if (p) {
+      previewZoneBrush(p, e.shiftKey);
+      if (zoneStroke?.pointerId === e.pointerId) paintZoneAt(p, e.shiftKey);
+    }
+    return;
+  }
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
     if (brushing && p) {
@@ -2735,6 +2923,12 @@ canvas.addEventListener("pointerup", (e) => {
     const p = groundPoint(e);
     if (p) paintPoint(p, e.shiftKey, true);
     finishStroke();
+    return;
+  }
+  if (zoneStroke?.pointerId === e.pointerId) {
+    const p = groundPoint(e);
+    if (p) paintZoneAt(p, e.shiftKey);
+    finishZoneStroke();
     return;
   }
   if (editorMode === "terrain" && terrainEditor.handlePointerUp()) {
@@ -2970,6 +3164,7 @@ $("btnResetTerrain").addEventListener("click", () => {
 $("btnModeObjects").addEventListener("click", () => setEditorMode("objects"));
 $("btnModeRoads").addEventListener("click", () => setEditorMode("roads"));
 $("btnModeTerrain").addEventListener("click", () => setEditorMode("terrain"));
+$("btnModeZones").addEventListener("click", () => setEditorMode("zones"));
 
 $("selTerrainPullRadius").addEventListener("change", (e) => {
   terrainEditor.setPullRadius(Number(e.currentTarget.value));
@@ -3262,13 +3457,13 @@ function toggleEditorUI() {
 addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
-  const modeKey = (key === "1" || key === "2" || key === "3") && !e.ctrlKey && !e.metaKey && !e.altKey;
+  const modeKey = (key === "1" || key === "2" || key === "3" || key === "4") && !e.ctrlKey && !e.metaKey && !e.altKey;
   const activeType = document.activeElement?.type;
   const typing = tag === "TEXTAREA" || (tag === "INPUT" && ["text", "number", "search"].includes(activeType));
   if (modeKey && !typing) {
     e.preventDefault();
     if (tag === "SELECT" || tag === "INPUT") document.activeElement.blur();
-    setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : "terrain");
+    setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : key === "3" ? "terrain" : "zones");
     return;
   }
   if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && document.activeElement !== $("brushRadius")) return;
@@ -3300,6 +3495,17 @@ addEventListener("keydown", (e) => {
   if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
   if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
   if (key === "3" && !e.ctrlKey && !e.metaKey) { setEditorMode("terrain"); return; }
+  if (key === "4" && !e.ctrlKey && !e.metaKey) { setEditorMode("zones"); return; }
+  if (editorMode === "zones" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (key === "e" && !e.repeat) { selectedZone = selectedZone === null ? "rich" : null; refreshZoneUI(); return; }
+    if (key === "[" || key === "]") {
+      e.preventDefault();
+      const radius = $("zoneBrushRadius");
+      radius.valueAsNumber = Math.max(4, Math.min(60, radius.valueAsNumber + (key === "[" ? -2 : 2)));
+      refreshZoneUI();
+      return;
+    }
+  }
   if ((e.ctrlKey || e.metaKey) && key === "z") {
     e.preventDefault();
     if (editorMode === "roads" && roadEditor.undoLastDrawPoint()) return;
