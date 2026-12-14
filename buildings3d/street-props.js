@@ -1060,6 +1060,10 @@ export function createInflatableFlamingo() {
   }
   // Little valve cap on the ring
   cyl(group, 0.05, 0.05, 0.09, "#ffffff", 0.35, 0.6, 0.72, 8, 0.5, 0, -0.5);
+  // Built oversized (2.2m ring, 2.4m head); scale to a normal pool float
+  // (~1.2m ring, ~1.3m head) so it fits kiddie pools and reads right
+  // next to characters. Applies everywhere: trailer pool, beach props.
+  group.scale.setScalar(0.55);
   return group;
 }
 
