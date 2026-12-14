@@ -1,5 +1,6 @@
 import { SpatialGrid } from "./spatial-grid.js";
 import {
+  isTwoWheeler,
   isVehicleInWater,
   resolveVehiclePairCollision,
   stepVehicle,
@@ -235,16 +236,24 @@ export class VehicleRegistry {
       const hit = resolveVehiclePairCollision(driver, other, this.map, colliders, input);
       if (!hit.collided) continue;
       if (traffic) {
-        // Preserve the positional separation as well as the impulse. Otherwise
-        // the lane follower immediately snaps back into the driver's bumper.
-        traffic.knockbackX += other.x - traffic.x;
-        traffic.knockbackZ += other.z - traffic.z;
-        traffic.x = other.x;
-        traffic.z = other.z;
-        traffic.speed = other.speed;
-        traffic.knockbackVx = other.knockbackVx;
-        traffic.knockbackVz = other.knockbackVz;
-        other.bumpVx = other.bumpVz = 0;
+        if (isTwoWheeler(other) && hit.impactSpeed > 1.8) {
+          // Detach knocked bike from traffic AI so it flies & tumbles freely!
+          other.trafficData = null;
+          other.state = VEHICLE_STATE.COASTING;
+          other.abandoned = true;
+          other.idleTimer = 0;
+        } else {
+          // Preserve the positional separation as well as the impulse. Otherwise
+          // the lane follower immediately snaps back into the driver's bumper.
+          traffic.knockbackX += other.x - traffic.x;
+          traffic.knockbackZ += other.z - traffic.z;
+          traffic.x = other.x;
+          traffic.z = other.z;
+          traffic.speed = other.speed;
+          traffic.knockbackVx = other.knockbackVx;
+          traffic.knockbackVz = other.knockbackVz;
+          other.bumpVx = other.bumpVz = 0;
+        }
       } else if (other.state === VEHICLE_STATE.PARKED) {
         other.state = VEHICLE_STATE.COASTING;
         other.abandoned = true;

@@ -49,7 +49,7 @@ import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { DamageVfxManager } from "./vfx-damage.js";
 import { NightLighting } from "./night-lights.js";
-import { resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
+import { isTwoWheeler, resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
 import {
   applyDirectDamage,
   applyImpactDamage,
@@ -2801,6 +2801,10 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
 
     activeVehicle.syncTransform();
     b.syncTransform?.();
+
+    if (isTwoWheeler(b) && pair.impactSpeed > 1.8) {
+      npcManager?.ejectRiderFromCrash?.(b.id, pair.nx, pair.nz, pair.impactSpeed);
+    }
 
     if (pair.impactSpeed > 3.2) {
       const massA = activeVehicle.spec?.mass ?? 1.2;

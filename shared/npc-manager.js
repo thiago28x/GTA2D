@@ -963,6 +963,14 @@ export class NpcManager {
       // The server can transfer control before the local boarding animation ends.
       if (entering && id === playerVehicleId) continue;
       if (traffic.has(id)) continue;
+      const veh = this.drivableVehicles.find((v) => v.id === id);
+      if (veh && (Math.abs(veh.fallAngle || 0) > 0.15 || (veh.bounceY || 0) > 0.05)) {
+        const vx = veh.bumpVx || Math.sin(veh.heading || 0);
+        const vz = veh.bumpVz || Math.cos(veh.heading || 0);
+        const spd = Math.max(8, Math.hypot(veh.bumpVx || 0, veh.bumpVz || 0));
+        this.ejectRiderFromCrash(id, vx, vz, spd);
+        continue;
+      }
       this.trafficDrivers.delete(id);
       this.vehicleClaims.delete(id);
       this.npcById.delete(npc.id);
@@ -1049,6 +1057,54 @@ export class NpcManager {
     };
 
     // After panicking, fall back to walking on foot
+    this._assignRoutine(npc, "stroll");
+    return npc;
+  }
+
+  /**
+   * Detaches an NPC rider from a crashed bike and sends them flying through the air
+   * with their hands up in despair before they scramble away in panic.
+   */
+  ejectRiderFromCrash(vehicleId, impactDirX = 1, impactDirZ = 0, impactSpeed = 12) {
+    const ownerId = this.vehicleClaims.get(vehicleId);
+    const npc = ownerId ? this.npcById.get(ownerId) : this.trafficDrivers.get(vehicleId);
+    if (!npc || !npc.inVehicle) return null;
+
+    const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
+    const ctx = this._makeContext(null, []);
+    this.trafficDrivers.delete(vehicleId);
+    if (vehicle) {
+      vehicle.ownerEjected = true;
+      vehicle.ownerEjectedAt = Date.now();
+    }
+    npc.inVehicle = false;
+    ctx.releaseVehicle(npc);
+    npc.vehicleId = null;
+
+    const len = Math.hypot(impactDirX, impactDirZ) || 1;
+    const dirX = impactDirX / len;
+    const dirZ = impactDirZ / len;
+    const flyDist = Math.max(4.5, Math.min(11.5, 3.5 + impactSpeed * 0.45));
+    const originX = vehicle ? vehicle.x : npc.x;
+    const originZ = vehicle ? vehicle.z : npc.z;
+    const landing = resolveNpcCollisions(
+      originX + dirX * flyDist,
+      originZ + dirZ * flyDist,
+      this.colliders
+    );
+
+    npc.x = landing.x;
+    npc.z = landing.z;
+    npc.heading = Math.atan2(dirX, dirZ);
+    npc.ejection = createEjection(
+      vehicle || { x: originX, z: originZ, heading: npc.heading },
+      npc,
+      impactSpeed,
+      "bike_crash",
+      npc.heading
+    );
+    npc.pose = "panic";
+    npc.reaction = { type: "panic", timer: 4.5, dirX, dirZ, resumeStroll: true };
     this._assignRoutine(npc, "stroll");
     return npc;
   }
