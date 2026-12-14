@@ -20,8 +20,9 @@ contacts, and later dating + LLM chat all read the same card.
 ## Tiers
 
 - **0 crowd archetype** — one per non-storyline body preset
-  (`archetype-<presetId>`), generic lines, no name/portrait. Ambient
-  pedestrians stay as they were.
+  (`archetype-<presetId>`). Complete card (anchors, traits, likes/hates,
+  perk, dating, generic stage dialogue) but no world presence, contact
+  entry or talk. Ambient pedestrians stay as they were.
 - **1 named local** — Marta, Kai, Mrs. Alvarez, Bob, Rosa, Ray, Luna,
   DJ Groove. Schedule anchors, friendship, perks, contacts. Portrait is
   `null` for now: UI shows an initials tile until art is generated from the
@@ -29,10 +30,31 @@ contacts, and later dating + LLM chat all read the same card.
 - **2 storyline/dateable** — the 24 cast members with existing portraits in
   `assets/npcs/avatars/`. `data/storyline-npcs.json` stays the landing-page
   cast list; tests enforce tier-2 cards match its ids/names/portraits.
-  Luana, Jake and Redban have unique portrait-tuned body presets
-  (`luana_caminos`, `jake_duval`, `redban`, flagged `storyline: true` in
-  `npcs3d/presets.js`) and are also playable in character select; the other
-  21 still reuse crowd presets until they get the same treatment.
+  **All 24 are fully configured**: each has its own body preset
+  (`<npc_id_with_underscores>`, flagged `storyline: true` in
+  `npcs3d/presets.js`, name = real character name, hair/skin/outfit/
+  accessories config-matched to the portrait, distinct from every crowd
+  preset and from each other), a complete card, and is playable in
+  character select under their real name. Select order is the cast first
+  (Luana, Jake, Redban, then the rest in registry order), generic crowd
+  presets after (`data/player-meshes.js` order = select order).
+
+Every one of the 76 cards is complete and load-validated: name, tier, role,
+existing `bodyPreset`, voice, home/work/spawn anchors that resolve, faction,
+traits, likes, hates, perk, dating, and stranger/talking/friend dialogue
+(hand-written for tier 1+2, generic for tier 0).
+
+## Cast bodies: placeholder config, final meshes later
+
+The 24 storyline presets are **config-level placeholder bodies** built from
+the modular voxel system. Detail is intentionally not the point yet: Thiago
+will model the final meshes himself later. The seam for that swap is the
+preset id: cards, character select, missions and contacts all reference the
+body only by `bodyPreset` / preset id, and the client builds the body from
+that id (`NpcRenderer` / `buildNpc` in `npcs3d/`). A modeled mesh later only
+needs to take over rendering for that preset id (or replace its config);
+no card, mission or save data changes, because nothing else knows what the
+body looks like.
 
 ## Talking
 
@@ -66,8 +88,12 @@ that NPC is the active mission passenger.
 
 ## Adding an NPC
 
-Add a card to `data/npcs.json` (tier ≥ 1 needs home/work/spawn anchors from
-`data/mission-anchors.json`, dialogue lines for stranger/talking/friend,
-and a real `bodyPreset`). Validation throws on duplicate ids, unknown
-presets/anchors/missions, or missing tier-2 portraits. Run
+Add a card to `data/npcs.json` with every field filled (any tier):
+home/work/spawn anchors from `data/mission-anchors.json`, dialogue lines for
+stranger/talking/friend, traits/likes/hates/perk/dating, and a real
+`bodyPreset`. Tier 2 also needs a portrait in `assets/npcs/avatars/` and its
+own `storyline: true` preset named after the character; add it to
+`data/player-meshes.js` (cast block) and `npcs3d/preset-names.pt-BR.json`.
+Validation throws on duplicate ids, unknown presets/anchors/missions,
+incomplete cards, or missing tier-2 portraits. Run
 `bun test server/test/npc-registry.test.js`.

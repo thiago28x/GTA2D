@@ -7,9 +7,11 @@ import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
  * NPC Registry: one card per NPC, the single source of truth that missions,
  * dialogue, phone contacts, dating (later) and LLM chat (later) all read.
  *
- * Tiers: 0 = crowd archetype (body preset + generic lines, no name),
+ * Tiers: 0 = crowd archetype (complete card, generic dialogue, no world
+ *        presence or contact entry),
  *        1 = named local (schedule anchors, friendship, favors, texts),
- *        2 = storyline / dateable (unique portrait, story arc, missions).
+ *        2 = storyline / dateable (unique portrait + preset, story arc,
+ *        missions). All 24 tier-2 characters have their own preset.
  *
  * A card is static identity. Per-player relationship state lives in the
  * store (see server/services/npc-service.js); the body in the world is
@@ -65,15 +67,24 @@ function validateRegistry(cards) {
       fail(`bad portrait path ${card.portrait}`);
     }
     if (card.tier === 2 && !card.portrait) fail("tier-2 NPC needs a portrait");
-    if (card.tier >= 1) {
-      for (const field of ["home", "work", "spawn"]) {
-        if (!anchorIds.has(card[field])) fail(`unknown ${field} anchor ${card[field]}`);
-      }
-      if (!Array.isArray(card.spawnOffset) || card.spawnOffset.length !== 2
-          || !card.spawnOffset.every(Number.isFinite)) fail("bad spawnOffset");
-      for (const stage of DIALOGUE_STAGES) {
-        if (!card.dialogue?.[stage]?.length) fail(`missing ${stage} dialogue lines`);
-      }
+    // Every card is complete, whatever the tier: identity, anchors that
+    // resolve, personality, perk, dating and stage dialogue. Tier 0 fills
+    // these with crowd-generic values; only tier >= 1 gets world presence,
+    // contacts and talk (see namedNpcs / npc-service).
+    for (const field of ["role", "voice", "faction", "perk"]) {
+      if (!card[field]) fail(`missing ${field}`);
+    }
+    for (const field of ["traits", "likes", "hates"]) {
+      if (!Array.isArray(card[field]) || !card[field].length) fail(`missing ${field}`);
+    }
+    if (!card.dating || typeof card.dating.dateable !== "boolean") fail("missing dating");
+    for (const field of ["home", "work", "spawn"]) {
+      if (!anchorIds.has(card[field])) fail(`unknown ${field} anchor ${card[field]}`);
+    }
+    if (!Array.isArray(card.spawnOffset) || card.spawnOffset.length !== 2
+        || !card.spawnOffset.every(Number.isFinite)) fail("bad spawnOffset");
+    for (const stage of DIALOGUE_STAGES) {
+      if (!card.dialogue?.[stage]?.length) fail(`missing ${stage} dialogue lines`);
     }
     for (const missionId of card.missions ?? []) {
       if (!missionIds.has(missionId)) fail(`unknown mission ${missionId}`);
@@ -123,9 +134,9 @@ export function npcSpawnPosition(card, regionId = "vice-key-1") {
 
 /** Dialogue line for a relationship stage; rotates by talkCount. */
 export function npcDialogueLine(card, stage, talkCount = 0) {
-  const lines = card.tier === 0
-    ? crowdLines(card)
-    : card.dialogue?.[stage] ?? card.dialogue?.stranger ?? DEFAULT_CROWD_LINES;
+  const lines = card.dialogue?.[stage]
+    ?? card.dialogue?.stranger
+    ?? (card.tier === 0 ? crowdLines(card) : DEFAULT_CROWD_LINES);
   return lines[Math.abs(talkCount) % lines.length];
 }
 
