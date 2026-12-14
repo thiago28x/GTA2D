@@ -176,7 +176,7 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     bodyGroup.add(cherry);
   }
 
-  // 7. Open-Top Interiors (Red Convertible, Beach Buggy, Offroad Jeep)
+  // 7. Open-Top Interiors (Mustbang Convertible, Meyers Minx Buggy, Jeepers Dangler)
   if (f.openTop) {
     const seatColor = spec.palette.seat || "#d9c2a0";
     const seatMat = createPixelMaterial(seatColor);

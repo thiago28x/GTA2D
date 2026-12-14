@@ -57,11 +57,11 @@ export function makeCarSpec({
 }
 
 export const REFERENCE_CAR_SPECS = {
-  // 6. Classic Muscle (Orange w/ yellow racing stripes)
+  // 6. Chevre Camero SS (classic muscle, orange w/ yellow racing stripes)
   classicMuscle: makeCarSpec({
     id: "classicMuscle",
-    name: "Classic Muscle",
-    label: "6. Classic Muscle",
+    name: "Chevre Camero SS",
+    label: "6. Chevre Camero SS",
     width: 1.56,
     xRear: -1.72,
     xFront: 1.74,
@@ -120,11 +120,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 7. Red Classic Convertible (Open-top cruiser)
+  // 7. Fjord Mustbang Convertible (classic open-top cruiser)
   redConvertible: makeCarSpec({
     id: "redConvertible",
-    name: "Red Convertible",
-    label: "7. Red Convertible",
+    name: "Fjord Mustbang Convertible",
+    label: "7. Fjord Mustbang Convertible",
     width: 1.56,
     xRear: -1.78,
     xFront: 1.78,
@@ -173,11 +173,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 8. Blue Sport GT (Track coupe with black rear wing)
+  // 8. Porch Nine-Eleven GT (track coupe with black rear wing)
   blueSportGT: makeCarSpec({
     id: "blueSportGT",
-    name: "Blue Sport GT",
-    label: "8. Blue Sport GT",
+    name: "Porch Nine-Eleven GT",
+    label: "8. Porch Nine-Eleven GT",
     width: 1.54,
     xRear: -1.64,
     xFront: 1.66,
@@ -236,11 +236,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 9. Red Wedge Supercar (Testarossa / Countach retro exotic)
+  // 9. Linguini Countash (retro wedge exotic)
   redWedgeSuper: makeCarSpec({
     id: "redWedgeSuper",
-    name: "Red Wedge Supercar",
-    label: "9. Red Wedge Supercar",
+    name: "Linguini Countash",
+    label: "9. Linguini Countash",
     width: 1.62,
     xRear: -1.68,
     xFront: 1.72,
@@ -289,11 +289,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 10. Lime Exotic (Mid-engine green supercar with black side blade)
+  // 10. Linguini Hurricane (mid-engine supercar with black side blade)
   limeExotic: makeCarSpec({
     id: "limeExotic",
-    name: "Lime Exotic",
-    label: "10. Lime Exotic",
+    name: "Linguini Hurricane",
+    label: "10. Linguini Hurricane",
     width: 1.62,
     xRear: -1.66,
     xFront: 1.70,
@@ -342,11 +342,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 11. Orange Supercar (Tangerine hyper-coupe with black canopy)
+  // 11. McLovin 720S (hyper-coupe with black canopy)
   orangeSupercar: makeCarSpec({
     id: "orangeSupercar",
-    name: "Orange Supercar",
-    label: "11. Orange Supercar",
+    name: "McLovin 720S",
+    label: "11. McLovin 720S",
     width: 1.64,
     xRear: -1.68,
     xFront: 1.72,
@@ -396,11 +396,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 12. Bugatti Hypercar (Two-tone royal navy & sky blue, silver C-curve)
+  // 12. Baguette Chirp (two-tone hypercar, silver C-curve)
   bugattiHypercar: makeCarSpec({
     id: "bugattiHypercar",
-    name: "Bugatti Hypercar",
-    label: "12. Bugatti Hypercar",
+    name: "Baguette Chirp",
+    label: "12. Baguette Chirp",
     width: 1.66,
     xRear: -1.72,
     xFront: 1.76,
@@ -453,8 +453,8 @@ export const REFERENCE_CAR_SPECS = {
   // 13. Beach Buggy (Mint/teal tiny open dune buggy with roll cage & rear engine)
   beachBuggy: makeCarSpec({
     id: "beachBuggy",
-    name: "Beach Buggy",
-    label: "13. Beach Buggy",
+    name: "Meyers Minx Buggy",
+    label: "13. Meyers Minx Buggy",
     width: 1.24,
     xRear: -1.05,
     xFront: 1.12,
@@ -509,8 +509,8 @@ export const REFERENCE_CAR_SPECS = {
   // 14. Offroad Jeep (Rust-red open 4x4 Wrangler with roll cage & spare tire)
   offroadJeep: makeCarSpec({
     id: "offroadJeep",
-    name: "Offroad Jeep",
-    label: "14. Offroad Jeep",
+    name: "Jeepers Dangler",
+    label: "14. Jeepers Dangler",
     width: 1.54,
     xRear: -1.46,
     xFront: 1.54,
@@ -564,11 +564,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 15. Brown SUV / Station Wagon
+  // 15. Fjord Exploder (SUV / station wagon)
   brownSUV: makeCarSpec({
     id: "brownSUV",
-    name: "Brown SUV",
-    label: "15. Brown SUV",
+    name: "Fjord Exploder",
+    label: "15. Fjord Exploder",
     width: 1.62,
     xRear: -1.82,
     xFront: 1.82,
@@ -629,8 +629,8 @@ export const REFERENCE_CAR_SPECS = {
   // 16. Cream Pickup Truck (Open dark cargo bed)
   pickupTruck: makeCarSpec({
     id: "pickupTruck",
-    name: "Pickup Truck",
-    label: "16. Pickup Truck",
+    name: "Fjord F-OneFiddy",
+    label: "16. Fjord F-OneFiddy",
     width: 1.62,
     xRear: -1.86,
     xFront: 1.84,
@@ -685,8 +685,8 @@ export const REFERENCE_CAR_SPECS = {
   // 17. Cargo Van (Tall cream panel delivery van)
   cargoVan: makeCarSpec({
     id: "cargoVan",
-    name: "Cargo Van",
-    label: "17. Cargo Van",
+    name: "Fjord Transhit",
+    label: "17. Fjord Transhit",
     width: 1.68,
     xRear: -1.94,
     xFront: 1.90,
@@ -734,8 +734,8 @@ export const REFERENCE_CAR_SPECS = {
   // 18. Ice Cream Truck (Cream & pink with rooftop ice cream cone!)
   iceCreamTruck: makeCarSpec({
     id: "iceCreamTruck",
-    name: "Ice Cream Truck",
-    label: "18. Ice Cream Truck",
+    name: "Mr. Softserve Truck",
+    label: "18. Mr. Softserve Truck",
     width: 1.68,
     xRear: -1.86,
     xFront: 1.78,
@@ -788,8 +788,8 @@ export const REFERENCE_CAR_SPECS = {
   // 19. Police Cruiser (Black & white sedan with lightbar & push bumper)
   policeCruiser: makeCarSpec({
     id: "policeCruiser",
-    name: "Police Cruiser",
-    label: "19. Police Cruiser",
+    name: "Fjord Cop Interceptor",
+    label: "19. Fjord Cop Interceptor",
     width: 1.54,
     xRear: -1.72,
     xFront: 1.72,
@@ -852,8 +852,8 @@ export const REFERENCE_CAR_SPECS = {
   // 20. Police SUV (Black & white interceptor SUV)
   policeSUV: makeCarSpec({
     id: "policeSUV",
-    name: "Police SUV",
-    label: "20. Police SUV",
+    name: "Chevre Taho PPV",
+    label: "20. Chevre Taho PPV",
     width: 1.64,
     xRear: -1.80,
     xFront: 1.80,
@@ -921,8 +921,8 @@ export const REFERENCE_CAR_SPECS = {
   // 21. SWAT Armored Van (Heavy black tactical truck with ram bumper & roof hatch)
   swatVan: makeCarSpec({
     id: "swatVan",
-    name: "SWAT Van",
-    label: "21. SWAT Van",
+    name: "BearKitten SWAT Van",
+    label: "21. BearKitten SWAT Van",
     width: 1.78,
     xRear: -1.88,
     xFront: 1.92,
@@ -979,8 +979,8 @@ export const REFERENCE_CAR_SPECS = {
   // 22. Ambulance (White EMS rescue truck with bright orange stripe)
   ambulance: makeCarSpec({
     id: "ambulance",
-    name: "Ambulance",
-    label: "22. Ambulance",
+    name: "Fjord Econo-Ambulance",
+    label: "22. Fjord Econo-Ambulance",
     width: 1.74,
     xRear: -1.96,
     xFront: 1.94,
@@ -1044,8 +1044,8 @@ export const REFERENCE_CAR_SPECS = {
   // 23. Fire Truck (Red & white apparatus with side ladder & water cannon)
   fireTruck: makeCarSpec({
     id: "fireTruck",
-    name: "Fire Truck",
-    label: "23. Fire Truck",
+    name: "Fierce Ladder Truck",
+    label: "23. Fierce Ladder Truck",
     width: 1.84,
     xRear: -2.42,
     xFront: 2.26,
@@ -1109,8 +1109,8 @@ export const REFERENCE_CAR_SPECS = {
   // 24. Tow Truck / Flatbed (Yellow utility cab + dark grey flatbed deck)
   towTruck: makeCarSpec({
     id: "towTruck",
-    name: "Tow Truck",
-    label: "24. Tow Truck",
+    name: "Fjord F-550 Wrecker",
+    label: "24. Fjord F-550 Wrecker",
     width: 1.70,
     xRear: -2.18,
     xFront: 2.02,
@@ -1166,8 +1166,8 @@ export const REFERENCE_CAR_SPECS = {
   // 25. Garbage Truck (White cab + big green ribbed compactor hopper)
   garbageTruck: makeCarSpec({
     id: "garbageTruck",
-    name: "Garbage Truck",
-    label: "25. Garbage Truck",
+    name: "Smack Trash Truck",
+    label: "25. Smack Trash Truck",
     width: 1.76,
     xRear: -2.16,
     xFront: 2.06,
@@ -1223,8 +1223,8 @@ export const REFERENCE_CAR_SPECS = {
   // 26. City Bus (Long cream & teal transit bus with roof AC & LED sign)
   cityBus: makeCarSpec({
     id: "cityBus",
-    name: "City Bus",
-    label: "26. City Bus",
+    name: "New Liar City Bus",
+    label: "26. New Liar City Bus",
     width: 1.92,
     xRear: -2.92,
     xFront: 2.92,
@@ -1296,8 +1296,8 @@ export const REFERENCE_CAR_SPECS = {
   // 59. El Camino (Golden-orange muscle ute with burnt-red hood/side stripes & brown bed)
   elCamino: makeCarSpec({
     id: "elCamino",
-    name: "El Camino",
-    label: "59. El Camino",
+    name: "Chevre El Caminbro",
+    label: "59. Chevre El Caminbro",
     width: 1.56,
     xRear: -1.84,
     xFront: 1.78,
@@ -1366,8 +1366,8 @@ export const REFERENCE_CAR_SPECS = {
   // and up the rear quarter -- after the Sabre Turbo Custom reference)
   flameSabre: makeCarSpec({
     id: "flameSabre",
-    name: "Flame Sabre",
-    label: "60. Flame Sabre",
+    name: "Flame Sabre Turbo",
+    label: "60. Flame Sabre Turbo",
     width: 1.6,
     xRear: -1.86,
     xFront: 1.82,

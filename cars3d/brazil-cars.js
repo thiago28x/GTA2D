@@ -113,7 +113,7 @@ function br(id, name, n, cfg) {
 export const BRAZIL_CAR_SPECS = {
   // 83. Uno Mille (tall flat-sided box, wedge nose, black bumpers + low
   // molding, square windows, ladder on the roof)
-  unoMille: br("unoMille", "Uno Mille", 83, {
+  unoMille: br("unoMille", "Fiasco Uno Mille", 83, {
     xFront: 1.6, xRear: -1.6,
     upperPoints: [
       { x: 1.62, y: 0.32, tag: "front" },
@@ -143,7 +143,7 @@ export const BRAZIL_CAR_SPECS = {
   }),
   // 84. Gol Quadrado (long flat hood, fastback rear glass, black spoiler,
   // grey bumpers + thin grey molding, burgundy)
-  golQuadrado: br("golQuadrado", "Gol Quadrado", 84, {
+  golQuadrado: br("golQuadrado", "Folkswagen Gol Quadrado", 84, {
     xFront: 1.7, xRear: -1.7,
     upperPoints: [
       { x: 1.72, y: 0.34, tag: "front" },
@@ -173,7 +173,7 @@ export const BRAZIL_CAR_SPECS = {
   }),
   // 85. Corsa Wind 98 (egg hatch: low sloping nose, black bumpers/arch
   // trim/side molding, raked windshield, arched roof, rounded tail)
-  corsaWind: br("corsaWind", "Corsa Wind 98", 85, {
+  corsaWind: br("corsaWind", "Chevre Corsa Wind '98", 85, {
     xFront: 1.56, xRear: -1.56,
     upperPoints: [
       { x: 1.58, y: 0.3, tag: "front" },
@@ -208,7 +208,7 @@ export const BRAZIL_CAR_SPECS = {
     },
   }),
   // 86. Brasilia (gold wagon, sloping tail, rear louver vents, side stripe)
-  brasilia: br("brasilia", "Brasilia", 86, {
+  brasilia: br("brasilia", "Folkswagen Brasília", 86, {
     xFront: 1.66, xRear: -1.66,
     upperPoints: [
       { x: 1.68, y: 0.34, tag: "front" },
@@ -238,7 +238,7 @@ export const BRAZIL_CAR_SPECS = {
   }),
   // 87. Kombi (T1 split-window: flat nose, NO engine bay, narrow body,
   // two-tone white over turquoise, safari windshield, roof racks)
-  kombi: br("kombi", "Kombi", 87, {
+  kombi: br("kombi", "Folkswagen Kombi", 87, {
     xFront: 1.66, xRear: -1.78,
     upperPoints: [
       { x: 1.68, y: 0.3, tag: "front" },
@@ -273,7 +273,7 @@ export const BRAZIL_CAR_SPECS = {
     },
   }),
   // 88. Chevette (silver 2-door, long hood, black molding band + bumpers)
-  chevette: br("chevette", "Chevette", 88, {
+  chevette: br("chevette", "Chevre Chevette", 88, {
     ...sedan({ hoodY: 0.63, roofY: 1.0, tailY: 0.7, xF: 1.76, xR: -1.76 }),
     width: 1.52,
     wheels: [W(-1.08, 0.24), W(1.08, 0.24)],
@@ -286,7 +286,7 @@ export const BRAZIL_CAR_SPECS = {
     features: { livery: "chevette", sideTrim: false, mirrorX: 0.54 },
   }),
   // 89. Opala Diplomata (dark blue, very long hood/trunk, black lower cladding)
-  opalaDiplomata: br("opalaDiplomata", "Opala Diplomata", 89, {
+  opalaDiplomata: br("opalaDiplomata", "Chevre Opala Diplomata", 89, {
     ...sedan({ hoodY: 0.66, roofY: 1.04, tailY: 0.72, xF: 1.98, xR: -1.98 }),
     width: 1.62,
     wheels: [W(-1.22, 0.25), W(1.22, 0.25)],
@@ -299,7 +299,7 @@ export const BRAZIL_CAR_SPECS = {
     features: { livery: "opala", sideTrim: false, mirrorX: 0.56 },
   }),
   // 90. Monza (beige 2-door, wedge nose, black molding + bumpers, C vents)
-  monza: br("monza", "Monza", 90, {
+  monza: br("monza", "Chevre Monza", 90, {
     xFront: 1.82, xRear: -1.82,
     upperPoints: [
       { x: 1.84, y: 0.34, tag: "front" },
@@ -327,7 +327,7 @@ export const BRAZIL_CAR_SPECS = {
     features: { livery: "monza", sideTrim: false, mirrorX: 0.54 },
   }),
   // 91. Palio (red rounded hatch, sloping nose, black molding, body bumpers)
-  palio: br("palio", "Palio", 91, {
+  palio: br("palio", "Fiasco Palio", 91, {
     xFront: 1.62, xRear: -1.62,
     upperPoints: [
       { x: 1.64, y: 0.32, tag: "front" },
@@ -356,7 +356,7 @@ export const BRAZIL_CAR_SPECS = {
     features: { livery: "palio", sideTrim: false, mirrorX: 0.46 },
   }),
   // 92. Logan (silver tall sedan, high short trunk, vertical tail, plain)
-  logan: br("logan", "Logan", 92, {
+  logan: br("logan", "Dacha Logan", 92, {
     xFront: 1.8, xRear: -1.8,
     upperPoints: [
       { x: 1.82, y: 0.34, tag: "front" },
@@ -386,7 +386,7 @@ export const BRAZIL_CAR_SPECS = {
   }),
   // 93. Saveiro (silver G2 rounded nose, body bumper, black steel wheels,
   // open bed with roll bar)
-  saveiro: br("saveiro", "Saveiro", 93, {
+  saveiro: br("saveiro", "Folkswagen Saveiro", 93, {
     ...pickup({ hoodY: 0.62, roofY: 1.08, bedY: 0.74, xF: 1.78, xR: -1.86 }),
     width: 1.52,
     wheels: [W(-1.12, 0.24), W(1.12, 0.24)],
@@ -400,7 +400,7 @@ export const BRAZIL_CAR_SPECS = {
     features: { famousGear: "saveiroBed", sideTrim: true, mirrorX: 0.52 },
   }),
   // 94. Fiorino (Uno cab + tall white cargo box, black molding + bumpers)
-  fiorino: br("fiorino", "Fiorino", 94, {
+  fiorino: br("fiorino", "Fiasco Fiorino", 94, {
     xFront: 1.62, xRear: -1.78,
     upperPoints: [
       { x: 1.64, y: 0.32, tag: "front" },

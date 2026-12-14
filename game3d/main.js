@@ -12,7 +12,7 @@ import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
-import { CAR_SPECS } from "../cars3d/builders.js";
+import { VEHICLE_SPECS, formatVehiclePrice } from "../shared/vehicle-catalog.js";
 import { UserPlayer } from "./player.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
@@ -811,7 +811,10 @@ function updateVehicleHud(vehicle) {
   const d = vehicle.damage;
   const pct = Math.max(0, Math.min(100, Math.round((d.hp / Math.max(1, d.maxHp)) * 100)));
   if (vehicleHudNameEl) {
-    vehicleHudNameEl.textContent = getVehicleDisplayName(vehicle);
+    const price = getVehiclePriceLabel(vehicle);
+    vehicleHudNameEl.textContent = price
+      ? `${getVehicleDisplayName(vehicle)} · ${price}`
+      : getVehicleDisplayName(vehicle);
   }
   if (vehicleHpFillEl) {
     vehicleHpFillEl.style.width = `${pct}%`;
@@ -842,13 +845,19 @@ function updateVehicleHud(vehicle) {
   }
 }
 
+function getVehicleCatalogSpec(vehicle) {
+  const id = vehicle?.carId || vehicle?.modelId || vehicle?.spec?.id;
+  return (id && VEHICLE_SPECS[id]) || null;
+}
+
 function getVehicleDisplayName(vehicle) {
   if (!vehicle) return "vehicle";
-  if (vehicle.name) return vehicle.name;
-  if (vehicle.carId && CAR_SPECS[vehicle.carId]?.name) {
-    return CAR_SPECS[vehicle.carId].name;
-  }
-  return "vehicle";
+  // Catalog first: parked-car map data can carry a stale name snapshot.
+  return getVehicleCatalogSpec(vehicle)?.name || vehicle.name || "vehicle";
+}
+
+function getVehiclePriceLabel(vehicle) {
+  return formatVehiclePrice(getVehicleCatalogSpec(vehicle)?.price);
 }
 
 function toggleVehicleInteraction() {
@@ -3090,7 +3099,8 @@ function tick(now) {
     const nearby = playerState.nearbyVehicle;
     const npc = nearby ? null : nearestNamedNpc();
     if (nearby) {
-      interactPrompt.textContent = `Press F or E to enter ${getVehicleDisplayName(nearby)}`;
+      const price = getVehiclePriceLabel(nearby);
+      interactPrompt.textContent = `Press F or E to enter ${getVehicleDisplayName(nearby)}${price ? ` (${price})` : ""}`;
       interactPrompt.classList.remove("hidden");
     } else if (npc) {
       interactPrompt.textContent = `Press T to talk to ${npc.name}`;

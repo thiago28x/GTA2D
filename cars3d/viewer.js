@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, buildCar } from "./builders.js";
-import { VEHICLE_SPECS, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
 import { stepHelicopter } from "../shared/helicopter-physics.js";
 import {
@@ -329,6 +329,7 @@ function catalogStatsHtml(carId) {
 
   const pools = Array.isArray(spec.pools) && spec.pools.length ? spec.pools.join(" / ") : "none";
   return [
+    `<span class="car-chip-stats">${formatVehiclePrice(spec.price)}</span>`,
     `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
     `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
     `<span class="car-chip-pools">${pools}</span>`,
@@ -338,7 +339,7 @@ function catalogStatsHtml(carId) {
 CAR_CATALOG.forEach((item, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
-  opt.textContent = item.label;
+  opt.textContent = `${item.label} — ${formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
   els.focusSelect.appendChild(opt);
 
   const btn = document.createElement("button");

@@ -228,7 +228,7 @@ export class DrivableVehicle {
 }
 
 /**
- * Player starting car: sleek Blue Sport GT built with the sculpted cars3d pipeline,
+ * Player starting car: sleek Porch Nine-Eleven GT built with the sculpted cars3d pipeline,
  * complete with suspension, forgiving bumper physics, damage/explosions, and
  * multiplayer server reconciliation.
  */
@@ -239,7 +239,7 @@ export class PlayerCar extends DrivableVehicle {
     super({
       id: "player_coupe",
       carId: "blueSportGT",
-      name: "Blue Sport GT",
+      name: "Porch Nine-Eleven GT",
       x: startX,
       z: startZ,
       heading: Math.PI * 0.5,

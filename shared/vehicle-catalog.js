@@ -2,6 +2,12 @@
  * Pure-JS Vehicle Catalog & Rarity System (zero Three.js / DOM dependencies).
  * Shared by client rendering, driving physics, parked car placement, traffic AI,
  * and authoritative server simulation.
+ *
+ * Display names are parody names of known cars (any car can spawn in any
+ * color, so no color-led names). `price` is the in-game $ value of the
+ * vehicle; the 90s Brazilian fleet is deliberately super cheap. IDs are
+ * stable legacy keys referenced by saves, missions and traffic — rename
+ * `name`, never `id`.
  */
 
 export const VEHICLE_SPECS = Object.freeze({
@@ -10,7 +16,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   redHatchback: {
     id: "redHatchback",
-    name: "Red Hatchback",
+    name: "Folkswagen Gulf",
+    price: 3900,
     category: "economy",
     rarityWeight: 15,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -30,7 +37,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   tanCompactSedan: {
     id: "tanCompactSedan",
-    name: "Tan Compact Sedan",
+    name: "Toyoda Corrala",
+    price: 4600,
     category: "sedan",
     rarityWeight: 15,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -50,7 +58,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   slateBoxySedan: {
     id: "slateBoxySedan",
-    name: "Slate Sedan",
+    name: "Volvlo 240 Brick",
+    price: 3800,
     category: "sedan",
     rarityWeight: 13,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -70,7 +79,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   silverLuxurySedan: {
     id: "silverLuxurySedan",
-    name: "Silver Luxury Sedan",
+    name: "Merciless E350",
+    price: 34000,
     category: "sedan",
     rarityWeight: 9,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -90,7 +100,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   yellowTaxiCab: {
     id: "yellowTaxiCab",
-    name: "Yellow Taxi Cab",
+    name: "Fjord Crown Victorious",
+    price: 5800,
     category: "sedan",
     rarityWeight: 11,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -114,7 +125,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   brownSUV: {
     id: "brownSUV",
-    name: "Brown SUV",
+    name: "Fjord Exploder",
+    price: 11500,
     category: "utility",
     rarityWeight: 9.5,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -134,7 +146,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   pickupTruck: {
     id: "pickupTruck",
-    name: "Pickup Truck",
+    name: "Fjord F-OneFiddy",
+    price: 14500,
     category: "utility",
     rarityWeight: 9.5,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -154,7 +167,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   offroadJeep: {
     id: "offroadJeep",
-    name: "Offroad Jeep",
+    name: "Jeepers Dangler",
+    price: 18500,
     category: "offroad",
     rarityWeight: 5.5,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -174,7 +188,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   beachBuggy: {
     id: "beachBuggy",
-    name: "Beach Buggy",
+    name: "Meyers Minx Buggy",
+    price: 4900,
     category: "offroad",
     rarityWeight: 3.5,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -194,7 +209,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   redConvertible: {
     id: "redConvertible",
-    name: "Red Convertible",
+    name: "Fjord Mustbang Convertible",
+    price: 32000,
     category: "sports",
     rarityWeight: 4.5,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -218,7 +234,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   cargoVan: {
     id: "cargoVan",
-    name: "Cargo Van",
+    name: "Fjord Transhit",
+    price: 16500,
     category: "utility",
     rarityWeight: 7.0,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -238,7 +255,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   iceCreamTruck: {
     id: "iceCreamTruck",
-    name: "Ice Cream Truck",
+    name: "Mr. Softserve Truck",
+    price: 12500,
     category: "utility",
     rarityWeight: 3.8,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -258,7 +276,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   towTruck: {
     id: "towTruck",
-    name: "Tow Truck",
+    name: "Fjord F-550 Wrecker",
+    price: 48000,
     category: "heavy",
     rarityWeight: 3.6,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -278,7 +297,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   garbageTruck: {
     id: "garbageTruck",
-    name: "Garbage Truck",
+    name: "Smack Trash Truck",
+    price: 95000,
     category: "heavy",
     rarityWeight: 2.8,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -298,7 +318,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   cityBus: {
     id: "cityBus",
-    name: "City Bus",
+    name: "New Liar City Bus",
+    price: 165000,
     category: "heavy",
     rarityWeight: 2.8,
     pools: ["all", "traffic", "roadside"],
@@ -322,7 +343,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   policeCruiser: {
     id: "policeCruiser",
-    name: "Police Cruiser",
+    name: "Fjord Cop Interceptor",
+    price: 24000,
     category: "emergency",
     rarityWeight: 4.5,
     pools: ["all", "traffic", "emergency", "police"],
@@ -342,7 +364,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   policeSUV: {
     id: "policeSUV",
-    name: "Police SUV",
+    name: "Chevre Taho PPV",
+    price: 36000,
     category: "emergency",
     rarityWeight: 3.0,
     pools: ["all", "traffic", "emergency", "police"],
@@ -362,7 +385,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   ambulance: {
     id: "ambulance",
-    name: "Ambulance",
+    name: "Fjord Econo-Ambulance",
+    price: 68000,
     category: "emergency",
     rarityWeight: 2.8,
     pools: ["all", "traffic", "emergency", "medical"],
@@ -382,7 +406,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   swatVan: {
     id: "swatVan",
-    name: "SWAT Van",
+    name: "BearKitten SWAT Van",
+    price: 145000,
     category: "emergency",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "emergency", "police"],
@@ -402,7 +427,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   fireTruck: {
     id: "fireTruck",
-    name: "Fire Truck",
+    name: "Fierce Ladder Truck",
+    price: 385000,
     category: "emergency",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "emergency", "fire"],
@@ -426,7 +452,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   classicMuscle: {
     id: "classicMuscle",
-    name: "Classic Muscle",
+    name: "Chevre Camero SS",
+    price: 38000,
     category: "sports",
     rarityWeight: 3.5,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -446,7 +473,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   elCamino: {
     id: "elCamino",
-    name: "El Camino",
+    name: "Chevre El Caminbro",
+    price: 34000,
     category: "sports",
     rarityWeight: 3.0,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -466,7 +494,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   flameSabre: {
     id: "flameSabre",
-    name: "Flame Sabre",
+    name: "Flame Sabre Turbo",
+    price: 52000,
     category: "sports",
     rarityWeight: 2.2,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -487,6 +516,7 @@ export const VEHICLE_SPECS = Object.freeze({
   homerPinkSedan: {
     id: "homerPinkSedan",
     name: "Homer's Pink Sedan",
+    price: 1200,
     category: "sedan",
     rarityWeight: 2.0,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -508,7 +538,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // Reserved for special events only (pools: ["special"]) — never in normal city traffic/parking.
   deloreanTimeMachine: {
     id: "deloreanTimeMachine",
-    name: "DeLorean Time Machine",
+    name: "DeBorean Time Machine",
+    price: 175000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -528,7 +559,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   mysteryMachine: {
     id: "mysteryMachine",
-    name: "Mystery Machine",
+    name: "Misery Machine",
+    price: 24000,
     category: "utility",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -548,7 +580,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   ectoWagon: {
     id: "ectoWagon",
-    name: "Ecto Wagon",
+    name: "Ghostbusted Ecto Wagon",
+    price: 58000,
     category: "classic",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -568,7 +601,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   batmobile66: {
     id: "batmobile66",
-    name: "Batmobile '66",
+    name: "Bratmobile '66",
+    price: 325000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -588,7 +622,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   kittTransAm: {
     id: "kittTransAm",
-    name: "KITT Trans Am",
+    name: "KITTEN Trans Am",
+    price: 88000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -608,7 +643,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   jurassicJeep: {
     id: "jurassicJeep",
-    name: "Jurassic Jeep",
+    name: "Jurassic Jeepers",
+    price: 34000,
     category: "offroad",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -628,7 +664,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   aTeamVan: {
     id: "aTeamVan",
-    name: "A-Team Van",
+    name: "B-Team Van",
+    price: 19000,
     category: "utility",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -648,7 +685,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   mach5: {
     id: "mach5",
-    name: "Mach 5",
+    name: "Mach Five-O",
+    price: 425000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -668,7 +706,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   flintstoneCar: {
     id: "flintstoneCar",
-    name: "Flintstone Car",
+    name: "Flintstun Footmobile",
+    price: 450,
     category: "classic",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -688,7 +727,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   testarossaVice: {
     id: "testarossaVice",
-    name: "Testarossa Vice",
+    name: "Fettuccine Vice Rosa",
+    price: 275000,
     category: "exotic",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -708,7 +748,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   hippieBus: {
     id: "hippieBus",
-    name: "Hippie Bus",
+    name: "Folkswagen Hippie Bus",
+    price: 28500,
     category: "utility",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -728,7 +769,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   donkCaprice: {
     id: "donkCaprice",
-    name: "Donk Caprice",
+    name: "Chevre Donkprice",
+    price: 16500,
     category: "classic",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -748,7 +790,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   airboat: {
     id: "airboat",
-    name: "Airboat",
+    name: "Everglades Fan Boat",
+    price: 28000,
     category: "watercraft",
     rarityWeight: 1.6,
     pools: ["water"],
@@ -769,6 +812,7 @@ export const VEHICLE_SPECS = Object.freeze({
   conchTrain: {
     id: "conchTrain",
     name: "Conch Train",
+    price: 42000,
     category: "utility",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -788,7 +832,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   cybertruck: {
     id: "cybertruck",
-    name: "Cybertruck",
+    name: "Tesler Cybertrukk",
+    price: 79000,
     category: "utility",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -808,7 +853,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   countachWing: {
     id: "countachWing",
-    name: "Countach Wing",
+    name: "Linguini Countash Wing",
+    price: 465000,
     category: "exotic",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -828,7 +874,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   shelbyCobra: {
     id: "shelbyCobra",
-    name: "Shelby Cobra",
+    name: "Shelby Cobruh",
+    price: 875000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -848,7 +895,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   gt40Gulf: {
     id: "gt40Gulf",
-    name: "GT40 Gulf",
+    name: "Fjord GT-40oz Gulf",
+    price: 1950000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -868,7 +916,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   ae86Tofu: {
     id: "ae86Tofu",
-    name: "AE86 Tofu",
+    name: "Toyoda AE86 Tofu",
+    price: 26500,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -888,7 +937,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   r34Skyline: {
     id: "r34Skyline",
-    name: "R34 Skyline",
+    name: "Nissin Skyline R34",
+    price: 165000,
     category: "sports",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -908,7 +958,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   beanMini: {
     id: "beanMini",
-    name: "Bean Mini",
+    name: "Mr. Beanz Mini",
+    price: 8500,
     category: "economy",
     rarityWeight: 1.6,
     pools: ["special"],
@@ -928,7 +979,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   unoMille: {
     id: "unoMille",
-    name: "Uno Mille",
+    name: "Fiasco Uno Mille",
+    price: 850,
     category: "economy",
     rarityWeight: 3.4,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -948,7 +1000,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   golQuadrado: {
     id: "golQuadrado",
-    name: "Gol Quadrado",
+    name: "Folkswagen Gol Quadrado",
+    price: 1100,
     category: "economy",
     rarityWeight: 3.2,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -968,7 +1021,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   corsaWind: {
     id: "corsaWind",
-    name: "Corsa Wind",
+    name: "Chevre Corsa Wind '98",
+    price: 950,
     category: "economy",
     rarityWeight: 3.2,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -988,7 +1042,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   brasilia: {
     id: "brasilia",
-    name: "Brasilia",
+    name: "Folkswagen Brasília",
+    price: 1250,
     category: "economy",
     rarityWeight: 2.8,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1008,7 +1063,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   kombi: {
     id: "kombi",
-    name: "Kombi",
+    name: "Folkswagen Kombi",
+    price: 1750,
     category: "utility",
     rarityWeight: 2.6,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1028,7 +1084,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   chevette: {
     id: "chevette",
-    name: "Chevette",
+    name: "Chevre Chevette",
+    price: 750,
     category: "sedan",
     rarityWeight: 3.0,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1048,7 +1105,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   opalaDiplomata: {
     id: "opalaDiplomata",
-    name: "Opala Diplomata",
+    name: "Chevre Opala Diplomata",
+    price: 2400,
     category: "classic",
     rarityWeight: 2.4,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1068,7 +1126,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   monza: {
     id: "monza",
-    name: "Monza",
+    name: "Chevre Monza",
+    price: 1200,
     category: "sedan",
     rarityWeight: 2.8,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1088,7 +1147,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   palio: {
     id: "palio",
-    name: "Palio",
+    name: "Fiasco Palio",
+    price: 1050,
     category: "economy",
     rarityWeight: 3.2,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1108,7 +1168,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   logan: {
     id: "logan",
-    name: "Logan",
+    name: "Dacha Logan",
+    price: 1550,
     category: "sedan",
     rarityWeight: 3.4,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1128,7 +1189,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   saveiro: {
     id: "saveiro",
-    name: "Saveiro",
+    name: "Folkswagen Saveiro",
+    price: 1650,
     category: "utility",
     rarityWeight: 3.0,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1148,7 +1210,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   fiorino: {
     id: "fiorino",
-    name: "Fiorino",
+    name: "Fiasco Fiorino",
+    price: 1350,
     category: "utility",
     rarityWeight: 3.2,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1168,7 +1231,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   blueSportGT: {
     id: "blueSportGT",
-    name: "Blue Sport GT",
+    name: "Porch Nine-Eleven GT",
+    price: 148000,
     category: "sports",
     rarityWeight: 2.8,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1192,7 +1256,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   redWedgeSuper: {
     id: "redWedgeSuper",
-    name: "Red Wedge Supercar",
+    name: "Linguini Countash",
+    price: 385000,
     category: "exotic",
     rarityWeight: 1.6,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1212,7 +1277,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   limeExotic: {
     id: "limeExotic",
-    name: "Lime Exotic",
+    name: "Linguini Hurricane",
+    price: 425000,
     category: "exotic",
     rarityWeight: 1.3,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1232,7 +1298,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   orangeSupercar: {
     id: "orangeSupercar",
-    name: "Orange Supercar",
+    name: "McLovin 720S",
+    price: 515000,
     category: "exotic",
     rarityWeight: 1.1,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1252,7 +1319,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   bugattiHypercar: {
     id: "bugattiHypercar",
-    name: "Bugatti Hypercar",
+    name: "Baguette Chirp",
+    price: 2900000,
     category: "hypercar",
     rarityWeight: 0.65,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1277,7 +1345,8 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   harleyCruiser: {
     id: "harleyCruiser",
-    name: "Harley Cruiser",
+    name: "Hardly-Davidson Cruiser",
+    price: 13500,
     category: "motorcycle",
     rarityWeight: 3,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1297,7 +1366,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   sportBike: {
     id: "sportBike",
-    name: "Sport Bike",
+    name: "Kawasucky Ninja",
+    price: 12500,
     category: "motorcycle",
     rarityWeight: 2,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1317,7 +1387,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   dirtBike: {
     id: "dirtBike",
-    name: "Dirt Bike",
+    name: "Handa CRF450 Dirt Bike",
+    price: 7900,
     category: "motorcycle",
     rarityWeight: 2.5,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1337,7 +1408,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   sandBuggy: {
     id: "sandBuggy",
-    name: "Sand Buggy",
+    name: "Polar-Ice RZR Buggy",
+    price: 17500,
     category: "offroad",
     rarityWeight: 2,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1357,7 +1429,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   bicycle: {
     id: "bicycle",
-    name: "Bicycle",
+    name: "Schwin Bicycle",
+    price: 180,
     category: "bicycle",
     rarityWeight: 4,
     pools: ["all", "residential", "commercial", "roadside"],
@@ -1377,7 +1450,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   helicopter: {
     id: "helicopter",
-    name: "Helicopter",
+    name: "Belle 206 Chopper",
+    price: 795000,
     category: "aircraft",
     rarityWeight: 1,
     pools: ["air"],
@@ -1397,7 +1471,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   seaplane: {
     id: "seaplane",
-    name: "Seaplane",
+    name: "Sessna Caravan Seaplane",
+    price: 980000,
     category: "aircraft",
     rarityWeight: 1,
     pools: ["water", "air"],
@@ -1417,7 +1492,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   jetSki: {
     id: "jetSki",
-    name: "Jet Ski",
+    name: "Sea-Don't Jet Ski",
+    price: 8900,
     category: "watercraft",
     rarityWeight: 3,
     pools: ["water"],
@@ -1437,7 +1513,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   speedboat: {
     id: "speedboat",
-    name: "Speedboat",
+    name: "Done-Zi Speedboat",
+    price: 88000,
     category: "watercraft",
     rarityWeight: 2.5,
     pools: ["water"],
@@ -1457,7 +1534,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   sailboat: {
     id: "sailboat",
-    name: "Sailboat",
+    name: "Benny's Sailboat",
+    price: 58000,
     category: "watercraft",
     rarityWeight: 2,
     pools: ["water"],
@@ -1477,7 +1555,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   quadBike: {
     id: "quadBike",
-    name: "Quad / ATV",
+    name: "Yo-Mama Grizzly ATV",
+    price: 6900,
     category: "offroad",
     rarityWeight: 3,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1497,7 +1576,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   golfCart: {
     id: "golfCart",
-    name: "Golf Cart",
+    name: "Club Sandwich Cart",
+    price: 4900,
     category: "utility",
     rarityWeight: 3,
     pools: ["all", "residential", "commercial", "roadside"],
@@ -1517,7 +1597,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   scooter: {
     id: "scooter",
-    name: "Scooter",
+    name: "Wespa Scooter",
+    price: 2600,
     category: "motorcycle",
     rarityWeight: 5,
     pools: ["all", "traffic", "commercial", "residential", "roadside"],
@@ -1537,7 +1618,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   lifeguardTruck: {
     id: "lifeguardTruck",
-    name: "Lifeguard Truck",
+    name: "Toyoda Taco-ma Lifeguard",
+    price: 29000,
     category: "emergency",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1557,7 +1639,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   semiTruck: {
     id: "semiTruck",
-    name: "Semi Truck + Trailer",
+    name: "Peter-Bilt-It 379 Semi",
+    price: 125000,
     category: "heavy",
     rarityWeight: 2,
     pools: ["all", "traffic", "roadside"],
@@ -1577,7 +1660,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   dumpTruck: {
     id: "dumpTruck",
-    name: "Dump Truck",
+    name: "Smack Granite Dump Truck",
+    price: 98000,
     category: "heavy",
     rarityWeight: 2,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1597,7 +1681,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   cementMixer: {
     id: "cementMixer",
-    name: "Cement Mixer",
+    name: "Cement Mix-Up Truck",
+    price: 115000,
     category: "heavy",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1617,7 +1702,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   excavator: {
     id: "excavator",
-    name: "Excavator",
+    name: "Caterpiller 320 Excavator",
+    price: 185000,
     category: "heavy",
     rarityWeight: 1,
     pools: ["all", "commercial", "roadside"],
@@ -1637,7 +1723,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   forklift: {
     id: "forklift",
-    name: "Forklift",
+    name: "Toyoda Forklift",
+    price: 24000,
     category: "utility",
     rarityWeight: 2,
     pools: ["all", "commercial"],
@@ -1657,7 +1744,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   tractor: {
     id: "tractor",
-    name: "Tractor",
+    name: "John Dear Tractor",
+    price: 48000,
     category: "utility",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1677,7 +1765,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   foodTruckBurger: {
     id: "foodTruckBurger",
-    name: "Burger Food Truck",
+    name: "Burger Bay Food Truck",
+    price: 34000,
     category: "utility",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1697,7 +1786,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   foodTruckTaco: {
     id: "foodTruckTaco",
-    name: "Taco Food Truck",
+    name: "Taco Tide Food Truck",
+    price: 34000,
     category: "utility",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1717,7 +1807,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   foodTruckSushi: {
     id: "foodTruckSushi",
-    name: "Sushi Food Truck",
+    name: "Sushi Surf Food Truck",
+    price: 36000,
     category: "utility",
     rarityWeight: 1.5,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1737,7 +1828,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   rvCamper: {
     id: "rvCamper",
-    name: "RV Camper",
+    name: "Winnie-Bagel RV",
+    price: 68000,
     category: "utility",
     rarityWeight: 2.5,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1757,7 +1849,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   monsterTruck: {
     id: "monsterTruck",
-    name: "Monster Truck",
+    name: "Grave Bigger Monster Truck",
+    price: 225000,
     category: "special",
     rarityWeight: 1,
     pools: ["special"],
@@ -1777,7 +1870,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   limousine: {
     id: "limousine",
-    name: "Limousine",
+    name: "Stinkin' Lincoln Limo",
+    price: 72000,
     category: "luxury",
     rarityWeight: 1,
     pools: ["all", "traffic", "commercial", "roadside"],
@@ -1797,7 +1891,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   lowrider: {
     id: "lowrider",
-    name: "Lowrider",
+    name: "Chevre Impaled '64 Lowrider",
+    price: 39000,
     category: "classic",
     rarityWeight: 2,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1817,7 +1912,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   hotRod: {
     id: "hotRod",
-    name: "Hot Rod",
+    name: "Fjord Deuce Hot Rod",
+    price: 36000,
     category: "classic",
     rarityWeight: 1.2,
     pools: ["all", "traffic", "residential", "roadside"],
@@ -1837,7 +1933,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   classicBeetle: {
     id: "classicBeetle",
-    name: "Classic Beetle",
+    name: "Folkswagen Bug",
+    price: 5900,
     category: "economy",
     rarityWeight: 5,
     pools: ["all", "traffic", "residential", "commercial", "roadside"],
@@ -1857,7 +1954,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   goKart: {
     id: "goKart",
-    name: "Go-Kart",
+    name: "Phony Kart Go-Kart",
+    price: 950,
     category: "kart",
     rarityWeight: 1.5,
     pools: ["all", "residential", "commercial"],
@@ -1877,7 +1975,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   bmxBike: {
     id: "bmxBike",
-    name: "BMX",
+    name: "BM-Ex Bike",
+    price: 220,
     category: "bicycle",
     rarityWeight: 3,
     pools: ["all", "residential", "commercial", "roadside"],
@@ -1897,7 +1996,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   tank: {
     id: "tank",
-    name: "Tank",
+    name: "M1 A-Brahms Tank",
+    price: 1450000,
     category: "special",
     rarityWeight: 1,
     pools: ["special"],
@@ -1917,7 +2017,8 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   repoTruck: {
     id: "repoTruck",
-    name: "Repo Tow Truck",
+    name: "Chevre Repo Wrecker",
+    price: 38500,
     category: "utility",
     rarityWeight: 1.5,
     pools: ["all", "commercial", "roadside", "repo"],
@@ -1942,6 +2043,13 @@ export const VEHICLE_IDS = Object.freeze(Object.keys(VEHICLE_SPECS));
 
 export function getVehicleSpec(id) {
   return VEHICLE_SPECS[id] || VEHICLE_SPECS.redHatchback;
+}
+
+/** "$1,100" for a catalog price; "" when there is no usable price. */
+export function formatVehiclePrice(price) {
+  const n = Number(price);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return `$${Math.round(n).toLocaleString("en-US")}`;
 }
 
 export function isPoliceVehicle(id) {

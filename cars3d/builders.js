@@ -21,8 +21,8 @@ import {
 export const BASE_CAR_SPECS = {
   redHatchback: makeCarSpec({
     id: "redHatchback",
-    name: "Red Hatchback",
-    label: "1. Red Hatchback",
+    name: "Folkswagen Gulf",
+    label: "1. Folkswagen Gulf",
     width: 1.44,
     xRear: -1.41,
     xFront: 1.41,
@@ -78,8 +78,8 @@ export const BASE_CAR_SPECS = {
 
   tanCompactSedan: makeCarSpec({
     id: "tanCompactSedan",
-    name: "Tan Compact Sedan",
-    label: "2. Tan Compact Sedan",
+    name: "Toyoda Corrala",
+    label: "2. Toyoda Corrala",
     width: 1.48,
     xRear: -1.61,
     xFront: 1.61,
@@ -135,8 +135,8 @@ export const BASE_CAR_SPECS = {
 
   slateBoxySedan: makeCarSpec({
     id: "slateBoxySedan",
-    name: "Slate Sedan",
-    label: "3. Slate Sedan",
+    name: "Volvlo 240 Brick",
+    label: "3. Volvlo 240 Brick",
     width: 1.52,
     xRear: -1.71,
     xFront: 1.71,
@@ -193,8 +193,8 @@ export const BASE_CAR_SPECS = {
 
   silverLuxurySedan: makeCarSpec({
     id: "silverLuxurySedan",
-    name: "Silver Luxury Sedan",
-    label: "4. Silver Luxury Sedan (Sunroof)",
+    name: "Merciless E350",
+    label: "4. Merciless E350",
     width: 1.56,
     xRear: -1.74,
     xFront: 1.74,
@@ -252,8 +252,8 @@ export const BASE_CAR_SPECS = {
 
   yellowTaxiCab: makeCarSpec({
     id: "yellowTaxiCab",
-    name: "Yellow Taxi Cab",
-    label: "5. Yellow Taxi Cab",
+    name: "Fjord Crown Victorious",
+    label: "5. Fjord Crown Victorious",
     width: 1.52,
     xRear: -1.66,
     xFront: 1.66,

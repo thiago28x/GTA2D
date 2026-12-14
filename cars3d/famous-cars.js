@@ -126,7 +126,7 @@ function famous(id, name, n, cfg) {
 
 export const FAMOUS_CAR_SPECS = {
   // 62. DeLorean Time Machine (stainless wedge, rear vents, flux glow)
-  deloreanTimeMachine: famous("deloreanTimeMachine", "DeLorean Time Machine", 62, {
+  deloreanTimeMachine: famous("deloreanTimeMachine", "DeBorean Time Machine", 62, {
     ...wedge({ noseY: 0.48, hoodY: 0.62, roofY: 0.94, tailY: 0.78 }),
     width: 1.58,
     palette: pal("#b9c0c7", "#2ee6e0", {
@@ -139,7 +139,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 63. Mystery Machine (teal/green van, orange flowers)
-  mysteryMachine: famous("mysteryMachine", "Mystery Machine", 63, {
+  mysteryMachine: famous("mysteryMachine", "Misery Machine", 63, {
     ...vanBox({ roofY: 1.44, noseY: 0.82 }),
     width: 1.6,
     wheels: [W(-1.12, 0.25), W(1.12, 0.25)],
@@ -154,7 +154,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 64. Ecto Wagon (white finned wagon, roof ghost gear, red fins)
-  ectoWagon: famous("ectoWagon", "Ecto Wagon", 64, {
+  ectoWagon: famous("ectoWagon", "Ghostbusted Ecto Wagon", 64, {
     ...coupe({ hoodY: 0.7, roofY: 1.04, tailY: 0.74, xF: 1.86, xR: -1.92 }),
     width: 1.6,
     wheels: [W(-1.18, 0.24), W(1.14, 0.24)],
@@ -168,7 +168,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 65. Batmobile '66 (black, red pinstripes, bubble canopies, turbine)
-  batmobile66: famous("batmobile66", "Batmobile '66", 65, {
+  batmobile66: famous("batmobile66", "Bratmobile '66", 65, {
     ...openCar({ beltY: 0.6, xF: 1.92, xR: -1.92 }),
     width: 1.62,
     wheels: [W(-1.18, 0.24), W(1.18, 0.24)],
@@ -187,7 +187,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 66. KITT Trans Am (black wedge, red scanner bar)
-  kittTransAm: famous("kittTransAm", "KITT Trans Am", 66, {
+  kittTransAm: famous("kittTransAm", "KITTEN Trans Am", 66, {
     ...wedge({ noseY: 0.44, hoodY: 0.6, roofY: 0.92, tailY: 0.74 }),
     width: 1.6,
     palette: pal("#101216", "#e03428", {
@@ -200,7 +200,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 67. Jurassic Jeep (tan/red Wrangler, roll cage)
-  jurassicJeep: famous("jurassicJeep", "Jurassic Jeep", 67, {
+  jurassicJeep: famous("jurassicJeep", "Jurassic Jeepers", 67, {
     ...openCar({ beltY: 0.72, xF: 1.68, xR: -1.68 }),
     width: 1.56,
     yBottom: 0.24,
@@ -221,7 +221,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 68. A-Team Van (black/grey, red stripe, roof spoiler, turbine wheels)
-  aTeamVan: famous("aTeamVan", "A-Team Van", 68, {
+  aTeamVan: famous("aTeamVan", "B-Team Van", 68, {
     ...vanBox({ roofY: 1.46, noseY: 0.88 }),
     width: 1.62,
     wheels: [W(-1.12, 0.26), W(1.12, 0.26)],
@@ -236,7 +236,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 69. Mach 5 (white wedge, red M, tail fins)
-  mach5: famous("mach5", "Mach 5", 69, {
+  mach5: famous("mach5", "Mach Five-O", 69, {
     ...openCar({ beltY: 0.58, xF: 1.9, xR: -1.84 }),
     width: 1.6,
     wheels: [W(-1.14, 0.23), W(1.16, 0.23)],
@@ -255,7 +255,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 70. Flintstone Car (log frame, stone wheels, fabric canopy)
-  flintstoneCar: famous("flintstoneCar", "Flintstone Car", 70, {
+  flintstoneCar: famous("flintstoneCar", "Flintstun Footmobile", 70, {
     ...openCar({ beltY: 0.66, xF: 1.62, xR: -1.62 }),
     width: 1.5,
     yBottom: 0.3,
@@ -275,7 +275,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 71. Testarossa Vice (white wedge, side strakes)
-  testarossaVice: famous("testarossaVice", "Testarossa Vice", 71, {
+  testarossaVice: famous("testarossaVice", "Fettuccine Vice Rosa", 71, {
     ...wedge({ noseY: 0.42, hoodY: 0.58, roofY: 0.9, tailY: 0.76, xF: 1.86, xR: -1.86 }),
     width: 1.66,
     wheels: [W(-1.12, 0.24), W(1.12, 0.24)],
@@ -289,7 +289,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 72. Hippie Bus (two-tone VW bus, surfboard on roof)
-  hippieBus: famous("hippieBus", "Hippie Bus", 72, {
+  hippieBus: famous("hippieBus", "Folkswagen Hippie Bus", 72, {
     ...vanBox({ roofY: 1.5, noseY: 0.92, xF: 1.7, xR: -1.78, cabX: 0.86 }),
     width: 1.58,
     wheels: [W(-1.06, 0.24), W(1.06, 0.24)],
@@ -304,7 +304,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 73. Donk Caprice (candy paint, giant chrome wheels, lifted)
-  donkCaprice: famous("donkCaprice", "Donk Caprice", 73, {
+  donkCaprice: famous("donkCaprice", "Chevre Donkprice", 73, {
     ...coupe({ hoodY: 0.74, roofY: 1.1, tailY: 0.76, xF: 1.84, xR: -1.84 }),
     width: 1.6,
     yBottom: 0.34,
@@ -320,7 +320,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 74. Airboat (flat hull, bench seats, giant fan cage)
-  airboat: famous("airboat", "Airboat", 74, {
+  airboat: famous("airboat", "Everglades Fan Boat", 74, {
     ...openCar({ beltY: 0.52, xF: 1.78, xR: -1.7 }),
     width: 1.66,
     yBottom: 0.12,
@@ -355,7 +355,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 76. Cybertruck (stainless wedge pickup, light bar)
-  cybertruck: famous("cybertruck", "Cybertruck", 76, {
+  cybertruck: famous("cybertruck", "Tesler Cybertrukk", 76, {
     xFront: 1.92,
     xRear: -1.92,
     width: 1.66,
@@ -386,7 +386,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 77. Countach Wing (wedge, giant rear wing, scissor-door wedge)
-  countachWing: famous("countachWing", "Countach Wing", 77, {
+  countachWing: famous("countachWing", "Linguini Countash Wing", 77, {
     ...wedge({ noseY: 0.4, hoodY: 0.56, roofY: 0.88, tailY: 0.74, xF: 1.88, xR: -1.84 }),
     width: 1.68,
     wheels: [W(-1.12, 0.25), W(1.12, 0.23)],
@@ -404,7 +404,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 78. Shelby Cobra (open roadster, side pipes, racing stripes)
-  shelbyCobra: famous("shelbyCobra", "Shelby Cobra", 78, {
+  shelbyCobra: famous("shelbyCobra", "Shelby Cobruh", 78, {
     ...openCar({ beltY: 0.6, xF: 1.78, xR: -1.72 }),
     width: 1.6,
     wheels: [W(-1.06, 0.26), W(1.08, 0.24)],
@@ -423,7 +423,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 79. GT40 Gulf (baby blue / orange, low racer)
-  gt40Gulf: famous("gt40Gulf", "GT40 Gulf", 79, {
+  gt40Gulf: famous("gt40Gulf", "Fjord GT-40oz Gulf", 79, {
     ...wedge({ noseY: 0.42, hoodY: 0.56, roofY: 0.86, tailY: 0.72, xF: 1.86, xR: -1.82 }),
     width: 1.66,
     wheels: [W(-1.12, 0.26), W(1.12, 0.24)],
@@ -437,7 +437,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 80. AE86 Tofu (panda hatch coupe)
-  ae86Tofu: famous("ae86Tofu", "AE86 Tofu", 80, {
+  ae86Tofu: famous("ae86Tofu", "Toyoda AE86 Tofu", 80, {
     ...coupe({ hoodY: 0.64, roofY: 0.98, tailY: 0.72, xF: 1.74, xR: -1.74 }),
     width: 1.5,
     wheels: [W(-1.04, 0.22), W(1.04, 0.22)],
@@ -451,7 +451,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 81. R34 Skyline (Bayside blue, big rear wing)
-  r34Skyline: famous("r34Skyline", "R34 Skyline", 81, {
+  r34Skyline: famous("r34Skyline", "Nissin Skyline R34", 81, {
     ...coupe({ hoodY: 0.68, roofY: 1.02, tailY: 0.76, xF: 1.8, xR: -1.8 }),
     width: 1.6,
     wheels: [W(-1.08, 0.24), W(1.08, 0.24)],
@@ -468,7 +468,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 82. Bean Mini (green classic Mini, black hood, armchair on roof)
-  beanMini: famous("beanMini", "Bean Mini", 82, {
+  beanMini: famous("beanMini", "Mr. Beanz Mini", 82, {
     ...coupe({ hoodY: 0.66, roofY: 1.06, tailY: 0.7, xF: 1.42, xR: -1.42 }),
     width: 1.42,
     wheels: [W(-0.86, 0.21), W(0.86, 0.21)],
