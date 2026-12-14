@@ -1,3 +1,4 @@
+import { getMangroveAsset } from "./mangrove-assets.js";
 import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
 import {
   getIslandBoundsZ,
@@ -173,7 +174,7 @@ const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "sti
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
 
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
-  const harbor = getHarborAsset(assetType);
+  const harbor = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
   if (harbor) {
     const w = harbor.w * scale, d = harbor.d * scale;
     const radiusX = w / 2, radiusZ = d / 2;
@@ -427,7 +428,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot), so no random yard cars/bikes are spawned for them.
-      if (entry.roadGen || map?.regionId === RUST_HARBOR_ID) continue;
+      if (entry.roadGen || map?.regionId === RUST_HARBOR_ID || getMangroveAsset(entry.assetType)) continue;
 
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);

@@ -15,6 +15,10 @@ export const MAX_ZONE_CELLS = 20000;
 // (BUILDING_CATEGORIES), so a zone directly selects a building pool.
 // `mode` says which road auto-populate button honors the zone.
 export const ZONE_TYPES = [
+  // These bands are hand-authored, not candidates for road auto-populate.
+  { id: "civic", label: "Civic Services / Public Lots", color: "#668dff", mode: "reserved" },
+  { id: "greenbelt", label: "Greenbelt / Keep Open", color: "#539a58", mode: "reserved" },
+  { id: "industrial", label: "Industrial Yard / Keep Clear", color: "#b79262", mode: "reserved" },
   { id: "rich", label: "Rich — Mansions", color: "#ffd34d", mode: "residential" },
   { id: "family", label: "Family Homes", color: "#57d977", mode: "residential" },
   { id: "stilt", label: "Stilt / Waterfront", color: "#4dd8ff", mode: "residential" },

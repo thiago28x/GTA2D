@@ -328,3 +328,34 @@ export function createHarborPlant(type, seed) {
   }
   return group;
 }
+
+const lowbankRoots = new THREE.CylinderGeometry(.047,.107,1,6);
+export function createMangroveTree(seed=1) {
+  const g=new THREE.Group(), s=getShared();
+  let q=seed>>>0;
+  const r=()=>((q=(Math.imul(q,1664525)+1013904223)>>>0)/4294967296);
+  const up=new THREE.Vector3(0,1,0), shades=[s.leafGreen,s.leafDark,s.leafDark,s.tuftDark];
+  function limb(a,b,width){
+    const v=new THREE.Vector3(...a),w=new THREE.Vector3(...b),delta=w.clone().sub(v);
+    const o=new THREE.Mesh(lowbankRoots,s.trunkMat);
+    o.position.copy(v).addScaledVector(delta,.5);
+    o.scale.set(width,delta.length(),width);
+    o.quaternion.setFromUnitVectors(up,delta.normalize());
+    o.castShadow=true;g.add(o);
+  }
+  const bough=[.13,1.56+r()*.32,-.14];
+  for(let i=0;i<6;i++){
+    const a=i*2.39996+r()*.36,radius=.42+r()*.45;
+    limb([Math.cos(a)*radius,.018,Math.sin(a)*radius],[bough[0]*.45,.94+ r()*.39,bough[2]*.52],1.07);
+  }
+  limb([-.13,.42,.07],bough,1.85);
+  for(let i=0;i<6;i++){
+    const a=i*2.39996,radius=.47+r()*.81,tx=Math.cos(a)*radius,tz=Math.sin(a)*radius;
+    const ty=2.11+(i%3)*.33+r()*.36;
+    limb(bough,[tx,ty-.29,tz],.98);
+    const leaves=new THREE.Mesh(i%2?s.canopySmallGeo:s.canopyMidGeo,shades[i%4]);
+    leaves.position.set(tx,ty,tz);leaves.scale.set(.94+r()*.47,.61+r()*.29,.90+r()*.38);
+    leaves.rotation.y=a;leaves.castShadow=true;leaves.receiveShadow=true;g.add(leaves);
+  }
+  return g;
+}

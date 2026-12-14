@@ -1,3 +1,4 @@
+import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
 import { buildGradedCap, drapeMeshes } from "./terrain-grade.js";
@@ -695,11 +696,12 @@ export function buildIslandTerrain(map = null) {
   const scaleX = halfLen / ISLAND_HALF_LEN;
 
   const harbor = map?.regionId === RUST_HARBOR_ID;
-  const grassTex = createGrassTexture(harbor ? "#767d51" : "#7dc243", 901);
-  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":"#eedca8", 902);
+  const mangrove = map?.regionId === MANGROVE_BAY_ID;
+  const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
+  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
-  const dirtTex = createDrivewayTexture("#b78f5c", 906);
+  const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
   const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);

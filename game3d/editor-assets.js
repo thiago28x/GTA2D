@@ -1,3 +1,5 @@
+import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
+import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
@@ -9,6 +11,7 @@ import {
   createGrassTuftCluster,
   createHedgeRow,
   createHarborPlant,
+  createMangroveTree,
 } from "./foliage.js";
 import {
   createPicketFence,
@@ -90,6 +93,13 @@ export const ASSETS = [
       make: (seed) => buildHarborAsset(spec, seed),
     })),
   },
+  {
+    section: "Mangrove Bay",
+    items: Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({
+      type: `house:mb-${id}`, label: spec.name, category: spec.flat ? "flat" : "building",
+      make: seed => buildMangroveAsset(spec, seed),
+    })),
+  },
   ...BUILDING_CATEGORIES.map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
     if (cat.id === "family") {
@@ -146,6 +156,7 @@ export const ASSETS = [
   {
     section: "Foliage",
     items: [
+      { type:"mangrove-tree", label:"Mangrove tree with exposed roots", category:"foliage", make:s=>createMangroveTree(s) },
       { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
       { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
       { type:"rust-reed", label:"Salt marsh reeds", category:"foliage", make:s=>createHarborPlant("reed",s) },

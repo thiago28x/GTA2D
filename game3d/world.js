@@ -1,3 +1,4 @@
+import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { landHeight } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes } from "./terrain-grade.js";
@@ -65,7 +66,7 @@ const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","
 const CIVIC_PRESETS = new Set(["house:policeStation","house:fireStation","house:hospital"]);
 
 function groundAuthoredObject(obj, assetType, scale, map) {
-  const spec = getHarborAsset(assetType);
+  const spec = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
   const {x,z} = obj.position, angle = obj.rotation.y;
   const base = landHeight(x,z,map);
   if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall","securitypanel","securitygate"].includes(spec.kind)) {
