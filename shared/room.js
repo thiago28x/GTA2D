@@ -18,6 +18,12 @@ import {
   encodeMessage,
 } from "./protocol.js";
 import { VehicleRegistry } from "./vehicle-registry.js";
+import {
+  INTERIOR_ENTER_RADIUS,
+  INTERIOR_ENTER_TOLERANCE,
+  INTERIOR_TYPES,
+  deriveDoors,
+} from "./interiors.js";
 
 
 function round2(n) {
@@ -68,6 +74,7 @@ export class GameRoom {
     store,
     missions = null,
     colliders = [],
+    buildingAnchors = [],
     parkedVehicles = [],
     trafficCount = 32,
     map = null,
@@ -86,6 +93,9 @@ export class GameRoom {
     this.map = map;
 
     this.colliders = colliders;
+    this.buildingAnchors = buildingAnchors;
+    this.doors = deriveDoors(buildingAnchors);
+    this.doorsById = new Map(this.doors.map((d) => [d.doorId, d]));
     const obstacles = map ? colliders.concat(roadFurnitureColliders(map)) : colliders;
     this.colliderGrid = new StaticColliderGrid(obstacles, 24);
     this.vehicles = new VehicleRegistry({
@@ -155,6 +165,8 @@ export class GameRoom {
       playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
       mode: PLAYER_MODE.ON_FOOT,
       vehicleId: null,
+      interior: null,
+      armor: 0,
       x: saved.x,
       z: saved.z,
       vx: 0,
@@ -224,6 +236,8 @@ export class GameRoom {
           vehicleId: null,
           animState: player.animState,
           lastSeq: 0,
+          hp: player.law.hp,
+          armor: player.armor,
         },
         vehicles: allVehicles,
       },
@@ -239,6 +253,9 @@ export class GameRoom {
       return false;
     }
     player.lastReceivedSeq = input.seq;
+    // Inside a private interior the client simulates movement; the server
+    // parks the player at the door and ignores street inputs entirely.
+    if (player.interior) return true;
     if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
       player.inputQueue.shift();
     }
@@ -249,6 +266,7 @@ export class GameRoom {
   handleVehicleEnter(playerId, vehicleNetId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (player.interior) return { ok: false, code: "IN_INTERIOR" };
     const target = this.vehicles.get(Number(vehicleNetId));
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
     const approach = { x: player.x, z: player.z };
@@ -263,7 +281,81 @@ export class GameRoom {
 
   handleAttack(playerId, message) {
     const p = this.players.get(playerId);
-    return !!p && this.combat.attack(p, message);
+    // Weapons are holstered indoors; the client blocks firing too.
+    return !!p && !p.interior && this.combat.attack(p, message);
+  }
+
+  _sendInteriorState(player) {
+    try {
+      player.sendFn(encodeMessage({
+        type: S2C.INTERIOR_STATE,
+        inside: Boolean(player.interior),
+        interiorType: player.interior?.type ?? null,
+        doorId: player.interior?.doorId ?? null,
+        label: player.interior ? INTERIOR_TYPES[player.interior.type].label : null,
+        x: round2(player.x),
+        z: round2(player.z),
+        heading: round3(player.heading),
+        money: player.money,
+        hp: player.law.hp,
+        armor: player.armor,
+      }));
+    } catch {}
+  }
+
+  handleInteriorEnter(playerId, doorId) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (player.interior) return { ok: false, code: "ALREADY_INSIDE" };
+    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
+      return { ok: false, code: "NOT_ON_FOOT" };
+    }
+    const door = this.doorsById.get(String(doorId || ""));
+    if (!door) return { ok: false, code: "UNKNOWN_DOOR" };
+    const dist = Math.hypot(player.x - door.x, player.z - door.z);
+    if (dist > INTERIOR_ENTER_RADIUS + INTERIOR_ENTER_TOLERANCE) {
+      return { ok: false, code: "TOO_FAR" };
+    }
+    player.interior = {
+      type: door.type,
+      doorId: door.doorId,
+      returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading },
+      enteredAt: Date.now(),
+    };
+    // Park at the doorstep: street position, checkpoint and grid all keep
+    // pointing at the door while the client runs the room locally.
+    player.x = door.x;
+    player.z = door.z;
+    player.vx = 0;
+    player.vz = 0;
+    player.speed = 0;
+    player.animState = "idle";
+    resetMovement(player);
+    this.grid.remove(player.id);
+    player.dirtyCheckpoint = true;
+    this._sendInteriorState(player);
+    return { ok: true, type: door.type, doorId: door.doorId };
+  }
+
+  handleInteriorExit(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (!player.interior) return { ok: false, code: "NOT_INSIDE" };
+    const anchor = player.interior.returnAnchor;
+    player.interior = null;
+    player.x = anchor.x;
+    player.z = anchor.z;
+    player.heading = anchor.heading;
+    player.vx = 0;
+    player.vz = 0;
+    player.speed = 0;
+    player.mode = PLAYER_MODE.ON_FOOT;
+    player.animState = "idle";
+    resetMovement(player);
+    this.grid.upsert(player.id, player.x, player.z);
+    player.dirtyCheckpoint = true;
+    this._sendInteriorState(player);
+    return { ok: true };
   }
 
   issueFine(p, amount, outcome) {
@@ -310,7 +402,7 @@ export class GameRoom {
 
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
-    if (player) this.missions?.action(player, message);
+    if (player && !player.interior) this.missions?.action(player, message);
   }
 
   async removePlayer(playerId) {
@@ -333,7 +425,11 @@ export class GameRoom {
     await Promise.all([
       this.missions?.detach(player),
       player.finePending,
-      this.store.savePlayerCheckpoint(playerId, { x: player.x, z: player.z, heading: player.heading }),
+      this.store.savePlayerCheckpoint(playerId, {
+        // Disconnect inside: respawn at the door, never in pocket coords.
+        ...(player.interior ? player.interior.returnAnchor : { x: player.x, z: player.z, heading: player.heading }),
+        regionId: this.regionId,
+      }),
     ]);
     return true;
   }
@@ -345,6 +441,7 @@ export class GameRoom {
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
+      if (player.interior) continue;
       if (player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
         if (!v || v.driverId !== player.id) {
@@ -391,6 +488,7 @@ export class GameRoom {
     // A later driver can push a vehicle that already took its turn.
     // Publish the final position of both drivers for this tick.
     for (const player of this.players.values()) {
+      if (player.interior) continue;
       const previousVehicleModel = player.vehicleModel ?? null;
       player.vehicleModel = null;
       if (player.vehicleId !== null) {
@@ -418,7 +516,7 @@ export class GameRoom {
 
     this.combat.step(clampedDt);
     this.police.step(clampedDt);
-    for (const player of this.players.values()) this.missions?.step(player, clampedDt);
+    for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
 
     this.lastTickMs = performance.now() - start;
   }
@@ -435,7 +533,7 @@ export class GameRoom {
       const id = nearbyPlayerIds[i];
       if (id === playerId) continue;
       const other = this.players.get(id);
-      if (!other) continue;
+      if (!other || other.interior) continue;
       if (!self.knownPlayerNetIds.has(other.netId)) {
         self.knownPlayerNetIds.add(other.netId);
         newPlayerMetas.push({
@@ -512,6 +610,8 @@ export class GameRoom {
           animState: self.animState,
           lastSeq: self.lastSeq,
           money: self.money,
+          hp: self.law.hp,
+          armor: self.armor,
         },
         players: nearbyPlayers,
         vehicles: activeVehicles,
@@ -522,6 +622,8 @@ export class GameRoom {
 
   broadcastSnapshots() {
     for (const player of this.players.values()) {
+      // Private interior: no street simulation, no snapshots (perf rule).
+      if (player.interior) continue;
       const built = this.buildSnapshotFor(player.id);
       if (!built) continue;
       try {
@@ -594,12 +696,13 @@ export class GameRoom {
       const dirty = [];
       for (const player of this.players.values()) {
         if (!player.dirtyCheckpoint) continue;
+        const at = player.interior ? player.interior.returnAnchor : player;
         dirty.push({
           regionId: this.regionId,
           playerId: player.id,
-          x: player.x,
-          z: player.z,
-          heading: player.heading,
+          x: at.x,
+          z: at.z,
+          heading: at.heading,
           _ref: player,
         });
       }

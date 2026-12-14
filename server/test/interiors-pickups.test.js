@@ -1,0 +1,194 @@
+import { describe, expect, test } from "bun:test";
+import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { deriveDoors, interiorTypeForAnchor } from "../../shared/interiors.js";
+import { GameRoom } from "../../shared/room.js";
+import { createStore } from "../db/store.js";
+
+function anchor(overrides = {}) {
+  return {
+    id: "b1",
+    presetKey: "diner",
+    category: "commercial",
+    archetype: "commercialHall",
+    signText: "DINER",
+    x: 0,
+    z: 0,
+    rotY: 0,
+    scale: 1,
+    radiusX: 5,
+    radiusZ: 3.4,
+    ...overrides,
+  };
+}
+
+async function makeRoom(anchors) {
+  const store = createStore();
+  await store.init();
+  const room = new GameRoom({
+    store,
+    trafficCount: 0,
+    buildingAnchors: anchors,
+    colliders: [],
+  });
+  return { room, store };
+}
+
+async function addPlayer(room, id, at) {
+  const sent = [];
+  const { player, welcomePayload } = await room.addPlayer({
+    id,
+    username: id,
+    sendFn: (raw) => sent.push(JSON.parse(raw)),
+  });
+  if (at) {
+    player.x = at.x;
+    player.z = at.z;
+    room.grid.upsert(player.id, player.x, player.z);
+  }
+  return { player, sent, welcomePayload };
+}
+
+describe("interior doors", () => {
+  test("grocery and diner map, trailer/mobileHome never map", () => {
+    expect(interiorTypeForAnchor(anchor())).toBe("diner");
+    expect(interiorTypeForAnchor(anchor({ presetKey: "groceryStore", signText: "GROCERY" }))).toBe("grocery");
+    expect(interiorTypeForAnchor(anchor({ presetKey: null, signText: "MARKET" }))).toBe("grocery");
+    expect(
+      interiorTypeForAnchor(
+        anchor({ presetKey: "trailer_single_wide", category: "trailer", archetype: "trailerHome", signText: null }),
+      ),
+    ).toBeNull();
+    expect(
+      interiorTypeForAnchor(
+        anchor({ presetKey: "mobileHome", category: "trailer", archetype: "mobileHome", signText: null }),
+      ),
+    ).toBeNull();
+    expect(interiorTypeForAnchor(anchor({ presetKey: "surfShop", signText: "SURF" }))).toBeNull();
+  });
+
+  test("door point sits on the front face and follows rotY", () => {
+    const [south] = deriveDoors([anchor({ rotY: 0 })]);
+    expect(south.x).toBeCloseTo(0);
+    expect(south.z).toBeCloseTo(4.4);
+    const [north] = deriveDoors([anchor({ rotY: Math.PI })]);
+    expect(north.z).toBeCloseTo(-4.4);
+    const [east] = deriveDoors([anchor({ rotY: Math.PI / 2 })]);
+    expect(east.x).toBeCloseTo(4.4);
+    expect(east.z).toBeCloseTo(0);
+  });
+
+  test("layout anchors respect deleted overrides and custom scale", () => {
+    const base = buildIslandStaticLayout({ map: null });
+    const market = base.buildingAnchors.find((a) => a.id === "lot-07-market-6101");
+    expect(market.signText).toBe("MARKET");
+    expect(deriveDoors(base.buildingAnchors).some((d) => d.buildingId === market.id)).toBe(true);
+    const trailer = base.buildingAnchors.find((a) => a.id === "lot-04-mobile-3202");
+    expect(deriveDoors(base.buildingAnchors).some((d) => d.buildingId === trailer.id)).toBe(false);
+
+    const moved = buildIslandStaticLayout({
+      map: {
+        objects: [
+          { id: "lot-07-market-6101", source: "default", deleted: true, pos: [69.5, 0, 18.5], rotY: Math.PI, scale: 1 },
+          { id: "lot-16-diner-6102", source: "default", pos: [10, 0, 20], rotY: 0, scale: 2 },
+          {
+            id: "added-grocery",
+            source: "added",
+            assetType: "house:groceryStore",
+            seed: 6101,
+            pos: [-20, 0, 0],
+            rotY: 0,
+            scale: 1.5,
+          },
+          {
+            id: "added-trailer",
+            source: "added",
+            assetType: "house:trailer_single_wide",
+            seed: 1,
+            pos: [-30, 0, 0],
+            rotY: 0,
+            scale: 1,
+          },
+        ],
+      },
+    });
+    const doors = deriveDoors(moved.buildingAnchors);
+    expect(doors.some((d) => d.buildingId === "lot-07-market-6101")).toBe(false);
+    const dinerDoor = doors.find((d) => d.buildingId === "lot-16-diner-6102");
+    expect(dinerDoor.x).toBeCloseTo(10);
+    expect(dinerDoor.z).toBeGreaterThan(20 + 5); // custom scale 2 pushes door out
+    expect(doors.some((d) => d.buildingId === "added-grocery" && d.type === "grocery")).toBe(true);
+    expect(doors.some((d) => d.buildingId === "added-trailer")).toBe(false);
+  });
+});
+
+describe("interior enter/exit", () => {
+  test("too far and in-vehicle enters are rejected", async () => {
+    const { room } = await makeRoom([anchor()]);
+    const { player } = await addPlayer(room, "far", { x: 30, z: 30 });
+    expect(room.handleInteriorEnter("far", "door:b1")).toEqual({ ok: false, code: "TOO_FAR" });
+    player.x = 0;
+    player.z = 4.4;
+    player.mode = "vehicle";
+    player.vehicleId = 99;
+    expect(room.handleInteriorEnter("far", "door:b1").code).toBe("NOT_ON_FOOT");
+    expect(room.handleInteriorEnter("far", "door:nope").code).toBe("NOT_ON_FOOT");
+    player.mode = "foot";
+    player.vehicleId = null;
+    expect(room.handleInteriorEnter("far", "door:nope").code).toBe("UNKNOWN_DOOR");
+  });
+
+  test("inside player vanishes from snapshots and police; exit returns to doorstep", async () => {
+    const { room } = await makeRoom([anchor()]);
+    const a = await addPlayer(room, "alice", { x: 0, z: 4.4 });
+    const b = await addPlayer(room, "bob", { x: 2, z: 6 });
+    a.player.law.points = 10;
+    a.player.law.stars = 2;
+    a.player.law.unseen = 0;
+
+    expect(room.handleInteriorEnter("alice", "door:b1").ok).toBe(true);
+    expect(a.player.interior.type).toBe("diner");
+    expect(a.sent.some((m) => m.type === "interior_state" && m.inside)).toBe(true);
+
+    // Bob no longer sees Alice; Alice gets no street snapshot at all.
+    const bobSnap = room.buildSnapshotFor("bob").snapshot;
+    expect(bobSnap.players.some((p) => p.id === "alice")).toBe(false);
+    const aliceSentBefore = a.sent.length;
+    room.broadcastSnapshots();
+    expect(a.sent.length).toBe(aliceSentBefore);
+
+    // Wanted frozen: stepping the room does not decay unseen/stars.
+    for (let i = 0; i < 40; i++) room.step(0.05);
+    expect(a.player.law.stars).toBe(2);
+    expect(a.player.law.unseen).toBe(0);
+    expect(a.player.x).toBeCloseTo(0);
+    expect(a.player.z).toBeCloseTo(4.4);
+
+    // Attacks and vehicle enters are rejected indoors.
+    expect(room.handleAttack("alice", { weaponId: "pistol", heading: 0 })).toBe(false);
+    expect(room.handleVehicleEnter("alice", 1).code).toBe("IN_INTERIOR");
+
+    expect(room.handleInteriorExit("alice").ok).toBe(true);
+    expect(a.player.interior).toBeNull();
+    expect(a.player.x).toBeCloseTo(0);
+    expect(a.player.z).toBeCloseTo(4.4);
+    const bobSnap2 = room.buildSnapshotFor("bob").snapshot;
+    expect(bobSnap2.players.some((p) => p.id === "alice")).toBe(true);
+    expect(b.player).toBeTruthy();
+  });
+
+  test("disconnect inside checkpoints the door, not pocket coords", async () => {
+    const { room, store } = await makeRoom([anchor()]);
+    await addPlayer(room, "carol", { x: 0, z: 4.4 });
+    room.handleInteriorEnter("carol", "door:b1");
+    await room.removePlayer("carol");
+    const saved = await store.loadOrCreatePlayer({
+      id: "carol",
+      username: "carol",
+      spawn: { x: 99, z: 99, heading: 0 },
+      vehicleModel: "redHatchback",
+      regionId: room.regionId,
+    });
+    expect(saved.x).toBeCloseTo(0);
+    expect(saved.z).toBeCloseTo(4.4);
+  });
+});

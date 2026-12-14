@@ -139,7 +139,7 @@ export async function createGameServer(overrides = {}) {
   const layoutFactory = (regionId) => {
     const map = loadRegionMap(regionId);
     return hasLayoutOverride
-      ? { colliders: overrides.colliders || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
+      ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
   };
 
@@ -749,6 +749,10 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleVehicleExit(playerId);
         } else if (msg.type === C2S.MISSION_ACTION) {
           targetRoom.handleMissionAction(playerId, msg);
+        } else if (msg.type === C2S.INTERIOR_ENTER) {
+          targetRoom.handleInteriorEnter(playerId, msg.doorId);
+        } else if (msg.type === C2S.INTERIOR_EXIT) {
+          targetRoom.handleInteriorExit(playerId);
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {

@@ -19,6 +19,15 @@ import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { MissionMarker } from "./mission-world.js";
+import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import {
+  INTERIOR_ENTER_RADIUS,
+  INTERIOR_ROOM,
+  INTERIOR_TYPES,
+  deriveDoors,
+  interiorColliders,
+} from "../shared/interiors.js";
 import { MissionNav } from "./mission-nav.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
@@ -392,6 +401,116 @@ let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
 let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene);
+
+// Interiors + pickups derive from the same anchors the server uses, so
+// editor move/delete updates doors/spawns identically on both peers.
+const staticLayout = buildIslandStaticLayout({ map: regionMap });
+const buildingAnchors = staticLayout.buildingAnchors || [];
+const interiorDoors = deriveDoors(buildingAnchors);
+const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors);
+const interiorWorld = new InteriorWorld(renderer.scene);
+let interiorState = null; // { type, doorId, label } while inside (private)
+let pendingInteriorDoor = null;
+let pendingInteriorExit = false;
+const interiorFade = document.createElement("div");
+interiorFade.style.cssText =
+  "position:fixed;inset:0;background:#0b0e16;opacity:0;pointer-events:none;transition:opacity 200ms ease;z-index:60";
+document.body.appendChild(interiorFade);
+function fadeInterior(midpoint) {
+  interiorFade.style.opacity = "1";
+  setTimeout(() => {
+    midpoint();
+    interiorFade.style.opacity = "0";
+  }, 210);
+}
+function setOutdoorVisible(visible) {
+  island.group.visible = visible;
+  world.group.visible = visible;
+  worldVehicles.group.visible = visible;
+  remotePlayers.group.visible = visible;
+  npcRenderer.group.visible = visible;
+  doorMarkers.setVisible(visible);
+  missionMarker.group.visible = visible && Boolean(missionState?.run?.objective);
+}
+function enterInteriorLocal(msg) {
+  interiorState = { type: msg.interiorType, doorId: msg.doorId, label: msg.label };
+  pendingInteriorDoor = null;
+  fadeInterior(() => {
+    setOutdoorVisible(false);
+    interiorWorld.show(msg.interiorType);
+    player.interiorMode = true;
+    player.setHolstered(true);
+    player.setPosition(INTERIOR_ROOM.spawn.x, INTERIOR_ROOM.spawn.z, INTERIOR_ROOM.spawn.heading);
+    renderer.interiorCamera = true;
+    renderer.azimuth = Math.PI;
+    renderer.elevation = 0.78;
+    renderer.target.set(player.x, 1.1, player.z);
+    renderer.desiredTarget.copy(renderer.target);
+    updateControlsHud();
+  });
+}
+function exitInteriorLocal(msg) {
+  interiorState = null;
+  pendingInteriorExit = false;
+  fadeInterior(() => {
+    interiorWorld.hide();
+    player.interiorMode = false;
+    player.setHolstered(false);
+    setOutdoorVisible(true);
+    player.setPosition(msg.x, msg.z, msg.heading);
+    renderer.interiorCamera = false;
+    renderer.target.set(player.x, 0.6, player.z);
+    renderer.desiredTarget.copy(renderer.target);
+    updateControlsHud();
+  });
+}
+function nearestDoor() {
+  if (player.isInVehicle || player.isSwimming || interiorState) return null;
+  let best = null;
+  let bestDist = INTERIOR_ENTER_RADIUS;
+  for (const door of interiorDoors) {
+    const d = Math.hypot(player.x - door.x, player.z - door.z);
+    if (d < bestDist) {
+      best = door;
+      bestDist = d;
+    }
+  }
+  return best ? { door: best, dist: bestDist } : null;
+}
+function interiorPrompt() {
+  if (!interiorState) return null;
+  const exitDist = Math.hypot(player.x - INTERIOR_ROOM.exit.x, player.z - INTERIOR_ROOM.exit.z);
+  if (exitDist <= INTERIOR_ROOM.exit.radius) return { kind: "exit", text: "Press E to leave" };
+  const def = INTERIOR_TYPES[interiorState.type];
+  const counterDist = Math.hypot(player.x - def.counter.x, player.z - def.counter.z);
+  if (counterDist <= def.counter.radius) {
+    const tx = Object.entries(def.transactions)[0];
+    if (tx) return { kind: "counter", action: tx[0], text: `Press E: ${tx[1].label} $${tx[1].price}` };
+    return { kind: "counter", text: `${interiorState.label} — coming soon` };
+  }
+  return null;
+}
+function toggleInteriorInteraction() {
+  if (interiorState) {
+    const prompt = interiorPrompt();
+    if (!prompt) return true;
+    if (prompt.kind === "exit" && !pendingInteriorExit) {
+      pendingInteriorExit = true;
+      net.sendInteriorExit();
+    } else if (prompt.kind === "counter" && prompt.action) {
+      net.sendInteriorTransact(prompt.action, crypto.randomUUID());
+    }
+    return true;
+  }
+  const near = nearestDoor();
+  if (!near) return false;
+  const vehicle = player.findNearbyVehicle(getAllEnterableVehicles());
+  const vehicleDist = vehicle ? Math.hypot(player.x - vehicle.x, player.z - vehicle.z) : Infinity;
+  if (vehicle && vehicleDist < near.dist) return false; // vehicle is closer
+  pendingInteriorDoor = near.door;
+  net.sendInteriorEnter(near.door.doorId);
+  return true;
+}
 const missionNav = new MissionNav();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
@@ -463,7 +582,40 @@ const net = new NetClient({
   onMissionState(msg) {
     applyMissionState(msg, true);
   },
+  onInteriorState(msg) {
+    if (Number.isFinite(msg.money)) {
+      profileMoney = msg.money;
+      updateProfilePanel();
+    }
+    if (msg.inside && !interiorState) enterInteriorLocal(msg);
+    else if (!msg.inside && interiorState) exitInteriorLocal(msg);
+    else {
+      pendingInteriorDoor = null;
+      pendingInteriorExit = false;
+    }
+  },
+  onInteriorResult(msg) {
+    if (Number.isFinite(msg.money)) {
+      profileMoney = msg.money;
+      updateProfilePanel();
+    }
+    if (Number.isFinite(msg.hp)) {
+      const fill = document.getElementById("hudHpFill");
+      if (fill) fill.style.width = `${Math.max(0, Math.min(100, msg.hp))}%`;
+    }
+    if (msg.ok) sfxTone({ type: "triangle", f0: 660, f1: 990, dur: 0.12, vol: 0.05 });
+  },
   onWelcome(msg) {
+    if (interiorState) {
+      interiorState = null;
+      interiorWorld.hide();
+      player.interiorMode = false;
+      player.setHolstered(false);
+      setOutdoorVisible(true);
+      renderer.interiorCamera = false;
+    }
+    pendingInteriorDoor = null;
+    pendingInteriorExit = false;
     respawns = 0;
     confirmedKills = 0;
     if (Number.isFinite(msg.money)) {
@@ -500,6 +652,8 @@ const net = new NetClient({
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
+    // Private interior: street snapshots must not reconcile the local room.
+    if (interiorState || pendingInteriorDoor) return;
     if (msg.police) {
       if (msg.police.kills > confirmedKills) {
         confirmedKills = msg.police.kills;
@@ -682,7 +836,9 @@ function updateControlsHud() {
   const canShootInVeh = player.isDriveByVehicle;
   const isSeaplane = player.isInVehicle && player.vehicle?.carId === "seaplane";
   if (controlsHint) {
-    controlsHint.textContent = !player.isInVehicle
+    controlsHint.textContent = interiorState
+      ? "WASD: Move • E: Counter / Leave • RMB Drag: Orbit"
+      : !player.isInVehicle
       ? FOOT_CONTROLS_HINT
       : isSeaplane
         ? SEAPLANE_CONTROLS_HINT
@@ -2157,6 +2313,7 @@ function getPointerAimHeading() {
 }
 
 function attemptFire(usePointerAim = true) {
+  if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
   if (reloadState) return false;
@@ -2420,7 +2577,9 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("pointercancel", endAim);
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
-  mobileActionButton.addEventListener("click", toggleVehicleInteraction);
+  mobileActionButton.addEventListener("click", () => {
+    if (!toggleInteriorInteraction()) toggleVehicleInteraction();
+  });
   mobileReloadButton.addEventListener("click", () => {
     if (!player.isInVehicle) startReload();
   });
@@ -2582,7 +2741,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "shift") input.sprint = true;
   if ((k === "f" || k === "e") && !e.repeat) {
-    toggleVehicleInteraction();
+    if (!toggleInteriorInteraction()) toggleVehicleInteraction();
     updateWeaponHud();
   }
   if (k === "m" && !e.repeat) {
@@ -2708,6 +2867,18 @@ function drawStaticMinimap() {
 drawStaticMinimap();
 
 function drawMinimapOverlay() {
+  if (interiorState) {
+    mmCtx.fillStyle = "#181c22";
+    mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+    mmCtx.fillStyle = "#ffd166";
+    mmCtx.font = "700 15px system-ui, sans-serif";
+    mmCtx.textAlign = "center";
+    mmCtx.fillText(interiorState.label, minimapCanvas.width / 2, minimapCanvas.height / 2 - 4);
+    mmCtx.fillStyle = "#cbd5e1";
+    mmCtx.font = "11px system-ui, sans-serif";
+    mmCtx.fillText("Private interior", minimapCanvas.width / 2, minimapCanvas.height / 2 + 14);
+    return;
+  }
   const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
   mmCtx.fillStyle = "#2bb5b8";
   mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
@@ -2849,7 +3020,7 @@ function tick(now) {
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const activeInput = player.isEnteringVehicle ? {} : input;
 
-  net.recordInput(activeInput, renderer.azimuth, movementDt);
+  if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -2949,18 +3120,42 @@ function tick(now) {
   const allVehicles = getAllEnterableVehicles();
   const playerState = player.update(movementDt, input, {
     azimuth: renderer.azimuth,
-    colliders: world.colliders,
-    vehicles: worldVehicles.list,
-    enterable: allVehicles,
+    colliders: interiorState ? interiorColliders(interiorState.type) : world.colliders,
+    vehicles: interiorState ? [] : worldVehicles.list,
+    enterable: interiorState ? [] : allVehicles,
   });
 
+  if (!interiorState) doorMarkers.update(player);
+  interiorWorld.tick(dt);
+
   if (interactPrompt) {
+    const prompt = interiorPrompt();
+    const near = prompt ? null : nearestDoor();
     const nearby = playerState.nearbyVehicle;
-    if (nearby) {
-      interactPrompt.textContent = `Press F or E to enter ${getVehicleDisplayName(nearby)}`;
+    const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
+    let text = null;
+    let mobileLabel = null;
+    if (prompt) {
+      text = prompt.text;
+      mobileLabel = prompt.kind === "exit" ? "LEAVE" : "BUY";
+    } else if (near && near.dist <= vehicleDist) {
+      text = `Press E to enter ${near.door.label}`;
+      mobileLabel = "ENTER";
+    } else if (nearby) {
+      text = `Press F or E to enter ${getVehicleDisplayName(nearby)}`;
+      mobileLabel = "ENTER";
+    }
+    if (text) {
+      interactPrompt.textContent = text;
       interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
+    }
+    if (isTouchDevice && mobileLabel) {
+      mobileActionButton.textContent = mobileLabel;
+      mobileActionButton.setAttribute("aria-label", text);
+    } else if (isTouchDevice && !player.isInVehicle) {
+      mobileActionButton.textContent = "ENTER";
     }
   }
 
@@ -2983,6 +3178,7 @@ function tick(now) {
 
   // Smooth aim tracking & automatic weapon fire (on foot and bike/ATV drive-by)
   const canFireNow =
+    !interiorState &&
     !weaponWheel.isOpen &&
     settingsOverlay.hidden &&
     renderer.mode !== "overview" &&

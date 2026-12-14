@@ -193,6 +193,7 @@ export class PixelGameRenderer {
     this._currentSpeedFactor = 0;
     this.distance = 140;
     this.isOrbiting = false;
+    this.interiorCamera = false;
     this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
 
     this.renderer = new THREE.WebGLRenderer({
@@ -509,9 +510,11 @@ export class PixelGameRenderer {
       }
 
       if (!this.isOrbiting) {
-        const targetElevation = isWalking
-          ? 0.36
-          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        const targetElevation = this.interiorCamera
+          ? 0.78
+          : isWalking
+            ? 0.36
+            : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
         this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
       }
 
@@ -533,9 +536,11 @@ export class PixelGameRenderer {
       const posLerp = 1 - Math.exp(-(isWalking ? 12 : 16) * dt);
       this.target.lerp(this.desiredTarget, posLerp);
 
-      const baseDist = isWalking
-        ? this.cameraSettings.walkingViewHeight
-        : this.cameraSettings.drivingViewHeight;
+      const baseDist = this.interiorCamera
+        ? 8.6
+        : isWalking
+          ? this.cameraSettings.walkingViewHeight
+          : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
       const camDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
 
@@ -556,7 +561,7 @@ export class PixelGameRenderer {
 
       // Look ahead of the car and slightly above roof height so the car sits in the
       // lower third of the frame and the player has a full sightline to the horizon.
-      const lookAhead = isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const lookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
       const lookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
       this.lookTarget.set(
         this.target.x - sinA * lookAhead + rightX * shakeX * 0.5,

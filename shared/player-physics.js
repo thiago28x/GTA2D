@@ -70,9 +70,11 @@ export function canPlayerMoveTo(
   vehicleObstacles = [],
   radius = DEFAULT_PLAYER_SPEC.radius,
   boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin,
-  { allowWater = false, map = null } = {}
+  { allowWater = false, map = null, interior = false } = {}
 ) {
-  if (allowWater) {
+  if (interior) {
+    // Pocket room: no land/water/bounds checks, walls are plain AABBs below.
+  } else if (allowWater) {
     const maxX = Math.max(SWIM_WORLD_BOUNDS.maxX, (map?.terrain?.bridgeExtent ?? 175) + 105);
     const maxZ = Math.max(SWIM_WORLD_BOUNDS.maxZ, (map?.terrain?.halfWidth ?? 52) + 168);
     if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
@@ -139,12 +141,13 @@ export function stepPlayerOnFoot(
     spec = DEFAULT_PLAYER_SPEC,
     allowWater = true,
     map = null,
+    interior = false,
   } = {}
 ) {
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (clampedDt === 0) return { collided: false, moving: false };
 
-  const wasInWater = isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
+  const wasInWater = !interior && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
   const dir = getCameraRelativeMoveDir(input, azimuth);
   const sprinting = Boolean(input?.sprint) && dir.moving;
   const maxSpeed = wasInWater
@@ -176,7 +179,7 @@ export function stepPlayerOnFoot(
   const rampTime = accelRate > 0 ? Math.min(clampedDt, dvLen / accelRate) : 0;
   const nextX = state.x + state.vx * clampedDt + (startVx - state.vx) * rampTime * 0.5;
   const nextZ = state.z + state.vz * clampedDt + (startVz - state.vz) * rampTime * 0.5;
-  const moveOpts = { allowWater, map };
+  const moveOpts = { allowWater, map, interior };
   let collided = false;
 
   if (canPlayerMoveTo(nextX, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts)) {
@@ -204,7 +207,7 @@ export function stepPlayerOnFoot(
     state.heading += shortestAngleDiff(state.heading, targetHeading) * turnAlpha;
   }
 
-  const nowInWater = allowWater && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
+  const nowInWater = !interior && allowWater && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
   state.mode = nowInWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
 
   if (nowInWater) {

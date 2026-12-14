@@ -343,6 +343,9 @@ export class Police {
     }
     const assigned = new Set(this.units.map((u) => u.owner));
     for (const p of players.values()) {
+      // Wanted is frozen inside a private interior: no decay, no dispatch,
+      // no arrest/shots. Units wait outside until the player exits.
+      if (p.interior) continue;
       const c = p.law;
       for (const k of ["noise", "dispatch", "notice", "grace", "hitDelay"]) c[k] = Math.max(0, c[k] - dt);
       if (!c.stars) continue;
