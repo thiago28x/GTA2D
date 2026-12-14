@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, buildCar } from "./builders.js";
 import { VEHICLE_SPECS, getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
+import { stepHelicopter } from "../shared/helicopter-physics.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -222,6 +223,13 @@ CAR_ORDER.forEach((carId, idx) => {
     heading: homeHeading,
     speed: 0,
     prevSpeed: 0,
+    altitude: 0,
+    velX: 0,
+    velZ: 0,
+    rotorSpool: 0,
+    flightPhase: "grounded",
+    _heliPitch: 0,
+    _heliRoll: 0,
   });
 });
 
@@ -356,6 +364,7 @@ const driveKeys = {
   left: false,
   right: false,
   brake: false,
+  sprint: false,
 };
 
 let activeEntry = null;
@@ -377,6 +386,13 @@ function resetEntryPose(entry, at = null) {
   entry.onTrack = Boolean(at?.onTrack);
   entry.speed = 0;
   entry.prevSpeed = 0;
+  entry.altitude = 0;
+  entry.velX = 0;
+  entry.velZ = 0;
+  entry.rotorSpool = 0;
+  entry.flightPhase = "grounded";
+  entry._heliPitch = 0;
+  entry._heliRoll = 0;
   entry.suspension.pitch = 0;
   entry.suspension.pitchVel = 0;
   entry.suspension.roll = 0;
@@ -406,7 +422,51 @@ function mountRandomNpc(entry) {
   applySeatedRiderTransform(riderNpc.group, entry);
 }
 
+function stepStudioHelicopter(entry, dt) {
+  entry.prevSpeed = entry.speed;
+  const res = stepHelicopter(entry, driveKeys, dt, [], entry.spec, null);
+  if (res.crashed) {
+    // Test page: a crash just resets the heli where it went down.
+    resetEntryPose(entry, {
+      x: entry.x, z: entry.z, heading: entry.heading, onTrack: entry.onTrack,
+    });
+    return;
+  }
+  // Stay over the 680x640 lot like the cars.
+  entry.x = Math.max(-315, Math.min(353, entry.x));
+  entry.z = Math.max(-314, Math.min(314, entry.z));
+
+  const throttle = (driveKeys.up ? 1 : 0) - (driveKeys.down ? 1 : 0);
+  const steer = (driveKeys.left ? 1 : 0) - (driveKeys.right ? 1 : 0);
+  entry.suspension.update(dt, {
+    speed: entry.speed, prevSpeed: entry.prevSpeed, steer, throttle,
+    brake: driveKeys.brake,
+  });
+  entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  // Nose drops under pitch input / forward speed, body banks into yaw.
+  const airborne = entry.altitude > 0.05;
+  const speedNorm = Math.min(1, Math.abs(entry.speed) / Math.max(1, entry.spec.maxSpeed));
+  const targetPitch = airborne ? -(throttle * 0.16 + Math.sign(entry.speed) * speedNorm * 0.13) : 0;
+  const targetRoll = airborne ? -steer * (0.1 + speedNorm * 0.16) : 0;
+  const blend = Math.min(1, dt * 5);
+  entry._heliPitch += (targetPitch - entry._heliPitch) * blend;
+  entry._heliRoll += (targetRoll - entry._heliRoll) * blend;
+  if (entry.bodyGroup) {
+    entry.bodyGroup.rotation.z = entry._heliPitch;
+    entry.bodyGroup.rotation.x = entry._heliRoll;
+  }
+  for (const r of entry.rotors || []) {
+    r.group.rotation[r.axis] += (r.speed || 20) * Math.max(entry.rotorSpool, airborne ? 1 : 0) * dt;
+  }
+  entry.group.position.set(entry.x, entry.groundY + entry.altitude, entry.z);
+  entry.group.rotation.y = entry.heading;
+}
+
 function stepStudioDrive(entry, dt) {
+  if (entry.carId === "helicopter") {
+    stepStudioHelicopter(entry, dt);
+    return;
+  }
   const spec = entry.spec || {};
   const maxSpeed = spec.maxSpeed ?? 22;
   const reverseMax = spec.reverseMax ?? -8;
@@ -508,6 +568,10 @@ function setDriveKey(code, key, pressed) {
     driveKeys.brake = pressed;
     return true;
   }
+  if (k === "shift" || code === "ShiftLeft" || code === "ShiftRight") {
+    driveKeys.sprint = pressed;
+    return true;
+  }
   return false;
 }
 
@@ -541,6 +605,7 @@ window.addEventListener("blur", () => {
   driveKeys.left = false;
   driveKeys.right = false;
   driveKeys.brake = false;
+  driveKeys.sprint = false;
 });
 
 function frameLineupOverview() {
@@ -611,7 +676,9 @@ function focusTarget(val) {
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
-      els.hudHint.textContent = "WASD / Arrows drive • Space brake • R reset • T test track • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
+      els.hudHint.textContent = entry.carId === "helicopter"
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
+        : "WASD / Arrows drive • Space brake • R reset • T test track • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -753,6 +820,8 @@ function animateStudio(now) {
   stepStudioDrive(activeEntry, dt);
   renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
   renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
+  const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
+  renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
   renderer._updateCamera();
   renderer.render();
 }
