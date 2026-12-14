@@ -318,8 +318,10 @@ function updateProfilePanel() {
   document.getElementById("profileUsername").textContent = username;
   document.getElementById("profileRole").textContent = authUser?.role || "Player account";
   document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
-  document.getElementById("profileMoney").textContent =
-    `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
+  const formattedMoney = `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
+  document.getElementById("profileMoney").textContent = formattedMoney;
+  const hudMoneyEl = document.getElementById("hudMoney");
+  if (hudMoneyEl) hudMoneyEl.textContent = formattedMoney;
   document.getElementById("profileCharacter").textContent =
     authUser?.playerMesh ? authUser.playerMesh.split("_").join(" ") : "Default";
 }
