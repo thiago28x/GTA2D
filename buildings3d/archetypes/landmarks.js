@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWorldBox } from "../geometry.js";
+import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
 
 /**
@@ -389,7 +389,8 @@ function buildLighthouse(recipe, textures) {
 
 function buildArena(recipe, textures) {
   const root = new THREE.Group();
-  const plaza = createWorldBox(24, 0.14, 17, M("#cfc8b8"));
+  root.userData.supportSize = [19, 13];
+  const plaza = createGroundPad(24, 0.14, 17, M("#cfc8b8"));
   plaza.position.y = -0.07;
   root.add(plaza);
   // oval bowl: stacked elliptical tiers
@@ -479,7 +480,8 @@ function buildOceanView(recipe, textures) {
   const root = new THREE.Group();
   const pal = recipe.palette;
   const w = 8.6, d = 4.8, floors = 4, floorH = 1.5, h = floors * floorH;
-  const sand = createWorldBox(w + 6, 0.12, d + 7, M("#eed9a4"));
+  root.userData.supportSize = [w, d];
+  const sand = createGroundPad(w + 6, 0.12, d + 7, M("#eed9a4"));
   sand.position.set(0, -0.06, 0.8);
   root.add(sand);
   // facade texture: cream stucco, pink bands, eyebrow windows
@@ -548,7 +550,8 @@ function buildOceanView(recipe, textures) {
     const step = createWorldBox(2.6, 0.42, d * 0.7, M(pal.wall));
     step.position.set(side * (w / 2 - 1.5), h + 0.21, -0.3);
     root.add(step);
-    const pylon = createWorldBox(0.5, h + 0.6, 0.5, M(pal.wall));
+    // Project the trim 4 cm beyond both walls so it cannot depth-fight the facade.
+    const pylon = createWorldBox(0.58, h + 0.6, 0.58, M(pal.wall));
     pylon.position.set(side * (w / 2 - 0.25), (h + 0.6) / 2, d / 2 - 0.25);
     root.add(pylon);
     const pylonCap = createWorldBox(0.64, 0.22, 0.64, M(pal.roofTrim));

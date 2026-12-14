@@ -25,6 +25,7 @@ export function buildMobileHome(recipe, textures) {
 
   const w = cfg.width || 6.6;
   const d = cfg.depth || 2.85;
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight || 2.02;
   const roofH = cfg.roofHeight || 0.56;
   const skirtH = 0.32;

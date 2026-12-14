@@ -33,6 +33,7 @@ export function buildCommercialHall(recipe, textures) {
 
   const w = cfg.width || (isBoatShed ? 8.6 : 8.2);
   const d = cfg.depth || (isBoatShed ? 6.2 : 5.6);
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight || (isBoatShed ? 3.2 : 2.95);
   const roofH = cfg.roofHeight || (isBoatShed ? 1.75 : 1.35);
   const slabH = 0.16;

@@ -22,6 +22,7 @@ export function buildCivicStation(recipe, textures) {
 
   const w = cfg.width || (variant === "hospital" ? 10.6 : variant === "fire" ? 9.6 : 9.0);
   const d = cfg.depth || (variant === "hospital" ? 6.8 : 6.0);
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight || (variant === "hospital" ? 3.8 : 3.25);
   const slabH = 0.18;
 

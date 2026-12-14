@@ -374,3 +374,11 @@ export function createRailing({
 
   return group;
 }
+
+// Keep the source dimensions on the mesh so a cloned or trimmed lot can be rebuilt.
+export function createGroundPad(width, height, depth, material, tile = 2) {
+  const mesh = createWorldBox(width, height, depth, material, tile);
+  mesh.userData.groundPad = { width, height, depth, tile };
+  mesh.castShadow = false;
+  return mesh;
+}

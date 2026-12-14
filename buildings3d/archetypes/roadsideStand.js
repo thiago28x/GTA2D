@@ -7,7 +7,7 @@ import {
   pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
-import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { createGroundPad, createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import {
   createWindow,
   createRooftopSign,
@@ -31,6 +31,7 @@ export function buildRoadsideStand(recipe, textures) {
 
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
   const slabH = 0.14;
@@ -139,7 +140,7 @@ export function buildRoadsideStand(recipe, textures) {
     const lotTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, lotTex);
 
-    const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
     grass.position.set(-1.0, -0.12, 1.4);
     grass.castShadow = false;
     yardGroup.add(grass);
@@ -149,7 +150,7 @@ export function buildRoadsideStand(recipe, textures) {
     const lotD = 7.4;
     const lotX = -1.6;
     const lotZ = 3.2;
-    const lot = createWorldBox(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
+    const lot = createGroundPad(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
     lot.position.set(lotX, 0.015, lotZ);
     lot.castShadow = false;
     lot.userData.isDriveway = true;
@@ -158,19 +159,19 @@ export function buildRoadsideStand(recipe, textures) {
     // Painted white parking stall stripes
     const stripeMat = createPixelMaterial("#eae6da");
     for (const sx of [-4.2, -2.2]) {
-      const stripe = createWorldBox(0.14, 0.05, 2.7, stripeMat);
+      const stripe = createGroundPad(0.14, 0.05, 2.7, stripeMat);
       stripe.position.set(sx, 0.02, 1.2);
       stripe.castShadow = false;
       yardGroup.add(stripe);
     }
 
     // Asphalt road strip along the front edge
-    const road = createWorldBox(16, 0.05, 2.3, createPixelMaterial("#4a4e57"));
+    const road = createGroundPad(16, 0.05, 2.3, createPixelMaterial("#4a4e57"));
     road.position.set(-1.0, 0.02, 7.6);
     road.castShadow = false;
     yardGroup.add(road);
 
-    const roadLine = createWorldBox(15, 0.06, 0.14, stripeMat);
+    const roadLine = createGroundPad(15, 0.06, 0.14, stripeMat);
     roadLine.position.set(-1.0, 0.025, 6.65);
     roadLine.castShadow = false;
     yardGroup.add(roadLine);

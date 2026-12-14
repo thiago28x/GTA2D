@@ -1,0 +1,215 @@
+import * as THREE from "three";
+import clip from "./vendor/polygon-clipping.js";
+import { capsule } from "./land-brush.js";
+import { landParts, normalizePad } from "../shared/island-map-schema.js";
+import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "../shared/island-math.js";
+
+// Match the vertices used by the rendered plateau (not the wider sand rim).
+export function plateauEdges(map) {
+  const half = getIslandHalfLen(map);
+  const north = [], south = [];
+  for (let i = 0; i <= 72; i++) {
+    const x = -half + 2 * half * (i / 72);
+    const b = getIslandBoundsZ(x, map);
+    if (!b) continue;
+    north.push([x, b.northZ]);
+    south.push([x, b.southZ]);
+  }
+  return { north, south };
+}
+
+export function padTerrain(map) {
+  if (getCustomIslandPolygon(map)) return landParts(map.terrain);
+  const { north, south } = plateauEdges(map);
+  return [[[...north, ...south.reverse()]]];
+}
+
+function projectedBox(matrix, w, d, x = 0, z = 0) {
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j]) => {
+    const p = new THREE.Vector3(x + i*w/2, 0, z + j*d/2).applyMatrix4(matrix);
+    return [p.x, p.z];
+  });
+}
+
+// Skip polygon operations on inland lots. Include edges entirely inside the
+// rectangle too, so a small pond can't disappear underneath a large pad.
+function nearbyEdges(rect, land, margin) {
+  const xs = rect.map(p => p[0]), zs = rect.map(p => p[1]);
+  const left = Math.min(...xs)-margin, right = Math.max(...xs)+margin;
+  const back = Math.min(...zs)-margin, front = Math.max(...zs)+margin;
+  const edges = [];
+  for (const part of land) for (const ring of part) {
+    let a = ring.at(-1);
+    for (const b of ring) {
+      if (Math.max(a[0],b[0]) >= left && Math.min(a[0],b[0]) <= right &&
+          Math.max(a[1],b[1]) >= back && Math.min(a[1],b[1]) <= front) edges.push([a,b]);
+      a = b;
+    }
+  }
+  return edges;
+}
+
+function onLand([x,z], land) {
+  return land.some(([outer,...holes]) => isPointInPolygon2D(x,z,outer) &&
+    !holes.some(h => isPointInPolygon2D(x,z,h)));
+}
+
+function shapes(parts, inv) {
+  const points = ring => ring.map(([x,z]) => {
+    const p = new THREE.Vector3(x,0,z).applyMatrix4(inv);
+    return new THREE.Vector2(p.x,-p.z);
+  });
+  return parts.map(([outer,...holes]) => {
+    const shape = new THREE.Shape(points(outer));
+    shape.holes = holes.map(h => new THREE.Path(points(h)));
+    return shape;
+  });
+}
+
+const cache = new WeakMap();
+
+function trim(mesh, land, settings) {
+  const {width, depth, height, tile} = mesh.userData.groundPad;
+  const {mode, setback, x, z} = settings;
+  const scale = mesh.getWorldScale(new THREE.Vector3());
+  // Scale markings and secondary surfaces about the same local origin.
+  const standalone = !mesh.parent || mesh.userData.lotId;
+  const dx = x / scale.x + (standalone ? 0 : mesh.position.x * (settings.width - 1));
+  const dz = z / scale.z + (standalone ? 0 : mesh.position.z * (settings.depth - 1));
+  const w = width * settings.width, d = depth * settings.depth;
+  const rect = projectedBox(mesh.matrixWorld, w, d, dx, dz);
+  const edges = mode === "auto" ? nearbyEdges(rect, land, setback) : [];
+  const inside = mode === "original" || (mode === "auto" && onLand(rect[0],land));
+  const key = JSON.stringify([settings,scale.x,inside,edges,edges.length ? rect : null]);
+  const previous = cache.get(mesh);
+  if (previous?.key === key) {
+    mesh.visible = previous.visible;
+    return previous.trimmed;
+  }
+
+  let parts = inside ? [[rect]] : [];
+  if (edges.length) {
+    parts = clip.intersection([rect], land);
+    if (parts.length && setback) {
+      parts = clip.difference(parts, ...edges.map(([a,b]) => [capsule(a,b,setback)]));
+    }
+  }
+  const area = parts.reduce((sum, rings) => sum + rings.reduce((n,ring,i) =>
+    n + (i ? -1 : 1)*Math.abs(THREE.ShapeUtils.area(ring.map(([x,z]) => new THREE.Vector2(x,z)))), 0), 0);
+  const trimmed = mode === "auto" && area < w*d*scale.x*scale.z - 1e-6;
+
+  // Rebuild from the authored box, never from a previous cut. Lift flush
+  // lawns by up to 1 cm in world space, keeping paths and road paint above them.
+  const lift = Math.abs(mesh.position.y + height/2) < 1e-5 ? Math.min(0.01/scale.y, 0.014) : 0;
+  let geo;
+  if (!parts.length) {
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute([], 3));
+  } else if (lift && mode === "auto") {
+    // A flush yard has no exposed curb. Vertical box faces would create
+    // a dotted outline where the normal pass sees a subpixel side wall.
+    geo = trimmed
+      ? new THREE.ShapeGeometry(shapes(parts, mesh.matrixWorld.clone().invert()))
+      : new THREE.PlaneGeometry(w,d).translate(dx,-dz,0);
+    geo.rotateX(-Math.PI/2).translate(0, height/2 + lift, 0);
+  } else if (!trimmed) {
+    geo = new THREE.BoxGeometry(w,height,d).translate(dx,lift,dz);
+  } else {
+    geo = new THREE.ExtrudeGeometry(shapes(parts, mesh.matrixWorld.clone().invert()),
+      { depth: height, bevelEnabled: false });
+    geo.rotateX(-Math.PI/2).translate(0,lift-height/2,0);
+  }
+  const {position, normal, uv} = geo.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = (position.getX(i)-dx+w/2)/tile;
+    const v = (position.getZ(i)-dz+d/2)/tile;
+    uv.setXY(i, Math.abs(normal.getX(i)) > 0.5 ? v : u,
+      Math.abs(normal.getY(i)) > 0.5 ? v : (position.getY(i)-lift+height/2)/tile);
+  }
+  if (previous) mesh.geometry.dispose();
+  mesh.geometry = geo;
+  mesh.visible = !!parts.length;
+  cache.set(mesh, {key, trimmed, visible: mesh.visible});
+  return trimmed;
+}
+
+export function padMeshes(obj) {
+  const pads = [];
+  obj.traverse(m => { if (m.userData.groundPad) pads.push(m); });
+  return pads;
+}
+
+export function updatePads(pads, land, options) {
+  const settings = normalizePad(options);
+  let trimmed = false;
+  for (const mesh of pads) {
+    mesh.updateWorldMatrix(true,false);
+    if (trim(mesh,land,settings)) trimmed = true;
+  }
+  return trimmed;
+}
+
+// Editor only. Use the building body, excluding the larger yard and driveway.
+export function unsupportedArea(obj, land) {
+  const size = obj.userData.supportSize;
+  if (!size) return null;
+  obj.updateWorldMatrix(true,false);
+  const rect = projectedBox(obj.matrixWorld,...size);
+  if (!nearbyEdges(rect,land,0).length && onLand(rect[0], land)) return null;
+  const water = clip.difference([rect], land);
+  if (!water.length) return null;
+  return new THREE.ShapeGeometry(shapes(water, new THREE.Matrix4())).rotateX(-Math.PI/2);
+}
+
+// Capture top faces before static batching removes the original meshes.
+// Bucket triangles so height queries only inspect nearby surfaces.
+const floors = new WeakMap();
+const cell = (x,z) => Math.floor(x/12)*65536 + Math.floor(z/12);
+
+export function indexPadFloors(map, pads) {
+  if (!map) return;
+  const grid = new Map();
+  floors.set(map, grid);
+  for (const mesh of pads) {
+    if (!mesh.visible) continue;
+    const g = mesh.geometry;
+    const {position, normal} = g.attributes;
+    for (let i=0; i<(g.index?.count ?? position.count); i+=3) {
+      const ids = [i,i+1,i+2].map(j => g.index?.getX(j) ?? j);
+      if (normal.getY(ids[0]) < 0.99) continue;
+      const points = ids.map(j => new THREE.Vector3().fromBufferAttribute(position,j).applyMatrix4(mesh.matrixWorld));
+      const tri = new THREE.Triangle(...points);
+      const {min,max} = new THREE.Box3().setFromPoints(points);
+      for (let x=Math.floor(min.x/12); x<=Math.floor(max.x/12); x++) {
+        for (let z=Math.floor(min.z/12); z<=Math.floor(max.z/12); z++) {
+          const key = cell(x*12,z*12);
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(tri);
+        }
+      }
+    }
+  }
+}
+
+const point = new THREE.Vector3();
+export function padHeight(map,x,z) {
+  const faces = floors.get(map)?.get(cell(x,z));
+  let y = 0;
+  if (faces) for (const face of faces) {
+    if (face.a.y > y && face.containsPoint(point.set(x,face.a.y,z))) y = face.a.y;
+  }
+  return y;
+}
+
+// Original mode can intentionally extend over water. Save its uncut boxes
+// with the map so the simulation doesn't need a renderer to detect them.
+export function originalDecks(pads) {
+  return pads.filter(m => m.visible).map(m => {
+    m.updateWorldMatrix(true,false);
+    m.geometry.computeBoundingBox();
+    const box = m.geometry.boundingBox;
+    const center = box.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+    const size = box.getSize(new THREE.Vector3()).multiply(m.getWorldScale(new THREE.Vector3()));
+    return [center.x, center.z, size.x/2, size.z/2, Math.atan2(-m.matrixWorld.elements[2],m.matrixWorld.elements[0])];
+  });
+}

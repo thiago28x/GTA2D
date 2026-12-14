@@ -443,7 +443,8 @@ export class PixelGameRenderer {
     if (this.normalTarget) this.normalTarget.dispose();
 
     const depthTex = new THREE.DepthTexture(lowW, lowH);
-    depthTex.type = THREE.UnsignedShortType;
+    // WebGL2 DEPTH_COMPONENT24 keeps close ground layers distinct at map zoom.
+    depthTex.type = THREE.UnsignedIntType;
     depthTex.minFilter = THREE.NearestFilter;
     depthTex.magFilter = THREE.NearestFilter;
 

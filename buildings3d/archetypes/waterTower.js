@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWorldBox } from "../geometry.js";
+import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
 
 /**
@@ -21,8 +21,9 @@ export function buildWaterTower(recipe, textures) {
   const tankMat = createPixelMaterial(pal.wall);
   const trimMat = createPixelMaterial(pal.roofTrim);
 
+  root.userData.supportSize = [tankR * 2, tankR * 2];
   // gravel pad + small pump shed + fence posts
-  const pad = createWorldBox(tankR * 3.4, 0.14, tankR * 3.4, createPixelMaterial("#cfc8b8"));
+  const pad = createGroundPad(tankR * 3.4, 0.14, tankR * 3.4, createPixelMaterial("#cfc8b8"));
   pad.position.y = -0.07;
   root.add(pad);
   const shed = createWorldBox(1.7, 1.25, 1.3, createPixelMaterial(shadeHex(pal.wall, -0.05)));

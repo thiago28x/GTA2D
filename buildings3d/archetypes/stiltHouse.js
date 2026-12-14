@@ -11,7 +11,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import {
-  createWorldBox,
+  createGroundPad, createWorldBox,
   createGableRoof,
   createHipRoof,
   createLeanToRoof,
@@ -52,6 +52,7 @@ export function buildStiltHouse(recipe, textures) {
   const stiltH = cfg.stiltHeight;
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
 
@@ -660,14 +661,14 @@ export function buildStiltHouse(recipe, textures) {
     const sandTex = createDrivewayTexture(isBayou ? "#e0c88a" : pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, sandTex);
 
-    const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
     grass.position.set(0, -0.12, 0.5);
     grass.castShadow = false;
     yardGroup.add(grass);
 
     if (isBayou) {
       // Sandy yard pad + clothesline (Ref #3!)
-      const sandPad = createWorldBox(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
+      const sandPad = createGroundPad(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
       sandPad.position.set(0.8, 0.015, 2.2);
       sandPad.castShadow = false;
       sandPad.userData.isDriveway = true;
@@ -679,7 +680,7 @@ export function buildStiltHouse(recipe, textures) {
       yardGroup.add(clothesline);
     } else {
       // Driveway strip running past front of stilt house
-      const road = createWorldBox(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
+      const road = createGroundPad(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
       road.position.set(0, 0.015, zMax + 2.4);
       road.castShadow = false;
       road.userData.isDriveway = true;

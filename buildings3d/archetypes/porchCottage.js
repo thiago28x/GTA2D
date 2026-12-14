@@ -10,7 +10,7 @@ import {
   pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
-import { createWorldBox, createGableRoof, createLeanToRoof, createRailing } from "../geometry.js";
+import { createGroundPad, createWorldBox, createGableRoof, createLeanToRoof, createRailing } from "../geometry.js";
 import {
   createWindow,
   createFrontDoor,
@@ -52,6 +52,7 @@ export function buildPorchCottage(recipe, textures) {
 
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
   const slabH = 0.16;
@@ -240,13 +241,13 @@ export function buildPorchCottage(recipe, textures) {
     const driveTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, driveTex);
 
-    const grass = createWorldBox(15, 0.24, 14, createPixelMaterial(grassTex), 3.0);
+    const grass = createGroundPad(15, 0.24, 14, createPixelMaterial(grassTex), 3.0);
     grass.position.set(0, -0.12, 0.4);
     grass.castShadow = false;
     yardGroup.add(grass);
 
     // Side driveway strip
-    const drive = createWorldBox(3.4, 0.04, 11, createPixelMaterial(driveTex), 2.0);
+    const drive = createGroundPad(3.4, 0.04, 11, createPixelMaterial(driveTex), 2.0);
     drive.position.set(-w * 0.5 - 2.3, 0.015, 0.5);
     drive.castShadow = false;
     drive.userData.isDriveway = true;

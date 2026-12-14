@@ -1,3 +1,4 @@
+import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
 import { roadSections, roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
 import { createBeachSurface } from "./beach.js";
@@ -822,14 +823,9 @@ export function buildIslandTerrain(map = null) {
         nextNorthPts.push(customPoly[i]);
       }
     } else {
-      const samples = 72;
-      for (let i = 0; i <= samples; i++) {
-        const x = -activeHalfLen + (i / samples) * (activeHalfLen * 2);
-        const b = getIslandBoundsZ(x, activeMap);
-        if (!b) continue;
-        nextNorthPts.push([x, b.northZ]);
-        nextSouthPts.push([x, b.southZ]);
-      }
+      const { north, south } = plateauEdges(activeMap);
+      nextNorthPts.push(...north);
+      nextSouthPts.push(...south);
 
       islandShape.moveTo(nextNorthPts[0][0], nextNorthPts[0][1]);
       for (let i = 1; i < nextNorthPts.length; i++) islandShape.lineTo(nextNorthPts[i][0], nextNorthPts[i][1]);

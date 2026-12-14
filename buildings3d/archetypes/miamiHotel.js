@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWorldBox } from "../geometry.js";
+import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
 
 /**
@@ -153,6 +153,7 @@ export function buildMiamiHotel(recipe, textures) {
   const variant = cfg.variant || "deco";
   const w = cfg.width || 7;
   const d = cfg.depth || 4.6;
+  root.userData.supportSize = [w, d];
   const floors = cfg.floors || 3;
   const floorH = cfg.floorH || 1.55;
   const h = floors * floorH;
@@ -160,10 +161,10 @@ export function buildMiamiHotel(recipe, textures) {
   const glass = cfg.glass || "#2c5a6e";
 
   // Ground: sand pad, sidewalk strip in front, hedge
-  const pad = createWorldBox(w + 5.5, 0.12, d + 6.5, createPixelMaterial("#e9dcae"));
+  const pad = createGroundPad(w + 5.5, 0.12, d + 6.5, createPixelMaterial("#e9dcae"));
   pad.position.set(0, -0.06, 0.6);
   root.add(pad);
-  const walk = createWorldBox(w + 5.5, 0.16, 1.1, createPixelMaterial("#cfc8b8"));
+  const walk = createGroundPad(w + 5.5, 0.16, 1.1, createPixelMaterial("#cfc8b8"));
   walk.position.set(0, -0.02, d / 2 + 2.2);
   root.add(walk);
   const hedge = createWorldBox(w + 1.5, 0.55, 0.5, createPixelMaterial("#2e7d46"));
@@ -281,7 +282,8 @@ export function buildMiamiHotel(recipe, textures) {
     });
     // corner pylons
     for (const side of [-1, 1]) {
-      const pylon = createWorldBox(0.5, h + 0.55, 0.5, createPixelMaterial(pal.wall));
+      // Project the trim 4 cm beyond both walls so it cannot depth-fight the facade.
+      const pylon = createWorldBox(0.58, h + 0.55, 0.58, createPixelMaterial(pal.wall));
       pylon.position.set(side * (w / 2 - 0.25), (h + 0.55) / 2, d / 2 - 0.25);
       root.add(pylon);
       const pylonCap = createWorldBox(0.62, 0.2, 0.62, trimMat);

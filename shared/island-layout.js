@@ -29,7 +29,38 @@ function getTargetRoadCurbZ(x, z, facingSouth, map = null) {
   return getMainRoadZ(x, map) + 6.0;
 }
 
+// Parking and vehicle clearance use lot bounds. Foot traffic only collides
+// with the oriented body, leaving the surrounding yard accessible.
 export function getApproxBuildingSize(recipe, scale = 1.0) {
+  const size = lotSize(recipe, scale);
+  const arch = recipe?.archetype || "bungalow";
+  const cfg = recipe?.[{
+    bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
+    stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
+    commercialHall: "commercial", civicStation: "civic",
+  }[arch]];
+  const factor = scale * (recipe?.modelScale ?? 1);
+  let w = cfg?.width, d = cfg?.depth, z = 0;
+  if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w,d] = [8.6,4.8];
+  if (arch === "mansion") {
+    const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
+    [w,d,z] = [12,8,6.2-depth/2];
+  }
+  if (arch === "trailerHome") {
+    [w,d] = ({
+      singleWide:[9.6,3], doubleWide:[10,4.8], gulfstream:[8.3,2.8],
+      airstream:[8,2.9], classC:[9,3.3], container:[8.5,3.9], teardrop:[5,2.7],
+    })[recipe.trailer?.variant] ?? [9.6,3];
+  }
+  size.body = {
+    halfW: w ? w*factor/2 : size.radiusX,
+    halfD: d ? d*factor/2 : size.radiusZ,
+    offsetZ: z*factor,
+  };
+  return size;
+}
+
+function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
   if (arch === "commercialHall") {
@@ -145,14 +176,11 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
     return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264", archetype: null };
   }
   const key = assetType.slice("house:".length);
-  const recipe =
-    key === "random"
-      ? generateRecipeFromSeed(seed || 1)
-      : key === "randomShop"
-        ? generateRecipeFromSeed(seed || 1, "roadsideStand")
-        : key === "randomCommercial"
-          ? generateRecipeFromSeed(seed || 1, "commercialHall")
-          : PRESETS[key] || generateRecipeFromSeed(seed || 1);
+  const randomType = {
+    random: "bungalow", randomShop: "roadsideStand", randomCommercial: "commercialHall",
+    randomStilt: "stiltHouse", randomTrailer: "mobileHome",
+  }[key];
+  const recipe = PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType);
   const sz = getApproxBuildingSize(recipe, scale);
   return { ...sz, roofColor: recipe?.palette?.roof || "#318264", archetype: recipe?.archetype || "bungalow" };
 }
@@ -319,7 +347,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    colliders.push({ x, z, ...rotExt, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -383,7 +411,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot), so no random yard cars/bikes are spawned for them.
@@ -423,7 +451,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
       if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }

@@ -1,0 +1,137 @@
+import { expect, mock, test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
+
+mock.module("three", () => THREE);
+const { createGroundPad } = await import("../../buildings3d/geometry.js");
+const { updatePads, unsupportedArea, padTerrain } = await import("../../game3d/ground-pads.js");
+const { normalizeIslandMap } = await import("../../shared/island-map-schema.js");
+
+function square(x, z, r) {
+  return [[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]];
+}
+function yard() {
+  const root = new THREE.Group();
+  const pad = createGroundPad(10, 0.2, 10, new THREE.MeshBasicMaterial(), 2);
+  pad.position.y = -0.1;
+  root.add(pad);
+  root.userData.supportSize = [4,4];
+  return { root, pad };
+}
+function topArea(mesh) {
+  const g = mesh.geometry;
+  const { position, normal } = g.attributes;
+  let area = 0;
+  for (let i = 0; i < (g.index?.count ?? position.count); i += 3) {
+    const ids = [i,i+1,i+2].map(j => g.index?.getX(j) ?? j);
+    if (normal.getY(ids[0]) < 0.99) continue;
+    const pts = ids.map(j => new THREE.Vector3().fromBufferAttribute(position,j));
+    area += new THREE.Triangle(...pts).getArea();
+  }
+  return area;
+}
+
+test("shore setback, stable UVs, layer height and restoration after moving inland", () => {
+  const land = [[square(0,0,20)]];
+  const { root, pad } = yard();
+  root.position.x = 17;
+  expect(updatePads([pad],land,{setback:0.5})).toBe(true);
+  expect(topArea(pad)).toBeCloseTo(75);
+  expect(unsupportedArea(root,land)).toBeNull();
+  const { position, normal, uv } = pad.geometry.attributes;
+  for (let i = 0; i < position.count; i++) if (normal.getY(i) > 0.99) {
+    expect(uv.getX(i)).toBeCloseTo((position.getX(i)+5)/2);
+    expect(position.getY(i)+pad.position.y).toBeCloseTo(0.01,4);
+  }
+  root.position.x = 20;
+  expect(unsupportedArea(root,land)).toBeTruthy();
+  root.position.x = 0;
+  updatePads([pad],land);
+  expect(topArea(pad)).toBeCloseTo(100);
+  const geo = pad.geometry;
+  updatePads([pad],land);
+  expect(pad.geometry).toBe(geo);
+});
+
+test("water holes and detached islands remain distinct under rotated, scaled pads", () => {
+  const land = padTerrain({terrain:{
+    polygon:square(0,0,30), holes:[square(0,0,4)], islets:[[square(0,0,1)]],
+  }});
+  const { root, pad } = yard();
+  root.rotation.y = Math.PI/3;
+  root.scale.setScalar(2);
+  updatePads([pad],land,{setback:0});
+  expect(topArea(pad)).toBeCloseTo(85);
+  expect(unsupportedArea(root,land)).toBeTruthy();
+  root.position.x = 50;
+  updatePads([pad],land);
+  expect(pad.visible).toBe(false);
+  updatePads([pad],land,{mode:"original",width:1.5,depth:0.5,x:2});
+  expect(topArea(pad)).toBeCloseTo(75);
+  expect(new THREE.Box3().setFromBufferAttribute(pad.geometry.attributes.position).min.x).toBeCloseTo(-6.5);
+  updatePads([pad],land,{mode:"hidden"});
+  expect(pad.visible).toBe(false);
+});
+
+test("editor pad settings survive schema normalization and invalid values are bounded", () => {
+  const pad = {mode:"original", width:1.25, depth:0.75, x:-2, z:3, setback:8};
+  const map = normalizeIslandMap({objects:[{id:"lot",source:"default",pad}]});
+  expect(map.objects[0].pad).toEqual({...pad,setback:3});
+});
+
+test("sculpting terrain trims and restores a raised driveway without moving the building", () => {
+  const { root, pad } = yard();
+  const drive = createGroundPad(2, 0.04, 10, new THREE.MeshBasicMaterial());
+  drive.position.set(3, 0.015, 0);
+  root.add(drive);
+  const land = [[square(0,0,20)]];
+  const pads = [pad, drive];
+  updatePads(pads,land);
+  expect(topArea(drive)).toBeCloseTo(20);
+  land[0].push(square(3,0,2));
+  updatePads(pads,land,{setback:0});
+  expect(topArea(drive)).toBeCloseTo(12);
+  expect(topArea(pad)).toBeCloseTo(84);
+  land[0].pop();
+  updatePads(pads,land);
+  expect(topArea(drive)).toBeCloseTo(20);
+  expect(topArea(pad)).toBeCloseTo(100);
+});
+
+const { indexPadFloors, padHeight, originalDecks } = await import("../../game3d/ground-pads.js");
+const { canPlayerMoveTo, isPlayerInWater } = await import("../../shared/player-physics.js");
+const { buildIslandStaticLayout } = await import("../../shared/island-layout.js");
+
+test("walk on a rotated hotel pad, including the corners inside its broad collision box", () => {
+  const map = normalizeIslandMap({ objects: [{
+    source:"added", id:"hotel", assetType:"house:colony_deco", pos:[0,0,0],
+    rotY:Math.PI/4, scale:1, category:"building",
+  }] });
+  const { colliders } = buildIslandStaticLayout({map});
+  const hotel = colliders.find(c => c.x === 0 && c.z === 0 && c.body);
+  const {rotY, body} = hotel;
+  const walk = z => canPlayerMoveTo(Math.sin(rotY)*z,Math.cos(rotY)*z,[hotel],[],0.42,0.7,{allowWater:true,map});
+  expect(walk(body.halfD + 1)).toBe(true);
+  expect(walk(body.halfD)).toBe(false);
+  expect(walk(0)).toBe(false);
+});
+
+test("feet follow only visible pad triangles and saved original decks support walking over water", () => {
+  const {root,pad} = yard();
+  root.position.set(70,0,70);
+  root.rotation.y = 0.55;
+  const land = [[square(50,70,20)]];
+  const map = { terrain:{polygon:land[0][0]}, roads:{paths:[]} };
+  updatePads([pad],land);
+  indexPadFloors(map,[pad]);
+  expect(padHeight(map,69.7,70)).toBeCloseTo(0.01,4);
+  expect(isPlayerInWater(69.7,70,0.7,map)).toBe(false);
+  expect(padHeight(map,71,70)).toBe(0);
+  expect(isPlayerInWater(71,70,0.7,map)).toBe(true);
+  updatePads([pad],land,{mode:"original"});
+  const saved = normalizeIslandMap({...map,objects:[{source:"added",id:"deck",pad:{mode:"original",decks:originalDecks([pad])}}]});
+  expect(isPlayerInWater(71,70,0.7,saved)).toBe(false);
+  expect(isPlayerInWater(78,70,0.7,saved)).toBe(true);
+  updatePads([pad],land,{mode:"hidden"});
+  indexPadFloors(map,[pad]);
+  expect(padHeight(map,69,70)).toBe(0);
+});

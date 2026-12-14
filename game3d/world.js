@@ -1,3 +1,4 @@
+import { indexPadFloors, padTerrain, padMeshes, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
 import { buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -6,7 +7,7 @@ import {
   createWoodPlankTexture,
   createPixelMaterial,
 } from "../buildings3d/textures.js";
-import { createWorldBox } from "../buildings3d/geometry.js";
+import { createGroundPad, createWorldBox } from "../buildings3d/geometry.js";
 import { createPicketFence, createPicnicTable, createTrashCan } from "../buildings3d/props.js";
 import {
   getCrossStreetsX,
@@ -170,7 +171,7 @@ export function populateIslandWorld(
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(cleanRecipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    const colliderRef = { x, z, halfW: rotExt.halfW, halfD: rotExt.halfD };
+    const colliderRef = { x, z, rotY, body: sz.body, halfW: rotExt.halfW, halfD: rotExt.halfD };
     colliders.push(colliderRef);
 
     const footprintRef = {
@@ -232,7 +233,7 @@ export function populateIslandWorld(
       const fullD = padZMax - padZMin;
       const fullMidZ = (padZMin + padZMax) * 0.5;
 
-      const pad = createWorldBox(padW, 0.036, fullD, concreteMat, 2.5);
+      const pad = createGroundPad(padW, 0.036, fullD, concreteMat, 2.5);
       pad.position.set(x, 0.018, fullMidZ);
       pad.castShadow = false;
       root.add(pad);
@@ -262,17 +263,17 @@ export function populateIslandWorld(
           : [x - 2.6, x + 0.4];
 
       for (const sx of stallXs) {
-        const line = createWorldBox(0.14, 0.044, 2.8, stripeMat, 1.0);
+        const line = createGroundPad(0.14, 0.044, 2.8, stripeMat, 1.0);
         line.position.set(sx - 1.15, 0.022, stallBaseZ);
         line.castShadow = false;
         root.add(line);
 
-        const stop = createWorldBox(1.45, 0.1, 0.18, curbStopMat, 1.0);
+        const stop = createGroundPad(1.45, 0.1, 0.18, curbStopMat, 1.0);
         stop.position.set(sx, 0.05, stallBaseZ - frontDirZ * 1.25);
         stop.castShadow = false;
         root.add(stop);
       }
-      const endLine = createWorldBox(0.14, 0.044, 2.8, stripeMat, 1.0);
+      const endLine = createGroundPad(0.14, 0.044, 2.8, stripeMat, 1.0);
       endLine.position.set(stallXs[stallXs.length - 1] + 1.15, 0.022, stallBaseZ);
       endLine.castShadow = false;
       root.add(endLine);
@@ -299,13 +300,13 @@ export function populateIslandWorld(
     } else if (lotKind === "waterfront") {
       const padW = sz.w + 2.4;
       const padD = sz.d + 2.2;
-      const yardPad = createWorldBox(padW, 0.036, padD, sandPatchMat, 2.5);
+      const yardPad = createGroundPad(padW, 0.036, padD, sandPatchMat, 2.5);
       yardPad.position.set(x, 0.018, z);
       yardPad.castShadow = false;
       root.add(yardPad);
       registerNoFoliage(x, z, padW + 1.0, padD + 1.0);
 
-      const deckPad = createWorldBox(sz.w * 0.72, 0.044, 1.5, deckPatchMat, 1.5);
+      const deckPad = createGroundPad(sz.w * 0.72, 0.044, 1.5, deckPatchMat, 1.5);
       deckPad.position.set(x, 0.022, z + frontDirZ * (sz.radiusZ + 0.4));
       deckPad.castShadow = false;
       root.add(deckPad);
@@ -315,7 +316,7 @@ export function populateIslandWorld(
       const driveLen = Math.abs(roadCurbZ - startZ);
       if (driveLen > 1.2) {
         const driveZ = (startZ + roadCurbZ) * 0.5;
-        const drive = createWorldBox(2.6, 0.032, driveLen + 0.5, gravelMat, 2.0);
+        const drive = createGroundPad(2.6, 0.032, driveLen + 0.5, gravelMat, 2.0);
         drive.position.set(driveX, 0.016, driveZ);
         drive.castShadow = false;
         root.add(drive);
@@ -328,7 +329,7 @@ export function populateIslandWorld(
     } else {
       const padW = sz.w + 2.0;
       const padD = sz.d + 1.8;
-      const housePad = createWorldBox(padW, 0.036, padD, concreteMat, 2.0);
+      const housePad = createGroundPad(padW, 0.036, padD, concreteMat, 2.0);
       housePad.position.set(x, 0.018, z);
       housePad.castShadow = false;
       root.add(housePad);
@@ -340,7 +341,7 @@ export function populateIslandWorld(
       const driveLen = Math.abs(roadCurbZ - driveStartZ);
       if (driveLen > 1.0) {
         const driveZ = (driveStartZ + roadCurbZ) * 0.5;
-        const drive = createWorldBox(2.75, 0.034, driveLen + 0.5, concreteMat, 2.0);
+        const drive = createGroundPad(2.75, 0.034, driveLen + 0.5, concreteMat, 2.0);
         drive.position.set(driveX, 0.017, driveZ);
         drive.castShadow = false;
         root.add(drive);
@@ -353,7 +354,7 @@ export function populateIslandWorld(
       const walkLen = Math.abs(roadCurbZ - walkStartZ);
       if (walkLen > 0.8) {
         const walkZ = (walkStartZ + roadCurbZ) * 0.5;
-        const walk = createWorldBox(1.15, 0.034, walkLen + 0.4, concreteMat, 1.5);
+        const walk = createGroundPad(1.15, 0.034, walkLen + 0.4, concreteMat, 1.5);
         walk.position.set(walkX, 0.017, walkZ);
         walk.castShadow = false;
         root.add(walk);
@@ -519,6 +520,7 @@ export function populateIslandWorld(
   // =========================================================
   // APPLY AUTHORED MAP OBJECTS (OVERRIDES / ADDED / CLONED)
   // =========================================================
+  const padSettings = new Map();
   if (applyMapObjects && Array.isArray(map?.objects) && map.objects.length > 0) {
     const byStableId = new Map();
     const creationOrder = [...root.children];
@@ -556,6 +558,7 @@ export function populateIslandWorld(
       if (entry.source === "default" || !entry.source) {
         const obj = resolveDefaultChild(entry.id);
         if (!obj) continue;
+        if (entry.pad) padSettings.set(obj, entry.pad);
         const lotEntry = lotEntriesById.get(obj.userData?.stableId);
         if (entry.deleted) {
           obj.visible = false;
@@ -583,6 +586,8 @@ export function populateIslandWorld(
           } else {
             const sz = getApproxBuildingSize(lotEntry.recipe, scale);
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+            lotEntry.colliderRef.rotY = rotY;
+            lotEntry.colliderRef.body = sz.body;
             lotEntry.colliderRef.x = obj.position.x;
             lotEntry.colliderRef.z = obj.position.z;
             lotEntry.colliderRef.halfW = rotExt.halfW;
@@ -626,6 +631,7 @@ export function populateIslandWorld(
         obj.rotation.y = rotY;
         const recipeScale = entry.assetType?.startsWith("house:") ? (obj.userData?.modelScale ?? 1) : 1;
         obj.scale.setScalar(scale * recipeScale);
+        if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         root.add(obj);
 
@@ -650,6 +656,7 @@ export function populateIslandWorld(
             colliders.push({
               x: obj.position.x,
               z: obj.position.z,
+              rotY, body: sz.body,
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -683,6 +690,7 @@ export function populateIslandWorld(
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
         obj.scale.setScalar(scale * (srcLot?.recipe?.modelScale ?? 1));
+        if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         root.add(obj);
 
@@ -694,6 +702,7 @@ export function populateIslandWorld(
             colliders.push({
               x: obj.position.x,
               z: obj.position.z,
+              rotY, body: sz.body,
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -729,6 +738,20 @@ export function populateIslandWorld(
         if (removedPois.has(pois[i])) pois.splice(i, 1);
       }
     }
+  }
+
+  // Apply after cloning and transforms, before static batching.
+  if (applyMapObjects) {
+    const land = padTerrain(map);
+    const floors = [];
+    for (const obj of root.children) {
+      if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
+      const owner = lotEntriesById.get(obj.userData.lotId)?.group;
+      const pads = padMeshes(obj);
+      updatePads(pads, land, padSettings.get(obj) ?? padSettings.get(owner));
+      floors.push(...pads);
+    }
+    indexPadFloors(map, floors);
   }
 
   return {

@@ -5,7 +5,7 @@ import { distanceToPolygonEdges2D, isPointInPolygon2D, onCustomLand } from "../s
 const round = n => Math.round(n * 1000) / 1000;
 
 // Sweep the same regular polygon between samples. Matching caps avoid cracks at turns.
-function capsule(a, b, r) {
+export function capsule(a, b, r) {
   const sides = 24;
   const points = [];
   for (let i = 0; i < sides; i++) {

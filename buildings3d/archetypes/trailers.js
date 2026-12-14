@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWorldBox } from "../geometry.js";
+import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial } from "../textures.js";
 import {
   createBbqGrill, createPropaneTank, createFlamingoOrnament,
@@ -83,8 +83,13 @@ function sidingMat(base, line, rx = 3, ry = 1, vertical = false) {
 // ---- shared lot props -----------------------------------------------------
 function lot(g, w, d, padW, padD) {
   // No grass pad: the map's own grass shows through around the gravel pad.
-  box(g, padW, 0.14, padD, M("#b8b0a0"), 0, 0.07, 0); // gravel/concrete pad
-  box(g, w * 0.34, 0.12, 1.6, M("#9a9284"), -w * 0.28, 0.06, d / 2 - 0.8); // drive strip
+  const pad = createGroundPad(padW, 0.14, padD, M("#b8b0a0"));
+  pad.position.y = 0.07;
+  g.add(pad); // gravel/concrete pad
+  g.userData.supportSize = [padW - 1.5, padD - 1.5];
+  const drive = createGroundPad(w * 0.34, 0.12, 1.6, M("#9a9284"));
+  drive.position.set(-w * 0.28, 0.06, d / 2 - 0.8);
+  g.add(drive);
 }
 function steps(g, x, z, topY, ry = 0) {
   const s = new THREE.Group();

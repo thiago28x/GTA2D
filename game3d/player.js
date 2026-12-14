@@ -1,3 +1,4 @@
+import { padHeight } from "./ground-pads.js";
 import * as THREE from "three";
 import { createEjection } from "../shared/ejection.js";
 import { renderEjection } from "./ejection.js";
@@ -142,7 +143,8 @@ export class UserPlayer {
       return -1.70;
     }
     const lift = bridgeHeight(this.x, this.z, this.map);
-    if (lift) return 0.04 + lift;
+    const floor = Math.max(lift || 0, padHeight(this.map, this.x, this.z));
+    if (floor) return 0.04 + floor;
     if (isOnPier(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -0.06;
     }

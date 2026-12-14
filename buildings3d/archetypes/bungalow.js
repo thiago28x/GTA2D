@@ -8,7 +8,7 @@ import {
   pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
-import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { createGroundPad, createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import {
   createWindow,
   createShutteredWindow,
@@ -30,6 +30,7 @@ export function buildBungalow(recipe, textures) {
   const pal = recipe.palette;
   const f = recipe.features;
   const mw = recipe.mainWing;
+  root.userData.supportSize = [mw.width, mw.depth];
   const sw = recipe.sideWing;
   const cp = recipe.carport;
 
@@ -271,7 +272,7 @@ export function buildBungalow(recipe, textures) {
     const driveTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, driveTex);
 
-    const grass = createWorldBox(16, 0.24, 14, createPixelMaterial(grassTex), 3.0);
+    const grass = createGroundPad(16, 0.24, 14, createPixelMaterial(grassTex), 3.0);
     grass.position.set(-1.0, -0.12, 0.4);
     grass.castShadow = false;
     yardGroup.add(grass);
@@ -279,7 +280,7 @@ export function buildBungalow(recipe, textures) {
     if (cp.enabled) {
       const driveLen = 6.2;
       const driveW = cp.depth - 0.25;
-      const drive = createWorldBox(driveLen, 0.04, driveW, createPixelMaterial(driveTex), 2.0);
+      const drive = createGroundPad(driveLen, 0.04, driveW, createPixelMaterial(driveTex), 2.0);
       drive.position.set(carportAttachX - driveLen * 0.5 + 0.2, 0.015, carportCenterZ);
       drive.castShadow = false;
       drive.userData.isDriveway = true;
@@ -293,7 +294,7 @@ export function buildBungalow(recipe, textures) {
       }
     }
 
-    const path = createWorldBox(1.05, 0.04, 1.8, createPixelMaterial(driveTex), 2.0);
+    const path = createGroundPad(1.05, 0.04, 1.8, createPixelMaterial(driveTex), 2.0);
     path.position.set(doorX, 0.015, mw.depth * 0.5 + 1.2);
     path.castShadow = false;
     yardGroup.add(path);

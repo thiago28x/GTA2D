@@ -323,6 +323,18 @@
       <button id="btnRotR" title="E">⟳ 15°</button>
       <button id="btnFocus" title="F">Focus</button>
     </div>
+    <div id="padPanel" hidden>
+      <div class="section-title">Ground pad</div>
+      <div class="fields" id="padFields">
+        <label>Mode<select id="padMode"><option value="auto">Auto trim</option><option value="original">Original</option><option value="hidden">Hidden</option></select></label>
+        <label>Setback (m)<input id="padSetback" type="number" min="0" max="3" step="0.05"></label>
+        <label>Width (%)<input id="padWidth" type="number" min="10" max="300" step="5"></label>
+        <label>Depth (%)<input id="padDepth" type="number" min="10" max="300" step="5"></label>
+        <label>Local X (m)<input id="padX" type="number" min="-30" max="30" step="0.1"></label>
+        <label>Local Z (m)<input id="padZ" type="number" min="-30" max="30" step="0.1"></label>
+      </div>
+      <div class="inspector-meta" id="padStatus" role="status"></div>
+    </div>
     <div class="section-title">Find object</div>
     <div id="listTools">
       <input type="text" id="inSearch" placeholder="Search objects…" />
@@ -456,6 +468,7 @@
 
 <script type="module">
 import * as THREE from "three";
+import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
@@ -490,7 +503,7 @@ import {
   DEFAULT_ROADS,
   createDefaultIslandMap,
   fetchRegionMap,
-  normalizeIslandMap,
+  normalizePad, normalizeIslandMap,
   validateIslandMap,
 } from "./shared/island-map-schema.js";
 
@@ -604,6 +617,7 @@ function classify(obj, parkedCarGroups, footprintKeys) {
 function rebuildBaseWorld(mapConfig) {
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   currentTerrain = structuredClone(normalized.terrain);
+  padLand = padTerrain(normalized);
   currentRoads = structuredClone(normalized.roads);
   if (!Array.isArray(currentRoads.paths)) {
     currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
@@ -650,6 +664,7 @@ function rebuildBaseWorld(mapConfig) {
       original: snapshotTransform(obj),
     };
     records.set(id, rec);
+    registerPads(rec);
     defaultOrder.push(rec);
   });
 
@@ -731,6 +746,7 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
     original: snapshotTransform(obj),
   };
   records.set(id, rec);
+  registerPads(rec);
   return rec;
 }
 
@@ -757,16 +773,31 @@ function addCloneObject(cloneFrom, transform, name, category) {
     deleted: false, lotId: null, original: snapshotTransform(obj),
   };
   records.set(id, rec);
+  registerPads(rec);
   return rec;
 }
 
 // ---------- state: serialize / apply / history / autosave ----------
 function isChanged(rec) {
-  if (rec.deleted) return true;
+  if (rec.deleted || rec.pad) return true;
   const o = rec.original, p = rec.obj.position;
   return Math.abs(p.x - o.pos[0]) > 1e-4 || Math.abs(p.y - o.pos[1]) > 1e-4 ||
     Math.abs(p.z - o.pos[2]) > 1e-4 || Math.abs(rec.obj.rotation.y - o.rotY) > 1e-4 ||
     Math.abs(rec.obj.scale.x - o.scale) > 1e-4;
+}
+
+function savedPad(rec) {
+  if (rec.pad?.mode !== "original") return rec.pad;
+  const members = rec.source === "default" && rec.obj.userData.isBuilding
+    ? [...records.values()].filter(r => r.lotId === rec.id && !r.deleted && (!r.pad || r === rec))
+    : [rec];
+  const decks = [];
+  for (const member of members) {
+    if (!member.pads?.length) continue;
+    refreshPads(member);
+    decks.push(...originalDecks(member.pads));
+  }
+  return { ...rec.pad, decks };
 }
 
 function serializeState() {
@@ -776,7 +807,7 @@ function serializeState() {
       if (!isChanged(rec)) continue;
       objects.push({
         id: rec.id, source: "default", name: rec.name, category: rec.category,
-        deleted: rec.deleted, ...snapshotMapTransform(rec.obj),
+        deleted: rec.deleted, pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
       });
     } else if (!rec.deleted) {
       objects.push({
@@ -784,7 +815,7 @@ function serializeState() {
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
-        ...snapshotMapTransform(rec.obj),
+        pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
       });
     }
   }
@@ -826,6 +857,7 @@ function applyState(state) {
         editableRoot.remove(rec.obj);
         records.delete(rec.id);
       } else {
+        rec.pad = undefined;
         rec.deleted = false;
         rec.obj.visible = true;
         rec.obj.position.fromArray(rec.original.pos);
@@ -842,6 +874,7 @@ function applyState(state) {
     if (entry.source === "default") {
       const rec = resolveDefaultRecord(entry.id);
       if (!rec) { skipped++; continue; }
+      rec.pad = entry.pad;
       rec.deleted = !!entry.deleted;
       rec.obj.visible = !rec.deleted;
       rec.obj.position.fromArray(t.pos);
@@ -850,9 +883,10 @@ function applyState(state) {
       applied++;
     } else if (entry.source === "added") {
       const added = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null);
-      if (added) { applied++; idRemap.set(entry.id, added.id); if (entry.parentId) added.parentId = entry.parentId; } else skipped++;
+      if (added) { added.pad = entry.pad; applied++; idRemap.set(entry.id, added.id); if (entry.parentId) added.parentId = entry.parentId; } else skipped++;
     } else if (entry.source === "clone") {
-      if (addCloneObject(entry.cloneFrom, t, entry.name, entry.category)) applied++; else skipped++;
+      const clone = addCloneObject(entry.cloneFrom, t, entry.name, entry.category);
+      if (clone) { clone.pad = entry.pad; applied++; } else skipped++;
     } else skipped++;
   }
 
@@ -861,6 +895,7 @@ function applyState(state) {
     if (rec.parentId) rec.parentId = idRemap.get(rec.parentId) || null;
   }
 
+  refreshAllPads();
   syncTerrainInputs();
   clearSelection();
   clearRoadFoliage();
@@ -1112,8 +1147,87 @@ function selectionCenter() {
   for (const r of recs) c.add(r.obj.position);
   return c.multiplyScalar(1 / recs.length);
 }
+let padLand;
+const pendingPads = new Set();
+const warningMaterial = new THREE.MeshBasicMaterial({
+  color: 0xff4136, transparent: true, opacity: 0.48, depthTest: false, depthWrite: false,
+});
+let warningMesh, padTarget;
+
+function registerPads(rec) {
+  if (!rec.obj.userData.groundPad && !rec.obj.userData.modelScale) return;
+  rec.pads = padMeshes(rec.obj);
+  pendingPads.add(rec);
+}
+
+function refreshPads(rec) {
+  pendingPads.delete(rec);
+  if (!rec.pads?.length || rec.deleted || !rec.obj.parent) return;
+  const owner = rec.source === "default" && records.get(rec.lotId);
+  rec.trimmed = updatePads(rec.pads, padLand, rec.pad ?? owner?.pad);
+}
+
+function refreshAllPads() {
+  for (const rec of records.values()) if (rec.pads) refreshPads(rec);
+}
+
+function refreshPadInspector(recs) {
+  if (warningMesh) {
+    view.scene.remove(warningMesh);
+    warningMesh.geometry.dispose();
+    warningMesh = null;
+  }
+  padTarget = null;
+  $("padPanel").hidden = true;
+  for (const rec of recs) if (rec.pads) refreshPads(rec);
+  const buildings = recs.filter(r => r.obj.userData.modelScale);
+  if (buildings.length > 1) return;
+  const target = buildings[0] ?? (recs.length === 1 && recs[0].pads?.length ? recs[0] : null);
+  if (!target) return;
+  const members = target.source === "default" && target.obj.userData.isBuilding
+    ? [...records.values()].filter(r => r.lotId === target.id && !r.deleted && r.pads?.length)
+    : [target].filter(r => r.pads?.length);
+  const water = unsupportedArea(target.obj, padLand);
+  if (!members.length && !water) return;
+  padTarget = target;
+  $("padPanel").hidden = false;
+  $("padFields").hidden = !members.length;
+  const p = normalizePad(target.pad);
+  $("padMode").value = p.mode;
+  $("padSetback").value = p.setback;
+  $("padSetback").disabled = p.mode !== "auto";
+  $("padWidth").value = Math.round(p.width*100);
+  $("padDepth").value = Math.round(p.depth*100);
+  $("padX").value = p.x;
+  $("padZ").value = p.z;
+  const status = $("padStatus");
+  const trimmed = members.some(r => r.trimmed);
+  status.style.color = water ? "#ff9285" : trimmed ? "#f6c667" : "#90dfa2";
+  status.textContent = water ? "Building footprint extends over water" :
+    trimmed ? "Pad trimmed to shore" : p.mode === "hidden" ? "Pad hidden" :
+    p.mode === "original" ? "Shore clipping off" : "Pad within land";
+  if (water) {
+    warningMesh = new THREE.Mesh(water, warningMaterial);
+    warningMesh.renderOrder = 999;
+    view.scene.add(warningMesh);
+  }
+}
+
+$("padFields").addEventListener("change", () => {
+  if (!padTarget) return;
+  padTarget.pad = normalizePad({
+    mode: $("padMode").value, setback: $("padSetback").valueAsNumber,
+    width: $("padWidth").valueAsNumber/100, depth: $("padDepth").valueAsNumber/100,
+    x: $("padX").valueAsNumber, z: $("padZ").valueAsNumber,
+  });
+  for (const r of records.values()) if (r.lotId === padTarget.id) refreshPads(r);
+  refreshInspectorValues();
+  pushHistory();
+});
+
 function refreshSelectionUI() {
-  for (const h of helpers) view.scene.remove(h);
+  refreshPadInspector(selectedRecords());
+  for (const h of helpers) { view.scene.remove(h); h.dispose(); }
   helpers = selectedRecords().map((r) => {
     const h = new THREE.BoxHelper(r.obj, 0xf6c667);
     h.material.depthTest = false;
@@ -1144,6 +1258,7 @@ function refreshSelectionUI() {
 }
 function refreshInspectorValues() {
   const recs = selectedRecords();
+  refreshPadInspector(recs);
   if (!recs.length) return;
   const p = recs[0].obj;
   $("inX").value = p.position.x.toFixed(2);
@@ -1276,8 +1391,9 @@ function drivewaysOf(obj) {
   const inv = obj.matrixWorld.clone().invert();
   const out = [];
   obj.traverse((m) => {
-    if (!m.isMesh || !m.userData?.isDriveway) return;
+    if (!m.isMesh || !m.visible || !m.userData?.isDriveway) return;
     const b = new THREE.Box3().setFromObject(m).applyMatrix4(inv);
+    if (b.isEmpty()) return;
     out.push({ cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2, sx: b.max.x - b.min.x, sz: b.max.z - b.min.z });
   });
   return out;
@@ -1536,7 +1652,7 @@ function duplicateSelection() {
     const copy = r.source === "added"
       ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`)
       : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
-    if (copy) newIds.push(copy.id);
+    if (copy) { copy.pad = r.pad ?? records.get(r.lotId)?.pad; newIds.push(copy.id); }
   }
   selection.clear();
   for (const id of newIds) selection.add(id);
@@ -1587,6 +1703,7 @@ function snapValue(v) {
 
 let placing = null;
 let placingPreview = null; // ghost mesh of the selected asset, following the cursor while placing
+let previewPads = [];
 let placingPreviewSeed = 1; // reused on click so the placed asset matches the preview
 let placingPreviewRotY = 0;
 let drag = null;
@@ -1797,6 +1914,9 @@ function clearRoadFoliage() {
 
 function rebuildTerrainLive() {
   if (!island?.rebuildTerrain) return;
+  padLand = padTerrain({ terrain: currentTerrain });
+  refreshAllPads();
+  refreshPadInspector(selectedRecords());
   island.rebuildTerrain({
     regionId: activeMapId,
     terrain: currentTerrain,
@@ -2527,6 +2647,7 @@ canvas.addEventListener("pointermove", (e) => {
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
           (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
       placingPreview.visible = !blocked;
+      if (!blocked && previewPads.length) updatePads(previewPads, padLand);
     } else {
       placingPreview.visible = false;
     }
@@ -2696,6 +2817,7 @@ function clearPlacingPreview() {
   });
   view.scene.remove(placingPreview);
   placingPreview = null;
+  previewPads = [];
 }
 
 function refreshPlacingPreview(at) {
@@ -2706,6 +2828,7 @@ function refreshPlacingPreview(at) {
   const created = createAssetObject(placing.type, placingPreviewSeed);
   if (!created) return;
   placingPreview = created.obj;
+  previewPads = padMeshes(placingPreview);
   placingPreviewRotY = ["foliage", "beach"].includes(placing.category) ? Math.random() * Math.PI * 2 : 0;
   placingPreview.rotation.y = placingPreviewRotY;
   placingPreview.traverse((node) => {
@@ -2732,6 +2855,7 @@ function refreshPlacingPreview(at) {
     placingPreview.visible = false;
   }
   view.scene.add(placingPreview);
+  if (anchor && previewPads.length) updatePads(previewPads, padLand);
 }
 
 function setPlacing(def, btn) {
@@ -3375,6 +3499,7 @@ function frame(now) {
   updateCamera();
   terrainEditor.updateScaleForCamera(cam.halfH);
   traffic.update(dt);
+  for (const rec of pendingPads) refreshPads(rec);
   view.render();
 }
 requestAnimationFrame(frame);

@@ -48,6 +48,17 @@ export const DEFAULT_ROADS = Object.freeze({
   crossStreetsX: [-82, -48, -14, 20, 54, 86],
 });
 
+export function normalizePad(p = {}) {
+  return {
+    mode: ["original", "hidden"].includes(p.mode) ? p.mode : "auto",
+    setback: round3(clampNum(p.setback, 0.2, 0, 3)),
+    width: round3(clampNum(p.width, 1, 0.1, 3)),
+    depth: round3(clampNum(p.depth, 1, 0.1, 3)),
+    x: round3(clampNum(p.x, 0, -30, 30)),
+    z: round3(clampNum(p.z, 0, -30, 30)),
+  };
+}
+
 function clampNum(value, fallback, min, max) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -201,6 +212,15 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         rotY,
         scale,
       };
+      if (entry.pad && typeof entry.pad === "object") {
+        normalized.pad = normalizePad(entry.pad);
+        if (normalized.pad.mode === "original" && Array.isArray(entry.pad.decks)) {
+          normalized.pad.decks = entry.pad.decks.slice(0,128).filter(d =>
+            Array.isArray(d) && d.length === 5 && d.every(Number.isFinite) &&
+            d[2] > 0 && d[3] > 0 && d[2] <= 500 && d[3] <= 500
+          ).map(d => d.map(round3));
+        }
+      }
       if (source === "added") {
         normalized.assetType = typeof entry.assetType === "string" ? entry.assetType : null;
         normalized.seed = Number.isFinite(Number(entry.seed)) ? Math.floor(Number(entry.seed)) : 1;

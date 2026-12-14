@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWorldBox, createHipRoof, createGableRoof } from "../geometry.js";
+import { createGroundPad, createWorldBox, createHipRoof, createGableRoof } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
 
 /**
@@ -241,7 +241,7 @@ function fountain(r = 1.25) {
 }
 function grounds(root, lotW, lotD, wallColor, gateColor = "#2c3138") {
   // lawn
-  const lawn = createWorldBox(lotW, 0.12, lotD, M("#5db84a"));
+  const lawn = createGroundPad(lotW, 0.12, lotD, M("#5db84a"));
   lawn.position.y = -0.06;
   root.add(lawn);
   // perimeter wall (front split for the gate)
@@ -329,7 +329,8 @@ export function buildMansion(recipe, textures) {
   grounds(root, lotW, lotD, darken(st.wall, -0.04));
 
   const houseZ = -lotD / 2 + 6.2;
-  const drive = createWorldBox(3.4, 0.14, lotD / 2 - houseZ + 1.5, M("#cfc8b8"));
+  root.userData.supportSize = [12, 8, 0, houseZ];
+  const drive = createGroundPad(3.4, 0.14, lotD / 2 - houseZ + 1.5, M("#cfc8b8"));
   drive.position.set(0, 0.01, (lotD / 2 + houseZ) / 2 + 0.6);
   root.add(drive);
   const fount = fountain(variant === "mega" ? 1.7 : 1.25);

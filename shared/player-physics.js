@@ -1,6 +1,8 @@
 import { isOnLandOrBridge } from "./island-math.js";
 import { PLAYER_MODE } from "./protocol.js";
 
+const deckCache = new WeakMap();
+
 export const SWIM_WORLD_BOUNDS = {
   maxX: 280,
   maxZ: 220,
@@ -56,7 +58,20 @@ function overlapsOrientedBox(x, z, radius, box) {
  * Returns true if (x, z) is in swimmable water (outside land, bridges, and piers).
  */
 export function isPlayerInWater(x, z, boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin, map = null) {
-  return !isOnLandOrBridge(x, z, boundsMargin, map);
+  if (isOnLandOrBridge(x, z, boundsMargin, map)) return false;
+  // A clipped yard may run right to the coastline. Keep the player's
+  // center grounded until it actually crosses the water boundary.
+  if (boundsMargin > 0 && isOnLandOrBridge(x, z, 0, map)) return false;
+  if (!map) return true;
+  let decks = deckCache.get(map);
+  if (!decks) {
+    decks = (map.objects ?? []).flatMap(o => !o.deleted && o.pad?.mode === "original" ? o.pad.decks ?? [] : []);
+    deckCache.set(map, decks);
+  }
+  return !decks.some(([cx,cz,w,d,yaw]) => {
+    const dx = x-cx, dz = z-cz, c = Math.cos(yaw), s = Math.sin(yaw);
+    return Math.abs(dx*c-dz*s) <= w && Math.abs(dx*s+dz*c) <= d;
+  });
 }
 
 /**
@@ -78,12 +93,20 @@ export function canPlayerMoveTo(
     if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
       return false;
     }
-  } else if (!isOnLandOrBridge(x, z, boundsMargin, map)) {
+  } else if (isPlayerInWater(x, z, boundsMargin, map)) {
     return false;
   }
 
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
+    if (c.body) {
+      const sin = Math.sin(c.rotY), cos = Math.cos(c.rotY);
+      const dx = x - c.x, dz = z - c.z;
+      const ox = Math.max(0, Math.abs(dx*cos - dz*sin) - c.body.halfW);
+      const oz = Math.max(0, Math.abs(dx*sin + dz*cos - c.body.offsetZ) - c.body.halfD);
+      if (ox*ox + oz*oz < radius*radius || (!ox && !oz)) return false;
+      continue;
+    }
     if (Math.abs(x - c.x) < c.halfW + radius && Math.abs(z - c.z) < c.halfD + radius) {
       return false;
     }
