@@ -41,27 +41,64 @@ describe("npc registry", () => {
     }
   });
 
-  test("storyline leads have unique portrait-tuned bodies, also playable", () => {
-    const trio = [
-      ["luana-caminos", "luana_caminos", "lucia_casual"],
-      ["jake-duval", "jake_duval", "jason_coastal"],
-      ["redban", "redban", "marina_fisher"],
-    ];
-    for (const [cardId, presetId, genericId] of trio) {
-      expect(getNpc(cardId).bodyPreset).toBe(presetId);
+  test("all 24 storyline cast have unique portrait-tuned bodies, also playable", () => {
+    const cast = NPC_CARDS.filter((c) => c.tier === 2);
+    expect(cast).toHaveLength(24);
+    const look = (p) => [p.body, p.topStyle, p.topColor, p.bottomStyle, p.bottomColor,
+      p.hair, p.hairColor, p.hat, p.beard, p.glasses].join("|");
+    const genericLooks = new Set(
+      NPC_PRESETS.filter((p) => !p.storyline).map(look),
+    );
+    const castLooks = new Set();
+    for (const card of cast) {
+      const presetId = card.id.replaceAll("-", "_");
+      expect(card.bodyPreset).toBe(presetId);
       const preset = NPC_PRESETS_BY_ID[presetId];
       expect(preset.storyline).toBe(true);
-      expect(preset.name).toBe(getNpc(cardId).name);
-      // Visually distinct from the generic body they used to clone.
-      const generic = NPC_PRESETS_BY_ID[genericId];
-      const look = (p) => [p.body, p.topStyle, p.topColor, p.hair, p.hairColor, p.hat].join("|");
-      expect(look(preset)).not.toBe(look(generic));
+      expect(preset.name).toBe(card.name);
+      // Distinct from every generic crowd body and from each other.
+      expect(genericLooks.has(look(preset))).toBe(false);
+      expect(castLooks.has(look(preset))).toBe(false);
+      castLooks.add(look(preset));
       expect(PLAYER_MESH_IDS).toContain(presetId);
     }
-    // No two storyline presets share a look.
-    const looks = NPC_PRESETS.filter((p) => p.storyline)
-      .map((p) => [p.body, p.topColor, p.hair, p.hat].join("|"));
-    expect(new Set(looks).size).toBe(looks.length);
+    expect(NPC_PRESETS.filter((p) => p.storyline)).toHaveLength(24);
+    // Character select order: trio first, then rest of cast in registry
+    // order, generic crowd presets after.
+    const expectedFirst24 = ["luana_caminos", "jake_duval", "redban",
+      ...cast.map((c) => c.bodyPreset).filter((id) =>
+        !["luana_caminos", "jake_duval", "redban"].includes(id))];
+    expect(PLAYER_MESH_IDS.slice(0, 24)).toEqual(expectedFirst24);
+    for (const id of PLAYER_MESH_IDS.slice(24)) {
+      expect(NPC_PRESETS_BY_ID[id].storyline).toBeFalsy();
+    }
+    // pt-BR preset names cover the whole cast under real names.
+    const ptBr = JSON.parse(readFileSync(
+      resolve(ROOT, "npcs3d/preset-names.pt-BR.json"), "utf8")).names;
+    for (const card of cast) {
+      expect(ptBr[card.bodyPreset]).toContain(card.name);
+    }
+  });
+
+  test("every one of the 76 cards is complete", () => {
+    expect(NPC_CARDS).toHaveLength(76);
+    for (const card of NPC_CARDS) {
+      for (const field of ["name", "role", "voice", "faction", "perk",
+        "home", "work", "spawn"]) {
+        expect(card[field], `${card.id}.${field}`).toBeTruthy();
+      }
+      for (const field of ["traits", "likes", "hates"]) {
+        expect(card[field].length, `${card.id}.${field}`).toBeGreaterThan(0);
+      }
+      expect(typeof card.dating.dateable).toBe("boolean");
+      for (const stage of ["stranger", "talking", "friend"]) {
+        expect(card.dialogue[stage].length, `${card.id}.${stage}`).toBeGreaterThan(0);
+        expect(npcDialogueLine(card, stage, 0).length).toBeGreaterThan(0);
+      }
+      if (card.tier === 2) {
+        expect(existsSync(resolve(ROOT, card.portrait))).toBe(true);
+      }
+    }
   });
 
   test("named NPCs spawn at anchors and have stage dialogue", () => {
@@ -73,7 +110,10 @@ describe("npc registry", () => {
         expect(npcDialogueLine(card, stage, 0).length).toBeGreaterThan(0);
       }
     }
-    expect(npcSpawnPosition(getNpc("archetype-diner_waitress"))).toBeNull();
+    // Crowd archetypes have complete cards (incl. anchors) but are not
+    // named NPCs: no world body, contact entry or talk.
+    expect(namedNpcs().some((c) => c.tier === 0)).toBe(false);
+    expect(namedNpcs()).toHaveLength(32);
   });
 });
 

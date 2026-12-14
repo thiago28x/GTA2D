@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "notes": "NPC Registry: one card per NPC, single source of truth for missions, dialogue, contacts, dating (later) and LLM chat (later). Tier 0 = crowd archetype, 1 = named local, 2 = storyline/dateable. Portrait null = fallback tile until art is generated. data/storyline-npcs.json remains the landing-page cast list; tier-2 cards here must match its ids/portraits (enforced by tests).",
+  "notes": "NPC Registry: one card per NPC, single source of truth for missions, dialogue, contacts, dating (later) and LLM chat (later). Tier 0 = crowd archetype (complete card, generic dialogue, not a named/contact NPC), 1 = named local, 2 = storyline/dateable. Portrait null = fallback tile until art is generated. data/storyline-npcs.json remains the landing-page cast list; tier-2 cards here must match its ids/portraits (enforced by tests).",
   "npcs": [
     {
       "id": "jake-duval",
@@ -180,7 +180,7 @@
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/carl-hampton.webp",
-      "bodyPreset": "hiker_sam",
+      "bodyPreset": "carl_hampton",
       "voice": "carl_rant",
       "home": "NORTH_LOOP_HOUSE",
       "work": "BAIT_SHOP",
@@ -237,7 +237,7 @@
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/bobby-ice.webp",
-      "bodyPreset": "downtown_exec",
+      "bodyPreset": "bobby_ice",
       "voice": "bobby_smooth",
       "home": "VICE_KEY_HOTEL",
       "work": "VICE_KEY_HOTEL",
@@ -293,7 +293,7 @@
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/dre-king.webp",
-      "bodyPreset": "retro_rocker",
+      "bodyPreset": "dre_king",
       "voice": "dre_hype",
       "home": "VICE_KEY_HOTEL",
       "work": "SURF_SHOP",
@@ -349,7 +349,7 @@
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/bia-lux.webp",
-      "bodyPreset": "diva_noite",
+      "bodyPreset": "bia_lux",
       "voice": "bia_glam",
       "home": "VICE_KEY_HOTEL",
       "work": "VICE_KEY_HOTEL",
@@ -405,7 +405,7 @@
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/roxie.webp",
-      "bodyPreset": "neon_club",
+      "bodyPreset": "roxie",
       "voice": "roxie_bold",
       "home": "VICE_KEY_HOTEL",
       "work": "VICE_KEY_HOTEL",
@@ -461,7 +461,7 @@
       "tier": 2,
       "role": "antagonist",
       "portrait": "assets/npcs/avatars/raul-batista.webp",
-      "bodyPreset": "biker_heavy",
+      "bodyPreset": "raul_batista",
       "voice": "raul_cold",
       "home": "PARKWAY_DINER",
       "work": "MARINA",
@@ -516,7 +516,7 @@
       "tier": 2,
       "role": "antagonist",
       "portrait": "assets/npcs/avatars/stephanie.webp",
-      "bodyPreset": "police_officer",
+      "bodyPreset": "stephanie",
       "voice": "stephanie_cold",
       "home": "PARKWAY_DINER",
       "work": "PARKWAY_DINER",
@@ -572,7 +572,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/tony-verano.webp",
-      "bodyPreset": "downtown_exec",
+      "bodyPreset": "tony_verano",
       "voice": "tony_gravel",
       "home": "VICE_KEY_HOTEL",
       "work": "VICE_KEY_HOTEL",
@@ -628,7 +628,7 @@
       "tier": 2,
       "role": "legend_antagonist",
       "portrait": "assets/npcs/avatars/catarina.webp",
-      "bodyPreset": "diva_noite",
+      "bodyPreset": "catarina",
       "voice": "catarina_sweet",
       "home": "SOUTH_LOOP_HOUSE",
       "work": "VICE_KEY_HOTEL",
@@ -684,7 +684,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/carlos-johnson.webp",
-      "bodyPreset": "retro_rocker",
+      "bodyPreset": "carlos_johnson",
       "voice": "carlos_warm",
       "home": "SOUTH_LOOP_HOUSE",
       "work": "SOUTH_LOOP_HOUSE",
@@ -740,7 +740,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/nico-belic.webp",
-      "bodyPreset": "biker_heavy",
+      "bodyPreset": "nico_belic",
       "voice": "nico_dry",
       "home": "NORTH_LOOP_HOUSE",
       "work": "PARKWAY_DINER",
@@ -796,7 +796,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/mike-townsend.webp",
-      "bodyPreset": "golfer_pro",
+      "bodyPreset": "mike_townsend",
       "voice": "mike_dry",
       "home": "VICE_KEY_HOTEL",
       "work": "VICE_KEY_HOTEL",
@@ -852,7 +852,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/frank-clinton.webp",
-      "bodyPreset": "jason_coastal",
+      "bodyPreset": "frank_clinton",
       "voice": "frank_calm",
       "home": "SOUTH_LOOP_HOUSE",
       "work": "MARINA",
@@ -908,7 +908,7 @@
       "tier": 2,
       "role": "legend_antagonist",
       "portrait": "assets/npcs/avatars/travis-philips.webp",
-      "bodyPreset": "trailer_jim",
+      "bodyPreset": "travis_philips",
       "voice": "travis_unhinged",
       "home": "TRAILER_HOUSE",
       "work": "BAIT_SHOP",
@@ -965,7 +965,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/claudio-speed.webp",
-      "bodyPreset": "biker_heavy",
+      "bodyPreset": "claudio_speed",
       "voice": "claudio_silent",
       "home": "MARINA",
       "work": "MARINA",
@@ -1021,7 +1021,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/lancelot-dance.webp",
-      "bodyPreset": "downtown_exec",
+      "bodyPreset": "lancelot_dance",
       "voice": "lancelot_smooth",
       "home": "VICE_KEY_HOTEL",
       "work": "VICE_KEY_HOTEL",
@@ -1076,7 +1076,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/ramon-belic.webp",
-      "bodyPreset": "tropical_dad",
+      "bodyPreset": "ramon_belic",
       "voice": "ramon_cheerful",
       "home": "PARKWAY_DINER",
       "work": "PARKWAY_DINER",
@@ -1131,7 +1131,7 @@
       "tier": 2,
       "role": "legend_quest_giver",
       "portrait": "assets/npcs/avatars/lester-crust.webp",
-      "bodyPreset": "downtown_exec",
+      "bodyPreset": "lester_crust",
       "voice": "lester_sarcastic",
       "home": "NORTH_LOOP_HOUSE",
       "work": "NORTH_LOOP_HOUSE",
@@ -1188,7 +1188,7 @@
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/lamarr-davis.webp",
-      "bodyPreset": "afro_groove",
+      "bodyPreset": "lamarr_davis",
       "voice": "lamarr_loud",
       "home": "SOUTH_LOOP_HOUSE",
       "work": "SURF_SHOP",
@@ -1243,7 +1243,7 @@
       "tier": 2,
       "role": "legend_antagonist",
       "portrait": "assets/npcs/avatars/big-vape.webp",
-      "bodyPreset": "heavy_tourist",
+      "bodyPreset": "big_vape",
       "voice": "bigvape_jolly",
       "home": "PARKWAY_DINER",
       "work": "PARKWAY_DINER",
@@ -1298,7 +1298,7 @@
       "tier": 2,
       "role": "legend_quest_giver",
       "portrait": "assets/npcs/avatars/ken-rosenburger.webp",
-      "bodyPreset": "downtown_exec",
+      "bodyPreset": "ken_rosenburger",
       "voice": "ken_nervous",
       "home": "VICE_KEY_HOTEL",
       "work": "PARKWAY_DINER",
@@ -1770,24 +1770,46 @@
       "portrait": null,
       "bodyPreset": "jason_coastal",
       "voice": "crowd_jason_coastal",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-heavy_tourist",
@@ -1797,24 +1819,46 @@
       "portrait": null,
       "bodyPreset": "heavy_tourist",
       "voice": "crowd_heavy_tourist",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-lucia_casual",
@@ -1824,24 +1868,46 @@
       "portrait": null,
       "bodyPreset": "lucia_casual",
       "voice": "crowd_lucia_casual",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-resort_sunhat",
@@ -1851,24 +1917,46 @@
       "portrait": null,
       "bodyPreset": "resort_sunhat",
       "voice": "crowd_resort_sunhat",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "VICE_KEY_HOTEL",
+      "work": "VICE_KEY_HOTEL",
+      "spawn": "VICE_KEY_HOTEL",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "proud",
+        "polished"
+      ],
+      "likes": [
+        "luxury",
+        "compliments"
+      ],
+      "hates": [
+        "cheap_gifts",
+        "bad_service"
+      ],
+      "perk": "hotel_connections",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Darling, this island used to have standards.",
+          "Valet? No? Then why are you talking to me?"
+        ],
+        "talking": [
+          "The hotel bar makes a decent martini. Decent.",
+          "Money talks, sweetie. Yours is whispering."
+        ],
+        "friend": [
+          "I put in a word for you at the hotel.",
+          "Champagne is on me. You earned it."
+        ]
+      }
     },
     {
       "id": "archetype-police_officer",
@@ -1878,24 +1966,46 @@
       "portrait": null,
       "bodyPreset": "police_officer",
       "voice": "crowd_police_officer",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "NORTH_LOOP_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "stern",
+        "watchful"
+      ],
+      "likes": [
+        "order",
+        "quiet_streets"
+      ],
+      "hates": [
+        "speeders",
+        "troublemakers"
+      ],
+      "perk": "heat_cooldown",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Move along. Nothing to see here.",
+          "I have my eye on you. Both eyes."
+        ],
+        "talking": [
+          "Keep your nose clean and we get along fine.",
+          "That car of yours is very... noticeable."
+        ],
+        "friend": [
+          "Off the record? You're alright.",
+          "I did not see you here. Remember that."
+        ]
+      }
     },
     {
       "id": "archetype-beach_surfer",
@@ -1905,24 +2015,46 @@
       "portrait": null,
       "bodyPreset": "beach_surfer",
       "voice": "crowd_beach_surfer",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-marina_fisher",
@@ -1932,24 +2064,46 @@
       "portrait": null,
       "bodyPreset": "marina_fisher",
       "voice": "crowd_marina_fisher",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-diner_waitress",
@@ -1959,24 +2113,46 @@
       "portrait": null,
       "bodyPreset": "diner_waitress",
       "voice": "crowd_diner_waitress",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-downtown_exec",
@@ -1986,24 +2162,46 @@
       "portrait": null,
       "bodyPreset": "downtown_exec",
       "voice": "crowd_downtown_exec",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-skater_kid",
@@ -2013,24 +2211,46 @@
       "portrait": null,
       "bodyPreset": "skater_kid",
       "voice": "crowd_skater_kid",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-afro_groove",
@@ -2040,24 +2260,46 @@
       "portrait": null,
       "bodyPreset": "afro_groove",
       "voice": "crowd_afro_groove",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-jogger_woman",
@@ -2067,24 +2309,46 @@
       "portrait": null,
       "bodyPreset": "jogger_woman",
       "voice": "crowd_jogger_woman",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-biker_heavy",
@@ -2094,24 +2358,46 @@
       "portrait": null,
       "bodyPreset": "biker_heavy",
       "voice": "crowd_biker_heavy",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-grandma_hat",
@@ -2121,24 +2407,46 @@
       "portrait": null,
       "bodyPreset": "grandma_hat",
       "voice": "crowd_grandma_hat",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-mechanic_bob",
@@ -2148,24 +2456,46 @@
       "portrait": null,
       "bodyPreset": "mechanic_bob",
       "voice": "crowd_mechanic_bob",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-lifeguard_ray",
@@ -2175,24 +2505,46 @@
       "portrait": null,
       "bodyPreset": "lifeguard_ray",
       "voice": "crowd_lifeguard_ray",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-artist_bob",
@@ -2202,24 +2554,46 @@
       "portrait": null,
       "bodyPreset": "artist_bob",
       "voice": "crowd_artist_bob",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-tropical_dad",
@@ -2229,24 +2603,46 @@
       "portrait": null,
       "bodyPreset": "tropical_dad",
       "voice": "crowd_tropical_dad",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-dock_worker",
@@ -2256,24 +2652,46 @@
       "portrait": null,
       "bodyPreset": "dock_worker",
       "voice": "crowd_dock_worker",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-barista_girl",
@@ -2283,24 +2701,46 @@
       "portrait": null,
       "bodyPreset": "barista_girl",
       "voice": "crowd_barista_girl",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-golfer_pro",
@@ -2310,24 +2750,46 @@
       "portrait": null,
       "bodyPreset": "golfer_pro",
       "voice": "crowd_golfer_pro",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "VICE_KEY_HOTEL",
+      "work": "VICE_KEY_HOTEL",
+      "spawn": "VICE_KEY_HOTEL",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "proud",
+        "polished"
+      ],
+      "likes": [
+        "luxury",
+        "compliments"
+      ],
+      "hates": [
+        "cheap_gifts",
+        "bad_service"
+      ],
+      "perk": "hotel_connections",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Darling, this island used to have standards.",
+          "Valet? No? Then why are you talking to me?"
+        ],
+        "talking": [
+          "The hotel bar makes a decent martini. Decent.",
+          "Money talks, sweetie. Yours is whispering."
+        ],
+        "friend": [
+          "I put in a word for you at the hotel.",
+          "Champagne is on me. You earned it."
+        ]
+      }
     },
     {
       "id": "archetype-night_clubber",
@@ -2337,24 +2799,46 @@
       "portrait": null,
       "bodyPreset": "night_clubber",
       "voice": "crowd_night_clubber",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-postman_al",
@@ -2364,24 +2848,46 @@
       "portrait": null,
       "bodyPreset": "postman_al",
       "voice": "crowd_postman_al",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-chef_heavy",
@@ -2391,24 +2897,46 @@
       "portrait": null,
       "bodyPreset": "chef_heavy",
       "voice": "crowd_chef_heavy",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-yoga_maya",
@@ -2418,24 +2946,46 @@
       "portrait": null,
       "bodyPreset": "yoga_maya",
       "voice": "crowd_yoga_maya",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-retro_rocker",
@@ -2445,24 +2995,46 @@
       "portrait": null,
       "bodyPreset": "retro_rocker",
       "voice": "crowd_retro_rocker",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-beach_aunt",
@@ -2472,24 +3044,46 @@
       "portrait": null,
       "bodyPreset": "beach_aunt",
       "voice": "crowd_beach_aunt",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-trailer_jim",
@@ -2499,24 +3093,46 @@
       "portrait": null,
       "bodyPreset": "trailer_jim",
       "voice": "crowd_trailer_jim",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-pawn_clerk",
@@ -2526,24 +3142,46 @@
       "portrait": null,
       "bodyPreset": "pawn_clerk",
       "voice": "crowd_pawn_clerk",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "hardworking",
+        "chatty"
+      ],
+      "likes": [
+        "good_tips",
+        "regulars"
+      ],
+      "hates": [
+        "rude_customers",
+        "double_shifts"
+      ],
+      "perk": "local_discount",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Can I get you anything, hon?",
+          "Shift's almost over. Almost."
+        ],
+        "talking": [
+          "Regulars get the good stuff. Just saying.",
+          "Tip well and I remember your order."
+        ],
+        "friend": [
+          "Your usual is already on, friend.",
+          "Employee discount. Don't tell my boss."
+        ]
+      }
     },
     {
       "id": "archetype-sailor_girl",
@@ -2553,24 +3191,46 @@
       "portrait": null,
       "bodyPreset": "sailor_girl",
       "voice": "crowd_sailor_girl",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-police_sgt",
@@ -2580,24 +3240,46 @@
       "portrait": null,
       "bodyPreset": "police_sgt",
       "voice": "crowd_police_sgt",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "NORTH_LOOP_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "stern",
+        "watchful"
+      ],
+      "likes": [
+        "order",
+        "quiet_streets"
+      ],
+      "hates": [
+        "speeders",
+        "troublemakers"
+      ],
+      "perk": "heat_cooldown",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Move along. Nothing to see here.",
+          "I have my eye on you. Both eyes."
+        ],
+        "talking": [
+          "Keep your nose clean and we get along fine.",
+          "That car of yours is very... noticeable."
+        ],
+        "friend": [
+          "Off the record? You're alright.",
+          "I did not see you here. Remember that."
+        ]
+      }
     },
     {
       "id": "archetype-hiker_sam",
@@ -2607,24 +3289,46 @@
       "portrait": null,
       "bodyPreset": "hiker_sam",
       "voice": "crowd_hiker_sam",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-coral_breeze",
@@ -2634,24 +3338,46 @@
       "portrait": null,
       "bodyPreset": "coral_breeze",
       "voice": "crowd_coral_breeze",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-swimmer_max",
@@ -2661,24 +3387,46 @@
       "portrait": null,
       "bodyPreset": "swimmer_max",
       "voice": "crowd_swimmer_max",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-musa_dia",
@@ -2688,24 +3436,46 @@
       "portrait": null,
       "bodyPreset": "musa_dia",
       "voice": "crowd_musa_dia",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-garota_cidade",
@@ -2715,24 +3485,46 @@
       "portrait": null,
       "bodyPreset": "garota_cidade",
       "voice": "crowd_garota_cidade",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "VICE_KEY_HOTEL",
+      "work": "VICE_KEY_HOTEL",
+      "spawn": "VICE_KEY_HOTEL",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "proud",
+        "polished"
+      ],
+      "likes": [
+        "luxury",
+        "compliments"
+      ],
+      "hates": [
+        "cheap_gifts",
+        "bad_service"
+      ],
+      "perk": "hotel_connections",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Darling, this island used to have standards.",
+          "Valet? No? Then why are you talking to me?"
+        ],
+        "talking": [
+          "The hotel bar makes a decent martini. Decent.",
+          "Money talks, sweetie. Yours is whispering."
+        ],
+        "friend": [
+          "I put in a word for you at the hotel.",
+          "Champagne is on me. You earned it."
+        ]
+      }
     },
     {
       "id": "archetype-diva_noite",
@@ -2742,24 +3534,46 @@
       "portrait": null,
       "bodyPreset": "diva_noite",
       "voice": "crowd_diva_noite",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "VICE_KEY_HOTEL",
+      "work": "VICE_KEY_HOTEL",
+      "spawn": "VICE_KEY_HOTEL",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "proud",
+        "polished"
+      ],
+      "likes": [
+        "luxury",
+        "compliments"
+      ],
+      "hates": [
+        "cheap_gifts",
+        "bad_service"
+      ],
+      "perk": "hotel_connections",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Darling, this island used to have standards.",
+          "Valet? No? Then why are you talking to me?"
+        ],
+        "talking": [
+          "The hotel bar makes a decent martini. Decent.",
+          "Money talks, sweetie. Yours is whispering."
+        ],
+        "friend": [
+          "I put in a word for you at the hotel.",
+          "Champagne is on me. You earned it."
+        ]
+      }
     },
     {
       "id": "archetype-neon_club",
@@ -2769,24 +3583,46 @@
       "portrait": null,
       "bodyPreset": "neon_club",
       "voice": "crowd_neon_club",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "TRAILER_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "loud",
+        "loyal"
+      ],
+      "likes": [
+        "loud_music",
+        "fast_cars"
+      ],
+      "hates": [
+        "cops",
+        "quiet_nights"
+      ],
+      "perk": "street_cred",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice car. Don't scratch it on my street.",
+          "Keep it moving, yeah?"
+        ],
+        "talking": [
+          "You hear about the race last night?",
+          "This block runs on respect. And snacks."
+        ],
+        "friend": [
+          "You're family now. Watch my back, I watch yours.",
+          "Party at my place. Bring something loud."
+        ]
+      }
     },
     {
       "id": "archetype-modelo_fashion",
@@ -2796,24 +3632,46 @@
       "portrait": null,
       "bodyPreset": "modelo_fashion",
       "voice": "crowd_modelo_fashion",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "VICE_KEY_HOTEL",
+      "work": "VICE_KEY_HOTEL",
+      "spawn": "VICE_KEY_HOTEL",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "proud",
+        "polished"
+      ],
+      "likes": [
+        "luxury",
+        "compliments"
+      ],
+      "hates": [
+        "cheap_gifts",
+        "bad_service"
+      ],
+      "perk": "hotel_connections",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Darling, this island used to have standards.",
+          "Valet? No? Then why are you talking to me?"
+        ],
+        "talking": [
+          "The hotel bar makes a decent martini. Decent.",
+          "Money talks, sweetie. Yours is whispering."
+        ],
+        "friend": [
+          "I put in a word for you at the hotel.",
+          "Champagne is on me. You earned it."
+        ]
+      }
     },
     {
       "id": "archetype-shorts_casa",
@@ -2823,24 +3681,46 @@
       "portrait": null,
       "bodyPreset": "shorts_casa",
       "voice": "crowd_shorts_casa",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "MARINA",
+      "spawn": "MARINA",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "friendly",
+        "curious"
+      ],
+      "likes": [
+        "gossip",
+        "good_weather"
+      ],
+      "hates": [
+        "traffic",
+        "tourists"
+      ],
+      "perk": "local_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Nice day for it.",
+          "You new around here?"
+        ],
+        "talking": [
+          "Island's small. Everyone knows everyone.",
+          "Heard the marina's hiring. Again."
+        ],
+        "friend": [
+          "Good to see a familiar face.",
+          "Barbecue this weekend. You're invited."
+        ]
+      }
     },
     {
       "id": "archetype-bikini_coral",
@@ -2850,24 +3730,46 @@
       "portrait": null,
       "bodyPreset": "bikini_coral",
       "voice": "crowd_bikini_coral",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-bikini_turquesa",
@@ -2877,24 +3779,46 @@
       "portrait": null,
       "bodyPreset": "bikini_turquesa",
       "voice": "crowd_bikini_turquesa",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-bikini_vermelho",
@@ -2904,24 +3828,46 @@
       "portrait": null,
       "bodyPreset": "bikini_vermelho",
       "voice": "crowd_bikini_vermelho",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     },
     {
       "id": "archetype-bikini_lilas",
@@ -2931,24 +3877,46 @@
       "portrait": null,
       "bodyPreset": "bikini_lilas",
       "voice": "crowd_bikini_lilas",
-      "home": null,
-      "work": null,
-      "spawn": null,
+      "home": "SOUTH_LOOP_HOUSE",
+      "work": "SURF_SHOP",
+      "spawn": "SURF_SHOP",
       "spawnOffset": [
         0,
         0
       ],
       "faction": "Locals",
-      "traits": [],
-      "likes": [],
-      "hates": [],
-      "perk": null,
+      "traits": [
+        "sunny",
+        "easygoing"
+      ],
+      "likes": [
+        "beach",
+        "sunshine"
+      ],
+      "hates": [
+        "rain",
+        "crowds"
+      ],
+      "perk": "beach_tips",
       "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null
       },
-      "dialogue": null
+      "dialogue": {
+        "stranger": [
+          "Watch the rip current, friend.",
+          "Sun's out. That's the whole plan."
+        ],
+        "talking": [
+          "Best beach on the coast, no contest.",
+          "You surf? You look like you sink."
+        ],
+        "friend": [
+          "Saved you a spot by the water.",
+          "Sunset here never gets old, huh?"
+        ]
+      }
     }
   ]
 }
