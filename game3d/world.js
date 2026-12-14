@@ -60,13 +60,13 @@ function makeRng(seed) {
  * and authored region map object overrides.
  */
 const foundationMat = new THREE.MeshStandardMaterial({color:"#797567", roughness:.96});
-const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","stack","jib","mast","beacon","container","wreck","panel","prison","watch","frame","crane","reactor","cooling","switchgear","depot","kiosk","shelter","districtsign","pallets","mural"]);
+const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","stack","jib","mast","beacon","container","wreck","panel","prison","watch","frame","crane","reactor","cooling","switchgear","depot","kiosk","shelter","districtsign","pallets","mural","cornerhall","stepshop","taproom","signalbox","fishhut","lookout","payphone","servicebin","sliphouse","showroom","atelier","art"]);
 
 function groundAuthoredObject(obj, assetType, scale, map) {
   const spec = getHarborAsset(assetType);
   const {x,z} = obj.position, angle = obj.rotation.y;
   const base = landHeight(x,z,map);
-  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk"].includes(spec.kind)) {
+  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail"].includes(spec.kind)) {
     drapeMeshes(obj,map);
     return;
   }

@@ -1,3 +1,4 @@
+import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
@@ -154,6 +155,14 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
           .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
         if (zones.length) terrain.elevationZones = zones;
       }
+      if (Array.isArray(rawTerrain.walkways)) {
+        const seen=new Set();
+        const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
+          if(!validWalkway(w)||seen.has(w.id))return false;
+          seen.add(w.id);return true;
+        }).map(({id,name,width,surface,points})=>({id,name,width:round3(width),surface,points:points.map(p=>p.map(round3))}));
+        if (walks.length) terrain.walkways=walks;
+      }
       const widths = rawTerrain.beachWidths;
       if (Array.isArray(widths) && widths.length === poly.length && widths.some(w => w > 0)) {
         terrain.beachWidths = widths.map(w => round3(clampNum(w, 0, 0, 60)));
@@ -290,6 +299,11 @@ export function validateIslandMap(raw, expectedRegionId = null) {
         if (raw.terrain[key] !== undefined && !Number.isFinite(Number(raw.terrain[key]))) {
           errors.push(`terrain.${key} must be a finite number.`);
         }
+      }
+      const walks=raw.terrain.walkways;
+      if (walks!==undefined && (!Array.isArray(raw.terrain.polygon) || !Array.isArray(walks) ||
+          walks.length>MAX_WALKWAYS || !walks.every(validWalkway) || new Set(walks.map(w=>w.id)).size!==walks.length)) {
+        errors.push("Walkways require a coastline and unique names, a known finish and valid points.");
       }
       const elevation = raw.terrain.elevationZones;
       if (elevation !== undefined && (!Array.isArray(elevation) ||

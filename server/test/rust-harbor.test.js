@@ -1,3 +1,5 @@
+import { sampleWalkway } from "../../shared/island-walks.js";
+import { canPlayerMoveTo, vehicleObstacle } from "../../shared/player-physics.js";
 import { expect, test } from "bun:test";
 import { getAssetApproxSize, buildIslandStaticLayout, getViceKeyLots } from "../../shared/island-layout.js";
 import { landParts, validateIslandMap } from "../../shared/island-map-schema.js";
@@ -68,4 +70,20 @@ test("custom docks and buildings have consistent collisions and workable parking
     expect(layout.initialParkedVehicles.some(({modelId,x,z}) => modelId === entry.assetType.slice(4) &&
       x === entry.pos[0] && z === entry.pos[2])).toBe(true);
   }
+});
+
+test("all 17 pedestrian shortcuts stay on solid ground and clear the player collider", () => {
+  const layout=buildIslandStaticLayout({map});
+  const obstacles=layout.initialParkedVehicles.map(vehicleObstacle);
+  expect(map.terrain.walkways).toHaveLength(17);
+  let distance=0;
+  for(const walk of map.terrain.walkways){
+    const samples=sampleWalkway(walk.points);
+    for(const [i,[x,z]] of samples.entries()){
+      expect(onCustomLand(x,z,walk.width*.5,map.terrain),walk.id).toBe(true);
+      expect(canPlayerMoveTo(x,z,layout.colliders,obstacles,.45,.55,{allowWater:true,map}),walk.id).toBe(true);
+      if(i)distance+=Math.hypot(x-samples[i-1][0],z-samples[i-1][1]);
+    }
+  }
+  expect(distance).toBeGreaterThan(850);
 });

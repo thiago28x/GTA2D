@@ -8,6 +8,7 @@ import {
   createTreeCluster,
   createGrassTuftCluster,
   createHedgeRow,
+  createHarborPlant,
 } from "./foliage.js";
 import {
   createPicketFence,
@@ -145,6 +146,10 @@ export const ASSETS = [
   {
     section: "Foliage",
     items: [
+      { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
+      { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
+      { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
+      { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
       { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
       { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },

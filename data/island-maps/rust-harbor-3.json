@@ -425,6 +425,616 @@
         "height": 5.8,
         "feather": 69
       }
+    ],
+    "walkways": [
+      {
+        "id": "canal-towpath",
+        "name": "Old canal towpath",
+        "width": 2.6,
+        "surface": "boardwalk",
+        "points": [
+          [
+            -214,
+            175
+          ],
+          [
+            -196,
+            167
+          ],
+          [
+            -174,
+            161
+          ],
+          [
+            -151,
+            159
+          ],
+          [
+            -140,
+            160
+          ],
+          [
+            -132,
+            166
+          ]
+        ]
+      },
+      {
+        "id": "signal-steps",
+        "name": "Signal Box Cut",
+        "width": 2.1,
+        "surface": "brick",
+        "points": [
+          [
+            -173,
+            166
+          ],
+          [
+            -174,
+            175
+          ],
+          [
+            -174,
+            194
+          ],
+          [
+            -174,
+            203
+          ],
+          [
+            -174,
+            209
+          ],
+          [
+            -171,
+            216
+          ]
+        ]
+      },
+      {
+        "id": "depot-shortcut",
+        "name": "Depot shortcut",
+        "width": 2.15,
+        "surface": "concrete",
+        "points": [
+          [
+            -133,
+            176
+          ],
+          [
+            -136,
+            183
+          ],
+          [
+            -136,
+            191
+          ],
+          [
+            -136,
+            197
+          ],
+          [
+            -136,
+            203
+          ],
+          [
+            -132,
+            208
+          ]
+        ]
+      },
+      {
+        "id": "clock-court",
+        "name": "Clock Court walk",
+        "width": 2.35,
+        "surface": "brick",
+        "points": [
+          [
+            -169,
+            212
+          ],
+          [
+            -165,
+            217
+          ],
+          [
+            -163,
+            222
+          ],
+          [
+            -163,
+            228
+          ],
+          [
+            -163,
+            240
+          ],
+          [
+            -164,
+            252
+          ],
+          [
+            -160,
+            259
+          ],
+          [
+            -156,
+            266
+          ]
+        ]
+      },
+      {
+        "id": "harrow-pocket",
+        "name": "Harrow back court",
+        "width": 1.65,
+        "surface": "concrete",
+        "points": [
+          [
+            -269,
+            215
+          ],
+          [
+            -267,
+            226
+          ],
+          [
+            -267,
+            235
+          ],
+          [
+            -268,
+            250
+          ],
+          [
+            -272,
+            257
+          ],
+          [
+            -276,
+            265
+          ],
+          [
+            -275,
+            276
+          ]
+        ]
+      },
+      {
+        "id": "assembly-link",
+        "name": "Assembly Court connector",
+        "width": 2,
+        "surface": "brick",
+        "points": [
+          [
+            -301,
+            255
+          ],
+          [
+            -307,
+            258
+          ],
+          [
+            -318,
+            256
+          ],
+          [
+            -332,
+            254
+          ],
+          [
+            -341,
+            249
+          ],
+          [
+            -345,
+            245
+          ],
+          [
+            -352,
+            243
+          ],
+          [
+            -363,
+            243
+          ],
+          [
+            -371,
+            252
+          ],
+          [
+            -379,
+            265
+          ]
+        ]
+      },
+      {
+        "id": "west-overlook",
+        "name": "West water overlook",
+        "width": 2.15,
+        "surface": "gravel",
+        "points": [
+          [
+            -419,
+            230
+          ],
+          [
+            -429,
+            219
+          ],
+          [
+            -439,
+            215
+          ],
+          [
+            -446,
+            223
+          ],
+          [
+            -453,
+            239
+          ],
+          [
+            -452,
+            251
+          ],
+          [
+            -438,
+            259
+          ]
+        ]
+      },
+      {
+        "id": "morrow-overlook",
+        "name": "Morrow visitors’ trail",
+        "width": 2.25,
+        "surface": "gravel",
+        "points": [
+          [
+            -411,
+            405
+          ],
+          [
+            -424,
+            407
+          ],
+          [
+            -430,
+            416
+          ],
+          [
+            -421,
+            428
+          ],
+          [
+            -400,
+            441
+          ],
+          [
+            -375,
+            447
+          ],
+          [
+            -355,
+            447
+          ],
+          [
+            -348,
+            433
+          ]
+        ]
+      },
+      {
+        "id": "cinder-cut",
+        "name": "Cinder crew shortcut",
+        "width": 1.85,
+        "surface": "gravel",
+        "points": [
+          [
+            -125,
+            313
+          ],
+          [
+            -119,
+            311
+          ],
+          [
+            -119,
+            300
+          ],
+          [
+            -120,
+            291
+          ],
+          [
+            -119,
+            280
+          ],
+          [
+            -117,
+            270
+          ]
+        ]
+      },
+      {
+        "id": "cinder-waterside",
+        "name": "Scrap Slip footway",
+        "width": 2.3,
+        "surface": "concrete",
+        "points": [
+          [
+            -80,
+            233
+          ],
+          [
+            -71,
+            227
+          ],
+          [
+            -65,
+            210
+          ],
+          [
+            -65,
+            192
+          ],
+          [
+            -73,
+            179
+          ],
+          [
+            -88,
+            169
+          ],
+          [
+            -107,
+            168
+          ],
+          [
+            -117,
+            181
+          ]
+        ]
+      },
+      {
+        "id": "east-canal",
+        "name": "Grayside canal path",
+        "width": 2.6,
+        "surface": "boardwalk",
+        "points": [
+          [
+            105,
+            179
+          ],
+          [
+            125,
+            171
+          ],
+          [
+            144,
+            165
+          ],
+          [
+            169,
+            166
+          ],
+          [
+            188,
+            170
+          ],
+          [
+            196,
+            179
+          ]
+        ]
+      },
+      {
+        "id": "east-shortcut",
+        "name": "Birdcage Passage",
+        "width": 1.8,
+        "surface": "brick",
+        "points": [
+          [
+            206,
+            264
+          ],
+          [
+            212,
+            267
+          ],
+          [
+            222,
+            268
+          ],
+          [
+            233,
+            269
+          ],
+          [
+            243,
+            270
+          ],
+          [
+            249,
+            272
+          ],
+          [
+            258,
+            282
+          ],
+          [
+            269,
+            279
+          ]
+        ]
+      },
+      {
+        "id": "shale-lookout",
+        "name": "Shale Point waterside",
+        "width": 2.6,
+        "surface": "gravel",
+        "points": [
+          [
+            247,
+            431
+          ],
+          [
+            250,
+            441
+          ],
+          [
+            266,
+            450
+          ],
+          [
+            289,
+            454
+          ],
+          [
+            310,
+            456
+          ],
+          [
+            335,
+            456
+          ],
+          [
+            357,
+            453
+          ],
+          [
+            369,
+            445
+          ]
+        ]
+      },
+      {
+        "id": "mill-path",
+        "name": "Furnace workers’ shortcut",
+        "width": 2,
+        "surface": "concrete",
+        "points": [
+          [
+            210,
+            86
+          ],
+          [
+            225,
+            91
+          ],
+          [
+            233,
+            88
+          ],
+          [
+            241,
+            78
+          ],
+          [
+            246,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "shift-cut",
+        "name": "Night Shift cut-through",
+        "width": 2,
+        "surface": "brick",
+        "points": [
+          [
+            -215,
+            39
+          ],
+          [
+            -207,
+            41
+          ],
+          [
+            -201,
+            37
+          ],
+          [
+            -192,
+            35
+          ],
+          [
+            -180,
+            33
+          ]
+        ]
+      },
+      {
+        "id": "slip-house-court",
+        "name": "Slip House frontage",
+        "width": 2.7,
+        "surface": "brick",
+        "points": [
+          [
+            212,
+            181
+          ],
+          [
+            218,
+            178
+          ],
+          [
+            226,
+            174
+          ],
+          [
+            238,
+            172
+          ],
+          [
+            248,
+            174
+          ],
+          [
+            258,
+            179
+          ],
+          [
+            266,
+            186
+          ]
+        ]
+      },
+      {
+        "id": "foundry-court",
+        "name": "Foundry Design passage",
+        "width": 2.2,
+        "surface": "brick",
+        "points": [
+          [
+            -113,
+            200
+          ],
+          [
+            -107,
+            201
+          ],
+          [
+            -98,
+            202
+          ],
+          [
+            -90,
+            202
+          ],
+          [
+            -83,
+            197
+          ],
+          [
+            -77,
+            188
+          ],
+          [
+            -77,
+            181
+          ]
+        ]
+      }
     ]
   },
   "roads": {
@@ -16788,9 +17398,9 @@
       "category": "car",
       "deleted": false,
       "pos": [
-        -310,
+        -313,
         0.06,
-        257
+        239
       ],
       "rotY": 1.571,
       "scale": 1,
@@ -20276,6 +20886,8974 @@
       "scale": 0.84,
       "assetType": "leafy",
       "seed": 598
+    },
+    {
+      "id": "rh-canal-rooms",
+      "source": "added",
+      "name": "Canal Rooms Corner Stores",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -151,
+        0,
+        221
+      ],
+      "rotY": 3.142,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-cornerhall",
+      "seed": 86
+    },
+    {
+      "id": "rh-half-light-records",
+      "source": "added",
+      "name": "Half-Light Record & Repair",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -181,
+        0,
+        219
+      ],
+      "rotY": 3.142,
+      "scale": 0.74,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-stepshop",
+      "seed": 32
+    },
+    {
+      "id": "rh-canal-signal-box",
+      "source": "added",
+      "name": "Old Canal Signal Box",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -184,
+        0,
+        171
+      ],
+      "rotY": 1.571,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-signalbox",
+      "seed": 15
+    },
+    {
+      "id": "rh-clock-four",
+      "source": "added",
+      "name": "Workers’ Clock",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -160,
+        0,
+        237
+      ],
+      "rotY": -1.571,
+      "scale": 1.05,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lookout",
+      "seed": 11
+    },
+    {
+      "id": "rh-clock-court-payphone",
+      "source": "added",
+      "name": "Harbor Payphone",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -170,
+        0,
+        243
+      ],
+      "rotY": 1.571,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-payphone",
+      "seed": 9
+    },
+    {
+      "id": "rh-off-the-hook",
+      "source": "added",
+      "name": "Off the Hook Bait Stall",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -196,
+        0,
+        174
+      ],
+      "rotY": 3.142,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-fishhut",
+      "seed": 13
+    },
+    {
+      "id": "rh-third-shift",
+      "source": "added",
+      "name": "The Third Shift",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -102,
+        0,
+        251
+      ],
+      "rotY": -1.571,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-taproom",
+      "seed": 30
+    },
+    {
+      "id": "rh-herring-rolls",
+      "source": "added",
+      "name": "Dispatch Kiosk",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -152,
+        0,
+        173
+      ],
+      "rotY": 3.142,
+      "scale": 1.01,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-kiosk",
+      "seed": 5
+    },
+    {
+      "id": "rh-old-towpath-mural",
+      "source": "added",
+      "name": "Harrow Canalside Mural",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -162,
+        0,
+        176
+      ],
+      "rotY": -1.571,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-mural",
+      "seed": 16
+    },
+    {
+      "id": "rh-canal-waiting-garden",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -147,
+        0,
+        179
+      ],
+      "rotY": 0,
+      "scale": 1.17,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-canal-room-tank",
+      "source": "added",
+      "name": "Water Tank and Vent Cap",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -151,
+        11.2,
+        221
+      ],
+      "rotY": 0,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rooftop",
+      "seed": 12
+    },
+    {
+      "id": "rh-bench-watchers",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -202,
+        0,
+        168
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-bench-north-steps",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -168,
+        0,
+        166
+      ],
+      "rotY": 3.142,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-bench-clock-seat",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -160,
+        0,
+        245
+      ],
+      "rotY": -1.571,
+      "scale": 0.85,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-bench-depot-seat",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -148,
+        0,
+        203
+      ],
+      "rotY": 0,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-bench-canal-rooms-seat",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -160,
+        0,
+        215
+      ],
+      "rotY": 3.142,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-bench-lookout-seat",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -443,
+        0,
+        229
+      ],
+      "rotY": -1.571,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-walk-signal-gate",
+      "source": "added",
+      "name": "Canal Foot-Square Marker",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -174,
+        0,
+        183
+      ],
+      "rotY": 3.142,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rustgate",
+      "seed": 11
+    },
+    {
+      "id": "rh-walk-station-entry",
+      "source": "added",
+      "name": "Canal Foot-Square Marker",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -193,
+        0,
+        169
+      ],
+      "rotY": 0,
+      "scale": 0.93,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rustgate",
+      "seed": 11
+    },
+    {
+      "id": "rh-walk-clock-cut",
+      "source": "added",
+      "name": "Canal Foot-Square Marker",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -164,
+        0,
+        250
+      ],
+      "rotY": 0,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rustgate",
+      "seed": 11
+    },
+    {
+      "id": "rh-patch-clock-apron",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -157,
+        0,
+        235
+      ],
+      "rotY": 1.571,
+      "scale": 0.75,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-canal-parcel",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -156,
+        0,
+        227
+      ],
+      "rotY": 0,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-signal-verge",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -176,
+        0,
+        188
+      ],
+      "rotY": 1.571,
+      "scale": 0.8,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-bait-shop-side",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -203,
+        0,
+        174
+      ],
+      "rotY": 0,
+      "scale": 0.8,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-canal-entry",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -135,
+        0,
+        175
+      ],
+      "rotY": 1.571,
+      "scale": 0.68,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-half-light-load",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -193,
+        0,
+        223
+      ],
+      "rotY": 1.571,
+      "scale": 0.75,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-shift-curb",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -104,
+        0,
+        254
+      ],
+      "rotY": 1.571,
+      "scale": 0.84,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-patch-bus-turn",
+      "source": "added",
+      "name": "Construction Loading Bay",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -157,
+        0,
+        201
+      ],
+      "rotY": 0,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotwork",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-1",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -179,
+        0,
+        163
+      ],
+      "rotY": 0,
+      "scale": 0.55,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-2",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -198,
+        0,
+        168
+      ],
+      "rotY": 0,
+      "scale": 0.62,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-3",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -154,
+        0,
+        157
+      ],
+      "rotY": 0,
+      "scale": 0.59,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-4",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -133,
+        0,
+        169
+      ],
+      "rotY": 1.571,
+      "scale": 0.63,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-5",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -170,
+        0,
+        200
+      ],
+      "rotY": 0,
+      "scale": 0.71,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-6",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -154,
+        0,
+        216
+      ],
+      "rotY": 0,
+      "scale": 0.65,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bollard-7",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -107,
+        0,
+        264
+      ],
+      "rotY": 1.571,
+      "scale": 0.7,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bin-1",
+      "source": "added",
+      "name": "Commercial Dumpster",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -185,
+        0,
+        224
+      ],
+      "rotY": 0,
+      "scale": 0.77,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-servicebin",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bin-2",
+      "source": "added",
+      "name": "Commercial Dumpster",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -145,
+        0,
+        225
+      ],
+      "rotY": 1.571,
+      "scale": 0.72,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-servicebin",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bin-3",
+      "source": "added",
+      "name": "Commercial Dumpster",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -110,
+        0,
+        250
+      ],
+      "rotY": 1.571,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-servicebin",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bin-4",
+      "source": "added",
+      "name": "Commercial Dumpster",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -150,
+        0,
+        185
+      ],
+      "rotY": 3.142,
+      "scale": 0.77,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-servicebin",
+      "seed": 1
+    },
+    {
+      "id": "rh-street-bin-5",
+      "source": "added",
+      "name": "Commercial Dumpster",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -190,
+        0,
+        173
+      ],
+      "rotY": -1.571,
+      "scale": 0.79,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-servicebin",
+      "seed": 1
+    },
+    {
+      "id": "rh-grayside-bait-locker",
+      "source": "added",
+      "name": "Off the Hook Bait Stall",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        151,
+        0,
+        174
+      ],
+      "rotY": 3.142,
+      "scale": 0.8,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-fishhut",
+      "seed": 27
+    },
+    {
+      "id": "rh-shale-water-kiosk",
+      "source": "added",
+      "name": "Off the Hook Bait Stall",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        293,
+        0,
+        444
+      ],
+      "rotY": 0,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-fishhut",
+      "seed": 31
+    },
+    {
+      "id": "rh-morrow-wall-clock",
+      "source": "added",
+      "name": "Workers’ Clock",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -382,
+        0,
+        397
+      ],
+      "rotY": -1.571,
+      "scale": 0.73,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lookout",
+      "seed": 13
+    },
+    {
+      "id": "rh-birdcage-radio",
+      "source": "added",
+      "name": "Half-Light Record & Repair",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        214,
+        0,
+        258
+      ],
+      "rotY": 0,
+      "scale": 0.7,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-stepshop",
+      "seed": 17
+    },
+    {
+      "id": "rh-lockhouse-canteen",
+      "source": "added",
+      "name": "The Third Shift",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        245,
+        0,
+        -16
+      ],
+      "rotY": 0,
+      "scale": 0.73,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-taproom",
+      "seed": 37
+    },
+    {
+      "id": "rh-scrap-slip-watch",
+      "source": "added",
+      "name": "Old Canal Signal Box",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -56,
+        0,
+        204
+      ],
+      "rotY": 1.571,
+      "scale": 0.74,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-signalbox",
+      "seed": 59
+    },
+    {
+      "id": "rh-morrow-visitors-phone",
+      "source": "added",
+      "name": "Harbor Payphone",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -402,
+        0,
+        396
+      ],
+      "rotY": 3.142,
+      "scale": 0.71,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-payphone",
+      "seed": 10
+    },
+    {
+      "id": "rh-asphalt-alley-phone",
+      "source": "added",
+      "name": "Harbor Payphone",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        225,
+        0,
+        271
+      ],
+      "rotY": 0,
+      "scale": 0.74,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-payphone",
+      "seed": 21
+    },
+    {
+      "id": "rh-shale-tank-phone",
+      "source": "added",
+      "name": "Harbor Payphone",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        281,
+        0,
+        446
+      ],
+      "rotY": 1.571,
+      "scale": 0.74,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-payphone",
+      "seed": 23
+    },
+    {
+      "id": "rh-furnace-service-phone",
+      "source": "added",
+      "name": "Harbor Payphone",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        223,
+        0,
+        85
+      ],
+      "rotY": 3.142,
+      "scale": 0.76,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-payphone",
+      "seed": 26
+    },
+    {
+      "id": "rh-assembly-courtyard-rest",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -347,
+        0,
+        258
+      ],
+      "rotY": -1.571,
+      "scale": 0.82,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-shale-outlook-bench",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        289,
+        0,
+        452
+      ],
+      "rotY": 0,
+      "scale": 0.96,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-birdcage-rest",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        241,
+        0,
+        274
+      ],
+      "rotY": 1.571,
+      "scale": 0.75,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-morrow-visitors-rest",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -424,
+        0,
+        422
+      ],
+      "rotY": -1.571,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-grayside-outlook",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        160,
+        0,
+        167
+      ],
+      "rotY": 3.142,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-morrow-front-garden",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -381,
+        0,
+        391
+      ],
+      "rotY": 0,
+      "scale": 1.1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-east-passage-garden",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        252,
+        0,
+        280
+      ],
+      "rotY": 0,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-cinder-field-garden",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -95,
+        0,
+        230
+      ],
+      "rotY": 1.571,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-harrow-square-garden",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -347,
+        0,
+        253
+      ],
+      "rotY": 0,
+      "scale": 1.12,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-birdcage-backwall",
+      "source": "added",
+      "name": "Harrow Canalside Mural",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        233,
+        0,
+        273
+      ],
+      "rotY": 3.142,
+      "scale": 0.75,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-mural",
+      "seed": 17
+    },
+    {
+      "id": "rh-shale-worker-wall",
+      "source": "added",
+      "name": "Harrow Canalside Mural",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        304,
+        0,
+        447
+      ],
+      "rotY": 0,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-mural",
+      "seed": 19
+    },
+    {
+      "id": "rh-walk-morrow-cut",
+      "source": "added",
+      "name": "Canal Foot-Square Marker",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -421,
+        0,
+        411
+      ],
+      "rotY": 0.45,
+      "scale": 0.83,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rustgate",
+      "seed": 18
+    },
+    {
+      "id": "rh-walk-birdcage",
+      "source": "added",
+      "name": "Canal Foot-Square Marker",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        247,
+        0,
+        276
+      ],
+      "rotY": -1.571,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rustgate",
+      "seed": 9
+    },
+    {
+      "id": "rh-walk-shale",
+      "source": "added",
+      "name": "Canal Foot-Square Marker",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        284,
+        0,
+        452
+      ],
+      "rotY": 1.571,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rustgate",
+      "seed": 12
+    },
+    {
+      "id": "rh-quay-ped-bollards",
+      "source": "added",
+      "name": "Old Dock Bollards",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        142,
+        0,
+        165
+      ],
+      "rotY": 0,
+      "scale": 0.71,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bollards",
+      "seed": 1
+    },
+    {
+      "id": "rh-shale-backwater-shell",
+      "source": "added",
+      "name": "Stripped Car Shells",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        311,
+        0,
+        448
+      ],
+      "rotY": 3.142,
+      "scale": 0.63,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-wreck",
+      "seed": 36
+    },
+    {
+      "id": "rh-cinder-canalside-shell",
+      "source": "added",
+      "name": "Stripped Car Shells",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -74,
+        0,
+        214
+      ],
+      "rotY": 0.3,
+      "scale": 0.66,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-wreck",
+      "seed": 42
+    },
+    {
+      "id": "rh-harrow-tank-west",
+      "source": "added",
+      "name": "Water Tank and Vent Cap",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -339,
+        19.52,
+        234
+      ],
+      "rotY": 0,
+      "scale": 0.98,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rooftop",
+      "seed": 14
+    },
+    {
+      "id": "rh-morrow-water-tank",
+      "source": "added",
+      "name": "Water Tank and Vent Cap",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -411,
+        14.6,
+        341
+      ],
+      "rotY": 0,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rooftop",
+      "seed": 13
+    },
+    {
+      "id": "rh-icewater-roof",
+      "source": "added",
+      "name": "Water Tank and Vent Cap",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        197,
+        8.65,
+        -27
+      ],
+      "rotY": 0,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-rooftop",
+      "seed": 21
+    },
+    {
+      "id": "rh-slip-house",
+      "source": "added",
+      "name": "Slip House Canal Dining",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        230,
+        0,
+        185
+      ],
+      "rotY": 3.142,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-sliphouse",
+      "seed": 4
+    },
+    {
+      "id": "rh-maris-atelier",
+      "source": "added",
+      "name": "Maris Atelier",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        256,
+        0,
+        189
+      ],
+      "rotY": 3.142,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-studio",
+      "seed": 6
+    },
+    {
+      "id": "rh-foundry-design",
+      "source": "added",
+      "name": "Foundry Design Showroom",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -97,
+        0,
+        191
+      ],
+      "rotY": 0,
+      "scale": 1.02,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-showroom",
+      "seed": 8
+    },
+    {
+      "id": "rh-foundry-sculpture",
+      "source": "added",
+      "name": "Foundry Yard Found-Object Sculpture",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -108,
+        0,
+        192
+      ],
+      "rotY": 1.571,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-art",
+      "seed": 12
+    },
+    {
+      "id": "rh-slip-house-sculpture",
+      "source": "added",
+      "name": "Foundry Yard Found-Object Sculpture",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        244,
+        0,
+        183
+      ],
+      "rotY": 0,
+      "scale": 0.78,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-art",
+      "seed": 12
+    },
+    {
+      "id": "rh-terrace-slip-a",
+      "source": "added",
+      "name": "Terrace Dining Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        223,
+        0,
+        173
+      ],
+      "rotY": 0.05,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bistro",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-slip-b",
+      "source": "added",
+      "name": "Terrace Dining Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        234,
+        0,
+        173
+      ],
+      "rotY": -0.09,
+      "scale": 1.04,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bistro",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-slip-c",
+      "source": "added",
+      "name": "Terrace Dining Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        248,
+        0,
+        179
+      ],
+      "rotY": 0,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bistro",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-design-a",
+      "source": "added",
+      "name": "Terrace Dining Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -99,
+        0,
+        206
+      ],
+      "rotY": 3.142,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bistro",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-design-b",
+      "source": "added",
+      "name": "Terrace Dining Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -91,
+        0,
+        207
+      ],
+      "rotY": 3.142,
+      "scale": 0.84,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bistro",
+      "seed": 1
+    },
+    {
+      "id": "rh-stone-slip-a",
+      "source": "added",
+      "name": "Cut-Stone Waterfront Terrace",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        224,
+        0,
+        175
+      ],
+      "rotY": 0,
+      "scale": 1.04,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-terrace",
+      "seed": 1
+    },
+    {
+      "id": "rh-stone-slip-b",
+      "source": "added",
+      "name": "Cut-Stone Waterfront Terrace",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        241,
+        0,
+        178
+      ],
+      "rotY": 0,
+      "scale": 1.08,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-terrace",
+      "seed": 1
+    },
+    {
+      "id": "rh-stone-maris",
+      "source": "added",
+      "name": "Cut-Stone Waterfront Terrace",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        254,
+        0,
+        180
+      ],
+      "rotY": 0,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-terrace",
+      "seed": 1
+    },
+    {
+      "id": "rh-stone-design-a",
+      "source": "added",
+      "name": "Cut-Stone Waterfront Terrace",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -103,
+        0,
+        200
+      ],
+      "rotY": 0,
+      "scale": 1.08,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-terrace",
+      "seed": 1
+    },
+    {
+      "id": "rh-stone-design-b",
+      "source": "added",
+      "name": "Cut-Stone Waterfront Terrace",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -86,
+        0,
+        200
+      ],
+      "rotY": 1.571,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-terrace",
+      "seed": 1
+    },
+    {
+      "id": "rh-stone-design-c",
+      "source": "added",
+      "name": "Cut-Stone Waterfront Terrace",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -105,
+        0,
+        185
+      ],
+      "rotY": 0,
+      "scale": 0.8,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-terrace",
+      "seed": 1
+    },
+    {
+      "id": "rh-rail-slip-a",
+      "source": "added",
+      "name": "Slip House Terrace Railing",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        222,
+        0,
+        170
+      ],
+      "rotY": 0.12,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-glassrail",
+      "seed": 1
+    },
+    {
+      "id": "rh-rail-slip-b",
+      "source": "added",
+      "name": "Slip House Terrace Railing",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        234,
+        0,
+        170
+      ],
+      "rotY": 0,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-glassrail",
+      "seed": 1
+    },
+    {
+      "id": "rh-rail-slip-c",
+      "source": "added",
+      "name": "Slip House Terrace Railing",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        246,
+        0,
+        172
+      ],
+      "rotY": -0.16,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-glassrail",
+      "seed": 1
+    },
+    {
+      "id": "rh-rail-design",
+      "source": "added",
+      "name": "Slip House Terrace Railing",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -96,
+        0,
+        183
+      ],
+      "rotY": 0,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-glassrail",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-planter-slip-a",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        218,
+        0,
+        175
+      ],
+      "rotY": 0.4,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-planter-slip-b",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        238,
+        0,
+        176
+      ],
+      "rotY": 1.571,
+      "scale": 0.84,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-planter-slip-c",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        253,
+        0,
+        177
+      ],
+      "rotY": -1.571,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-planter-slip-d",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        266,
+        0,
+        190
+      ],
+      "rotY": 0,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-planter-design-a",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -107,
+        0,
+        205
+      ],
+      "rotY": 0,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-terrace-planter-design-b",
+      "source": "added",
+      "name": "Rain Garden Curb",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -87,
+        0,
+        192
+      ],
+      "rotY": 1.571,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-planter",
+      "seed": 1
+    },
+    {
+      "id": "rh-court-bench-slip-a",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        215,
+        0,
+        171
+      ],
+      "rotY": 0,
+      "scale": 0.85,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-court-bench-slip-b",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        245,
+        0,
+        175
+      ],
+      "rotY": 1.571,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-court-bench-slip-c",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        256,
+        0,
+        175
+      ],
+      "rotY": 0,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-court-bench-design",
+      "source": "added",
+      "name": "Harrow Bench and Bin",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -85,
+        0,
+        185
+      ],
+      "rotY": 1.571,
+      "scale": 0.79,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-bench",
+      "seed": 1
+    },
+    {
+      "id": "rh-slip-house-layby",
+      "source": "added",
+      "name": "Striped Parking Lay-by",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        234,
+        0,
+        198
+      ],
+      "rotY": 0,
+      "scale": 0.83,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotstripe",
+      "seed": 1
+    },
+    {
+      "id": "rh-atelier-layby",
+      "source": "added",
+      "name": "Striped Parking Lay-by",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        259,
+        0,
+        201
+      ],
+      "rotY": 0,
+      "scale": 0.72,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotstripe",
+      "seed": 1
+    },
+    {
+      "id": "rh-design-layby",
+      "source": "added",
+      "name": "Striped Parking Lay-by",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -103,
+        0,
+        184
+      ],
+      "rotY": 0,
+      "scale": 0.61,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:rh-lotstripe",
+      "seed": 1
+    },
+    {
+      "id": "rh-vehicle-slip-house-sedan",
+      "source": "added",
+      "name": "slip house sedan",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        235,
+        0.06,
+        198
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "car:silverLuxurySedan",
+      "seed": 1
+    },
+    {
+      "id": "rh-vehicle-maris-cabrio",
+      "source": "added",
+      "name": "maris cabrio",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        257,
+        0.06,
+        199
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "car:redConvertible",
+      "seed": 1
+    },
+    {
+      "id": "rh-vehicle-foundry-design-coupe",
+      "source": "added",
+      "name": "foundry design coupe",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -100,
+        0.06,
+        180
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "car:silverLuxurySedan",
+      "seed": 1
+    },
+    {
+      "id": "rh-vehicle-cinder-hauler",
+      "source": "added",
+      "name": "cinder hauler",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -101,
+        0.06,
+        307
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "car:dumpTruck",
+      "seed": 1
+    },
+    {
+      "id": "rh-vehicle-furnace-shift-van",
+      "source": "added",
+      "name": "furnace shift van",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        209,
+        0.06,
+        51
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "car:cargoVan",
+      "seed": 1
+    },
+    {
+      "id": "rh-vehicle-shale-parts-el-camino",
+      "source": "added",
+      "name": "shale parts el camino",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        362,
+        0.06,
+        438
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "car:elCamino",
+      "seed": 1
+    },
+    {
+      "id": "rh-finish-green-1100",
+      "source": "added",
+      "name": "finish green 1100",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -166.833,
+        0,
+        176
+      ],
+      "rotY": 5.08,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 1100
+    },
+    {
+      "id": "rh-finish-green-1102",
+      "source": "added",
+      "name": "finish green 1102",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -169.441,
+        0,
+        172.815
+      ],
+      "rotY": 5.82,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 1102
+    },
+    {
+      "id": "rh-finish-green-1103",
+      "source": "added",
+      "name": "finish green 1103",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -165.434,
+        0,
+        178.978
+      ],
+      "rotY": 6.19,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 1103
+    },
+    {
+      "id": "rh-finish-green-1109",
+      "source": "added",
+      "name": "finish green 1109",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -181.279,
+        0,
+        178.328
+      ],
+      "rotY": 2.13,
+      "scale": 0.708,
+      "assetType": "rust-oak",
+      "seed": 1109
+    },
+    {
+      "id": "rh-finish-green-1118",
+      "source": "added",
+      "name": "finish green 1118",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -157.976,
+        0,
+        170.017
+      ],
+      "rotY": 5.46,
+      "scale": 0.846,
+      "assetType": "rust-oak",
+      "seed": 1118
+    },
+    {
+      "id": "rh-finish-green-1119",
+      "source": "added",
+      "name": "finish green 1119",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -170.804,
+        0,
+        184.697
+      ],
+      "rotY": 5.83,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 1119
+    },
+    {
+      "id": "rh-finish-green-1250",
+      "source": "added",
+      "name": "finish green 1250",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -147.224,
+        0,
+        171.527
+      ],
+      "rotY": 4.06,
+      "scale": 0.57,
+      "assetType": "rust-poplar",
+      "seed": 1250
+    },
+    {
+      "id": "rh-finish-green-1252",
+      "source": "added",
+      "name": "finish green 1252",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -146.467,
+        0,
+        166.837
+      ],
+      "rotY": 4.8,
+      "scale": 0.892,
+      "assetType": "rust-poplar",
+      "seed": 1252
+    },
+    {
+      "id": "rh-finish-green-1253",
+      "source": "added",
+      "name": "finish green 1253",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -148.187,
+        0,
+        175.411
+      ],
+      "rotY": 5.17,
+      "scale": 0.616,
+      "assetType": "rust-poplar",
+      "seed": 1253
+    },
+    {
+      "id": "rh-finish-green-1254",
+      "source": "added",
+      "name": "finish green 1254",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -149.719,
+        0,
+        165.183
+      ],
+      "rotY": 5.54,
+      "scale": 1.214,
+      "assetType": "rust-poplar",
+      "seed": 1254
+    },
+    {
+      "id": "rh-finish-green-1255",
+      "source": "added",
+      "name": "finish green 1255",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -144.972,
+        0,
+        171.099
+      ],
+      "rotY": 5.91,
+      "scale": 0.938,
+      "assetType": "rust-poplar",
+      "seed": 1255
+    },
+    {
+      "id": "rh-finish-green-1402",
+      "source": "added",
+      "name": "finish green 1402",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -170.201,
+        0,
+        179.934
+      ],
+      "rotY": 3.78,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 1402
+    },
+    {
+      "id": "rh-finish-green-1403",
+      "source": "added",
+      "name": "finish green 1403",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -182.759,
+        0,
+        182.303
+      ],
+      "rotY": 4.15,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 1403
+    },
+    {
+      "id": "rh-finish-green-1404",
+      "source": "added",
+      "name": "finish green 1404",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -176.421,
+        0,
+        176.254
+      ],
+      "rotY": 4.52,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 1404
+    },
+    {
+      "id": "rh-finish-green-1406",
+      "source": "added",
+      "name": "finish green 1406",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -187.65,
+        0,
+        179.321
+      ],
+      "rotY": 5.26,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 1406
+    },
+    {
+      "id": "rh-finish-green-1408",
+      "source": "added",
+      "name": "finish green 1408",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -179.913,
+        0,
+        184.974
+      ],
+      "rotY": 6,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 1408
+    },
+    {
+      "id": "rh-finish-green-1411",
+      "source": "added",
+      "name": "finish green 1411",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -190.051,
+        0,
+        182.394
+      ],
+      "rotY": 0.83,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 1411
+    },
+    {
+      "id": "rh-finish-green-1416",
+      "source": "added",
+      "name": "finish green 1416",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -186.477,
+        0,
+        185.904
+      ],
+      "rotY": 2.68,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 1416
+    },
+    {
+      "id": "rh-finish-green-1419",
+      "source": "added",
+      "name": "finish green 1419",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -195.481,
+        0,
+        180.498
+      ],
+      "rotY": 3.79,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 1419
+    },
+    {
+      "id": "rh-finish-green-1421",
+      "source": "added",
+      "name": "finish green 1421",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -177.446,
+        0,
+        188.098
+      ],
+      "rotY": 4.53,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 1421
+    },
+    {
+      "id": "rh-finish-green-1423",
+      "source": "added",
+      "name": "finish green 1423",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -156.806,
+        0,
+        180.933
+      ],
+      "rotY": 5.27,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 1423
+    },
+    {
+      "id": "rh-finish-green-1424",
+      "source": "added",
+      "name": "finish green 1424",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -193.747,
+        0,
+        185.1
+      ],
+      "rotY": 5.64,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 1424
+    },
+    {
+      "id": "rh-finish-green-1550",
+      "source": "added",
+      "name": "finish green 1550",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -169.434,
+        0,
+        247.547
+      ],
+      "rotY": 2.02,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 1550
+    },
+    {
+      "id": "rh-finish-green-1553",
+      "source": "added",
+      "name": "finish green 1553",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -173.85,
+        0,
+        246.157
+      ],
+      "rotY": 3.13,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 1553
+    },
+    {
+      "id": "rh-finish-green-1555",
+      "source": "added",
+      "name": "finish green 1555",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -168.383,
+        0,
+        251.595
+      ],
+      "rotY": 3.87,
+      "scale": 0.938,
+      "assetType": "rust-oak",
+      "seed": 1555
+    },
+    {
+      "id": "rh-finish-green-1556",
+      "source": "added",
+      "name": "finish green 1556",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -173.023,
+        0,
+        241.308
+      ],
+      "rotY": 4.24,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 1556
+    },
+    {
+      "id": "rh-finish-green-1557",
+      "source": "added",
+      "name": "finish green 1557",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -159.608,
+        0,
+        246.911
+      ],
+      "rotY": 4.61,
+      "scale": 1.26,
+      "assetType": "rust-oak",
+      "seed": 1557
+    },
+    {
+      "id": "rh-finish-green-1558",
+      "source": "added",
+      "name": "finish green 1558",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -175.43,
+        0,
+        249.922
+      ],
+      "rotY": 4.98,
+      "scale": 0.984,
+      "assetType": "rust-oak",
+      "seed": 1558
+    },
+    {
+      "id": "rh-finish-green-1700",
+      "source": "added",
+      "name": "finish green 1700",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -153.06,
+        0,
+        253.503
+      ],
+      "rotY": 1,
+      "scale": 0.57,
+      "assetType": "rust-poplar",
+      "seed": 1700
+    },
+    {
+      "id": "rh-finish-green-1702",
+      "source": "added",
+      "name": "finish green 1702",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -150.43,
+        0,
+        257.577
+      ],
+      "rotY": 1.74,
+      "scale": 0.892,
+      "assetType": "rust-poplar",
+      "seed": 1702
+    },
+    {
+      "id": "rh-finish-green-1703",
+      "source": "added",
+      "name": "finish green 1703",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -154.842,
+        0,
+        249.529
+      ],
+      "rotY": 2.11,
+      "scale": 0.616,
+      "assetType": "rust-poplar",
+      "seed": 1703
+    },
+    {
+      "id": "rh-finish-green-1705",
+      "source": "added",
+      "name": "finish green 1705",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -155.389,
+        0,
+        257.781
+      ],
+      "rotY": 2.85,
+      "scale": 0.938,
+      "assetType": "rust-poplar",
+      "seed": 1705
+    },
+    {
+      "id": "rh-finish-green-1706",
+      "source": "added",
+      "name": "finish green 1706",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -150.723,
+        0,
+        245.691
+      ],
+      "rotY": 3.22,
+      "scale": 0.662,
+      "assetType": "rust-poplar",
+      "seed": 1706
+    },
+    {
+      "id": "rh-finish-green-1707",
+      "source": "added",
+      "name": "finish green 1707",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -146.331,
+        0,
+        258.998
+      ],
+      "rotY": 3.59,
+      "scale": 1.26,
+      "assetType": "rust-poplar",
+      "seed": 1707
+    },
+    {
+      "id": "rh-finish-green-1708",
+      "source": "added",
+      "name": "finish green 1708",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -158.638,
+        0,
+        251.93
+      ],
+      "rotY": 3.96,
+      "scale": 0.984,
+      "assetType": "rust-poplar",
+      "seed": 1708
+    },
+    {
+      "id": "rh-finish-green-1853",
+      "source": "added",
+      "name": "finish green 1853",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -168.74,
+        0,
+        238.644
+      ],
+      "rotY": 1.09,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 1853
+    },
+    {
+      "id": "rh-finish-green-1855",
+      "source": "added",
+      "name": "finish green 1855",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -174.328,
+        0,
+        244.391
+      ],
+      "rotY": 1.83,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 1855
+    },
+    {
+      "id": "rh-finish-green-1863",
+      "source": "added",
+      "name": "finish green 1863",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -177.435,
+        0,
+        240.987
+      ],
+      "rotY": 4.79,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 1863
+    },
+    {
+      "id": "rh-finish-green-1868",
+      "source": "added",
+      "name": "finish green 1868",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -179.085,
+        0,
+        247.317
+      ],
+      "rotY": 0.36,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 1868
+    },
+    {
+      "id": "rh-finish-green-1872",
+      "source": "added",
+      "name": "finish green 1872",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -155.372,
+        0,
+        242.661
+      ],
+      "rotY": 1.84,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 1872
+    },
+    {
+      "id": "rh-finish-green-1875",
+      "source": "added",
+      "name": "finish green 1875",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -158.759,
+        0,
+        254.464
+      ],
+      "rotY": 2.95,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 1875
+    },
+    {
+      "id": "rh-finish-green-1876",
+      "source": "added",
+      "name": "finish green 1876",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -181.727,
+        0,
+        242.895
+      ],
+      "rotY": 3.32,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 1876
+    },
+    {
+      "id": "rh-finish-green-1877",
+      "source": "added",
+      "name": "finish green 1877",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -156.975,
+        0,
+        234.795
+      ],
+      "rotY": 3.69,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 1877
+    },
+    {
+      "id": "rh-finish-green-1880",
+      "source": "added",
+      "name": "finish green 1880",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -153.698,
+        0,
+        247.891
+      ],
+      "rotY": 4.8,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 1880
+    },
+    {
+      "id": "rh-finish-green-1881",
+      "source": "added",
+      "name": "finish green 1881",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -181.23,
+        0,
+        251.515
+      ],
+      "rotY": 5.17,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 1881
+    },
+    {
+      "id": "rh-finish-green-1885",
+      "source": "added",
+      "name": "finish green 1885",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -152.866,
+        0,
+        238.744
+      ],
+      "rotY": 0.37,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 1885
+    },
+    {
+      "id": "rh-finish-green-2003",
+      "source": "added",
+      "name": "finish green 2003",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -343.622,
+        0,
+        254.073
+      ],
+      "rotY": 0.07,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 2003
+    },
+    {
+      "id": "rh-finish-green-2015",
+      "source": "added",
+      "name": "finish green 2015",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -367.078,
+        0,
+        260.235
+      ],
+      "rotY": 4.51,
+      "scale": 0.8,
+      "assetType": "rust-oak",
+      "seed": 2015
+    },
+    {
+      "id": "rh-finish-green-2018",
+      "source": "added",
+      "name": "finish green 2018",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -368.792,
+        0,
+        253.51
+      ],
+      "rotY": 5.62,
+      "scale": 0.846,
+      "assetType": "rust-oak",
+      "seed": 2018
+    },
+    {
+      "id": "rh-finish-green-2150",
+      "source": "added",
+      "name": "finish green 2150",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -262.279,
+        0,
+        256.283
+      ],
+      "rotY": 4.22,
+      "scale": 0.57,
+      "assetType": "rust-poplar",
+      "seed": 2150
+    },
+    {
+      "id": "rh-finish-green-2152",
+      "source": "added",
+      "name": "finish green 2152",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -266.326,
+        0,
+        256.247
+      ],
+      "rotY": 4.96,
+      "scale": 0.892,
+      "assetType": "rust-poplar",
+      "seed": 2152
+    },
+    {
+      "id": "rh-finish-green-2155",
+      "source": "added",
+      "name": "finish green 2155",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -263.923,
+        0,
+        252.589
+      ],
+      "rotY": 6.07,
+      "scale": 0.938,
+      "assetType": "rust-poplar",
+      "seed": 2155
+    },
+    {
+      "id": "rh-finish-green-2164",
+      "source": "added",
+      "name": "finish green 2164",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -258.301,
+        0,
+        265.487
+      ],
+      "rotY": 3.12,
+      "scale": 1.076,
+      "assetType": "rust-poplar",
+      "seed": 2164
+    },
+    {
+      "id": "rh-finish-green-2176",
+      "source": "added",
+      "name": "finish green 2176",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -263.42,
+        0,
+        246.085
+      ],
+      "rotY": 1.28,
+      "scale": 1.26,
+      "assetType": "rust-poplar",
+      "seed": 2176
+    },
+    {
+      "id": "rh-finish-green-2300",
+      "source": "added",
+      "name": "finish green 2300",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -346.404,
+        0,
+        254.52
+      ],
+      "rotY": 3.2,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 2300
+    },
+    {
+      "id": "rh-finish-green-2303",
+      "source": "added",
+      "name": "finish green 2303",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -341.604,
+        0,
+        256.21
+      ],
+      "rotY": 4.31,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 2303
+    },
+    {
+      "id": "rh-finish-green-2305",
+      "source": "added",
+      "name": "finish green 2305",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -343.755,
+        0,
+        252.205
+      ],
+      "rotY": 5.05,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 2305
+    },
+    {
+      "id": "rh-finish-green-2308",
+      "source": "added",
+      "name": "finish green 2308",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -335.541,
+        0,
+        254.621
+      ],
+      "rotY": 6.16,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 2308
+    },
+    {
+      "id": "rh-finish-green-2316",
+      "source": "added",
+      "name": "finish green 2316",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -330.514,
+        0,
+        256.441
+      ],
+      "rotY": 2.84,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 2316
+    },
+    {
+      "id": "rh-finish-green-2317",
+      "source": "added",
+      "name": "finish green 2317",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -368.357,
+        0,
+        257.718
+      ],
+      "rotY": 3.21,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 2317
+    },
+    {
+      "id": "rh-finish-green-2326",
+      "source": "added",
+      "name": "finish green 2326",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -333.68,
+        0,
+        249.493
+      ],
+      "rotY": 0.26,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 2326
+    },
+    {
+      "id": "rh-finish-green-2330",
+      "source": "added",
+      "name": "finish green 2330",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -370.892,
+        0,
+        259.958
+      ],
+      "rotY": 1.74,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 2330
+    },
+    {
+      "id": "rh-finish-green-2333",
+      "source": "added",
+      "name": "finish green 2333",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -377.979,
+        0,
+        253.275
+      ],
+      "rotY": 2.85,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 2333
+    },
+    {
+      "id": "rh-finish-green-2338",
+      "source": "added",
+      "name": "finish green 2338",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -378.828,
+        0,
+        257.967
+      ],
+      "rotY": 4.7,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 2338
+    },
+    {
+      "id": "rh-finish-green-2339",
+      "source": "added",
+      "name": "finish green 2339",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -335.687,
+        0,
+        247.237
+      ],
+      "rotY": 5.07,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 2339
+    },
+    {
+      "id": "rh-finish-green-2341",
+      "source": "added",
+      "name": "finish green 2341",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -376.898,
+        0,
+        250.194
+      ],
+      "rotY": 5.81,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 2341
+    },
+    {
+      "id": "rh-finish-green-2450",
+      "source": "added",
+      "name": "finish green 2450",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -425.456,
+        0,
+        233.647
+      ],
+      "rotY": 2.18,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 2450
+    },
+    {
+      "id": "rh-finish-green-2451",
+      "source": "added",
+      "name": "finish green 2451",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -434.288,
+        0,
+        234.601
+      ],
+      "rotY": 2.55,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 2451
+    },
+    {
+      "id": "rh-finish-green-2452",
+      "source": "added",
+      "name": "finish green 2452",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -426.272,
+        0,
+        228.702
+      ],
+      "rotY": 2.92,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 2452
+    },
+    {
+      "id": "rh-finish-green-2454",
+      "source": "added",
+      "name": "finish green 2454",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -437.846,
+        0,
+        230.274
+      ],
+      "rotY": 3.66,
+      "scale": 1.214,
+      "assetType": "rust-oak",
+      "seed": 2454
+    },
+    {
+      "id": "rh-finish-green-2456",
+      "source": "added",
+      "name": "finish green 2456",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -435.171,
+        0,
+        239.239
+      ],
+      "rotY": 4.4,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 2456
+    },
+    {
+      "id": "rh-finish-green-2457",
+      "source": "added",
+      "name": "finish green 2457",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -431.421,
+        0,
+        225.298
+      ],
+      "rotY": 4.77,
+      "scale": 1.26,
+      "assetType": "rust-oak",
+      "seed": 2457
+    },
+    {
+      "id": "rh-finish-green-2459",
+      "source": "added",
+      "name": "finish green 2459",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -443.158,
+        0,
+        233.921
+      ],
+      "rotY": 5.51,
+      "scale": 0.708,
+      "assetType": "rust-oak",
+      "seed": 2459
+    },
+    {
+      "id": "rh-finish-green-2600",
+      "source": "added",
+      "name": "finish green 2600",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -445.018,
+        0,
+        229.328
+      ],
+      "rotY": 1.16,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 2600
+    },
+    {
+      "id": "rh-finish-green-2602",
+      "source": "added",
+      "name": "finish green 2602",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -442.635,
+        0,
+        224.515
+      ],
+      "rotY": 1.9,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 2602
+    },
+    {
+      "id": "rh-finish-green-2603",
+      "source": "added",
+      "name": "finish green 2603",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -447.569,
+        0,
+        233.064
+      ],
+      "rotY": 2.27,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 2603
+    },
+    {
+      "id": "rh-finish-green-2604",
+      "source": "added",
+      "name": "finish green 2604",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -447.846,
+        0,
+        220.199
+      ],
+      "rotY": 2.64,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 2604
+    },
+    {
+      "id": "rh-finish-green-2605",
+      "source": "added",
+      "name": "finish green 2605",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -441.047,
+        0,
+        230.512
+      ],
+      "rotY": 3.01,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 2605
+    },
+    {
+      "id": "rh-finish-green-2606",
+      "source": "added",
+      "name": "finish green 2606",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -451.717,
+        0,
+        229.515
+      ],
+      "rotY": 3.38,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 2606
+    },
+    {
+      "id": "rh-finish-green-2608",
+      "source": "added",
+      "name": "finish green 2608",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -444.622,
+        0,
+        236.777
+      ],
+      "rotY": 4.12,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 2608
+    },
+    {
+      "id": "rh-finish-green-2609",
+      "source": "added",
+      "name": "finish green 2609",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -451.829,
+        0,
+        220.827
+      ],
+      "rotY": 4.49,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 2609
+    },
+    {
+      "id": "rh-finish-green-2610",
+      "source": "added",
+      "name": "finish green 2610",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -438.498,
+        0,
+        225.715
+      ],
+      "rotY": 4.86,
+      "scale": 1.306,
+      "assetType": "rust-scrub",
+      "seed": 2610
+    },
+    {
+      "id": "rh-finish-green-2612",
+      "source": "added",
+      "name": "finish green 2612",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -446.237,
+        0,
+        214.931
+      ],
+      "rotY": 5.6,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 2612
+    },
+    {
+      "id": "rh-finish-green-2613",
+      "source": "added",
+      "name": "finish green 2613",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -440.045,
+        0,
+        236.001
+      ],
+      "rotY": 5.97,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 2613
+    },
+    {
+      "id": "rh-finish-green-2614",
+      "source": "added",
+      "name": "finish green 2614",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -454.844,
+        0,
+        226.237
+      ],
+      "rotY": 0.06,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 2614
+    },
+    {
+      "id": "rh-finish-green-2615",
+      "source": "added",
+      "name": "finish green 2615",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -438.897,
+        0,
+        218.526
+      ],
+      "rotY": 0.43,
+      "scale": 0.8,
+      "assetType": "rust-scrub",
+      "seed": 2615
+    },
+    {
+      "id": "rh-finish-green-2616",
+      "source": "added",
+      "name": "finish green 2616",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -447.377,
+        0,
+        240.704
+      ],
+      "rotY": 0.8,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 2616
+    },
+    {
+      "id": "rh-finish-green-2751",
+      "source": "added",
+      "name": "finish green 2751",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -394.568,
+        0,
+        437.49
+      ],
+      "rotY": 0.51,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 2751
+    },
+    {
+      "id": "rh-finish-green-2752",
+      "source": "added",
+      "name": "finish green 2752",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -379.572,
+        0,
+        440.982
+      ],
+      "rotY": 0.88,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 2752
+    },
+    {
+      "id": "rh-finish-green-2754",
+      "source": "added",
+      "name": "finish green 2754",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -385.079,
+        0,
+        435.313
+      ],
+      "rotY": 1.62,
+      "scale": 1.214,
+      "assetType": "rust-oak",
+      "seed": 2754
+    },
+    {
+      "id": "rh-finish-green-2757",
+      "source": "added",
+      "name": "finish green 2757",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -372.484,
+        0,
+        438.09
+      ],
+      "rotY": 2.73,
+      "scale": 1.26,
+      "assetType": "rust-oak",
+      "seed": 2757
+    },
+    {
+      "id": "rh-finish-green-2758",
+      "source": "added",
+      "name": "finish green 2758",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -399.8,
+        0,
+        445.887
+      ],
+      "rotY": 3.1,
+      "scale": 0.984,
+      "assetType": "rust-oak",
+      "seed": 2758
+    },
+    {
+      "id": "rh-finish-green-2759",
+      "source": "added",
+      "name": "finish green 2759",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -394.407,
+        0,
+        432.976
+      ],
+      "rotY": 3.47,
+      "scale": 0.708,
+      "assetType": "rust-oak",
+      "seed": 2759
+    },
+    {
+      "id": "rh-finish-green-2761",
+      "source": "added",
+      "name": "finish green 2761",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -412.462,
+        0,
+        441.008
+      ],
+      "rotY": 4.21,
+      "scale": 1.03,
+      "assetType": "rust-oak",
+      "seed": 2761
+    },
+    {
+      "id": "rh-finish-green-2762",
+      "source": "added",
+      "name": "finish green 2762",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -374.775,
+        0,
+        433.71
+      ],
+      "rotY": 4.58,
+      "scale": 0.754,
+      "assetType": "rust-oak",
+      "seed": 2762
+    },
+    {
+      "id": "rh-finish-green-2763",
+      "source": "added",
+      "name": "finish green 2763",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -389.01,
+        0,
+        448.544
+      ],
+      "rotY": 4.95,
+      "scale": 1.352,
+      "assetType": "rust-oak",
+      "seed": 2763
+    },
+    {
+      "id": "rh-finish-green-2765",
+      "source": "added",
+      "name": "finish green 2765",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -363.781,
+        0,
+        440.432
+      ],
+      "rotY": 5.69,
+      "scale": 0.8,
+      "assetType": "rust-oak",
+      "seed": 2765
+    },
+    {
+      "id": "rh-finish-green-2766",
+      "source": "added",
+      "name": "finish green 2766",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -410.803,
+        0,
+        446.044
+      ],
+      "rotY": 6.06,
+      "scale": 1.398,
+      "assetType": "rust-oak",
+      "seed": 2766
+    },
+    {
+      "id": "rh-finish-green-2767",
+      "source": "added",
+      "name": "finish green 2767",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -386.257,
+        0,
+        430.364
+      ],
+      "rotY": 0.15,
+      "scale": 1.122,
+      "assetType": "rust-oak",
+      "seed": 2767
+    },
+    {
+      "id": "rh-finish-green-2769",
+      "source": "added",
+      "name": "finish green 2769",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -418.689,
+        0,
+        437.739
+      ],
+      "rotY": 0.89,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 2769
+    },
+    {
+      "id": "rh-finish-green-2770",
+      "source": "added",
+      "name": "finish green 2770",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -363.825,
+        0,
+        434.779
+      ],
+      "rotY": 1.26,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 2770
+    },
+    {
+      "id": "rh-finish-green-2900",
+      "source": "added",
+      "name": "finish green 2900",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -348.121,
+        0,
+        446.436
+      ],
+      "rotY": 5.4,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 2900
+    },
+    {
+      "id": "rh-finish-green-2901",
+      "source": "added",
+      "name": "finish green 2901",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -342.635,
+        0,
+        441.342
+      ],
+      "rotY": 5.77,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 2901
+    },
+    {
+      "id": "rh-finish-green-2902",
+      "source": "added",
+      "name": "finish green 2902",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -338.23,
+        0,
+        448.938
+      ],
+      "rotY": 6.14,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 2902
+    },
+    {
+      "id": "rh-finish-green-2903",
+      "source": "added",
+      "name": "finish green 2903",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -356.017,
+        0,
+        443.625
+      ],
+      "rotY": 0.23,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 2903
+    },
+    {
+      "id": "rh-finish-green-2905",
+      "source": "added",
+      "name": "finish green 2905",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -349.141,
+        0,
+        451.47
+      ],
+      "rotY": 0.97,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 2905
+    },
+    {
+      "id": "rh-finish-green-2907",
+      "source": "added",
+      "name": "finish green 2907",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -327.648,
+        0,
+        448.307
+      ],
+      "rotY": 1.71,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 2907
+    },
+    {
+      "id": "rh-finish-green-2909",
+      "source": "added",
+      "name": "finish green 2909",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -334.07,
+        0,
+        437.194
+      ],
+      "rotY": 2.45,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 2909
+    },
+    {
+      "id": "rh-finish-green-2910",
+      "source": "added",
+      "name": "finish green 2910",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -339.228,
+        0,
+        454.179
+      ],
+      "rotY": 2.82,
+      "scale": 1.306,
+      "assetType": "rust-scrub",
+      "seed": 2910
+    },
+    {
+      "id": "rh-finish-green-2912",
+      "source": "added",
+      "name": "finish green 2912",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -321.123,
+        0,
+        443.572
+      ],
+      "rotY": 3.56,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 2912
+    },
+    {
+      "id": "rh-finish-green-2913",
+      "source": "added",
+      "name": "finish green 2913",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -359.268,
+        0,
+        453.228
+      ],
+      "rotY": 3.93,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 2913
+    },
+    {
+      "id": "rh-finish-green-2915",
+      "source": "added",
+      "name": "finish green 2915",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -325.682,
+        0,
+        453.008
+      ],
+      "rotY": 4.67,
+      "scale": 0.8,
+      "assetType": "rust-scrub",
+      "seed": 2915
+    },
+    {
+      "id": "rh-finish-green-2916",
+      "source": "added",
+      "name": "finish green 2916",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -370.487,
+        0,
+        444.582
+      ],
+      "rotY": 5.04,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 2916
+    },
+    {
+      "id": "rh-finish-green-2917",
+      "source": "added",
+      "name": "finish green 2917",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -323.237,
+        0,
+        437.131
+      ],
+      "rotY": 5.41,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 2917
+    },
+    {
+      "id": "rh-finish-green-2918",
+      "source": "added",
+      "name": "finish green 2918",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -347.443,
+        0,
+        457.372
+      ],
+      "rotY": 5.78,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 2918
+    },
+    {
+      "id": "rh-finish-green-2919",
+      "source": "added",
+      "name": "finish green 2919",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -360.696,
+        0,
+        434.575
+      ],
+      "rotY": 6.15,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 2919
+    },
+    {
+      "id": "rh-finish-green-2920",
+      "source": "added",
+      "name": "finish green 2920",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -315.136,
+        0,
+        447.742
+      ],
+      "rotY": 0.24,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 2920
+    },
+    {
+      "id": "rh-finish-green-3050",
+      "source": "added",
+      "name": "finish green 3050",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -215.602,
+        0,
+        438.881
+      ],
+      "rotY": 4.38,
+      "scale": 0.57,
+      "assetType": "rust-poplar",
+      "seed": 3050
+    },
+    {
+      "id": "rh-finish-green-3051",
+      "source": "added",
+      "name": "finish green 3051",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -203.025,
+        0,
+        437.18
+      ],
+      "rotY": 4.75,
+      "scale": 1.168,
+      "assetType": "rust-poplar",
+      "seed": 3051
+    },
+    {
+      "id": "rh-finish-green-3052",
+      "source": "added",
+      "name": "finish green 3052",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -211.725,
+        0,
+        442.641
+      ],
+      "rotY": 5.12,
+      "scale": 0.892,
+      "assetType": "rust-poplar",
+      "seed": 3052
+    },
+    {
+      "id": "rh-finish-green-3053",
+      "source": "added",
+      "name": "finish green 3053",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -217.389,
+        0,
+        435.405
+      ],
+      "rotY": 5.49,
+      "scale": 0.616,
+      "assetType": "rust-poplar",
+      "seed": 3053
+    },
+    {
+      "id": "rh-finish-green-3054",
+      "source": "added",
+      "name": "finish green 3054",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -195.416,
+        0,
+        440.161
+      ],
+      "rotY": 5.86,
+      "scale": 1.214,
+      "assetType": "rust-poplar",
+      "seed": 3054
+    },
+    {
+      "id": "rh-finish-green-3055",
+      "source": "added",
+      "name": "finish green 3055",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -224.514,
+        0,
+        441.585
+      ],
+      "rotY": 6.23,
+      "scale": 0.938,
+      "assetType": "rust-poplar",
+      "seed": 3055
+    },
+    {
+      "id": "rh-finish-green-3056",
+      "source": "added",
+      "name": "finish green 3056",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -204.218,
+        0,
+        433.475
+      ],
+      "rotY": 0.32,
+      "scale": 0.662,
+      "assetType": "rust-poplar",
+      "seed": 3056
+    },
+    {
+      "id": "rh-finish-green-3057",
+      "source": "added",
+      "name": "finish green 3057",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -202.256,
+        0,
+        444.731
+      ],
+      "rotY": 0.69,
+      "scale": 1.26,
+      "assetType": "rust-poplar",
+      "seed": 3057
+    },
+    {
+      "id": "rh-finish-green-3058",
+      "source": "added",
+      "name": "finish green 3058",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -228.738,
+        0,
+        436.314
+      ],
+      "rotY": 1.06,
+      "scale": 0.984,
+      "assetType": "rust-poplar",
+      "seed": 3058
+    },
+    {
+      "id": "rh-finish-green-3059",
+      "source": "added",
+      "name": "finish green 3059",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -189.511,
+        0,
+        436.747
+      ],
+      "rotY": 1.43,
+      "scale": 0.708,
+      "assetType": "rust-poplar",
+      "seed": 3059
+    },
+    {
+      "id": "rh-finish-green-3060",
+      "source": "added",
+      "name": "finish green 3060",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -220.952,
+        0,
+        445.471
+      ],
+      "rotY": 1.8,
+      "scale": 1.306,
+      "assetType": "rust-poplar",
+      "seed": 3060
+    },
+    {
+      "id": "rh-finish-green-3203",
+      "source": "added",
+      "name": "finish green 3203",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -114.796,
+        0,
+        274.054
+      ],
+      "rotY": 4.47,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 3203
+    },
+    {
+      "id": "rh-finish-green-3206",
+      "source": "added",
+      "name": "finish green 3206",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -105.932,
+        0,
+        276.684
+      ],
+      "rotY": 5.58,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 3206
+    },
+    {
+      "id": "rh-finish-green-3214",
+      "source": "added",
+      "name": "finish green 3214",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -99.076,
+        0,
+        279.394
+      ],
+      "rotY": 2.26,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 3214
+    },
+    {
+      "id": "rh-finish-green-3218",
+      "source": "added",
+      "name": "finish green 3218",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -135.35,
+        0,
+        281.778
+      ],
+      "rotY": 3.74,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 3218
+    },
+    {
+      "id": "rh-finish-green-3222",
+      "source": "added",
+      "name": "finish green 3222",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -95.048,
+        0,
+        285.723
+      ],
+      "rotY": 5.22,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 3222
+    },
+    {
+      "id": "rh-finish-green-3223",
+      "source": "added",
+      "name": "finish green 3223",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -134.528,
+        0,
+        292.753
+      ],
+      "rotY": 5.59,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 3223
+    },
+    {
+      "id": "rh-finish-green-3226",
+      "source": "added",
+      "name": "finish green 3226",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -137.63,
+        0,
+        274.312
+      ],
+      "rotY": 0.42,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 3226
+    },
+    {
+      "id": "rh-finish-green-3227",
+      "source": "added",
+      "name": "finish green 3227",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -94.112,
+        0,
+        273.823
+      ],
+      "rotY": 0.79,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 3227
+    },
+    {
+      "id": "rh-finish-green-3230",
+      "source": "added",
+      "name": "finish green 3230",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -94.69,
+        0,
+        293.907
+      ],
+      "rotY": 1.9,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 3230
+    },
+    {
+      "id": "rh-finish-green-3231",
+      "source": "added",
+      "name": "finish green 3231",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -140.685,
+        0,
+        286.791
+      ],
+      "rotY": 2.27,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 3231
+    },
+    {
+      "id": "rh-finish-green-3233",
+      "source": "added",
+      "name": "finish green 3233",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -112.976,
+        0,
+        306.203
+      ],
+      "rotY": 3.01,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 3233
+    },
+    {
+      "id": "rh-finish-green-3235",
+      "source": "added",
+      "name": "finish green 3235",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -89.257,
+        0,
+        281.271
+      ],
+      "rotY": 3.75,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 3235
+    },
+    {
+      "id": "rh-finish-green-3236",
+      "source": "added",
+      "name": "finish green 3236",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -135.461,
+        0,
+        299.717
+      ],
+      "rotY": 4.12,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 3236
+    },
+    {
+      "id": "rh-finish-green-3237",
+      "source": "added",
+      "name": "finish green 3237",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -114.394,
+        0,
+        256.268
+      ],
+      "rotY": 4.49,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 3237
+    },
+    {
+      "id": "rh-finish-green-3239",
+      "source": "added",
+      "name": "finish green 3239",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -143.915,
+        0,
+        278.152
+      ],
+      "rotY": 5.23,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 3239
+    },
+    {
+      "id": "rh-finish-green-3243",
+      "source": "added",
+      "name": "finish green 3243",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -87.908,
+        0,
+        290.759
+      ],
+      "rotY": 0.43,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 3243
+    },
+    {
+      "id": "rh-finish-green-3244",
+      "source": "added",
+      "name": "finish green 3244",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -143.333,
+        0,
+        293.46
+      ],
+      "rotY": 0.8,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 3244
+    },
+    {
+      "id": "rh-finish-green-3350",
+      "source": "added",
+      "name": "finish green 3350",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -80.097,
+        0,
+        211.904
+      ],
+      "rotY": 2.34,
+      "scale": 0.57,
+      "assetType": "rust-poplar",
+      "seed": 3350
+    },
+    {
+      "id": "rh-finish-green-3353",
+      "source": "added",
+      "name": "finish green 3353",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -76.121,
+        0,
+        209.215
+      ],
+      "rotY": 3.45,
+      "scale": 0.616,
+      "assetType": "rust-poplar",
+      "seed": 3353
+    },
+    {
+      "id": "rh-finish-green-3355",
+      "source": "added",
+      "name": "finish green 3355",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -83.624,
+        0,
+        204.69
+      ],
+      "rotY": 4.19,
+      "scale": 0.938,
+      "assetType": "rust-poplar",
+      "seed": 3355
+    },
+    {
+      "id": "rh-finish-green-3357",
+      "source": "added",
+      "name": "finish green 3357",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -86.353,
+        0,
+        225.766
+      ],
+      "rotY": 4.93,
+      "scale": 1.26,
+      "assetType": "rust-poplar",
+      "seed": 3357
+    },
+    {
+      "id": "rh-finish-green-3358",
+      "source": "added",
+      "name": "finish green 3358",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -77.66,
+        0,
+        199.246
+      ],
+      "rotY": 5.3,
+      "scale": 0.984,
+      "assetType": "rust-poplar",
+      "seed": 3358
+    },
+    {
+      "id": "rh-finish-green-3365",
+      "source": "added",
+      "name": "finish green 3365",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -90.338,
+        0,
+        221.345
+      ],
+      "rotY": 1.61,
+      "scale": 0.8,
+      "assetType": "rust-poplar",
+      "seed": 3365
+    },
+    {
+      "id": "rh-finish-green-3366",
+      "source": "added",
+      "name": "finish green 3366",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -73.406,
+        0,
+        196.519
+      ],
+      "rotY": 1.98,
+      "scale": 1.398,
+      "assetType": "rust-poplar",
+      "seed": 3366
+    },
+    {
+      "id": "rh-finish-green-3370",
+      "source": "added",
+      "name": "finish green 3370",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88.897,
+        0,
+        236.411
+      ],
+      "rotY": 3.46,
+      "scale": 1.168,
+      "assetType": "rust-poplar",
+      "seed": 3370
+    },
+    {
+      "id": "rh-finish-green-3500",
+      "source": "added",
+      "name": "finish green 3500",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -85.014,
+        0,
+        192.836
+      ],
+      "rotY": 1.32,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 3500
+    },
+    {
+      "id": "rh-finish-green-3503",
+      "source": "added",
+      "name": "finish green 3503",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -79.558,
+        0,
+        195.201
+      ],
+      "rotY": 2.43,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 3503
+    },
+    {
+      "id": "rh-finish-green-3504",
+      "source": "added",
+      "name": "finish green 3504",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -93.366,
+        0,
+        199.876
+      ],
+      "rotY": 2.8,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 3504
+    },
+    {
+      "id": "rh-finish-green-3506",
+      "source": "added",
+      "name": "finish green 3506",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.13,
+        0,
+        202.251
+      ],
+      "rotY": 3.54,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 3506
+    },
+    {
+      "id": "rh-finish-green-3511",
+      "source": "added",
+      "name": "finish green 3511",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -74.65,
+        0,
+        199.391
+      ],
+      "rotY": 5.39,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 3511
+    },
+    {
+      "id": "rh-finish-green-3512",
+      "source": "added",
+      "name": "finish green 3512",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -99.967,
+        0,
+        199.354
+      ],
+      "rotY": 5.76,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 3512
+    },
+    {
+      "id": "rh-finish-green-3513",
+      "source": "added",
+      "name": "finish green 3513",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -80.505,
+        0,
+        183.578
+      ],
+      "rotY": 6.13,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 3513
+    },
+    {
+      "id": "rh-finish-green-3514",
+      "source": "added",
+      "name": "finish green 3514",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -82.969,
+        0,
+        207.766
+      ],
+      "rotY": 0.22,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 3514
+    },
+    {
+      "id": "rh-finish-green-3516",
+      "source": "added",
+      "name": "finish green 3516",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -71.373,
+        0,
+        192.385
+      ],
+      "rotY": 0.96,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 3516
+    },
+    {
+      "id": "rh-finish-green-3518",
+      "source": "added",
+      "name": "finish green 3518",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88.656,
+        0,
+        180.113
+      ],
+      "rotY": 1.7,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 3518
+    },
+    {
+      "id": "rh-finish-green-3519",
+      "source": "added",
+      "name": "finish green 3519",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -74.134,
+        0,
+        205.248
+      ],
+      "rotY": 2.07,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 3519
+    },
+    {
+      "id": "rh-finish-green-3521",
+      "source": "added",
+      "name": "finish green 3521",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -73.765,
+        0,
+        183.982
+      ],
+      "rotY": 2.81,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 3521
+    },
+    {
+      "id": "rh-finish-green-3523",
+      "source": "added",
+      "name": "finish green 3523",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -98.696,
+        0,
+        181.744
+      ],
+      "rotY": 3.55,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 3523
+    },
+    {
+      "id": "rh-finish-green-3524",
+      "source": "added",
+      "name": "finish green 3524",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -67.911,
+        0,
+        197.809
+      ],
+      "rotY": 3.92,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 3524
+    },
+    {
+      "id": "rh-finish-green-3525",
+      "source": "added",
+      "name": "finish green 3525",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -103.536,
+        0,
+        204.579
+      ],
+      "rotY": 4.29,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 3525
+    },
+    {
+      "id": "rh-finish-green-3526",
+      "source": "added",
+      "name": "finish green 3526",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.991,
+        0,
+        177.68
+      ],
+      "rotY": 4.66,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 3526
+    },
+    {
+      "id": "rh-finish-green-3650",
+      "source": "added",
+      "name": "finish green 3650",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        160.504,
+        0,
+        184.623
+      ],
+      "rotY": 0.3,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 3650
+    },
+    {
+      "id": "rh-finish-green-3651",
+      "source": "added",
+      "name": "finish green 3651",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        147.463,
+        0,
+        188.014
+      ],
+      "rotY": 0.67,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 3651
+    },
+    {
+      "id": "rh-finish-green-3652",
+      "source": "added",
+      "name": "finish green 3652",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        153.086,
+        0,
+        180.128
+      ],
+      "rotY": 1.04,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 3652
+    },
+    {
+      "id": "rh-finish-green-3653",
+      "source": "added",
+      "name": "finish green 3653",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        165.306,
+        0,
+        188.95
+      ],
+      "rotY": 1.41,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 3653
+    },
+    {
+      "id": "rh-finish-green-3654",
+      "source": "added",
+      "name": "finish green 3654",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        136.393,
+        0,
+        184.879
+      ],
+      "rotY": 1.78,
+      "scale": 1.214,
+      "assetType": "rust-oak",
+      "seed": 3654
+    },
+    {
+      "id": "rh-finish-green-3655",
+      "source": "added",
+      "name": "finish green 3655",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        168.556,
+        0,
+        180.282
+      ],
+      "rotY": 2.15,
+      "scale": 0.938,
+      "assetType": "rust-oak",
+      "seed": 3655
+    },
+    {
+      "id": "rh-finish-green-3656",
+      "source": "added",
+      "name": "finish green 3656",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        151.767,
+        0,
+        192.693
+      ],
+      "rotY": 2.52,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 3656
+    },
+    {
+      "id": "rh-finish-green-3657",
+      "source": "added",
+      "name": "finish green 3657",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        140.594,
+        0,
+        178.322
+      ],
+      "rotY": 2.89,
+      "scale": 1.26,
+      "assetType": "rust-oak",
+      "seed": 3657
+    },
+    {
+      "id": "rh-finish-green-3658",
+      "source": "added",
+      "name": "finish green 3658",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        177.569,
+        0,
+        186.699
+      ],
+      "rotY": 3.26,
+      "scale": 0.984,
+      "assetType": "rust-oak",
+      "seed": 3658
+    },
+    {
+      "id": "rh-finish-green-3659",
+      "source": "added",
+      "name": "finish green 3659",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        132.344,
+        0,
+        189.854
+      ],
+      "rotY": 3.63,
+      "scale": 0.708,
+      "assetType": "rust-oak",
+      "seed": 3659
+    },
+    {
+      "id": "rh-finish-green-3660",
+      "source": "added",
+      "name": "finish green 3660",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        161.399,
+        0,
+        175.595
+      ],
+      "rotY": 4,
+      "scale": 1.306,
+      "assetType": "rust-oak",
+      "seed": 3660
+    },
+    {
+      "id": "rh-finish-green-3661",
+      "source": "added",
+      "name": "finish green 3661",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        166.383,
+        0,
+        194.174
+      ],
+      "rotY": 4.37,
+      "scale": 1.03,
+      "assetType": "rust-oak",
+      "seed": 3661
+    },
+    {
+      "id": "rh-finish-green-3800",
+      "source": "added",
+      "name": "finish green 3800",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        174.789,
+        0,
+        171.505
+      ],
+      "rotY": 5.56,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 3800
+    },
+    {
+      "id": "rh-finish-green-3801",
+      "source": "added",
+      "name": "finish green 3801",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        161.043,
+        0,
+        171.248
+      ],
+      "rotY": 5.93,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 3801
+    },
+    {
+      "id": "rh-finish-green-3803",
+      "source": "added",
+      "name": "finish green 3803",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        171.086,
+        0,
+        173.199
+      ],
+      "rotY": 0.39,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 3803
+    },
+    {
+      "id": "rh-finish-green-3804",
+      "source": "added",
+      "name": "finish green 3804",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        158.827,
+        0,
+        169.305
+      ],
+      "rotY": 0.76,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 3804
+    },
+    {
+      "id": "rh-finish-green-3806",
+      "source": "added",
+      "name": "finish green 3806",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        156.465,
+        0,
+        172.996
+      ],
+      "rotY": 1.5,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 3806
+    },
+    {
+      "id": "rh-finish-green-3808",
+      "source": "added",
+      "name": "finish green 3808",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        182.539,
+        0,
+        173.71
+      ],
+      "rotY": 2.24,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 3808
+    },
+    {
+      "id": "rh-finish-green-3809",
+      "source": "added",
+      "name": "finish green 3809",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        148.393,
+        0,
+        170.35
+      ],
+      "rotY": 2.61,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 3809
+    },
+    {
+      "id": "rh-finish-green-3814",
+      "source": "added",
+      "name": "finish green 3814",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        144.905,
+        0,
+        172.657
+      ],
+      "rotY": 4.46,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 3814
+    },
+    {
+      "id": "rh-finish-green-3816",
+      "source": "added",
+      "name": "finish green 3816",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        178.442,
+        0,
+        175.506
+      ],
+      "rotY": 5.2,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 3816
+    },
+    {
+      "id": "rh-finish-green-3817",
+      "source": "added",
+      "name": "finish green 3817",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        144.398,
+        0,
+        168.538
+      ],
+      "rotY": 5.57,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 3817
+    },
+    {
+      "id": "rh-finish-green-3821",
+      "source": "added",
+      "name": "finish green 3821",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        195.013,
+        0,
+        174.491
+      ],
+      "rotY": 0.77,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 3821
+    },
+    {
+      "id": "rh-finish-green-3822",
+      "source": "added",
+      "name": "finish green 3822",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        136.36,
+        0,
+        171.188
+      ],
+      "rotY": 1.14,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 3822
+    },
+    {
+      "id": "rh-finish-green-3823",
+      "source": "added",
+      "name": "finish green 3823",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        194.551,
+        0,
+        167.067
+      ],
+      "rotY": 1.51,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 3823
+    },
+    {
+      "id": "rh-finish-green-3824",
+      "source": "added",
+      "name": "finish green 3824",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        168.13,
+        0,
+        176.725
+      ],
+      "rotY": 1.88,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 3824
+    },
+    {
+      "id": "rh-finish-green-3827",
+      "source": "added",
+      "name": "finish green 3827",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        139.323,
+        0,
+        174.432
+      ],
+      "rotY": 2.99,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 3827
+    },
+    {
+      "id": "rh-finish-green-3828",
+      "source": "added",
+      "name": "finish green 3828",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        178.57,
+        0,
+        164.98
+      ],
+      "rotY": 3.36,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 3828
+    },
+    {
+      "id": "rh-finish-green-3952",
+      "source": "added",
+      "name": "finish green 3952",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        245.786,
+        0,
+        178.302
+      ],
+      "rotY": 5.28,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 3952
+    },
+    {
+      "id": "rh-finish-green-3964",
+      "source": "added",
+      "name": "finish green 3964",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        213.996,
+        0,
+        175.888
+      ],
+      "rotY": 3.44,
+      "scale": 1.076,
+      "assetType": "rust-oak",
+      "seed": 3964
+    },
+    {
+      "id": "rh-finish-green-3965",
+      "source": "added",
+      "name": "finish green 3965",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        258.301,
+        0,
+        175.337
+      ],
+      "rotY": 3.81,
+      "scale": 0.8,
+      "assetType": "rust-oak",
+      "seed": 3965
+    },
+    {
+      "id": "rh-finish-green-3967",
+      "source": "added",
+      "name": "finish green 3967",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        228.206,
+        0,
+        169.392
+      ],
+      "rotY": 4.55,
+      "scale": 1.122,
+      "assetType": "rust-oak",
+      "seed": 3967
+    },
+    {
+      "id": "rh-finish-green-3970",
+      "source": "added",
+      "name": "finish green 3970",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        251.865,
+        0,
+        170.048
+      ],
+      "rotY": 5.66,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 3970
+    },
+    {
+      "id": "rh-finish-green-4107",
+      "source": "added",
+      "name": "finish green 4107",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84.097,
+        0,
+        193.927
+      ],
+      "rotY": 6.11,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 4107
+    },
+    {
+      "id": "rh-finish-green-4112",
+      "source": "added",
+      "name": "finish green 4112",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -83.513,
+        0,
+        190.804
+      ],
+      "rotY": 1.68,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 4112
+    },
+    {
+      "id": "rh-finish-green-4123",
+      "source": "added",
+      "name": "finish green 4123",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.23,
+        0,
+        199.019
+      ],
+      "rotY": 5.75,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 4123
+    },
+    {
+      "id": "rh-finish-green-4251",
+      "source": "added",
+      "name": "finish green 4251",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        249.477,
+        0,
+        178.256
+      ],
+      "rotY": 2.87,
+      "scale": 1.168,
+      "assetType": "rust-poplar",
+      "seed": 4251
+    },
+    {
+      "id": "rh-finish-green-4252",
+      "source": "added",
+      "name": "finish green 4252",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        248.894,
+        0,
+        184.702
+      ],
+      "rotY": 3.24,
+      "scale": 0.892,
+      "assetType": "rust-poplar",
+      "seed": 4252
+    },
+    {
+      "id": "rh-finish-green-4260",
+      "source": "added",
+      "name": "finish green 4260",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        244.791,
+        0,
+        188.732
+      ],
+      "rotY": 6.2,
+      "scale": 1.306,
+      "assetType": "rust-poplar",
+      "seed": 4260
+    },
+    {
+      "id": "rh-finish-green-4262",
+      "source": "added",
+      "name": "finish green 4262",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        267.839,
+        0,
+        182.239
+      ],
+      "rotY": 0.66,
+      "scale": 0.754,
+      "assetType": "rust-poplar",
+      "seed": 4262
+    },
+    {
+      "id": "rh-finish-green-4267",
+      "source": "added",
+      "name": "finish green 4267",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        269.82,
+        0,
+        176.94
+      ],
+      "rotY": 2.51,
+      "scale": 1.122,
+      "assetType": "rust-poplar",
+      "seed": 4267
+    },
+    {
+      "id": "rh-finish-green-4270",
+      "source": "added",
+      "name": "finish green 4270",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        270.79,
+        0,
+        186.146
+      ],
+      "rotY": 3.62,
+      "scale": 1.168,
+      "assetType": "rust-poplar",
+      "seed": 4270
+    },
+    {
+      "id": "rh-finish-green-4271",
+      "source": "added",
+      "name": "finish green 4271",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        217.974,
+        0,
+        183.67
+      ],
+      "rotY": 3.99,
+      "scale": 0.892,
+      "assetType": "rust-poplar",
+      "seed": 4271
+    },
+    {
+      "id": "rh-finish-green-4272",
+      "source": "added",
+      "name": "finish green 4272",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        262.312,
+        0,
+        171.582
+      ],
+      "rotY": 4.36,
+      "scale": 0.616,
+      "assetType": "rust-poplar",
+      "seed": 4272
+    },
+    {
+      "id": "rh-finish-green-4275",
+      "source": "added",
+      "name": "finish green 4275",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        277.363,
+        0,
+        180.169
+      ],
+      "rotY": 5.47,
+      "scale": 0.662,
+      "assetType": "rust-poplar",
+      "seed": 4275
+    },
+    {
+      "id": "rh-finish-green-4277",
+      "source": "added",
+      "name": "finish green 4277",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        246.6,
+        0,
+        168.522
+      ],
+      "rotY": 6.21,
+      "scale": 0.984,
+      "assetType": "rust-poplar",
+      "seed": 4277
+    },
+    {
+      "id": "rh-finish-green-4405",
+      "source": "added",
+      "name": "finish green 4405",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        219.485,
+        0,
+        274.24
+      ],
+      "rotY": 3.33,
+      "scale": 0.938,
+      "assetType": "rust-oak",
+      "seed": 4405
+    },
+    {
+      "id": "rh-finish-green-4406",
+      "source": "added",
+      "name": "finish green 4406",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        240.013,
+        0,
+        262.675
+      ],
+      "rotY": 3.7,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 4406
+    },
+    {
+      "id": "rh-finish-green-4414",
+      "source": "added",
+      "name": "finish green 4414",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        248.952,
+        0,
+        262.35
+      ],
+      "rotY": 0.38,
+      "scale": 1.076,
+      "assetType": "rust-oak",
+      "seed": 4414
+    },
+    {
+      "id": "rh-finish-green-4418",
+      "source": "added",
+      "name": "finish green 4418",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        210.856,
+        0,
+        279.985
+      ],
+      "rotY": 1.86,
+      "scale": 0.846,
+      "assetType": "rust-oak",
+      "seed": 4418
+    },
+    {
+      "id": "rh-finish-green-4420",
+      "source": "added",
+      "name": "finish green 4420",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        240.244,
+        0,
+        290.94
+      ],
+      "rotY": 2.6,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 4420
+    },
+    {
+      "id": "rh-finish-green-4423",
+      "source": "added",
+      "name": "finish green 4423",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        217.786,
+        0,
+        290.084
+      ],
+      "rotY": 3.71,
+      "scale": 1.214,
+      "assetType": "rust-oak",
+      "seed": 4423
+    },
+    {
+      "id": "rh-finish-green-4424",
+      "source": "added",
+      "name": "finish green 4424",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        227.518,
+        0,
+        250.334
+      ],
+      "rotY": 4.08,
+      "scale": 0.938,
+      "assetType": "rust-oak",
+      "seed": 4424
+    },
+    {
+      "id": "rh-finish-green-4425",
+      "source": "added",
+      "name": "finish green 4425",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        253.545,
+        0,
+        285.76
+      ],
+      "rotY": 4.45,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 4425
+    },
+    {
+      "id": "rh-finish-green-4551",
+      "source": "added",
+      "name": "finish green 4551",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        247.852,
+        0,
+        285.287
+      ],
+      "rotY": 0.83,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 4551
+    },
+    {
+      "id": "rh-finish-green-4556",
+      "source": "added",
+      "name": "finish green 4556",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        254.147,
+        0,
+        282.265
+      ],
+      "rotY": 2.68,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 4556
+    },
+    {
+      "id": "rh-finish-green-4562",
+      "source": "added",
+      "name": "finish green 4562",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        241.373,
+        0,
+        294.663
+      ],
+      "rotY": 4.9,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 4562
+    },
+    {
+      "id": "rh-finish-green-4564",
+      "source": "added",
+      "name": "finish green 4564",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        260.358,
+        0,
+        285.42
+      ],
+      "rotY": 5.64,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 4564
+    },
+    {
+      "id": "rh-finish-green-4569",
+      "source": "added",
+      "name": "finish green 4569",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        261.361,
+        0,
+        278.305
+      ],
+      "rotY": 1.21,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 4569
+    },
+    {
+      "id": "rh-finish-green-4572",
+      "source": "added",
+      "name": "finish green 4572",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        262.465,
+        0,
+        290.519
+      ],
+      "rotY": 2.32,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 4572
+    },
+    {
+      "id": "rh-finish-green-4576",
+      "source": "added",
+      "name": "finish green 4576",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        222.125,
+        0,
+        274.637
+      ],
+      "rotY": 3.8,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 4576
+    },
+    {
+      "id": "rh-finish-green-4580",
+      "source": "added",
+      "name": "finish green 4580",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        260.171,
+        0,
+        296.192
+      ],
+      "rotY": 5.28,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 4580
+    },
+    {
+      "id": "rh-finish-green-4583",
+      "source": "added",
+      "name": "finish green 4583",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        237.251,
+        0,
+        301.151
+      ],
+      "rotY": 0.11,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 4583
+    },
+    {
+      "id": "rh-finish-green-4700",
+      "source": "added",
+      "name": "finish green 4700",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        143.738,
+        0,
+        336.427
+      ],
+      "rotY": 5.72,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 4700
+    },
+    {
+      "id": "rh-finish-green-4701",
+      "source": "added",
+      "name": "finish green 4701",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        145.363,
+        0,
+        342.704
+      ],
+      "rotY": 6.09,
+      "scale": 1.168,
+      "assetType": "rust-oak",
+      "seed": 4701
+    },
+    {
+      "id": "rh-finish-green-4702",
+      "source": "added",
+      "name": "finish green 4702",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        137.093,
+        0,
+        337.273
+      ],
+      "rotY": 0.18,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 4702
+    },
+    {
+      "id": "rh-finish-green-4703",
+      "source": "added",
+      "name": "finish green 4703",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        149.71,
+        0,
+        336.481
+      ],
+      "rotY": 0.55,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 4703
+    },
+    {
+      "id": "rh-finish-green-4706",
+      "source": "added",
+      "name": "finish green 4706",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        151.658,
+        0,
+        343.092
+      ],
+      "rotY": 1.66,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 4706
+    },
+    {
+      "id": "rh-finish-green-4714",
+      "source": "added",
+      "name": "finish green 4714",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        152.641,
+        0,
+        348.483
+      ],
+      "rotY": 4.62,
+      "scale": 1.076,
+      "assetType": "rust-oak",
+      "seed": 4714
+    },
+    {
+      "id": "rh-finish-green-4715",
+      "source": "added",
+      "name": "finish green 4715",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        127.928,
+        0,
+        337.542
+      ],
+      "rotY": 4.99,
+      "scale": 0.8,
+      "assetType": "rust-oak",
+      "seed": 4715
+    },
+    {
+      "id": "rh-finish-green-4719",
+      "source": "added",
+      "name": "finish green 4719",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        159.298,
+        0,
+        343.13
+      ],
+      "rotY": 0.19,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 4719
+    },
+    {
+      "id": "rh-finish-green-4722",
+      "source": "added",
+      "name": "finish green 4722",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        149.541,
+        0,
+        353.601
+      ],
+      "rotY": 1.3,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 4722
+    },
+    {
+      "id": "rh-finish-green-4724",
+      "source": "added",
+      "name": "finish green 4724",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        161.299,
+        0,
+        334.505
+      ],
+      "rotY": 2.04,
+      "scale": 0.938,
+      "assetType": "rust-oak",
+      "seed": 4724
+    },
+    {
+      "id": "rh-finish-green-4850",
+      "source": "added",
+      "name": "finish green 4850",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        423.984,
+        0,
+        339.508
+      ],
+      "rotY": 4.7,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 4850
+    },
+    {
+      "id": "rh-finish-green-4851",
+      "source": "added",
+      "name": "finish green 4851",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        421.128,
+        0,
+        345.102
+      ],
+      "rotY": 5.07,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 4851
+    },
+    {
+      "id": "rh-finish-green-4853",
+      "source": "added",
+      "name": "finish green 4853",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        427.412,
+        0,
+        342.954
+      ],
+      "rotY": 5.81,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 4853
+    },
+    {
+      "id": "rh-finish-green-4855",
+      "source": "added",
+      "name": "finish green 4855",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        424.79,
+        0,
+        333.834
+      ],
+      "rotY": 0.27,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 4855
+    },
+    {
+      "id": "rh-finish-green-4856",
+      "source": "added",
+      "name": "finish green 4856",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        424.542,
+        0,
+        348.982
+      ],
+      "rotY": 0.64,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 4856
+    },
+    {
+      "id": "rh-finish-green-4864",
+      "source": "added",
+      "name": "finish green 4864",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        421.849,
+        0,
+        353.552
+      ],
+      "rotY": 3.6,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 4864
+    },
+    {
+      "id": "rh-finish-green-5000",
+      "source": "added",
+      "name": "finish green 5000",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        321.811,
+        0,
+        299.324
+      ],
+      "rotY": 3.68,
+      "scale": 0.57,
+      "assetType": "rust-tuft",
+      "seed": 5000
+    },
+    {
+      "id": "rh-finish-green-5003",
+      "source": "added",
+      "name": "finish green 5003",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        322.749,
+        0,
+        304.106
+      ],
+      "rotY": 4.79,
+      "scale": 0.616,
+      "assetType": "rust-tuft",
+      "seed": 5003
+    },
+    {
+      "id": "rh-finish-green-5005",
+      "source": "added",
+      "name": "finish green 5005",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        329.965,
+        0,
+        295.901
+      ],
+      "rotY": 5.53,
+      "scale": 0.938,
+      "assetType": "rust-tuft",
+      "seed": 5005
+    },
+    {
+      "id": "rh-finish-green-5006",
+      "source": "added",
+      "name": "finish green 5006",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        311.056,
+        0,
+        306.351
+      ],
+      "rotY": 5.9,
+      "scale": 0.662,
+      "assetType": "rust-tuft",
+      "seed": 5006
+    },
+    {
+      "id": "rh-finish-green-5010",
+      "source": "added",
+      "name": "finish green 5010",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        327.567,
+        0,
+        290.511
+      ],
+      "rotY": 1.1,
+      "scale": 1.306,
+      "assetType": "rust-tuft",
+      "seed": 5010
+    },
+    {
+      "id": "rh-finish-green-5011",
+      "source": "added",
+      "name": "finish green 5011",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        320.546,
+        0,
+        309.375
+      ],
+      "rotY": 1.47,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 5011
+    },
+    {
+      "id": "rh-finish-green-5017",
+      "source": "added",
+      "name": "finish green 5017",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        291.818,
+        0,
+        297.846
+      ],
+      "rotY": 3.69,
+      "scale": 1.122,
+      "assetType": "rust-tuft",
+      "seed": 5017
+    },
+    {
+      "id": "rh-finish-green-5019",
+      "source": "added",
+      "name": "finish green 5019",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        312.312,
+        0,
+        312.467
+      ],
+      "rotY": 4.43,
+      "scale": 0.57,
+      "assetType": "rust-tuft",
+      "seed": 5019
+    },
+    {
+      "id": "rh-finish-green-5022",
+      "source": "added",
+      "name": "finish green 5022",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        291.563,
+        0,
+        305.749
+      ],
+      "rotY": 5.54,
+      "scale": 0.616,
+      "assetType": "rust-tuft",
+      "seed": 5022
+    },
+    {
+      "id": "rh-finish-green-5023",
+      "source": "added",
+      "name": "finish green 5023",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        327.082,
+        0,
+        284.911
+      ],
+      "rotY": 5.91,
+      "scale": 1.214,
+      "assetType": "rust-tuft",
+      "seed": 5023
+    },
+    {
+      "id": "rh-finish-green-5025",
+      "source": "added",
+      "name": "finish green 5025",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        289.416,
+        0,
+        292.353
+      ],
+      "rotY": 0.37,
+      "scale": 0.662,
+      "assetType": "rust-tuft",
+      "seed": 5025
+    },
+    {
+      "id": "rh-finish-green-5026",
+      "source": "added",
+      "name": "finish green 5026",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        346.657,
+        0,
+        294.256
+      ],
+      "rotY": 0.74,
+      "scale": 1.26,
+      "assetType": "rust-tuft",
+      "seed": 5026
+    },
+    {
+      "id": "rh-finish-green-5027",
+      "source": "added",
+      "name": "finish green 5027",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        301.091,
+        0,
+        313.027
+      ],
+      "rotY": 1.11,
+      "scale": 0.984,
+      "assetType": "rust-tuft",
+      "seed": 5027
+    },
+    {
+      "id": "rh-finish-green-5028",
+      "source": "added",
+      "name": "finish green 5028",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        310.133,
+        0,
+        282.861
+      ],
+      "rotY": 1.48,
+      "scale": 0.708,
+      "assetType": "rust-tuft",
+      "seed": 5028
+    },
+    {
+      "id": "rh-finish-green-5150",
+      "source": "added",
+      "name": "finish green 5150",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        269.517,
+        0,
+        447.232
+      ],
+      "rotY": 2.66,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 5150
+    },
+    {
+      "id": "rh-finish-green-5154",
+      "source": "added",
+      "name": "finish green 5154",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        261.734,
+        0,
+        442.261
+      ],
+      "rotY": 4.14,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 5154
+    },
+    {
+      "id": "rh-finish-green-5155",
+      "source": "added",
+      "name": "finish green 5155",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        277.892,
+        0,
+        447.388
+      ],
+      "rotY": 4.51,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 5155
+    },
+    {
+      "id": "rh-finish-green-5156",
+      "source": "added",
+      "name": "finish green 5156",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        255.871,
+        0,
+        448.25
+      ],
+      "rotY": 4.88,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 5156
+    },
+    {
+      "id": "rh-finish-green-5157",
+      "source": "added",
+      "name": "finish green 5157",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        271.929,
+        0,
+        440.825
+      ],
+      "rotY": 5.25,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 5157
+    },
+    {
+      "id": "rh-finish-green-5162",
+      "source": "added",
+      "name": "finish green 5162",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        263.866,
+        0,
+        438.953
+      ],
+      "rotY": 0.82,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 5162
+    },
+    {
+      "id": "rh-finish-green-5164",
+      "source": "added",
+      "name": "finish green 5164",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        248.763,
+        0,
+        446.752
+      ],
+      "rotY": 1.56,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 5164
+    },
+    {
+      "id": "rh-finish-green-5165",
+      "source": "added",
+      "name": "finish green 5165",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        279.652,
+        0,
+        440.066
+      ],
+      "rotY": 1.93,
+      "scale": 0.8,
+      "assetType": "rust-scrub",
+      "seed": 5165
+    },
+    {
+      "id": "rh-finish-green-5166",
+      "source": "added",
+      "name": "finish green 5166",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        267.196,
+        0,
+        454.225
+      ],
+      "rotY": 2.3,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 5166
+    },
+    {
+      "id": "rh-finish-green-5167",
+      "source": "added",
+      "name": "finish green 5167",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        253.265,
+        0,
+        439.813
+      ],
+      "rotY": 2.67,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 5167
+    },
+    {
+      "id": "rh-finish-green-5168",
+      "source": "added",
+      "name": "finish green 5168",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        287.613,
+        0,
+        446.674
+      ],
+      "rotY": 3.04,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 5168
+    },
+    {
+      "id": "rh-finish-green-5169",
+      "source": "added",
+      "name": "finish green 5169",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        250.289,
+        0,
+        451.508
+      ],
+      "rotY": 3.41,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 5169
+    },
+    {
+      "id": "rh-finish-green-5172",
+      "source": "added",
+      "name": "finish green 5172",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        244.938,
+        0,
+        443.603
+      ],
+      "rotY": 4.52,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 5172
+    },
+    {
+      "id": "rh-finish-green-5173",
+      "source": "added",
+      "name": "finish green 5173",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        287.553,
+        0,
+        441.394
+      ],
+      "rotY": 4.89,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 5173
+    },
+    {
+      "id": "rh-finish-green-5175",
+      "source": "added",
+      "name": "finish green 5175",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        257.523,
+        0,
+        436.603
+      ],
+      "rotY": 5.63,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 5175
+    },
+    {
+      "id": "rh-finish-green-5176",
+      "source": "added",
+      "name": "finish green 5176",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        289.49,
+        0,
+        450.316
+      ],
+      "rotY": 6,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 5176
+    },
+    {
+      "id": "rh-finish-green-5177",
+      "source": "added",
+      "name": "finish green 5177",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        243.056,
+        0,
+        449.274
+      ],
+      "rotY": 0.09,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 5177
+    },
+    {
+      "id": "rh-finish-green-5178",
+      "source": "added",
+      "name": "finish green 5178",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        279.625,
+        0,
+        436.611
+      ],
+      "rotY": 0.46,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 5178
+    },
+    {
+      "id": "rh-finish-green-5179",
+      "source": "added",
+      "name": "finish green 5179",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        272.853,
+        0,
+        456.696
+      ],
+      "rotY": 0.83,
+      "scale": 1.306,
+      "assetType": "rust-scrub",
+      "seed": 5179
+    },
+    {
+      "id": "rh-finish-green-5180",
+      "source": "added",
+      "name": "finish green 5180",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        245.165,
+        0,
+        439.674
+      ],
+      "rotY": 1.2,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 5180
+    },
+    {
+      "id": "rh-finish-green-5182",
+      "source": "added",
+      "name": "finish green 5182",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        249.582,
+        0,
+        454.882
+      ],
+      "rotY": 1.94,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 5182
+    },
+    {
+      "id": "rh-finish-green-5300",
+      "source": "added",
+      "name": "finish green 5300",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        305.864,
+        0,
+        452.468
+      ],
+      "rotY": 1.64,
+      "scale": 0.57,
+      "assetType": "rust-oak",
+      "seed": 5300
+    },
+    {
+      "id": "rh-finish-green-5306",
+      "source": "added",
+      "name": "finish green 5306",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        284.767,
+        0,
+        447.801
+      ],
+      "rotY": 3.86,
+      "scale": 0.662,
+      "assetType": "rust-oak",
+      "seed": 5306
+    },
+    {
+      "id": "rh-finish-green-5308",
+      "source": "added",
+      "name": "finish green 5308",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        296.887,
+        0,
+        458.396
+      ],
+      "rotY": 4.6,
+      "scale": 0.984,
+      "assetType": "rust-oak",
+      "seed": 5308
+    },
+    {
+      "id": "rh-finish-green-5313",
+      "source": "added",
+      "name": "finish green 5313",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        312.192,
+        0,
+        461.094
+      ],
+      "rotY": 0.17,
+      "scale": 1.352,
+      "assetType": "rust-oak",
+      "seed": 5313
+    },
+    {
+      "id": "rh-finish-green-5316",
+      "source": "added",
+      "name": "finish green 5316",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        282.935,
+        0,
+        459.393
+      ],
+      "rotY": 1.28,
+      "scale": 1.398,
+      "assetType": "rust-oak",
+      "seed": 5316
+    },
+    {
+      "id": "rh-finish-green-5318",
+      "source": "added",
+      "name": "finish green 5318",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        331.595,
+        0,
+        459.554
+      ],
+      "rotY": 2.02,
+      "scale": 0.846,
+      "assetType": "rust-oak",
+      "seed": 5318
+    },
+    {
+      "id": "rh-finish-green-5321",
+      "source": "added",
+      "name": "finish green 5321",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        299.905,
+        0,
+        464.079
+      ],
+      "rotY": 3.13,
+      "scale": 0.892,
+      "assetType": "rust-oak",
+      "seed": 5321
+    },
+    {
+      "id": "rh-finish-green-5322",
+      "source": "added",
+      "name": "finish green 5322",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        283.359,
+        0,
+        437.877
+      ],
+      "rotY": 3.5,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 5322
+    },
+    {
+      "id": "rh-finish-green-5452",
+      "source": "added",
+      "name": "finish green 5452",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        392.884,
+        0,
+        445.54
+      ],
+      "rotY": 1.36,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 5452
+    },
+    {
+      "id": "rh-finish-green-5455",
+      "source": "added",
+      "name": "finish green 5455",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        386.061,
+        0,
+        447.909
+      ],
+      "rotY": 2.47,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 5455
+    },
+    {
+      "id": "rh-finish-green-5457",
+      "source": "added",
+      "name": "finish green 5457",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        399.942,
+        0,
+        444.553
+      ],
+      "rotY": 3.21,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 5457
+    },
+    {
+      "id": "rh-finish-green-5460",
+      "source": "added",
+      "name": "finish green 5460",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        393.471,
+        0,
+        449.357
+      ],
+      "rotY": 4.32,
+      "scale": 1.306,
+      "assetType": "rust-scrub",
+      "seed": 5460
+    },
+    {
+      "id": "rh-finish-green-5462",
+      "source": "added",
+      "name": "finish green 5462",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        403.244,
+        0,
+        440.821
+      ],
+      "rotY": 5.06,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 5462
+    },
+    {
+      "id": "rh-finish-green-5463",
+      "source": "added",
+      "name": "finish green 5463",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        379.585,
+        0,
+        449.683
+      ],
+      "rotY": 5.43,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 5463
+    },
+    {
+      "id": "rh-finish-green-5465",
+      "source": "added",
+      "name": "finish green 5465",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        402.419,
+        0,
+        447.833
+      ],
+      "rotY": 6.17,
+      "scale": 0.8,
+      "assetType": "rust-scrub",
+      "seed": 5465
+    },
+    {
+      "id": "rh-finish-green-5468",
+      "source": "added",
+      "name": "finish green 5468",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        388.645,
+        0,
+        452.066
+      ],
+      "rotY": 1,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 5468
+    },
+    {
+      "id": "rh-finish-green-5470",
+      "source": "added",
+      "name": "finish green 5470",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        408.332,
+        0,
+        443.517
+      ],
+      "rotY": 1.74,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 5470
+    },
+    {
+      "id": "rh-finish-green-5471",
+      "source": "added",
+      "name": "finish green 5471",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        371.886,
+        0,
+        449.201
+      ],
+      "rotY": 2.11,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 5471
+    },
+    {
+      "id": "rh-finish-green-5473",
+      "source": "added",
+      "name": "finish green 5473",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        400.302,
+        0,
+        451.431
+      ],
+      "rotY": 2.85,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 5473
+    },
+    {
+      "id": "rh-finish-green-5475",
+      "source": "added",
+      "name": "finish green 5475",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        407.78,
+        0,
+        437.785
+      ],
+      "rotY": 3.59,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 5475
+    },
+    {
+      "id": "rh-finish-green-5476",
+      "source": "added",
+      "name": "finish green 5476",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        380.793,
+        0,
+        453.303
+      ],
+      "rotY": 3.96,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 5476
+    },
+    {
+      "id": "rh-finish-green-5477",
+      "source": "added",
+      "name": "finish green 5477",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        378.289,
+        0,
+        432.937
+      ],
+      "rotY": 4.33,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 5477
+    },
+    {
+      "id": "rh-finish-green-5478",
+      "source": "added",
+      "name": "finish green 5478",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        410.05,
+        0,
+        447.423
+      ],
+      "rotY": 4.7,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 5478
+    },
+    {
+      "id": "rh-finish-green-5481",
+      "source": "added",
+      "name": "finish green 5481",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        394.23,
+        0,
+        454.45
+      ],
+      "rotY": 5.81,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 5481
+    },
+    {
+      "id": "rh-finish-green-5482",
+      "source": "added",
+      "name": "finish green 5482",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        366.575,
+        0,
+        436.428
+      ],
+      "rotY": 6.18,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 5482
+    },
+    {
+      "id": "rh-finish-green-5603",
+      "source": "added",
+      "name": "finish green 5603",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -187.285,
+        0,
+        90.556
+      ],
+      "rotY": 0.71,
+      "scale": 0.616,
+      "assetType": "rust-oak",
+      "seed": 5603
+    },
+    {
+      "id": "rh-finish-green-5751",
+      "source": "added",
+      "name": "finish green 5751",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -226.102,
+        0,
+        88.605
+      ],
+      "rotY": 5.23,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 5751
+    },
+    {
+      "id": "rh-finish-green-5752",
+      "source": "added",
+      "name": "finish green 5752",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -235.145,
+        0,
+        92.651
+      ],
+      "rotY": 5.6,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 5752
+    },
+    {
+      "id": "rh-finish-green-5754",
+      "source": "added",
+      "name": "finish green 5754",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -225.324,
+        0,
+        93.703
+      ],
+      "rotY": 0.06,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 5754
+    },
+    {
+      "id": "rh-finish-green-5755",
+      "source": "added",
+      "name": "finish green 5755",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -240.088,
+        0,
+        88.485
+      ],
+      "rotY": 0.43,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 5755
+    },
+    {
+      "id": "rh-finish-green-5756",
+      "source": "added",
+      "name": "finish green 5756",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -223.248,
+        0,
+        84.2
+      ],
+      "rotY": 0.8,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 5756
+    },
+    {
+      "id": "rh-finish-green-5757",
+      "source": "added",
+      "name": "finish green 5757",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -232.687,
+        0,
+        97.192
+      ],
+      "rotY": 1.17,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 5757
+    },
+    {
+      "id": "rh-finish-green-5759",
+      "source": "added",
+      "name": "finish green 5759",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -219.454,
+        0,
+        91.282
+      ],
+      "rotY": 1.91,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 5759
+    },
+    {
+      "id": "rh-finish-green-5760",
+      "source": "added",
+      "name": "finish green 5760",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -242.013,
+        0,
+        93.644
+      ],
+      "rotY": 2.28,
+      "scale": 1.306,
+      "assetType": "rust-scrub",
+      "seed": 5760
+    },
+    {
+      "id": "rh-finish-green-5762",
+      "source": "added",
+      "name": "finish green 5762",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -225.606,
+        0,
+        98.8
+      ],
+      "rotY": 3.02,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 5762
+    },
+    {
+      "id": "rh-finish-green-5763",
+      "source": "added",
+      "name": "finish green 5763",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -243.918,
+        0,
+        84.456
+      ],
+      "rotY": 3.39,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 5763
+    },
+    {
+      "id": "rh-finish-green-5765",
+      "source": "added",
+      "name": "finish green 5765",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -238.403,
+        0,
+        99.358
+      ],
+      "rotY": 4.13,
+      "scale": 0.8,
+      "assetType": "rust-scrub",
+      "seed": 5765
+    },
+    {
+      "id": "rh-finish-green-5767",
+      "source": "added",
+      "name": "finish green 5767",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -217.686,
+        0,
+        96.091
+      ],
+      "rotY": 4.87,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 5767
+    },
+    {
+      "id": "rh-finish-green-5911",
+      "source": "added",
+      "name": "finish green 5911",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -128.04,
+        0,
+        -28.474
+      ],
+      "rotY": 1.63,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 5911
+    },
+    {
+      "id": "rh-finish-green-5919",
+      "source": "added",
+      "name": "finish green 5919",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -121.991,
+        0,
+        -26.444
+      ],
+      "rotY": 4.59,
+      "scale": 0.57,
+      "assetType": "rust-tuft",
+      "seed": 5919
+    },
+    {
+      "id": "rh-finish-green-5923",
+      "source": "added",
+      "name": "finish green 5923",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -162.106,
+        0,
+        -25.197
+      ],
+      "rotY": 6.07,
+      "scale": 1.214,
+      "assetType": "rust-tuft",
+      "seed": 5923
+    },
+    {
+      "id": "rh-finish-green-5927",
+      "source": "added",
+      "name": "finish green 5927",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -118.604,
+        0,
+        -22.866
+      ],
+      "rotY": 1.27,
+      "scale": 0.984,
+      "assetType": "rust-tuft",
+      "seed": 5927
+    },
+    {
+      "id": "rh-finish-green-5931",
+      "source": "added",
+      "name": "finish green 5931",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -163.773,
+        0,
+        -29.267
+      ],
+      "rotY": 2.75,
+      "scale": 0.754,
+      "assetType": "rust-tuft",
+      "seed": 5931
+    },
+    {
+      "id": "rh-finish-green-5950",
+      "source": "added",
+      "name": "finish green 5950",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -128.525,
+        0,
+        -38.675
+      ],
+      "rotY": 3.5,
+      "scale": 0.754,
+      "assetType": "rust-tuft",
+      "seed": 5950
+    },
+    {
+      "id": "rh-finish-green-6051",
+      "source": "added",
+      "name": "finish green 6051",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -227.279,
+        0,
+        -58.173
+      ],
+      "rotY": 3.19,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 6051
+    },
+    {
+      "id": "rh-finish-green-6054",
+      "source": "added",
+      "name": "finish green 6054",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -231.694,
+        0,
+        -57.296
+      ],
+      "rotY": 4.3,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 6054
+    },
+    {
+      "id": "rh-finish-green-6056",
+      "source": "added",
+      "name": "finish green 6056",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -223.195,
+        0,
+        -56.873
+      ],
+      "rotY": 5.04,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 6056
+    },
+    {
+      "id": "rh-finish-green-6059",
+      "source": "added",
+      "name": "finish green 6059",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -229.12,
+        0,
+        -54.07
+      ],
+      "rotY": 6.15,
+      "scale": 0.708,
+      "assetType": "rust-scrub",
+      "seed": 6059
+    },
+    {
+      "id": "rh-finish-green-6062",
+      "source": "added",
+      "name": "finish green 6062",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -236.188,
+        0,
+        -57.038
+      ],
+      "rotY": 0.98,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 6062
+    },
+    {
+      "id": "rh-finish-green-6063",
+      "source": "added",
+      "name": "finish green 6063",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -224.999,
+        0,
+        -68.918
+      ],
+      "rotY": 1.35,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 6063
+    },
+    {
+      "id": "rh-finish-green-6064",
+      "source": "added",
+      "name": "finish green 6064",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -223.773,
+        0,
+        -53.166
+      ],
+      "rotY": 1.72,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 6064
+    },
+    {
+      "id": "rh-finish-green-6067",
+      "source": "added",
+      "name": "finish green 6067",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -233.205,
+        0,
+        -52.639
+      ],
+      "rotY": 2.83,
+      "scale": 1.122,
+      "assetType": "rust-scrub",
+      "seed": 6067
+    },
+    {
+      "id": "rh-finish-green-6068",
+      "source": "added",
+      "name": "finish green 6068",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -230.885,
+        0,
+        -70.41
+      ],
+      "rotY": 3.2,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 6068
+    },
+    {
+      "id": "rh-finish-green-6072",
+      "source": "added",
+      "name": "finish green 6072",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -226.995,
+        0,
+        -50.318
+      ],
+      "rotY": 4.68,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 6072
+    },
+    {
+      "id": "rh-finish-green-6075",
+      "source": "added",
+      "name": "finish green 6075",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -237.962,
+        0,
+        -53.362
+      ],
+      "rotY": 5.79,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 6075
+    },
+    {
+      "id": "rh-finish-green-6076",
+      "source": "added",
+      "name": "finish green 6076",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -226.7,
+        0,
+        -72.571
+      ],
+      "rotY": 6.16,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 6076
+    },
+    {
+      "id": "rh-finish-green-6080",
+      "source": "added",
+      "name": "finish green 6080",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -231.916,
+        0,
+        -48.987
+      ],
+      "rotY": 1.36,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 6080
+    },
+    {
+      "id": "rh-finish-green-6083",
+      "source": "added",
+      "name": "finish green 6083",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -242.249,
+        0,
+        -56.109
+      ],
+      "rotY": 2.47,
+      "scale": 1.076,
+      "assetType": "rust-scrub",
+      "seed": 6083
+    },
+    {
+      "id": "rh-finish-green-6085",
+      "source": "added",
+      "name": "finish green 6085",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -223.383,
+        0,
+        -48.141
+      ],
+      "rotY": 3.21,
+      "scale": 1.398,
+      "assetType": "rust-scrub",
+      "seed": 6085
+    },
+    {
+      "id": "rh-finish-green-6088",
+      "source": "added",
+      "name": "finish green 6088",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -237.575,
+        0,
+        -49.611
+      ],
+      "rotY": 4.32,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 6088
+    },
+    {
+      "id": "rh-finish-green-6089",
+      "source": "added",
+      "name": "finish green 6089",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -230.016,
+        0,
+        -75.075
+      ],
+      "rotY": 4.69,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 6089
+    },
+    {
+      "id": "rh-finish-green-6093",
+      "source": "added",
+      "name": "finish green 6093",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -228.943,
+        0,
+        -46.145
+      ],
+      "rotY": 6.17,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 6093
+    },
+    {
+      "id": "rh-finish-green-6095",
+      "source": "added",
+      "name": "finish green 6095",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -210.28,
+        0,
+        -58.855
+      ],
+      "rotY": 0.63,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 6095
+    },
+    {
+      "id": "rh-finish-green-6204",
+      "source": "added",
+      "name": "finish green 6204",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        105.746,
+        0,
+        99.033
+      ],
+      "rotY": 3.28,
+      "scale": 1.214,
+      "assetType": "rust-poplar",
+      "seed": 6204
+    },
+    {
+      "id": "rh-finish-green-6206",
+      "source": "added",
+      "name": "finish green 6206",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        116.62,
+        0,
+        106.992
+      ],
+      "rotY": 4.02,
+      "scale": 0.662,
+      "assetType": "rust-poplar",
+      "seed": 6206
+    },
+    {
+      "id": "rh-finish-green-6209",
+      "source": "added",
+      "name": "finish green 6209",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        104.634,
+        0,
+        105.022
+      ],
+      "rotY": 5.13,
+      "scale": 0.708,
+      "assetType": "rust-poplar",
+      "seed": 6209
+    },
+    {
+      "id": "rh-finish-green-6212",
+      "source": "added",
+      "name": "finish green 6212",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        99.309,
+        0,
+        95.381
+      ],
+      "rotY": 6.24,
+      "scale": 0.754,
+      "assetType": "rust-poplar",
+      "seed": 6212
+    },
+    {
+      "id": "rh-finish-green-6214",
+      "source": "added",
+      "name": "finish green 6214",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        110.569,
+        0,
+        110.767
+      ],
+      "rotY": 0.7,
+      "scale": 1.076,
+      "assetType": "rust-poplar",
+      "seed": 6214
+    },
+    {
+      "id": "rh-finish-green-6217",
+      "source": "added",
+      "name": "finish green 6217",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        97.082,
+        0,
+        103.086
+      ],
+      "rotY": 1.81,
+      "scale": 1.122,
+      "assetType": "rust-poplar",
+      "seed": 6217
+    },
+    {
+      "id": "rh-finish-green-6219",
+      "source": "added",
+      "name": "finish green 6219",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        121.605,
+        0,
+        112.931
+      ],
+      "rotY": 2.55,
+      "scale": 0.57,
+      "assetType": "rust-poplar",
+      "seed": 6219
+    },
+    {
+      "id": "rh-finish-green-6359",
+      "source": "added",
+      "name": "finish green 6359",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        158.606,
+        0,
+        76.753
+      ],
+      "rotY": 4.11,
+      "scale": 0.708,
+      "assetType": "rust-tuft",
+      "seed": 6359
+    },
+    {
+      "id": "rh-finish-green-6360",
+      "source": "added",
+      "name": "finish green 6360",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        189.792,
+        0,
+        70.402
+      ],
+      "rotY": 4.48,
+      "scale": 1.306,
+      "assetType": "rust-tuft",
+      "seed": 6360
+    },
+    {
+      "id": "rh-finish-green-6366",
+      "source": "added",
+      "name": "finish green 6366",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        186.008,
+        0,
+        88.301
+      ],
+      "rotY": 0.42,
+      "scale": 1.398,
+      "assetType": "rust-tuft",
+      "seed": 6366
+    },
+    {
+      "id": "rh-finish-green-6370",
+      "source": "added",
+      "name": "finish green 6370",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        169.011,
+        0,
+        63.539
+      ],
+      "rotY": 1.9,
+      "scale": 1.168,
+      "assetType": "rust-tuft",
+      "seed": 6370
+    },
+    {
+      "id": "rh-finish-green-6372",
+      "source": "added",
+      "name": "finish green 6372",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        149.826,
+        0,
+        79.778
+      ],
+      "rotY": 2.64,
+      "scale": 0.616,
+      "assetType": "rust-tuft",
+      "seed": 6372
+    },
+    {
+      "id": "rh-finish-green-6373",
+      "source": "added",
+      "name": "finish green 6373",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        192.235,
+        0,
+        64.97
+      ],
+      "rotY": 3.01,
+      "scale": 1.214,
+      "assetType": "rust-tuft",
+      "seed": 6373
+    },
+    {
+      "id": "rh-finish-green-6380",
+      "source": "added",
+      "name": "finish green 6380",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        145.385,
+        0,
+        74.291
+      ],
+      "rotY": 5.6,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 6380
+    },
+    {
+      "id": "rh-finish-green-6382",
+      "source": "added",
+      "name": "finish green 6382",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        168.173,
+        0,
+        94.068
+      ],
+      "rotY": 0.06,
+      "scale": 1.352,
+      "assetType": "rust-tuft",
+      "seed": 6382
+    },
+    {
+      "id": "rh-finish-green-6383",
+      "source": "added",
+      "name": "finish green 6383",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        160.578,
+        0,
+        61.271
+      ],
+      "rotY": 0.43,
+      "scale": 1.076,
+      "assetType": "rust-tuft",
+      "seed": 6383
+    },
+    {
+      "id": "rh-finish-green-6384",
+      "source": "added",
+      "name": "finish green 6384",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        207.142,
+        0,
+        82.955
+      ],
+      "rotY": 0.8,
+      "scale": 0.8,
+      "assetType": "rust-tuft",
+      "seed": 6384
+    },
+    {
+      "id": "rh-finish-green-6386",
+      "source": "added",
+      "name": "finish green 6386",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        189.893,
+        0,
+        59.987
+      ],
+      "rotY": 1.54,
+      "scale": 1.122,
+      "assetType": "rust-tuft",
+      "seed": 6386
+    },
+    {
+      "id": "rh-finish-green-6387",
+      "source": "added",
+      "name": "finish green 6387",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        186.795,
+        0,
+        94.946
+      ],
+      "rotY": 1.91,
+      "scale": 0.846,
+      "assetType": "rust-tuft",
+      "seed": 6387
+    },
+    {
+      "id": "rh-finish-green-6388",
+      "source": "added",
+      "name": "finish green 6388",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        145.604,
+        0,
+        67.656
+      ],
+      "rotY": 2.28,
+      "scale": 0.57,
+      "assetType": "rust-tuft",
+      "seed": 6388
+    },
+    {
+      "id": "rh-finish-green-6390",
+      "source": "added",
+      "name": "finish green 6390",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        155.918,
+        0,
+        93.242
+      ],
+      "rotY": 3.02,
+      "scale": 0.892,
+      "assetType": "rust-tuft",
+      "seed": 6390
+    },
+    {
+      "id": "rh-finish-green-6391",
+      "source": "added",
+      "name": "finish green 6391",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        170.797,
+        0,
+        57.326
+      ],
+      "rotY": 3.39,
+      "scale": 0.616,
+      "assetType": "rust-tuft",
+      "seed": 6391
+    },
+    {
+      "id": "rh-finish-green-6392",
+      "source": "added",
+      "name": "finish green 6392",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        204.334,
+        0,
+        89.724
+      ],
+      "rotY": 3.76,
+      "scale": 1.214,
+      "assetType": "rust-tuft",
+      "seed": 6392
+    },
+    {
+      "id": "rh-finish-green-6394",
+      "source": "added",
+      "name": "finish green 6394",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        202.115,
+        0,
+        62.255
+      ],
+      "rotY": 4.5,
+      "scale": 0.662,
+      "assetType": "rust-tuft",
+      "seed": 6394
+    },
+    {
+      "id": "rh-finish-green-6500",
+      "source": "added",
+      "name": "finish green 6500",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        266.716,
+        0,
+        -102.392
+      ],
+      "rotY": 6.04,
+      "scale": 0.57,
+      "assetType": "rust-scrub",
+      "seed": 6500
+    },
+    {
+      "id": "rh-finish-green-6501",
+      "source": "added",
+      "name": "finish green 6501",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        263.45,
+        0,
+        -106.799
+      ],
+      "rotY": 0.13,
+      "scale": 1.168,
+      "assetType": "rust-scrub",
+      "seed": 6501
+    },
+    {
+      "id": "rh-finish-green-6502",
+      "source": "added",
+      "name": "finish green 6502",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        269.32,
+        0,
+        -106.905
+      ],
+      "rotY": 0.5,
+      "scale": 0.892,
+      "assetType": "rust-scrub",
+      "seed": 6502
+    },
+    {
+      "id": "rh-finish-green-6503",
+      "source": "added",
+      "name": "finish green 6503",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        264.046,
+        0,
+        -99.028
+      ],
+      "rotY": 0.87,
+      "scale": 0.616,
+      "assetType": "rust-scrub",
+      "seed": 6503
+    },
+    {
+      "id": "rh-finish-green-6504",
+      "source": "added",
+      "name": "finish green 6504",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        264.854,
+        0,
+        -112.418
+      ],
+      "rotY": 1.24,
+      "scale": 1.214,
+      "assetType": "rust-scrub",
+      "seed": 6504
+    },
+    {
+      "id": "rh-finish-green-6505",
+      "source": "added",
+      "name": "finish green 6505",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        270.293,
+        0,
+        -100.372
+      ],
+      "rotY": 1.61,
+      "scale": 0.938,
+      "assetType": "rust-scrub",
+      "seed": 6505
+    },
+    {
+      "id": "rh-finish-green-6506",
+      "source": "added",
+      "name": "finish green 6506",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        260.501,
+        0,
+        -103.534
+      ],
+      "rotY": 1.98,
+      "scale": 0.662,
+      "assetType": "rust-scrub",
+      "seed": 6506
+    },
+    {
+      "id": "rh-finish-green-6507",
+      "source": "added",
+      "name": "finish green 6507",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        269.702,
+        0,
+        -112.705
+      ],
+      "rotY": 2.35,
+      "scale": 1.26,
+      "assetType": "rust-scrub",
+      "seed": 6507
+    },
+    {
+      "id": "rh-finish-green-6508",
+      "source": "added",
+      "name": "finish green 6508",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        266.466,
+        0,
+        -94.59
+      ],
+      "rotY": 2.72,
+      "scale": 0.984,
+      "assetType": "rust-scrub",
+      "seed": 6508
+    },
+    {
+      "id": "rh-finish-green-6510",
+      "source": "added",
+      "name": "finish green 6510",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        273.049,
+        0,
+        -104.836
+      ],
+      "rotY": 3.46,
+      "scale": 1.306,
+      "assetType": "rust-scrub",
+      "seed": 6510
+    },
+    {
+      "id": "rh-finish-green-6511",
+      "source": "added",
+      "name": "finish green 6511",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        260.493,
+        0,
+        -96.945
+      ],
+      "rotY": 3.83,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 6511
+    },
+    {
+      "id": "rh-finish-green-6512",
+      "source": "added",
+      "name": "finish green 6512",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        266.78,
+        0,
+        -117.557
+      ],
+      "rotY": 4.2,
+      "scale": 0.754,
+      "assetType": "rust-scrub",
+      "seed": 6512
+    },
+    {
+      "id": "rh-finish-green-6513",
+      "source": "added",
+      "name": "finish green 6513",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        270.766,
+        0,
+        -94.482
+      ],
+      "rotY": 4.57,
+      "scale": 1.352,
+      "assetType": "rust-scrub",
+      "seed": 6513
+    },
+    {
+      "id": "rh-finish-green-6518",
+      "source": "added",
+      "name": "finish green 6518",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        274.717,
+        0,
+        -99.539
+      ],
+      "rotY": 0.14,
+      "scale": 0.846,
+      "assetType": "rust-scrub",
+      "seed": 6518
+    },
+    {
+      "id": "rh-finish-green-6650",
+      "source": "added",
+      "name": "finish green 6650",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -74.088,
+        0,
+        -124.003
+      ],
+      "rotY": 5.02,
+      "scale": 0.57,
+      "assetType": "rust-tuft",
+      "seed": 6650
+    },
+    {
+      "id": "rh-finish-green-6651",
+      "source": "added",
+      "name": "finish green 6651",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -75.423,
+        0,
+        -129.026
+      ],
+      "rotY": 5.39,
+      "scale": 1.168,
+      "assetType": "rust-tuft",
+      "seed": 6651
+    },
+    {
+      "id": "rh-finish-green-6652",
+      "source": "added",
+      "name": "finish green 6652",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -66.274,
+        0,
+        -124.376
+      ],
+      "rotY": 5.76,
+      "scale": 0.892,
+      "assetType": "rust-tuft",
+      "seed": 6652
+    },
+    {
+      "id": "rh-finish-green-6653",
+      "source": "added",
+      "name": "finish green 6653",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.037,
+        0,
+        -124.309
+      ],
+      "rotY": 6.13,
+      "scale": 0.616,
+      "assetType": "rust-tuft",
+      "seed": 6653
+    },
+    {
+      "id": "rh-finish-green-6655",
+      "source": "added",
+      "name": "finish green 6655",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -70.265,
+        0,
+        -120.032
+      ],
+      "rotY": 0.59,
+      "scale": 0.938,
+      "assetType": "rust-tuft",
+      "seed": 6655
+    },
+    {
+      "id": "rh-finish-green-6657",
+      "source": "added",
+      "name": "finish green 6657",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -60.808,
+        0,
+        -127.234
+      ],
+      "rotY": 1.33,
+      "scale": 1.26,
+      "assetType": "rust-tuft",
+      "seed": 6657
+    },
+    {
+      "id": "rh-finish-green-6658",
+      "source": "added",
+      "name": "finish green 6658",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.033,
+        0,
+        -119.948
+      ],
+      "rotY": 1.7,
+      "scale": 0.984,
+      "assetType": "rust-tuft",
+      "seed": 6658
+    },
+    {
+      "id": "rh-finish-green-6660",
+      "source": "added",
+      "name": "finish green 6660",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -62.258,
+        0,
+        -120.257
+      ],
+      "rotY": 2.44,
+      "scale": 1.306,
+      "assetType": "rust-tuft",
+      "seed": 6660
+    },
+    {
+      "id": "rh-finish-green-6661",
+      "source": "added",
+      "name": "finish green 6661",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88.272,
+        0,
+        -126.022
+      ],
+      "rotY": 2.81,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 6661
+    },
+    {
+      "id": "rh-finish-green-6665",
+      "source": "added",
+      "name": "finish green 6665",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -55.577,
+        0,
+        -124.184
+      ],
+      "rotY": 4.29,
+      "scale": 0.8,
+      "assetType": "rust-tuft",
+      "seed": 6665
+    },
+    {
+      "id": "rh-finish-green-6666",
+      "source": "added",
+      "name": "finish green 6666",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88.43,
+        0,
+        -120.333
+      ],
+      "rotY": 4.66,
+      "scale": 1.398,
+      "assetType": "rust-tuft",
+      "seed": 6666
+    },
+    {
+      "id": "rh-finish-green-6668",
+      "source": "added",
+      "name": "finish green 6668",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -64.137,
+        0,
+        -116.03
+      ],
+      "rotY": 5.4,
+      "scale": 0.846,
+      "assetType": "rust-tuft",
+      "seed": 6668
+    },
+    {
+      "id": "rh-finish-green-6673",
+      "source": "added",
+      "name": "finish green 6673",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -54.201,
+        0,
+        -119.637
+      ],
+      "rotY": 0.97,
+      "scale": 1.214,
+      "assetType": "rust-tuft",
+      "seed": 6673
+    },
+    {
+      "id": "rh-finish-green-6674",
+      "source": "added",
+      "name": "finish green 6674",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -94.709,
+        0,
+        -123.262
+      ],
+      "rotY": 1.34,
+      "scale": 0.938,
+      "assetType": "rust-tuft",
+      "seed": 6674
+    },
+    {
+      "id": "rh-finish-green-6677",
+      "source": "added",
+      "name": "finish green 6677",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -90.953,
+        0,
+        -134.83
+      ],
+      "rotY": 2.45,
+      "scale": 0.984,
+      "assetType": "rust-tuft",
+      "seed": 6677
+    },
+    {
+      "id": "rh-finish-green-6678",
+      "source": "added",
+      "name": "finish green 6678",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -49.068,
+        0,
+        -126.54
+      ],
+      "rotY": 2.82,
+      "scale": 0.708,
+      "assetType": "rust-tuft",
+      "seed": 6678
     }
   ]
 }

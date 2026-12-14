@@ -1,3 +1,4 @@
+import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
 import { buildIslandTerrain } from "./island.js";
@@ -313,6 +314,10 @@ const activeRegionId = activeRegion.id;
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const regionMap = await fetchRegionMap(activeRegionId);
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
+if (isRustHarbor) {
+  dayNight.scenePalette = "harbor";
+  renderer.setHarborLook(true);
+}
 if (isRustHarbor && regionMap.terrain.polygon?.length) {
   renderer.setOverviewOutline([
     ...regionMap.terrain.polygon,
@@ -339,6 +344,7 @@ const world = populateIslandWorld(island.poleColliders, {
 batchStaticCity(island, world);
 renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
+const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
 const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;
@@ -2873,6 +2879,14 @@ function drawStaticMinimap() {
   bCtx.lineWidth = 1.5;
   bCtx.stroke();
 
+  for(const walk of terrain?.walkways ?? []){
+    bCtx.beginPath();
+    walk.points.forEach(([x,z],i)=>{const [mx,my]=worldToBaseMap(x,z);if(i)bCtx.lineTo(mx,my);else bCtx.moveTo(mx,my);});
+    bCtx.strokeStyle="#a79b7e";
+    bCtx.lineWidth=.76;
+    bCtx.stroke();
+  }
+
   // Match the scene's authored road network instead of drawing the legacy grid.
   const roadScale = (mmScaleX + mmScaleZ) * 0.5;
   for (const { samples, width } of getRoadLayout(regionMap).sampledRoads) {
@@ -3270,6 +3284,8 @@ function tick(now) {
     vehicles: worldVehicles.list,
     isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
   });
+  harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
+  harborAfterDark?.updateAudio(audioCtx,sfxMaster,player,timeState.worldTime);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   if (minutes !== lastClockMinute) {
     lastClockMinute = minutes;

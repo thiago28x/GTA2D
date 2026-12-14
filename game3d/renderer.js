@@ -27,6 +27,7 @@ const POST_FRAG = /* glsl */ `
   uniform float uFogEnd;
   uniform float uTwilight;
   uniform float uNightAmount;
+  uniform float uHarborLook;
   uniform float uSunVisibility;
   uniform vec2 uSunScreenPosition;
   uniform float uAspect;
@@ -59,7 +60,10 @@ const POST_FRAG = /* glsl */ `
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    base = mix(vec3(luminance), base, 1.06 + uTwilight * 0.24);
+    base = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
+    // Preserve painted details in unlit street-facing façades at daytime.
+    float reflected = uHarborLook * (1.0 - uNightAmount) * (1.0-skyMask) * (1.0-smoothstep(.10,.53,luminance));
+    base += reflected * vec3(.050,.041,.027);
     base = (base - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
 
     vec3 nightGrade = base * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
@@ -258,6 +262,7 @@ export class PixelGameRenderer {
       uFogEnd: { value: 145 / 500 },
       uTwilight: { value: 0 },
       uNightAmount: { value: 0 },
+      uHarborLook: { value: 0 },
       uSunVisibility: { value: 0 },
       uSunScreenPosition: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 },
@@ -416,6 +421,10 @@ export class PixelGameRenderer {
     if (color?.isColor) {
       this.postUniforms.uHorizonColor.value.copy(color);
     }
+  }
+
+  setHarborLook(enabled) {
+    this.postUniforms.uHarborLook.value = enabled ? 1 : 0;
   }
 
   setDrawDistanceFog(fogStartMeters, fogEndMeters) {

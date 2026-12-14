@@ -1,3 +1,5 @@
+import { buildIslandWalkways } from "./island-walkways.js";
+import { harborFinish } from "../buildings3d/harbor-finishes.js";
 import { buildGradedCap, drapeMeshes } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
@@ -700,21 +702,21 @@ export function buildIslandTerrain(map = null) {
   const dirtTex = createDrivewayTexture("#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
-  const grassMat = createPixelMaterial(grassTex);
+  const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#8c8968",vertexColors:true}) : createPixelMaterial(grassTex);
   let beachSurface;
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
   const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
-  const roadMat = createPixelMaterial("#4d535e");
+  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965"}) : createPixelMaterial("#4d535e");
   const dirtMat = createPixelMaterial(dirtTex);
   const dirtRutMat = createPixelMaterial("#967145");
   const cobbleMat = createPixelMaterial(cobbleTex);
-  const sidewalkMat = createPixelMaterial(sidewalkTex);
-  const yellowLineMat = createPixelMaterial("#f5ca48");
-  const whiteLineMat = createPixelMaterial("#f0ede2");
-  const shoulderMat = createPixelMaterial("#d8dce0");
+  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489"}) : createPixelMaterial(sidewalkTex);
+  const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48");
+  const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2");
+  const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0");
   const woodMat = createPixelMaterial(woodTex);
   const pilingMat = createPixelMaterial("#664428");
   const bridgeRailMat = createPixelMaterial("#d7dce0");
@@ -725,7 +727,7 @@ export function buildIslandTerrain(map = null) {
   const roadMaterials = {
     bridgeStyles: { concrete: createPixelMaterial("#efe3c7"), teal: createPixelMaterial("#18b5ad"), coral: createPixelMaterial("#ff7059") },
     bridgeSlab: createPixelMaterial("#737988"),
-    grassMat,
+    grassMat: harbor ? createPixelMaterial(grassTex) : grassMat,
     roadMat,
     dirtMat,
     dirtRutMat,
@@ -956,6 +958,7 @@ export function buildIslandTerrain(map = null) {
       }
     }
 
+    if (activeMap?.terrain?.walkways?.length) grp.add(buildIslandWalkways(activeMap));
     return grp;
   }
 

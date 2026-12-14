@@ -230,6 +230,15 @@ const GROUND_KEYS = [
   [1.00, "#080b16"],
 ];
 
+// Rust Harbor's marine haze keeps the same game clock and weather, with
+// a cooler evening and less saturated ground bounce than Vice Key.
+const HARBOR_HEMI = [[0,"#242b3b"],[.17,"#566475"],[.37,"#d4e5eb"],[.55,"#e0e5db"],
+  [.72,"#c9a994"],[.82,"#657380"],[.92,"#29374c"],[1,"#242b3b"]];
+const HARBOR_BOUNCE = [[0,"#1a1c25"],[.22,"#4d4b4b"],[.38,"#8b8372"],[.62,"#8e8272"],
+  [.78,"#645453"],[.93,"#23262d"],[1,"#1a1c25"]];
+const HARBOR_HAZE = new THREE.Color("#9baab4");
+const HARBOR_ZENITH = new THREE.Color("#68829b");
+
 function wrapTime(time) {
   return ((time % 1) + 1) % 1;
 }
@@ -398,19 +407,24 @@ export class DayNightController {
     const sunsetGlow = gaussianAt(time, SUNSET_TIME, 0.065);
     const twilight = Math.max(dawnGlow, sunsetGlow);
     const isNight = time < NIGHT_END || time > NIGHT_START;
+    const harbor = this.scenePalette === "harbor";
+    const coastalHaze = harbor ? Math.min(.53,daylight*.52+twilight*.24) : 0;
 
     this.renderer?.setTimeOfDay?.(time);
     colorAt(SKY_HORIZON_KEYS, time, this.horizonColor);
+    if(harbor) this.horizonColor.lerp(HARBOR_HAZE,coastalHaze);
     this.renderer?.setHorizonColor?.(this.horizonColor);
 
     if (this.scene) {
       colorAt(SKY_KEYS, time, this.backgroundColor);
+      if(harbor) this.backgroundColor.lerp(HARBOR_HAZE,coastalHaze*.74);
       if (this.scene.background?.isColor) this.scene.background.copy(this.backgroundColor);
       else this.scene.background = this.backgroundColor.clone();
     }
 
     if (this.skyWeather) {
       colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
+      if(harbor) this.zenithColor.lerp(HARBOR_ZENITH,coastalHaze*.84);
       colorAt(SUN_KEYS, time, this.sunColor);
       colorAt(CLOUD_TOP_KEYS, time, this.cloudTopColor);
       colorAt(CLOUD_MID_KEYS, time, this.cloudMidColor);
@@ -483,13 +497,13 @@ export class DayNightController {
     }
 
     if (this.ambientLight) {
-      colorAt(HEMI_SKY_KEYS, time, this.hemisphereSkyColor);
+      colorAt(harbor?HARBOR_HEMI:HEMI_SKY_KEYS, time, this.hemisphereSkyColor);
       this.ambientLight.color?.copy(this.hemisphereSkyColor);
       if (this.ambientLight.groundColor?.isColor) {
-        colorAt(GROUND_KEYS, time, this.hemisphereGroundColor);
+        colorAt(harbor?HARBOR_BOUNCE:GROUND_KEYS, time, this.hemisphereGroundColor);
         this.ambientLight.groundColor.copy(this.hemisphereGroundColor);
       }
-      this.ambientLight.intensity = this.ambientBaseIntensity * (0.32 + daylight * 0.56 + twilight * 0.18);
+      this.ambientLight.intensity = this.ambientBaseIntensity * (0.32 + daylight * (harbor?.72:.56) + twilight * 0.18);
     }
 
     const nightGlow = smoothstep(THREE.MathUtils.clamp((0.30 - daylight) / 0.30, 0, 1));

@@ -265,3 +265,57 @@ export function createHedgeRow(length = 3.0) {
   }
   return group;
 }
+
+let harborPlants;
+export function createHarborPlant(type, seed) {
+  if(!harborPlants){
+    const mat=colors=>colors.map(color=>createPixelMaterial(color));
+    harborPlants={
+      wood:mat(["#5e5547","#6c5c4a"]),
+      oak:mat(["#65784e","#829361","#4e654a","#778757"]),
+      yellow:mat(["#a89b58","#b2a467","#7e804a","#8c8550"]),
+      birch:mat(["#a9a28a","#c1b398"]),
+      hedge:mat(["#647344","#7e8851","#586541","#899453"]),
+      weed:mat(["#9b9263","#7f8155","#a39773","#627047"]),
+      limb:new THREE.CylinderGeometry(.085,.14,1,6),
+    };
+  }
+  const s=getShared(), h=harborPlants, group=new THREE.Group();
+  let state=seed>>>0;
+  const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  const pick=arr=>arr[Math.floor(rand()*arr.length)];
+  function piece(geometry, material, x,y,z, sx,sy,sz, cast=true) {
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
+    mesh.rotation.y=rand()*Math.PI*2;mesh.castShadow=cast;mesh.receiveShadow=true;
+    group.add(mesh);return mesh;
+  }
+  if(type==="scrub"){
+    for(let i=0;i<6;i++){
+      const a=i*2.4,r=.18+rand()*.45;
+      piece(s.bushGeo,pick(h.hedge),Math.cos(a)*r,.17+rand()*.22,Math.sin(a)*r,.86+rand(),.64+rand()*.55,.76+rand(),false);
+    }
+    for(let i=0;i<4;i++)piece(s.bladeGeo,pick(h.weed),(rand()-.5)*1.6,.17,(rand()-.5)*1.48,.54,.70+rand(),.55,false);
+  }else if(type==="tuft"){
+    for(let i=0;i<7;i++)piece(s.bladeGeo,pick(h.weed),(rand()-.5)*.83,.118,(rand()-.5)*.72,.51,.60+rand()*.8,.52,false).rotation.z=(rand()-.5)*.65;
+  } else{
+    const poplar=type==="poplar", trunk=poplar?3.5:2.28, color=seed%7===0?h.yellow:h.oak;
+    piece(s.trunkGeo,pick(poplar?h.birch:h.wood),0,trunk*.49,0,poplar?.56:.87,trunk/2,poplar?.56:.87);
+    const crown=poplar?4.25:3.06;
+    const boughs=poplar?6:8;
+    for(let i=0;i<boughs;i++){
+      const angle=i*2.39996+rand()*.4,r=(poplar?.21:.73)+rand()*(poplar?.33:.92);
+      const cx=Math.cos(angle)*r,cz=Math.sin(angle)*r;
+      const cy=crown+(i%3)*.44+(poplar?.19*i:0)+rand()*.23;
+      if(!poplar&&i<5){
+        const from=new THREE.Vector3(0,trunk*.78,0), to=new THREE.Vector3(cx*.95,cy-.27,cz*.95);
+        const link=to.clone().sub(from), centre=from.clone().addScaledVector(link,.5);
+        const beam=piece(h.limb,pick(h.wood),centre.x,centre.y,centre.z,.73,link.length(),.73);
+        beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),link.normalize());
+      }
+      piece(i<4?s.canopyMidGeo:s.canopySmallGeo,pick(color),cx,cy,cz,
+        poplar?.61+rand()*.31:.93+rand()*.49,poplar?1.03+rand()*.44:.70+rand()*.35,poplar?.65+rand()*.29:.87+rand()*.63);
+    }
+  }
+  return group;
+}

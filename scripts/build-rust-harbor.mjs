@@ -2,6 +2,9 @@
 // JSON stays checked in; neither the client nor the server runs this script.
 import { writeFileSync } from "node:fs";
 import { HARBOR_ASSETS, RUST_HARBOR_ID } from "../shared/rust-harbor.js";
+import { onCustomLand } from "../shared/island-math.js";
+import { getRoadTypeSpec } from "../shared/road-network.js";
+import { sampleWalkway } from "../shared/island-walks.js";
 import { normalizeIslandMap, validateIslandMap } from "../shared/island-map-schema.js";
 
 const polygon = [
@@ -306,7 +309,7 @@ for (const [j,cx,cz,n,sx,sz] of [[1,-334,186,14,43,11],[2,-280,181,10,31,10],[3,
 }
 
 for(const [id,model,x,z,rotY] of [
-  ["market-coupe","classicMuscle",-310,257,E],["harrow-delivery","cargoVan",-225,269,E],
+  ["market-coupe","classicMuscle",-313,239,E],["harrow-delivery","cargoVan",-225,269,E],
   ["harrow-wagon","classicMuscle",-280,345,E],["intake-van","cargoVan",-389,383,E],
   ["construction-pickup","pickupTruck",-139,319,N],["cinder-dump","dumpTruck",-102,385,E],
   ["cinder-tow","towTruck",-109,259,0],["grayside-patrol","cargoVan",347,317,E],
@@ -383,6 +386,205 @@ for(const [j,cx,cz,n,sx,sz] of [[1,-153,217,4,10,4],[2,-345,245,4,7,5],[3,-346,2
   }
 }
 
+// Tiny entrances, not extra land. Each set has a different reason to get out
+// of the car: commuting shortcuts, quiet water access, working yards or views.
+const walkways = [];
+const walk = (id,name,surface,width,points) => walkways.push({id,name,surface,width,points});
+walk("canal-towpath","Old canal towpath","boardwalk",2.6,
+  [[-214,175],[-196,167],[-174,161],[-151,159],[-140,160],[-132,166]]);
+walk("signal-steps","Signal Box Cut","brick",2.1,
+  [[-173,166],[-174,175],[-174,194],[-174,203],[-174,209],[-171,216]]);
+walk("depot-shortcut","Depot shortcut","concrete",2.15,
+  [[-133,176],[-136,183],[-136,191],[-136,197],[-136,203],[-132,208]]);
+walk("clock-court","Clock Court walk","brick",2.35,
+  [[-169,212],[-165,217],[-163,222],[-163,228],[-163,240],[-164,252],[-160,259],[-156,266]]);
+walk("harrow-pocket","Harrow back court","concrete",1.65,
+  [[-269,215],[-267,226],[-267,235],[-268,250],[-272,257],[-276,265],[-275,276]]);
+walk("assembly-link","Assembly Court connector","brick",2.0,
+  [[-301,255],[-307,258],[-318,256],[-332,254],[-341,249],[-345,245],[-352,243],[-363,243],[-371,252],[-379,265]]);
+walk("west-overlook","West water overlook","gravel",2.15,
+  [[-419,230],[-429,219],[-439,215],[-446,223],[-453,239],[-452,251],[-438,259]]);
+walk("morrow-overlook","Morrow visitors’ trail","gravel",2.25,
+  [[-411,405],[-424,407],[-430,416],[-421,428],[-400,441],[-375,447],[-355,447],[-348,433]]);
+walk("cinder-cut","Cinder crew shortcut","gravel",1.85,
+  [[-125,313],[-119,311],[-119,300],[-120,291],[-119,280],[-117,270]]);
+walk("cinder-waterside","Scrap Slip footway","concrete",2.30,
+  [[-80,233],[-71,227],[-65,210],[-65,192],[-73,179],[-88,169],[-107,168],[-117,181]]);
+walk("east-canal","Grayside canal path","boardwalk",2.6,
+  [[105,179],[125,171],[144,165],[169,166],[188,170],[196,179]]);
+walk("east-shortcut","Birdcage Passage","brick",1.8,
+  [[206,264],[212,267],[222,268],[233,269],[243,270],[249,272],[258,282],[269,279]]);
+walk("shale-lookout","Shale Point waterside","gravel",2.6,
+  [[247,431],[250,441],[266,450],[289,454],[310,456],[335,456],[357,453],[369,445]]);
+walk("mill-path","Furnace workers’ shortcut","concrete",2.0,
+  [[210,86],[225,91],[233,88],[241,78],[246,66]]);
+walk("shift-cut","Night Shift cut-through","brick",2.0,
+  [[-215,39],[-207,41],[-201,37],[-192,35],[-180,33]]);
+
+// The hero route from the viaduct: a workday square, towpath and solid doors
+// at ground level. The old clock and signal box are small discoveries on foot.
+place("cornerhall","canal-rooms",-151,221,N,.92,86);
+place("stepshop","half-light-records",-181,219,N,.74,32);
+place("signalbox","canal-signal-box",-184,171,E,.94,15);
+place("lookout","clock-four",-160,237,W,1.05,11);
+place("payphone","clock-court-payphone",-170,243,E,.90,9);
+place("fishhut","off-the-hook",-196,174,N,.97,13);
+place("taproom","third-shift",-102,251,W,.81,30);
+place("kiosk","herring-rolls",-152,173,N,1.01,5);
+place("mural","old-towpath-mural",-162,176,W,.91,16);
+place("planter","canal-waiting-garden",-147,179,0,1.17);
+place("rooftop","canal-room-tank",-151,221,0,.88,12,11.2);
+for(const [id,x,z,r,s] of [
+  ["watchers",-202,168,0,1],["north-steps",-168,166,N,.86],["clock-seat",-160,245,W,.85],
+  ["depot-seat",-148,203,0,.94],["canal-rooms-seat",-160,215,N,.87],["lookout-seat",-443,229,W,1],
+])place("bench","bench-"+id,x,z,r,s);
+for(const [id,x,z,r,s] of [
+  ["signal-gate",-174,183,N,.91],["station-entry",-193,169,0,.93],["clock-cut",-164,250,0,.89],
+])place("rustgate","walk-"+id,x,z,r,s,11);
+for(const [id,x,z,r,s] of [
+  ["clock-apron",-157,235,E,.75],["canal-parcel",-156,227,0,.91],["signal-verge",-176,188,E,.8],
+  ["bait-shop-side",-203,174,0,.80],["canal-entry",-135,175,E,.68],["half-light-load",-193,223,E,.75],
+  ["shift-curb",-104,254,E,.84],["bus-turn",-157,201,0,.86],
+])place("lotwork","patch-"+id,x,z,r,s);
+for(const [i,x,z,r,s] of [[1,-179,163,0,.55],[2,-198,168,0,.62],[3,-154,157,0,.59],
+  [4,-133,169,E,.63],[5,-170,200,0,.71],[6,-154,216,0,.65],[7,-107,264,E,.7]])place("bollards","street-bollard-"+i,x,z,r,s);
+for(const [i,x,z,r,s] of [[1,-185,224,0,.77],[2,-145,225,E,.72],[3,-110,250,E,.88],
+  [4,-150,185,N,.77],[5,-190,173,W,.79]])place("servicebin","street-bin-"+i,x,z,r,s);
+
+// Secondary neighborhoods borrow the same palette, but not the same buildings.
+place("fishhut","grayside-bait-locker",151,174,N,.80,27);
+place("fishhut","shale-water-kiosk",293,444,0,.86,31);
+place("lookout","morrow-wall-clock",-382,397,W,.73,13);
+place("stepshop","birdcage-radio",214,258,0,.7,17);
+place("taproom","lockhouse-canteen",245,-16,0,.73,37);
+place("signalbox","scrap-slip-watch", -56,204,E,.74,59);
+place("payphone","morrow-visitors-phone",-402,396,N,.71,10);
+place("payphone","asphalt-alley-phone",225,271,0,.74,21);
+place("payphone","shale-tank-phone",281,446,E,.74,23);
+place("payphone","furnace-service-phone",223,85,N,.76,26);
+place("bench","assembly-courtyard-rest",-347,258,W,.82);
+place("bench","shale-outlook-bench",289,452,0,.96);
+place("bench","birdcage-rest",241,274,E,.75);
+place("bench","morrow-visitors-rest",-424,422,W,.87);
+place("bench","grayside-outlook",160,167,N,.97);
+place("planter","morrow-front-garden",-381,391,0,1.1);
+place("planter","east-passage-garden",252,280,0,.87);
+place("planter","cinder-field-garden",-95,230,E,.87);
+place("planter","harrow-square-garden",-347,253,0,1.12);
+place("mural","birdcage-backwall",233,273,N,.75,17);
+place("mural","shale-worker-wall",304,447,0,.87,19);
+place("rustgate","walk-morrow-cut",-421,411,.45,.83,18);
+place("rustgate","walk-birdcage",247,276,W,.86,9);
+place("rustgate","walk-shale",284,452,E,.91,12);
+place("bollards","quay-ped-bollards",142,165,0,.71);
+place("wreck","shale-backwater-shell",311,448,N,.63,36);
+place("wreck","cinder-canalside-shell",-74,214,.3,.66,42);
+place("rooftop","harrow-tank-west",-339,234,0,.98,14,19.52);
+place("rooftop","morrow-water-tank",-411,341,0,.89,13,14.6);
+place("rooftop","icewater-roof",197,-27,0,.91,21,8.65);
+
+// Two small higher-end addresses, deliberately bounded by their old freight
+// neighbors. Original grades, streets and industrial lots stay in charge.
+walk("slip-house-court","Slip House frontage","brick",2.7,
+  [[212,181],[218,178],[226,174],[238,172],[248,174],[258,179],[266,186]]);
+walk("foundry-court","Foundry Design passage","brick",2.2,
+  [[-113,200],[-107,201],[-98,202],[-90,202],[-83,197],[-77,188],[-77,181]]);
+place("sliphouse","slip-house",230,185,N,1.0,4);
+place("studio","maris-atelier",256,189,N,.94,6);
+place("showroom","foundry-design",-97,191,0,1.02,8);
+place("art","foundry-sculpture",-108,192,E,.87,12);
+place("art","slip-house-sculpture",244,183,0,.78,12);
+for(const [id,x,z,r,s] of [
+  ["slip-a",223,173,.05,.91],["slip-b",234,173,-.09,1.04],["slip-c",248,179,0,.92],
+  ["design-a",-99,206,N,.91],["design-b",-91,207,N,.84],
+])place("bistro","terrace-"+id,x,z,r,s);
+for(const [id,x,z,r,s] of [
+  ["slip-a",224,175,0,1.04],["slip-b",241,178,0,1.08],["maris",254,180,0,.94],
+  ["design-a",-103,200,0,1.08],["design-b",-86,200,E,.89],["design-c",-105,185,0,.80],
+])place("terrace","stone-"+id,x,z,r,s);
+for(const [id,x,z,r,s] of [
+  ["slip-a",222,170,.12,.88],["slip-b",234,170,0,.88],["slip-c",246,172,-.16,.81],
+  ["design", -96,183,0,.94],
+])place("glassrail","rail-"+id,x,z,r,s);
+for(const [id,x,z,r,s] of [
+  ["slip-a",218,175,.40,.94],["slip-b",238,176,E,.84],["slip-c",253,177,W,.88],
+  ["slip-d",266,190,0,.88],["design-a",-107,205,0,.86],["design-b",-87,192,E,.89],
+])place("planter","terrace-planter-"+id,x,z,r,s);
+for(const [id,x,z,r,s] of [
+ ["slip-a",215,171,0,.85],["slip-b",245,175,E,.86],["slip-c",256,175,0,.87],
+ ["design", -85,185,E,.79],
+])place("bench","court-bench-"+id,x,z,r,s);
+
+// Working and higher-end cars are part of the same usable vehicle registry.
+place("lotstripe","slip-house-layby",234,198,0,.83);
+place("lotstripe","atelier-layby",259,201,0,.72);
+place("lotstripe","design-layby",-103,184,0,.61);
+for(const [id,model,x,z,rotY] of [
+  ["slip-house-sedan","silverLuxurySedan",235,198,E],["maris-cabrio","redConvertible",257,199,E],
+  ["foundry-design-coupe","silverLuxurySedan",-100,180,E],
+  ["cinder-hauler","dumpTruck",-101,307,E],["furnace-shift-van","cargoVan",209,51,E],
+  ["shale-parts-el-camino","elCamino",362,438,E],
+])objects.push({id:"rh-vehicle-"+id,source:"added",name:id.replaceAll("-"," "),
+  category:"car",assetType:"car:"+model,seed:1,pos:[x,.06,z],rotY,scale:1});
+
+// Zoned, irregular plantings. Reserve road shoulders, trail space and doors.
+// Palette and size are controlled per pocket instead of scattering one tree
+// mesh uniformly across the entire island.
+const vergeTerrain={polygon,islets};
+const walkwayBuffers=walkways.flatMap(w=>sampleWalkway(w.points,1.8).map(([x,z])=>[x,z,w.width*.5+.44]));
+const roadsForPlanting=paths.flatMap(r=>r.points.slice(1).map(([x,z],i)=>{
+  const [a,b]=r.points[i],dx=x-a,dz=z-b;
+  return [a,b,dx,dz,dx*dx+dz*dz,getRoadTypeSpec(r.type).width*.5+(r.sidewalk==="none"?.7:1.95)];
+}));
+const lotsForPlanting=objects.flatMap(o=>{
+  const spec=HARBOR_ASSETS[o.assetType.slice(9)];
+  if(!spec||spec.flat)return [];
+  const [x,,z]=o.pos;
+  return [[x,z,Math.cos(o.rotY),Math.sin(o.rotY),spec.w*o.scale*.5+.85,spec.d*o.scale*.5+.89]];
+});
+const planted=objects.filter(o=>o.category==="foliage").map(o=>[o.pos[0],o.pos[2],o.assetType==="bush"?.64:1.45]);
+function placeGreen(key,x,z,scale,seed) {
+  const size=key==="rust-oak"?2.0: key==="rust-poplar"?1.3:key==="rust-scrub"?.75:.4;
+  const radius=scale*size;
+  if(!onCustomLand(x,z,radius+.25,vergeTerrain))return false;
+  if(walkwayBuffers.some(([a,b,w])=>Math.hypot(a-x,b-z)<w+radius*.57))return false;
+  for(const [a,b,dx,dz,len,half] of roadsForPlanting){
+    const t=Math.max(0,Math.min(1,len?((x-a)*dx+(z-b)*dz)/len:0));
+    if(Math.hypot(x-a-dx*t,z-b-dz*t)<half+radius*.65)return false;
+  }
+  for(const [a,b,c,s,w,d] of lotsForPlanting){
+    const dx=x-a,dz=z-b;
+    if(Math.abs(c*dx-s*dz)<w+radius && Math.abs(s*dx+c*dz)<d+radius)return false;
+  }
+  if(planted.some(([a,b,s])=>Math.hypot(a-x,b-z) < s+radius*.76))return false;
+  prop(key,"finish-green-"+seed,x,z,scale,seed);
+  planted.push([x,z,radius]);
+  return true;
+}
+const pockets=[
+  ["oak",-170,176,7,18,9],["poplar",-148,170,5,5,11],["scrub",-177,180,11,24,10],
+  ["oak",-168,246,6,13,10],["poplar",-151,253,7,12,13],["scrub",-168,244,12,16,17],
+  ["oak",-349,257,8,25,9],["poplar",-263,258,9,12,12],["scrub",-350,255,14,32,9],
+  ["oak",-429,233,7,21,13],["scrub",-446,227,14,15,22],
+  ["oak",-390,440,14,43,15],["scrub",-344,445,16,45,20],["poplar",-210,439,11,40,13],
+  ["scrub",-116,282,17,32,30],["poplar",-80,217,8,13,31],["scrub",-87,195,16,27,24],
+  ["oak",154,185,12,49,18],["scrub",170,171,16,49,8],["oak",236,179,7,28,11],["scrub",-92,194,8,14,8],["poplar",246,181,10,34,13],
+  ["oak",232,272,9,28,23],["scrub",242,284,12,29,18],["oak",143,339,10,21,18],
+  ["scrub",422,341,15,20,22],["tuft",317,299,14,39,20],["scrub",267,446,21,38,16],
+  ["oak",306,450,8,42,15],["scrub",388,443,17,32,15],
+  ["oak",-183,93,11,19,10],["scrub",-231,89,12,23,18],["tuft",-141,-25,17,31,15],
+  ["scrub",-228,-61,19,20,17],["poplar",116,98,7,22,16],["tuft",176,77,17,40,22],
+  ["scrub",266,-105,14,14,23],["tuft",-73,-126,16,31,18],
+];
+for(const [j,[style,cx,cz,qty,sx,sz]] of pockets.entries()){
+  let count=0;
+  for(let i=0;i<qty*3 && count<qty;i++){
+    const a=i*2.399963+j*.73, radius=Math.sqrt((i+.65)/(qty*3));
+    const scale=.57+(i*13%19)*.046;
+    if(placeGreen("rust-"+style,cx+Math.cos(a)*radius*sx,cz+Math.sin(a)*radius*sz,scale,1100+j*150+i))count++;
+  }
+}
+
 // Grade inland neighborhoods without moving streets or lifting the terminal.
 // Bounds are [west, north, east, south] at full height, with eased shoulders.
 const elevationZones = [
@@ -397,7 +599,7 @@ const elevationZones = [
   {bounds:[297,260,352,306],height:5.8,feather:69},
 ];
 const draft = {version:2,regionId:RUST_HARBOR_ID,name:"Rust Harbor",mapScale:1.3,
-  terrain:{halfLen:316,halfWidth:140,bridgeExtent:350,polygon,islets,elevationZones},roads:{paths},objects};
+  terrain:{halfLen:316,halfWidth:140,bridgeExtent:350,polygon,islets,elevationZones,walkways},roads:{paths},objects};
 const validated=validateIslandMap(draft,RUST_HARBOR_ID);
 if(!validated.ok) throw new Error(validated.errors.join("\n"));
 writeFileSync(new URL("../data/island-maps/rust-harbor-3.json",import.meta.url),

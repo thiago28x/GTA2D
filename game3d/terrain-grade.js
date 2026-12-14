@@ -6,7 +6,8 @@ import { landHeight } from "../shared/island-math.js";
 export function buildGradedCap(shapes, map, material) {
   const flat = new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2);
   const attr = flat.attributes.position, index = flat.index;
-  const pos = [], uv = [], normals = [], indices = [], verts = new Map();
+  const pos = [], uv = [], colors=[], normals = [], indices = [], verts = new Map();
+  const tint=new THREE.Color();
   function vertex([x,z]) {
     // Shared midpoints must share vertices/normals across the old faces.
     const key = x.toFixed(5)+","+z.toFixed(5);
@@ -15,7 +16,15 @@ export function buildGradedCap(shapes, map, material) {
     verts.set(key,i);
     const y = landHeight(x,z,map);
     pos.push(x,y,z);
-    uv.push(x/4,z/4);
+    uv.push(x/7,z/7);
+    if(material.vertexColors){
+      // Overgrown basins, cinder banks and dry street verges read as different ground.
+      const mix=(Math.sin(x*.042+Math.sin(z*.045)*1.6)+Math.cos(z*.058-x*.019))*.23+.50;
+      const industrial=z<15 || (x>278 && z>180);
+      const light=.69+mix*.32 + .08*Math.sin(x*.13+z*.104);
+      tint.setRGB(light*(industrial?1.03:.94),light*(industrial?.95:1.04),light*(industrial?.92:.77));
+      colors.push(tint.r,tint.g,tint.b);
+    }
     const dx = (landHeight(x+.18,z,map)-landHeight(x-.18,z,map))/.36;
     const dz = (landHeight(x,z+.18,map)-landHeight(x,z-.18,map))/.36;
     const len = Math.hypot(dx,1,dz);
@@ -42,6 +51,7 @@ export function buildGradedCap(shapes, map, material) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  if(colors.length)geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   geo.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));
   geo.setIndex(indices);
   const mesh = new THREE.Mesh(geo,material);
