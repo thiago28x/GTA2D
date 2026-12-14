@@ -833,6 +833,42 @@
     .mission-hud.urgent time { color: #ff8074; }
     .person-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .people-empty { padding: 18px 12px; color: #aeb8c6; font-size: 11px; text-align: center; }
+    .npc-portrait { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; flex: none; }
+    .npc-portrait-sm { width: 48px; height: 48px; }
+    .npc-portrait-fallback {
+      display: grid; place-items: center; color: #fff; font-weight: 900;
+      font-size: 22px; text-shadow: 0 1px 3px #0009;
+    }
+    .npc-portrait-sm.npc-portrait-fallback { font-size: 16px; }
+    .npc-dialogue {
+      position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%);
+      display: flex; gap: 12px; align-items: flex-start;
+      width: min(92vw, 430px); padding: 12px;
+      background: rgba(18, 23, 30, 0.94); color: #eef2f6;
+      border: 1px solid #ffffff36; border-left: 3px solid #e66ca4; border-radius: 10px;
+      box-shadow: 0 6px 22px #0009; z-index: 40; font-size: 13px;
+    }
+    .npc-dialogue[hidden], body.game-ui-hidden .npc-dialogue { display: none; }
+    .npc-dialogue-body { min-width: 0; flex: 1; }
+    .npc-dialogue-body strong { display: block; color: #ffd166; font-size: 15px; }
+    .npc-dialogue-meta { display: block; margin-top: 2px; color: #aeb8c6; font-size: 11px; text-transform: capitalize; }
+    .npc-dialogue-body p { margin: 7px 0 0; line-height: 1.45; }
+    .npc-dialogue-close {
+      flex: none; background: none; border: 0; color: #aeb8c6;
+      font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px;
+    }
+    .contacts-list { display: grid; gap: 10px; }
+    .contact-card {
+      display: flex; gap: 12px; align-items: center; padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+    }
+    .contact-card strong { display: block; color: #eef2f6; font-size: 13px; }
+    .contact-card span { display: block; margin-top: 3px; color: #aeb8c6; font-size: 11px; text-transform: capitalize; }
+    .contact-card .contact-detail { text-transform: none; font-style: italic; }
+    .mission-giver { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+    .mission-giver .npc-portrait { width: 40px; height: 40px; }
+    .mission-giver span { margin: 0; }
     @media (max-width: 380px) {
       .settings-modal { padding: 18px 14px; }
       .settings-tabs { gap: 2px; }
@@ -1164,6 +1200,7 @@
         <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
         <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
       </div>
+      <button id="contactsButton" type="button" aria-label="Open contacts" style="color:#e66ca4;background:none;cursor:pointer;font-weight:700;padding:3px 7px;border:1px solid rgba(230,108,164,0.6);border-radius:2px;">Contacts</button>
       <a href="lobby.html" style="color:#37b7a6;text-decoration:none;font-weight:700;padding:3px 7px;border:1px solid rgba(55,183,166,0.6);border-radius:2px;">Lobby</a>
     </div>
   </div>
@@ -1222,6 +1259,7 @@
         <button class="settings-tab" id="profileTab" type="button" role="tab" aria-selected="true" aria-controls="profilePanel">Profile</button>
         <button class="settings-tab" id="missionsTab" type="button" role="tab" aria-selected="false" aria-controls="missionsPanel" tabindex="-1">Missions</button>
         <button class="settings-tab" id="peopleTab" type="button" role="tab" aria-selected="false" aria-controls="peoplePanel" tabindex="-1">People</button>
+        <button class="settings-tab" id="contactsTab" type="button" role="tab" aria-selected="false" aria-controls="contactsPanel" tabindex="-1">Contacts</button>
         <button class="settings-tab" id="leaderboardTab" type="button" role="tab" aria-selected="false" aria-controls="leaderboardPanel" tabindex="-1">Most Wanted</button>
         <button class="settings-tab" id="settingsTab" type="button" role="tab" aria-selected="false" aria-controls="settingsPanel" tabindex="-1">Settings</button>
       </div>
@@ -1262,6 +1300,13 @@
           <p>Players currently in this city.</p>
           <div id="peopleList" class="people-list" aria-live="polite">
             <div class="people-empty">No other players online.</div>
+          </div>
+        </section>
+        <section id="contactsPanel" class="settings-panel" role="tabpanel" aria-labelledby="contactsTab" hidden>
+          <h3>Contacts</h3>
+          <p>Locals and storyline faces. Walk up and press T (or F) to talk. Relationships grow over real conversations.</p>
+          <div id="contactsList" class="contacts-list" aria-live="polite">
+            <div class="people-empty">No contacts yet.</div>
           </div>
         </section>
         <section id="leaderboardPanel" class="settings-panel" role="tabpanel" aria-labelledby="leaderboardTab" hidden>

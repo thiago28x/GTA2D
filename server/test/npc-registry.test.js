@@ -130,3 +130,49 @@ describe("npc service", () => {
     expect(svc.view(player2).contacts[0].id).toBe("luana-caminos");
   });
 });
+
+describe("npc websocket flow", () => {
+  test("welcome carries contacts and talk works over the socket", async () => {
+    const { createGameServer } = await import("../index.js");
+    const { C2S, S2C, PROTOCOL_VERSION } = await import("../../shared/protocol.js");
+    const server = await createGameServer({
+      port: 0, store: createStore(), colliders: [], trafficCount: 0, parkedVehicles: [],
+    });
+    const waitFor = (socket, predicate) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("packet not received")), 3000);
+      const onMessage = (event) => {
+        const packet = JSON.parse(event.data);
+        if (!predicate(packet)) return;
+        clearTimeout(timer);
+        socket.removeEventListener("message", onMessage);
+        resolve(packet);
+      };
+      socket.addEventListener("message", onMessage);
+    });
+    try {
+      const res = await fetch(`${server.url}/auth/signup`, {
+        method: "POST",
+        body: JSON.stringify({ email: "npcws@test.dev", password: "npc-pass-123" }),
+      });
+      const { token } = await res.json();
+      const socket = new WebSocket(`${server.wsUrl}?token=${token}`);
+      await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
+      const welcomeP = waitFor(socket, (p) => p.type === S2C.WELCOME);
+      socket.send(JSON.stringify({ type: C2S.JOIN, protocol: PROTOCOL_VERSION }));
+      const welcome = await welcomeP;
+      expect(welcome.npcs.contacts).toHaveLength(namedNpcs().length);
+      expect(welcome.missions.catalog.find((m) => m.id === "dockside_drop").giver.name).toBe("Redban");
+
+      const pos = npcSpawnPosition(getNpc("luana-caminos"));
+      Object.assign(server.room.players.get(welcome.playerId), { x: pos.x, z: pos.z });
+      const stateP = waitFor(socket, (p) => p.type === S2C.NPC_STATE && p.talk);
+      socket.send(JSON.stringify({ type: C2S.NPC_ACTION, action: "talk", npcId: "luana-caminos" }));
+      const state = await stateP;
+      expect(state.talk).toMatchObject({ ok: true, stage: "talking" });
+      expect(state.contacts[0]).toMatchObject({ id: "luana-caminos", met: true });
+      socket.close();
+    } finally {
+      await server.stop();
+    }
+  });
+});

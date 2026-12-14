@@ -1,3 +1,5 @@
+import { portraitElement, prettyRole } from "./npc-ui.js";
+
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
 });
@@ -56,6 +58,15 @@ export class MissionHUD {
     for (const entry of catalog) {
       const card = document.createElement("article");
       card.className = "mission-card";
+      if (entry.giver) {
+        const giver = document.createElement("div");
+        giver.className = "mission-giver";
+        const giverName = document.createElement("span");
+        giverName.textContent = entry.giver.role
+          ? `${entry.giver.name} · ${prettyRole(entry.giver.role)}` : entry.giver.name;
+        giver.append(portraitElement(entry.giver), giverName);
+        card.append(giver);
+      }
       const title = document.createElement("strong");
       title.textContent = entry.title;
       const briefing = document.createElement("span");
