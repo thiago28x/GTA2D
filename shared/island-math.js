@@ -1,3 +1,4 @@
+import { RUST_HARBOR_ID } from "./rust-harbor.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
 import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
 
@@ -236,6 +237,8 @@ export const PIER_PRESETS = Object.freeze({
  * Each pier has a stable `id`, world center `(x, zCenter)`, `rotY`, `length`, `width`, `shoreZ`, `dirZ`.
  */
 export function getBasePierDefs(map = null) {
+  if (map?.regionId === RUST_HARBOR_ID) return [];
+
   const halfLen = getIslandHalfLen(map);
   const scale = halfLen / ISLAND_HALF_LEN;
   const piers = [];
@@ -583,6 +586,40 @@ function roadHeight(x, z, map) {
 
 export function bridgeHeight(x, z, map) {
   return Math.max(0, roadHeight(x, z, map));
+}
+
+function gradeEase(v) {
+  const t = Math.max(0, Math.min(1, v));
+  return t*t*(3-2*t);
+}
+
+/** Authored ground height; the shore and all navigable water stay at the old datum. */
+export function landHeight(x, z, map = null) {
+  const terrain = map?.terrain;
+  if (!terrain?.polygon || !terrain.elevationZones?.length) return 0;
+  let height = 0;
+  for (const { bounds: [left, top, right, bottom], height: rise, feather } of terrain.elevationZones) {
+    const dx = Math.max(left-x, 0, x-right), dz = Math.max(top-z, 0, z-bottom);
+    if (dx >= feather || dz >= feather) continue;
+    height = Math.max(height, rise * gradeEase(1 - Math.hypot(dx,dz) / feather));
+  }
+  if (!height) return 0;
+  const phase = [terrain.polygon, ...(terrain.holes ?? [])];
+  let rings = insidePart(x,z,0,phase[0],phase.slice(1)) ? phase : null;
+  if (!rings) rings = terrain.islets?.find(([outer,...holes]) => insidePart(x,z,0,outer,holes));
+  if (!rings) return 0;
+  let shoreDistance = Infinity;
+  for (const ring of rings) shoreDistance = Math.min(shoreDistance,distanceToPolygonEdges2D(x,z,ring));
+  // A 12 m level apron, then a gentle coastal transition. The cap, rather
+  // than multiplying slopes together, keeps large inland grades driveable.
+  const coastalCap = gradeEase((shoreDistance-12)/145) * 18;
+  return Math.min(coastalCap,height);
+}
+
+// Bridge lift is relative to local land, but bridges over inlets keep the
+// existing water clearance. Flat maps return exactly the previous floor.
+export function surfaceHeight(x, z, map = null) {
+  return landHeight(x,z,map) + bridgeHeight(x,z,map);
 }
 
 export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {

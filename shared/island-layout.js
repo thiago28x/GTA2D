@@ -1,3 +1,4 @@
+import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
 import {
   getIslandBoundsZ,
   getMainRoadZ,
@@ -172,6 +173,15 @@ const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "sti
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
 
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
+  const harbor = getHarborAsset(assetType);
+  if (harbor) {
+    const w = harbor.w * scale, d = harbor.d * scale;
+    const radiusX = w / 2, radiusZ = d / 2;
+    return {
+      w, d, radiusX, radiusZ, body: { halfW: radiusX, halfD: radiusZ, offsetZ: 0 },
+      roofColor: harbor.color, archetype: "rustHarbor", isFlat: Boolean(harbor.flat),
+    };
+  }
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) {
     return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264", archetype: null };
   }
@@ -186,6 +196,8 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
 }
 
 export function getViceKeyLots(map = null) {
+  if (map?.regionId === RUST_HARBOR_ID) return [];
+
   const marketRec = generateRecipeFromSeed(6101, "commercialHall");
   marketRec.commercial.variant = "commercial";
   marketRec.commercial.signText = "MARKET";
@@ -415,7 +427,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot), so no random yard cars/bikes are spawned for them.
-      if (entry.roadGen) continue;
+      if (entry.roadGen || map?.regionId === RUST_HARBOR_ID) continue;
 
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);

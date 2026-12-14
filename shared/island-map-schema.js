@@ -5,6 +5,15 @@ import { normalizeZones } from "./island-zones.js";
 export const MAP_SCHEMA_VERSION = 2;
 export const MAX_TERRAIN_POLYGON_VERTS = 512;
 export const MAX_COAST_EDGES = 1024;
+export const MAX_ELEVATION_ZONES = 24;
+
+function validElevationZone(zone) {
+  return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
+    zone.bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 500) &&
+    zone.bounds[0] <= zone.bounds[2] && zone.bounds[1] <= zone.bounds[3] &&
+    Number.isFinite(zone.height) && zone.height > 0 && zone.height <= 18 &&
+    Number.isFinite(zone.feather) && zone.feather >= zone.height * 9 && zone.feather <= 260;
+}
 
 // Each part is an outer ring followed by any enclosed water rings.
 export function landParts(terrain) {
@@ -139,6 +148,11 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
           .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
+      }
+      if (Array.isArray(rawTerrain.elevationZones)) {
+        const zones = rawTerrain.elevationZones.slice(0, MAX_ELEVATION_ZONES).filter(validElevationZone)
+          .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
+        if (zones.length) terrain.elevationZones = zones;
       }
       const widths = rawTerrain.beachWidths;
       if (Array.isArray(widths) && widths.length === poly.length && widths.some(w => w > 0)) {
@@ -276,6 +290,11 @@ export function validateIslandMap(raw, expectedRegionId = null) {
         if (raw.terrain[key] !== undefined && !Number.isFinite(Number(raw.terrain[key]))) {
           errors.push(`terrain.${key} must be a finite number.`);
         }
+      }
+      const elevation = raw.terrain.elevationZones;
+      if (elevation !== undefined && (!Array.isArray(elevation) ||
+          !Array.isArray(raw.terrain.polygon) || elevation.length > MAX_ELEVATION_ZONES || !elevation.every(validElevationZone))) {
+        errors.push("Elevation zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a gradual feather.");
       }
       const widths = raw.terrain.beachWidths;
       if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {

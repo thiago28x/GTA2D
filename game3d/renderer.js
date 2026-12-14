@@ -183,6 +183,7 @@ export class PixelGameRenderer {
 
     // Camera modes: "thirdPerson" (default 3D chase) | "follow" (3D chase) | "overview" (orthographic island map)
     this.mode = "thirdPerson";
+    this.overviewOutline = null;
     this.azimuth = Math.PI * 0.25;
     this.elevation = THREE.MathUtils.degToRad(18);
     this.zoom = 1.0;
@@ -316,7 +317,7 @@ export class PixelGameRenderer {
       (e) => {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 0.9 : 1.1;
-        const minZoom = this.mode === "overview" ? 0.35 : 0.6;
+        const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
         const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
         this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
       },
@@ -334,17 +335,31 @@ export class PixelGameRenderer {
     this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + deltaElevation));
   }
 
+  setOverviewOutline(polygon) {
+    const xs = polygon.map((point) => point[0]);
+    const zs = polygon.map((point) => point[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    this.orthoCamera.far = Math.max(1000, Math.hypot(maxX-minX,maxZ-minZ)*1.45);
+    this.orthoCamera.updateProjectionMatrix();
+    this.overviewOutline = {
+      x: (maxX + minX) / 2, z: (maxZ + minZ) / 2,
+      spanX: maxX - minX, spanZ: maxZ - minZ,
+    };
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode === "overview") {
       this.camera = this.orthoCamera;
       this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
       this.elevation = 0.72;
-      this.zoom = 2.2;
+      this.zoom = this.overviewOutline ? 1 : 2.2;
       this.postUniforms.uIsPerspective.value = 0.0;
+      this.postUniforms.uCameraFar.value = this.orthoCamera.far;
       this.postUniforms.uDepthThreshold.value = 0.00036;
       // Expand shadow frustum to cover the whole island in overview mode
-      const s = 138;
+      const s = this.overviewOutline ? Math.max(this.overviewOutline.spanX, this.overviewOutline.spanZ) * 0.70 : 138;
       this.sunLight.shadow.camera.left = -s;
       this.sunLight.shadow.camera.right = s;
       this.sunLight.shadow.camera.top = s;
@@ -476,11 +491,19 @@ export class PixelGameRenderer {
 
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
-      this.desiredTarget.set(0, 0, 2);
+      const outline = this.overviewOutline;
+      this.desiredTarget.set(outline?.x ?? 0, 0, outline?.z ?? 2);
       const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
       this.target.lerp(this.desiredTarget, lerpAmt);
 
-      const frustumHalfH = 76 / this.zoom;
+      // Fit large authored islands at entry, then allow the normal scroll zoom.
+      // Project the outline's bounding box through the active orbit heading.
+      const absSin = Math.abs(Math.sin(this.azimuth)), absCos = Math.abs(Math.cos(this.azimuth));
+      const fitHeight = outline ? Math.max(
+        (outline.spanX * absCos + outline.spanZ * absSin) / (2 * aspect),
+        (outline.spanX * absSin + outline.spanZ * absCos) * Math.sin(this.elevation) / 2 + 23,
+      ) * 1.10 : 76;
+      const frustumHalfH = fitHeight / this.zoom;
       this.orthoCamera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
       this.orthoCamera.right = frustumHalfH * aspect + this.shakeOffset.offsetX;
       this.orthoCamera.top = frustumHalfH + this.shakeOffset.offsetY;
@@ -488,10 +511,11 @@ export class PixelGameRenderer {
       this.orthoCamera.updateProjectionMatrix();
 
       const cosE = Math.cos(this.elevation);
+      const distance = outline ? Math.max(this.distance, Math.hypot(outline.spanX, outline.spanZ) * 0.62) : this.distance;
       this.orthoCamera.position.set(
-        this.target.x + this.distance * cosE * Math.sin(this.azimuth),
-        this.target.y + this.distance * Math.sin(this.elevation),
-        this.target.z + this.distance * cosE * Math.cos(this.azimuth),
+        this.target.x + distance * cosE * Math.sin(this.azimuth),
+        this.target.y + distance * Math.sin(this.elevation),
+        this.target.z + distance * cosE * Math.cos(this.azimuth),
       );
       this.orthoCamera.lookAt(this.target);
     } else {

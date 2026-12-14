@@ -1,3 +1,4 @@
+import { landHeight } from "../shared/island-math.js";
 import * as THREE from "three";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getLampSpots } from "../shared/road-furniture.js";
@@ -172,42 +173,44 @@ export class NightLighting {
     spots.forEach((spot, i) => {
       const headX = spot.x + spot.dirX * 1.35;
       const headZ = spot.z + spot.dirZ * 1.35;
-      this.lampPositions.push({ x: spot.x, z: spot.z, headX, headZ });
+      const base = landHeight(spot.x,spot.z,this.map);
+      const ground = landHeight(headX,headZ,this.map);
+      this.lampPositions.push({ x: spot.x, z: spot.z, headX, headZ, base });
       this.colliders.push({ x: spot.x, z: spot.z, halfW: 0.22, halfD: 0.22 });
       const yaw = Math.atan2(spot.dirX, spot.dirZ);
 
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
-      dummy.position.set(spot.x, 2.3, spot.z);
+      dummy.position.set(spot.x, base+2.3, spot.z);
       dummy.updateMatrix();
       poles.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(spot.x + spot.dirX * 0.68, 4.58, spot.z + spot.dirZ * 0.68);
+      dummy.position.set(spot.x + spot.dirX * 0.68, base+4.58, spot.z + spot.dirZ * 0.68);
       dummy.rotation.set(0, yaw, 0);
       dummy.updateMatrix();
       arms.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, 4.52, headZ);
+      dummy.position.set(headX, base+4.52, headZ);
       dummy.rotation.set(0, yaw, 0);
       dummy.updateMatrix();
       heads.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, 4.72, headZ);
+      dummy.position.set(headX, base+4.72, headZ);
       dummy.rotation.set(0, yaw + Math.PI / 4, 0);
       dummy.updateMatrix();
       caps.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, 4.36, headZ);
+      dummy.position.set(headX, base+4.36, headZ);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       bulbs.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, 0.1, headZ);
+      dummy.position.set(headX, ground+0.1, headZ);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.updateMatrix();
       pools.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, 4.36, headZ);
+      dummy.position.set(headX, base+4.36, headZ);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       this.halos.setMatrixAt(i, dummy.matrix);
@@ -225,7 +228,7 @@ export class NightLighting {
     if (flickerSpot) {
       this.flickerHaloMat = this.haloMat.clone();
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), this.flickerHaloMat);
-      halo.position.set(flickerSpot.headX, 4.36, flickerSpot.headZ);
+      halo.position.set(flickerSpot.headX, flickerSpot.base+4.36, flickerSpot.headZ);
       halo.renderOrder = 21;
       halo.layers.set(1);
       this.group.add(halo);
@@ -501,7 +504,7 @@ export class NightLighting {
     if (camera && lampFactor > 0.01) {
       const dummy = new THREE.Object3D();
       this.lampPositions.forEach((lamp, i) => {
-        dummy.position.set(lamp.headX, 4.36, lamp.headZ);
+        dummy.position.set(lamp.headX, lamp.base+4.36, lamp.headZ);
         dummy.quaternion.copy(camera.quaternion);
         dummy.updateMatrix();
         this.halos.setMatrixAt(i, dummy.matrix);
@@ -519,7 +522,7 @@ export class NightLighting {
         .sort((a, b) => a.d - b.d)
         .slice(0, this.lampLights.length);
       nearest.forEach(({ lamp }, i) => {
-        this.lampLights[i].position.set(lamp.headX, 4.3, lamp.headZ);
+        this.lampLights[i].position.set(lamp.headX, lamp.base+4.3, lamp.headZ);
       });
     }
     for (const light of this.lampLights) {

@@ -1,5 +1,5 @@
 import { buildCar } from "../cars3d/builders.js";
-import { bridgeHeight } from "../shared/island-math.js";
+import { surfaceHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
@@ -207,9 +207,18 @@ export class DrivableVehicle {
 
   syncTransform() {
     if (!this.sinking && !isWaterCapableVehicle(this.spec)) {
-      this.groundY = this.baseGroundY + bridgeHeight(this.x, this.z, this.map);
+      this.groundY = this.baseGroundY + surfaceHeight(this.x, this.z, this.map);
     }
     const fallAngle = this.fallAngle || 0;
+    const graded = this.map?.terrain?.elevationZones?.length &&
+      !this.sinking && !isWaterCapableVehicle(this.spec) && (this.altitude || 0) < .10;
+    let pitch = 0, roll = 0;
+    if (graded) {
+      const f = Math.sin(this.heading), g = Math.cos(this.heading);
+      const h = (x,z) => surfaceHeight(this.x+x,this.z+z,this.map);
+      pitch = -Math.atan2(h(f*1.65,g*1.65)-h(-f*1.65,-g*1.65),3.3);
+      roll = Math.atan2(h(g*.84,-f*.84)-h(-g*.84,f*.84),1.68);
+    }
     const fallLift = Math.abs(Math.sin(fallAngle)) * 0.22;
     this.group.position.set(
       this.x,
@@ -218,7 +227,11 @@ export class DrivableVehicle {
     );
     this.group.rotation.y = this.heading;
     if (!this.sinking) {
-      this.group.rotation.z = fallAngle;
+      if (this.map?.terrain?.elevationZones?.length) {
+        this.group.rotation.order = "YXZ";
+        this.group.rotation.x = pitch;
+      }
+      this.group.rotation.z = fallAngle + roll;
     }
   }
 

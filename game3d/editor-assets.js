@@ -1,3 +1,5 @@
+import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
   createPalmTree,
@@ -78,6 +80,15 @@ function buildingPresetsForCategory(catId) {
 }
 
 export const ASSETS = [
+  {
+    section: "Rust Harbor",
+    items: Object.entries(HARBOR_ASSETS).map(([id, spec]) => ({
+      type: `house:rh-${id}`,
+      label: spec.name,
+      category: spec.tier ?? (spec.flat ? "flat" : "building"),
+      make: (seed) => buildHarborAsset(spec, seed),
+    })),
+  },
   ...BUILDING_CATEGORIES.map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
     if (cat.id === "family") {

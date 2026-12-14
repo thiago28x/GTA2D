@@ -488,6 +488,7 @@
 <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
 
 <script type="module">
+import { landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
@@ -619,8 +620,10 @@ function getObjectModelScale(obj) {
 }
 
 function snapshotMapTransform(obj) {
+  const transform = snapshotTransform(obj);
+  transform.pos[1] -= obj.userData.editorGrade ?? 0;
   return {
-    ...snapshotTransform(obj),
+    ...transform,
     scale: obj.scale.x / getObjectModelScale(obj),
   };
 }
@@ -787,6 +790,8 @@ function addCloneObject(cloneFrom, transform, name, category) {
   if (!src) return null;
   const resolvedCloneFrom = src.userData?.stableId || cloneFrom;
   const obj = src.clone(true);
+  // The saved transform is already relative to the ground.
+  delete obj.userData.editorGrade;
   const id = `clone-${++addedSeq}-${resolvedCloneFrom}`;
   obj.userData.editorId = id;
   obj.visible = true;
@@ -1732,7 +1737,14 @@ function pointerNDC(e) {
 function groundPoint(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const p = new THREE.Vector3();
-  return raycaster.ray.intersectPlane(groundPlane, p) ? p : null;
+  if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
+  if (!currentTerrain.elevationZones?.length) return p;
+  const map = { terrain: currentTerrain }, plane = groundPlane.clone();
+  for (let i=0;i<4;i++) {
+    plane.constant = -landHeight(p.x,p.z,map);
+    if (!raycaster.ray.intersectPlane(plane,p)) return null;
+  }
+  return p;
 }
 function pickRecord(e) {
   if (!editableRoot) return null;
@@ -3755,6 +3767,18 @@ function frame(now) {
     if (!isInitial) scheduleCameraSave();
   }
 
+  if (currentTerrain.elevationZones?.length) {
+    const map = { terrain: currentTerrain };
+    for (const rec of records.values()) {
+      if (rec.source === "default") continue;
+      const obj = rec.obj, {x,z} = obj.position;
+      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain) continue;
+      const grade = landHeight(x,z,map);
+      obj.position.y += grade - (obj.userData.editorGrade ?? 0);
+      obj.userData.editorGrade = grade;
+      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;
+    }
+  }
   traffic.update(dt);
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
