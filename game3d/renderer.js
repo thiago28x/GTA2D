@@ -619,11 +619,11 @@ export class PixelGameRenderer {
     this._shadowNeedsUpdate = true;
   }
 
-  render() {
+  render({ skipShadowUpdate = false } = {}) {
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     // Color and outline passes share the same geometry and sunlight.
-    if (this.autoUpdateShadows || this._shadowNeedsUpdate) {
+    if (!skipShadowUpdate && (this.autoUpdateShadows || this._shadowNeedsUpdate)) {
       this.renderer.shadowMap.needsUpdate = true;
       this._shadowNeedsUpdate = false;
     }

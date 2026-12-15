@@ -529,6 +529,7 @@ import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
+import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { growLand, carveWater } from "./game3d/land-brush.js";
 import { isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
@@ -599,6 +600,7 @@ view.setPixelScale(2);
 view.setMode("overview");
 view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
+const motionPreview = new EditorMotionPreview(view.scene);
 
 const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
 grid.material.transparent = true;
@@ -1145,6 +1147,9 @@ function restoreCameraPosition(mapId) {
 }
 addEventListener("pagehide", flushCameraSave);
 let lastShadowX = 1e9, lastShadowZ = 1e9;
+const MOTION_SETTLE_MS = 120;
+let wheelPreviewUntil = 0, dragPreviewUntil = 0, showingMotionPreview = false;
+const isCameraDrag = () => drag?.mode === "pan" || drag?.mode === "orbit";
 function updateCamera() {
   const w = canvas.clientWidth || innerWidth;
   const h = canvas.clientHeight || innerHeight;
@@ -1160,13 +1165,11 @@ function updateCamera() {
     cam.target.z + dist * Math.cos(cam.elevation) * Math.cos(cam.azimuth)
   );
   c.lookAt(cam.target);
+}
+function updateEditorShadows() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
   view.sunLight.target.position.copy(cam.target);
   view.sunLight.target.updateMatrixWorld();
-  // Whole-map zoom: skip the outline normal pass (it re-draws the entire
-  // scene) — outlines are invisible at that scale anyway.
-  view.outlineStrength = cam.halfH > 45 ? 0 : 0.78;
-  if (view.postUniforms) view.postUniforms.uOutlineStrength.value = view.outlineStrength;
   if (Math.abs(cam.target.x - lastShadowX) > 2 || Math.abs(cam.target.z - lastShadowZ) > 2) {
     lastShadowX = cam.target.x; lastShadowZ = cam.target.z;
     view.requestShadowUpdate();
@@ -2928,6 +2931,7 @@ canvas.addEventListener("pointermove", (e) => {
   const dx = e.clientX - drag.x;
   const dy = e.clientY - drag.y;
 
+  if (isCameraDrag() && (dx || dy)) dragPreviewUntil = performance.now() + MOTION_SETTLE_MS;
   if (drag.mode === "orbit") {
     cam.azimuth -= dx * 0.006;
     cam.elevation = THREE.MathUtils.clamp(cam.elevation + dy * 0.005, 0.25, 1.45);
@@ -3054,7 +3058,10 @@ canvas.addEventListener("wheel", (e) => {
     return;
   }
   const before = groundPoint(e);
-  cam.halfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, CAMERA_MAX_HALF_H);
+  const nextHalfH = THREE.MathUtils.clamp(cam.halfH * Math.exp(e.deltaY * 0.0011), 5, CAMERA_MAX_HALF_H);
+  if (nextHalfH === cam.halfH) return;
+  cam.halfH = nextHalfH;
+  wheelPreviewUntil = performance.now() + MOTION_SETTLE_MS;
   updateCamera();
   const after = groundPoint(e);
   if (before && after) {
@@ -3740,6 +3747,15 @@ addEventListener("keydown", (e) => {
   keysDown.add(key);
 });
 addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
+addEventListener("blur", () => {
+  keysDown.clear();
+  if (isCameraDrag()) drag = null;
+  wheelPreviewUntil = dragPreviewUntil = 0;
+});
+canvas.addEventListener("lostpointercapture", () => {
+  if (isCameraDrag()) drag = null;
+  dragPreviewUntil = 0;
+});
 
 // ---------- boot: restore active map, load from file/draft, render loop ----------
 try {
@@ -3863,9 +3879,23 @@ function frame(now) {
     view.requestShadowUpdate();
     needsRender = true;
   }
-  if (camChanged || needsRender || traffic.running || keysDown.size > 0) {
+  const usePreview = Boolean(editableRoot && (keysDown.size > 0 ||
+    (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
+  const qualityChanged = usePreview !== showingMotionPreview;
+  if (camChanged || needsRender || traffic.running || qualityChanged) {
     view.renderer.info.reset();
-    view.render();
+    // Skip the extra outline and shadow redraws during navigation only. Terrain,
+    // road meshes, selection handles and all editing data stay at full detail.
+    view.outlineStrength = usePreview || cam.halfH > 45 ? 0 : 0.78;
+    view.postUniforms.uOutlineStrength.value = view.outlineStrength;
+    if (usePreview) {
+      motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }));
+    } else {
+      updateEditorShadows();
+      if (qualityChanged) view.requestShadowUpdate();
+      view.render();
+    }
+    showingMotionPreview = usePreview;
     needsRender = false;
   }
 }
