@@ -36,7 +36,7 @@ export const DEFAULT_PLAYER_SPEC = {
   turnRate: 14,
   radius: 0.42,
   boundsMargin: 0.7,
-  enterVehicleRadius: 3.3,
+  enterVehicleRadius: 6.6,
   exitOffset: 1.65,
 };
 

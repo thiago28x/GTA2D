@@ -361,8 +361,7 @@ export class UserPlayer {
   }
 
   _getEnterRadius(vehicle) {
-    const base = this.spec.enterVehicleRadius;
-    return isWaterCapableVehicle(vehicle?.spec) ? Math.max(base, 5.2) : base;
+    return isWaterCapableVehicle(vehicle?.spec) ? 5.2 : this.spec.enterVehicleRadius;
   }
 
   canEnterVehicle(vehicle) {

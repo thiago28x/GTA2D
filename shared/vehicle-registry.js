@@ -7,7 +7,7 @@ import {
   VEHICLE_SINK_DURATION,
 } from "./vehicle-physics.js";
 import { isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "./seaplane-physics.js";
-import { findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
+import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import {
   applyImpactDamage,
@@ -21,7 +21,7 @@ import {
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 
 const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
-const ENTER_RADIUS = 5.5;
+const WATER_VEHICLE_ENTER_RADIUS = 5.5;
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -316,7 +316,8 @@ export class VehicleRegistry {
     if (v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
 
     const dist = Math.hypot(player.x - v.x, player.z - v.z);
-    if (dist > ENTER_RADIUS) {
+    const enterRadius = isWaterCapableVehicle(v.spec) ? WATER_VEHICLE_ENTER_RADIUS : DEFAULT_PLAYER_SPEC.enterVehicleRadius;
+    if (dist > enterRadius) {
       return { ok: false, code: "TOO_FAR" };
     }
 
