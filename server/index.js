@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { loadConfig } from "./config.js";
+import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
@@ -479,10 +480,10 @@ export async function createGameServer(overrides = {}) {
           return new Response("Forbidden", { status: 403 });
         }
         const file = Bun.file(filePath);
+        const ext = extname(filePath).toLowerCase();
+        const contentType = MIME[ext] || "application/octet-stream";
+        if (ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
-          const ext = extname(filePath).toLowerCase();
-          const contentType = MIME[ext] || "application/octet-stream";
-          if (ext === ".html") {
             const html = await file.text();
             const gameConfig = {
               version: config.gameVersion,
@@ -490,26 +491,19 @@ export async function createGameServer(overrides = {}) {
               apiUrl: resolvePublicOrigin(req, url, config),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
-              ...(localDev ? { branch: localDev.checkout.branch } : {}),
+              ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
             const injected = html.includes("</head>")
               ? html.replace("</head>", `${configScript}</head>`)
               : configScript + html;
-            return new Response(localDev ? localDev.reload.inject(injected) : injected, {
+            return new Response(localDev ? localDev.reload.inject(injected, relPath) : injected, {
               headers: {
                 "Content-Type": contentType,
                 "Cache-Control": "no-store, must-revalidate",
               },
             });
-          }
-          return new Response(file, {
-            headers: {
-              "Content-Type": contentType,
-              ...(localDev ? { "Cache-Control": "no-store" } : {}),
-            },
-          });
         }
       }
 
@@ -741,17 +735,15 @@ export async function createGameServer(overrides = {}) {
           ws.data.playerId = res.player.id;
           ws.data.regionId = targetRoom.regionId;
           sockets.set(res.player.id, { ws, roomId: targetRoomId });
-          // Analytics must never block or break joining the world.
-          try {
-            const started = await store.startPlaySession({
-              playerId: user.id,
-              regionId: targetRoom.regionId,
-              isImpersonation: !!user.isImpersonation,
-            });
-            ws.data.playSessionId = started.sessionId;
-          } catch (e) {
+          // Do not gate the first playable frame on analytics writes.
+          ws.data.playSession = store.startPlaySession({
+            playerId: user.id,
+            regionId: targetRoom.regionId,
+            isImpersonation: !!user.isImpersonation,
+          }).catch((e) => {
             console.warn("[analytics] startPlaySession failed:", e.message);
-          }
+            return null;
+          });
           ws.send(encodeMessage(res.welcomePayload));
           return;
         }
@@ -815,19 +807,16 @@ export async function createGameServer(overrides = {}) {
         }
 
         ws.data.state = SOCKET_STATE.CLOSED;
-        if (ws.data?.playSessionId) {
-          const playSessionId = ws.data.playSessionId;
-          ws.data.playSessionId = null;
-          try {
-            await store.endPlaySession({
-              sessionId: playSessionId,
-              regionId: ws.data.regionId || null,
-              endReason: String(reason || code || "disconnect").slice(0, 60),
-            });
-          } catch (e) {
-            console.warn("[analytics] endPlaySession failed:", e.message);
-          }
-        }
+        const playSession = ws.data.playSession;
+        ws.data.playSession = null;
+        void playSession?.then((started) => {
+          if (!started?.sessionId) return;
+          return store.endPlaySession({
+            sessionId: started.sessionId,
+            regionId: ws.data.regionId || null,
+            endReason: String(reason || code || "disconnect").slice(0, 60),
+          });
+        }).catch((e) => console.warn("[analytics] endPlaySession failed:", e.message));
         if (playerId) {
           ws.data.playerId = null;
           ws.data.roomId = null;

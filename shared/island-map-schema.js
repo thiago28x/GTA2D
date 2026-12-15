@@ -408,7 +408,7 @@ export async function fetchRegionMap(regionId = DEFAULT_REGION_ID) {
   const id = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
   try {
     const res = await fetch(`./data/island-maps/${encodeURIComponent(id)}.json`, {
-      cache: "no-store",
+      cache: "no-cache",
     });
     if (!res.ok) return createDefaultIslandMap(id);
     const json = await res.json();
