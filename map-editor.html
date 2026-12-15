@@ -64,7 +64,9 @@
   button.danger:hover { background: #7a2d2d; }
   label.check { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600;
     color: #e3eaf2; cursor: pointer; line-height: 1.4; }
-  #palette { top: 128px; left: 10px; width: 236px; max-height: calc(100vh - 130px); overflow-y: auto; padding: 12px; font-size: 13px; }
+  #palette { top: 0; left: 0; width: 236px; height: 100vh; height: 100dvh;
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px; font-size: 13px;
+    border-radius: 0; border-left: 0; border-top: 0; border-bottom: 0; }
   #palette h2, #inspector h2, #right h2 { font-size: 14px; font-weight: 800; color: #f6c667;
     letter-spacing: .11em; text-transform: uppercase; margin: 4px 0 10px; padding-bottom: 7px;
     border-bottom: 1px solid rgba(255,255,255,.16); }
@@ -126,7 +128,7 @@
   .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .row button { flex: 1; }
   #listTools { display: grid; grid-template-columns: 1fr 108px; gap: 6px; margin-bottom: 8px; }
-  #objectList { overflow-y: auto; flex: none; min-height: 80px; max-height: 42vh; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
+  #objectList { overflow-y: auto; flex: 1 1 auto; min-height: 80px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
   #objectList .item { display: flex; justify-content: space-between; gap: 6px; width: 100%;
     text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 7px 9px; font-size: 13px; }
   #objectList .item:hover { background: rgba(255,255,255,.09); }
@@ -139,7 +141,7 @@
   #help { color: #8fa0b3; text-align: right; }
   #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
     background: #123a3d; color: #f6c667; font-size: 15px; letter-spacing: .05em; }
-  #fpsMeter { position: fixed; left: 10px; bottom: 10px; z-index: 12; pointer-events: none;
+  #fpsMeter { pointer-events: none; margin-left: auto; white-space: nowrap;
     padding: 5px 9px; font-size: 12px; font-weight: 700; letter-spacing: .04em;
     background: rgba(18,23,30,.86); border: 1px solid rgba(255,255,255,.16);
     border-radius: 6px; color: #6ef2a8; font-variant-numeric: tabular-nums; }
@@ -210,6 +212,7 @@
       <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit (Objects mode: U)"><input type="checkbox" id="chkAutoSave" checked /> Auto-save (U)</label>
       <button id="btnSaveProject" class="primary" title="Save directly to the map file on the dev server (Ctrl+S)">Save File (Ctrl+S)</button>
     </span>
+    <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
   </div>
 </div>
 
@@ -355,7 +358,7 @@
 </aside>
 
 <aside id="right" class="panel">
-  <div id="objectInspectorWrap" style="display:flex;flex-direction:column;flex:none">
+  <div id="objectInspectorWrap" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0">
     <h2>SELECTION</h2>
     <div id="selName">Nothing selected</div>
     <div id="selMeta">Click a house, tree, car or prop.</div>
@@ -515,8 +518,6 @@
   <span id="status">Loading…</span>
   <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
 </div>
-<div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
-
 <script type="module">
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 
