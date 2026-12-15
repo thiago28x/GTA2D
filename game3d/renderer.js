@@ -27,6 +27,7 @@ const POST_FRAG = /* glsl */ `
   uniform float uFogEnd;
   uniform float uTwilight;
   uniform float uNightAmount;
+  uniform float uHarborLook;
   uniform float uSunVisibility;
   uniform vec2 uSunScreenPosition;
   uniform float uAspect;
@@ -59,13 +60,19 @@ const POST_FRAG = /* glsl */ `
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    base = mix(vec3(luminance), base, 1.06 + uTwilight * 0.24);
-    base = (base - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+    // Keep the existing sky grade; don't grade streets and characters like the sky.
+    vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
+    skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+    vec3 nightGrade = skyGrade * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
+    skyGrade = mix(skyGrade, nightGrade, uNightAmount * 0.58);
+    vec3 sunsetGrade = skyGrade * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
+    skyGrade = mix(skyGrade, sunsetGrade, uTwilight * 0.30);
 
-    vec3 nightGrade = base * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
-    base = mix(base, nightGrade, uNightAmount * 0.58);
-    vec3 sunsetGrade = base * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
-    base = mix(base, sunsetGrade, uTwilight * 0.30);
+    // A little coolness in the darks, without tinting lamps or windows.
+    float coolShadows = uNightAmount * (1.0 - smoothstep(0.22, 0.68, luminance));
+    vec3 streetGrade = base * mix(vec3(1.0), vec3(0.92, 0.98, 1.035), coolShadows);
+    streetGrade += coolShadows * (vec3(0.050, 0.059, 0.068) + base * 0.14);
+    base = mix(streetGrade, skyGrade, skyMask);
 
     vec2 blurStep = uTexelSize * 2.0;
     vec3 bloom = vec3(0.0);
@@ -145,29 +152,8 @@ const POST_FRAG = /* glsl */ `
   }
 `;
 
-let _indigoShadowPatched = false;
-function installIndigoShadowShader() {
-  if (_indigoShadowPatched) return;
-  _indigoShadowPatched = true;
-  THREE.ShaderChunk.lights_fragment_end =
-    THREE.ShaderChunk.lights_fragment_end +
-    /* glsl */ `
-    {
-      float _diffLum = max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.025);
-      float _directLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114)) / _diffLum;
-      float _shadowMask = 1.0 - smoothstep(0.03, 0.20, _directLum);
-      // Saturated cool indigo/purple shadow target (#3a3868 -> linear ~0.042, 0.039, 0.138)
-      vec3 _indigoShadow = vec3(0.044, 0.038, 0.146);
-      float _albedoGain = mix(0.26, 1.0, smoothstep(0.02, 0.14, _diffLum));
-      vec3 _tintedShadow = _indigoShadow * _albedoGain + diffuseColor.rgb * vec3(0.045, 0.042, 0.11);
-      reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, _tintedShadow, _shadowMask * 0.92);
-    }
-    `;
-}
-
 export class PixelGameRenderer {
   constructor(canvas) {
-    installIndigoShadowShader();
     this.canvas = canvas;
     this.pixelScale = 3;
     this.outlineStrength = 0.78;
@@ -183,6 +169,7 @@ export class PixelGameRenderer {
 
     // Camera modes: "thirdPerson" (default 3D chase) | "follow" (3D chase) | "overview" (orthographic island map)
     this.mode = "thirdPerson";
+    this.overviewOutline = null;
     this.azimuth = Math.PI * 0.25;
     this.elevation = THREE.MathUtils.degToRad(18);
     this.zoom = 1.0;
@@ -215,8 +202,8 @@ export class PixelGameRenderer {
     this.orthoCamera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 1000);
     this.camera = this.perspectiveCamera;
 
-    // High-key warm coastal sunlight + crisp indigo/purple shadow ambient
-    this.hemiLight = new THREE.HemisphereLight(0xeef4ff, 0x625a94, 1.05);
+    // Ambient bounce preserves the original colors of shadowed surfaces.
+    this.hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0xb5b1a5, 1.05);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff1cf, 2.05);
@@ -257,6 +244,7 @@ export class PixelGameRenderer {
       uFogEnd: { value: 145 / 500 },
       uTwilight: { value: 0 },
       uNightAmount: { value: 0 },
+      uHarborLook: { value: 0 },
       uSunVisibility: { value: 0 },
       uSunScreenPosition: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 },
@@ -316,7 +304,7 @@ export class PixelGameRenderer {
       (e) => {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 0.9 : 1.1;
-        const minZoom = this.mode === "overview" ? 0.35 : 0.6;
+        const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
         const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
         this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
       },
@@ -334,17 +322,31 @@ export class PixelGameRenderer {
     this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + deltaElevation));
   }
 
+  setOverviewOutline(polygon) {
+    const xs = polygon.map((point) => point[0]);
+    const zs = polygon.map((point) => point[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    this.orthoCamera.far = Math.max(1000, Math.hypot(maxX-minX,maxZ-minZ)*1.45);
+    this.orthoCamera.updateProjectionMatrix();
+    this.overviewOutline = {
+      x: (maxX + minX) / 2, z: (maxZ + minZ) / 2,
+      spanX: maxX - minX, spanZ: maxZ - minZ,
+    };
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode === "overview") {
       this.camera = this.orthoCamera;
       this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
       this.elevation = 0.72;
-      this.zoom = 2.2;
+      this.zoom = this.overviewOutline ? 1 : 2.2;
       this.postUniforms.uIsPerspective.value = 0.0;
+      this.postUniforms.uCameraFar.value = this.orthoCamera.far;
       this.postUniforms.uDepthThreshold.value = 0.00036;
       // Expand shadow frustum to cover the whole island in overview mode
-      const s = 138;
+      const s = this.overviewOutline ? Math.max(this.overviewOutline.spanX, this.overviewOutline.spanZ) * 0.70 : 138;
       this.sunLight.shadow.camera.left = -s;
       this.sunLight.shadow.camera.right = s;
       this.sunLight.shadow.camera.top = s;
@@ -401,6 +403,10 @@ export class PixelGameRenderer {
     if (color?.isColor) {
       this.postUniforms.uHorizonColor.value.copy(color);
     }
+  }
+
+  setHarborLook(enabled) {
+    this.postUniforms.uHarborLook.value = enabled ? 1 : 0;
   }
 
   setDrawDistanceFog(fogStartMeters, fogEndMeters) {
@@ -476,11 +482,19 @@ export class PixelGameRenderer {
 
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
-      this.desiredTarget.set(0, 0, 2);
+      const outline = this.overviewOutline;
+      this.desiredTarget.set(outline?.x ?? 0, 0, outline?.z ?? 2);
       const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
       this.target.lerp(this.desiredTarget, lerpAmt);
 
-      const frustumHalfH = 76 / this.zoom;
+      // Fit large authored islands at entry, then allow the normal scroll zoom.
+      // Project the outline's bounding box through the active orbit heading.
+      const absSin = Math.abs(Math.sin(this.azimuth)), absCos = Math.abs(Math.cos(this.azimuth));
+      const fitHeight = outline ? Math.max(
+        (outline.spanX * absCos + outline.spanZ * absSin) / (2 * aspect),
+        (outline.spanX * absSin + outline.spanZ * absCos) * Math.sin(this.elevation) / 2 + 23,
+      ) * 1.10 : 76;
+      const frustumHalfH = fitHeight / this.zoom;
       this.orthoCamera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
       this.orthoCamera.right = frustumHalfH * aspect + this.shakeOffset.offsetX;
       this.orthoCamera.top = frustumHalfH + this.shakeOffset.offsetY;
@@ -488,10 +502,11 @@ export class PixelGameRenderer {
       this.orthoCamera.updateProjectionMatrix();
 
       const cosE = Math.cos(this.elevation);
+      const distance = outline ? Math.max(this.distance, Math.hypot(outline.spanX, outline.spanZ) * 0.62) : this.distance;
       this.orthoCamera.position.set(
-        this.target.x + this.distance * cosE * Math.sin(this.azimuth),
-        this.target.y + this.distance * Math.sin(this.elevation),
-        this.target.z + this.distance * cosE * Math.cos(this.azimuth),
+        this.target.x + distance * cosE * Math.sin(this.azimuth),
+        this.target.y + distance * Math.sin(this.elevation),
+        this.target.z + distance * cosE * Math.cos(this.azimuth),
       );
       this.orthoCamera.lookAt(this.target);
     } else {

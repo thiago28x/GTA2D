@@ -13,7 +13,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+{ "imports": { "three": "./game3d/vendor/three.module.min.js" } }
 </script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -91,6 +91,9 @@
   .field-value { color: #f6c667; font-weight: 800; font-size: 14px; white-space: nowrap; }
   .field-hint { font-size: 11px; font-weight: 400; color: #9db0c4; line-height: 1.4; }
   .badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(255,255,255,.12); color: #e3eaf2; }
+  #zoneTypeButtons { grid-template-columns:1fr; }
+  #zoneTypeButtons button { white-space:normal;text-align:left; }
+  #zoneBreakdown { font-size:11px; color:#cbd9d6; }
   #roadList { overflow: visible; flex: none; min-height: 80px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
   #roadList .item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;
     text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 7px 9px; font-size: 13px; }
@@ -227,16 +230,17 @@
   </div>
   <div id="zoneToolPanel" class="road-section" hidden>
     <h2>ZONING BRUSH</h2>
-    <p class="note" style="margin-top:0">Paint neighborhoods, then Roads → Add Residential / Add Commerce only plops buildings matching the painted zone. Unpainted = random mix. Shift+drag erases.</p>
+    <p class="note" style="margin-top:0">Paint four broad districts. Roads → Add Residential / Add Commerce uses each district’s building palette. Gray sites are protected separately and aren’t generated over. Shift+drag erases district paint.</p>
     <div id="zoneTypeButtons" class="road-type-grid"></div>
     <div class="row">
       <button id="btnZoneErase" title="Erase painted zones (E, or Shift+drag)">Erase</button>
       <button id="btnZoneClear" class="danger" title="Remove all painted zones on this island">Clear All Zones</button>
     </div>
-    <h2>Brush <span class="badge" id="zoneBrushSize">16 m radius</span></h2>
-    <input id="zoneBrushRadius" type="range" min="4" max="60" value="16" style="width:100%" aria-label="Zone brush radius in meters">
+    <h2>Brush <span class="badge" id="zoneBrushSize">28 m radius</span></h2>
+    <input id="zoneBrushRadius" type="range" min="4" max="140" value="28" style="width:100%" aria-label="Zone brush radius in meters">
     <label class="check" style="margin-top:6px"><input type="checkbox" id="chkZoneOverlay" checked /> Show zone overlay</label>
     <p class="note" id="zoneCellCount">0 painted cells</p>
+    <p class="note" id="zoneBreakdown" aria-label="District area totals"></p>
   </div>
   <div id="roadToolPanel" class="road-section" hidden>
     <h2>ROAD TOOL</h2>
@@ -488,6 +492,7 @@
 <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
 
 <script type="module">
+import { landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
@@ -519,7 +524,7 @@ import {
 } from "./shared/island-math.js";
 import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
-  ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount,
+  ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { pickWeightedVehicle } from "./shared/vehicle-catalog.js";
 import {
@@ -619,8 +624,10 @@ function getObjectModelScale(obj) {
 }
 
 function snapshotMapTransform(obj) {
+  const transform = snapshotTransform(obj);
+  transform.pos[1] -= obj.userData.editorGrade ?? 0;
   return {
-    ...snapshotTransform(obj),
+    ...transform,
     scale: obj.scale.x / getObjectModelScale(obj),
   };
 }
@@ -787,6 +794,8 @@ function addCloneObject(cloneFrom, transform, name, category) {
   if (!src) return null;
   const resolvedCloneFrom = src.userData?.stableId || cloneFrom;
   const obj = src.clone(true);
+  // The saved transform is already relative to the ground.
+  delete obj.userData.editorGrade;
   const id = `clone-${++addedSeq}-${resolvedCloneFrom}`;
   obj.userData.editorId = id;
   obj.visible = true;
@@ -1390,11 +1399,10 @@ function clearAllCars() {
 function roadBuildingPool(mode, zoneId = null) {
   const buildingSections = ASSETS.filter((sec) => sec.items.some((item) => item.type.startsWith("house:")));
   const buildingsOnly = (items) => (items || []).filter((item) => item.category === "building");
-  // Painted zoning: only buildings from that exact category (rich, trailer,
-  // hotels, shops, ...). Zone id === building category id.
+  // Each broad district can share several compatible asset categories.
   if (zoneId) {
-    const sec = buildingSections.find((s) => s.categoryId === zoneId);
-    return sec ? buildingsOnly(sec.items) : [];
+    const categories=ZONE_BY_ID[zoneId]?.pools ?? [];
+    return buildingSections.filter(s=>categories.includes(s.categoryId)).flatMap(s=>buildingsOnly(s.items));
   }
   if (mode === "residential") {
     // All residential subgroups (family, stilt, trailer, rich).
@@ -1411,12 +1419,13 @@ function roadBuildingPool(mode, zoneId = null) {
 
 // Default-spawned cars belong to default lots. When no live building is near
 // one (lot deleted / replaced), it is parked in no spot, so it is removed.
-function removeOrphanCars(maxDist = 14) {
+function removeOrphanCars(maxDist = 14, near = null) {
   const live = [...records.values()].filter((r) => !r.deleted && r.category === "building");
   let n = 0;
   for (const rec of records.values()) {
     if (rec.deleted || rec.category !== "car" || rec.source !== "default") continue;
     const p = rec.obj.position;
+    if(near&&!near.some(lot=>Math.hypot(p.x-lot.x,p.z-lot.z)<=maxDist))continue;
     if (live.some((b) => Math.hypot(b.obj.position.x - p.x, b.obj.position.z - p.z) < maxDist)) continue;
     rec.deleted = true; rec.obj.visible = false; n++;
   }
@@ -1485,10 +1494,10 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   const previous = [...records.values()].filter(
     (r) => !r.deleted && typeof r.roadGen === "string" && r.roadGen.split("|")[0] === road.id
   );
-  // append: keep existing buildings and only fill remaining free spots.
-  // A road is either residential or commercial, never both: lots (and their
-  // parked cars) of the other mode are always wiped; same-mode ones only on re-roll.
-  const cleared = previous.filter((r) => !append || r.roadGen.split("|")[1] !== mode);
+  // A district boundary can share a road. Re-rolling shops must not erase
+  // houses on the other side of it, and filling gaps must not erase either.
+  const cleared = append ? [] : previous.filter(r=>r.roadGen.split("|")[1]===mode &&
+    ZONE_BY_ID[zoneAt(currentZones,r.obj.position.x,r.obj.position.z)]?.mode !== "reserved");
   for (const r of cleared) { r.deleted = true; r.obj.visible = false; }
 
   const spec = getRoadTypeSpec(road.type);
@@ -1641,7 +1650,14 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
       return Math.hypot(x - b.x, z - b.z) < r + b.r + pad;
     });
     const onLand = containsLot(x, z, Math.min(radius, 2));
-    if (blocked || !onLand || nearOtherRoad(x, z, radius)) {
+    const atLot=zoneAt(currentZones,x,z);
+    const yaw=rec.obj.rotation.y, c=Math.cos(yaw), sn=Math.sin(yaw);
+    const pullsAcross=[-1,1].some(i=>[-1,1].some(j=>{
+      const a=i*fp.w*.46,b=j*fp.d*.46;
+      const edge=zoneAt(currentZones,x+c*a+sn*b,z-sn*a+c*b);
+      return edge&&(ZONE_BY_ID[edge]?.mode==="reserved"||!!atLot&&edge!==atLot);
+    }));
+    if (blocked || !onLand || nearOtherRoad(x, z, radius) || (atLot!==lotZone && !!(atLot||lotZone)) || pullsAcross) {
       editableRoot.remove(rec.obj);
       records.delete(rec.id);
       dropRecord(carRec);
@@ -1684,7 +1700,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
 
   // Cars may only exist in parking spots: drop leftover default-spawned cars
   // that no longer have any building nearby (their lot was deleted/replaced).
-  let orphanCars = removeOrphanCars();
+  const orphanCars = removeOrphanCars(14, cleared.filter(r => r.category === "building").map(r => r.obj.position));
 
   clearSelection(); refreshList(); if (commit) pushHistory();
   setStatus(
@@ -1732,7 +1748,14 @@ function pointerNDC(e) {
 function groundPoint(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const p = new THREE.Vector3();
-  return raycaster.ray.intersectPlane(groundPlane, p) ? p : null;
+  if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
+  if (!currentTerrain.elevationZones?.length) return p;
+  const map = { terrain: currentTerrain }, plane = groundPlane.clone();
+  for (let i=0;i<4;i++) {
+    plane.constant = -landHeight(p.x,p.z,map);
+    if (!raycaster.ray.intersectPlane(plane,p)) return null;
+  }
+  return p;
 }
 function pickRecord(e) {
   if (!editableRoot) return null;
@@ -2236,50 +2259,50 @@ canvas.addEventListener("pointerleave", () => { brushPreview.visible = false; })
 window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke(); });
 
 // ---------- zoning brush (paint rich / trailer / hotels / shops areas) ----------
-let selectedZone = "rich";
+let selectedZone = "housing-rich";
 let zoneStroke = null;
 const zoneOverlay = new THREE.Group();
 zoneOverlay.name = "ZoneOverlay";
 view.scene.add(zoneOverlay);
 
 function rebuildZoneOverlay() {
-  for (const child of [...zoneOverlay.children]) {
-    zoneOverlay.remove(child);
-    child.geometry?.dispose();
-    child.material?.dispose();
+  while (zoneOverlay.children.length) {
+    const child=zoneOverlay.children[0];
+    child.geometry.dispose();child.material.dispose();zoneOverlay.remove(child);
   }
-  const cell = currentZones.cell || 8;
-  const byZone = new Map();
-  for (const [key, zoneId] of Object.entries(currentZones.cells || {})) {
-    if (!byZone.has(zoneId)) byZone.set(zoneId, []);
-    byZone.get(zoneId).push(key);
+  const cell=currentZones.cell||8,byZone=new Map(),map={terrain:currentTerrain};
+  for(const [key,id] of Object.entries({...currentZones.cells,...currentZones.protected})){
+    if(!ZONE_BY_ID[id])continue;
+    if(!byZone.has(id))byZone.set(id,[]);
+    byZone.get(id).push(key);
   }
-  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-  const matrix = new THREE.Matrix4();
-  for (const [zoneId, keys] of byZone) {
-    const spec = ZONE_BY_ID[zoneId];
-    if (!spec) continue;
-    const mesh = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(cell, cell),
-      new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.42, depthWrite: false }),
-      keys.length
-    );
-    keys.forEach((key, i) => {
-      const [cx, cz] = key.split(",").map(Number);
-      matrix.compose(
-        new THREE.Vector3((cx + 0.5) * cell, 0.14, (cz + 0.5) * cell),
-        quat,
-        new THREE.Vector3(1, 1, 1)
-      );
-      mesh.setMatrixAt(i, matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.renderOrder = 900;
-    zoneOverlay.add(mesh);
+  for(const [id,keys] of byZone){
+    const spec=ZONE_BY_ID[id],pos=[],indices=[];
+    for(const key of keys){
+      const [cx,cz]=key.split(",").map(Number);
+      const margin=spec.mode==="reserved"?.22:.025;
+      const x0=cx*cell+margin,z0=cz*cell+margin,x1=(cx+1)*cell-margin,z1=(cz+1)*cell-margin;
+      const steps=currentTerrain.elevationZones?.length?Math.ceil(cell/2.4):1;
+      for(let l=0;l<steps;l++)for(let m=0;m<steps;m++){
+        const x=x0+(x1-x0)*l/steps,X=x0+(x1-x0)*(l+1)/steps;
+        const z=z0+(z1-z0)*m/steps,Z=z0+(z1-z0)*(m+1)/steps;
+        const base=pos.length/3;
+        for(const [a,b] of [[x,z],[x,Z],[X,z],[X,Z]])pos.push(a,landHeight(a,b,map)+.165,b);
+        indices.push(base,base+1,base+2,base+2,base+1,base+3);
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setIndex(indices);
+    const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:spec.color,transparent:true,
+      opacity:spec.mode==="reserved"?.27:.47,depthWrite:false}));
+    mesh.renderOrder=900;zoneOverlay.add(mesh);
   }
-  zoneOverlay.visible = $("chkZoneOverlay")?.checked !== false;
-  const countEl = $("zoneCellCount");
-  if (countEl) countEl.textContent = `${zoneCellCount(currentZones)} painted cells`;
+  zoneOverlay.visible=$("chkZoneOverlay")?.checked!==false;
+  const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
+  $("zoneCellCount").textContent=`${shown} district cells · ${protectedCount} protected`;
+  const counts=Object.values(currentZones.cells??{}).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
+  $("zoneBreakdown").textContent=shown?ZONE_TYPES.filter(z=>counts[z.id]).map(z=>
+    `${z.label} ${Math.round(counts[z.id]/shown*100)}%`).join(" · "):"";
 }
 
 function refreshZoneUI() {
@@ -2305,10 +2328,10 @@ buildZoneButtons();
 $("btnZoneErase").addEventListener("click", () => { selectedZone = null; refreshZoneUI(); });
 $("btnZoneClear").addEventListener("click", () => {
   if (!zoneCellCount(currentZones)) return;
-  currentZones = emptyZones();
+  currentZones = {...currentZones,cells:{}};
   rebuildZoneOverlay();
   pushHistory();
-  setStatus("All painted zones cleared.");
+  setStatus("District paint cleared. Protected land kept.");
 });
 $("zoneBrushRadius").addEventListener("input", refreshZoneUI);
 $("chkZoneOverlay").addEventListener("change", rebuildZoneOverlay);
@@ -3497,7 +3520,7 @@ addEventListener("keydown", (e) => {
   if (key === "3" && !e.ctrlKey && !e.metaKey) { setEditorMode("terrain"); return; }
   if (key === "4" && !e.ctrlKey && !e.metaKey) { setEditorMode("zones"); return; }
   if (editorMode === "zones" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (key === "e" && !e.repeat) { selectedZone = selectedZone === null ? "rich" : null; refreshZoneUI(); return; }
+    if (key === "e" && !e.repeat) { selectedZone = selectedZone === null ? "housing-rich" : null; refreshZoneUI(); return; }
     if (key === "[" || key === "]") {
       e.preventDefault();
       const radius = $("zoneBrushRadius");
@@ -3755,6 +3778,18 @@ function frame(now) {
     if (!isInitial) scheduleCameraSave();
   }
 
+  if (currentTerrain.elevationZones?.length) {
+    const map = { terrain: currentTerrain };
+    for (const rec of records.values()) {
+      if (rec.source === "default") continue;
+      const obj = rec.obj, {x,z} = obj.position;
+      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain) continue;
+      const grade = landHeight(x,z,map);
+      obj.position.y += grade - (obj.userData.editorGrade ?? 0);
+      obj.userData.editorGrade = grade;
+      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;
+    }
+  }
   traffic.update(dt);
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);

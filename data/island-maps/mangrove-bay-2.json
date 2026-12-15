@@ -830,6 +830,130 @@
         ]
       ]
     ],
+    "marshTint": [
+      -92,
+      62,
+      38,
+      31
+    ],
+    "walkways": [
+      {
+        "id": "lowbank-west",
+        "name": "Lowbank netwalk",
+        "width": 2.25,
+        "surface": "boardwalk",
+        "points": [
+          [
+            -98,
+            34
+          ],
+          [
+            -97,
+            41
+          ],
+          [
+            -93,
+            46
+          ],
+          [
+            -88,
+            50
+          ],
+          [
+            -82,
+            54
+          ],
+          [
+            -76,
+            57
+          ],
+          [
+            -75,
+            62
+          ],
+          [
+            -75,
+            64
+          ]
+        ]
+      },
+      {
+        "id": "lowbank-cove",
+        "name": "Reedwater foot cut",
+        "width": 1.83,
+        "surface": "gravel",
+        "points": [
+          [
+            -43,
+            29
+          ],
+          [
+            -43,
+            35
+          ],
+          [
+            -44,
+            43
+          ],
+          [
+            -44,
+            49
+          ],
+          [
+            -51,
+            52
+          ],
+          [
+            -58,
+            54
+          ],
+          [
+            -65,
+            55
+          ],
+          [
+            -71,
+            56
+          ],
+          [
+            -74,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "lowbank-east",
+        "name": "East Landing path",
+        "width": 2.22,
+        "surface": "boardwalk",
+        "points": [
+          [
+            88,
+            16
+          ],
+          [
+            92,
+            20
+          ],
+          [
+            91,
+            25
+          ],
+          [
+            92,
+            32
+          ],
+          [
+            96,
+            39
+          ],
+          [
+            96,
+            44
+          ]
+        ]
+      }
+    ],
     "beachWidths": [
       2.8,
       1.2,
@@ -1067,8 +1191,8 @@
             -28.16
           ],
           [
-            -2.51,
-            -23.87
+            -14,
+            -25
           ],
           [
             -11.62,
@@ -1191,8 +1315,560 @@
             -52.75
           ]
         ]
+      },
+      {
+        "id": "mb-lowbank-road",
+        "name": "Lowbank Road",
+        "type": "suburb",
+        "sidewalk": "boardwalk",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 28,
+        "treeSpacing": 54,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -82.7,
+            16.74
+          ],
+          [
+            -68,
+            25.5
+          ],
+          [
+            -48,
+            28
+          ],
+          [
+            -25,
+            28
+          ],
+          [
+            -6,
+            25
+          ],
+          [
+            14,
+            20
+          ],
+          [
+            33.5,
+            12.57
+          ]
+        ]
+      },
+      {
+        "id": "arterial-cove-ridge",
+        "name": "Cove Ridge Avenue",
+        "type": "avenue",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 22,
+        "treeSpacing": 0,
+        "homeSetback": 4,
+        "homeSpacing": 3.5,
+        "commerceSetback": 4,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -97.67,
+            -2.23
+          ],
+          [
+            -93,
+            -18
+          ],
+          [
+            -76,
+            -32
+          ],
+          [
+            -61,
+            -34
+          ],
+          [
+            -53,
+            -29
+          ],
+          [
+            -39,
+            -20.99
+          ]
+        ]
+      },
+      {
+        "id": "arterial-lowbank",
+        "name": "Lowbank Avenue",
+        "type": "avenue",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": true,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 22,
+        "treeSpacing": 0,
+        "homeSetback": 4,
+        "homeSpacing": 3.5,
+        "commerceSetback": 4,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -22.26,
+            -11.65
+          ],
+          [
+            -22,
+            4
+          ],
+          [
+            -18,
+            16
+          ],
+          [
+            -12.01,
+            25.95
+          ]
+        ]
       }
     ]
+  },
+  "zones": {
+    "cell": 8,
+    "cells": {
+      "-15,-2": "commercial-budget",
+      "-14,-2": "commercial-budget",
+      "-15,-1": "commercial-budget",
+      "-13,-2": "commercial-budget",
+      "-14,-1": "commercial-budget",
+      "-14,-3": "commercial-budget",
+      "-15,0": "commercial-budget",
+      "-12,-2": "commercial-budget",
+      "-13,-1": "commercial-budget",
+      "-13,-3": "commercial-budget",
+      "-14,0": "commercial-budget",
+      "-14,-4": "commercial-budget",
+      "-15,1": "commercial-budget",
+      "-11,-2": "commercial-budget",
+      "-12,-1": "commercial-budget",
+      "-12,-3": "commercial-budget",
+      "-13,0": "commercial-budget",
+      "-13,-4": "commercial-budget",
+      "-14,1": "commercial-budget",
+      "-14,-5": "commercial-budget",
+      "-15,2": "commercial-budget",
+      "-10,-2": "commercial-budget",
+      "-11,-1": "commercial-budget",
+      "-11,-3": "commercial-budget",
+      "-12,0": "commercial-budget",
+      "-12,-4": "commercial-budget",
+      "-13,1": "commercial-budget",
+      "-13,-5": "commercial-budget",
+      "-14,2": "commercial-budget",
+      "-9,-2": "commercial-budget",
+      "-10,-1": "commercial-budget",
+      "-10,-3": "commercial-budget",
+      "-11,0": "commercial-budget",
+      "-11,-4": "commercial-budget",
+      "-12,1": "commercial-budget",
+      "-12,-5": "commercial-budget",
+      "-13,2": "housing-budget",
+      "-13,-6": "commercial-budget",
+      "-14,3": "housing-budget",
+      "-8,-2": "commercial-budget",
+      "-9,-1": "commercial-budget",
+      "-9,-3": "commercial-budget",
+      "-10,0": "commercial-budget",
+      "-10,-4": "commercial-budget",
+      "-11,1": "commercial-budget",
+      "-11,-5": "commercial-budget",
+      "-12,2": "housing-budget",
+      "-12,-6": "commercial-budget",
+      "-13,3": "housing-budget",
+      "-7,-2": "commercial-budget",
+      "-8,-1": "commercial-budget",
+      "-8,-3": "commercial-budget",
+      "-9,-4": "commercial-budget",
+      "-10,-5": "commercial-budget",
+      "-11,2": "housing-budget",
+      "-11,-6": "commercial-budget",
+      "-12,3": "housing-budget",
+      "-13,4": "housing-budget",
+      "-6,-2": "commercial-budget",
+      "-7,-1": "commercial-budget",
+      "-7,-3": "commercial-budget",
+      "-8,0": "commercial-budget",
+      "-8,-4": "commercial-budget",
+      "-9,-5": "commercial-budget",
+      "-10,2": "housing-budget",
+      "-10,-6": "commercial-budget",
+      "-11,3": "housing-budget",
+      "-12,4": "housing-budget",
+      "-13,5": "housing-budget",
+      "-5,-2": "commercial-budget",
+      "-6,-1": "commercial-budget",
+      "-6,-3": "commercial-budget",
+      "-7,0": "commercial-budget",
+      "-7,-4": "commercial-budget",
+      "-8,-5": "commercial-budget",
+      "-9,2": "housing-budget",
+      "-9,-6": "commercial-budget",
+      "-10,3": "housing-budget",
+      "-11,4": "housing-budget",
+      "-4,-2": "commercial-budget",
+      "-5,-1": "commercial-budget",
+      "-5,-3": "commercial-budget",
+      "-6,0": "housing-budget",
+      "-6,-4": "commercial-budget",
+      "-7,1": "housing-budget",
+      "-7,-5": "commercial-budget",
+      "-8,-6": "commercial-budget",
+      "-9,3": "housing-budget",
+      "-9,-7": "commercial-budget",
+      "-10,4": "housing-budget",
+      "-3,-2": "commercial-budget",
+      "-4,-1": "commercial-budget",
+      "-4,-3": "commercial-budget",
+      "-5,0": "housing-budget",
+      "-5,-4": "commercial-budget",
+      "-6,1": "housing-budget",
+      "-6,-5": "commercial-budget",
+      "-7,2": "housing-budget",
+      "-7,-6": "commercial-budget",
+      "-8,3": "housing-budget",
+      "-8,-7": "commercial-budget",
+      "-9,4": "housing-budget",
+      "-2,-2": "commercial-budget",
+      "-3,-1": "housing-budget",
+      "-3,-3": "commercial-budget",
+      "-4,0": "housing-budget",
+      "-4,-4": "commercial-budget",
+      "-5,1": "housing-budget",
+      "-5,-5": "commercial-budget",
+      "-6,2": "housing-budget",
+      "-6,-6": "commercial-budget",
+      "-7,3": "housing-budget",
+      "-7,-7": "commercial-budget",
+      "-8,4": "housing-budget",
+      "-9,5": "housing-budget",
+      "-11,7": "housing-budget",
+      "-1,-2": "commercial-budget",
+      "-2,-1": "housing-budget",
+      "-2,-3": "commercial-budget",
+      "-3,0": "housing-budget",
+      "-3,-4": "commercial-budget",
+      "-4,1": "housing-budget",
+      "-4,-5": "commercial-budget",
+      "-5,2": "housing-budget",
+      "-5,-6": "commercial-budget",
+      "-6,3": "housing-budget",
+      "-6,-7": "commercial-budget",
+      "-7,4": "housing-budget",
+      "-8,5": "housing-budget",
+      "-9,6": "housing-budget",
+      "-10,7": "housing-budget",
+      "0,-2": "housing-budget",
+      "-1,-1": "housing-budget",
+      "-1,-3": "housing-rich",
+      "-2,0": "housing-budget",
+      "-2,-4": "housing-rich",
+      "-3,1": "housing-budget",
+      "-4,2": "housing-budget",
+      "-5,3": "housing-budget",
+      "-6,4": "housing-budget",
+      "-7,5": "housing-budget",
+      "-8,6": "housing-budget",
+      "-9,7": "housing-budget",
+      "1,-2": "housing-budget",
+      "0,-1": "housing-budget",
+      "0,-3": "housing-rich",
+      "-1,0": "housing-budget",
+      "-1,-4": "housing-rich",
+      "-2,1": "housing-budget",
+      "-2,-5": "housing-rich",
+      "-3,2": "housing-budget",
+      "-4,3": "housing-budget",
+      "-5,4": "housing-budget",
+      "-6,5": "housing-budget",
+      "-7,6": "housing-budget",
+      "-9,8": "housing-budget",
+      "2,-2": "housing-rich",
+      "1,-1": "housing-budget",
+      "1,-3": "housing-rich",
+      "0,-4": "housing-rich",
+      "-1,1": "housing-budget",
+      "-1,-5": "housing-rich",
+      "-2,2": "housing-budget",
+      "-3,3": "housing-budget",
+      "-4,4": "housing-budget",
+      "-5,5": "housing-budget",
+      "3,-2": "housing-rich",
+      "2,-1": "housing-budget",
+      "2,-3": "housing-rich",
+      "1,-4": "housing-rich",
+      "0,-5": "housing-rich",
+      "-1,2": "housing-budget",
+      "-1,-6": "housing-rich",
+      "-2,3": "housing-budget",
+      "4,-2": "housing-rich",
+      "3,-1": "housing-budget",
+      "3,-3": "housing-rich",
+      "2,0": "housing-budget",
+      "2,-4": "housing-rich",
+      "1,-5": "housing-rich",
+      "0,2": "housing-budget",
+      "0,-6": "housing-rich",
+      "-1,3": "housing-budget",
+      "-1,-7": "housing-rich",
+      "-2,4": "housing-budget",
+      "5,-2": "housing-rich",
+      "4,-3": "housing-rich",
+      "3,0": "housing-budget",
+      "3,-4": "housing-rich",
+      "2,1": "housing-budget",
+      "2,-5": "housing-rich",
+      "1,2": "housing-budget",
+      "1,-6": "housing-rich",
+      "0,3": "housing-budget",
+      "0,-7": "housing-rich",
+      "-1,4": "housing-budget",
+      "6,-2": "housing-rich",
+      "5,-3": "housing-rich",
+      "4,-4": "housing-rich",
+      "3,1": "housing-budget",
+      "3,-5": "housing-rich",
+      "2,2": "housing-budget",
+      "2,-6": "housing-rich",
+      "1,3": "housing-budget",
+      "1,-7": "housing-rich",
+      "0,4": "housing-budget",
+      "0,-8": "housing-rich",
+      "-1,5": "housing-budget",
+      "7,-2": "housing-rich",
+      "6,-1": "commercial-premium",
+      "6,-3": "housing-rich",
+      "5,-4": "housing-rich",
+      "4,1": "housing-budget",
+      "4,-5": "housing-rich",
+      "3,2": "housing-budget",
+      "3,-6": "housing-rich",
+      "2,3": "housing-budget",
+      "2,-7": "housing-rich",
+      "1,4": "housing-budget",
+      "1,-8": "housing-rich",
+      "0,5": "housing-budget",
+      "-1,6": "housing-budget",
+      "8,-2": "housing-rich",
+      "7,-1": "commercial-premium",
+      "7,-3": "housing-rich",
+      "6,-4": "housing-rich",
+      "5,-5": "housing-rich",
+      "4,2": "housing-budget",
+      "4,-6": "housing-rich",
+      "3,3": "housing-budget",
+      "3,-7": "housing-rich",
+      "2,4": "housing-budget",
+      "2,-8": "housing-rich",
+      "1,5": "housing-budget",
+      "0,6": "housing-budget",
+      "-1,7": "housing-budget",
+      "9,-2": "housing-rich",
+      "8,-1": "commercial-premium",
+      "8,-3": "housing-rich",
+      "7,0": "commercial-premium",
+      "7,-4": "housing-rich",
+      "6,1": "housing-budget",
+      "6,-5": "housing-rich",
+      "5,2": "housing-budget",
+      "5,-6": "housing-rich",
+      "4,3": "housing-budget",
+      "4,-7": "housing-rich",
+      "3,4": "housing-budget",
+      "3,-8": "housing-rich",
+      "2,5": "housing-budget",
+      "1,6": "housing-budget",
+      "0,7": "housing-budget",
+      "10,-2": "commercial-premium",
+      "9,-1": "commercial-premium",
+      "9,-3": "housing-rich",
+      "8,0": "commercial-premium",
+      "8,-4": "housing-rich",
+      "7,1": "commercial-premium",
+      "7,-5": "housing-rich",
+      "6,2": "housing-budget",
+      "6,-6": "housing-rich",
+      "5,3": "housing-budget",
+      "5,-7": "housing-rich",
+      "4,4": "housing-budget",
+      "4,-8": "housing-rich",
+      "3,5": "housing-budget",
+      "2,6": "housing-budget",
+      "1,7": "housing-budget",
+      "11,-2": "commercial-premium",
+      "10,-1": "commercial-premium",
+      "10,-3": "housing-rich",
+      "9,0": "commercial-premium",
+      "9,-4": "housing-rich",
+      "8,1": "commercial-premium",
+      "8,-5": "housing-rich",
+      "7,2": "housing-budget",
+      "7,-6": "housing-rich",
+      "6,3": "housing-budget",
+      "6,-7": "housing-rich",
+      "5,4": "housing-budget",
+      "5,-8": "housing-rich",
+      "4,5": "housing-budget",
+      "4,-9": "housing-rich",
+      "3,6": "housing-budget",
+      "2,7": "housing-budget",
+      "12,-2": "commercial-premium",
+      "11,-1": "commercial-premium",
+      "11,-3": "housing-rich",
+      "10,0": "commercial-premium",
+      "10,-4": "housing-rich",
+      "9,1": "commercial-premium",
+      "9,-5": "housing-rich",
+      "8,2": "commercial-premium",
+      "8,-6": "housing-rich",
+      "7,3": "housing-budget",
+      "7,-7": "housing-rich",
+      "6,4": "housing-budget",
+      "6,-8": "housing-rich",
+      "5,5": "housing-budget",
+      "5,-9": "housing-rich",
+      "4,6": "housing-budget",
+      "13,-2": "commercial-premium",
+      "12,-1": "commercial-premium",
+      "12,-3": "housing-rich",
+      "11,0": "commercial-premium",
+      "11,-4": "housing-rich",
+      "10,1": "commercial-premium",
+      "10,-5": "housing-rich",
+      "9,2": "commercial-premium",
+      "9,-6": "housing-rich",
+      "8,3": "housing-budget",
+      "8,-7": "housing-rich",
+      "7,4": "housing-budget",
+      "7,-8": "housing-rich",
+      "6,5": "housing-budget",
+      "6,-9": "housing-rich",
+      "5,6": "housing-budget",
+      "13,-1": "commercial-premium",
+      "13,-3": "housing-rich",
+      "12,0": "commercial-premium",
+      "12,-4": "housing-rich",
+      "11,1": "commercial-premium",
+      "11,-5": "housing-rich",
+      "10,2": "commercial-premium",
+      "10,-6": "housing-rich",
+      "9,3": "commercial-premium",
+      "9,-7": "housing-rich",
+      "8,4": "housing-budget",
+      "8,-8": "housing-rich",
+      "7,5": "housing-budget",
+      "7,-9": "housing-rich",
+      "6,6": "housing-budget",
+      "13,-4": "housing-rich",
+      "12,-5": "housing-rich",
+      "11,2": "commercial-premium",
+      "11,-6": "housing-rich",
+      "10,3": "commercial-premium",
+      "10,-7": "housing-rich",
+      "9,4": "housing-budget",
+      "9,-8": "housing-rich",
+      "12,2": "commercial-premium",
+      "11,3": "commercial-premium",
+      "10,4": "commercial-premium",
+      "12,3": "commercial-premium",
+      "11,4": "commercial-premium",
+      "10,5": "commercial-premium",
+      "12,4": "commercial-premium",
+      "11,5": "commercial-premium",
+      "13,4": "commercial-premium",
+      "12,5": "commercial-premium",
+      "13,5": "commercial-premium"
+    },
+    "protected": {
+      "-20,-5": "greenbelt",
+      "-19,-5": "greenbelt",
+      "-18,-5": "greenbelt",
+      "-19,-6": "greenbelt",
+      "-18,-6": "greenbelt",
+      "-17,-6": "greenbelt",
+      "-18,-7": "greenbelt",
+      "-17,-7": "greenbelt",
+      "-16,8": "greenbelt",
+      "-15,8": "greenbelt",
+      "-16,9": "greenbelt",
+      "-15,9": "greenbelt",
+      "-9,0": "civic",
+      "-10,1": "civic",
+      "-9,1": "civic",
+      "-8,1": "civic",
+      "-12,5": "industrial",
+      "-8,2": "civic",
+      "-11,5": "industrial",
+      "-12,6": "industrial",
+      "-10,5": "industrial",
+      "-11,6": "industrial",
+      "-10,6": "industrial",
+      "-8,7": "greenbelt",
+      "0,0": "civic",
+      "-6,6": "greenbelt",
+      "-7,7": "greenbelt",
+      "1,0": "civic",
+      "0,1": "civic",
+      "-3,4": "greenbelt",
+      "-4,5": "greenbelt",
+      "-5,6": "greenbelt",
+      "-6,7": "greenbelt",
+      "1,1": "civic",
+      "-3,5": "greenbelt",
+      "-4,6": "greenbelt",
+      "-5,7": "greenbelt",
+      "4,-1": "civic",
+      "-2,5": "greenbelt",
+      "-3,6": "greenbelt",
+      "-4,7": "greenbelt",
+      "5,-1": "civic",
+      "4,0": "civic",
+      "-2,6": "greenbelt",
+      "-3,7": "greenbelt",
+      "5,0": "civic",
+      "-2,7": "greenbelt",
+      "6,0": "civic",
+      "5,1": "civic",
+      "15,3": "greenbelt",
+      "16,3": "greenbelt",
+      "17,3": "greenbelt",
+      "16,4": "greenbelt",
+      "17,4": "greenbelt"
+    }
   },
   "objects": [
     {
@@ -5930,8 +6606,8 @@
     {
       "id": "foliage-shrub-47",
       "source": "default",
-      "name": "Foliage 64",
-      "category": "foliage",
+      "name": "Prop 1",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -91.768,
@@ -5944,7 +6620,7 @@
     {
       "id": "foliage-shrub-48",
       "source": "default",
-      "name": "Foliage 65",
+      "name": "Foliage 64",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -5958,7 +6634,7 @@
     {
       "id": "foliage-shrub-49",
       "source": "default",
-      "name": "Prop 1",
+      "name": "Prop 2",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -5972,8 +6648,8 @@
     {
       "id": "foliage-shrub-50",
       "source": "default",
-      "name": "Foliage 66",
-      "category": "foliage",
+      "name": "Prop 3",
+      "category": "prop",
       "deleted": true,
       "pos": [
         25.438,
@@ -5986,8 +6662,8 @@
     {
       "id": "foliage-shrub-51",
       "source": "default",
-      "name": "Prop 2",
-      "category": "prop",
+      "name": "Foliage 65",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -49.998,
@@ -6000,8 +6676,8 @@
     {
       "id": "foliage-shrub-52",
       "source": "default",
-      "name": "Prop 3",
-      "category": "prop",
+      "name": "Foliage 66",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         57.626,
@@ -6028,8 +6704,8 @@
     {
       "id": "foliage-shrub-54",
       "source": "default",
-      "name": "Foliage 68",
-      "category": "foliage",
+      "name": "Prop 4",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -82.581,
@@ -6042,7 +6718,7 @@
     {
       "id": "foliage-shrub-55",
       "source": "default",
-      "name": "Foliage 69",
+      "name": "Foliage 68",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -6056,8 +6732,8 @@
     {
       "id": "foliage-shrub-56",
       "source": "default",
-      "name": "Prop 4",
-      "category": "prop",
+      "name": "Foliage 69",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         48.403,
@@ -6084,8 +6760,8 @@
     {
       "id": "foliage-shrub-58",
       "source": "default",
-      "name": "Foliage 71",
-      "category": "foliage",
+      "name": "Prop 5",
+      "category": "prop",
       "deleted": true,
       "pos": [
         94.577,
@@ -6098,7 +6774,7 @@
     {
       "id": "foliage-shrub-59",
       "source": "default",
-      "name": "Prop 5",
+      "name": "Prop 6",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -6112,8 +6788,8 @@
     {
       "id": "foliage-shrub-60",
       "source": "default",
-      "name": "Prop 6",
-      "category": "prop",
+      "name": "Foliage 71",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -84.128,
@@ -6182,8 +6858,8 @@
     {
       "id": "foliage-shrub-65",
       "source": "default",
-      "name": "Foliage 76",
-      "category": "foliage",
+      "name": "Prop 7",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -61.446,
@@ -6196,8 +6872,8 @@
     {
       "id": "foliage-shrub-66",
       "source": "default",
-      "name": "Prop 7",
-      "category": "prop",
+      "name": "Foliage 76",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -32.217,
@@ -6210,8 +6886,8 @@
     {
       "id": "foliage-shrub-67",
       "source": "default",
-      "name": "Foliage 77",
-      "category": "foliage",
+      "name": "Prop 8",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -55.896,
@@ -6224,7 +6900,7 @@
     {
       "id": "foliage-shrub-68",
       "source": "default",
-      "name": "Prop 8",
+      "name": "Prop 9",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -6238,8 +6914,8 @@
     {
       "id": "foliage-shrub-69",
       "source": "default",
-      "name": "Prop 9",
-      "category": "prop",
+      "name": "Foliage 77",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         57.988,
@@ -6404,18 +7080,18 @@
       "scale": 0.945
     },
     {
-      "id": "foliage-tuft-81",
+      "id": "foliage-shrub-81",
       "source": "default",
       "name": "Foliage 89",
       "category": "foliage",
       "deleted": true,
       "pos": [
-        110.531,
+        -101.558,
         0,
-        44.761
+        7.555
       ],
-      "rotY": 5.416,
-      "scale": 1
+      "rotY": 0,
+      "scale": 0.833
     },
     {
       "id": "foliage-tuft-82",
@@ -8490,6 +9166,34 @@
       "scale": 1
     },
     {
+      "id": "foliage-tuft-230",
+      "source": "default",
+      "name": "Foliage 238",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        59.426,
+        0,
+        -21.729
+      ],
+      "rotY": 4.389,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-233",
+      "source": "default",
+      "name": "Foliage 241",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        70.285,
+        0,
+        -24.998
+      ],
+      "rotY": 3.737,
+      "scale": 1
+    },
+    {
       "id": "pier-south-1",
       "source": "default",
       "name": "South Pier 1",
@@ -8800,7 +9504,7 @@
     {
       "id": "parked-car-1",
       "source": "default",
-      "name": "Scooter",
+      "name": "Jeepers Dangler",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -8810,6 +9514,7534 @@
       ],
       "rotY": 3.162,
       "scale": 1
+    },
+    {
+      "id": "added-1-house-hospital",
+      "source": "added",
+      "name": "Mangrove Bay Hospital",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        42.71,
+        0,
+        1.47
+      ],
+      "rotY": -0.88,
+      "scale": 1.39,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:hospital",
+      "seed": 9002
+    },
+    {
+      "id": "added-2-car-ambulance",
+      "source": "added",
+      "name": "Fjord Econo-Ambulance",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        50.06,
+        0.06,
+        13.5
+      ],
+      "rotY": 0.69,
+      "scale": 1,
+      "assetType": "car:ambulance",
+      "seed": 1
+    },
+    {
+      "id": "added-3-house-policeStation",
+      "source": "added",
+      "name": "Mangrove Bay Police Station",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -64.49,
+        0,
+        11.26
+      ],
+      "rotY": -0.54,
+      "scale": 1.37,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:policeStation",
+      "seed": 9001
+    },
+    {
+      "id": "added-4-car-policeCruiser",
+      "source": "added",
+      "name": "Fjord Cop Interceptor",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -52.27,
+        0.06,
+        15.09
+      ],
+      "rotY": 1.03,
+      "scale": 1,
+      "assetType": "car:policeCruiser",
+      "seed": 1
+    },
+    {
+      "id": "added-5-house-fireStation",
+      "source": "added",
+      "name": "Mangrove Bay Fire Station",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        7.61,
+        0,
+        5.56
+      ],
+      "rotY": 2.99,
+      "scale": 1.38,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:fireStation",
+      "seed": 9003
+    },
+    {
+      "id": "added-6-car-fireTruck",
+      "source": "added",
+      "name": "Fierce Ladder Truck",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        18.33,
+        0.06,
+        7.2
+      ],
+      "rotY": 4.56,
+      "scale": 1,
+      "assetType": "car:fireTruck",
+      "seed": 1
+    },
+    {
+      "id": "added-7-house-mb-bait",
+      "source": "added",
+      "name": "Mudlark Bait & Ice",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -88.55,
+        0,
+        40.37
+      ],
+      "rotY": -2.29,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-bait",
+      "seed": 2200
+    },
+    {
+      "id": "added-8-house-mb-coop",
+      "source": "added",
+      "name": "Lowbank Fishermen's Co-op",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -74.8,
+        0,
+        40.85
+      ],
+      "rotY": -2.33,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-coop",
+      "seed": 2201
+    },
+    {
+      "id": "added-9-house-mb-outboard",
+      "source": "added",
+      "name": "Gull & Son Outboard Repair",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -97.67,
+        0,
+        15.24
+      ],
+      "rotY": -2.74,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-outboard",
+      "seed": 2202
+    },
+    {
+      "id": "added-10-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -62.34,
+        0,
+        37.06
+      ],
+      "rotY": 3.02,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2203
+    },
+    {
+      "id": "added-11-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -102.43,
+        0,
+        25.75
+      ],
+      "rotY": 0.85,
+      "scale": 0.84,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2205
+    },
+    {
+      "id": "added-12-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -61.58,
+        0,
+        47.24
+      ],
+      "rotY": 3.02,
+      "scale": 0.84,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2206
+    },
+    {
+      "id": "added-13-house-trailer-single-wide",
+      "source": "added",
+      "name": "shore trailer 1",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -46.82,
+        0,
+        15.87
+      ],
+      "rotY": -3.11,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:trailer_single_wide",
+      "seed": 2207
+    },
+    {
+      "id": "added-14-house-trailer-teardrop",
+      "source": "added",
+      "name": "shore trailer 2",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -54.27,
+        0,
+        37.53
+      ],
+      "rotY": 3.02,
+      "scale": 0.79,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:trailer_teardrop",
+      "seed": 2208
+    },
+    {
+      "id": "added-15-house-mb-chowder",
+      "source": "added",
+      "name": "Last Ferry Galley",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -6.97,
+        0,
+        37.34
+      ],
+      "rotY": -2.98,
+      "scale": 1.05,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-chowder",
+      "seed": 2209
+    },
+    {
+      "id": "added-16-house-mb-storefront",
+      "source": "added",
+      "name": "Ebb Tide Sundries",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -34.94,
+        0,
+        -35.26
+      ],
+      "rotY": 0.4,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-storefront",
+      "seed": 2210
+    },
+    {
+      "id": "added-17-house-fishStand",
+      "source": "added",
+      "name": "fresh fish",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -4.25,
+        0,
+        -35.92
+      ],
+      "rotY": -0.04,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:fishStand",
+      "seed": 2212
+    },
+    {
+      "id": "added-18-house-hardwareStore",
+      "source": "added",
+      "name": "cove hardware",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -37.46,
+        0,
+        10.08
+      ],
+      "rotY": 0,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:hardwareStore",
+      "seed": 2213
+    },
+    {
+      "id": "added-19-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        68.58,
+        0,
+        -38.97
+      ],
+      "rotY": -2.15,
+      "scale": 0.95,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2214
+    },
+    {
+      "id": "added-20-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        63.98,
+        0,
+        -59.31
+      ],
+      "rotY": 0.34,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2215
+    },
+    {
+      "id": "added-21-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        52.63,
+        0,
+        -51.48
+      ],
+      "rotY": 0.99,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2216
+    },
+    {
+      "id": "added-22-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        83.14,
+        0,
+        -38.9
+      ],
+      "rotY": -2.91,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2217
+    },
+    {
+      "id": "added-23-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        37.46,
+        0,
+        -34.9
+      ],
+      "rotY": 0.42,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2218
+    },
+    {
+      "id": "added-24-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        37.44,
+        0,
+        32.61
+      ],
+      "rotY": 2.72,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2220
+    },
+    {
+      "id": "added-25-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        53.74,
+        0,
+        37.76
+      ],
+      "rotY": 2.96,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2221
+    },
+    {
+      "id": "added-26-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        67.6,
+        0,
+        12.41
+      ],
+      "rotY": 0.2,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2222
+    },
+    {
+      "id": "added-27-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        76.87,
+        0,
+        32.1
+      ],
+      "rotY": -2.84,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2223
+    },
+    {
+      "id": "added-28-house-mb-bait",
+      "source": "added",
+      "name": "Mudlark Bait & Ice",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        97.49,
+        0,
+        27.75
+      ],
+      "rotY": -2.36,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-bait",
+      "seed": 2224
+    },
+    {
+      "id": "added-29-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        87.79,
+        0,
+        38.62
+      ],
+      "rotY": -2.72,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 2225
+    },
+    {
+      "id": "added-30-house-mb-home",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -46.32,
+        0,
+        -38.19
+      ],
+      "rotY": 0.7,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-home",
+      "seed": 2226
+    },
+    {
+      "id": "added-31-pier-wide",
+      "source": "added",
+      "name": "Lowbank Fishing Dock",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -75,
+        0,
+        72.71
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:wide",
+      "seed": 1
+    },
+    {
+      "id": "added-32-pier-long",
+      "source": "added",
+      "name": "Lowbank Fishing Dock",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -87,
+        0,
+        66.26
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:long",
+      "seed": 1
+    },
+    {
+      "id": "added-33-pier-medium",
+      "source": "added",
+      "name": "East Landing Pier",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        96,
+        0,
+        51.24
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:medium",
+      "seed": 1
+    },
+    {
+      "id": "added-34-house-mb-ramp",
+      "source": "added",
+      "name": "Public Ramp Approach",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -79,
+        0,
+        61.19
+      ],
+      "rotY": 0,
+      "scale": 1.04,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-ramp",
+      "seed": 1
+    },
+    {
+      "id": "added-35-house-mb-marker",
+      "source": "added",
+      "name": "Fishing Landing Direction Sign",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -101,
+        0,
+        41
+      ],
+      "rotY": 3.142,
+      "scale": 0.85,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-marker",
+      "seed": 1
+    },
+    {
+      "id": "added-36-house-mb-covemarker",
+      "source": "added",
+      "name": "Cove Market Direction Sign",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -12,
+        0,
+        0
+      ],
+      "rotY": 3.142,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-covemarker",
+      "seed": 1
+    },
+    {
+      "id": "added-37-house-mb-trailmark",
+      "source": "added",
+      "name": "Lowbank Boardwalk Sign",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -66.5,
+        0,
+        38
+      ],
+      "rotY": 1.5,
+      "scale": 0.82,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-trailmark",
+      "seed": 1
+    },
+    {
+      "id": "added-38-house-mb-marker",
+      "source": "added",
+      "name": "Fishing Landing Direction Sign",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        100,
+        0,
+        34
+      ],
+      "rotY": 3.142,
+      "scale": 0.79,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-marker",
+      "seed": 1
+    },
+    {
+      "id": "added-39-house-mb-net",
+      "source": "added",
+      "name": "Open Fish Net Drying Rack",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -89,
+        0,
+        52
+      ],
+      "rotY": 0,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-net",
+      "seed": 22
+    },
+    {
+      "id": "added-40-house-mb-net",
+      "source": "added",
+      "name": "Open Fish Net Drying Rack",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -81,
+        0,
+        58
+      ],
+      "rotY": 1.57,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-net",
+      "seed": 23
+    },
+    {
+      "id": "added-41-house-mb-net",
+      "source": "added",
+      "name": "Open Fish Net Drying Rack",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -69,
+        0,
+        58
+      ],
+      "rotY": 0,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-net",
+      "seed": 24
+    },
+    {
+      "id": "added-42-house-mb-net",
+      "source": "added",
+      "name": "Open Fish Net Drying Rack",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        89,
+        0,
+        37
+      ],
+      "rotY": 1.57,
+      "scale": 0.84,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-net",
+      "seed": 25
+    },
+    {
+      "id": "added-43-house-mb-crate",
+      "source": "added",
+      "name": "Lowbank Gear & Fish Totes",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -101,
+        0,
+        43
+      ],
+      "rotY": 0,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-crate",
+      "seed": 26
+    },
+    {
+      "id": "added-44-house-mb-crate",
+      "source": "added",
+      "name": "Lowbank Gear & Fish Totes",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -86,
+        0,
+        51
+      ],
+      "rotY": 0,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-crate",
+      "seed": 27
+    },
+    {
+      "id": "added-45-house-mb-crate",
+      "source": "added",
+      "name": "Lowbank Gear & Fish Totes",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -77,
+        0,
+        59
+      ],
+      "rotY": 0.11,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-crate",
+      "seed": 28
+    },
+    {
+      "id": "added-46-house-mb-crate",
+      "source": "added",
+      "name": "Lowbank Gear & Fish Totes",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        99,
+        0,
+        37
+      ],
+      "rotY": 0,
+      "scale": 0.8,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-crate",
+      "seed": 29
+    },
+    {
+      "id": "added-47-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -96,
+        0,
+        42
+      ],
+      "rotY": 1.31,
+      "scale": 1.16,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 30
+    },
+    {
+      "id": "added-48-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -86,
+        0,
+        52
+      ],
+      "rotY": 0,
+      "scale": 1.12,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 31
+    },
+    {
+      "id": "added-49-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -75,
+        0,
+        55
+      ],
+      "rotY": 0,
+      "scale": 1.05,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 32
+    },
+    {
+      "id": "added-50-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        93,
+        0,
+        38
+      ],
+      "rotY": 0,
+      "scale": 1.1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 33
+    },
+    {
+      "id": "added-51-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -68,
+        0,
+        28
+      ],
+      "rotY": 0,
+      "scale": 0.95,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 34
+    },
+    {
+      "id": "added-52-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -4,
+        0,
+        4
+      ],
+      "rotY": 0,
+      "scale": 0.95,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 35
+    },
+    {
+      "id": "added-53-house-mb-sand",
+      "source": "added",
+      "name": "Fishing Yard Gravel",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -25,
+        0,
+        -32
+      ],
+      "rotY": 0,
+      "scale": 0.92,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-sand",
+      "seed": 36
+    },
+    {
+      "id": "added-54-house-mb-rail",
+      "source": "added",
+      "name": "Split Timber Landing Rail",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -82,
+        0,
+        57
+      ],
+      "rotY": -0.58,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-rail",
+      "seed": 37
+    },
+    {
+      "id": "added-55-house-mb-rail",
+      "source": "added",
+      "name": "Split Timber Landing Rail",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -87,
+        0,
+        45
+      ],
+      "rotY": 1,
+      "scale": 0.82,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-rail",
+      "seed": 38
+    },
+    {
+      "id": "added-56-house-mb-rail",
+      "source": "added",
+      "name": "Split Timber Landing Rail",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -52,
+        0,
+        56
+      ],
+      "rotY": 0,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-rail",
+      "seed": 39
+    },
+    {
+      "id": "added-57-house-mb-rail",
+      "source": "added",
+      "name": "Split Timber Landing Rail",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        98,
+        0,
+        40
+      ],
+      "rotY": 1.57,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-rail",
+      "seed": 40
+    },
+    {
+      "id": "added-58-house-mb-rail",
+      "source": "added",
+      "name": "Split Timber Landing Rail",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -69,
+        0,
+        59
+      ],
+      "rotY": 1.39,
+      "scale": 0.8,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-rail",
+      "seed": 41
+    },
+    {
+      "id": "added-59-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -103.67,
+        0,
+        40.37
+      ],
+      "rotY": 5.42,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 6210
+    },
+    {
+      "id": "added-60-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -101.52,
+        0,
+        43.76
+      ],
+      "rotY": 2.65,
+      "scale": 1.51,
+      "assetType": "mangrove-tree",
+      "seed": 6213
+    },
+    {
+      "id": "added-61-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -106.75,
+        0,
+        37.08
+      ],
+      "rotY": 1.36,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 6228
+    },
+    {
+      "id": "added-62-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -102.06,
+        0,
+        37.56
+      ],
+      "rotY": 4.87,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 6231
+    },
+    {
+      "id": "added-63-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -106.43,
+        0,
+        34.16
+      ],
+      "rotY": 0.81,
+      "scale": 1.08,
+      "assetType": "mangrove-tree",
+      "seed": 6249
+    },
+    {
+      "id": "added-64-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -97.78,
+        0,
+        45.6
+      ],
+      "rotY": 1.55,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6255
+    },
+    {
+      "id": "added-65-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -73.53,
+        0,
+        54.56
+      ],
+      "rotY": 2.29,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6358
+    },
+    {
+      "id": "added-66-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -67.75,
+        0,
+        58.78
+      ],
+      "rotY": 3.46,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6359
+    },
+    {
+      "id": "added-67-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -80.95,
+        0,
+        58.8
+      ],
+      "rotY": 4.2,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 6365
+    },
+    {
+      "id": "added-68-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -76.24,
+        0,
+        53.13
+      ],
+      "rotY": 4.94,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6371
+    },
+    {
+      "id": "added-69-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -63.18,
+        0,
+        59.11
+      ],
+      "rotY": 6.11,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6372
+    },
+    {
+      "id": "added-70-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84.42,
+        0,
+        57.88
+      ],
+      "rotY": 1,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 6373
+    },
+    {
+      "id": "added-71-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -71.54,
+        0,
+        61.4
+      ],
+      "rotY": 3.34,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6375
+    },
+    {
+      "id": "added-72-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -72.28,
+        0,
+        52.23
+      ],
+      "rotY": 1.74,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 6379
+    },
+    {
+      "id": "added-73-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -64.53,
+        0,
+        60.76
+      ],
+      "rotY": 2.91,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 6380
+    },
+    {
+      "id": "added-74-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -59.27,
+        0,
+        58.64
+      ],
+      "rotY": 2.48,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6385
+    },
+    {
+      "id": "added-75-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -68.02,
+        0,
+        62.17
+      ],
+      "rotY": 5.99,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6388
+    },
+    {
+      "id": "added-76-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -86.45,
+        0,
+        54.38
+      ],
+      "rotY": 0.88,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6389
+    },
+    {
+      "id": "added-77-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.58,
+        0,
+        61.76
+      ],
+      "rotY": 3.22,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6391
+    },
+    {
+      "id": "added-78-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -60.41,
+        0,
+        60.61
+      ],
+      "rotY": 5.56,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6393
+    },
+    {
+      "id": "added-79-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -56.13,
+        0,
+        57.62
+      ],
+      "rotY": 5.13,
+      "scale": 1.51,
+      "assetType": "mangrove-tree",
+      "seed": 6398
+    },
+    {
+      "id": "added-80-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -69.76,
+        0,
+        50.82
+      ],
+      "rotY": 1.19,
+      "scale": 1.08,
+      "assetType": "mangrove-tree",
+      "seed": 6400
+    },
+    {
+      "id": "added-81-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -89.98,
+        0,
+        55.25
+      ],
+      "rotY": 3.53,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6402
+    },
+    {
+      "id": "added-82-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -79.7,
+        0,
+        50.86
+      ],
+      "rotY": 0.76,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6405
+    },
+    {
+      "id": "added-83-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88.37,
+        0,
+        52.96
+      ],
+      "rotY": 0.33,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6410
+    },
+    {
+      "id": "added-84-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -73.54,
+        0,
+        49.93
+      ],
+      "rotY": 3.84,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 6413
+    },
+    {
+      "id": "added-85-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -38.69,
+        0,
+        55.59
+      ],
+      "rotY": 0.76,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6502
+    },
+    {
+      "id": "added-86-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -43.26,
+        0,
+        54.92
+      ],
+      "rotY": 1.93,
+      "scale": 1.35,
+      "assetType": "mangrove-tree",
+      "seed": 6503
+    },
+    {
+      "id": "added-87-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -36.73,
+        0,
+        53.83
+      ],
+      "rotY": 3.1,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6504
+    },
+    {
+      "id": "added-88-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -40.72,
+        0,
+        57.17
+      ],
+      "rotY": 4.27,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6505
+    },
+    {
+      "id": "added-89-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -33.92,
+        0,
+        55.64
+      ],
+      "rotY": 0.33,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 6507
+    },
+    {
+      "id": "added-90-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -45.94,
+        0,
+        56.45
+      ],
+      "rotY": 1.5,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6508
+    },
+    {
+      "id": "added-91-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -36.83,
+        0,
+        58.12
+      ],
+      "rotY": 3.84,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6510
+    },
+    {
+      "id": "added-92-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -44.3,
+        0,
+        58.5
+      ],
+      "rotY": 1.07,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 6513
+    },
+    {
+      "id": "added-93-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -42.29,
+        0,
+        50.98
+      ],
+      "rotY": 2.24,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 6514
+    },
+    {
+      "id": "added-94-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -50.02,
+        0,
+        55.7
+      ],
+      "rotY": 4.58,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 6516
+    },
+    {
+      "id": "added-95-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -33.48,
+        0,
+        51.38
+      ],
+      "rotY": 5.75,
+      "scale": 1.08,
+      "assetType": "mangrove-tree",
+      "seed": 6517
+    },
+    {
+      "id": "added-96-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -39.24,
+        0,
+        59.75
+      ],
+      "rotY": 0.64,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 6518
+    },
+    {
+      "id": "added-97-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -28.54,
+        0,
+        55.09
+      ],
+      "rotY": 2.98,
+      "scale": 1.35,
+      "assetType": "mangrove-tree",
+      "seed": 6520
+    },
+    {
+      "id": "added-98-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -48.81,
+        0,
+        58.43
+      ],
+      "rotY": 4.15,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6521
+    },
+    {
+      "id": "added-99-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -38.74,
+        0,
+        49.72
+      ],
+      "rotY": 5.32,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6522
+    },
+    {
+      "id": "added-100-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -32.65,
+        0,
+        59.37
+      ],
+      "rotY": 0.21,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6523
+    },
+    {
+      "id": "added-101-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -28.98,
+        0,
+        52.03
+      ],
+      "rotY": 2.55,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6525
+    },
+    {
+      "id": "added-102-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -35.9,
+        0,
+        61.11
+      ],
+      "rotY": 3.29,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 6531
+    },
+    {
+      "id": "added-103-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -25.34,
+        0,
+        53.7
+      ],
+      "rotY": 5.63,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 6533
+    },
+    {
+      "id": "added-104-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -41.72,
+        0,
+        48.26
+      ],
+      "rotY": 1.69,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 6535
+    },
+    {
+      "id": "added-105-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -28.2,
+        0,
+        59.53
+      ],
+      "rotY": 2.86,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6536
+    },
+    {
+      "id": "added-106-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -41.03,
+        0,
+        62.17
+      ],
+      "rotY": 0.09,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6539
+    },
+    {
+      "id": "added-107-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -3.37,
+        0,
+        54.78
+      ],
+      "rotY": 1.14,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6653
+    },
+    {
+      "id": "added-108-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -6.72,
+        0,
+        53.36
+      ],
+      "rotY": 2.31,
+      "scale": 1.35,
+      "assetType": "mangrove-tree",
+      "seed": 6654
+    },
+    {
+      "id": "added-109-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -0.24,
+        0,
+        53.48
+      ],
+      "rotY": 3.48,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6655
+    },
+    {
+      "id": "added-110-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -5.02,
+        0,
+        51.55
+      ],
+      "rotY": 5.82,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6657
+    },
+    {
+      "id": "added-111-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -10.27,
+        0,
+        54.32
+      ],
+      "rotY": 1.88,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6659
+    },
+    {
+      "id": "added-112-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -3.85,
+        0,
+        57.44
+      ],
+      "rotY": 4.22,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6661
+    },
+    {
+      "id": "added-113-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        4,
+        0,
+        54.26
+      ],
+      "rotY": 0.28,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 6663
+    },
+    {
+      "id": "added-114-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -2.65,
+        0,
+        49.88
+      ],
+      "rotY": 2.62,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 6665
+    },
+    {
+      "id": "added-115-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        1.04,
+        0,
+        57.6
+      ],
+      "rotY": 3.79,
+      "scale": 1.51,
+      "assetType": "mangrove-tree",
+      "seed": 6666
+    },
+    {
+      "id": "added-116-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -13.15,
+        0,
+        52.92
+      ],
+      "rotY": 4.96,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 6667
+    },
+    {
+      "id": "added-117-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -7.25,
+        0,
+        58.53
+      ],
+      "rotY": 1.02,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 6669
+    },
+    {
+      "id": "added-118-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -8.15,
+        0,
+        49.48
+      ],
+      "rotY": 2.19,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6670
+    },
+    {
+      "id": "added-119-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -14.36,
+        0,
+        55.66
+      ],
+      "rotY": 4.53,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6672
+    },
+    {
+      "id": "added-120-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        1.42,
+        0,
+        49.33
+      ],
+      "rotY": 5.7,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6673
+    },
+    {
+      "id": "added-121-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -1.31,
+        0,
+        59.31
+      ],
+      "rotY": 0.59,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6674
+    },
+    {
+      "id": "added-122-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        7.86,
+        0,
+        53.15
+      ],
+      "rotY": 2.93,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6676
+    },
+    {
+      "id": "added-123-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -11.7,
+        0,
+        58.54
+      ],
+      "rotY": 4.1,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6677
+    },
+    {
+      "id": "added-124-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -4.77,
+        0,
+        48.06
+      ],
+      "rotY": 5.27,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6678
+    },
+    {
+      "id": "added-125-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -75.07,
+        0,
+        -41.21
+      ],
+      "rotY": 1.52,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6804
+    },
+    {
+      "id": "added-126-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -77.77,
+        0,
+        -43.04
+      ],
+      "rotY": 2.69,
+      "scale": 1.35,
+      "assetType": "mangrove-tree",
+      "seed": 6805
+    },
+    {
+      "id": "added-127-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -69.56,
+        0,
+        -41.79
+      ],
+      "rotY": 3.86,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6806
+    },
+    {
+      "id": "added-128-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -80.26,
+        0,
+        -40.78
+      ],
+      "rotY": 5.03,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6807
+    },
+    {
+      "id": "added-129-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -73.51,
+        0,
+        -44.32
+      ],
+      "rotY": 6.2,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6808
+    },
+    {
+      "id": "added-130-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -83.46,
+        0,
+        -42.82
+      ],
+      "rotY": 2.26,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6810
+    },
+    {
+      "id": "added-131-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -66.45,
+        0,
+        -43.33
+      ],
+      "rotY": 3.43,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6811
+    },
+    {
+      "id": "added-132-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -78.74,
+        0,
+        -38.97
+      ],
+      "rotY": 4.6,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 6812
+    },
+    {
+      "id": "added-133-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -64.97,
+        0,
+        -42.87
+      ],
+      "rotY": 0.66,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 6814
+    },
+    {
+      "id": "added-134-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -86.31,
+        0,
+        -40.97
+      ],
+      "rotY": 1.83,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 6815
+    },
+    {
+      "id": "added-135-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -68.55,
+        0,
+        -45.36
+      ],
+      "rotY": 3,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 6816
+    },
+    {
+      "id": "added-136-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -73.63,
+        0,
+        -41.96
+      ],
+      "rotY": 4.17,
+      "scale": 1.51,
+      "assetType": "mangrove-tree",
+      "seed": 6817
+    },
+    {
+      "id": "added-137-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -61.42,
+        0,
+        -42.44
+      ],
+      "rotY": 0.23,
+      "scale": 1.08,
+      "assetType": "mangrove-tree",
+      "seed": 6819
+    },
+    {
+      "id": "added-138-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84.38,
+        0,
+        -38.61
+      ],
+      "rotY": 1.4,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 6820
+    },
+    {
+      "id": "added-139-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -90.26,
+        0,
+        -42.37
+      ],
+      "rotY": 4.91,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6823
+    },
+    {
+      "id": "added-140-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -62.66,
+        0,
+        -45.13
+      ],
+      "rotY": 6.08,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6824
+    },
+    {
+      "id": "added-141-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -78.61,
+        0,
+        -39.38
+      ],
+      "rotY": 0.97,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6825
+    },
+    {
+      "id": "added-142-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -83.99,
+        0,
+        -46.44
+      ],
+      "rotY": 2.14,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 6826
+    },
+    {
+      "id": "added-143-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -58.72,
+        0,
+        -40.66
+      ],
+      "rotY": 3.31,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 6827
+    },
+    {
+      "id": "added-144-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -90.13,
+        0,
+        -39.39
+      ],
+      "rotY": 4.48,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6828
+    },
+    {
+      "id": "added-145-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        35.92,
+        0,
+        -58.39
+      ],
+      "rotY": 1.9,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6955
+    },
+    {
+      "id": "added-146-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        42.02,
+        0,
+        -58.26
+      ],
+      "rotY": 4.24,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6957
+    },
+    {
+      "id": "added-147-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        30.34,
+        0,
+        -58.61
+      ],
+      "rotY": 5.41,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6958
+    },
+    {
+      "id": "added-148-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        41.4,
+        0,
+        -60.65
+      ],
+      "rotY": 0.3,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6959
+    },
+    {
+      "id": "added-149-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        38.17,
+        0,
+        -56.81
+      ],
+      "rotY": 1.47,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 6960
+    },
+    {
+      "id": "added-150-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        46.99,
+        0,
+        -59.13
+      ],
+      "rotY": 3.81,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6962
+    },
+    {
+      "id": "added-151-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        37.42,
+        0,
+        -61.9
+      ],
+      "rotY": 6.15,
+      "scale": 1.46,
+      "assetType": "mangrove-tree",
+      "seed": 6964
+    },
+    {
+      "id": "added-152-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        44.66,
+        0,
+        -56.67
+      ],
+      "rotY": 1.04,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 6965
+    },
+    {
+      "id": "added-153-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        24.71,
+        0,
+        -59.4
+      ],
+      "rotY": 2.21,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 6966
+    },
+    {
+      "id": "added-154-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        34.17,
+        0,
+        -55.61
+      ],
+      "rotY": 4.55,
+      "scale": 1.51,
+      "assetType": "mangrove-tree",
+      "seed": 6968
+    },
+    {
+      "id": "added-155-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        29.98,
+        0,
+        -62.1
+      ],
+      "rotY": 5.72,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 6969
+    },
+    {
+      "id": "added-156-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        23.58,
+        0,
+        -57.36
+      ],
+      "rotY": 1.78,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 6971
+    },
+    {
+      "id": "added-157-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        42.78,
+        0,
+        -62.65
+      ],
+      "rotY": 2.95,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 6972
+    },
+    {
+      "id": "added-158-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        22.66,
+        0,
+        -60.91
+      ],
+      "rotY": 5.29,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 6974
+    },
+    {
+      "id": "added-159-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52.96,
+        0,
+        -60.12
+      ],
+      "rotY": 0.18,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 6975
+    },
+    {
+      "id": "added-160-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        27.96,
+        0,
+        -55.3
+      ],
+      "rotY": 1.35,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 6976
+    },
+    {
+      "id": "added-161-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        33.92,
+        0,
+        -63.4
+      ],
+      "rotY": 2.52,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 6977
+    },
+    {
+      "id": "added-162-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        18.99,
+        0,
+        -58.58
+      ],
+      "rotY": 4.86,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 6979
+    },
+    {
+      "id": "added-163-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        100.39,
+        0,
+        39.39
+      ],
+      "rotY": 2.28,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 7106
+    },
+    {
+      "id": "added-164-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        103.11,
+        0,
+        38.06
+      ],
+      "rotY": 0.68,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 7110
+    },
+    {
+      "id": "added-165-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        99.62,
+        0,
+        37.13
+      ],
+      "rotY": 3.02,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 7112
+    },
+    {
+      "id": "added-166-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        102.14,
+        0,
+        41.55
+      ],
+      "rotY": 1.42,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 7116
+    },
+    {
+      "id": "added-167-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        105.07,
+        0,
+        38.37
+      ],
+      "rotY": 3.76,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 7118
+    },
+    {
+      "id": "added-168-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        104.49,
+        0,
+        36.57
+      ],
+      "rotY": 3.33,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 7123
+    },
+    {
+      "id": "added-169-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        102.23,
+        0,
+        35.18
+      ],
+      "rotY": 2.9,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 7128
+    },
+    {
+      "id": "added-170-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        106.57,
+        0,
+        41.05
+      ],
+      "rotY": 3.64,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 7134
+    },
+    {
+      "id": "added-171-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        107.8,
+        0,
+        38.61
+      ],
+      "rotY": 3.21,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 7139
+    },
+    {
+      "id": "added-172-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        106.82,
+        0,
+        35.91
+      ],
+      "rotY": 2.78,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 7144
+    },
+    {
+      "id": "added-173-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        99.67,
+        0,
+        44.1
+      ],
+      "rotY": 3.95,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 7145
+    },
+    {
+      "id": "added-174-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        103.96,
+        0,
+        44.1
+      ],
+      "rotY": 3.52,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 7150
+    },
+    {
+      "id": "added-175-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        108.91,
+        0,
+        35.86
+      ],
+      "rotY": 2.23,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 7165
+    },
+    {
+      "id": "added-176-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        109.58,
+        0,
+        41.55
+      ],
+      "rotY": 5.74,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 7168
+    },
+    {
+      "id": "added-177-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        105.44,
+        0,
+        33.15
+      ],
+      "rotY": 1.8,
+      "scale": 1.51,
+      "assetType": "mangrove-tree",
+      "seed": 7170
+    },
+    {
+      "id": "added-178-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        108.23,
+        0,
+        43.73
+      ],
+      "rotY": 2.54,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 7176
+    },
+    {
+      "id": "added-179-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        130,
+        0,
+        30.24
+      ],
+      "rotY": 2.66,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 7257
+    },
+    {
+      "id": "added-180-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        128.65,
+        0,
+        28.98
+      ],
+      "rotY": 6.17,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 7260
+    },
+    {
+      "id": "added-181-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134.14,
+        0,
+        29.65
+      ],
+      "rotY": 1.06,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 7261
+    },
+    {
+      "id": "added-182-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        130.7,
+        0,
+        27.46
+      ],
+      "rotY": 3.4,
+      "scale": 1.19,
+      "assetType": "mangrove-tree",
+      "seed": 7263
+    },
+    {
+      "id": "added-183-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134.01,
+        0,
+        31.87
+      ],
+      "rotY": 4.57,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 7264
+    },
+    {
+      "id": "added-184-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        126.63,
+        0,
+        29.98
+      ],
+      "rotY": 5.74,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 7265
+    },
+    {
+      "id": "added-185-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        130.53,
+        0,
+        33.23
+      ],
+      "rotY": 1.8,
+      "scale": 1.24,
+      "assetType": "mangrove-tree",
+      "seed": 7267
+    },
+    {
+      "id": "added-186-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        136.21,
+        0,
+        30.65
+      ],
+      "rotY": 4.14,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 7269
+    },
+    {
+      "id": "added-187-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        125.29,
+        0,
+        28.57
+      ],
+      "rotY": 2.54,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 7273
+    },
+    {
+      "id": "added-188-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -143.22,
+        0,
+        -43.05
+      ],
+      "rotY": 3.04,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 7408
+    },
+    {
+      "id": "added-189-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -140.35,
+        0,
+        -43.89
+      ],
+      "rotY": 4.21,
+      "scale": 1.35,
+      "assetType": "mangrove-tree",
+      "seed": 7409
+    },
+    {
+      "id": "added-190-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -143.82,
+        0,
+        -44.79
+      ],
+      "rotY": 0.27,
+      "scale": 0.92,
+      "assetType": "mangrove-tree",
+      "seed": 7411
+    },
+    {
+      "id": "added-191-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -138.43,
+        0,
+        -42.43
+      ],
+      "rotY": 1.44,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 7412
+    },
+    {
+      "id": "added-192-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -145.55,
+        0,
+        -41.68
+      ],
+      "rotY": 2.61,
+      "scale": 1.41,
+      "assetType": "mangrove-tree",
+      "seed": 7413
+    },
+    {
+      "id": "added-193-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -140.06,
+        0,
+        -40.11
+      ],
+      "rotY": 4.95,
+      "scale": 0.97,
+      "assetType": "mangrove-tree",
+      "seed": 7415
+    },
+    {
+      "id": "added-194-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -146.63,
+        0,
+        -44.34
+      ],
+      "rotY": 6.12,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 7416
+    },
+    {
+      "id": "added-195-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -136.89,
+        0,
+        -40.75
+      ],
+      "rotY": 4.52,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 7420
+    },
+    {
+      "id": "added-196-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -137.9,
+        0,
+        -46.44
+      ],
+      "rotY": 0.58,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 7422
+    },
+    {
+      "id": "added-197-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -147.11,
+        0,
+        -46.23
+      ],
+      "rotY": 2.92,
+      "scale": 0.87,
+      "assetType": "mangrove-tree",
+      "seed": 7424
+    },
+    {
+      "id": "added-198-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -134.76,
+        0,
+        -42.92
+      ],
+      "rotY": 4.09,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 7425
+    },
+    {
+      "id": "added-199-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -141.2,
+        0,
+        -48.07
+      ],
+      "rotY": 0.15,
+      "scale": 1.14,
+      "assetType": "mangrove-tree",
+      "seed": 7427
+    },
+    {
+      "id": "added-200-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -121.67,
+        0,
+        70.83
+      ],
+      "rotY": 3.42,
+      "scale": 0.65,
+      "assetType": "mangrove-tree",
+      "seed": 7559
+    },
+    {
+      "id": "added-201-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -119.19,
+        0,
+        71.67
+      ],
+      "rotY": 1.82,
+      "scale": 0.7,
+      "assetType": "mangrove-tree",
+      "seed": 7563
+    },
+    {
+      "id": "added-202-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -123.14,
+        0,
+        69.88
+      ],
+      "rotY": 0.22,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 7567
+    },
+    {
+      "id": "added-203-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -120.45,
+        0,
+        69.22
+      ],
+      "rotY": 3.73,
+      "scale": 1.03,
+      "assetType": "mangrove-tree",
+      "seed": 7570
+    },
+    {
+      "id": "added-204-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -117.45,
+        0,
+        70.03
+      ],
+      "rotY": 0.96,
+      "scale": 1.3,
+      "assetType": "mangrove-tree",
+      "seed": 7573
+    },
+    {
+      "id": "added-205-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -122.35,
+        0,
+        72.98
+      ],
+      "rotY": 2.13,
+      "scale": 1.08,
+      "assetType": "mangrove-tree",
+      "seed": 7574
+    },
+    {
+      "id": "added-206-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -125.32,
+        0,
+        71.73
+      ],
+      "rotY": 5.64,
+      "scale": 1.35,
+      "assetType": "mangrove-tree",
+      "seed": 7577
+    },
+    {
+      "id": "added-207-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -117.14,
+        0,
+        72.86
+      ],
+      "rotY": 1.27,
+      "scale": 0.76,
+      "assetType": "mangrove-tree",
+      "seed": 7584
+    },
+    {
+      "id": "added-208-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        75.3,
+        0,
+        -35.66
+      ],
+      "rotY": 4.85,
+      "scale": 0.65,
+      "assetType": "rust-poplar",
+      "seed": 7727
+    },
+    {
+      "id": "added-209-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52.06,
+        0,
+        -41.57
+      ],
+      "rotY": 6.02,
+      "scale": 1.35,
+      "assetType": "rust-poplar",
+      "seed": 7728
+    },
+    {
+      "id": "added-210-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        77.28,
+        0,
+        -45.78
+      ],
+      "rotY": 0.91,
+      "scale": 1.14,
+      "assetType": "rust-poplar",
+      "seed": 7729
+    },
+    {
+      "id": "added-211-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        47.94,
+        0,
+        -39.62
+      ],
+      "rotY": 2.39,
+      "scale": 1.3,
+      "assetType": "rust-poplar",
+      "seed": 7741
+    },
+    {
+      "id": "added-212-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        46.02,
+        0,
+        -43.28
+      ],
+      "rotY": 5.47,
+      "scale": 1.41,
+      "assetType": "rust-poplar",
+      "seed": 7749
+    },
+    {
+      "id": "added-213-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        83.82,
+        0,
+        -46.65
+      ],
+      "rotY": 0.36,
+      "scale": 1.19,
+      "assetType": "rust-poplar",
+      "seed": 7750
+    },
+    {
+      "id": "added-214-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        45.69,
+        0,
+        -36.92
+      ],
+      "rotY": 5.04,
+      "scale": 1.24,
+      "assetType": "rust-poplar",
+      "seed": 7754
+    },
+    {
+      "id": "added-215-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        83.31,
+        0,
+        -32.58
+      ],
+      "rotY": 0.67,
+      "scale": 0.65,
+      "assetType": "rust-poplar",
+      "seed": 7761
+    },
+    {
+      "id": "added-216-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        90.09,
+        0,
+        -38.8
+      ],
+      "rotY": 0.24,
+      "scale": 1.41,
+      "assetType": "rust-poplar",
+      "seed": 7766
+    },
+    {
+      "id": "added-217-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        45.3,
+        0,
+        -33.8
+      ],
+      "rotY": 1.41,
+      "scale": 1.19,
+      "assetType": "rust-poplar",
+      "seed": 7767
+    },
+    {
+      "id": "added-218-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        42.19,
+        0,
+        -45.58
+      ],
+      "rotY": 4.92,
+      "scale": 1.46,
+      "assetType": "rust-poplar",
+      "seed": 7770
+    },
+    {
+      "id": "added-219-rust-poplar",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.49,
+        0,
+        -46.33
+      ],
+      "rotY": 6.09,
+      "scale": 1.24,
+      "assetType": "rust-poplar",
+      "seed": 7771
+    },
+    {
+      "id": "added-220-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56.13,
+        0,
+        9.85
+      ],
+      "rotY": 5.35,
+      "scale": 1.35,
+      "assetType": "rust-oak",
+      "seed": 7862
+    },
+    {
+      "id": "added-221-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56.13,
+        0,
+        3.3
+      ],
+      "rotY": 1.41,
+      "scale": 0.92,
+      "assetType": "rust-oak",
+      "seed": 7864
+    },
+    {
+      "id": "added-222-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        53.13,
+        0,
+        14.41
+      ],
+      "rotY": 2.58,
+      "scale": 0.7,
+      "assetType": "rust-oak",
+      "seed": 7865
+    },
+    {
+      "id": "added-223-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.75,
+        0,
+        15.17
+      ],
+      "rotY": 2.15,
+      "scale": 1.46,
+      "assetType": "rust-oak",
+      "seed": 7870
+    },
+    {
+      "id": "added-224-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.74,
+        0,
+        2.02
+      ],
+      "rotY": 4.49,
+      "scale": 1.03,
+      "assetType": "rust-oak",
+      "seed": 7872
+    },
+    {
+      "id": "added-225-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57.97,
+        0,
+        -3.47
+      ],
+      "rotY": 4.06,
+      "scale": 0.87,
+      "assetType": "rust-oak",
+      "seed": 7877
+    },
+    {
+      "id": "added-226-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        68.54,
+        0,
+        4.46
+      ],
+      "rotY": 1.29,
+      "scale": 1.14,
+      "assetType": "rust-oak",
+      "seed": 7880
+    },
+    {
+      "id": "added-227-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64.93,
+        0,
+        -3.17
+      ],
+      "rotY": 0.86,
+      "scale": 0.97,
+      "assetType": "rust-oak",
+      "seed": 7885
+    },
+    {
+      "id": "added-228-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.6,
+        0,
+        -8.33
+      ],
+      "rotY": 0.43,
+      "scale": 0.81,
+      "assetType": "rust-oak",
+      "seed": 7890
+    },
+    {
+      "id": "added-229-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        71.61,
+        0,
+        -0.07
+      ],
+      "rotY": 3.94,
+      "scale": 1.08,
+      "assetType": "rust-oak",
+      "seed": 7893
+    },
+    {
+      "id": "added-230-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63.85,
+        0,
+        -8.2
+      ],
+      "rotY": 3.51,
+      "scale": 0.92,
+      "assetType": "rust-oak",
+      "seed": 7898
+    },
+    {
+      "id": "added-231-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76.49,
+        0,
+        5.44
+      ],
+      "rotY": 0.74,
+      "scale": 1.19,
+      "assetType": "rust-oak",
+      "seed": 7901
+    },
+    {
+      "id": "added-232-rust-oak",
+      "source": "added",
+      "name": "Mangrove canopy",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        35.95,
+        0,
+        23.07
+      ],
+      "rotY": 1.91,
+      "scale": 0.97,
+      "assetType": "rust-oak",
+      "seed": 7902
+    },
+    {
+      "id": "added-233-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -51.82,
+        0,
+        44
+      ],
+      "rotY": 4.56,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8012
+    },
+    {
+      "id": "added-234-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -49.83,
+        0,
+        46.37
+      ],
+      "rotY": 5.73,
+      "scale": 1.35,
+      "assetType": "rust-scrub",
+      "seed": 8013
+    },
+    {
+      "id": "added-235-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -56.54,
+        0,
+        44.61
+      ],
+      "rotY": 0.62,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 8014
+    },
+    {
+      "id": "added-236-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -47.4,
+        0,
+        43.58
+      ],
+      "rotY": 1.79,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8015
+    },
+    {
+      "id": "added-237-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -53.61,
+        0,
+        47.9
+      ],
+      "rotY": 2.96,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8016
+    },
+    {
+      "id": "added-238-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -55.15,
+        0,
+        42.06
+      ],
+      "rotY": 4.13,
+      "scale": 1.41,
+      "assetType": "rust-scrub",
+      "seed": 8017
+    },
+    {
+      "id": "added-239-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -48.4,
+        0,
+        41.27
+      ],
+      "rotY": 1.36,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8020
+    },
+    {
+      "id": "added-240-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -49.31,
+        0,
+        49.16
+      ],
+      "rotY": 2.53,
+      "scale": 1.46,
+      "assetType": "rust-scrub",
+      "seed": 8021
+    },
+    {
+      "id": "added-241-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -60.18,
+        0,
+        42.7
+      ],
+      "rotY": 3.7,
+      "scale": 1.24,
+      "assetType": "rust-scrub",
+      "seed": 8022
+    },
+    {
+      "id": "added-242-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -39.23,
+        0,
+        45.83
+      ],
+      "rotY": 1.67,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 8031
+    },
+    {
+      "id": "added-243-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -49.03,
+        0,
+        38.6
+      ],
+      "rotY": 4.01,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8033
+    },
+    {
+      "id": "added-244-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -65.47,
+        0,
+        42.92
+      ],
+      "rotY": 0.07,
+      "scale": 1.19,
+      "assetType": "rust-scrub",
+      "seed": 8035
+    },
+    {
+      "id": "added-245-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -38.89,
+        0,
+        42.06
+      ],
+      "rotY": 1.24,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8036
+    },
+    {
+      "id": "added-246-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -57.69,
+        0,
+        51.59
+      ],
+      "rotY": 2.41,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8037
+    },
+    {
+      "id": "added-247-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -35.43,
+        0,
+        44.33
+      ],
+      "rotY": 4.32,
+      "scale": 1.08,
+      "assetType": "rust-scrub",
+      "seed": 8044
+    },
+    {
+      "id": "added-248-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -40.32,
+        0,
+        51.24
+      ],
+      "rotY": 1.55,
+      "scale": 1.35,
+      "assetType": "rust-scrub",
+      "seed": 8047
+    },
+    {
+      "id": "added-249-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -37.77,
+        0,
+        39.76
+      ],
+      "rotY": 3.89,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8049
+    },
+    {
+      "id": "added-250-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -34.1,
+        0,
+        47.38
+      ],
+      "rotY": 1.12,
+      "scale": 1.19,
+      "assetType": "rust-scrub",
+      "seed": 8052
+    },
+    {
+      "id": "added-251-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -68.72,
+        0,
+        49.16
+      ],
+      "rotY": 2.29,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8053
+    },
+    {
+      "id": "added-252-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -45.39,
+        0,
+        36.36
+      ],
+      "rotY": 3.46,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8054
+    },
+    {
+      "id": "added-253-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -33.2,
+        0,
+        42.19
+      ],
+      "rotY": 0.69,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 8057
+    },
+    {
+      "id": "added-254-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -35.44,
+        0,
+        50.7
+      ],
+      "rotY": 4.2,
+      "scale": 1.3,
+      "assetType": "rust-scrub",
+      "seed": 8060
+    },
+    {
+      "id": "added-255-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -38.56,
+        0,
+        37.35
+      ],
+      "rotY": 0.26,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 8062
+    },
+    {
+      "id": "added-256-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -30.69,
+        0,
+        45.53
+      ],
+      "rotY": 3.77,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 8065
+    },
+    {
+      "id": "added-257-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -49,
+        0,
+        34.57
+      ],
+      "rotY": 6.11,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8067
+    },
+    {
+      "id": "added-258-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -39.57,
+        0,
+        53.76
+      ],
+      "rotY": 1,
+      "scale": 1.41,
+      "assetType": "rust-scrub",
+      "seed": 8068
+    },
+    {
+      "id": "added-259-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -32.59,
+        0,
+        39.67
+      ],
+      "rotY": 3.34,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8070
+    },
+    {
+      "id": "added-260-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -30.94,
+        0,
+        49.33
+      ],
+      "rotY": 0.57,
+      "scale": 1.24,
+      "assetType": "rust-scrub",
+      "seed": 8073
+    },
+    {
+      "id": "added-261-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -41.09,
+        0,
+        35.05
+      ],
+      "rotY": 2.91,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8075
+    },
+    {
+      "id": "added-262-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -28.54,
+        0,
+        43.1
+      ],
+      "rotY": 0.14,
+      "scale": 1.08,
+      "assetType": "rust-scrub",
+      "seed": 8078
+    },
+    {
+      "id": "added-263-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -53.87,
+        0,
+        33.33
+      ],
+      "rotY": 2.48,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8080
+    },
+    {
+      "id": "added-264-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -33.65,
+        0,
+        37.01
+      ],
+      "rotY": 5.99,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8083
+    },
+    {
+      "id": "added-265-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.93,
+        0,
+        38.68
+      ],
+      "rotY": 2.17,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8166
+    },
+    {
+      "id": "added-266-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.99,
+        0,
+        40.81
+      ],
+      "rotY": 5.68,
+      "scale": 1.19,
+      "assetType": "rust-scrub",
+      "seed": 8169
+    },
+    {
+      "id": "added-267-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        48.2,
+        0,
+        38.98
+      ],
+      "rotY": 0.57,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8170
+    },
+    {
+      "id": "added-268-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63.96,
+        0,
+        36.97
+      ],
+      "rotY": 1.74,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8171
+    },
+    {
+      "id": "added-269-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        67.71,
+        0,
+        39.64
+      ],
+      "rotY": 5.25,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 8174
+    },
+    {
+      "id": "added-270-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        47.36,
+        0,
+        40.95
+      ],
+      "rotY": 0.14,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8175
+    },
+    {
+      "id": "added-271-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.16,
+        0,
+        35.32
+      ],
+      "rotY": 1.31,
+      "scale": 1.51,
+      "assetType": "rust-scrub",
+      "seed": 8176
+    },
+    {
+      "id": "added-272-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.55,
+        0,
+        42.53
+      ],
+      "rotY": 2.48,
+      "scale": 1.3,
+      "assetType": "rust-scrub",
+      "seed": 8177
+    },
+    {
+      "id": "added-273-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        45.16,
+        0,
+        37.56
+      ],
+      "rotY": 3.65,
+      "scale": 1.08,
+      "assetType": "rust-scrub",
+      "seed": 8178
+    },
+    {
+      "id": "added-274-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.11,
+        0,
+        37.42
+      ],
+      "rotY": 4.82,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 8179
+    },
+    {
+      "id": "added-275-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        51.2,
+        0,
+        42.92
+      ],
+      "rotY": 5.99,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8180
+    },
+    {
+      "id": "added-276-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.21,
+        0,
+        41.34
+      ],
+      "rotY": 2.05,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 8182
+    },
+    {
+      "id": "added-277-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        42.77,
+        0,
+        39.97
+      ],
+      "rotY": 3.22,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8183
+    },
+    {
+      "id": "added-278-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.67,
+        0,
+        35.08
+      ],
+      "rotY": 4.39,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8184
+    },
+    {
+      "id": "added-279-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.83,
+        0,
+        43.89
+      ],
+      "rotY": 5.56,
+      "scale": 1.41,
+      "assetType": "rust-scrub",
+      "seed": 8185
+    },
+    {
+      "id": "added-280-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        45.18,
+        0,
+        35.72
+      ],
+      "rotY": 0.45,
+      "scale": 1.19,
+      "assetType": "rust-scrub",
+      "seed": 8186
+    },
+    {
+      "id": "added-281-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.89,
+        0,
+        38.83
+      ],
+      "rotY": 1.62,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8187
+    },
+    {
+      "id": "added-282-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        45.4,
+        0,
+        42.67
+      ],
+      "rotY": 2.79,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8188
+    },
+    {
+      "id": "added-283-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        40.02,
+        0,
+        38.21
+      ],
+      "rotY": 0.02,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 8191
+    },
+    {
+      "id": "added-284-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        71.41,
+        0,
+        35.82
+      ],
+      "rotY": 1.19,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8192
+    },
+    {
+      "id": "added-285-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52.96,
+        0,
+        44.59
+      ],
+      "rotY": 2.36,
+      "scale": 1.51,
+      "assetType": "rust-scrub",
+      "seed": 8193
+    },
+    {
+      "id": "added-286-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        48.17,
+        0,
+        33.91
+      ],
+      "rotY": 3.53,
+      "scale": 1.3,
+      "assetType": "rust-scrub",
+      "seed": 8194
+    },
+    {
+      "id": "added-287-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        74.4,
+        0,
+        40.85
+      ],
+      "rotY": 4.7,
+      "scale": 1.08,
+      "assetType": "rust-scrub",
+      "seed": 8195
+    },
+    {
+      "id": "added-288-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        40.05,
+        0,
+        41.48
+      ],
+      "rotY": 5.87,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 8196
+    },
+    {
+      "id": "added-289-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64.43,
+        0,
+        33.39
+      ],
+      "rotY": 0.76,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8197
+    },
+    {
+      "id": "added-290-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63.32,
+        0,
+        44.85
+      ],
+      "rotY": 1.93,
+      "scale": 1.35,
+      "assetType": "rust-scrub",
+      "seed": 8198
+    },
+    {
+      "id": "added-291-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76.07,
+        0,
+        37.43
+      ],
+      "rotY": 4.27,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8200
+    },
+    {
+      "id": "added-292-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        46.08,
+        0,
+        44.39
+      ],
+      "rotY": 5.44,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8201
+    },
+    {
+      "id": "added-293-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -85.01,
+        0,
+        55.77
+      ],
+      "rotY": 5.32,
+      "scale": 0.65,
+      "assetType": "rust-tuft",
+      "seed": 8314
+    },
+    {
+      "id": "added-294-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -86.32,
+        0,
+        56.62
+      ],
+      "rotY": 0.21,
+      "scale": 1.35,
+      "assetType": "rust-tuft",
+      "seed": 8315
+    },
+    {
+      "id": "added-295-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -87.6,
+        0,
+        55.33
+      ],
+      "rotY": 1.38,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 8316
+    },
+    {
+      "id": "added-296-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -82.72,
+        0,
+        56.22
+      ],
+      "rotY": 2.55,
+      "scale": 0.92,
+      "assetType": "rust-tuft",
+      "seed": 8317
+    },
+    {
+      "id": "added-297-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -89.34,
+        0,
+        56.53
+      ],
+      "rotY": 3.72,
+      "scale": 0.7,
+      "assetType": "rust-tuft",
+      "seed": 8318
+    },
+    {
+      "id": "added-298-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84.67,
+        0,
+        54.86
+      ],
+      "rotY": 4.89,
+      "scale": 1.41,
+      "assetType": "rust-tuft",
+      "seed": 8319
+    },
+    {
+      "id": "added-299-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -88.64,
+        0,
+        57.39
+      ],
+      "rotY": 3.29,
+      "scale": 1.46,
+      "assetType": "rust-tuft",
+      "seed": 8323
+    },
+    {
+      "id": "added-300-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -91.14,
+        0,
+        54.61
+      ],
+      "rotY": 4.03,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 8329
+    },
+    {
+      "id": "added-301-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -89.89,
+        0,
+        53.77
+      ],
+      "rotY": 0.83,
+      "scale": 1.19,
+      "assetType": "rust-tuft",
+      "seed": 8337
+    },
+    {
+      "id": "added-302-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -86.68,
+        0,
+        59.06
+      ],
+      "rotY": 2.31,
+      "scale": 1.35,
+      "assetType": "rust-tuft",
+      "seed": 8349
+    },
+    {
+      "id": "added-303-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -92.83,
+        0,
+        53.58
+      ],
+      "rotY": 3.48,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 8350
+    },
+    {
+      "id": "added-304-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -75.26,
+        0,
+        54.65
+      ],
+      "rotY": 4.22,
+      "scale": 0.76,
+      "assetType": "rust-tuft",
+      "seed": 8356
+    },
+    {
+      "id": "added-305-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -72.17,
+        0,
+        53.85
+      ],
+      "rotY": 0.04,
+      "scale": 0.76,
+      "assetType": "rust-tuft",
+      "seed": 8390
+    },
+    {
+      "id": "added-306-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -92.37,
+        0,
+        51.82
+      ],
+      "rotY": 2.38,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8392
+    },
+    {
+      "id": "added-307-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -78.12,
+        0,
+        51.94
+      ],
+      "rotY": 5.89,
+      "scale": 1.51,
+      "assetType": "rust-tuft",
+      "seed": 8395
+    },
+    {
+      "id": "added-308-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -78.31,
+        0,
+        60.52
+      ],
+      "rotY": 3.43,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8409
+    },
+    {
+      "id": "added-309-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -90.91,
+        0,
+        51.06
+      ],
+      "rotY": 1.83,
+      "scale": 1.3,
+      "assetType": "rust-tuft",
+      "seed": 8413
+    },
+    {
+      "id": "added-310-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -70.63,
+        0,
+        58.71
+      ],
+      "rotY": 3,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 8414
+    },
+    {
+      "id": "added-311-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -75.12,
+        0,
+        51.82
+      ],
+      "rotY": 5.34,
+      "scale": 0.65,
+      "assetType": "rust-tuft",
+      "seed": 8416
+    },
+    {
+      "id": "added-312-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -70.18,
+        0,
+        53.03
+      ],
+      "rotY": 2.14,
+      "scale": 0.76,
+      "assetType": "rust-tuft",
+      "seed": 8424
+    },
+    {
+      "id": "added-313-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -95.05,
+        0,
+        51.19
+      ],
+      "rotY": 4.48,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8426
+    },
+    {
+      "id": "added-314-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.81,
+        0,
+        50.29
+      ],
+      "rotY": 4.36,
+      "scale": 1.46,
+      "assetType": "rust-tuft",
+      "seed": 8442
+    },
+    {
+      "id": "added-315-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -67.38,
+        0,
+        53.45
+      ],
+      "rotY": 1.59,
+      "scale": 0.81,
+      "assetType": "rust-tuft",
+      "seed": 8445
+    },
+    {
+      "id": "added-316-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -93.32,
+        0,
+        50.44
+      ],
+      "rotY": 3.93,
+      "scale": 1.3,
+      "assetType": "rust-tuft",
+      "seed": 8447
+    },
+    {
+      "id": "added-317-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -33.1,
+        0,
+        53.52
+      ],
+      "rotY": 1.76,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 8467
+    },
+    {
+      "id": "added-318-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -26.62,
+        0,
+        56.06
+      ],
+      "rotY": 2.93,
+      "scale": 0.92,
+      "assetType": "rust-tuft",
+      "seed": 8468
+    },
+    {
+      "id": "added-319-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -31.81,
+        0,
+        57.44
+      ],
+      "rotY": 0.16,
+      "scale": 1.19,
+      "assetType": "rust-tuft",
+      "seed": 8471
+    },
+    {
+      "id": "added-320-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -38.75,
+        0,
+        53.1
+      ],
+      "rotY": 1.33,
+      "scale": 0.97,
+      "assetType": "rust-tuft",
+      "seed": 8472
+    },
+    {
+      "id": "added-321-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -21.62,
+        0,
+        55.19
+      ],
+      "rotY": 2.5,
+      "scale": 0.76,
+      "assetType": "rust-tuft",
+      "seed": 8473
+    },
+    {
+      "id": "added-322-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -25.3,
+        0,
+        57.7
+      ],
+      "rotY": 6.01,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 8476
+    },
+    {
+      "id": "added-323-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -20.49,
+        0,
+        53.31
+      ],
+      "rotY": 2.07,
+      "scale": 1.51,
+      "assetType": "rust-tuft",
+      "seed": 8478
+    },
+    {
+      "id": "added-324-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -37.63,
+        0,
+        51.55
+      ],
+      "rotY": 4.41,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 8480
+    },
+    {
+      "id": "added-325-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -18.75,
+        0,
+        56.58
+      ],
+      "rotY": 5.58,
+      "scale": 0.87,
+      "assetType": "rust-tuft",
+      "seed": 8481
+    },
+    {
+      "id": "added-326-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -24.58,
+        0,
+        51.4
+      ],
+      "rotY": 1.64,
+      "scale": 1.35,
+      "assetType": "rust-tuft",
+      "seed": 8483
+    },
+    {
+      "id": "added-327-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -45.41,
+        0,
+        52.58
+      ],
+      "rotY": 3.98,
+      "scale": 0.92,
+      "assetType": "rust-tuft",
+      "seed": 8485
+    },
+    {
+      "id": "added-328-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -15.64,
+        0,
+        54.34
+      ],
+      "rotY": 5.15,
+      "scale": 0.7,
+      "assetType": "rust-tuft",
+      "seed": 8486
+    },
+    {
+      "id": "added-329-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -19.29,
+        0,
+        58.29
+      ],
+      "rotY": 2.38,
+      "scale": 0.97,
+      "assetType": "rust-tuft",
+      "seed": 8489
+    },
+    {
+      "id": "added-330-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -18.14,
+        0,
+        51.76
+      ],
+      "rotY": 4.72,
+      "scale": 1.46,
+      "assetType": "rust-tuft",
+      "seed": 8491
+    },
+    {
+      "id": "added-331-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -34.11,
+        0,
+        59.99
+      ],
+      "rotY": 5.89,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8492
+    },
+    {
+      "id": "added-332-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -26.31,
+        0,
+        49.85
+      ],
+      "rotY": 4.29,
+      "scale": 1.3,
+      "assetType": "rust-tuft",
+      "seed": 8496
+    },
+    {
+      "id": "added-333-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -23.09,
+        0,
+        59.91
+      ],
+      "rotY": 5.46,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 8497
+    },
+    {
+      "id": "added-334-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -41.5,
+        0,
+        60.1
+      ],
+      "rotY": 2.69,
+      "scale": 1.35,
+      "assetType": "rust-tuft",
+      "seed": 8500
+    },
+    {
+      "id": "added-335-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -13.38,
+        0,
+        58.07
+      ],
+      "rotY": 5.03,
+      "scale": 0.92,
+      "assetType": "rust-tuft",
+      "seed": 8502
+    },
+    {
+      "id": "added-336-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -53.74,
+        0,
+        56.13
+      ],
+      "rotY": 6.2,
+      "scale": 0.7,
+      "assetType": "rust-tuft",
+      "seed": 8503
+    },
+    {
+      "id": "added-337-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -18.63,
+        0,
+        50.17
+      ],
+      "rotY": 1.09,
+      "scale": 1.41,
+      "assetType": "rust-tuft",
+      "seed": 8504
+    },
+    {
+      "id": "added-338-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -29.66,
+        0,
+        61.06
+      ],
+      "rotY": 2.26,
+      "scale": 1.19,
+      "assetType": "rust-tuft",
+      "seed": 8505
+    },
+    {
+      "id": "added-339-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -17.06,
+        0,
+        60.06
+      ],
+      "rotY": 1.83,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 8510
+    },
+    {
+      "id": "added-340-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -11.46,
+        0,
+        51.37
+      ],
+      "rotY": 4.17,
+      "scale": 1.51,
+      "assetType": "rust-tuft",
+      "seed": 8512
+    },
+    {
+      "id": "added-341-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -38.07,
+        0,
+        61.47
+      ],
+      "rotY": 5.34,
+      "scale": 1.3,
+      "assetType": "rust-tuft",
+      "seed": 8513
+    },
+    {
+      "id": "added-342-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -8.05,
+        0,
+        57.23
+      ],
+      "rotY": 1.4,
+      "scale": 0.87,
+      "assetType": "rust-tuft",
+      "seed": 8515
+    },
+    {
+      "id": "added-343-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -21.41,
+        0,
+        48.67
+      ],
+      "rotY": 3.74,
+      "scale": 1.35,
+      "assetType": "rust-tuft",
+      "seed": 8517
+    },
+    {
+      "id": "added-344-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -23.8,
+        0,
+        61.65
+      ],
+      "rotY": 4.91,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 8518
+    },
+    {
+      "id": "added-345-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -47.08,
+        0,
+        60.95
+      ],
+      "rotY": 2.14,
+      "scale": 1.41,
+      "assetType": "rust-tuft",
+      "seed": 8521
+    },
+    {
+      "id": "added-346-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -35.9,
+        0,
+        47.82
+      ],
+      "rotY": 3.31,
+      "scale": 1.19,
+      "assetType": "rust-tuft",
+      "seed": 8522
+    },
+    {
+      "id": "added-347-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -12.63,
+        0,
+        49.66
+      ],
+      "rotY": 0.54,
+      "scale": 1.46,
+      "assetType": "rust-tuft",
+      "seed": 8525
+    },
+    {
+      "id": "added-348-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -32.85,
+        0,
+        62.5
+      ],
+      "rotY": 1.71,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8526
+    },
+    {
+      "id": "added-349-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -50.41,
+        0,
+        49.27
+      ],
+      "rotY": 2.88,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 8527
+    },
+    {
+      "id": "added-350-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -104.3,
+        0,
+        19.32
+      ],
+      "rotY": 4.48,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8620
+    },
+    {
+      "id": "added-351-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -96.77,
+        0,
+        24.61
+      ],
+      "rotY": 2.88,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8624
+    },
+    {
+      "id": "added-352-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -105.6,
+        0,
+        15.18
+      ],
+      "rotY": 1.28,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8628
+    },
+    {
+      "id": "added-353-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -107.78,
+        0,
+        20.13
+      ],
+      "rotY": 0.85,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8633
+    },
+    {
+      "id": "added-354-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -102.16,
+        0,
+        32.98
+      ],
+      "rotY": 3.19,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 8635
+    },
+    {
+      "id": "added-355-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -108.47,
+        0,
+        15.27
+      ],
+      "rotY": 3.93,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8641
+    },
+    {
+      "id": "added-356-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -109.89,
+        0,
+        23.13
+      ],
+      "rotY": 3.5,
+      "scale": 1.51,
+      "assetType": "rust-scrub",
+      "seed": 8646
+    },
+    {
+      "id": "added-357-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -95.21,
+        0,
+        9.08
+      ],
+      "rotY": 4.67,
+      "scale": 1.3,
+      "assetType": "rust-scrub",
+      "seed": 8647
+    },
+    {
+      "id": "added-358-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -108.36,
+        0,
+        31.65
+      ],
+      "rotY": 3.07,
+      "scale": 1.35,
+      "assetType": "rust-scrub",
+      "seed": 8651
+    },
+    {
+      "id": "added-359-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -110.86,
+        0,
+        17.46
+      ],
+      "rotY": 0.3,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8654
+    },
+    {
+      "id": "added-360-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -111.04,
+        0,
+        27.34
+      ],
+      "rotY": 6.15,
+      "scale": 1.46,
+      "assetType": "rust-scrub",
+      "seed": 8659
+    },
+    {
+      "id": "added-361-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -89.99,
+        0,
+        17.56
+      ],
+      "rotY": 4.55,
+      "scale": 1.51,
+      "assetType": "rust-scrub",
+      "seed": 8663
+    },
+    {
+      "id": "added-362-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -112.66,
+        0,
+        21.14
+      ],
+      "rotY": 2.95,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8667
+    },
+    {
+      "id": "added-363-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -92.38,
+        0,
+        7.44
+      ],
+      "rotY": 4.12,
+      "scale": 1.35,
+      "assetType": "rust-scrub",
+      "seed": 8668
+    },
+    {
+      "id": "added-364-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -89.35,
+        0,
+        12.7
+      ],
+      "rotY": 0.92,
+      "scale": 1.46,
+      "assetType": "rust-scrub",
+      "seed": 8676
+    },
+    {
+      "id": "added-365-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -0.02,
+        0,
+        16.97
+      ],
+      "rotY": 4.86,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8771
+    },
+    {
+      "id": "added-366-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        4.25,
+        0,
+        13.88
+      ],
+      "rotY": 2.09,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8774
+    },
+    {
+      "id": "added-367-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -0.39,
+        0,
+        13.17
+      ],
+      "rotY": 1.66,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8779
+    },
+    {
+      "id": "added-368-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        7.46,
+        0,
+        28.52
+      ],
+      "rotY": 0.06,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 8783
+    },
+    {
+      "id": "added-369-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -5.15,
+        0,
+        15.72
+      ],
+      "rotY": 1.23,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8784
+    },
+    {
+      "id": "added-370-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        13.08,
+        0,
+        26.28
+      ],
+      "rotY": 5.91,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8788
+    },
+    {
+      "id": "added-371-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        4.04,
+        0,
+        31.07
+      ],
+      "rotY": 3.14,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 8791
+    },
+    {
+      "id": "added-372-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -4.42,
+        0,
+        11.7
+      ],
+      "rotY": 4.31,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8792
+    },
+    {
+      "id": "added-373-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        11.21,
+        0,
+        30.22
+      ],
+      "rotY": 2.71,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8796
+    },
+    {
+      "id": "added-374-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -9.13,
+        0,
+        16.84
+      ],
+      "rotY": 3.88,
+      "scale": 1.51,
+      "assetType": "rust-scrub",
+      "seed": 8797
+    },
+    {
+      "id": "added-375-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -1.48,
+        0,
+        8.05
+      ],
+      "rotY": 1.11,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 8800
+    },
+    {
+      "id": "added-376-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        17.11,
+        0,
+        25.52
+      ],
+      "rotY": 2.28,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8801
+    },
+    {
+      "id": "added-377-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        7.29,
+        0,
+        33.36
+      ],
+      "rotY": 5.79,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 8804
+    },
+    {
+      "id": "added-378-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -8.52,
+        0,
+        12.06
+      ],
+      "rotY": 0.68,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 8805
+    },
+    {
+      "id": "added-379-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        15.35,
+        0,
+        30.3
+      ],
+      "rotY": 5.36,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 8809
+    },
+    {
+      "id": "added-380-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -8.21,
+        0,
+        17.37
+      ],
+      "rotY": 0.25,
+      "scale": 1.46,
+      "assetType": "rust-scrub",
+      "seed": 8810
+    },
+    {
+      "id": "added-381-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        1.85,
+        0,
+        34.96
+      ],
+      "rotY": 2.59,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 8812
+    },
+    {
+      "id": "added-382-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -5.63,
+        0,
+        7.51
+      ],
+      "rotY": 3.76,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 8813
+    },
+    {
+      "id": "added-383-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        11.39,
+        0,
+        34.4
+      ],
+      "rotY": 2.16,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 8817
+    },
+    {
+      "id": "added-384-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -11.31,
+        0,
+        13.86
+      ],
+      "rotY": 3.33,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 8818
+    },
+    {
+      "id": "added-385-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        32.45,
+        0,
+        42.82
+      ],
+      "rotY": 0.56,
+      "scale": 0.65,
+      "assetType": "rust-tuft",
+      "seed": 8918
+    },
+    {
+      "id": "added-386-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        26.93,
+        0,
+        41.69
+      ],
+      "rotY": 1.73,
+      "scale": 1.35,
+      "assetType": "rust-tuft",
+      "seed": 8919
+    },
+    {
+      "id": "added-387-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        35.51,
+        0,
+        40.76
+      ],
+      "rotY": 2.9,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 8920
+    },
+    {
+      "id": "added-388-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        29.36,
+        0,
+        44.64
+      ],
+      "rotY": 4.07,
+      "scale": 0.92,
+      "assetType": "rust-tuft",
+      "seed": 8921
+    },
+    {
+      "id": "added-389-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        27.7,
+        0,
+        39.25
+      ],
+      "rotY": 5.24,
+      "scale": 0.7,
+      "assetType": "rust-tuft",
+      "seed": 8922
+    },
+    {
+      "id": "added-390-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        38.44,
+        0,
+        43.18
+      ],
+      "rotY": 0.13,
+      "scale": 1.41,
+      "assetType": "rust-tuft",
+      "seed": 8923
+    },
+    {
+      "id": "added-391-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        23.04,
+        0,
+        43.42
+      ],
+      "rotY": 1.3,
+      "scale": 1.19,
+      "assetType": "rust-tuft",
+      "seed": 8924
+    },
+    {
+      "id": "added-392-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        34.92,
+        0,
+        38.38
+      ],
+      "rotY": 2.47,
+      "scale": 0.97,
+      "assetType": "rust-tuft",
+      "seed": 8925
+    },
+    {
+      "id": "added-393-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        33.95,
+        0,
+        46.06
+      ],
+      "rotY": 3.64,
+      "scale": 0.76,
+      "assetType": "rust-tuft",
+      "seed": 8926
+    },
+    {
+      "id": "added-394-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        21.99,
+        0,
+        39.74
+      ],
+      "rotY": 4.81,
+      "scale": 1.46,
+      "assetType": "rust-tuft",
+      "seed": 8927
+    },
+    {
+      "id": "added-395-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        41.69,
+        0,
+        40.98
+      ],
+      "rotY": 5.98,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8928
+    },
+    {
+      "id": "added-396-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        24.41,
+        0,
+        46.05
+      ],
+      "rotY": 0.87,
+      "scale": 1.03,
+      "assetType": "rust-tuft",
+      "seed": 8929
+    },
+    {
+      "id": "added-397-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        29.47,
+        0,
+        36.88
+      ],
+      "rotY": 2.04,
+      "scale": 0.81,
+      "assetType": "rust-tuft",
+      "seed": 8930
+    },
+    {
+      "id": "added-398-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        40.49,
+        0,
+        45.46
+      ],
+      "rotY": 3.21,
+      "scale": 1.51,
+      "assetType": "rust-tuft",
+      "seed": 8931
+    },
+    {
+      "id": "added-399-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        18.15,
+        0,
+        42.23
+      ],
+      "rotY": 4.38,
+      "scale": 1.3,
+      "assetType": "rust-tuft",
+      "seed": 8932
+    },
+    {
+      "id": "added-400-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        30.36,
+        0,
+        47.93
+      ],
+      "rotY": 0.44,
+      "scale": 0.87,
+      "assetType": "rust-tuft",
+      "seed": 8934
+    },
+    {
+      "id": "added-401-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        21.95,
+        0,
+        37.31
+      ],
+      "rotY": 1.61,
+      "scale": 0.65,
+      "assetType": "rust-tuft",
+      "seed": 8935
+    },
+    {
+      "id": "added-402-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        18.76,
+        0,
+        45.68
+      ],
+      "rotY": 3.95,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 8937
+    },
+    {
+      "id": "added-403-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        38.79,
+        0,
+        47.88
+      ],
+      "rotY": 0.01,
+      "scale": 0.7,
+      "assetType": "rust-tuft",
+      "seed": 8939
+    },
+    {
+      "id": "added-404-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        15.74,
+        0,
+        39.89
+      ],
+      "rotY": 1.18,
+      "scale": 1.41,
+      "assetType": "rust-tuft",
+      "seed": 8940
+    },
+    {
+      "id": "added-405-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        45.86,
+        0,
+        39.03
+      ],
+      "rotY": 2.35,
+      "scale": 1.19,
+      "assetType": "rust-tuft",
+      "seed": 8941
+    },
+    {
+      "id": "added-406-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        24.54,
+        0,
+        48.67
+      ],
+      "rotY": 3.52,
+      "scale": 0.97,
+      "assetType": "rust-tuft",
+      "seed": 8942
+    },
+    {
+      "id": "added-407-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        25.23,
+        0,
+        35.06
+      ],
+      "rotY": 4.69,
+      "scale": 0.76,
+      "assetType": "rust-tuft",
+      "seed": 8943
+    },
+    {
+      "id": "added-408-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        46.39,
+        0,
+        45.5
+      ],
+      "rotY": 5.86,
+      "scale": 1.46,
+      "assetType": "rust-tuft",
+      "seed": 8944
+    },
+    {
+      "id": "added-409-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        13.87,
+        0,
+        43.95
+      ],
+      "rotY": 0.75,
+      "scale": 1.24,
+      "assetType": "rust-tuft",
+      "seed": 8945
+    },
+    {
+      "id": "added-410-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        34.11,
+        0,
+        49.82
+      ],
+      "rotY": 3.09,
+      "scale": 0.81,
+      "assetType": "rust-tuft",
+      "seed": 8947
+    },
+    {
+      "id": "added-411-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        16.25,
+        0,
+        37.06
+      ],
+      "rotY": 4.26,
+      "scale": 1.51,
+      "assetType": "rust-tuft",
+      "seed": 8948
+    },
+    {
+      "id": "added-412-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        17.92,
+        0,
+        48.11
+      ],
+      "rotY": 0.32,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 8950
+    },
+    {
+      "id": "added-413-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        31.1,
+        0,
+        33.55
+      ],
+      "rotY": 1.49,
+      "scale": 0.87,
+      "assetType": "rust-tuft",
+      "seed": 8951
+    },
+    {
+      "id": "added-414-rust-tuft",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        44.33,
+        0,
+        48.35
+      ],
+      "rotY": 2.66,
+      "scale": 0.65,
+      "assetType": "rust-tuft",
+      "seed": 8952
+    },
+    {
+      "id": "added-415-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        23.54,
+        0,
+        -35.55
+      ],
+      "rotY": 0.94,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 9069
+    },
+    {
+      "id": "added-416-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        19.85,
+        0,
+        -38.41
+      ],
+      "rotY": 2.11,
+      "scale": 1.35,
+      "assetType": "rust-scrub",
+      "seed": 9070
+    },
+    {
+      "id": "added-417-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        27.78,
+        0,
+        -37.56
+      ],
+      "rotY": 3.28,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 9071
+    },
+    {
+      "id": "added-418-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        19.47,
+        0,
+        -33.87
+      ],
+      "rotY": 4.45,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 9072
+    },
+    {
+      "id": "added-419-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        22.49,
+        0,
+        -41.49
+      ],
+      "rotY": 5.62,
+      "scale": 0.7,
+      "assetType": "rust-scrub",
+      "seed": 9073
+    },
+    {
+      "id": "added-420-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        28.26,
+        0,
+        -33.61
+      ],
+      "rotY": 0.51,
+      "scale": 1.41,
+      "assetType": "rust-scrub",
+      "seed": 9074
+    },
+    {
+      "id": "added-421-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        15.19,
+        0,
+        -37.05
+      ],
+      "rotY": 1.68,
+      "scale": 1.19,
+      "assetType": "rust-scrub",
+      "seed": 9075
+    },
+    {
+      "id": "added-422-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        29.24,
+        0,
+        -40.89
+      ],
+      "rotY": 2.85,
+      "scale": 0.97,
+      "assetType": "rust-scrub",
+      "seed": 9076
+    },
+    {
+      "id": "added-423-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        22.14,
+        0,
+        -30.84
+      ],
+      "rotY": 4.02,
+      "scale": 0.76,
+      "assetType": "rust-scrub",
+      "seed": 9077
+    },
+    {
+      "id": "added-424-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        17.32,
+        0,
+        -42.22
+      ],
+      "rotY": 5.19,
+      "scale": 1.46,
+      "assetType": "rust-scrub",
+      "seed": 9078
+    },
+    {
+      "id": "added-425-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        14.18,
+        0,
+        -33.19
+      ],
+      "rotY": 1.25,
+      "scale": 1.03,
+      "assetType": "rust-scrub",
+      "seed": 9080
+    },
+    {
+      "id": "added-426-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        25.9,
+        0,
+        -44.23
+      ],
+      "rotY": 2.42,
+      "scale": 0.81,
+      "assetType": "rust-scrub",
+      "seed": 9081
+    },
+    {
+      "id": "added-427-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        28.1,
+        0,
+        -30.05
+      ],
+      "rotY": 3.59,
+      "scale": 1.51,
+      "assetType": "rust-scrub",
+      "seed": 9082
+    },
+    {
+      "id": "added-428-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        12.08,
+        0,
+        -39.84
+      ],
+      "rotY": 4.76,
+      "scale": 1.3,
+      "assetType": "rust-scrub",
+      "seed": 9083
+    },
+    {
+      "id": "added-429-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        17.63,
+        0,
+        -29.23
+      ],
+      "rotY": 0.82,
+      "scale": 0.87,
+      "assetType": "rust-scrub",
+      "seed": 9085
+    },
+    {
+      "id": "added-430-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        19.27,
+        0,
+        -45.49
+      ],
+      "rotY": 1.99,
+      "scale": 0.65,
+      "assetType": "rust-scrub",
+      "seed": 9086
+    },
+    {
+      "id": "added-431-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        9.76,
+        0,
+        -35.07
+      ],
+      "rotY": 4.33,
+      "scale": 1.14,
+      "assetType": "rust-scrub",
+      "seed": 9088
+    },
+    {
+      "id": "added-432-rust-scrub",
+      "source": "added",
+      "name": "Salt meadow scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        31.08,
+        0,
+        -44.81
+      ],
+      "rotY": 5.5,
+      "scale": 0.92,
+      "assetType": "rust-scrub",
+      "seed": 9089
+    },
+    {
+      "id": "added-433-car-cargoVan",
+      "source": "added",
+      "name": "Fjord Transhit",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -84,
+        0.06,
+        29
+      ],
+      "rotY": 1.57,
+      "scale": 1,
+      "assetType": "car:cargoVan",
+      "seed": 1
+    },
+    {
+      "id": "added-434-car-elCamino",
+      "source": "added",
+      "name": "Chevre El Caminbro",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        59,
+        0.06,
+        32
+      ],
+      "rotY": 1.57,
+      "scale": 1,
+      "assetType": "car:elCamino",
+      "seed": 1
+    },
+    {
+      "id": "added-435-house-mb-supply",
+      "source": "added",
+      "name": "Cove Buckets & Rope",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -55.22,
+        0,
+        -18
+      ],
+      "rotY": -0.17,
+      "scale": 0.85,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-supply",
+      "seed": 5401
+    },
+    {
+      "id": "added-436-house-mb-tideglass",
+      "source": "added",
+      "name": "Tideglass Trading",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        76.62,
+        0,
+        4.2
+      ],
+      "rotY": 1.54,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-tideglass",
+      "seed": 5402
+    },
+    {
+      "id": "added-437-house-mb-waterline",
+      "source": "added",
+      "name": "Waterline Oyster Room",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        99.51,
+        0,
+        0.24
+      ],
+      "rotY": -1.54,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-waterline",
+      "seed": 5403
+    },
+    {
+      "id": "added-438-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Porch Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -35.54,
+        0,
+        45.6
+      ],
+      "rotY": 3.14,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 5404
+    },
+    {
+      "id": "added-439-house-mb-stilt",
+      "source": "added",
+      "name": "Netwalk Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -35.54,
+        0,
+        38.97
+      ],
+      "rotY": 3.14,
+      "scale": 0.87,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-stilt",
+      "seed": 5405
+    },
+    {
+      "id": "added-440-house-mb-ridge",
+      "source": "added",
+      "name": "Hammock Ridge Veranda Home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        40.03,
+        0,
+        -49.56
+      ],
+      "rotY": 1.24,
+      "scale": 0.95,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-ridge",
+      "seed": 5406
+    },
+    {
+      "id": "added-442-house-mb-ridge",
+      "source": "added",
+      "name": "Hammock Ridge Terrace House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        25.19,
+        0,
+        -29.58
+      ],
+      "rotY": 0.38,
+      "scale": 0.9,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-ridge",
+      "seed": 5408
     }
   ]
 }

@@ -8,6 +8,26 @@ export const SWIM_WORLD_BOUNDS = {
   maxZ: 220,
 };
 
+const patrolBounds = new WeakMap();
+function movementBounds(map) {
+  const terrain=map?.terrain;
+  if(terrain && patrolBounds.has(terrain))return patrolBounds.get(terrain);
+  const bounds={
+    maxX:Math.max(SWIM_WORLD_BOUNDS.maxX,(terrain?.bridgeExtent ?? 175)+105),
+    maxZ:Math.max(SWIM_WORLD_BOUNDS.maxZ,(terrain?.halfWidth ?? 52)+168),
+  };
+  // Authored boroughs can extend past old analytic half-width / bridge
+  // presets. Keep a small water buffer around the real shoreline as well.
+  if(terrain?.polygon?.length)for(const ring of [terrain.polygon,...(terrain.islets??[]).map(([outer])=>outer)]){
+    for(const [x,z] of ring){
+      bounds.maxX=Math.max(bounds.maxX,Math.abs(x)+34);
+      bounds.maxZ=Math.max(bounds.maxZ,Math.abs(z)+34);
+    }
+  }
+  if(terrain)patrolBounds.set(terrain,bounds);
+  return bounds;
+}
+
 export const DEFAULT_PLAYER_SPEC = {
   walkSpeed: 5.6,
   runSpeed: 9.4,
@@ -88,8 +108,7 @@ export function canPlayerMoveTo(
   { allowWater = false, map = null } = {}
 ) {
   if (allowWater) {
-    const maxX = Math.max(SWIM_WORLD_BOUNDS.maxX, (map?.terrain?.bridgeExtent ?? 175) + 105);
-    const maxZ = Math.max(SWIM_WORLD_BOUNDS.maxZ, (map?.terrain?.halfWidth ?? 52) + 168);
+    const {maxX,maxZ}=movementBounds(map);
     if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
       return false;
     }

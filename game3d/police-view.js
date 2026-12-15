@@ -1,3 +1,4 @@
+import { surfaceHeight } from "../shared/island-math.js";
 import { unpackUnit } from "../shared/police-wire.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
@@ -21,7 +22,8 @@ function cruiser(scene, heavy) {
 }
 
 export class PoliceView {
-  constructor(scene) {
+  constructor(scene, map = null) {
+    this.map = map;
     this.scene = scene;
     this.entries = new Map();
     this.units = [];
@@ -123,7 +125,7 @@ export class PoliceView {
       }
       if (!model) continue;
       const car = a.parked || a;
-      model.group.position.set(car.x, 0.06, car.z);
+      model.group.position.set(car.x, surfaceHeight(car.x,car.z,this.map) + 0.06, car.z);
       model.group.rotation.y = car.heading;
       const wheels = model.wheels || model.group.userData?.wheels;
       if (wheels?.length) {

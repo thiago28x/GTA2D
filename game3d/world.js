@@ -1,3 +1,8 @@
+import { getMangroveAsset } from "../shared/mangrove-assets.js";
+import { landHeight } from "../shared/island-math.js";
+import { getHarborAsset } from "../shared/rust-harbor.js";
+import { drapeMeshes } from "./terrain-grade.js";
+import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { indexPadFloors, padTerrain, padMeshes, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
 import { buildProceduralHouse } from "../buildings3d/generator.js";
@@ -55,6 +60,43 @@ function makeRng(seed) {
  * natural tree clusters, scattered lawn grass tufts, and optional parked cars
  * and authored region map object overrides.
  */
+const foundationMat = new THREE.MeshStandardMaterial({color:"#797567", roughness:.96});
+const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","stack","jib","mast","beacon","container","wreck","panel","prison","watch","frame","crane","reactor","cooling","switchgear","depot","kiosk","shelter","districtsign","pallets","mural","cornerhall","stepshop","taproom","signalbox","fishhut","lookout","payphone","servicebin","sliphouse","showroom","atelier","art","watertower","billboard","mascotdiner","dockstack","dockreefer","docktanks","dockcrates","docklift","trailerhome"]);
+
+const CIVIC_PRESETS = new Set(["house:policeStation","house:fireStation","house:hospital"]);
+
+function groundAuthoredObject(obj, assetType, scale, map) {
+  const spec = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
+  const {x,z} = obj.position, angle = obj.rotation.y;
+  const base = landHeight(x,z,map);
+  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall","securitypanel","securitygate"].includes(spec.kind)) {
+    drapeMeshes(obj,map);
+    return;
+  }
+  const civic = !spec && CIVIC_PRESETS.has(assetType) ? getAssetApproxSize(assetType,1,scale).body : null;
+  if ((spec && FOUNDATION_KINDS.has(spec.kind)) || civic) {
+    const worldW=civic?civic.halfW*2:spec.w*scale, worldD=civic?civic.halfD*2:spec.d*scale;
+    const c=Math.cos(angle), s=Math.sin(angle);
+    let high=base, low=base;
+    for(const ix of [-1,0,1]) for(const iz of [-1,0,1]) {
+      const a=worldW*ix/2, b=worldD*iz/2;
+      const elevation=landHeight(x+a*c+b*s,z-a*s+b*c,map);
+      high=Math.max(high,elevation); low=Math.min(low,elevation);
+    }
+    if (high-low > .15) {
+      const modelScale=obj.scale.x;
+      const depth=(high-low+.10)/modelScale;
+      const slab=new THREE.Mesh(new THREE.BoxGeometry(worldW/modelScale,depth,worldD/modelScale),foundationMat);
+      slab.position.y=-depth/2;
+      slab.receiveShadow=true;
+      obj.add(slab);
+    }
+    obj.position.y+=high;
+  } else {
+    obj.position.y+=base;
+  }
+}
+
 export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
@@ -412,74 +454,76 @@ export function populateIslandWorld(
     return true;
   }
 
-  let foliageSeq = 0;
+  if (map?.regionId !== RUST_HARBOR_ID) {
+    let foliageSeq = 0;
 
-  // Beachfront palm clusters along the golden north beach
-  for (let x = -18; x <= Math.min(96, halfLen - 24); x += 11) {
-    const b = getIslandBoundsZ(x, map);
-    if (!b) continue;
-    const tz = b.northZ + 5.8 + (rng() - 0.5) * 3.0;
-    if (isSpotFreeForFoliage(x, tz, 2.0)) {
-      const cluster = rng() > 0.35
-        ? createTreeCluster(rng, "palm")
-        : createPalmTree(0.95 + rng() * 0.4, rng() * Math.PI * 2);
-      cluster.position.set(x, 0, tz);
-      cluster.userData.stableId = `foliage-beach-${++foliageSeq}`;
-      root.add(cluster);
-      cullables.push({ obj: cluster, x, z: tz, tier: "tree" });
-      registerNoFoliage(x, tz, 3.6, 3.6);
+    // Beachfront palm clusters along the golden north beach
+    for (let x = -18; x <= Math.min(96, halfLen - 24); x += 11) {
+      const b = getIslandBoundsZ(x, map);
+      if (!b) continue;
+      const tz = b.northZ + 5.8 + (rng() - 0.5) * 3.0;
+      if (isSpotFreeForFoliage(x, tz, 2.0)) {
+        const cluster = rng() > 0.35
+          ? createTreeCluster(rng, "palm")
+          : createPalmTree(0.95 + rng() * 0.4, rng() * Math.PI * 2);
+        cluster.position.set(x, 0, tz);
+        cluster.userData.stableId = `foliage-beach-${++foliageSeq}`;
+        root.add(cluster);
+        cullables.push({ obj: cluster, x, z: tz, tier: "tree" });
+        registerNoFoliage(x, tz, 3.6, 3.6);
+      }
     }
-  }
 
-  // Tight multi-tree clusters
-  let placedClusters = 0;
-  for (let attempt = 0; attempt < 360 && placedClusters < 34; attempt++) {
-    const tx = -(halfLen - 12) + rng() * ((halfLen - 12) * 2);
-    const tz = -46 + rng() * 92;
-    if (!isSpotFreeForFoliage(tx, tz, 2.7)) continue;
+    // Tight multi-tree clusters
+    let placedClusters = 0;
+    for (let attempt = 0; attempt < 360 && placedClusters < 34; attempt++) {
+      const tx = -(halfLen - 12) + rng() * ((halfLen - 12) * 2);
+      const tz = -46 + rng() * 92;
+      if (!isSpotFreeForFoliage(tx, tz, 2.7)) continue;
 
-    const r = rng();
-    const style = r < 0.25 ? "palm" : r > 0.80 ? "poinciana" : "mixed";
-    const cluster = createTreeCluster(rng, style);
-    cluster.position.set(tx, 0, tz);
-    cluster.userData.stableId = `foliage-cluster-${++foliageSeq}`;
-    root.add(cluster);
-    cullables.push({ obj: cluster, x: tx, z: tz, tier: "tree" });
-    registerNoFoliage(tx, tz, 4.4, 4.4);
-    placedClusters++;
-  }
+      const r = rng();
+      const style = r < 0.25 ? "palm" : r > 0.80 ? "poinciana" : "mixed";
+      const cluster = createTreeCluster(rng, style);
+      cluster.position.set(tx, 0, tz);
+      cluster.userData.stableId = `foliage-cluster-${++foliageSeq}`;
+      root.add(cluster);
+      cullables.push({ obj: cluster, x: tx, z: tz, tier: "tree" });
+      registerNoFoliage(tx, tz, 4.4, 4.4);
+      placedClusters++;
+    }
 
-  // Small flowering shrubs near building corners / yard edges
-  let placedShrubs = 0;
-  for (let attempt = 0; attempt < 220 && placedShrubs < 42; attempt++) {
-    const sx = -(halfLen - 16) + rng() * ((halfLen - 16) * 2);
-    const sz = -46 + rng() * 92;
-    if (!isSpotFreeForFoliage(sx, sz, 0.9)) continue;
-    const bush = createGroundBush(0.75 + rng() * 0.45, rng() > 0.5);
-    bush.position.set(sx, 0, sz);
-    bush.userData.stableId = `foliage-shrub-${++foliageSeq}`;
-    root.add(bush);
-    cullables.push({ obj: bush, x: sx, z: sz, tier: "prop" });
-    placedShrubs++;
-  }
+    // Small flowering shrubs near building corners / yard edges
+    let placedShrubs = 0;
+    for (let attempt = 0; attempt < 220 && placedShrubs < 42; attempt++) {
+      const sx = -(halfLen - 16) + rng() * ((halfLen - 16) * 2);
+      const sz = -46 + rng() * 92;
+      if (!isSpotFreeForFoliage(sx, sz, 0.9)) continue;
+      const bush = createGroundBush(0.75 + rng() * 0.45, rng() > 0.5);
+      bush.position.set(sx, 0, sz);
+      bush.userData.stableId = `foliage-shrub-${++foliageSeq}`;
+      root.add(bush);
+      cullables.push({ obj: bush, x: sx, z: sz, tier: "prop" });
+      placedShrubs++;
+    }
 
-  // Scatter small outlined grass/weed/bush tufts across open green lawns
-  let placedTufts = 0;
-  for (let attempt = 0; attempt < 650 && placedTufts < 210; attempt++) {
-    const gx = -(halfLen - 8) + rng() * ((halfLen - 8) * 2);
-    const gz = -48 + rng() * 96;
-    const b = getIslandBoundsZ(gx, map);
-    if (!b) continue;
-    if (gx >= -24 && gx <= 108 && gz < Math.min(b.northZ + 14.5, northRoadBaseZ - 4.5)) continue;
-    if (!isSpotFreeForFoliage(gx, gz, 0.45)) continue;
+    // Scatter small outlined grass/weed/bush tufts across open green lawns
+    let placedTufts = 0;
+    for (let attempt = 0; attempt < 650 && placedTufts < 210; attempt++) {
+      const gx = -(halfLen - 8) + rng() * ((halfLen - 8) * 2);
+      const gz = -48 + rng() * 96;
+      const b = getIslandBoundsZ(gx, map);
+      if (!b) continue;
+      if (gx >= -24 && gx <= 108 && gz < Math.min(b.northZ + 14.5, northRoadBaseZ - 4.5)) continue;
+      if (!isSpotFreeForFoliage(gx, gz, 0.45)) continue;
 
-    const tuft = createGrassTuftCluster(rng);
-    tuft.position.set(gx, 0, gz);
-    tuft.rotation.y = rng() * Math.PI * 2;
-    tuft.userData.stableId = `foliage-tuft-${++foliageSeq}`;
-    root.add(tuft);
-    cullables.push({ obj: tuft, x: gx, z: gz, tier: "grass" });
-    placedTufts++;
+      const tuft = createGrassTuftCluster(rng);
+      tuft.position.set(gx, 0, gz);
+      tuft.rotation.y = rng() * Math.PI * 2;
+      tuft.userData.stableId = `foliage-tuft-${++foliageSeq}`;
+      root.add(tuft);
+      cullables.push({ obj: tuft, x: gx, z: gz, tier: "grass" });
+      placedTufts++;
+    }
   }
 
   // =========================================================
@@ -633,6 +677,9 @@ export function populateIslandWorld(
         obj.scale.setScalar(scale * recipeScale);
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
+        if (map?.terrain?.elevationZones?.length) {
+          groundAuthoredObject(obj, entry.assetType, scale, map);
+        }
         root.add(obj);
 
         const tier =
@@ -692,6 +739,9 @@ export function populateIslandWorld(
         obj.scale.setScalar(scale * (srcLot?.recipe?.modelScale ?? 1));
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
+        if (map?.terrain?.elevationZones?.length) {
+          groundAuthoredObject(obj, entry.assetType, scale, map);
+        }
         root.add(obj);
 
         if (entry.category === "building") {

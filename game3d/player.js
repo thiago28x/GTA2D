@@ -10,7 +10,7 @@ import {
   stepPlayerOnFoot,
   vehicleObstacle,
 } from "../shared/player-physics.js";
-import { bridgeHeight, isOnPier } from "../shared/island-math.js";
+import { surfaceHeight, isOnPier } from "../shared/island-math.js";
 import { isVehicleInWater } from "../shared/vehicle-physics.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import {
@@ -142,7 +142,7 @@ export class UserPlayer {
     if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -1.70;
     }
-    const lift = bridgeHeight(this.x, this.z, this.map);
+    const lift = surfaceHeight(this.x, this.z, this.map);
     const floor = Math.max(lift || 0, padHeight(this.map, this.x, this.z));
     if (floor) return 0.04 + floor;
     if (isOnPier(this.x, this.z, this.spec.boundsMargin, this.map)) {

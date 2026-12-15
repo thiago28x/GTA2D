@@ -1,3 +1,4 @@
+import { surfaceHeight } from "../shared/island-math.js";
 import * as THREE from "three";
 
 const MAX_SKID_SEGMENTS = 520;
@@ -8,7 +9,8 @@ const MAX_SMOKE_PUFFS = 70;
  * Uses a single InstancedMesh for all ground skid quads (zero GC churn).
  */
 export class SkidmarkManager {
-  constructor(scene) {
+  constructor(scene, map = null) {
+    this.map = map;
     this.scene = scene;
     this.group = new THREE.Group();
     this.group.name = "Skidmarks";
@@ -64,8 +66,10 @@ export class SkidmarkManager {
     const midZ = (z0 + z1) * 0.5;
     const angle = Math.atan2(dx, dz);
 
-    this._dummy.position.set(midX, 0.068, midZ);
-    this._dummy.rotation.set(0, angle, 0);
+    const a = surfaceHeight(x0,z0,this.map), b = surfaceHeight(x1,z1,this.map);
+    this._dummy.position.set(midX, (a+b)/2 + 0.088, midZ);
+    this._dummy.rotation.order = "YXZ";
+    this._dummy.rotation.set(-Math.atan2(b-a,len), angle, 0);
     this._dummy.scale.set(width, 1, len + 0.08);
     this._dummy.updateMatrix();
 
@@ -77,7 +81,7 @@ export class SkidmarkManager {
   _spawnTirePuff(x, z) {
     if (this._puffs.length >= MAX_SMOKE_PUFFS) return;
     const mesh = new THREE.Mesh(this._puffGeo, this._puffMat.clone());
-    mesh.position.set(x + (Math.random() - 0.5) * 0.2, 0.16, z + (Math.random() - 0.5) * 0.2);
+    mesh.position.set(x + (Math.random() - 0.5) * 0.2, surfaceHeight(x,z,this.map) + 0.16, z + (Math.random() - 0.5) * 0.2);
     mesh.rotation.y = Math.random() * Math.PI;
     this.group.add(mesh);
     this._puffs.push({

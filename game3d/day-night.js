@@ -126,19 +126,11 @@ const SUN_KEYS = [
   [1.00, "#465184"],
 ];
 
+// Surface lighting is independent of sky, cloud and water colors.
 const HEMI_SKY_KEYS = [
-  [0.00, "#10162d"],
-  [0.16, "#39436e"],
-  [0.22, "#dc6882"],
-  [0.25, "#ffad75"],
-  [0.34, "#b6e9e5"],
-  [0.50, "#e8fff2"],
-  [0.67, "#f4d2b5"],
-  [0.72, "#f07179"],
-  [0.75, "#ff9b66"],
-  [0.82, "#765078"],
-  [0.90, "#293452"],
-  [1.00, "#10162d"],
+  [0, "#abb8ca"], [.17, "#a8b2c7"], [.25, "#f5dbcc"], [.34, "#e5eef1"],
+  [.50, "#f4faf6"], [.67, "#f1e5d7"], [.75, "#f3d1b9"],
+  [.86, "#aeb6cb"], [1, "#abb8ca"],
 ];
 
 const WATER_DEEP_KEYS = [
@@ -217,18 +209,12 @@ const WATER_FOAM_KEYS = [
 ];
 
 const GROUND_KEYS = [
-  [0.00, "#080b16"],
-  [0.16, "#202743"],
-  [0.22, "#684057"],
-  [0.25, "#78505c"],
-  [0.36, "#747b89"],
-  [0.50, "#777d91"],
-  [0.68, "#806578"],
-  [0.75, "#784251"],
-  [0.83, "#34243e"],
-  [0.91, "#171d32"],
-  [1.00, "#080b16"],
+  [0, "#9298a5"], [.17, "#8f929b"], [.26, "#b2a397"], [.40, "#bdb9ae"],
+  [.65, "#beb9ad"], [.75, "#b2a096"], [.87, "#888b97"], [1, "#9298a5"],
 ];
+
+const HARBOR_HAZE = new THREE.Color("#9baab4");
+const HARBOR_ZENITH = new THREE.Color("#68829b");
 
 function wrapTime(time) {
   return ((time % 1) + 1) % 1;
@@ -398,19 +384,24 @@ export class DayNightController {
     const sunsetGlow = gaussianAt(time, SUNSET_TIME, 0.065);
     const twilight = Math.max(dawnGlow, sunsetGlow);
     const isNight = time < NIGHT_END || time > NIGHT_START;
+    const harbor = this.scenePalette === "harbor";
+    const coastalHaze = harbor ? Math.min(.53,daylight*.52+twilight*.24) : 0;
 
     this.renderer?.setTimeOfDay?.(time);
     colorAt(SKY_HORIZON_KEYS, time, this.horizonColor);
+    if(harbor) this.horizonColor.lerp(HARBOR_HAZE,coastalHaze);
     this.renderer?.setHorizonColor?.(this.horizonColor);
 
     if (this.scene) {
       colorAt(SKY_KEYS, time, this.backgroundColor);
+      if(harbor) this.backgroundColor.lerp(HARBOR_HAZE,coastalHaze*.74);
       if (this.scene.background?.isColor) this.scene.background.copy(this.backgroundColor);
       else this.scene.background = this.backgroundColor.clone();
     }
 
     if (this.skyWeather) {
       colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
+      if(harbor) this.zenithColor.lerp(HARBOR_ZENITH,coastalHaze*.84);
       colorAt(SUN_KEYS, time, this.sunColor);
       colorAt(CLOUD_TOP_KEYS, time, this.cloudTopColor);
       colorAt(CLOUD_MID_KEYS, time, this.cloudMidColor);
@@ -489,7 +480,7 @@ export class DayNightController {
         colorAt(GROUND_KEYS, time, this.hemisphereGroundColor);
         this.ambientLight.groundColor.copy(this.hemisphereGroundColor);
       }
-      this.ambientLight.intensity = this.ambientBaseIntensity * (0.32 + daylight * 0.56 + twilight * 0.18);
+      this.ambientLight.intensity = this.ambientBaseIntensity * (1.06 + daylight * 0.14);
     }
 
     const nightGlow = smoothstep(THREE.MathUtils.clamp((0.30 - daylight) / 0.30, 0, 1));

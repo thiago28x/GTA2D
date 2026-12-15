@@ -1,3 +1,5 @@
+import { HarborAfterDark } from "./harbor-after-dark.js";
+import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
 import { buildIslandTerrain } from "./island.js";
 import {
@@ -311,6 +313,17 @@ const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const regionMap = await fetchRegionMap(activeRegionId);
+const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
+if (isRustHarbor) {
+  dayNight.scenePalette = "harbor";
+  renderer.setHarborLook(true);
+}
+if (isRustHarbor && regionMap.terrain.polygon?.length) {
+  renderer.setOverviewOutline([
+    ...regionMap.terrain.polygon,
+    ...(regionMap.terrain.islets ?? []).flatMap(([outer]) => outer),
+  ]);
+}
 if (mapNameOut) mapNameOut.textContent = regionMap.name || activeRegion.name;
 
 setLoadProgress(42, `Building ${activeRegion.name}...`);
@@ -331,6 +344,7 @@ const world = populateIslandWorld(island.poleColliders, {
 batchStaticCity(island, world);
 renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
+const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
 const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;
@@ -396,7 +410,7 @@ function updatePeoplePanel() {
 }
 
 // Skidmarks & Vehicle Damage / Explosion VFX
-const skidmarks = new SkidmarkManager(renderer.scene);
+const skidmarks = new SkidmarkManager(renderer.scene, regionMap);
 const damageVfx = new DamageVfxManager(renderer.scene);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
@@ -411,10 +425,10 @@ const npcManager = new NpcManager({
   drivableVehicles: worldVehicles.list,
   map: regionMap,
 });
-const policeView = new PoliceView(renderer.scene);
+const policeView = new PoliceView(renderer.scene, regionMap);
 let respawns = 0;
 let confirmedKills = 0;
-const npcRenderer = new NpcRenderer(renderer.scene);
+const npcRenderer = new NpcRenderer(renderer.scene, regionMap);
 npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
@@ -2317,7 +2331,9 @@ function applyCombatHits(hits) {
 
 function getPointerAimHeading() {
   if (!pointerAim.hasPointer) return player.heading;
-  const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, 1.0);
+  const groundY = regionMap.terrain.elevationZones?.length
+    ? (player.vehicle?.group ?? player.group).position.y : 0;
+  const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, groundY + 1.0);
   if (!aimWorld) return player.heading;
   const dx = aimWorld.x - player.x;
   const dz = aimWorld.z - player.z;
@@ -2809,15 +2825,17 @@ mmBase.width = minimapCanvas.width;
 mmBase.height = minimapCanvas.height;
 const bCtx = mmBase.getContext("2d");
 
-const mmHalfSpanX = Math.max(165, getBridgeExtent(regionMap) + 12);
-const mmHalfSpanZ = Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
+const mmOutline = renderer.overviewOutline;
+const mmCenterX = mmOutline?.x ?? 0, mmCenterZ = mmOutline?.z ?? 0;
+const mmHalfSpanX = mmOutline ? mmOutline.spanX / 2 + 32 : Math.max(165, getBridgeExtent(regionMap) + 12);
+const mmHalfSpanZ = mmOutline ? mmOutline.spanZ / 2 + 32 : Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
 
 const mmScaleX = mmBase.width / (mmHalfSpanX * 2);
 const mmScaleZ = mmBase.height / (mmHalfSpanZ * 2);
 
 function worldToBaseMap(wx, wz) {
-  const mx = ((wx + mmHalfSpanX) / (mmHalfSpanX * 2)) * mmBase.width;
-  const my = ((wz + mmHalfSpanZ) / (mmHalfSpanZ * 2)) * mmBase.height;
+  const mx = ((wx - mmCenterX + mmHalfSpanX) / (mmHalfSpanX * 2)) * mmBase.width;
+  const my = ((wz - mmCenterZ + mmHalfSpanZ) / (mmHalfSpanZ * 2)) * mmBase.height;
   return [mx, my];
 }
 
@@ -2848,7 +2866,7 @@ function drawStaticMinimap() {
     });
     bCtx.closePath();
   };
-  bCtx.fillStyle = "#7dc243";
+  bCtx.fillStyle = isRustHarbor ? "#797e55" : "#7dc243";
   bCtx.beginPath();
   traceRing(outline);
   for (const hole of terrain?.holes ?? []) traceRing(hole);
@@ -2860,6 +2878,14 @@ function drawStaticMinimap() {
   bCtx.strokeStyle = "#e8d7aa";
   bCtx.lineWidth = 1.5;
   bCtx.stroke();
+
+  for(const walk of terrain?.walkways ?? []){
+    bCtx.beginPath();
+    walk.points.forEach(([x,z],i)=>{const [mx,my]=worldToBaseMap(x,z);if(i)bCtx.lineTo(mx,my);else bCtx.moveTo(mx,my);});
+    bCtx.strokeStyle="#a79b7e";
+    bCtx.lineWidth=.76;
+    bCtx.stroke();
+  }
 
   // Match the scene's authored road network instead of drawing the legacy grid.
   const roadScale = (mmScaleX + mmScaleZ) * 0.5;
@@ -2881,7 +2907,9 @@ function drawStaticMinimap() {
   for (const fp of world.footprints) {
     const [mx, my] = worldToBaseMap(fp.x, fp.z);
     bCtx.fillStyle = fp.color;
-    bCtx.fillRect(mx - 2.5, my - 2.5, 5, 5);
+    const width = isRustHarbor ? Math.max(1, fp.w * mmScaleX) : 5;
+    const depth = isRustHarbor ? Math.max(1, fp.d * mmScaleZ) : 5;
+    bCtx.fillRect(mx - width / 2, my - depth / 2, width, depth);
   }
 }
 
@@ -3256,13 +3284,17 @@ function tick(now) {
     vehicles: worldVehicles.list,
     isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
   });
+  harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
+  harborAfterDark?.updateAudio(audioCtx,sfxMaster,player,timeState.worldTime);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
   if (minutes !== lastClockMinute) {
     lastClockMinute = minutes;
     worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
-  const targetY = player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0;
+  const targetY = regionMap.terrain.elevationZones?.length
+    ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
+    : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",

@@ -212,7 +212,9 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
       try {
         const viceEntry = srv.roomRegistry.getRoomEntry("vice-key-1");
         const rustEntry = srv.roomRegistry.createRoom("rust-harbor-3");
-        expect(rustEntry.room.colliders.length).toBe(viceEntry.room.colliders.length + 1);
+        // Rust Harbor is authored from scratch: it does not inherit Vice Key lots.
+        expect(viceEntry.room.colliders.length).toBeGreaterThan(0);
+        expect(rustEntry.room.colliders.length).toBe(1);
         expect(rustEntry.room.colliders.some((c) => Math.abs(c.x - 12) < 0.1 && Math.abs(c.z - -35) < 0.1)).toBe(true);
       } finally {
         await srv.stop();

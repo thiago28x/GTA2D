@@ -1,3 +1,7 @@
+import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
+import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
+import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
   createPalmTree,
@@ -6,6 +10,8 @@ import {
   createTreeCluster,
   createGrassTuftCluster,
   createHedgeRow,
+  createHarborPlant,
+  createMangroveTree,
 } from "./foliage.js";
 import {
   createPicketFence,
@@ -78,6 +84,22 @@ function buildingPresetsForCategory(catId) {
 }
 
 export const ASSETS = [
+  {
+    section: "Rust Harbor",
+    items: Object.entries(HARBOR_ASSETS).map(([id, spec]) => ({
+      type: `house:rh-${id}`,
+      label: spec.name,
+      category: spec.tier ?? (spec.flat ? "flat" : "building"),
+      make: (seed) => buildHarborAsset(spec, seed),
+    })),
+  },
+  {
+    section: "Mangrove Bay",
+    items: Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({
+      type: `house:mb-${id}`, label: spec.name, category: spec.flat ? "flat" : "building",
+      make: seed => buildMangroveAsset(spec, seed),
+    })),
+  },
   ...BUILDING_CATEGORIES.map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
     if (cat.id === "family") {
@@ -134,6 +156,12 @@ export const ASSETS = [
   {
     section: "Foliage",
     items: [
+      { type:"mangrove-tree", label:"Mangrove tree with exposed roots", category:"foliage", make:s=>createMangroveTree(s) },
+      { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
+      { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
+      { type:"rust-reed", label:"Salt marsh reeds", category:"foliage", make:s=>createHarborPlant("reed",s) },
+      { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
+      { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
       { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
       { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },

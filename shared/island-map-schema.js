@@ -1,3 +1,4 @@
+import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
@@ -5,6 +6,15 @@ import { normalizeZones } from "./island-zones.js";
 export const MAP_SCHEMA_VERSION = 2;
 export const MAX_TERRAIN_POLYGON_VERTS = 512;
 export const MAX_COAST_EDGES = 1024;
+export const MAX_ELEVATION_ZONES = 24;
+
+function validElevationZone(zone) {
+  return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
+    zone.bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 500) &&
+    zone.bounds[0] <= zone.bounds[2] && zone.bounds[1] <= zone.bounds[3] &&
+    Number.isFinite(zone.height) && zone.height > 0 && zone.height <= 18 &&
+    Number.isFinite(zone.feather) && zone.feather >= zone.height * 9 && zone.feather <= 260;
+}
 
 // Each part is an outer ring followed by any enclosed water rings.
 export function landParts(terrain) {
@@ -19,6 +29,12 @@ function validParts(t) {
       (count += ring.length) <= MAX_COAST_EDGES &&
       ring.every(p => Array.isArray(p) && p.length === 2 &&
         p.every(v => Number.isFinite(v) && Math.abs(v) <= 500))));
+}
+
+function validMarshTint(p) {
+  return Array.isArray(p) && p.length===4 &&
+    p.every(Number.isFinite) && Math.abs(p[0])<=500 && Math.abs(p[1])<=500 &&
+    p[2]>=6 && p[2]<=130 && p[3]>=6 && p[3]<=130;
 }
 
 function validBeachStroke(s) {
@@ -136,9 +152,23 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
         if (rawTerrain.islets?.length) terrain.islets = structuredClone(rawTerrain.islets);
       }
+      if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
           .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
+      }
+      if (Array.isArray(rawTerrain.elevationZones)) {
+        const zones = rawTerrain.elevationZones.slice(0, MAX_ELEVATION_ZONES).filter(validElevationZone)
+          .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
+        if (zones.length) terrain.elevationZones = zones;
+      }
+      if (Array.isArray(rawTerrain.walkways)) {
+        const seen=new Set();
+        const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
+          if(!validWalkway(w)||seen.has(w.id))return false;
+          seen.add(w.id);return true;
+        }).map(({id,name,width,surface,points})=>({id,name,width:round3(width),surface,points:points.map(p=>p.map(round3))}));
+        if (walks.length) terrain.walkways=walks;
       }
       const widths = rawTerrain.beachWidths;
       if (Array.isArray(widths) && widths.length === poly.length && widths.some(w => w > 0)) {
@@ -277,9 +307,22 @@ export function validateIslandMap(raw, expectedRegionId = null) {
           errors.push(`terrain.${key} must be a finite number.`);
         }
       }
+      const walks=raw.terrain.walkways;
+      if (walks!==undefined && (!Array.isArray(raw.terrain.polygon) || !Array.isArray(walks) ||
+          walks.length>MAX_WALKWAYS || !walks.every(validWalkway) || new Set(walks.map(w=>w.id)).size!==walks.length)) {
+        errors.push("Walkways require a coastline and unique names, a known finish and valid points.");
+      }
+      const elevation = raw.terrain.elevationZones;
+      if (elevation !== undefined && (!Array.isArray(elevation) ||
+          !Array.isArray(raw.terrain.polygon) || elevation.length > MAX_ELEVATION_ZONES || !elevation.every(validElevationZone))) {
+        errors.push("Elevation zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a gradual feather.");
+      }
       const widths = raw.terrain.beachWidths;
       if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {
         errors.push("Invalid land rings or too many coastline edges.");
+      }
+      if(raw.terrain.marshTint!==undefined && (!Array.isArray(raw.terrain.polygon)||!validMarshTint(raw.terrain.marshTint))){
+        errors.push("Marsh tint requires a custom coastline, a center and two finite radii.");
       }
       const strokes = raw.terrain.beachStrokes;
       if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||
@@ -341,8 +384,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
   if (raw.zones !== undefined && raw.zones !== null) {
     if (typeof raw.zones !== "object" || Array.isArray(raw.zones) ||
-        (raw.zones.cells !== undefined && (typeof raw.zones.cells !== "object" || Array.isArray(raw.zones.cells)))) {
-      errors.push("zones must be an object with a cells object.");
+        (raw.zones.cells !== undefined && (!raw.zones.cells || typeof raw.zones.cells !== "object" || Array.isArray(raw.zones.cells))) ||
+        (raw.zones.protected !== undefined && (!raw.zones.protected || typeof raw.zones.protected !== "object" || Array.isArray(raw.zones.protected)))) {
+      errors.push("zones must contain valid district and protected cell objects.");
     }
   }
 

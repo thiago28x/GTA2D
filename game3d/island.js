@@ -1,3 +1,8 @@
+import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
+import { buildIslandWalkways } from "./island-walkways.js";
+import { harborFinish } from "../buildings3d/harbor-finishes.js";
+import { buildGradedCap, drapeMeshes } from "./terrain-grade.js";
+import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
 import { roadSections, roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
@@ -29,6 +34,7 @@ import {
   getCustomIslandPolygon,
   bridgeProfiles,
   bridgeHeight,
+  landHeight,
   getMainRoadZ,
   getNorthRoadZ,
   getPierDefs,
@@ -387,6 +393,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       lampIndex++;
       lamp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       lamp.userData.roadId = road.id;
+      lamp.userData.gradeUpright = true;
       group.add(lamp);
     };
     const placeTree = (ax, az) => {
@@ -397,6 +404,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       if (roll >= 0.3) tree.rotation.y = rng() * Math.PI * 2;
       tree.position.set(ax, 0.16, az);
       tree.userData.roadId = road.id;
+      tree.userData.gradeUpright = true;
       group.add(tree);
     };
     const walkSpacing = (spacing, startDist, place) => {
@@ -529,11 +537,22 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road)));
   }
   for (const joint of bridges?.joints ?? []) addBridgeJoint(roadGroup, joint, mats);
+  if (map?.terrain?.elevationZones?.length) {
+    // Pole/tree groups remain upright; do not shear trunks or lamp posts.
+    const furnishings = [];
+    roadGroup.traverse(o => { if (o.userData.gradeUpright) furnishings.push(o); });
+    for (const o of furnishings) o.removeFromParent();
+    drapeMeshes(roadGroup,map);
+    for (const o of furnishings) {
+      o.position.y += landHeight(o.position.x,o.position.z,map);
+      roadGroup.add(o);
+    }
+  }
 
   // Render auto-populated utility poles & sagging overhead power lines along roads with poles: true
   function addPoleAt(x, z, armRotY = 0) {
     const pole = createUtilityPole(mats.poleMat, mats.armMat, mats.wireMat, armRotY);
-    pole.position.set(x, 0, z);
+    pole.position.set(x, landHeight(x,z,map), z);
     poleGroup.add(pole);
     poleColliders.push({ x, z, halfW: 0.28, halfD: 0.28 });
     cullables.push({ obj: pole, x, z, tier: "pole" });
@@ -542,9 +561,10 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   function wirePointsForPole(p) {
     const cosR = Math.cos(p.armRotY);
     const sinR = Math.sin(p.armRotY);
+    const y = 4.82 + landHeight(p.x,p.z,map);
     return [
-      new THREE.Vector3(p.x - 0.58 * cosR, 4.82, p.z + 0.58 * sinR),
-      new THREE.Vector3(p.x + 0.58 * cosR, 4.82, p.z - 0.58 * sinR),
+      new THREE.Vector3(p.x - 0.58 * cosR, y, p.z + 0.58 * sinR),
+      new THREE.Vector3(p.x + 0.58 * cosR, y, p.z - 0.58 * sinR),
     ];
   }
 
@@ -675,28 +695,30 @@ export function buildIslandTerrain(map = null) {
   const southRoadZ = getSouthRoadZ(map);
   const scaleX = halfLen / ISLAND_HALF_LEN;
 
-  const grassTex = createGrassTexture("#7dc243", 901);
-  const sandTex = createDrivewayTexture("#eedca8", 902);
+  const harbor = map?.regionId === RUST_HARBOR_ID;
+  const mangrove = map?.regionId === MANGROVE_BAY_ID;
+  const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
+  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
-  const dirtTex = createDrivewayTexture("#b78f5c", 906);
+  const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
-  const grassMat = createPixelMaterial(grassTex);
+  const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);
   let beachSurface;
   const sandMat = createPixelMaterial(sandTex);
-  const shoreSandMat = createPixelMaterial("#ecd8a4");
-  const shoreWallMat = createPixelMaterial("#c9b386");
+  const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
+  const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
-  const roadMat = createPixelMaterial("#4d535e");
+  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965"}) : createPixelMaterial("#4d535e");
   const dirtMat = createPixelMaterial(dirtTex);
   const dirtRutMat = createPixelMaterial("#967145");
   const cobbleMat = createPixelMaterial(cobbleTex);
-  const sidewalkMat = createPixelMaterial(sidewalkTex);
-  const yellowLineMat = createPixelMaterial("#f5ca48");
-  const whiteLineMat = createPixelMaterial("#f0ede2");
-  const shoulderMat = createPixelMaterial("#d8dce0");
+  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489"}) : createPixelMaterial(sidewalkTex);
+  const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48");
+  const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2");
+  const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0");
   const woodMat = createPixelMaterial(woodTex);
   const pilingMat = createPixelMaterial("#664428");
   const bridgeRailMat = createPixelMaterial("#d7dce0");
@@ -707,7 +729,7 @@ export function buildIslandTerrain(map = null) {
   const roadMaterials = {
     bridgeStyles: { concrete: createPixelMaterial("#efe3c7"), teal: createPixelMaterial("#18b5ad"), coral: createPixelMaterial("#ff7059") },
     bridgeSlab: createPixelMaterial("#737988"),
-    grassMat,
+    grassMat: harbor ? createPixelMaterial(grassTex) : grassMat,
     roadMat,
     dirtMat,
     dirtRutMat,
@@ -885,10 +907,18 @@ export function buildIslandTerrain(map = null) {
     let surface = grassMat;
     const strokes = activeMap?.terrain?.beachStrokes;
     if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
-      beachSurface ??= createBeachSurface(grassMat, sandTex);
+      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4);
       surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
     }
-    const islandMesh = new THREE.Mesh(islandGeo, [surface, shoreWallMat]);
+    const graded = Boolean(activeMap?.terrain?.elevationZones?.length);
+    if (graded) {
+      const walls = islandGeo.groups.filter(g => g.materialIndex===1)
+        .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
+      islandGeo.clearGroups();
+      islandGeo.setIndex(walls);
+      grp.add(buildGradedCap(islands,activeMap,surface));
+    }
+    const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
     islandMesh.position.y = 0.0;
     islandMesh.receiveShadow = true;
     grp.add(islandMesh);
@@ -930,6 +960,7 @@ export function buildIslandTerrain(map = null) {
       }
     }
 
+    if (activeMap?.terrain?.walkways?.length) grp.add(buildIslandWalkways(activeMap));
     return grp;
   }
 
