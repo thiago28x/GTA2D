@@ -2306,7 +2306,7 @@ function rebuildZoneOverlay() {
       opacity:spec.mode==="reserved"?.27:.47,depthWrite:false}));
     mesh.renderOrder=900;zoneOverlay.add(mesh);
   }
-  zoneOverlay.visible=$("chkZoneOverlay")?.checked!==false;
+  zoneOverlay.visible=editorMode === "zones" && $("chkZoneOverlay")?.checked!==false;
   const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
   $("zoneCellCount").textContent=`${shown} district cells · ${protectedCount} protected`;
   const counts=Object.values(currentZones.cells??{}).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
@@ -2426,6 +2426,7 @@ function setEditorMode(mode) {
   $("roadToolPanel").hidden = !isRoads;
   $("terrainToolPanel").hidden = !isTerrain;
   $("zoneToolPanel").hidden = !isZones;
+  rebuildZoneOverlay();
   if (isZones) { $("chkZoneOverlay").checked = true; rebuildZoneOverlay(); refreshZoneUI(); }
   $("assetPaletteWrap").hidden = !isObjects;
   $("objectInspectorWrap").hidden = !isObjects;
@@ -3737,8 +3738,27 @@ let lastCamAz = NaN, lastCamEl = NaN, lastCamHalfH = NaN;
 let cameraForceUpdate = true;
 
 let last = performance.now();
+let frameRequest = 0;
+function startFrameLoop() {
+  if (document.hidden || frameRequest) return;
+  last = performance.now();
+  fpsFrames = 0;
+  fpsSampleStart = last;
+  frameRequest = requestAnimationFrame(frame);
+}
+function stopFrameLoop() {
+  if (frameRequest) cancelAnimationFrame(frameRequest);
+  frameRequest = 0;
+  keysDown.clear();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopFrameLoop();
+  else startFrameLoop();
+});
 function frame(now) {
-  requestAnimationFrame(frame);
+  frameRequest = 0;
+  if (document.hidden) return;
+  frameRequest = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
@@ -3806,7 +3826,7 @@ function frame(now) {
   }
   view.render();
 }
-requestAnimationFrame(frame);
+startFrameLoop();
 addEventListener("resize", () => {
   view.resize();
   cameraForceUpdate = true;
