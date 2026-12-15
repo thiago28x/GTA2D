@@ -702,6 +702,26 @@ export const PRESETS = {
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
 
+  colony_deco_street: {
+    archetype: "miamiHotel",
+    category: "hotels",
+    modelScale: 1.9,
+    label: "Colony Deco Street Hotel",
+    seed: 701,
+    palette: PALETTES.colonyDeco,
+    hotel: {
+      variant: "deco", frontage: "street",
+      width: 7.2,
+      depth: 4.6,
+      floors: 3,
+      floorH: 1.55,
+      glass: "#2c5a6e",
+      sign: "COLONY", neon: "#ff2e88",
+    },
+    roofStyle: "flat",
+    features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
+  },
+
   boulevard_pastel: {
     archetype: "miamiHotel",
     category: "hotels",

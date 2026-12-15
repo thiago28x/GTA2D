@@ -53,6 +53,7 @@ export const HARBOR_ASSETS = Object.freeze({
   grocer:    { name: "Juniper Groceries", kind: "shop", w: 12, d: 8, h: 4.9, color: "#8c8050", sign: "JUNIPER / GROCERIES", brand: ["#527855","#f2dd94","leaf"] },
   kiosk:     { name: "Dispatch Kiosk", kind: "kiosk", w: 3.8, d: 3.1, h: 2.8, color: "#66775c", sign: "DISPATCH / NEWS & COFFEE" },
   shelter:   { name: "Harrow Bus Shelter", kind: "shelter", w: 6, d: 2.2, h: 2.7, color: "#687c7d", sign: "RUST HARBOR / ROUTE 06" },
+  guestpair: { name: "Two-Space Visitor Parking", kind: "paving", w: 6.8, d: 6.4, h: .1, color: "#53565b", stalls: 2, flat: true },
   lotstripe: { name: "Striped Parking Lay-by", kind: "paving", w: 18, d: 7, h: .1, color: "#555651", flat: true },
   lotwalk:   { name: "Split Concrete Walk", kind: "paving", w: 19, d: 3, h: .1, color: "#898377", flat: true },
   lotwork:   { name: "Construction Loading Bay", kind: "paving", w: 26, d: 13, h: .1, color: "#777065", flat: true },

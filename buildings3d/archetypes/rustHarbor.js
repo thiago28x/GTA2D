@@ -701,7 +701,11 @@ export function buildHarborAsset(spec, seed = 1) {
     const slab=(x,z,a,b,y,paint)=>part(nonflat,x,y,z,a,.055,b,paint);
     slab(0,0,w,d,.047,color);
     const parking=w===18, loading=w===26;
-    if(parking || loading) {
+    if (spec.stalls === 2) {
+      const ink = "#efeadf";
+      for (const x of [-w * .44, 0, w * .44]) slab(x, -.22, .105, d * .77, .080, ink);
+      slab(0, -d * .42, w * .88, .105, .080, ink);
+    } else if(parking || loading) {
       const ink=parking?"#c8bfa0":"#c19358";
       for(let j=-w/2+.8;j<w/2-.6;j+=parking?2.65:3.45){
         slab(j,.25,.13,d*.82,.080,ink);

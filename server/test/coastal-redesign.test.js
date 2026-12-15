@@ -94,3 +94,25 @@ test("Vice Key's nine shortcut paths meet different roads and stay off buildings
     }
   }
 });
+
+test("Vice Key parking is empty, adjacent to streets, and surrounded by sidewalks", () => {
+  const map=loadRegionMap("vice-key-1");
+  const {sampledRoads}=getRoadLayout(map);
+  expect(sampledRoads.every(r=>r.road.sidewalk==="standard")).toBe(true);
+  const spaces=map.objects.filter(o=>o.category==="flat"&&!o.deleted&&/^vk-street-(drive|guest)-/.test(o.id));
+  expect(spaces.filter(o=>o.assetType==="house:rh-porch-walk").length).toBeGreaterThan(45);
+  expect(spaces.filter(o=>o.assetType==="house:rh-guestpair").length).toBeGreaterThan(3);
+  for(const o of spaces){
+    const [, ,z]=o.pos,x=o.pos[0];
+    const clearance=sampledRoads.flatMap(r=>r.samples.slice(1).map((b,i)=>
+      closestPointOnSegment2D(x,z,...r.samples[i],...b).dist-r.width/2))
+      .reduce((m,d)=>Math.min(m,d),Infinity);
+    expect(clearance,o.id).toBeGreaterThan(2.3);
+    expect(clearance,o.id).toBeLessThan(7);
+    expect(isOnLandOrBridge(x,z,2,map),o.id).toBe(true);
+    expect(map.objects.some(p=>p.id===o.parentId&&!p.deleted&&p.category==="building"),o.id).toBe(true);
+  }
+  expect(buildIslandStaticLayout({map}).initialParkedVehicles).toEqual([]);
+  expect(map.objects.filter(o=>!o.deleted&&o.id.startsWith("vk-street-road-green-")).length).toBeGreaterThan(130);
+  expect(map.objects.find(o=>o.id==="laurel-inn").assetType).toBe("house:colony_deco_street");
+});
