@@ -127,6 +127,38 @@
         -165,
         12.5
       ]
+    ],
+    "elevationZones": [
+      {
+        "bounds": [
+          25,
+          -23,
+          41,
+          -11
+        ],
+        "height": 4.3,
+        "feather": 65
+      },
+      {
+        "bounds": [
+          85,
+          -31,
+          101,
+          -19
+        ],
+        "height": 4.3,
+        "feather": 65
+      },
+      {
+        "bounds": [
+          -103,
+          -9,
+          -87,
+          3
+        ],
+        "height": 3.91,
+        "feather": 59
+      }
     ]
   },
   "roads": {

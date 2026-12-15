@@ -161,7 +161,7 @@ function joinedRoadSections(entries, bridges) {
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -169,7 +169,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   group.userData.roadId = road.id;
 
   const width = spec.width;
-  const asphaltTopY = spec.yOffset;
+  const asphaltTopY = spec.yOffset + (graded ? 0.023 : 0);
   const sidewalkTopY = swSpec.id === "boardwalk" ? 0.066 : swSpec.id === "wide" ? 0.064 : 0.062;
   const shoulderTopY = asphaltTopY + 0.003;
   const centerTopY = asphaltTopY + 0.006;
@@ -246,7 +246,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       return [x,z,rx,rz,h-0.039*dip];
     });
     const strip = (offset, w, top, thickness, material, path = row) => {
-      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len);
+      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded);
       mesh.userData.roadId = road.id;
       group.add(mesh);
       return mesh;
@@ -282,14 +282,14 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
 
     if (sidewalkMat && swSpec.extraWidth > 0 && !skipWalk) {
       const entrances = nearby.filter(s => s.road.type === "dirt" && s.width < width);
-      if (!entrances.length) {
+      if (!graded && !entrances.length) {
         strip(0, deckWidth, sidewalkTopY, 0.06, sidewalkMat);
       } else {
         const walk = swSpec.extraWidth/2;
         for (const side of [-1, 1]) {
           const offset = side * (width+walk)/2;
           const openings = [];
-          const pieces = visibleMarking(row, offset, entrances, false, openings);
+          const pieces = entrances.length ? visibleMarking(row, offset, entrances, false, openings) : [row];
           for (const path of pieces) strip(offset, walk, sidewalkTopY, 0.06, sidewalkMat, path);
           for (const path of openings) {
             strip(offset, walk, asphaltTopY, 0.06, surfaceMat, path);
@@ -534,7 +534,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
       j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road)));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), Boolean(map?.terrain?.elevationZones?.length)));
   }
   for (const joint of bridges?.joints ?? []) addBridgeJoint(roadGroup, joint, mats);
   if (map?.terrain?.elevationZones?.length) {

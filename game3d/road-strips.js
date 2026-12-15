@@ -165,9 +165,10 @@ export function sliceRoadSection(row, from, to) {
   return [at(from), ...row.slice(Math.floor(from*last)+1, Math.ceil(to*last)), at(to)];
 }
 
-export function roadStrip(row, offset, width, top, thickness, material, distance, length) {
+export function roadStrip(row, offset, width, top, thickness, material, distance, length, graded = false) {
   const steps = row.length - 1;
-  const geo = new THREE.BoxGeometry(1, 1, 1, 1, 1, steps);
+  // Graded roads sample across the lane, not just on the two edges.
+  const geo = new THREE.BoxGeometry(1, 1, 1, graded ? Math.max(1, Math.ceil(width / 1.2)) : 1, 1, steps);
   const { position, uv } = geo.attributes;
   for (let i = 0; i < position.count; i++) {
     const t = position.getZ(i) + 0.5;

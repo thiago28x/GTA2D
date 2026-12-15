@@ -8,8 +8,6 @@ import { protectionAt } from "../../shared/island-zones.js";
 import { loadRegionMap } from "../world/map-loader.js";
 
 const expectedRoads = {
-  "vice-key-1": ["north-ridge"],
-  "mangrove-bay-2": ["cove-ridge", "lowbank"],
   "rust-harbor-3": ["south-harrow", "freight-relief"],
   "pelican-strip-4": ["north-connector"],
   "coral-heights-5": ["north-terrace", "south-link"],

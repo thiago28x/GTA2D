@@ -236,7 +236,7 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
 }
 
 export function getViceKeyLots(map = null) {
-  if (map?.regionId === RUST_HARBOR_ID) return [];
+  if (map?.regionId === RUST_HARBOR_ID || map?.terrain?.authoredOnly) return [];
 
   const marketRec = generateRecipeFromSeed(6101, "commercialHall");
   marketRec.commercial.variant = "commercial";
@@ -539,6 +539,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
     return arr;
   }
+
+  if (map?.terrain?.noParkedVehicles) return { colliders, buildingAnchors, initialParkedVehicles: [], map };
 
   const parkedCarBounds = [];
   const initialParkedVehicles = [];

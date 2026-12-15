@@ -841,41 +841,8 @@
         "id": "lowbank-west",
         "name": "Lowbank netwalk",
         "width": 2.25,
-        "surface": "boardwalk",
-        "points": [
-          [
-            -98,
-            34
-          ],
-          [
-            -97,
-            41
-          ],
-          [
-            -93,
-            46
-          ],
-          [
-            -88,
-            50
-          ],
-          [
-            -82,
-            54
-          ],
-          [
-            -76,
-            57
-          ],
-          [
-            -75,
-            62
-          ],
-          [
-            -75,
-            64
-          ]
-        ]
+        "surface": "gravel",
+        "points": [[-98,34],[-95.7,41],[-93,46],[-88,50],[-82,54],[-76,57],[-75,62],[-75,64]]
       },
       {
         "id": "lowbank-cove",
@@ -925,7 +892,7 @@
         "id": "lowbank-east",
         "name": "East Landing path",
         "width": 2.22,
-        "surface": "boardwalk",
+        "surface": "gravel",
         "points": [
           [
             88,
@@ -950,6 +917,214 @@
           [
             96,
             44
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-1",
+        "name": "Residential driveway 1",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            -61.874,
+            33.548
+          ],
+          [
+            -61.427,
+            30.172
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-2",
+        "name": "Residential driveway 2",
+        "width": 2.5,
+        "surface": "gravel",
+        "points": [
+          [
+            -99.01,
+            27.335
+          ],
+          [
+            -96.468,
+            28.512
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-3",
+        "name": "Residential driveway 3",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            -46.372,
+            18.695
+          ],
+          [
+            -45.28,
+            25.582
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-4",
+        "name": "Residential driveway 4",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            -53.402,
+            34.968
+          ],
+          [
+            -52.466,
+            32.207
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-5",
+        "name": "Residential driveway 5",
+        "width": 2.5,
+        "surface": "gravel",
+        "points": [
+          [
+            -33.841,
+            -31.572
+          ],
+          [
+            -32.973,
+            -28.66
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-6",
+        "name": "Residential driveway 6",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            -6.511,
+            -34.003
+          ],
+          [
+            -12.523,
+            -28.906
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-7",
+        "name": "Residential driveway 7",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            -38.321,
+            6.523
+          ],
+          [
+            -39.865,
+            0.143
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-8",
+        "name": "Residential driveway 8",
+        "width": 2.5,
+        "surface": "gravel",
+        "points": [
+          [
+            65.759,
+            -42.025
+          ],
+          [
+            62.803,
+            -45.225
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-9",
+        "name": "Residential driveway 9",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            82.054,
+            -42.497
+          ],
+          [
+            80.172,
+            -48.73
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-10",
+        "name": "Residential driveway 10",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            38.867,
+            -31.128
+          ],
+          [
+            41.509,
+            -24.045
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-11",
+        "name": "Residential driveway 11",
+        "width": 2.5,
+        "surface": "gravel",
+        "points": [
+          [
+            38.98,
+            29.056
+          ],
+          [
+            41.813,
+            22.519
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-12",
+        "name": "Residential driveway 12",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            57.166,
+            34.583
+          ],
+          [
+            59.27,
+            32.632
+          ]
+        ]
+      },
+      {
+        "id": "mb-drive-13",
+        "name": "Residential driveway 13",
+        "width": 2.5,
+        "surface": "concrete",
+        "points": [
+          [
+            68.022,
+            16.525
+          ],
+          [
+            68.336,
+            19.591
           ]
         ]
       }
@@ -1083,6 +1258,40 @@
       3.4,
       3.6,
       3.3
+    ],
+    "roadsideLights": true,
+    "noParkedVehicles": true,
+    "elevationZones": [
+      {
+        "bounds": [
+          -68,
+          -23,
+          -54,
+          -17
+        ],
+        "height": 3.1,
+        "feather": 35
+      },
+      {
+        "bounds": [
+          -20,
+          -3,
+          -4,
+          4
+        ],
+        "height": 2.9,
+        "feather": 31
+      },
+      {
+        "bounds": [
+          45,
+          -24,
+          66,
+          -8
+        ],
+        "height": 3.4,
+        "feather": 38
+      }
     ]
   },
   "roads": {
@@ -1102,12 +1311,12 @@
     "paths": [
       {
         "id": "road-parkway",
-        "name": "Mangrove Parkway",
-        "type": "parkway",
-        "sidewalk": "wide",
-        "median": "grass_wide",
+        "name": "Mangrove Main Street",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "double_yellow",
         "crosswalks": true,
-        "poles": false,
+        "poles": true,
         "smooth": true,
         "culDeSac": false,
         "culDeSacStart": false,
@@ -1115,8 +1324,8 @@
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
         "homeSetback": 3.2,
         "homeSpacing": 3.5,
         "commerceSetback": 1.8,
@@ -1159,10 +1368,10 @@
       {
         "id": "road-cove-loop",
         "name": "Cove Loop",
-        "type": "suburb",
+        "type": "residential",
         "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
+        "crosswalks": false,
         "poles": true,
         "smooth": true,
         "culDeSac": false,
@@ -1203,10 +1412,10 @@
       {
         "id": "road-south-loop",
         "name": "Bayfront Loop",
-        "type": "suburb",
+        "type": "residential",
         "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
+        "crosswalks": false,
         "poles": true,
         "smooth": true,
         "culDeSac": false,
@@ -1250,7 +1459,7 @@
         "type": "residential",
         "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
+        "crosswalks": false,
         "poles": true,
         "smooth": true,
         "culDeSac": true,
@@ -1286,7 +1495,7 @@
         "type": "residential",
         "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
+        "crosswalks": false,
         "poles": true,
         "smooth": true,
         "culDeSac": true,
@@ -1319,12 +1528,12 @@
       {
         "id": "mb-lowbank-road",
         "name": "Lowbank Road",
-        "type": "suburb",
-        "sidewalk": "boardwalk",
+        "type": "residential",
+        "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
-        "poles": false,
-        "smooth": false,
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
@@ -1347,12 +1556,24 @@
             25.5
           ],
           [
-            -48,
-            28
+            -56,
+            27
           ],
           [
-            -25,
-            28
+            -48,
+            29.5
+          ],
+          [
+            -34,
+            27
+          ],
+          [
+            -25.5,
+            28.5
+          ],
+          [
+            -15.5,
+            26.5
           ],
           [
             -6,
@@ -1371,10 +1592,10 @@
       {
         "id": "arterial-cove-ridge",
         "name": "Cove Ridge Avenue",
-        "type": "avenue",
+        "type": "residential",
         "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
+        "crosswalks": false,
         "poles": true,
         "smooth": true,
         "culDeSac": false,
@@ -1419,11 +1640,11 @@
       {
         "id": "arterial-lowbank",
         "name": "Lowbank Avenue",
-        "type": "avenue",
+        "type": "residential",
         "sidewalk": "standard",
         "median": "double_yellow",
-        "crosswalks": true,
-        "poles": true,
+        "crosswalks": false,
+        "poles": false,
         "smooth": true,
         "culDeSac": false,
         "culDeSacStart": false,
@@ -1453,6 +1674,234 @@
           [
             -12.01,
             25.95
+          ]
+        ]
+      },
+      {
+        "id": "mb-cove-crescent",
+        "name": "Heronbank Close",
+        "type": "residential",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": true,
+        "culDeSacStart": false,
+        "culDeSacEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -61,
+            -34
+          ],
+          [
+            -63,
+            -42
+          ],
+          [
+            -58,
+            -49
+          ],
+          [
+            -48,
+            -51
+          ]
+        ]
+      },
+      {
+        "id": "mb-quietwater",
+        "name": "Quietwater Close",
+        "type": "lane",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": true,
+        "culDeSacStart": false,
+        "culDeSacEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            60.82,
+            23.77
+          ],
+          [
+            60,
+            30
+          ],
+          [
+            66,
+            36
+          ]
+        ]
+      },
+      {
+        "id": "mb-bay-laurel",
+        "name": "Bay Laurel Mews",
+        "type": "lane",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": true,
+        "culDeSacStart": false,
+        "culDeSacEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            61.46,
+            -46.68
+          ],
+          [
+            60,
+            -54
+          ],
+          [
+            55,
+            -61
+          ],
+          [
+            48,
+            -61
+          ]
+        ]
+      },
+      {
+        "id": "mb-gullhaven",
+        "name": "Gullhaven Court",
+        "type": "lane",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": true,
+        "culDeSacStart": false,
+        "culDeSacEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            86.05,
+            15.09
+          ],
+          [
+            91,
+            17
+          ],
+          [
+            96,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "mb-buttonwood",
+        "name": "Buttonwood Run",
+        "type": "lane",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": true,
+        "culDeSacStart": false,
+        "culDeSacEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            88.46,
+            -19.35
+          ],
+          [
+            97,
+            -26
+          ],
+          [
+            101,
+            -36
+          ]
+        ]
+      },
+      {
+        "id": "mb-sable",
+        "name": "Sable Hammock Court",
+        "type": "lane",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": true,
+        "smooth": true,
+        "culDeSac": true,
+        "culDeSacStart": false,
+        "culDeSacEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 25,
+        "treeSpacing": 0,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -18,
+            16
+          ],
+          [
+            -12,
+            10
+          ],
+          [
+            -6,
+            7
+          ],
+          [
+            -1,
+            8
           ]
         ]
       }
@@ -9522,9 +9971,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        42.71,
+        48.506,
         0,
-        1.47
+        -0.083
       ],
       "rotY": -0.88,
       "scale": 1.39,
@@ -9540,31 +9989,15 @@
       "seed": 9002
     },
     {
-      "id": "zn-hospital-vehicle",
-      "source": "added",
-      "name": "Fjord Econo-Ambulance",
-      "category": "car",
-      "deleted": false,
-      "pos": [
-        50.06,
-        0.06,
-        13.5
-      ],
-      "rotY": 0.69,
-      "scale": 1,
-      "assetType": "car:ambulance",
-      "seed": 1
-    },
-    {
       "id": "zn-policeStation",
       "source": "added",
       "name": "Mangrove Bay Police Station",
       "category": "building",
       "deleted": false,
       "pos": [
-        -64.49,
+        -63.455,
         0,
-        11.26
+        7.396
       ],
       "rotY": -0.54,
       "scale": 1.37,
@@ -9580,31 +10013,15 @@
       "seed": 9001
     },
     {
-      "id": "zn-policeStation-vehicle",
-      "source": "added",
-      "name": "Fjord Cop Interceptor",
-      "category": "car",
-      "deleted": false,
-      "pos": [
-        -52.27,
-        0.06,
-        15.09
-      ],
-      "rotY": 1.03,
-      "scale": 1,
-      "assetType": "car:policeCruiser",
-      "seed": 1
-    },
-    {
       "id": "zn-fireStation",
       "source": "added",
       "name": "Mangrove Bay Fire Station",
       "category": "building",
       "deleted": false,
       "pos": [
-        7.61,
+        6.057,
         0,
-        5.56
+        -0.236
       ],
       "rotY": 2.99,
       "scale": 1.38,
@@ -9620,22 +10037,6 @@
       "seed": 9003
     },
     {
-      "id": "zn-fireStation-vehicle",
-      "source": "added",
-      "name": "Fierce Ladder Truck",
-      "category": "car",
-      "deleted": false,
-      "pos": [
-        18.33,
-        0.06,
-        7.2
-      ],
-      "rotY": 4.56,
-      "scale": 1,
-      "assetType": "car:fireTruck",
-      "seed": 1
-    },
-    {
       "id": "mb-mudlark",
       "source": "added",
       "name": "Mudlark Bait & Ice",
@@ -9644,7 +10045,7 @@
       "pos": [
         -88.55,
         0,
-        40.37
+        39.37
       ],
       "rotY": -2.29,
       "scale": 1,
@@ -9666,9 +10067,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -74.8,
+        -75.3,
         0,
-        40.85
+        39.984
       ],
       "rotY": -2.33,
       "scale": 0.94,
@@ -9954,7 +10355,7 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        63.98,
+        65.98,
         0,
         -59.31
       ],
@@ -9978,9 +10379,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        52.63,
+        52.889,
         0,
-        -51.48
+        -50.514
       ],
       "rotY": 0.99,
       "scale": 0.9,
@@ -10146,9 +10547,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        97.49,
+        100.318,
         0,
-        27.75
+        30.578
       ],
       "rotY": -2.36,
       "scale": 0.86,
@@ -10338,9 +10739,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -66.5,
+        -67,
         0,
-        38
+        38.866
       ],
       "rotY": 1.5,
       "scale": 0.82,
@@ -10362,9 +10763,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        100,
+        102.898,
         0,
-        34
+        34.776
       ],
       "rotY": 3.142,
       "scale": 0.79,
@@ -10770,7 +11171,7 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -87,
+        -97,
         0,
         45
       ],
@@ -10794,9 +11195,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -52,
+        -52.966,
         0,
-        56
+        55.741
       ],
       "rotY": 0,
       "scale": 0.86,
@@ -14162,9 +14563,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        62.93,
+        64.344,
         0,
-        38.68
+        40.094
       ],
       "rotY": 2.17,
       "scale": 0.92,
@@ -14210,9 +14611,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        63.96,
+        62.965,
         0,
-        36.97
+        39.372
       ],
       "rotY": 1.74,
       "scale": 0.76,
@@ -14226,7 +14627,7 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        67.71,
+        69.71,
         0,
         39.64
       ],
@@ -14306,7 +14707,7 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        69.11,
+        71.11,
         0,
         37.42
       ],
@@ -14372,7 +14773,7 @@
       "pos": [
         65.67,
         0,
-        35.08
+        31.28
       ],
       "rotY": 4.39,
       "scale": 0.7,
@@ -14548,7 +14949,7 @@
       "pos": [
         64.43,
         0,
-        33.39
+        31.39
       ],
       "rotY": 0.76,
       "scale": 0.65,
@@ -15586,9 +15987,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -102.16,
+        -102.925,
         0,
-        32.98
+        34.828
       ],
       "rotY": 3.19,
       "scale": 1.14,
@@ -15924,7 +16325,7 @@
       "pos": [
         -1.48,
         0,
-        8.05
+        12.45
       ],
       "rotY": 1.11,
       "scale": 0.87,
@@ -16036,7 +16437,7 @@
       "pos": [
         -5.63,
         0,
-        7.51
+        9.51
       ],
       "rotY": 3.76,
       "scale": 0.81,
@@ -16842,38 +17243,6 @@
       "scale": 0.92,
       "assetType": "rust-scrub",
       "seed": 9089
-    },
-    {
-      "id": "mb-co-op-van",
-      "source": "added",
-      "name": "Fjord Transhit",
-      "category": "car",
-      "deleted": false,
-      "pos": [
-        -84,
-        0.06,
-        29
-      ],
-      "rotY": 1.57,
-      "scale": 1,
-      "assetType": "car:cargoVan",
-      "seed": 1
-    },
-    {
-      "id": "mb-bayfront-wagon",
-      "source": "added",
-      "name": "Chevre El Caminbro",
-      "category": "car",
-      "deleted": false,
-      "pos": [
-        59,
-        0.06,
-        32
-      ],
-      "rotY": 1.57,
-      "scale": 1,
-      "assetType": "car:elCamino",
-      "seed": 1
     },
     {
       "id": "fd-cove-rope",

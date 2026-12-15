@@ -69,7 +69,7 @@ function clearSite(ctx,b,tag){
   return true;
 }
 export function placeAlongRoad(ctx,key,x,z,scale,tag,seed,distanceLimit=48,accept=null) {
-  const size=getAssetApproxSize("house:"+key,seed,scale);
+  const size=ctx.placementSize?.(key,seed,scale) ?? getAssetApproxSize("house:"+key,seed,scale);
   const opts=[];
   for(const s of ctx.segments){
     if(s.road.type==="dirt" || (tag==="civic"&&s.road.type==="alley"))continue;

@@ -55,7 +55,7 @@ export function getRoadLayout(map) {
 
   const lines = [];
   const poles = [];
-  const poleSpacing = 32;
+  const poleSpacing = map?.terrain?.roadsideLights ? 25 : 32;
   for (const entry of sampledRoads) {
     const { road, spec, samples } = entry;
     if (!road.poles) continue;
@@ -138,7 +138,7 @@ export function isRoadPavement(x, z, map, margin = 0) {
 }
 
 export function getLampSpots(map, utilityPoles) {
-  if (map?.regionId === "rust-harbor-3") {
+  if (map?.regionId === "rust-harbor-3" || map?.terrain?.roadsideLights) {
     // Light its authored streets from existing poles rather than the legacy grid.
     return (utilityPoles ?? getRoadLayout(map).poles).map(pole => ({
       x: pole.x, z: pole.z, dirX: pole.roadwardX, dirZ: pole.roadwardZ,

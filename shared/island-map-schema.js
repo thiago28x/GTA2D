@@ -133,6 +133,10 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     southFactor: round3(clampNum(rawTerrain.southFactor, DEFAULT_TERRAIN.southFactor, 0.4, 1.8)),
   };
 
+  for (const flag of ["authoredOnly", "noParkedVehicles", "roadsideLights"]) {
+    if (rawTerrain[flag] === true) terrain[flag] = true;
+  }
+
   if (Array.isArray(rawTerrain.polygon) && rawTerrain.polygon.length >= 3) {
     const poly = [];
     for (let i = 0; i < Math.min(rawTerrain.polygon.length, MAX_TERRAIN_POLYGON_VERTS); i++) {

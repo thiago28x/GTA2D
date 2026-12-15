@@ -330,7 +330,7 @@ if (isRustHarbor) {
   dayNight.scenePalette = "harbor";
   renderer.setHarborLook(true);
 }
-if (isRustHarbor && regionMap.terrain.polygon?.length) {
+if ((isRustHarbor || regionMap.terrain.authoredOnly) && regionMap.terrain.polygon?.length) {
   renderer.setOverviewOutline([
     ...regionMap.terrain.polygon,
     ...(regionMap.terrain.islets ?? []).flatMap(([outer]) => outer),

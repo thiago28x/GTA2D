@@ -237,7 +237,7 @@ export const PIER_PRESETS = Object.freeze({
  * Each pier has a stable `id`, world center `(x, zCenter)`, `rotY`, `length`, `width`, `shoreZ`, `dirZ`.
  */
 export function getBasePierDefs(map = null) {
-  if (map?.regionId === RUST_HARBOR_ID) return [];
+  if (map?.regionId === RUST_HARBOR_ID || map?.terrain?.authoredOnly) return [];
 
   const halfLen = getIslandHalfLen(map);
   const scale = halfLen / ISLAND_HALF_LEN;
@@ -646,6 +646,20 @@ export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
  * Picks a random spawn point alongside one of the island's paved roads/sidewalks.
  */
 export function getRandomRoadsideSpawn(rng = Math.random, map = null) {
+  if (map?.terrain?.roadsideLights && map.roads?.paths?.length) {
+    const paved = map.roads.paths.filter(road => getRoadTypeSpec(road.type).width >= 5);
+    for (let i = 0; i < 24 && paved.length; i++) {
+      const road = paved[Math.floor(rng()*paved.length)];
+      const points = sampleRoadCurve(road.points, road.smooth, 4);
+      const k = Math.min(points.length - 2, Math.floor(rng()*(points.length - 1)));
+      const a = points[k], b = points[k+1], dx=b[0]-a[0], dz=b[1]-a[1];
+      const len = Math.hypot(dx,dz);
+      if (len < .1) continue;
+      const offset=(getRoadTypeSpec(road.type).width/2 + .55)*(rng() < .5 ? -1 : 1);
+      const x=(a[0]+b[0])/2-dz/len*offset, z=(a[1]+b[1])/2+dx/len*offset;
+      if (onCustomLand(x,z,1.75,map.terrain)) return {x,z,heading:Math.atan2(dx,dz)};
+    }
+  }
   const halfLen = getIslandHalfLen(map);
   const mainSpan = Math.max(40, halfLen - 16);
   const sideSpan = Math.max(30, halfLen - 34);

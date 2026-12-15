@@ -23,8 +23,8 @@ test("Rust Harbor street lamps follow the authored streets without duplicating p
   expect(lamps.some(lamp => Math.hypot(lamp.x + 181, lamp.z - 219) < 30)).toBe(true);
 });
 
-test("legacy standalone streetlights still match their collision on Vice Key", () => {
-  const map = readMap("vice-key-1");
+test("legacy standalone streetlights still match their collision on Pelican Strip", () => {
+  const map = readMap("pelican-strip-4");
   const lamps = getLampSpots(map);
   expect(lamps.length).toBeGreaterThan(0);
   expect(lamps.every(lamp => !lamp.onUtilityPole)).toBe(true);

@@ -54,8 +54,9 @@ test("Mangrove's new road, tidal walks, piers and fishing businesses are accessi
   expect(map.objects.some(o=>o.id==="mb-fishing-coop"&&o.assetType==="house:mb-coop")).toBe(true);
   expect(map.objects.some(o=>o.id==="mb-last-ferry-galley"&&o.assetType==="house:mb-chowder")).toBe(true);
   expect(map.objects.filter(o=>o.id.startsWith("mb-public-pier-"))).toHaveLength(3);
-  expect(map.terrain.walkways).toHaveLength(3);
-  for(const w of map.terrain.walkways)for(const [x,z] of sampleWalkway(w.points)){
+  const tidalWalks = map.terrain.walkways.filter(w => w.id.startsWith("lowbank-"));
+  expect(tidalWalks).toHaveLength(3);
+  for(const w of tidalWalks)for(const [x,z] of sampleWalkway(w.points)){
     expect(onCustomLand(x,z,.28,map.terrain),w.id).toBe(true);
     expect(canPlayerMoveTo(x,z,l.colliders,vehicles,.45,.55,{allowWater:true,map}),w.id).toBe(true);
   }

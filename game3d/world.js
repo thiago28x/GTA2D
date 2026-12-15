@@ -454,7 +454,7 @@ export function populateIslandWorld(
     return true;
   }
 
-  if (map?.regionId !== RUST_HARBOR_ID) {
+  if (map?.regionId !== RUST_HARBOR_ID && !map?.terrain?.authoredOnly) {
     let foliageSeq = 0;
 
     // Beachfront palm clusters along the golden north beach
