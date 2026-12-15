@@ -1,3 +1,4 @@
+import { sampleWalkway } from "../../shared/island-walks.js";
 import { expect, test } from "bun:test";
 import { getRoadLayout, getLampSpots, roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
@@ -45,5 +46,51 @@ test("all islands have gentle inland relief without raising their coastline", ()
     expect(t.elevationZones?.length,id).toBeGreaterThan(0);
     expect(t.polygon.every(p=>landHeight(...p,map)===0),id).toBe(true);
     expect(t.elevationZones.some(({bounds:[l,t,r,b]})=>landHeight((l+r)*.5,(t+b)*.5,map)>1),id).toBe(true);
+  }
+});
+
+test("Vice Key's four districts are substantial and mostly contiguous", () => {
+  const m=loadRegionMap("vice-key-1"), {cells,protected:reserved}=m.zones;
+  const ids=["housing-budget","commercial-budget","commercial-premium","housing-rich"];
+  const sizes=new Map();
+  for(const id of ids){
+    const pending=new Set(Object.keys(cells).filter(k=>cells[k]===id));
+    const total=pending.size;let largest=0;
+    sizes.set(id,total);
+    while(pending.size){
+      const first=pending.values().next().value,queue=[first]; pending.delete(first);
+      for(let i=0;i<queue.length;i++){
+        const [x,z]=queue[i].split(",").map(Number);
+        for(const [a,b] of [[x-1,z],[x+1,z],[x,z-1],[x,z+1]]){
+          const k=a+","+b;if(pending.delete(k))queue.push(k);
+        }
+      }
+      largest=Math.max(largest,queue.length);
+    }
+    expect(total,id).toBeGreaterThan(70);
+    expect(largest/total,id).toBeGreaterThan(.85);
+  }
+  expect(sizes.get("commercial-premium")).toBeLessThan(sizes.get("commercial-budget"));
+  expect(Object.values(reserved).filter(k=>k==="civic").length).toBeGreaterThanOrEqual(18);
+});
+
+test("Vice Key's nine shortcut paths meet different roads and stay off buildings", () => {
+  const m=loadRegionMap("vice-key-1");
+  const roads=getRoadLayout(m).sampledRoads;
+  const {colliders}=buildIslandStaticLayout({map:m});
+  const paths=m.terrain.walkways.filter(w=>w.id.startsWith("vk-polish-crosscut-"));
+  expect(paths).toHaveLength(9);
+  const d=(x,z,road)=>Math.min(...road.samples.slice(1).map((p,i)=>
+    closestPointOnSegment2D(x,z,...road.samples[i],...p).dist))-road.width/2;
+  const nearest=(x,z)=>roads.map(r=>[r.id,d(x,z,r)]).sort((a,b)=>a[1]-b[1])[0];
+  for(const w of paths){
+    const a=nearest(...w.points[0]),b=nearest(...w.points.at(-1));
+    expect(a[0],w.id).not.toEqual(b[0]);
+    expect(a[1],w.id).toBeLessThan(2);
+    expect(b[1],w.id).toBeLessThan(2);
+    for(const [x,z] of sampleWalkway(w.points)){
+      expect(isOnLandOrBridge(x,z,.75,m),w.id).toBe(true);
+      expect(colliders.some(c=>Math.abs(c.x-x)<c.halfW+.60&&Math.abs(c.z-z)<c.halfD+.60),w.id).toBe(false);
+    }
   }
 });
