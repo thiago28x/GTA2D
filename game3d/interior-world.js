@@ -20,7 +20,7 @@ function box(w, h, d, color, x = 0, y = 0, z = 0) {
   return mesh;
 }
 
-function ring(radius, color) {
+function ring(radius, color, y = 0.06) {
   const mesh = new THREE.Mesh(
     new THREE.RingGeometry(radius * 0.82, radius, 40),
     new THREE.MeshBasicMaterial({
@@ -32,7 +32,7 @@ function ring(radius, color) {
     }),
   );
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.06;
+  mesh.position.y = y;
   return mesh;
 }
 
@@ -45,7 +45,7 @@ export class DoorMarkers {
     for (const door of doors) {
       const holder = new THREE.Group();
       holder.position.set(door.x, 0, door.z);
-      holder.add(ring(1.15, DOOR_COLOR));
+      holder.add(ring(1.15, DOOR_COLOR, 0.22)); // above doorstep/apron so the ring reads whole
       const tag = createNameTag(door.label, { y: 2.6, color: "#ffd166" });
       holder.add(tag);
       this.group.add(holder);

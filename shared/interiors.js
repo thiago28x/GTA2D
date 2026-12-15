@@ -86,16 +86,41 @@ function normalizeAngle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
+// Actual front-door lateral offset per archetype, as a fraction of building
+// width, matching the builders in buildings3d/archetypes/*.js (commercialHall
+// door sits at -w*0.22, left of center — the ring must sit on the door, not
+// the building centerline). Unknown archetypes default to centered.
+const DOOR_LATERAL_FRACTION = Object.freeze({
+  commercialHall: -0.22,
+  bungalow: -0.22,
+  porchCottage: -0.24,
+  civicStation: -0.22,
+});
+
 /**
- * Front-face door point for a building anchor. Buildings face local +Z
- * (world.js POI convention: rotY 0 -> door at +Z, rotY PI -> door at -Z),
- * so the outward normal is (sin rotY, cos rotY).
+ * Front-face door point for a building anchor, aligned with the mesh's real
+ * door. Buildings face local +Z (world.js POI convention: rotY 0 -> door at
+ * +Z, rotY PI -> door at -Z), so the outward normal is (sin rotY, cos rotY)
+ * and local +X (building right) is (cos rotY, -sin rotY).
  */
-export function doorPointForAnchor(anchor, pad = 1.0) {
-  const dist = (anchor.radiusZ || 2.8) + pad;
+export function doorPointForAnchor(anchor, pad = 1.15) {
+  const rotY = anchor.rotY || 0;
+  // Exact body extents when the layout provides them; radiusX/Z are inflated
+  // lot bounds, so strip the known commercialHall inflation as a fallback.
+  const scale = anchor.scale || 1;
+  const halfW = anchor.bodyHalfW
+    ?? (anchor.archetype === "commercialHall"
+      ? Math.max(0.5, (anchor.radiusX || 5) - 0.8 * scale)
+      : anchor.radiusX || 3);
+  const halfD = anchor.bodyHalfD
+    ?? (anchor.archetype === "commercialHall"
+      ? Math.max(0.5, (anchor.radiusZ || 3.4) - 0.4 * scale)
+      : anchor.radiusZ || 2.8);
+  const lateral = (DOOR_LATERAL_FRACTION[anchor.archetype] ?? 0) * halfW * 2;
+  const dist = (anchor.bodyOffsetZ || 0) + halfD + pad;
   return {
-    x: anchor.x + Math.sin(anchor.rotY || 0) * dist,
-    z: anchor.z + Math.cos(anchor.rotY || 0) * dist,
+    x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
+    z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
   };
 }
 

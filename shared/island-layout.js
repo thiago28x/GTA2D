@@ -198,6 +198,9 @@ function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz }) {
     scale,
     radiusX: sz.radiusX,
     radiusZ: sz.radiusZ,
+    bodyHalfW: sz.body?.halfW ?? sz.radiusX,
+    bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
+    bodyOffsetZ: sz.body?.offsetZ ?? 0,
   };
 }
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
@@ -475,6 +478,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
         scale,
         radiusX: sz.radiusX,
         radiusZ: sz.radiusZ,
+        bodyHalfW: sz.body?.halfW ?? sz.radiusX,
+        bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
+        bodyOffsetZ: sz.body?.offsetZ ?? 0,
       });
 
       // Editor road-generated lots have authored parking (explicit car objects

@@ -17,6 +17,9 @@ function anchor(overrides = {}) {
     scale: 1,
     radiusX: 5,
     radiusZ: 3.4,
+    bodyHalfW: 4.2, // commercialHall w 8.4: door mesh at -w*0.22
+    bodyHalfD: 3.0,
+    bodyOffsetZ: 0,
     ...overrides,
   };
 }
@@ -66,15 +69,18 @@ describe("interior doors", () => {
     expect(interiorTypeForAnchor(anchor({ presetKey: "surfShop", signText: "SURF" }))).toBeNull();
   });
 
-  test("door point sits on the front face and follows rotY", () => {
+  test("door point sits on the mesh door (left of center) and follows rotY", () => {
+    // commercialHall builder puts the door at local x = -w*0.22 = -1.848,
+    // front wall at z = bodyHalfD; ring center pads 1.15 out from the wall.
     const [south] = deriveDoors([anchor({ rotY: 0 })]);
-    expect(south.x).toBeCloseTo(0);
-    expect(south.z).toBeCloseTo(4.4);
+    expect(south.x).toBeCloseTo(-1.848);
+    expect(south.z).toBeCloseTo(4.15);
     const [north] = deriveDoors([anchor({ rotY: Math.PI })]);
-    expect(north.z).toBeCloseTo(-4.4);
+    expect(north.x).toBeCloseTo(1.848);
+    expect(north.z).toBeCloseTo(-4.15);
     const [east] = deriveDoors([anchor({ rotY: Math.PI / 2 })]);
-    expect(east.x).toBeCloseTo(4.4);
-    expect(east.z).toBeCloseTo(0);
+    expect(east.x).toBeCloseTo(4.15);
+    expect(east.z).toBeCloseTo(1.848);
   });
 
   test("layout anchors respect deleted overrides and custom scale", () => {
@@ -114,7 +120,10 @@ describe("interior doors", () => {
     const doors = deriveDoors(moved.buildingAnchors);
     expect(doors.some((d) => d.buildingId === "lot-07-market-6101")).toBe(false);
     const dinerDoor = doors.find((d) => d.buildingId === "lot-16-diner-6102");
-    expect(dinerDoor.x).toBeCloseTo(10);
+    const dinerAnchor = moved.buildingAnchors.find((a) => a.id === "lot-16-diner-6102");
+    // Door lateral offset (-w*0.22) scales with the building, not centered.
+    expect(dinerDoor.x).toBeCloseTo(10 - 0.44 * dinerAnchor.bodyHalfW);
+    expect(dinerDoor.x).toBeLessThan(10 - 3);
     expect(dinerDoor.z).toBeGreaterThan(20 + 5); // custom scale 2 pushes door out
     expect(doors.some((d) => d.buildingId === "added-grocery" && d.type === "grocery")).toBe(true);
     expect(doors.some((d) => d.buildingId === "added-trailer")).toBe(false);
@@ -160,8 +169,8 @@ describe("interior enter/exit", () => {
     for (let i = 0; i < 40; i++) room.step(0.05);
     expect(a.player.law.stars).toBe(2);
     expect(a.player.law.unseen).toBe(0);
-    expect(a.player.x).toBeCloseTo(0);
-    expect(a.player.z).toBeCloseTo(4.4);
+    expect(a.player.x).toBeCloseTo(-1.848);
+    expect(a.player.z).toBeCloseTo(4.15);
 
     // Attacks and vehicle enters are rejected indoors.
     expect(room.handleAttack("alice", { weaponId: "pistol", heading: 0 })).toBe(false);
@@ -169,8 +178,8 @@ describe("interior enter/exit", () => {
 
     expect(room.handleInteriorExit("alice").ok).toBe(true);
     expect(a.player.interior).toBeNull();
-    expect(a.player.x).toBeCloseTo(0);
-    expect(a.player.z).toBeCloseTo(4.4);
+    expect(a.player.x).toBeCloseTo(-1.848);
+    expect(a.player.z).toBeCloseTo(4.15);
     const bobSnap2 = room.buildSnapshotFor("bob").snapshot;
     expect(bobSnap2.players.some((p) => p.id === "alice")).toBe(true);
     expect(b.player).toBeTruthy();
@@ -188,8 +197,8 @@ describe("interior enter/exit", () => {
       vehicleModel: "redHatchback",
       regionId: room.regionId,
     });
-    expect(saved.x).toBeCloseTo(0);
-    expect(saved.z).toBeCloseTo(4.4);
+    expect(saved.x).toBeCloseTo(-1.848);
+    expect(saved.z).toBeCloseTo(4.15);
   });
 });
 
