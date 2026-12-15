@@ -3287,6 +3287,7 @@ let lastTime = performance.now();
 let fpsFrameCount = 0;
 let lastClockMinute = -1;
 let fpsLastUpdatedAt = lastTime;
+let lastDrawAt = 0;
 function tick(now) {
   requestAnimationFrame(tick);
   // Bound resume after a suspended tab, but keep real movement time at low FPS.
@@ -3578,19 +3579,26 @@ function tick(now) {
   });
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   island.water.update(dt, renderer.camera);
-  if (measureMovement) renderer.renderer.info.reset();
-  renderer.render();
+  // Visible but unfocused window: keep sim/network at full rate, draw at
+  // ~10 FPS so a backgrounded game doesn't burn GPU. Hidden tabs already
+  // get no rAF at all from the browser.
+  const skipDraw = windowBlurred && now - lastDrawAt < 100;
+  if (!skipDraw) {
+    lastDrawAt = now;
+    if (measureMovement) renderer.renderer.info.reset();
+    renderer.render();
+  }
   if (spawnSettledAt && !renderedAfterSpawn) {
     renderedAfterSpawn = true;
     tryResolveGameReady();
   }
-  updateNameTags(renderer.camera);
+  if (!skipDraw) updateNameTags(renderer.camera);
 
   const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
   speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
   if (speedUnit) speedUnit.textContent = "MPH";
   updateVehicleHud(player.isInVehicle ? player.vehicle : null);
-  drawMinimapOverlay();
+  if (!skipDraw) drawMinimapOverlay();
 }
 
 setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Connecting to the server...");
