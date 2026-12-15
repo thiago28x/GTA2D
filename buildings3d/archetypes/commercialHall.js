@@ -318,7 +318,10 @@ export function buildCommercialHall(recipe, textures) {
   });
   textures.push(sign.texture, sign.emissiveTexture);
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
-  sign.group.position.set(0, roofPeakY + 0.02, isBoatShed ? d * 0.24 : d * 0.28);
+  // Flat-roof signs read from the street without the parapet masking their lower edge.
+  const flatSign = !isBoatShed && cfg.flatRoof;
+  sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
+    flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
   root.add(sign.group);
 
   // Roof vents

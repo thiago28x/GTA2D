@@ -21,7 +21,7 @@ function sign(text,bg) {
   const [title,sub]=text.split(" / ");ctx.fillStyle="#fff0c4";ctx.textBaseline="middle";ctx.textAlign="center";
   ctx.font="900 53px sans-serif";ctx.fillText(title,294,49,395);
   ctx.font="800 22px monospace";ctx.fillText(sub||"",294,96,393);
-  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.NearestFilter;
+  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.LinearFilter;map.anisotropy=4;
   const mat=new THREE.MeshLambertMaterial({map,emissiveMap:map,emissive:"#fff0c6",emissiveIntensity:.15});
   mat.userData.nightGlow={seed:31,intensity:.65,dayBase:.17,flicker:false};return mat;
 }
@@ -104,7 +104,14 @@ export function buildMangroveAsset(spec,seed=1){
         b(0,floor+.79,face+1.03,w*.67,.084,.106,"#e0d7b7");
       }
     }
-    if(spec.sign)putSign(0,h-.97,face+.21,w*.84,1.06);
+    if(spec.sign){
+      // Mount ahead of both the gabled eaves and the shop canopy, not through them.
+      const z=face+(shed?d*.075+.10:1.78), y=shed?h-1.02:Math.max(3.18,h-1.48);
+      const rear=face+.10;
+      for(const x of [-w*.36,w*.36])b(x,y-.23,(z+rear)/2,.13,.19,z-rear,neutral);
+      b(0,y,z+.045,w*.86,1.10,.15,spec.band??navy);
+      putSign(0,y,z+.128,w*.84,1.06);
+    }
     for(const s of [-1,1]){
       b(s*(w/2+.04),2.27,-d*.13,.15,1.08,2.0,trim);
       b(s*(w/2+.125),2.27,-d*.13,.064,.78,1.78,navy);

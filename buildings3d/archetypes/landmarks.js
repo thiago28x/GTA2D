@@ -167,7 +167,7 @@ function buildFerrisPier(recipe, textures) {
   root.add(boothGlass);
 
   // pier lights: lamp posts + string lights between them
-  const lampXs = [-8.6, -1.2, 2.8, 6.2, 9.0];
+  const lampXs = [-8.6, -1.2, 2.8, 5.3, 9.8];
   const lampTops = [];
   for (const x of lampXs) {
     for (const z of [2.45]) {
@@ -187,6 +187,7 @@ function buildFerrisPier(recipe, textures) {
   const bulbMats = bulbColors.map((c) => createGlowMaterial(c, { intensity: 1.4 }));
   for (let i = 0; i < lampTops.length - 1; i++) {
     const a = lampTops[i], b = lampTops[i + 1];
+    if(i===lampTops.length-2)continue; // Leave the bait-shack fascia clear of the string lights.
     const pts = [];
     for (let t = 0; t <= 1.001; t += 0.08) {
       const p = a.clone().lerp(b, t);
@@ -222,8 +223,13 @@ function buildFerrisPier(recipe, textures) {
     new THREE.BoxGeometry(2.5, 0.42, 0.08),
     [M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), baitFace, M("#f7edd0")]
   );
-  baitSign.position.set(7.6, deckY + 1.72, -0.42);
+  baitSign.position.set(7.6, deckY + 2.55, -0.20);
   root.add(baitSign);
+  for(const x of [6.78,8.42]) {
+    const bracket=createWorldBox(.08,.52,.18,M("#8a5f3a"));
+    bracket.position.set(x,deckY+2.17,-.31);
+    root.add(bracket);
+  }
   const shackWin = createWorldBox(1.5, 0.75, 0.08, createGlowMaterial("#22384a", { emissive: "#ffb45e", intensity: 0.65 }));
   shackWin.position.set(7.6, deckY + 1.0, -0.42);
   root.add(shackWin);

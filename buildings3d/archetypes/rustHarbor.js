@@ -160,8 +160,13 @@ export function buildHarborAsset(spec, seed = 1) {
     box(w*.12,1.20,d/2+.14,1.1,2.4,.24,DARK);
     box(0,2.78,d/2+.49,w+.19,.17,1.14,STEEL);
     const mount=spec.signMount;
-    label(spec.sign,mount?.x??0,h-(mount?.belowRoof??.68),d/2+.37,w*(mount?.widthFraction??.84),
-      mount?.height??1.27,kind==="fuel"?"#924737":DARK,kind==="shop"&&color==="#634c74"?"#f2a9db":WHITE);
+    if(spec.sign==="SECURITY") {
+      wayfinding(spec.sign,0,h-.64,d/2+1.08,w*.82,.91,DARK);
+      for(const x of [-w*.32,w*.32])box(x,h-.73,d/2+.57,.13,.34,1.15,STEEL);
+    }else if(kind!=="fuel") {
+      label(spec.sign,mount?.x??0,h-(mount?.belowRoof??.68),d/2+.37,w*(mount?.widthFraction??.84),
+        mount?.height??1.27,DARK,color==="#634c74"?"#f2a9db":WHITE);
+    }
     if(kind==="fuel"){
       const cz=d/2+7.1;
       box(-10.5,.23,cz+4.4,2.2,.46,1.4,CONCRETE);
@@ -171,7 +176,7 @@ export function buildHarborAsset(spec, seed = 1) {
       box(0,.045,cz,21,.09,12.4,CONCRETE);
       box(0,4.45,cz,20,.48,8.2,STEEL);
       for(const z of [cz-4.12,cz+4.12]) box(0,4.53,z,20.1,.37,.15,"#d06d40");
-      label("BURNOFF / 24 HOURS",0,4.52,cz+4.22,7.3,.36,"#9f4b31");
+      wayfinding(spec.sign,0,4.59,cz+4.20,8.6,1.02,"#9f4b31");
       for(const x of [-7.6,0,7.6]){
         box(x,2.13,cz,.27,4.26,.27,STEEL);
         box(x,.13,cz,1.65,.26,3.15,LINE);
@@ -218,8 +223,8 @@ export function buildHarborAsset(spec, seed = 1) {
       for(const x of [-w*.44,w*.44])box(x,2.17,face+awningD*.89,.12,4.31,.13,metal);
       box(0,4.26,face+awningD*.98,w+.16,.23,.11,metal);
       box(0,.09,face+.75,w+.35,.18,2.12,stone);
-      label(spec.sign,0,4.26,face+awningD*1.02,Math.min(9,w*.66),.24,metal,"#ede3c7");
-    }else label(spec.sign,0,4.48,face+.41,Math.min(13,w*.89),1.06,metal,"#e6d6b4");
+    }
+    wayfinding(spec.sign,0,4.54,face+awningD*.99+.08,Math.min(13,w*.89),1.08,metal);
     for(const x of [-w*.16,w*.16]){
       box(x,3.12,face+.18,.21,.54,.30,metal);
       box(x,3.03,face+.38,.16,.18,.16,AMBER);
@@ -459,7 +464,13 @@ export function buildHarborAsset(spec, seed = 1) {
           if(row===1 || t===tiers-1){
             const brands=reef?["ICEWATER / REFRIGERATED","GREYSIDE / COLD CHAIN"]:
               ["NORTHSTAR / COAST LINE","RUST COAST / INTERMODAL","11-BELT / FREIGHT","MERIDIAN / PACIFIC","SEALANE / SHIPPING","ATLANTIC / LINE 88"];
-            label(brands[(seed+row+t)%brands.length],shift,y+.20,face+.088,Math.min(8,length*.46),.81,paint,reef?"#3c565c":"#eadbbd");
+            // The inboard faces are hidden by the other row; mark the exposed sides.
+            const side=row===0?-1:1;
+            const plaqueZ=z+side*(depth/2+.14);
+            box(shift,y+.20,plaqueZ-side*.045,Math.min(8.1,length*.46+.1),.88,.18,STEEL);
+            const plate=label(brands[(seed+row+t)%brands.length],shift,y+.20,plaqueZ+side*.055,
+              Math.min(8,length*.46),.81,paint,reef?"#3c565c":"#eadbbd");
+            if(side<0)plate.rotation.y=Math.PI;
           }
         }
       }
@@ -500,10 +511,14 @@ export function buildHarborAsset(spec, seed = 1) {
     cyl(0,13.3,0,1.8,24.5,STEEL);
     for(let y=1.0;y<25;y+=.61)box(-2.9,y,4.29,.47,.087,.13,LINE);
     for(const x of [-3.15,-2.65])beam([x,0,4.29],[x,25,4.29],.06,STEEL);
-    const art=label(spec.sign,0,29.14,7.02,9.5,2.6,"#526f78","#f0eee0");
-    const back=label("HARROW / HARBOR WATER WORKS",0,29.14,-7.02,9.5,2.6,"#526f78","#f0eee0");
-    back.rotation.y=Math.PI;
-    art.visible=true;
+    // Each nameplate sits tangent to the tank, with standoffs where the shell curves away.
+    const signY=29.14, signZ=7.24;
+    for(const side of [-1,1]) {
+      for(const x of [-3.65,3.65])box(x,signY,side*6.64,.33,1.96,1.20,STEEL);
+      box(0,signY,side*signZ,9.66,2.68,.19,STEEL);
+      const plate=label(spec.sign,0,signY,side*(signZ+.11),9.5,2.55,"#526f78","#f0eee0",{wayfinding:true});
+      if(side<0)plate.rotation.y=Math.PI;
+    }
   } else if(kind==="expressgantry"){
     for(const x of [-w*.46,w*.46]){
       box(x,.36,0,.78,.72,.84,CONCRETE);
@@ -521,20 +536,20 @@ export function buildHarborAsset(spec, seed = 1) {
       seed%3===1?["H-6  EAST","GRAYSIDE →","↓ STATION ROW"]:["← WORKING PORT","H-6  WEST","↓ CINDER EXCHANGE"];
     for(let i=0;i<3;i++){
       const x=(i-1)*6.25, paint=i===1?"#385f8b":"#326b57";
-      box(x,8.59,0,5.86,2.2,.52,STEEL);
-      label(destinations[i]+" / HARBOR COAST EXPRESSWAY",x,8.59,.272,5.69,2.05,paint,"#f2ebd4");
-      const back=label((i===1?"H-6  COAST":i?"NORTHSTAR →":"← GRAYSIDE")+" / RUST HARBOR",x,8.59,-.272,5.69,2.05,paint,"#f2ebd4");
+      box(x,8.59,0,5.86,2.2,1.0,STEEL);
+      label(destinations[i]+" / HARBOR COAST EXPRESSWAY",x,8.59,.516,5.69,2.05,paint,"#f2ebd4",{wayfinding:true});
+      const back=label((i===1?"H-6  COAST":i?"NORTHSTAR →":"← GRAYSIDE")+" / RUST HARBOR",x,8.59,-.516,5.69,2.05,paint,"#f2ebd4",{wayfinding:true});
       back.rotation.y=Math.PI;
     }
   } else if(kind==="billboard"){
     box(0,.4,0,w,.80,d,CONCRETE);
-    cyl(0,5.97,0,1.17,11.9,STEEL);
+    cyl(0,4.90,0,1.17,9.8,STEEL);
     cyl(0,8.12,0,1.26,.31,CONCRETE);
     box(0,11.8,0,13.2,4.62,.49,STEEL);
-    box(0,9.3,.42,13.4,.25,1.24,STEEL);
+    box(0,9.18,.42,13.4,.25,1.24,STEEL);
     for(const x of [-4.5,.1,4.45]){
-      beam([0,8.21,0],[x,9.3,.64],.21,STEEL);
-      box(x,9.65,.91,.49,.32,.53,AMBER);
+      beam([0,8.21,0],[x,9.18,.64],.21,STEEL);
+      box(x,9.39,.91,.49,.30,.53,AMBER);
     }
     illustratedBillboard(spec,0,11.79,.26,12.95,4.34);
   } else if(kind==="driftwood"){
@@ -639,7 +654,7 @@ export function buildHarborAsset(spec, seed = 1) {
       box(x,2.12,d*.52,.09,2.1,.09,STEEL);
       box(x,.61,d*.55,.50,.43,.47,"#bda564");
     }
-    label(spec.sign,0,2.79,d*.43+.18,w*.88,.79,"#4d685f",WHITE);
+    wayfinding(spec.sign,0,2.79,d*.52+.055,w*.88,.79,"#4d685f");
     box(w*.31,.34,-d*.25,1.63,.66,.69,"#879479");
   } else if(kind==="lookout"){
     box(0,.23,0,w,.46,d,CONCRETE);
@@ -667,7 +682,7 @@ export function buildHarborAsset(spec, seed = 1) {
     box(0,h-.08,0,w+.12,.22,d+.13,"#9f694b");
     box(0,1.46,-d*.17,.50,.72,.18,STEEL);
     box(.13,1.53,-d*.05,.11,.56,.12,DARK);
-    label(spec.sign,0,h-.39,d*.132,w*.72,.36,color,WHITE);
+    wayfinding(spec.sign,0,h-.35,d*.41,w*.77,.36,color);
   } else if(kind==="bench"||kind==="planter"){
     if(kind==="bench"){
       const length=w*.68;
