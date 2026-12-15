@@ -16,7 +16,7 @@ import { getLampSpots } from "../shared/road-furniture.js";
 // The driven car also gets a real SpotLight.
 // =====================================================================
 
-const STREET_LAMP_COLOR = new THREE.Color("#d99b5e");
+const STREET_LAMP_COLOR = new THREE.Color("#ffc58c");
 const STREET_BULB_COLOR = new THREE.Color("#f0b878");
 const HEADLIGHT_COLOR = new THREE.Color("#ffdca8");
 const BRAKE_COLOR = new THREE.Color("#ff2a1a");
@@ -107,13 +107,14 @@ export class NightLighting {
     this.neonLights = null; // lazily populated from nightGlow materials (neon/bulbs/signs)
     this.time = 0;
     this.lightReassignTimer = 0;
+    this.activeLampCount = 0;
 
     this._buildStreetLamps();
 
     // Real point lights, pooled onto the nearest street lamps.
     this.lampLights = [];
     for (let i = 0; i < 6; i++) {
-      const light = new THREE.PointLight(STREET_LAMP_COLOR, 0, 19, 1.9);
+      const light = new THREE.PointLight(STREET_LAMP_COLOR, 0, 24, 1.85);
       light.position.set(0, -10, 0);
       this.group.add(light);
       this.lampLights.push(light);
@@ -132,6 +133,7 @@ export class NightLighting {
   // ---------------------------------------------------------------
   _buildStreetLamps() {
     const spots = getLampSpots(this.map);
+    const mountedOnExistingPoles = spots.length > 0 && spots.every(spot => spot.onUtilityPole);
     const count = spots.length;
     const dummy = new THREE.Object3D();
 
@@ -157,9 +159,10 @@ export class NightLighting {
     const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.15, 0.46), headMat, count);
     const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(0.4, 0.26, 4), headMat, count);
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 10, 8), this.bulbMat, count);
-    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(5.0, 24), this.poolMat, count);
+    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(6.0, 24), this.poolMat, count);
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 3.6), this.haloMat, count);
     for (const mesh of [poles, arms, heads, caps, bulbs]) {
+      if (mountedOnExistingPoles && mesh === poles) continue;
       mesh.castShadow = true;
       this.group.add(mesh);
     }
@@ -169,6 +172,7 @@ export class NightLighting {
       this.group.add(mesh);
     }
     pools.renderOrder = 19;
+    this.streetPools = pools;
 
     spots.forEach((spot, i) => {
       const headX = spot.x + spot.dirX * 1.35;
@@ -176,7 +180,7 @@ export class NightLighting {
       const base = landHeight(spot.x,spot.z,this.map);
       const ground = landHeight(headX,headZ,this.map);
       this.lampPositions.push({ x: spot.x, z: spot.z, headX, headZ, base });
-      this.colliders.push({ x: spot.x, z: spot.z, halfW: 0.22, halfD: 0.22 });
+      if (!spot.onUtilityPole) this.colliders.push({ x: spot.x, z: spot.z, halfW: 0.22, halfD: 0.22 });
       const yaw = Math.atan2(spot.dirX, spot.dirZ);
 
       dummy.rotation.set(0, 0, 0);
@@ -205,7 +209,7 @@ export class NightLighting {
       dummy.updateMatrix();
       bulbs.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(headX, ground+0.1, headZ);
+      dummy.position.set(headX, ground+0.12, headZ);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.updateMatrix();
       pools.setMatrixAt(i, dummy.matrix);
@@ -493,7 +497,8 @@ export class NightLighting {
 
     // Street lamps (shared materials, one set of opacity writes).
     this.bulbMat.emissiveIntensity = lampFactor * 2.0;
-    this.poolMat.opacity = lampFactor * 0.22;
+    this.poolMat.opacity = lampFactor * 0.29;
+    this.streetPools.visible = lampFactor > 0.01;
     this.haloMat.opacity = lampFactor * 0.35;
     if (this.flickerHalo) {
       const flicker = Math.random() > 0.12 ? 1 : 0.25 + Math.random() * 0.4;
@@ -515,18 +520,20 @@ export class NightLighting {
 
     // Pool real point lights onto nearest lamps (rechecked twice a second).
     this.lightReassignTimer -= dt;
-    if (player && this.lightReassignTimer <= 0) {
+    if (player && lampFactor > 0.01 && this.lightReassignTimer <= 0) {
       this.lightReassignTimer = 0.5;
       const nearest = this.lampPositions
         .map((lamp) => ({ lamp, d: Math.hypot(lamp.headX - player.x, lamp.headZ - player.z) }))
+        .filter(({ d }) => d <= 54)
         .sort((a, b) => a.d - b.d)
         .slice(0, this.lampLights.length);
+      this.activeLampCount = nearest.length;
       nearest.forEach(({ lamp }, i) => {
         this.lampLights[i].position.set(lamp.headX, lamp.base+4.3, lamp.headZ);
       });
     }
-    for (const light of this.lampLights) {
-      light.intensity = lampFactor * 14;
+    for (const [i, light] of this.lampLights.entries()) {
+      light.intensity = i < this.activeLampCount ? lampFactor * 38 : 0;
     }
 
     // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).

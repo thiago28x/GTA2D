@@ -101,7 +101,7 @@ export function getRoadLayout(map) {
             }
           }
           if (tooClose) continue;
-          const pole = { x: ox, z: oz, armRotY: angle };
+          const pole = { x: ox, z: oz, armRotY: angle, roadwardX: -nx * s, roadwardZ: -nz * s };
           poles.push(pole);
           poleLines[s].push(pole);
         }
@@ -137,7 +137,14 @@ export function isRoadPavement(x, z, map, margin = 0) {
   return false;
 }
 
-export function getLampSpots(map) {
+export function getLampSpots(map, utilityPoles) {
+  if (map?.regionId === "rust-harbor-3") {
+    // Light its authored streets from existing poles rather than the legacy grid.
+    return (utilityPoles ?? getRoadLayout(map).poles).map(pole => ({
+      x: pole.x, z: pole.z, dirX: pole.roadwardX, dirZ: pole.roadwardZ,
+      onUtilityPole: true,
+    }));
+  }
   const halfLen = getIslandHalfLen(map);
   const bridgeExtent = getBridgeExtent(map);
   const crossXs = getCrossStreetsX(map);
@@ -190,6 +197,6 @@ export function roadFurnitureColliders(map) {
   const { poles } = getRoadLayout(map);
   return [
     ...poles.map(({ x, z }) => ({ x, z, halfW: 0.28, halfD: 0.28 })),
-    ...getLampSpots(map).map(({ x, z }) => ({ x, z, halfW: 0.22, halfD: 0.22 })),
+    ...getLampSpots(map, poles).filter(spot => !spot.onUtilityPole).map(({ x, z }) => ({ x, z, halfW: 0.22, halfD: 0.22 })),
   ];
 }

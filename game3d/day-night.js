@@ -126,19 +126,11 @@ const SUN_KEYS = [
   [1.00, "#465184"],
 ];
 
+// Surface lighting is independent of sky, cloud and water colors.
 const HEMI_SKY_KEYS = [
-  [0.00, "#10162d"],
-  [0.16, "#39436e"],
-  [0.22, "#dc6882"],
-  [0.25, "#ffad75"],
-  [0.34, "#b6e9e5"],
-  [0.50, "#e8fff2"],
-  [0.67, "#f4d2b5"],
-  [0.72, "#f07179"],
-  [0.75, "#ff9b66"],
-  [0.82, "#765078"],
-  [0.90, "#293452"],
-  [1.00, "#10162d"],
+  [0, "#abb8ca"], [.17, "#a8b2c7"], [.25, "#f5dbcc"], [.34, "#e5eef1"],
+  [.50, "#f4faf6"], [.67, "#f1e5d7"], [.75, "#f3d1b9"],
+  [.86, "#aeb6cb"], [1, "#abb8ca"],
 ];
 
 const WATER_DEEP_KEYS = [
@@ -217,25 +209,10 @@ const WATER_FOAM_KEYS = [
 ];
 
 const GROUND_KEYS = [
-  [0.00, "#080b16"],
-  [0.16, "#202743"],
-  [0.22, "#684057"],
-  [0.25, "#78505c"],
-  [0.36, "#747b89"],
-  [0.50, "#777d91"],
-  [0.68, "#806578"],
-  [0.75, "#784251"],
-  [0.83, "#34243e"],
-  [0.91, "#171d32"],
-  [1.00, "#080b16"],
+  [0, "#9298a5"], [.17, "#8f929b"], [.26, "#b2a397"], [.40, "#bdb9ae"],
+  [.65, "#beb9ad"], [.75, "#b2a096"], [.87, "#888b97"], [1, "#9298a5"],
 ];
 
-// Rust Harbor's marine haze keeps the same game clock and weather, with
-// a cooler evening and less saturated ground bounce than Vice Key.
-const HARBOR_HEMI = [[0,"#242b3b"],[.17,"#566475"],[.37,"#d4e5eb"],[.55,"#e0e5db"],
-  [.72,"#c9a994"],[.82,"#657380"],[.92,"#29374c"],[1,"#242b3b"]];
-const HARBOR_BOUNCE = [[0,"#1a1c25"],[.22,"#4d4b4b"],[.38,"#8b8372"],[.62,"#8e8272"],
-  [.78,"#645453"],[.93,"#23262d"],[1,"#1a1c25"]];
 const HARBOR_HAZE = new THREE.Color("#9baab4");
 const HARBOR_ZENITH = new THREE.Color("#68829b");
 
@@ -497,13 +474,13 @@ export class DayNightController {
     }
 
     if (this.ambientLight) {
-      colorAt(harbor?HARBOR_HEMI:HEMI_SKY_KEYS, time, this.hemisphereSkyColor);
+      colorAt(HEMI_SKY_KEYS, time, this.hemisphereSkyColor);
       this.ambientLight.color?.copy(this.hemisphereSkyColor);
       if (this.ambientLight.groundColor?.isColor) {
-        colorAt(harbor?HARBOR_BOUNCE:GROUND_KEYS, time, this.hemisphereGroundColor);
+        colorAt(GROUND_KEYS, time, this.hemisphereGroundColor);
         this.ambientLight.groundColor.copy(this.hemisphereGroundColor);
       }
-      this.ambientLight.intensity = this.ambientBaseIntensity * (0.32 + daylight * (harbor?.72:.56) + twilight * 0.18);
+      this.ambientLight.intensity = this.ambientBaseIntensity * (1.06 + daylight * 0.14);
     }
 
     const nightGlow = smoothstep(THREE.MathUtils.clamp((0.30 - daylight) / 0.30, 0, 1));

@@ -60,16 +60,19 @@ const POST_FRAG = /* glsl */ `
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    base = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
-    // Preserve painted details in unlit street-facing façades at daytime.
-    float reflected = uHarborLook * (1.0 - uNightAmount) * (1.0-skyMask) * (1.0-smoothstep(.10,.53,luminance));
-    base += reflected * vec3(.050,.041,.027);
-    base = (base - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+    // Keep the existing sky grade; don't grade streets and characters like the sky.
+    vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
+    skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+    vec3 nightGrade = skyGrade * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
+    skyGrade = mix(skyGrade, nightGrade, uNightAmount * 0.58);
+    vec3 sunsetGrade = skyGrade * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
+    skyGrade = mix(skyGrade, sunsetGrade, uTwilight * 0.30);
 
-    vec3 nightGrade = base * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
-    base = mix(base, nightGrade, uNightAmount * 0.58);
-    vec3 sunsetGrade = base * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
-    base = mix(base, sunsetGrade, uTwilight * 0.30);
+    // A little coolness in the darks, without tinting lamps or windows.
+    float coolShadows = uNightAmount * (1.0 - smoothstep(0.22, 0.68, luminance));
+    vec3 streetGrade = base * mix(vec3(1.0), vec3(0.92, 0.98, 1.035), coolShadows);
+    streetGrade += coolShadows * (vec3(0.050, 0.059, 0.068) + base * 0.14);
+    base = mix(streetGrade, skyGrade, skyMask);
 
     vec2 blurStep = uTexelSize * 2.0;
     vec3 bloom = vec3(0.0);
@@ -149,29 +152,8 @@ const POST_FRAG = /* glsl */ `
   }
 `;
 
-let _indigoShadowPatched = false;
-function installIndigoShadowShader() {
-  if (_indigoShadowPatched) return;
-  _indigoShadowPatched = true;
-  THREE.ShaderChunk.lights_fragment_end =
-    THREE.ShaderChunk.lights_fragment_end +
-    /* glsl */ `
-    {
-      float _diffLum = max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.025);
-      float _directLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114)) / _diffLum;
-      float _shadowMask = 1.0 - smoothstep(0.03, 0.20, _directLum);
-      // Saturated cool indigo/purple shadow target (#3a3868 -> linear ~0.042, 0.039, 0.138)
-      vec3 _indigoShadow = vec3(0.044, 0.038, 0.146);
-      float _albedoGain = mix(0.26, 1.0, smoothstep(0.02, 0.14, _diffLum));
-      vec3 _tintedShadow = _indigoShadow * _albedoGain + diffuseColor.rgb * vec3(0.045, 0.042, 0.11);
-      reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, _tintedShadow, _shadowMask * 0.92);
-    }
-    `;
-}
-
 export class PixelGameRenderer {
   constructor(canvas) {
-    installIndigoShadowShader();
     this.canvas = canvas;
     this.pixelScale = 3;
     this.outlineStrength = 0.78;
@@ -220,8 +202,8 @@ export class PixelGameRenderer {
     this.orthoCamera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 1000);
     this.camera = this.perspectiveCamera;
 
-    // High-key warm coastal sunlight + crisp indigo/purple shadow ambient
-    this.hemiLight = new THREE.HemisphereLight(0xeef4ff, 0x625a94, 1.05);
+    // Ambient bounce preserves the original colors of shadowed surfaces.
+    this.hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0xb5b1a5, 1.05);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff1cf, 2.05);
