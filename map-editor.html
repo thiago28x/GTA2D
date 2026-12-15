@@ -596,6 +596,7 @@ const view = new PixelGameRenderer(canvas);
 view.setPixelScale(2);
 view.setMode("overview");
 view.autoUpdateShadows = false;
+view.renderer.info.autoReset = false; // fps meter reads total calls across passes
 
 const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
 grid.material.transparent = true;
@@ -1141,6 +1142,7 @@ function restoreCameraPosition(mapId) {
   } catch { return false; }
 }
 addEventListener("pagehide", flushCameraSave);
+let lastShadowX = 1e9, lastShadowZ = 1e9;
 function updateCamera() {
   const w = canvas.clientWidth || innerWidth;
   const h = canvas.clientHeight || innerHeight;
@@ -1159,7 +1161,14 @@ function updateCamera() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
   view.sunLight.target.position.copy(cam.target);
   view.sunLight.target.updateMatrixWorld();
-  view.requestShadowUpdate();
+  // Whole-map zoom: skip the outline normal pass (it re-draws the entire
+  // scene) — outlines are invisible at that scale anyway.
+  view.outlineStrength = cam.halfH > 45 ? 0 : 0.78;
+  if (view.postUniforms) view.postUniforms.uOutlineStrength.value = view.outlineStrength;
+  if (Math.abs(cam.target.x - lastShadowX) > 2 || Math.abs(cam.target.z - lastShadowZ) > 2) {
+    lastShadowX = cam.target.x; lastShadowZ = cam.target.z;
+    view.requestShadowUpdate();
+  }
 }
 function setView(name) {
   if (name === "overview") Object.assign(cam, { azimuth: 0.08, elevation: 0.72, halfH: 76 });
@@ -3763,6 +3772,10 @@ const _panForward = new THREE.Vector3();
 let lastCamX = NaN, lastCamY = NaN, lastCamZ = NaN;
 let lastCamAz = NaN, lastCamEl = NaN, lastCamHalfH = NaN;
 let cameraForceUpdate = true;
+let needsRender = true;
+for (const ev of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup", "click", "input", "change"]) {
+  addEventListener(ev, () => { needsRender = true; }, true);
+}
 
 let last = performance.now();
 function frame(now) {
@@ -3774,7 +3787,7 @@ function frame(now) {
   const fpsElapsed = now - fpsSampleStart;
   if (fpsElapsed >= 250) {
     const fps = Math.round((fpsFrames * 1000) / fpsElapsed);
-    fpsMeterEl.textContent = `${fps} FPS`;
+    fpsMeterEl.textContent = `${fps} FPS · ${view.renderer.info.render.calls} calls`;
     fpsMeterEl.className = fps < 30 ? "low" : fps < 50 ? "warn" : "";
     fpsFrames = 0;
     fpsSampleStart = now;
@@ -3831,8 +3844,13 @@ function frame(now) {
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
     view.requestShadowUpdate();
+    needsRender = true;
   }
-  view.render();
+  if (camChanged || needsRender || traffic.running || keysDown.size > 0) {
+    view.renderer.info.reset();
+    view.render();
+    needsRender = false;
+  }
 }
 requestAnimationFrame(frame);
 addEventListener("resize", () => {
