@@ -41,17 +41,23 @@ export function buildHarborAsset(spec, seed = 1) {
     const len=dir.length();
     part(UNIT_BOX,mid.x,mid.y,mid.z,t,len,t,m,new THREE.Quaternion().setFromUnitVectors(Y,dir.normalize()));
   }
-  function label(text, x,y,z, width, height, bg = DARK, ink = WHITE) {
-    const canvas=paintHarborSign(document.createElement("canvas"),text,width,height,bg,ink,spec.brand);
+  function label(text, x,y,z, width, height, bg = DARK, ink = WHITE, options) {
+    const canvas=paintHarborSign(document.createElement("canvas"),text,width,height,bg,ink,spec.brand,options);
     const map=new THREE.CanvasTexture(canvas);
     map.colorSpace=THREE.SRGBColorSpace;
     map.magFilter=THREE.LinearFilter;
     map.minFilter=THREE.LinearMipmapLinearFilter;
+    if (options?.wayfinding) map.anisotropy=4;
     // Keep the lettering readable under moonlight without treating an entire
     // painted sign as a bright lamp. The colored spill is a separate fixture.
     const material=new THREE.MeshBasicMaterial({map,color:"#d1d3ce",toneMapped:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
     mesh.position.set(x,y,z); group.add(mesh);return mesh;
+  }
+  function wayfinding(text,x,y,front,width,height,bg) {
+    const depth=.14;
+    box(x,y,front+depth/2,width+.10,height+.10,depth,STEEL);
+    label(text,x,y,front+depth+.008,width,height,bg,WHITE,{wayfinding:true});
   }
   function illustratedBillboard(spec,x,y,z,width,height){
     const canvas=document.createElement("canvas");canvas.width=768;canvas.height=256;
@@ -747,10 +753,15 @@ export function buildHarborAsset(spec, seed = 1) {
       box(x,.14,0,.68,.28,.66,CONCRETE);
       box(x,1.86,0,.15,3.72,.12,STEEL);
     }
-    box(0,3.42,0,w,1.19,.17,color);
-    box(0,3.42,-.106,w*.91,.95,.06,STEEL);
-    label(spec.sign,0,3.42,.093,w*.987,1.16,color);
-    box(0,2.78,.09,1.74,.14,.09,LINE);
+    const morrow=spec.sign.startsWith("MORROW /");
+    if(morrow) {
+      wayfinding(spec.sign,0,3.46,-.064,w*1.10,1.52,color);
+    } else {
+      box(0,3.42,0,w,1.19,.17,color);
+      box(0,3.42,-.106,w*.91,.95,.06,STEEL);
+      label(spec.sign,0,3.42,.093,w*.987,1.16,color);
+      box(0,2.78,.09,1.74,.14,.09,LINE);
+    }
   } else if(kind==="boardwalk"){
     for(let x=-w/2+1.92;x<w/2;x+=3.84){
       box(x,.23,0,3.80,.55,d,color);
@@ -766,7 +777,8 @@ export function buildHarborAsset(spec, seed = 1) {
       box(x,1.49,.13,1.85,.12,.13,LINE);
       box(x,1.50,-.06,.12,2.36,.18,STEEL);
     }
-    label(seed%2 ? "CINDER / HARD HATS" : "CINDER / KEEP CLEAR",-.65,1.84,.103,4.56,1.0,"#775346");
+    // Stand the plaque proud of the yellow rail rather than drawing it through the face.
+    wayfinding(seed%2 ? "HARD HATS / CINDER" : "KEEP CLEAR / CINDER",-.65,1.79,.20,5.65,1.34,"#775346");
   } else if(kind==="pallets"){
     for(let i=0;i<3;i++){
       const x=w*(i/3-1/3);
@@ -829,7 +841,12 @@ export function buildHarborAsset(spec, seed = 1) {
     }
     if(spec.sign) {
       box(0,1.45,d/2+.20,4,2.9,.45,DARK);
-      label(spec.sign,0,4.4,d/2+.29,w*.58,1.55);
+      if(prison) {
+        // The bars reach 0.385 m past the facade; the solid nameplate covers them.
+        wayfinding(spec.sign,0,4.55,d/2+.41,Math.min(w*.51,14),1.95,"#39494b");
+      } else {
+        label(spec.sign,0,4.4,d/2+.29,w*.58,1.55);
+      }
     }
   } else if(kind==="wall") {
     box(0,h/2,0,w,h,d,color);

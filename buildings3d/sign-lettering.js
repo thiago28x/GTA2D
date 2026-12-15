@@ -42,7 +42,7 @@ export function fitSignType(ctx, text, maxWidth, targetSize, weight = 850) {
   return lo;
 }
 
-export function paintHarborSign(canvas, text, width, height, background, ink, brand) {
+export function paintHarborSign(canvas, text, width, height, background, ink, brand, { wayfinding = false } = {}) {
   const lines = String(text ?? "").split(" / ");
   const title = lines.shift()?.trim() || "";
   const tagline = height >= .78 ? lines.join(" / ").trim() : "";
@@ -78,12 +78,12 @@ export function paintHarborSign(canvas, text, width, height, background, ink, br
     ctx.fillText(badge, 73, 110);
   }
   ctx.fillStyle = colors.title;
-  fitSignType(ctx, title, available, tagline ? 109 : 134);
-  ctx.fillText(title, center, tagline ? 106 : 131);
+  fitSignType(ctx, title, available, tagline ? (wayfinding ? 101 : 109) : 134);
+  ctx.fillText(title, center, tagline ? (wayfinding ? 100 : 106) : 131);
   if (tagline) {
     ctx.fillStyle = colors.subtitle;
-    fitSignType(ctx, tagline, available, 38, 750);
-    ctx.fillText(tagline, center, 155);
+    fitSignType(ctx, tagline, available, wayfinding ? 58 : 38, wayfinding ? 850 : 750);
+    ctx.fillText(tagline, center, wayfinding ? 163 : 155);
   }
   return canvas;
 }

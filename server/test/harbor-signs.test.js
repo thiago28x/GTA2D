@@ -61,3 +61,14 @@ test("brand colors still keep light type distinct from the sign's matte backgrou
     }
   }
 });
+
+test("Morrow roadside wayfinding prioritizes both lines without shrinking the name", () => {
+  const old = mockCanvas(), fixed = mockCanvas();
+  const words = "MORROW / PENITENTIARY";
+  paintHarborSign(old, words, 3.06, 1.16, "#555e64", "#e5d8bb");
+  paintHarborSign(fixed, words, 3.41, 1.52, "#555e64", "#e5d8bb", null, {wayfinding:true});
+  expect(fixed.drawn.map(t => t.text)).toEqual(["MORROW", "PENITENTIARY"]);
+  expect(fixed.drawn[1].size * 1.52).toBeGreaterThan(old.drawn[1].size * 1.16 * 1.5);
+  expect(fixed.drawn[0].size * 1.52).toBeGreaterThan(old.drawn[0].size * 1.16);
+  expect(fixed.drawn[1].x - fixed.drawn[1].width / 2).toBeGreaterThan(16);
+});
