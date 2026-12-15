@@ -218,7 +218,7 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) {
     return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264", archetype: null };
   }
-  const key = assetType.slice("house:".length);
+  const key = assetType.slice("house:".length).replace(/^detailed_/, "");
   const randomType = {
     random: "bungalow", randomShop: "roadsideStand", randomCommercial: "commercialHall",
     randomStilt: "stiltHouse", randomTrailer: "mobileHome",

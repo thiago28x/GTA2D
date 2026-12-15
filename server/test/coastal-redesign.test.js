@@ -1,3 +1,8 @@
+import {box,overlaps,streetGeometry} from "../../scripts/fit-vice-key-streets.mjs";
+import {getHarborAsset} from "../../shared/rust-harbor.js";
+import {PRESETS} from "../../buildings3d/recipes.js";
+import {detailHouseRecipe} from "../../buildings3d/house-details.js";
+import {sampleFoliageBrush} from "../../shared/foliage-brush.js";
 import { sampleWalkway } from "../../shared/island-walks.js";
 import { expect, test } from "bun:test";
 import { getRoadLayout, getLampSpots, roadFurnitureColliders } from "../../shared/road-furniture.js";
@@ -115,4 +120,48 @@ test("Vice Key parking is empty, adjacent to streets, and surrounded by sidewalk
   expect(buildIslandStaticLayout({map}).initialParkedVehicles).toEqual([]);
   expect(map.objects.filter(o=>!o.deleted&&o.id.startsWith("vk-street-road-green-")).length).toBeGreaterThan(130);
   expect(map.objects.find(o=>o.id==="laurel-inn").assetType).toBe("house:colony_deco_street");
+});
+
+test("Vice Key house aprons do not replace parking or spill into one another", () => {
+  const m=loadRegionMap("vice-key-1");
+  const geometry=streetGeometry(m);
+  const parents=new Set();
+  const aprons=m.objects.filter(o=>o.id.startsWith("vk-home-pad-")&&!o.deleted);
+  const useBox=o=>{
+    const p=getHarborAsset(o.assetType);
+    return box(o.pos[0],o.pos[2],p.w*o.scale,p.d*o.scale,o.rotY);
+  };
+  const parking=m.objects.filter(o=>/^vk-street-(drive|guest)-/.test(o.id)&&!o.deleted).map(useBox);
+  const checked=[];
+  for(const o of aprons){
+    const q=useBox(o);
+    expect(parents.has(o.parentId),o.id).toBe(false);
+    parents.add(o.parentId);
+    expect(m.objects.some(b=>b.id===o.parentId&&b.category==="building"&&!b.deleted)).toBe(true);
+    expect(parking.some(p=>overlaps(p,q,.16)),o.id).toBe(false);
+    expect(checked.some(p=>overlaps(p,q,.16)),o.id).toBe(false);
+    expect(geometry.strips.some(p=>overlaps(p,q,.05)),o.id).toBe(false);
+    checked.push(q);
+  }
+  expect(aprons.length).toBe(118);
+  expect(m.objects.filter(o=>o.assetType?.startsWith("house:detailed_")&&!o.deleted).length).toBeGreaterThan(110);
+  expect(m.objects.filter(o=>o.id.startsWith("vk-home-yard-")&&!o.deleted).length).toBeGreaterThan(240);
+  const brush=m.objects.filter(o=>o.id.startsWith("vk-home-brush-")&&!o.deleted);
+  const bins=new Set(brush.map(o=>Math.floor((o.pos[0]+240)/90)));
+  expect(bins.size).toBe(6);
+  expect(brush.length).toBeGreaterThan(230);
+});
+
+test("preview-style variation preserves house dimensions and brush sampling is repeatable", () => {
+  const base=PRESETS.ref6;
+  const a=detailHouseRecipe(base,23945);
+  expect(a.mainWing).toEqual(base.mainWing);
+  expect(a.features.doorAwning).toBe(true);
+  expect(a.features.tvAntenna).toBe(true);
+  expect(a.features.yardBase).toBe(false);
+  expect(detailHouseRecipe(base,23945)).toEqual(a);
+  const a1=sampleFoliageBrush(12,-8,4,{random:()=>.25});
+  const a2=sampleFoliageBrush(12,-8,4,{random:()=>.25});
+  expect(a1).toEqual(a2);
+  expect(Math.hypot(a1.x-12,a1.z+8)).toBeLessThan(4);
 });

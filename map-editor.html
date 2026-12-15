@@ -518,6 +518,8 @@
 <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
 
 <script type="module">
+import { sampleFoliageBrush } from "./shared/foliage-brush.js";
+
 import { landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
@@ -1833,8 +1835,6 @@ let foliageBrushing = false;
 let foliageStroke = null;
 let beachPropBrushing = false;
 let beachPropStroke = null;
-const foliageBrushAssets = ["palm", "leafy", "poinciana", "cluster", "bush", "grass"]
-  .map((type) => assetByType.get(type)).filter(Boolean);
 const beachPropBrushAssets = ASSETS.flatMap((section) => section.items)
   .filter((asset) => asset.category === "beach");
 
@@ -1844,25 +1844,18 @@ function paintFoliageAt(point, force = false) {
   const spacing = Math.max(1.4, radius * 0.42);
   if (!force && foliageStroke.last && Math.hypot(point.x - foliageStroke.last.x, point.z - foliageStroke.last.z) < spacing) return;
   foliageStroke.last = point.clone();
-  const angle = Math.random() * Math.PI * 2;
-  const distance = Math.sqrt(Math.random()) * radius;
-  const x = snapValue(point.x + Math.cos(angle) * distance);
-  const z = snapValue(point.z + Math.sin(angle) * distance);
+  const {x,z,type,seed,rotY}=sampleFoliageBrush(point.x,point.z,radius,{snap:snapValue});
   const map = { terrain: currentTerrain, roads: currentRoads };
-  if (!onCustomLand(x, z, 0, currentTerrain)) return;
-  if (isRoadPavement(x, z, map)) return;
+  if (!onCustomLand(x, z, 0, currentTerrain) || isRoadPavement(x, z, map)) return;
   const onBeach = isBeachPoint(x, z);
   if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
-  const asset = onBeach
-    ? assetByType.get("palm")
-    : foliageBrushAssets[Math.floor(Math.random() * foliageBrushAssets.length)];
+  const asset=assetByType.get(onBeach?"palm":type);
   if (!asset) return;
-  const seed = Math.floor(Math.random() * 100000) + 1;
   const rec = addAssetObject(asset.type, seed);
   if (!rec) return;
   rec.obj.position.x = x;
   rec.obj.position.z = z;
-  rec.obj.rotation.y = Math.random() * Math.PI * 2;
+  rec.obj.rotation.y = rotY;
   rec.original = snapshotTransform(rec.obj);
   foliageStroke.changed = true;
 }

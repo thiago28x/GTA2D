@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { createTVAntenna } from './props.js';
 import { buildBungalow } from "./archetypes/bungalow.js";
 import { buildPorchCottage } from "./archetypes/porchCottage.js";
 import { buildStiltHouse } from "./archetypes/stiltHouse.js";
@@ -45,6 +47,19 @@ export function buildProceduralHouse(recipe) {
   const textures = [];
 
   const group = builder(recipe, textures);
+  if (recipe.details?.roofAntenna) {
+    // Find the native roof surface instead of assuming that every archetype has the same roof height.
+    group.updateMatrixWorld(true);
+    const ray=new THREE.Raycaster(new THREE.Vector3(.32,30,-.48),new THREE.Vector3(0,-1,0));
+    const hit=ray.intersectObject(group,true).find(({object})=>!object.userData.groundPad);
+    if (hit?.point.y>1.9) {
+      const antenna=createTVAntenna();
+      antenna.scale.setScalar(.67);
+      antenna.rotation.y=(recipe.seed%13)*.18;
+      antenna.position.copy(hit.point);
+      group.add(antenna);
+    }
+  }
   group.name = recipe.label || "ProceduralBuilding";
   group.scale.setScalar(modelScale);
   group.userData.modelScale = modelScale;

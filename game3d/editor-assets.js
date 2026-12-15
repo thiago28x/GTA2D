@@ -1,3 +1,4 @@
+import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
@@ -84,6 +85,14 @@ function buildingPresetsForCategory(catId) {
 }
 
 export const ASSETS = [
+  {
+    section: "Detailed homes",
+    items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
+      .map(([key,base])=>({
+        type: "house:detailed_"+key, label: base.label+" (detailed)", category: "building",
+        make: seed=>buildProceduralHouse(detailHouseRecipe(base,seed)).group,
+      })),
+  },
   {
     section: "Rust Harbor",
     items: Object.entries(HARBOR_ASSETS).map(([id, spec]) => ({

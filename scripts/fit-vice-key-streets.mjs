@@ -10,27 +10,27 @@ import {formatNeighborhoodMap} from "./build-island-neighborhoods.mjs";
 const file=new URL("../data/island-maps/vice-key-1.json",import.meta.url);
 const r=n=>Math.round(n*1000)/1000;
 const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-function box(x,z,w,l,yaw=0) {
+export function box(x,z,w,l,yaw=0) {
   const c=Math.cos(yaw),s=Math.sin(yaw);
   return {x,z,u:[c,-s],v:[s,c],a:w/2,b:l/2,rx:(Math.abs(c)*w+Math.abs(s)*l)/2,rz:(Math.abs(s)*w+Math.abs(c)*l)/2};
 }
-function inside(b,x,z,pad=0){
+export function inside(b,x,z,pad=0){
   return Math.abs((x-b.x)*b.u[0]+(z-b.z)*b.u[1])<b.a+pad &&
     Math.abs((x-b.x)*b.v[0]+(z-b.z)*b.v[1])<b.b+pad;
 }
-function overlaps(a,b,gap=0) {
+export function overlaps(a,b,gap=0) {
   if(Math.abs(a.x-b.x)>a.rx+b.rx+gap||Math.abs(a.z-b.z)>a.rz+b.rz+gap)return false;
   return [a.u,a.v,b.u,b.v].every(([x,z])=>{
     const rad=c=>Math.abs(c.u[0]*x+c.u[1]*z)*c.a+Math.abs(c.v[0]*x+c.v[1]*z)*c.b;
     return Math.abs((a.x-b.x)*x+(a.z-b.z)*z)<rad(a)+rad(b)+gap;
   });
 }
-const corners=b=>[-1,1].flatMap(i=>[-1,1].map(j=>[b.x+b.u[0]*i*b.a+b.v[0]*j*b.b,b.z+b.u[1]*i*b.a+b.v[1]*j*b.b]));
+export const corners=b=>[-1,1].flatMap(i=>[-1,1].map(j=>[b.x+b.u[0]*i*b.a+b.v[0]*j*b.b,b.z+b.u[1]*i*b.a+b.v[1]*j*b.b]));
 const angleDiff=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 const profiles={palm:2.2,leafy:2.12,poinciana:2.18,bush:1.01,cluster:2.75,grass:.42,"rust-tuft":.59,"rust-reed":.79,"rust-scrub":.73};
 const privateAsset="house:rh-porch-walk",publicAsset="house:rh-guestpair";
 
-function streetGeometry(map){
+export function streetGeometry(map){
  const {sampledRoads,junctions,poles}=getRoadLayout(map);
  const nodes=[],strips=[];
  for(const row of sampledRoads){
