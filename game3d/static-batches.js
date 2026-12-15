@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 // Bake static geometry into the local space of its visibility/LOD group.
 // Copy attributes instead of modifying shared foliage and wire geometries.
-function mergeMeshes(root, meshes) {
+function mergeMeshes(root, meshes, owned) {
   let vertices = 0;
   let indices = 0;
   for (const { geometry: g } of meshes) {
@@ -59,9 +59,13 @@ function mergeMeshes(root, meshes) {
   merged.layers.mask = first.layers.mask;
   merged.renderOrder = first.renderOrder;
   root.add(merged);
+  if (owned) {
+    owned.push(geo);
+    if (colors) owned.push(material);
+  }
 }
 
-function batchGroup(root, boundaries, spatial = false) {
+function batchGroup(root, boundaries, spatial = false, owned = null) {
   const batches = new Map();
   function visit(obj) {
     if (boundaries.has(obj) || !obj.visible || obj.renderOrder !== 0) return;
@@ -71,8 +75,8 @@ function batchGroup(root, boundaries, spatial = false) {
     }
     // NightLighting assigns individual window materials after world creation.
     const { material, geometry } = obj;
-    if (obj.name === "WindowGlass" || obj.children.length || obj.isInstancedMesh ||
-        !material.isMeshLambertMaterial || material.transparent || material.vertexColors ||
+    if ((obj.name === "WindowGlass" && !owned) || obj.children.length || obj.isInstancedMesh ||
+        !material?.isMeshLambertMaterial || material.transparent || material.vertexColors ||
         !geometry.attributes.normal || !geometry.attributes.uv || obj.matrixWorld.determinant() <= 0) return;
     // Store plain paint as linear RGB per vertex. Textures, emissive parts
     // and nonstandard shading still batch strictly by material identity.
@@ -92,11 +96,24 @@ function batchGroup(root, boundaries, spatial = false) {
   }
   for (const child of root.children) visit(child);
   for (const meshes of batches.values()) {
-    if (meshes.length > 1) mergeMeshes(root, meshes);
+    if (meshes.length > 1) mergeMeshes(root, meshes, owned);
   }
 }
 
-// Run once after authored map edits, in gameplay only. Editor objects stay editable.
+// Editor batches stay inside one record, so movement, ray picking, and undo
+// still operate on the same root. Ground pads are edited independently.
+export function batchEditableModel(root) {
+  root.updateWorldMatrix(true, true);
+  const excluded = new Set();
+  root.traverse(mesh => {
+    if (mesh !== root && (mesh.userData.groundPad || mesh.userData.editorId)) excluded.add(mesh);
+  });
+  const owned = [];
+  batchGroup(root, excluded, false, owned);
+  return owned;
+}
+
+// Run once after authored map edits in gameplay.
 export function batchStaticCity(island, world) {
   for (const { group, cullables } of [island, world]) {
     group.updateMatrixWorld(true);

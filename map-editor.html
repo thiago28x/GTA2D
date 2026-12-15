@@ -531,6 +531,7 @@ import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.j
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
+import { batchEditableModel } from "./game3d/static-batches.js";
 import { growLand, carveWater } from "./game3d/land-brush.js";
 import { isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
@@ -602,6 +603,17 @@ view.setMode("overview");
 view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
 const motionPreview = new EditorMotionPreview(view.scene);
+let needsRender = true;
+const editableBatches = new WeakMap();
+function batchRecord(rec) {
+  if (rec.category === "building" || rec.category === "foliage") {
+    editableBatches.set(rec.obj, batchEditableModel(rec.obj));
+  }
+}
+function disposeRecordBatch(obj) {
+  for (const resource of editableBatches.get(obj) ?? []) resource.dispose();
+  editableBatches.delete(obj);
+}
 
 const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
 grid.material.transparent = true;
@@ -692,7 +704,10 @@ function rebuildBaseWorld(mapConfig) {
   }
 
   if (island?.group) view.scene.remove(island.group);
-  if (editableRoot) view.scene.remove(editableRoot);
+  if (editableRoot) {
+    view.scene.remove(editableRoot);
+    for (const rec of records.values()) disposeRecordBatch(rec.obj);
+  }
 
   island = buildIslandTerrain(normalized);
   island.group.name = "LockedTerrain";
@@ -732,6 +747,7 @@ function rebuildBaseWorld(mapConfig) {
     };
     records.set(id, rec);
     registerPads(rec);
+    batchRecord(rec);
     defaultOrder.push(rec);
   });
 
@@ -823,6 +839,7 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
   };
   records.set(id, rec);
   registerPads(rec);
+  batchRecord(rec);
   return rec;
 }
 
@@ -937,6 +954,7 @@ function applyState(state) {
     for (const rec of [...records.values()]) {
       if (rec.source !== "default") {
         editableRoot.remove(rec.obj);
+        disposeRecordBatch(rec.obj);
         records.delete(rec.id);
       } else {
         rec.pad = undefined;
@@ -1054,6 +1072,7 @@ async function loadMapForRegion(mapId) {
 let history = [];
 let historyIndex = -1;
 function pushHistory({ markDirty = true } = {}) {
+  needsRender = true;
   traffic.invalidate();
   view.requestShadowUpdate();
   history = history.slice(0, historyIndex + 1);
@@ -3782,15 +3801,21 @@ setStatus(
 const fpsMeterEl = $("fpsMeter");
 let fpsFrames = 0;
 let fpsSampleStart = performance.now();
+let lastDrawAt = -Infinity;
+let lastDrawMs = 0;
 const _panRight = new THREE.Vector3();
 const _panForward = new THREE.Vector3();
 let lastCamX = NaN, lastCamY = NaN, lastCamZ = NaN;
 let lastCamAz = NaN, lastCamEl = NaN, lastCamHalfH = NaN;
 let cameraForceUpdate = true;
-let needsRender = true;
-for (const ev of ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup", "click", "input", "change"]) {
+for (const ev of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "click", "input", "change"]) {
   addEventListener(ev, () => { needsRender = true; }, true);
 }
+canvas.addEventListener("pointermove", () => {
+  // Merely moving across the canvas in object mode does not alter the scene.
+  if (drag || placing || foliageBrushing || beachPropBrushing || editorMode !== "objects") needsRender = true;
+}, true);
+canvas.addEventListener("pointerleave", () => { needsRender = true; });
 
 let last = performance.now();
 let frameRequest = 0;
@@ -3816,16 +3841,6 @@ function frame(now) {
   frameRequest = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-
-  fpsFrames++;
-  const fpsElapsed = now - fpsSampleStart;
-  if (fpsElapsed >= 250) {
-    const fps = Math.round((fpsFrames * 1000) / fpsElapsed);
-    fpsMeterEl.textContent = `${fps} FPS · ${view.renderer.info.render.calls} calls`;
-    fpsMeterEl.className = fps < 30 ? "low" : fps < 50 ? "warn" : "";
-    fpsFrames = 0;
-    fpsSampleStart = now;
-  }
 
   if (keysDown.size > 0) {
     const panSpeed = cam.halfH * 1.4 * dt;
@@ -3862,7 +3877,7 @@ function frame(now) {
     if (!isInitial) scheduleCameraSave();
   }
 
-  if (currentTerrain.elevationZones?.length) {
+  if ((needsRender || camChanged || pendingPads.size) && currentTerrain.elevationZones?.length) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       if (rec.source === "default") continue;
@@ -3884,6 +3899,7 @@ function frame(now) {
     (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
   const qualityChanged = usePreview !== showingMotionPreview;
   if (camChanged || needsRender || traffic.running || qualityChanged) {
+    const drawStart = performance.now();
     view.renderer.info.reset();
     // Skip the extra outline and shadow redraws during navigation only. Terrain,
     // road meshes, selection handles and all editing data stay at full detail.
@@ -3898,6 +3914,25 @@ function frame(now) {
     }
     showingMotionPreview = usePreview;
     needsRender = false;
+    lastDrawAt = performance.now();
+    lastDrawMs = lastDrawAt - drawStart;
+    fpsFrames++;
+  }
+  const sampledAt = performance.now();
+  const fpsElapsed = sampledAt - fpsSampleStart;
+  if (fpsElapsed >= 250) {
+    const calls = view.renderer.info.render.calls;
+    if (fpsFrames < 2 || sampledAt - lastDrawAt > 240) {
+      fpsMeterEl.textContent = "Idle · " + calls + " calls last draw";
+      fpsMeterEl.className = "";
+    } else {
+      const fps = Math.round(fpsFrames * 1000 / fpsElapsed);
+      fpsMeterEl.textContent = fps + " FPS · " + calls + " calls";
+      fpsMeterEl.className = fps < 30 ? "low" : fps < 50 ? "warn" : "";
+    }
+    fpsMeterEl.title = "Last draw took " + lastDrawMs.toFixed(1) + " ms";
+    fpsFrames = 0;
+    fpsSampleStart = sampledAt;
   }
 }
 startFrameLoop();
