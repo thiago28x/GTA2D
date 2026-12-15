@@ -213,7 +213,7 @@ export function populateIslandWorld(
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(cleanRecipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    const colliderRef = { x, z, rotY, body: sz.body, halfW: rotExt.halfW, halfD: rotExt.halfD };
+    const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD };
     colliders.push(colliderRef);
 
     const footprintRef = {
@@ -632,6 +632,7 @@ export function populateIslandWorld(
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
             lotEntry.colliderRef.rotY = rotY;
             lotEntry.colliderRef.body = sz.body;
+            lotEntry.colliderRef.platform = sz.platform;
             lotEntry.colliderRef.x = obj.position.x;
             lotEntry.colliderRef.z = obj.position.z;
             lotEntry.colliderRef.halfW = rotExt.halfW;
@@ -703,7 +704,7 @@ export function populateIslandWorld(
             colliders.push({
               x: obj.position.x,
               z: obj.position.z,
-              rotY, body: sz.body,
+              rotY, body: sz.body, platform: sz.platform,
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -752,7 +753,7 @@ export function populateIslandWorld(
             colliders.push({
               x: obj.position.x,
               z: obj.position.z,
-              rotY, body: sz.body,
+              rotY, body: sz.body, platform: sz.platform,
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });

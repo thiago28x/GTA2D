@@ -118,9 +118,11 @@ export class RemotePlayersManager {
           animPhase: 0,
           x: p.x,
           z: p.z,
+          elevY: p.y || 0,
           heading: p.h,
           targetX: p.x,
           targetZ: p.z,
+          targetElevY: p.y || 0,
           targetHeading: p.h,
         };
         this.players.set(netId, entry);
@@ -130,6 +132,7 @@ export class RemotePlayersManager {
         entry.animState = p.a || "idle";
         entry.targetX = p.x;
         entry.targetZ = p.z;
+        entry.targetElevY = p.y || 0;
         entry.targetHeading = p.h;
       }
     }
@@ -167,6 +170,7 @@ export class RemotePlayersManager {
         if (dist > 12) {
           entry.x = entry.targetX;
           entry.z = entry.targetZ;
+          entry.elevY = entry.targetElevY || 0;
           entry.heading = entry.targetHeading;
         } else {
           entry.x += (entry.targetX - entry.x) * alpha;
@@ -204,8 +208,16 @@ export class RemotePlayersManager {
         continue;
       }
 
-      const targetY = !inVehicle && isSwimming ? -1.70 :
-        Math.max(surfaceHeight(entry.x, entry.z, this.map) || 0, inVehicle ? 0 : padHeight(this.map, entry.x, entry.z)) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0);
+      if (!inVehicle) {
+        entry.elevY = (entry.elevY || 0) + ((entry.targetElevY || 0) - (entry.elevY || 0)) * alpha;
+      } else {
+        entry.elevY = 0;
+      }
+      const elev = !inVehicle ? (entry.elevY || 0) : 0;
+      const targetY = elev > 0.01
+        ? (surfaceHeight(entry.x, entry.z, this.map) || 0) + elev
+        : !inVehicle && isSwimming ? -1.70 :
+          Math.max(surfaceHeight(entry.x, entry.z, this.map) || 0, inVehicle ? 0 : padHeight(this.map, entry.x, entry.z)) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0);
       entry.root.position.set(entry.x, targetY, entry.z);
       entry.root.rotation.set(0, 0, 0);
 

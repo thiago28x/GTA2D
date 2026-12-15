@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getStiltHouseMetrics } from "../../shared/stilt-house-layout.js";
 import {
   createSidingTexture,
   createShingleTexture,
@@ -75,10 +76,8 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   // 1. ELEVATED DECK PLATFORM & STILTS WITH X-BRACING
   // =========================================================
-  const deckW = isJake ? w + 2.7 : isBayou ? w + 2.1 : w + 1.3;
-  const deckD = isJake ? d + 5.0 : isBayou ? d + 1.5 : d + 0.2;
-  const deckOffX = isJake ? -0.55 : isBayou ? -0.35 : 0.55;
-  const deckOffZ = isJake ? -0.2 : isBayou ? 0.55 : 0;
+  const metrics = getStiltHouseMetrics(cfg);
+  const { deckW, deckD, deckOffX, deckOffZ, xMin, xMax, zMin, zMax, floorY } = metrics;
 
   const deckSlab = createWorldBox(deckW, 0.22, deckD, deckMat, 1.8);
   deckSlab.position.set(deckOffX, stiltH, deckOffZ);
@@ -87,10 +86,6 @@ export function buildStiltHouse(recipe, textures) {
   // Corner & mid stilt posts
   const cols = isJake ? 4 : 3;
   const rows = isJake ? 3 : 2;
-  const xMin = deckOffX - deckW * 0.5 + 0.24;
-  const xMax = deckOffX + deckW * 0.5 - 0.24;
-  const zMin = deckOffZ - deckD * 0.5 + 0.24;
-  const zMax = deckOffZ + deckD * 0.5 - 0.24;
 
   for (let ix = 0; ix < cols; ix++) {
     const px = xMin + (ix / (cols - 1)) * (xMax - xMin);
@@ -131,7 +126,6 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   // 2. MAIN ELEVATED HOUSE VOLUME & ROOF
   // =========================================================
-  const floorY = stiltH + 0.11;
   const walls = createWorldBox(w, wallH, d, wallMat);
   walls.position.set(0, floorY + wallH * 0.5, 0);
   root.add(walls);
@@ -191,7 +185,9 @@ export function buildStiltHouse(recipe, textures) {
     addShutterWindow(w * 0.5, floorY + 1.25, -1.0, Math.PI / 2, true);
 
     // Wrap deck railing: front (gap at the stairs), left and right
-    const stairX = 1.15;
+    const [frontStair, backStair] = metrics.stairs;
+    const stairX = frontStair.x;
+    const stairGapHalf = frontStair.width * 0.5 + 0.08;
     const railSeg = (len, x, z, ry = 0) => {
       if (len < 0.3) return;
       const rail = createRailing({ length: len, height: 0.82, material: railMat, slatted: true });
@@ -199,46 +195,47 @@ export function buildStiltHouse(recipe, textures) {
       rail.position.set(x, floorY, z);
       root.add(rail);
     };
-    const frontLeftLen = stairX - 0.62 - xMin;
+    const frontLeftLen = stairX - stairGapHalf - xMin;
     railSeg(frontLeftLen, xMin + frontLeftLen * 0.5, zMax);
-    const frontRightLen = xMax - (stairX + 0.62);
-    railSeg(frontRightLen, stairX + 0.62 + frontRightLen * 0.5, zMax);
+    const frontRightLen = xMax - (stairX + stairGapHalf);
+    railSeg(frontRightLen, stairX + stairGapHalf + frontRightLen * 0.5, zMax);
     railSeg(deckD - 0.2, xMin, deckOffZ, Math.PI / 2);
     railSeg(deckD - 0.2, xMax, deckOffZ, Math.PI / 2);
 
     // Back deck railing, gap at the second (back) staircase
-    const backStairX = xMin + 1.35;
-    const backLeftLen = backStairX - 0.62 - xMin;
+    const backStairX = backStair.x;
+    const backLeftLen = backStairX - stairGapHalf - xMin;
     railSeg(backLeftLen, xMin + backLeftLen * 0.5, zMin);
-    const backRightLen = xMax - (backStairX + 0.62);
-    railSeg(backRightLen, backStairX + 0.62 + backRightLen * 0.5, zMin);
+    const backRightLen = xMax - (backStairX + stairGapHalf);
+    railSeg(backRightLen, backStairX + stairGapHalf + backRightLen * 0.5, zMin);
 
     // External staircase down the front, with handrails
-    const stairDepth = stiltH * 0.98;
+    const stairDepth = frontStair.depth;
+    const handHalfW = frontStair.width * 0.5 + 0.04;
     const stairs = createStairs({
-      width: 1.1,
+      width: frontStair.width,
       height: stiltH,
       depth: stairDepth,
       steps: Math.max(8, Math.round(stiltH / 0.27)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
-    stairs.position.set(stairX, 0, zMax - 0.05);
+    stairs.position.set(stairX, 0, frontStair.z);
     root.add(stairs);
     const handLen = Math.hypot(stiltH, stairDepth);
     const handAng = Math.atan2(stiltH, stairDepth);
     for (const side of [-1, 1]) {
       const hand = createWorldBox(0.07, 0.09, handLen, railMat);
-      hand.position.set(stairX + side * 0.58, stiltH * 0.5 + 0.82, zMax + stairDepth * 0.5);
+      hand.position.set(stairX + side * handHalfW, stiltH * 0.5 + 0.82, frontStair.z + stairDepth * 0.5);
       hand.rotation.x = handAng;
       root.add(hand);
       for (let i = 0; i <= 3; i++) {
         const t = i / 3;
         const post = createWorldBox(0.07, 0.82, 0.07, railMat);
         post.position.set(
-          stairX + side * 0.58,
+          stairX + side * handHalfW,
           stiltH * (1 - t) + 0.41,
-          zMax + 0.1 + t * (stairDepth - 0.2)
+          frontStair.z + 0.1 + t * (stairDepth - 0.2)
         );
         root.add(post);
       }
@@ -246,28 +243,28 @@ export function buildStiltHouse(recipe, textures) {
 
     // Second staircase off the big back deck, descending to the yard
     const backStairs = createStairs({
-      width: 1.1,
+      width: backStair.width,
       height: stiltH,
       depth: stairDepth,
       steps: Math.max(8, Math.round(stiltH / 0.27)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
-    backStairs.rotation.y = Math.PI;
-    backStairs.position.set(backStairX, 0, zMin + 0.05);
+    backStairs.rotation.y = backStair.rotY;
+    backStairs.position.set(backStairX, 0, backStair.z);
     root.add(backStairs);
     for (const side of [-1, 1]) {
       const hand = createWorldBox(0.07, 0.09, handLen, railMat);
-      hand.position.set(backStairX + side * 0.58, stiltH * 0.5 + 0.82, zMin - stairDepth * 0.5);
+      hand.position.set(backStairX + side * handHalfW, stiltH * 0.5 + 0.82, backStair.z - stairDepth * 0.5);
       hand.rotation.x = -handAng;
       root.add(hand);
       for (let i = 0; i <= 3; i++) {
         const t = i / 3;
         const post = createWorldBox(0.07, 0.82, 0.07, railMat);
         post.position.set(
-          backStairX + side * 0.58,
+          backStairX + side * handHalfW,
           stiltH * (1 - t) + 0.41,
-          zMin - 0.1 - t * (stairDepth - 0.2)
+          backStair.z - 0.1 - t * (stairDepth - 0.2)
         );
         root.add(post);
       }
@@ -486,6 +483,18 @@ export function buildStiltHouse(recipe, textures) {
     leftRail.position.set(xMin, floorY, deckOffZ);
     root.add(leftRail);
 
+    const backLeftLen = -w * 0.5 - xMin;
+    if (backLeftLen > 0.3) {
+      const backLeftRail = createRailing({
+        length: backLeftLen,
+        height: 0.78,
+        material: railMat,
+        slatted: true,
+      });
+      backLeftRail.position.set(xMin + backLeftLen * 0.5, floorY, zMin);
+      root.add(backLeftRail);
+    }
+
     // Iconic basketball hoop mounted right on front deck railing (Ref #3!)
     const hoop = createBasketballHoop();
     hoop.position.set(0.2, floorY + 0.25, zMax + 0.08);
@@ -493,17 +502,17 @@ export function buildStiltHouse(recipe, textures) {
 
     // Satellite dish on deck corner
     const dish = createSatelliteDish();
-    dish.position.set(xMax - 0.2, floorY + 0.72, zMax - 0.15);
+    dish.position.set(xMax - 0.15, floorY + 0.72, zMax - 0.12);
     root.add(dish);
 
     // Cozy deck props on left wrap-around deck (patio chairs + potted plants)
     const chair = createLawnChair({ seatColor: "#c97b59", frameColor: "#8c5339" });
-    chair.position.set(xMin + 0.65, floorY, 0.2);
+    chair.position.set(xMin + 0.55, floorY, -0.35);
     chair.rotation.y = 0.6;
     root.add(chair);
 
     const shrub1 = createPottedShrub();
-    shrub1.position.set(xMin + 0.5, floorY, zMax - 0.45);
+    shrub1.position.set(xMin + 0.42, floorY, zMax - 0.42);
     root.add(shrub1);
 
     // Front wall windows & orange door
@@ -528,16 +537,17 @@ export function buildStiltHouse(recipe, textures) {
     }
 
     // Wooden stairs descending from the right side of the front deck
+    const [bayouStair] = metrics.stairs;
     const bayouStairs = createStairs({
-      width: 0.9,
+      width: bayouStair.width,
       height: stiltH,
-      depth: stiltH * 0.95,
+      depth: bayouStair.depth,
       steps: Math.max(6, Math.round(stiltH / 0.27)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
-    bayouStairs.rotation.y = Math.PI / 2;
-    bayouStairs.position.set(xMax + 0.12, 0, zMax - 0.55);
+    bayouStairs.rotation.y = bayouStair.rotY;
+    bayouStairs.position.set(bayouStair.x, 0, bayouStair.z);
     root.add(bayouStairs);
   } else {
     // Ref #2: Coastal Stilt House with 4-sided Hip Roof
@@ -616,24 +626,37 @@ export function buildStiltHouse(recipe, textures) {
 
     // White railing on right deck + exterior wooden stairs descending to ground
     const deckRail = createRailing({
-      length: deckD - 1.1,
+      length: deckD - 0.24,
       height: 0.72,
       material: railMat,
       slatted: false,
     });
     deckRail.rotation.y = Math.PI / 2;
-    deckRail.position.set(xMax, floorY, -0.4);
+    deckRail.position.set(xMax, floorY, deckOffZ);
     root.add(deckRail);
 
+    const backRightLen = xMax - w * 0.5;
+    if (backRightLen > 0.3) {
+      const backRightRail = createRailing({
+        length: backRightLen,
+        height: 0.72,
+        material: railMat,
+        slatted: false,
+      });
+      backRightRail.position.set(w * 0.5 + backRightLen * 0.5, floorY, zMin);
+      root.add(backRightRail);
+    }
+
+    const [coastalStair] = metrics.stairs;
     const stairs = createStairs({
-      width: 0.92,
+      width: coastalStair.width,
       height: stiltH,
-      depth: stiltH * 0.92,
+      depth: coastalStair.depth,
       steps: Math.max(6, Math.round(stiltH / 0.28)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
-    stairs.position.set(xMax - 0.45, 0, zMax);
+    stairs.position.set(coastalStair.x, 0, coastalStair.z);
     root.add(stairs);
   }
 

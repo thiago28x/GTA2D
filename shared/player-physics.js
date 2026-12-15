@@ -94,6 +94,174 @@ export function isPlayerInWater(x, z, boundsMargin = DEFAULT_PLAYER_SPEC.boundsM
   });
 }
 
+const PLATFORM_STEP_UP = 0.78;
+
+function circleOverlapsRect(lx, lz, radius, r) {
+  const cx = Math.max(r.minX, Math.min(r.maxX, lx));
+  const cz = Math.max(r.minZ, Math.min(r.maxZ, lz));
+  const dx = lx - cx;
+  const dz = lz - cz;
+  return dx * dx + dz * dz < radius * radius;
+}
+
+function sampleStairHeight(lx, lz, s, elevated, sideMargin) {
+  const minX = elevated ? s.minX : s.rampMinX;
+  const maxX = elevated ? s.maxX : s.rampMaxX;
+  const minZ = elevated ? s.minZ : s.rampMinZ;
+  const maxZ = elevated ? s.maxZ : s.rampMaxZ;
+  if (s.dirX !== 0) {
+    if (lx < minX || lx > maxX || lz < minZ + sideMargin || lz > maxZ - sideMargin) return null;
+    const span = s.rampEnd - s.rampStart;
+    const t = span ? Math.max(0, Math.min(1, (lx - s.rampStart) / span)) : 0;
+    return s.topY * (1 - t);
+  }
+  if (lz < minZ || lz > maxZ || lx < minX + sideMargin || lx > maxX - sideMargin) return null;
+  const span = s.rampEnd - s.rampStart;
+  const t = span ? Math.max(0, Math.min(1, (lz - s.rampStart) / span)) : 0;
+  return s.topY * (1 - t);
+}
+
+/**
+ * Evaluates a walkable elevated platform collider (such as a stilt house deck + stairs).
+ * Returns:
+ *   { handled: true, allowed: true, elevY }  when player is on this deck or stair
+ *   { handled: true, allowed: false }        when blocked by railing, deck wall, or stair side
+ *   null                                     when outside this platform (fall back to normal ground check)
+ */
+function evaluatePlatformCollider(x, z, radius, curElev, c) {
+  const p = c.platform;
+  const dx = x - c.x;
+  const dz = z - c.z;
+  const maxR = (p.boundRadius || 8) + radius + 0.5;
+  if (dx * dx + dz * dz > maxR * maxR) return null;
+
+  const sin = Math.sin(c.rotY || 0);
+  const cos = Math.cos(c.rotY || 0);
+  const lx = dx * cos - dz * sin;
+  const lz = dx * sin + dz * cos;
+
+  const isElevated = curElev > PLATFORM_STEP_UP;
+  const railInset = Math.min(0.28, radius * 0.72);
+  const stairMargin = Math.min(0.22, radius * 0.55);
+
+  if (isElevated) {
+    // Check stairs first (includes doorway landing overlap into deck)
+    for (let i = 0; i < p.stairs.length; i++) {
+      const sy = sampleStairHeight(lx, lz, p.stairs[i], true, stairMargin);
+      if (sy !== null && Math.abs(sy - curElev) <= PLATFORM_STEP_UP) {
+        return { handled: true, allowed: true, elevY: sy };
+      }
+    }
+    // Check walkable deck area inside railings and clear of house walls
+    if (
+      lx >= p.deck.minX + railInset &&
+      lx <= p.deck.maxX - railInset &&
+      lz >= p.deck.minZ + railInset &&
+      lz <= p.deck.maxZ - railInset &&
+      Math.abs(p.floorY - curElev) <= PLATFORM_STEP_UP + 0.35
+    ) {
+      for (let i = 0; i < p.deckObstacles.length; i++) {
+        if (circleOverlapsRect(lx, lz, radius, p.deckObstacles[i])) {
+          return { handled: true, allowed: false };
+        }
+      }
+      return { handled: true, allowed: true, elevY: p.floorY };
+    }
+    return null;
+  }
+
+  // Ground level (or lower steps of stairs): check if stepping onto / climbing a stair ramp
+  for (let i = 0; i < p.stairs.length; i++) {
+    const s = p.stairs[i];
+    const sy = sampleStairHeight(lx, lz, s, false, stairMargin);
+    if (sy !== null) {
+      if (sy <= curElev + PLATFORM_STEP_UP) {
+        return { handled: true, allowed: true, elevY: sy };
+      }
+      return { handled: true, allowed: false };
+    }
+    // Block walking into the high side/underside of the staircase from the ground
+    const syOuter = sampleStairHeight(lx, lz, s, false, -radius * 0.45);
+    if (syOuter !== null && syOuter > curElev + PLATFORM_STEP_UP) {
+      return { handled: true, allowed: false };
+    }
+  }
+
+  return null;
+}
+
+function tryPlayerMoveTo(
+  x,
+  z,
+  colliders = [],
+  vehicleObstacles = [],
+  radius = DEFAULT_PLAYER_SPEC.radius,
+  boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin,
+  { allowWater = false, map = null, interior = false, elevY = 0 } = {}
+) {
+  const curElev = Number.isFinite(elevY) ? elevY : 0;
+  const isElevated = curElev > PLATFORM_STEP_UP;
+  let platformElev = null;
+
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (c.platform) {
+      const res = evaluatePlatformCollider(x, z, radius, curElev, c);
+      if (res) {
+        if (!res.allowed) return { ok: false, elevY: curElev };
+        if (platformElev === null || res.elevY > platformElev) {
+          platformElev = res.elevY;
+        }
+        continue;
+      }
+      if (isElevated) continue;
+    }
+    if (isElevated) continue;
+    if (c.body) {
+      const sin = Math.sin(c.rotY), cos = Math.cos(c.rotY);
+      const dx = x - c.x, dz = z - c.z;
+      const ox = Math.max(0, Math.abs(dx*cos - dz*sin) - c.body.halfW);
+      const oz = Math.max(0, Math.abs(dx*sin + dz*cos - c.body.offsetZ) - c.body.halfD);
+      if (ox*ox + oz*oz < radius*radius || (!ox && !oz)) return { ok: false, elevY: curElev };
+      continue;
+    }
+    if (Math.abs(x - c.x) < c.halfW + radius && Math.abs(z - c.z) < c.halfD + radius) {
+      return { ok: false, elevY: curElev };
+    }
+  }
+
+  // While elevated above step-up height, the player must stay on a deck or stair
+  // (railings and stair sides keep them from walking off into mid-air).
+  if (isElevated && platformElev === null) {
+    return { ok: false, elevY: curElev };
+  }
+
+  const nextElev = platformElev !== null ? platformElev : 0;
+
+  if (interior) {
+    // Pocket rooms are bounded by their own wall colliders.
+  } else if (nextElev > 0.05) {
+    // Elevated deck/stairs keep the player above shoreline water.
+  } else if (allowWater) {
+    const {maxX,maxZ}=movementBounds(map);
+    if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
+      return { ok: false, elevY: curElev };
+    }
+  } else if (isPlayerInWater(x, z, boundsMargin, map)) {
+    return { ok: false, elevY: curElev };
+  }
+
+  if (nextElev <= PLATFORM_STEP_UP) {
+    for (let i = 0; i < vehicleObstacles.length; i++) {
+      if (overlapsOrientedBox(x, z, radius, vehicleObstacles[i])) {
+        return { ok: false, elevY: curElev };
+      }
+    }
+  }
+
+  return { ok: true, elevY: nextElev };
+}
+
 /**
  * Returns true if an on-foot/swimming player circle at (x, z) is within bounds
  * and clear of static AABB colliders and oriented vehicle obstacles.
@@ -105,41 +273,9 @@ export function canPlayerMoveTo(
   vehicleObstacles = [],
   radius = DEFAULT_PLAYER_SPEC.radius,
   boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin,
-  { allowWater = false, map = null, interior = false } = {}
+  opts = {}
 ) {
-  if (interior) {
-    // Pocket rooms are bounded by their own wall colliders.
-  } else if (allowWater) {
-    const {maxX,maxZ}=movementBounds(map);
-    if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
-      return false;
-    }
-  } else if (isPlayerInWater(x, z, boundsMargin, map)) {
-    return false;
-  }
-
-  for (let i = 0; i < colliders.length; i++) {
-    const c = colliders[i];
-    if (c.body) {
-      const sin = Math.sin(c.rotY), cos = Math.cos(c.rotY);
-      const dx = x - c.x, dz = z - c.z;
-      const ox = Math.max(0, Math.abs(dx*cos - dz*sin) - c.body.halfW);
-      const oz = Math.max(0, Math.abs(dx*sin + dz*cos - c.body.offsetZ) - c.body.halfD);
-      if (ox*ox + oz*oz < radius*radius || (!ox && !oz)) return false;
-      continue;
-    }
-    if (Math.abs(x - c.x) < c.halfW + radius && Math.abs(z - c.z) < c.halfD + radius) {
-      return false;
-    }
-  }
-
-  for (let i = 0; i < vehicleObstacles.length; i++) {
-    if (overlapsOrientedBox(x, z, radius, vehicleObstacles[i])) {
-      return false;
-    }
-  }
-
-  return true;
+  return tryPlayerMoveTo(x, z, colliders, vehicleObstacles, radius, boundsMargin, opts).ok;
 }
 
 /**
@@ -189,7 +325,8 @@ export function stepPlayerOnFoot(
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (clampedDt === 0) return { collided: false, moving: false };
 
-  const wasInWater = !interior && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
+  const curElev = Number.isFinite(state.elevY) ? state.elevY : 0;
+  const wasInWater = !interior && curElev <= 0.05 && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
   const dir = getCameraRelativeMoveDir(input, azimuth);
   const sprinting = Boolean(input?.sprint) && dir.moving;
   const maxSpeed = wasInWater
@@ -221,24 +358,34 @@ export function stepPlayerOnFoot(
   const rampTime = accelRate > 0 ? Math.min(clampedDt, dvLen / accelRate) : 0;
   const nextX = state.x + state.vx * clampedDt + (startVx - state.vx) * rampTime * 0.5;
   const nextZ = state.z + state.vz * clampedDt + (startVz - state.vz) * rampTime * 0.5;
-  const moveOpts = { allowWater, map, interior };
+  const moveOpts = { allowWater, map, interior, elevY: curElev };
   let collided = false;
 
-  if (canPlayerMoveTo(nextX, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts)) {
+  const fullMove = tryPlayerMoveTo(nextX, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts);
+  if (fullMove.ok) {
     state.x = nextX;
     state.z = nextZ;
-  } else if (canPlayerMoveTo(nextX, state.z, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts)) {
-    state.x = nextX;
-    state.vz = 0;
-    collided = true;
-  } else if (canPlayerMoveTo(state.x, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts)) {
-    state.z = nextZ;
-    state.vx = 0;
-    collided = true;
+    state.elevY = fullMove.elevY;
   } else {
-    state.vx = 0;
-    state.vz = 0;
-    collided = true;
+    const xMove = tryPlayerMoveTo(nextX, state.z, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts);
+    if (xMove.ok) {
+      state.x = nextX;
+      state.vz = 0;
+      state.elevY = xMove.elevY;
+      collided = true;
+    } else {
+      const zMove = tryPlayerMoveTo(state.x, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts);
+      if (zMove.ok) {
+        state.z = nextZ;
+        state.vx = 0;
+        state.elevY = zMove.elevY;
+        collided = true;
+      } else {
+        state.vx = 0;
+        state.vz = 0;
+        collided = true;
+      }
+    }
   }
 
   state.speed = Math.hypot(state.vx, state.vz);
@@ -249,7 +396,8 @@ export function stepPlayerOnFoot(
     state.heading += shortestAngleDiff(state.heading, targetHeading) * turnAlpha;
   }
 
-  const nowInWater = !interior && allowWater && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
+  const nowOnPlatform = (state.elevY || 0) > 0.05;
+  const nowInWater = !interior && !nowOnPlatform && allowWater && isPlayerInWater(state.x, state.z, spec.boundsMargin, map);
   state.mode = nowInWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
 
   if (nowInWater) {

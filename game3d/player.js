@@ -86,6 +86,7 @@ export class UserPlayer {
     this.x = 0;
     this.y = 0.04;
     this.z = 0;
+    this.elevY = 0;
     this.vx = 0;
     this.vz = 0;
     this.heading = 0;
@@ -142,6 +143,10 @@ export class UserPlayer {
 
   _getTargetY() {
     if (this.interiorMode) return 0.04;
+    if ((this.elevY || 0) > 0.01) {
+      const lift = surfaceHeight(this.x, this.z, this.map) || 0;
+      return 0.04 + lift + this.elevY;
+    }
     if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -1.70;
     }
@@ -348,6 +353,7 @@ export class UserPlayer {
     this.vehicle = null;
     this.x = spot.x;
     this.z = spot.z;
+    this.elevY = 0;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
@@ -661,6 +667,7 @@ export class UserPlayer {
     this.vehicle = null;
     this.x = spot.x;
     this.z = spot.z;
+    this.elevY = 0;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
@@ -729,7 +736,8 @@ export class UserPlayer {
     }
 
     const targetY = this._getTargetY();
-    this.y += (targetY - this.y) * Math.min(1, dt * 14);
+    const yRate = (this.elevY || 0) > 0.01 ? 22 : 14;
+    this.y += (targetY - this.y) * Math.min(1, dt * yRate);
 
     this.npc.setPose(this.animState, this.animPhase, {
       weapon: this._buildWeaponPoseOpts(false),
@@ -763,6 +771,7 @@ export class UserPlayer {
     this.vehicle = null;
     this.x = x;
     this.z = z;
+    this.elevY = 0;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
@@ -782,6 +791,7 @@ export class UserPlayer {
       mode: serverSelf.mode || this.mode,
       x: serverSelf.x,
       z: serverSelf.z,
+      elevY: serverSelf.elevY ?? this.elevY ?? 0,
       vx: serverSelf.vx ?? this.vx,
       vz: serverSelf.vz ?? this.vz,
       heading: serverSelf.heading,
@@ -805,16 +815,18 @@ export class UserPlayer {
     if (errDist >= 3.0) {
       this.x = sim.x;
       this.z = sim.z;
+      this.elevY = sim.elevY ?? 0;
       this.vx = sim.vx;
       this.vz = sim.vz;
       this.speed = sim.speed;
       this.heading = sim.heading;
       this.mode = sim.mode;
       this.y = this._getTargetY();
-    } else if (errDist > 0.06) {
+    } else if (errDist > 0.06 || Math.abs((sim.elevY ?? 0) - (this.elevY ?? 0)) > 0.15) {
       const blend = Math.min(0.4, 0.15 + errDist * 0.1);
       this.x += (sim.x - this.x) * blend;
       this.z += (sim.z - this.z) * blend;
+      this.elevY = sim.elevY ?? 0;
     }
     this.syncTransform();
   }

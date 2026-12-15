@@ -220,6 +220,7 @@ export class GameRoom {
       collected: new Set(collectedFlags),
       x: start.x,
       z: start.z,
+      elevY: 0,
       vx: 0,
       vz: 0,
       heading: start.heading ?? saved.heading,
@@ -519,7 +520,7 @@ export class GameRoom {
     if (p.vehicleId != null) this.handleVehicleExit(p.id);
     resetMovement(p);
     Object.assign(p, spawn, {
-      mode: PLAYER_MODE.ON_FOOT, vehicleId: null, speed: 0, vx: 0, vz: 0,
+      mode: PLAYER_MODE.ON_FOOT, vehicleId: null, elevY: 0, speed: 0, vx: 0, vz: 0,
       animState: "idle", dirtyCheckpoint: true,
     });
     this.grid.upsert(p.id, p.x, p.z);
@@ -530,6 +531,7 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
+      player.elevY = 0;
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
     }
@@ -892,6 +894,7 @@ export class GameRoom {
         id: other.id,
         x: round2(other.x),
         z: round2(other.z),
+        y: round2(other.elevY || 0),
         h: round3(other.heading),
         m: other.mode,
         v: other.vehicleId || 0,
@@ -946,6 +949,7 @@ export class GameRoom {
           vz: round2(self.vz),
           x: round2(self.x),
           z: round2(self.z),
+          elevY: round2(self.elevY || 0),
           heading: round3(self.heading),
           speed: round2(self.speed),
           mode: self.mode,

@@ -13,6 +13,7 @@ import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
+import { buildStiltPlatform } from "./stilt-house-layout.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -59,6 +60,9 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     halfD: d ? d*factor/2 : size.radiusZ,
     offsetZ: z*factor,
   };
+  if (arch === "stiltHouse") {
+    size.platform = buildStiltPlatform(recipe, scale);
+  }
   return size;
 }
 
@@ -400,7 +404,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
     buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
 
     if (HOUSE_ARCHETYPES.has(arch)) {
@@ -465,7 +469,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
       buildingAnchors.push({
         id: entry.id,
         presetKey: sz.presetKey ?? null,
@@ -522,7 +526,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
       buildingAnchors.push(
         buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
       );
@@ -722,10 +726,12 @@ export class StaticColliderGrid {
     this.cells = new Map();
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
-      const minX = Math.floor((c.x - c.halfW) / cellSize);
-      const maxX = Math.floor((c.x + c.halfW) / cellSize);
-      const minZ = Math.floor((c.z - c.halfD) / cellSize);
-      const maxZ = Math.floor((c.z + c.halfD) / cellSize);
+      const reachW = Math.max(c.halfW, c.platform?.boundRadius || 0);
+      const reachD = Math.max(c.halfD, c.platform?.boundRadius || 0);
+      const minX = Math.floor((c.x - reachW) / cellSize);
+      const maxX = Math.floor((c.x + reachW) / cellSize);
+      const minZ = Math.floor((c.z - reachD) / cellSize);
+      const maxZ = Math.floor((c.z + reachD) / cellSize);
       for (let cx = minX; cx <= maxX; cx++) {
         for (let cz = minZ; cz <= maxZ; cz++) {
           const key = `${cx},${cz}`;
