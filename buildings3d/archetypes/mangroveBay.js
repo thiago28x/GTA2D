@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {createPixelMaterial,createWoodPlankTexture} from "../textures.js";
+import {createGableEndWalls} from "../geometry.js";
 
 const box=new THREE.BoxGeometry(1,1,1), cylinder=new THREE.CylinderGeometry(.5,.5,1,9);
 const m=new Map(),wood=new Map();
@@ -42,12 +43,17 @@ export function buildMangroveAsset(spec,seed=1){
   };
   if(["fishshop","bayhome","netshed"].includes(kind)){
     const home=kind==="bayhome",shed=kind==="netshed",floor=home?.72:.30;
-    const wall=h-(home?1.42:1.14)-floor;
+    // Wall top meets the roof eave underside exactly for every footprint:
+    // bayhome used h-1.42 here, leaving its roof floating 0.28m up.
+    const wall=h-.68-Math.sin(.24)*d*.29-floor;
     const face=d/2;
     if(home){
       for(const x of [-w*.414,w*.414])for(const z of [-d*.41,d*.41])b(x,floor*.45,z,.28,floor,d*.05,neutral);
     }else b(0,floor*.5,0,w+.17,floor,d+.2,neutral);
     b(0,floor+wall/2,0,w,wall,d,plank);
+    // Gable infill so the attic triangle is not open at both ends.
+    const gable=createGableEndWalls(w-.02,d-.02,(h-.54+Math.sin(.24)*d*.29-(floor+wall))*.92,plank);
+    gable.position.y=floor+wall;g.add(gable);
     b(0,floor+.12,0,w+.25,.24,d+.25,spec.premium?"#e4e0c9":trim);
     // Narrow roof strips let the painted tin grain read in the chase camera.
     for(const side of [-1,1]){
