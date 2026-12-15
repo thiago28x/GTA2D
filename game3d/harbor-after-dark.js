@@ -6,16 +6,16 @@ const fixtures=[
   // face, shade, reach, pattern. Reach is metres for the halo and local spill.
   ["rh-canal-rooms",[-4.9,2.63,6.0],"#efb474",11,"window"],
   ["rh-canal-rooms",[4.1,2.65,6.0],"#edbb71",10,"window"],
-  ["rh-half-light-records",[0,3.62,4.4],"#72dac6",11,"sign"],
+  ["rh-half-light-records",[-4.65,2.98,4.28],"#72dac6",11,"sign"],
   ["rh-canal-signal-box",[0,5.59,3.87],"#d7a45b",8,"window"],
   ["rh-off-the-hook",[.4,2.59,2.7],"#75bcaa",7,"window"],
   ["rh-clock-four",[0,1.89,1.01],"#df9f64",6,"window"],
   ["rh-harrow-depot",[-6.7,3.76,5.3],"#b5cbc0",13,"cold"],
   ["rh-harrow-depot",[6.7,3.76,5.3],"#b5cbc0",13,"cold"],
-  ["rh-third-shift",[0,3.6,6.41],"#f77f64",12,"sign"],
+  ["rh-third-shift",[5.70,2.86,6.44],"#f77f64",12,"sign"],
   ["rh-third-shift",[-4.8,2.50,7.35],"#efad72",10,"window"],
-  ["rh-night-shift",[0,4.37,4.39],"#78c6b2",12,"sign"],
-  ["rh-low-tide",[.1,5.92,5.43],"#e989bf",13,"sign"],
+  ["rh-night-shift",[-5.90,3.18,4.46],"#78c6b2",12,"sign"],
+  ["rh-low-tide",[5.80,4.72,5.44],"#e989bf",13,"sign"],
   ["rh-last-stop-main",[5.4,4.65,8.6],"#e1a468",15,"sodium"],
   ["rh-burnoff-fuel",[7.4,4.20,13.5],"#ebc281",13,"sodium"],
   ["rh-lockhouse-canteen",[1.1,3.55,6.4],"#e7a171",10,"window"],
@@ -30,7 +30,7 @@ const fixtures=[
   ["rh-cinder-orange",[39.7,39.2,1.3],"#eb5a57",8,"beacon"],
   ["rh-cinder-saddle",[1.55,39.2,1.3],"#ff7962",10,"beacon"],
   ["rh-cinder-frame-3",[6.3,2.55,9.7],"#e6b36b",15,"sodium"],
-  ["rh-birdcage-radio",[0,3.65,4.31],"#7fbad1",9,"sign"],
+  ["rh-birdcage-radio",[-4.4,2.95,4.38],"#7fbad1",9,"sign"],
   ["rh-grayside-bait-locker",[0,2.53,2.7],"#87b2a9",7,"window"],
   ["rh-grayside-main-hall",[9.2,4.7,12.5],"#abd4d7",18,"cold"],
   ["rh-grayside-main-hall",[-10.4,4.7,12.5],"#abd4d7",18,"cold"],
@@ -45,9 +45,9 @@ const fixtures=[
   ["rh-slip-house",[4.2,3.95,7.43],"#ffe0a8",13,"window"],
   ["rh-maris-atelier",[.8,3.42,4.39],"#ede4c7",11,"window"],
   ["rh-foundry-design",[3.0,4.51,6.54],"#eecb9c",13,"window"],
-  ["rh-miss-gator-diner",[-8.0,3.6,8.0],"#78d0bd",13,"sign"],
+  ["rh-miss-gator-diner",[-8.0,3.38,8.0],"#78d0bd",13,"sign"],
   ["rh-miss-gator-diner",[7.0,4.0,8.0],"#f0a585",14,"window"],
-  ["rh-velvet-panther-diner",[5.2,4.1,8.5],"#efaac9",13,"sign"],
+  ["rh-velvet-panther-diner",[7.75,3.45,8.5],"#efaac9",13,"sign"],
   ["rh-velvet-panther-diner",[-5.1,4.0,8.5],"#f3b072",13,"window"],
   ["rh-shale-light",[0,8.8,0.4],"#e9b45b",15,"slow"],
 ];
@@ -95,11 +95,11 @@ export class HarborAfterDark {
         transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
       halo.layers.set(1);
       halo.position.copy(position);
-      halo.scale.setScalar(style==="beacon"?1.25:style==="sign"?2.9:1.95);
+      halo.scale.setScalar(style==="beacon"?1.25:style==="sign"?1.55:1.95);
       this.group.add(halo);
       const lens=new THREE.Mesh(lensGeo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false}));
       lens.position.copy(position);
-      lens.scale.setScalar(style==="sign"?.115:.110);
+      lens.scale.setScalar(style==="sign"?.080:.110);
       lens.layers.set(1);
       this.group.add(lens);
       this.entries.push({id,position,color,reach,style,phase:i*1.81,halo,lens,amount:0});
@@ -158,7 +158,7 @@ export class HarborAfterDark {
       e.amount=amount;
       e.halo.visible=e.lens.visible=amount>.006;
       if(e.halo.visible){
-        e.halo.material.opacity=amount*(isTall?.78:.54);
+        e.halo.material.opacity=amount*(isTall?.78:e.style==="sign"?.24:.54);
         e.lens.material.opacity=amount;
       }
     }
@@ -174,7 +174,7 @@ export class HarborAfterDark {
       if(!e){p.intensity=0;continue;}
       p.position.copy(e.position);p.color.copy(e.color);
       p.distance=e.reach;
-      p.intensity=e.amount*(e.style==="cold"?20:e.style==="sodium"?25:17);
+      p.intensity=e.amount*(e.style==="cold"?20:e.style==="sodium"?25:e.style==="sign"?10:17);
     }
   }
 }

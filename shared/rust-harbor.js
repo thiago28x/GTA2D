@@ -97,7 +97,7 @@ export const HARBOR_ASSETS = Object.freeze({
   "gator-diner": { name:"Miss Gator's Surf Diner", kind:"mascotdiner", w:28, d:14, h:7.45, color:"#72ac9b", sign:"MISS GATOR’S / SURF DINER • ALL DAY BREAKFAST", mascot:"gator", brand:["#ac637c","#fff0bf","wave"] },
   "panther-diner": { name:"The Velvet Panther Drive-In", kind:"mascotdiner", w:28, d:16, h:8.45, color:"#b1738c", sign:"VELVET PANTHER / DRIVE-IN • SHAKES • HOT FRIES", mascot:"panther", brand:["#684975","#ffd79a","star"] },
   "diner-canopy": { name:"Two-Tone Drive-In Canopy", kind:"dinercanopy", w:13.4, d:7.2, h:4.7, color:"#77afa8", flat:true, tier:"building" },
-  "tidecut": { name:"Tide Cut Barbers", kind:"shop", w:9.8, d:7, h:4.75, color:"#729ca6", sign:"TIDE CUT / BARBERS", brand:["#3b6d86","#efe0af","stripes"] },
+  "tidecut": { name:"Tide Cut Barbers", kind:"shop", w:9.8, d:7, h:4.75, color:"#729ca6", sign:"TIDE CUT / BARBERS", brand:["#3b6d86","#efe0af","stripes"], signMount:{x:-.74,belowRoof:1.22,widthFraction:.80,height:1.18} },
   "eels": { name:"Sparky’s Eels & Chips", kind:"shop", w:11.4, d:7.5, h:5, color:"#bf8e5c", sign:"SPARKY’S / EELS & CHIPS", brand:["#ad6a43","#ffe2a1","wave"] },
   "run-shoes": { name:"Switchback Run Shoes", kind:"shop", w:10.7, d:7.8, h:5.2, color:"#a66e62", sign:"SWITCHBACK / RUN SHOES", brand:["#944f60","#f7d3ad","bolt"] },
   "souvenir": { name:"The Postcard Boat", kind:"shop", w:10.9, d:8.1, h:5.15, color:"#8ba47f", sign:"POSTCARD BOAT / SOUVENIRS • FILM", brand:["#477d72","#ffe7a3","anchor"] },

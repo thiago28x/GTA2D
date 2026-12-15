@@ -1,6 +1,7 @@
 import { harborMascot } from "../harbor-mascots.js";
 import * as THREE from "three";
 import { harborFinish } from "../harbor-finishes.js";
+import { fitSignType, harborSignColors, paintHarborSign } from "../sign-lettering.js";
 
 const STEEL = "#414c4c", DARK = "#292f32", CONCRETE = "#88877c";
 const GLASS = "#324f54", AMBER = "#e9b969", LINE = "#c4a86a", WHITE = "#e5d8bb";
@@ -41,31 +42,14 @@ export function buildHarborAsset(spec, seed = 1) {
     part(UNIT_BOX,mid.x,mid.y,mid.z,t,len,t,m,new THREE.Quaternion().setFromUnitVectors(Y,dir.normalize()));
   }
   function label(text, x,y,z, width, height, bg = DARK, ink = WHITE) {
-    const canvas=document.createElement("canvas");
-    canvas.width=512; canvas.height=128;
-    const ctx=canvas.getContext("2d");
-    const brand=spec.brand;
-    if(brand){bg=brand[0];ink=brand[1];}
-    const tx=brand?279:256, maxWidth=brand?395:472;
-    ctx.fillStyle=bg; ctx.fillRect(0,0,512,128);
-    ctx.strokeStyle=ink; ctx.lineWidth=4; ctx.strokeRect(6,6,500,116);
-    const [top,bottom]=text.split(" / ");
-    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=ink;
-    ctx.font="900 58px sans-serif";ctx.fillText(top,tx,bottom?49:65,maxWidth);
-    if(bottom) {ctx.font="bold 27px monospace";ctx.fillText(bottom,tx,97,maxWidth);}
-    if(brand){
-      const icon={bolt:"⚡",mug:"◕",diamond:"◆",gear:"✺",anchor:"⚓",bubble:"◌",leaf:"❧",record:"◉",wave:"≈",star:"★",stripes:"╱"}[brand[2]]||"✦";
-      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(61,64,30,0,Math.PI*2);ctx.stroke();
-      ctx.font="900 39px sans-serif";ctx.fillText(icon,61,62,46);
-    }
+    const canvas=paintHarborSign(document.createElement("canvas"),text,width,height,bg,ink,spec.brand);
     const map=new THREE.CanvasTexture(canvas);
     map.colorSpace=THREE.SRGBColorSpace;
-    map.magFilter=THREE.NearestFilter;
-    const lit=["stepshop","taproom","fishhut","cornerhall","depot","fuel","sliphouse","showroom","atelier"].includes(kind) ||
-      text.includes("LOW TIDE") || text.includes("NIGHT SHIFT") || kind==="expressgantry" || kind==="watertower" || !!brand || kind==="mascotdiner";
-    const material=new THREE.MeshLambertMaterial({map,emissiveMap:lit?map:null,
-      emissive:text.includes("HALF-LIGHT")?"#a2fff0":text.includes("LOW TIDE")?"#fba7cf":"#fff0d2",emissiveIntensity:lit?(kind==="expressgantry"?.34:kind==="watertower"?.24:.06):0});
-    if(lit)material.userData.nightGlow={seed,intensity:kind==="depot"?.56:.84,dayBase:kind==="expressgantry"||kind==="watertower"?.38:brand?.23:0,flicker:false};
+    map.magFilter=THREE.LinearFilter;
+    map.minFilter=THREE.LinearMipmapLinearFilter;
+    // Keep the lettering readable under moonlight without treating an entire
+    // painted sign as a bright lamp. The colored spill is a separate fixture.
+    const material=new THREE.MeshBasicMaterial({map,color:"#d1d3ce",toneMapped:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
     mesh.position.set(x,y,z); group.add(mesh);return mesh;
   }
@@ -94,10 +78,14 @@ export function buildHarborAsset(spec, seed = 1) {
       icon([[512,198],[689,198],[692,211],[508,211]],"#efdfba");
     }
     const [title,tag]=spec.sign.split(" / ");
-    ctx.textBaseline="middle";ctx.fillStyle="#fff1c9";ctx.font="900 68px sans-serif";
-    ctx.fillText(title,29,120,465);ctx.font="800 24px monospace";ctx.fillText(tag,34,176,445);
-    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.NearestFilter;
-    const mat=new THREE.MeshLambertMaterial({map,emissiveMap:map,emissive:"#ffedbe",emissiveIntensity:.32});
+    const colors=harborSignColors(spec.color,"#fff1c9");
+    ctx.fillStyle=colors.face;ctx.fillRect(18,43,467,168);
+    ctx.fillStyle=colors.accent;ctx.fillRect(26,203,451,4);
+    ctx.textBaseline="alphabetic";ctx.fillStyle=colors.title;
+    fitSignType(ctx,title,430,87);ctx.fillText(title,34,125);
+    if(tag){ctx.fillStyle=colors.subtitle;fitSignType(ctx,tag,429,32,750);ctx.fillText(tag,34,177);}
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.LinearFilter;
+    const mat=new THREE.MeshBasicMaterial({map,color:"#d1d3ce",toneMapped:false});
     const face=new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat);
     face.position.set(x,y,z);group.add(face);
     const back=face.clone();back.rotation.y=Math.PI;back.position.z=-z;group.add(back);
@@ -165,7 +153,9 @@ export function buildHarborAsset(spec, seed = 1) {
     for(const x of [-w*.32,-w*.08,w*.30]) sill(x,1.67,d/2,Math.min(2.5,w*.19),1.66);
     box(w*.12,1.20,d/2+.14,1.1,2.4,.24,DARK);
     box(0,2.78,d/2+.49,w+.19,.17,1.14,STEEL);
-    label(spec.sign,0,h-.52,d/2+.36,w*.75,.93,kind==="fuel"?"#924737":DARK,kind==="shop"&&color==="#634c74"?"#f2a9db":WHITE);
+    const mount=spec.signMount;
+    label(spec.sign,mount?.x??0,h-(mount?.belowRoof??.68),d/2+.37,w*(mount?.widthFraction??.84),
+      mount?.height??1.27,kind==="fuel"?"#924737":DARK,kind==="shop"&&color==="#634c74"?"#f2a9db":WHITE);
     if(kind==="fuel"){
       const cz=d/2+7.1;
       box(-10.5,.23,cz+4.4,2.2,.46,1.4,CONCRETE);
@@ -223,7 +213,7 @@ export function buildHarborAsset(spec, seed = 1) {
       box(0,4.26,face+awningD*.98,w+.16,.23,.11,metal);
       box(0,.09,face+.75,w+.35,.18,2.12,stone);
       label(spec.sign,0,4.26,face+awningD*1.02,Math.min(9,w*.66),.24,metal,"#ede3c7");
-    }else label(spec.sign,0,4.46,face+.39,Math.min(13,w*.87),.84,metal,"#e6d6b4");
+    }else label(spec.sign,0,4.48,face+.41,Math.min(13,w*.89),1.06,metal,"#e6d6b4");
     for(const x of [-w*.16,w*.16]){
       box(x,3.12,face+.18,.21,.54,.30,metal);
       box(x,3.03,face+.38,.16,.18,.16,AMBER);
@@ -602,7 +592,7 @@ export function buildHarborAsset(spec, seed = 1) {
         }
       }
     }
-    label(spec.sign,0,3.63,face+.36,w*.80,.98,DARK,kind==="stepshop"?"#a7ddd1":WHITE);
+    label(spec.sign,0,3.72,face+.40,w*.87,1.23,DARK,kind==="stepshop"?"#a7ddd1":WHITE);
     for(const faceSide of [-1,1]){
       const zz=faceSide*(face+.065);
       for(let y=5.22;y<h-1.15;y+=2.35){
@@ -643,7 +633,7 @@ export function buildHarborAsset(spec, seed = 1) {
       box(x,2.12,d*.52,.09,2.1,.09,STEEL);
       box(x,.61,d*.55,.50,.43,.47,"#bda564");
     }
-    label(spec.sign,0,2.75,d*.43+.16,w*.87,.65,"#4d685f",WHITE);
+    label(spec.sign,0,2.79,d*.43+.18,w*.88,.79,"#4d685f",WHITE);
     box(w*.31,.34,-d*.25,1.63,.66,.69,"#879479");
   } else if(kind==="lookout"){
     box(0,.23,0,w,.46,d,CONCRETE);
