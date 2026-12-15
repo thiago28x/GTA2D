@@ -203,8 +203,8 @@
       <button id="btnReset" class="danger" title="Reset this island back to the Vice Key base template (Objects mode: 0)">Reset Base (0)</button>
     </span>
     <span class="tb-group"><span class="tb-label">Sim</span>
-      <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic.">Traffic</button>
-      <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn.">Flow</button>
+      <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Shortcut: '">Flow (')</button>
     </span>
     <span class="tb-group">
       <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit (Objects mode: U)"><input type="checkbox" id="chkAutoSave" checked /> Auto-save (U)</label>
@@ -608,7 +608,7 @@ grid.visible = false;
 view.scene.add(grid);
 
 const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
-  $("btnTraffic").textContent = count == null ? "Simulate traffic" : `Stop (${count}/${target} cars)`;
+  $("btnTraffic").textContent = count == null ? "Traffic (;)" : `Stop (${count}/${target}) (;)`;
 }, setStatus);
 for (const [id, option] of [["btnTraffic", "running"], ["btnFlow", "showFlow"]]) {
   const button = $(id);
@@ -3698,6 +3698,10 @@ addEventListener("keydown", (e) => {
       case "c": if (!e.repeat) $("btnClearCars").click(); return;
       default: break;
     }
+  }
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (key === ";" || key === "'")) {
+    $(key === ";" ? "btnTraffic" : "btnFlow").click();
+    return;
   }
   if (key === "escape") {
     if (editorMode === "terrain") {
