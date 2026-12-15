@@ -1,4 +1,16 @@
 import { NET_DEFAULTS, C2S, S2C, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
+import { RESUME_WINDOW_MS } from "./dev-resume.js";
+
+export function buildJoinUrl(wsUrl, resumeRegionId) {
+  if (!resumeRegionId) return wsUrl;
+  const url = new URL(wsUrl);
+  // Lobby tickets are single-use. Re-enter the same island through normal
+  // admission; the old room instance may no longer exist after a restart.
+  url.searchParams.delete("ticket");
+  url.searchParams.delete("roomId");
+  url.searchParams.set("regionId", resumeRegionId);
+  return url.toString();
+}
 
 function resolveDefaultWsUrl() {
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
@@ -56,6 +68,8 @@ export class NetClient {
   constructor({
     wsUrl = resolveDefaultWsUrl(),
     token = "",
+    localDev = false,
+    initialResume = null,
     onWelcome,
     onSnapshot,
     onPlayerMeta,
@@ -99,8 +113,13 @@ export class NetClient {
     this.pendingInputs = [];
     this.playerCount = 1;
 
-    this._reconnectDelayMs = 2000;
+    this.reconnectBaseMs = localDev ? 250 : 2000;
+    this.reconnectMaxMs = localDev ? 1500 : 5000;
+    this.resumeRegionId = initialResume?.regionId ?? null;
+    this.resumeUntil = initialResume?.until ?? 0;
+    this._reconnectDelayMs = this.reconnectBaseMs;
     this._reconnectTimer = null;
+    this._resumeTimer = null;
     this._pingTimer = null;
   }
 
@@ -125,6 +144,18 @@ export class NetClient {
     });
   }
 
+  _clearResumeTimer() {
+    clearTimeout(this._resumeTimer);
+    this._resumeTimer = null;
+  }
+
+  _expireResume() {
+    if (this.state === NET_STATE.AUTH_TERMINATED) return;
+    this.disconnect();
+    this._transition(NET_STATE.AUTH_TERMINATED, "resume_expired");
+    this.onLobbyRedirect("RESUME_EXPIRED", "Connection timed out. Choose an island to rejoin.");
+  }
+
   connect() {
     if (
       this.state === NET_STATE.AUTH_TERMINATED ||
@@ -140,11 +171,18 @@ export class NetClient {
       this._reconnectTimer = null;
     }
 
+    if (this.resumeUntil) {
+      const remaining = this.resumeUntil - Date.now();
+      if (remaining <= 0) return this._expireResume();
+      if (this._resumeTimer === null) this._resumeTimer = setTimeout(() => this._expireResume(), remaining);
+    }
+
     this._transition(NET_STATE.CONNECTING);
     let ws;
     try {
-      const sep = this.wsUrl.includes("?") ? "&" : "?";
-      ws = new WebSocket(`${this.wsUrl}${sep}token=${encodeURIComponent(this.token)}`);
+      const joinUrl = buildJoinUrl(this.wsUrl, this.resumeRegionId);
+      const sep = joinUrl.includes("?") ? "&" : "?";
+      ws = new WebSocket(`${joinUrl}${sep}token=${encodeURIComponent(this.token)}`);
     } catch {
       this._scheduleReconnect();
       return;
@@ -153,7 +191,7 @@ export class NetClient {
 
     ws.addEventListener("open", () => {
       if (this.ws !== ws) return;
-      this._reconnectDelayMs = 2000;
+      this._reconnectDelayMs = this.reconnectBaseMs;
       this.seq = 0;
       this.pendingInputs = [];
       this._transition(NET_STATE.AWAITING_WELCOME);
@@ -167,6 +205,9 @@ export class NetClient {
 
       if (msg.type === S2C.WELCOME) {
         if (this.state !== NET_STATE.AWAITING_WELCOME) return;
+        this.resumeRegionId = msg.regionId || this.resumeRegionId;
+        this.resumeUntil = 0;
+        this._clearResumeTimer();
         this.playerId = msg.playerId;
         this.netId = msg.netId || 0;
         this.pendingInputs = [];
@@ -182,6 +223,7 @@ export class NetClient {
         const detail = msg.message || msg.code || "server_error";
         const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED"]);
         if (lobbyCodes.has(msg.code)) {
+          this._clearResumeTimer();
           this.state = NET_STATE.AUTH_TERMINATED;
           try { ws.close(1000, msg.code); } catch {}
           this.onLobbyRedirect(msg.code, detail);
@@ -235,18 +277,21 @@ export class NetClient {
       this.pendingInputs = [];
 
       if (ev && (ev.code === 4001 || ev.code === 4002)) {
+        this._clearResumeTimer();
         this._transition(NET_STATE.AUTH_TERMINATED, ev.code === 4001 ? "auth" : "taken over");
         this.onAuthClosed(ev.code, ev.reason || "");
         return;
       }
 
       if (ev && (ev.code === 4003 || ev.code === 4009)) {
+        this._clearResumeTimer();
         this._transition(NET_STATE.AUTH_TERMINATED, ev.reason || "lobby_required");
         this.onLobbyRedirect(ev.code === 4003 ? "LEVEL_LOCKED" : "INVALID_TICKET", ev.reason || "Please rejoin from the lobby.");
         return;
       }
 
       if (this.state !== NET_STATE.AUTH_TERMINATED && this.state !== NET_STATE.DISCONNECTED) {
+        if (this.resumeRegionId && !this.resumeUntil) this.resumeUntil = Date.now() + RESUME_WINDOW_MS;
         this._scheduleReconnect();
       }
     });
@@ -275,8 +320,8 @@ export class NetClient {
   _scheduleReconnect() {
     if (this.state === NET_STATE.AUTH_TERMINATED || this._reconnectTimer) return;
     this._transition(NET_STATE.RECONNECT_WAIT);
-    const delay = this._reconnectDelayMs;
-    this._reconnectDelayMs = Math.min(5000, Math.round(this._reconnectDelayMs * 1.4));
+    const delay = this.resumeUntil ? Math.max(0, Math.min(this._reconnectDelayMs, this.resumeUntil - Date.now())) : this._reconnectDelayMs;
+    this._reconnectDelayMs = Math.min(this.reconnectMaxMs, Math.round(this._reconnectDelayMs * 1.4));
     this._reconnectTimer = setTimeout(() => {
       this._reconnectTimer = null;
       if (this.state === NET_STATE.RECONNECT_WAIT) {
@@ -410,6 +455,7 @@ export class NetClient {
 
   disconnect() {
     this._stopPingLoop();
+    this._clearResumeTimer();
     if (this._reconnectTimer) {
       clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;

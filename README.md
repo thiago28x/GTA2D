@@ -12,6 +12,8 @@ bun run dev
 
 Open the URL printed in the terminal. The launcher serves the website, API, and multiplayer connection on one port. It prefers `http://localhost:5173` and picks another port if a different checkout already uses it. Use `bun run dev 5180` to pin a port. On Windows, double-click `dev-servers.bat` for the same launcher.
 
+Game and map editor tabs stay open when files change. Use **Dev update ready · Reload** to apply client or map edits after saving your work. Backend and shared simulation edits can still restart Bun, but the game keeps its rendered city and tries to rejoin the same island for up to a minute. Local reloads within that window also resume the same island without the lobby; sign-in and island access still apply.
+
 The terminal shows the running branch and checkout. Browser assets live-reload, and Bun restarts the game server when backend modules change. Press **Ctrl+C** to stop the game. After a branch switch, run the command from the checkout you intend to play.
 
 The launcher uses `DATABASE_URL` from `.env`. Linked worktrees use the main checkout’s `.env` if they have no local one. The built-in PostgreSQL database starts on demand and keeps accounts in the main checkout’s `.pgdata` across restarts. A blank `DATABASE_URL` selects disposable in-memory accounts. Changing ports can require signing in again with the same account.

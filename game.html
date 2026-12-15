@@ -19,6 +19,8 @@
       }
     }
   </script>
+  <link rel="modulepreload" href="./game3d/main.js" />
+  <link rel="modulepreload" href="./game3d/vendor/three.module.min.js" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -1522,10 +1524,26 @@
   <script type="module">
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
     import { requireAuth } from "./game3d/auth.js";
+    import { fetchRegionMap } from "./shared/island-map-schema.js";
+    import { DEFAULT_REGION_ID, getRegion } from "./shared/regions.js";
+    import { prepareDevResume } from "./game3d/dev-resume.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
-      window.__AUTH__ = new URLSearchParams(location.search).get("offline") === "1" ? null : await requireAuth();
+      const params = new URLSearchParams(location.search);
+      const regionId = getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
+      const resume = prepareDevResume(params, regionId);
+      const offline = params.get("offline") === "1";
+      // A reconnect may open while Bun is still restarting. In that case,
+      // wait for /me before reading the map so we don't render its fallback.
+      const mapLoading = resume ? null : fetchRegionMap(regionId);
+      window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
+      if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
+        location.replace("lobby.html");
+        await new Promise(() => {});
+      }
+      window.__DEV_RESUME__ = resume;
+      window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
       const game = await import("./game3d/main.js");

@@ -1,39 +1,80 @@
 import { watch } from "node:fs";
 import { join } from "node:path";
 
-const reloadScript = `<script>
+const clientRoots = ["assets", "buildings3d", "cars3d", "css", "game3d", "js", "npcs3d", "shared", "data/island-maps"];
+const clientRootFiles = new Set([
+  "landing.html", "landing-i18n.js", "lobby.html", "lobby.js",
+  "setup.html", "setup.js", "admin.html", "admin.js", "game.html", "map-editor.html", "attribution.js",
+]);
+
+function reloadScript(page) {
+  return `<script>
   (() => {
+    const page = ${JSON.stringify(page)};
+    const protectedPage = page === "/game.html" || page === "/map-editor.html";
     const events = new EventSource("/__reload");
     let connected = false;
+    function offerReload(message) {
+      let button = document.getElementById("dev-update-ready");
+      if (!button) {
+        button = document.createElement("button");
+        button.id = "dev-update-ready";
+        button.type = "button";
+        button.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647;border:1px solid #f8c63d;border-radius:5px;background:#152743;color:#fff4d1;padding:8px 12px;font:600 12px system-ui;cursor:pointer";
+        button.onclick = () => location.reload();
+        document.body.append(button);
+      }
+      button.textContent = message;
+    }
     events.onopen = () => {
-      if (connected) location.reload();
+      // A server restart shouldn't tear down the current WebGL scene or editor.
+      if (connected && protectedPage) offerReload("Dev server reconnected · Reload if needed");
       connected = true;
     };
-    events.onmessage = () => location.reload();
+    events.onmessage = ({ data }) => {
+      const files = JSON.parse(data);
+      const regionId = new URLSearchParams(location.search).get("regionId") || "vice-key-1";
+      const applies = files.some((file) => {
+        if (file.startsWith("data/island-maps/")) {
+          return page === "/map-editor.html" || (page === "/game.html" && file === "data/island-maps/" + regionId + ".json");
+        }
+        if (file.endsWith(".html")) return "/" + file === page;
+        if (file === "lobby.js" || file === "setup.js" || file === "admin.js") return "/" + file.replace(/\\.js$/, ".html") === page;
+        if (file === "landing-i18n.js") return page === "/landing.html";
+        if (file === "attribution.js" || file.startsWith("assets/") || file.startsWith("css/")) return true;
+        return protectedPage || file === "game3d/auth.js" || file.startsWith("shared/");
+      });
+      if (!applies) return;
+      if (protectedPage) offerReload("Dev update ready · Reload");
+      else location.reload();
+    };
   })();
 </script>`;
+}
 
 export function createLocalReload(root) {
   const clients = new Set();
+  const changed = new Set();
   const encoder = new TextEncoder();
-  const directories = [".", "assets", "assets/buildings", "buildings3d",
-    "buildings3d/archetypes", "cars3d", "npcs3d", "game3d", "shared"];
   let timer;
-  const watchers = directories.flatMap((dir) => {
+  const watchers = [".", ...clientRoots].flatMap((dir) => {
     try {
-      return watch(join(root, dir), { persistent: false }, (_event, filename) => {
-        if (!filename || filename.startsWith(".") || !/\.(html|js|css|png|jpg|json)$/i.test(filename)) return;
+      return watch(join(root, dir), { persistent: false, recursive: dir !== "." }, (_event, filename) => {
+        if (!filename) return;
+        filename = filename.replaceAll("\\", "/");
+        if (filename.split("/").some(part => part.startsWith("."))) return;
+        if (dir === "." ? !clientRootFiles.has(filename) :
+          !/\.(js|mjs|css|png|jpe?g|webp|svg|ico|json|woff2?|wav|ogg|mp3|glb|gltf)$/i.test(filename)) return;
+        changed.add(dir === "." ? filename : `${dir}/${filename}`);
         clearTimeout(timer);
         timer = setTimeout(() => {
-          const notice = encoder.encode("data: reload\n\n");
+          const notice = encoder.encode(`data: ${JSON.stringify([...changed])}\n\n`);
+          changed.clear();
           for (const client of clients) {
-            try {
-              client.enqueue(notice);
-            } catch {
-              clients.delete(client);
-            }
+            try { client.enqueue(notice); }
+            catch { clients.delete(client); }
           }
-        }, 100);
+        }, 125);
       });
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
@@ -42,8 +83,9 @@ export function createLocalReload(root) {
   });
 
   return {
-    inject(html) {
-      return html.includes("</body>") ? html.replace("</body>", `${reloadScript}</body>`) : html + reloadScript;
+    inject(html, path = "/landing.html") {
+      const script = reloadScript(path);
+      return html.includes("</body>") ? html.replace("</body>", `${script}</body>`) : html + script;
     },
     subscribe(signal) {
       let client;

@@ -41,6 +41,7 @@ import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { redirectToLanding } from "./auth.js";
+import { clearDevResume, rememberDevRegion } from "./dev-resume.js";
 import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
@@ -324,7 +325,8 @@ const activeRegion = getRegion(requestedRegionId) || getRegion(DEFAULT_REGION_ID
 const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
-const regionMap = await fetchRegionMap(activeRegionId);
+const regionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
+delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
 if (isRustHarbor) {
   dayNight.scenePalette = "harbor";
@@ -675,19 +677,26 @@ function applyMissionState(state, notify = false) {
 
 const net = new NetClient({
   token: window.__AUTH__?.token || "",
+  localDev: gameConfig.localDev === true,
+  initialResume: window.__DEV_RESUME__,
   onAuthClosed(code) {
+    clearDevResume();
     redirectToLanding(
       code === 4002 ? "You logged in from another place." : "Session ended or account banned. Please log in again.",
       code === 4001
     );
   },
   onLobbyRedirect(_code, message) {
+    clearDevResume();
     try {
       if (message) sessionStorage.setItem("vk_lobby_msg", message);
     } catch {}
     location.replace("lobby.html");
   },
-  onStatusChange({ status, detail, rttMs, playerCount }) {
+  onStatusChange({ status, detail, rttMs, playerCount, netState }) {
+    if (netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
+      rememberDevRegion(authUser?.id, net.resumeRegionId, net.resumeUntil);
+    }
     // No server means there is no saved checkpoint to restore: the default
     // spawn is already the final one, so loading can complete.
     if (status === "offline") {
@@ -787,6 +796,7 @@ const net = new NetClient({
     if (msg.ok) sfxTone({ type: "triangle", f0: 660, f1: 990, dur: 0.12, vol: 0.05 });
   },
   onWelcome(msg) {
+    rememberDevRegion(authUser?.id, msg.regionId);
     if (interiorState) {
       interiorState = null;
       interiorWorld.hide();
@@ -2267,6 +2277,7 @@ window.addEventListener("focus", () => {
   syncAudioWithTabState();
 });
 window.addEventListener("pagehide", () => {
+  if (net.isOnline) rememberDevRegion(authUser?.id, net.resumeRegionId);
   tabHidden = true;
   syncAudioWithTabState();
 });
