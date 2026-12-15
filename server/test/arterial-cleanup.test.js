@@ -75,7 +75,8 @@ function overlaps(a, b) {
 test("key building, frontage and foundry placements stay separate without hiding either asset", () => {
   const cases = {
     "mangrove-bay-2": [
-      ["mb-hammock-house-3", "fd-ridge-villa"],
+      // The ridge villa was removed in the subsequent map edit. Check separation if it is placed again.
+      ["mb-hammock-house-3", "fd-ridge-villa", { optionalSecond: true }],
       ["mb-waterside-shack-1", "mb-reedwater-placard"],
     ],
     "rust-harbor-3": [
@@ -88,7 +89,11 @@ test("key building, frontage and foundry placements stay separate without hiding
   for (const [id, pairs] of Object.entries(cases)) {
     const map = loadRegionMap(id);
     const rows = new Map(map.objects.filter(o => !o.deleted).map(o => [o.id, o]));
-    for (const [a, b] of pairs) {
+    for (const [a, b, { optionalSecond = false } = {}] of pairs) {
+      if (optionalSecond && !rows.has(b)) {
+        expect(rows.has(a), a).toBe(true);
+        continue;
+      }
       expect(rows.has(a) && rows.has(b), a + " / " + b).toBe(true);
       expect(overlaps(solid(rows.get(a)), solid(rows.get(b))), a + " / " + b).toBe(false);
     }

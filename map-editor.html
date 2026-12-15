@@ -761,11 +761,20 @@ function readTerrainInputs() {
 }
 
 // ---------- add / clone helpers ----------
-function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null) {
+function claimObjectId(savedId, prefix, suffix) {
+  // Saved object IDs are referenced by gameplay (e.g. landmark lights), not just the editor.
+  if (savedId) return records.has(savedId) ? null : savedId;
+  let id;
+  do { id = prefix + '-' + (++addedSeq) + '-' + suffix; } while (records.has(id));
+  return id;
+}
+
+function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null) {
+  const id = claimObjectId(savedId, 'added', assetType?.replace(/[^a-z0-9]+/gi, '-'));
+  if (!id) return null;
   const created = createAssetObject(assetType, seed ?? 1);
   if (!created) return null;
   const { def, obj } = created;
-  const id = `added-${++addedSeq}-${assetType.replace(/[^a-z0-9]+/gi, "-")}`;
   obj.userData.editorId = id;
   if (roadGen) obj.userData.roadGen = roadGen;
   if (transform) {
@@ -785,7 +794,7 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
   return rec;
 }
 
-function addCloneObject(cloneFrom, transform, name, category) {
+function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
   let src = defaultObjects.get(cloneFrom);
   if (!src) {
     const m = /^default-(\d+)$/.exec(String(cloneFrom || ""));
@@ -793,10 +802,11 @@ function addCloneObject(cloneFrom, transform, name, category) {
   }
   if (!src) return null;
   const resolvedCloneFrom = src.userData?.stableId || cloneFrom;
+  const id = claimObjectId(savedId, 'clone', resolvedCloneFrom);
+  if (!id) return null;
   const obj = src.clone(true);
   // The saved transform is already relative to the ground.
   delete obj.userData.editorGrade;
-  const id = `clone-${++addedSeq}-${resolvedCloneFrom}`;
   obj.userData.editorId = id;
   obj.visible = true;
   obj.position.fromArray(transform.pos);
@@ -908,7 +918,6 @@ function applyState(state) {
   }
 
   let applied = 0, skipped = 0;
-  const idRemap = new Map();
   for (const entry of normalized.objects) {
     const t = { pos: entry.pos, rotY: entry.rotY || 0, scale: entry.scale || 1 };
     if (entry.source === "default") {
@@ -922,17 +931,17 @@ function applyState(state) {
       rec.obj.scale.setScalar(t.scale * getObjectModelScale(rec.obj));
       applied++;
     } else if (entry.source === "added") {
-      const added = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null);
-      if (added) { added.pad = entry.pad; applied++; idRemap.set(entry.id, added.id); if (entry.parentId) added.parentId = entry.parentId; } else skipped++;
+      const added = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id);
+      if (added) { added.pad = entry.pad; added.parentId = entry.parentId; applied++; } else skipped++;
     } else if (entry.source === "clone") {
-      const clone = addCloneObject(entry.cloneFrom, t, entry.name, entry.category);
-      if (clone) { clone.pad = entry.pad; applied++; } else skipped++;
+      const clone = addCloneObject(entry.cloneFrom, t, entry.name, entry.category, entry.id);
+      if (clone) { clone.pad = entry.pad; clone.parentId = entry.parentId; applied++; } else skipped++;
     } else skipped++;
   }
 
-  // Re-link cars to their (re-created) parent building.
+  // Validate parent links after replay so they can point to later entries or defaults.
   for (const rec of records.values()) {
-    if (rec.parentId) rec.parentId = idRemap.get(rec.parentId) || null;
+    if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) rec.parentId = null;
   }
 
   refreshAllPads();
