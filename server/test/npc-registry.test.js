@@ -260,3 +260,15 @@ describe("npc websocket flow", () => {
     }
   });
 });
+
+test("named NPC anchor in water relocates to a street, same spot every call", async () => {
+  const { isOnLandOrBridge } = await import("../../shared/island-math.js");
+  // Tiny offset island: every authored anchor is open water on this map.
+  const map = { terrain: { polygon: [[800, 800], [860, 800], [860, 860], [800, 860]] }, roads: { paths: [] } };
+  const card = getNpc("luana-caminos");
+  const a = npcSpawnPosition(card, "vice-key-1", map);
+  const b = npcSpawnPosition(card, "vice-key-1", map);
+  expect(a.relocated).toBe(true);
+  expect(a).toEqual(b);
+  expect(isOnLandOrBridge(a.x, a.z, 0.4, map)).toBe(true);
+});

@@ -6,6 +6,7 @@ import {
   getMainRoadZ,
   getNorthRoadZ,
   getSouthRoadZ,
+  getRandomRoadsideSpawn,
   isOnLandOrBridge,
 } from "./island-math.js";
 
@@ -894,6 +895,13 @@ export class NpcManager {
   }
 
   spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null } = {}) {
+    // Never load an NPC into water (map edits can strand authored or
+    // vehicle-relative spawn points): relocate to a random street.
+    if (!isOnLandOrBridge(x, z, 0.4, this.map)) {
+      const street = getRandomRoadsideSpawn(this.rng, this.map);
+      x = street.x;
+      z = street.z;
+    }
     const id = `npc_${++this._seq}`;
     const npc = {
       id,

@@ -14,7 +14,7 @@ export async function connectSolo(net, map, regionId) {
     colliders,
     parkedVehicles: initialParkedVehicles,
     maxPlayers: 1,
-    npcs: new NpcService(null, regionId),
+    npcs: new NpcService(null, regionId, map),
     store: {
       loadOrCreatePlayer: async ({ id, username, spawn }) => ({ id, username, ...spawn, money }),
       applyEconomyTx: async ({ deltaMoney }) => {

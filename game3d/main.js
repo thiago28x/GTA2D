@@ -442,7 +442,7 @@ const npcUi = new NpcUI({ contactsList: document.getElementById("contactsList") 
 // nameplates attach once per NPC.
 const namedNpcBodies = namedNpcs()
   .map((card) => {
-    const pos = npcSpawnPosition(card, activeRegionId);
+    const pos = npcSpawnPosition(card, activeRegionId, regionMap);
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,

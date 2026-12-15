@@ -2,6 +2,7 @@ import registryData from "../data/npcs.json" with { type: "json" };
 import anchorsByRegion from "../data/mission-anchors.json" with { type: "json" };
 import contracts from "../data/missions/contracts.json" with { type: "json" };
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
+import { getRandomRoadsideSpawn, isOnLandOrBridge } from "./island-math.js";
 
 /**
  * NPC Registry: one card per NPC, the single source of truth that missions,
@@ -141,13 +142,32 @@ export function namedNpcs() {
 /**
  * World position of a named NPC in a region, from its spawn anchor + offset.
  * Returns null for crowd archetypes or regions without that anchor.
+ *
+ * When a map is given and the anchor sits in water on it (edited island),
+ * the NPC relocates to a random street instead of loading into the sea.
+ * The street pick is seeded by npc + region so client body and server
+ * talk-proximity check always agree on the same spot.
  */
-export function npcSpawnPosition(card, regionId = "vice-key-1") {
+export function npcSpawnPosition(card, regionId = "vice-key-1", map = null) {
   if (!card?.spawn) return null;
   const anchor = anchorsByRegion[regionId]?.[card.spawn];
   if (!anchor) return null;
   const [dx, dz] = card.spawnOffset ?? [0, 0];
-  return { x: anchor.x + dx, z: anchor.z + dz, anchor: card.spawn };
+  const pos = { x: anchor.x + dx, z: anchor.z + dz, anchor: card.spawn };
+  if (map && !isOnLandOrBridge(pos.x, pos.z, 0.4, map)) {
+    let seed = 2166136261;
+    for (const ch of `${card.id}@${regionId}`) {
+      seed ^= ch.charCodeAt(0);
+      seed = Math.imul(seed, 16777619);
+    }
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const street = getRandomRoadsideSpawn(rng, map);
+    return { x: street.x, z: street.z, anchor: card.spawn, relocated: true };
+  }
+  return pos;
 }
 
 /** Dialogue line for a relationship stage; rotates by talkCount. */

@@ -16,9 +16,10 @@ import { encodeMessage, S2C } from "./protocol.js";
  * then lives in memory for the session.
  */
 export class NpcService {
-  constructor(store, regionId = "vice-key-1") {
+  constructor(store, regionId = "vice-key-1", map = null) {
     this.store = store;
     this.regionId = regionId;
+    this.map = map;
   }
 
   async attach(player) {
@@ -47,7 +48,7 @@ export class NpcService {
   view(player) {
     const contacts = namedNpcs().map((card) => {
       const state = this.stateFor(player, card.id);
-      const pos = npcSpawnPosition(card, this.regionId);
+      const pos = npcSpawnPosition(card, this.regionId, this.map);
       return {
         ...npcCardSummary(card),
         stage: stageFor(state),
@@ -87,7 +88,7 @@ export class NpcService {
   talk(player, npcId) {
     const card = getNpc(npcId);
     if (!card || card.tier < 1) return;
-    const pos = npcSpawnPosition(card, this.regionId);
+    const pos = npcSpawnPosition(card, this.regionId, this.map);
     if (!pos) return;
     // Server-authoritative proximity: no talking across the island.
     if (Math.hypot(player.x - pos.x, player.z - pos.z) > TALK_RANGE) {

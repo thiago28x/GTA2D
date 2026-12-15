@@ -7,7 +7,7 @@ export class GameRoom extends SimulationRoom {
     super({
       ...options,
       missions: new MissionService(options.store, options.regionId ?? "vice-key-1"),
-      npcs: new NpcService(options.store, options.regionId ?? "vice-key-1"),
+      npcs: new NpcService(options.store, options.regionId ?? "vice-key-1", options.map ?? null),
     });
   }
 }

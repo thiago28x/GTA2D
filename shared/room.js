@@ -3,7 +3,7 @@ import { Combat } from "./combat.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
 import { isWaterCapableVehicle } from "./seaplane-physics.js";
-import { stepPlayerOnFoot } from "./player-physics.js";
+import { isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
 import { getRandomRoadsideSpawn } from "./island-math.js";
@@ -157,6 +157,15 @@ export class GameRoom {
       vehicleModel: "redHatchback",
     });
 
+    // A previous save must never load the character into water: the map
+    // may have been edited (or the save made) since that position was
+    // stored. The random roadside spawn above is only a fallback for new
+    // players, so validate the saved spot against THIS map and relocate
+    // to a random street when it is wet.
+    const start = isPlayerInWater(saved.x, saved.z, 0.7, this.map)
+      ? fallbackSpawn
+      : saved;
+
     const netId = this.nextPlayerNetId++;
     const crime = createCrimeState(saved.crime ?? profile.crime ?? {});
     // Banked points are the ONLY source of level. Never seed points from a
@@ -177,11 +186,11 @@ export class GameRoom {
       isImpersonation: !!profile.isImpersonation,
       mode: PLAYER_MODE.ON_FOOT,
       vehicleId: null,
-      x: saved.x,
-      z: saved.z,
+      x: start.x,
+      z: start.z,
       vx: 0,
       vz: 0,
-      heading: saved.heading,
+      heading: start.heading ?? saved.heading,
       speed: 0,
       animState: "idle",
       animPhase: 0,
@@ -189,8 +198,8 @@ export class GameRoom {
       lastReceivedSeq: 0,
       inputQueue: [],
       inputCredit: 0,
-      lastSavedX: saved.x,
-      lastSavedZ: saved.z,
+      lastSavedX: start.x,
+      lastSavedZ: start.z,
       dirtyCheckpoint: false,
       parkedTicks: new Map(),
       knownPlayerNetIds: new Map(), // netId -> level last sent (resend meta on level-up)
