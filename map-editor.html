@@ -755,6 +755,7 @@ function rebuildBaseWorld(mapConfig) {
     const rec = {
       id, obj, name, category, source: "default",
       assetType: null, seed: null, cloneFrom: null,
+      foundation: "raise",
       deleted: false, lotId: obj.userData?.lotId || null,
       original: snapshotTransform(obj),
     };
@@ -3990,12 +3991,14 @@ function frame(now) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
-      if (rec.source === "default" && !obj.userData.fitFoundation && rec.foundation !== "flatten") continue;
+      if (rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
           obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
       const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
-      const grade = owner?.foundationHeight ?? fitHouseFoundation(obj,map);
+      const grade = rec.foundation === "flatten"
+        ? owner?.foundationHeight ?? fitHouseFoundation(obj,map)
+        : fitHouseFoundation(obj,map);
       obj.userData.gradeYaw = obj.rotation.y;
       obj.userData.gradeScale = obj.scale.x;
       obj.userData.gradeFoundation = rec.foundation;
