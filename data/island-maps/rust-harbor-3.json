@@ -16622,11 +16622,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -321,
+        -317,
         0,
-        289
+        290.5
       ],
-      "rotY": 0,
+      "rotY": 3.142,
       "scale": 0.7,
       "pad": {
         "mode": "hidden",
@@ -17054,9 +17054,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -408,
+        -406.5,
         0,
-        342
+        344
       ],
       "rotY": -1.571,
       "scale": 0.9,
@@ -21030,9 +21030,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -182.13,
+        -185,
         0,
-        188.563
+        189
       ],
       "rotY": 0.46,
       "scale": 0.89,
@@ -21046,9 +21046,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -176.215,
+        -167,
         0,
-        181.12
+        186.5
       ],
       "rotY": 0.83,
       "scale": 1.03,
@@ -21110,9 +21110,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -180.76,
+        -183.5,
         0,
-        193.629
+        194.5
       ],
       "rotY": 2.31,
       "scale": 0.89,
@@ -22358,9 +22358,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -232.438,
+        -229,
         0,
-        451.397
+        449
       ],
       "rotY": 0.22,
       "scale": 1.03,
@@ -24830,9 +24830,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -311,
+        -305.5,
         0,
-        310
+        314
       ],
       "rotY": 1.571,
       "scale": 0.89,
@@ -25070,9 +25070,9 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -206,
+        -203.5,
         0,
-        355
+        348.5
       ],
       "rotY": 0,
       "scale": 0.78,
@@ -30782,9 +30782,9 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -176,
+        -206.5,
         0,
-        188
+        196.5
       ],
       "rotY": 1.571,
       "scale": 0.8,
@@ -30806,9 +30806,9 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -203,
+        -202,
         0,
-        174
+        182
       ],
       "rotY": 0,
       "scale": 0.8,
@@ -37742,9 +37742,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -193.747,
+        -189,
         0,
-        185.1
+        188.5
       ],
       "rotY": 5.64,
       "scale": 0.938,
@@ -39326,9 +39326,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -172.163,
+        -160,
         0,
-        436.603
+        443.5
       ],
       "rotY": 2.92,
       "scale": 1.03,
@@ -46430,9 +46430,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -172.435,
+        -156.5,
         0,
-        441.662
+        446
       ],
       "rotY": 0.47,
       "scale": 1.398,
@@ -53886,6 +53886,38 @@
       "scale": 1,
       "assetType": "car:fireTruck",
       "seed": 1
+    },
+    {
+      "id": "added-1-house-parkingSmall",
+      "source": "added",
+      "name": "Small Parking Lot",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -309,
+        0,
+        299
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:parkingSmall",
+      "seed": 35646
+    },
+    {
+      "id": "added-2-house-parkingSmall",
+      "source": "added",
+      "name": "Small Parking Lot",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -308,
+        0,
+        290.5
+      ],
+      "rotY": 3.142,
+      "scale": 1,
+      "assetType": "house:parkingSmall",
+      "seed": 8441
     }
   ]
 }

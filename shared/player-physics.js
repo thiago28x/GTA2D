@@ -142,13 +142,13 @@ function evaluatePlatformCollider(x, z, radius, curElev, c) {
 
   const isElevated = curElev > PLATFORM_STEP_UP;
   const railInset = Math.min(0.28, radius * 0.72);
-  const stairMargin = Math.min(0.22, radius * 0.55);
+  const stairMargin = Math.min(0.12, radius * 0.3);
 
   if (isElevated) {
     // Check stairs first (includes doorway landing overlap into deck)
     for (let i = 0; i < p.stairs.length; i++) {
       const sy = sampleStairHeight(lx, lz, p.stairs[i], true, stairMargin);
-      if (sy !== null && Math.abs(sy - curElev) <= PLATFORM_STEP_UP) {
+      if (sy !== null) {
         return { handled: true, allowed: true, elevY: sy };
       }
     }
@@ -170,20 +170,14 @@ function evaluatePlatformCollider(x, z, radius, curElev, c) {
     return null;
   }
 
-  // Ground level (or lower steps of stairs): check if stepping onto / climbing a stair ramp
+  // Ground level (or lower steps of stairs): allow stepping onto the stair ramp
+  // from any direction (including from behind/side or after spawning inside stairs)
+  // and snap onto the step height so the player can freely go up or down.
   for (let i = 0; i < p.stairs.length; i++) {
     const s = p.stairs[i];
     const sy = sampleStairHeight(lx, lz, s, false, stairMargin);
     if (sy !== null) {
-      if (sy <= curElev + PLATFORM_STEP_UP) {
-        return { handled: true, allowed: true, elevY: sy };
-      }
-      return { handled: true, allowed: false };
-    }
-    // Block walking into the high side/underside of the staircase from the ground
-    const syOuter = sampleStairHeight(lx, lz, s, false, -radius * 0.45);
-    if (syOuter !== null && syOuter > curElev + PLATFORM_STEP_UP) {
-      return { handled: true, allowed: false };
+      return { handled: true, allowed: true, elevY: sy };
     }
   }
 

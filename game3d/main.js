@@ -1033,7 +1033,7 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD: Move • LMB / Space: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F / E: Car • T: Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
+  "WASD: Move • Space: Jump • LMB: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F / E: Car • T: Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
 const DRIVEBY_CONTROLS_HINT =
   "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F / E: Exit";
 const VEHICLE_CONTROLS_HINT =
@@ -3011,7 +3011,7 @@ window.addEventListener("keydown", (e) => {
       input.brake = true;
     } else {
       e.preventDefault();
-      attemptFire(false);
+      if (!e.repeat) player.jump();
     }
   }
   if (k === "r" && !e.repeat && (!player.isInVehicle || player.canDriveBy())) {

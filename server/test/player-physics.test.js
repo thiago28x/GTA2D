@@ -260,5 +260,48 @@ describe("On-foot player physics", () => {
     };
     walkDir(pGround, { up: true }, 15, [bayou]);
     expect(pGround.elevY).toBe(0);
+
+    // 5. Spawning/reloading inside stairs or approaching from the side/behind self-corrects onto stairs
+    //    and allows walking both up onto the deck and down to the ground
+    const coastalFlat = makeCollider(PRESETS.ref2, 0, 0, 0, 1.0);
+    const cfStair = coastalFlat.platform.stairs[0];
+    const midZ = (cfStair.rampMinZ + cfStair.rampMaxZ) * 0.5;
+    const midX = (cfStair.minX + cfStair.maxX) * 0.5;
+
+    // Reloaded in the middle of stairs with elevY = 0 -> walk UP onto deck
+    const pStuckUp = {
+      mode: "foot",
+      x: midX,
+      z: midZ,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pStuckUp, { up: true }, 16, [coastalFlat]);
+    expect(pStuckUp.elevY).toBeCloseTo(coastalFlat.platform.floorY, 2);
+
+    // Reloaded in the middle of stairs with elevY = 0 -> walk DOWN to ground
+    const pStuckDown = {
+      mode: "foot",
+      x: midX,
+      z: midZ,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pStuckDown, { down: true }, 20, [coastalFlat]);
+    expect(pStuckDown.elevY).toBe(0);
+    expect(pStuckDown.z).toBeGreaterThan(cfStair.rampMaxZ);
+
+    // Approaching from the side/behind ("wrong way") -> snaps onto stairs and climbs to deck
+    const pSide = {
+      mode: "foot",
+      x: cfStair.minX - 0.5,
+      z: midZ,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pSide, { right: true }, 6, [coastalFlat]);
+    expect(pSide.elevY).toBeGreaterThan(0.5);
+    walkDir(pSide, { up: true }, 16, [coastalFlat]);
+    expect(pSide.elevY).toBeCloseTo(coastalFlat.platform.floorY, 2);
   });
 });

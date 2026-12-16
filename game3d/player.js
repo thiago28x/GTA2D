@@ -87,6 +87,9 @@ export class UserPlayer {
     this.y = 0.04;
     this.z = 0;
     this.elevY = 0;
+    this.jumpY = 0;
+    this.jumpVy = 0;
+    this.isJumping = false;
     this.vx = 0;
     this.vz = 0;
     this.heading = 0;
@@ -139,6 +142,13 @@ export class UserPlayer {
 
   canDriveBy(weaponId = this.equippedWeaponId) {
     return this.isDriveByVehicle && isDriveByWeapon(weaponId);
+  }
+
+  jump() {
+    if (this.isInVehicle || this.isSwimming || this.isJumping || this.eject) return false;
+    this.isJumping = true;
+    this.jumpVy = 6.2;
+    return true;
   }
 
   _getTargetY() {
@@ -735,9 +745,23 @@ export class UserPlayer {
       stepPlayerOnFoot(this, input, Math.min(step, left), context);
     }
 
+    if (this.isJumping) {
+      this.jumpVy -= 18.0 * dt;
+      this.jumpY += this.jumpVy * dt;
+      if (this.jumpY <= 0) {
+        this.jumpY = 0;
+        this.jumpVy = 0;
+        this.isJumping = false;
+      }
+    }
+
     const targetY = this._getTargetY();
-    const yRate = (this.elevY || 0) > 0.01 ? 22 : 14;
-    this.y += (targetY - this.y) * Math.min(1, dt * yRate);
+    if (this.isJumping) {
+      this.y = targetY + this.jumpY;
+    } else {
+      const yRate = (this.elevY || 0) > 0.01 ? 22 : 14;
+      this.y += (targetY - this.y) * Math.min(1, dt * yRate);
+    }
 
     this.npc.setPose(this.animState, this.animPhase, {
       weapon: this._buildWeaponPoseOpts(false),
