@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import clip from "./vendor/polygon-clipping.js";
+import { drapeMeshes } from "./terrain-grade.js";
 import { capsule } from "./land-brush.js";
 import { landParts, normalizePad } from "../shared/island-map-schema.js";
-import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "../shared/island-math.js";
+import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, landHeight, isPointInPolygon2D } from "../shared/island-math.js";
 
 // Match the vertices used by the rendered plateau (not the wider sand rim).
 export function plateauEdges(map) {
@@ -68,7 +69,7 @@ function shapes(parts, inv) {
 
 const cache = new WeakMap();
 
-function trim(mesh, land, settings) {
+function trim(mesh, land, settings, grade) {
   const {width, depth, height, tile} = mesh.userData.groundPad;
   const {mode, setback, x, z} = settings;
   const scale = mesh.getWorldScale(new THREE.Vector3());
@@ -80,9 +81,9 @@ function trim(mesh, land, settings) {
   const rect = projectedBox(mesh.matrixWorld, w, d, dx, dz);
   const edges = mode === "auto" ? nearbyEdges(rect, land, setback) : [];
   const inside = mode === "original" || (mode === "auto" && onLand(rect[0],land));
-  const key = JSON.stringify([settings,scale.x,inside,edges,edges.length ? rect : null]);
+  const key = JSON.stringify([settings,scale.x,inside,edges,edges.length || grade ? rect : null, grade?.base]);
   const previous = cache.get(mesh);
-  if (previous?.key === key) {
+  if (previous?.key === key && previous.terrain === grade?.map.terrain) {
     mesh.visible = previous.visible;
     return previous.trimmed;
   }
@@ -115,7 +116,10 @@ function trim(mesh, land, settings) {
       : new THREE.PlaneGeometry(w,d).translate(dx,-dz,0);
     geo.rotateX(-Math.PI/2).translate(0, top + lift, 0);
   } else if (!trimmed) {
-    geo = new THREE.BoxGeometry(w,height,d).translate(dx,lift,dz);
+    // Sample across long parking areas and driveways, including their paint.
+    const nx = grade ? Math.ceil(w*scale.x/1.5) : 1;
+    const nz = grade ? Math.ceil(d*scale.z/1.5) : 1;
+    geo = new THREE.BoxGeometry(w,height,d,nx,1,nz).translate(dx,lift,dz);
   } else {
     geo = new THREE.ExtrudeGeometry(shapes(parts, mesh.matrixWorld.clone().invert()),
       { depth: height, bevelEnabled: false });
@@ -131,7 +135,8 @@ function trim(mesh, land, settings) {
   if (previous) mesh.geometry.dispose();
   mesh.geometry = geo;
   mesh.visible = !!parts.length;
-  cache.set(mesh, {key, trimmed, visible: mesh.visible});
+  if (grade && mesh.visible) drapeMeshes(mesh, grade.map, grade.base);
+  cache.set(mesh, {key, trimmed, visible: mesh.visible, terrain: grade?.map.terrain});
   return trimmed;
 }
 
@@ -141,12 +146,49 @@ export function padMeshes(obj) {
   return pads;
 }
 
-export function updatePads(pads, land, options) {
+const propOrigins = new WeakMap();
+
+// Yard groups contain only surface pads and freestanding props. Leave models
+// with a lawn directly on the building root (e.g. mansions) rigid.
+function fitYard(yard, map, mode) {
+  if (!yard?.parent?.userData.modelScale) return;
+  const graded = mode === "auto" && map?.terrain?.elevationZones?.length;
+  const center = yard.parent.getWorldPosition(new THREE.Vector3());
+  const base = graded ? landHeight(center.x,center.z,map) : 0;
+  const scale = yard.getWorldScale(new THREE.Vector3()).y;
+  for (const prop of yard.children) {
+    if (prop.userData.groundPad) continue;
+    const origin = propOrigins.get(prop) ?? {y: prop.position.y, tilt: prop.rotation.z};
+    propOrigins.set(prop, origin);
+    prop.position.y = origin.y;
+    prop.rotation.z = origin.tilt;
+    if (!graded) continue;
+    const {x,z} = prop.getWorldPosition(new THREE.Vector3());
+    prop.position.y += (landHeight(x,z,map)-base)/scale;
+    if (prop.userData.picketFence) {
+      // Both fence LODs share the same local X axis.
+      const axis = new THREE.Vector3(1,0,0).transformDirection(prop.matrixWorld);
+      const rise = landHeight(x+axis.x,z+axis.z,map)-landHeight(x-axis.x,z-axis.z,map);
+      prop.rotation.z += Math.atan2(rise,2);
+    }
+  }
+  if (graded) return {base, map};
+}
+
+export function updatePads(pads, land, options, map) {
   const settings = normalizePad(options);
+  const yard = pads.find(p => p.userData.lawn)?.parent;
+  const grade = fitYard(yard, map, settings.mode);
   let trimmed = false;
   for (const mesh of pads) {
+    // Use the island's continuous grass in the editor, previews and game.
+    // Explicit original pads can still provide a deck over water.
+    if (mesh.userData.lawn && settings.mode !== "original") {
+      mesh.visible = false;
+      continue;
+    }
     mesh.updateWorldMatrix(true,false);
-    if (trim(mesh,land,settings)) trimmed = true;
+    if (trim(mesh,land,settings,mesh.parent === yard ? grade : undefined)) trimmed = true;
   }
   return trimmed;
 }
@@ -178,7 +220,7 @@ export function indexPadFloors(map, pads) {
     const {position, normal} = g.attributes;
     for (let i=0; i<(g.index?.count ?? position.count); i+=3) {
       const ids = [i,i+1,i+2].map(j => g.index?.getX(j) ?? j);
-      if (normal.getY(ids[0]) < 0.99) continue;
+      if (normal.getY(ids[0]) < 0.5) continue;
       const points = ids.map(j => new THREE.Vector3().fromBufferAttribute(position,j).applyMatrix4(mesh.matrixWorld));
       const tri = new THREE.Triangle(...points);
       const {min,max} = new THREE.Box3().setFromPoints(points);
@@ -193,12 +235,20 @@ export function indexPadFloors(map, pads) {
   }
 }
 
-const point = new THREE.Vector3();
+const ab = new THREE.Vector3(), ac = new THREE.Vector3();
 export function padHeight(map,x,z) {
   const faces = floors.get(map)?.get(cell(x,z));
   let y = 0;
   if (faces) for (const face of faces) {
-    if (face.a.y > y && face.containsPoint(point.set(x,face.a.y,z))) y = face.a.y;
+    // Interpolate in XZ so a sloping pad supports feet at the query point.
+    const {a,b,c} = face;
+    ab.subVectors(b,a);
+    ac.subVectors(c,a);
+    const det = ab.x*ac.z - ab.z*ac.x;
+    if (Math.abs(det) < 1e-12) continue;
+    const u = ((x-a.x)*ac.z - (z-a.z)*ac.x)/det;
+    const v = ((z-a.z)*ab.x - (x-a.x)*ab.z)/det;
+    if (u >= -1e-8 && v >= -1e-8 && u+v <= 1+1e-8) y = Math.max(y, a.y + u*ab.y + v*ac.y);
   }
   return y;
 }

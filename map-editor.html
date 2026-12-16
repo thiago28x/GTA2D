@@ -1286,8 +1286,8 @@ function refreshPads(rec) {
   const owner = rec.source === "default" && records.get(rec.lotId);
   const options = rec.pad ?? owner?.pad;
   rec.trimmed = siteGround
-    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options)
-    : updatePads(rec.pads, padLand, options);
+    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options, {terrain: currentTerrain})
+    : updatePads(rec.pads, padLand, options, {terrain: currentTerrain});
 }
 
 function rebuildGround(state) {
@@ -3000,7 +3000,7 @@ canvas.addEventListener("pointermove", (e) => {
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
           (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
       placingPreview.visible = !blocked;
-      if (!blocked && previewPads.length) updatePads(previewPads, padLand);
+      if (!blocked && previewPads.length) fitPreviewPads();
     } else {
       placingPreview.visible = false;
     }
@@ -3183,6 +3183,13 @@ function clearPlacingPreview() {
   previewPads = [];
 }
 
+function fitPreviewPads() {
+  const map = {terrain: currentTerrain};
+  const {x,z} = placingPreview.position;
+  if (previewPads.some(p => p.userData.lawn)) placingPreview.position.y = landHeight(x,z,map);
+  updatePads(previewPads, padLand, undefined, map);
+}
+
 function refreshPlacingPreview(at) {
   const prevPos = placingPreview ? placingPreview.position.clone() : null;
   clearPlacingPreview();
@@ -3218,7 +3225,7 @@ function refreshPlacingPreview(at) {
     placingPreview.visible = false;
   }
   view.scene.add(placingPreview);
-  if (anchor && previewPads.length) updatePads(previewPads, padLand);
+  if (anchor && previewPads.length) fitPreviewPads();
 }
 
 function setPlacing(def, btn) {

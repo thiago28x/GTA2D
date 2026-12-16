@@ -805,8 +805,8 @@ export function populateIslandWorld(
       const owner = lotEntriesById.get(obj.userData.lotId)?.group;
       const pads = padMeshes(obj);
       const settings = padSettings.get(obj) ?? padSettings.get(owner);
-      if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings);
-      else updatePads(pads, land, settings);
+      if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings, map);
+      else updatePads(pads, land, settings, map);
       floors.push(...pads);
     }
     indexPadFloors(map, floors);

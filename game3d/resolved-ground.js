@@ -4,8 +4,8 @@ import { pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shar
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
 
-export function fitSitePads(pads, ground, id, lotId, options) {
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options);
+export function fitSitePads(pads, ground, id, lotId, options, map) {
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map);
   const owner = ground.getOwner(id);
   if (owner?.type === "building") {
     const automatic = options?.mode !== "original";

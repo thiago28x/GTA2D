@@ -136,6 +136,60 @@ test("feet follow only visible pad triangles and saved original decks support wa
   expect(padHeight(map,69,70)).toBe(0);
 });
 
+test("auto yards follow terrain after moving and switching modes without tilting the house", async () => {
+  const { landHeight } = await import("../../shared/island-math.js");
+  const land = [[square(0,0,250)]];
+  const map = {terrain:{polygon:land[0][0], elevationZones:[
+    {bounds:[10,-30,50,30], height:4, feather:20},
+  ]}};
+  const house = new THREE.Group();
+  house.userData.modelScale = 1;
+  house.scale.setScalar(1.25);
+  house.rotation.y = Math.PI/2;
+  const {root, pad:lawn} = yard();
+  lawn.userData.lawn = true;
+  house.add(root);
+  const drive = createGroundPad(2,0.04,8,new THREE.MeshBasicMaterial(),2);
+  drive.position.set(0,0.015,2);
+  const fence = new THREE.Group();
+  fence.userData.picketFence = true;
+  fence.position.z = 4;
+  fence.rotation.y = Math.PI/2;
+  root.add(drive, fence);
+  const pads = [lawn, drive];
+  const fit = mode => {
+    house.position.y = landHeight(house.position.x,0,map);
+    updatePads(pads,land,{mode},map);
+    indexPadFloors(map,pads);
+  };
+  fit("auto");
+  const first = drive.geometry;
+  fit("auto");
+  expect(drive.geometry).toBe(first);
+  expect(house.rotation.z).toBe(0);
+  expect(lawn.visible).toBe(false);
+  expect(fence.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(landHeight(5,0,map),5);
+  expect(Math.abs(fence.rotation.z)).toBeGreaterThan(0.1);
+  for (const x of [-1,1,4,6]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x,10,0), new THREE.Vector3(0,-1,0));
+    const surface = ray.intersectObject(drive)[0].point.y;
+    expect(padHeight(map,x,0)).toBeCloseTo(surface,5);
+    // The triangles interpolate a curved hill between samples.
+    expect(Math.abs(surface-landHeight(x,0,map)-0.035*house.scale.y)).toBeLessThan(0.015);
+  }
+  fit("original");
+  expect(lawn.visible).toBe(true);
+  expect(fence.position.y).toBe(0);
+  expect(fence.rotation.z).toBe(0);
+  fit("hidden");
+  expect(drive.visible).toBe(false);
+  fit("auto");
+  house.position.x = 23;
+  fit("auto");
+  expect(fence.position.y).toBe(0);
+  expect(padHeight(map,27,0)).toBeCloseTo(4+0.035*house.scale.y,5);
+});
+
 test("Vice Key builds finite derived geometry and updates after a committed edit", async () => {
   const { resolveMapGround } = await import("../../shared/ground-resolver.js");
   const { createGroundLayer, disposeGroundLayer } = await import("../../game3d/resolved-ground.js");
