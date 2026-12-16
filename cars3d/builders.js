@@ -423,17 +423,14 @@ function buildOpeningDoors(bodyGroup, spec) {
   const glassMat = createPixelMaterial(spec.palette.glass);
   const trimMat = createPixelMaterial(spec.palette.trim);
   const innerMat = createPixelMaterial("#4a4238", { side: THREE.DoubleSide });
-  const doorwayMat = createPixelMaterial("#14151a", { side: THREE.DoubleSide });
-  const seatMat = createPixelMaterial("#5c5348", { side: THREE.DoubleSide });
+  const doorwayMat = createPixelMaterial("#0c0d10", { side: THREE.DoubleSide });
   const doors = [];
 
   for (const side of [1, -1]) {
-    // Dark doorway + seat silhouette, revealed when the door opens.
-    bodyGroup.add(doorShapeMesh(outline, 0, doorwayMat, spec, side, 0.004));
-    bodyGroup.add(doorShapeMesh(
-      [[rearX + 0.10, 0.30], [rearX + 0.42, 0.30], [rearX + 0.42, 0.52],
-       [rearX + 0.30, 0.52], [rearX + 0.30, 0.82], [rearX + 0.12, 0.82]],
-      0, seatMat, spec, side, 0.008));
+    // Just shadow inside: one near-black doorway slab, slightly proud of
+    // the side cap so it fully hides the painted door/handle/trim and
+    // does not z-fight the side texture.
+    bodyGroup.add(doorShapeMesh(outline, 0.012, doorwayMat, spec, side, 0.002));
 
     // Hinged door panel: body skin + glass + trim + handle + inner card.
     const hinge = new THREE.Group();
