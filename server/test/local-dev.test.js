@@ -76,7 +76,7 @@ test("the detached auto shop is served only on the local dev origin", async () =
       expect(html).not.toContain("__GAME_CONFIG__");
       expect((await fetch(production.url + path)).status).toBe(403);
     }
-    for (const path of ["ui.js", "garage.js", "catalog.js", "dyno.js", "shop.css"]) {
+    for (const path of ["ui.js", "garage.js", "catalog.js", "dyno.js", "shop.css", "profiles.js", "coachwork.js", "signatures.js"]) {
       const asset = await fetch(dev.url + "/auto-shop/" + path);
       expect(asset.status).toBe(200);
       expect(asset.headers.get("content-type")).toContain(path.endsWith(".css") ? "text/css" : "javascript");

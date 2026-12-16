@@ -93,6 +93,9 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/catalog.js",
   "/auto-shop/dyno.js",
   "/auto-shop/garage.js",
+  "/auto-shop/profiles.js",
+  "/auto-shop/coachwork.js",
+  "/auto-shop/signatures.js",
 ]);
 
 function isLoopbackIp(ip) {

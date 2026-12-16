@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allowed, CARS, DEPARTMENTS, SLOTS, START_CASH, STORAGE_KEY, cleanPlate, install, loadSave, quote, sanitize, stock } from "./catalog.js";
+import { PROFILES } from "./profiles.js";
 import { dyno } from "./dyno.js";
 
 const blank=()=>loadSave({getItem:()=>null});
@@ -55,4 +56,33 @@ test("power, brakes, traction and armor make measurable tradeoffs",()=>{
   assert(dyno(car,drift).grip<base.grip);
   assert.deepEqual(dyno(car,painted),base);
   assert.equal(perf.trace.at(-1).distance,402.336);
+});
+
+test("every shop car has its own close-up body and lighting family",()=>{
+  assert.deepEqual(Object.keys(PROFILES).sort(),CARS.map(c=>c.id).sort());
+  const profiles=Object.values(PROFILES);
+  assert.equal(new Set(profiles.map(p=>p.family)).size,CARS.length);
+  assert.equal(new Set(profiles.map(p=>JSON.stringify(p.stations))).size,CARS.length);
+});
+
+test("glass, body sections, cutouts and axles are ordered and inside the car",()=>{
+  for(const {id} of CARS){
+    const p=PROFILES[id],tail=p.stations[0][0],nose=p.stations.at(-1)[0];
+    for(const [rows,width] of [[p.stations,4],[p.cab,3],[p.axles,2]]){
+      for(const [i,row] of rows.entries()){
+        assert.equal(row.length,width,id);
+        assert(row.every(Number.isFinite),id);
+        assert(i===0||row[0]>rows[i-1][0],id);
+        assert(row.slice(1).every(value=>value>0),id);
+      }
+    }
+    assert.equal(p.axles.length,2,id);
+    assert(p.axles.every(([x,r])=>x-r-.062>tail && x+r+.062<nose),id);
+    assert(p.axles[0][0]<p.door[0] && p.door[0]<p.door[1] && p.door[1]<p.axles[1][0],id);
+    assert(tail<p.cab[0][0] && p.cab.at(-1)[0]<nose,id);
+    assert(p.cab[0][0]<p.pillar && p.pillar<p.cab.at(-1)[0],id);
+    assert(0<p.roof[0] && p.roof[0]<p.roof[1] && p.roof[1]<p.cab.length-1,id);
+    assert(p.plate-.07>p.lip && p.plate+.07<p.stations[0][3],id);
+    assert(p.wheelFace>0 && p.wheelFace<1,id);
+  }
 });
