@@ -605,6 +605,7 @@ export class RoadEditorController {
       poles: road.poles,
       smooth: road.smooth,
       skipSidewalkAtBridge: road.skipSidewalkAtBridge,
+      planterDensity: road.planterDensity,
       points: secondPts,
     });
     this.getRoads().push(copy);

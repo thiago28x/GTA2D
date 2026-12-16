@@ -445,6 +445,11 @@
       <label class="road-field">Sidewalk Style (O cycles)
         <select id="selRoadSidewalk"></select>
       </label>
+      <label class="road-field">
+        <span class="field-head"><span class="field-name">Sidewalk Planter Density</span><output id="roadPlanterDensityVal" for="inRoadPlanterDensity">Off</output></span>
+        <span class="field-hint" id="roadPlanterDensityHint">Mixes three styles along the sidewalk edge.</span>
+        <input type="range" id="inRoadPlanterDensity" aria-describedby="roadPlanterDensityHint" min="0" max="100" step="1" value="0" style="width:100%" />
+      </label>
       <label class="road-field" id="wrapRoadMedian">Median Style (B cycles)
         <select id="selRoadMedian"></select>
       </label>
@@ -718,7 +723,10 @@ function rebuildBaseWorld(mapConfig) {
     normalized.roads.paths = structuredClone(currentRoads.paths);
   }
 
-  if (island?.group) view.scene.remove(island.group);
+  if (island?.group) {
+    island.disposeRoadPlanters();
+    view.scene.remove(island.group);
+  }
   if (editableRoot) {
     view.scene.remove(editableRoot);
     for (const rec of records.values()) disposeRecordBatch(rec.obj);
@@ -2861,6 +2869,11 @@ function refreshRoadUI() {
     $("roadInspectorControls").hidden = false;
     if (document.activeElement !== $("inRoadName")) $("inRoadName").value = road.name;
     $("selRoadSidewalk").value = road.sidewalk;
+    $("inRoadPlanterDensity").value = road.planterDensity ?? 0;
+    $("roadPlanterDensityVal").textContent = formatDensity(road.planterDensity ?? 0);
+    $("roadPlanterDensityHint").textContent = road.sidewalk === "none"
+      ? "No sidewalk? Planters sit on the roadside verge."
+      : "Mixes three styles along the sidewalk edge.";
     $("selBridgeStyle").value = road.bridgeStyle || "concrete";
     if (document.activeElement !== $("inBridgeHeight")) $("inBridgeHeight").value = road.bridgeHeight ?? 0.85;
     $("selRoadMedian").value = road.median || "planter";
@@ -3641,6 +3654,18 @@ bindRoadBuildingSlider("inHomeSetback", "homeSetbackVal", "homeSetback", "reside
 bindRoadBuildingSlider("inHomeSpacing", "homeSpacingVal", "homeSpacing", "residential", "homes density", true);
 bindRoadBuildingSlider("inCommerceSetback", "commerceSetbackVal", "commerceSetback", "commerce", "commercial setback");
 bindRoadBuildingSlider("inCommerceSpacing", "commerceSpacingVal", "commerceSpacing", "commerce", "commercial density", true);
+$("inRoadPlanterDensity").addEventListener("input", (e) => {
+  const road = roadEditor.getSelectedRoad();
+  if (!road) return;
+  road.planterDensity = Number(e.currentTarget.value);
+  $("roadPlanterDensityVal").textContent = formatDensity(road.planterDensity);
+  island?.setRoadPlanterDensity(road.id, road.planterDensity);
+  view.requestShadowUpdate();
+});
+$("inRoadPlanterDensity").addEventListener("change", () => {
+  if (!roadEditor.getSelectedRoad()) return;
+  roadEditor.onRoadsCommit?.("Updated sidewalk planter density.");
+});
 $("selRoadSidewalk").addEventListener("change", (e) => {
   roadEditor.updateSelectedRoad({ sidewalk: e.currentTarget.value }, { message: `Changed sidewalk to ${e.currentTarget.selectedOptions[0]?.textContent || e.currentTarget.value}.` });
 });

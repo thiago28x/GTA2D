@@ -48,6 +48,8 @@ import {
 } from "../shared/road-network.js";
 
 import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
+import { roadsidePlanterSpots } from "../shared/road-planters.js";
+import { buildRoadPlanters, disposeRoadPlanters } from "./road-planters.js";
 
 export {
   ISLAND_HALF_LEN,
@@ -488,7 +490,7 @@ function addBridgeJoint(group, joint, mats) {
  */
 function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   const halfLen = getIslandHalfLen(map);
-  const { sampledRoads, junctions, lines } = getRoadLayout(map);
+  const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
   // Only paved approaches count toward automatic crosswalks.
   const paved = arm => arm.type !== "dirt" && arm.type !== "alley";
   const crossings = junctions.filter(j => j.arms.filter(paved).length >= 3);
@@ -549,6 +551,39 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     }
   }
 
+  const planterBatches = new Map();
+  const roadById = new Map(sampledRoads.map(entry => [entry.id, entry]));
+  function setPlanterDensity(id, density) {
+    const entry = roadById.get(id);
+    if (!entry) return false;
+    const prev = planterBatches.get(id);
+    if (prev) {
+      disposeRoadPlanters(prev);
+      planterBatches.delete(id);
+    }
+    const { road, width } = entry;
+    const spots = roadsidePlanterSpots({
+      road, width, density, rows: layouts.get(road).rows, profile: bridges?.profiles.get(road),
+      junctions, crosswalks: marked, pavement, poles,
+      onGround: (x, z) => isOnLandOrBridge(x, z, 0.15, map),
+      heightAt: (x, z) => landHeight(x, z, map),
+    });
+    if (spots.length) {
+      const group = buildRoadPlanters(spots);
+      group.userData.roadId = id;
+      roadGroup.add(group);
+      planterBatches.set(id, group);
+    }
+    return true;
+  }
+  function disposePlanters() {
+    for (const batch of planterBatches.values()) disposeRoadPlanters(batch);
+    planterBatches.clear();
+  }
+  for (const { road } of sampledRoads) {
+    if (road.planterDensity) setPlanterDensity(road.id, road.planterDensity);
+  }
+
   // Render auto-populated utility poles & sagging overhead power lines along roads with poles: true
   function addPoleAt(x, z, armRotY = 0) {
     const pole = createUtilityPole(mats.poleMat, mats.armMat, mats.wireMat, armRotY);
@@ -578,7 +613,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     }
   }
 
-  return { roadGroup, poleGroup, junctions };
+  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters };
 }
 
 /**
@@ -973,11 +1008,13 @@ export function buildIslandTerrain(map = null) {
   // =========================================================
   const poleColliders = [];
   const cullables = [];
-  let { roadGroup, poleGroup } = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables);
+  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables);
+  let { roadGroup, poleGroup } = roadLayers;
   root.add(roadGroup);
   root.add(poleGroup);
 
   function rebuildRoads(nextMap) {
+    roadLayers.disposePlanters();
     root.remove(roadGroup);
     root.remove(poleGroup);
     poleColliders.length = 0;
@@ -986,12 +1023,11 @@ export function buildIslandTerrain(map = null) {
         cullables.splice(i, 1);
       }
     }
-    const built = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables);
-    roadGroup = built.roadGroup;
-    poleGroup = built.poleGroup;
+    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables);
+    ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);
-    return { roadGroup, poleGroup, junctions: built.junctions };
+    return { roadGroup, poleGroup, junctions: roadLayers.junctions };
   }
 
   // =========================================================
@@ -1059,6 +1095,8 @@ export function buildIslandTerrain(map = null) {
     get poleGroup() { return poleGroup; },
     rebuildRoads,
     rebuildTerrain,
+    setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
+    disposeRoadPlanters() { roadLayers.disposePlanters(); },
     paintBeachSegment(stroke) {
       beachSurface.drawSegment(stroke, stroke.points.length - 2);
     },

@@ -263,6 +263,11 @@ export function getSidewalkSpec(style) {
   return SIDEWALK_STYLES[style] || SIDEWALK_STYLES.standard;
 }
 
+export function clampPlanterDensity(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(100, n))) : 0;
+}
+
 export function createRoadPath({
   id,
   name,
@@ -278,6 +283,7 @@ export function createRoadPath({
   skipSidewalkAtBridge = false,
   lampSpacing = null,
   treeSpacing = null,
+  planterDensity = 0,
   homeSetback = null,
   homeSpacing = null,
   commerceSetback = null,
@@ -302,6 +308,7 @@ export function createRoadPath({
     skipSidewalkAtBridge: Boolean(skipSidewalkAtBridge),
     lampSpacing: clampSpacing(lampSpacing),
     treeSpacing: clampSpacing(treeSpacing),
+    ...(clampPlanterDensity(planterDensity) ? { planterDensity: clampPlanterDensity(planterDensity) } : {}),
     homeSetback: clampBuildingGap(homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
     homeSpacing: clampBuildingGap(homeSpacing, ROAD_BUILDING_DEFAULTS.homeSpacing),
     commerceSetback: clampBuildingGap(commerceSetback, ROAD_BUILDING_DEFAULTS.commerceSetback),
@@ -341,6 +348,7 @@ export function normalizeRoadPath(raw, index = 0) {
     bridgeHeight: Number.isFinite(Number(raw.bridgeHeight)) ? Math.max(0.25, Math.min(6, Number(raw.bridgeHeight))) : 0.85,
     lampSpacing: clampSpacing(raw.lampSpacing),
     treeSpacing: clampSpacing(raw.treeSpacing),
+    ...(clampPlanterDensity(raw.planterDensity) ? { planterDensity: clampPlanterDensity(raw.planterDensity) } : {}),
     homeSetback: clampBuildingGap(raw.homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
     homeSpacing: clampBuildingGap(raw.homeSpacing, ROAD_BUILDING_DEFAULTS.homeSpacing),
     commerceSetback: clampBuildingGap(raw.commerceSetback, ROAD_BUILDING_DEFAULTS.commerceSetback),
@@ -382,6 +390,10 @@ export function validateRoadPaths(paths) {
     if (r.bridgeHeight !== undefined && (!Number.isFinite(Number(r.bridgeHeight)) ||
         Number(r.bridgeHeight) < 0.25 || Number(r.bridgeHeight) > 6)) {
       errors.push(`roads.paths[${i}].bridgeHeight must be from 0.25 to 6 meters.`);
+    }
+    if (r.planterDensity !== undefined && (!Number.isFinite(Number(r.planterDensity)) ||
+        Number(r.planterDensity) < 0 || Number(r.planterDensity) > 100)) {
+      errors.push(`roads.paths[${i}].planterDensity must be from 0 to 100.`);
     }
     for (const key of ["lampSpacing", "treeSpacing", "homeSetback", "homeSpacing", "commerceSetback", "commerceSpacing"]) {
       if (r[key] !== undefined && !Number.isFinite(Number(r[key]))) {
