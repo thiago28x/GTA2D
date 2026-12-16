@@ -5,6 +5,7 @@
     "scripts":  {
                     "dev":  "bun dev-local.js",
                     "server":  "bun server/index.js",
+                    "playtest:dockside":  "bun server/local-game.js 5187 --dockside-playtest",
                     "test":  "bun test server/test",
                     "loadtest":  "bun server/test/load-30.js",
                     "db":  "bun server/dev-db.js",

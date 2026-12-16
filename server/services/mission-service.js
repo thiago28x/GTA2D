@@ -4,15 +4,32 @@ import {
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
+import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, docksideText } from "../../shared/dockside-playtest.js";
 
 export class MissionService {
-  constructor(store, regionId) {
+  constructor(store, regionId, docksidePlaytest = null) {
     this.store = store;
     this.regionId = regionId;
+    this.docksidePlaytest = docksidePlaytest;
   }
 
   async attach(player) {
     const runner = createMissionRunner(this.regionId);
+    if (this.docksidePlaytest) {
+      runner.anchors = {
+        ...runner.anchors,
+        MARINA: this.docksidePlaytest.MARINA,
+        BAIT_SHOP: this.docksidePlaytest.BAIT_SHOP,
+      };
+      runner.catalog = runner.catalog.filter(({ id }) => id === DOCKSIDE_MISSION).map((card) => ({
+        ...card,
+        title: docksideText("dockside.title"),
+        briefing: docksideText("dockside.offer", { cash: "$" + card.reward.cash }),
+        steps: card.steps.map((step, i) => ({
+          ...step, label: docksideText(i ? "dockside.deliver" : "dockside.pickup"),
+        })),
+      }));
+    }
     player.missions = {
       runner,
       completed: new Set(),
@@ -31,6 +48,11 @@ export class MissionService {
     if (run && pending.has(run.missionId)) run.status = "reward_pending";
     return {
       ready,
+      ...(this.docksidePlaytest ? {
+        offer: ready && !pending.size && !completed.has(DOCKSIDE_MISSION) && run?.status !== "active"
+          ? { id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION }
+          : null,
+      } : {}),
       // Vehicle-locked missions (taxi fares) are only visible while driving
       // that vehicle. The active run stays listed so it can be abandoned
       // after stepping out mid-fare.
@@ -60,6 +82,15 @@ export class MissionService {
   action(player, message) {
     const { runner, ready, pending } = player.missions;
     if (!ready) return;
+    if (this.docksidePlaytest && message.action !== "abandon") {
+      const { completed } = player.missions;
+      const acceptsOffer = message.action === "accept_offer" && message.missionId === DOCKSIDE_OFFER;
+      const startsFromMenu = message.action === "start" && message.missionId === DOCKSIDE_MISSION;
+      if ((acceptsOffer || startsFromMenu) && !pending.size && !completed.has(DOCKSIDE_MISSION) && !player.vehicleId) {
+        if (startMission(runner, DOCKSIDE_MISSION, player)) this.publish(player);
+      }
+      return;
+    }
     if (message.action === "start" && typeof message.missionId === "string" && !pending.size) {
       if (startMission(runner, message.missionId, player)) this.publish(player);
     } else if (message.action === "abandon" && abandonMission(runner)) {
@@ -127,6 +158,12 @@ export class MissionService {
         if (!session.runner.catalog.some((mission) => mission.id === missionId)) continue;
         if (status === "succeeded") session.completed.add(missionId);
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });
+      }
+      if (this.docksidePlaytest) {
+        const mission = session.runner.catalog[0];
+        if (mission && (session.completed.has(mission.id) || session.pending.has(mission.id))) {
+          session.runner.run = { mission, status: "succeeded", stepIndex: mission.steps.length, elapsed: 0 };
+        }
       }
       session.ready = true;
     }

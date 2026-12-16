@@ -2196,6 +2196,19 @@
 
     document.getElementById("debuggerClose")?.addEventListener("click", toggleDebugger);
   </script>
+  <style>
+    .dockside-phone { position:fixed; z-index:35; top:104px; left:14px; width:min(306px, calc(100vw - 28px)); color:#fff4d3; background:#111f2a; border:2px solid #294758; border-radius:9px; box-shadow:0 7px 24px #0007; font:14px/1.45 system-ui,sans-serif; }
+    .dockside-phone-head { display:flex; justify-content:flex-end; padding:5px 8px; border-bottom:1px solid #294758; }
+    .dockside-phone button { cursor:pointer; padding:5px 9px; border:1px solid #537284; border-radius:4px; background:#1d3240; color:#fff4d3; font:700 13px system-ui,sans-serif; }
+    .dockside-phone-body { display:grid; gap:6px; padding:8px 12px 12px; }
+    .dockside-phone-body[hidden] { display:none; }
+    .dockside-phone-body strong { font-size:20px; color:#ffd166; }
+    .dockside-phone-body small { color:#b6d6db; letter-spacing:.07em; }
+    .dockside-phone-body p { margin:0 0 4px; }
+    .dockside-phone button.dockside-accept { width:max-content; border-color:#ffd166; background:#ffd166; color:#142532; padding:7px 11px; }
+    .dockside-phone button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+    .game-ui-hidden .dockside-phone { display:none; }
+  </style>
   <script src="attribution.js"></script>
   <script type="module">
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
@@ -2207,13 +2220,19 @@
     try {
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
-      const regionId = getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
+      const regionId = window.__GAME_CONFIG__?.docksidePlaytest
+        ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
       const resume = prepareDevResume(params, regionId);
       const offline = params.get("offline") === "1";
       // A reconnect may open while Bun is still restarting. In that case,
       // wait for /me before reading the map so we don't render its fallback.
       const mapLoading = resume ? null : fetchRegionMap(regionId);
-      window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
+      if (window.__GAME_CONFIG__?.docksidePlaytest && !offline) {
+        const { loadDocksideProfile } = await import("./game3d/dockside-phone.js");
+        window.__AUTH__ = await loadDocksideProfile();
+      } else {
+        window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
+      }
       if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
         location.replace("lobby.html");
         await new Promise(() => { });

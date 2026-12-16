@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
+import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { loadConfig } from "./config.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
@@ -164,13 +165,20 @@ export async function createGameServer(overrides = {}) {
   const localDev = overrides.localDev;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+  const docksidePlaytest = Boolean(localDev?.docksidePlaytest);
+  if (docksidePlaytest && (config.host !== "127.0.0.1" || store.mode !== "memory")) {
+    throw new Error("Dockside playtest requires loopback and a clean in-memory store.");
+  }
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
   const layoutFactory = (regionId) => {
     const map = loadRegionMap(regionId);
-    return hasLayoutOverride
+    const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
+    if (!docksidePlaytest || regionId !== DOCKSIDE_REGION) return layout;
+    const locations = docksideLocations(map);
+    return { ...layout, initialParkedVehicles: [locations.loaner], docksidePlaytest: locations };
   };
 
   const regionStatusPath =
@@ -368,6 +376,29 @@ export async function createGameServer(overrides = {}) {
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
+      if (url.pathname === "/__dockside-playtest") {
+        if (!docksidePlaytest || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
+        if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+        const token = bearer(req);
+        const existing = token ? await auth.authenticate(token) : null;
+        if (existing?.isTest && existing.username?.startsWith("Dockside_")) {
+          return Response.json({ token, user: existing }, { headers: { "Cache-Control": "no-store" } });
+        }
+        const id = crypto.randomUUID();
+        const account = await auth.signup({
+          email: "dockside-" + id + "@test.local",
+          username: "Dockside_" + id.slice(0, 8),
+          password: crypto.randomUUID(),
+        });
+        if (!account.ok) return new Response("Could not create test profile", { status: 503 });
+        const setup = await store.completeSetup(account.user.id, {
+          playerMesh: account.user.playerMesh,
+          spawn: docksideLocations(loadRegionMap(DOCKSIDE_REGION)).spawn,
+        });
+        if (!setup.ok) return new Response("Could not set up test profile", { status: 503 });
+        return Response.json({ token: account.token, user: setup.user }, { headers: { "Cache-Control": "no-store" } });
+      }
+
       if (localDev && req.method === "GET") {
         if (url.pathname === "/__dev") return Response.json(localDev.checkout);
         if (url.pathname === "/__reload") {
@@ -524,6 +555,7 @@ export async function createGameServer(overrides = {}) {
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
+              ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;

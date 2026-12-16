@@ -96,6 +96,7 @@ export class GameRoom {
     worldClockOffsetSec = 0,
     store,
     missions = null,
+    docksidePlaytest = null,
     npcs = null,
     colliders = [],
     buildingAnchors = [],
@@ -114,6 +115,7 @@ export class GameRoom {
     this.worldClockOffsetSec = worldClockOffsetSec;
     this.store = store;
     this.missions = missions;
+    this.docksidePlaytest = docksidePlaytest;
     this.npcs = npcs;
     this.map = map;
 
@@ -174,7 +176,7 @@ export class GameRoom {
       await this.removePlayer(id);
     }
 
-    const fallbackSpawn = getRandomRoadsideSpawn(Math.random, this.map);
+    const fallbackSpawn = this.docksidePlaytest?.spawn ?? getRandomRoadsideSpawn(Math.random, this.map);
     const cleanName = sanitizeUsername(username);
 
     const saved = await this.store.loadOrCreatePlayer({

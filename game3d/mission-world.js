@@ -11,7 +11,8 @@ function curbSpot(objective) {
 }
 
 export class MissionMarker {
-  constructor(scene) {
+  constructor(scene, groundHeight = null) {
+    this.groundHeight = groundHeight;
     this.group = new THREE.Group();
     this.group.visible = false;
     this.ring = new THREE.Mesh(
@@ -74,7 +75,8 @@ export class MissionMarker {
     this.group.visible = Boolean(objective);
     if (objective) {
       this.color = objective.role === "dropoff" || run.stepIndex > 0 ? DESTINATION : PICKUP;
-      this.group.position.set(objective.x, 0.2, objective.z);
+      const ground = this.groundHeight?.(objective.x, objective.z) ?? 0;
+      this.group.position.set(objective.x, ground + 0.2, objective.z);
       this.ring.scale.set(objective.radius, objective.radius, 1);
       this.ring.material.color.setHex(this.color);
       this.beacon.material.color.setHex(this.color);

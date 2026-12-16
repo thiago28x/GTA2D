@@ -5,6 +5,7 @@ import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
   getMainRoadZ,
+  surfaceHeight,
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
@@ -20,6 +21,8 @@ import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
+import { createDocksidePhone } from "./dockside-phone.js";
+import { DOCKSIDE_NPC, DOCKSIDE_REGION, docksideLocations } from "../shared/dockside-playtest.js";
 import { NpcUI } from "./npc-ui.js";
 import { namedNpcs, npcSpawnPosition } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
@@ -321,7 +324,8 @@ const dayNight = new DayNightController({
 // Build Coastal Island Terrain, Roads, Bridges & Piers for active region
 const urlParams = new URLSearchParams(location.search);
 const requestedRegionId = urlParams.get("regionId");
-const activeRegion = getRegion(requestedRegionId) || getRegion(DEFAULT_REGION_ID);
+const inDocksidePlaytest = gameConfig.docksidePlaytest === true && urlParams.get("offline") !== "1";
+const activeRegion = getRegion(inDocksidePlaytest ? DOCKSIDE_REGION : requestedRegionId) || getRegion(DEFAULT_REGION_ID);
 const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
@@ -454,7 +458,8 @@ let initialWelcomeDone = false;
 let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
 let missionState = null;
-const missionMarker = new MissionMarker(renderer.scene);
+const missionMarker = new MissionMarker(renderer.scene,
+  inDocksidePlaytest ? (x, z) => surfaceHeight(x, z, regionMap) : null);
 const crimeUi = new CrimeUI();
 
 // Interiors + pickups derive from the same anchors the server uses, so
@@ -611,12 +616,17 @@ const missionHud = new MissionHUD({
 });
 
 const npcUi = new NpcUI({ contactsList: document.getElementById("contactsList") });
+const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
+  action: (offerId) => net.sendMissionAction("accept_offer", offerId),
+  canUse: () => !player.isInVehicle,
+}) : null;
 // Named NPCs stand at their registry spawn anchors (same positions the
 // server validates talk proximity against). Bodies reuse NpcRenderer;
 // nameplates attach once per NPC.
 const namedNpcBodies = namedNpcs()
+  .filter((card) => !inDocksidePlaytest || card.id === DOCKSIDE_NPC)
   .map((card) => {
-    const pos = npcSpawnPosition(card, activeRegionId, regionMap);
+    const pos = inDocksidePlaytest ? docksideLocations(regionMap).meet : npcSpawnPosition(card, activeRegionId, regionMap);
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,
@@ -655,6 +665,10 @@ function nearestNamedNpc(maxDist = 4) {
 function talkToNearestNpc() {
   const npc = nearestNamedNpc();
   if (!npc) return false;
+  if (docksidePhone && npc.npcId === DOCKSIDE_NPC) {
+    docksidePhone.show();
+    return true;
+  }
   return net.sendNpcAction("talk", npc.npcId);
 }
 function openContacts() {
@@ -674,6 +688,7 @@ function applyMissionState(state, notify = false) {
     && missionState?.run?.status === "reward_pending";
   missionState = state;
   missionHud.update(state, { paid });
+  docksidePhone?.update(state);
   missionMarker.update(state?.run);
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
     profileMoney = state.money;
