@@ -423,14 +423,18 @@ function buildOpeningDoors(bodyGroup, spec) {
   const glassMat = createPixelMaterial(spec.palette.glass);
   const trimMat = createPixelMaterial(spec.palette.trim);
   const innerMat = createPixelMaterial("#4a4238", { side: THREE.DoubleSide });
-  const doorwayMat = createPixelMaterial("#0c0d10", { side: THREE.DoubleSide });
+  const doorwayMat = createPixelMaterial("#0c0d10", {
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
   const doors = [];
 
   for (const side of [1, -1]) {
     // Just shadow inside: one near-black doorway slab, slightly proud of
     // the side cap so it fully hides the painted door/handle/trim and
     // does not z-fight the side texture.
-    bodyGroup.add(doorShapeMesh(outline, 0.012, doorwayMat, spec, side, 0.002));
+    const doorway = doorShapeMesh(outline, 0.012, doorwayMat, spec, side, 0.010);
+    doorway.renderOrder = 2; // win depth against the painted side cap
+    bodyGroup.add(doorway);
 
     // Hinged door panel: body skin + glass + trim + handle + inner card.
     const hinge = new THREE.Group();
@@ -441,19 +445,19 @@ function buildOpeningDoors(bodyGroup, spec) {
     const panel = new THREE.Group();
     panel.position.set(-hingeX, 0, -side * spec.width * 0.5);
     hinge.add(panel);
-    panel.add(doorShapeMesh(outline, 0.04, bodyMat, spec, side, 0.012));
+    panel.add(doorShapeMesh(outline, 0.04, bodyMat, spec, side, 0.028));
     const glassPts = win.map(([x, y]) => [x + (x > 0.3 ? -0.015 : 0.015), y + 0.008]);
-    panel.add(doorShapeMesh(glassPts, 0.012, glassMat, spec, side, 0.054));
+    panel.add(doorShapeMesh(glassPts, 0.012, glassMat, spec, side, 0.070));
     panel.add(doorShapeMesh(
       [[rearX + 0.02, spec.trimY - 0.025], [hingeX - 0.02, spec.trimY - 0.025],
        [hingeX - 0.02, spec.trimY + 0.025], [rearX + 0.02, spec.trimY + 0.025]],
-      0.01, trimMat, spec, side, 0.054));
+      0.01, trimMat, spec, side, 0.070));
     const handleX = spec.doorHandlesX[0] ?? 0.16;
     panel.add(doorShapeMesh(
       [[handleX - 0.07, 0.575], [handleX + 0.07, 0.575],
        [handleX + 0.07, 0.615], [handleX - 0.07, 0.615]],
-      0.02, trimMat, spec, side, 0.056));
-    panel.add(doorShapeMesh(outline, 0, innerMat, spec, side, 0.010));
+      0.02, trimMat, spec, side, 0.072));
+    panel.add(doorShapeMesh(outline, 0, innerMat, spec, side, 0.026));
     bodyGroup.add(hinge);
     doors.push({ group: hinge, side, open: 0, target: 0 });
   }
