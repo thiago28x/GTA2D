@@ -354,6 +354,113 @@ function withColorOverride(spec, colorHex) {
   };
 }
 
+
+/**
+ * Opening front doors (prototype: Toyoda Corrala only).
+ * The body is one extruded profile with the door painted into the side
+ * texture, so each door is a separate hinged panel sitting just proud of
+ * the side cap, over a dark doorway cover that hides the painted door
+ * when the panel swings open. Panel and cover follow the cabin tumblehome
+ * (same taper math as createExtrudedCarBody) so the glass tucks in.
+ * Returns [{ group, side, open, target }] with open/target in 0..1;
+ * the viewer animates group.rotation.y = side * open * DOOR_SWING.
+ */
+export const DOOR_SWING = 1.05; // ~60 degrees
+
+function doorShapeMesh(points, depth, material, spec, side, zBase) {
+  const shape = new THREE.Shape();
+  shape.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+  shape.closePath();
+  let geo = depth > 0
+    ? new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+    : new THREE.ShapeGeometry(shape);
+  const beltY = spec.beltlineY ?? 0.65;
+  const upperSpan = Math.max(0.08, spec.height - beltY);
+  const taper = spec.shaping?.cabinTaper ?? 0.17;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    let zScale = 1;
+    if (y > beltY) {
+      const t = Math.min(1, (y - beltY) / upperSpan);
+      zScale = 1 - taper * (t * t * (3 - 2 * t));
+    }
+    pos.setZ(i, side * ((spec.width * 0.5 + zBase) * zScale + pos.getZ(i)));
+  }
+  if (side < 0) {
+    // Mirroring z flips winding; reverse each triangle so normals face out.
+    const flat = geo.index ? geo.toNonIndexed() : geo;
+    for (const attr of Object.values(flat.attributes)) {
+      const item = attr.itemSize, arr = attr.array;
+      for (let i = 0; i < attr.count; i += 3) {
+        for (let k = 0; k < item; k++) {
+          const a = (i + 1) * item + k, b = (i + 2) * item + k;
+          [arr[a], arr[b]] = [arr[b], arr[a]];
+        }
+      }
+    }
+    geo = flat;
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildOpeningDoors(bodyGroup, spec) {
+  if (spec.id !== "tanCompactSedan") return [];
+  const win = spec.sideWindows[0]; // front window polygon
+  const rearX = Math.min(...win.map((p) => p[0])) - 0.04;
+  const hingeX = 0.80;
+  const outline = [
+    [rearX, 0.24], [hingeX, 0.24], [hingeX + 0.02, 0.62],
+    [win[1][0] + 0.02, win[1][1]], [win[2][0] + 0.02, win[2][1] + 0.01],
+    [rearX, win[3][1] + 0.01],
+  ];
+  const bodyMat = createPixelMaterial(spec.palette.body);
+  const glassMat = createPixelMaterial(spec.palette.glass);
+  const trimMat = createPixelMaterial(spec.palette.trim);
+  const innerMat = createPixelMaterial("#4a4238", { side: THREE.DoubleSide });
+  const doorwayMat = createPixelMaterial("#14151a", { side: THREE.DoubleSide });
+  const seatMat = createPixelMaterial("#5c5348", { side: THREE.DoubleSide });
+  const doors = [];
+
+  for (const side of [1, -1]) {
+    // Dark doorway + seat silhouette, revealed when the door opens.
+    bodyGroup.add(doorShapeMesh(outline, 0, doorwayMat, spec, side, 0.004));
+    bodyGroup.add(doorShapeMesh(
+      [[rearX + 0.10, 0.30], [rearX + 0.42, 0.30], [rearX + 0.42, 0.52],
+       [rearX + 0.30, 0.52], [rearX + 0.30, 0.82], [rearX + 0.12, 0.82]],
+      0, seatMat, spec, side, 0.008));
+
+    // Hinged door panel: body skin + glass + trim + handle + inner card.
+    const hinge = new THREE.Group();
+    hinge.name = side > 0 ? "DoorRight" : "DoorLeft";
+    hinge.position.set(hingeX, 0, 0);
+    const panel = new THREE.Group();
+    panel.position.x = -hingeX;
+    hinge.add(panel);
+    panel.add(doorShapeMesh(outline, 0.04, bodyMat, spec, side, 0.012));
+    const glassPts = win.map(([x, y]) => [x + (x > 0.3 ? -0.015 : 0.015), y + 0.008]);
+    panel.add(doorShapeMesh(glassPts, 0.012, glassMat, spec, side, 0.054));
+    panel.add(doorShapeMesh(
+      [[rearX + 0.02, spec.trimY - 0.025], [hingeX - 0.02, spec.trimY - 0.025],
+       [hingeX - 0.02, spec.trimY + 0.025], [rearX + 0.02, spec.trimY + 0.025]],
+      0.01, trimMat, spec, side, 0.054));
+    const handleX = spec.doorHandlesX[0] ?? 0.16;
+    panel.add(doorShapeMesh(
+      [[handleX - 0.07, 0.575], [handleX + 0.07, 0.575],
+       [handleX + 0.07, 0.615], [handleX - 0.07, 0.615]],
+      0.02, trimMat, spec, side, 0.056));
+    panel.add(doorShapeMesh(outline, 0, innerMat, spec, side, 0.010));
+    bodyGroup.add(hinge);
+    doors.push({ group: hinge, side, open: 0, target: 0 });
+  }
+  return doors;
+}
+
 /**
  * Builds a complete 3D pixel-art car from a spec.
  * Default local forward axis is +X (matching cars.png iso angle);
@@ -440,6 +547,9 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   // 4. Vehicle-specific 3D accessories (lightbars, wings, ice cream cone, ladders, etc.)
   attachVehicleAccessories(bodyGroup, spec, textures);
 
+  // 5. Opening front doors (Corrala prototype; empty for other cars)
+  const doors = buildOpeningDoors(bodyGroup, spec);
+
   const extraH = spec.features?.iceCreamCone
     ? 0.65
     : spec.features?.taxiSign || spec.features?.lightbar
@@ -460,11 +570,13 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   root.userData.carMeta = meta;
   root.userData.bodyGroup = bodyGroup;
   root.userData.wheels = wheels;
+  root.userData.doors = doors;
 
   return {
     group: root,
     bodyGroup,
     wheels,
+    doors,
     meta,
     dispose() {
       root.traverse((obj) => {

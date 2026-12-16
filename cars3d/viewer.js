@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAR_CATALOG, CAR_ORDER, buildCar } from "./builders.js";
+import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar } from "./builders.js";
 import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
@@ -690,6 +690,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (!activeEntry) return;
+  if (e.key.toLowerCase() === "f" && !e.repeat && activeEntry.doors?.length) {
+    const target = activeEntry.doors[0].target > 0.5 ? 0 : 1;
+    for (const door of activeEntry.doors) door.target = target;
+    return;
+  }
   if (e.key.toLowerCase() === "r" && !e.repeat) {
     resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
     if (riderNpc) {
@@ -793,7 +798,9 @@ function focusTarget(val) {
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
         ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
-        : "WASD / Arrows drive • Space brake • R reset • T test track • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
+        : "WASD / Arrows drive • Space brake • R reset • T test track" +
+          (entry.doors?.length ? " • F doors" : "") +
+          " • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -938,6 +945,17 @@ function animateStudio(now) {
 
   updateLotBadges();
   if (!activeEntry) return;
+  // Door swing animation (Corrala prototype): ease toward open/closed.
+  for (const door of activeEntry.doors || []) {
+    if (door.open !== door.target) {
+      const step = dt / 0.45; // full swing in ~0.45s
+      door.open = door.target > door.open
+        ? Math.min(door.target, door.open + step)
+        : Math.max(door.target, door.open - step);
+      const eased = door.open * door.open * (3 - 2 * door.open);
+      door.group.rotation.y = door.side * eased * DOOR_SWING;
+    }
+  }
   stepStudioDrive(activeEntry, dt);
   renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
   renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
