@@ -3319,7 +3319,11 @@ function tick(now) {
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
-  const activeInput = player.isEnteringVehicle ? {} : input;
+  const activeInput = player.isEnteringVehicle
+    ? {}
+    : activeVehicle
+      ? input
+      : { ...input, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
 

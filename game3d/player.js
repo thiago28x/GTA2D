@@ -745,20 +745,18 @@ export class UserPlayer {
       stepPlayerOnFoot(this, input, Math.min(step, left), context);
     }
 
+    const targetY = this._getTargetY();
     if (this.isJumping) {
       this.jumpVy -= 18.0 * dt;
-      this.jumpY += this.jumpVy * dt;
-      if (this.jumpY <= 0) {
-        this.jumpY = 0;
+      this.y += this.jumpVy * dt;
+      if (this.y <= targetY) {
+        this.y = targetY;
         this.jumpVy = 0;
         this.isJumping = false;
       }
-    }
-
-    const targetY = this._getTargetY();
-    if (this.isJumping) {
-      this.y = targetY + this.jumpY;
+      this.jumpY = Math.max(0, this.y - targetY);
     } else {
+      this.jumpY = 0;
       const yRate = (this.elevY || 0) > 0.01 ? 22 : 14;
       this.y += (targetY - this.y) * Math.min(1, dt * yRate);
     }
@@ -845,7 +843,7 @@ export class UserPlayer {
       this.speed = sim.speed;
       this.heading = sim.heading;
       this.mode = sim.mode;
-      this.y = this._getTargetY();
+      if (!this.isJumping) this.y = this._getTargetY();
     } else if (errDist > 0.06 || Math.abs((sim.elevY ?? 0) - (this.elevY ?? 0)) > 0.15) {
       const blend = Math.min(0.4, 0.15 + errDist * 0.1);
       this.x += (sim.x - this.x) * blend;

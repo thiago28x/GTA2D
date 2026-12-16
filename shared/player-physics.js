@@ -128,7 +128,7 @@ function sampleStairHeight(lx, lz, s, elevated, sideMargin) {
  *   { handled: true, allowed: false }        when blocked by railing, deck wall, or stair side
  *   null                                     when outside this platform (fall back to normal ground check)
  */
-function evaluatePlatformCollider(x, z, radius, curElev, c) {
+function evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail = false) {
   const p = c.platform;
   const dx = x - c.x;
   const dz = z - c.z;
@@ -141,7 +141,7 @@ function evaluatePlatformCollider(x, z, radius, curElev, c) {
   const lz = dx * sin + dz * cos;
 
   const isElevated = curElev > PLATFORM_STEP_UP;
-  const railInset = Math.min(0.28, radius * 0.72);
+  const railInset = isJumpingOverRail ? 0 : Math.min(0.28, radius * 0.72);
   const stairMargin = Math.min(0.12, radius * 0.3);
 
   if (isElevated) {
@@ -191,16 +191,17 @@ function tryPlayerMoveTo(
   vehicleObstacles = [],
   radius = DEFAULT_PLAYER_SPEC.radius,
   boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin,
-  { allowWater = false, map = null, interior = false, elevY = 0 } = {}
+  { allowWater = false, map = null, interior = false, elevY = 0, jumpY = 0 } = {}
 ) {
   const curElev = Number.isFinite(elevY) ? elevY : 0;
   const isElevated = curElev > PLATFORM_STEP_UP;
+  const isJumpingOverRail = jumpY > 0.25;
   let platformElev = null;
 
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     if (c.platform) {
-      const res = evaluatePlatformCollider(x, z, radius, curElev, c);
+      const res = evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail);
       if (res) {
         if (!res.allowed) return { ok: false, elevY: curElev };
         if (platformElev === null || res.elevY > platformElev) {
@@ -225,8 +226,8 @@ function tryPlayerMoveTo(
   }
 
   // While elevated above step-up height, the player must stay on a deck or stair
-  // (railings and stair sides keep them from walking off into mid-air).
-  if (isElevated && platformElev === null) {
+  // (railings and stair sides keep them from walking off into mid-air), unless jumping over.
+  if (isElevated && platformElev === null && !isJumpingOverRail) {
     return { ok: false, elevY: curElev };
   }
 
@@ -352,7 +353,8 @@ export function stepPlayerOnFoot(
   const rampTime = accelRate > 0 ? Math.min(clampedDt, dvLen / accelRate) : 0;
   const nextX = state.x + state.vx * clampedDt + (startVx - state.vx) * rampTime * 0.5;
   const nextZ = state.z + state.vz * clampedDt + (startVz - state.vz) * rampTime * 0.5;
-  const moveOpts = { allowWater, map, interior, elevY: curElev };
+  const jumpY = state.jumpY || (input?.jump ? 0.5 : 0);
+  const moveOpts = { allowWater, map, interior, elevY: curElev, jumpY };
   let collided = false;
 
   const fullMove = tryPlayerMoveTo(nextX, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts);

@@ -89,6 +89,7 @@ export function sanitizeInput(raw) {
     right: Boolean(raw?.right),
     brake: Boolean(raw?.brake),
     sprint: Boolean(raw?.sprint),
+    jump: Boolean(raw?.jump),
     azimuth,
   };
 }
