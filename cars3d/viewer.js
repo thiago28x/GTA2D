@@ -15,6 +15,12 @@ import { PixelCarRenderer } from "./renderer.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
+import {
+  DEFORMATION_PROTOTYPE_CAR_ID,
+  attachVehicleDeformation,
+  createCrashBrickWall,
+  resolveWallCollision,
+} from "./deformations.js";
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
@@ -40,6 +46,9 @@ const els = {
   carList: document.getElementById("carList"),
   btnTrackSpawn: document.getElementById("btnTrackSpawn"),
   btnTrackView: document.getElementById("btnTrackView"),
+  btnCrashCorrala: document.getElementById("btnCrashCorrala"),
+  btnCrashReset: document.getElementById("btnCrashReset"),
+  crashStatus: document.getElementById("crashStatus"),
 };
 
 /**
@@ -192,6 +201,15 @@ function buildTestTrack() {
 
 renderer.scene.add(buildTestTrack());
 
+const crashWall = createCrashBrickWall({
+  x: TRACK_SPAWN.x + 26,
+  z: TRACK_SPAWN.z,
+  thickness: 1.6,
+  width: 7.0,
+  height: 2.4,
+});
+renderer.scene.add(crashWall.group);
+
 const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
@@ -204,7 +222,7 @@ CAR_ORDER.forEach((carId, idx) => {
   }
   const spec = getVehicleSpec(carId);
   const homeHeading = Math.PI * 0.5;
-  carEntries.push({
+  const entryObj = {
     ...built,
     detailed,
     carId,
@@ -230,7 +248,9 @@ CAR_ORDER.forEach((carId, idx) => {
     flightPhase: "grounded",
     _heliPitch: 0,
     _heliRoll: 0,
-  });
+  };
+  entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
+  carEntries.push(entryObj);
 });
 
 const lots = buildShowroomLayout(carEntries);
@@ -528,8 +548,30 @@ function resetEntryPose(entry, at = null) {
     for (const wheel of entry.detailed.wheels) wheel.rotation.set(0, 0, 0);
   }
   entry.suspension.animateKickstand(entry.kickstand, 0, 1);
+  entry.deformation?.reset();
   entry.group.position.set(entry.x, entry.groundY, entry.z);
   entry.group.rotation.y = entry.heading;
+  updateCrashStatus(entry);
+}
+
+function updateCrashStatus(entry) {
+  if (!els.crashStatus) return;
+  if (!entry) {
+    els.crashStatus.textContent = "Select a car to place on the test track";
+    return;
+  }
+  if (!entry.deformation) {
+    els.crashStatus.textContent = `${entry.meta.name} — rigid hull (hood test is on Toyoda Corrala)`;
+    return;
+  }
+  const st = entry.deformation.getState();
+  const label = st.hoodStatus === "detached"
+    ? "HOOD DETACHED!"
+    : st.hoodStatus === "buckled"
+      ? "Hood Buckled (hit again to detach)"
+      : "Hood Intact — drive into brick wall";
+  const spd = st.lastImpactSpeed > 0 ? ` (${st.lastImpactSpeed.toFixed(1)} m/s)` : "";
+  els.crashStatus.textContent = label + spd;
 }
 
 function mountRandomNpc(entry) {
@@ -645,6 +687,13 @@ function stepStudioDrive(entry, dt) {
   // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
   entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(entry.heading) * entry.speed * dt));
   entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(entry.heading) * entry.speed * dt));
+
+  const wallHit = resolveWallCollision(entry, crashWall.collider);
+  if (wallHit.collided) {
+    entry.suspension.triggerImpact(Math.min(2.4, wallHit.impactSpeed / 9), steer * 0.45);
+    entry.deformation?.onImpact(wallHit.impactSpeed, wallHit);
+    updateCrashStatus(entry);
+  }
 
   entry.suspension.update(dt, {
     speed: entry.speed,
@@ -792,6 +841,7 @@ function focusTarget(val) {
   if (val === "all") {
     activeEntry = null;
     updateFocusedDistricts(null);
+    updateCrashStatus(null);
     clearRider();
     carEntries.forEach((e) => {
       e.group.visible = true;
@@ -811,14 +861,16 @@ function focusTarget(val) {
     carEntries.forEach((e) => {
       e.group.visible = e.index === idx;
     });
+    // Place selected car on the test track facing the crash-test brick wall
+    resetEntryPose(entry, TRACK_SPAWN);
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
         ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
-        : "WASD / Arrows drive • Space brake • R reset • T test track" +
+        : "WASD / Arrows drive into brick wall • Space brake • R reset" +
           (entry.doors?.length ? " • F doors" : "") +
-          " • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
+          " • Drag orbit • Scroll zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -915,6 +967,19 @@ els.btnTrackView?.addEventListener("click", (e) => {
   viewTestTrack();
 });
 
+els.btnCrashCorrala?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  const idx = carEntries.findIndex((entry) => entry.carId === DEFORMATION_PROTOTYPE_CAR_ID);
+  if (idx >= 0) focusTarget(String(idx));
+});
+
+els.btnCrashReset?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  if (!activeEntry) return;
+  resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
+  if (riderNpc) applySeatedRiderTransform(riderNpc.group, activeEntry);
+});
+
 document.getElementById("btnVehicleLots").addEventListener("click", () => focusTarget("all"));
 
 els.focusSelect.addEventListener("change", () => {
@@ -975,6 +1040,7 @@ function animateStudio(now) {
     }
   }
   stepStudioDrive(activeEntry, dt);
+  activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
   if (detail) {
     // The original rig still handles test driving, suspension and opening doors.
