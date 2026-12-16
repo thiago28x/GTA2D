@@ -51,6 +51,11 @@ class MemoryStore {
     };
   }
 
+  async setPlayerMesh(playerId, playerMesh) {
+    const player = this.players.get(playerId);
+    if (player) player.playerMesh = playerMesh;
+  }
+
   async savePlayerCheckpoint(playerId, state) {
     const player = this.players.get(playerId);
     if (!player) return;
@@ -287,6 +292,13 @@ class PostgresStore {
       playerMesh: r.player_mesh,
       role: r.role,
     };
+  }
+
+  async setPlayerMesh(playerId, playerMesh) {
+    await this.sql`
+      UPDATE players SET player_mesh = ${playerMesh}, updated_at = NOW()
+      WHERE id = ${playerId}
+    `;
   }
 
   async savePlayerCheckpoint(playerId, state) {

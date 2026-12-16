@@ -492,6 +492,7 @@ function updateArmorHud(armor) {
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
 let interiorState = null; // { type, doorId, label } while inside (private)
+let interiorShopIndex = 0; // selected counter item (Q cycles multi-item shops)
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
 const interiorFade = document.createElement("div");
@@ -569,8 +570,12 @@ function interiorPrompt() {
   const def = INTERIOR_TYPES[interiorState.type];
   const counterDist = Math.hypot(player.x - def.counter.x, player.z - def.counter.z);
   if (counterDist <= def.counter.radius) {
-    const tx = Object.entries(def.transactions)[0];
-    if (tx) return { kind: "counter", action: tx[0], text: `Press E: ${tx[1].label} $${tx[1].price}` };
+    const items = Object.entries(def.transactions);
+    if (items.length) {
+      const tx = items[interiorShopIndex % items.length];
+      const cycle = items.length > 1 ? " · Q: next item" : "";
+      return { kind: "counter", action: tx[0], text: `Press E: ${tx[1].label} $${tx[1].price}${cycle}` };
+    }
     return { kind: "counter", text: `${interiorState.label} — coming soon` };
   }
   return null;
@@ -794,7 +799,23 @@ const net = new NetClient({
       const fill = document.getElementById("hudHpFill");
       if (fill) fill.style.width = `${Math.max(0, Math.min(100, msg.hp))}%`;
     }
-    if (msg.ok) sfxTone({ type: "triangle", f0: 660, f1: 990, dur: 0.12, vol: 0.05 });
+    if (Number.isFinite(msg.armor)) updateArmorHud(msg.armor);
+    if (msg.reserves) {
+      for (const [weaponId, reserve] of Object.entries(msg.reserves)) {
+        if (loadout.weapons[weaponId]) loadout.weapons[weaponId].reserve = reserve;
+      }
+      updateWeaponHud();
+    }
+    if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
+      player._setAppearance(msg.playerMesh);
+    }
+    if (msg.ok) {
+      sfxTone({ type: "triangle", f0: 660, f1: 990, dur: 0.12, vol: 0.05 });
+      const def = interiorState ? INTERIOR_TYPES[interiorState.type]?.transactions?.[msg.action] : null;
+      if (def) showPickupToast(def.label);
+    } else if (msg.code) {
+      showPickupToast({ FULL_HP: "Already full health", FULL_ARMOR: "Armor already full", FULL_AMMO: "Ammo already full", INSUFFICIENT_FUNDS: "Not enough money" }[msg.code] || "Can't buy that");
+    }
   },
   onWelcome(msg) {
     rememberDevRegion(authUser?.id, msg.regionId);
@@ -3102,6 +3123,7 @@ window.addEventListener("keydown", (e) => {
     }
     updateWeaponHud();
   }
+  if (k === "q" && !e.repeat && interiorState) interiorShopIndex += 1;
   if (k === "t" && !e.repeat) net.sendDevSpawnCar(); // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {

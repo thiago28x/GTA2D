@@ -44,6 +44,7 @@ import {
   INTERIOR_ENTER_RADIUS,
   INTERIOR_ENTER_TOLERANCE,
   INTERIOR_TYPES,
+  BARBER_LOOKS,
   deriveDoors,
 } from "./interiors.js";
 
@@ -596,6 +597,8 @@ export class GameRoom {
           money: player?.money,
           hp: player?.law.hp,
           armor: player?.armor,
+          reserves: result.reserves ?? null,
+          playerMesh: result.playerMesh ?? null,
         }));
       } catch {}
       return result;
@@ -608,6 +611,13 @@ export class GameRoom {
     if (now - (player.lastTransactAt || 0) < 400) return reply({ ok: false, code: "RATE_LIMITED" });
     player.lastTransactAt = now;
     if (def.heal && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
+    if (def.armor && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
+    if (def.ammo) {
+      const loadout = (player.loadout ??= createLoadout());
+      const full = def.ammo.every(({ weaponId }) =>
+        (loadout.weapons[weaponId]?.reserve ?? 0) >= (WEAPONS_BY_ID[weaponId]?.reserveMax ?? Infinity));
+      if (full) return reply({ ok: false, code: "FULL_AMMO" });
+    }
     const txId = String(message.txId || "").slice(0, 64) || crypto.randomUUID();
     const result = await this.store.applyEconomyTx({
       playerId: player.id,
@@ -618,10 +628,30 @@ export class GameRoom {
     });
     if (!result.ok) return reply({ ok: false, code: result.error || "TX_FAILED" });
     player.money = result.money;
-    if (!result.idempotentReplay && def.heal) {
-      player.law.hp = def.heal === "full" ? 100 : Math.min(100, player.law.hp + def.heal);
+    let reserves = null;
+    let playerMesh = null;
+    if (!result.idempotentReplay) {
+      if (def.heal) {
+        player.law.hp = def.heal === "full" ? 100 : Math.min(100, player.law.hp + def.heal);
+      }
+      if (def.armor) player.armor = Math.min(100, player.armor + def.armor);
+      if (def.ammo) {
+        reserves = {};
+        for (const { weaponId, amount } of def.ammo) {
+          const state = player.loadout.weapons[weaponId];
+          if (!state) continue;
+          state.reserve = Math.min(WEAPONS_BY_ID[weaponId]?.reserveMax ?? Infinity, state.reserve + amount);
+          reserves[weaponId] = state.reserve;
+        }
+      }
+      if (def.look) {
+        const idx = BARBER_LOOKS.indexOf(player.playerMesh);
+        playerMesh = BARBER_LOOKS[(idx + 1) % BARBER_LOOKS.length];
+        player.playerMesh = playerMesh;
+        try { await this.store.setPlayerMesh?.(player.id, playerMesh); } catch {}
+      }
     }
-    return reply({ ok: true, idempotentReplay: Boolean(result.idempotentReplay) });
+    return reply({ ok: true, idempotentReplay: Boolean(result.idempotentReplay), reserves, playerMesh });
   }
 
   /**
@@ -650,6 +680,8 @@ export class GameRoom {
           money: player?.money,
           hp: player?.law.hp,
           armor: player?.armor,
+          reserves: result.reserves ?? null,
+          playerMesh: result.playerMesh ?? null,
         }));
       } catch {}
       return result;
@@ -732,6 +764,8 @@ export class GameRoom {
           money: player?.money,
           hp: player?.law.hp,
           armor: player?.armor,
+          reserves: result.reserves ?? null,
+          playerMesh: result.playerMesh ?? null,
         }));
       } catch {}
       return result;

@@ -120,7 +120,10 @@ export class InteriorWorld {
     const skin = {
       grocery: { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e },
       diner: { floor: 0x9fb6bd, wall: 0xf6e3c8, trim: 0xc22e3e },
-      ammuNation: { floor: 0x8a8f96, wall: 0xd8d3c3, trim: 0x3d4c66 },
+      ammuNation: { floor: 0x8a8f96, wall: 0xd8d3c3, trim: 0xa51f2a },
+      donut: { floor: 0xf3e2d4, wall: 0xfdf3e7, trim: 0xe86a9a },
+      barber: { floor: 0xb8b0a4, wall: 0xe8e2d4, trim: 0x2e4a5a },
+      surf: { floor: 0xd9c9a3, wall: 0xe6f2f0, trim: 0x2e8a94 },
     }[type] || { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e };
 
     const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, 0);
@@ -163,10 +166,17 @@ export class InteriorWorld {
 
     if (type === "grocery") this._buildGrocery(skin);
     else if (type === "diner") this._buildDiner(skin);
+    else if (type === "donut") this._buildDonut(skin);
+    else if (type === "barber") this._buildBarber(skin);
+    else if (type === "surf") this._buildSurf(skin);
+    else if (type === "ammuNation") this._buildAmmu(skin);
     else this._buildCounter(skin, 3.2);
 
     // Shopkeeper behind the counter, client-only idle animation.
-    const preset = type === "diner" ? "diner_waitress" : type === "grocery" ? "pawn_clerk" : "mechanic_bob";
+    const preset = {
+      diner: "diner_waitress", grocery: "pawn_clerk", donut: "barista_girl",
+      barber: "retro_rocker", surf: "beach_surfer", ammuNation: "mechanic_bob",
+    }[type] || "mechanic_bob";
     const built = buildNpc(preset, { scale: 0.95 });
     built.group.position.set(3.7, 0.04, -3.55);
     built.group.rotation.y = 0; // faces +Z, toward the player
@@ -291,6 +301,156 @@ export class InteriorWorld {
     this.group.add(box(3.4, 1.1, 0.07, 0x22303a, -2.6, 1.85, -4.42));
     for (let i = 0; i < 4; i++) {
       this.group.add(box(2.9, 0.09, 0.03, 0xf6e3c8, -2.6, 2.15 - i * 0.24, -4.37));
+    }
+  }
+
+  _buildDonut(skin) {
+    this._buildCounter(skin, 3.2);
+    // Glass display cases with rows of frosted donuts flanking the counter.
+    const frosting = [0xef7fae, 0x8a5a34, 0xffffff, 0xf2c144, 0x7ee65a, 0xe85d52];
+    for (const sx of [-4.9, 4.9]) {
+      this.group.add(box(1.8, 1.0, 0.9, 0xf6e8d8, sx, 0.5, -3.4));
+      this.group.add(box(1.7, 0.55, 0.8, 0xbfe3ee, sx, 1.28, -3.4));
+      for (let i = 0; i < 6; i++) {
+        const donut = new THREE.Mesh(
+          new THREE.TorusGeometry(0.13, 0.075, 8, 14),
+          new THREE.MeshLambertMaterial({ color: frosting[i % frosting.length] }),
+        );
+        donut.rotation.x = Math.PI / 2;
+        donut.position.set(sx - 0.55 + (i % 3) * 0.55, 1.12, -3.58 + Math.floor(i / 3) * 0.36);
+        this.group.add(donut);
+      }
+    }
+    // Giant donut on the back wall.
+    const big = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.3, 10, 20),
+      new THREE.MeshLambertMaterial({ color: 0xef7fae }),
+    );
+    big.position.set(-3.9, 1.85, -4.35);
+    this.group.add(big);
+    // Cafe tables with pink chairs + a donut plate each.
+    for (const sx of [-2.4, 0, 2.4]) {
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.58, 0.58, 0.08, 16),
+        new THREE.MeshLambertMaterial({ color: 0xffffff }),
+      );
+      top.position.set(sx, 0.8, 0.9);
+      top.castShadow = true;
+      this.group.add(top);
+      this.group.add(box(0.14, 0.76, 0.14, 0x9aa3ad, sx, 0.38, 0.9));
+      for (const cz of [0.05, 1.75]) {
+        this.group.add(box(0.5, 0.5, 0.5, 0xe86a9a, sx, 0.25, cz));
+      }
+      const plateDonut = new THREE.Mesh(
+        new THREE.TorusGeometry(0.14, 0.08, 8, 14),
+        new THREE.MeshLambertMaterial({ color: 0xef7fae }),
+      );
+      plateDonut.rotation.x = Math.PI / 2;
+      plateDonut.position.set(sx + 0.15, 0.88, 0.9);
+      this.group.add(plateDonut);
+    }
+  }
+
+  _buildBarber(skin) {
+    this._buildCounter(skin, 2.2);
+    // Barber pole by the counter.
+    const poleColors = [0xc22e3e, 0xffffff, 0x2e5a8a, 0xffffff];
+    for (let i = 0; i < 8; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.24, 12),
+        new THREE.MeshLambertMaterial({ color: poleColors[i % poleColors.length] }),
+      );
+      seg.position.set(3.1, 0.35 + i * 0.24, -3.4);
+      this.group.add(seg);
+    }
+    // Row of barber chairs facing mirrors on the left wall... chairs face
+    // the back-wall mirror strip instead, readable from the door.
+    this.group.add(box(8.6, 1.15, 0.07, 0xbfe3ee, 0, 1.75, -4.42));
+    for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
+      this.group.add(box(0.95, 0.18, 0.95, 0x7a2d3a, sx, 0.62, -0.6));
+      this.group.add(box(0.95, 0.95, 0.16, 0x7a2d3a, sx, 1.15, -0.12));
+      this.group.add(box(0.16, 0.55, 0.16, 0x9aa3ad, sx, 0.28, -0.6));
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.46, 0.08, 14),
+        new THREE.MeshLambertMaterial({ color: 0x2f3542 }),
+      );
+      base.position.set(sx, 0.04, -0.6);
+      this.group.add(base);
+      for (const ax of [-0.55, 0.55]) {
+        this.group.add(box(0.12, 0.1, 0.8, 0x2f3542, sx + ax, 0.92, -0.6));
+      }
+    }
+    // Waiting bench + magazine table.
+    this.group.add(box(2.8, 0.16, 0.7, 0x8a5a3b, 0, 0.48, 2.2));
+    this.group.add(box(2.8, 0.7, 0.14, 0x8a5a3b, 0, 0.85, 2.52));
+    for (const lx of [-1.25, 1.25]) this.group.add(box(0.12, 0.48, 0.6, 0x2f3542, lx, 0.24, 2.2));
+    this.group.add(box(0.7, 0.05, 0.5, 0xe85d52, -0.5, 0.59, 2.2));
+    this.group.add(box(0.7, 0.05, 0.5, 0x4688d9, 0.45, 0.59, 2.2));
+  }
+
+  _buildSurf(skin) {
+    this._buildCounter(skin, 2.6);
+    // Surfboard racks along both side walls.
+    const boardColors = [0x2ec8c0, 0xf2c230, 0xf064a8, 0xe85d52, 0x4688d9, 0x54a852];
+    for (const sx of [-4.9, 4.9]) {
+      this.group.add(box(0.5, 0.14, 4.0, 0x8a5a34, sx, 0.35, 0.2));
+      for (let i = 0; i < 5; i++) {
+        const board = new THREE.Mesh(
+          new THREE.SphereGeometry(0.5, 10, 8),
+          new THREE.MeshLambertMaterial({ color: boardColors[(i + (sx > 0 ? 3 : 0)) % boardColors.length] }),
+        );
+        board.scale.set(0.16, 1.85, 0.52);
+        board.position.set(sx, 1.05, -1.35 + i * 0.78);
+        board.rotation.z = sx > 0 ? -0.14 : 0.14;
+        board.castShadow = true;
+        this.group.add(board);
+      }
+    }
+    // Clothing racks mid-room with colorful shirts.
+    for (const sx of [-2.2, 2.2]) {
+      this.group.add(box(0.08, 0.08, 3.2, 0x9aa3ad, sx, 1.55, 0.6));
+      for (const pz of [-0.85, 2.05]) this.group.add(box(0.08, 1.55, 0.08, 0x9aa3ad, sx, 0.78, pz));
+      for (let i = 0; i < 6; i++) {
+        this.group.add(box(0.5, 0.85, 0.14, boardColors[i % boardColors.length], sx, 1.05, -0.55 + i * 0.46));
+      }
+    }
+    // Beach umbrella in the corner.
+    const umb = new THREE.Mesh(
+      new THREE.ConeGeometry(1.05, 0.4, 10),
+      new THREE.MeshLambertMaterial({ color: 0x2ec8c0 }),
+    );
+    umb.position.set(-4.7, 2.0, 3.4);
+    this.group.add(umb);
+    this.group.add(box(0.06, 2.0, 0.06, 0xe8ebee, -4.7, 1.0, 3.4));
+  }
+
+  _buildAmmu(skin) {
+    this._buildCounter(skin, 3.2);
+    // Gun wall behind the counter: pegboard + rifle silhouettes.
+    this.group.add(box(7.6, 1.5, 0.08, 0x4a4238, 0, 1.8, -4.42));
+    for (let i = 0; i < 6; i++) {
+      const gx = -3.1 + i * 1.24;
+      this.group.add(box(0.95, 0.14, 0.1, 0x22262e, gx, 2.05, -4.34));
+      this.group.add(box(0.3, 0.3, 0.1, 0x6b4a2f, gx - 0.32, 1.88, -4.34));
+      this.group.add(box(0.12, 0.34, 0.1, 0x22262e, gx + 0.18, 1.86, -4.34));
+      this.group.add(box(0.55, 0.11, 0.1, 0x2f3542, gx, 1.5, -4.34));
+    }
+    // Glass display cases with pistols either side.
+    for (const sx of [-4.4, 4.4]) {
+      this.group.add(box(1.4, 0.95, 3.6, 0x3d4c66, sx, 0.48, 0.2));
+      this.group.add(box(1.3, 0.4, 3.5, 0xbfe3ee, sx, 1.15, 0.2));
+      for (let i = 0; i < 4; i++) {
+        this.group.add(box(0.5, 0.1, 0.16, 0x22262e, sx, 1.02, -1.15 + i * 0.9));
+      }
+    }
+    // Body-armor vest on a stand mid-room.
+    this.group.add(box(0.16, 1.0, 0.16, 0x2f3542, 0, 0.5, 1.6));
+    this.group.add(box(0.85, 1.0, 0.42, 0x3a4a3a, 0, 1.35, 1.6));
+    this.group.add(box(0.9, 0.28, 0.46, 0x2e3a2e, 0, 1.72, 1.6));
+    // Ammo crate stacks by the door.
+    for (const [cx, cz] of [[-3.6, 3.3], [3.6, 3.3]]) {
+      this.group.add(box(1.0, 0.55, 0.8, 0x5a6b4a, cx, 0.28, cz));
+      this.group.add(box(0.85, 0.5, 0.7, 0x4a5a3e, cx, 0.8, cz));
     }
   }
 
