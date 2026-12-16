@@ -3016,6 +3016,15 @@ selPixel.addEventListener("change", () => {
   renderer.setPixelScale(Number(selPixel.value));
 });
 
+// Hand keyboard focus back to the game after using debugger controls,
+// so WASD/space drive instead of re-triggering the focused button/select.
+debuggerOverlay.addEventListener("click", (e) => {
+  if (e.target?.tagName === "BUTTON") e.target.blur();
+});
+debuggerOverlay.addEventListener("change", (e) => {
+  if (e.target?.tagName === "SELECT") e.target.blur();
+});
+
 worldTimeSelect.addEventListener("change", () => {
   const selectedTime = worldTimeSelect.value;
   if (selectedTime === "server") dayNight.setManualOverride(null);
@@ -3036,7 +3045,8 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (!settingsOverlay.hidden || !debuggerOverlay.hidden) return;
+  // Debugger is a passive top-left panel: driving/control stays live.
+  if (!settingsOverlay.hidden) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
