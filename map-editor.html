@@ -1261,6 +1261,7 @@ function setView(name) {
 // ---------- selection ----------
 const selection = new Set();
 let helpers = [];
+const selectionBoundsMatrix = new THREE.Matrix4();
 function clearSelection() { selection.clear(); refreshSelectionUI(); }
 function clearActiveSelection() {
   if (editorMode === "roads") roadEditor.clearSelection();
@@ -1553,14 +1554,24 @@ $("padFields").addEventListener("change", () => {
 
 function refreshSelectionUI() {
   refreshPadInspector(selectedRecords());
-  for (const h of helpers) { view.scene.remove(h); h.dispose(); }
-  helpers = selectedRecords().map((r) => {
-    const h = new THREE.BoxHelper(r.obj, 0xf6c667);
-    h.material.depthTest = false;
-    h.renderOrder = 998;
-    view.scene.add(h);
-    return h;
-  });
+  for (const { box } of helpers) { view.scene.remove(box); box.dispose(); }
+  helpers = [];
+  for (const { obj } of selectedRecords()) {
+    // The motion preview already caches the model extents in object space.
+    // Keep this helper outside the object tree so it never gets picked or batched.
+    const { empty, center, size } = motionPreview.bounds(obj);
+    if (empty) continue;
+    const box = new THREE.Box3Helper(new THREE.Box3().setFromCenterAndSize(center, size), 0xf6c667);
+    box.material.depthTest = false;
+    box.material.depthWrite = false;
+    box.renderOrder = 998;
+    box.matrixAutoUpdate = false;
+    const localMatrix = new THREE.Matrix4().makeScale(size.x / 2, size.y / 2, size.z / 2).setPosition(center);
+    helpers.push({ obj, box, localMatrix });
+    view.scene.add(box);
+  }
+  updateSelectionBounds();
+  needsRender = true;
   const recs = selectedRecords();
   $("transformWrap").hidden = !recs.length;
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
@@ -1587,6 +1598,17 @@ function refreshSelectionUI() {
   });
   updateGizmo();
 }
+function updateSelectionBounds() {
+  for (const { obj, box, localMatrix } of helpers) {
+    obj.updateWorldMatrix(true, false);
+    selectionBoundsMatrix.multiplyMatrices(obj.matrixWorld, localMatrix);
+    if (!box.matrix.equals(selectionBoundsMatrix)) {
+      box.matrix.copy(selectionBoundsMatrix);
+      box.matrixWorldNeedsUpdate = true;
+    }
+  }
+}
+
 function syncTransformInputs(force = false) {
   const recs = selectedRecords();
   if (!recs.length) return;
@@ -1605,7 +1627,7 @@ function refreshInspectorValues(force = false) {
   refreshPadInspector(recs);
   if (!recs.length) { updateGizmo(); return; }
   syncTransformInputs(force);
-  for (const h of helpers) h.update();
+  updateSelectionBounds();
   updateGizmo();
 }
 
@@ -4280,6 +4302,7 @@ function frame(now) {
     (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
   const qualityChanged = usePreview !== showingMotionPreview;
   if (camChanged || needsRender || traffic.running || qualityChanged) {
+    updateSelectionBounds(); // foundation grading can move the building after input
     const drawStart = performance.now();
     view.renderer.info.reset();
     // Skip the extra outline and shadow redraws during navigation only. Terrain,
