@@ -138,6 +138,9 @@ export class GameRoom {
       map: this.map,
     });
 
+    const storyCar = this.docksidePlaytest?.wakeUpBroke?.signatureCar;
+    if (storyCar) this.vehicles.resetParkedVehicle({ ...storyCar, colorHex: storyCar.color, engineLocked: true });
+
     this.players = new Map(); // playerId -> Player
     this.playersByNetId = new Map(); // netId -> Player
     this.nextPlayerNetId = 1;

@@ -97,6 +97,7 @@ export class VehicleRegistry {
     trafficData = null,
     tick = 0,
     respawnDelay = 0,
+    engineLocked = false,
   }) {
     const netId = this.nextNetId++;
     const spec = getVehicleSpec(modelId);
@@ -131,6 +132,7 @@ export class VehicleRegistry {
         { isNpc: isNpcTraffic, graceHits: isNpcTraffic ? 0 : 4 }
       ),
       speedMultiplier: 1,
+      engineLocked,
       originalTraffic: trafficData,
       parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
       respawnDelay: Number(respawnDelay) || 0,
@@ -655,6 +657,7 @@ export class VehicleRegistry {
       n: v.netId,
       model: v.modelId,
       color: v.colorHex,
+      engineLocked: v.engineLocked || undefined,
       x: round2(v.x),
       z: round2(v.z),
       h: round3(v.heading),

@@ -1,6 +1,6 @@
 import { DOCKSIDE_REGION, DOCKSIDE_MARINA_ID, DOCKSIDE_NPC, docksideLocations } from "./dockside-playtest.js";
+import { storyPoint } from "./story-anchors.js";
 import { TALK_RANGE } from "./npc-relationship.js";
-import { getVehicleSpec } from "./vehicle-catalog.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 
 export const WAKE_UP_BROKE = "wake_up_broke";
@@ -8,7 +8,6 @@ export const WAKE_HOME_ASSET = "house:detailed_jake_blue_stilt";
 export const WAKE_HOME_ID = npcPropertyForAssetType(WAKE_HOME_ASSET).id;
 export const WAKE_HOME_ROAD_ID = "vk-jake-beach-lane";
 export const WAKE_CAR_ID = "elCamino";
-export const WAKE_CAR_NAME = getVehicleSpec(WAKE_CAR_ID).name;
 export const WAKE_CAR_PAINT = "#ffc52e";
 export const WAKE_DEBT = 2500;
 export const WAKE_STARTING_CASH = 0;
@@ -32,7 +31,8 @@ const EN = {
   "wake.bob.objective": "Talk to Bob at the marina (T). Redban’s debt: ${debt}.",
   "wake.bob.line": "I saw Jake’s busted Caminbro by the beach house. It’s not going anywhere today, but I’ll fix it later. Redban can lend you wheels for his courier work.",
   "wake.done": "Contacts and Redban’s courier jobs are open. Watch for his text.",
-  "wake.car": "Jake’s ${model}",
+  "wake.car.dead": "Engine won’t start · F to get out",
+  "wake.car.deadTouch": "Engine won’t start · Exit",
   "wake.talk": "T to talk: ${name}",
   "wake.story": "Story",
   "wake.inSequence": "Follow the next story objective",
@@ -65,17 +65,18 @@ export function wakeUpBrokeLocations(map) {
   const home = landmark(map, WAKE_HOME_ID);
   const marina = landmark(map, DOCKSIDE_MARINA_ID);
   const byHome = (x, z) => at(home, x, z, HOME_REF);
-  const spawn = byHome(6.5, -1.9);
-  const jake = byHome(5.25, 0.825);
+  const jake = storyPoint(map, "wake.jake", byHome(5.25, 0.825));
+  const start = storyPoint(map, "wake.spawn", byHome(6.5, -1.9));
+  const spawn = { ...start, heading: start.heading ?? Math.atan2(jake.x - start.x, jake.z - start.z) };
   return {
-    spawn: { ...spawn, heading: Math.atan2(jake.x - spawn.x, jake.z - spawn.z) },
-    signatureCar: { ...byHome(6.75, -5.1), heading: home.rotY - HOME_REF,
-      modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT },
+    spawn,
+    signatureCar: storyPoint(map, "wake.car", { ...byHome(6.75, -5.1), heading: home.rotY - HOME_REF,
+      modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT }),
     positions: {
       "jake-duval": jake,
-      "luana-caminos": byHome(4.45, -4.04),
+      "luana-caminos": storyPoint(map, "wake.luana", byHome(4.45, -4.04)),
       [DOCKSIDE_NPC]: docksideLocations(map).meet,
-      "bob-mechanic": at(marina, 4.4, 4.6, -Math.PI / 2),
+      "bob-mechanic": storyPoint(map, "wake.bob", at(marina, 4.4, 4.6, -Math.PI / 2)),
     },
   };
 }

@@ -8,7 +8,7 @@ import { npcPropertyForAssetType } from "../../buildings3d/recipes.js";
 import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { resolveMapGround } from "../../shared/ground-resolver.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
-import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, withDocksideMarina } from "../../shared/dockside-playtest.js";
+import { DOCKSIDE_CAR_ID, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, docksideLocations, withDocksideMarina } from "../../shared/dockside-playtest.js";
 import {
   WAKE_UP_BROKE, WAKE_DEBT, WAKE_STEPS, WAKE_HOME_ID, WAKE_HOME_ASSET, WAKE_HOME_ROAD_ID, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_VERSION, wakeUpBrokeLocations,
 } from "../../shared/wake-up-broke.js";
@@ -70,6 +70,28 @@ test("Wake Up Broke cast and signature car fit Jake’s blue stilt house and Red
   }
 });
 
+test("saved story editor markers drive Wake NPCs and Dockside objectives", () => {
+  const base = loadRegionMap(DOCKSIDE_REGION);
+  const markers = {
+    "wake.jake": { x: -210.83, z: -58.5 },
+    "wake.car": { x: -210.2, z: -64.9, heading: .6 },
+    "wake.redban": { x: -205.5, z: -43.1 },
+    "dockside.pickup": { x: -214.9, z: -33.5 },
+    "dockside.drop": { x: -91.2, z: 10.3 },
+  };
+  const edited = validateIslandMap({ ...base, storyAnchors: markers });
+  expect(edited.ok).toBe(true);
+  expect(edited.map.storyAnchors).toEqual(markers);
+  const wake = wakeUpBrokeLocations(edited.map);
+  const dock = docksideLocations(edited.map);
+  expect(wake.positions["jake-duval"]).toEqual(markers["wake.jake"]);
+  expect(wake.positions.redban).toEqual(markers["wake.redban"]);
+  expect(wake.signatureCar).toMatchObject(markers["wake.car"]);
+  expect(dock.MARINA).toMatchObject({ ...markers["dockside.pickup"], radius: 3.5 });
+  expect(dock.BAIT_SHOP).toMatchObject({ ...markers["dockside.drop"], radius: 3.5 });
+  expect(validateIslandMap({ ...base, storyAnchors: { "not_a_marker": { x: 0, z: 0 } } }).ok).toBe(false);
+});
+
 test("Wake Up Broke requires all four real talks, resumes and unlocks paid Dockside without charging the debt", async () => {
   const store = createStore();
   const server = await createGameServer({
@@ -97,12 +119,22 @@ test("Wake Up Broke requires all four real talks, resumes and unlocks paid Docks
     const story = server.room.docksidePlaytest.wakeUpBroke;
     expect(welcome.self.x).toBeCloseTo(story.spawn.x);
     expect(welcome.self.z).toBeCloseTo(story.spawn.z, 1);
-    expect(welcome.vehicles).toHaveLength(0);
+    expect(welcome.vehicles).toHaveLength(1);
+    const signature = welcome.vehicles[0];
+    expect(signature).toMatchObject({ model: WAKE_CAR_ID, color: WAKE_CAR_PAINT, engineLocked: true });
     expect(welcome.missions).toMatchObject({ money: 0, offer: null, run: {
       missionId: WAKE_UP_BROKE, status: "active", stepIndex: 0, stepCount: 4, remainingSec: null,
       objective: { npcId: "jake-duval", kind: "talk" },
     } });
     const me = () => server.room.players.get(profile.user.id);
+    const gettingIn = receive(socket, (m) => m.type === S2C.SNAPSHOT && m.self.vehicleId === signature.n);
+    send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: signature.n });
+    await gettingIn;
+    expect(server.room.vehicles.get(signature.n).engineLocked).toBe(true);
+    const gettingOut = receive(socket, (m) => m.type === S2C.SNAPSHOT && !m.self.vehicleId);
+    send(socket, { type: C2S.VEHICLE_EXIT });
+    await gettingOut;
+    Object.assign(me(), story.spawn);
     const callNpc = (npcId) => send(socket, { type: C2S.NPC_ACTION, action: "talk", npcId });
     send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: DOCKSIDE_OFFER });
     callNpc("bob-mechanic");
@@ -132,7 +164,7 @@ test("Wake Up Broke requires all four real talks, resumes and unlocks paid Docks
     expect(welcome.missions).toMatchObject({ money: 0, wakeUpBroke: { index: 2, completed: false }, run: {
       stepIndex: 2, objective: { npcId: "redban" },
     } });
-    expect(welcome.vehicles).toHaveLength(0);
+    expect(welcome.vehicles.some((vehicle) => vehicle.model === DOCKSIDE_CAR_ID)).toBe(false);
     Object.assign(me(), story.positions.redban);
     const redban = await talk(2);
     expect(redban.talk.line).toContain("$2,500");
@@ -152,11 +184,11 @@ test("Wake Up Broke requires all four real talks, resumes and unlocks paid Docks
     ]);
     expect(me().crime.points).toBe(0);
     expect(store.ledger.size).toBe(0);
-    expect(server.room.vehicles.getAllMeta()).toHaveLength(1);
+    expect(server.room.vehicles.getAllMeta().map((vehicle) => vehicle.model).sort()).toEqual([WAKE_CAR_ID, DOCKSIDE_CAR_ID].sort());
     const dockside = receive(socket, (m) => m.type === S2C.MISSION_STATE && m.run?.missionId === DOCKSIDE_MISSION);
     send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: DOCKSIDE_OFFER });
     expect((await dockside).run).toMatchObject({ status: "active", stepIndex: 0, remainingSec: null });
-    const [vehicle] = server.room.vehicles.getAllMeta();
+    const vehicle = server.room.vehicles.getAllMeta().find((info) => info.model === DOCKSIDE_CAR_ID);
     const car = server.room.vehicles.get(vehicle.n);
     Object.assign(me(), { x: car.x, z: car.z + 1 });
     const entered = receive(socket, (m) => m.type === S2C.SNAPSHOT && m.self.vehicleId === vehicle.n);

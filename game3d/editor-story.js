@@ -1,0 +1,299 @@
+
+import * as THREE from "three";
+import { docksideLocations, withDocksideMarina } from "../shared/dockside-playtest.js";
+import { STORY_MISSIONS, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
+import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function pointsForMap(raw) {
+  if (raw.regionId !== STORY_REGION) return {};
+  const map = withDocksideMarina(raw);
+  // A deleted required landmark should not crash map editing. Existing
+  // explicit points can still be inspected while replacing that landmark.
+  let wake, dock;
+  try { wake = wakeUpBrokeLocations(map); } catch {}
+  try { dock = docksideLocations(map); } catch {}
+  const points = {
+    "wake.spawn": wake?.spawn, "wake.jake": wake?.positions["jake-duval"],
+    "wake.luana": wake?.positions["luana-caminos"],
+    "wake.redban": dock?.meet, "wake.bob": wake?.positions["bob-mechanic"],
+    "wake.car": wake?.signatureCar,
+    "dockside.car": dock?.car, "dockside.pickup": dock?.MARINA,
+    "dockside.drop": dock?.BAIT_SHOP, "dockside.spawn": dock?.spawn,
+  };
+  for (const [id, override] of Object.entries(raw.storyAnchors || {})) points[id] ??= override;
+  return Object.fromEntries(Object.entries(points).filter(([, point]) => point));
+}
+
+function buildingName(rec) {
+  const name = String(rec.name ?? "").trim();
+  if (name && !/^(building|house|unknown|untitled)$/i.test(name)) return name;
+  const type = String(rec.assetType ?? "").replace(/^house:(?:detailed_)?/, "").replace(/[-_]+/g, " ").trim();
+  return type ? type.replace(/\b\w/g, (s) => s.toUpperCase()) : "Building";
+}
+
+export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, getGround, pointAt, isDry, focus, write, status, requestDraw }) {
+  const labels = element("div", "story-map-labels");
+  const svg = document.createElementNS(SVG, "svg");
+  const route = document.createElementNS(SVG, "polyline");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(route);
+  overlay.append(svg, labels);
+
+  const title = element("h2", null, "Story Mode");
+  const note = element("p", "note", "Follow the numbered beats. Drag a mission pin, or select a step and use Set on map. Save File writes changes to the game’s map.");
+  const visibility = element("label", "check", " Show all buildings");
+  const show = element("input");
+  show.type = "checkbox";
+  show.checked = true;
+  visibility.prepend(show);
+  const list = element("div", "story-step-list");
+  const fields = element("form", "story-point-fields");
+  const detail = element("strong", "story-point-title");
+  const grid = element("div", "fields");
+  const input = (name, step) => {
+    const label = element("label", null, name);
+    const node = element("input");
+    node.type = "number"; node.step = step; node.required = true;
+    label.append(node); grid.append(label);
+    return [node, label];
+  };
+  const [xInput] = input("X", "0.1");
+  const [zInput] = input("Map Y (world Z)", "0.1");
+  const [hInput, hLabel] = input("Heading °", "1");
+  const row = element("div", "row");
+  const set = element("button", null, "Set on map");
+  const reset = element("button", null, "Reset point");
+  const submit = element("button", "primary", "Apply");
+  set.type = reset.type = "button";
+  submit.type = "submit";
+  row.append(set, submit, reset);
+  fields.append(detail, grid, row);
+  panel.append(title, note, visibility, list, fields);
+
+  let active = false, selected = null, places = {}, raw = null;
+  let pinLabels = [], buildingLabels = [];
+  let clickPlace = false, drag = null, draft = null;
+  const sliders = new Map();
+  const aim = new THREE.Vector3();
+  const routePath = [];
+  const keys = () => STORY_MISSIONS.flatMap((mission) => mission.points);
+
+  function cancelPlacement() {
+    const pending = clickPlace || !!drag;
+    clickPlace = false; drag = null; draft = null;
+    set.classList.remove("active");
+    canvas.classList.remove("story-placing");
+    if (pending) requestDraw();
+    return pending;
+  }
+
+  function syncPanel() {
+    const def = STORY_POINTS[selected], point = places[selected];
+    fields.hidden = !def || !active;
+    for (const [id, button] of sliders) button.classList.toggle("selected", id === selected);
+    if (!def) return;
+    detail.textContent = def.label;
+    xInput.value = point ? point.x.toFixed(2) : "";
+    zInput.value = point ? point.z.toFixed(2) : "";
+    hInput.value = point ? Math.round(THREE.MathUtils.radToDeg(point.heading || 0)) : 0;
+    hInput.required = !!def.heading;
+    hLabel.hidden = !def.heading;
+    reset.disabled = !Object.hasOwn(raw?.storyAnchors ?? {}, selected);
+  }
+
+  function choose(id, center = false) {
+    if (!STORY_POINTS[id]) return;
+    cancelPlacement();
+    selected = id;
+    syncPanel();
+    if (center && places[id]) focus(places[id]);
+    requestDraw();
+  }
+
+  function commit(id, point, heading) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z) || !isDry(point.x, point.z)) {
+      status("Choose a point on land or a bridge.");
+      return false;
+    }
+    const existing = raw?.storyAnchors?.[id];
+    const p = { x: Math.round(point.x * 100) / 100, z: Math.round(point.z * 100) / 100 };
+    if (Number.isFinite(heading)) p.heading = Math.atan2(Math.sin(heading), Math.cos(heading));
+    else if (existing?.heading !== undefined) p.heading = existing.heading;
+    if (existing?.x === p.x && existing?.z === p.z && existing?.heading === p.heading) return true;
+    write(id, p);
+    refresh();
+    status(STORY_POINTS[id].label + " updated. Save File to use it in the next playtest.");
+    return true;
+  }
+
+  function bindPin(label, id) {
+    label.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      choose(id);
+      label.setPointerCapture(event.pointerId);
+      drag = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    label.addEventListener("pointermove", (event) => {
+      if (drag?.pointerId !== event.pointerId || drag.id !== id) return;
+      event.stopPropagation();
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4 && !draft) return;
+      draft = pointAt(event);
+      requestDraw();
+    });
+    label.addEventListener("pointerup", (event) => {
+      if (drag?.pointerId !== event.pointerId || drag.id !== id) return;
+      event.stopPropagation();
+      const point = draft;
+      cancelPlacement();
+      if (point) commit(id, point);
+    });
+    label.addEventListener("pointercancel", cancelPlacement);
+    label.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault(); event.stopPropagation(); choose(id, true);
+      }
+    });
+  }
+
+  function refresh() {
+    if (!active) return;
+    raw = readMap();
+    places = pointsForMap(raw);
+    labels.replaceChildren();
+    list.replaceChildren();
+    sliders.clear();
+    pinLabels = [];
+    buildingLabels = [];
+    const known = raw.regionId === STORY_REGION;
+    if (!known) {
+      list.append(element("p", "note", "No mission beats are authored for this island yet. Building names are still visible."));
+      selected = null;
+    } else if (!selected) {
+      selected = "wake.spawn";
+    }
+    const landmarkIds = new Set(known ? keys().map((point) => point.buildingId) : []);
+    for (const rec of readBuildings()) {
+      const name = buildingName(rec);
+      const label = element("span", "story-map-building" + (landmarkIds.has(rec.id) ? " is-landmark" : ""), name);
+      label.title = name;
+      labels.append(label);
+      buildingLabels.push({ rec, label, special: landmarkIds.has(rec.id) });
+    }
+
+    if (known) for (const mission of STORY_MISSIONS) {
+      const section = element("section", "story-mission-list");
+      section.append(element("h3", null, mission.name));
+      let order = 0;
+      for (const point of mission.points) {
+        const number = point.auxiliary ? null : ++order;
+        const prefix = mission.id === "wake_up_broke" ? "W" : "D";
+        const button = element("button", "item story-list-point");
+        button.type = "button";
+        button.dataset.storyStep = point.id;
+        button.append(element("span", "story-list-number", number ? String(number) : "·"), element("span", null, point.label));
+        button.append(element("small", null, point.role));
+        section.append(button);
+        sliders.set(point.id, button);
+        button.addEventListener("click", () => choose(point.id, true));
+        if (!places[point.id]) continue;
+        const label = element("button", "story-map-pin " + (number ? "is-main" : "is-aux"), number ? prefix + number + " · " + point.label : point.label);
+        label.type = "button";
+        label.dataset.storyMarker = point.id;
+        label.setAttribute("aria-label", point.label + " mission pin");
+        label.hidden = true;
+        labels.append(label);
+        pinLabels.push({ point, label, number });
+        bindPin(label, point.id);
+      }
+      list.append(section);
+    }
+    syncPanel();
+    requestDraw();
+  }
+
+  set.addEventListener("click", () => {
+    const was = clickPlace;
+    cancelPlacement();
+    clickPlace = !was;
+    set.classList.toggle("active", clickPlace);
+    canvas.classList.toggle("story-placing", clickPlace);
+    if (clickPlace) status("Click the map to set " + STORY_POINTS[selected].label + ". Esc cancels.");
+  });
+  reset.addEventListener("click", () => {
+    cancelPlacement();
+    write(selected, null);
+    refresh();
+    status(STORY_POINTS[selected].label + " restored to its building-relative position.");
+  });
+  fields.addEventListener("submit", (event) => {
+    event.preventDefault();
+    cancelPlacement();
+    commit(selected, { x: xInput.valueAsNumber, z: zInput.valueAsNumber },
+      STORY_POINTS[selected].heading ? THREE.MathUtils.degToRad(hInput.valueAsNumber) : undefined);
+  });
+  show.addEventListener("change", requestDraw);
+
+  function project(x, y, z, camera, rect) {
+    aim.set(x, y, z).project(camera);
+    return { x: (aim.x / 2 + .5) * rect.width, y: (.5 - aim.y / 2) * rect.height,
+      visible: Math.abs(aim.x) <= 1.05 && Math.abs(aim.y) <= 1.05 && Math.abs(aim.z) <= 1 };
+  }
+
+  function pinPoint(id) {
+    return drag?.id === id && draft ? draft : places[id];
+  }
+
+  function positionLabel(label, pos, visible) {
+    label.hidden = !visible;
+    if (visible) label.style.transform = "translate(" + Math.round(pos.x) + "px," + Math.round(pos.y) + "px)";
+  }
+
+  return {
+    setActive(enabled) {
+      active = enabled;
+      cancelPlacement();
+      overlay.hidden = panel.hidden = !enabled;
+      if (active) refresh();
+    },
+    refresh,
+    cancelPlacement,
+    placeOnCanvas(event) {
+      if (!active || !clickPlace) return;
+      if (commit(selected, pointAt(event))) cancelPlacement();
+    },
+    update(camera) {
+      if (!active) return;
+      const rect = canvas.getBoundingClientRect();
+      for (const { rec, label, special } of buildingLabels) {
+        const { x, y, z } = rec.obj.position;
+        const pos = project(x, y + 2.25, z, camera, rect);
+        positionLabel(label, pos, pos.visible && (show.checked || special) && !rec.deleted);
+      }
+      const mission = STORY_MISSIONS.find((entry) => entry.points.some(({ id }) => id === selected));
+      routePath.length = 0;
+      if (mission) for (const def of mission.points) {
+        if (def.auxiliary) continue;
+        const p = pinPoint(def.id);
+        if (!p) continue;
+        const xy = project(p.x, getGround(p.x, p.z) + .12, p.z, camera, rect);
+        routePath.push(Math.round(xy.x) + "," + Math.round(xy.y));
+      }
+      route.setAttribute("points", routePath.join(" "));
+      for (const { point, label } of pinLabels) {
+        const p = pinPoint(point.id);
+        const xy = project(p.x, getGround(p.x, p.z) + .15, p.z, camera, rect);
+        label.classList.toggle("selected", point.id === selected);
+        positionLabel(label, xy, xy.visible);
+      }
+    },
+  };
+}

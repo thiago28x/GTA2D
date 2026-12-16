@@ -97,6 +97,7 @@ export class WorldVehiclesManager {
         });
         v.netId = m.n;
       }
+      v.engineLocked = Boolean(m.engineLocked);
       this.group.add(v.group);
       this.byNetId.set(m.n, v);
       changed = true;

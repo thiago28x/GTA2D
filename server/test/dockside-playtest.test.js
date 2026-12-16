@@ -30,7 +30,10 @@ function receive(socket, match) {
 test("saved Vice Key landmarks give valid, dry Dockside playtest stops", () => {
   const source = loadRegionMap(DOCKSIDE_REGION);
   const map = withDocksideMarina(source);
-  expect(source.objects.some(({ id }) => id === DOCKSIDE_MARINA_ID)).toBe(false);
+  expect(source.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID)?.assetType).toBe('house:redban');
+  expect(map).toBe(source);
+  const legacyMap = { ...source, objects: source.objects.filter(({ id }) => id !== DOCKSIDE_MARINA_ID) };
+  expect(withDocksideMarina(legacyMap).objects.some(({ id }) => id === DOCKSIDE_MARINA_ID)).toBe(true);
   expect(map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID)).toMatchObject({ assetType: "house:redban" });
   const loc = docksideLocations(map);
   const { colliders, buildingAnchors } = buildIslandStaticLayout({ map });

@@ -1,3 +1,4 @@
+import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
@@ -329,6 +330,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     // Derived ground overrides/cache; generated ground is compiled at runtime.
     ...(ground ? { ground } : {}),
     objects,
+    ...(raw.storyAnchors && Object.keys(raw.storyAnchors).length ? { storyAnchors: normalizeStoryOverrides(base.regionId, raw.storyAnchors) } : {}),
   };
 }
 
@@ -438,6 +440,11 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       }
       properties.add(property.id);
     }
+  }
+
+  if (raw.storyAnchors !== undefined && (!raw.storyAnchors || typeof raw.storyAnchors !== "object" || Array.isArray(raw.storyAnchors) ||
+      Object.entries(raw.storyAnchors).some(([id, value]) => !validStoryOverride(regionId, id, value)))) {
+    errors.push("Story anchors must be known markers with finite X/Z coordinates on their mission island.");
   }
 
   if (raw.zones !== undefined && raw.zones !== null) {

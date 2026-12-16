@@ -1,8 +1,7 @@
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
-import { buildCar } from "../cars3d/builders.js";
-import { WAKE_CAR_NAME, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
+import { wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -374,16 +373,6 @@ renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
-if (wakeLayout) {
-  // Jake’s authored signature car is parked for the opening scene; Redban
-  // still supplies the driveable Gulf only after the marina intro.
-  const { x, z, heading, modelId, color } = wakeLayout.signatureCar;
-  const car = buildCar(modelId, { forwardAxis: "z", color });
-  car.group.position.set(x, surfaceHeight(x, z, regionMap) + 0.035, z);
-  car.group.rotation.y = heading;
-  car.group.add(createNameTag(wakeText("wake.car", { model: WAKE_CAR_NAME }), { y: 1.68, color: "#ffd166" }));
-  renderer.scene.add(car.group);
-}
 const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;
 
@@ -1319,7 +1308,7 @@ function toggleVehicleInteraction() {
       onComplete: () => {
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
-        sfxEngineStart(getEngineProfile(nearby).kind);
+        if (!nearby.engineLocked) sfxEngineStart(getEngineProfile(nearby).kind);
         updateControlsHud();
         updateWeaponHud();
       },
@@ -2163,7 +2152,7 @@ function updateSfx(dt) {
   sfxState.scrapeCooldown = Math.max(0, sfxState.scrapeCooldown - dt);
 
   const vehicle = player.isInVehicle ? player.vehicle : null;
-  if (vehicle) {
+  if (vehicle && !vehicle.engineLocked) {
     const speed = vehicle.speed || 0;
     const absSpeed = Math.abs(speed);
     const maxSpeed = vehicle.spec?.maxSpeed || 24;
@@ -3636,7 +3625,10 @@ function tick(now) {
     const npc = !interiorState && !nearby ? nearestNamedNpc() : null;
     let text = null;
     let mobileLabel = null;
-    if (prompt) {
+    if (player.isInVehicle && player.vehicle?.engineLocked) {
+      text = wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead");
+      mobileLabel = "EXIT";
+    } else if (prompt) {
       text = prompt.text;
       mobileLabel = prompt.kind === "exit" ? "LEAVE" : "BUY";
     } else if (near && near.dist <= vehicleDist) {
