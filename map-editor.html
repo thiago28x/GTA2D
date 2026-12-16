@@ -25,6 +25,23 @@
   #editorCanvas.placing { cursor: crosshair; }
   #selectionRect { position: fixed; z-index: 5; border: 1px solid #79dcff; background: rgba(75,190,255,.14); pointer-events: none; display: none; }
   #editorCanvas:active { cursor: grabbing; }
+  #flowWarnings { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+  .flow-warning { position: absolute; left: 0; top: 0; }
+  .flow-warning:hover, .flow-warning:focus-within { z-index: 1; }
+  .flow-warning button { position: absolute; width: 22px; height: 22px; left: -11px; top: -11px;
+    display: grid; place-items: center; padding: 0; line-height: 1; font-size: 15px; font-weight: 900;
+    pointer-events: auto; color: #241b0d; background: #ffd15a; border: 2px solid #533900;
+    border-radius: 50%; box-shadow: 0 1px 6px #17202f; }
+  .flow-warning button:hover { color: #241b0d; background: #ffe6a0; }
+  .flow-warning button:focus-visible { outline: 2px solid white; }
+  .flow-warning-tip { display: none; position: absolute; top: 12px; left: 12px; width: 230px;
+    padding: 8px 10px; border-radius: 6px; background: #18202c; color: #f0f4fa;
+    border: 1px solid #d7a649; font-size: 11px; line-height: 1.4; box-shadow: 0 3px 12px #111a; }
+  .flow-warning-tip strong { color: #ffd15a; }
+  .flow-warning-tip span:first-of-type { color: #a8bad0; }
+  .flow-warning:hover .flow-warning-tip, .flow-warning:focus-within .flow-warning-tip { display: grid; gap: 3px; }
+  .flow-warning.align-left .flow-warning-tip { left: auto; right: 12px; }
+  .flow-warning.align-above .flow-warning-tip { top: auto; bottom: 12px; }
   .panel { position: fixed; z-index: 10; background: rgba(18,23,30,.92);
     border: 1px solid rgba(255,255,255,.16); border-radius: 8px; backdrop-filter: blur(6px);
     box-shadow: 0 8px 28px rgba(0,0,0,.35); }
@@ -155,6 +172,7 @@
 </head>
 <body>
 <canvas id="editorCanvas" tabindex="-1"></canvas>
+<div id="flowWarnings" hidden></div>
 <div id="selectionRect" aria-hidden="true"></div>
 <div id="loading">Loading island map…</div>
 
@@ -207,7 +225,7 @@
     </span>
     <span class="tb-group"><span class="tb-label">Sim</span>
       <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
-      <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Shortcut: '">Flow (')</button>
+      <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
     <span class="tb-group">
       <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit (Objects mode: U)"><input type="checkbox" id="chkAutoSave" checked /> Auto-save (U)</label>
@@ -549,6 +567,7 @@ import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
+import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { growLand, carveWater } from "./game3d/land-brush.js";
@@ -642,6 +661,7 @@ grid.position.y = 0.09;
 grid.visible = false;
 view.scene.add(grid);
 
+const flowWarnings = new EditorFlowWarnings($("flowWarnings"));
 const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
   $("btnTraffic").textContent = count == null ? "Traffic (;)" : `Stop (${count}/${target}) (;)`;
 }, setStatus);
@@ -4250,6 +4270,7 @@ function frame(now) {
     }
   }
   traffic.update(dt);
+  flowWarnings.update(traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
     view.requestShadowUpdate();

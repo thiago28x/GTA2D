@@ -67,6 +67,7 @@ export class EditorTraffic {
     this.renderer = new TrafficRenderer(scene, { castShadow: false, animateDetails: false });
     this.running = false;
     this.showFlow = false;
+    this.diagnostics = [];
   }
 
   clearFlow() {
@@ -86,6 +87,7 @@ export class EditorTraffic {
     if (this.flow) this.clearFlow();
     if (this.fleet) this.stopFleet();
     this.map = this.graph = this.grid = this.parked = null;
+    this.diagnostics = [];
   }
 
   update(dt) {
@@ -97,7 +99,7 @@ export class EditorTraffic {
       const map = this.map = this.readMap();
       const layout = buildIslandStaticLayout({ map });
       this.grid = new StaticColliderGrid(layout.colliders.concat(roadFurnitureColliders(map)), 24);
-      this.graph = buildRoadLaneGraph(map, this.grid.all);
+      this.graph = buildRoadLaneGraph(map, this.grid.all, this.diagnostics);
       this.parked = layout.initialParkedVehicles.filter(car => !isWaterCapableVehicle(getVehicleSpec(car.modelId)));
       this.count = REGIONS_BY_ID[map.regionId].trafficCount;
       if (!this.graph.lanes.length) this.status("No drivable lanes on this map.");

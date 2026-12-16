@@ -205,7 +205,7 @@ function turnPriority(turn) {
 /**
  * Builds the directed lane graph of the island road network.
  */
-export function buildRoadLaneGraph(map = null, colliders = []) {
+export function buildRoadLaneGraph(map = null, colliders = [], diagnostics) {
   const nodes = [];
   const nodesById = new Map();
   const lanes = [];
@@ -232,7 +232,7 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
   }
 
   if (map) {
-    for (const segment of trafficRoadSegments(map, colliders)) {
+    for (const segment of trafficRoadSegments(map, colliders, diagnostics)) {
       for (const n of [segment.from, segment.to]) {
         if (!nodesById.has(n.id)) addNode(n.id, n.kind, n.corridor, n.x, n.z);
       }
