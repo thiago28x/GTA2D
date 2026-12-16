@@ -190,6 +190,57 @@ test("auto yards follow terrain after moving and switching modes without tilting
   expect(padHeight(map,27,0)).toBeCloseTo(4+0.035*house.scale.y,5);
 });
 
+test("a cottage without lawn pads clears rising ground at its porch and stays supported after editing", async () => {
+  const {fitHouseFoundation} = await import("../../game3d/terrain-grade.js");
+  const {batchEditableModel} = await import("../../game3d/static-batches.js");
+  const {landHeight} = await import("../../shared/island-math.js");
+  const map = {terrain:{polygon:square(0,0,250), elevationZones:[
+    {bounds:[10,-30,50,30], height:4, feather:20},
+  ]}};
+  const house = new THREE.Group();
+  house.userData.fitFoundation = true;
+  house.rotation.y = Math.PI/2;
+  house.scale.setScalar(1.25);
+  const paint = new THREE.MeshLambertMaterial();
+  function slab(w,d,z) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,0.16,d),paint);
+    mesh.position.set(0,0.08,z);
+    mesh.userData.footing = "slab";
+    house.add(mesh);
+    return mesh;
+  }
+  const body = slab(5,4,0), porch = slab(5,1.5,2.75);
+  const yard = new THREE.Group();
+  yard.userData.groundY = 0;
+  house.add(yard);
+  batchEditableModel(house);
+  expect(body.parent).toBe(house);
+  const fit = () => {
+    house.position.y = fitHouseFoundation(house,map);
+    house.updateMatrixWorld(true);
+  };
+  fit();
+  const first = house.position.y;
+  fit();
+  expect(house.position.y).toBeCloseTo(first,6);
+  expect(first).toBeGreaterThan(landHeight(3.5*1.25,0,map));
+  expect(yard.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(landHeight(0,0,map),6);
+  const bottom = new THREE.Vector3(0,-0.08,-2).applyMatrix4(body.matrixWorld);
+  expect(bottom.y).toBeLessThanOrEqual(landHeight(bottom.x,bottom.z,map)+1e-6);
+  house.rotation.y = -Math.PI/2;
+  fit();
+  expect(house.position.y).toBeLessThan(first);
+  house.position.x = 24;
+  fit();
+  expect(house.position.y).toBe(4);
+  house.position.x = -24;
+  fit();
+  expect(house.position.y).toBe(0);
+  expect(porch.scale.y).toBe(1);
+  expect(body.scale.y).toBe(1);
+  expect(yard.position.y).toBe(0);
+});
+
 test("Vice Key builds finite derived geometry and updates after a committed edit", async () => {
   const { resolveMapGround } = await import("../../shared/ground-resolver.js");
   const { createGroundLayer, disposeGroundLayer } = await import("../../game3d/resolved-ground.js");

@@ -1,6 +1,52 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
 
+// The building root sits at the highest point under its rigid surfaces.
+// Stretch the existing supports down from their tops, keeping the yard at
+// its original datum. Recompute from authored dimensions after every edit.
+export function fitHouseFoundation(root, map) {
+  const {x,z} = root.position;
+  const center = landHeight(x,z,map);
+  if (!root.userData.fitFoundation) return center;
+
+  const scale = root.scale.y;
+  const supports = [], props = [];
+  const point = new THREE.Vector3();
+  let high = center;
+  root.updateWorldMatrix(true,true);
+  root.traverse(part => {
+    if (part.userData.groundY !== undefined) props.push(part);
+    if (!part.userData.footing) return;
+    const {width,depth,height} = part.geometry.parameters;
+    const nx = Math.ceil(width*scale/1.5), nz = Math.ceil(depth*scale/1.5);
+    let low = Infinity;
+    for (let i=0; i<=nx; i++) for (let j=0; j<=nz; j++) {
+      point.set(width*(i/nx-.5),0,depth*(j/nz-.5)).applyMatrix4(part.matrixWorld);
+      const y = landHeight(point.x,point.z,map);
+      low = Math.min(low,y);
+      // A carport post should reach the ground without lifting the entire house.
+      if (part.userData.footing === "slab") high = Math.max(high,y);
+    }
+    supports.push({part,height,low});
+  });
+
+  // Small clearance for the triangulated terrain between height samples.
+  if (high > center || supports.some(s => s.low < center)) high += 0.03;
+  for (const {part,height,low} of supports) {
+    // The triangular grass mesh can sit slightly below the sampled height
+    // even on a plateau near a slope. Bury the bottom edge, never the top.
+    const extension = Math.max(0, high-low + (high > 0 ? 0.08 : 0))/scale;
+    part.scale.y = 1 + extension/height;
+    part.position.y = (height-extension)/2;
+  }
+  for (const prop of props) {
+    point.setFromMatrixPosition(prop.matrixWorld);
+    const ground = landHeight(point.x,point.z,map);
+    prop.position.y = prop.userData.groundY + (ground-high)/scale;
+  }
+  return high;
+}
+
 function patchNoise(x,z) {
   const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
   const k=fx*fx*(3-2*fx),j=fz*fz*(3-2*fz);

@@ -106,6 +106,8 @@ export function batchEditableModel(root) {
   root.updateWorldMatrix(true, true);
   const excluded = new Set();
   root.traverse(mesh => {
+    // Foundation supports and loose props move independently after batching.
+    if (mesh.userData.footing || mesh.userData.groundY !== undefined) excluded.add(mesh);
     if (mesh.userData.lawn) for (const prop of mesh.parent.children) excluded.add(prop);
     if (mesh !== root && (mesh.userData.groundPad || mesh.userData.picketFence || mesh.userData.editorId)) excluded.add(mesh);
   });

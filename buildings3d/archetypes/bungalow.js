@@ -30,6 +30,7 @@ export function buildBungalow(recipe, textures) {
   const pal = recipe.palette;
   const f = recipe.features;
   const mw = recipe.mainWing;
+  root.userData.fitFoundation = true;
   root.userData.supportSize = [mw.width, mw.depth];
   const sw = recipe.sideWing;
   const cp = recipe.carport;
@@ -56,6 +57,7 @@ export function buildBungalow(recipe, textures) {
 
   const mainSlab = createWorldBox(mw.width + 0.12, slabH, mw.depth + 0.12, foundationMat);
   mainSlab.position.y = slabH * 0.5;
+  mainSlab.userData.footing = "slab";
   mainGroup.add(mainSlab);
 
   const mainWalls = createWorldBox(mw.width, mw.wallHeight, mw.depth, wallMat);
@@ -105,10 +107,12 @@ export function buildBungalow(recipe, textures) {
   if (f.pottedShrubs) {
     const shrubL = createPottedShrub();
     shrubL.position.set(doorX - 0.68, 0, mw.depth * 0.5 + 0.45);
+    shrubL.userData.groundY = shrubL.position.y;
     mainGroup.add(shrubL);
 
     const shrubR = createPottedShrub();
     shrubR.position.set(doorX + 0.72, 0, mw.depth * 0.5 + 0.45);
+    shrubR.userData.groundY = shrubR.position.y;
     mainGroup.add(shrubR);
   }
 
@@ -128,6 +132,7 @@ export function buildBungalow(recipe, textures) {
   if (f.waterTank) {
     const tank = createWaterTank();
     tank.position.set(mw.width * 0.5 + 0.36, 0, sideWinZ2 + 0.68);
+    tank.userData.groundY = tank.position.y;
     mainGroup.add(tank);
   }
 
@@ -166,6 +171,7 @@ export function buildBungalow(recipe, textures) {
 
     const sideSlab = createWorldBox(sw.width + 0.1, slabH, sw.depth + 0.1, foundationMat);
     sideSlab.position.set(sideCenterX, slabH * 0.5, sideCenterZ);
+    sideSlab.userData.footing = "slab";
     sideGroup.add(sideSlab);
 
     const sideWalls = createWorldBox(sw.width, sw.wallHeight, sw.depth, wallMat);
@@ -250,16 +256,19 @@ export function buildBungalow(recipe, textures) {
     for (const [px, pz] of postPositions) {
       const post = createWorldBox(postT, cp.height + 0.04, postT, carportPostMat);
       post.position.set(px, (cp.height + 0.04) * 0.5, pz);
+      post.userData.footing = "post";
       cpGroup.add(post);
     }
 
     const mowerBody = createWorldBox(0.55, 0.34, 0.68, createPixelMaterial("#cc3d2b"));
     mowerBody.position.set(cpCenterX + 0.2, 0.22, cpCenterZ + 0.1);
+    mowerBody.userData.groundY = mowerBody.position.y;
     cpGroup.add(mowerBody);
 
     const mowerHandle = createWorldBox(0.42, 0.55, 0.06, createPixelMaterial("#2c3238"));
     mowerHandle.position.set(cpCenterX + 0.2, 0.55, cpCenterZ - 0.22);
     mowerHandle.rotation.x = -0.35;
+    mowerHandle.userData.groundY = mowerHandle.position.y;
     cpGroup.add(mowerHandle);
 
     root.add(cpGroup);
@@ -300,6 +309,7 @@ export function buildBungalow(recipe, textures) {
     path.castShadow = false;
     yardGroup.add(path);
 
+    yardGroup.userData.groundY = yardGroup.position.y;
     root.add(yardGroup);
   }
 

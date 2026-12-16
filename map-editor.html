@@ -527,6 +527,7 @@ import { landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
 import { resolveMapGround } from "./shared/ground-resolver.js";
 import { createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
+import { fitHouseFoundation } from "./game3d/terrain-grade.js";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
@@ -882,7 +883,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
 function isChanged(rec) {
   if (rec.deleted || rec.pad) return true;
   const o = rec.original, p = rec.obj.position;
-  return Math.abs(p.x - o.pos[0]) > 1e-4 || Math.abs(p.y - o.pos[1]) > 1e-4 ||
+  return Math.abs(p.x - o.pos[0]) > 1e-4 || Math.abs(p.y - (rec.obj.userData.editorGrade ?? 0) - o.pos[1]) > 1e-4 ||
     Math.abs(p.z - o.pos[2]) > 1e-4 || Math.abs(rec.obj.rotation.y - o.rotY) > 1e-4 ||
     Math.abs(rec.obj.scale.x - o.scale) > 1e-4;
 }
@@ -967,6 +968,8 @@ function applyState(state) {
         rec.pad = undefined;
         rec.deleted = false;
         rec.obj.visible = true;
+        delete rec.obj.userData.editorGrade;
+        rec.obj._gradeTerrain = null;
         rec.obj.position.fromArray(rec.original.pos);
         rec.obj.rotation.y = rec.original.rotY;
         rec.obj.scale.setScalar(rec.original.scale);
@@ -3000,7 +3003,7 @@ canvas.addEventListener("pointermove", (e) => {
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
           (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
       placingPreview.visible = !blocked;
-      if (!blocked && previewPads.length) fitPreviewPads();
+      if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
     } else {
       placingPreview.visible = false;
     }
@@ -3186,7 +3189,8 @@ function clearPlacingPreview() {
 function fitPreviewPads() {
   const map = {terrain: currentTerrain};
   const {x,z} = placingPreview.position;
-  if (previewPads.some(p => p.userData.lawn)) placingPreview.position.y = landHeight(x,z,map);
+  if (placingPreview.userData.fitFoundation) placingPreview.position.y = fitHouseFoundation(placingPreview,map);
+  else if (previewPads.some(p => p.userData.lawn)) placingPreview.position.y = landHeight(x,z,map);
   updatePads(previewPads, padLand, undefined, map);
 }
 
@@ -3225,7 +3229,7 @@ function refreshPlacingPreview(at) {
     placingPreview.visible = false;
   }
   view.scene.add(placingPreview);
-  if (anchor && previewPads.length) fitPreviewPads();
+  if (anchor && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
 }
 
 function setPlacing(def, btn) {
@@ -3956,10 +3960,13 @@ function frame(now) {
   if ((needsRender || camChanged || pendingPads.size) && currentTerrain.elevationZones?.length) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
-      if (rec.source === "default") continue;
       const obj = rec.obj, {x,z} = obj.position;
-      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain) continue;
-      const grade = landHeight(x,z,map);
+      if (rec.source === "default" && !obj.userData.fitFoundation) continue;
+      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
+          obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
+      const grade = fitHouseFoundation(obj,map);
+      obj.userData.gradeYaw = obj.rotation.y;
+      obj.userData.gradeScale = obj.scale.x;
       obj.position.y += grade - (obj.userData.editorGrade ?? 0);
       obj.userData.editorGrade = grade;
       obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;

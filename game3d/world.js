@@ -3,7 +3,7 @@ import { resolveMapGround } from "../shared/ground-resolver.js";
 import { createGroundLayer, fitSitePads } from "./resolved-ground.js";
 import { landHeight } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
-import { drapeMeshes } from "./terrain-grade.js";
+import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { indexPadFloors, padMeshes, padTerrain, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
@@ -68,6 +68,8 @@ const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","
 const CIVIC_PRESETS = new Set(["house:policeStation","house:fireStation","house:hospital"]);
 
 function groundAuthoredObject(obj, assetType, scale, map) {
+  // Fitted homes are handled together with default lots after all overrides.
+  if (obj.userData.fitFoundation) return;
   const spec = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
   const {x,z} = obj.position, angle = obj.rotation.y;
   const base = landHeight(x,z,map);
@@ -802,6 +804,9 @@ export function populateIslandWorld(
     const floors = [];
     for (const obj of root.children) {
       if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
+      if (obj.userData.fitFoundation && map?.terrain?.elevationZones?.length) {
+        obj.position.y += fitHouseFoundation(obj, map);
+      }
       const owner = lotEntriesById.get(obj.userData.lotId)?.group;
       const pads = padMeshes(obj);
       const settings = padSettings.get(obj) ?? padSettings.get(owner);

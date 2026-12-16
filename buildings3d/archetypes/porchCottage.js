@@ -52,6 +52,7 @@ export function buildPorchCottage(recipe, textures) {
 
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.fitFoundation = true;
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
@@ -60,6 +61,7 @@ export function buildPorchCottage(recipe, textures) {
   // Main house body
   const slab = createWorldBox(w + 0.1, slabH, d + 0.1, foundationMat);
   slab.position.y = slabH * 0.5;
+  slab.userData.footing = "slab";
   root.add(slab);
 
   const walls = createWorldBox(w, wallH, d, wallMat);
@@ -91,6 +93,7 @@ export function buildPorchCottage(recipe, textures) {
   // Wooden porch deck
   const deck = createWorldBox(w, 0.18, pDepth, porchFloorMat, 1.5);
   deck.position.set(0, 0.09, porchZ);
+  deck.userData.footing = "slab";
   root.add(deck);
 
   // Porch posts along +Z front edge
@@ -126,6 +129,7 @@ export function buildPorchCottage(recipe, textures) {
   // Front concrete step mat
   const stepMat = createWorldBox(1.15, 0.1, 0.52, createPixelMaterial("#dcd3be"));
   stepMat.position.set(-w * 0.26, 0.05, d * 0.5 + pDepth + 0.26);
+  stepMat.userData.footing = "slab";
   root.add(stepMat);
 
   // Lean-to silver corrugated porch roof for Farmhouse (Ref #4)
@@ -193,6 +197,7 @@ export function buildPorchCottage(recipe, textures) {
     // Stacked firewood/crates along front-right corner (Ref #4)
     const crates = createCrateStack({ colorA: "#7c4c2c", colorB: "#5c351e" });
     crates.position.set(w * 0.5 + 0.45, 0, d * 0.5 + pDepth * 0.35);
+    crates.userData.groundY = crates.position.y;
     root.add(crates);
   } else {
     // Ref #1: Centered 4-pane window with AC unit on +X gable wall
@@ -270,6 +275,7 @@ export function buildPorchCottage(recipe, textures) {
       yardGroup.add(pole);
     }
 
+    yardGroup.userData.groundY = yardGroup.position.y;
     root.add(yardGroup);
   }
 

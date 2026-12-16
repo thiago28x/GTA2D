@@ -25,6 +25,7 @@ export function buildMobileHome(recipe, textures) {
 
   const w = cfg.width || 6.6;
   const d = cfg.depth || 2.85;
+  root.userData.fitFoundation = true;
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight || 2.02;
   const roofH = cfg.roofHeight || 0.56;
@@ -45,6 +46,7 @@ export function buildMobileHome(recipe, textures) {
   // Under-trailer metal skirting
   const skirt = createWorldBox(w - 0.14, skirtH, d - 0.14, skirtMat);
   skirt.position.y = skirtH * 0.5;
+  skirt.userData.footing = "slab";
   root.add(skirt);
 
   // Trailer body
@@ -91,7 +93,8 @@ export function buildMobileHome(recipe, textures) {
   root.add(rail);
 
   const steps = createWorldBox(0.95, skirtH * 0.65, 0.45, deckMat);
-  steps.position.set(deckX - 0.48, skirtH * 0.32, d * 0.5 + deckD + 0.2);
+  steps.position.set(deckX - 0.48, skirtH * 0.325, d * 0.5 + deckD + 0.2);
+  steps.userData.footing = "slab";
   root.add(steps);
 
   // Front door + compact trailer windows (one with AC)
@@ -124,10 +127,12 @@ export function buildMobileHome(recipe, textures) {
 
   const tank = createWaterTank();
   tank.position.set(-w * 0.5 - 0.34, 0, -0.3);
+  tank.userData.groundY = tank.position.y;
   root.add(tank);
 
   const mailbox = createMailbox();
   mailbox.position.set(w * 0.45, 0, d * 0.5 + 1.25);
+  mailbox.userData.groundY = mailbox.position.y;
   root.add(mailbox);
 
   return root;

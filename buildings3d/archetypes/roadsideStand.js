@@ -41,6 +41,7 @@ export function buildRoadsideStand(recipe, textures) {
 
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.fitFoundation = true;
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
@@ -58,6 +59,7 @@ export function buildRoadsideStand(recipe, textures) {
   // 1. KIOSK BODY & ROOF
   const slab = createWorldBox(w + 0.14, slabH, d + 0.14, foundationMat);
   slab.position.y = slabH * 0.5;
+  slab.userData.footing = "slab";
   root.add(slab);
 
   const walls = createWorldBox(w, wallH, d, wallMat);
@@ -161,10 +163,12 @@ export function buildRoadsideStand(recipe, textures) {
   // Stacked produce crates & barrels beside kiosk
   const crates = createCrateStack();
   crates.position.set(w * 0.5 + 0.38, 0, 0.15);
+  crates.userData.groundY = crates.position.y;
   root.add(crates);
 
   const barrel = createBarrel({ color: "#e6e4dc" });
   barrel.position.set(w * 0.5 + 0.38, 0, 0.95);
+  barrel.userData.groundY = barrel.position.y;
   root.add(barrel);
 
   // 2. PARKING LOT, PICNIC TABLE, LAWN CHAIR, TRASH CAN & STREETLIGHT
@@ -246,6 +250,7 @@ export function buildRoadsideStand(recipe, textures) {
       yardGroup.add(fence);
     }
 
+    yardGroup.userData.groundY = yardGroup.position.y;
     root.add(yardGroup);
   }
 
