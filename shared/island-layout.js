@@ -42,7 +42,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   const cfg = recipe?.[{
     bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
     stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
-    commercialHall: "commercial", civicStation: "civic",
+    commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
@@ -50,6 +50,12 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   if (arch === "mansion") {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
     [w,d,z] = [12,8,6.2-depth/2];
+  }
+  if (arch === "ammuNation" || arch === "donutShop") {
+    // Body is the shop at the back of the parcel; the lot in front stays
+    // drivable/parkable, so the collider must not cover the whole parcel.
+    const lotDepth = cfg?.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
+    z = -lotDepth / 2 + 0.3 + (d || 5.6) / 2;
   }
   if (arch === "trailerHome") {
     [w,d] = ({
@@ -96,6 +102,17 @@ function lotSize(recipe, scale) {
       d: ((cfg.depth || 6.0) + 1.2) * effectiveScale,
       radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * effectiveScale,
       radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
+    };
+  }
+  if (arch === "ammuNation" || arch === "donutShop") {
+    const cfg = (arch === "ammuNation" ? recipe.ammu : recipe.donut) || {};
+    const lotW = cfg.lotWidth || (arch === "ammuNation" ? 15.2 : 14.6);
+    const lotD = cfg.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
+    return {
+      w: (lotW + 0.5) * effectiveScale,
+      d: (lotD + 0.5) * effectiveScale,
+      radiusX: (lotW * 0.5 + 0.25) * effectiveScale,
+      radiusZ: (lotD * 0.5 + 0.25) * effectiveScale,
     };
   }
   if (arch === "parkingLot") {
@@ -184,6 +201,8 @@ const PRESET_KEY_BY_RECIPE = new Map(Object.entries(PRESETS).map(([key, recipe])
 export function recipeSignText(recipe) {
   return (
     recipe?.commercial?.signText ||
+    recipe?.ammu?.signText ||
+    recipe?.donut?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||
