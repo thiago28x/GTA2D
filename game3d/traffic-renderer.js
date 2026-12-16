@@ -24,7 +24,7 @@ export class TrafficRenderer {
     this._seen = new Set();
   }
 
-  sync(trafficVehicles = [], dt = 0.016) {
+  sync(trafficVehicles = [], dt = 0.016, heightAt) {
     const seen = this._seen;
     seen.clear();
     const step = Math.min(0.05, Number(dt) || 0.016);
@@ -52,8 +52,6 @@ export class TrafficRenderer {
             if (obj.isMesh) obj.castShadow = false;
           });
         }
-        built.group.position.set(vehicle.x, 0.04, vehicle.z);
-        built.group.rotation.y = vehicle.heading;
         this.group.add(built.group);
 
         const spec = getVehicleSpec(carId);
@@ -92,7 +90,7 @@ export class TrafficRenderer {
       entry.prevSpeed = vehicle.speed || 0;
       entry.prevHeading = vehicle.heading || 0;
 
-      entry.built.group.position.set(vehicle.x, 0.04, vehicle.z);
+      entry.built.group.position.set(vehicle.x, 0.04 + (heightAt?.(vehicle.x, vehicle.z) ?? 0), vehicle.z);
       entry.built.group.rotation.y = vehicle.heading;
     }
 
