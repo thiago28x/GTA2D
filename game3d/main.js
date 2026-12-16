@@ -626,14 +626,6 @@ const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
     net.disconnect();
     await new Promise((resolve) => setTimeout(resolve, 350));
   },
-  onOpen: () => {
-    input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
-    for (const release of mobileReleaseHandlers) release();
-    if (isTouchDevice) resetTouchJoystick();
-    pointerAim.fireHeld = false;
-    player.setAimState({ active: false });
-    sfxHornStop();
-  },
 }) : null;
 // Named NPCs stand at their registry spawn anchors (same positions the
 // server validates talk proximity against). Bodies reuse NpcRenderer;
@@ -2720,7 +2712,7 @@ function getPointerAimHeading() {
 }
 
 function attemptFire(usePointerAim = true) {
-  if (docksidePhone?.isOpen || interiorState) return false; // no shots while reading or indoors
+  if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
   if (reloadState) return false;

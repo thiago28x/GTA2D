@@ -14,7 +14,7 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
   return profile;
 }
 
-export function createDocksidePhone({ action, canUse, onOpen, beforeReplay, profileId }) {
+export function createDocksidePhone({ action, canUse, beforeReplay, profileId }) {
   const storageKey = "tv-dockside-sms-v1:" + profileId;
   const pill = document.createElement("button");
   pill.type = "button";
@@ -26,8 +26,9 @@ export function createDocksidePhone({ action, canUse, onOpen, beforeReplay, prof
   replay.className = "dockside-sms-pill dockside-replay-pill";
   replay.textContent = t("dockside.replay");
   replay.hidden = true;
-  const panel = document.createElement("dialog");
+  const panel = document.createElement("section");
   panel.className = "dockside-phone";
+  panel.hidden = true;
   panel.setAttribute("aria-label", t("phone.label"));
   panel.innerHTML = '<div class="dockside-notch"></div><div class="dockside-screen">' +
     '<header class="dockside-top"></header><div class="dockside-from"><img alt=""><div><strong></strong><small></small></div></div>' +
@@ -69,22 +70,21 @@ export function createDocksidePhone({ action, canUse, onOpen, beforeReplay, prof
     back.textContent = t(stage === "incoming" ? "phone.ignoreKey" : "phone.closeEsc");
   }
   function setStage(next) {
+    const priorFocus = document.activeElement;
     stage = next;
     rendered = "";
     panel.dataset.stage = stage;
-    if (stage === "closed") {
-      if (panel.open) panel.close();
-      document.body.classList.remove("dockside-phone-open");
-      document.getElementById("gameCanvas")?.focus({ preventScroll: true });
+    panel.hidden = stage === "closed";
+    pill.setAttribute("aria-expanded", String(!panel.hidden));
+    document.body.classList.toggle("dockside-phone-open", !panel.hidden);
+    if (panel.hidden) {
+      if (panel.contains(priorFocus)) document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       return;
     }
-    if (!panel.open) {
-      onOpen?.();
-      document.body.classList.add("dockside-phone-open");
-      panel.showModal();
-    }
     render();
-    primary.focus({ preventScroll: true });
+    // An incoming notification never takes focus. If a keyboard/pointer
+    // user explicitly opened SMS via its button, move to Read message.
+    if (priorFocus === pill) primary.focus({ preventScroll: true });
   }
   function dismiss() {
     if (stage === "incoming") markSeen();
@@ -137,28 +137,53 @@ export function createDocksidePhone({ action, canUse, onOpen, beforeReplay, prof
     } else if (status() === "succeeded") replayPlaytest();
     else dismiss();
   };
-  panel.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
+  const heldPhoneKeys = new Set();
+  const isTextInput = (target) => target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest("input, textarea, select, [role=textbox]"));
+  const ownKey = (event, key) => {
+    heldPhoneKeys.add(key);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (stage === "closed") {
-      if (key !== "p" || !mission || /^(input|textarea|select)$/i.test(event.target?.tagName ?? "") || !canUse()) return;
-    } else if (key === "tab") return;
-    if (!(["enter", " "].includes(key) && event.target?.tagName === "BUTTON")) event.preventDefault();
-    event.stopImmediatePropagation();
-    if (event.repeat) return;
-    if (stage === "closed") show();
-    else if (key === "escape") dismiss();
-    else if (key === "e") {
-      if (stage === "detail") dismiss();
-      else read();
+    if (event.repeat && heldPhoneKeys.has(key)) {
+      ownKey(event, key);
+      return;
     }
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || isTextInput(event.target)) return;
+    const target = event.target;
+    if ((key === "enter" || key === " ") && target instanceof HTMLButtonElement &&
+        (panel.contains(target) || target === pill || target === replay)) {
+      ownKey(event, key);
+      if (!event.repeat) target.click();
+      return;
+    }
+    if (stage === "closed") {
+      if (key !== "p" || !mission || !canUse()) return;
+      ownKey(event, key);
+      if (!event.repeat) show();
+      return;
+    }
+    if (key === "escape" || key === "p" || (key === "e" && stage === "detail")) {
+      ownKey(event, key);
+      if (!event.repeat) dismiss();
+    } else if (key === "e") {
+      ownKey(event, key);
+      if (!event.repeat) {
+        if (canUse()) read();
+        else label.textContent = t("dockside.sendFailed");
+      }
+    }
+    // Everything else reaches the game unchanged, including movement
+    // key-up, F, and pointer input outside the physical phone panel.
   }, true);
-  window.addEventListener("keyup", (ev) => {
-    if (panel.open && ev.key.toLowerCase() !== "tab") ev.stopImmediatePropagation();
+  window.addEventListener("keyup", (event) => {
+    if (heldPhoneKeys.delete(event.key.toLowerCase())) event.stopImmediatePropagation();
   }, true);
+  window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
     show,
-    get isOpen() { return panel.open; },
     update(next) {
       state = next;
       mission = state?.catalog?.find(({ id }) => id === DOCKSIDE_MISSION) || null;

@@ -1,7 +1,7 @@
 /* Paper-and-ink phone matching the game's own HUD theme. */
 .dockside-phone-open :is(.hud-top-left,.hud-top-right,.hud-bottom-left,.hud-right-stack,
-  .hud-bottom-right,.mission-hud,.chat-window,.interact-prompt,.weapon-wheel-overlay,
-  .mobile-controls,.npc-dialogue,#pursuit,.dockside-sms-pill) { visibility:hidden !important; }
+  .hud-bottom-right,.mission-hud,.interact-prompt,.weapon-wheel-overlay,
+  .npc-dialogue,#pursuit,.dockside-sms-pill) { visibility:hidden !important; }
 body.th-game .dockside-sms-pill {
   position:fixed; z-index:34; right:16px; bottom:128px; padding:8px 13px;
   color:var(--th-ink); background:var(--th-cream); border:2px solid var(--th-ink);
@@ -14,12 +14,12 @@ body.th-game .dockside-replay-pill { bottom:166px; background:var(--th-yellow); 
 }
 .game-ui-hidden .dockside-sms-pill, .dockside-phone .dockside-thread[hidden] { display:none; }
 .dockside-phone {
-  position:fixed; margin:0; inset:auto 25px 23px auto; width:min(310px, calc(100vw - 38px));
+  position:fixed; z-index:35; margin:0; inset:auto 25px 23px auto; width:min(310px, calc(100vw - 38px));
   max-width:none; max-height:none; padding:10px 9px 19px;
   background:#eadabf; color:var(--th-ink); border:3px solid var(--th-ink);
   border-radius:29px; box-shadow:7px 7px 0 var(--th-ink); font:14px/1.48 var(--th-body); overflow:hidden;
 }
-.dockside-phone::backdrop { background:transparent; }
+.dockside-phone[hidden] { display:none !important; }
 .dockside-phone::after {
   content:""; position:absolute; width:30%; height:4px; left:35%; bottom:6px;
   border-radius:4px; background:var(--th-ink);
