@@ -338,7 +338,10 @@ if ((isRustHarbor || regionMap.terrain.authoredOnly) && regionMap.terrain.polygo
     ...(regionMap.terrain.islets ?? []).flatMap(([outer]) => outer),
   ]);
 }
-if (mapNameOut) mapNameOut.textContent = regionMap.name || activeRegion.name;
+const mapName = regionMap.name || activeRegion.name;
+if (mapNameOut) mapNameOut.textContent = mapName;
+const settingsTitleEl = document.getElementById("settingsTitle");
+if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 
 setLoadProgress(42, `Building ${activeRegion.name}...`);
 await nextFrame();
@@ -389,8 +392,6 @@ function updateProfilePanel() {
   document.getElementById("profileMoney").textContent = formattedMoney;
   const hudMoneyEl = document.getElementById("hudMoney");
   if (hudMoneyEl) hudMoneyEl.textContent = formattedMoney;
-  document.getElementById("profileCharacter").textContent =
-    authUser?.playerMesh ? authUser.playerMesh.split("_").join(" ") : "Default";
 }
 updateProfilePanel();
 
