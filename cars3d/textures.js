@@ -106,15 +106,24 @@ function drawTinyPixelText(ctx, text, startX, startY, color, scale = 1) {
  * Generates the pixel-art wrap texture covering front, hood, windshield, roof,
  * rearWindow, trunk, rear, and underbody.
  */
+function fillLensOval(ctx, color, x, y, rx, ry, angle = 0) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function createCarWrapTexture(spec) {
   const w = WRAP_TEX_W;
   const h = WRAP_TEX_H;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-
   const { palette, features = {} } = spec;
+  // Only the Corsa fascia needs half-pixel curves. Keep the same UV layout.
+  const scale = features.livery === "corsa" ? 2 : 1;
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
   const body = palette.body;
   const bodyLight = palette.bodyLight || shadeHex(body, 0.08);
   const bodyDark = palette.bodyDark || shadeHex(body, -0.11, 0.35);
@@ -266,13 +275,15 @@ export function createCarWrapTexture(spec) {
     rect("#596065", 8, 5, 8, 1);
     rect("#b6a78d", 11, 4, 2, 2);
     for (const flip of [false, true]) {
-      const lamp = (color, x, y, width, height) => rect(color, flip ? w - x - width : x, y, width, height);
-      lamp("#262e34", 0, 1, 5, 6);
-      lamp("#262e34", 5, 3, 2, 4);
-      lamp("#a4aca9", 1, 2, 3, 4);
-      lamp(palette.headlight, 2, 3, 3, 2);
-      lamp("#efeee3", 3, 3, 2, 1);
-      lamp("#6f7877", 1, 6, 5, 1);
+      ctx.save();
+      ctx.translate(flip ? w : 0, y0);
+      if (flip) ctx.scale(-1, 1);
+      // Broad, low elliptical lens, rising gently into the outer fender.
+      fillLensOval(ctx, "#252d31", 3.45, 4.15, 3.4, 2.85, 0.14);
+      fillLensOval(ctx, "#aeb6b5", 3.45, 4.12, 3.05, 2.45, 0.14);
+      fillLensOval(ctx, "#eeeee4", 3.16, 3.82, 2.52, 1.83, 0.14);
+      fillLensOval(ctx, "#fffdf1", 2.86, 3.26, 1.55, 0.62, 0.12);
+      ctx.restore();
     }
     rect("#40464a", 2, 8, 20, 1);
     rect("#15191d", 6, 11, 12, 2);
@@ -564,11 +575,27 @@ export function createCarWrapTexture(spec) {
     rect(bodyDark, 8, 5, 8, 4);
     rect("#d3d0bd", 9, 6, 6, 2);
     rect("#343c42", 11, 10, 2, 2);
-    for (const x of [0, w - 4]) {
-      rect("#6e1423", x, 5, 4, 7);
-      rect("#a9222f", x + 1, 6, 2, 7);
-      rect("#e04343", x + 1, 10, 2, 2);
-      rect("#ac692c", x + 1, 7, 2, 1);
+    for (const flip of [false, true]) {
+      ctx.save();
+      ctx.translate(flip ? w : 0, y0);
+      if (flip) ctx.scale(-1, 1);
+      // The rear band is upside down in the atlas: its low Y edge is the
+      // bumper. The tall red pod has a domed top and a nearly flat foot.
+      ctx.fillStyle = "#671421";
+      ctx.beginPath();
+      ctx.moveTo(0.35, 6.25);
+      ctx.quadraticCurveTo(0.35, 5, 1.25, 5);
+      ctx.lineTo(3.5, 5);
+      ctx.quadraticCurveTo(4.5, 5.1, 4.45, 6.6);
+      ctx.lineTo(4.27, 10.15);
+      ctx.quadraticCurveTo(4.12, 12.65, 2.35, 12.7);
+      ctx.quadraticCurveTo(0.55, 12.45, 0.35, 9.65);
+      ctx.closePath();
+      ctx.fill();
+      fillLensOval(ctx, "#be2230", 2.36, 8.86, 1.58, 3.04, -0.04);
+      fillLensOval(ctx, "#e9484e", 2.35, 10.79, 1.02, 0.66);
+      fillLensOval(ctx, "#aeb1a7", 3.12, 7.13, 0.77, 0.66);
+      ctx.restore();
     }
   }
 
@@ -943,9 +970,10 @@ export function createCarSideTexture(spec) {
       };
       rect(bumper, -1.56, 0.19, -1.24, 0.43);
       rect(bumper, 1.24, 0.19, 1.58, 0.44);
-      rect("#8f1726", -1.55, 0.46, -1.41, 0.66);
-      rect("#ca2b38", -1.51, 0.52, -1.41, 0.66);
-      rect("#a4aca9", 1.44, 0.46, 1.57, 0.55);
+      fillLensOval(ctx, "#801824", toPxX(-1.5), toPxY(0.551), 1.58, 2.05, -0.16);
+      fillLensOval(ctx, "#bb2835", toPxX(-1.485), toPxY(0.573), 0.94, 1.23, -0.16);
+      fillLensOval(ctx, "#2e383b", toPxX(1.5), toPxY(0.489), 2.07, 1.27, 0.24);
+      fillLensOval(ctx, "#e6e7dc", toPxX(1.5), toPxY(0.50), 1.68, 0.88, 0.24);
       rect(bodyDark, -1.21, 0.61, -1.11, 0.69);
       rect(bodyDark, -0.53, 0.28, -0.50, 0.72);
     } else if (L === "uno" || L === "fiorino2" || L === "chevette" || L === "monza" || L === "palio") {
@@ -1086,11 +1114,13 @@ export function createCarSideTexture(spec) {
   }
 
   // Side corner lights (front amber, rear red)
-  const lightY = Math.round(toPxY(bounds.yMin + 0.34));
-  ctx.fillStyle = "#e03a2c";
-  ctx.fillRect(0, lightY, 2, 2);
-  ctx.fillStyle = "#f2b844";
-  ctx.fillRect(texW - 2, lightY, 2, 2);
+  if (features.livery !== "corsa") {
+    const lightY = Math.round(toPxY(bounds.yMin + 0.34));
+    ctx.fillStyle = "#e03a2c";
+    ctx.fillRect(0, lightY, 2, 2);
+    ctx.fillStyle = "#f2b844";
+    ctx.fillRect(texW - 2, lightY, 2, 2);
+  }
 
   // Dark wheel arch lip shading around each wheel cutout
   for (const wInfo of wheels) {
