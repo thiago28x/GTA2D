@@ -72,6 +72,19 @@ test("water holes and detached islands remain distinct under rotated, scaled pad
   expect(pad.visible).toBe(false);
 });
 
+test("hidden pad mode still shows integrated parking and keepPad surfaces", () => {
+  const land = [[square(0,0,20)]];
+  const { pad } = yard();
+  pad.userData.parking = true;
+  updatePads([pad],land,{mode:"hidden"});
+  expect(pad.visible).toBe(true);
+  expect(topArea(pad)).toBeCloseTo(100);
+  const { pad: stone } = yard();
+  stone.userData.keepPad = true;
+  updatePads([stone],land,{mode:"hidden"});
+  expect(stone.visible).toBe(true);
+});
+
 test("editor pad settings survive schema normalization and invalid values are bounded", () => {
   const pad = {mode:"original", width:1.25, depth:0.75, x:-2, z:3, setback:8};
   const map = normalizeIslandMap({objects:[{id:"lot",source:"default",pad}]});

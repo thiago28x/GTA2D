@@ -321,5 +321,6 @@ export function buildAmmuNation(recipe, textures) {
   poleSign.group.position.set(poleX - 0.55, 4.15, poleZ);
   root.add(poleSign.group);
 
+  root.traverse((m) => { if (m.userData.groundPad) m.userData.parking = true; });
   return root;
 }

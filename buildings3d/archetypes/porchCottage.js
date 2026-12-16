@@ -324,6 +324,7 @@ export function buildPorchCottage(recipe, textures) {
       const stone = createGroundPad(0.72, 0.05, 0.5, createPixelMaterial("#cfc6b4"));
       stone.position.set(-w * 0.26 + (i % 2 ? 0.09 : -0.09), 0.025, frontZ + 0.85 + i * 0.62);
       stone.castShadow = false;
+      stone.userData.keepPad = true;
       yardGroup.add(stone);
     }
 
