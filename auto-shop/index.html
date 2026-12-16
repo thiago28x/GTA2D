@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Afterhours Customs · Turbo Vice</title>
+  <link rel="stylesheet" href="./shop.css">
+  <script type="importmap">{"imports":{"three":"../game3d/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <header class="mast">
+    <a class="mark" href="./" aria-label="Afterhours Customs home">A<span>✦</span>C</a>
+    <div class="brand"><h1>AFTERHOURS<span> CUSTOMS</span></h1><small>TURBO VICE • EXPERIMENTAL GARAGE</small></div>
+    <div class="shop-state"><i></i> OFFLINE BUILD LAB</div>
+    <div class="wallet"><small>SHOP CREDITS</small><strong id="cash">$260,000</strong></div>
+    <button class="icon-btn" id="settings" title="Prototype settings" aria-label="Prototype settings">⚙</button>
+  </header>
+  <main class="workspace">
+    <aside class="roster" aria-label="Vehicle roster">
+      <div class="section-label"><span>GARAGE</span><b>10 CARS</b></div>
+      <div id="roster"></div>
+      <div class="local-note"><i></i><div><strong>Local sandbox</strong><p>Builds stay in this browser. No login, real money, or game progress.</p></div></div>
+    </aside>
+    <section class="workbench" aria-label="Car preview and comparisons">
+      <div class="stage" id="stage">
+        <canvas id="garage" aria-label="Interactive 3D preview. Drag to orbit and scroll to zoom."></canvas>
+        <p id="renderError" hidden>3D preview needs WebGL. You can still build cars and use the dyno below.</p>
+        <div class="stage-head"><span id="bay">BAY / 01</span><h2 id="carName">Skyline R34</h2><p id="carRole">AWD TUNER</p></div>
+        <div class="preview-state" id="previewState">INSTALLED BUILD</div>
+        <div class="stage-foot">
+          <div class="camera-bar" aria-label="Preview angles">
+            <button data-view="front" class="active">Front</button><button data-view="side">Side</button><button data-view="rear">Rear</button>
+          </div>
+          <div class="camera-bar tools">
+            <button id="compare" aria-pressed="false" title="Compare to the installed build">Installed</button>
+            <button id="blackout" aria-pressed="false">Night</button>
+            <button id="lights" aria-pressed="true">Lights</button>
+            <button id="horn">Horn</button>
+            <button id="bounce" hidden>Hydraulics</button>
+          </div>
+          <small>DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM</small>
+        </div>
+      </div>
+      <section class="specs" aria-label="Performance estimates">
+        <div class="section-label"><span>BUILD TELEMETRY</span><small>vs. factory setup</small><button id="openDyno" class="outline">▶ &nbsp;DYNO RUN</button></div>
+        <div class="stats" id="stats"></div>
+      </section>
+    </section>
+    <aside class="options" aria-label="Customization">
+      <div class="options-head"><div class="section-label"><span>PARTS COUNTER</span><b>PREVIEW FIRST</b></div>
+        <div class="departments" id="departments" aria-label="Departments"></div>
+        <p id="departmentDesc"></p>
+      </div>
+      <div id="slots" aria-label="Part categories"></div>
+      <div class="chooser-scroll" id="chooser"></div>
+      <footer class="checkout">
+        <button class="plain" id="discard" disabled>Discard preview</button>
+        <div><small id="cartCount">NO CHANGES</small><strong id="total">$0</strong></div>
+        <button id="checkout" disabled>Install build <span>➜</span></button>
+      </footer>
+    </aside>
+  </main>
+  <div class="toast" id="toast" hidden role="status"></div>
+  <dialog id="installDialog" class="modal">
+    <form method="dialog"><header><div><small>WORK ORDER</small><h2>Install this build?</h2></div><button value="cancel" aria-label="Close">×</button></header></form>
+    <div id="order"></div>
+    <footer><span>Total <strong id="orderTotal"></strong></span><button class="primary" id="install">Confirm install</button></footer>
+  </dialog>
+  <dialog id="dynoDialog" class="modal dyno">
+    <form method="dialog"><header><div><small>1/4 MILE • VIRTUAL TEST</small><h2>Dyno room</h2></div><button value="cancel" aria-label="Close">×</button></header></form>
+    <div class="dyno-heading"><p>Tested setup vs. factory. Estimates model launch grip, boost, shift time and drag.</p><button class="primary" id="runDyno">Run test</button></div>
+    <div id="dynoRead"><b>0</b> MPH <span>0.00 s · GEAR 1</span></div>
+    <div class="track"><i id="trackCar"></i><i id="stockCar"></i></div>
+    <div id="dynoResults" aria-live="polite"></div>
+  </dialog>
+  <dialog id="settingsDialog" class="modal">
+    <form method="dialog"><header><div><small>PROTOTYPE ONLY</small><h2>Garage settings</h2></div><button value="cancel" aria-label="Close">×</button></header></form>
+    <p>Installations are saved per car on this browser. Resetting restores all ten factory builds and the starting credits.</p>
+    <footer><label><input type="checkbox" id="confirmReset"> I want to reset this garage</label><button id="resetGarage" disabled>Reset garage</button></footer>
+  </dialog>
+  <script type="module" src="./ui.js"></script>
+</body>
+</html>

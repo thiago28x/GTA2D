@@ -1,0 +1,136 @@
+import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+
+export const CARS = [
+  ["r34Skyline", "Skyline R34", "AWD tuner", "#35a4ef", 94, 155, 0.91],
+  ["ae86Tofu", "AE86 Tofu", "Lightweight drift", "#e9e3ce", 78, 113, 0.66],
+  ["classicMuscle", "Camero SS", "American muscle", "#e77036", 86, 135, 0.72],
+  ["blueSportGT", "Nine-Eleven GT", "Rear-engine GT", "#72acf3", 99, 187, 0.88],
+  ["testarossaVice", "Vice Rosa", "Eighties exotic", "#f05551", 92, 180, 0.78],
+  ["redWedgeSuper", "Countash", "Poster wedge", "#f4e6bd", 88, 184, 0.74],
+  ["orangeSupercar", "McLovin 720S", "Modern supercar", "#fc8234", 106, 211, 0.97],
+  ["bugattiHypercar", "Baguette Chirp", "Twin-turbo hypercar", "#7562ea", 109, 253, 1.06],
+  ["gt40Gulf", "GT-40oz Gulf", "Endurance legend", "#78b9dc", 102, 192, 0.91],
+  ["lowrider", "Impaled ’64", "Custom cruiser", "#a93377", 74, 108, 0.58],
+].map(([id, name, role, color, grip, roadSpeed, launch]) => ({ id, name, role, color, grip, roadSpeed, launch, base: VEHICLE_SPECS[id] }));
+
+export const START_CASH = 260000;
+export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
+export const money = n => "$" + Math.round(n).toLocaleString("en-US");
+const items = rows => rows.map(([id, label, price, desc, color]) => ({ id, label, price, desc, color }));
+const tiers = (name, rows) => items([["stock", "Factory " + name, 0, "Original equipment. Free to reinstall."], ...rows]);
+export const DEPARTMENTS = [
+  { id:"power", badge:"01", name:"Performance", detail:"Build a faster car, not just a bigger number.", slots:[
+    {id:"engine", name:"Engine", options:tiers("tune", [
+      ["street","Street ECU",3400,"+12% pull and a little more speed."],["sport","Sport cam & intake",8500,"+26% pull, sharper response."],["race","Built motor",17200,"+44% pull and more top-end."]])},
+    {id:"turbo", name:"Boost", options:tiers("aspiration", [
+      ["street","Quick-spool turbo",6400,"Early boost for tight streets."],["sport","Twin-scroll turbo",12600,"Stronger mid-range pull."],["race","Big single",22800,"Lag off the line, hits hard at speed."]])},
+    {id:"gearbox", name:"Transmission", options:tiers("gearing", [
+      ["street","Short final drive",4800,"Quick launches; sacrifices a little top speed."],["sport","Close-ratio six-speed",9200,"Faster shifts; balanced gearing."],["race","Long-leg sequential",14800,"Pulls hardest at high speed."]])},
+    {id:"brakes", name:"Brakes", options:tiers("brakes", [
+      ["street","Sport pads",2200,"More bite under hard braking."],["sport","Big brake kit",6400,"Shorter stops; visible red calipers."],["race","Carbon ceramics",12900,"Strongest measured stops; gold calipers."]])},
+    {id:"armor", name:"Armor", options:tiers("shell", [
+      ["street","Door bracing",3500,"+25% durability; +70 kg."],["sport","Reinforced shell",7600,"+55% durability; +155 kg."],["race","Heavy plating",13500,"+100% durability; +285 kg."]])},
+  ]},
+  { id:"paint", badge:"02", name:"Paint & vinyl", detail:"Make it recognizable from across the bay.", slots:[
+    {id:"paint", name:"Base color", options:items([
+      ["stock","Factory color",0,"Keep the original paint."],["petrol","Petrol teal",650,"Deep blue-green.","#087c83"],["coral","Vice coral",650,"Late-night neon red.","#f24d62"],["violet","Ultraviolet",900,"Saturated electric purple.","#713be6"],["cream","Bone white",650,"Warm ivory.","#f1dfb7"],["black","Midnight ink",650,"Blue-black.","#151e30"],["yellow","Mango",800,"Bright sunset gold.","#ffb21a"],["pink","Bubblegum",900,"Hot Miami pink.","#f063b8"],["custom","Custom mix",1450,"Choose any color in the picker."]])},
+    {id:"finish", name:"Finish", options:items([
+      ["stock","Factory gloss",0,"Clean factory reflections."],["matte","Matte",1100,"Soft, low-sheen paint."],["metallic","Metalflake",2200,"Sharp panel reflections and metallic depth."],["pearl","Iridescent pearl",5200,"Paint shifts toward your accent under angled light."],["chrome","Show chrome",9500,"Mirror finish, tinted by the base color."]])},
+    {id:"accent", name:"Second color", options:items([
+      ["stock","Factory trim",0,"Original secondary paint and trim."],["ice","Ice blue",500,"Cold blue trim and vinyl.","#6de4fd"],["gold","Champagne",600,"Warm gold trim and vinyl.","#ffcb6d"],["pink","Hot pink",600,"Bright pink trim and vinyl.","#ff319d"],["bone","Off-white",500,"Classic racing contrast.","#fff0d3"],["lime","Acid lime",700,"High-visibility signal green.","#bff240"],["custom","Custom accent",950,"Choose any trim and vinyl color."]])},
+    {id:"vinyl", name:"Livery", options:items([
+      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]])},
+  ]},
+  { id:"style", badge:"03", name:"Body & lights", detail:"Change the silhouette. Then kill the bay lights.", slots:[
+    {id:"kit", name:"Aero kit", options:items([
+      ["stock","Factory bumpers",0,"Factory bodywork."],["street","Street lip",2100,"Front lip, subtle skirts and a rear diffuser."],["wide","Widebody",7200,"Bolt-on flares, taller skirts and a wide splitter."],["track","Time attack",9300,"Full splitter, fins and tall side skirts; adds grip."]])},
+    {id:"hood", name:"Hood", options:items([
+      ["stock","Factory hood",0,"Factory front deck."],["carbon","Carbon panel",2600,"Woven blackout hood skin."],["vents","Twin extractor",3800,"Recessed black extractor fins."],["scoop","Raised intake",4900,"Tall central intake on the hood."]])},
+    {id:"wing", name:"Rear wing", options:items([
+      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."]])},
+    {id:"glass", name:"Window tint", options:items([
+      ["stock","Factory glass",0,"Standard cool glass."],["smoke","Smoke",650,"Dark gray glass."],["night","Limo black",1300,"Nearly black glass."],["rose","Rose mirror",1650,"Warm reflective magenta."],["ice","Glacier mirror",1650,"Icy cyan reflective glass."]])},
+    {id:"headlights", name:"Headlights", options:items([
+      ["stock","Factory bulbs",0,"Warm factory lamps."],["xenon","Ice xenon",1700,"Cold white-blue beams.","#b9e8ff"],["amber","Amber rally",1900,"Warm yellow lenses.","#ffbe55"],["pink","Rose LED",2600,"Hot-pink show lights.","#ff75bf"],["mint","Mint LED",2600,"Green-tinted show lights.","#8bffca"]])},
+    {id:"neon", name:"Underglow", options:items([
+      ["stock","Off",0,"No underglow."],["violet","Ultraviolet",2100,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",2100,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",2100,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",2100,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",2100,"Amber shop-floor spill.","#ffab45"]])},
+    {id:"horn", name:"Horn", options:items([
+      ["stock","Factory beep",0,"Short two-tone horn."],["euro","Euro double",800,"Bright double beep."],["freight","Freight blast",1200,"Low paired air notes."],["arcade","Coin drop",1450,"An original arcade arpeggio."],["synth","Nightcall",1680,"A rising retro synth chord."]])},
+    {id:"plate", name:"Plate", options:items([
+      ["stock","Vice City classic",0,"Cream plate, optional custom text."],["night","Midnight black",550,"Black plate with amber text."],["show","Show plate",900,"Teal-on-pink vanity plate."]])},
+  ]},
+  { id:"stance", badge:"04", name:"Wheels & stance", detail:"Fit the wheels. Dial in the ride.", slots:[
+    {id:"rim", name:"Wheel design", options:items([
+      ["stock","Factory alloys",0,"Original rims."],["mesh","Deep mesh",2100,"Twelve crossed spokes with a deep lip."],["five","Forged five-spoke",2800,"Five broad sculpted spokes."],["disc","Aero disc",3100,"Smooth turbofan face."],["wire","Gold wire",3700,"Thin crossed wires and a center cap."],["star","Split star",4200,"Split-spoke racing alloy."]])},
+    {id:"rimColor", name:"Rim finish", options:items([
+      ["stock","Factory silver",0,"Brushed silver.","#c2d2dc"],["black","Satin black",650,"Dark and understated.","#323842"],["gold","Champagne gold",1050,"Warm, polished gold.","#e5b96b"],["white","Chalk white",850,"Cream-white face.","#eee8db"],["chrome","Mirror alloy",1550,"Bright polished alloy.","#e4f4ff"],["candy","Candy violet",1300,"Bright anodized purple.","#743ce4"]])},
+    {id:"diameter", name:"Rim diameter", options:items([
+      ["stock","Factory fit",0,"Standard profile."],["plus1","+1 inch",900,"Bigger face, slimmer tire wall."],["plus2","+2 inch",1700,"Sport profile with noticeably more rim."],["plus4","+4 inch",2950,"Maximum show fitment; small weight penalty."]])},
+    {id:"tires", name:"Tire compound", options:items([
+      ["stock","Street touring",0,"Balanced factory compound."],["sport","Sport rubber",3200,"More launch grip and shorter stops."],["track","Track semi-slick",5800,"Strongest corner grip, stiffer sidewall."],["drag","Drag radial",5100,"Fastest launch; gives up corner confidence."],["drift","Low-grip drift",4200,"Less grip and longer stops; easy to slide."],["white","Whitewall cruiser",2300,"Visible whitewalls, a softer street compound."]])},
+    {id:"suspension", name:"Suspension", options:items([
+      ["stock","Factory ride",0,"Normal street height."],["sport","Sport springs",2600,"Slight drop, firmer handling."],["track","Track coilovers",5300,"Low, stable stance."],["slam","Show slammed",5900,"Very low; gives up some grip."],["lift","Rally lift",4500,"Higher ride, soft street response."]])},
+    {id:"camber", name:"Camber", options:items([
+      ["stock","Factory alignment",0,"Neutral wheel angle."],["sport","−2° street",830,"Mild tilt."],["track","−4° track",1450,"A visible track alignment."],["show","−9° show",2100,"Extreme stance; sacrifices braking and grip."]])},
+    {id:"hydraulics", name:"Hydraulics", options:items([
+      ["stock","None",0,"Standard suspension movement."],["low","Lowrider pumps",7400,"Bounce the body with the Hydraulics button. Compatible with the Impaled ’64."]])},
+  ]},
+];
+export const SLOTS = DEPARTMENTS.flatMap(d => d.slots);
+export const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
+export const getOption = (slot, id) => slotById[slot]?.options.find(o => o.id === id);
+export const allowed = (car, slot, id) => Boolean(getOption(slot,id)) && (slot !== "hydraulics" || id === "stock" || car.id === "lowrider");
+export const normalHex = (v, fallback) => /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : fallback;
+export const cleanPlate = value => String(value ?? "").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
+export const stock = car => ({ options: Object.fromEntries(SLOTS.map(s=>[s.id,"stock"])),
+  baseColor: car.color, accentColor:"#ffe0a3", number: 86, plateText:"VICE" });
+export function sanitize(car, input) {
+  const safe = stock(car);
+  for (const s of SLOTS) {
+    const id=input?.options?.[s.id];
+    if (allowed(car,s.id,id)) safe.options[s.id]=id;
+  }
+  safe.baseColor=normalHex(input?.baseColor,safe.baseColor);
+  safe.accentColor=normalHex(input?.accentColor,safe.accentColor);
+  safe.number=Math.min(99,Math.max(0,Math.round(Number(input?.number ?? 86)||0)));
+  safe.plateText=cleanPlate(input?.plateText ?? safe.plateText);
+  return safe;
+}
+export function loadSave(storage) {
+  let raw;
+  try { raw=JSON.parse(storage.getItem(STORAGE_KEY)); } catch {}
+  const cash=Number.isInteger(raw?.cash) && raw.cash >= 0 && raw.cash <= START_CASH ? raw.cash : START_CASH;
+  const cars={};
+  for(const car of CARS) {
+    const source=raw?.cars?.[car.id], installed=sanitize(car,source?.installed);
+    const owned={};
+    for(const s of SLOTS) owned[s.id]=[...new Set(
+      ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
+        .filter(id=>allowed(car,s.id,id))
+    )];
+    cars[car.id]={installed,owned};
+  }
+  return {cash,cars,selected:CARS.some(c=>c.id===raw?.selected)?raw.selected:CARS[0].id};
+}
+export function quote(car, record, setup) {
+  const copy=sanitize(car,setup), changes=[];
+  for(const {id,name} of SLOTS) {
+    const option=copy.options[id];
+    if(option===record.installed.options[id]) continue;
+    const part=getOption(id,option);
+    changes.push({slot:id,name,label:part.label,price:record.owned[id].includes(option)?0:part.price});
+  }
+  for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor","Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
+    if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
+  }
+  return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0)};
+}
+export function install(save, car, draft) {
+  const record=save.cars[car.id], order=quote(car,record,draft);
+  if(!order.changes.length) return {ok:false,reason:"Nothing to install."};
+  if(order.total>save.cash) return {ok:false,reason:"Not enough shop credits."};
+  save.cash-=order.total;
+  record.installed=order.setup;
+  for(const {id} of SLOTS) if(!record.owned[id].includes(order.setup.options[id])) record.owned[id].push(order.setup.options[id]);
+  return {ok:true,...order};
+}

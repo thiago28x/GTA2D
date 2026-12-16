@@ -1,0 +1,282 @@
+import { CARS, DEPARTMENTS, STORAGE_KEY, allowed, cleanPlate, install, loadSave, money, quote, stock } from "./catalog.js";
+import { dyno } from "./dyno.js";
+import { Garage } from "./garage.js";
+
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text!==undefined)node.textContent=text;
+  return node;
+};
+function button(cls,text){
+  const node=el("button",cls,text);node.type="button";return node;
+}
+const copy=setup=>structuredClone(setup);
+let save=loadSave({ getItem: key => window.localStorage.getItem(key) });
+let drafts=new Map();
+let car=CARS.find(c=>c.id===save.selected);
+let department=DEPARTMENTS[0];
+let slot=department.slots[0];
+let garage=null, toastId=0, audio=null, animation=0;
+let showingInstalled=false, night=false, lights=true, rendered="";
+const resultsCache=new Map();
+const installed=()=>save.cars[car.id].installed;
+const draft=()=>{
+  if(!drafts.has(car.id))drafts.set(car.id,copy(installed()));
+  return drafts.get(car.id);
+};
+const viewed=()=>showingInstalled?installed():draft();
+const currentOrder=()=>quote(car,save.cars[car.id],draft());
+
+function persist(){
+  try { localStorage.setItem(STORAGE_KEY,JSON.stringify(save)); }
+  catch { alertStatus("Local saving unavailable. This session still works."); }
+}
+function alertStatus(text){
+  const t=$("toast");clearTimeout(toastId);t.hidden=false;t.textContent=text;
+  toastId=setTimeout(()=>{t.hidden=true;},4200);
+}
+function roster(){
+  $("roster").replaceChildren(...CARS.map((c,index)=>{
+    const b=button("car-row"+(car===c?" active":""));
+    b.dataset.car=c.id;b.style.setProperty("--car",c.color);
+    b.setAttribute("aria-pressed",String(car===c));
+    const content=el("span");content.append(el("strong","",c.name),el("small","",c.role.toUpperCase()));
+    b.append(el("span","index",String(index+1).padStart(2,"0")),content,el("i","sw"));
+    return b;
+  }));
+}
+function browse(){
+  $("departments").replaceChildren(...DEPARTMENTS.map(d=>{
+    const b=button(d===department?"active":"");b.dataset.department=d.id;
+    b.setAttribute("aria-pressed",String(d===department));
+    b.append(el("span","",d.badge),document.createTextNode(d.name));return b;
+  }));
+  $("departmentDesc").textContent=department.detail;
+  updateSlots();
+}
+function updateSlots(){
+  const selected=document.activeElement?.dataset.slot;
+  $("slots").replaceChildren(...department.slots.map(s=>{
+    const b=button("slot"+(s===slot?" active":"")+(draft().options[s.id]!==installed().options[s.id]?" pending":""),s.name);
+    b.dataset.slot=s.id;b.setAttribute("aria-pressed",String(s===slot));return b;
+  }));
+  if(selected)$("slots").querySelector('[data-slot="'+selected+'"]')?.focus();
+}
+function showParts(resetScroll=false){
+  const target=$("chooser"), scroll=target.scrollTop, focused=document.activeElement?.dataset.option;
+  const s=draft();
+  const title=el("div","chooser-heading");title.append(el("strong","",slot.name),el("small","",slot.options.length+" OPTIONS"));
+  const parts=slot.options.map(o=>{
+    const b=button("part"+(s.options[slot.id]===o.id?" active":""));b.dataset.option=o.id;
+    const compatible=allowed(car,slot.id,o.id), owned=save.cars[car.id].owned[slot.id].includes(o.id), isInstalled=installed().options[slot.id]===o.id;
+    b.disabled=!compatible;b.setAttribute("aria-pressed",String(s.options[slot.id]===o.id));
+    const name=el("span","part-title");
+    if(o.color){const sw=el("i");sw.style.background=o.color;name.append(sw);}
+    name.append(document.createTextNode(o.label));
+    const price=el("span","price"+(isInstalled?" installed":"")+(!compatible?" locked":""),
+      !compatible?"LOWRIDER ONLY":isInstalled?"INSTALLED":owned?"OWNED":o.price?money(o.price):"FREE");
+    b.append(name,price,el("span","part-desc",o.desc));return b;
+  });
+  target.replaceChildren(title,...parts);
+  if(slot.id==="paint"&&s.options.paint==="custom")addField("Custom paint mix","color","baseColor",s.baseColor);
+  if(slot.id==="accent"&&s.options.accent==="custom")addField("Custom accent","color","accentColor",s.accentColor);
+  if(slot.id==="vinyl"&&["checker","afterhours"].includes(s.options.vinyl))addField("Race number","number","number",s.number);
+  if(slot.id==="plate")addField("Vanity lettering","text","plateText",s.plateText);
+  target.scrollTop=resetScroll?0:scroll;
+  if(focused)target.querySelector('[data-option="'+focused+'"]')?.focus({preventScroll:true});
+}
+function addField(label,type,key,value){
+  const form=el("div","part-fields"), l=el("label","",label), input=el("input");
+  input.type=type;input.id="detail-"+key;input.value=value;
+  if(type==="number"){input.min=0;input.max=99;input.step=1;}
+  if(type==="text"){input.maxLength=8;input.autocomplete="off";}
+  input.addEventListener("input",()=>{
+    draft()[key]=type==="number"?Math.max(0,Math.min(99,input.valueAsNumber||0)):type==="text"?cleanPlate(input.value):input.value;
+    if(type==="text")input.value=draft()[key];
+    showingInstalled=false;queuePreview();
+  });
+  l.append(input);form.append(l);$("chooser").append(form);
+}
+
+function readout(setup){
+  const key=car.id+JSON.stringify(setup.options);
+  if(!resultsCache.has(key)){
+    if(resultsCache.size>=80)resultsCache.delete(resultsCache.keys().next().value);
+    resultsCache.set(key,dyno(car,setup));
+  }
+  return resultsCache.get(key);
+}
+const dec=(n,d)=>n===null?"—":n.toFixed(d);
+function metrics(){
+  const r=readout(viewed()), base=readout(stock(car));
+  const specs=[
+    ["TOP SPEED",r.top," mph",base.top,0,1],
+    ["0–60 MPH",r.t60," s",base.t60,2,-1],
+    ["¼ MILE",r.quarter," s",base.quarter,2,-1],
+    ["60–0 BRAKE",r.braking," m",base.braking,1,-1],
+    ["CORNER GRIP",r.grip,"",base.grip,0,1],
+    ["DURABILITY",r.hp," HP",base.hp,0,1],
+  ];
+  $("stats").replaceChildren(...specs.map(([label,value,unit,baseline,places,sign])=>{
+    const d=value!==null&&baseline!==null?Number((value-baseline).toFixed(places)):0;
+    const tile=el("div","metric");tile.append(el("small","",label),el("strong","",dec(value,places)+(value!==null?unit:"")),
+      el("em",d*sign>0?"good":d*sign<0?"bad":"",d?(d>0?"+":"−")+Math.abs(d).toFixed(places):"Factory match"));
+    return tile;
+  }));
+}
+function updateAll(){
+  const i=CARS.indexOf(car);
+  $("bay").textContent="BAY / "+String(i+1).padStart(2,"0");
+  $("carName").textContent=car.name;
+  $("carRole").textContent=car.role.toUpperCase()+"  /  "+money(car.base.price)+" FACTORY";
+  const q=currentOrder();
+  $("cash").textContent=money(save.cash);
+  $("cartCount").textContent=q.changes.length?q.changes.length+" PENDING "+(q.changes.length===1?"CHANGE":"CHANGES"):"NO CHANGES";
+  $("total").textContent=money(q.total);
+  $("discard").disabled=!q.changes.length;
+  $("checkout").disabled=!q.changes.length||q.total>save.cash;
+  $("checkout").firstChild.textContent=q.total>save.cash?"Not enough shop credits ":"Install build ";
+  $("previewState").textContent=showingInstalled||!q.changes.length?"INSTALLED BUILD":"UNINSTALLED PREVIEW";
+  $("compare").setAttribute("aria-pressed",String(showingInstalled));
+  $("compare").textContent=showingInstalled?"Show preview":"Show installed";
+  $("bounce").hidden=viewed().options.hydraulics!=="low";
+  const key=car.id+JSON.stringify(viewed());
+  if(garage&&rendered!==key){rendered=key;garage.setCar(car,viewed());}
+  metrics();
+}
+let queued=0;
+function queuePreview(){
+  cancelAnimationFrame(queued);
+  queued=requestAnimationFrame(()=>{try { updateAll(); } catch(err){showRenderError(err);}});
+}
+function selectCar(c){
+  car=c;save.selected=c.id;showingInstalled=false;persist();
+  roster();showParts(true);updateSlots();queuePreview();
+}
+$("roster").addEventListener("click",e=>{
+  const c=CARS.find(c=>c.id===e.target.closest("[data-car]")?.dataset.car);
+  if(c)selectCar(c);
+});
+$("departments").addEventListener("click",e=>{
+  const d=DEPARTMENTS.find(x=>x.id===e.target.closest("[data-department]")?.dataset.department);
+  if(d){department=d;slot=d.slots[0];browse();showParts(true);$("departments").querySelector(".active").focus();}
+});
+$("slots").addEventListener("click",e=>{
+  const s=department.slots.find(x=>x.id===e.target.closest("[data-slot]")?.dataset.slot);
+  if(s){slot=s;updateSlots();showParts(true);}
+});
+$("chooser").addEventListener("click",e=>{
+  const id=e.target.closest("[data-option]")?.dataset.option;
+  if(!allowed(car,slot.id,id))return;
+  draft().options[slot.id]=id;showingInstalled=false;
+  updateSlots();showParts();queuePreview();
+});
+$("compare").addEventListener("click",()=>{showingInstalled=!showingInstalled;queuePreview();});
+$("blackout").addEventListener("click",()=>{night=!night;$("blackout").setAttribute("aria-pressed",String(night));garage?.setLights(night,lights);});
+$("lights").addEventListener("click",()=>{lights=!lights;$("lights").setAttribute("aria-pressed",String(lights));garage?.setLights(night,lights);});
+$("bounce").addEventListener("click",()=>garage?.bounce());
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));garage?.angle(b.dataset.view);
+}));
+$("discard").addEventListener("click",()=>{
+  drafts.delete(car.id);showingInstalled=false;showParts();updateSlots();queuePreview();alertStatus("Preview discarded. Installed parts kept.");
+});
+$("checkout").addEventListener("click",()=>{
+  const order=currentOrder();
+  if(!order.changes.length || order.total>save.cash)return;
+  $("order").replaceChildren(...order.changes.map(c=>{
+    const r=el("div","order-row"), left=el("div");
+    left.append(el("small","",c.name),el("strong","",c.label));
+    r.append(left,el("span","order-price",c.price?money(c.price):"No charge"));return r;
+  }));
+  $("orderTotal").textContent=money(order.total);
+  $("installDialog").showModal();
+});
+$("install").addEventListener("click",()=>{
+  const result=install(save,car,draft());
+  if(!result.ok){alertStatus(result.reason);return;}
+  drafts.delete(car.id);showingInstalled=false;persist();
+  $("installDialog").close();showParts();updateSlots();queuePreview();
+  alertStatus("Build installed"+(result.total?" · "+money(result.total):" · no charge"));
+});
+$("settings").addEventListener("click",()=>{
+  $("confirmReset").checked=false;$("resetGarage").disabled=true;$("settingsDialog").showModal();
+});
+$("confirmReset").addEventListener("change",()=>{$("resetGarage").disabled=!$("confirmReset").checked;});
+$("resetGarage").addEventListener("click",()=>{
+  if(!$("confirmReset").checked)return;
+  try {localStorage.removeItem(STORAGE_KEY);}catch{}
+  save=loadSave({getItem:()=>null});drafts.clear();
+  $("settingsDialog").close();selectCar(CARS[0]);alertStatus("Garage reset to factory.");
+});
+const horns={
+  stock:[[315,0,.30],[401,0,.30]], euro:[[485,0,.12],[576,0,.12],[485,.185,.12],[576,.185,.12]],
+  freight:[[112,0,.55],[146,0,.55]], arcade:[[523,0,.11],[659,.11,.11],[784,.22,.12],[1046,.34,.26]],
+  synth:[[196,0,.60],[294,.06,.49],[392,.12,.46],[587,.25,.35]],
+};
+$("horn").addEventListener("click",async()=>{
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    audio??=new Audio();
+    await audio.resume();
+    for(const [freq,start,len] of horns[viewed().options.horn]){
+      const osc=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+start;
+      osc.type=viewed().options.horn==="arcade"?"square":"triangle";osc.frequency.value=freq;
+      vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(.045,t+.035);
+      vol.gain.exponentialRampToValueAtTime(.001,t+len);
+      osc.connect(vol).connect(audio.destination);osc.start(t);osc.stop(t+len+.004);
+    }
+  }catch{alertStatus("Audio is unavailable in this browser.");}
+});
+
+function resultGrid(r,base){
+  const blocks=[["0–60 MPH",dec(r.t60,2)+" s",dec(base.t60,2)+" s"],["¼ MILE",dec(r.quarter,2)+" s",dec(base.quarter,2)+" s"],
+    ["TRAP SPEED",dec(r.trap,0)+" mph",dec(base.trap,0)+" mph"]];
+  $("dynoResults").replaceChildren(...blocks.map(([name,value,stockVal])=>{
+    const d=el("div");d.append(el("small","",name),el("strong","",value),el("small","",stockVal+" factory"));return d;
+  }));
+}
+function sample(trace,t){
+  const i=Math.min(trace.length-1,Math.floor(t*10)),a=trace[i],b=trace[i+1]??a;
+  const k=b.t===a.t?0:Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t)));
+  return {distance:a.distance+(b.distance-a.distance)*k,speed:a.speed+(b.speed-a.speed)*k,gear:a.gear};
+}
+function drawRun(r,base,t){
+  const a=sample(r.trace,t),b=sample(base.trace,t);
+  $("dynoRead").querySelector("b").textContent=Math.round(a.speed);
+  $("dynoRead").querySelector("span").textContent=t.toFixed(2)+" s · GEAR "+a.gear;
+  $("trackCar").style.left=Math.min(95,a.distance/402.336*95)+"%";
+  $("stockCar").style.left=Math.min(95,b.distance/402.336*95)+"%";
+}
+$("openDyno").addEventListener("click",()=>{
+  const r=readout(viewed()),base=readout(stock(car));
+  $("dynoResults").replaceChildren();
+  drawRun(r,base,0);$("dynoDialog").showModal();
+});
+$("runDyno").addEventListener("click",()=>{
+  cancelAnimationFrame(animation);
+  const r=readout(viewed()),base=readout(stock(car)),duration=Math.max(r.quarter??r.trace.at(-1).t,base.quarter??base.trace.at(-1).t);
+  const timer=performance.now();
+  $("runDyno").textContent="Running…";$("runDyno").disabled=true;
+  $("dynoResults").replaceChildren();
+  const tick=now=>{
+    const t=Math.min(duration,(now-timer)/1000*3.5);
+    drawRun(r,base,t);
+    if(t<duration)animation=requestAnimationFrame(tick);
+    else{resultGrid(r,base);$("runDyno").disabled=false;$("runDyno").textContent="Run again";}
+  };
+  animation=requestAnimationFrame(tick);
+});
+$("dynoDialog").addEventListener("close",()=>{
+  cancelAnimationFrame(animation);$("runDyno").textContent="Run test";$("runDyno").disabled=false;
+});
+
+function showRenderError(e){
+  console.error(e);
+  garage=null;$("renderError").hidden=false;updateAll();
+}
+roster();browse();showParts(true);
+try {garage=new Garage($("garage"));updateAll();}
+catch(e){showRenderError(e);}
