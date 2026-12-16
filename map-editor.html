@@ -366,6 +366,7 @@
     <div class="section-title">Transform</div>
     <div class="fields">
       <label>X <input type="number" id="inX" step="0.5" /></label>
+      <label>Y (up) <input type="number" id="inY" step="0.5" /></label>
       <label>Z <input type="number" id="inZ" step="0.5" /></label>
       <label>Rotation ° <input type="number" id="inRot" step="15" /></label>
       <label>Scale <input type="number" id="inScale" step="0.05" min="0.1" /></label>
@@ -375,6 +376,7 @@
       <button id="btnRotR" title="E">⟳ 15° (E)</button>
       <button id="btnFocus" title="F">Focus (F)</button>
     </div>
+    <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
     <div id="padPanel" hidden>
       <div class="section-title">Ground pad</div>
       <div class="fields" id="padFields">
@@ -1258,6 +1260,103 @@ function selectionCenter() {
   for (const r of recs) c.add(r.obj.position);
   return c.multiplyScalar(1 / recs.length);
 }
+
+// ---------- transform gizmo (move arrows + rotation ring) ----------
+const GIZMO_AXIS_DIR = {
+  x: new THREE.Vector3(1, 0, 0),
+  y: new THREE.Vector3(0, 1, 0),
+  z: new THREE.Vector3(0, 0, 1),
+};
+const gizmo = new THREE.Group();
+gizmo.visible = false;
+const gizmoHandles = []; // { axis, hit, mats, color }
+{
+  const hitMat = new THREE.MeshBasicMaterial({
+    transparent: true, opacity: 0, depthWrite: false, colorWrite: false, depthTest: false,
+  });
+  const addPart = (mesh) => {
+    mesh.renderOrder = 999;
+    mesh.frustumCulled = false;
+    gizmo.add(mesh);
+    return mesh;
+  };
+  for (const [axis, dir, color] of [
+    ["x", GIZMO_AXIS_DIR.x, 0xff5a4e],
+    ["y", GIZMO_AXIS_DIR.y, 0x51d88a],
+    ["z", GIZMO_AXIS_DIR.z, 0x4ea8ff],
+  ]) {
+    const mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const shaft = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 8), mat));
+    shaft.quaternion.copy(quat);
+    shaft.position.copy(dir).multiplyScalar(0.5);
+    const tip = addPart(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 12), mat));
+    tip.quaternion.copy(quat);
+    tip.position.copy(dir).multiplyScalar(1.1);
+    const hit = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.3, 8), hitMat));
+    hit.quaternion.copy(quat);
+    hit.position.copy(dir).multiplyScalar(0.58);
+    hit.userData.gizmoAxis = axis;
+    gizmoHandles.push({ axis, hit, mats: [mat], color });
+  }
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xf6c667, depthTest: false, transparent: true, opacity: 0.95 });
+  const ring = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.038, 8, 72), ringMat));
+  ring.rotation.x = Math.PI / 2;
+  const ringHit = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.15, 8, 48), hitMat));
+  ringHit.rotation.x = Math.PI / 2;
+  ringHit.userData.gizmoAxis = "rot";
+  gizmoHandles.push({ axis: "rot", hit: ringHit, mats: [ringMat], color: 0xf6c667 });
+  const centerDot = addPart(new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.95 })
+  ));
+  centerDot.position.set(0, 0, 0);
+}
+view.scene.add(gizmo);
+let gizmoHover = null;
+function setGizmoHover(axis) {
+  if (gizmoHover === axis) return;
+  gizmoHover = axis;
+  for (const h of gizmoHandles) {
+    for (const m of h.mats) m.color.set(axis === h.axis ? 0xffffff : h.color);
+  }
+  canvas.style.cursor = axis ? "grab" : "";
+  needsRender = true;
+}
+function updateGizmo() {
+  const center = editorMode === "objects" && !placing && !foliageBrushing && !beachPropBrushing
+    ? selectionCenter() : null;
+  gizmo.visible = Boolean(center);
+  if (!center) { setGizmoHover(null); return; }
+  gizmo.position.copy(center);
+  gizmo.scale.setScalar(THREE.MathUtils.clamp(cam.halfH * 0.16, 2.2, 12));
+}
+function pickGizmo(e) {
+  if (!gizmo.visible) return null;
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const hits = raycaster.intersectObjects(gizmoHandles.map((h) => h.hit), false);
+  if (!hits.length) return null;
+  // Arrows win where they cross the ring; the ring is grabbed everywhere else.
+  const arrow = hits.find((h) => h.object.userData.gizmoAxis !== "rot");
+  return (arrow || hits[0]).object.userData.gizmoAxis;
+}
+// Parameter t of the point on the axis line (center + dir*t) closest to the pointer ray.
+function gizmoAxisParam(e, center, dir) {
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const ro = raycaster.ray.origin, rd = raycaster.ray.direction;
+  const rel = new THREE.Vector3().subVectors(ro, center);
+  const b = rd.dot(dir), d = rd.dot(rel), f = dir.dot(rel);
+  const denom = 1 - b * b;
+  if (Math.abs(denom) < 1e-6) return null;
+  return (f - b * d) / denom;
+}
+function gizmoRingAngle(e, center) {
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const p = new THREE.Vector3();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -center.y);
+  if (!raycaster.ray.intersectPlane(plane, p)) return null;
+  return Math.atan2(p.z - center.z, p.x - center.x);
+}
 let padLand;
 const pendingPads = new Set();
 const warningMaterial = new THREE.MeshBasicMaterial({
@@ -1351,7 +1450,7 @@ function refreshSelectionUI() {
   if (!recs.length) {
     $("selName").textContent = "Nothing selected";
     $("selMeta").textContent = "Click a house, tree, car or prop.";
-    for (const id of ["inX", "inZ", "inRot", "inScale"]) $(id).value = "";
+    for (const id of ["inX", "inY", "inZ", "inRot", "inScale"]) $(id).value = "";
   } else {
     const primary = recs[0];
     $("selName").textContent = recs.length === 1 ? primary.name : `${recs.length} objects`;
@@ -1359,25 +1458,33 @@ function refreshSelectionUI() {
       `${CATEGORY_LABEL[primary.category] || primary.category} · ${primary.id}` +
       (recs.length > 1 ? ` · +${recs.length - 1} more (lot / multi-select)` : "") +
       (primary.source !== "default" ? " · added by you" : "");
-    $("inX").value = primary.obj.position.x.toFixed(2);
-    $("inZ").value = primary.obj.position.z.toFixed(2);
-    $("inRot").value = Math.round(THREE.MathUtils.radToDeg(primary.obj.rotation.y) % 360);
-    $("inScale").value = primary.obj.scale.x.toFixed(2);
+    syncTransformInputs(true);
   }
   document.querySelectorAll("#objectList .item").forEach((el) => {
     el.classList.toggle("selected", selection.has(el.dataset.id));
   });
+  updateGizmo();
 }
-function refreshInspectorValues() {
+function syncTransformInputs(force = false) {
   const recs = selectedRecords();
-  refreshPadInspector(recs);
   if (!recs.length) return;
   const p = recs[0].obj;
-  $("inX").value = p.position.x.toFixed(2);
-  $("inZ").value = p.position.z.toFixed(2);
-  $("inRot").value = Math.round(THREE.MathUtils.radToDeg(p.rotation.y) % 360);
-  $("inScale").value = p.scale.x.toFixed(2);
+  // Never overwrite the field being typed in — live input would fight the cursor.
+  const set = (id, value) => { if (force || document.activeElement !== $(id)) $(id).value = value; };
+  set("inX", p.position.x.toFixed(2));
+  set("inY", p.position.y.toFixed(2));
+  set("inZ", p.position.z.toFixed(2));
+  const deg = THREE.MathUtils.radToDeg(p.rotation.y);
+  set("inRot", Math.round(((deg % 360) + 360) % 360));
+  set("inScale", p.scale.x.toFixed(2));
+}
+function refreshInspectorValues(force = false) {
+  const recs = selectedRecords();
+  refreshPadInspector(recs);
+  if (!recs.length) { updateGizmo(); return; }
+  syncTransformInputs(force);
   for (const h of helpers) h.update();
+  updateGizmo();
 }
 
 // ---------- object list ----------
@@ -1434,8 +1541,10 @@ function scaleSelection(factor) {
   refreshInspectorValues();
   return true;
 }
-function nudgeSelection(dx, dz) {
-  for (const r of selectedRecords()) { r.obj.position.x += dx; r.obj.position.z += dz; }
+function nudgeSelection(dx, dz, dy = 0) {
+  for (const r of selectedRecords()) {
+    r.obj.position.x += dx; r.obj.position.y += dy; r.obj.position.z += dz;
+  }
   refreshInspectorValues();
 }
 function deleteSelection() {
@@ -2865,6 +2974,19 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (e.button !== 0) return;
 
+  const gizmoAxis = pickGizmo(e);
+  if (gizmoAxis) {
+    const center = selectionCenter();
+    drag = {
+      mode: "gizmo", axis: gizmoAxis, center, moved: false,
+      startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, center, GIZMO_AXIS_DIR[gizmoAxis]),
+      startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, center) : null,
+      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
+    };
+    canvas.style.cursor = "grabbing";
+    return;
+  }
+
   if (e.shiftKey) {
     drag = { mode: "selectRect", pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, additive: true, active: "objects" };
     return;
@@ -2936,8 +3058,43 @@ canvas.addEventListener("pointermove", (e) => {
       placingPreview.visible = false;
     }
   }
-  if (!drag) return;
+  if (!drag) {
+    if (editorMode === "objects" && !placing) setGizmoHover(pickGizmo(e));
+    return;
+  }
   e.stopPropagation();
+  if (drag.mode === "gizmo") {
+    if (drag.axis === "rot") {
+      const angle = gizmoRingAngle(e, drag.center);
+      if (angle == null || drag.startAngle == null) return;
+      let delta = angle - drag.startAngle;
+      delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+      if (e.shiftKey) delta = Math.round(delta / (Math.PI / 12)) * (Math.PI / 12);
+      const cos = Math.cos(delta), sin = Math.sin(delta);
+      for (const s of drag.starts) {
+        const dx = s.pos.x - drag.center.x, dz = s.pos.z - drag.center.z;
+        s.rec.obj.position.x = drag.center.x + dx * cos - dz * sin;
+        s.rec.obj.position.z = drag.center.z + dx * sin + dz * cos;
+        s.rec.obj.rotation.y = s.rotY - delta;
+      }
+      if (delta) drag.moved = true;
+    } else {
+      const dir = GIZMO_AXIS_DIR[drag.axis];
+      const t = gizmoAxisParam(e, drag.center, dir);
+      if (t == null || drag.startT == null) return;
+      let delta = t - drag.startT;
+      const primaryStart = drag.starts[0]?.pos;
+      if (primaryStart && parseFloat($("selSnap").value) > 0) {
+        delta = snapValue(primaryStart[drag.axis] + delta) - primaryStart[drag.axis];
+      }
+      for (const s of drag.starts) {
+        s.rec.obj.position.copy(s.pos).addScaledVector(dir, delta);
+      }
+      if (delta) drag.moved = true;
+    }
+    refreshInspectorValues();
+    return;
+  }
   if (drag.mode === "selectRect") {
     if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
     const left = Math.min(drag.startX, e.clientX), right = Math.max(drag.startX, e.clientX);
@@ -2990,6 +3147,7 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerleave", () => {
   if (placingPreview) placingPreview.visible = false;
+  if (!drag) setGizmoHover(null);
 });
 
 canvas.addEventListener("pointerup", (e) => {
@@ -3049,6 +3207,17 @@ canvas.addEventListener("pointerup", (e) => {
     pushHistory();
     const p = selectedRecords()[0];
     if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
+  }
+  if (drag.mode === "gizmo") {
+    canvas.style.cursor = "";
+    if (drag.moved) {
+      clearRoadFoliage();
+      pushHistory();
+      const p = selectedRecords()[0];
+      if (p) setStatus(drag.axis === "rot"
+        ? `Rotated to ${$("inRot").value}°. Click Save File to update the game map.`
+        : `Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.y.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
+    }
   }
   drag = null;
 }, { capture: true });
@@ -3158,6 +3327,7 @@ function setPlacing(def, btn) {
   if (def && beachPropBrushing) setBeachPropBrush(false);
   if (def) refreshPlacingPreview();
   else clearPlacingPreview();
+  updateGizmo();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
   document.querySelectorAll("#paletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
   if (def) setStatus(def.category === "beach"
@@ -3433,23 +3603,63 @@ $("btnFocus").addEventListener("click", focusSelection);
 $("inSearch").addEventListener("input", refreshList);
 $("selCategory").addEventListener("change", refreshList);
 
-$("inX").addEventListener("change", () => {
-  const recs = selectedRecords(); if (!recs.length) return;
-  nudgeSelection(parseFloat($("inX").value) - recs[0].obj.position.x, 0); pushHistory();
+// Transform fields apply live on every keystroke / spinner click; the whole
+// edit becomes a single history entry when the field commits (blur / Enter).
+function bindTransformInput(id, apply) {
+  const el = $(id);
+  let liveChanged = false;
+  el.addEventListener("input", () => {
+    const recs = selectedRecords();
+    const value = parseFloat(el.value);
+    if (!recs.length || !Number.isFinite(value)) return;
+    if (apply(value, recs)) {
+      liveChanged = true;
+      needsRender = true;
+      setDirty(true);
+    }
+  });
+  el.addEventListener("change", () => {
+    if (liveChanged) {
+      liveChanged = false;
+      clearRoadFoliage();
+      pushHistory();
+    }
+    refreshInspectorValues(true);
+  });
+  el.addEventListener("blur", () => refreshInspectorValues(true));
+}
+bindTransformInput("inX", (v, recs) => {
+  const d = v - recs[0].obj.position.x;
+  if (!d) return false;
+  nudgeSelection(d, 0);
+  return true;
 });
-$("inZ").addEventListener("change", () => {
-  const recs = selectedRecords(); if (!recs.length) return;
-  nudgeSelection(0, parseFloat($("inZ").value) - recs[0].obj.position.z); pushHistory();
+bindTransformInput("inY", (v, recs) => {
+  const d = v - recs[0].obj.position.y;
+  if (!d) return false;
+  nudgeSelection(0, 0, d);
+  return true;
 });
-$("inRot").addEventListener("change", () => {
-  const recs = selectedRecords(); if (!recs.length) return;
-  const current = THREE.MathUtils.radToDeg(recs[0].obj.rotation.y);
-  rotateSelection(-(parseFloat($("inRot").value) - current)); pushHistory();
+bindTransformInput("inZ", (v, recs) => {
+  const d = v - recs[0].obj.position.z;
+  if (!d) return false;
+  nudgeSelection(0, d);
+  return true;
 });
-$("inScale").addEventListener("change", () => {
-  const recs = selectedRecords(); if (!recs.length) return;
-  const target = THREE.MathUtils.clamp(parseFloat($("inScale").value) || 1, 0.1, 5);
-  scaleSelection(target / recs[0].obj.scale.x); pushHistory();
+bindTransformInput("inRot", (v, recs) => {
+  const deg = THREE.MathUtils.radToDeg(recs[0].obj.rotation.y);
+  const current = ((deg % 360) + 360) % 360;
+  if (v === current) return false;
+  rotateSelection(-(v - current));
+  return true;
+});
+bindTransformInput("inScale", (v, recs) => {
+  if (v <= 0) return false;
+  const target = THREE.MathUtils.clamp(v, 0.1, 5);
+  const factor = target / recs[0].obj.scale.x;
+  if (factor === 1) return false;
+  scaleSelection(factor);
+  return true;
 });
 
 $("btnSaveProject").addEventListener("click", () => saveToServer());
@@ -3873,6 +4083,7 @@ function frame(now) {
     lastCamHalfH = cam.halfH;
     cameraForceUpdate = false;
     updateCamera();
+    updateGizmo();
     terrainEditor.updateScaleForCamera(cam.halfH);
     if (!isInitial) scheduleCameraSave();
   }
