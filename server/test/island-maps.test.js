@@ -287,12 +287,13 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
       expect(errMsg.code).toBe("REGION_DISABLED");
       ws.close();
 
-      // 3. Non-admin cannot toggle islands
+      // 3. Forwarded remote clients cannot toggle islands
       const nonAdminRes = await fetch(`${srv.url}/admin/regions/mangrove-bay-2`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${player.token}`,
+          "X-Forwarded-For": "203.0.113.5",
         },
         body: JSON.stringify({ enabled: true }),
       });

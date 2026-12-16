@@ -37,7 +37,7 @@ function validatePatch(b) {
   return { value: out };
 }
 
-/** Handles /admin/*. Admin role required. `online` = { has(id), count() }, `kickPlayer(id, code, reason)`. */
+/** Handles /admin/*. Direct loopback requests use a local admin; all others are denied. */
 export function createAdminRoutes({
   auth,
   store,
@@ -48,11 +48,13 @@ export function createAdminRoutes({
   getRegions,
   setRegionEnabled,
 }) {
-  return async function handle(req, url, cors) {
+  return async function handle(req, url, cors, isLocalRequest = false) {
     if (!url.pathname.startsWith("/admin/")) return null;
-    const admin = await auth.authenticate(bearer(req));
-    if (!admin) return err(401, "unauthorized", "Not logged in.", cors);
-    if (admin.role !== "admin") return err(403, "forbidden", "Admin only.", cors);
+    if (!isLocalRequest) return err(403, "forbidden", "Localhost only.", cors);
+    const user = await auth.authenticate(bearer(req));
+    const admin = user
+      ? { ...user, role: "admin" }
+      : { id: "localhost", username: "localhost", role: "admin" };
 
     const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
     if (parts[1] === "analytics") {

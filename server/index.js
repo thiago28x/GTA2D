@@ -102,6 +102,20 @@ function isLoopbackIp(ip) {
   return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
 }
 
+function isDirectLocalRequest(req, srv) {
+  if (!isLoopbackIp(srv.requestIP(req)?.address)) return false;
+  if (["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "cf-connecting-ip"]
+    .some((header) => req.headers.has(header))) return false;
+  if (req.headers.get("sec-fetch-site") === "cross-site") return false;
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(req.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 function resolveClientIp(req, srv, trustProxy) {
   const direct = srv.requestIP(req)?.address || "unknown";
   if (!trustProxy || !isLoopbackIp(direct)) return direct;
@@ -431,7 +445,7 @@ export async function createGameServer(overrides = {}) {
         const ip = resolveClientIp(req, srv, config.trustProxy);
         const res =
           (await authRoutes(req, url, cors, ip)) ||
-          (await adminRoutes(req, url, cors)) ||
+          (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv))) ||
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors));
         if (res) return res;
@@ -486,9 +500,11 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
+        if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
+          return new Response("Forbidden", { status: 403 });
+        }
         const localAutoShop = localDev && AUTO_SHOP_FILES.has(relPath) &&
-          isLoopbackIp(srv.requestIP(req)?.address) &&
-          !["forwarded", "x-forwarded-for", "x-real-ip", "cf-connecting-ip"].some((header) => req.headers.has(header)) &&
+          isDirectLocalRequest(req, srv) &&
           (req.method === "GET" || req.method === "HEAD");
         if (!localAutoShop && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
@@ -520,6 +536,10 @@ export async function createGameServer(overrides = {}) {
               headers: {
                 "Content-Type": contentType,
                 "Cache-Control": "no-store, must-revalidate",
+                ...(relPath === "/admin.html" ? {
+                  "Content-Security-Policy": "frame-ancestors 'none'",
+                  "X-Frame-Options": "DENY",
+                } : {}),
               },
             });
         }

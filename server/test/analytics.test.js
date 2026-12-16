@@ -12,8 +12,8 @@ const post = (srv, path, body, token, headers = {}) =>
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     body: JSON.stringify(body || {}),
   });
-const get = (srv, path, token) =>
-  fetch(`${srv.url}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+const get = (srv, path, token, headers = {}) =>
+  fetch(`${srv.url}${path}`, { headers: { Authorization: `Bearer ${token}`, ...headers } });
 
 async function joinWorld(srv, token) {
   const ws = new WebSocket(`${srv.wsUrl}?token=${encodeURIComponent(token)}`);
@@ -94,7 +94,10 @@ describe("lean ads funnel analytics", () => {
       expect(sessions[0].endedAt).toBeTruthy();
       expect(sessions[0].durationSeconds).toBeGreaterThanOrEqual(0);
 
-      expect((await get(srv, "/admin/analytics", token)).status).toBe(403);
+      expect((await get(srv, "/admin/analytics", token)).status).toBe(200);
+      expect((await get(srv, "/admin/analytics", admin.token, {
+        "X-Forwarded-For": "203.0.113.5",
+      })).status).toBe(403);
       const summary = await (await get(srv, "/admin/analytics?days=30", admin.token)).json();
       expect(summary.totals).toMatchObject({
         signups: 1, setupDone: 1, played: 1, activated: 0, sessions: 1,

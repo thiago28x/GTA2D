@@ -54,7 +54,7 @@ buildings3d/              Standalone Procedural 3D Building System
 ## Accounts (dev)
 
 1. Run `bun run dev`, open the printed URL, and sign in or create an account.
-2. Set `ADMIN_EMAILS=you@mail.com` in `.env` and restart the launcher to grant that account access to `/admin.html`.
+2. Open `/admin.html` on the same machine as the server for local admin access. The page and its API are restricted to direct localhost connections; remote clients are denied. For a remote server, forward the app's listening port directly over SSH (bypassing the public proxy) and open the forwarded localhost URL.
 3. Run `bun test server/test` for server tests or `bun run loadtest` for the load test.
 
 ### Playtest Dockside Drop

@@ -1,6 +1,7 @@
 (function () {
   var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || (location.port !== "5173" && location.origin !== "null" ? location.origin : "http://localhost:3001");
   var token = localStorage.getItem("vk_token");
+  var localAccess = ["localhost", "127.0.0.1", "::1", "[::1]"].indexOf(location.hostname) !== -1;
   var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows"), msgEl = document.getElementById("msg");
   var qEl = document.getElementById("q");
   var settingsFields = {
@@ -11,7 +12,7 @@
   };
 
   function toLanding() { location.replace("landing.html"); }
-  if (!token) return toLanding();
+  if (!token && !localAccess) return toLanding();
 
   function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
   function api(method, path, body) {
