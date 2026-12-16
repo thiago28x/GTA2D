@@ -4,6 +4,11 @@
 an NPC, mission, job, or map content, check this file. If your change moves an
 NPC, a job family, or a story beat, update this file in the same commit.
 
+**Sync rule (Thiago, 2026-12-16): this bible and the visual map
+(`docs/npc-island-map.html`, Space `turbo-heat-npc-island-map`) are always
+kept in sync.** Same change, both places, same commit for the repo copies.
+Never update one without the other.
+
 **Status: plan only.** Nothing in this document is implemented by writing it.
 It records Thiago's direction (2026-12-15, story rewrite 2026-12-16)
 plus the story planning from 2026-12-14. Code catches up later, in the order at the bottom.
@@ -318,6 +323,35 @@ carry dating fields). Every female NPC is optionally dateable, story
 pillars included, and dating never affects the main story. Game state is
 the brain, LLM is only the mouth.
 
+
+### Mission badges and the Vice Key deliverable (synced with the map)
+
+Badge = mission type, one letter: **S** story one-time, **R** repeatable
+job, **F** local favor / hearts, **X** illegal / antagonist work.
+Exact Vice Key specs (start, steps, fail, reward, unlock) live as
+expandable cards in `docs/npc-island-map.html`; this table is the index.
+Debt to Redban: $2,500. Finish = debt paid + trailer yours + Mangrove open.
+
+| ID | Mission | Giver | Badge | Build status |
+|---|---|---|---|---|
+| VK-00 | The Fall (Miami Core intro) | Jake + Luana | S | New mechanic, intro last |
+| VK-01 | Wake Up Broke | Jake + Luana + Redban | S | Data only |
+| VK-02 | Dockside Drop | Redban | S/R | Exists |
+| VK-03 | Marta's Check-In | Marta | F | Data only |
+| VK-04 | Rosa's Diner Run | Rosa | F | Data only |
+| VK-05 | Ray's Beach Rescue | Ray | F | Data only |
+| VK-06 | Bob Fixes It | Bob | F/S | New mechanic: tow hook |
+| VK-07 | Jake's Boat Run | Jake | S | Data only |
+| VK-08 | Luana's Getaway Test | Luana | S | Data only |
+| VK-09 | Parole Check | Stephanie (visit) | S | New mechanic: choice dialogue |
+| VK-10 | Pay Redban | Redban | S | New mechanic: choice |
+| VK-11 | Leave Vice Key | Jake + Luana | S | New mechanic: island gate |
+
+Phase A ships data-only: VK-01, 02, 03, 04, 05, 07, 08 (talk, reach_zone,
+passenger, timers, wanted). Phase B: VK-06 tow, VK-09/10 choice, VK-11
+gate, VK-00 intro last. Travis/Junior gags slot into VK-01, VK-07, VK-08
+scenes without changing mission mechanics.
+
 ---
 
 ## 7. Current state vs target, and implementation order
@@ -355,4 +389,5 @@ Gap list, in implementation order (later, each its own task):
 9. Roles/sides PvP (Law duty, bounties) only after jobs + perks exist.
 
 Update rule, repeated: **if you move an NPC, a job, or a story beat, update
-this file in the same commit.** A plan nobody updates is worse than none.
+this file AND `docs/npc-island-map.html` / the Space in the same change.**
+A plan nobody updates is worse than none.
