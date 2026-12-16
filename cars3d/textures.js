@@ -253,6 +253,34 @@ export function createCarWrapTexture(spec) {
     }
   }
 
+  if (features.livery === "corsa") {
+    const { y0, y1 } = WRAP_BANDS.front;
+    const rect = (color, x, y, width, height) => {
+      ctx.fillStyle = color; ctx.fillRect(x, y0 + y, width, height);
+    };
+    // Thin upper grille with center emblem, sloping teardrop lamps, and a
+    // separate low inlet in the wraparound black plastic bumper.
+    rect(body, 0, 0, w, y1 - y0);
+    rect(bumper, 0, 6, w, 8);
+    rect("#101417", 7, 4, 10, 3);
+    rect("#596065", 8, 5, 8, 1);
+    rect("#b6a78d", 11, 4, 2, 2);
+    for (const flip of [false, true]) {
+      const lamp = (color, x, y, width, height) => rect(color, flip ? w - x - width : x, y, width, height);
+      lamp("#262e34", 0, 1, 5, 6);
+      lamp("#262e34", 5, 3, 2, 4);
+      lamp("#a4aca9", 1, 2, 3, 4);
+      lamp(palette.headlight, 2, 3, 3, 2);
+      lamp("#efeee3", 3, 3, 2, 1);
+      lamp("#6f7877", 1, 6, 5, 1);
+    }
+    rect("#40464a", 2, 8, 20, 1);
+    rect("#15191d", 6, 11, 12, 2);
+    rect("#c2c5b7", 9, 8, 6, 2);
+    rect("#44494a", 10, 9, 4, 1);
+    rect("#161a1e", 2, 13, 20, 1);
+  }
+
   // 3. Hood (t=0 nose at y1-1 -> t=1 windshield cowl at y0)
   {
     const { y0, y1 } = WRAP_BANDS.hood;
@@ -290,6 +318,15 @@ export function createCarWrapTexture(spec) {
       ctx.fillRect(10, y0 + 6, 4, 2);
     }
 
+    if (features.livery === "corsa") {
+      ctx.fillStyle = body;
+      ctx.fillRect(0, y0, w, bh);
+      ctx.fillStyle = shadeHex(body, 0.045);
+      ctx.fillRect(5, y0 + 2, w - 10, bh - 4);
+      ctx.fillStyle = bodyDark;
+      ctx.fillRect(4, y0 + 2, 1, bh - 4);
+      ctx.fillRect(w - 5, y0 + 2, 1, bh - 4);
+    }
     // Dark windshield wiper / cowl vents at base of windshield
     ctx.fillStyle = trim;
     ctx.fillRect(3, y0, w - 6, 2);
@@ -513,6 +550,26 @@ export function createCarWrapTexture(spec) {
     }
     ctx.fillStyle = bodyDark;
     ctx.fillRect(0, y1 - 2, w, 2);
+  }
+
+  if (features.livery === "corsa") {
+    const { y0 } = WRAP_BANDS.rear;
+    const rect = (color, x, y, width, height) => {
+      ctx.fillStyle = color; ctx.fillRect(x, y0 + y, width, height);
+    };
+    rect(body, 0, 0, w, 14);
+    rect(bumper, 0, 0, w, 5);
+    rect("#151a1e", 0, 0, w, 2);
+    rect("#3a4046", 2, 3, 20, 1);
+    rect(bodyDark, 8, 5, 8, 4);
+    rect("#d3d0bd", 9, 6, 6, 2);
+    rect("#343c42", 11, 10, 2, 2);
+    for (const x of [0, w - 4]) {
+      rect("#6e1423", x, 5, 4, 7);
+      rect("#a9222f", x + 1, 6, 2, 7);
+      rect("#e04343", x + 1, 10, 2, 2);
+      rect("#ac692c", x + 1, 7, 2, 1);
+    }
   }
 
   return finalizePixelTexture(canvas, false);
@@ -877,10 +934,20 @@ export function createCarSideTexture(spec) {
       lower("#14161c", 0.46);
       drawTinyPixelText(ctx, "TOFU", Math.round(toPxX(-0.45)), Math.round(toPxY(0.62)), "#14161c", 1);
     } else if (L === "corsa") {
-      // Black side molding through the doors + Wind script + fuel cap
-      band("#1c1e24", 0.52, 2);
-      ctx.fillStyle = "#8f121c";
-      ctx.fillRect(Math.round(toPxX(-1.42)), Math.round(toPxY(0.66)), 2, 2);
+      // Body-colored doors, with small bumper returns and corner lamp wraps.
+      const rect = (color, x1, y1, x2, y2) => {
+        const px = Math.round(toPxX(x1)), py = Math.round(toPxY(y2));
+        ctx.fillStyle = color;
+        ctx.fillRect(px, py, Math.max(1, Math.round(toPxX(x2)) - px),
+          Math.max(1, Math.round(toPxY(y1)) - py));
+      };
+      rect(bumper, -1.56, 0.19, -1.24, 0.43);
+      rect(bumper, 1.24, 0.19, 1.58, 0.44);
+      rect("#8f1726", -1.55, 0.46, -1.41, 0.66);
+      rect("#ca2b38", -1.51, 0.52, -1.41, 0.66);
+      rect("#a4aca9", 1.44, 0.46, 1.57, 0.55);
+      rect(bodyDark, -1.21, 0.61, -1.11, 0.69);
+      rect(bodyDark, -0.53, 0.28, -0.50, 0.72);
     } else if (L === "uno" || L === "fiorino2" || L === "chevette" || L === "monza" || L === "palio") {
       band("#1c1e24", L === "uno" || L === "fiorino2" ? 0.44 : 0.5, 2);
     } else if (L === "gol") {
@@ -1030,6 +1097,19 @@ export function createCarSideTexture(spec) {
     const wx = toPxX(wInfo.x);
     const wy = toPxY(wInfo.y);
     const r = (wInfo.archR / spanX) * texW;
+    if (features.livery === "corsa") {
+      const bottom = toPxY(spec.yBottom);
+      const shoulder = toPxY(wInfo.y + wInfo.archR * 0.72);
+      const top = toPxY(wInfo.y + wInfo.archR);
+      ctx.beginPath();
+      ctx.moveTo(wx - r, bottom); ctx.lineTo(wx - r * 0.74, shoulder);
+      ctx.lineTo(wx, top); ctx.lineTo(wx + r * 0.74, shoulder); ctx.lineTo(wx + r, bottom);
+      ctx.strokeStyle = bumper;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      continue;
+    }
     ctx.fillStyle = "#16181e";
     ctx.fillRect(Math.round(wx - r - 1), Math.round(wy - r - 1), Math.round(r * 2 + 2), Math.round(r + 2));
   }
@@ -1040,7 +1120,7 @@ export function createCarSideTexture(spec) {
 /**
  * Crisp 16x16 pixel-art tire & silver hubcap texture for wheel outer faces.
  */
-export function createWheelTexture(rimColor = "#cfd5dc") {
+export function createWheelTexture(rimColor = "#cfd5dc", stampedSteel = false) {
   const size = 16;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -1049,6 +1129,22 @@ export function createWheelTexture(rimColor = "#cfd5dc") {
 
   ctx.fillStyle = "#17191f";
   ctx.fillRect(0, 0, size, size);
+  if (stampedSteel) {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const radius = Math.hypot(x - 7.5, y - 7.5);
+      if (radius > 5.8) continue;
+      ctx.fillStyle = radius > 5.1 ? "#858e96" : radius > 2.1 ? rimColor : "#b5bdc1";
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = "#393f46";
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      ctx.fillRect(Math.round(7.5 + 4 * Math.cos(angle)), Math.round(7.5 + 4 * Math.sin(angle)), 1, 1);
+    }
+    ctx.fillStyle = "#e0e2df";
+    ctx.fillRect(7, 7, 2, 1);
+    return finalizePixelTexture(canvas, false);
+  }
 
   ctx.fillStyle = "#262932";
   ctx.fillRect(3, 3, 10, 10);

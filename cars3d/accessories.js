@@ -713,25 +713,9 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         break;
       }
       case "corsa98": {
-        // Deep black unpainted bumpers, black wheel-arch trim, big rounded
-        // headlights, rear roof antenna (1998 Corsa Wind)
-        addBox(bodyGroup, 0.2, 0.3, halfW * 2 - 0.06, darkMat, 1.52, 0.34, 0);
-        addBox(bodyGroup, 0.2, 0.3, halfW * 2 - 0.06, darkMat, -1.54, 0.36, 0);
-        for (const wx of [-1.0, 1.0]) {
-          for (const sz of [-halfW - 0.01, halfW + 0.01]) {
-            const arch = new THREE.Mesh(
-              new THREE.TorusGeometry(0.3, 0.05, 6, 16, Math.PI), darkMat
-            );
-            arch.position.set(wx, 0.24, sz);
-            arch.castShadow = true;
-            bodyGroup.add(arch);
-          }
-        }
-        for (const sz of [-halfW + 0.24, halfW - 0.24]) {
-          ball(0.15, M("#f4eed2"), 1.54, 0.5, sz, 0.38, 0.9, 1.2);
-          addBox(bodyGroup, 0.06, 0.09, 0.18, M("#f08a1c"), 1.6, 0.34, sz);
-        }
-        cyl(0.012, 0.012, 0.55, darkMat, -1.05, 1.38, 0.3, 5, 0, 0, 0.35);
+        // Fitted lenses, bumpers and arch moldings use the common body atlas.
+        // Only the little roof aerial needs a separate mesh.
+        cyl(0.009, 0.012, 0.27, darkMat, -0.70, 1.28, 0, 5, 0, 0, 0.32);
         break;
       }
       case "kombiT1": {

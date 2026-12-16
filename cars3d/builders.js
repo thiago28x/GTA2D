@@ -495,7 +495,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
 
   const sideTex = createCarSideTexture(spec);
   const wrapTex = createCarWrapTexture(spec);
-  const wheelTex = createWheelTexture(spec.palette.rim);
+  const wheelTex = createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
   textures.push(sideTex, wrapTex, wheelTex);
 
   const sideMat = createPixelMaterial(sideTex);
