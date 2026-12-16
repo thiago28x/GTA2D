@@ -1,3 +1,4 @@
+import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
@@ -426,6 +427,17 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
   if (raw.objects !== undefined && !Array.isArray(raw.objects)) {
     errors.push("objects must be an array.");
+  } else if (Array.isArray(raw.objects)) {
+    const properties = new Set();
+    for (const object of raw.objects) {
+      if (object?.deleted) continue;
+      const property = npcPropertyForAssetType(object?.assetType);
+      if (!property) continue;
+      if (object.id !== property.id || regionId !== property.regionId || object.roadGen || properties.has(property.id)) {
+        errors.push("NPC property " + property.id + " must be a single authored object on " + property.regionId + ".");
+      }
+      properties.add(property.id);
+    }
   }
 
   if (raw.zones !== undefined && raw.zones !== null) {

@@ -2,12 +2,14 @@ import { expect, test } from "bun:test";
 import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
 import { loadRegionMap } from "../world/map-loader.js";
-import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { buildIslandStaticLayout, getAssetApproxSize } from "../../shared/island-layout.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
+import { npcPropertyForAssetType } from "../../buildings3d/recipes.js";
+import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, withDocksideMarina } from "../../shared/dockside-playtest.js";
 import {
-  WAKE_UP_BROKE, WAKE_DEBT, WAKE_STEPS, WAKE_TRAILER_ID, WAKE_VERSION, wakeUpBrokeLocations,
+  WAKE_UP_BROKE, WAKE_DEBT, WAKE_STEPS, WAKE_HOME_ID, WAKE_HOME_ASSET, WAKE_HOME_ROAD_ID, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_VERSION, wakeUpBrokeLocations,
 } from "../../shared/wake-up-broke.js";
 
 function receive(socket, predicate) {
@@ -27,14 +29,26 @@ function receive(socket, predicate) {
   });
 }
 
-test("Wake Up Broke cast and starter wreck fit the real Vice Key landmarks", () => {
+test("Wake Up Broke cast and signature car fit Jake’s blue stilt house and Redban Marina", () => {
   const map = withDocksideMarina(loadRegionMap(DOCKSIDE_REGION));
   const { buildingAnchors, colliders } = buildIslandStaticLayout({ map });
-  expect(buildingAnchors.find(({ id }) => id === WAKE_TRAILER_ID)?.category).toBe("trailer");
+  const home = buildingAnchors.find(({ id }) => id === WAKE_HOME_ID);
+  expect(home?.category).toBe("stilt");
+  expect(getAssetApproxSize(WAKE_HOME_ASSET, 606).platform?.stairs).toHaveLength(2);
+  expect(map.roads.paths.find(({ id }) => id === WAKE_HOME_ROAD_ID)?.type).toBe("dirt");
+  const placed = map.objects.filter((entry) => npcPropertyForAssetType(entry.assetType));
+  expect(placed.map(({ id }) => id)).toEqual([WAKE_HOME_ID]);
+  expect(npcPropertyForAssetType(WAKE_HOME_ASSET).ownerIds).toEqual(["jake-duval", "luana-caminos"]);
+  expect(npcPropertyForAssetType("house:jake_blue_stilt")).toEqual(npcPropertyForAssetType(WAKE_HOME_ASSET));
+  expect(npcPropertyForAssetType("house:detailed_coastal_stilt")).toBe(null);
+  expect(validateIslandMap(map).ok).toBe(true);
+  expect(validateIslandMap({...map, objects: [...map.objects, {...placed[0]}]}).ok).toBe(false);
+  expect(validateIslandMap({...map, objects: [...map.objects, {...placed[0], id: "duplicate", assetType: "house:jake_blue_stilt", roadGen: "lane|residential"}]}).ok).toBe(false);
   expect(buildingAnchors.some(({ archetype }) => archetype === "redbanMarina")).toBe(true);
   const loc = wakeUpBrokeLocations(map);
   expect(Object.keys(loc.positions)).toEqual(WAKE_STEPS.map(({ npcId }) => npcId));
-  for (const [name, {x,z}] of Object.entries({ spawn: loc.spawn, wreck: loc.wreck, ...loc.positions })) {
+  expect(loc.signatureCar).toMatchObject({ modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT });
+  for (const [name, {x,z}] of Object.entries({ spawn: loc.spawn, signatureCar: loc.signatureCar, ...loc.positions })) {
     expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
     expect(colliders.filter((c) =>
       Math.abs(x-c.x) <= c.halfW + 0.4 && Math.abs(z-c.z) <= c.halfD + 0.4), name).toEqual([]);

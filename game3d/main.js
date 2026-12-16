@@ -2,7 +2,7 @@ import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
-import { wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
+import { WAKE_CAR_NAME, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -375,14 +375,14 @@ drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
 if (wakeLayout) {
-  // This is the actual starter wreck outside the trailer, not the
-  // driveable Gulf Redban supplies for the following contract.
-  const { x, z, heading, modelId } = wakeLayout.wreck;
-  const wreck = buildCar(modelId, { forwardAxis: "z" });
-  wreck.group.position.set(x, surfaceHeight(x, z, regionMap) + 0.035, z);
-  wreck.group.rotation.set(0.03, heading, 0.075);
-  wreck.group.add(createNameTag(wakeText("wake.car"), { y: 1.82, color: "#ffd166" }));
-  renderer.scene.add(wreck.group);
+  // Jake’s authored signature car is parked for the opening scene; Redban
+  // still supplies the driveable Gulf only after the marina intro.
+  const { x, z, heading, modelId, color } = wakeLayout.signatureCar;
+  const car = buildCar(modelId, { forwardAxis: "z", color });
+  car.group.position.set(x, surfaceHeight(x, z, regionMap) + 0.035, z);
+  car.group.rotation.y = heading;
+  car.group.add(createNameTag(wakeText("wake.car", { model: WAKE_CAR_NAME }), { y: 1.68, color: "#ffd166" }));
+  renderer.scene.add(car.group);
 }
 const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;

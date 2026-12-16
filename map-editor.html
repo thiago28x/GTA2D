@@ -565,6 +565,7 @@ import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
+import { npcPropertyForAssetType } from "./buildings3d/recipes.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
@@ -863,7 +864,12 @@ function claimObjectId(savedId, prefix, suffix) {
 }
 
 function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null) {
-  const id = claimObjectId(savedId, 'added', assetType?.replace(/[^a-z0-9]+/gi, '-'));
+  const property = npcPropertyForAssetType(assetType);
+  if (property && !savedId && (roadGen || activeMapId !== property.regionId || records.has(property.id))) {
+    setStatus("NPC property: authored once on its home island.");
+    return null;
+  }
+  const id = claimObjectId(savedId ?? property?.id, 'added', assetType?.replace(/[^a-z0-9]+/gi, '-'));
   if (!id) return null;
   const created = createAssetObject(assetType, seed ?? 1);
   if (!created) return null;
@@ -1721,7 +1727,7 @@ function clearAllCars() {
 
 function roadBuildingPool(mode, zoneId = null) {
   const buildingSections = ASSETS.filter((sec) => sec.items.some((item) => item.type.startsWith("house:")));
-  const buildingsOnly = (items) => (items || []).filter((item) => item.category === "building");
+  const buildingsOnly = (items) => (items || []).filter((item) => item.category === "building" && !npcPropertyForAssetType(item.type));
   // Each broad district can share several compatible asset categories.
   if (zoneId) {
     const categories=ZONE_BY_ID[zoneId]?.pools ?? [];
@@ -2049,6 +2055,7 @@ function duplicateSelection() {
       : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
     if (copy) { copy.pad = r.pad ?? records.get(r.lotId)?.pad; newIds.push(copy.id); }
   }
+  if (!newIds.length) return;
   selection.clear();
   for (const id of newIds) selection.add(id);
   refreshList(); refreshSelectionUI(); pushHistory();

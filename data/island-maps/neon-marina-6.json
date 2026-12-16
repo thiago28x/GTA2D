@@ -957,7 +957,7 @@
     {"id":"zn-slipfront-market","source":"added","name":"Juice Bar Stand","category":"building","assetType":"house:juiceStand","seed":50600,"pos":[50.21,0,36.18],"rotY":-3,"scale":0.95,"pad":{"mode":"hidden"}},
     {"id":"zn-marina-outfitter","source":"added","name":"Surf Shop","category":"building","assetType":"house:surfShop","seed":50601,"pos":[30.58,0,33.13],"rotY":-3.05,"scale":0.94,"pad":{"mode":"hidden"}},
     {"id":"zn-small-night-diner","source":"added","name":"Roadside Diner","category":"building","assetType":"house:diner","seed":50602,"pos":[-29.94,0,3.61],"rotY":-0.13,"scale":0.94,"pad":{"mode":"hidden"}},
-    {"id":"zn-west-canal-house","source":"added","name":"Jake Blue Stilt","category":"building","assetType":"house:jake_blue_stilt","seed":50603,"pos":[-61.26,0,-9.11],"rotY":-0.13,"scale":0.86,"pad":{"mode":"hidden"}}
+    {"id":"zn-west-canal-house","source":"added","name":"Coastal Stilt House","category":"building","assetType":"house:coastal_stilt","seed":50603,"pos":[-61.26,0,-9.11],"rotY":-0.13,"scale":0.86,"pad":{"mode":"hidden"}}
   ],
   "zones": {
     "cell": 8,
