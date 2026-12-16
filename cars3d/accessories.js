@@ -201,7 +201,8 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     // Optional rear bench seat (convertible / jeep)
     if (f.rearBench) {
       addBox(bodyGroup, 0.32, 0.12, cabinW * 0.82, seatMat, seatX - 0.56, floorY + 0.1, 0);
-      addBox(bodyGroup, 0.11, f.seatBackH ?? 0.34, cabinW * 0.82, seatMat, seatX - 0.7, floorY + backY - 0.01, 0, 0, 0, 0.12);
+      addBox(bodyGroup, 0.11, f.rearSeatBackH ?? f.seatBackH ?? 0.34, cabinW * 0.82, seatMat,
+        seatX - 0.7, floorY + (f.rearSeatBackY ?? backY - 0.01), 0, 0, 0, 0.12);
     }
 
     // Dashboard & steering wheel
@@ -585,7 +586,9 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         for (const sz of [-0.55, 0.55]) {
           addBox(bodyGroup, 0.08, 0.18, 0.08, darkMat, b.xMin + 0.3, roofY + 0.05, sz);
         }
-        addBox(bodyGroup, 0.3, 0.05, spec.width * 0.9, darkMat, 1.32, roofY - 0.04, 0, 0, 0, -0.3);
+        const roofFront = spec.profilePoints.find(point => point.tag === "roof").x;
+        // Seat the rear edge on the roof; only the lip projects across the windshield.
+        addBox(bodyGroup, 0.3, 0.055, spec.width * 0.9, darkMat, roofFront + 0.065, roofY - 0.023, 0, 0, 0, -0.26);
         addBox(bodyGroup, 0.09, 0.09, spec.width * 0.8, steelMat, b.xMax + 0.09, 0.62, 0);
         addBox(bodyGroup, 0.09, 0.09, spec.width * 0.8, steelMat, b.xMax + 0.09, 0.36, 0);
         for (const sz of [-0.45, 0.45]) {

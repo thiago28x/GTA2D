@@ -364,6 +364,8 @@ export const FAMOUS_CAR_SPECS = {
     upperPoints: [
       { x: 1.94, y: 0.44, tag: "front" },
       { x: 1.86, y: 0.62, tag: "hood" },
+      // Split the same sloping plane into hood and actual windshield.
+      { x: 0.96, y: 0.62 + 0.52 * (0.90 / 1.68), tag: "windshield" },
       { x: 0.18, y: 1.14, tag: "roof" },
       { x: -1.9, y: 0.86, tag: "trunk" },
       { x: -1.92, y: 0.82, tag: "rear" },

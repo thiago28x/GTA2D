@@ -153,6 +153,63 @@ function profile(parent, points, width, color, { z = 0, taper = 0.1, crown = 0.0
   return mesh;
 }
 
+// Stamp low-poly glass onto an existing cab profile rather than nesting a
+// second extruded cabin inside the body. Cache per stock cab shape.
+const fittedCabGlass = new Map();
+function addFittedCabGlass(parent, id, shell, panes) {
+  if (!fittedCabGlass.has(id)) {
+    const target = new THREE.Mesh(shell.geometry, shell.material);
+    const ray = new THREE.Raycaster();
+    const pos = [], colors = [], indices = [];
+    const dark = new THREE.Color("#253749"), bright = new THREE.Color("#5d7c92");
+    const shade = new THREE.Color();
+    for (const { axis, side, lower, upper } of panes) {
+      const columns = 5, rows = 3, samples = [];
+      for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
+        const u = col / (columns-1), v = row / (rows-1);
+        const offset = THREE.MathUtils.lerp(
+          THREE.MathUtils.lerp(lower[0], lower[1], u),
+          THREE.MathUtils.lerp(upper[0], upper[1], u), v);
+        const y = THREE.MathUtils.lerp(lower[2], upper[2], v);
+        const forward = axis === "x";
+        ray.ray.origin.set(forward ? 4*side : offset, y, forward ? offset : 4*side);
+        ray.ray.direction.set(forward ? -side : 0, 0, forward ? 0 : -side);
+        const hit = ray.intersectObject(target, false)[0];
+        samples.push(hit ? pos.length/3 : -1);
+        if (!hit) continue;
+        hit.point[axis] += side * 0.012;
+        pos.push(hit.point.x, hit.point.y, hit.point.z);
+        shade.copy(dark).lerp(bright, v * (0.25 + 0.6*(1-u)));
+        colors.push(shade.r, shade.g, shade.b);
+      }
+      for (let r = 1; r < rows; r++) for (let c = 1; c < columns; c++) {
+        const i = r*columns+c;
+        const a=samples[i-columns-1], b=samples[i-columns], d=samples[i-1], e=samples[i];
+        if (Math.min(a,b,d,e) >= 0) indices.push(a,b,e,a,e,d);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    fittedCabGlass.set(id, geometry);
+  }
+  const glass = addMesh(parent, fittedCabGlass.get(id).clone(), mat("#ffffff", { vertexColors: true, side: THREE.DoubleSide }));
+  glass.name = "FittedCabGlass";
+  glass.castShadow = false;
+  return glass;
+}
+
+// Tire knobs stay inside the existing rolling radius and spin with the tire.
+function addTreadBlocks(wheel, count, radius, radial, tangent, width) {
+  const center = Math.sqrt(radius*radius-tangent*tangent/4) - radial/2;
+  for (let i = 0; i < count; i++) {
+    const a = i/count*Math.PI*2;
+    box(wheel, radial, tangent, width, "#22252d", Math.cos(a)*center, Math.sin(a)*center, 0, 0, 0, a);
+  }
+}
+
 /** Fender arc over a wheel: partial torus, flattened/widened across Z. */
 function fender(parent, x, y, r, color, { arc = 1.7, start = 0.7, tubeR = 0.035, widthScale = 1.9 } = {}) {
   const geo = new THREE.TorusGeometry(r, tubeR, 6, 12, arc);
@@ -453,12 +510,7 @@ function buildSandBuggy(body, wheels, textures) {
     body.add(pivot);
     const mesh = createCarWheel(r, w, tireMat, capMat);
     pivot.add(mesh);
-    if (paddles) {
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2;
-        box(mesh, 0.09, 0.07, w * 0.92, "#22252d", Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a);
-      }
-    }
+    if (paddles) addTreadBlocks(mesh, 9, r, 0.09, 0.07, w * 0.92);
     wheels.push({ pivot, mesh, isFront, radius: r });
   };
   mkWheel(-0.85, 0.62, 0.38, 0.32, false, true); // big rear paddles
@@ -889,9 +941,13 @@ function buildLifeguardTruck(body, ctx) {
   const white = "#f2efe6";
   carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.15, rearX: -1.15, z: 0.68, r: 0.31, width: 0.24, rim: "#3a4048" });
   // Pickup body: hood, cab, open bed
-  profile(body, [[1.82, 0.42], [1.78, 0.78], [1.05, 0.86], [0.62, 1.28], [-0.28, 1.3], [-0.42, 0.88], [-1.72, 0.88], [-1.78, 0.4], [0.6, 0.32]], 1.58, red, { taper: 0.14, crown: 0.03 });
+  const shell = profile(body, [[1.82, 0.42], [1.78, 0.78], [1.05, 0.86], [0.62, 1.28], [-0.28, 1.3], [-0.42, 0.88], [-1.72, 0.88], [-1.78, 0.4], [0.6, 0.32]], 1.58, red, { taper: 0.14, crown: 0.03 });
   profile(body, [[1.8, 0.62], [0.4, 0.68], [-1.76, 0.68], [-1.76, 0.52], [0.8, 0.46]], 1.62, white, { taper: 0.08, crown: 0 });
-  profile(body, [[0.98, 0.88], [0.6, 1.26], [-0.24, 1.27], [-0.3, 0.9]], 1.62, GLASS, { taper: 0.16, crown: 0.03 });
+  addFittedCabGlass(body, "lifeguardTruck", shell, [
+    { axis:"x", side:1, lower:[-.64,.64,.921], upper:[-.58,.58,1.229] },
+    { axis:"x", side:-1, lower:[-.597,.597,.963], upper:[-.575,.575,1.243] },
+    ...[-1,1].map(side=>({ axis:"z", side, lower:[-.193,.904,.932], upper:[-.193,.604,1.237] })),
+  ]);
   box(body, 1.25, 0.07, 1.34, "#2b2f36", -1.08, 0.9, 0); // bed floor
   for (const s of [-1, 1]) {
     box(body, 1.3, 0.2, 0.09, red, -1.08, 0.98, s * 0.74);
@@ -906,8 +962,11 @@ function buildLifeguardTruck(body, ctx) {
   box(body, 0.22, 0.1, 0.95, DARK, 0.16, 1.38, 0);
   box(body, 0.2, 0.11, 0.4, "#ef302c", 0.16, 1.44, -0.26);
   box(body, 0.2, 0.11, 0.4, "#ef302c", 0.16, 1.44, 0.26);
-  for (const px of [-0.62, -1.55]) for (const s of [-1, 1]) tube(body, px, 0.92, s * 0.62, px, 1.34, s * 0.62, 0.026, STEEL);
-  const board = profile(body, [[-0.35, 1.4], [-1.75, 1.42], [-1.95, 1.36], [-0.55, 1.32]], 0.52, "#f2b705", { taper: 0.3, crown: 0.02 });
+  for (const px of [-0.62, -1.55]) {
+    for (const s of [-1, 1]) tube(body, px, 0.92, s * 0.62, px, 1.34, s * 0.62, 0.026, STEEL);
+    tube(body, px, 1.327, -0.62, px, 1.327, 0.62, 0.026, STEEL);
+  }
+  profile(body, [[-0.35, 1.4], [-1.75, 1.42], [-1.95, 1.36], [-0.55, 1.32]], 0.52, "#f2b705", { taper: 0.3, crown: 0.02 });
   box(body, 1.1, 0.03, 0.14, red, -1.12, 1.45, 0);
   const canGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.42, 9);
   canGeo.rotateZ(Math.PI / 2);
@@ -1361,12 +1420,7 @@ function buildMonsterTruck(body, ctx) {
   const purple = "#6a2a9e";
   carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.25, rearX: -1.25, z: 0.98, r: 0.72, width: 0.55, rim: "#e8b93c" });
   // Chunky tread blocks on the giant tires
-  for (const w of ctx.wheels) {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      box(w.pivot, 0.22, 0.14, 0.58, "#22252d", Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0, 0, 0, a);
-    }
-  }
+  for (const w of ctx.wheels) addTreadBlocks(w.mesh, 10, w.radius, 0.22, 0.14, 0.58);
   // Lifted pickup body high above the axles
   profile(body, [[1.95, 1.35], [1.9, 1.78], [1.15, 1.86], [0.78, 2.2], [-0.15, 2.22], [-0.3, 1.88], [-1.85, 1.88], [-1.92, 1.35], [0.6, 1.28]], 1.62, purple, { taper: 0.14, crown: 0.03 });
   profile(body, [[1.25, 1.88], [0.82, 2.17], [-0.1, 2.19], [-0.2, 1.9]], 1.66, GLASS, { taper: 0.16 });
@@ -1448,7 +1502,10 @@ function buildHotRod(body, ctx) {
   const red = "#c22222";
   carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.3, rearX: -0.95, z: 0.66, r: 0.26, width: 0.18, rim: CHROME, rearR: 0.4, rearWidth: 0.34 });
   // Tall 30s coupe cabin + short deck
-  profile(body, [[0.55, 0.42], [0.48, 1.05], [0.28, 1.42], [-0.62, 1.44], [-1.05, 1.05], [-1.35, 0.72], [-1.38, 0.42]], 1.28, red, { taper: 0.16, crown: 0.05 });
+  const shell = profile(body, [[0.55, 0.42], [0.48, 1.05], [0.28, 1.42], [-0.62, 1.44], [-1.05, 1.05], [-1.35, 0.72], [-1.38, 0.42]], 1.28, red, { taper: 0.16, crown: 0.05 });
+  addFittedCabGlass(body, "hotRod", shell, [
+    { axis:"x", side:1, lower:[-.482,.482,1.097], upper:[-.461,.461,1.374] },
+  ]);
   profile(body, [[0.42, 1.08], [0.24, 1.38], [-0.2, 1.39], [-0.2, 1.08]], 1.32, GLASS, { taper: 0.14 });
   profile(body, [[-0.32, 1.08], [-0.32, 1.39], [-0.58, 1.4], [-0.88, 1.08]], 1.32, GLASS, { taper: 0.14 });
   box(body, 0.95, 0.07, 1.1, "#7a1515", -0.18, 1.47, 0); // chopped roof
@@ -1464,6 +1521,7 @@ function buildHotRod(body, ctx) {
     for (let i = 0; i < 3; i++) {
       tube(body, 1.18 - i * 0.14, 0.68, s * 0.34, 0.55 - i * 0.1, 0.42, s * 0.62, 0.032, CHROME);
     }
+    tube(body, 1.45, 0.86, s * 0.304, 1.47, 1.00, s * 0.52, 0.027, STEEL);
     cylX(body, 0.09, 0.1, CHROME, 1.48, 1.02, s * 0.52, 12);
     cylX(body, 0.07, 0.03, "#ffe9a8", 1.54, 1.02, s * 0.52, 12);
     fender(body, -0.95, 0.4, 0.48, red, { arc: 1.5, start: 0.8, tubeR: 0.055, widthScale: 3.4 }).position.z = s * 0.66;

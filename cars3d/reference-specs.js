@@ -164,6 +164,11 @@ export const REFERENCE_CAR_SPECS = {
       cabinFloorY: 0.54,
       cabinCenterX: -0.14,
       cabinLen: 1.38,
+      // Keep the rear bench below the top of the front buckets.
+      seatBackH: 0.26,
+      seatBackY: 0.20,
+      rearSeatBackH: 0.18,
+      rearSeatBackY: 0.135,
       windshieldX: 0.64,
       windshieldH: 0.36,
       windshieldTilt: 0.48,
