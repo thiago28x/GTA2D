@@ -40,6 +40,28 @@
     }
     #viewport:active { cursor: grabbing; }
 
+    #lotBadges { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .lot-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1px 4px 1px 0;
+      border: 1px solid #e5d6b3;
+      border-radius: 2px;
+      background: #212632;
+      color: #fff2d8;
+      font-size: 11px;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+    .lot-badge[hidden] { display: none; }
+    .lot-badge b { margin: -1px 0; padding: 1px 4px; background: #e5d6b3; color: #212632; }
+    .lot-badge span { overflow: hidden; text-overflow: ellipsis; }
+    .lot-badge small { color: #edcf91; }
+    @media (max-width: 650px) { .lot-badge { font-size: 9px; gap: 2px; } .lot-badge small { display: none; } }
+
     .hud-badge {
       position: fixed;
       top: 14px;
@@ -133,6 +155,19 @@
       flex-direction: column;
       gap: 4px;
     }
+    .car-category > summary {
+      padding: 6px 7px;
+      background: #222b37;
+      border: 1px solid #394653;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .car-category > summary span { float: right; color: #edcf91; }
+    .car-category-list { display: grid; gap: 4px; padding-top: 4px; }
+    @media (max-width: 650px) {
+      .panel { inset: auto 8px 8px; width: auto; max-height: 38dvh; }
+      .hud-badge { inset: 8px 8px auto; font-size: 10px; }
+    }
     .car-chip {
       display: flex;
       align-items: flex-start;
@@ -213,9 +248,10 @@
 </head>
 <body>
   <canvas id="viewport"></canvas>
+  <div id="lotBadges" aria-hidden="true"></div>
 
   <div class="hud-badge">
-    <strong id="carTitle">Cozy Pixel Cars (1–5 Lineup)</strong><br />
+    <strong id="carTitle">Vehicle Lots</strong><br />
     <span id="hudHint">Click a car to select &bull; Drag to orbit &bull; Middle-drag to pan &bull; Scroll to zoom &bull; T test track</span>
   </div>
 
@@ -230,7 +266,8 @@
 
     <div class="section">
       <div class="section-title">Camera Focus</div>
-      <select id="focusSelect"></select>
+      <button id="btnVehicleLots" type="button">Show All Lots</button>
+      <select id="focusSelect" aria-label="Focus vehicle"></select>
       <div id="focusZones" hidden aria-label="Selected vehicle spawn districts"></div>
       <div id="carList" class="car-list"></div>
     </div>

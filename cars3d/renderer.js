@@ -86,6 +86,7 @@ export class PixelCarRenderer {
     this.pixelScale = options.pixelScale ?? 3;
     this.outlineStrength = options.outlineStrength ?? 0.85;
     this.zoom = options.zoom ?? 1.0;
+    this.minimumZoom = options.minimumZoom ?? 0.45;
     this.baseFrustumHalfH = options.frustumHalfH ?? 4.2;
 
     // Isometric camera orbit state (matches cars.png: +X down-right, +Z down-left)
@@ -249,7 +250,7 @@ export class PixelCarRenderer {
       (e) => {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 0.92 : 1.08;
-        this.zoom = Math.max(0.45, Math.min(3.5, this.zoom * factor));
+        this.zoom = Math.max(this.minimumZoom, Math.min(3.5, this.zoom * factor));
         this._updateCamera();
         this.render();
       },

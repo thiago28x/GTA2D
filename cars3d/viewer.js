@@ -12,6 +12,7 @@ import {
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
 import { PixelCarRenderer } from "./renderer.js";
+import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
 
 const canvas = document.getElementById("viewport");
@@ -21,6 +22,7 @@ const renderer = new PixelCarRenderer(canvas, {
   frustumHalfH: 9.2,
   sunAngle: 120,
   background: "#76777a",
+  minimumZoom: 0.08,
   distance: 160, // far pull-back so the lot never clips through the near plane
 });
 
@@ -92,7 +94,7 @@ renderer.scene.add(roadPad);
 // checkered start/finish strip, laid flat on the checker lot (no walls or
 // collision — drive on/off it freely, like an open test pad). Spawn sits on
 // the south straight at the start line, heading +X along the track.
-const TRACK_CENTER = new THREE.Vector3(110, 0, 0); // east of the category-sorted lineup (ends ~x=25)
+const TRACK_CENTER = new THREE.Vector3(155, 0, 0); // east of the showroom lots
 const TRACK_OUTER = { x: 62, z: 32 };
 const TRACK_WIDTH = 11;
 const TRACK_INNER = { x: TRACK_OUTER.x - TRACK_WIDTH, z: TRACK_OUTER.z - TRACK_WIDTH };
@@ -189,18 +191,6 @@ function buildTestTrack() {
 
 renderer.scene.add(buildTestTrack());
 
-// Arrange the lineup in category bands: sort the roster by vehicle
-// category (spec.category) so same-type cars sit side by side — one band
-// per category running north-south (along Z), bands packed into two
-// columns advancing east (+X). Band spacing follows the widest body in
-// the band; aircraft/watercraft/special get extra room for rotors,
-// wings and masts.
-const CATEGORY_ORDER = [
-  "economy", "sedan", "sports", "exotic", "hypercar", "luxury", "classic",
-  "utility", "offroad", "heavy", "emergency", "motorcycle", "bicycle",
-  "kart", "watercraft", "aircraft", "special",
-];
-const CATEGORY_SPACING = { aircraft: 6, watercraft: 5.5, special: 5 };
 const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
@@ -235,68 +225,87 @@ CAR_ORDER.forEach((carId, idx) => {
   });
 });
 
-// Assign home positions band by band. carEntries stays in catalog order
-// (only homeX/homeZ change), so chips/picking by index are unaffected.
-// Bands are packed into two columns (balanced by length) so the overall
-// footprint stays compact enough to read at the load zoom.
-{
-  const categoryRank = (cat) => {
-    const r = CATEGORY_ORDER.indexOf(cat);
-    return r === -1 ? CATEGORY_ORDER.length : r;
-  };
-  const byCategory = new Map();
-  const sorted = [...carEntries].sort(
-    (a, b) => categoryRank(a.category) - categoryRank(b.category) || a.index - b.index
-  );
-  for (const entry of sorted) {
-    const list = byCategory.get(entry.category) || [];
-    list.push(entry);
-    byCategory.set(entry.category, list);
-  }
+const lots = buildShowroomLayout(carEntries);
+const lotPaint = new THREE.Group();
+lotPaint.name = "ShowroomLots";
+const badgeLayer = document.getElementById("lotBadges");
+const lotBadges = [];
+const lotInk = new THREE.MeshBasicMaterial({ color: "#e5d6b3", toneMapped: false });
+const lotSurface = new THREE.MeshBasicMaterial({ color: "#202532", transparent: true, opacity: 0.34, depthWrite: false });
 
-  const BAND_GAP_Z = 3;
-  const bands = [];
-  for (const [category, group] of byCategory) {
-    const maxLen = Math.max(...group.map((e) => e.meta.length));
-    const maxWid = Math.max(...group.map((e) => e.meta.width));
-    const spacingZ = Math.max(2.7, maxWid + 0.9, CATEGORY_SPACING[category] || 0);
-    bands.push({ category, group, maxLen, spacingZ, spanZ: (group.length - 1) * spacingZ });
-  }
+function addLotPlane(group, material, minX, maxZ, depth, width, height) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2), material);
+  mesh.rotation.y = Math.PI / 2;
+  mesh.position.set(minX + depth / 2, height, maxZ - width / 2);
+  group.add(mesh);
+  return mesh;
+}
 
-  const columns = [
-    { bands: [], total: 0 },
-    { bands: [], total: 0 },
-  ];
-  for (const band of bands) {
-    const col = columns[0].total <= columns[1].total ? columns[0] : columns[1];
-    if (col.bands.length) col.total += BAND_GAP_Z;
-    col.bands.push(band);
-    col.total += band.spanZ;
-  }
-
-  let cursorX = 0;
-  for (const col of columns) {
-    if (!col.bands.length) continue;
-    const colWidth = Math.max(...col.bands.map((b) => b.maxLen));
-    let cursorZ = col.total * 0.5;
-    for (const band of col.bands) {
-      const centerX = cursorX + band.maxLen * 0.5;
-      band.group.forEach((entry, i) => {
-        entry.homeX = centerX;
-        entry.homeZ = cursorZ - i * band.spacingZ;
-        entry.xPos = entry.homeX;
-        entry.zPos = entry.homeZ;
-        entry.x = entry.homeX;
-        entry.z = entry.homeZ;
-        entry.group.position.set(entry.homeX, 0, entry.homeZ);
-        entry.group.rotation.y = entry.homeHeading;
-        renderer.scene.add(entry.group);
-      });
-      cursorZ -= band.spanZ + BAND_GAP_Z;
-    }
-    cursorX += colWidth + 3;
+const labelProjection = new THREE.Matrix4(), labelCameraPose = new THREE.Matrix4();
+let labelWidth = 0, labelHeight = 0;
+const labelCenter = new THREE.Vector3(), labelEdge = new THREE.Vector3();
+function updateLotBadges() {
+  badgeLayer.hidden = !lotPaint.visible;
+  if (!lotPaint.visible) return;
+  const { camera } = renderer;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (width === labelWidth && height === labelHeight
+    && labelProjection.equals(camera.projectionMatrix) && labelCameraPose.equals(camera.matrixWorldInverse)) return;
+  labelWidth = width;
+  labelHeight = height;
+  labelProjection.copy(camera.projectionMatrix);
+  labelCameraPose.copy(camera.matrixWorldInverse);
+  for (const lot of lotBadges) {
+    labelCenter.copy(lot.anchor).project(camera);
+    labelEdge.copy(lot.anchor);
+    labelEdge.z += lot.width / 2;
+    labelEdge.project(camera);
+    const span = Math.abs(labelCenter.x - labelEdge.x) * width;
+    lot.badge.hidden = span < 44;
+    lot.badge.style.left = ((1 + labelCenter.x) * width / 2) + "px";
+    lot.badge.style.top = ((1 - labelCenter.y) * height / 2) + "px";
+    const minLabelWidth = width > 650 && span >= 105 ? 158 : 44;
+    lot.badge.style.maxWidth = Math.max(minLabelWidth, span - 6) + "px";
   }
 }
+
+function paintLot(lot, index) {
+  const { minX, maxZ, width, depth, label, group } = lot;
+  const paint = new THREE.Group();
+  paint.name = lot.id;
+  const line = 0.34;
+  addLotPlane(paint, lotSurface, minX, maxZ, depth, width, 0.004).renderOrder = 1;
+  addLotPlane(paint, lotInk, minX, maxZ, line, width, 0.008);
+  addLotPlane(paint, lotInk, minX + depth - line, maxZ, line, width, 0.008);
+  addLotPlane(paint, lotInk, minX, maxZ, depth, line, 0.008);
+  addLotPlane(paint, lotInk, minX, maxZ - width + line, depth, line, 0.008);
+
+  // Keep typography outside the pixel pass so headings stay readable at overview zoom.
+  const badge = document.createElement("span");
+  badge.className = "lot-badge";
+  const number = document.createElement("b");
+  number.textContent = String(index + 1).padStart(2, "0");
+  const title = document.createElement("span");
+  title.textContent = label;
+  const count = document.createElement("small");
+  count.textContent = group.length;
+  badge.append(number, title, count);
+  badgeLayer.append(badge);
+  lotBadges.push({ badge, anchor: new THREE.Vector3(minX + 1.35, 0.01, maxZ - width / 2), width });
+  lotPaint.add(paint);
+}
+
+for (const [index, lot] of lots.entries()) {
+  paintLot(lot, index);
+  for (const { entry, x, z } of lot.placements) {
+    entry.homeX = entry.xPos = entry.x = x;
+    entry.homeZ = entry.zPos = entry.z = z;
+    entry.group.position.set(x, 0, z);
+    entry.group.rotation.y = entry.homeHeading;
+    renderer.scene.add(entry.group);
+  }
+}
+renderer.scene.add(lotPaint);
 
 // Put swatches on the pavement in front of each showroom bay. All squares
 // of one color share a draw call; the palette is the same as the map editor.
@@ -348,6 +357,7 @@ function makeZoneKey(district) {
 document.getElementById("zoneLegend").append(...ZONE_TYPES.map(makeZoneKey));
 function updateFocusedDistricts(entry) {
   zonePaint.visible = !entry;
+  lotPaint.visible = !entry;
   focusPaint.clear();
   const labels = document.getElementById("focusZones");
   labels.hidden = !entry;
@@ -372,7 +382,7 @@ renderer.sunLight.shadow.camera.updateProjectionMatrix();
 
 const allOpt = document.createElement("option");
 allOpt.value = "all";
-allOpt.textContent = `All ${CAR_ORDER.length} Vehicles (Lineup)`;
+allOpt.textContent = `All ${CAR_ORDER.length} Vehicles (Lots)`;
 els.focusSelect.appendChild(allOpt);
 
 /**
@@ -403,11 +413,30 @@ function catalogStatsHtml(carId) {
   ].join("");
 }
 
-CAR_CATALOG.forEach((item, idx) => {
+for (const lot of lots) {
+  const options = document.createElement("optgroup");
+  options.label = lot.label;
+  els.focusSelect.appendChild(options);
+  const section = document.createElement("details");
+  section.className = "car-category";
+  section.dataset.lot = lot.id;
+  const label = document.createElement("summary");
+  label.textContent = lot.label;
+  const count = document.createElement("span");
+  count.textContent = lot.group.length;
+  label.appendChild(count);
+  const list = document.createElement("div");
+  list.className = "car-category-list";
+  section.append(label, list);
+  els.carList.appendChild(section);
+  for (const { index: idx } of lot.group) addCarControls(CAR_CATALOG[idx], idx, options, list);
+}
+
+function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
   opt.textContent = `${item.label} — ${formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
-  els.focusSelect.appendChild(opt);
+  options.appendChild(opt);
 
   const btn = document.createElement("button");
   btn.className = "car-chip";
@@ -433,8 +462,8 @@ CAR_CATALOG.forEach((item, idx) => {
     btn.blur();
     focusTarget(String(idx));
   });
-  els.carList.appendChild(btn);
-});
+  list.appendChild(btn);
+}
 
 const driveKeys = {
   up: false,
@@ -687,34 +716,35 @@ window.addEventListener("blur", () => {
 });
 
 function frameLineupOverview() {
-  // Fit the whole lineup into the visible area left of the sidebar,
-  // derived from the actual car positions (category bands) so the framing
-  // stays correct if the layout changes.
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0;
-  for (const e of carEntries) {
-    minX = Math.min(minX, e.homeX - e.meta.length * 0.5);
-    maxX = Math.max(maxX, e.homeX + e.meta.length * 0.5);
-    minZ = Math.min(minZ, e.homeZ - e.meta.width * 0.5);
-    maxZ = Math.max(maxZ, e.homeZ + e.meta.width * 0.5);
-    maxH = Math.max(maxH, e.meta.height);
-  }
+  // Frame the paint and labels as well as the vehicles.
+  const minX = Math.min(...lots.map(lot => lot.minX));
+  const maxX = Math.max(...lots.map(lot => lot.minX + lot.depth));
+  const minZ = Math.min(...lots.map(lot => lot.maxZ - lot.width));
+  const maxZ = Math.max(...lots.map(lot => lot.maxZ));
+  const maxH = Math.max(...carEntries.map(e => e.meta.height));
   const center = new THREE.Vector3((minX + maxX) * 0.5, 0.5, (minZ + maxZ) * 0.5);
-  const halfDx = (maxX - minX) * 0.5 + 1.5;
-  const halfDz = (maxZ - minZ) * 0.5 + 2;
+  const halfDx = (maxX - minX) * 0.5 + 1.2;
+  const halfDz = (maxZ - minZ) * 0.5 + 1.2;
   const sinA = Math.sin(renderer.azimuth), cosA = Math.cos(renderer.azimuth);
   const sinE = Math.sin(renderer.elevation), cosE = Math.cos(renderer.elevation);
   const halfRight = Math.abs(cosA) * halfDx + Math.abs(sinA) * halfDz;
   const halfUp = sinE * (Math.abs(sinA) * halfDx + Math.abs(cosA) * halfDz) + cosE * maxH;
   const aspect = Math.max(0.5, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-  const visibleFrac = THREE.MathUtils.clamp(
-    (canvas.clientWidth - 300) / Math.max(1, canvas.clientWidth),
-    0.45,
-    0.85
+  const panel = document.querySelector(".panel").getBoundingClientRect();
+  const mobile = window.matchMedia("(max-width: 650px)").matches;
+  const top = Math.min(65, canvas.clientHeight * 0.1);
+  const bottom = mobile ? panel.top - 8 : canvas.clientHeight - 12;
+  const left = 10;
+  const rightEdge = mobile ? canvas.clientWidth - 10 : panel.left - 12;
+  const halfH = Math.max(
+    halfUp * canvas.clientHeight / Math.max(1, bottom - top),
+    halfRight / (aspect * Math.max(1, rightEdge - left) / canvas.clientWidth),
   );
-  const halfH = Math.max(halfUp, halfRight / (aspect * visibleFrac));
-  const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
-  const shift = (0.5 - visibleFrac * 0.5) * 2 * aspect * halfH;
-  const target = center.addScaledVector(right, shift);
+  const right = new THREE.Vector3(cosA, 0, -sinA);
+  const up = new THREE.Vector3(-sinE * sinA, cosE, -sinE * cosA);
+  const offsetX = (canvas.clientWidth - left - rightEdge) / canvas.clientWidth * aspect * halfH;
+  const offsetY = (top + bottom - canvas.clientHeight) / canvas.clientHeight * halfH;
+  const target = center.addScaledVector(right, offsetX).addScaledVector(up, offsetY);
   renderer.setFocus(target, renderer.baseFrustumHalfH / halfH);
 }
 
@@ -727,7 +757,9 @@ function carFocusZoom(entry) {
 function focusTarget(val) {
   els.focusSelect.value = val;
   document.querySelectorAll(".car-chip").forEach((chip) => {
-    chip.classList.toggle("active", chip.dataset.carIndex === val);
+    const selected = chip.dataset.carIndex === val;
+    chip.classList.toggle("active", selected);
+    if (selected) chip.closest("details").open = true;
   });
 
   if (activeEntry && String(activeEntry.index) !== val) {
@@ -741,13 +773,16 @@ function focusTarget(val) {
     carEntries.forEach((e) => {
       e.group.visible = true;
     });
-    els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
+    els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
     if (els.hudHint) els.hudHint.textContent = "Click a car to select • Drag to orbit • Middle-drag to pan • Scroll to zoom • T test track";
+    renderer.azimuth = Math.PI / 2;
+    renderer.elevation = 1.28;
     frameLineupOverview();
   } else {
     const idx = Number(val);
     const entry = carEntries[idx];
     if (!entry) return;
+    if (!activeEntry) renderer.snapIso(0);
     activeEntry = entry;
     updateFocusedDistricts(entry);
     carEntries.forEach((e) => {
@@ -836,6 +871,7 @@ function spawnOnTestTrack() {
 }
 
 function viewTestTrack() {
+  lotPaint.visible = false;
   // Frame the whole oval, shifted left on screen so the east curve isn't
   // hidden behind the sidebar panel.
   const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
@@ -853,6 +889,8 @@ els.btnTrackView?.addEventListener("click", (e) => {
   e.currentTarget.blur();
   viewTestTrack();
 });
+
+document.getElementById("btnVehicleLots").addEventListener("click", () => focusTarget("all"));
 
 els.focusSelect.addEventListener("change", () => {
   focusTarget(els.focusSelect.value);
@@ -879,12 +917,14 @@ els.rngSun.addEventListener("input", () => {
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
     renderer.snapIso(Number(btn.dataset.iso));
+    if (!activeEntry && lotPaint.visible) frameLineupOverview();
   });
 });
 
 window.addEventListener("resize", () => {
   renderer.resize();
-  renderer.render();
+  if (!activeEntry && lotPaint.visible) frameLineupOverview();
+  else renderer.render();
 });
 
 focusTarget("all");
@@ -896,6 +936,7 @@ function animateStudio(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
 
+  updateLotBadges();
   if (!activeEntry) return;
   stepStudioDrive(activeEntry, dt);
   renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
