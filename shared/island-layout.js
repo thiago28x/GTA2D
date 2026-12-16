@@ -11,6 +11,7 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
@@ -576,10 +577,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     return true;
   }
 
+  const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);
   function addParked(spot, jitter = 0.04, pool = "all", forcedModelId = null) {
-    const picked = forcedModelId
+    const zoneId = spawnZone(spot.x, spot.z);
+    const picked = forcedModelId && canVehicleSpawnInZone(getVehicleSpec(forcedModelId), zoneId)
       ? { modelId: forcedModelId, colorHex: null }
-      : pickWeightedVehicle(rng, { pool });
+      : pickWeightedVehicle(rng, { pool, zoneId });
+    if (!picked) return false;
     const spec = getVehicleSpec(picked.modelId);
     const rotY = spot.rotY + (rng() - 0.5) * jitter;
     const heading = rotY + Math.PI * 0.5;
@@ -639,7 +643,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     for (const lat of lateralCandidates) {
       const bx = spot.x + backX * backDist + rightX * lat;
       const bz = spot.z + backZ * backDist + rightZ * lat;
-      if (!canPlace(bx, bz, heading, halfLength, halfWidth, { colliderPad: 0.8, roadClearance: 0.55 })) continue;
+      if (!canVehicleSpawnInZone(spec, spawnZone(bx, bz)) ||
+          !canPlace(bx, bz, heading, halfLength, halfWidth, { colliderPad: 0.8, roadClearance: 0.55 })) continue;
       parkedCarBounds.push({ x: bx, z: bz, halfW: rotExt.halfW, halfD: rotExt.halfD });
       initialParkedVehicles.push({
         modelId,
@@ -674,6 +679,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const z = Number(entry.pos?.[2]) || 0;
     const heading = Number(entry.rotY) || 0;
     const spec = getVehicleSpec(modelId);
+    // Editor-generated driveway cars remain subject to zoning on reload;
+    // deliberate hand placements and authored service cars are not ambient.
+    if (entry.roadGen && !canVehicleSpawnInZone(spec, spawnZone(x, z))) continue;
     if (
       spec?.category !== "watercraft" &&
       !isVehicleFootprintClearOfRoads(

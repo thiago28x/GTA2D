@@ -16,7 +16,9 @@ for(const r of REGIONS){
     const layout=buildIslandStaticLayout({map});
     const zones=new Set(Object.values(map.zones?.cells??{}));
     expect(zoneCellCount(map.zones)).toBeGreaterThan(50);
-    expect(zones).toEqual(new Set(ZONE_TYPES.map(z=>z.id)));
+    for (const district of ZONE_TYPES.filter(z=>z.mode==="residential"||z.mode==="commerce")) {
+      expect(zones.has(district.id)).toBe(true);
+    }
     expect(Object.values(map.zones.protected)).toContain("civic");
     const totals=Object.values(map.zones.cells).reduce((m,id)=>(m[id]=(m[id]??0)+1,m),{});
     for(const [id,area] of Object.entries(totals))if(id!=="commercial-premium"){

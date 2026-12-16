@@ -165,7 +165,7 @@
       <button id="btnModeObjects" class="active" title="Objects mode (1)">Objects (1)</button>
       <button id="btnModeRoads" title="Roads mode (2)">Roads (2)</button>
       <button id="btnModeTerrain" title="Terrain mode (3)">Terrain (3)</button>
-      <button id="btnModeZones" title="Zones mode (4): paint rich / trailer / hotels / shops areas for road auto-populate">Zones (4)</button>
+      <button id="btnModeZones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
     </div>
     <label class="check">Map
       <select id="selMap"></select>
@@ -256,7 +256,7 @@
   </div>
   <div id="zoneToolPanel" class="road-section" hidden>
     <h2>ZONING BRUSH</h2>
-    <p class="note" style="margin-top:0">Paint four broad districts. Roads → Add Residential / Add Commerce uses each district’s building palette. Gray sites are protected separately and aren’t generated over. Shift+drag erases district paint.</p>
+    <p class="note" style="margin-top:0">Paint six districts. Zoning controls which vehicles spawn locally. Roads → Add Residential / Add Commerce uses each district’s building palette. Gray sites are protected separately and aren’t generated over. Shift+drag erases district paint.</p>
     <div id="zoneTypeButtons" class="road-type-grid"></div>
     <div class="row">
       <button id="btnZoneErase" title="Erase painted zones (E, or Shift+drag)">Erase (E)</button>
@@ -576,7 +576,8 @@ import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
-import { pickWeightedVehicle } from "./shared/vehicle-catalog.js";
+import { getVehicleSpec, pickWeightedVehicle } from "./shared/vehicle-catalog.js";
+import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./shared/vehicle-zones.js";
 import {
   DEFAULT_TERRAIN,
   DEFAULT_ROADS,
@@ -1854,16 +1855,17 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   };
   // Creates a (not yet positioned) car that fits a curbside spot in front of
   // a facade `facadeW` wide. Returns null when no suitable model fits.
-  const makeLotCar = (facadeW) => {
+  const makeLotCar = (facadeW, zoneId) => {
     for (let tries = 0; tries < 6; tries++) {
-      const picked = pickWeightedVehicle(Math.random, { pool: carPoolName });
+      const picked = pickWeightedVehicle(Math.random, { pool: carPoolName, zoneId });
+      if (!picked) return null;
       const type = `car:${picked.modelId}`;
       if (!assetByType.has(type)) continue;
       const rec = addAssetObject(type, 1, null, null, roadGen);
       if (!rec) continue;
       const cfp = footprintOf(rec.obj);
       if (cfp.w <= 2.5 && cfp.d >= 3 && cfp.d <= 6.5 && cfp.d + 0.6 <= facadeW) {
-        return { rec, fp: { w: cfp.w, d: cfp.d } };
+        return { rec, modelId: picked.modelId, fp: { w: cfp.w, d: cfp.d } };
       }
       editableRoot.remove(rec.obj);
       records.delete(rec.id);
@@ -1907,7 +1909,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
     const rotExtra = mainDrive && mainDrive.sx > mainDrive.sz ? Math.PI / 2 : 0;
     const lotW = rotExtra ? fp.d : fp.w;
     const lotD = rotExtra ? fp.w : fp.d;
-    let carRec = drives.length && Math.random() < carChance ? makeLotCar(lotW) : null;
+    let carRec = drives.length && Math.random() < carChance ? makeLotCar(lotW, lotZone) : null;
     const driveSpot = carRec ? pickDriveSpot(drives, carRec.fp.w, carRec.fp.d) : null;
     if (carRec && !driveSpot) {
       dropRecord(carRec);
@@ -1955,7 +1957,9 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
       const cx = x + driveSpot.cx * Math.cos(br) + driveSpot.cz * Math.sin(br);
       const cz = z - driveSpot.cx * Math.sin(br) + driveSpot.cz * Math.cos(br);
       const cRot = br + driveSpot.heading;
-      if (containsLot(cx, cz)) {
+      if (containsLot(cx, cz) && canVehicleSpawnInZone(
+        getVehicleSpec(carRec.modelId), vehicleSpawnZoneAt(currentZones, cx, cz)
+      )) {
         carRec.rec.obj.position.set(cx, carRec.rec.obj.position.y, cz);
         carRec.rec.obj.rotation.y = cRot;
         carRec.rec.original = snapshotTransform(carRec.rec.obj);
@@ -2590,7 +2594,9 @@ function buildZoneButtons() {
     const btn = document.createElement("button");
     btn.dataset.zone = zone.id;
     btn.innerHTML = `<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${zone.color};margin-right:6px;vertical-align:-1px"></span>${zone.label}`;
-    btn.title = `Paint ${zone.label} — Add ${zone.mode === "residential" ? "Residential" : "Commerce"} will use this zone`;
+    btn.title = zone.mode === "residential" || zone.mode === "commerce"
+      ? "Paint " + zone.label + " for vehicle spawns and matching buildings"
+      : "Paint " + zone.label + " for local vehicles. Housing and commerce will not auto-populate here.";
     btn.addEventListener("click", () => { selectedZone = zone.id; refreshZoneUI(); });
     return btn;
   }));

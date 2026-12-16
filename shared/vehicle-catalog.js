@@ -10,6 +10,8 @@
  * `name`, never `id`.
  */
 
+import { vehicleZoneWeight } from "./vehicle-zones.js";
+
 export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   // EVERYDAY / ECONOMY / SEDANS (Common)
@@ -2069,6 +2071,7 @@ export function pickWeightedVehicle(rng = Math.random, options = {}) {
   const random = typeof rng === "function" ? rng : Math.random;
   const pool = options.pool || "all";
   const category = options.category || null;
+  const zoneId = options.zoneId || null;
   const exclude = options.exclude ? new Set(options.exclude) : null;
 
   const candidates = [];
@@ -2081,22 +2084,23 @@ export function pickWeightedVehicle(rng = Math.random, options = {}) {
     if (pool && Array.isArray(spec.pools) && !spec.pools.includes(pool)) {
       continue;
     }
-    const w = Math.max(0, Number(spec.rarityWeight) || 0);
+    const w = Math.max(0, Number(spec.rarityWeight) || 0) * vehicleZoneWeight(spec, zoneId);
     if (w <= 0) continue;
-    candidates.push(spec);
+    candidates.push({ spec, weight: w });
     totalWeight += w;
   }
 
   if (candidates.length === 0 || totalWeight <= 0) {
-    return { modelId: "redHatchback", colorHex: null, spec: VEHICLE_SPECS.redHatchback };
+    // Don't quietly substitute a district-ineligible hatchback.
+    return zoneId ? null : { modelId: "redHatchback", colorHex: null, spec: VEHICLE_SPECS.redHatchback };
   }
 
   let roll = random() * totalWeight;
-  let chosen = candidates[candidates.length - 1];
+  let chosen = candidates[candidates.length - 1].spec;
   for (let i = 0; i < candidates.length; i++) {
-    roll -= candidates[i].rarityWeight;
+    roll -= candidates[i].weight;
     if (roll <= 0) {
-      chosen = candidates[i];
+      chosen = candidates[i].spec;
       break;
     }
   }

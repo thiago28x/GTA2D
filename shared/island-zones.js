@@ -7,6 +7,8 @@ export const ZONE_TYPES = Object.freeze([
   { id:"commercial-premium", label:"High-End Commercial", color:"#d6538f", mode:"commerce", pools:["hotels","commercial"] },
   { id:"housing-budget", label:"Affordable Housing", color:"#63b779", mode:"residential", pools:["family","trailer","stilt"] },
   { id:"housing-rich", label:"Rich Housing", color:"#5f9edf", mode:"residential", pools:["rich"] },
+  { id:"industry", label:"Industrial", color:"#ab85e5", mode:"employment", pools:[] },
+  { id:"farm", label:"Farm", color:"#c2ce63", mode:"agriculture", pools:[] },
 ]);
 export const PROTECTED_ZONE_TYPES=Object.freeze([
   {id:"civic",label:"Civic campus",color:"#dddace",mode:"reserved"},
@@ -34,7 +36,7 @@ export function normalizeZones(raw){
   out.cell=Number.isFinite(cell)&&cell>=2&&cell<=32?cell:ZONE_CELL_SIZE;
   let count=0;
   // Legacy reserves were stored in cells. Migrate them without changing
-  // their protection or mistaking them for one of the four districts.
+  // their protection or mistaking them for a paintable district.
   for(const [key,id] of Object.entries(raw.protected??{})){
     const k=cleanKey(key);
     if(k&&Object.hasOwn(PROTECTED_BY_ID,id)&&count<MAX_ZONE_CELLS){out.protected[k]=id;count++;}

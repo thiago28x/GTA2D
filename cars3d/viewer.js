@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, buildCar } from "./builders.js";
 import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { ZONE_TYPES } from "../shared/island-zones.js";
+import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
 import { stepHelicopter } from "../shared/helicopter-physics.js";
 import {
@@ -296,6 +298,71 @@ CAR_ORDER.forEach((carId, idx) => {
   }
 }
 
+// Put swatches on the pavement in front of each showroom bay. All squares
+// of one color share a draw call; the palette is the same as the map editor.
+const zonePaint = new THREE.Group();
+zonePaint.name = "VehicleSpawnDistricts";
+const square = new THREE.PlaneGeometry(0.57, 0.57).rotateX(-Math.PI / 2);
+const squarePose = new THREE.Matrix4();
+const zoneMaterials = new Map(ZONE_TYPES.map(district => [district.id, new THREE.MeshBasicMaterial({
+  color: district.color, toneMapped: false,
+})]));
+function squarePosition(entry, index) {
+  return [
+    entry.homeX + entry.meta.length * 0.5 + 0.48 + Math.floor(index / 3) * 0.71,
+    0.014, entry.homeZ + (index % 3 - 1) * 0.71,
+  ];
+}
+for (const [index, district] of ZONE_TYPES.entries()) {
+  const bays = carEntries.filter(entry => vehicleDistricts(VEHICLE_SPECS[entry.carId]).includes(district));
+  if (!bays.length) continue;
+  const paint = new THREE.InstancedMesh(square, zoneMaterials.get(district.id), bays.length);
+  paint.name = district.id;
+  bays.forEach((entry, i) => {
+    squarePose.makeTranslation(...squarePosition(entry, index));
+    paint.setMatrixAt(i, squarePose);
+  });
+  paint.computeBoundingSphere();
+  zonePaint.add(paint);
+}
+const focusPaint = new THREE.Group();
+focusPaint.name = "SelectedVehicleDistricts";
+renderer.scene.add(zonePaint, focusPaint);
+
+function makeZoneSquare(district) {
+  const square = document.createElement("span");
+  square.className = "zone-square";
+  square.dataset.zone = district.id;
+  square.style.background = district.color;
+  square.title = district.label;
+  square.setAttribute("aria-hidden", "true");
+  return square;
+}
+function makeZoneKey(district) {
+  const label = document.createElement("span");
+  label.className = "zone-key";
+  label.append(makeZoneSquare(district), district.label);
+  return label;
+}
+
+document.getElementById("zoneLegend").append(...ZONE_TYPES.map(makeZoneKey));
+function updateFocusedDistricts(entry) {
+  zonePaint.visible = !entry;
+  focusPaint.clear();
+  const labels = document.getElementById("focusZones");
+  labels.hidden = !entry;
+  labels.replaceChildren();
+  if (!entry) return;
+  const districts = vehicleDistricts(VEHICLE_SPECS[entry.carId]);
+  if (!districts.length) labels.textContent = "No ambient district spawns";
+  else labels.append(...districts.map(makeZoneKey));
+  for (const district of districts) {
+    const mesh = new THREE.Mesh(square, zoneMaterials.get(district.id));
+    mesh.position.set(...squarePosition(entry, ZONE_TYPES.indexOf(district)));
+    focusPaint.add(mesh);
+  }
+}
+
 // Expand shadow frustum to cover the full lineup
 renderer.sunLight.shadow.camera.left = -42;
 renderer.sunLight.shadow.camera.right = 42;
@@ -345,6 +412,7 @@ CAR_CATALOG.forEach((item, idx) => {
   const btn = document.createElement("button");
   btn.className = "car-chip";
   btn.dataset.carIndex = String(idx);
+  btn.dataset.model = item.id;
   btn.innerHTML = [
     `<span class="swatch" style="background:${item.color}"></span>`,
     `<span class="car-chip-body">`,
@@ -352,6 +420,15 @@ CAR_CATALOG.forEach((item, idx) => {
     catalogStatsHtml(item.id),
     `</span>`,
   ].join("");
+  const districts = vehicleDistricts(VEHICLE_SPECS[item.id]);
+  if (districts.length) {
+    const swatches = document.createElement("span");
+    swatches.className = "car-chip-zones";
+    swatches.setAttribute("role", "img");
+    swatches.setAttribute("aria-label", "Spawns in: " + districts.map(zone => zone.label).join(", "));
+    swatches.append(...districts.map(makeZoneSquare));
+    btn.querySelector(".car-chip-label").after(swatches);
+  }
   btn.addEventListener("click", () => {
     btn.blur();
     focusTarget(String(idx));
@@ -659,6 +736,7 @@ function focusTarget(val) {
 
   if (val === "all") {
     activeEntry = null;
+    updateFocusedDistricts(null);
     clearRider();
     carEntries.forEach((e) => {
       e.group.visible = true;
@@ -671,6 +749,7 @@ function focusTarget(val) {
     const entry = carEntries[idx];
     if (!entry) return;
     activeEntry = entry;
+    updateFocusedDistricts(entry);
     carEntries.forEach((e) => {
       e.group.visible = e.index === idx;
     });

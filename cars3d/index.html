@@ -166,6 +166,37 @@
       color: #72829a;
       overflow-wrap: anywhere;
     }
+    .zone-legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .zone-key {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 23px;
+      padding: 3px 5px;
+      border-radius: 4px;
+      background: #273140;
+      font-size: 10px;
+    }
+    .zone-square {
+      display: inline-block;
+      flex: 0 0 auto;
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      border: 1px solid rgba(0, 0, 0, .45);
+    }
+    .car-chip-zones {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 2px 0;
+    }
+    #zoneLegendHint, #focusZones { font-size: 10px; color: #a9b9cc; }
+    #focusZones:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px; }
     .rar-high { color: #7fd18a; }
     .rar-mid { color: #8fc6e8; }
     .rar-low { color: #c9a2ff; }
@@ -192,8 +223,15 @@
     <h1>3D Pixel Cars</h1>
 
     <div class="section">
+      <div class="section-title">Vehicle Spawn Districts</div>
+      <div class="zone-legend" id="zoneLegend"></div>
+      <p id="zoneLegendHint">Colored squares show where each vehicle can spawn naturally. No squares means a separate spawn rule.</p>
+    </div>
+
+    <div class="section">
       <div class="section-title">Camera Focus</div>
       <select id="focusSelect"></select>
+      <div id="focusZones" hidden aria-label="Selected vehicle spawn districts"></div>
       <div id="carList" class="car-list"></div>
     </div>
 

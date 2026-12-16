@@ -11,6 +11,7 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { VEHICLE_IDS, getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 
 /**
  * Server-authoritative ambient traffic simulation, independent of rendering.
@@ -702,11 +703,12 @@ function stepLateralSteering(vehicle, targetOffset, distance, maxSlope, curvatur
   }
 }
 
-function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false) {
+function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false, respawnSpec = null) {
   let best = null;
   let bestScore = 7;
   function consider(lane, s) {
     const point = samplePathAt(lane, s);
+    if (respawnSpec && !canVehicleSpawnInZone(respawnSpec, vehicleSpawnZoneAt(graph.map?.zones, point.x, point.z))) return;
     let nearest = Infinity;
     for (const other of vehicles) {
       const distance = Math.hypot(other.x - point.x, other.z - point.z);
@@ -740,9 +742,11 @@ function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false)
   return best;
 }
 
-function createTrafficVehicleData(id, lane, s, rng) {
+function createTrafficVehicleData(id, lane, s, rng, map) {
   const point = samplePathAt(lane, s);
-  const picked = pickWeightedVehicle(rng, { pool: "traffic" });
+  const zoneId = vehicleSpawnZoneAt(map?.zones, point.x, point.z);
+  const picked = pickWeightedVehicle(rng, { pool: "traffic", zoneId });
+  if (!picked) return null;
   const spec = picked.spec || getVehicleSpec(picked.modelId);
   const baseCruise = spec.trafficCruiseSpeed ?? 9.5;
   const cruiseSpeed = baseCruise * (0.96 + rng() * 0.18);
@@ -810,8 +814,23 @@ function advanceVehicle(vehicle, path, distance, graph, rng, prevLateralOffset =
     }
 
     if (!next) {
-      const fallback = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
-      next = fallback || graph.lanes[0];
+      // A missing connection reseeds onto a new lane. Treat that relocation
+      // as a spawn, but don't restrict normal turns through district borders.
+      const start = Math.floor(rng() * graph.lanes.length);
+      const spec = getVehicleSpec(vehicle.carId);
+      for (let i = 0; i < graph.lanes.length; i++) {
+        const lane = graph.lanes[(start + i) % graph.lanes.length];
+        const p = samplePathAt(lane, Math.min(overshoot, Math.max(0, lane.length - 1e-4)));
+        if (canVehicleSpawnInZone(spec, vehicleSpawnZoneAt(graph.map?.zones, p.x, p.z))) {
+          next = lane;
+          break;
+        }
+      }
+      if (!next) {
+        vehicle.pathS = Math.max(0, current.length - 1e-4);
+        vehicle.speed = 0;
+        break;
+      }
       vehicle.turnsCompleted = 0;
     }
 
@@ -869,7 +888,8 @@ export function spawnTrafficFleet(count, graph, rng = Math.random, obstacles = [
   for (let i = 0; i < Math.floor(count); i++) {
     const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng);
     if (!spot) break;
-    vehicles.push(createTrafficVehicleData(`traffic-${i}`, spot.lane, spot.s, rng));
+    const car = createTrafficVehicleData(`traffic-${i}`, spot.lane, spot.s, rng, graph.map);
+    if (car) vehicles.push(car);
   }
   return vehicles;
 }
@@ -909,7 +929,7 @@ export function trafficFromAbandonedCar(car, graph) {
 // its route is new. A failed search retries later instead of stacking cars.
 export function resetTrafficRoute(v, graph, vehicles, obstacles, rng) {
   if (!graph.lanes.length) return false;
-  const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng, true);
+  const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng, true, getVehicleSpec(v.carId ?? v.modelId));
   if (!spot) return false;
   const { lane, s } = spot;
   const point = samplePathAt(lane, s);

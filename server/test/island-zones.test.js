@@ -2,7 +2,7 @@ import {describe,expect,test} from "bun:test";
 import {ZONE_TYPES,ZONE_BY_ID,emptyZones,normalizeZones,paintZoneCells,zoneAt,zoneCellCount,protectedCellCount} from "../../shared/island-zones.js";
 import {createDefaultIslandMap,normalizeIslandMap,validateIslandMap} from "../../shared/island-map-schema.js";
 
-describe("four-district zoning grid",()=>{
+describe("six-district zoning grid",()=>{
   test("paint, sample, repaint and erase districts",()=>{
     const z=emptyZones();
     expect(paintZoneCells(z,0,0,16,"housing-rich")).toBeGreaterThan(0);
@@ -15,7 +15,9 @@ describe("four-district zoning grid",()=>{
     expect(zoneCellCount(z)).toBe(0);
   });
   test("two housing and two commercial choices with different building pools",()=>{
-    expect(ZONE_TYPES).toHaveLength(4);
+    expect(ZONE_TYPES).toHaveLength(6);
+    expect(ZONE_BY_ID.industry.label).toBe("Industrial");
+    expect(ZONE_BY_ID.farm.label).toBe("Farm");
     expect(ZONE_TYPES.filter(z=>z.mode==="residential")).toHaveLength(2);
     expect(ZONE_TYPES.filter(z=>z.mode==="commerce")).toHaveLength(2);
     expect(ZONE_BY_ID["housing-rich"].pools).toEqual(["rich"]);
