@@ -510,6 +510,7 @@ export class VehicleRegistry {
         v.z = td.z;
         v.heading = td.heading;
         v.speed = td.speed;
+        v.honk = td.honkTimer > 0 ? 1 : 0;
         this.grid.upsert(v.netId, v.x, v.z);
       }
     }
@@ -638,6 +639,7 @@ export class VehicleRegistry {
       by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
       d: v.driverNetId || 0,
+      honk: v.honk ? 1 : undefined,
     };
   }
 
@@ -655,6 +657,7 @@ export class VehicleRegistry {
       by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
       d: v.driverNetId || 0,
+      honk: v.honk ? 1 : undefined,
     };
   }
 

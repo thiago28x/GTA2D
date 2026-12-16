@@ -779,6 +779,8 @@ function createTrafficVehicleData(id, lane, s, rng, map) {
     targetLateralOffset: 0,
     lateralSlope: 0,
     reverseRemaining: 0,
+    honkTimer: 0,
+    honkCooldown: 0,
     knockbackVx: 0,
     knockbackVz: 0,
     knockbackX: 0,
@@ -920,7 +922,7 @@ export function trafficFromAbandonedCar(car, graph) {
     x: car.x, z: car.z, heading: car.heading, mergeAngle: angle,
     pathId: path.id, pathKind: path.kind, pathS: p.s, laneId: path.fromLane ?? path.id,
     currentTurnId: turning ? path.id : null, currentTurnType: path.type ?? null,
-    turnsCompleted: 0, blockedTimer: 0, lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0,
+    turnsCompleted: 0, blockedTimer: 0, lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0, honkTimer: 0, honkCooldown: 0,
     knockbackX: dx, knockbackZ: dz, knockbackVx: 0, knockbackVz: 0,
   };
 }
@@ -937,7 +939,7 @@ export function resetTrafficRoute(v, graph, vehicles, obstacles, rng) {
     pathId: lane.id, laneId: lane.id, pathKind: "lane", pathS: s,
     x: point.x, z: point.z, heading: point.heading, speed: Math.min(5, v.cruiseSpeed),
     plannedTurnId: null, currentTurnType: null, currentTurnId: null, lastTurnId: null, grant: null,
-    lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0, passRemaining: 0, squeezeRemaining: 0, mergeAngle: 0,
+    lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0, honkTimer: 0, honkCooldown: 0, passRemaining: 0, squeezeRemaining: 0, mergeAngle: 0,
     knockbackVx: 0, knockbackVz: 0, knockbackX: 0, knockbackZ: 0,
     waitTime: 0, blockedTimer: 0, wreckTimer: 0, damage: null, speedMultiplier: 1,
   });
@@ -992,6 +994,8 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
     }
 
     const here = samplePathAt(path, v.pathS);
+    v.honkTimer = Math.max(0, (v.honkTimer || 0) - step);
+    v.honkCooldown = Math.max(0, (v.honkCooldown || 0) - step);
     if (v.passRemaining > 0 && !v.squeezeRemaining) {
       v.passTime += step;
       if (v.passTime > 6) {
@@ -1024,6 +1028,10 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
         v.passRemaining = v.squeezeRemaining = obstacle.distance + v.radius + oRadius + 0.8;
         v.reverseRemaining = 0;
         v.passTime = 0;
+        if (v.honkCooldown <= 0) {
+          v.honkTimer = 0.45;
+          v.honkCooldown = 3.5;
+        }
       } else if (isSlowObstacle && !steeringAway && (room < 2 || (obstacle.distance <= PASS_APPROACH_DIST && onCurrentStretch))) {
         v.blockedTimer += step;
         const delay = room < 2 ? 0.35 : 0.25;
@@ -1033,6 +1041,10 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
             v.targetLateralOffset = offset;
             v.passRemaining = obstacle.distance + v.radius + oRadius + 0.8;
             v.passTime = 0;
+            if (v.honkCooldown <= 0) {
+              v.honkTimer = 0.45;
+              v.honkCooldown = 3.5;
+            }
             const needLat = Math.max(0, obstacle.width + 0.15 - Math.abs(obstacle.side - v.lateralOffset));
             const minRunway = needLat / (MAX_LATERAL_SLOPE * 0.82) + 0.9;
             if (physicalGap < minRunway) {

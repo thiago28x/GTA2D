@@ -890,6 +890,20 @@ const net = new NetClient({
       updateProfilePanel();
     }
     worldVehicles.updateInterest(msg.vehicles, msg.removedVehicles);
+    if (msg.vehicles) {
+      for (const sv of msg.vehicles) {
+        const id = sv.n ?? sv.netId;
+        if (sv.honk) {
+          if (!trafficHonkActive.has(id)) {
+            trafficHonkActive.add(id);
+            const dist = Math.hypot((sv.x ?? 0) - player.x, (sv.z ?? 0) - player.z);
+            if (dist < 38) sfxTrafficHonk(dist, id);
+          }
+        } else {
+          trafficHonkActive.delete(id);
+        }
+      }
+    }
     if (lastUsedVehicle && !worldVehicles.get(lastUsedVehicle.netId)) lastUsedVehicle = null;
     const tracked = measureMovement ? player.vehicle ?? player : null;
     const oldX = tracked?.x;
@@ -1952,6 +1966,34 @@ function sfxHitVehicle() {
 }
 function sfxShellCasing() {
   sfxNoise({ dur: 0.05, vol: 0.022, filterType: "bandpass", freq: 3400, q: 12, delay: 0.16 + Math.random() * 0.12 });
+}
+
+const trafficHonkActive = new Set();
+function sfxTrafficHonk(dist, seed = 0) {
+  if (!ensureAudio() || sfxVolume <= 0) return;
+  const atten = Math.max(0, 1 - dist / 38);
+  const peak = 0.075 * atten * atten;
+  if (peak < 0.002) return;
+  const now = audioCtx.currentTime;
+  const pitch = 0.94 + ((seed * 37) % 13) * 0.01;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 1250;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(peak, now + 0.025);
+  gain.gain.setValueAtTime(peak, now + 0.24);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+  filter.connect(gain);
+  gain.connect(sfxMaster);
+  for (const freq of [370 * pitch, 466 * pitch]) {
+    const osc = audioCtx.createOscillator();
+    osc.type = "square";
+    osc.frequency.value = freq;
+    osc.connect(filter);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
 }
 
 function sfxHornStart() {
