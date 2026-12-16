@@ -69,7 +69,7 @@ export function wakeUpBrokeLocations(map) {
   const jake = byHome(5.25, 0.825);
   return {
     spawn: { ...spawn, heading: Math.atan2(jake.x - spawn.x, jake.z - spawn.z) },
-    signatureCar: { ...byHome(8.25, -2.9), heading: -0.16 + home.rotY - HOME_REF,
+    signatureCar: { ...byHome(6.75, -5.1), heading: home.rotY - HOME_REF,
       modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT },
     positions: {
       "jake-duval": jake,

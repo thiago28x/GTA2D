@@ -6,6 +6,7 @@ import { buildIslandStaticLayout, getAssetApproxSize } from "../../shared/island
 import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { npcPropertyForAssetType } from "../../buildings3d/recipes.js";
 import { validateIslandMap } from "../../shared/island-map-schema.js";
+import { resolveMapGround } from "../../shared/ground-resolver.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, withDocksideMarina } from "../../shared/dockside-playtest.js";
 import {
@@ -48,6 +49,20 @@ test("Wake Up Broke cast and signature car fit Jake’s blue stilt house and Red
   const loc = wakeUpBrokeLocations(map);
   expect(Object.keys(loc.positions)).toEqual(WAKE_STEPS.map(({ npcId }) => npcId));
   expect(loc.signatureCar).toMatchObject({ modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT });
+  const { x, z, heading } = loc.signatureCar;
+  const c = Math.cos(heading), s = Math.sin(heading);
+  const ground = resolveMapGround(map);
+  const fences = [...ground.fences, ...ground.authoredFences.flatMap((fence) => fence.segments)];
+  const crossesParking = fences.some(({ a, b }) => {
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 10));
+    for (let i = 0; i <= count; i++) {
+      const dx = a[0] + (b[0] - a[0]) * i / count - x;
+      const dz = a[1] + (b[1] - a[1]) * i / count - z;
+      if (Math.abs(dx * c - dz * s) < 1.4 && Math.abs(dx * s + dz * c) < 2.6) return true;
+    }
+    return false;
+  });
+  expect(crossesParking).toBe(false);
   for (const [name, {x,z}] of Object.entries({ spawn: loc.spawn, signatureCar: loc.signatureCar, ...loc.positions })) {
     expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
     expect(colliders.filter((c) =>
