@@ -416,3 +416,26 @@ export function buildShowCar(id,setup,styles,drawGraphic,plate){
     dispose,
   };
 }
+
+const STOCK_SHOW_SETUP = Object.freeze({ options: Object.freeze({
+  accent:"stock", brakes:"stock", camber:"stock", diameter:"stock", hood:"stock",
+  kit:"stock", rim:"stock", tires:"stock", vinyl:"stock", wing:"stock",
+}), number:"9" });
+
+// The Cars Viewer renders the same coachwork as a factory build in the shop.
+export function buildStockShowCar(id) {
+  if (!Object.hasOwn(PROFILES, id)) return null;
+  const p = PROFILES[id];
+  const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 48;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#eadab6"; ctx.fillRect(0, 0, 128, 48);
+  ctx.fillStyle = "#253338"; ctx.font = "bold 22px monospace"; ctx.textAlign = "center";
+  ctx.fillText("VICE", 64, 32);
+  const plate = new THREE.CanvasTexture(canvas); plate.colorSpace = THREE.SRGBColorSpace;
+  const car = buildShowCar(id, STOCK_SHOW_SETUP, {
+    paint:p.paint, accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",
+    finish:{metalness:.25,roughness:.43,clearcoat:.48,clearcoatRoughness:.30},
+  }, () => {}, plate);
+  car.lights(true);
+  return car;
+}

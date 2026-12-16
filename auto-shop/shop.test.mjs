@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allowed, CARS, DEPARTMENTS, SLOTS, START_CASH, STORAGE_KEY, cleanPlate, install, loadSave, quote, sanitize, stock } from "./catalog.js";
-import { PROFILES } from "./profiles.js";
+import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { dyno } from "./dyno.js";
 
 const blank=()=>loadSave({getItem:()=>null});

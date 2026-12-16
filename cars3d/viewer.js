@@ -12,6 +12,7 @@ import {
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
 import { PixelCarRenderer } from "./renderer.js";
+import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
 
@@ -195,10 +196,17 @@ const carEntries = [];
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
+  const detailed = buildStockShowCar(carId);
+  if (detailed) {
+    detailed.group.rotation.y = -Math.PI / 2;
+    built.group.children.forEach(child => { child.visible = false; });
+    built.group.add(detailed.group);
+  }
   const spec = getVehicleSpec(carId);
   const homeHeading = Math.PI * 0.5;
   carEntries.push({
     ...built,
+    detailed,
     carId,
     spec,
     category: spec.category || "special",
@@ -509,6 +517,16 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.steerVisual = 0;
   entry.suspension.kickstandT = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  if (entry.detailed) {
+    for (const door of entry.doors || []) {
+      door.open = door.target = 0;
+      door.group.rotation.y = 0;
+    }
+    for (const child of entry.group.children) child.visible = child === entry.detailed.group;
+    entry.detailed.bodyGroup.position.y = entry.bodyGroup.position.y;
+    entry.detailed.bodyGroup.rotation.copy(entry.bodyGroup.rotation);
+    for (const wheel of entry.detailed.wheels) wheel.rotation.set(0, 0, 0);
+  }
   entry.suspension.animateKickstand(entry.kickstand, 0, 1);
   entry.group.position.set(entry.x, entry.groundY, entry.z);
   entry.group.rotation.y = entry.heading;
@@ -957,6 +975,18 @@ function animateStudio(now) {
     }
   }
   stepStudioDrive(activeEntry, dt);
+  const detail = activeEntry.detailed;
+  if (detail) {
+    // The original rig still handles test driving, suspension and opening doors.
+    const showDetail = !(activeEntry.doors || []).some(door => door.open > 0 || door.target > 0);
+    for (const child of activeEntry.group.children) child.visible = child === detail.group ? showDetail : !showDetail;
+    detail.bodyGroup.position.y = activeEntry.bodyGroup.position.y;
+    detail.bodyGroup.rotation.copy(activeEntry.bodyGroup.rotation);
+    for (const wheel of detail.wheels) {
+      wheel.rotation.y = wheel.position.x > 0 ? activeEntry.suspension.steerVisual : 0;
+      wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
+    }
+  }
   renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
   renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);

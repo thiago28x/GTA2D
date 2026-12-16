@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { PROFILES } from "./profiles.js";
-import { buildShowCar } from "./coachwork.js";
+import { PROFILES } from "../cars3d/show-models/profiles.js";
+import { buildShowCar } from "../cars3d/show-models/coachwork.js";
 import { getOption } from "./catalog.js";
 
 const makeCanvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});

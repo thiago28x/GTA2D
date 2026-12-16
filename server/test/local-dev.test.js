@@ -95,12 +95,20 @@ test("the detached auto shop is served only on the local dev origin", async () =
       expect(html).not.toContain("__GAME_CONFIG__");
       expect((await fetch(production.url + path)).status).toBe(403);
     }
-    for (const path of ["ui.js", "garage.js", "catalog.js", "dyno.js", "shop.css", "profiles.js", "coachwork.js", "signatures.js"]) {
+    for (const path of ["ui.js", "garage.js", "catalog.js", "dyno.js", "shop.css"]) {
       const asset = await fetch(dev.url + "/auto-shop/" + path);
       expect(asset.status).toBe(200);
       expect(asset.headers.get("content-type")).toContain(path.endsWith(".css") ? "text/css" : "javascript");
       await asset.text();
       expect((await fetch(production.url + "/auto-shop/" + path)).status).toBe(403);
+    }
+    for (const name of ["profiles.js", "coachwork.js", "signatures.js"]) {
+      for (const server of [dev, production]) {
+        const asset = await fetch(server.url + "/cars3d/show-models/" + name);
+        expect(asset.status).toBe(200);
+        expect(asset.headers.get("content-type")).toContain("javascript");
+        await asset.text();
+      }
     }
     for (const path of ["README.md", "export-local.mjs", "shop.test.mjs", "%2e%2e%2fserver%2findex.js"]) {
       expect((await fetch(dev.url + "/auto-shop/" + path)).status).toBe(403);
