@@ -46,9 +46,14 @@ export function createRallyWheelTexture() {
 
 // Tile coordinates are in pixels (top left origin), inset to keep adjacent
 // paint out of the edges. Solids use single swatches on the last scanline.
-function coachwork(c) {
-  const pos = [], uv = [], indices = [], swatches = new Map();
-  function face(points, paint, normal) {
+function coachwork(c, style, palette) {
+  const pos = [], uv = [], swatches = new Map();
+  const batches = { paint:[], trim:[], chrome:[], glass:[] };
+  const isPaint = color => [palette.body,palette.bodyLight,palette.bodyDark,palette.accent].includes(color);
+  function face(points, paint, normal, surface) {
+    const key = !style ? "paint" : surface || (
+      paint === CHROME || paint === GLINT || paint === STEEL ? "chrome" : isPaint(paint) ? "paint" : "trim");
+    const indices = batches[key];
     const n = pos.length / 3;
     if (typeof paint === "string" && !swatches.has(paint)) {
       const x = swatches.size;
@@ -84,9 +89,30 @@ function coachwork(c) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(indices);
+    g.setIndex(Object.values(batches).flat());
     g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, createPixelMaterial(finalizePixelTexture(c.canvas)));
+    const map = finalizePixelTexture(c.canvas);
+    let material;
+    if (style) {
+      map.magFilter = THREE.LinearFilter;
+      map.minFilter = THREE.LinearMipmapLinearFilter;
+      map.generateMipmaps = true;
+      map.anisotropy = 4;
+      material = [
+        new THREE.MeshPhysicalMaterial({ map, ...style.finish }),
+        new THREE.MeshStandardMaterial({ map, roughness:.62, metalness:.08 }),
+        new THREE.MeshPhysicalMaterial({ map, roughness:.35, metalness:.69, envMapIntensity:1.15 }),
+        new THREE.MeshPhysicalMaterial({ map, roughness:.25, metalness:.14, clearcoat:.8, envMapIntensity:.76 }),
+      ];
+      let offset=0;
+      Object.values(batches).forEach((list,index)=>{
+        if(list.length)g.addGroup(offset,list.length,index);
+        offset+=list.length;
+      });
+    } else {
+      material = createPixelMaterial(map);
+    }
+    const mesh = new THREE.Mesh(g, material);
     mesh.name = "ElCaminbro";
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
@@ -98,7 +124,7 @@ function tile(x,y,w,h) {
   return [[x+.5,y+h-.5],[x+w-.5,y+h-.5],[x+w-.5,y+.5],[x+.5,y+.5]];
 }
 
-function atlas(c, p) {
+function atlas(c, p, style) {
   const rect = (color,x,y,w,h) => { c.fillStyle = color; c.fillRect(x,y,w,h); };
   const path = (color, pts, stroke = false) => {
     c.beginPath();
@@ -106,6 +132,13 @@ function atlas(c, p) {
     if (stroke) { c.strokeStyle = color; c.stroke(); }
     else { c.fillStyle = color; c.fill(); }
   };
+  function vinyl(x,y,w,h,top) {
+    c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+    c.translate(x,y);c.scale(w/100,h/50);
+    if(top){c.translate(100,50);c.rotate(Math.PI);}
+    style.graphics(c,top);
+    c.restore();
+  }
   const red = p.accent, wine = shadeHex(red,-.15), hot = shadeHex(red,.065);
   const seam = shadeHex(p.body,-.29);
   // Side panel: rocker stripe rolls up the front fender to meet the cowl.
@@ -114,11 +147,14 @@ function atlas(c, p) {
   rect(shadeHex(p.body,.03),0,3,248,4);
   rect(shadeHex(p.body,-.06),0,14,248,1);
   rect(p.bodyDark,0,31,248,5);
-  rect(red,0,18,169,11);
-  rect(wine,0,27,169,2);
-  rect(hot,0,18,169,1);
-  path(red,[[157,19],[166,0],[180,0],[170,29],[160,29]]);
-  path(wine,[[170,29],[180,0]],true);
+  if (style?.graphics) vinyl(0,0,248,36,false);
+  else {
+    rect(red,0,18,169,11);
+    rect(wine,0,27,169,2);
+    rect(hot,0,18,169,1);
+    path(red,[[157,19],[166,0],[180,0],[170,29],[160,29]]);
+    path(wine,[[170,29],[180,0]],true);
+  }
   rect(CHROME,0,31,248,1);
   rect(seam,0,33,248,2);
   path(seam,[[101,0],[101,26],[104,29],[165,29],[166,26],[166,0]],true);
@@ -134,26 +170,39 @@ function atlas(c, p) {
   rect("#ef4034",4,15,5,2);
   // Hood and pinstripes, looking from the windshield towards the nose.
   rect(p.body,0,40,112,80);
-  rect(red,0,110,112,10);
-  rect(red,34,40,44,80);
-  rect(hot,34,40,2,70);
-  rect(wine,76,40,2,70);
-  for (const x of [29,80]) rect(red,x,40,3,71);
+  if (style?.hood === "carbon") {
+    rect("#242831",0,40,112,80);
+    for(let x=0;x<112;x+=3)for(let y=40;y<120;y+=3) {
+      if(((x+y)/3|0)%2)rect("#313641",x,y,3,3);
+    }
+  }
+  if (style?.graphics) {
+    vinyl(0,40,112,75,true);
+    rect(p.body,120,188,47,18);
+    vinyl(120,188,47,18,true);
+  } else {
+    rect(red,0,110,112,10);
+    rect(red,34,40,44,80);
+    rect(hot,34,40,2,70);
+    rect(wine,76,40,2,70);
+    for (const x of [29,80]) rect(red,x,40,3,71);
+  }
   for (const x of [11,100]) {
-    rect(seam,x,40,1,80);
-    rect(p.bodyLight,x-1,40,1,70);
+    rect(style?.hood === "carbon" ? "#12161d" : seam,x,40,1,80);
+    rect(style?.hood === "carbon" ? "#3b424e" : p.bodyLight,x-1,40,1,70);
   }
   rect(BLACK,16,116,80,4);
   for(let x=18;x<96;x+=4) rect("#484650",x,117,2,2);
   // Windshield and backlight. A dark top strip, glints, wipers and mirror.
+  const tint = style?.glass;
   for (const y of [40,86]) {
     rect(CHROME,120,y,116,42);
     rect(BLACK,121,y+1,114,40);
-    rect("#162836",124,y+3,108,36);
-    rect("#233e50",124,y+8,108,29);
-    path("#33566b",[[131,y+8],[165,y+8],[146,y+34],[124,y+34],[124,y+18]]);
-    path("#426578",[[168,y+8],[172,y+8],[153,y+34],[149,y+34]]);
-    rect("#47687c",204,y+10,20,2);
+    rect(tint ? shadeHex(tint,-.045) : "#162836",124,y+3,108,36);
+    rect(tint ?? "#233e50",124,y+8,108,29);
+    path(tint ? shadeHex(tint,.09) : "#33566b",[[131,y+8],[165,y+8],[146,y+34],[124,y+34],[124,y+18]]);
+    path(tint ? shadeHex(tint,.115) : "#426578",[[168,y+8],[172,y+8],[153,y+34],[149,y+34]]);
+    rect(tint ? shadeHex(tint,.125) : "#47687c",204,y+10,20,2);
     rect(BLACK,171,y+6,14,5);
   }
   for(const x of [130,180]) path(BLACK,[[x,76],[x+39,72],[x+39,74],[x,78]]);
@@ -161,8 +210,8 @@ function atlas(c, p) {
   rect(p.bedDark,0,126,112,96);
   rect(p.bedFloor,3,129,106,90);
   for(let y=132;y<218;y+=8) {
-    rect("#b7732e",6,y,100,2);
-    rect("#743f17",6,y+2,100,2);
+    rect(style?.bed === "liner" ? "#3e4650" : "#b7732e",6,y,100,2);
+    rect(style?.bed === "liner" ? "#1d212a" : "#743f17",6,y+2,100,2);
   }
   // Tailgate, centered model badge, rear plate, and fluted sealed beam.
   rect(p.bodyDark,120,133,128,30);
@@ -182,16 +231,16 @@ function atlas(c, p) {
   c.fillText("EL-59",142,180);
   rect("#8595a9",172,168,32,32);
   disk(c,188,184,15,"#dee9ed");
-  disk(c,188,184,12,"#fff5dc");
+  disk(c,188,184,12,style?.lens ?? "#fff5dc");
   for (let x=179;x<199;x+=4) rect("#b6c3c7",x,176,1,16);
   rect(GLINT,180,176,16,4);
   rect("#c3cfda",180,192,16,2);
   // Side glass sits between the chrome drip rails and the belt moulding.
   rect(CHROME,120,208,96,34);
   rect(BLACK,121,209,94,32);
-  rect("#1a303f",124,211,89,27);
-  path("#335365",[[135,212],[154,212],[144,236],[127,236]]);
-  rect("#486781",169,214,18,2);
+  rect(tint ?? "#1a303f",124,211,89,27);
+  path(tint ? shadeHex(tint,.09) : "#335365",[[135,212],[154,212],[144,236],[127,236]]);
+  rect(tint ? shadeHex(tint,.125) : "#486781",169,214,18,2);
   rect(BLACK,198,211,3,28);
 }
 
@@ -225,7 +274,7 @@ function bodySides({face}, spec) {
       const lip = [x,y+.016,s*(w+.009)];
       if (prev) {
         const pts = [prev.low,low,top,prev.top];
-        if (prev.low[0] !== x) face(pts,pts.map(uv),3*s);
+        if (prev.low[0] !== x) face(pts,pts.map(uv),3*s,"paint");
         face([prev.low,low,inner,prev.inner],BLACK,prev.low[0] === x ? (y > prev.low[1] ? 1 : -1) : -2);
         if (y>.17 || prev.low[1]>.17) {
           face([prev.low,low,lip,prev.lip],CHROME,prev.low[0] === x ? (y > prev.low[1] ? 1 : -1) : 3*s);
@@ -237,14 +286,14 @@ function bodySides({face}, spec) {
   face([[-1.84,.17,.54],[1.80,.17,.54],[1.80,.17,-.54],[-1.84,.17,-.54]],BLACK,-2);
 }
 
-function cabin({face,box}, p) {
+function cabin({face,box}, p, style) {
   const roof = (x,y,z) => [[x,y,z],[x,y,-z]];
-  const strip = ([a,b],[c,d],ink,normal) => face([a,b,d,c],ink,normal);
-  strip(roof(.72,.65,.78),roof(.27,.993,.641),tile(120,40,116,42),1);
+  const strip = ([a,b],[c,d],ink,normal,surface) => face([a,b,d,c],ink,normal,surface);
+  strip(roof(.72,.65,.78),roof(.27,.993,.641),tile(120,40,116,42),1,"glass");
   strip(roof(.27,.993,.641),roof(.216,1.019,.609),p.bodyLight,2);
-  strip(roof(.216,1.019,.609),roof(-.32,1.019,.609),p.body,2);
+  strip(roof(.216,1.019,.609),roof(-.32,1.019,.609),style?.graphics ? tile(120,188,47,18) : p.body,2,"paint");
   strip(roof(-.32,1.019,.609),roof(-.37,.989,.639),p.bodyLight,2);
-  strip(roof(-.46,.65,.78),roof(-.37,.989,.639),tile(120,86,116,42),-1);
+  strip(roof(-.46,.65,.78),roof(-.37,.989,.639),tile(120,86,116,42),-1,"glass");
   for (const s of SIDES) {
     const at = (x,y,z) => [x,y,z*s];
     const a=at(-.46,.65,.78), b=at(.72,.65,.78), e=at(.27,.993,.641), f=at(-.37,.989,.639);
@@ -253,7 +302,7 @@ function cabin({face,box}, p) {
       const j=(i+1)%4;
       face([q,[a,b,e,f][j],win[j],win[i]],i===1 ? p.bodyLight : p.body,3*s);
     }
-    face(win,tile(120,208,96,34),3*s);
+    face(win,tile(120,208,96,34),3*s,"glass");
     face([f,e,at(.216,1.019,.609),at(-.32,1.019,.609)],p.bodyLight,3*s);
     // Sail panel flares from the cabin down onto the bed rail.
     const foot=at(-.817,.646,.78), back=at(-.817,.646,.693), inner=at(-.37,.989,.584);
@@ -267,7 +316,7 @@ function cabin({face,box}, p) {
   }
 }
 
-function cargoBed({face,box},p) {
+function cargoBed({face,box},p,style) {
   const floor=.388, inner=.671;
   face([[-1.75,floor,inner],[-.46,floor,inner],[-.46,floor,-inner],[-1.75,floor,-inner]],tile(0,126,112,96),2);
   face([[-.46,floor,inner],[-.46,floor,-inner],[-.46,.65,-inner],[-.46,.65,inner]],p.bedDark,-1);
@@ -286,13 +335,13 @@ function cargoBed({face,box},p) {
     face(tub.map(([x,y])=>at(x,y,.459)),p.bedFloor,-3*s);
     for(let i=1;i<tub.length;i++) {
       const [x,y]=tub[i-1], [u,v]=tub[i];
-      face([at(x,y,.459),at(u,v,.459),at(u,v,inner),at(x,y,inner)],i===3?"#ba7431":p.bedFloor,2);
+      face([at(x,y,.459),at(u,v,.459),at(u,v,inner),at(x,y,inner)],i===3 && style?.bed !== "liner" ? "#ba7431" : p.bedFloor,2);
     }
   }
   box(-1.795,.63,0,.09,.013,1.348,p.bodyLight);
 }
 
-function hood({face},p) {
+function hood({face},p,style) {
   // Raised side creases, a raked center scoop and a wide red stripe
   // with twin pinstripes: still legible from the overhead game camera.
   const row = (x,h,w,v) => {
@@ -303,7 +352,7 @@ function hood({face},p) {
   const rows=[row(.72,.65,.78,119.5),row(1.498,.65-.052*.778/1.08,.78,62),row(1.80,.598,.742,40.5)];
   for(let i=1;i<rows.length;i++) for(let j=1;j<rows[i].length;j++) {
     const pts=[rows[i-1][j-1],rows[i-1][j],rows[i][j],rows[i][j-1]];
-    face(pts.map(q=>q.pos),pts.map(q=>q.uv),2);
+    face(pts.map(q=>q.pos),pts.map(q=>q.uv),2,style?.hood==="carbon" ? "trim" : "paint");
   }
   for (const [i,d] of [[0,-1],[2,1]]) {
     const row=rows[i];
@@ -313,6 +362,8 @@ function hood({face},p) {
       face([[x,h-.002,z],[u,h-.002,w],[u,v,w],[x,y,z]],j===3||j===4?p.accent:p.body,d);
     }
   }
+  // Alternate bolt-on intakes live in the shop; only one scoop is visible.
+  if (style?.hood && style.hood !== "stock") return;
   const red=shadeHex(p.accent,.09), wine=shadeHex(p.accent,-.16);
   for (const s of SIDES) {
     face([[.867,.654,.165*s],[1.321,.625,.194*s],[1.287,.726,.156*s],[.917,.679,.142*s]],wine,3*s);
@@ -327,7 +378,7 @@ function hood({face},p) {
 
 function fascia({face,box},p) {
   const panel=(x,y,z,w,h,paint)=>face([[x,y-h/2,z-w/2],[x,y-h/2,z+w/2],
-    [x,y+h/2,z+w/2],[x,y+h/2,z-w/2]],paint,Math.sign(x));
+    [x,y+h/2,z+w/2],[x,y+h/2,z-w/2]],paint,Math.sign(x),Array.isArray(paint)&&y>.3?"paint":undefined);
   panel(1.80,.384,0,1.484,.428,p.body);
   panel(1.802,.457,0,1.456,.239,BLACK);
   panel(1.804,.459,0,.667,.208,"#313841");
@@ -394,16 +445,19 @@ function fascia({face,box},p) {
   panel(-1.918,.27,0,.273,.111,tile(120,168,44,17));
 }
 
-export function createElCaminoBody(spec, textures) {
-  const c=sheet(256), batch=coachwork(c);
-  atlas(c,spec.palette);
+export function createElCaminoBody(spec, textures, style) {
+  const c=sheet(style ? 512 : 256);
+  if (style) c.scale(2,2);
+  const {palette}=spec;
+  const batch=coachwork(c,style,palette);
+  atlas(c,palette,style);
   bodySides(batch,spec);
-  cabin(batch,spec.palette);
-  cargoBed(batch,spec.palette);
-  hood(batch,spec.palette);
-  fascia(batch,spec.palette);
+  cabin(batch,palette,style);
+  cargoBed(batch,palette,style);
+  hood(batch,palette,style);
+  fascia(batch,palette);
   const mesh=batch.finish();
-  textures.push(mesh.material.map);
+  textures.push((style ? mesh.material[0] : mesh.material).map);
   return mesh;
 }
 

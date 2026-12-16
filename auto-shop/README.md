@@ -6,7 +6,7 @@ A detached Turbo Vice mod-shop prototype served by the regular local dev server.
 
 **Dev preview:** with the regular `bun run dev` server running, open `http://localhost:5173/auto-shop/index.html`. No second server is needed.
 
-- Ten close-up models of the native vehicles, separate installed builds, $260,000 of play credits for the garage, preview before buying, and free swaps back to owned parts.
+- Eleven preview models of the native vehicles, separate installed builds, $260,000 of play credits for the garage, preview before buying, and free swaps back to owned parts.
 - Powertrain, brakes, armor mass, tires, suspension, and aero affect a repeatable virtual dyno. Numbers are prototype estimates, not changes to GTA2D gameplay.
 - Body kits, spoilers, hood panels, vanity plates, camber, physical rim styles, tints, paint, vinyls and lighting render in the standalone bay. The Impaled ’64 has a compatible hydraulic setup.
 - Preview settings and the shop wallet use browser-local storage only. Gear → Reset garage restores factory parts and starting credits.
@@ -17,7 +17,10 @@ Run the model tests with `node --test auto-shop/shop.test.mjs`.
 
 The shop keeps the game catalog IDs and save format, but uses separate high-detail
 meshes so parked cars and traffic don't have to render these parts. There are no
-new runtime downloads. `profiles.js` describes body sections, glass rails and
+new runtime downloads. The El Caminbro is the exception: it reuses the live car’s
+body shell with workshop paint, rims and removable parts. Find its custom stripe
+picker in **Paint & vinyl → Stripe color**, its cover, liner or roll bar in
+**Body & lights → Cargo bed**, and its three quick previews beneath the car name. `profiles.js` describes body sections, glass rails and
 wheel fitment. `coachwork.js` builds the sheet metal, wheels and upgrade geometry;
 `signatures.js` fits the lights, grilles and details to each body. Toggle **Lights**
 on the Tofu, Vice Rosa and Countash to raise or close the pop-ups.
@@ -40,7 +43,7 @@ No photos, logos or external vehicle meshes are embedded in the shop.
 | 09 | GT-40oz Gulf | [GT40](https://rmsothebys.com/auctions/mo12/lots/r176-1968-ford-gt40-gulfmirage-lightweight-racing-car/) race lamps, vents and stripe placement |
 | 10 | Impaled ’64 | [Impala](https://www.garagekeptmotors.com/used-vehicle-1964-chevrolet-impala-ss-c-2635/) proportions, chrome band and six round taillights |
 
-For a visual smoke test, orbit all ten cars from Front, Side and Rear. Try a
+For a visual smoke test, orbit all eleven cars from Front, Side and Rear. Try a
 widebody with large rims, custom headlights at night, a livery, a plate and an
 aftermarket wing. Compare against the installed build, install and reload; the
-other nine cars should not change.
+other ten cars should not change.

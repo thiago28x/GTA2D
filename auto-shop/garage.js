@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { buildShowCar } from "../cars3d/show-models/coachwork.js";
 import { getOption } from "./catalog.js";
+import { buildCaminbroShopCar } from "./el-camino-shop.js";
 
 const makeCanvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.55,...extra});
@@ -213,14 +214,18 @@ export class Garage {
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}
-    const p=PROFILES[car.id], o=setup.options;
+    const caminbro=car.id==="elCamino", o=setup.options;
+    const p=caminbro?{paint:car.color,accent:car.stripeColor,rim:"#c9d3dc"}:PROFILES[car.id];
     const paint=o.paint==="custom"?setup.baseColor:partColor("paint",o.paint,p.paint);
     const accent=o.accent==="custom"?setup.accentColor:partColor("accent",o.accent,p.accent);
     const glass={stock:"#182b43",smoke:"#27303f",night:"#080c13",rose:"#733755",ice:"#286079"}[o.glass];
     const rim=o.rimColor==="stock"?p.rim:partColor("rimColor",o.rimColor,"#d3d9df");
     const lens=partColor("headlights",o.headlights,"#fff1c8");
     const plate=badgeTexture(setup.plateText,({stock:["#eadab6","#253338"],night:["#19202e","#ffd671"],show:["#ef71b1","#104850"]})[o.plate]);
-    const built=buildShowCar(car.id,setup,{paint,accent,glass,rim,lens,finish:finishSettings(o.finish,accent)},drawGraphic,plate);
+    const styles={paint,accent,glass,rim,lens,finish:finishSettings(o.finish,accent)};
+    const built=caminbro
+      ? buildCaminbroShopCar(setup,styles,drawGraphic,plate)
+      : buildShowCar(car.id,setup,styles,drawGraphic,plate);
     this.wheels=built.wheels;
     this.parts={lensColor:lens,cx:0};
     const spec=built;

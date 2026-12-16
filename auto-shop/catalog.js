@@ -11,7 +11,10 @@ export const CARS = [
   ["bugattiHypercar", "Baguette Chirp", "Twin-turbo hypercar", "#7562ea", 109, 253, 1.06],
   ["gt40Gulf", "GT-40oz Gulf", "Endurance legend", "#78b9dc", 102, 192, 0.91],
   ["lowrider", "Impaled ’64", "Custom cruiser", "#a93377", 74, 108, 0.58],
-].map(([id, name, role, color, grip, roadSpeed, launch]) => ({ id, name, role, color, grip, roadSpeed, launch, base: VEHICLE_SPECS[id] }));
+  ["elCamino", "Chevre El Caminbro", "Muscle ute", "#f5a614", 83, 136, 0.74, "#c93318"],
+].map(([id, name, role, color, grip, roadSpeed, launch, stripeColor]) => ({
+  id, name, role, color, grip, roadSpeed, launch, stripeColor, base: VEHICLE_SPECS[id],
+}));
 
 export const START_CASH = 260000;
 export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
@@ -48,6 +51,12 @@ export const DEPARTMENTS = [
       ["stock","Factory hood",0,"Factory front deck."],["carbon","Carbon panel",2600,"Woven blackout hood skin."],["vents","Twin extractor",3800,"Recessed black extractor fins."],["scoop","Raised intake",4900,"Tall central intake on the hood."]])},
     {id:"wing", name:"Rear wing", options:items([
       ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."]])},
+    {id:"bed", name:"Cargo bed", options:items([
+      ["stock","Open cargo bed",0,"Keep the original ribbed bed and chrome rails."],
+      ["rollbar","Baja roll bar",2850,"Twin steel hoops with four amber rally lamps."],
+      ["tonneau","Hard tonneau",3700,"Flush color-matched cover with a matching center stripe."],
+      ["liner","Spray-in liner",1450,"Textured charcoal coating for the floor, walls and wheel tubs."],
+    ])},
     {id:"glass", name:"Window tint", options:items([
       ["stock","Factory glass",0,"Standard cool glass."],["smoke","Smoke",650,"Dark gray glass."],["night","Limo black",1300,"Nearly black glass."],["rose","Rose mirror",1650,"Warm reflective magenta."],["ice","Glacier mirror",1650,"Icy cyan reflective glass."]])},
     {id:"headlights", name:"Headlights", options:items([
@@ -79,11 +88,50 @@ export const DEPARTMENTS = [
 export const SLOTS = DEPARTMENTS.flatMap(d => d.slots);
 export const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 export const getOption = (slot, id) => slotById[slot]?.options.find(o => o.id === id);
-export const allowed = (car, slot, id) => Boolean(getOption(slot,id)) && (slot !== "hydraulics" || id === "stock" || car.id === "lowrider");
+export const allowed = (car, slot, id) => Boolean(getOption(slot,id)) && (
+  id === "stock" || ((slot !== "hydraulics" || car.id === "lowrider") && (slot !== "bed" || car.id === "elCamino"))
+);
+export const visibleSlot = (car, slot) => slot !== "bed" || car.id === "elCamino";
+export function slotName(car, slot) {
+  if (car.id === "elCamino" && slot === "accent") return "Stripe color";
+  return slotById[slot].name;
+}
+export function displayOption(car, slot, option) {
+  if (car.id !== "elCamino") return option;
+  if (slot === "accent" && option.id === "stock") return {
+    ...option, label:"Factory burnt red", desc:"Original hood and rocker stripe.", color:car.stripeColor,
+  };
+  if (slot === "accent" && option.id === "custom") return {
+    ...option, label:"Custom stripe color", desc:"Mix a color for the hood, rocker stripe and vinyl.",
+  };
+  if (slot === "vinyl" && option.id === "twin") return {
+    ...option, desc:"Twin stripes across the hood and roof, plus slim rocker stripes.",
+  };
+  return option;
+}
+
+export const CAMINBRO_RECIPES = Object.freeze([
+  { id:"harbor", name:"Harbor Runner", colors:["#087c83","#fff0d3"], plate:"HARBOR",
+    parts:{paint:"petrol",accent:"bone",finish:"metallic",bed:"rollbar",headlights:"amber",
+      rim:"mesh",rimColor:"chrome",tires:"sport",suspension:"lift",glass:"smoke",engine:"street"} },
+  { id:"gold", name:"Gold Coast", colors:["#151e30","#ffcb6d"], plate:"GOLD CST",
+    parts:{paint:"black",accent:"gold",finish:"metallic",bed:"tonneau",wing:"duck",glass:"rose",
+      rim:"wire",rimColor:"gold",diameter:"plus2",tires:"white",suspension:"sport",brakes:"sport"} },
+  { id:"strip", name:"Neon Strip", colors:["#713be6","#bff240"], plate:"1 4 MILE",
+    parts:{paint:"violet",accent:"lime",finish:"metallic",vinyl:"twin",kit:"wide",hood:"scoop",wing:"gt",
+      bed:"liner",headlights:"mint",neon:"lime",plate:"night",rim:"five",rimColor:"black",diameter:"plus4",
+      tires:"drag",suspension:"track",brakes:"race",engine:"race",gearbox:"sport",turbo:"sport"} },
+]);
 export const normalHex = (v, fallback) => /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : fallback;
 export const cleanPlate = value => String(value ?? "").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 export const stock = car => ({ options: Object.fromEntries(SLOTS.map(s=>[s.id,"stock"])),
-  baseColor: car.color, accentColor:"#ffe0a3", number: 86, plateText:"VICE" });
+  baseColor: car.color, accentColor:car.stripeColor ?? "#ffe0a3", number: 86, plateText:car.id === "elCamino" ? "EL-59" : "VICE" });
+export function caminbroRecipe(car, id) {
+  const recipe = CAMINBRO_RECIPES.find(r=>r.id===id);
+  return car.id === "elCamino" && recipe
+    ? sanitize(car, { options:recipe.parts, plateText:recipe.plate })
+    : null;
+}
 export function sanitize(car, input) {
   const safe = stock(car);
   for (const s of SLOTS) {
@@ -114,13 +162,13 @@ export function loadSave(storage) {
 }
 export function quote(car, record, setup) {
   const copy=sanitize(car,setup), changes=[];
-  for(const {id,name} of SLOTS) {
+  for(const {id} of SLOTS) {
     const option=copy.options[id];
     if(option===record.installed.options[id]) continue;
-    const part=getOption(id,option);
-    changes.push({slot:id,name,label:part.label,price:record.owned[id].includes(option)?0:part.price});
+    const part=displayOption(car,id,getOption(id,option));
+    changes.push({slot:id,name:slotName(car,id),label:part.label,price:record.owned[id].includes(option)?0:part.price});
   }
-  for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor","Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
+  for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor",car.id === "elCamino" ? "Custom stripe color" : "Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
     if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
   }
   return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0)};

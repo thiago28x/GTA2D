@@ -263,7 +263,7 @@ function makeBody(shape,p,o,materials){
 
 // Rounded tread, a recessed brake disc and a real spoke face replace the tiny
 // traffic sprites even when no wheel upgrade is installed.
-function wheels(root,p,o,styles){
+export function buildShowWheels(root,p,o,styles){
   const tire=color("#121520",{roughness:.91}), seam=color("#242830",{roughness:.88});
   const rim=color(styles.rim,{metalness:.64,roughness:.28});
   const dark=color("#202630",{metalness:.42}), drum=color("#68717b",{roughness:.44,metalness:.58});
@@ -381,6 +381,20 @@ function afterMarket(shape,p,o){
   }
 }
 
+// Include late-mounted neon and other accessories; dispose only the owning build.
+export function disposeShowMeshes(group, ownedMaterials = []){
+  const materials=new Set(ownedMaterials),geometries=new Set(),textures=new Set();
+  group.traverse(m=>{
+    if(!m.isMesh)return;
+    geometries.add(m.geometry);
+    for(const mat of Array.isArray(m.material)?m.material:[m.material])materials.add(mat);
+  });
+  for(const m of materials)if(m.map)textures.add(m.map);
+  for(const t of textures)t.dispose();
+  for(const g of geometries)g.dispose();
+  for(const m of materials)m.dispose();
+}
+
 export function buildShowCar(id,setup,styles,drawGraphic,plate){
   const p=PROFILES[id];if(!p)throw Error("Unknown shop body: "+id);
   const o=setup.options;
@@ -396,24 +410,13 @@ export function buildShowCar(id,setup,styles,drawGraphic,plate){
   makeBody(shape,p,o,maps);
   const lights=addSignature(shape,p,o,styles,plate,{add,ink,color,trimLine,surface,polygon,steps});
   afterMarket(shape,p,o);
-  const wheelMeshes=wheels(group,p,o,styles);
+  const wheelMeshes=buildShowWheels(group,p,o,styles);
   batch(body);
   group.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
-  function dispose(){
-    // Include any late-mounted details (e.g. neon tubes installed by the bay).
-    const materials=new Set(),geometries=new Set(),textures=new Set();
-    group.traverse(m=>{if(m.isMesh){
-      materials.add(m.material);geometries.add(m.geometry);
-      if(m.material.map)textures.add(m.material.map);
-    }});
-    for(const t of textures)t.dispose();
-    for(const g of geometries)g.dispose();
-    for(const m of materials)m.dispose();
-  }
   // A shop preview is rebuilt often; dispose only the owning build, never shared game assets.
   return {group,bodyGroup:body,wheels:wheelMeshes,lights,
     length:shape.nose-shape.tail,width:Math.max(...p.stations.map(s=>s[1]))*2,
-    dispose,
+    dispose:()=>disposeShowMeshes(group),
   };
 }
 

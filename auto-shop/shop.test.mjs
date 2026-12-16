@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allowed, CARS, DEPARTMENTS, SLOTS, START_CASH, STORAGE_KEY, cleanPlate, install, loadSave, quote, sanitize, stock } from "./catalog.js";
+import { allowed, CAMINBRO_RECIPES, CARS, DEPARTMENTS, caminbroRecipe, SLOTS, START_CASH, STORAGE_KEY, cleanPlate, install, loadSave, quote, sanitize, stock } from "./catalog.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { dyno } from "./dyno.js";
 
 const blank=()=>loadSave({getItem:()=>null});
 const car=CARS[0];
-test("ten native cars, four departments and valid priced part catalogs",()=>{
-  assert.equal(new Set(CARS.map(c=>c.id)).size,10);
+test("eleven native cars, four departments and valid priced part catalogs",()=>{
+  assert.equal(new Set(CARS.map(c=>c.id)).size,11);
   assert(CARS.every(c=>c.base?.id===c.id));
   assert.equal(DEPARTMENTS.length,4);
   assert(SLOTS.length>=22);
@@ -58,15 +58,16 @@ test("power, brakes, traction and armor make measurable tradeoffs",()=>{
   assert.equal(perf.trace.at(-1).distance,402.336);
 });
 
-test("every shop car has its own close-up body and lighting family",()=>{
-  assert.deepEqual(Object.keys(PROFILES).sort(),CARS.map(c=>c.id).sort());
+const closeUps=CARS.filter(c=>c.id!=="elCamino");
+test("every traditional shop car has its own close-up body and lighting family",()=>{
+  assert.deepEqual(Object.keys(PROFILES).sort(),closeUps.map(c=>c.id).sort());
   const profiles=Object.values(PROFILES);
-  assert.equal(new Set(profiles.map(p=>p.family)).size,CARS.length);
-  assert.equal(new Set(profiles.map(p=>JSON.stringify(p.stations))).size,CARS.length);
+  assert.equal(new Set(profiles.map(p=>p.family)).size,closeUps.length);
+  assert.equal(new Set(profiles.map(p=>JSON.stringify(p.stations))).size,closeUps.length);
 });
 
 test("glass, body sections, cutouts and axles are ordered and inside the car",()=>{
-  for(const {id} of CARS){
+  for(const {id} of closeUps){
     const p=PROFILES[id],tail=p.stations[0][0],nose=p.stations.at(-1)[0];
     for(const [rows,width] of [[p.stations,4],[p.cab,3],[p.axles,2]]){
       for(const [i,row] of rows.entries()){
@@ -85,4 +86,28 @@ test("glass, body sections, cutouts and axles are ordered and inside the car",()
     assert(p.plate-.07>p.lip && p.plate+.07<p.stations[0][3],id);
     assert(p.wheelFace>0 && p.wheelFace<1,id);
   }
+});
+
+test("Caminbro recipes are free to preview and preserve compatible stripe and bed parts",()=>{
+  const ute=CARS.find(c=>c.id==="elCamino"), saved=blank(), record=saved.cars[ute.id];
+  const setups=CAMINBRO_RECIPES.map(({id})=>caminbroRecipe(ute,id));
+  assert.equal(new Set(setups.map(s=>s.options.accent)).size,3);
+  assert.equal(new Set(setups.map(s=>s.options.bed)).size,3);
+  assert(setups.every(s=>quote(ute,record,s).total>0));
+  assert.equal(saved.cash,START_CASH);
+  assert.equal(record.installed.options.bed,"stock");
+  assert.equal(allowed(car,"bed","rollbar"),false);
+  assert.equal(allowed(ute,"bed","rollbar"),true);
+  assert.equal(caminbroRecipe(car,"harbor"),null);
+  const custom=setups[0];
+  custom.options.accent="custom";
+  custom.accentColor="#3b91ff";
+  assert(quote(ute,record,custom).changes.some(part=>part.name==="Stripe color"));
+  assert(install(saved,ute,custom).ok);
+  const reloaded=loadSave({getItem:()=>JSON.stringify(saved)});
+  assert.equal(reloaded.cars[ute.id].installed.accentColor,"#3b91ff");
+  assert.equal(reloaded.cars[ute.id].installed.options.bed,"rollbar");
+  assert.equal(reloaded.cars[car.id].installed.options.bed,"stock");
+  const old=blank();delete old.cars[ute.id];delete old.cars[car.id].owned.bed;
+  assert.deepEqual(loadSave({getItem:()=>JSON.stringify(old)}),blank());
 });

@@ -18,7 +18,7 @@
   </header>
   <main class="workspace">
     <aside class="roster" aria-label="Vehicle roster">
-      <div class="section-label"><span>GARAGE</span><b>10 CARS</b></div>
+      <div class="section-label"><span>GARAGE</span><b id="rosterCount"></b></div>
       <div id="roster"></div>
       <div class="local-note"><i></i><div><strong>Local sandbox</strong><p>Builds stay in this browser. No login, real money, or game progress.</p></div></div>
     </aside>
@@ -28,6 +28,10 @@
         <p id="renderError" hidden>3D preview needs WebGL. You can still build cars and use the dyno below.</p>
         <div class="stage-head"><span id="bay">BAY / 01</span><h2 id="carName">Skyline R34</h2><p id="carRole">AWD TUNER</p></div>
         <div class="preview-state" id="previewState">INSTALLED BUILD</div>
+        <section id="recipes" aria-label="El Caminbro preset builds" hidden>
+          <div class="section-label"><span>QUICK BUILDS</span><small>PREVIEW ONLY</small></div>
+          <div id="recipeButtons"></div>
+        </section>
         <div class="stage-foot">
           <div class="camera-bar" aria-label="Preview angles">
             <button data-view="front" class="active">Front</button><button data-view="side">Side</button><button data-view="rear">Rear</button>
@@ -76,7 +80,7 @@
   </dialog>
   <dialog id="settingsDialog" class="modal">
     <form method="dialog"><header><div><small>PROTOTYPE ONLY</small><h2>Garage settings</h2></div><button value="cancel" aria-label="Close">×</button></header></form>
-    <p>Installations are saved per car on this browser. Resetting restores all ten factory builds and the starting credits.</p>
+    <p>Installations are saved per car on this browser. Resetting restores all factory builds and the starting credits.</p>
     <footer><label><input type="checkbox" id="confirmReset"> I want to reset this garage</label><button id="resetGarage" disabled>Reset garage</button></footer>
   </dialog>
   <script type="module" src="./ui.js"></script>
