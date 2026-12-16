@@ -438,9 +438,11 @@ function buildOpeningDoors(bodyGroup, spec) {
     // Hinged door panel: body skin + glass + trim + handle + inner card.
     const hinge = new THREE.Group();
     hinge.name = side > 0 ? "DoorRight" : "DoorLeft";
-    hinge.position.set(hingeX, 0, 0);
+    // Hinge axis sits on the door's front edge at the body side, not the
+    // car centreline, or the panel orbits forward across the fender.
+    hinge.position.set(hingeX, 0, side * spec.width * 0.5);
     const panel = new THREE.Group();
-    panel.position.x = -hingeX;
+    panel.position.set(-hingeX, 0, -side * spec.width * 0.5);
     hinge.add(panel);
     panel.add(doorShapeMesh(outline, 0.04, bodyMat, spec, side, 0.012));
     const glassPts = win.map(([x, y]) => [x + (x > 0.3 ? -0.015 : 0.015), y + 0.008]);
