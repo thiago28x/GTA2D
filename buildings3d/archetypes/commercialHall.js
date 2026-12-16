@@ -7,6 +7,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { buildShopParking } from "../shop-exterior.js";
 import { createBoatHull } from "./redbanMarina.js";
 import {
   createWindow,
@@ -330,6 +331,30 @@ export function buildCommercialHall(recipe, textures) {
   const vent = createRoofVent();
   vent.position.set(w * 0.28, roofPeakY - 0.15, -d * 0.22);
   root.add(vent);
+
+  // Opt-in integrated parking + exterior dressing (presets only; procedural
+  // halls keep the bare footprint). Shop shifts to the back of the parcel,
+  // lot fills the front. Footprint/body math mirrors shared/island-layout.js.
+  if (cfg.parking && !isBoatShed) {
+    const lotDepth = cfg.parking.depth || 9.4;
+    const lotW = cfg.parking.lotWidth || Math.max(w + 3, (cfg.parking.stalls || 5) * 2.6 + 1.6);
+    const shopGroup = new THREE.Group();
+    shopGroup.position.z = -lotDepth / 2;
+    for (const child of [...root.children]) shopGroup.add(child);
+    root.add(shopGroup);
+    const parking = buildShopParking({
+      lotW,
+      lotDepth,
+      stalls: cfg.parking.stalls || 5,
+      doubleRow: cfg.parking.doubleRow || false,
+      theme: cfg.theme || signWord.toLowerCase(),
+      seed: recipe.seed || 1,
+      textures,
+    });
+    parking.position.z = d / 2 - lotDepth / 2;
+    root.add(parking);
+    root.userData.supportSize = [w, d, 0, -lotDepth / 2];
+  }
 
   return root;
 }

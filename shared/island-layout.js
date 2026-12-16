@@ -57,6 +57,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const lotDepth = cfg?.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
     z = -lotDepth / 2 + 0.3 + (d || 5.6) / 2;
   }
+  if (arch === "commercialHall" && cfg?.parking) {
+    // Integrated lot in front: body (shop) sits at the back of the parcel.
+    z = -(cfg.parking.depth || 9.4) / 2;
+  }
   if (arch === "trailerHome") {
     [w,d] = ({
       singleWide:[9.6,3], doubleWide:[10,4.8], gulfstream:[8.3,2.8],
@@ -79,6 +83,16 @@ function lotSize(recipe, scale) {
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
   if (arch === "commercialHall") {
     const cfg = recipe.commercial || {};
+    if (cfg.parking) {
+      const lotW = cfg.parking.lotWidth || Math.max((cfg.width || 8.4) + 3, (cfg.parking.stalls || 5) * 2.6 + 1.6);
+      const parcelD = (cfg.depth || 6.0) + (cfg.parking.depth || 9.4);
+      return {
+        w: (lotW + 0.5) * effectiveScale,
+        d: (parcelD + 0.5) * effectiveScale,
+        radiusX: (lotW * 0.5 + 0.25) * effectiveScale,
+        radiusZ: (parcelD * 0.5 + 0.25) * effectiveScale,
+      };
+    }
     return {
       w: ((cfg.width || 8.4) + 1.8) * effectiveScale,
       d: ((cfg.depth || 6.0) + 1.2) * effectiveScale,
