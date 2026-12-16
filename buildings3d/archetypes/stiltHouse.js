@@ -577,7 +577,8 @@ export function buildStiltHouse(recipe, textures) {
     const bumpRoofTex = createCorrugatedTexture("#c9ced1", recipe.seed + 66);
     textures.push(bumpWoodTex, bumpRoofTex);
 
-    const bumpBox = createWorldBox(bumpW, bumpH, bumpD, createPixelMaterial(bumpWoodTex));
+    const bumpMat = createPixelMaterial(bumpWoodTex);
+    const bumpBox = createWorldBox(bumpW, bumpH, bumpD, bumpMat);
     bumpBox.position.set(w * 0.22, floorY + bumpH * 0.5, d * 0.5 + bumpD * 0.45);
     root.add(bumpBox);
 
@@ -595,6 +596,9 @@ export function buildStiltHouse(recipe, textures) {
       thickness: 0.09,
       roofMaterial: createPixelMaterial(bumpRoofTex),
       trimMaterial: createPixelMaterial("#464d54"),
+      // Close the open triangles between bump walls and the sloped slab.
+      fillMaterial: bumpMat,
+      fillWidth: bumpW,
     });
     bumpRoof.position.set(w * 0.22, floorY + bumpH, d * 0.5 + bumpD * 0.5);
     root.add(bumpRoof);
