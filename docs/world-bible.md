@@ -5,8 +5,8 @@ an NPC, mission, job, or map content, check this file. If your change moves an
 NPC, a job family, or a story beat, update this file in the same commit.
 
 **Status: plan only.** Nothing in this document is implemented by writing it.
-It records Thiago's direction (2026-12-15) plus the story planning from
-2026-12-14. Code catches up later, in the order at the bottom.
+It records Thiago's direction (2026-12-15, story rewrite 2026-12-16)
+plus the story planning from 2026-12-14. Code catches up later, in the order at the bottom.
 
 Related docs (this file links, does not duplicate):
 
@@ -25,6 +25,8 @@ Related docs (this file links, does not duplicate):
 
 Core fantasy: **you were somebody in Miami Core, you got framed and dumped on
 the poorest island with nothing, and you climb back island by island.**
+You get adopted by the worst crew in Florida: Luana runs you, Jake pays for
+everything, Travis ruins everything. That triangle is the comedy engine.
 
 ```mermaid
 flowchart LR
@@ -47,6 +49,10 @@ MMO shape, always:
 - **Between chapters the world is shared:** jobs, roles, property, events.
 - **No locked classes.** Roles are reputation tracks (section 5). Switching
   sides is allowed, at a cost. A double life is possible, with heat.
+- **Random player characters fit:** the story never says who you are, only
+  what Raul did to you. He runs the same scam on everybody, so hundreds of
+  broke players on Vice Key is not a plot hole, it is his business model.
+  NPCs use your player name; debt, hearts, and choices are per player.
 
 ---
 
@@ -82,8 +88,8 @@ to one NPC on island 3.
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Jake Duval | Story lead | Your crew, your past. The fall is personal through him. |
-| Luana Caminos | Story co-lead | Keeps you alive, pushes the comeback plan. |
+| Jake Duval | Crew: boat contact, resident cuck | Soft, loyal, pathetic. Luana's boyfriend on paper. Pays rent, food, repairs, bail, diapers, everything. Apologizes for existing. |
+| Luana Caminos | Crew: getaway mentor, dom boss of Jake | Hot, sharp, runs the comeback plan and runs Jake like a dog. Orders him around, controls his money, humiliates him in public. He loves it. Openly with Travis. |
 | Redban | Job boss: courier/boat tutorial | He fished you out. Debt + first jobs + `dockside_drop`. |
 | Bob the mechanic | Local heart, Trade unlock | Fixes your car, teaches mechanic work. |
 | Marta | Local heart | Trailer-row neighbor. First friendly face. |
@@ -100,7 +106,7 @@ parole checks (story visits only), Raul's shadow.
 | Nico Belic | **Job boss: ALL taxi missions** | Taxi is his whole deal. License, fares, dispatch. |
 | Ramon Belic | Faction/side: Belic Cousins | Taxi family chaos, bowling, debt disasters. |
 | Carl Hampton | Story lead | Conspiracy radio over a fishing dock. He connects your fall to the bigger plot. |
-| Travis Philips | Antagonist pressure | Smuggling and chaos deliveries. The illegal alternative to taxi money. |
+| Travis Philips | Crew chaos + antagonist pressure | Deranged but lovable maniac. Smuggling, chaos deliveries, illegal money. Home base Mangrove, but he is somehow always at Jake's trailer on Vice Key, with Luana. Nobody knows how he gets there. |
 | Kai | Local heart | Fisher. Fishing runs, water tutorial. |
 | Mrs. Alvarez | Local heart | Regular fare, neighborhood memory. |
 
@@ -109,7 +115,7 @@ parole checks (story visits only), Raul's shadow.
 | NPC | Big role | Why here |
 |---|---|---|
 | Frank Clinton | **Job boss: ALL repo missions** | Repo is his trade. License, targets, garage. |
-| Stephanie | Faction/side: Law | Corrections dept. Prison, parole, the cop path. She raided you in the intro. |
+| Stephanie | Faction/side: Law, iconic woman #2 | Corrections dept. Prison, parole, the cop path. She raided you in the intro. Cold dom energy, uniform, handcuffs, zero patience for Jake-style men. |
 | Lester Crust | Story lead | Heist planner hiding in industrial sprawl. Plans the port score. |
 | Claudio Speed | Side: getaway driver | Silent crew. Getaway jobs and heist driving. |
 | Lamarr Davis | Side: street races / repo rival | Roast battles, races between container yards. |
@@ -119,8 +125,8 @@ parole checks (story visits only), Raul's shadow.
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Bia Lux | Story lead (with Roxie) | Livestream fame arc. Your public comeback. |
-| Roxie | Story co-lead / getaway | Brand deals and getaway driving. Fame with wheels. |
+| Bia Lux | Story lead, iconic woman #3 | Livestream fame arc. Your public comeback. Camera always on, turns your crimes into content. |
+| Roxie | Story co-lead / getaway, iconic woman #4 | Brand deals and getaway driving. Fame with wheels. Luana's rival: same energy, better sponsors. |
 | Bobby Ice | **Job boss: promo stunts / club security** | Only Raw Records. Celebrity babysitting pays. |
 | Dre King | Job boss 2: viral shoots / races | Promo that turns into police chases. |
 | Lancelot Dance | Faction/side + antagonist pressure | Nightclub deals and double-crosses. |
@@ -134,7 +140,7 @@ parole checks (story visits only), Raul's shadow.
 | Mike Townsend | **Job boss: property buy/flip/rent** | Family man with houses. Teaches the empire game. |
 | Carlos Johnson | Story lead | Neighborhood defense. His block is what Raul wants to buy. |
 | Raul Batista | Antagonist | The betrayer, now a "developer". Coral is his beachhead. |
-| Catarina | Antagonist pressure | Cartel money laundered through suburb property. |
+| Catarina | Antagonist pressure, iconic woman #5 | Cartel money laundered through suburb property. Elegant, terrifying, smiles while threatening your family. |
 | Ken Rosenburger | Side: legal cleanups | Lawyer. Clears records, fights Raul on paper. |
 | Tony Verano | Faction/side: old empire | Old-school turf and nightclub money retiring to the suburbs. |
 
@@ -145,6 +151,65 @@ Parked-island note: when 6-10 open, NPCs do **not** move house. New cast or
 promoted locals fill them; existing NPCs visit in story missions only.
 (Lester's heist board and Tony's club empire grow toward Neon Marina /
 Sunset Blvd without relocating them.)
+
+
+### The crew triangle: Luana, Jake, Travis (the comedy engine)
+
+This is the viral hook. Online, everybody mocks Jason for being soft, and
+everybody loves Trevor. We lean all the way in:
+
+- **Luana is the dom.** She runs the crew, the plan, and Jake. She orders
+  him around, takes his paycheck, makes him cook, clean, drive, and beg.
+  She is never a victim and never confused: she is playing both men and
+  enjoying it.
+- **Jake is the cuck who pays.** Rent, food, car repairs, bail, dates he
+  is not invited to. His catchphrase energy: "we are working on trust"
+  while Luana and Travis disappear into his own trailer. Kind, loyal,
+  pathetic, funny because he never learns.
+- **Travis is deranged but fun.** Screaming, half-dressed, stealing boats,
+  starting police chases for sport, giving illegal missions that pay great
+  and go wrong instantly. He is openly with Luana all the time: Jake's
+  trailer, Jake's car, Jake's bed. Every chapter he crashes in, ruins the
+  plan, makes it funnier and more violent, and Jake pays for the damage.
+- **The kid.** Luana has a toddler son, Junior. She says he is Jake's.
+  He is obviously Travis's: same hair, same temper, same evil laugh.
+  Jake pays for diapers and child support and calls himself "stepdad of
+  the year." Travis teaches him bad words. Luana denies everything.
+  Junior is never in danger and never in missions; Marta babysits at
+  Trailer Row. He is a running gag, not a plot device.
+- **Player place in it:** you are the new stray they adopted. Luana bosses
+  you like Jake, Travis drags you into crime, Jake pays your bail once
+  and cries about it. Dating Luana is allowed (see dating rule); Travis
+  shows up, Jake pays for the date.
+
+### Five iconic women, baked into the story
+
+At least five women NPCs are story pillars, not decoration. Each has a
+look, a personality, a chapter, and a job/perk. All five are dateable
+under the dating rule below; dating never changes their story role.
+
+1. **Luana Caminos** (Vice Key): dom getaway queen, crew boss, triangle.
+2. **Stephanie** (Rust Harbor): corrections dom, Law path, parole checks,
+   prison. The woman who raided you and can still ruin your life legally.
+3. **Bia Lux** (Pelican Strip): livestream fame queen. Your comeback is
+   her content; she can make you famous or cancel you.
+4. **Roxie** (Pelican Strip): brand-deal getaway driver, Luana's rival.
+   Same dom energy, corporate sponsors, better car.
+5. **Catarina** (Coral Heights): cartel money in a suburb dress. Elegant,
+   terrifying, launders through houses, knows where Raul's money went.
+
+Plus the local women (Marta, Rosa, Luna, Mrs. Alvarez) as heart, gossip,
+and dating pool on their home islands.
+
+### Dating rule (optional, never blocks story)
+
+- **Every female NPC is optionally dateable:** hearts, dates, jealousy
+  comedy, marriage perks later. Per-player state, like all relationships.
+- **Dating does not affect the main story.** No story lock, no required
+  romance, no punishment for ignoring it or dating everyone.
+- Jealousy is comedy, not a fail state: Luana dates trigger Travis/Jake
+  gags, Stephanie dates trigger parole jokes, Bia dates get livestreamed.
+- Game state is the brain; LLM chat/texts plug in much later as the mouth.
 
 ---
 
@@ -163,8 +228,8 @@ These rules are the fix, for every future addition:
    a tow) only as a variant owned by that island's boss, rethemed to the
    island. The family name and license stay with the home island.
 5. **Every island has exactly:** 1 story-lead chain, 1 main job boss,
-   1 side/faction contact, 1 antagonist pressure, locals for heart and
-   dating later. If a slot is empty, that is the next NPC to write. If a
+   1 side/faction contact, 1 antagonist pressure, locals for heart.
+   Dating is optional for every female NPC and never blocks story. If a slot is empty, that is the next NPC to write. If a
    slot has two, one of them moves or waits.
 6. **Missions name their owner.** Every contract's giver is the job boss or
    story lead of its island. No anonymous mission boards for named work.
@@ -221,13 +286,14 @@ law**. NPCs read them. Endings read them.
 - **Intro — Miami Core.** Playable glamour, big score, Raul's betrayal,
   Catarina's missing money, Stephanie's raid, boat chase, blackout.
   Flag seeded: who you protected on the way out (loyalty).
-- **Ch.1 Vice Key — "Broke".** Wake up, meet the heart cast, courier
-  tutorial for Redban, Bob fixes the car, first parole check from
-  Stephanie (visit), pay the debt, buy the trailer. Flag: how you paid
-  (greed vs loyalty to locals).
+- **Ch.1 Vice Key — "Broke".** Wake up, get adopted by Luana/Jake/Travis
+  (meet Junior, watch Jake pay for everything), courier tutorial for
+  Redban, Bob fixes the car, first parole check from Stephanie (visit),
+  pay the debt, buy the trailer. Flag: how you paid (greed vs loyalty).
 - **Ch.2 Mangrove Bay — "Fares and Fish".** Nico's taxi license, Ramon's
-  chaos, Carl's radio starts naming names from your fall, Travis offers
-  smuggling money. Flag: legit fares or quiet cargo (law vs greed).
+  chaos, Carl's radio starts naming names from your fall, Travis (home
+  island, finally) offers smuggling money and brags about Luana. Jake
+  drives over to bring her lunch. Flag: legit fares or quiet cargo.
 - **Ch.3 Rust Harbor — "Pick a Side".** Frank's repo license, Stephanie
   offers the Law path from inside the prison system, Lester plans a port
   heist, Big Vape squeezes the docks. Flag: Law, Street, or double life.
@@ -248,8 +314,9 @@ law**. NPCs read them. Endings read them.
   island is home.
 
 Dating/marriage and LLM chat plug into this later (registry cards already
-carry dating fields). Locals are the dating pool first; story leads unlock
-later. Game state is the brain, LLM is only the mouth.
+carry dating fields). Every female NPC is optionally dateable, story
+pillars included, and dating never affects the main story. Game state is
+the brain, LLM is only the mouth.
 
 ---
 
