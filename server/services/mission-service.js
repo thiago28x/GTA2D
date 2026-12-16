@@ -2,7 +2,12 @@ import {
   abandonMission, createMissionRunner, getMissionState, requiredVehicleModel,
   startMission, stepMission,
 } from "../../shared/missions.js";
-import { encodeMessage, S2C } from "../../shared/protocol.js";
+import { encodeMessage, PLAYER_MODE, S2C } from "../../shared/protocol.js";
+import { TALK_RANGE } from "../../shared/npc-relationship.js";
+import {
+  WAKE_UP_BROKE, WAKE_STEPS, WAKE_VERSION, WAKE_DEBT,
+  wakeText, wakeDebtText, wakeUpBrokeRun,
+} from "../../shared/wake-up-broke.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, docksideText } from "../../shared/dockside-playtest.js";
 
@@ -41,6 +46,7 @@ export class MissionService {
     }
     player.missions = {
       runner,
+      wake: this.docksidePlaytest?.wakeUpBroke ? { index: 0, saving: null } : null,
       completed: new Set(),
       pending: new Map(),
       ready: runner.catalog.length === 0,
@@ -65,20 +71,35 @@ export class MissionService {
   }
 
   view(player) {
-    const { runner, ready, completed, pending } = player.missions;
-    const run = getMissionState(runner);
+    const { runner, ready, completed, pending, wake } = player.missions;
+    const waking = this.wakeUpBrokeInProgress(player);
+    const run = getMissionState(runner)
+      ?? (wake ? wakeUpBrokeRun(wake.index, this.docksidePlaytest.wakeUpBroke) : null);
     if (run && pending.has(run.missionId)) run.status = "reward_pending";
+    const wakeEntry = wake ? {
+      id: WAKE_UP_BROKE,
+      title: wakeText("wake.title"),
+      briefing: wakeText("wake.briefing"),
+      rewardCash: 0,
+      giver: resolveMissionNpc({ npcId: WAKE_STEPS[wake.index]?.npcId ?? "bob-mechanic" }),
+      completed: !waking,
+      story: true,
+    } : null;
     return {
       ready,
+      ...(wake ? { wakeUpBroke: {
+        index: wake.index, completed: !waking,
+        debtDue: wake.index >= 3 ? WAKE_DEBT : null,
+      } } : {}),
       ...(this.docksidePlaytest ? {
-        offer: ready && !pending.size && !completed.has(DOCKSIDE_MISSION) && run?.status !== "active"
+        offer: ready && !waking && !pending.size && !completed.has(DOCKSIDE_MISSION) && run?.status !== "active"
           ? { id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION }
           : null,
       } : {}),
       // Vehicle-locked missions (taxi fares) are only visible while driving
       // that vehicle. The active run stays listed so it can be abandoned
       // after stepping out mid-fare.
-      catalog: runner.catalog
+      catalog: (waking ? [] : runner.catalog)
         .filter((mission) => {
           const required = requiredVehicleModel(mission);
           return !required || player.vehicleModel === required
@@ -89,7 +110,8 @@ export class MissionService {
           giver: resolveMissionNpc(giver),
           completed: completed.has(id),
           rewardPending: pending.has(id),
-        })),
+        }))
+        .concat(wakeEntry ?? []),
       run,
       money: player.money,
     };
@@ -101,9 +123,43 @@ export class MissionService {
     }
   }
 
+  wakeUpBrokeInProgress(player) {
+    const wake = player.missions?.wake;
+    return Boolean(wake && wake.index < WAKE_STEPS.length);
+  }
+
+  // The client requests a normal NPC interaction. Only the expected,
+  // nearby NPC on the server can advance this ordered story.
+  wakeUpBrokeTalk(player, npcId, tell) {
+    if (!this.wakeUpBrokeInProgress(player)) return false;
+    const { wake, ready } = player.missions;
+    const step = WAKE_STEPS[wake.index];
+    const pos = this.docksidePlaytest.wakeUpBroke.positions[step.npcId];
+    if (!ready || wake.saving || npcId !== step.npcId || player.interior
+        || player.mode !== PLAYER_MODE.ON_FOOT
+        || Math.hypot(player.x - pos.x, player.z - pos.z) > TALK_RANGE) return true;
+    const index = wake.index + 1;
+    const complete = index === WAKE_STEPS.length;
+    wake.saving = Promise.resolve(this.store.saveMissionProgress(
+      player.id, WAKE_UP_BROKE, complete ? "succeeded" : "active",
+      { version: WAKE_VERSION, stepIndex: index },
+    )).then(() => {
+      wake.index = index;
+      if (!player.missions.detached) {
+        // Publish the conversation first. The phone offer is visible
+        // afterwards, and waits for Bob's line to be dismissed in the UI.
+        tell({ line: wakeText(step.line, { debt: wakeDebtText() }) }, complete);
+        this.publish(player);
+      }
+    }).catch((error) => {
+      console.warn("[missions] Could not save Wake Up Broke:", error.message);
+    }).finally(() => { wake.saving = null; });
+    return true;
+  }
+
   action(player, message) {
     const { runner, ready, pending } = player.missions;
-    if (!ready) return;
+    if (!ready || this.wakeUpBrokeInProgress(player)) return;
     if (this.docksidePlaytest && message.action !== "abandon") {
       const { completed } = player.missions;
       const acceptsOffer = message.action === "accept_offer" && message.missionId === DOCKSIDE_OFFER;
@@ -177,6 +233,11 @@ export class MissionService {
     if (!session.ready) {
       const records = await this.store.getMissionProgress(player.id);
       for (const { missionId, status, progress } of records) {
+        if (session.wake && missionId === WAKE_UP_BROKE && progress?.version === WAKE_VERSION) {
+          const index = status === "succeeded" ? WAKE_STEPS.length : progress.stepIndex;
+          if (Number.isInteger(index) && index >= 0 && index <= WAKE_STEPS.length) session.wake.index = index;
+          continue;
+        }
         if (!session.runner.catalog.some((mission) => mission.id === missionId)) continue;
         if (status === "succeeded") session.completed.add(missionId);
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });
@@ -225,6 +286,7 @@ export class MissionService {
       } else this.docksideRuns.delete(player.id);
     }
     await player.analyticsPending;
+    await session.wake?.saving;
     await session.inFlight;
     if (session.pending.size) await this.flush(player, false);
   }

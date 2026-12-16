@@ -7,6 +7,7 @@
  * server/services/mission-service.js.
  */
 import { portraitElement, prettyRole } from "./npc-ui.js";
+import { wakeText } from "../shared/wake-up-broke.js";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
@@ -46,7 +47,7 @@ export function missionKindChip(entry) {
   const kind = missionKind(entry);
   const chip = document.createElement("span");
   chip.className = `mission-chip is-kind-${kind}`;
-  chip.textContent = kind === "taxi" ? "Taxi" : "Contract";
+  chip.textContent = entry?.story ? wakeText("wake.story") : kind === "taxi" ? "Taxi" : "Contract";
   return chip;
 }
 
@@ -114,9 +115,10 @@ export function missionCard(entry, run, onAction) {
   action.type = "button";
   action.className = "mission-action" + (active && isCurrent ? " is-abandon" : "");
   action.dataset.missionId = entry.id;
-  action.textContent = active && isCurrent ? "Abandon run"
+  action.textContent = entry.story ? wakeText("wake.inSequence") : active && isCurrent ? "Abandon run"
     : entry.completed ? "Replay" : isCurrent ? "Try again" : "Start contract";
-  foot.append(payoutBar(entry), action);
+  if (entry.story) foot.append(action);
+  else foot.append(payoutBar(entry), action);
   action.addEventListener("click", () =>
     onAction(active && isCurrent ? "abandon" : "start", entry.id));
 
@@ -247,15 +249,17 @@ export class MissionHUD {
     this.banner.hidden = !mission;
     if (mission) {
       this.title.textContent = mission.title;
-      const line = run.objective?.label ?? outcomes[run.status] ??
+      const line = run.objective?.label ?? (mission.story && run.status === "succeeded" ? wakeText("wake.done") : null)
+        ?? outcomes[run.status] ??
         (paid ? `Fare complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       if (this.objective.textContent !== line) this.objective.textContent = line;
       this.clock.hidden = run.remainingSec === null;
       this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;
       this.banner.classList.toggle("urgent", run.remainingSec !== null && run.remainingSec <= 10);
       this.banner.dataset.status = run.status;
-      if (this.trackerPortrait.dataset.missionId !== mission.id) {
-        this.trackerPortrait.dataset.missionId = mission.id;
+      const portraitKey = mission.id + ":" + (mission.giver?.npcId ?? mission.giver?.name ?? "");
+      if (this.trackerPortrait.dataset.missionId !== portraitKey) {
+        this.trackerPortrait.dataset.missionId = portraitKey;
         this.trackerPortrait.replaceChildren(
           ...(mission.giver ? [portraitElement(mission.giver, "npc-portrait-sm")] : []));
       }
@@ -263,7 +267,7 @@ export class MissionHUD {
       // Outcome receipts on every transition, whatever the mission type.
       const prev = this.prevRun;
       const sameRun = prev && prev.missionId === run.missionId;
-      if (paid || (sameRun && prev.status !== "succeeded" && run.status === "succeeded")) {
+      if (!mission.story && (paid || (sameRun && prev.status !== "succeeded" && run.status === "succeeded"))) {
         this.showReceipt(mission, "done", { paid });
       } else if (sameRun && prev.status === "active" && run.status === "failed") {
         this.showReceipt(mission, "failed");
@@ -303,7 +307,7 @@ export class MissionHUD {
     }
     for (const entry of catalog) {
       const { card, action } = missionCard(entry, run, this.onAction);
-      action.disabled = catalog.some((item) => item.rewardPending)
+      action.disabled = entry.story || catalog.some((item) => item.rewardPending)
         || (run?.status === "active" && run.missionId !== entry.id);
       this.list.append(card);
       if (focusedMission === entry.id) action.focus();

@@ -235,7 +235,7 @@ export const memoryAccountMethods = {
     return { ok: true, user: this._userOf(id) };
   },
 
-  async completeSetup(id, { playerMesh, username, spawn }) {
+  async completeSetup(id, { playerMesh, username, spawn, startingMoney }) {
     const p = this.players.get(id);
     if (!p) return { ok: false, error: "NOT_FOUND" };
     if (username !== undefined && this._usernameTaken(username, id)) {
@@ -247,6 +247,9 @@ export const memoryAccountMethods = {
       p.x = spawn.x;
       p.z = spawn.z;
       p.heading = spawn.heading;
+    }
+    if (p.isTest && p.onboarded !== true && Number.isSafeInteger(startingMoney) && startingMoney >= 0) {
+      p.money = startingMoney;
     }
     p.onboarded = true;
     p.setupCompletedAt = p.setupCompletedAt || new Date().toISOString();

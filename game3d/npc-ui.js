@@ -50,8 +50,10 @@ export function heartsText(hearts = 0) {
 }
 
 export class NpcUI {
-  constructor({ contactsList }) {
+  constructor({ contactsList, onStoryClosed = null }) {
     this.contactsList = contactsList;
+    this.onStoryClosed = onStoryClosed;
+    this.storyOpen = false;
     this.contacts = [];
     this.hideTimer = null;
 
@@ -90,14 +92,18 @@ export class NpcUI {
     this.metaEl.textContent =
       `${prettyRole(talk.card.role)} · ${stage} · ${heartsText(talk.hearts)}${gained}`;
     this.lineEl.textContent = `“${talk.line}”`;
+    this.storyOpen = Boolean(talk.story);
     this.box.hidden = false;
     clearTimeout(this.hideTimer);
-    this.hideTimer = setTimeout(() => this.hideDialogue(), 7000);
+    this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : 7000);
   }
 
   hideDialogue() {
+    const storyWasOpen = this.storyOpen;
+    this.storyOpen = false;
     this.box.hidden = true;
     clearTimeout(this.hideTimer);
+    if (storyWasOpen) this.onStoryClosed?.();
   }
 
   updateContacts(contacts = []) {

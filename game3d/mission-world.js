@@ -72,7 +72,7 @@ export class MissionMarker {
   update(run) {
     const objective = run?.objective;
     this.objective = objective;
-    this.group.visible = Boolean(objective);
+    this.group.visible = Boolean(objective && objective.kind !== "talk");
     if (objective) {
       this.color = objective.role === "dropoff" || run.stepIndex > 0 ? DESTINATION : PICKUP;
       const ground = this.groundHeight?.(objective.x, objective.z) ?? 0;

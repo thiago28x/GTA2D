@@ -176,7 +176,8 @@ export class GameRoom {
       await this.removePlayer(id);
     }
 
-    const fallbackSpawn = this.docksidePlaytest?.spawn ?? getRandomRoadsideSpawn(Math.random, this.map);
+    const fallbackSpawn = this.docksidePlaytest?.wakeUpBroke?.spawn ?? this.docksidePlaytest?.spawn
+      ?? getRandomRoadsideSpawn(Math.random, this.map);
     const cleanName = sanitizeUsername(username);
 
     const saved = await this.store.loadOrCreatePlayer({
@@ -256,7 +257,11 @@ export class GameRoom {
     if (this.docksidePlaytest && this.players.size === 0) {
       const attemptActive = player.missions?.runner.run?.status === "active";
       const spec = this.docksidePlaytest.car;
-      if (!attemptActive) {
+      if (this.missions?.wakeUpBrokeInProgress(player)) {
+        // Keep the saved walk/checkpoint on reconnect; the courier car is
+        // not available to a new story profile until Bob is done.
+        this.vehicles.clearReservedVehicle(spec);
+      } else if (!attemptActive) {
         // Fresh or settled attempt: restore the marina starting point and
         // return the previous trip's Gulf to its designated bay.
         const { x, z, heading } = this.docksidePlaytest.spawn;
@@ -830,7 +835,13 @@ export class GameRoom {
 
   handleNpcAction(playerId, message) {
     const player = this.players.get(playerId);
-    if (player) this.npcs?.action(player, message);
+    if (!player) return;
+    if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
+    if (message.action === "talk" && this.missions?.wakeUpBrokeTalk(player, message.npcId, (story, completed) => {
+      this.npcs?.talk(player, message.npcId, story);
+      if (completed) this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
+    })) return;
+    this.npcs?.action(player, message);
   }
 
   async removePlayer(playerId) {

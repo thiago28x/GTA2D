@@ -10,7 +10,8 @@ const branch = Bun.spawnSync(["git", "branch", "--show-current"], {
   cwd: root, stderr: "ignore",
 }).stdout.toString().trim() || "(detached checkout)";
 const reload = createLocalReload(root);
-const docksidePlaytest = process.argv[3] === "--dockside-playtest";
+const wakeUpBroke = process.argv[3] === "--wake-up-broke";
+const docksidePlaytest = wakeUpBroke || process.argv[3] === "--dockside-playtest";
 const game = await createGameServer({
   host: "127.0.0.1",
   port,
@@ -18,7 +19,7 @@ const game = await createGameServer({
   apiUrl: "",
   trustProxy: false,
   devMode: true,
-  localDev: { checkout: { root, branch }, reload, docksidePlaytest },
+  localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke },
   ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",
     adminEmails: [], enabledRegions: Object.fromEntries(REGIONS.map(({ id }) => [id, id === DOCKSIDE_REGION])),
     trafficCount: 0, maxPlayers: 1 } : {}),

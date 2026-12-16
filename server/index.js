@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION, withDocksideMarina } from "../shared/dockside-playtest.js";
+import { WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
@@ -166,6 +167,7 @@ export async function createGameServer(overrides = {}) {
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const docksidePlaytest = Boolean(localDev?.docksidePlaytest);
+  const wakeUpBroke = docksidePlaytest && localDev.wakeUpBroke === true;
   if (docksidePlaytest && (config.host !== "127.0.0.1" || store.mode !== "memory")) {
     throw new Error("Dockside playtest requires loopback and a clean in-memory store.");
   }
@@ -180,7 +182,11 @@ export async function createGameServer(overrides = {}) {
       : buildIslandStaticLayout({ map });
     if (!isDocksideMap) return layout;
     const locations = docksideLocations(map);
-    return { ...layout, initialParkedVehicles: [locations.car], docksidePlaytest: locations };
+    return {
+      ...layout,
+      initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
+      docksidePlaytest: { ...locations, wakeUpBroke: wakeUpBroke ? wakeUpBrokeLocations(map) : null },
+    };
   };
 
   const regionStatusPath =
@@ -384,7 +390,7 @@ export async function createGameServer(overrides = {}) {
         const token = bearer(req);
         const existing = token ? await auth.authenticate(token) : null;
         if (existing?.isTest && existing.username?.startsWith("Dockside_")) {
-          return Response.json({ token, user: existing }, { headers: { "Cache-Control": "no-store" } });
+          return Response.json({ token, user: existing, wakeUpBroke }, { headers: { "Cache-Control": "no-store" } });
         }
         const id = crypto.randomUUID();
         const account = await auth.signup({
@@ -395,10 +401,13 @@ export async function createGameServer(overrides = {}) {
         if (!account.ok) return new Response("Could not create test profile", { status: 503 });
         const setup = await store.completeSetup(account.user.id, {
           playerMesh: account.user.playerMesh,
-          spawn: docksideLocations(loadRegionMap(DOCKSIDE_REGION)).spawn,
+          spawn: wakeUpBroke
+            ? wakeUpBrokeLocations(withDocksideMarina(loadRegionMap(DOCKSIDE_REGION))).spawn
+            : docksideLocations(loadRegionMap(DOCKSIDE_REGION)).spawn,
+          ...(wakeUpBroke ? { startingMoney: WAKE_STARTING_CASH } : {}),
         });
         if (!setup.ok) return new Response("Could not set up test profile", { status: 503 });
-        return Response.json({ token: account.token, user: setup.user }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ token: account.token, user: setup.user, wakeUpBroke }, { headers: { "Cache-Control": "no-store" } });
       }
 
       if (localDev && req.method === "GET") {
@@ -557,7 +566,7 @@ export async function createGameServer(overrides = {}) {
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
-              ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true } : {}),
+              ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;

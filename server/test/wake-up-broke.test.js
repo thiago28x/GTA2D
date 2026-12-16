@@ -1,0 +1,147 @@
+import { expect, test } from "bun:test";
+import { createGameServer } from "../index.js";
+import { createStore } from "../db/store.js";
+import { loadRegionMap } from "../world/map-loader.js";
+import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { isOnLandOrBridge } from "../../shared/island-math.js";
+import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
+import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, withDocksideMarina } from "../../shared/dockside-playtest.js";
+import {
+  WAKE_UP_BROKE, WAKE_DEBT, WAKE_STEPS, WAKE_TRAILER_ID, WAKE_VERSION, wakeUpBrokeLocations,
+} from "../../shared/wake-up-broke.js";
+
+function receive(socket, predicate) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.removeEventListener("message", read);
+      reject(new Error("Timed out waiting for Wake Up Broke state"));
+    }, 4500);
+    function read(event) {
+      const value = JSON.parse(event.data);
+      if (!predicate(value)) return;
+      clearTimeout(timer);
+      socket.removeEventListener("message", read);
+      resolve(value);
+    }
+    socket.addEventListener("message", read);
+  });
+}
+
+test("Wake Up Broke cast and starter wreck fit the real Vice Key landmarks", () => {
+  const map = withDocksideMarina(loadRegionMap(DOCKSIDE_REGION));
+  const { buildingAnchors, colliders } = buildIslandStaticLayout({ map });
+  expect(buildingAnchors.find(({ id }) => id === WAKE_TRAILER_ID)?.category).toBe("trailer");
+  expect(buildingAnchors.some(({ archetype }) => archetype === "redbanMarina")).toBe(true);
+  const loc = wakeUpBrokeLocations(map);
+  expect(Object.keys(loc.positions)).toEqual(WAKE_STEPS.map(({ npcId }) => npcId));
+  for (const [name, {x,z}] of Object.entries({ spawn: loc.spawn, wreck: loc.wreck, ...loc.positions })) {
+    expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
+    expect(colliders.filter((c) =>
+      Math.abs(x-c.x) <= c.halfW + 0.4 && Math.abs(z-c.z) <= c.halfD + 0.4), name).toEqual([]);
+  }
+});
+
+test("Wake Up Broke requires all four real talks, resumes and unlocks paid Dockside without charging the debt", async () => {
+  const store = createStore();
+  const server = await createGameServer({
+    port: 0, host: "127.0.0.1", store, maxPlayers: 1, trafficCount: 0,
+    localDev: { docksidePlaytest: true, wakeUpBroke: true, checkout: { branch: "test" }, reload: { inject: html => html } },
+  });
+  const sockets = [];
+  const send = (socket, payload) => socket.send(JSON.stringify(payload));
+  try {
+    const endpoint = server.url + "/__dockside-playtest";
+    const res = await fetch(endpoint, { method: "POST" });
+    expect(res.status).toBe(200);
+    const profile = await res.json();
+    expect(profile.wakeUpBroke).toBe(true);
+    expect(profile.user.money).toBe(0);
+    async function join() {
+      const socket = new WebSocket(server.wsUrl + "?token=" + profile.token);
+      sockets.push(socket);
+      await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
+      const ready = receive(socket, (m) => m.type === S2C.WELCOME);
+      send(socket, { type: C2S.JOIN, protocol: PROTOCOL_VERSION });
+      return { socket, welcome: await ready };
+    }
+    let { socket, welcome } = await join();
+    const story = server.room.docksidePlaytest.wakeUpBroke;
+    expect(welcome.self.x).toBeCloseTo(story.spawn.x);
+    expect(welcome.self.z).toBeCloseTo(story.spawn.z, 1);
+    expect(welcome.vehicles).toHaveLength(0);
+    expect(welcome.missions).toMatchObject({ money: 0, offer: null, run: {
+      missionId: WAKE_UP_BROKE, status: "active", stepIndex: 0, stepCount: 4, remainingSec: null,
+      objective: { npcId: "jake-duval", kind: "talk" },
+    } });
+    const me = () => server.room.players.get(profile.user.id);
+    const callNpc = (npcId) => send(socket, { type: C2S.NPC_ACTION, action: "talk", npcId });
+    send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: DOCKSIDE_OFFER });
+    callNpc("bob-mechanic");
+    const original = { x: me().x, z: me().z };
+    Object.assign(me(), { x: original.x + 13, z: original.z });
+    callNpc("jake-duval");
+    await Bun.sleep(140);
+    expect(me().missions.wake.index).toBe(0);
+    expect(me().missions.runner.run).toBeNull();
+    Object.assign(me(), original);
+    async function talk(index) {
+      const npcId = WAKE_STEPS[index].npcId;
+      const speech = receive(socket, (m) => m.type === S2C.NPC_STATE && m.talk?.story && m.talk.npcId === npcId);
+      const progress = receive(socket, (m) => m.type === S2C.MISSION_STATE && m.wakeUpBroke?.index === index + 1);
+      callNpc(npcId);
+      return { talk: (await speech).talk, state: await progress };
+    }
+    const jake = await talk(0);
+    expect(jake.talk.line).toContain("crash");
+    expect(jake.state.run.objective.npcId).toBe("luana-caminos");
+    const luana = await talk(1);
+    expect(luana.talk.line).toContain("bridge");
+    expect(luana.state.offer).toBeNull();
+    socket.close();
+
+    ({ socket, welcome } = await join());
+    expect(welcome.missions).toMatchObject({ money: 0, wakeUpBroke: { index: 2, completed: false }, run: {
+      stepIndex: 2, objective: { npcId: "redban" },
+    } });
+    expect(welcome.vehicles).toHaveLength(0);
+    Object.assign(me(), story.positions.redban);
+    const redban = await talk(2);
+    expect(redban.talk.line).toContain("$2,500");
+    expect(redban.state.wakeUpBroke).toMatchObject({ debtDue: WAKE_DEBT, completed: false });
+    expect(redban.state.money).toBe(0);
+    expect(redban.state.offer).toBeNull();
+    Object.assign(me(), story.positions["bob-mechanic"]);
+    const bob = await talk(3);
+    expect(bob.talk.line).toContain("fix it later");
+    expect(bob.state).toMatchObject({
+      money: 0, wakeUpBroke: { index: 4, completed: true, debtDue: WAKE_DEBT },
+      run: { missionId: WAKE_UP_BROKE, status: "succeeded" },
+      offer: { id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION },
+    });
+    expect(await store.getMissionProgress(profile.user.id)).toEqual([
+      { missionId: WAKE_UP_BROKE, status: "succeeded", progress: { version: WAKE_VERSION, stepIndex: 4 } },
+    ]);
+    expect(me().crime.points).toBe(0);
+    expect(store.ledger.size).toBe(0);
+    expect(server.room.vehicles.getAllMeta()).toHaveLength(1);
+    const dockside = receive(socket, (m) => m.type === S2C.MISSION_STATE && m.run?.missionId === DOCKSIDE_MISSION);
+    send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: DOCKSIDE_OFFER });
+    expect((await dockside).run).toMatchObject({ status: "active", stepIndex: 0, remainingSec: null });
+    const [vehicle] = server.room.vehicles.getAllMeta();
+    const car = server.room.vehicles.get(vehicle.n);
+    Object.assign(me(), { x: car.x, z: car.z + 1 });
+    const entered = receive(socket, (m) => m.type === S2C.SNAPSHOT && m.self.vehicleId === vehicle.n);
+    send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: vehicle.n });
+    await entered;
+    const delivery = receive(socket, (m) => m.type === S2C.MISSION_STATE && m.run?.stepIndex === 1);
+    Object.assign(car, server.room.docksidePlaytest.MARINA);
+    expect((await delivery).run.remainingSec).toBe(45);
+    const payout = receive(socket, (m) => m.type === S2C.MISSION_STATE && m.run?.status === "succeeded");
+    Object.assign(car, server.room.docksidePlaytest.BAIT_SHOP);
+    expect((await payout).money).toBe(750);
+    expect(store.ledger.size).toBe(1);
+  } finally {
+    for (const socket of sockets) socket.close();
+    await server.stop();
+  }
+}, 14000);

@@ -1,6 +1,8 @@
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
+import { buildCar } from "../cars3d/builders.js";
+import { wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -327,12 +329,14 @@ const dayNight = new DayNightController({
 const urlParams = new URLSearchParams(location.search);
 const requestedRegionId = urlParams.get("regionId");
 const inDocksidePlaytest = gameConfig.docksidePlaytest === true && urlParams.get("offline") !== "1";
+const inWakeUpBroke = inDocksidePlaytest && gameConfig.wakeUpBroke === true;
 const activeRegion = getRegion(inDocksidePlaytest ? DOCKSIDE_REGION : requestedRegionId) || getRegion(DEFAULT_REGION_ID);
 const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
 const regionMap = inDocksidePlaytest ? withDocksideMarina(baseRegionMap) : baseRegionMap;
+const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
 if (isRustHarbor) {
@@ -370,6 +374,16 @@ renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
+if (wakeLayout) {
+  // This is the actual starter wreck outside the trailer, not the
+  // driveable Gulf Redban supplies for the following contract.
+  const { x, z, heading, modelId } = wakeLayout.wreck;
+  const wreck = buildCar(modelId, { forwardAxis: "z" });
+  wreck.group.position.set(x, surfaceHeight(x, z, regionMap) + 0.035, z);
+  wreck.group.rotation.set(0.03, heading, 0.075);
+  wreck.group.add(createNameTag(wakeText("wake.car"), { y: 1.82, color: "#ffd166" }));
+  renderer.scene.add(wreck.group);
+}
 const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;
 
@@ -521,7 +535,8 @@ function setOutdoorVisible(visible) {
   npcRenderer.group.visible = visible;
   doorMarkers.setVisible(visible);
   pickupWorld.setVisible(visible);
-  missionMarker.group.visible = visible && Boolean(missionState?.run?.objective);
+  missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
+    && missionState.run.objective.kind !== "talk";
   if (nightLights?.group) nightLights.group.visible = visible;
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
@@ -617,7 +632,11 @@ const missionHud = new MissionHUD({
   },
 });
 
-const npcUi = new NpcUI({ contactsList: document.getElementById("contactsList") });
+let wakeContacts = [];
+const npcUi = new NpcUI({
+  contactsList: document.getElementById("contactsList"),
+  onStoryClosed: () => syncDocksidePhone(missionState),
+});
 const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   canUse: () => !player.isInVehicle && settingsOverlay.hidden,
@@ -631,9 +650,10 @@ const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
 // server validates talk proximity against). Bodies reuse NpcRenderer;
 // nameplates attach once per NPC.
 const namedNpcBodies = namedNpcs()
-  .filter((card) => !inDocksidePlaytest || card.id === DOCKSIDE_NPC)
+  .filter((card) => !inDocksidePlaytest || (wakeLayout ? wakeLayout.positions[card.id] : card.id === DOCKSIDE_NPC))
   .map((card) => {
-    const pos = inDocksidePlaytest ? docksideLocations(regionMap).meet : npcSpawnPosition(card, activeRegionId, regionMap);
+    const pos = wakeLayout ? wakeLayout.positions[card.id]
+      : inDocksidePlaytest ? docksideLocations(regionMap).meet : npcSpawnPosition(card, activeRegionId, regionMap);
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,
@@ -663,7 +683,9 @@ function syncNamedNpcs(now) {
 function nearestNamedNpc(maxDist = 4) {
   if (player.isInVehicle) return null;
   let best = null;
+  const targetId = inWakeUpBroke ? missionState?.run?.objective?.npcId : null;
   for (const body of namedNpcBodies) {
+    if (targetId && body.npcId !== targetId) continue;
     const dist = Math.hypot(player.x - body.x, player.z - body.z);
     if (dist <= maxDist && (!best || dist < best.dist)) best = { ...body, dist };
   }
@@ -672,19 +694,34 @@ function nearestNamedNpc(maxDist = 4) {
 function talkToNearestNpc() {
   const npc = nearestNamedNpc();
   if (!npc) return false;
-  if (docksidePhone && npc.npcId === DOCKSIDE_NPC) {
+  if (docksidePhone && npc.npcId === DOCKSIDE_NPC
+      && (!inWakeUpBroke || missionState?.wakeUpBroke?.completed)) {
     docksidePhone.show();
     return true;
   }
   return net.sendNpcAction("talk", npc.npcId);
 }
 function openContacts() {
+  if (inWakeUpBroke && !missionState?.wakeUpBroke?.completed) return;
   net.sendNpcAction("contacts");
   setSettingsOpen(true);
   const tab = document.getElementById("contactsTab");
   if (tab) activateSettingsTab(tab);
 }
 document.getElementById("contactsButton")?.addEventListener("click", openContacts);
+
+function syncDocksidePhone(state) {
+  if (!docksidePhone) return;
+  // Keep Bob’s conversation visible; the courier text arrives after the
+  // dialogue is closed or has finished showing, never over the speaker.
+  const holdOffer = inWakeUpBroke && npcUi.storyOpen && state?.offer;
+  docksidePhone.update(holdOffer ? { ...state, offer: null } : state);
+}
+
+function setWakeContacts(contacts) {
+  wakeContacts = contacts;
+  npcUi.updateContacts(!inWakeUpBroke || missionState?.wakeUpBroke?.completed ? contacts : []);
+}
 
 function applyMissionState(state, notify = false) {
   const currentId = state?.run?.missionId;
@@ -695,7 +732,13 @@ function applyMissionState(state, notify = false) {
     && missionState?.run?.status === "reward_pending";
   missionState = state;
   missionHud.update(state, { paid });
-  docksidePhone?.update(state);
+  syncDocksidePhone(state);
+  if (inWakeUpBroke) {
+    const unlocked = Boolean(state?.wakeUpBroke?.completed);
+    const button = document.getElementById("contactsButton");
+    if (button) button.disabled = !unlocked;
+    if (unlocked) setWakeContacts(wakeContacts);
+  }
   missionMarker.update(state?.run);
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
     profileMoney = state.money;
@@ -777,7 +820,7 @@ const net = new NetClient({
     applyMissionState(msg, true);
   },
   onNpcState(msg) {
-    npcUi.updateContacts(msg.contacts ?? []);
+    setWakeContacts(msg.contacts ?? []);
     if (msg.talk) npcUi.showTalk(msg.talk);
   },
   onInteriorState(msg) {
@@ -876,7 +919,7 @@ const net = new NetClient({
       updateProfilePanel();
     }
     applyMissionState(msg.missions ?? null);
-    if (msg.npcs) npcUi.updateContacts(msg.npcs.contacts ?? []);
+    if (msg.npcs) setWakeContacts(msg.npcs.contacts ?? []);
     if (msg.crime) crimeUi.update(msg.crime);
     if (Array.isArray(msg.collectibles)) {
       collectedFlamingos.clear();
@@ -3164,7 +3207,10 @@ window.addEventListener("keydown", (e) => {
     updateWeaponHud();
   }
   if (k === "q" && !e.repeat && interiorState) interiorShopIndex += 1;
-  if (k === "t" && !e.repeat && !inDocksidePlaytest) net.sendDevSpawnCar(); // dev: random car, already inside; again = swap
+  if (k === "t" && !e.repeat) {
+    if (inWakeUpBroke) talkToNearestNpc();
+    else if (!inDocksidePlaytest) net.sendDevSpawnCar();
+  } // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
@@ -3600,7 +3646,8 @@ function tick(now) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
       mobileLabel = "ENTER";
     } else if (npc) {
-      text = isTouchDevice ? `TALK: ${npc.name}` : `F to talk: ${npc.name}`;
+      text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
+        ? wakeText("wake.talk", { name: npc.name }) : `F to talk: ${npc.name}`;
       mobileLabel = "TALK";
     }
     if (text) {

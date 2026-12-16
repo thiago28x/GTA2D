@@ -2227,6 +2227,7 @@
         window.__AUTH__ = await loadDocksideProfile();
         window.__GAME_CONFIG__ ??= {};
         window.__GAME_CONFIG__.docksidePlaytest = true;
+        window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
       } else {
         window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
       }
