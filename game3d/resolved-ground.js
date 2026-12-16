@@ -3,10 +3,12 @@ import { landHeight } from "../shared/island-math.js";
 import { pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
+import { createGrassTexture } from "../buildings3d/textures.js";
 
 export function fitSitePads(pads, ground, id, lotId, options, map) {
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map);
   const owner = ground.getOwner(id);
+  if (owner?.type === "building" && owner.entry.foundation === "flatten") return pads;
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map);
   if (owner?.type === "building") {
     const automatic = options?.mode !== "original";
     const yard = pads.find(pad => pad.userData.lawn)?.parent;
@@ -87,6 +89,21 @@ export function createGroundLayer(map, ground) {
     mesh.position.y = first.height;
     layer.add(mesh);
   }
+  const floorMeshes = [];
+  if (ground.flattenedLots?.length) {
+    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [] } };
+    const texture = createGrassTexture("#7dc243", 901);
+    layer.userData.foundationTexture = texture;
+    for (const lot of ground.flattenedLots) {
+      const shapes = lot.parts.map(polygonShape);
+      const material = new THREE.MeshLambertMaterial({ map: texture });
+      const mesh = buildGradedCap(shapes, levelMap, material);
+      mesh.position.y = lot.height;
+      mesh.userData.groundPad = true;
+      floorMeshes.push(mesh);
+      layer.add(mesh);
+    }
+  }
   const fences = [...ground.fences];
   for (const fence of ground.authoredFences) {
     if (!fence.clipped) continue;
@@ -95,7 +112,7 @@ export function createGroundLayer(map, ground) {
   }
   fenceBoxes(layer,fences,map);
   for (const [id,car] of ground.carResults) if (!car.valid) replaced.add(id);
-  return {layer,replaced};
+  return {layer,replaced,floorMeshes};
 }
 
 export function disposeGroundLayer(layer) {
@@ -105,4 +122,5 @@ export function disposeGroundLayer(layer) {
     mesh.material.dispose();
     if (mesh.isInstancedMesh) mesh.dispose();
   }
+  layer.userData.foundationTexture?.dispose();
 }

@@ -376,6 +376,13 @@
       <button id="btnRotR" title="E">⟳ 15° (E)</button>
       <button id="btnFocus" title="F">Focus (F)</button>
     </div>
+    <div id="foundationControls" hidden>
+      <div class="section-title">Building plot</div>
+      <div class="row">
+        <button id="btnFoundationRaise" type="button">Raise house level</button>
+        <button id="btnFoundationFlatten" type="button">Flatten plot</button>
+      </div>
+    </div>
     <div id="padPanel" hidden>
       <div class="section-title">Ground pad</div>
       <div class="fields" id="padFields">
@@ -881,6 +888,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
 
 // ---------- state: serialize / apply / history / autosave ----------
 function isChanged(rec) {
+  if (rec.foundation === "flatten") return true;
   if (rec.deleted || rec.pad) return true;
   const o = rec.original, p = rec.obj.position;
   return Math.abs(p.x - o.pos[0]) > 1e-4 || Math.abs(p.y - (rec.obj.userData.editorGrade ?? 0) - o.pos[1]) > 1e-4 ||
@@ -909,7 +917,8 @@ function serializeState() {
       if (!isChanged(rec)) continue;
       objects.push({
         id: rec.id, source: "default", name: rec.name, category: rec.category,
-        deleted: rec.deleted, pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
+        deleted: rec.deleted, ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
+        pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
       });
     } else if (!rec.deleted) {
       objects.push({
@@ -917,6 +926,7 @@ function serializeState() {
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
+        ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
         pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
       });
     }
@@ -966,6 +976,7 @@ function applyState(state) {
         records.delete(rec.id);
       } else {
         rec.pad = undefined;
+        rec.foundation = "raise";
         rec.deleted = false;
         rec.obj.visible = true;
         delete rec.obj.userData.editorGrade;
@@ -984,6 +995,7 @@ function applyState(state) {
       const rec = resolveDefaultRecord(entry.id);
       if (!rec) { skipped++; continue; }
       rec.pad = entry.pad;
+      rec.foundation = entry.foundation === "flatten" ? "flatten" : "raise";
       rec.deleted = !!entry.deleted;
       rec.obj.visible = !rec.deleted;
       rec.obj.position.fromArray(t.pos);
@@ -992,10 +1004,10 @@ function applyState(state) {
       applied++;
     } else if (entry.source === "added") {
       const added = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id);
-      if (added) { added.pad = entry.pad; added.parentId = entry.parentId; applied++; } else skipped++;
+      if (added) { added.pad = entry.pad; added.parentId = entry.parentId; added.foundation = entry.foundation === "flatten" ? "flatten" : "raise"; applied++; } else skipped++;
     } else if (entry.source === "clone") {
       const clone = addCloneObject(entry.cloneFrom, t, entry.name, entry.category, entry.id);
-      if (clone) { clone.pad = entry.pad; clone.parentId = entry.parentId; applied++; } else skipped++;
+      if (clone) { clone.pad = entry.pad; clone.parentId = entry.parentId; clone.foundation = entry.foundation === "flatten" ? "flatten" : "raise"; applied++; } else skipped++;
     } else skipped++;
   }
 
@@ -1420,6 +1432,12 @@ function refreshSelectionUI() {
   });
   const recs = selectedRecords();
   $("transformWrap").hidden = !recs.length;
+  const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
+  $("foundationControls").hidden = !building;
+  if (building) {
+    $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
+    $("btnFoundationFlatten").classList.toggle("active", recs[0].foundation === "flatten");
+  }
   if (!recs.length) {
     $("selName").textContent = "Nothing selected";
     $("selMeta").textContent = "Click a house, tree, car or prop.";
@@ -3510,6 +3528,15 @@ $("btnDuplicate").addEventListener("click", duplicateSelection);
 $("btnRotL").addEventListener("click", () => { if (rotateSelection(-15)) pushHistory(); });
 $("btnRotR").addEventListener("click", () => { if (rotateSelection(15)) pushHistory(); });
 $("btnFocus").addEventListener("click", focusSelection);
+function setSelectedFoundation(mode) {
+  const recs = selectedRecords();
+  if (recs.length !== 1 || !(recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale)) return;
+  recs[0].foundation = mode;
+  refreshSelectionUI();
+  pushHistory();
+}
+$("btnFoundationRaise").addEventListener("click", () => setSelectedFoundation("raise"));
+$("btnFoundationFlatten").addEventListener("click", () => setSelectedFoundation("flatten"));
 $("inSearch").addEventListener("input", refreshList);
 $("selCategory").addEventListener("change", refreshList);
 
@@ -3961,12 +3988,15 @@ function frame(now) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
-      if (rec.source === "default" && !obj.userData.fitFoundation) continue;
+      if (rec.source === "default" && !obj.userData.fitFoundation && rec.foundation !== "flatten") continue;
       if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
+          obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
-      const grade = fitHouseFoundation(obj,map);
+      const owner = rec.foundation === "flatten" ? siteGround?.getOwner(rec.id) : null;
+      const grade = owner?.foundationHeight ?? fitHouseFoundation(obj,map);
       obj.userData.gradeYaw = obj.rotation.y;
       obj.userData.gradeScale = obj.scale.x;
+      obj.userData.gradeFoundation = rec.foundation;
       obj.position.y += grade - (obj.userData.editorGrade ?? 0);
       obj.userData.editorGrade = grade;
       obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;

@@ -804,8 +804,11 @@ export function populateIslandWorld(
     const floors = [];
     for (const obj of root.children) {
       if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
-      if (obj.userData.fitFoundation && map?.terrain?.elevationZones?.length) {
-        obj.position.y += fitHouseFoundation(obj, map);
+      const foundationOwner = ground?.getOwner(obj.userData.stableId);
+      if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") && map?.terrain?.elevationZones?.length) {
+        obj.position.y += foundationOwner?.entry.foundation === "flatten"
+          ? foundationOwner.foundationHeight ?? fitHouseFoundation(obj, map)
+          : fitHouseFoundation(obj, map);
       }
       const owner = lotEntriesById.get(obj.userData.lotId)?.group;
       const pads = padMeshes(obj);
@@ -814,7 +817,7 @@ export function populateIslandWorld(
       else updatePads(pads, land, settings, map);
       floors.push(...pads);
     }
-    indexPadFloors(map, floors);
+    indexPadFloors(map, [...floors, ...(derived?.floorMeshes || [])]);
     if (derived) root.add(derived.layer);
   }
 

@@ -703,7 +703,7 @@ function computeSignature(map, extraSites, overrides, options) {
   const roads = map?.roads || null;
   const objects = (map?.objects || []).filter((o) => o && typeof o === "object").map((o) => [
     o.id, o.source, o.deleted, o.category, o.assetType, o.seed,
-    o.pos?.[0], o.pos?.[1], o.pos?.[2], o.rotY, o.scale, o.parentId,
+    o.pos?.[0], o.pos?.[1], o.pos?.[2], o.rotY, o.scale, o.parentId, o.foundation,
     o.pad?.mode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
   ]);
   const extras = extraSites.map((s) => [s.id, s.x, s.z, s.rotY, s.halfW, s.halfD, s.assetType, s.scale]);
@@ -1039,6 +1039,17 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
     owner.lot = cleanParts(parts);
     owner.lotArea = partsArea(owner.lot);
+    if (owner.entry.foundation === "flatten" && owner.lot.length) {
+      const c = Math.cos(owner.rotY), s = Math.sin(owner.rotY);
+      const sample = (lx, lz) => landHeight(owner.x + lx * c + lz * s, owner.z - lx * s + lz * c, map);
+      let height = -Infinity;
+      for (let ix = 0; ix <= 4; ix++) for (let iz = 0; iz <= 4; iz++) {
+        height = Math.max(height, sample(
+          owner.halfW * (ix / 2 - 1), owner.offsetZ + owner.halfD * (iz / 2 - 1),
+        ));
+      }
+      owner.foundationHeight = height + 0.03;
+    }
     if (owner.lotArea < 0.5) {
       addDiagnostic({ objectId: owner.id, type: "lot-empty", message: "Building has no buildable lot area off roads and water." });
     }
@@ -1050,6 +1061,8 @@ function computeGround(map, options, extraSites, overrides, signature) {
     owner.lotArea = partsArea(parts);
   }
   const ownerById = new Map(owners.map((o) => [o.id, o]));
+  const flattenedLots = owners.filter(o => o.type === "building" && o.entry.foundation === "flatten" && o.lot?.length)
+    .map(o => ({ id: o.id, parts: o.lot, height: o.foundationHeight ?? landHeight(o.x, o.z, map) }));
 
   // ---- generated driveways ------------------------------------------------
   const maxDriveway = Number.isFinite(options.maxDrivewayDistance) ? options.maxDrivewayDistance : 22;
@@ -1640,6 +1653,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
     surfaces,
     surfaceById,
     patches,
+    flattenedLots,
     driveways,
     carPads,
     displacedFoliage,

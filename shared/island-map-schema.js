@@ -284,6 +284,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         pos,
         rotY,
         scale,
+        ...(entry.foundation === "flatten" ? { foundation: "flatten" } : {}),
       };
       if (entry.pad && typeof entry.pad === "object") {
         normalized.pad = normalizePad(entry.pad);
