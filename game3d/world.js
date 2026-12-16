@@ -1,9 +1,11 @@
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
+import { resolveMapGround } from "../shared/ground-resolver.js";
+import { createGroundLayer, fitSitePads } from "./resolved-ground.js";
 import { landHeight } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
-import { indexPadFloors, padTerrain, padMeshes, updatePads } from "./ground-pads.js";
+import { indexPadFloors, padMeshes, padTerrain, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
 import { buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -101,6 +103,8 @@ export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
 ) {
+  const ground = applyMapObjects && map ? resolveMapGround(map) : null;
+  const derived = ground && createGroundLayer(map, ground);
   const root = new THREE.Group();
   root.name = "IslandBuildingsAndFoliage";
 
@@ -658,6 +662,7 @@ export function populateIslandWorld(
           }
         }
       } else if (entry.source === "added" && !entry.deleted) {
+        if (derived?.replaced.has(entry.id)) continue;
         if (!spawnLocalParkedCars && entry.assetType?.startsWith("car:")) continue;
         if (entry.assetType?.startsWith("car:")) {
           const modelId = entry.assetType.slice("car:".length);
@@ -793,16 +798,19 @@ export function populateIslandWorld(
 
   // Apply after cloning and transforms, before static batching.
   if (applyMapObjects) {
-    const land = padTerrain(map);
+    const land = ground ? null : padTerrain(map);
     const floors = [];
     for (const obj of root.children) {
       if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
       const owner = lotEntriesById.get(obj.userData.lotId)?.group;
       const pads = padMeshes(obj);
-      updatePads(pads, land, padSettings.get(obj) ?? padSettings.get(owner));
+      const settings = padSettings.get(obj) ?? padSettings.get(owner);
+      if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings);
+      else updatePads(pads, land, settings);
       floors.push(...pads);
     }
     indexPadFloors(map, floors);
+    if (derived) root.add(derived.layer);
   }
 
   return {

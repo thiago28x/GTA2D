@@ -242,6 +242,7 @@ function fountain(r = 1.25) {
 function grounds(root, lotW, lotD, wallColor, gateColor = "#2c3138") {
   // lawn
   const lawn = createGroundPad(lotW, 0.12, lotD, M("#5db84a"));
+  lawn.userData.lawn = true;
   lawn.position.y = -0.06;
   root.add(lawn);
   // perimeter wall (front split for the gate)

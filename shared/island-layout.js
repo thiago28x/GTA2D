@@ -1,3 +1,4 @@
+import { resolveMapGround } from "./ground-resolver.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
 import {
@@ -361,6 +362,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const map = opts.map ?? null;
 
   const rng = makeRng(seed);
+  const ground = map?.objects?.length ? resolveMapGround(map) : null;
   const lots = getViceKeyLots(map);
   const sampledRoads = getRoadLayout(map).sampledRoads;
   const lotById = new Map(lots.map((l) => [l.id, l]));
@@ -496,22 +498,35 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
 
-      // Editor-added homes get real yard parking candidates, including on regions
-      // whose authored default lots are not usable (for example Miami Core).
-      // Keep the backyard side reserved for backyard bikes on house archetypes.
-      const offsetX = rotExt.halfW + 3.4;
-      const offsetZ = rotExt.halfD + 3.4;
-      const isHouse = HOUSE_ARCHETYPES.has(sz.archetype);
-      const facingSouth = Math.cos(rotY) >= 0;
-      drivewaySpots.push(
-        { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
-        { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" }
-      );
-      if (!isHouse || !facingSouth) {
-        drivewaySpots.push({ x, z: z - offsetZ, rotY: 0, axis: "ns" });
+      if (!ground) {
+        const offsetX = rotExt.halfW + 3.4;
+        const offsetZ = rotExt.halfD + 3.4;
+        const isHouse = HOUSE_ARCHETYPES.has(sz.archetype);
+        const facingSouth = Math.cos(rotY) >= 0;
+        drivewaySpots.push(
+          { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
+          { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" }
+        );
+        if (!isHouse || !facingSouth) {
+          drivewaySpots.push({ x, z: z - offsetZ, rotY: 0, axis: "ns" });
+        }
+        if (!isHouse || facingSouth) {
+          drivewaySpots.push({ x, z: z + offsetZ, rotY: 0, axis: "ns" });
+        }
+        continue;
       }
-      if (!isHouse || facingSouth) {
-        drivewaySpots.push({ x, z: z + offsetZ, rotY: 0, axis: "ns" });
+      const drive = ground.getOwner(entry.id)?.driveway;
+      if (!drive) continue;
+      const [px,pz] = drive.port;
+      const dx = drive.target[0]-px, dz = drive.target[1]-pz;
+      const length = Math.hypot(dx,dz);
+      const heading = Math.atan2(dx,dz);
+      for (let dist = 2.5; dist < length; dist += .5) {
+        const sx = px + dx * dist / length, sz = pz + dz * dist / length;
+        if (!ground.validateCarAt(sx,sz,heading)) continue;
+        drivewaySpots.push({x:sx, z:sz, rotY:heading-Math.PI/2,
+          axis:Math.abs(dx)>Math.abs(dz) ? "ew" : "ns", resolved:true});
+        break;
       }
     }
   }
@@ -572,6 +587,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const estWid = (spec.radius || 1.44) * 1.4;
     const halfW = spot.axis === "ew" ? estLen * 0.46 : estWid * 0.48;
     const halfD = spot.axis === "ew" ? estWid * 0.48 : estLen * 0.46;
+    if (spot.resolved && !ground.validateCarAt(spot.x, spot.z, heading, picked.modelId)) return false;
     if (!canPlace(spot.x, spot.z, heading, estLen * 0.46, estWid * 0.48)) return false;
     parkedCarBounds.push({ x: spot.x, z: spot.z, halfW, halfD });
     initialParkedVehicles.push({
@@ -652,6 +668,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   // Editor-added parked cars
   for (const entry of addedObjects) {
     if (!entry.assetType?.startsWith("car:")) continue;
+    if (ground && !ground.isCarAllowed(entry.id)) continue;
     const modelId = entry.assetType.slice("car:".length);
     const x = Number(entry.pos?.[0]) || 0;
     const z = Number(entry.pos?.[2]) || 0;

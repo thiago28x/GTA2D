@@ -645,6 +645,7 @@ export function createClothesline() {
  */
 export function createPicketFence(length = 3.2, color = "#cfc4ae") {
   const group = new THREE.Group();
+  group.userData.picketFence = true;
   const mat = createPixelMaterial(color);
 
   const detail = new THREE.Group();

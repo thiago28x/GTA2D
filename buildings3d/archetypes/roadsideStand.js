@@ -175,6 +175,7 @@ export function buildRoadsideStand(recipe, textures) {
     textures.push(grassTex, lotTex);
 
     const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    grass.userData.lawn = true;
     grass.position.set(-1.0, -0.12, 1.4);
     grass.castShadow = false;
     yardGroup.add(grass);
@@ -187,7 +188,7 @@ export function buildRoadsideStand(recipe, textures) {
     const lot = createGroundPad(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
     lot.position.set(lotX, 0.015, lotZ);
     lot.castShadow = false;
-    lot.userData.isDriveway = true;
+    lot.userData.parking = true;
     yardGroup.add(lot);
 
     // Painted white parking stall stripes
@@ -203,11 +204,13 @@ export function buildRoadsideStand(recipe, textures) {
     const road = createGroundPad(16, 0.05, 2.3, createPixelMaterial("#4a4e57"));
     road.position.set(-1.0, 0.02, 7.6);
     road.castShadow = false;
+    road.userData.isDriveway = true;
     yardGroup.add(road);
 
     const roadLine = createGroundPad(15, 0.06, 0.14, stripeMat);
     roadLine.position.set(-1.0, 0.025, 6.65);
     roadLine.castShadow = false;
+    roadLine.userData.isDriveway = true;
     yardGroup.add(roadLine);
 
     // Picnic table in front of kiosk

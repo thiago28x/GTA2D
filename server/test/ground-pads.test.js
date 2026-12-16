@@ -135,3 +135,30 @@ test("feet follow only visible pad triangles and saved original decks support wa
   indexPadFloors(map,[pad]);
   expect(padHeight(map,69,70)).toBe(0);
 });
+
+test("Vice Key builds finite derived geometry and updates after a committed edit", async () => {
+  const { resolveMapGround } = await import("../../shared/ground-resolver.js");
+  const { createGroundLayer, disposeGroundLayer } = await import("../../game3d/resolved-ground.js");
+  const map = await Bun.file(new URL("../../data/island-maps/vice-key-1.json", import.meta.url)).json();
+  const before = JSON.stringify(map);
+  const ground = resolveMapGround(map);
+  expect(ground.driveways.length).toBeGreaterThan(0);
+  expect(ground.fences.length).toBeGreaterThan(0);
+  for (const drive of ground.driveways) expect(drive.parts.length).toBe(1);
+  const {layer} = createGroundLayer(map, ground);
+  expect(layer.children.length).toBeGreaterThan(1);
+  for (const mesh of layer.children) {
+    expect(mesh.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
+    if (mesh.isInstancedMesh) expect(mesh.instanceMatrix.array.every(Number.isFinite)).toBe(true);
+  }
+  disposeGroundLayer(layer);
+  expect(JSON.stringify(map)).toBe(before);
+  const id = ground.driveways[0].objectId;
+  const overrideMap = {...map, ground:{overrides:[{objectId:id, driveway:false}]}};
+  expect(resolveMapGround(overrideMap).getOwner(id).driveway).toBeUndefined();
+  const entry = map.objects.find(o => o.id === id);
+  entry.deleted = true;
+  expect(resolveMapGround(map).getOwner(id)).toBeNull();
+  entry.deleted = false;
+  expect(resolveMapGround(map)).toBe(ground);
+}, 20000);

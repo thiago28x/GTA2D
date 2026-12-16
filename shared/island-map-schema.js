@@ -65,6 +65,44 @@ export const DEFAULT_ROADS = Object.freeze({
   crossStreetsX: [-82, -48, -14, 20, 54, 86],
 });
 
+export function normalizeGround(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const overrides = [];
+  if (Array.isArray(raw.overrides)) {
+    for (const o of raw.overrides.slice(0, 1000)) {
+      if (!o || typeof o !== "object") continue;
+      const id = typeof o.objectId === "string" ? o.objectId.trim()
+        : typeof o.id === "string" ? o.id.trim() : "";
+      if (!id) continue;
+      const out = { objectId: id.slice(0, 160) };
+      if (o.action === "suppress" || o.action === "remove") out.action = o.action;
+      if (o.suppress === true) out.suppress = true;
+      if (o.hide === true) out.hide = true;
+      const roles = ["yardBase", "driveway", "parking", "walkway", "sandPad", "fence", "marking", "playcourt"];
+      if (typeof o.role === "string" && roles.includes(o.role)) out.role = o.role;
+      if (["asphalt", "concrete", "gravel", "sand", "wood"].includes(o.material)) out.material = o.material;
+      if (typeof o.color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(o.color)) out.color = o.color;
+      if (Number.isFinite(Number(o.priority))) out.priority = round3(clampNum(o.priority, 50, 0, 100));
+      if (typeof o.parkable === "boolean") out.parkable = o.parkable;
+      if (typeof o.driveway === "boolean") out.driveway = o.driveway;
+      if (Number.isFinite(Number(o.width))) out.width = round3(clampNum(o.width, 3.2, 0.6, 8));
+      if (typeof o.material === "string" && !out.material && /^[a-z0-9_-]{2,24}$/i.test(o.material)) out.material = o.material;
+      overrides.push(out);
+    }
+  }
+  const ground = { overrides };
+  if (raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache)) {
+    const cache = {};
+    if (Number.isFinite(Number(raw.cache.version))) cache.version = Math.floor(Number(raw.cache.version));
+    if (typeof raw.cache.signature === "string") cache.signature = raw.cache.signature.slice(0, 64);
+    if (Number.isFinite(Number(raw.cache.patchCount))) cache.patchCount = Math.max(0, Math.floor(Number(raw.cache.patchCount)));
+    if (Number.isFinite(Number(raw.cache.diagnosticCount))) cache.diagnosticCount = Math.max(0, Math.floor(Number(raw.cache.diagnosticCount)));
+    if (Object.keys(cache).length) ground.cache = cache;
+  }
+  if (!overrides.length && !ground.cache) return null;
+  return ground;
+}
+
 export function normalizePad(p = {}) {
   return {
     mode: ["original", "hidden"].includes(p.mode) ? p.mode : "auto",
@@ -276,6 +314,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
   }
 
   const zones = normalizeZones(raw.zones);
+  const ground = normalizeGround(raw.ground);
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: base.regionId,
@@ -285,6 +324,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     roads,
     // Painted zoning grid (rich/trailer/hotels/...); omitted when unpainted.
     ...(zones ? { zones } : {}),
+    // Derived ground overrides/cache; generated ground is compiled at runtime.
+    ...(ground ? { ground } : {}),
     objects,
   };
 }

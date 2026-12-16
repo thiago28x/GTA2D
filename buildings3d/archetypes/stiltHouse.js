@@ -685,6 +685,7 @@ export function buildStiltHouse(recipe, textures) {
     textures.push(grassTex, sandTex);
 
     const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    grass.userData.lawn = true;
     grass.position.set(0, -0.12, 0.5);
     grass.castShadow = false;
     yardGroup.add(grass);
@@ -694,7 +695,7 @@ export function buildStiltHouse(recipe, textures) {
       const sandPad = createGroundPad(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
       sandPad.position.set(0.8, 0.015, 2.2);
       sandPad.castShadow = false;
-      sandPad.userData.isDriveway = true;
+      sandPad.userData.sand = true;
       yardGroup.add(sandPad);
 
       const clothesline = createClothesline();

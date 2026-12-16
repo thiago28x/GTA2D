@@ -179,6 +179,7 @@
   </div>
   <div class="tb-row">
     <span class="tb-group"><span class="tb-label">Edit</span>
+      <button id="groundIssues" hidden></button>
       <button id="btnUndo" title="Undo (Ctrl+Z; Objects mode: 8)">Undo (8)</button>
       <button id="btnRedo" title="Redo (Ctrl+Y; Objects mode: 9)">Redo (9)</button>
       <button id="btnDuplicate" title="Ctrl+D">Duplicate (Ctrl+D)</button>
@@ -385,6 +386,7 @@
         <label>Local X (m)<input id="padX" type="number" min="-30" max="30" step="0.1"></label>
         <label>Local Z (m)<input id="padZ" type="number" min="-30" max="30" step="0.1"></label>
       </div>
+      <label class="check" id="drivewayField" hidden><input type="checkbox" id="autoDriveway"> Connect driveway to street</label>
       <div class="inspector-meta" id="padStatus" role="status"></div>
     </div>
     </div>
@@ -523,6 +525,8 @@ import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 
 import { landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
+import { resolveMapGround } from "./shared/ground-resolver.js";
+import { createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
@@ -642,6 +646,7 @@ let world = null;
 let editableRoot = null;
 let currentTerrain = { ...DEFAULT_TERRAIN };
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
+let groundSettings, siteGround, derivedGround;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
 const records = new Map();        // id -> record
@@ -925,6 +930,7 @@ function serializeState() {
       terrain: currentTerrain,
       roads: currentRoads,
       zones: currentZones,
+      ground: groundSettings,
       objects,
     },
     activeMapId
@@ -941,6 +947,7 @@ function resolveDefaultRecord(entryId) {
 function applyState(state) {
   traffic.invalidate();
   const normalized = normalizeIslandMap(state, activeMapId);
+  groundSettings = normalized.ground;
   const shapeChanged =
     JSON.stringify(normalized.terrain) !== JSON.stringify(currentTerrain) ||
     JSON.stringify(normalized.roads) !== JSON.stringify(currentRoads);
@@ -994,7 +1001,7 @@ function applyState(state) {
     if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) rec.parentId = null;
   }
 
-  refreshAllPads();
+  rebuildGround(normalized);
   syncTerrainInputs();
   clearSelection();
   clearRoadFoliage();
@@ -1076,7 +1083,9 @@ function pushHistory({ markDirty = true } = {}) {
   traffic.invalidate();
   view.requestShadowUpdate();
   history = history.slice(0, historyIndex + 1);
-  history.push(JSON.stringify(serializeState()));
+  const state = serializeState();
+  rebuildGround(state);
+  history.push(JSON.stringify(state));
   if (history.length > 80) history.shift();
   historyIndex = history.length - 1;
   updateHistoryButtons();
@@ -1275,7 +1284,47 @@ function refreshPads(rec) {
   pendingPads.delete(rec);
   if (!rec.pads?.length || rec.deleted || !rec.obj.parent) return;
   const owner = rec.source === "default" && records.get(rec.lotId);
-  rec.trimmed = updatePads(rec.pads, padLand, rec.pad ?? owner?.pad);
+  const options = rec.pad ?? owner?.pad;
+  rec.trimmed = siteGround
+    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options)
+    : updatePads(rec.pads, padLand, options);
+}
+
+function rebuildGround(state) {
+  const ground = resolveMapGround(state);
+  const reuse = ground && ground === siteGround;
+  if (!reuse && derivedGround) disposeGroundLayer(derivedGround.layer);
+  siteGround = ground;
+  if (!ground) {
+    derivedGround = null;
+    $("groundIssues").hidden = true;
+    refreshAllPads();
+    return;
+  }
+  if (!reuse) {
+    derivedGround = createGroundLayer(state, ground);
+    view.scene.add(derivedGround.layer);
+  }
+  refreshAllPads();
+  for (const rec of records.values()) {
+    if (!rec.deleted && rec.source !== "default") rec.obj.visible = !derivedGround.replaced.has(rec.id);
+  }
+  const issues = ground.diagnostics.filter(d => records.has(d.objectId))
+    .sort((a,b) => Number(b.severity === "warning") - Number(a.severity === "warning"));
+  const button = $("groundIssues");
+  let index = 0;
+  button.hidden = !issues.length;
+  button.textContent = "Ground (" + issues.length + ")";
+  button.title = "Select the next affected object";
+  button.onclick = () => {
+    const issue = issues[index++ % issues.length];
+    const rec = records.get(issue.objectId);
+    selectRecord(rec, {lot:false});
+    focusSelection();
+    button.title = rec.name + " — " + issue.message;
+    setStatus(button.title);
+  };
+  needsRender = true;
 }
 
 function refreshAllPads() {
@@ -1299,7 +1348,11 @@ function refreshPadInspector(recs) {
     ? [...records.values()].filter(r => r.lotId === target.id && !r.deleted && r.pads?.length)
     : [target].filter(r => r.pads?.length);
   const water = unsupportedArea(target.obj, padLand);
-  if (!members.length && !water) return;
+  const owner = siteGround?.getOwner(target.id);
+  const canConnect = owner?.type === "building" && target.pad?.mode !== "original";
+  if (!members.length && !water && !canConnect) return;
+  $("drivewayField").hidden = !canConnect;
+  $("autoDriveway").checked = owner?.override?.driveway !== false;
   padTarget = target;
   $("padPanel").hidden = false;
   $("padFields").hidden = !members.length;
@@ -1315,7 +1368,8 @@ function refreshPadInspector(recs) {
   const trimmed = members.some(r => r.trimmed);
   status.style.color = water ? "#ff9285" : trimmed ? "#f6c667" : "#90dfa2";
   status.textContent = water ? "Building footprint extends over water" :
-    trimmed ? "Pad trimmed to shore" : p.mode === "hidden" ? "Pad hidden" :
+    canConnect && owner.override?.driveway !== false && !owner.driveway ? "No clear driveway to street" :
+    trimmed ? "Pad clipped to available ground" : p.mode === "hidden" ? "Base pad hidden" :
     p.mode === "original" ? "Shore clipping off" : "Pad within land";
   if (water) {
     warningMesh = new THREE.Mesh(water, warningMaterial);
@@ -1323,6 +1377,21 @@ function refreshPadInspector(recs) {
     view.scene.add(warningMesh);
   }
 }
+
+$("autoDriveway").addEventListener("change", () => {
+  if (!padTarget) return;
+  const objectId = padTarget.id;
+  const overrides = [...(groundSettings?.overrides ?? [])];
+  const index = overrides.findLastIndex(o => o.objectId === objectId);
+  const next = {...overrides[index], objectId};
+  if ($("autoDriveway").checked) delete next.driveway;
+  else next.driveway = false;
+  if (index >= 0) overrides.splice(index, 1);
+  if (Object.keys(next).length > 1) overrides.push(next);
+  groundSettings = {overrides};
+  pushHistory();
+  refreshPadInspector(selectedRecords());
+});
 
 $("padFields").addEventListener("change", () => {
   if (!padTarget) return;

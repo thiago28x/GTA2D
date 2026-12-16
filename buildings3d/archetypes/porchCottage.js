@@ -242,6 +242,7 @@ export function buildPorchCottage(recipe, textures) {
     textures.push(grassTex, driveTex);
 
     const grass = createGroundPad(15, 0.24, 14, createPixelMaterial(grassTex), 3.0);
+    grass.userData.lawn = true;
     grass.position.set(0, -0.12, 0.4);
     grass.castShadow = false;
     yardGroup.add(grass);
