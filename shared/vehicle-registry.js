@@ -143,6 +143,21 @@ export class VehicleRegistry {
     return v;
   }
 
+  /** Restore a reserved, stationary car to its bay for an isolated playtest. */
+  resetParkedVehicle(spec, tick = 0, resumePose = null) {
+    const matches = (v) => v.modelId === spec.modelId && v.colorHex === spec.colorHex;
+    const existing = [...this.vehicles.values()].filter(matches);
+    // Never move a vehicle with a live driver.
+    if (existing.some((v) => v.driverId)) return false;
+    this.pendingRespawns = this.pendingRespawns.filter((entry) => !matches(entry));
+    for (const v of existing) this.removeVehicle(v.netId);
+    const spawned = this.spawnVehicle({ ...spec, ...(resumePose ?? {}), state: VEHICLE_STATE.PARKED, tick });
+    // After damage or sinking, recovery always uses the authored bay,
+    // not a spot where a cross-room reload happened to resume the car.
+    spawned.parkingSpot = { x: spec.x, z: spec.z, heading: spec.heading };
+    return spawned;
+  }
+
   removeVehicle(netId) {
     const id = Number(netId);
     const v = this.vehicles.get(id);

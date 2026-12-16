@@ -6,11 +6,20 @@ import { encodeMessage, S2C } from "../../shared/protocol.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, docksideText } from "../../shared/dockside-playtest.js";
 
+// The loopback playtest uses an isolated memory store. Preserve an active
+// attempt across a page reload without writing to production mission rows.
+const docksideRunsByStore = new WeakMap();
+
 export class MissionService {
   constructor(store, regionId, docksidePlaytest = null) {
     this.store = store;
     this.regionId = regionId;
     this.docksidePlaytest = docksidePlaytest;
+    this.docksideRuns = null;
+    if (docksidePlaytest) {
+      if (!docksideRunsByStore.has(store)) docksideRunsByStore.set(store, new Map());
+      this.docksideRuns = docksideRunsByStore.get(store);
+    }
   }
 
   async attach(player) {
@@ -40,6 +49,19 @@ export class MissionService {
       detached: false,
     };
     if (!player.missions.ready) await this.flush(player, false);
+    if (this.docksideRuns && !runner.run) {
+      const saved = this.docksideRuns.get(player.id);
+      const mission = runner.catalog[0];
+      const step = mission?.steps[saved?.stepIndex];
+      if (saved && step && saved.version === mission.version) {
+        const limit = step.modifiers?.timeLimitSec;
+        const elapsed = saved.elapsed + (limit ? Math.max(0, Date.now() - saved.leftAt) / 1000 : 0);
+        const status = limit && elapsed >= limit ? "failed" : "active";
+        runner.run = { mission, status, stepIndex: saved.stepIndex, elapsed };
+        if (status === "active") player.docksideCarPose = saved.carPose;
+        else this.docksideRuns.delete(player.id);
+      }
+    }
   }
 
   view(player) {
@@ -190,6 +212,18 @@ export class MissionService {
   async detach(player) {
     const session = player.missions;
     session.detached = true;
+    if (this.docksideRuns) {
+      const run = session.runner.run;
+      if (run?.status === "active") {
+        this.docksideRuns.set(player.id, {
+          version: run.mission.version,
+          stepIndex: run.stepIndex,
+          elapsed: run.elapsed,
+          leftAt: Date.now(),
+          carPose: player.docksideCarPose ?? null,
+        });
+      } else this.docksideRuns.delete(player.id);
+    }
     await player.analyticsPending;
     await session.inFlight;
     if (session.pending.size) await this.flush(player, false);

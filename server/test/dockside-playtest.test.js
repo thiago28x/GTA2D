@@ -59,8 +59,8 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     expect(profile.user).toMatchObject({ isTest: true, onboarded: true });
     const reget = async () => (await fetch(endpoint, { method: "POST", headers: { Authorization: "Bearer " + profile.token } })).json();
 
-    async function join() {
-      const socket = new WebSocket(server.wsUrl + "?token=" + profile.token);
+    async function join(token = profile.token) {
+      const socket = new WebSocket(server.wsUrl + "?token=" + token);
       sockets.push(socket);
       await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
       const welcome = receive(socket, (m) => m.type === S2C.WELCOME);
@@ -83,7 +83,7 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
       await entered;
     }
 
-    const { socket, welcome } = await join();
+    let { socket, welcome } = await join();
     expect(welcome.missions.offer).toEqual({ id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION });
     expect(welcome.missions.catalog).toHaveLength(1);
     expect(welcome.missions.catalog[0].briefing).toContain(DOCKSIDE_CAR_NAME);
@@ -92,7 +92,7 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     const loc = docksideLocations(loadRegionMap(DOCKSIDE_REGION));
     expect(welcome.self.x).toBeCloseTo(loc.spawn.x);
     expect(welcome.self.z).toBeCloseTo(loc.spawn.z);
-    const player = server.room.players.get(welcome.playerId);
+    let player = server.room.players.get(welcome.playerId);
     send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: "wrong-offer" });
     const accepted = await accept(socket);
     expect(accepted.run.remainingSec).toBeNull();
@@ -103,13 +103,23 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     let nextState = next(socket, "active", 1);
     Object.assign(car, loc.MARINA);
     expect((await nextState).run.remainingSec).toBe(45);
+    // A plain reload during delivery keeps the same run, keeps ticking,
+    // and never relocates an in-use Gulf to the marina.
+    car.x += 1.25;
+    const deliveryCarX = car.x;
+    socket.close();
+    await Bun.sleep(1150);
+    const midRun = await join();
+    socket = midRun.socket;
+    player = server.room.players.get(welcome.playerId);
+    expect(midRun.welcome.missions.run).toMatchObject({ status: "active", stepIndex: 1 });
+    expect(midRun.welcome.missions.run.remainingSec).toBeLessThan(45);
+    expect(midRun.welcome.vehicles[0].n).toBe(welcome.vehicles[0].n);
+    expect(midRun.welcome.vehicles[0].x).toBeCloseTo(deliveryCarX);
     nextState = next(socket, "failed");
     player.missions.runner.run.elapsed = 45;
     expect((await nextState).money).toBe(welcome.money);
 
-    const left = receive(socket, (m) => m.type === S2C.SNAPSHOT && !m.self.vehicleId);
-    send(socket, { type: C2S.VEHICLE_EXIT });
-    await left;
     await accept(socket);
     Object.assign(player, { x: car.x, z: car.z + 1 });
     await seat(socket, welcome.vehicles[0].n);
@@ -123,10 +133,38 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     expect((await reget()).user.id).toBe(profile.user.id);
     const reload = await join();
     expect(reload.welcome.missions).toMatchObject({ offer: null, money: welcome.money + 750, run: { status: "succeeded" } });
+    expect(reload.welcome.vehicles).toHaveLength(1);
+    expect(reload.welcome.vehicles[0].x).toBeCloseTo(loc.car.x);
+    expect(reload.welcome.vehicles[0].z).toBeCloseTo(loc.car.z);
+    expect(reload.welcome.self.x).toBeCloseTo(loc.spawn.x);
+    expect(reload.welcome.self.z).toBeCloseTo(loc.spawn.z);
     send(reload.socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: DOCKSIDE_OFFER });
     await Bun.sleep(80);
     expect(store.ledger.size).toBe(1);
     expect(server.room.players.get(profile.user.id).missions.runner.run.status).toBe("succeeded");
+
+    // A fresh tab gets a private run even if the completed profile is still open.
+    const response = await fetch(endpoint, { method: "POST" });
+    const replay = await response.json();
+    expect(replay.user.id).not.toBe(profile.user.id);
+    const another = await join(replay.token);
+    expect(another.welcome.missions).toMatchObject({ offer: { id: DOCKSIDE_OFFER }, run: null, money: welcome.money });
+    expect(another.welcome.vehicles).toHaveLength(1);
+    expect(another.welcome.vehicles[0].x).toBeCloseTo(loc.car.x);
+    expect(another.welcome.vehicles[0].z).toBeCloseTo(loc.car.z);
+    expect(store.ledger.size).toBe(1);
+
+    // If a different attempt has queued a respawn, resetting the parking
+    // space cancels the old timer so it cannot create a duplicate later.
+    const carSpec = loc.car;
+    const restored = server.room.vehicles.get(reload.welcome.vehicles[0].n);
+    server.room.vehicles.destroyVehicle(restored, 1, server.room.players);
+    expect(server.room.vehicles.pendingRespawns).toHaveLength(1);
+    const recovering = await join();
+    expect(recovering.welcome.vehicles).toHaveLength(1);
+    expect(server.room.vehicles.pendingRespawns).toHaveLength(0);
+    expect(recovering.welcome.vehicles[0].x).toBeCloseTo(carSpec.x);
+    expect(store.ledger.size).toBe(1);
   } finally {
     for (const socket of sockets) socket.close();
     await server.stop();

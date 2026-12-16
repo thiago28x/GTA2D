@@ -253,6 +253,22 @@ export class GameRoom {
     await this.missions?.attach(player);
     await this.npcs?.attach(player);
 
+    if (this.docksidePlaytest && this.players.size === 0) {
+      const attemptActive = player.missions?.runner.run?.status === "active";
+      const spec = this.docksidePlaytest.car;
+      if (!attemptActive) {
+        // Fresh or settled attempt: restore the marina starting point and
+        // return the previous trip's Gulf to its designated bay.
+        const { x, z, heading } = this.docksidePlaytest.spawn;
+        Object.assign(player, { x, z, heading, lastSavedX: x, lastSavedZ: z });
+        this.vehicles.resetParkedVehicle(spec, this.tickCount);
+      } else if (this.docksideProfileId !== player.id) {
+        // A resumed attempt allocated to a different private room keeps
+        // the original location instead of receiving a new marina run.
+        this.vehicles.resetParkedVehicle(spec, this.tickCount, player.docksideCarPose);
+      }
+      this.docksideProfileId = player.id;
+    }
     const allVehicles = this.vehicles.getAllMeta();
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
@@ -825,6 +841,13 @@ export class GameRoom {
       this.vehicles.exitVehicle(player, this.tickCount);
     }
 
+    if (this.docksidePlaytest && player.missions?.runner.run?.status === "active") {
+      const spec = this.docksidePlaytest.car;
+      const car = [...this.vehicles.vehicles.values()].find((v) =>
+        v.modelId === spec.modelId && v.colorHex === spec.colorHex
+        && v.state !== VEHICLE_STATE.WRECKED && v.state !== VEHICLE_STATE.SINKING);
+      if (car) player.docksideCarPose = { x: car.x, z: car.z, heading: car.heading };
+    }
     this.police.remove(player);
     this.players.delete(playerId);
     this.playersByNetId.delete(player.netId);

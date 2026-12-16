@@ -21,6 +21,11 @@ export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
   pill.className = "dockside-sms-pill";
   pill.textContent = t("phone.open");
   pill.hidden = true;
+  const replay = document.createElement("button");
+  replay.type = "button";
+  replay.className = "dockside-sms-pill dockside-replay-pill";
+  replay.textContent = t("dockside.replay");
+  replay.hidden = true;
   const panel = document.createElement("dialog");
   panel.className = "dockside-phone";
   panel.setAttribute("aria-label", t("phone.label"));
@@ -28,7 +33,7 @@ export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
     '<header class="dockside-top"></header><div class="dockside-from"><img alt=""><div><strong></strong><small></small></div></div>' +
     '<div class="dockside-thread"><strong></strong><p></p><small role="status"></small></div>' +
     '<div class="dockside-actions"><button type="button"></button><button type="button"></button></div></div>';
-  document.body.append(pill, panel);
+  document.body.append(pill, replay, panel);
   const q = (sel) => panel.querySelector(sel);
   const avatar = q("img"), sender = q(".dockside-from strong"), label = q(".dockside-from small");
   const thread = q(".dockside-thread"), heading = thread.querySelector("strong"), copy = thread.querySelector("p");
@@ -59,7 +64,7 @@ export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
       succeeded: t("dockside.paid", { cash: "$" + mission.rewardCash }),
     }[runStatus] || "");
     primary.textContent = stage !== "detail" ? t("phone.readKey")
-      : runStatus === "succeeded" ? t("dockside.newProfile")
+      : runStatus === "succeeded" ? t("dockside.replay")
       : runStatus === "failed" || runStatus === "abandoned" ? t("dockside.retry") : t("phone.closeKey");
     back.textContent = t(stage === "incoming" ? "phone.ignoreKey" : "phone.closeEsc");
   }
@@ -102,17 +107,25 @@ export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
     }
   }
   function show() { if (stage === "closed" && mission && canUse()) setStage("inbox"); }
+  function replayPlaytest() {
+    // A replay is a new disposable attempt, not a second credit on the
+    // previous profile. Refresh alone keeps the old session/receipt.
+    if (replay.disabled) return;
+    replay.disabled = true;
+    primary.disabled = true;
+    sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem(DOCKSIDE_SESSION);
+    location.reload();
+  }
   pill.onclick = show;
+  replay.onclick = replayPlaytest;
   back.onclick = dismiss;
   primary.onclick = () => {
     if (stage !== "detail") return read();
     if (status() === "failed" || status() === "abandoned") {
       if (sendOffer()) dismiss();
-    } else if (status() === "succeeded") {
-      sessionStorage.removeItem(storageKey);
-      sessionStorage.removeItem(DOCKSIDE_SESSION);
-      location.reload();
-    } else dismiss();
+    } else if (status() === "succeeded") replayPlaytest();
+    else dismiss();
   };
   panel.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
   window.addEventListener("keydown", (event) => {
@@ -142,6 +155,7 @@ export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
       offered = state?.offer || null;
       if (["failed", "abandoned"].includes(status())) acceptedRequest = false;
       pill.hidden = !mission || !state?.ready;
+      replay.hidden = !state?.ready || status() !== "succeeded";
       pill.classList.toggle("has-sms", Boolean(offered));
       if (state?.ready && offered && !seen && stage === "closed" && canUse()) setStage("incoming");
       render();

@@ -66,7 +66,7 @@ const EN = {
   "dockside.retry": "Retry job",
   "dockside.pending": "Delivery confirmed. Waiting for payment…",
   "dockside.paid": "Good run. ${cash} paid. This test profile has collected its one-time reward.",
-  "dockside.newProfile": "New test profile",
+  "dockside.replay": "Replay Dockside Drop",
   "dockside.sendFailed": "Could not start the job. Get out of the car or wait for the server to reconnect.",
   "dockside.loadingError": "Could not open the local playtest. Run bun run playtest:dockside, then refresh.",
 };

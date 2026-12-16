@@ -8,6 +8,7 @@ body.th-game .dockside-sms-pill {
   box-shadow:var(--th-shadow-sm); clip-path:none;
 }
 .dockside-sms-pill[hidden] { display:none; }
+body.th-game .dockside-replay-pill { bottom:166px; background:var(--th-yellow); }
 .dockside-sms-pill.has-sms::after {
   content:""; display:inline-block; width:7px; height:7px; background:var(--th-pink); margin-left:7px; border-radius:50%;
 }
@@ -59,4 +60,5 @@ body.th-game .dockside-actions button:focus-visible { outline:2px solid var(--th
   .dockside-phone { inset:auto 14px 12px auto; }
   .dockside-phone:not([data-stage="incoming"]) { height:calc(100dvh - 22px); inset:8px 14px 14px auto; }
   body.th-game .dockside-sms-pill { bottom:9px; right:100px; }
+  body.th-game .dockside-replay-pill { bottom:43px; }
 }
