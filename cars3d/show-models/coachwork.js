@@ -423,7 +423,7 @@ const STOCK_SHOW_SETUP = Object.freeze({ options: Object.freeze({
 }), number:"9" });
 
 // The Cars Viewer renders the same coachwork as a factory build in the shop.
-export function buildStockShowCar(id) {
+export function buildStockShowCar(id, { color = null, lights = true } = {}) {
   if (!Object.hasOwn(PROFILES, id)) return null;
   const p = PROFILES[id];
   const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 48;
@@ -433,9 +433,10 @@ export function buildStockShowCar(id) {
   ctx.fillText("VICE", 64, 32);
   const plate = new THREE.CanvasTexture(canvas); plate.colorSpace = THREE.SRGBColorSpace;
   const car = buildShowCar(id, STOCK_SHOW_SETUP, {
-    paint:p.paint, accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",
+    paint:typeof color === "string" && color ? color : p.paint,
+    accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",
     finish:{metalness:.25,roughness:.43,clearcoat:.48,clearcoatRoughness:.30},
   }, () => {}, plate);
-  car.lights(true);
+  car.lights(lights);
   return car;
 }

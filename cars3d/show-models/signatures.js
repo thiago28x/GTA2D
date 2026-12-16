@@ -6,10 +6,10 @@ export function addSignature(shape,p,o,styles,plate,tools) {
   const {body,paint,trim,accent,rubber,glass,chrome,tail,nose,deck,side,section,breadth,glassStart,glassEnd}=shape;
   const {add,ink,color,trimLine,surface,polygon,steps}=tools;
   const sides=[-1,1], sockets=[], shutters=[];
-  const lamp=(on,off)=>{
-    const m=ink(on);sockets.push({m,on,off});return m;
+  const lamp=(on,off,rear=false)=>{
+    const m=ink(on);sockets.push({m,on,off,rear});return m;
   };
-  const beam=lamp(styles.lens,"#7b90a3"), tailLight=lamp("#ff2a39","#8e192a"), hot=lamp("#ff7666","#bc3742");
+  const beam=lamp(styles.lens,"#7b90a3"), tailLight=lamp("#ff2a39","#8e192a",true), hot=lamp("#ff7666","#bc3742",true);
   const amber=ink("#ffa436"), ruby=color("#ae1127",{metalness:.31,roughness:.32});
   const optic=color("#647b90",{metalness:.48,roughness:.23}), darkGlass=color("#151e28",{roughness:.2,metalness:.24});
   const black=ink("#080c13"),silver=ink("#b5c4cc");
@@ -471,8 +471,8 @@ export function addSignature(shape,p,o,styles,plate,tools) {
   const mount=add(body,new THREE.PlaneGeometry(.352,.139),plateMaterial,[plateX,p.plate,0]);
   mount.rotation.y=-Math.PI/2;
   box(trim,.021,.16,.375,plateX+.016,p.plate,0);
-  return enabled=>{
-    for(const {m,on,off} of sockets)m.color.set(enabled?on:off);
+  return (enabled, braking=false)=>{
+    for(const {m,on,off,rear} of sockets)m.color.set(enabled || (rear && braking) ? on : off);
     for(const [raised,closed] of shutters){raised.visible=enabled;closed.visible=!enabled;}
   };
 }

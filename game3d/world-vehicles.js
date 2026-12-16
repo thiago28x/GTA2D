@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
+import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
@@ -27,6 +28,7 @@ export class WorldVehiclesManager {
     this.byNetId = new Map(); // netId -> DrivableVehicle
     this.metadata = new Map();
     this.inactive = new Map();
+    this.closeups = new VehicleCloseups();
     this.list = []; // cached array for physics/HUD iteration
   }
 
@@ -50,6 +52,7 @@ export class WorldVehiclesManager {
     for (const id of removed) {
       const v = this.byNetId.get(id);
       if (!v) continue;
+      this.closeups.remove(v);
       this.group.remove(v.group);
       this.byNetId.delete(id);
       if (v.sinking) {
@@ -247,7 +250,12 @@ export class WorldVehiclesManager {
     }
   }
 
+  updateCloseups(dt, focus, activeVehicle, overview) {
+    this.closeups.update(dt, this.list, focus, activeVehicle, overview || !this.group.visible);
+  }
+
   clear() {
+    this.closeups.clear();
     for (const v of this.byNetId.values()) {
       this.group.remove(v.group);
       v.dispose?.();

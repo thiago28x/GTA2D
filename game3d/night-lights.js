@@ -470,6 +470,26 @@ export class NightLighting {
     const brake = entry.brakeLevel;
     const tailBase = engineOn && !exploded ? headlightFactor : 0;
 
+    const closeup = vehicle.closeupModel;
+    if (closeup) {
+      const lampsOn = !exploded && engineOn && headlightFactor > 0.12;
+      const brakeOn = !exploded && brake > 0.16;
+      if (closeup.lampsOn !== lampsOn || closeup.brakeOn !== brakeOn) {
+        closeup.lights(lampsOn, brakeOn);
+        closeup.lampsOn = lampsOn;
+        closeup.brakeOn = brakeOn;
+      }
+    }
+    // Close-up cars already have their own lamp lenses. Keep the existing
+    // roadway beams, glows and turn signals without doubling up the lenses.
+    if (entry.closeup !== Boolean(closeup)) {
+      entry.closeup = Boolean(closeup);
+      for (const child of entry.rig.children) {
+        if (child.material === entry.lensMat || child.material === entry.brakeMat) {
+          child.visible = !closeup;
+        }
+      }
+    }
     entry.rig.visible = level > 0.015 || brake > 0.015 || tailBase > 0.015;
     if (!entry.rig.visible) return;
 

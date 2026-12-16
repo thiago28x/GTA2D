@@ -3638,6 +3638,7 @@ function tick(now) {
   const timeState = dayNight.update(dt);
   updateMusicTrack(timeState.worldTime);
   updateMusicFade();
+  worldVehicles.updateCloseups(dt, player, player.isInVehicle ? player.vehicle : null, renderer.mode === "overview");
   nightLights.update(dt, {
     worldTime: timeState.worldTime,
     camera: renderer.camera,
