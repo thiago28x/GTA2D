@@ -1054,39 +1054,61 @@ body.th-game .orientation-card button {
 }
 body.th-game #orientationStatus { color: var(--th-muted); }
 
-/* --- debugger: dev tool, keep readable in-theme --- */
+/* --- debugger: dev tool, black semi-transparent, NOT themed --- */
 body.th-game .debugger-panel {
-  background: var(--th-cream);
-  color: var(--th-ink);
-  border: 3px solid var(--th-ink);
-  border-radius: 0;
-  box-shadow: var(--th-shadow);
+  background: rgba(0, 0, 0, 0.74);
+  color: #e8e8e8;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
 }
 body.th-game .debugger-header {
-  color: var(--th-ink);
-  font-family: var(--th-display);
-  font-style: italic;
-  border-bottom: 3px dashed #d8cdb2;
+  color: #fff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-style: normal;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 body.th-game .debugger-header #gameVersionOut,
 body.th-game .debugger-hint,
 body.th-game .debugger-label,
-body.th-game #movementStats { color: var(--th-muted); }
+body.th-game #movementStats { color: #9a9a9a; }
 body.th-game .debugger-cell {
-  background: var(--th-white);
-  border: 2px solid var(--th-ink);
-  border-radius: 0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
 }
-body.th-game .debugger-cell strong { color: var(--th-pink); }
-body.th-game .net-badge {
-  background: var(--th-white);
-  border: 2px solid var(--th-ink);
-  border-radius: 0;
-  color: var(--th-muted);
-  font-weight: 800;
+body.th-game .debugger-cell strong { color: #ffd166; }
+body.th-game .debugger-panel button,
+body.th-game .debugger-panel select {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8e8e8;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  clip-path: none;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  text-transform: none;
+  padding: 4px 8px;
+  box-shadow: none;
 }
-body.th-game .net-badge.online { background: #dff5c8; border-color: var(--th-ink); color: var(--th-green-dark); }
-body.th-game .net-badge.connecting { background: #ffefc2; border-color: var(--th-ink); color: #9a6a00; }
+body.th-game .debugger-panel button:hover,
+body.th-game .debugger-panel button.active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  transform: none;
+}
+body.th-game .debugger-panel .net-badge {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  color: #bdbdbd;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+body.th-game .debugger-panel .net-badge.online { background: rgba(80, 200, 120, 0.18); border-color: rgba(80, 200, 120, 0.5); color: #8fe3ae; }
+body.th-game .debugger-panel .net-badge.connecting { background: rgba(255, 209, 102, 0.16); border-color: rgba(255, 209, 102, 0.5); color: #ffd166; }
 
 /* ================= LOBBY ================= */
 

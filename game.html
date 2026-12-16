@@ -1617,18 +1617,13 @@
       font-weight: 600;
     }
 
-    /* Developer debugger overlay (press G to toggle) */
+    /* Developer debugger (press G): compact black panel, top-left corner */
     #debugger {
       position: fixed;
-      inset: 0;
+      top: 8px;
+      left: 8px;
       z-index: 9000;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 24px;
-      overflow: auto;
-      background: rgba(8, 12, 18, 0.78);
-      backdrop-filter: blur(3px);
+      pointer-events: none;
     }
 
     #debugger[hidden] {
@@ -1636,63 +1631,74 @@
     }
 
     .debugger-panel {
-      width: min(840px, 100%);
-      padding: 16px 18px;
-      background: rgba(16, 22, 32, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 10px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+      width: 308px;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 16px);
+      overflow: auto;
+      padding: 9px 10px;
+      background: rgba(0, 0, 0, 0.74);
+      color: #e8e8e8;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 11px;
     }
 
     .debugger-header {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      color: #f6c667;
-      font-size: 14px;
+      gap: 8px;
+      padding-bottom: 7px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
     .debugger-header #gameVersionOut {
-      color: #9bb0c9;
-      font-size: 11px;
+      color: #9a9a9a;
+      font-size: 10px;
       letter-spacing: normal;
       text-transform: none;
     }
 
     .debugger-hint {
       margin-left: auto;
-      color: #aeb8c6;
-      font-size: 10px;
+      color: #9a9a9a;
+      font-size: 9px;
       letter-spacing: normal;
       text-transform: none;
     }
 
     #debuggerClose {
-      padding: 2px 8px;
+      padding: 0 6px;
     }
 
     .debugger-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
     }
 
     .debugger-cell {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 8px;
-      min-height: 76px;
-      padding: 12px;
-      background: rgba(255, 255, 255, 0.04);
+      gap: 4px;
+      padding: 6px 7px;
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      font-size: 12px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    .debugger-cell:last-child {
+      grid-column: 1 / -1;
     }
 
     #branchCell[hidden] {
@@ -1700,29 +1706,30 @@
     }
 
     .debugger-label {
-      color: #9bb0c9;
-      font-size: 10px;
+      color: #9a9a9a;
+      font-size: 9px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
     .debugger-cell strong {
-      color: #f6c667;
-      font-size: 14px;
+      color: #ffd166;
+      font-size: 12px;
     }
 
     .debugger-cell select {
-      min-width: 180px;
+      width: 100%;
+      min-width: 0;
     }
 
     .debugger-buttons {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
 
     #movementStats {
-      color: #aeb8c6;
+      color: #bdbdbd;
       font-size: 10px;
     }
 
