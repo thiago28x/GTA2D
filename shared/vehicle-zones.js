@@ -10,7 +10,7 @@ const ALL = ZONE_TYPES.map(zone => zone.id);
 const TOWN = [budgetShops, highEnd, affordable, rich];
 const PREMIUM = [highEnd, rich];
 const TOWN_AND_FARM = [...TOWN, farm];
-const TOWN_AND_INDUSTRIAL = [...TOWN, industrial];
+const BUDGET_COMMUTERS = [budgetShops, affordable, industrial];
 const WORK = [budgetShops, industrial];
 const RURAL = [budgetShops, affordable, industrial, farm];
 const ROAD_POOLS = ["traffic", "residential", "commercial", "roadside"];
@@ -18,6 +18,8 @@ const PREMIUM_CATEGORIES = new Set(["sports", "exotic", "hypercar", "luxury"]);
 
 const overrides = {
   silverLuxurySedan: PREMIUM,
+  yellowTaxiCab: [...TOWN, industrial], // A service car, not local household stock.
+  opalaDiplomata: BUDGET_COMMUTERS,
   sportBike: PREMIUM,
   tractor: [farm],
   forklift: [industrial],
@@ -51,7 +53,7 @@ export function canVehicleSpawnInZone(spec, zoneId) {
   if (PREMIUM_CATEGORIES.has(spec.category)) return PREMIUM.includes(zoneId);
   return (Object.hasOwn(overrides, spec.id) ? overrides[spec.id] :
     spec.category === "offroad" ? TOWN_AND_FARM :
-    spec.category === "economy" || spec.category === "sedan" ? TOWN_AND_INDUSTRIAL :
+    spec.category === "economy" || spec.category === "sedan" ? BUDGET_COMMUTERS :
     TOWN).includes(zoneId);
 }
 

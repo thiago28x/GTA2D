@@ -37,6 +37,26 @@ test("viewer badges and weighted traffic use the same sports/exotic rules", () =
   expect(pickWeightedVehicle(rng(1), { pool: "air", zoneId: "industry" })).toBeNull();
 });
 
+test("budget commuters never spawn in either upscale district", () => {
+  const ids = ["redHatchback", "tanCompactSedan", "slateBoxySedan", "homerPinkSedan", "unoMille",
+    "golQuadrado", "corsaWind", "brasilia", "chevette", "opalaDiplomata", "monza", "palio", "logan", "classicBeetle"];
+  for (const id of ids) {
+    expect(vehicleDistricts(getVehicleSpec(id)).map(zone => zone.id)).toEqual([
+      "commercial-budget", "housing-budget", "industry",
+    ]);
+  }
+  for (const zoneId of premium) {
+    for (const pool of ["traffic", "residential", "commercial"]) {
+      for (let i = 0; i < 200; i++) {
+        const pick = pickWeightedVehicle(() => i / 200, { pool, zoneId });
+        expect(ids).not.toContain(pick.modelId);
+      }
+    }
+    expect(canVehicleSpawnInZone(getVehicleSpec("silverLuxurySedan"), zoneId)).toBe(true);
+    expect(canVehicleSpawnInZone(getVehicleSpec("yellowTaxiCab"), zoneId)).toBe(true);
+  }
+});
+
 test("Farm and Industrial brush paint are saved, and legacy working yards keep their protection", () => {
   const zones = emptyZones();
   zones.protected["0,0"] = "industrial";
