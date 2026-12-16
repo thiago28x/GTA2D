@@ -79,7 +79,7 @@ import {
   createDamageState,
   stepDamageAndExplosions,
 } from "../shared/vehicle-damage.js";
-import { setLoadProgress, nextFrame } from "./loading.js";
+import { setLoadProgress, nextFrame, showLoadError } from "./loading.js";
 
 const canvas = document.getElementById("gameCanvas");
 const debuggerOverlay = document.getElementById("debugger");
@@ -622,6 +622,10 @@ const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   canUse: () => !player.isInVehicle && settingsOverlay.hidden,
   profileId: authUser?.id,
+  beforeReplay: async () => {
+    net.disconnect();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+  },
   onOpen: () => {
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
     for (const release of mobileReleaseHandlers) release();
@@ -707,12 +711,17 @@ function applyMissionState(state, notify = false) {
   }
 }
 
+let playtestJoinRetries = 0;
 const net = new NetClient({
   token: window.__AUTH__?.token || "",
   localDev: gameConfig.localDev === true,
   initialResume: window.__DEV_RESUME__,
   onAuthClosed(code) {
     clearDevResume();
+    if (inDocksidePlaytest) {
+      showLoadError(code === 4002 ? "This playtest is open in another tab." : "Refresh to reconnect the local playtest.");
+      return;
+    }
     redirectToLanding(
       code === 4002 ? "You logged in from another place." : "Session ended or account banned. Please log in again.",
       code === 4001
@@ -720,13 +729,25 @@ const net = new NetClient({
   },
   onLobbyRedirect(_code, message) {
     clearDevResume();
+    if (inDocksidePlaytest) {
+      // The old disposable session can still be leaving when Replay
+      // requests a room. A local test has no regular lobby/login.
+      if (playtestJoinRetries++ < 5) {
+        setTimeout(() => {
+          if (!net.isOnline) { net.disconnect(); net.connect(); }
+        }, 350 * playtestJoinRetries);
+      } else {
+        showLoadError(message || "Could not rejoin the local playtest. Refresh to try again.");
+      }
+      return;
+    }
     try {
       if (message) sessionStorage.setItem("vk_lobby_msg", message);
     } catch {}
     location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
-    if (netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
+    if (!inDocksidePlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
       rememberDevRegion(authUser?.id, net.resumeRegionId, net.resumeUntil);
     }
     // No server means there is no saved checkpoint to restore: the default
@@ -844,7 +865,8 @@ const net = new NetClient({
     }
   },
   onWelcome(msg) {
-    rememberDevRegion(authUser?.id, msg.regionId);
+    if (inDocksidePlaytest) playtestJoinRetries = 0;
+    else rememberDevRegion(authUser?.id, msg.regionId);
     if (interiorState) {
       interiorState = null;
       interiorWorld.hide();

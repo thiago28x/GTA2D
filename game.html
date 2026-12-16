@@ -2205,20 +2205,28 @@
     import { fetchRegionMap } from "./shared/island-map-schema.js";
     import { DEFAULT_REGION_ID, getRegion } from "./shared/regions.js";
     import { prepareDevResume } from "./game3d/dev-resume.js";
+    import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
-      const regionId = window.__GAME_CONFIG__?.docksidePlaytest
-        ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
-      const resume = window.__GAME_CONFIG__?.docksidePlaytest ? null : prepareDevResume(params, regionId);
+      // Replay uses a canonical URL and a tab-local test token. Validate it
+      // via the same protected loopback endpoint even if this document
+      // navigation omitted its injected playtest UI flag.
+      const replay = params.get("playtest") === "dockside" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+        Boolean(sessionStorage.getItem(DOCKSIDE_SESSION));
+      const dockside = window.__GAME_CONFIG__?.docksidePlaytest || replay;
+      const regionId = dockside ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
+      const resume = dockside ? null : prepareDevResume(params, regionId);
       const offline = params.get("offline") === "1";
       // A reconnect may open while Bun is still restarting. In that case,
       // wait for /me before reading the map so we don't render its fallback.
       const mapLoading = resume ? null : fetchRegionMap(regionId);
-      if (window.__GAME_CONFIG__?.docksidePlaytest && !offline) {
-        const { loadDocksideProfile } = await import("./game3d/dockside-phone.js");
+      if (dockside && !offline) {
         window.__AUTH__ = await loadDocksideProfile();
+        window.__GAME_CONFIG__ ??= {};
+        window.__GAME_CONFIG__.docksidePlaytest = true;
       } else {
         window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
       }

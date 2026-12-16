@@ -1,8 +1,8 @@
 import { DOCKSIDE_MISSION, docksideText as t } from "../shared/dockside-playtest.js";
 export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
 
-export async function loadDocksideProfile() {
-  const token = sessionStorage.getItem(DOCKSIDE_SESSION);
+export async function loadDocksideProfile({ fresh = false } = {}) {
+  const token = fresh ? null : sessionStorage.getItem(DOCKSIDE_SESSION);
   const res = await fetch("/__dockside-playtest", {
     method: "POST",
     headers: token ? { Authorization: "Bearer " + token } : {},
@@ -14,7 +14,7 @@ export async function loadDocksideProfile() {
   return profile;
 }
 
-export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
+export function createDocksidePhone({ action, canUse, onOpen, beforeReplay, profileId }) {
   const storageKey = "tv-dockside-sms-v1:" + profileId;
   const pill = document.createElement("button");
   pill.type = "button";
@@ -107,15 +107,25 @@ export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
     }
   }
   function show() { if (stage === "closed" && mission && canUse()) setStage("inbox"); }
-  function replayPlaytest() {
-    // A replay is a new disposable attempt, not a second credit on the
-    // previous profile. Refresh alone keeps the old session/receipt.
+  async function replayPlaytest() {
+    // Create the new disposable profile before navigating away from the
+    // paid receipt. Never replay a URL tagged for the previous session.
     if (replay.disabled) return;
     replay.disabled = true;
     primary.disabled = true;
-    sessionStorage.removeItem(storageKey);
-    sessionStorage.removeItem(DOCKSIDE_SESSION);
-    location.reload();
+    try {
+      await loadDocksideProfile({ fresh: true });
+      sessionStorage.removeItem(storageKey);
+      await beforeReplay?.();
+      const next = new URL("./game.html", location.href);
+      next.searchParams.set("playtest", "dockside");
+      location.replace(next.href);
+    } catch {
+      replay.disabled = false;
+      primary.disabled = false;
+      if (stage === "closed") setStage("detail");
+      note.textContent = t("dockside.sendFailed");
+    }
   }
   pill.onclick = show;
   replay.onclick = replayPlaytest;
