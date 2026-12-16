@@ -2558,8 +2558,8 @@
             48.36
           ],
           [
-            134.23,
-            46.5
+            138,
+            44.5
           ],
           [
             151.9,
@@ -28126,6 +28126,38 @@
       "scale": 0.951,
       "assetType": "bush",
       "seed": 27346
+    },
+    {
+      "id": "added-1-house-parkingSmall",
+      "source": "added",
+      "name": "Small Parking Lot",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        168,
+        0,
+        21.5
+      ],
+      "rotY": 2.16,
+      "scale": 1,
+      "assetType": "house:parkingSmall",
+      "seed": 20365
+    },
+    {
+      "id": "added-2-house-parkingSmall",
+      "source": "added",
+      "name": "Small Parking Lot",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        162.5,
+        0,
+        6
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:parkingSmall",
+      "seed": 77433
     }
   ]
 }
