@@ -327,6 +327,7 @@ export class VehicleRegistry {
     v.driverNetId = player.netId;
     v.trafficData = null;
     v.abandoned = false;
+    v.riderDead = false;
     v.idleTimer = 0;
     v.fallAngle = 0;
     v.fallTarget = 0;
@@ -425,6 +426,8 @@ export class VehicleRegistry {
       Object.assign(v, spot, { speed: 0 });
     }
     v.abandoned = false;
+    v.riderDead = false;
+    v.riderHp = 100;
     v.bumpVx = v.bumpVz = 0;
     v.fallAngle = 0;
     v.fallTarget = 0;
@@ -443,6 +446,8 @@ export class VehicleRegistry {
       { isNpc: isNpcTraffic, graceHits: isNpcTraffic ? 0 : 4 }
     );
     v.speedMultiplier = 1;
+    v.riderDead = false;
+    v.riderHp = 100;
     v.fallAngle = 0;
     v.fallTarget = 0;
     v.spinVel = 0;
@@ -638,6 +643,7 @@ export class VehicleRegistry {
       fa: v.fallAngle ? round2(v.fallAngle) : undefined,
       by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
+      rd: v.riderDead ? 1 : undefined,
       d: v.driverNetId || 0,
       honk: v.honk ? 1 : undefined,
     };
@@ -656,6 +662,7 @@ export class VehicleRegistry {
       fa: v.fallAngle ? round2(v.fallAngle) : undefined,
       by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
+      rd: v.riderDead ? 1 : undefined,
       d: v.driverNetId || 0,
       honk: v.honk ? 1 : undefined,
     };

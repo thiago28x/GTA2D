@@ -74,6 +74,7 @@ export class WorldVehiclesManager {
         v.bounceY = sv.by ?? 0;
         v.ownerEjected = false;
         v.ownerEjectedAt = 0;
+        v.riderDead = Boolean(sv.rd);
         v.syncTransform();
       } else {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
@@ -114,6 +115,7 @@ export class WorldVehiclesManager {
       if (!v) continue;
 
       v.netState = sv.st || v.netState;
+      v.riderDead = Boolean(sv.rd);
       v.driverNetId = sv.d || 0;
       v.targetX = sv.x;
       v.targetZ = sv.z;
