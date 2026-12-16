@@ -278,16 +278,21 @@ export class NightLighting {
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
 
-    const lensGeo = new THREE.BoxGeometry(0.3, 0.15, 0.07);
-    const tailGeo = new THREE.BoxGeometry(0.32, 0.14, 0.07);
+    const fusca = vehicle.carId === "classicBeetle";
+    const lensGeo = fusca
+      ? new THREE.CircleGeometry(0.091, 10).rotateX(-0.49)
+      : new THREE.BoxGeometry(0.3, 0.15, 0.07);
+    const tailGeo = fusca
+      ? new THREE.CircleGeometry(0.047, 8).rotateY(Math.PI)
+      : new THREE.BoxGeometry(0.32, 0.14, 0.07);
     const smallGeo = new THREE.BoxGeometry(0.16, 0.11, 0.06);
     for (const side of [-1, 1]) {
       const lens = new THREE.Mesh(lensGeo, lensMat);
-      lens.position.set(side * halfW * 0.62, 0.48, halfD + 0.01);
+      lens.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.257 : halfD + 0.01);
       rig.add(lens);
 
       const tail = new THREE.Mesh(tailGeo, brakeMat);
-      tail.position.set(side * halfW * 0.62, 0.5, -halfD - 0.01);
+      tail.position.set(side * (fusca ? 0.615 : halfW * 0.62), fusca ? 0.455 : 0.5, fusca ? -1.297 : -halfD - 0.01);
       rig.add(tail);
 
       const indicatorF = new THREE.Mesh(smallGeo, indicatorMat);
@@ -298,7 +303,7 @@ export class NightLighting {
       rig.add(indicatorR);
 
       const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), headGlowMat);
-      headGlow.position.set(side * halfW * 0.62, 0.48, halfD + 0.12);
+      headGlow.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.37 : halfD + 0.12);
       headGlow.renderOrder = 22;
       headGlow.layers.set(1);
       rig.add(headGlow);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import { createPixelMaterial, createWheelTexture } from "./textures.js";
+import { addClassicBeetleCoachwork } from "./classic-beetle.js";
 
 /**
  * Hand-built special vehicles (roster #27-33): motorcycles, bicycle,
@@ -197,8 +198,8 @@ const GLASS = "#26394d";
 
 
 /** Four car-style wheels (createCarWheel) at the given axles. */
-function carWheels(body, wheels, textures, { frontX, rearX, z, r = 0.26, width = 0.2, rim = "#cfd5dc", rearR, rearWidth } = {}) {
-  const tex = createWheelTexture(rim);
+function carWheels(body, wheels, textures, { frontX, rearX, z, r = 0.26, width = 0.2, rim = "#cfd5dc", rearR, rearWidth, stampedSteel = false } = {}) {
+  const tex = createWheelTexture(rim, stampedSteel);
   textures.push(tex);
   const tireMat = mat("#17191f");
   const capMat = mat(tex);
@@ -1475,30 +1476,8 @@ function buildHotRod(body, ctx) {
 }
 
 function buildClassicBeetle(body, ctx) {
-  const turquoise = "#58b8c8";
-  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.02, rearX: -1.02, z: 0.62, r: 0.27, width: 0.18, rim: "#e8e4da" });
-  // One continuous dome silhouette — the Beetle shape
-  profile(body, [
-    [1.52, 0.36], [1.48, 0.62], [1.15, 0.82], [0.62, 1.18], [0.05, 1.3],
-    [-0.55, 1.24], [-1.05, 0.98], [-1.42, 0.72], [-1.52, 0.42], [0.5, 0.3],
-  ], 1.42, turquoise, { taper: 0.2, crown: 0.07 });
-  profile(body, [[0.98, 0.84], [0.58, 1.15], [0.08, 1.24], [0.08, 0.86]], 1.46, GLASS, { taper: 0.18, crown: 0.04 });
-  profile(body, [[-0.04, 0.86], [-0.04, 1.24], [-0.5, 1.2], [-0.88, 0.88]], 1.46, GLASS, { taper: 0.18, crown: 0.04 });
-  for (const s of [-1, 1]) {
-    // Bulging separate fenders + running boards
-    fender(body, 1.02, 0.27, 0.36, turquoise, { arc: 1.9, start: 0.6, tubeR: 0.07, widthScale: 2.2 }).position.z = s * 0.62;
-    fender(body, -1.02, 0.27, 0.37, turquoise, { arc: 1.9, start: 0.6, tubeR: 0.07, widthScale: 2.2 }).position.z = s * 0.62;
-    box(body, 1.15, 0.06, 0.2, "#2b2f36", 0, 0.34, s * 0.7);
-    cylX(body, 0.1, 0.1, CHROME, 1.44, 0.72, s * 0.52, 12);
-    cylX(body, 0.08, 0.04, "#ffe9a8", 1.5, 0.72, s * 0.52, 12);
-    box(body, 0.07, 0.16, 0.12, "#e52b2b", -1.48, 0.66, s * 0.5);
-    tube(body, 0.72, 0.92, s * 0.72, 0.78, 1.02, s * 0.82, 0.016, CHROME);
-    cylZ(body, 0.055, 0.03, CHROME, 0.78, 1.04, s * 0.83, 10);
-  }
-  box(body, 0.14, 0.13, 1.5, CHROME, 1.56, 0.34, 0);
-  box(body, 0.14, 0.13, 1.5, CHROME, -1.56, 0.36, 0);
-  box(body, 0.5, 0.05, 0.08, CHROME, 1.3, 0.66, 0); // hood handle strip
-  for (let i = 0; i < 4; i++) box(body, 0.05, 0.04, 0.7, "#3d8a99", -1.28, 0.82 + i * 0.09, 0, 0, 0, 0.5); // rear vents
+  carWheels(body, ctx.wheels, ctx.textures, { frontX: .97, rearX: -.97, z: .62, r: .25, width: .17, rim: "#d2d6d6", stampedSteel: true });
+  addClassicBeetleCoachwork(body, ctx.color || "#58b8c8", ctx.textures);
 }
 
 function buildTank(body, ctx) {
@@ -1592,7 +1571,7 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null };
   BUILDERS[entry.id](bodyGroup, ctx);
 
   const meta = { ...entry, wheelBase: 0, trackWidth: entry.width };
