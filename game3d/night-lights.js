@@ -1,5 +1,6 @@
 import { landHeight } from "../shared/island-math.js";
 import * as THREE from "three";
+import { addElCaminoLamps } from "../cars3d/el-camino.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getLampSpots } from "../shared/road-furniture.js";
 
@@ -279,38 +280,43 @@ export class NightLighting {
     });
 
     const fusca = vehicle.carId === "classicBeetle";
-    const lensGeo = fusca
-      ? new THREE.CircleGeometry(0.091, 10).rotateX(-0.49)
-      : new THREE.BoxGeometry(0.3, 0.15, 0.07);
-    const tailGeo = fusca
-      ? new THREE.CircleGeometry(0.047, 8).rotateY(Math.PI)
-      : new THREE.BoxGeometry(0.32, 0.14, 0.07);
-    const smallGeo = new THREE.BoxGeometry(0.16, 0.11, 0.06);
+    if (vehicle.carId === "elCamino") {
+      addElCaminoLamps(rig, { lensMat, brakeMat, reverseMat, indicatorMat });
+    } else {
+      const lensGeo = fusca
+        ? new THREE.CircleGeometry(0.091, 10).rotateX(-0.49)
+        : new THREE.BoxGeometry(0.3, 0.15, 0.07);
+      const tailGeo = fusca
+        ? new THREE.CircleGeometry(0.047, 8).rotateY(Math.PI)
+        : new THREE.BoxGeometry(0.32, 0.14, 0.07);
+      const smallGeo = new THREE.BoxGeometry(0.16, 0.11, 0.06);
+      for (const side of [-1, 1]) {
+        const lens = new THREE.Mesh(lensGeo, lensMat);
+        lens.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.257 : halfD + 0.01);
+        rig.add(lens);
+
+        const tail = new THREE.Mesh(tailGeo, brakeMat);
+        tail.position.set(side * (fusca ? 0.615 : halfW * 0.62), fusca ? 0.455 : 0.5, fusca ? -1.297 : -halfD - 0.01);
+        rig.add(tail);
+
+        const indicatorF = new THREE.Mesh(smallGeo, indicatorMat);
+        indicatorF.position.set(side * halfW * 0.92, 0.48, halfD + 0.01);
+        rig.add(indicatorF);
+        const indicatorR = new THREE.Mesh(smallGeo, indicatorMat);
+        indicatorR.position.set(side * halfW * 0.92, 0.5, -halfD - 0.01);
+        rig.add(indicatorR);
+      }
+      const reverse = new THREE.Mesh(smallGeo, reverseMat);
+      reverse.position.set(0, 0.42, -halfD - 0.01);
+      rig.add(reverse);
+    }
     for (const side of [-1, 1]) {
-      const lens = new THREE.Mesh(lensGeo, lensMat);
-      lens.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.257 : halfD + 0.01);
-      rig.add(lens);
-
-      const tail = new THREE.Mesh(tailGeo, brakeMat);
-      tail.position.set(side * (fusca ? 0.615 : halfW * 0.62), fusca ? 0.455 : 0.5, fusca ? -1.297 : -halfD - 0.01);
-      rig.add(tail);
-
-      const indicatorF = new THREE.Mesh(smallGeo, indicatorMat);
-      indicatorF.position.set(side * halfW * 0.92, 0.48, halfD + 0.01);
-      rig.add(indicatorF);
-      const indicatorR = new THREE.Mesh(smallGeo, indicatorMat);
-      indicatorR.position.set(side * halfW * 0.92, 0.5, -halfD - 0.01);
-      rig.add(indicatorR);
-
       const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), headGlowMat);
       headGlow.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.37 : halfD + 0.12);
       headGlow.renderOrder = 22;
       headGlow.layers.set(1);
       rig.add(headGlow);
     }
-    const reverse = new THREE.Mesh(smallGeo, reverseMat);
-    reverse.position.set(0, 0.42, -halfD - 0.01);
-    rig.add(reverse);
 
     // Beam wedge + warm pool on the road ahead. Plane local +Y maps to
     // -Z after rotation.x = -PI/2, so canvas top sits at the car.

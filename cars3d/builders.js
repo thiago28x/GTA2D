@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createElCaminoBody, createRallyWheelTexture } from "./el-camino.js";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import {
   createCarSideTexture,
@@ -493,26 +494,27 @@ export function buildCarFromSpec(rawSpec, options = {}) {
 
   const textures = [];
 
-  const sideTex = createCarSideTexture(spec);
-  const wrapTex = createCarWrapTexture(spec);
-  const wheelTex = createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
-  textures.push(sideTex, wrapTex, wheelTex);
-
-  const sideMat = createPixelMaterial(sideTex);
-  const wrapMat = createPixelMaterial(wrapTex);
+  const isCaminbro = spec.id === "elCamino";
+  const wheelTex = isCaminbro
+    ? createRallyWheelTexture()
+    : createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
+  textures.push(wheelTex);
   const tireMat = createPixelMaterial("#17191f");
   const wheelCapMat = createPixelMaterial(wheelTex);
   const chassisMat = createPixelMaterial("#16181e");
 
-  // 1. Sculpted extruded 2D side-profile silhouette (tapered roof & subtle crown!)
-  const bodyMesh = createExtrudedCarBody(
-    spec.profilePoints,
-    spec.width,
-    sideMat,
-    wrapMat,
-    spec.shaping
-  );
-  bodyGroup.add(bodyMesh);
+  // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
+  if (isCaminbro) {
+    bodyGroup.add(createElCaminoBody(spec, textures));
+  } else {
+    const sideTex = createCarSideTexture(spec);
+    const wrapTex = createCarWrapTexture(spec);
+    textures.push(sideTex, wrapTex);
+    bodyGroup.add(createExtrudedCarBody(
+      spec.profilePoints, spec.width,
+      createPixelMaterial(sideTex), createPixelMaterial(wrapTex), spec.shaping
+    ));
+  }
 
   // 2. Solid dark underbody/axle core inside wheel wells
   const axleSpan = Math.abs(spec.wheels[1].x - spec.wheels[0].x) + 0.35;
@@ -548,7 +550,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   }
 
   // 4. Vehicle-specific 3D accessories (lightbars, wings, ice cream cone, ladders, etc.)
-  attachVehicleAccessories(bodyGroup, spec, textures);
+  if (!isCaminbro) attachVehicleAccessories(bodyGroup, spec, textures);
 
   // 5. Opening front doors (Corrala prototype; empty for other cars)
   const doors = buildOpeningDoors(bodyGroup, spec);
