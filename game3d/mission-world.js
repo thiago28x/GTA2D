@@ -182,3 +182,24 @@ export class MissionMarker {
     ctx.restore();
   }
 }
+
+/** Blue pickup cue follows the designated car as it moves or respawns. */
+export class DocksideCarMarker {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    const blue = new THREE.MeshBasicMaterial({ color: 0x27afff });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.47, 0.66, 6), blue);
+    tip.rotation.z = Math.PI;
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.59, 0.32), blue);
+    stem.position.y = 0.53;
+    this.group.add(tip, stem);
+    scene.add(this.group);
+  }
+  update(car, y, time) {
+    this.group.visible = Boolean(car);
+    if (!car) return;
+    this.group.position.set(car.x, y + 2.1 + Math.sin(time * 0.004) * 0.13, car.z);
+    this.group.rotation.y = time * 0.0018;
+  }
+}

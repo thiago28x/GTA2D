@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
-import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
+import { docksideLocations, DOCKSIDE_REGION, withDocksideMarina } from "../shared/dockside-playtest.js";
 import { loadConfig } from "./config.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
@@ -172,13 +172,15 @@ export async function createGameServer(overrides = {}) {
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
   const layoutFactory = (regionId) => {
-    const map = loadRegionMap(regionId);
+    const sourceMap = loadRegionMap(regionId);
+    const isDocksideMap = docksidePlaytest && regionId === DOCKSIDE_REGION;
+    const map = isDocksideMap ? withDocksideMarina(sourceMap) : sourceMap;
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
-    if (!docksidePlaytest || regionId !== DOCKSIDE_REGION) return layout;
+    if (!isDocksideMap) return layout;
     const locations = docksideLocations(map);
-    return { ...layout, initialParkedVehicles: [locations.loaner], docksidePlaytest: locations };
+    return { ...layout, initialParkedVehicles: [locations.car], docksidePlaytest: locations };
   };
 
   const regionStatusPath =

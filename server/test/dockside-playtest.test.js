@@ -5,7 +5,10 @@ import { loadRegionMap } from "../world/map-loader.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
-import { DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, docksideLocations } from "../../shared/dockside-playtest.js";
+import {
+  DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_MARINA_ID, DOCKSIDE_CAR_NAME,
+  docksideLocations, withDocksideMarina,
+} from "../../shared/dockside-playtest.js";
 
 function receive(socket, match) {
   return new Promise((resolve, reject) => {
@@ -25,9 +28,15 @@ function receive(socket, match) {
 }
 
 test("saved Vice Key landmarks give valid, dry Dockside playtest stops", () => {
-  const map = loadRegionMap(DOCKSIDE_REGION);
+  const source = loadRegionMap(DOCKSIDE_REGION);
+  const map = withDocksideMarina(source);
+  expect(source.objects.some(({ id }) => id === DOCKSIDE_MARINA_ID)).toBe(false);
+  expect(map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID)).toMatchObject({ assetType: "house:redban" });
   const loc = docksideLocations(map);
-  const { colliders } = buildIslandStaticLayout({ map });
+  const { colliders, buildingAnchors } = buildIslandStaticLayout({ map });
+  expect(buildingAnchors.find(({ id }) => id === DOCKSIDE_MARINA_ID)).toMatchObject({ archetype: "redbanMarina", signText: "REDBAN" });
+  expect(loc.MARINA.radius).toBe(3.5);
+  expect(loc.BAIT_SHOP.radius).toBe(3.5);
   for (const [name, { x, z }] of Object.entries(loc)) {
     expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
     expect(colliders.filter((c) =>
@@ -77,13 +86,18 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     const { socket, welcome } = await join();
     expect(welcome.missions.offer).toEqual({ id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION });
     expect(welcome.missions.catalog).toHaveLength(1);
+    expect(welcome.missions.catalog[0].briefing).toContain(DOCKSIDE_CAR_NAME);
+    expect(welcome.missions.catalog[0].giver.portrait).toContain("redban");
     expect(welcome.vehicles).toHaveLength(1);
     const loc = docksideLocations(loadRegionMap(DOCKSIDE_REGION));
     expect(welcome.self.x).toBeCloseTo(loc.spawn.x);
     expect(welcome.self.z).toBeCloseTo(loc.spawn.z);
     const player = server.room.players.get(welcome.playerId);
     send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: "wrong-offer" });
-    expect((await accept(socket)).run.remainingSec).toBeNull();
+    const accepted = await accept(socket);
+    expect(accepted.run.remainingSec).toBeNull();
+    expect(accepted.run.objective.label).toContain(DOCKSIDE_CAR_NAME);
+    expect(accepted.run.objective.radius).toBe(3.5);
     await seat(socket, welcome.vehicles[0].n);
     const car = server.room.vehicles.get(welcome.vehicles[0].n);
     let nextState = next(socket, "active", 1);

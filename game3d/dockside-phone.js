@@ -1,5 +1,4 @@
 import { DOCKSIDE_MISSION, docksideText as t } from "../shared/dockside-playtest.js";
-
 export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
 
 export async function loadDocksideProfile() {
@@ -15,90 +14,137 @@ export async function loadDocksideProfile() {
   return profile;
 }
 
-export function createDocksidePhone({ action, canUse }) {
-  const panel = document.createElement("section");
+export function createDocksidePhone({ action, canUse, onOpen, profileId }) {
+  const storageKey = "tv-dockside-sms-v1:" + profileId;
+  const pill = document.createElement("button");
+  pill.type = "button";
+  pill.className = "dockside-sms-pill";
+  pill.textContent = t("phone.open");
+  pill.hidden = true;
+  const panel = document.createElement("dialog");
   panel.className = "dockside-phone";
-  panel.setAttribute("aria-label", t("phone.open"));
+  panel.setAttribute("aria-label", t("phone.label"));
+  panel.innerHTML = '<div class="dockside-notch"></div><div class="dockside-screen">' +
+    '<header class="dockside-top"></header><div class="dockside-from"><img alt=""><div><strong></strong><small></small></div></div>' +
+    '<div class="dockside-thread"><strong></strong><p></p><small role="status"></small></div>' +
+    '<div class="dockside-actions"><button type="button"></button><button type="button"></button></div></div>';
+  document.body.append(pill, panel);
+  const q = (sel) => panel.querySelector(sel);
+  const avatar = q("img"), sender = q(".dockside-from strong"), label = q(".dockside-from small");
+  const thread = q(".dockside-thread"), heading = thread.querySelector("strong"), copy = thread.querySelector("p");
+  const note = q('[role="status"]'), [primary, back] = panel.querySelectorAll("button");
+  q("header").textContent = t("phone.label");
 
-  const head = document.createElement("div");
-  head.className = "dockside-phone-head";
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  head.append(toggle);
-
-  const body = document.createElement("div");
-  body.className = "dockside-phone-body";
-  const tagline = document.createElement("small");
-  tagline.textContent = t("phone.label");
-  const sender = document.createElement("strong");
-  sender.textContent = t("phone.sender");
-  const message = document.createElement("p");
-  message.setAttribute("aria-live", "polite");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "dockside-accept";
-  const note = document.createElement("small");
-  note.setAttribute("role", "status");
-  body.append(tagline, sender, message, button, note);
-  panel.append(head, body);
-  document.body.append(panel);
-
-  let open = true, command = null, status = "", initialized = false;
-  function setOpen(next) {
-    open = next;
-    body.hidden = !open;
-    toggle.textContent = t(open ? "phone.close" : "phone.open");
-    toggle.setAttribute("aria-expanded", String(open));
+  let stage = "closed", mission = null, state = null, offered = null, rendered = "", acceptedRequest = false;
+  let seen = sessionStorage.getItem(storageKey) || "";
+  const status = () => state?.run?.status || (mission?.completed ? "succeeded" : "offer");
+  function markSeen() {
+    if (!offered) return;
+    seen = offered.id;
+    sessionStorage.setItem(storageKey, seen);
   }
-  toggle.onclick = () => {
-    if (open || canUse()) setOpen(!open);
-  };
-  button.onclick = () => {
-    if (!canUse()) return;
-    if (command === "reset") {
-      sessionStorage.removeItem(DOCKSIDE_SESSION);
-      location.reload();
+  function render() {
+    if (!mission || stage === "closed") return;
+    const runStatus = status(), key = stage + ":" + runStatus;
+    if (key === rendered) return;
+    rendered = key;
+    if (mission.giver?.portrait && !avatar.getAttribute("src")) avatar.src = mission.giver.portrait;
+    sender.textContent = mission.giver?.name || t("phone.sender");
+    label.textContent = t(stage === "incoming" ? "phone.incoming" : stage === "inbox" ? "phone.inbox" : "phone.sms");
+    heading.textContent = mission.title;
+    thread.hidden = stage === "incoming";
+    copy.textContent = stage === "inbox" ? t("phone.preview") : mission.briefing;
+    note.textContent = stage !== "detail" ? "" : ({
+      active: t("phone.accepted"), failed: t("dockside.timeout"), reward_pending: t("dockside.pending"),
+      succeeded: t("dockside.paid", { cash: "$" + mission.rewardCash }),
+    }[runStatus] || "");
+    primary.textContent = stage !== "detail" ? t("phone.readKey")
+      : runStatus === "succeeded" ? t("dockside.newProfile")
+      : runStatus === "failed" || runStatus === "abandoned" ? t("dockside.retry") : t("phone.closeKey");
+    back.textContent = t(stage === "incoming" ? "phone.ignoreKey" : "phone.closeEsc");
+  }
+  function setStage(next) {
+    stage = next;
+    rendered = "";
+    panel.dataset.stage = stage;
+    if (stage === "closed") {
+      if (panel.open) panel.close();
+      document.body.classList.remove("dockside-phone-open");
+      document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       return;
     }
-    if (!command) return;
-    if (!action(command)) note.textContent = t("dockside.sendFailed");
+    if (!panel.open) {
+      onOpen?.();
+      document.body.classList.add("dockside-phone-open");
+      panel.showModal();
+    }
+    render();
+    primary.focus({ preventScroll: true });
+  }
+  function dismiss() {
+    if (stage === "incoming") markSeen();
+    setStage("closed");
+  }
+  function sendOffer() {
+    if (!offered || !canUse() || !action(offered.id)) {
+      note.textContent = t("dockside.sendFailed");
+      return false;
+    }
+    acceptedRequest = true;
+    markSeen();
+    return true;
+  }
+  function read() {
+    if (stage === "incoming" || stage === "inbox") {
+      const send = offered && !acceptedRequest;
+      setStage("detail");
+      if (send) sendOffer();
+    }
+  }
+  function show() { if (stage === "closed" && mission && canUse()) setStage("inbox"); }
+  pill.onclick = show;
+  back.onclick = dismiss;
+  primary.onclick = () => {
+    if (stage !== "detail") return read();
+    if (status() === "failed" || status() === "abandoned") {
+      if (sendOffer()) dismiss();
+    } else if (status() === "succeeded") {
+      sessionStorage.removeItem(storageKey);
+      sessionStorage.removeItem(DOCKSIDE_SESSION);
+      location.reload();
+    } else dismiss();
   };
-  setOpen(true);
+  panel.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (stage === "closed") {
+      if (key !== "p" || !mission || /^(input|textarea|select)$/i.test(event.target?.tagName ?? "") || !canUse()) return;
+    } else if (key === "tab") return;
+    if (!(["enter", " "].includes(key) && event.target?.tagName === "BUTTON")) event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat) return;
+    if (stage === "closed") show();
+    else if (key === "escape") dismiss();
+    else if (key === "e") {
+      if (stage === "detail") dismiss();
+      else read();
+    }
+  }, true);
+  window.addEventListener("keyup", (ev) => {
+    if (panel.open && ev.key.toLowerCase() !== "tab") ev.stopImmediatePropagation();
+  }, true);
   return {
-    show() { if (canUse()) setOpen(true); },
-    update(state) {
-      if (!state?.ready) {
-        message.textContent = t("dockside.busy");
-        button.hidden = true;
-        return;
-      }
-      const mission = state.catalog?.find(({ id }) => id === DOCKSIDE_MISSION);
-      const run = state.run;
-      const next = run?.status || (mission?.completed ? "succeeded" : "offer");
-      if (initialized && next === status && next !== "active") return;
-      const firstActive = status !== "active";
-      status = next;
-      note.textContent = "";
-      if (next === "failed" && !canUse()) note.textContent = t("dockside.exitToRetry");
-      const reward = { cash: "$" + (mission?.rewardCash ?? 750) };
-      const key = {
-        offer: "dockside.offer",
-        active: run?.stepIndex > 0 ? "dockside.deliver" : "dockside.pickup",
-        failed: "dockside.timeout",
-        abandoned: "dockside.offer",
-        reward_pending: "dockside.pending",
-        succeeded: "dockside.paid",
-      }[next] || "dockside.busy";
-      const copy = t(key, reward);
-      if (message.textContent !== copy) message.textContent = copy;
-      command = {
-        offer: state.offer?.id, abandoned: state.offer?.id, failed: state.offer?.id, succeeded: "reset",
-      }[next] || null;
-      button.hidden = !command;
-      button.textContent = t(next === "succeeded" ? "dockside.newProfile" : next === "failed" ? "dockside.retry" : "dockside.accept");
-      if (next === "active" && firstActive) setOpen(false);
-      if ((next === "failed" || next === "succeeded") && canUse()) setOpen(true);
-      initialized = true;
+    show,
+    get isOpen() { return panel.open; },
+    update(next) {
+      state = next;
+      mission = state?.catalog?.find(({ id }) => id === DOCKSIDE_MISSION) || null;
+      offered = state?.offer || null;
+      if (["failed", "abandoned"].includes(status())) acceptedRequest = false;
+      pill.hidden = !mission || !state?.ready;
+      pill.classList.toggle("has-sms", Boolean(offered));
+      if (state?.ready && offered && !seen && stage === "closed" && canUse()) setStage("incoming");
+      render();
     },
   };
 }

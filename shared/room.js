@@ -349,7 +349,7 @@ export class GameRoom {
   // random one, keeping position, heading and speed.
   handleDevSpawnCar(playerId) {
     const player = this.players.get(playerId);
-    if (!player || player.interior) return { ok: false, code: "UNAVAILABLE" };
+    if (this.docksidePlaytest || !player || player.interior) return { ok: false, code: "UNAVAILABLE" };
     const { x, z, heading } = player;
     const speed = player.vehicleId != null ? (player.speed || 0) : 0;
     const last = player.devCarNetId != null ? this.vehicles.get(player.devCarNetId) : null;

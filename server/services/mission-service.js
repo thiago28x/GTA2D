@@ -4,7 +4,7 @@ import {
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
-import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, docksideText } from "../../shared/dockside-playtest.js";
+import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, docksideText } from "../../shared/dockside-playtest.js";
 
 export class MissionService {
   constructor(store, regionId, docksidePlaytest = null) {
@@ -24,9 +24,9 @@ export class MissionService {
       runner.catalog = runner.catalog.filter(({ id }) => id === DOCKSIDE_MISSION).map((card) => ({
         ...card,
         title: docksideText("dockside.title"),
-        briefing: docksideText("dockside.offer", { cash: "$" + card.reward.cash }),
+        briefing: docksideText("dockside.offer", { cash: "$" + card.reward.cash, car: DOCKSIDE_CAR_NAME }),
         steps: card.steps.map((step, i) => ({
-          ...step, label: docksideText(i ? "dockside.deliver" : "dockside.pickup"),
+          ...step, label: docksideText(i ? "dockside.deliver" : "dockside.pickup", { car: DOCKSIDE_CAR_NAME }),
         })),
       }));
     }

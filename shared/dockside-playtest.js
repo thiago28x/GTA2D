@@ -1,55 +1,73 @@
-// One authored Vice Key spot for the local review build. The offsets are
-// relative to actual saved buildings, not independent NPC/mission pins.
+import { getVehicleSpec } from "./vehicle-catalog.js";
+
 export const DOCKSIDE_REGION = "vice-key-1";
 export const DOCKSIDE_MISSION = "dockside_drop";
 export const DOCKSIDE_NPC = "redban";
 export const DOCKSIDE_OFFER = "redban:dockside_drop:1";
-
-const MARINA_COUNTER = "seagrape-fish";
+export const DOCKSIDE_MARINA_ID = "vk-redban-marina";
+export const DOCKSIDE_CAR_ID = "redHatchback";
+export const DOCKSIDE_CAR_COLOR = 0x38adbc;
+export const DOCKSIDE_CAR_NAME = getVehicleSpec(DOCKSIDE_CAR_ID).name;
 const BAIT_SHOP = "vk-lot-198";
 
-function fromBuilding(map, id, dx, dz) {
-  const building = map?.objects?.find((item) => item.id === id && !item.deleted);
-  if (!building || !Array.isArray(building.pos)) throw new Error("Dockside playtest needs building " + id);
-  return { x: building.pos[0] + dx, z: building.pos[2] + dz };
+// Use the real boatyard preset inland of Aster Coast dock 1. The playtest
+// overlays this lot without modifying any map editor data.
+const MARINA_LOT = {
+  id: DOCKSIDE_MARINA_ID, source: "added", name: "Redban Marina & Boatyard", category: "building",
+  assetType: "house:redban", pos: [-205, 0, -49], rotY: -Math.PI / 2, scale: 1, seed: 75221,
+  pad: { mode: "hidden" },
+};
+export function withDocksideMarina(map) {
+  if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Dockside playtest only runs on Vice Key");
+  const existing = map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID);
+  if (existing && !existing.deleted && existing.assetType === MARINA_LOT.assetType) return map;
+  return { ...map, objects: [...map.objects.filter(({ id }) => id !== DOCKSIDE_MARINA_ID), { ...MARINA_LOT }] };
 }
 
-export function docksideLocations(map) {
-  if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Dockside playtest only runs on Vice Key");
-  // Seagrape Fish Counter is the shore landmark just inland of Aster Coast dock 7.
-  const meet = fromBuilding(map, MARINA_COUNTER, 6.9, -3.8);
+export function docksideLocations(inputMap) {
+  const map = withDocksideMarina(inputMap);
+  const marina = map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID);
+  const bait = map.objects.find(({ id, deleted }) => id === BAIT_SHOP && !deleted);
+  if (!bait) throw new Error("Dockside playtest needs building " + BAIT_SHOP);
+  const cos = Math.cos(marina.rotY), sin = Math.sin(marina.rotY);
+  const near = (x, z) => ({
+    x: marina.pos[0] + x * cos + z * sin,
+    z: marina.pos[2] - x * sin + z * cos,
+  });
+  const car = near(7.3, 3.3), pickup = near(15.4, 9.5);
   return {
-    meet,
-    spawn: { ...fromBuilding(map, MARINA_COUNTER, 9.3, -4.4), heading: -1.35 },
-    loaner: {
-      ...fromBuilding(map, MARINA_COUNTER, 4.9, -5.4),
-      modelId: "redHatchback", colorHex: 0xf2ae53, heading: 1.35, respawnDelay: 2,
-    },
-    MARINA: { ...fromBuilding(map, MARINA_COUNTER, 5.5, -13.0), radius: 7 },
-    BAIT_SHOP: { ...fromBuilding(map, BAIT_SHOP, -10.8, -0.2), radius: 7 },
+    meet: near(6.2, 0.2),
+    spawn: { ...near(9.7, 2), heading: marina.rotY - 1.7 },
+    car: { ...car, modelId: DOCKSIDE_CAR_ID, colorHex: DOCKSIDE_CAR_COLOR,
+      heading: Math.atan2(pickup.x - car.x, pickup.z - car.z), respawnDelay: 2 },
+    MARINA: { ...pickup, radius: 3.5 },
+    BAIT_SHOP: { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2, radius: 3.5 },
   };
 }
 
-// Stable translation keys with English defaults. No language switcher or
-// extra catalog is needed to review this one mission.
 const EN = {
-  "phone.open": "Messages",
-  "phone.close": "Close",
-  "phone.label": "VICE KEY • MISSION PLAYTEST",
+  "phone.open": "SMS [P]",
+  "phone.label": "VICE KEY / MESSAGES",
   "phone.sender": "Redban",
+  "phone.incoming": "Incoming text message",
+  "phone.inbox": "SMS inbox",
+  "phone.sms": "Text message",
+  "phone.preview": "Message about a delivery from the marina.",
+  "phone.readKey": "E · Read message",
+  "phone.ignoreKey": "Esc · Ignore",
+  "phone.closeKey": "E · Close phone",
+  "phone.closeEsc": "Esc · Close",
+  "phone.accepted": "Mission started. Close your phone to drive.",
   "dockside.title": "Dockside Drop",
-  "dockside.offer": "Got a package for Sundial Bait & Ice. Take my yellow hatchback by the fish counter, then swing through the marina pickup. Pays ${cash}.",
-  "dockside.accept": "Accept job",
-  "dockside.pickup": "Take the yellow loaner (F) and drive through the marina pickup.",
+  "dockside.offer": "Meet me at Redban Marina. Take the ${car} out front, pick up my package at the yellow marker, and drop it at Sundial Bait & Ice. Pays ${cash}.",
+  "dockside.pickup": "Take the ${car} (F) and drive through the marina pickup.",
   "dockside.deliver": "Package loaded. Drive to Sundial Bait & Ice.",
-  "dockside.timeout": "Too late. Come back through the marina pickup to try again. No penalty.",
+  "dockside.timeout": "Too late. No penalty. Get out of the car and reopen Messages to retry.",
   "dockside.retry": "Retry job",
-  "dockside.exitToRetry": "Get out of the car before retrying.",
   "dockside.pending": "Delivery confirmed. Waiting for payment…",
   "dockside.paid": "Good run. ${cash} paid. This test profile has collected its one-time reward.",
   "dockside.newProfile": "New test profile",
-  "dockside.busy": "Connecting to the test server…",
-  "dockside.sendFailed": "Not connected. Try again once the game reconnects.",
+  "dockside.sendFailed": "Could not start the job. Get out of the car or wait for the server to reconnect.",
   "dockside.loadingError": "Could not open the local playtest. Run bun run playtest:dockside, then refresh.",
 };
 export function docksideText(key, vars = {}) {

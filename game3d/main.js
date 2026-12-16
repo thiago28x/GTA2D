@@ -22,11 +22,13 @@ import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
-import { DOCKSIDE_NPC, DOCKSIDE_REGION, docksideLocations } from "../shared/dockside-playtest.js";
+import {
+  DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations, withDocksideMarina,
+} from "../shared/dockside-playtest.js";
 import { NpcUI } from "./npc-ui.js";
 import { namedNpcs, npcSpawnPosition } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
-import { MissionMarker } from "./mission-world.js";
+import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { PickupWorld } from "./pickup-world.js";
 import { deriveCollectibles, derivePickups } from "../shared/pickups.js";
@@ -329,7 +331,8 @@ const activeRegion = getRegion(inDocksidePlaytest ? DOCKSIDE_REGION : requestedR
 const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
-const regionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
+const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
+const regionMap = inDocksidePlaytest ? withDocksideMarina(baseRegionMap) : baseRegionMap;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
 if (isRustHarbor) {
@@ -375,10 +378,8 @@ await nextFrame();
 const authUser = window.__AUTH__?.user || null;
 let profileMoney = authUser?.money ?? 0;
 const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null, map: regionMap });
-let ownNameTag = null;
 if (authUser?.username) {
-  ownNameTag = createNameTag(authUser.username, { level: authUser.level, y: 1.75 });
-  player.group.add(ownNameTag);
+  player.group.add(createNameTag(authUser.username, { y: 1.75 }));
 }
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
@@ -460,6 +461,7 @@ let expectedVehicleMode = null;
 let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene,
   inDocksidePlaytest ? (x, z) => surfaceHeight(x, z, regionMap) : null);
+const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
 const crimeUi = new CrimeUI();
 
 // Interiors + pickups derive from the same anchors the server uses, so
@@ -618,7 +620,16 @@ const missionHud = new MissionHUD({
 const npcUi = new NpcUI({ contactsList: document.getElementById("contactsList") });
 const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
-  canUse: () => !player.isInVehicle,
+  canUse: () => !player.isInVehicle && settingsOverlay.hidden,
+  profileId: authUser?.id,
+  onOpen: () => {
+    input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
+    for (const release of mobileReleaseHandlers) release();
+    if (isTouchDevice) resetTouchJoystick();
+    pointerAim.fireHeld = false;
+    player.setAimState({ active: false });
+    sfxHornStop();
+  },
 }) : null;
 // Named NPCs stand at their registry spawn anchors (same positions the
 // server validates talk proximity against). Bodies reuse NpcRenderer;
@@ -919,7 +930,6 @@ const net = new NetClient({
     }
     if (msg.crime) {
       crimeUi.update(msg.crime);
-      ownNameTag?.userData.setLevelTitle?.(msg.crime.level, msg.crime.title);
     }
     if (Number.isFinite(msg.self?.money) && profileMoney!==msg.self.money) {
       profileMoney = msg.self.money;
@@ -2376,7 +2386,8 @@ window.addEventListener("focus", () => {
   syncAudioWithTabState();
 });
 window.addEventListener("pagehide", () => {
-  if (net.isOnline) rememberDevRegion(authUser?.id, net.resumeRegionId);
+  if (inDocksidePlaytest) net.disconnect();
+  else if (net.isOnline) rememberDevRegion(authUser?.id, net.resumeRegionId);
   tabHidden = true;
   syncAudioWithTabState();
 });
@@ -2687,7 +2698,7 @@ function getPointerAimHeading() {
 }
 
 function attemptFire(usePointerAim = true) {
-  if (interiorState) return false; // holstered indoors
+  if (docksidePhone?.isOpen || interiorState) return false; // no shots while reading or indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
   if (reloadState) return false;
@@ -3139,7 +3150,7 @@ window.addEventListener("keydown", (e) => {
     updateWeaponHud();
   }
   if (k === "q" && !e.repeat && interiorState) interiorShopIndex += 1;
-  if (k === "t" && !e.repeat) net.sendDevSpawnCar(); // dev: random car, already inside; again = swap
+  if (k === "t" && !e.repeat && !inDocksidePlaytest) net.sendDevSpawnCar(); // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
@@ -3606,6 +3617,14 @@ function tick(now) {
   policeView.update(dt, now);
   syncNamedNpcs(now);
   missionMarker.tick(dt, player);
+  if (docksideCarMarker) {
+    const run = missionState?.run;
+    const needCar = !player.isInVehicle && (missionState?.offer || (run?.status === "active" && run.stepIndex === 0));
+    const car = needCar ? worldVehicles.list.find((v) =>
+      v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR && [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
+    ) : null;
+    docksideCarMarker.update(car, car ? surfaceHeight(car.x, car.z, regionMap) : 0, now);
+  }
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
@@ -3743,6 +3762,7 @@ requestAnimationFrame(tick);
 if (["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith(".local") || location.hostname.endsWith(".test")) {
   window.__turboDebug = {
     player, net, npcUi, missionHud, namedNpcBodies, talkToNearestNpc, openContacts,
+    ...(inDocksidePlaytest ? { docksideCarMarker, missionMarker } : {}),
     teleportToNpc(npcId) {
       const body = namedNpcBodies.find((b) => b.npcId === npcId);
       if (!body) return false;

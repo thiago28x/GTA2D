@@ -1,0 +1,62 @@
+/* Paper-and-ink phone matching the game's own HUD theme. */
+.dockside-phone-open :is(.hud-top-left,.hud-top-right,.hud-bottom-left,.hud-right-stack,
+  .hud-bottom-right,.mission-hud,.chat-window,.interact-prompt,.weapon-wheel-overlay,
+  .mobile-controls,.npc-dialogue,#pursuit,.dockside-sms-pill) { visibility:hidden !important; }
+body.th-game .dockside-sms-pill {
+  position:fixed; z-index:34; right:16px; bottom:128px; padding:8px 13px;
+  color:var(--th-ink); background:var(--th-cream); border:2px solid var(--th-ink);
+  box-shadow:var(--th-shadow-sm); clip-path:none;
+}
+.dockside-sms-pill[hidden] { display:none; }
+.dockside-sms-pill.has-sms::after {
+  content:""; display:inline-block; width:7px; height:7px; background:var(--th-pink); margin-left:7px; border-radius:50%;
+}
+.game-ui-hidden .dockside-sms-pill, .dockside-phone .dockside-thread[hidden] { display:none; }
+.dockside-phone {
+  position:fixed; margin:0; inset:auto 25px 23px auto; width:min(310px, calc(100vw - 38px));
+  max-width:none; max-height:none; padding:10px 9px 19px;
+  background:#eadabf; color:var(--th-ink); border:3px solid var(--th-ink);
+  border-radius:29px; box-shadow:7px 7px 0 var(--th-ink); font:14px/1.48 var(--th-body); overflow:hidden;
+}
+.dockside-phone::backdrop { background:transparent; }
+.dockside-phone::after {
+  content:""; position:absolute; width:30%; height:4px; left:35%; bottom:6px;
+  border-radius:4px; background:var(--th-ink);
+}
+.dockside-phone:not([data-stage="incoming"]) {
+  width:min(390px, calc(100vw - 34px)); height:calc(100dvh - 36px); inset:14px 25px 22px auto;
+}
+.dockside-notch { width:21%; height:4px; background:var(--th-ink); border-radius:4px; margin:0 auto 7px; }
+.dockside-screen {
+  display:flex; flex-direction:column; gap:11px; max-height:calc(100% - 11px); overflow:auto;
+  background:var(--th-cream); border:2px solid var(--th-ink); border-radius:15px; padding:0 12px 12px;
+}
+.dockside-phone:not([data-stage="incoming"]) .dockside-screen { height:calc(100% - 11px); }
+.dockside-top {
+  padding:7px 11px; border-top:6px solid transparent; border-image:var(--th-checker) 1;
+  margin:0 -12px; border-bottom:1px solid #23203a30;
+  text-transform:uppercase; letter-spacing:.09em; font-size:10px; font-weight:900;
+}
+.dockside-from { display:flex; align-items:center; gap:9px; }
+.dockside-from img { width:47px; height:47px; border:2px solid var(--th-ink);
+  box-shadow:2px 2px 0 var(--th-teal); object-fit:cover; background:var(--th-teal); }
+.dockside-from strong { display:block; font:italic 20px/1.17 var(--th-display); }
+.dockside-from small { font-size:11px; letter-spacing:.035em; color:var(--th-muted); }
+.dockside-thread { padding:10px; border:1px solid #23203a58; background:var(--th-white); }
+.dockside-thread p { margin:4px 0 0; }
+.dockside-thread strong { color:var(--th-ink); font:italic 17px/1.35 var(--th-display); }
+.dockside-thread small { display:block; margin-top:8px; color:var(--th-teal-dark); font-weight:700; }
+.dockside-thread small:empty { display:none; }
+.dockside-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.dockside-phone:not([data-stage="incoming"]) .dockside-actions { margin-top:auto; }
+body.th-game .dockside-actions button { background:var(--th-cream); color:var(--th-ink);
+  padding:6px 9px; border:1px solid var(--th-ink); clip-path:none; transform:none;
+  font:700 12px var(--th-body); text-transform:none; }
+body.th-game .dockside-actions button:first-child { background:var(--th-yellow); }
+body.th-game .dockside-actions button:hover { background:var(--th-pink-soft); }
+body.th-game .dockside-actions button:focus-visible { outline:2px solid var(--th-teal-dark); outline-offset:2px; }
+@media (max-height:500px) {
+  .dockside-phone { inset:auto 14px 12px auto; }
+  .dockside-phone:not([data-stage="incoming"]) { height:calc(100dvh - 22px); inset:8px 14px 14px auto; }
+  body.th-game .dockside-sms-pill { bottom:9px; right:100px; }
+}
