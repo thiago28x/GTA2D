@@ -19,7 +19,15 @@ import {
   createCrateStack,
   createPicketFence,
   createStreetlight,
+  createMailbox,
+  createLawnChair,
+  createTrashCan,
+  createBarrel,
+  createPottedShrub,
+  createClothesline,
 } from "../props.js";
+import { createLeafyTree, createHedge } from "../shop-exterior.js";
+import { createParkBench, createBikeRack, createPlanterBox } from "../street-props.js";
 
 /**
  * Archetype: Porch Cottage & Brick-Chimney Farmhouse (References #1 & #4)
@@ -273,6 +281,141 @@ export function buildPorchCottage(recipe, textures) {
       pole.position.set(-w * 0.5 - 0.65, 0, d * 0.5 + pDepth + 0.5);
       pole.rotation.y = Math.PI;
       yardGroup.add(pole);
+    }
+
+    // --- Yard dressing: foliage, beds, path and lived-in props. Mirrored
+    // by seed parity so rows of the same preset don't read as clones. ---
+    const frontZ = d * 0.5 + pDepth;
+    const flowerColors = ["#f0705b", "#f5cb4c", "#f064a8", "#ffffff", "#e65038"];
+    const soilMat = createPixelMaterial("#5d4226");
+
+    // Foundation flower beds along porch front and +X side wall.
+    const bed = (bx, bz, len, rotY) => {
+      const g = new THREE.Group();
+      const soil = createWorldBox(len, 0.16, 0.55, soilMat);
+      soil.position.y = 0.08;
+      g.add(soil);
+      const n = Math.max(3, Math.round(len / 0.42));
+      for (let i = 0; i < n; i++) {
+        const x = -len / 2 + (i + 0.5) * (len / n);
+        const bush = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.24, 0),
+          createPixelMaterial(i % 2 ? "#5eb844" : "#429138")
+        );
+        bush.position.set(x, 0.3, (i % 3 - 1) * 0.1);
+        bush.castShadow = true;
+        g.add(bush);
+        const flower = new THREE.Mesh(
+          new THREE.SphereGeometry(0.09, 7, 6),
+          createPixelMaterial(flowerColors[(i + recipe.seed) % flowerColors.length])
+        );
+        flower.position.set(x + 0.12, 0.48, 0.14);
+        g.add(flower);
+      }
+      g.position.set(bx, 0, bz);
+      g.rotation.y = rotY;
+      yardGroup.add(g);
+    };
+    bed(w * 0.18, frontZ + 0.42, w * 0.72, 0);
+    bed(w * 0.5 + 0.42, -0.2, d * 0.72, Math.PI / 2);
+
+    // Stepping-stone path from porch step to the fence gap.
+    for (let i = 0; i < 4; i++) {
+      const stone = createGroundPad(0.72, 0.05, 0.5, createPixelMaterial("#cfc6b4"));
+      stone.position.set(-w * 0.26 + (i % 2 ? 0.09 : -0.09), 0.025, frontZ + 0.85 + i * 0.62);
+      stone.castShadow = false;
+      yardGroup.add(stone);
+    }
+
+    // Trees: front yard opposite the driveway (driveway strip on -X stays
+    // clear), smaller one at the back corner. Seed jitters within the zone.
+    const jitter = ((recipe.seed * 37) % 10) / 10 - 0.5;
+    const tree = createLeafyTree(1.05);
+    tree.position.set(w * 0.5 + 2.7 + jitter * 0.7, 0, frontZ + 1.55 + jitter * 0.4);
+    yardGroup.add(tree);
+    const backTree = createLeafyTree(0.85);
+    backTree.position.set(w * 0.5 + 2.5 - jitter * 0.6, 0, -d * 0.5 - 2.0);
+    yardGroup.add(backTree);
+
+    // Hedge along the front edge, right segment only (left is driveway).
+    const hedge = createHedge(2.4 + Math.abs(jitter));
+    hedge.position.set(w * 0.5 + 2.9, 0, frontZ + 2.65);
+    yardGroup.add(hedge);
+
+    // Mailbox on the grass strip at the driveway mouth; bench + lawn chairs
+    // spread across the front yard, clear of path, beds and hedge.
+    const mailbox = createMailbox();
+    mailbox.position.set(-w * 0.5 - 0.42, 0, frontZ + 2.7);
+    yardGroup.add(mailbox);
+    const bench = createParkBench();
+    bench.position.set(w * 0.5 + 0.95, 0, frontZ + 1.25);
+    bench.rotation.y = jitter * 0.3;
+    yardGroup.add(bench);
+    for (let i = 0; i < 2; i++) {
+      const chair = createLawnChair({ seatColor: i ? "#e8e3d8" : (pal.awning || "#7fc4c9") });
+      chair.position.set(0.55 + i * 0.9, 0, frontZ + 1.3);
+      chair.rotation.y = -0.18 + i * 0.3 + jitter * 0.2;
+      yardGroup.add(chair);
+    }
+
+    // Side-yard clutter: bins, barrel, planter by the porch steps.
+    const bin = createTrashCan(isFarmhouse ? "#4a5a48" : "#2e5c4e");
+    bin.position.set(w * 0.5 + 0.72, 0, -d * 0.5 - 0.45);
+    yardGroup.add(bin);
+    const barrel = createBarrel({ color: isFarmhouse ? "#7a4a2c" : "#2c7a73" });
+    barrel.position.set(w * 0.5 + 1.45, 0, -d * 0.5 - 0.45);
+    yardGroup.add(barrel);
+    const planter = createPlanterBox();
+    planter.position.set(-w * 0.26 + 1.05, 0, frontZ + 0.42);
+    yardGroup.add(planter);
+    const shrub = createPottedShrub();
+    shrub.position.set(-w * 0.46, 0.18, frontZ - 0.35);
+    yardGroup.add(shrub);
+
+    if (isFarmhouse) {
+      // Vegetable garden patch + clothesline + wood pile by the chimney.
+      const garden = new THREE.Group();
+      const soil = createWorldBox(2.7, 0.14, 1.9, soilMat);
+      soil.position.y = 0.07;
+      garden.add(soil);
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 5; i++) {
+          const crop = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.2, 0),
+            createPixelMaterial(row === 1 ? "#79cc49" : "#4ca338")
+          );
+          crop.position.set(-1.05 + i * 0.52, 0.26, -0.6 + row * 0.6);
+          crop.castShadow = true;
+          garden.add(crop);
+        }
+      }
+      garden.position.set(w * 0.5 + 2.35, 0, 0.15);
+      yardGroup.add(garden);
+
+      const line = createClothesline();
+      line.position.set(-0.9, 0, -d * 0.5 - 1.7);
+      line.rotation.y = 0.15;
+      yardGroup.add(line);
+
+      const logMat = createPixelMaterial("#7c4c2c");
+      for (let layer = 0; layer < 3; layer++) {
+        for (let i = 0; i < 4 - layer; i++) {
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.95, 8), logMat);
+          log.rotation.x = Math.PI / 2;
+          log.position.set(w * 0.5 + 0.95, 0.14 + layer * 0.24, 1.15 + i * 0.28 + layer * 0.14);
+          log.castShadow = true;
+          yardGroup.add(log);
+        }
+      }
+    } else {
+      // Bike rack by the driveway + crate stack at the side wall.
+      const bikes = createBikeRack();
+      bikes.position.set(w * 0.5 + 0.85, 0, -d * 0.5 + 0.75);
+      bikes.rotation.y = Math.PI / 2;
+      yardGroup.add(bikes);
+      const crates = createCrateStack();
+      crates.position.set(w * 0.5 + 0.68, 0, d * 0.5 - 0.4);
+      yardGroup.add(crates);
     }
 
     yardGroup.userData.groundY = yardGroup.position.y;
