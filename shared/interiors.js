@@ -80,6 +80,14 @@ export const INTERIOR_TYPES = Object.freeze({
       haircut: Object.freeze({ label: "New Look", price: 25, look: true }),
     }),
   }),
+  bar: Object.freeze({
+    label: "Bar",
+    counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
+    transactions: Object.freeze({
+      beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
+      rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
+    }),
+  }),
   surf: Object.freeze({
     label: "Surf Shop",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
@@ -107,6 +115,9 @@ const PRESET_INTERIORS = Object.freeze({
   donutShop: "donut",
   barberShop: "barber",
   surfShop: "surf",
+  tikiBar: "bar",
+  neonBar: "bar",
+  fishBar: "bar",
 });
 
 // Building sign text (upper-case) -> interior type. Covers default lots and
@@ -121,6 +132,9 @@ const SIGN_INTERIORS = Object.freeze({
   DONUTS: "donut",
   BARBER: "barber",
   SURF: "surf",
+  "SALTY PARROT": "bar",
+  "RUSTY ANCHOR": "bar",
+  "SNAPPER JACK": "bar",
 });
 
 /**
@@ -278,6 +292,13 @@ export function interiorColliders(type) {
       colliders.push({ x: sx, z: -0.6, halfW: 0.6, halfD: 0.6 });
     }
     colliders.push({ x: 0, z: 2.2, halfW: 1.4, halfD: 0.4 });
+  } else if (type === "bar") {
+    // Long counter, pool table mid-room, booths on the side walls.
+    colliders.push({ x: 0, z: -3.4, halfW: 3.6, halfD: 0.45 });
+    colliders.push({ x: 0, z: 0.9, halfW: 1.5, halfD: 0.85 });
+    for (const sx of [-4.9, 4.9]) {
+      colliders.push({ x: sx, z: 0.9, halfW: 0.8, halfD: 1.6 });
+    }
   } else if (type === "surf") {
     // Counter, surfboard racks on side walls, clothing racks mid-room.
     colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });

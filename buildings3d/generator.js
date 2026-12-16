@@ -16,6 +16,7 @@ import { buildMansion } from "./archetypes/mansions.js";
 import { buildTrailerHome } from "./archetypes/trailers.js";
 import { buildAmmuNation } from "./archetypes/ammuNation.js";
 import { buildDonutShop } from "./archetypes/donutShop.js";
+import { buildTikiBar, buildNeonBar, buildFishBar } from "./archetypes/diveBars.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -36,6 +37,9 @@ const ARCHETYPE_BUILDERS = {
   trailerHome: buildTrailerHome,
   ammuNation: buildAmmuNation,
   donutShop: buildDonutShop,
+  tikiBar: buildTikiBar,
+  neonBar: buildNeonBar,
+  fishBar: buildFishBar,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder

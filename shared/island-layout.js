@@ -43,6 +43,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
     stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
     commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
+    tikiBar: "bar", neonBar: "bar", fishBar: "bar",
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
@@ -51,10 +52,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
     [w,d,z] = [12,8,6.2-depth/2];
   }
-  if (arch === "ammuNation" || arch === "donutShop") {
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
     // Body is the shop at the back of the parcel; the lot in front stays
     // drivable/parkable, so the collider must not cover the whole parcel.
-    const lotDepth = cfg?.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
+    const lotDepth = cfg?.lotDepth || 14.8;
     z = -lotDepth / 2 + 0.3 + (d || 5.6) / 2;
   }
   if (arch === "commercialHall" && cfg?.parking) {
@@ -118,10 +119,10 @@ function lotSize(recipe, scale) {
       radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
     };
   }
-  if (arch === "ammuNation" || arch === "donutShop") {
-    const cfg = (arch === "ammuNation" ? recipe.ammu : recipe.donut) || {};
-    const lotW = cfg.lotWidth || (arch === "ammuNation" ? 15.2 : 14.6);
-    const lotD = cfg.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+    const cfg = recipe.ammu || recipe.donut || recipe.bar || {};
+    const lotW = cfg.lotWidth || 14.6;
+    const lotD = cfg.lotDepth || 14.8;
     return {
       w: (lotW + 0.5) * effectiveScale,
       d: (lotD + 0.5) * effectiveScale,
@@ -217,6 +218,7 @@ export function recipeSignText(recipe) {
     recipe?.commercial?.signText ||
     recipe?.ammu?.signText ||
     recipe?.donut?.signText ||
+    recipe?.bar?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||

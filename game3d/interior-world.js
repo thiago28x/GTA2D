@@ -124,6 +124,7 @@ export class InteriorWorld {
       donut: { floor: 0xf3e2d4, wall: 0xfdf3e7, trim: 0xe86a9a },
       barber: { floor: 0xb8b0a4, wall: 0xe8e2d4, trim: 0x2e4a5a },
       surf: { floor: 0xd9c9a3, wall: 0xe6f2f0, trim: 0x2e8a94 },
+      bar: { floor: 0x6b4a34, wall: 0x4a3a30, trim: 0xffb02a },
     }[type] || { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e };
 
     const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, 0);
@@ -170,12 +171,13 @@ export class InteriorWorld {
     else if (type === "barber") this._buildBarber(skin);
     else if (type === "surf") this._buildSurf(skin);
     else if (type === "ammuNation") this._buildAmmu(skin);
+    else if (type === "bar") this._buildBar(skin);
     else this._buildCounter(skin, 3.2);
 
     // Shopkeeper behind the counter, client-only idle animation.
     const preset = {
       diner: "diner_waitress", grocery: "pawn_clerk", donut: "barista_girl",
-      barber: "retro_rocker", surf: "beach_surfer", ammuNation: "mechanic_bob",
+      barber: "retro_rocker", surf: "beach_surfer", ammuNation: "mechanic_bob", bar: "biker_heavy",
     }[type] || "mechanic_bob";
     const built = buildNpc(preset, { scale: 0.95 });
     built.group.position.set(3.7, 0.04, -3.55);
@@ -451,6 +453,64 @@ export class InteriorWorld {
     for (const [cx, cz] of [[-3.6, 3.3], [3.6, 3.3]]) {
       this.group.add(box(1.0, 0.55, 0.8, 0x5a6b4a, cx, 0.28, cz));
       this.group.add(box(0.85, 0.5, 0.7, 0x4a5a3e, cx, 0.8, cz));
+    }
+  }
+
+  _buildBar(skin) {
+    this._buildCounter(skin, 3.6);
+    // Bottle shelves + neon-ish sign strip on the back wall.
+    const bottleColors = [0x2e8a5a, 0xc22e3e, 0xf2c144, 0x4688d9, 0xe86a9a, 0x7ee65a];
+    for (const sy of [1.75, 2.2]) {
+      this.group.add(box(6.4, 0.07, 0.3, 0x3a2a1e, 0, sy, -4.3));
+      for (let i = 0; i < 13; i++) {
+        const b = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.08, 0.4, 8),
+          new THREE.MeshLambertMaterial({ color: bottleColors[(i + (sy > 2 ? 2 : 0)) % bottleColors.length] }),
+        );
+        b.position.set(-2.9 + i * 0.48, sy + 0.24, -4.3);
+        this.group.add(b);
+      }
+    }
+    // Counter stools.
+    for (const sx of [-2.6, -1.3, 0, 1.3, 2.6]) {
+      const seat = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.12, 12),
+        new THREE.MeshLambertMaterial({ color: 0x7a2d3a }),
+      );
+      seat.position.set(sx, 0.8, -2.5);
+      this.group.add(seat);
+      this.group.add(box(0.12, 0.76, 0.12, 0x2f3542, sx, 0.38, -2.5));
+    }
+    // Pool table mid-room with balls.
+    this.group.add(box(3.0, 0.22, 1.7, 0x1f6a4a, 0, 0.82, 0.9));
+    this.group.add(box(3.2, 0.3, 1.9, 0x5e3a22, 0, 0.62, 0.9));
+    for (const [lx, lz] of [[-1.4, 0.2], [1.4, 0.2], [-1.4, 1.6], [1.4, 1.6]]) {
+      this.group.add(box(0.16, 0.55, 0.16, 0x3a2a1e, lx, 0.28, lz));
+    }
+    const ballColors = [0xffffff, 0xf2c144, 0xc22e3e, 0x22262e, 0x4688d9];
+    ballColors.forEach((c, i) => {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshLambertMaterial({ color: c }));
+      ball.position.set(-0.9 + i * 0.42, 1.0, 0.75 + (i % 2) * 0.3);
+      this.group.add(ball);
+    });
+    // Booths on side walls.
+    for (const sx of [-4.9, 4.9]) {
+      this.group.add(box(1.6, 0.55, 3.2, 0x7a2d3a, sx, 0.28, 0.9));
+      this.group.add(box(0.2, 1.05, 3.2, 0x5e2230, sx + (sx < 0 ? -0.75 : 0.75), 0.55, 0.9));
+      this.group.add(box(1.1, 0.08, 2.4, 0x8a6a44, sx + (sx < 0 ? 0.55 : -0.55), 0.78, 0.9));
+    }
+    // Hanging lamps over the pool table.
+    for (const sx of [-1.1, 0, 1.1]) {
+      this.group.add(box(0.04, 0.7, 0.04, 0x22262e, sx, 2.85, 0.9));
+      const shade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.4, 0.38, 12, 1, true),
+        new THREE.MeshLambertMaterial({ color: 0x1f6a4a, side: THREE.DoubleSide }),
+      );
+      shade.position.set(sx, 2.42, 0.9);
+      this.group.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+      bulb.position.set(sx, 2.3, 0.9);
+      this.group.add(bulb);
     }
   }
 
