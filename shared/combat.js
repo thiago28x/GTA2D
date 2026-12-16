@@ -7,7 +7,8 @@ import {
   intersectRayBox,
   intersectRayCircle,
 } from "./weapons.js";
-import { isSeatedOpenVehicle } from "./rider-config.js";
+import { getSeatedVehicleConfig, isSeatedOpenVehicle } from "./rider-config.js";
+import { createEjection } from "./ejection.js";
 import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 
@@ -33,6 +34,25 @@ export class Combat {
     }
     for (const v of vehicles.vehicles.values()) {
       if (v.netId === p.vehicleId || v.sinking) continue;
+      // Exposed rider: NPC traffic on a bike / bicycle / boat / open-top is
+      // mounted outside, visible, so the rider is a target of their own.
+      // Closed cars have no seated config, so their hidden driver is not.
+      // Priority: a ray through the rider circle hits the rider, not the
+      // vehicle body underneath them.
+      const seat = v.state === VEHICLE_STATE.TRAFFIC && !v.driverNetId && !v.riderDead
+        ? getSeatedVehicleConfig(v) : null;
+      if (seat) {
+        const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+        list.push({
+          id: `rider_${v.netId}`,
+          type: "rider",
+          x: v.x + fx * seat.seatLocal.x + fz * seat.seatLocal.z,
+          z: v.z + fz * seat.seatLocal.x - fx * seat.seatLocal.z,
+          radius: 0.65,
+          priority: true,
+          ref: v,
+        });
+      }
       list.push({
         id: v.netId,
         type: "vehicle",
@@ -89,9 +109,55 @@ export class Combat {
     return true;
   }
 
+  // Shot-down exposed rider falls off; the vehicle loses its driver and
+  // coasts to a stop (bikes tip over). The body is a normal dead NPC with
+  // the ejection fall animation, so every client sees the same fall.
+  fallOffRider(p, v) {
+    v.riderDead = true;
+    v.trafficData = null;
+    v.state = Math.abs(v.speed || 0) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
+    v.abandoned = true;
+    v.idleTimer = 0;
+    v.dirtyTick = this.room.tickCount;
+    const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+    const rx = fz, rz = -fx; // right vector
+    // Fall away from the shooter.
+    const side = (v.x - p.x) * rx + (v.z - p.z) * rz >= 0 ? 1 : -1;
+    if (["bicycle", "bmxBike", "scooter", "harleyCruiser", "dirtBike", "sportBike", "quadBike"]
+      .includes(v.modelId)) v.fallTarget = side * 1.48;
+    const carry = Math.min(2.5, Math.abs(v.speed || 0) * 0.3);
+    const body = this.room.police.people.spawnNpc({
+      x: v.x + rx * side * ((v.spec.width || 1.8) / 2 + 1.1) + fx * carry,
+      z: v.z + rz * side * ((v.spec.width || 1.8) / 2 + 1.1) + fz * carry,
+      allowWater: true, // boat riders fall in the water beside the boat
+    });
+    body.heading = v.heading;
+    body.hp = 0;
+    body.dead = true;
+    body.deadTimer = 0;
+    body.respawnTimer = 15;
+    body.reaction = null;
+    body.ejection = createEjection(v, body, v.speed || 0, "bike_crash", Math.atan2(rx * side, rz * side));
+    body.remaining = 28;
+    return body;
+  }
+
   apply(p, hits) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
+      if (targetType === "rider") {
+        if (!ref || ref.riderDead || ref.state !== VEHICLE_STATE.TRAFFIC) continue;
+        const officer = /police/i.test(ref.modelId || "");
+        if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
+        damaged.add(ref);
+        ref.riderHp = Math.max(0, (ref.riderHp ?? 100) - damage);
+        if (ref.riderHp === 0) {
+          p.kills = (p.kills ?? 0) + 1;
+          this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+          this.fallOffRider(p, ref);
+        }
+        continue;
+      }
       if (targetType === "vehicle") {
         if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
         if (ref.damage) {

@@ -894,10 +894,11 @@ export class NpcManager {
     return this.npcs;
   }
 
-  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null } = {}) {
+  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null, allowWater = false } = {}) {
     // Never load an NPC into water (map edits can strand authored or
     // vehicle-relative spawn points): relocate to a random street.
-    if (!isOnLandOrBridge(x, z, 0.4, this.map)) {
+    // allowWater is only for a shot-down boat rider's body.
+    if (!allowWater && !isOnLandOrBridge(x, z, 0.4, this.map)) {
       const street = getRandomRoadsideSpawn(this.rng, this.map);
       x = street.x;
       z = street.z;
@@ -979,7 +980,9 @@ export class NpcManager {
       if (entering && id === playerVehicleId) continue;
       if (traffic.has(id)) continue;
       const veh = this.drivableVehicles.find((v) => v.id === id);
-      if (veh && (Math.abs(veh.fallAngle || 0) > 0.15 || (veh.bounceY || 0) > 0.05)) {
+      if (veh?.riderDead) {
+        // Rider was shot down: the server owns the falling body already.
+      } else if (veh && (Math.abs(veh.fallAngle || 0) > 0.15 || (veh.bounceY || 0) > 0.05)) {
         const vx = veh.bumpVx || Math.sin(veh.heading || 0);
         const vz = veh.bumpVz || Math.cos(veh.heading || 0);
         const spd = Math.max(8, Math.hypot(veh.bumpVx || 0, veh.bumpVz || 0));

@@ -574,7 +574,7 @@ export function fireWeapon(
       matched.push({ target, dist: info.surfaceDist, centerDist: info.centerDist });
     }
 
-    matched.sort((a, b) => a.dist - b.dist);
+    matched.sort((a, b) => (b.target.priority ? 1 : 0) - (a.target.priority ? 1 : 0) || a.dist - b.dist);
     const hits = [];
     for (let i = 0; i < Math.min(maxHits, matched.length); i++) {
       const { target, dist } = matched[i];
@@ -646,7 +646,12 @@ export function fireWeapon(
       if (!target || target.inactive === true || target.dead === true) continue;
       const distance = intersectTarget(origin, dir, target);
       if (distance == null || distance < 0 || distance > weapon.range) continue;
-      if (!nearest || distance < nearestDistance) {
+      // Priority targets (exposed rider above their vehicle body) win over
+      // a nearer non-priority surface on the same ray.
+      const wins = !nearest
+        || (target.priority && !nearest.priority)
+        || (Boolean(target.priority) === Boolean(nearest.priority) && distance < nearestDistance);
+      if (wins) {
         nearest = target;
         nearestDistance = distance;
       }
