@@ -71,6 +71,8 @@ export function buildCommercialHall(recipe, textures) {
   // Main concrete plinth
   const slab = createWorldBox(w + 0.24, slabH, d + 0.24, foundationMat);
   slab.position.y = slabH * 0.5;
+  root.userData.fitFoundation = true;
+  slab.userData.footing = "slab";
   root.add(slab);
 
   // Main hall volume

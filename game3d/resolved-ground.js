@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
-import { pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
+import { resolveGround, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
 import { createGrassTexture } from "../buildings3d/textures.js";
 
 export function fitSitePads(pads, ground, id, lotId, options, map) {
   const owner = ground.getOwner(id);
-  if (owner?.type === "building" && owner.entry.foundation === "flatten") return pads;
+
   const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map);
   if (owner?.type === "building") {
     const automatic = options?.mode !== "original";
@@ -89,21 +89,7 @@ export function createGroundLayer(map, ground) {
     mesh.position.y = first.height;
     layer.add(mesh);
   }
-  const floorMeshes = [];
-  if (ground.flattenedLots?.length) {
-    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [] } };
-    const texture = createGrassTexture("#7dc243", 901);
-    layer.userData.foundationTexture = texture;
-    for (const lot of ground.flattenedLots) {
-      const shapes = lot.parts.map(polygonShape);
-      const material = new THREE.MeshLambertMaterial({ map: texture });
-      const mesh = buildGradedCap(shapes, levelMap, material);
-      mesh.position.y = lot.height;
-      mesh.userData.groundPad = true;
-      floorMeshes.push(mesh);
-      layer.add(mesh);
-    }
-  }
+  const floorMeshes = addTerraces(layer,map,ground);
   const fences = [...ground.fences];
   for (const fence of ground.authoredFences) {
     if (!fence.clipped) continue;
@@ -123,4 +109,44 @@ export function disposeGroundLayer(layer) {
     if (mesh.isInstancedMesh) mesh.dispose();
   }
   layer.userData.foundationTexture?.dispose();
+}
+
+// On maps without automatic landscaping, only build the requested terraces.
+export function standaloneTerraces(map) {
+  if (!map?.objects?.some(o => !o.deleted && o.foundation === "flatten")) return null;
+  const ground = resolveGround(map);
+  const layer = new THREE.Group();
+  return {layer, floorMeshes:addTerraces(layer,map,ground), getOwner:ground.getOwner};
+}
+
+function addTerraces(layer,map,ground) {
+  const floorMeshes = [];
+  if (ground.flattenedLots?.length) {
+    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [] } };
+    const texture = createGrassTexture("#7dc243", 901);
+    layer.userData.foundationTexture = texture;
+    for (const lot of ground.flattenedLots) {
+      if (!lot.height) continue;
+      const sides = [];
+      for (const rings of lot.parts) for (const ring of rings) {
+        for (let i=1; i<ring.length; i++) {
+          const [x,z] = ring[i-1], [u,v] = ring[i], h = lot.height;
+          sides.push(x,h,z, u,h,v, x,-.1,z, x,-.1,z, u,h,v, u,-.1,v);
+        }
+      }
+      const walls = new THREE.BufferGeometry();
+      walls.setAttribute("position",new THREE.Float32BufferAttribute(sides,3));
+      walls.computeVertexNormals();
+      layer.add(new THREE.Mesh(walls,new THREE.MeshLambertMaterial({color:0x887761,side:THREE.DoubleSide})));
+      const shapes = lot.parts.map(polygonShape);
+      const material = new THREE.MeshLambertMaterial({ map: texture });
+      const mesh = buildGradedCap(shapes, levelMap, material);
+      mesh.position.y = lot.height;
+      mesh.userData.groundPad = true;
+      mesh.updateMatrixWorld();
+      floorMeshes.push(mesh);
+      layer.add(mesh);
+    }
+  }
+  return floorMeshes;
 }

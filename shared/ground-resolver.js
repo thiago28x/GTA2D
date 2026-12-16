@@ -1,6 +1,6 @@
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { landParts } from "./island-map-schema.js";
-import { getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
+import { landHeight, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
 import { getHarborAsset } from "./rust-harbor.js";
@@ -1048,7 +1048,19 @@ function computeGround(map, options, extraSites, overrides, signature) {
           owner.halfW * (ix / 2 - 1), owner.offsetZ + owner.halfD * (iz / 2 - 1),
         ));
       }
-      owner.foundationHeight = height + 0.03;
+      // The terrace covers the entire clipped lot, including uphill edges.
+      for (const rings of owner.lot) for (const ring of rings) {
+        for (let i=1; i<ring.length; i++) {
+          const [x,z] = ring[i-1], dx = ring[i][0]-x, dz = ring[i][1]-z;
+          const count = Math.max(1, Math.ceil(Math.hypot(dx,dz)));
+          for (let j=0; j<=count; j++) height = Math.max(height, landHeight(x+dx*j/count,z+dz*j/count,map));
+        }
+      }
+      const box = partsBBox(owner.lot);
+      for (let x=box.minX; x<box.maxX; x++) for (let z=box.minZ; z<box.maxZ; z++) {
+        if (pointInParts(x,z,owner.lot)) height = Math.max(height, landHeight(x,z,map));
+      }
+      owner.foundationHeight = height > 0 ? height + .05 : 0;
     }
     if (owner.lotArea < 0.5) {
       addDiagnostic({ objectId: owner.id, type: "lot-empty", message: "Building has no buildable lot area off roads and water." });

@@ -1,6 +1,6 @@
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
-import { createGroundLayer, fitSitePads } from "./resolved-ground.js";
+import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
 import { landHeight } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
@@ -106,7 +106,7 @@ export function populateIslandWorld(
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
 ) {
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
-  const derived = ground && createGroundLayer(map, ground);
+  const derived = ground ? createGroundLayer(map, ground) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
   root.name = "IslandBuildingsAndFoliage";
 
@@ -664,7 +664,7 @@ export function populateIslandWorld(
           }
         }
       } else if (entry.source === "added" && !entry.deleted) {
-        if (derived?.replaced.has(entry.id)) continue;
+        if (derived?.replaced?.has(entry.id)) continue;
         if (!spawnLocalParkedCars && entry.assetType?.startsWith("car:")) continue;
         if (entry.assetType?.startsWith("car:")) {
           const modelId = entry.assetType.slice("car:".length);
@@ -686,7 +686,7 @@ export function populateIslandWorld(
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         if (map?.terrain?.elevationZones?.length) {
-          groundAuthoredObject(obj, entry.assetType, scale, map);
+          if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
         root.add(obj);
 
@@ -748,7 +748,7 @@ export function populateIslandWorld(
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         if (map?.terrain?.elevationZones?.length) {
-          groundAuthoredObject(obj, entry.assetType, scale, map);
+          if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
         root.add(obj);
 
@@ -804,7 +804,7 @@ export function populateIslandWorld(
     const floors = [];
     for (const obj of root.children) {
       if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
-      const foundationOwner = ground?.getOwner(obj.userData.stableId);
+      const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
       if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") && map?.terrain?.elevationZones?.length) {
         obj.position.y += foundationOwner?.entry.foundation === "flatten"
           ? foundationOwner.foundationHeight ?? fitHouseFoundation(obj, map)

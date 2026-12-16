@@ -533,7 +533,7 @@ import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
 import { resolveMapGround } from "./shared/ground-resolver.js";
-import { createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
+import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
@@ -1310,8 +1310,10 @@ function rebuildGround(state) {
   const reuse = ground && ground === siteGround;
   if (!reuse && derivedGround) disposeGroundLayer(derivedGround.layer);
   siteGround = ground;
+  if (!reuse) for (const rec of records.values()) if (rec.foundation === "flatten") rec.obj._gradeTerrain = null;
   if (!ground) {
-    derivedGround = null;
+    derivedGround = standaloneTerraces(state);
+    if (derivedGround) view.scene.add(derivedGround.layer);
     $("groundIssues").hidden = true;
     refreshAllPads();
     return;
@@ -3992,7 +3994,7 @@ function frame(now) {
       if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
           obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
-      const owner = rec.foundation === "flatten" ? siteGround?.getOwner(rec.id) : null;
+      const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
       const grade = owner?.foundationHeight ?? fitHouseFoundation(obj,map);
       obj.userData.gradeYaw = obj.rotation.y;
       obj.userData.gradeScale = obj.scale.x;
