@@ -74,6 +74,8 @@ export async function connectSolo(net, map, regionId) {
           return room.handleVehicleEnter(id, msg.vehicleId);
         case C2S.VEHICLE_EXIT:
           return room.handleVehicleExit(id);
+        case C2S.DEV_SPAWN_CAR:
+          return room.handleDevSpawnCar(id);
         case C2S.NPC_ACTION:
           return room.handleNpcAction(id, msg);
         case C2S.INTERIOR_ENTER:

@@ -19,6 +19,7 @@ import {
   encodeMessage,
 } from "./protocol.js";
 import { VehicleRegistry } from "./vehicle-registry.js";
+import { pickWeightedVehicle } from "./vehicle-catalog.js";
 import { createLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import {
   COLLECTIBLE_MILESTONES,
@@ -338,6 +339,45 @@ export class GameRoom {
     }
     if (res.ok) this.police.onVehicleEnter(player, target, approach, theft);
     return res;
+  }
+
+  // Dev shortcut (T): spawn a random car with the player already inside.
+  // Pressing again deletes the last spawned car and swaps into the next
+  // random one, keeping position, heading and speed.
+  handleDevSpawnCar(playerId) {
+    const player = this.players.get(playerId);
+    if (!player || player.interior) return { ok: false, code: "UNAVAILABLE" };
+    const { x, z, heading } = player;
+    const speed = player.vehicleId != null ? (player.speed || 0) : 0;
+    const last = player.devCarNetId != null ? this.vehicles.get(player.devCarNetId) : null;
+    const lastModel = last?.modelId ?? null;
+    if (player.vehicleId != null) this.vehicles.exitVehicle(player, this.tickCount);
+    if (last && last.driverId === null) this.vehicles.removeVehicle(last.netId);
+    player.devCarNetId = null;
+    // Back to the exact spot (exitVehicle may have stepped the player aside).
+    player.x = x; player.z = z; player.heading = heading;
+    let picked = null;
+    for (let i = 0; i < 12 && !picked; i++) {
+      const cand = pickWeightedVehicle(Math.random, {
+        pool: "traffic", exclude: lastModel ? [lastModel] : null,
+      });
+      if (cand && !cand.spec.pools.includes("emergency")) picked = cand;
+    }
+    picked ??= pickWeightedVehicle(Math.random, { pool: "traffic" });
+    const car = this.vehicles.spawnVehicle({
+      modelId: picked.modelId, colorHex: picked.colorHex,
+      x, z, heading, speed, tick: this.tickCount,
+    });
+    const res = this.vehicles.enterVehicle(car.netId, player, this.tickCount);
+    if (!res.ok) {
+      this.vehicles.removeVehicle(car.netId);
+      return res;
+    }
+    player.speed = speed;
+    player.devCarNetId = car.netId;
+    resetMovement(player);
+    this.grid.upsert(player.id, player.x, player.z);
+    return { ok: true, vehicle: car };
   }
 
   handleAttack(playerId, message) {

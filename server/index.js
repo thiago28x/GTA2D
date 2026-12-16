@@ -760,6 +760,8 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleVehicleEnter(playerId, msg.vehicleId);
         } else if (msg.type === C2S.VEHICLE_EXIT) {
           targetRoom.handleVehicleExit(playerId);
+        } else if (msg.type === C2S.DEV_SPAWN_CAR) {
+          targetRoom.handleDevSpawnCar(playerId);
         } else if (msg.type === C2S.MISSION_ACTION) {
           targetRoom.handleMissionAction(playerId, msg);
         } else if (msg.type === C2S.NPC_ACTION) {
