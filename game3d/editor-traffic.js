@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { buildIslandStaticLayout, StaticColliderGrid } from "../shared/island-layout.js";
+import { surfaceHeight } from "../shared/island-math.js";
 import { REGIONS_BY_ID } from "../shared/regions.js";
 import { roadFurnitureColliders } from "../shared/road-furniture.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
@@ -11,11 +12,14 @@ const turnColors = { straight: 0x54fa78, left: 0xffdf42, right: 0xff4848, uturn:
 
 // Batch the ribbons and arrowheads into one ground mesh. Depth testing keeps
 // vehicles and buildings visible above the routes, even with an oblique camera.
-function buildFlow(graph) {
+function buildFlow(graph, map) {
   const positions = [], colors = [], indices = [];
   const color = new THREE.Color();
   function vertex(p, side, forward = 0) {
-    positions.push(p.x + p.dz * side + p.dx * forward, 0.18, p.z - p.dx * side + p.dz * forward);
+    const x = p.x + p.dz * side + p.dx * forward;
+    const z = p.z - p.dx * side + p.dz * forward;
+    // Drape each corner, not just the centerline: the arrow can straddle a grade change.
+    positions.push(x, surfaceHeight(x, z, map) + 0.24, z);
     colors.push(color.r, color.g, color.b);
   }
 
@@ -30,7 +34,7 @@ function buildFlow(graph) {
   }
 
   for (const lane of graph.lanes) {
-    ribbon(lane, "EW".includes(lane.direction) ? 0x26e6ea : 0x449aff, 0.32);
+    ribbon(lane, "EW".includes(lane.direction) ? 0x26e6ea : 0x449aff, 0.43);
     if (lane.length < 1.5) continue;
     const count = Math.max(1, Math.round(lane.length / 9));
     for (let i = 0; i < count; i++) {
@@ -44,7 +48,7 @@ function buildFlow(graph) {
     }
   }
   for (const turn of graph.turns) {
-    if (turn.length > 0) ribbon(turn, turnColors[turn.type], 0.22);
+    if (turn.length > 0) ribbon(turn, turnColors[turn.type], 0.31);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -81,7 +85,7 @@ export class EditorTraffic {
   invalidate() {
     if (this.flow) this.clearFlow();
     if (this.fleet) this.stopFleet();
-    this.graph = this.grid = this.parked = null;
+    this.map = this.graph = this.grid = this.parked = null;
   }
 
   update(dt) {
@@ -90,7 +94,7 @@ export class EditorTraffic {
       return;
     }
     if (!this.graph) {
-      const map = this.readMap();
+      const map = this.map = this.readMap();
       const layout = buildIslandStaticLayout({ map });
       this.grid = new StaticColliderGrid(layout.colliders.concat(roadFurnitureColliders(map)), 24);
       this.graph = buildRoadLaneGraph(map, this.grid.all);
@@ -99,7 +103,7 @@ export class EditorTraffic {
       if (!this.graph.lanes.length) this.status("No drivable lanes on this map.");
     }
     if (this.showFlow && !this.flow) {
-      this.flow = buildFlow(this.graph);
+      this.flow = buildFlow(this.graph, this.map);
       this.scene.add(this.flow);
     } else if (!this.showFlow && this.flow) {
       this.clearFlow();
@@ -112,7 +116,7 @@ export class EditorTraffic {
         if (!this.fleet.length && this.graph.lanes.length) this.status("No free lanes for traffic.");
       }
       stepTraffic(this.fleet, this.graph, dt, this.parked, Math.random, this.grid);
-      this.renderer.sync(this.fleet, dt);
+      this.renderer.sync(this.fleet, dt, (x, z) => surfaceHeight(x, z, this.map));
     } else if (this.fleet) {
       this.stopFleet();
     }

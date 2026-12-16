@@ -3102,7 +3102,7 @@ window.addEventListener("keydown", (e) => {
     }
     updateWeaponHud();
   }
-  if (k === "t" && !e.repeat) talkToNearestNpc();
+  if (k === "t" && !e.repeat) net.sendDevSpawnCar(); // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {
     setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
@@ -3538,7 +3538,7 @@ function tick(now) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
       mobileLabel = "ENTER";
     } else if (npc) {
-      text = isTouchDevice ? `TALK: ${npc.name}` : `T to talk: ${npc.name}`;
+      text = isTouchDevice ? `TALK: ${npc.name}` : `F to talk: ${npc.name}`;
       mobileLabel = "TALK";
     }
     if (text) {

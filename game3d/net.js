@@ -399,6 +399,13 @@ export class NetClient {
     return true;
   }
 
+  sendDevSpawnCar() {
+    if (!this.isOnline) return false;
+    this.unsentInput = null;
+    this.ws.send(encodeMessage({ type: C2S.DEV_SPAWN_CAR }));
+    return true;
+  }
+
   sendMissionAction(action, missionId) {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.MISSION_ACTION, action, missionId }));

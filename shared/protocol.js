@@ -20,6 +20,7 @@ export const C2S = {
   INPUT: "input",
   VEHICLE_ENTER: "vehicle_enter",
   VEHICLE_EXIT: "vehicle_exit",
+  DEV_SPAWN_CAR: "dev_spawn_car",
   MISSION_ACTION: "mission_action",
   NPC_ACTION: "npc_action",
   INTERIOR_ENTER: "interior_enter",
