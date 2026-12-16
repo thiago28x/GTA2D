@@ -4,9 +4,9 @@ import { stepSeaplane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
-  maxSpeed: 24,
+  maxSpeed: 26,
   reverseMax: -9,
-  accel: 22,
+  accel: 19,
   brakeDecel: 32,
   drag: 7.5,
   turnRate: 2.6,
@@ -314,7 +314,18 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
   } else if (throttle > 0) {
-    state.speed += accel * clampedDt;
+    // Accel tapers as speed approaches top speed (launch stays punchy,
+    // the last stretch takes a while — no more 0-to-top in one second).
+    // Exact integral of dv/dt = accel * (1 - 0.55 * (v/top)^2) so client
+    // prediction and server agree at any frame rate.
+    if (effectiveMaxSpeed > 0 && state.speed >= 0) {
+      const k = Math.sqrt(0.55);
+      const u = Math.min(0.999, (state.speed * k) / effectiveMaxSpeed);
+      const next = Math.atanh(u) + (accel * k * clampedDt) / effectiveMaxSpeed;
+      state.speed = (effectiveMaxSpeed / k) * Math.tanh(next);
+    } else {
+      state.speed += accel * clampedDt;
+    }
   } else if (throttle < 0) {
     state.speed -= (state.speed > 0 ? brakeDecel : accel * 0.72) * clampedDt;
   } else {
