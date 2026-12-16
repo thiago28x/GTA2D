@@ -283,6 +283,12 @@ function roomSign() {
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 
+const ORBIT_VIEWS = {
+  front: { az: 0, el: .24, distance: 6.6 },
+  side: { az: Math.PI / 2, el: .19, distance: 9.7 },
+  rear: { az: Math.PI, el: .24, distance: 6.6 },
+};
+
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
@@ -295,7 +301,8 @@ export class Garage {
     this.scene.fog=new THREE.Fog("#27293a",14,33);
     this.roomEnv=environment(this.renderer);this.scene.environment=this.roomEnv.texture;
     this.camera=new THREE.PerspectiveCamera(34,1,.10,75);
-    this.az=.88;this.el=.32;this.distance=7.8;
+    Object.assign(this, ORBIT_VIEWS.front);
+    this.bayWalls = [];
     this.lit=true;this.night=false;
     this.glow=glowTexture();
     this.ambient=new THREE.HemisphereLight("#d5deff","#71607d",2.0);this.scene.add(this.ambient);
@@ -317,17 +324,25 @@ export class Garage {
     const base=mesh(this.scene,new THREE.CylinderGeometry(3.28,3.33,.12,64),mat("#353947",{metalness:.23,roughness:.75}),0,-.055,0);base.receiveShadow=true;
     const ring=mesh(this.scene,new THREE.TorusGeometry(3.20,.014,6,80),basic("#d9fe64"),0,.012,0);ring.rotation.x=Math.PI/2;
     for(let i=0;i<48;i++){const a=Math.PI*2*i/48;const m=box(this.scene,basic(i%4===0?"#e8ecac":"#6d785a"),i%4===0?.16:.08,.005,.025,3.10*Math.cos(a),.009,3.10*Math.sin(a));m.rotation.y=-a;}
+    const bayWall = (axis, at, innerFace) => {
+      const group = new THREE.Group();
+      this.scene.add(group);
+      this.bayWalls.push({ group, axis, side: Math.sign(at), innerFace });
+      return group;
+    };
     for(const x of [-6.8,6.8]){
-      box(this.scene,mat("#303341"),.22,5.4,17,x,2.6,0);
-      box(this.scene,basic(x<0?"#ff709d":"#7cdffc"),.11,.044,16,x*.983,1.1,0);
+      const wall=bayWall("x",x,6.52);
+      box(wall,mat("#303341"),.22,5.4,17,x,2.6,0);
+      box(wall,basic(x<0?"#ff709d":"#7cdffc"),.11,.044,16,x*.983,1.1,0);
     }
+    const sign=roomSign();
     for(const z of [-7.7,7.7]){
-      box(this.scene,mat("#252c37"),17,5.3,.24,0,2.6,z);
-      box(this.scene,basic(z<0?"#ff619e":"#7cdffc"),16,.047,.1,0,1.1,z*.985);
-      for(let x=-6;x<=6;x+=3)box(this.scene,mat("#3f4659"),.11,5,.12,x,2.48,z*.982);
-    }
-    const sign=roomSign();for(const z of [-7.52,7.52]){
-      const wall=mesh(this.scene,new THREE.PlaneGeometry(5.65,1.35),basic("#fff",{map:sign}),-1,2.66,z);wall.rotation.y=z>0?Math.PI:0;
+      const wall=bayWall("z",z,7.32);
+      box(wall,mat("#252c37"),17,5.3,.24,0,2.6,z);
+      box(wall,basic(z<0?"#ff619e":"#7cdffc"),16,.047,.1,0,1.1,z*.985);
+      for(let x=-6;x<=6;x+=3)box(wall,mat("#3f4659"),.11,5,.12,x,2.48,z*.982);
+      const plaque=mesh(wall,new THREE.PlaneGeometry(5.65,1.35),basic("#fff",{map:sign}),-1,2.66,z*.977);
+      plaque.rotation.y=z>0?Math.PI:0;
     }
     this.neonLamp=new THREE.PointLight("#ff43a5",0,4,2);this.neonLamp.position.set(0,.23,0);this.scene.add(this.neonLamp);
     this.fx=new THREE.Group();this.scene.add(this.fx);
@@ -335,19 +350,34 @@ export class Garage {
     canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);p=[e.clientX,e.clientY];});
     canvas.addEventListener("pointermove",e=>{if(!p)return;this.az-=(e.clientX-p[0])*.009;this.el=THREE.MathUtils.clamp(this.el+(e.clientY-p[1])*.009,.05,1.25);p=[e.clientX,e.clientY];this.draw();});
     for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{p=null;});
-    canvas.addEventListener("wheel",e=>{e.preventDefault();this.distance=THREE.MathUtils.clamp(this.distance*Math.exp(e.deltaY*.001),4.2,13);this.draw();},{passive:false});
+    canvas.addEventListener("wheel",e=>{
+      e.preventDefault();
+      const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+      const step=THREE.MathUtils.clamp(pixels*.001,-.22,.22);
+      this.distance=THREE.MathUtils.clamp(this.distance*Math.exp(step),5,13);
+      this.draw();
+    },{passive:false});
     new ResizeObserver(()=>this.draw()).observe(canvas);
   }
   draw(){
     const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
     if(width<1||height<1)return;
     if(width!==this.width||height!==this.height){this.width=width;this.height=height;this.renderer.setSize(width,height,false);this.camera.aspect=width/height;this.camera.updateProjectionMatrix();}
-    const c=Math.cos(this.el), y=.78;
-    this.camera.position.set(Math.cos(this.az)*c*this.distance,Math.sin(this.el)*this.distance+y,Math.sin(this.az)*c*this.distance);
+    const c=Math.cos(this.el), y=.66;
+    // Keep the same horizontal framing when the preview is in a narrow panel.
+    const d=this.distance/Math.min(1,this.camera.aspect);
+    this.camera.position.set(Math.cos(this.az)*c*d,Math.sin(this.el)*d+y,Math.sin(this.az)*c*d);
     this.camera.lookAt(0,y,0);
+    // Cut away the near wall, including all trim, when the orbit passes it.
+    for(const {group,axis,side,innerFace} of this.bayWalls){
+      group.visible=this.camera.position[axis]*side<innerFace;
+    }
     this.renderer.render(this.scene,this.camera);
   }
-  angle(name){this.az={front:.88,side:Math.PI*.5,rear:2.43}[name]??.88;this.el=name==="side"?.19:.32;this.draw();}
+  angle(name){
+    Object.assign(this,ORBIT_VIEWS[name]??ORBIT_VIEWS.front);
+    this.draw();
+  }
   setLights(night,lit){this.night=night;this.lit=lit;this.ambient.intensity=night?.42:2;this.key.intensity=night?.64:2.4;
     this.updateLights();this.draw();}
   updateLights(){
