@@ -895,12 +895,12 @@ const net = new NetClient({
         const id = sv.n ?? sv.netId;
         if (sv.honk) {
           if (!trafficHonkActive.has(id)) {
-            trafficHonkActive.add(id);
             const dist = Math.hypot((sv.x ?? 0) - player.x, (sv.z ?? 0) - player.z);
-            if (dist < 38) sfxTrafficHonk(dist, id);
+            if (dist < 38) sfxTrafficHonkStart(id, dist);
+            else trafficHonkActive.set(id, null);
           }
-        } else {
-          trafficHonkActive.delete(id);
+        } else if (trafficHonkActive.has(id)) {
+          sfxTrafficHonkStop(id);
         }
       }
     }
@@ -1968,31 +1968,51 @@ function sfxShellCasing() {
   sfxNoise({ dur: 0.05, vol: 0.022, filterType: "bandpass", freq: 3400, q: 12, delay: 0.16 + Math.random() * 0.12 });
 }
 
-const trafficHonkActive = new Set();
-function sfxTrafficHonk(dist, seed = 0) {
-  if (!ensureAudio() || sfxVolume <= 0) return;
+const trafficHonkActive = new Map();
+function sfxTrafficHonkStart(id, dist) {
+  if (!ensureAudio() || sfxVolume <= 0) {
+    trafficHonkActive.set(id, null);
+    return;
+  }
   const atten = Math.max(0, 1 - dist / 38);
   const peak = 0.075 * atten * atten;
-  if (peak < 0.002) return;
+  if (peak < 0.002) {
+    trafficHonkActive.set(id, null);
+    return;
+  }
   const now = audioCtx.currentTime;
-  const pitch = 0.94 + ((seed * 37) % 13) * 0.01;
+  const pitch = 0.92 + ((id * 37) % 17) * 0.01 + (Math.random() - 0.5) * 0.03;
   const filter = audioCtx.createBiquadFilter();
   filter.type = "lowpass";
   filter.frequency.value = 1250;
   const gain = audioCtx.createGain();
   gain.gain.setValueAtTime(0.0001, now);
   gain.gain.exponentialRampToValueAtTime(peak, now + 0.025);
-  gain.gain.setValueAtTime(peak, now + 0.24);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
   filter.connect(gain);
   gain.connect(sfxMaster);
-  for (const freq of [370 * pitch, 466 * pitch]) {
+  const oscs = [370 * pitch, 466 * pitch].map((freq) => {
     const osc = audioCtx.createOscillator();
     osc.type = "square";
     osc.frequency.value = freq;
     osc.connect(filter);
     osc.start(now);
-    osc.stop(now + 0.36);
+    osc.stop(now + 1.8);
+    return osc;
+  });
+  trafficHonkActive.set(id, { oscs, gain });
+}
+
+function sfxTrafficHonkStop(id) {
+  const active = trafficHonkActive.get(id);
+  trafficHonkActive.delete(id);
+  if (!active || !audioCtx) return;
+  const { oscs, gain } = active;
+  const now = audioCtx.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(Math.max(0.0002, gain.gain.value), now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+  for (const osc of oscs) {
+    try { osc.stop(now + 0.08); } catch {}
   }
 }
 

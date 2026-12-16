@@ -1029,8 +1029,8 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
         v.reverseRemaining = 0;
         v.passTime = 0;
         if (v.honkCooldown <= 0) {
-          v.honkTimer = 0.45;
-          v.honkCooldown = 3.5;
+          v.honkTimer = rng() < 0.3 ? 0.75 + rng() * 0.65 : 0.22 + rng() * 0.33;
+          v.honkCooldown = 2.4 + rng() * 2.6;
         }
       } else if (isSlowObstacle && !steeringAway && (room < 2 || (obstacle.distance <= PASS_APPROACH_DIST && onCurrentStretch))) {
         v.blockedTimer += step;
@@ -1042,8 +1042,8 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
             v.passRemaining = obstacle.distance + v.radius + oRadius + 0.8;
             v.passTime = 0;
             if (v.honkCooldown <= 0) {
-              v.honkTimer = 0.45;
-              v.honkCooldown = 3.5;
+              v.honkTimer = rng() < 0.3 ? 0.75 + rng() * 0.65 : 0.22 + rng() * 0.33;
+              v.honkCooldown = 2.4 + rng() * 2.6;
             }
             const needLat = Math.max(0, obstacle.width + 0.15 - Math.abs(obstacle.side - v.lateralOffset));
             const minRunway = needLat / (MAX_LATERAL_SLOPE * 0.82) + 0.9;

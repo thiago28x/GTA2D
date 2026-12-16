@@ -1335,7 +1335,7 @@
         "sidewalk": "wide",
         "median": "grass_wide",
         "crosswalks": true,
-        "poles": false,
+        "poles": true,
         "smooth": true,
         "culDeSac": false,
         "culDeSacStart": false,
@@ -11951,7 +11951,7 @@
       "deleted": false,
       "pos": [
         -12,
-        0,
+        0.99,
         7
       ],
       "rotY": -3.047,
