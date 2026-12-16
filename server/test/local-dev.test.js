@@ -58,3 +58,40 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     await rmdir(root);
   }
 });
+
+test("the detached auto shop is served only on the local dev origin", async () => {
+  const config = { host: "127.0.0.1", port: 0, serveStatic: true, apiUrl: "", databaseUrl: "", trafficCount: 0 };
+  const reload = createLocalReload(import.meta.dir);
+  let dev;
+  let production;
+  try {
+    dev = await createGameServer({ ...config, localDev: { checkout: { branch: "local-test" }, reload } });
+    production = await createGameServer(config);
+    for (const path of ["/auto-shop/", "/auto-shop/index.html"]) {
+      const page = await fetch(dev.url + path);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-type")).toContain("text/html");
+      const html = await page.text();
+      expect(html).toContain("Afterhours Customs");
+      expect(html).not.toContain("__GAME_CONFIG__");
+      expect((await fetch(production.url + path)).status).toBe(403);
+    }
+    for (const path of ["ui.js", "garage.js", "catalog.js", "dyno.js", "shop.css"]) {
+      const asset = await fetch(dev.url + "/auto-shop/" + path);
+      expect(asset.status).toBe(200);
+      expect(asset.headers.get("content-type")).toContain(path.endsWith(".css") ? "text/css" : "javascript");
+      await asset.text();
+      expect((await fetch(production.url + "/auto-shop/" + path)).status).toBe(403);
+    }
+    for (const path of ["README.md", "export-local.mjs", "shop.test.mjs", "%2e%2e%2fserver%2findex.js"]) {
+      expect((await fetch(dev.url + "/auto-shop/" + path)).status).toBe(403);
+    }
+    expect((await fetch(dev.url + "/auto-shop/index.html", {
+      headers: { "X-Forwarded-For": "203.0.113.5" },
+    })).status).toBe(403);
+  } finally {
+    reload.close();
+    await dev?.stop();
+    await production?.stop();
+  }
+});

@@ -85,6 +85,16 @@ const PUBLIC_STATIC_DIRS = new Set([
   "shared",
 ]);
 
+// Detached browser prototype: expose only its runtime files on the local dev server.
+const AUTO_SHOP_FILES = new Set([
+  "/auto-shop/index.html",
+  "/auto-shop/shop.css",
+  "/auto-shop/ui.js",
+  "/auto-shop/catalog.js",
+  "/auto-shop/dyno.js",
+  "/auto-shop/garage.js",
+]);
+
 function isLoopbackIp(ip) {
   return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
 }
@@ -469,10 +479,15 @@ export async function createGameServer(overrides = {}) {
         try {
           const decodedPath = decodeURIComponent(url.pathname);
           relPath = LANDING_PATHS.has(decodedPath) ? "/landing.html" : decodedPath;
+          if (relPath === "/auto-shop/") relPath = "/auto-shop/index.html";
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
-        if (!isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
+        const localAutoShop = localDev && AUTO_SHOP_FILES.has(relPath) &&
+          isLoopbackIp(srv.requestIP(req)?.address) &&
+          !["forwarded", "x-forwarded-for", "x-real-ip", "cf-connecting-ip"].some((header) => req.headers.has(header)) &&
+          (req.method === "GET" || req.method === "HEAD");
+        if (!localAutoShop && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
         const filePath = resolve(ROOT, "." + relPath);
@@ -482,7 +497,7 @@ export async function createGameServer(overrides = {}) {
         const file = Bun.file(filePath);
         const ext = extname(filePath).toLowerCase();
         const contentType = MIME[ext] || "application/octet-stream";
-        if (ext !== ".html") return serveStaticAsset(req, file, contentType);
+        if (localAutoShop || ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
             const html = await file.text();
             const gameConfig = {
