@@ -98,6 +98,14 @@ export const INTERIOR_TYPES = Object.freeze({
   }),
 });
 
+/** A missing override preserves the building preset's automatic behavior. */
+export function normalizeInteriorConfig(value) {
+  if (!value || typeof value !== "object" || typeof value.enabled !== "boolean") return null;
+  const type = typeof value.type === "string" && Object.hasOwn(INTERIOR_TYPES, value.type) ? value.type : null;
+  if (value.enabled && !type) return null;
+  return { enabled: value.enabled, ...(type ? { type } : {}) };
+}
+
 // Looks the barber cycles through (player-mesh preset ids, see
 // data/player-meshes.js). Buying again moves to the next look.
 export const BARBER_LOOKS = Object.freeze([
@@ -138,12 +146,13 @@ const SIGN_INTERIORS = Object.freeze({
 });
 
 /**
- * Which interior (if any) a building anchor opens. Trailers/mobile homes
- * deliberately map to nothing: safehouse is deferred (Thiago, 2026-12-14),
- * trailers stay decoration.
+ * Which interior (if any) a building anchor opens. An authored override
+ * comes first. Without one, trailers and mobile homes remain decoration.
  */
 export function interiorTypeForAnchor(anchor) {
   if (!anchor) return null;
+  const override = normalizeInteriorConfig(anchor.interior);
+  if (override) return override.enabled ? override.type : null;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
   }

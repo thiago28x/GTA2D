@@ -285,13 +285,14 @@ export function recipeSignText(recipe) {
   );
 }
 
-function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz }) {
+function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz, interior }) {
   return {
     id,
     presetKey: presetKey ?? PRESET_KEY_BY_RECIPE.get(recipe) ?? null,
     category: recipe?.category || null,
     archetype: recipe?.archetype || "bungalow",
     signText: recipeSignText(recipe),
+    ...(interior ? { interior } : {}),
     x,
     z,
     rotY,
@@ -503,7 +504,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
     colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       drivingFootprint: viceKeyDrivingFootprint(map, lot.id, sz) });
-    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
+    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz, interior: ov?.interior }));
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -577,6 +578,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
         category: sz.category ?? null,
         archetype: sz.archetype || "bungalow",
         signText: sz.signText ?? null,
+        ...(entry.interior ? { interior: entry.interior } : {}),
         x,
         z,
         rotY,
@@ -643,7 +645,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push(
-        buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
+        buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz, interior: entry.interior })
       );
       if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);

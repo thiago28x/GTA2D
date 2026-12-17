@@ -4,6 +4,7 @@ import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
+import { normalizeInteriorConfig } from "./interiors.js";
 import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-ownership.js";
 
 export const MAP_SCHEMA_VERSION = 2;
@@ -314,6 +315,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (typeof entry.parentId === "string" && entry.parentId.trim()) {
         normalized.parentId = entry.parentId.trim().slice(0, 160);
       }
+      const interior = normalizeInteriorConfig(entry.interior);
+      if (interior) normalized.interior = interior;
       // Configurable buyable garage and dealership metadata (editable in map-editor.html).
       const garageCfg = normalizeGarageConfig(entry.garage);
       if (garageCfg) normalized.garage = garageCfg;
