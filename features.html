@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo Vice — Feature Requests</title>
+<link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp">
+<meta name="description" content="Request features, report bugs and vote on ideas for Turbo Vice.">
+<style>
+:root {
+  --navy: #14102e; --navy2: #1c1640; --card: #241b52; --line: #3d2f7a;
+  --ink: #fff7ea; --muted: #b9addb; --pink: #ff2e88; --teal: #00d9c0;
+  --yellow: #ffd21e; --orange: #ff8a1e;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  min-height: 100vh; color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255,46,136,.18), transparent 42%),
+    radial-gradient(circle at 88% 8%, rgba(0,217,192,.14), transparent 40%),
+    var(--navy);
+  font-family: Verdana, Geneva, system-ui, sans-serif; line-height: 1.45;
+}
+a { color: inherit; text-decoration: none; }
+.display { font-family: "Arial Black", Arial, sans-serif; font-style: italic; text-transform: uppercase; letter-spacing: .5px; }
+.topbar { background: rgba(20,16,46,.94); border-bottom: 3px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.topbar-inner { max-width: 1100px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.logo { font-size: 26px; color: #fff; text-shadow: 3px 3px 0 var(--pink), 5px 5px 0 rgba(0,0,0,.45); }
+.logo span { color: var(--yellow); }
+.topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; }
+.nav-link { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--teal); border: 2px solid var(--line); padding: 6px 10px; background: var(--card); }
+.nav-link:hover { border-color: var(--teal); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 36px 20px 70px; }
+.page-header { text-align: center; margin-bottom: 28px; }
+.page-header h1 { font-size: clamp(28px, 5vw, 44px); color: #fff; text-shadow: 3px 3px 0 var(--pink); }
+.page-header p { color: var(--muted); margin-top: 8px; }
+.controls { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; }
+select, input[type="text"], textarea {
+  background: var(--navy2); color: var(--ink); border: 2px solid var(--line);
+  padding: 9px 10px; font: inherit; font-size: 14px; width: 100%;
+}
+select { width: auto; }
+select:focus, input:focus, textarea:focus { outline: 2px solid var(--teal); outline-offset: 1px; }
+.primary-btn {
+  background: var(--pink); color: #fff; border: 2px solid #fff3; padding: 10px 18px;
+  font: inherit; font-weight: 900; text-transform: uppercase; letter-spacing: .6px;
+  cursor: pointer; box-shadow: 4px 4px 0 rgba(0,0,0,.4);
+}
+.primary-btn:hover { transform: translate(-1px,-1px); }
+.primary-btn:disabled { opacity: .55; cursor: wait; transform: none; }
+.ghost-btn { background: var(--card); }
+#requestFormContainer {
+  display: none; background: var(--card); border: 2px solid var(--line);
+  padding: 22px; margin-bottom: 24px; box-shadow: 6px 6px 0 rgba(0,0,0,.35);
+}
+#requestFormContainer h2 { margin-bottom: 16px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 6px; }
+.form-group select { width: 100%; }
+textarea { min-height: 110px; resize: vertical; }
+.form-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; align-items: start; }
+.feature-card { background: var(--card); border: 2px solid var(--line); padding: 18px; box-shadow: 6px 6px 0 rgba(0,0,0,.35); }
+.feature-header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.feature-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.badge { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .6px; padding: 2px 8px; color: #14102e; background: var(--yellow); }
+.badge.category-bug { background: var(--pink); color: #fff; }
+.badge.category-QoL { background: var(--teal); }
+.status-text { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.status-pill { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); display: inline-block; }
+.status-Working .status-pill { background: var(--orange); }
+.status-Finished .status-pill, .status-Added .status-pill { background: var(--teal); }
+.status-Rejected .status-pill { background: var(--pink); }
+.feature-title { font-size: 19px; margin-top: 8px; overflow-wrap: anywhere; }
+.feature-content { color: #e8e0ff; margin: 10px 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feature-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.author-meta { display: inline-flex; align-items: center; gap: 7px; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); background: var(--navy2); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: var(--yellow); }
+.toggle-comments-btn { background: none; border: none; color: var(--teal); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
+.upvote-btn {
+  background: var(--navy2); color: var(--ink); border: 2px solid var(--line);
+  padding: 7px 14px; font: inherit; font-weight: 900; cursor: pointer;
+  display: inline-flex; gap: 7px; align-items: center;
+}
+.upvote-btn:hover { border-color: var(--yellow); }
+.upvote-btn.voted { background: var(--yellow); color: #14102e; border-color: var(--yellow); }
+.delete-feature-btn { background: none; border: 2px solid var(--line); color: var(--pink); width: 32px; height: 32px; cursor: pointer; font-size: 15px; flex: none; }
+.admin-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.admin-row select { padding: 5px 7px; font-size: 13px; }
+.comments-section { display: none; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.comments-section.visible { display: block; }
+.comment-item { padding: 9px 0; border-bottom: 1px solid rgba(61,47,122,.55); }
+.comment-header { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.comment-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.comment-upvote { background: none; border: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 0; }
+.comment-upvote.voted { color: var(--yellow); }
+.comment-more, .no-comments { color: var(--muted); font-size: 12px; text-align: center; padding: 8px 0; }
+.add-comment-form { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; }
+.add-comment-form label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.add-comment-form input { min-height: 44px; }
+.empty-state { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 16px; border: 2px dashed var(--line); }
+.toast {
+  position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 80px);
+  background: var(--yellow); color: #14102e; font-weight: 900; padding: 12px 20px;
+  box-shadow: 5px 5px 0 rgba(0,0,0,.45); transition: transform .2s; z-index: 50; visibility: hidden; max-width: 90vw; text-align: center;
+}
+.toast.show { transform: translate(-50%, 0); visibility: visible; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="landing.html" class="logo display">Turbo <span>Vice</span></a>
+    <div class="topbar-right">
+      <span id="whoami"></span>
+      <a class="nav-link" href="lobby.html">▶ Play</a>
+      <a class="nav-link" id="loginLink" href="landing.html" hidden>Log in</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-header">
+    <h1 class="display">Request a New Feature</h1>
+    <p>Choose the future of Turbo Vice. Request features, report bugs, vote on ideas.</p>
+  </div>
+
+  <div class="controls">
+    <div class="filters">
+      <select id="sortFilter" aria-label="Sort">
+        <option value="newest">Newest First</option>
+        <option value="popular">Most Popular</option>
+      </select>
+      <select id="categoryFilter" aria-label="Category">
+        <option value="">All Categories</option>
+        <option value="feature">Features</option>
+        <option value="bug">Bugs</option>
+        <option value="QoL">Quality of Life</option>
+      </select>
+      <select id="statusFilter" aria-label="Status">
+        <option value="">All Statuses</option>
+        <option value="Request">Request</option>
+        <option value="Working on it">Working on it</option>
+        <option value="Added partially">Added partially</option>
+        <option value="Finished">Finished</option>
+        <option value="Rejected">Rejected</option>
+      </select>
+    </div>
+    <button class="primary-btn" id="openRequestBtn" type="button">+ New Request</button>
+  </div>
+
+  <div id="requestFormContainer">
+    <h2>Submit a Request</h2>
+    <form id="featureForm">
+      <div class="form-group">
+        <label for="titleInput">Title</label>
+        <input type="text" id="titleInput" maxlength="120" placeholder="Short summary of your request" required>
+      </div>
+      <div class="form-group">
+        <label for="categoryInput">Category</label>
+        <select id="categoryInput" required>
+          <option value="feature">Feature</option>
+          <option value="bug">Bug Report</option>
+          <option value="QoL">Quality of Life improvement</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="contentInput">Details</label>
+        <textarea id="contentInput" maxlength="4000" placeholder="Describe your idea or the bug in detail..." required></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="primary-btn ghost-btn" id="cancelBtn">Cancel</button>
+        <button type="submit" class="primary-btn" id="submitBtn">Submit Request</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="featuresList" class="feature-grid">
+    <div class="empty-state">Loading requests...</div>
+  </div>
+</main>
+
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="features.js"></script>
+</body>
+</html>
