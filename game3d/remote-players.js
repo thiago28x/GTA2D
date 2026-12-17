@@ -114,6 +114,7 @@ export class RemotePlayersManager {
           tag,
           mode: p.m || PLAYER_MODE.ON_FOOT,
           vehicleId: p.v || 0,
+          prevVehicleId: p.v || 0,
           animState: p.a || "idle",
           animPhase: 0,
           x: p.x,
@@ -150,6 +151,13 @@ export class RemotePlayersManager {
     const alpha = Math.min(1, dt * 14);
     for (const entry of this.players.values()) {
       const inVehicle = entry.mode === PLAYER_MODE.IN_VEHICLE;
+      const curVehId = inVehicle ? (entry.vehicleId || 0) : 0;
+      if (curVehId !== (entry.prevVehicleId || 0) && getVehiclePos) {
+        const changedId = curVehId || entry.prevVehicleId;
+        const changedVeh = changedId ? getVehiclePos(changedId) : null;
+        changedVeh?.pulseDriverDoorExit?.();
+        entry.prevVehicleId = curVehId;
+      }
 
       let seatedVehicle = null;
       if (inVehicle && entry.vehicleId && getVehiclePos) {

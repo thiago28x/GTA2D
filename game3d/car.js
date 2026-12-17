@@ -222,11 +222,15 @@ export class DrivableVehicle {
       const lateralBias = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
       this.suspension.triggerImpact(Math.min(2.2, res.impactSpeed / 10), lateralBias * 0.5);
       damageResult = applyImpactDamage(this, res.impactSpeed);
-      if (res.impactSpeed >= 5.0 && (this.prevSpeed || 0) > 2.0) {
+      if (res.impactSpeed >= 4.8) {
+        const hasNorm = Math.hypot(res.normalX || 0, res.normalZ || 0) > 0.1;
+        const nx = hasNorm ? res.normalX : -Math.sin(this.heading);
+        const nz = hasNorm ? res.normalZ : -Math.cos(this.heading);
+        const frontFactor = -(Math.sin(this.heading) * nx + Math.cos(this.heading) * nz);
         this.triggerImpactDeformation(res.impactSpeed, null, {
-          nx: -Math.sin(this.heading),
-          nz: -Math.cos(this.heading),
-          frontFactor: 1,
+          nx,
+          nz,
+          frontFactor,
         });
       }
     }
