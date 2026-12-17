@@ -207,7 +207,15 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
 
     // Dashboard & steering wheel
     const dashX = cabinX + cabinLen * 0.36;
-    addBox(bodyGroup, 0.22, 0.2, cabinW * 0.92, darkMat, dashX, floorY + 0.15, 0);
+    addBox(bodyGroup, 0.22, 0.2, cabinW * 0.96, darkMat, dashX, floorY + 0.15, 0);
+    // Steering column + wheel
+    const colMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6),
+      darkMat
+    );
+    colMesh.rotation.z = Math.PI * 0.35;
+    colMesh.position.set(dashX - 0.08, floorY + 0.22, -cabinW * 0.24);
+    bodyGroup.add(colMesh);
     const wheelRing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.11, 0.04, 8),
       darkMat
@@ -215,6 +223,32 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     wheelRing.rotation.z = Math.PI * 0.35;
     wheelRing.position.set(dashX - 0.14, floorY + 0.26, -cabinW * 0.24);
     bodyGroup.add(wheelRing);
+
+    // Convertible recessed cockpit walls, center console & folded boot cover
+    if (f.convertibleInterior) {
+      const deckY = f.cabinDeckY ?? (floorY + 0.09);
+      const wallH = 0.13;
+      const wallLen = cabinLen + 0.12;
+      const innerMat = createPixelMaterial(spec.palette.interior || "#342b24");
+      const bootMat = createPixelMaterial(spec.palette.trim || "#262830");
+
+      // Body-colored outer door rails + interior-colored inner door panels
+      for (const side of [-1, 1]) {
+        const outerZ = side * (spec.width * 0.5 - 0.055);
+        const innerZ = side * (spec.width * 0.5 - 0.105);
+        addBox(bodyGroup, wallLen, wallH, 0.08, bodyMat, cabinX + 0.04, deckY + wallH * 0.45, outerZ);
+        addBox(bodyGroup, wallLen - 0.08, wallH - 0.01, 0.04, innerMat, cabinX + 0.02, deckY + wallH * 0.42, innerZ);
+      }
+
+      // Folded soft-top boot cover behind the rear bench
+      const bootX = cabinX - cabinLen * 0.5 - 0.05;
+      addBox(bodyGroup, 0.18, wallH + 0.01, spec.width * 0.90, bootMat, bootX, deckY + wallH * 0.48, 0);
+
+      // Center console + chrome gear shifter between front seats
+      addBox(bodyGroup, 0.52, 0.14, 0.16, darkMat, seatX + 0.16, floorY + 0.13, 0);
+      addBox(bodyGroup, 0.03, 0.11, 0.03, chromeMat, seatX + 0.26, floorY + 0.24, 0, 0, 0, -0.18);
+      addBox(bodyGroup, 0.05, 0.05, 0.05, darkMat, seatX + 0.28, floorY + 0.30, 0);
+    }
 
     // Raked 3D windshield frame + glass
     const wsX = f.windshieldX ?? dashX + 0.08;
