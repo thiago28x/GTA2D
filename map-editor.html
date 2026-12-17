@@ -604,7 +604,7 @@
         <button id="btnAddResidential" title="Plop random houses along the selected road. Press again to clear this road's generated buildings and re-randomize. (H)">Add Residential (H)</button>
       </div>
       <div class="row danger-row">
-        <button id="btnDeleteNode" class="danger" title="Delete selected node (Del)">Del Node (Del)</button>
+        <button id="btnDeleteNode" class="danger" title="Remove only the selected vertex (Backspace)">Del Vertex (Backspace)</button>
         <button id="btnDeleteRoad" class="danger" title="Delete entire road (0)">Del Road (0)</button>
       </div>
     </div>
@@ -3264,7 +3264,7 @@ function refreshRoadUI() {
     $("btnRoadCulDeSac").disabled = !(atStart || atEnd) || !["boulevard","parkway","avenue","suburb","residential"].includes(road.type);
     $("btnRoadCulDeSac").textContent = atStart && road.culDeSacStart || atEnd && road.culDeSacEnd ? "Remove cul-de-sac at selected endpoint" : "Add cul-de-sac at selected endpoint";
     $("btnSplitRoad").disabled = !(roadEditor.selectedNodeIndex > 0 && roadEditor.selectedNodeIndex < road.points.length - 1);
-    $("btnDeleteNode").disabled = roadEditor.selectedNodeIndex < 0;
+    $("btnDeleteNode").disabled = roadEditor.selectedNodeIndex < 0 || road.points.length <= 2;
     document.querySelectorAll("#roadTypeButtons button").forEach((b) => {
       b.classList.toggle("active", b.dataset.roadType === road.type);
     });
@@ -3429,6 +3429,7 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 
   if (editorMode === "roads") {
+    if (roadEditor.updateNodeHover(null)) needsRender = true;
     if (e.button === 1) {
       e.preventDefault();
       drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
@@ -3549,7 +3550,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
   if (editorMode === "roads" && !drag) {
     const p = groundPoint(e);
-    if (p) roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0 });
+    if (roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) needsRender = true;
     return;
   }
   if (placing && placingPreview) {
@@ -3659,6 +3660,7 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerleave", () => {
   if (placingPreview) placingPreview.visible = false;
+  if (editorMode === "roads") roadEditor.updateNodeHover(null);
   if (!drag) setGizmoHover(null);
 });
 
@@ -4587,8 +4589,9 @@ addEventListener("keydown", (e) => {
   if (key === "delete" || key === "backspace") {
     if (editorMode === "terrain") terrainEditor.deleteSelectedVertex();
     else if (editorMode === "roads") {
-      const road = roadEditor.getSelectedRoad();
-      if (road) roadEditor.deleteSelectedRoad();
+      if (document.activeElement?.isContentEditable) return;
+      e.preventDefault();
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) roadEditor.deleteSelectedNode();
     }
     else deleteSelection();
     return;
@@ -4653,7 +4656,7 @@ for (const ev of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "clic
 }
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
-  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && !brushing)) needsRender = true;
+  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && editorMode !== "roads" && !brushing)) needsRender = true;
 }, true);
 canvas.addEventListener("pointerleave", () => { needsRender = true; });
 

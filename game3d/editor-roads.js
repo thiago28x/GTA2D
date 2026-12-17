@@ -83,11 +83,27 @@ export class RoadEditorController {
     this.snapRing.renderOrder = 1002;
     this.snapRing.visible = false;
     this.scene.add(this.snapRing);
+
+    // Reuse one high-contrast halo; hovering shouldn't rebuild all roads.
+    this.nodeHover = new THREE.Group();
+    const halo = (inner, outer, color, order, height) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 32),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = height;
+      ring.renderOrder = order;
+      this.nodeHover.add(ring);
+    };
+    halo(1.02, 1.58, 0x172632, 1004, 0);
+    halo(1.14, 1.46, 0x7cf4ff, 1005, 0.01);
+    this.nodeHover.visible = false;
+    this.scene.add(this.nodeHover);
   }
 
   setActive(flag) {
     this.active = Boolean(flag);
     this.overlayGroup.visible = this.active;
+    this.updateNodeHover(null);
     if (!this.active) {
       this.cancelDrawing(false);
       this.snapRing.visible = false;
@@ -176,31 +192,44 @@ export class RoadEditorController {
     return { x: round2(sx), z: round2(sz), kind: "grid" };
   }
 
-  /**
-   * Finds which road or control node is under a ground point (x, z).
-   */
-  pickAtGround(x, z, cameraHalfH = 50) {
-    const roads = this.getRoads();
-    const nodePickRadius = Math.max(1.8, Math.min(4.2, cameraHalfH * 0.045));
-
-    // 1. Check control nodes on the currently selected road first
-    const sel = this.getSelectedRoad();
-    if (sel) {
-      let bestIdx = -1;
-      let bestDist = nodePickRadius;
-      for (let i = 0; i < sel.points.length; i++) {
-        const d = Math.hypot(x - sel.points[i][0], z - sel.points[i][1]);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
-      }
-      if (bestIdx >= 0) {
-        return { kind: "node", road: sel, nodeIndex: bestIdx };
+  pickSelectedNode(x, z, cameraHalfH) {
+    const road = this.getSelectedRoad();
+    if (!road) return null;
+    let bestIdx = -1;
+    let bestDist = Math.max(1.8, Math.min(4.2, cameraHalfH * 0.045));
+    for (let i = 0; i < road.points.length; i++) {
+      const d = Math.hypot(x - road.points[i][0], z - road.points[i][1]);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
       }
     }
+    return bestIdx < 0 ? null : { kind: "node", road, nodeIndex: bestIdx };
+  }
 
-    // 2. Check all roads by distance to their sampled centerline (within road half-width + margin)
+  updateNodeHover(hit, cameraHalfH = 50) {
+    const halo = this.nodeHover;
+    if (!hit) {
+      const changed = halo.visible;
+      halo.visible = false;
+      return changed;
+    }
+    const [x, z] = hit.road.points[hit.nodeIndex];
+    const scale = THREE.MathUtils.clamp(cameraHalfH / 20, 1, 2.3);
+    if (halo.visible && halo.position.x === x && halo.position.z === z && halo.scale.x === scale) return false;
+    halo.position.set(x, NODE_Y + 0.16, z);
+    halo.scale.setScalar(scale);
+    halo.visible = true;
+    return true;
+  }
+
+  /** Finds the selected control node or road under the pointer. */
+  pickAtGround(x, z, cameraHalfH = 50) {
+    const node = this.pickSelectedNode(x, z, cameraHalfH);
+    if (node) return node;
+    const roads = this.getRoads();
+
+    // Check all roads by distance to their sampled centerline.
     let bestRoad = null;
     let bestScore = Infinity;
     let bestSegIdx = -1;
@@ -323,8 +352,8 @@ export class RoadEditorController {
     return false;
   }
 
-  handlePointerMove(e, groundPt, { gridSnap = 0.5 } = {}) {
-    if (!this.active || !groundPt) return false;
+  handlePointerMove(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
+    if (!this.active || !groundPt) return this.updateNodeHover(null);
 
     if (this.tool === "draw") {
       const snapped = this.snapPoint(groundPt.x, groundPt.z, { gridSnap });
@@ -364,7 +393,7 @@ export class RoadEditorController {
       return true;
     }
 
-    return false;
+    return this.updateNodeHover(this.pickSelectedNode(groundPt.x, groundPt.z, cameraHalfH), cameraHalfH);
   }
 
   handlePointerUp() {
@@ -620,20 +649,25 @@ export class RoadEditorController {
   }
 
   deleteSelectedNode() {
+    if (this.tool !== "select" || this.draggingNode) return false;
     const road = this.getSelectedRoad();
-    if (!road) return false;
-    if (this.selectedNodeIndex < 0 || this.selectedNodeIndex >= road.points.length) {
-      return this.deleteSelectedRoad();
+    const index = this.selectedNodeIndex;
+    if (!road || index < 0 || index >= road.points.length) {
+      this.onStatus?.("Select a road vertex to remove it.");
+      return false;
     }
-    if (road.points.length <= 2) {
-      return this.deleteSelectedRoad();
+    const first = road.points[index === 0 ? 1 : 0];
+    if (road.points.length <= 2 || !road.points.some(([x, z], i) =>
+      i !== index && Math.hypot(x - first[0], z - first[1]) > 0.05)) {
+      this.onStatus?.("A road needs at least two distinct vertices. Use Delete Road to remove it.");
+      return false;
     }
-    road.points.splice(this.selectedNodeIndex, 1);
-    this.selectedNodeIndex = Math.min(this.selectedNodeIndex, road.points.length - 1);
+    road.points.splice(index, 1);
+    this.selectedNodeIndex = Math.max(0, index - 1);
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
-    this.onRoadsCommit?.(`Deleted control node from ${road.name}.`);
+    this.onRoadsCommit?.(`Removed one vertex from ${road.name}.`);
     return true;
   }
 
@@ -656,6 +690,7 @@ export class RoadEditorController {
 
   // ---------- 3D overlay ----------
   rebuildOverlay() {
+    this.updateNodeHover(null);
     while (this.overlayGroup.children.length > 0) {
       const child = this.overlayGroup.children[0];
       this.overlayGroup.remove(child);
