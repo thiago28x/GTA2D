@@ -3914,8 +3914,15 @@ bindTransformInput("inScale", (v, recs) => {
   return true;
 });
 
+const readOnlyMapPreview = window.__GAME_CONFIG__?.readOnlyMap === true;
 $("btnSaveProject").addEventListener("click", () => saveToServer());
-$("chkAutoSave").checked = localStorage.getItem("turboHeatMapEditor.autoSave") !== "0";
+$("chkAutoSave").checked = !readOnlyMapPreview && localStorage.getItem("turboHeatMapEditor.autoSave") !== "0";
+if (readOnlyMapPreview) {
+  $("btnSaveProject").disabled = true;
+  $("chkAutoSave").disabled = true;
+  $("btnSaveProject").textContent = "Read-only preview";
+  $("btnSaveProject").title = "Save map edits in the original editor.";
+}
 $("chkAutoSave").addEventListener("change", (e) => {
   try { localStorage.setItem("turboHeatMapEditor.autoSave", e.currentTarget.checked ? "1" : "0"); } catch {}
   if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
@@ -3923,6 +3930,7 @@ $("chkAutoSave").addEventListener("change", (e) => {
 });
 
 async function saveToServer({ auto = false } = {}) {
+  if (readOnlyMapPreview) { if (!auto) setStatus("Read-only preview. Save your edits in the original editor."); return; }
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();

@@ -1,6 +1,6 @@
 
 import * as THREE from "three";
-import { docksideLocations, withDocksideMarina } from "../shared/dockside-playtest.js";
+import { docksideLocations, soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../shared/dockside-playtest.js";
 import { STORY_MISSIONS, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
 import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 
@@ -14,12 +14,12 @@ function element(tag, className, text) {
 
 function pointsForMap(raw) {
   if (raw.regionId !== STORY_REGION) return {};
-  const map = withDocksideMarina(raw);
+  const map = raw;
   // A deleted required landmark should not crash map editing. Existing
   // explicit points can still be inspected while replacing that landmark.
   let wake, dock;
-  try { wake = wakeUpBrokeLocations(map); } catch {}
-  try { dock = docksideLocations(map); } catch {}
+  try { wake = wakeUpBrokeLocations(map, { allowUnplaced: true }); } catch {}
+  try { dock = docksideLocations(map, { allowUnplaced: true }); } catch {}
   const points = {
     "wake.spawn": wake?.spawn, "wake.jake": wake?.positions["jake-duval"],
     "wake.luana": wake?.positions["luana-caminos"], "wake.travis": wake?.positions["travis-philips"],
@@ -181,7 +181,10 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     } else if (!selected) {
       selected = "wake.spawn";
     }
-    const landmarkIds = new Set(known ? keys().map((point) => point.buildingId) : []);
+    const marinaId = soleDocksideMarina(raw)?.id;
+    const landmarkIds = new Set(known ? keys().map((point) =>
+      point.buildingId === DOCKSIDE_MARINA_ID ? marinaId : point.buildingId,
+    ) : []);
     for (const rec of readBuildings()) {
       const name = buildingName(rec);
       const label = element("span", "story-map-building" + (landmarkIds.has(rec.id) ? " is-landmark" : ""), name);

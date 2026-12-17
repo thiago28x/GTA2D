@@ -1,5 +1,5 @@
 
-import { DOCKSIDE_REGION, DOCKSIDE_MARINA_ID, DOCKSIDE_NPC, docksideLocations } from "./dockside-playtest.js";
+import { DOCKSIDE_REGION, DOCKSIDE_NPC, docksideMarinaPoint } from "./dockside-playtest.js";
 import { storyPoint } from "./story-anchors.js";
 import { TALK_RANGE } from "./npc-relationship.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
@@ -81,11 +81,10 @@ function at(site, dx, dz, baseRotation) {
   return { x: site.pos[0] + dx * cos + dz * sin, z: site.pos[2] - dx * sin + dz * cos };
 }
 
-export function wakeUpBrokeLocations(map) {
+export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Wake Up Broke only takes place on Vice Key");
   const home = landmark(map, WAKE_HOME_ID);
   const trailer = landmark(map, WAKE_TRAILER_ID);
-  const marina = landmark(map, DOCKSIDE_MARINA_ID);
   const byHome = (x, z) => at(home, x, z, Math.PI / 2);
   const byTrailer = (x, z) => at(trailer, x, z, -.648);
   const luana = storyPoint(map, "wake.luana", byTrailer(2.927, -5.175));
@@ -101,8 +100,8 @@ export function wakeUpBrokeLocations(map) {
       "jake-duval": storyPoint(map, "wake.jake", byHome(5.25, .825)),
       "luana-caminos": luana,
       "travis-philips": storyPoint(map, "wake.travis", byTrailer(-3.073, -4.775)),
-      [DOCKSIDE_NPC]: docksideLocations(map).meet,
-      "bob-mechanic": storyPoint(map, "wake.bob", at(marina, 4.4, 4.6, -Math.PI / 2)),
+      [DOCKSIDE_NPC]: docksideMarinaPoint(map, "wake.redban", 6.2, 0.2, { allowUnplaced }),
+      "bob-mechanic": docksideMarinaPoint(map, "wake.bob", 4.6, -4.4, { allowUnplaced }),
     },
   };
 }

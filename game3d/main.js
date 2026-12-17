@@ -24,7 +24,7 @@ import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import {
-  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations, withDocksideMarina,
+  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
 } from "../shared/dockside-playtest.js";
 import { NpcUI } from "./npc-ui.js";
 import { namedNpcs, npcSpawnPosition } from "../shared/npc-registry.js";
@@ -335,7 +335,7 @@ const activeRegionId = activeRegion.id;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
-const regionMap = inDocksidePlaytest ? withDocksideMarina(baseRegionMap) : baseRegionMap;
+const regionMap = baseRegionMap;
 const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;

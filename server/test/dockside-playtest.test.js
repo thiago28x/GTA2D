@@ -7,7 +7,7 @@ import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import {
   DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_MARINA_ID, DOCKSIDE_CAR_NAME,
-  docksideLocations, withDocksideMarina,
+  docksideLocations,
 } from "../../shared/dockside-playtest.js";
 
 function receive(socket, match) {
@@ -28,12 +28,8 @@ function receive(socket, match) {
 }
 
 test("saved Vice Key landmarks give valid, dry Dockside playtest stops", () => {
-  const source = loadRegionMap(DOCKSIDE_REGION);
-  const map = withDocksideMarina(source);
-  expect(source.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID)?.assetType).toBe('house:redban');
-  expect(map).toBe(source);
-  const legacyMap = { ...source, objects: source.objects.filter(({ id }) => id !== DOCKSIDE_MARINA_ID) };
-  expect(withDocksideMarina(legacyMap).objects.some(({ id }) => id === DOCKSIDE_MARINA_ID)).toBe(true);
+  const map = loadRegionMap(DOCKSIDE_REGION);
+  expect(map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID)?.assetType).toBe("house:redban");
   expect(map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID)).toMatchObject({ assetType: "house:redban" });
   const loc = docksideLocations(map);
   const { colliders, buildingAnchors } = buildIslandStaticLayout({ map });
@@ -44,6 +40,39 @@ test("saved Vice Key landmarks give valid, dry Dockside playtest stops", () => {
     expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
     expect(colliders.filter((c) =>
       Math.abs(x - c.x) <= c.halfW + 0.4 && Math.abs(z - c.z) <= c.halfD + 0.4), name).toEqual([]);
+  }
+});
+
+
+test("Dockside respects a relocated marina or explicit pins, never the old synthetic lot", () => {
+  const base = loadRegionMap(DOCKSIDE_REGION);
+  const old = base.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID);
+  const moved = { ...old, id: "placed-by-editor", pos: [-23, 0, -37] };
+  const others = base.objects.filter(({ id }) => id !== old.id);
+  const movedOnly = { ...base, objects: [...others, moved] };
+  const resolved = docksideLocations(movedOnly);
+  expect(resolved.meet.x).toBeCloseTo(-23.2);
+  expect(resolved.meet.z).toBeCloseTo(-30.8);
+  expect(movedOnly.objects.filter(({ assetType }) => assetType === "house:redban").map(({ id }) => id)).toEqual(["placed-by-editor"]);
+
+  const missing = { ...base, objects: others };
+  const duplicate = { ...base, objects: [...others, old, moved] };
+  expect(() => docksideLocations(missing)).toThrow("saved pin or exactly one Redban Marina");
+  expect(() => docksideLocations(duplicate)).toThrow("saved pin or exactly one Redban Marina");
+  const partial = { ...duplicate, storyAnchors: { "wake.redban": { x: -25, z: -33 } } };
+  expect(docksideLocations(partial, { allowUnplaced: true }).meet).toEqual({ x: -25, z: -33 });
+  expect(docksideLocations(partial, { allowUnplaced: true }).car).toBeUndefined();
+
+  const pins = { "wake.redban": { x: -25, z: -33 }, "dockside.car": { x: -26, z: -32, heading: .4 },
+    "dockside.pickup": { x: -25, z: -30 }, "dockside.spawn": { x: -27, z: -32, heading: .5 },
+    "dockside.drop": { x: -29, z: -28 } };
+  for (const map of [movedOnly, duplicate, missing]) {
+    const playtest = docksideLocations({ ...map, storyAnchors: pins });
+    expect(playtest.meet).toEqual(pins["wake.redban"]);
+    expect(playtest.car).toMatchObject(pins["dockside.car"]);
+    expect(playtest.spawn).toEqual(pins["dockside.spawn"]);
+    expect(playtest.MARINA).toMatchObject(pins["dockside.pickup"]);
+    expect(playtest.BAIT_SHOP).toMatchObject(pins["dockside.drop"]);
   }
 });
 

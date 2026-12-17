@@ -8,7 +8,7 @@ import { npcPropertyForAssetType } from "../../buildings3d/recipes.js";
 import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { resolveMapGround } from "../../shared/ground-resolver.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
-import { DOCKSIDE_CAR_ID, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, docksideLocations, withDocksideMarina } from "../../shared/dockside-playtest.js";
+import { DOCKSIDE_CAR_ID, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, docksideLocations } from "../../shared/dockside-playtest.js";
 import {
   WAKE_UP_BROKE, WAKE_DEBT, WAKE_STEPS, WAKE_TRAILER_ID, WAKE_HOME_ID, WAKE_HOME_ASSET, WAKE_HOME_ROAD_ID, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_VERSION, wakeUpBrokeLocations,
 } from "../../shared/wake-up-broke.js";
@@ -31,7 +31,7 @@ function receive(socket, predicate) {
 }
 
 test("Wake Up Broke cast and signature car fit Jake’s blue stilt house and Redban Marina", () => {
-  const map = withDocksideMarina(loadRegionMap(DOCKSIDE_REGION));
+  const map = loadRegionMap(DOCKSIDE_REGION);
   const { buildingAnchors, colliders } = buildIslandStaticLayout({ map });
   const home = buildingAnchors.find(({ id }) => id === WAKE_HOME_ID);
   expect(home?.category).toBe("stilt");
@@ -95,6 +95,31 @@ test("saved story editor markers drive Wake NPCs and Dockside objectives", () =>
   expect(dock.MARINA).toMatchObject({ ...markers["dockside.pickup"], radius: 3.5 });
   expect(dock.BAIT_SHOP).toMatchObject({ ...markers["dockside.drop"], radius: 3.5 });
   expect(validateIslandMap({ ...base, storyAnchors: { "not_a_marker": { x: 0, z: 0 } } }).ok).toBe(false);
+});
+
+
+test("read-only review serves its authored Vice Key to both the game and browser and cannot save maps", async () => {
+  const base = loadRegionMap(DOCKSIDE_REGION);
+  const authored = { ...base, storyAnchors: { "wake.redban": { x: -200, z: -42 }, "wake.bob": { x: -201, z: -43 } } };
+  const server = await createGameServer({
+    host: "127.0.0.1", port: 0, store: createStore(), trafficCount: 0,
+    localDev: { docksidePlaytest: true, wakeUpBroke: true, readOnlyMap: authored },
+  });
+  try {
+    const src = await fetch(server.url + "/data/island-maps/vice-key-1.json");
+    expect(src.status).toBe(200);
+    expect(src.headers.get("Cache-Control")).toBe("no-store");
+    expect((await src.json()).storyAnchors).toEqual(authored.storyAnchors);
+    expect(server.room.docksidePlaytest.wakeUpBroke.positions.redban).toEqual(authored.storyAnchors["wake.redban"]);
+    expect(server.room.docksidePlaytest.wakeUpBroke.positions["bob-mechanic"]).toEqual(authored.storyAnchors["wake.bob"]);
+    const save = await fetch(server.url + "/__save-map/vice-key-1", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    expect(save.status).toBe(403);
+    expect(await save.text()).toContain("read_only_map");
+  } finally {
+    await server.stop();
+  }
 });
 
 test("Wake Up Broke requires the real Caminbro theft and marina handoff before paid Dockside", async () => {

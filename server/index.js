@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
-import { docksideLocations, DOCKSIDE_REGION, withDocksideMarina } from "../shared/dockside-playtest.js";
+import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { serveStaticAsset } from "./static-cache.js";
@@ -172,11 +172,19 @@ export async function createGameServer(overrides = {}) {
     throw new Error("Dockside playtest requires loopback and a clean in-memory store.");
   }
 
+  let reviewMap = null;
+  if (localDev?.readOnlyMap !== undefined) {
+    if (!wakeUpBroke) throw new Error("Read-only map source is only supported for the local Wake Up Broke review.");
+    const result = validateIslandMap(localDev.readOnlyMap, DOCKSIDE_REGION);
+    if (!result.ok) throw new Error("Invalid read-only Vice Key map: " + result.errors.join(" "));
+    reviewMap = result.map;
+  }
+  const readMap = (id) => id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
+
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
   const layoutFactory = (regionId) => {
-    const sourceMap = loadRegionMap(regionId);
+    const map = readMap(regionId);
     const isDocksideMap = docksidePlaytest && regionId === DOCKSIDE_REGION;
-    const map = isDocksideMap ? withDocksideMarina(sourceMap) : sourceMap;
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
@@ -402,8 +410,8 @@ export async function createGameServer(overrides = {}) {
         const setup = await store.completeSetup(account.user.id, {
           playerMesh: account.user.playerMesh,
           spawn: wakeUpBroke
-            ? wakeUpBrokeLocations(withDocksideMarina(loadRegionMap(DOCKSIDE_REGION))).spawn
-            : docksideLocations(loadRegionMap(DOCKSIDE_REGION)).spawn,
+            ? wakeUpBrokeLocations(readMap(DOCKSIDE_REGION)).spawn
+            : docksideLocations(readMap(DOCKSIDE_REGION)).spawn,
           ...(wakeUpBroke ? { startingMoney: WAKE_STARTING_CASH } : {}),
         });
         if (!setup.ok) return new Response("Could not set up test profile", { status: 503 });
@@ -418,7 +426,14 @@ export async function createGameServer(overrides = {}) {
         }
       }
 
+      if (reviewMap && url.pathname === "/data/island-maps/vice-key-1.json" &&
+          (req.method === "GET" || req.method === "HEAD")) {
+        const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+        return req.method === "HEAD" ? new Response(null, { headers }) : Response.json(reviewMap, { headers });
+      }
+
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
+        if (reviewMap) return err(403, "read_only_map", "This preview cannot save map files. Save in your original editor, then start a new preview.", cors);
         const directIp = srv.requestIP(req)?.address || "";
         const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
         if (!isLocal) return err(403, "forbidden", "Local loopback only.", cors);
@@ -566,6 +581,7 @@ export async function createGameServer(overrides = {}) {
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
+              ...(reviewMap ? { readOnlyMap: true } : {}),
               ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");

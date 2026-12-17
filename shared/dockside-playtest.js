@@ -11,39 +11,46 @@ export const DOCKSIDE_CAR_COLOR = 0x38adbc;
 export const DOCKSIDE_CAR_NAME = getVehicleSpec(DOCKSIDE_CAR_ID).name;
 export const DOCKSIDE_BAIT_SHOP_ID = "vk-lot-198";
 
-// Use the real boatyard preset inland of Aster Coast dock 1. The playtest
-// overlays this lot without modifying any map editor data.
-const MARINA_LOT = {
-  id: DOCKSIDE_MARINA_ID, source: "added", name: "Redban Marina & Boatyard", category: "building",
-  assetType: "house:redban", pos: [-205, 0, -49], rotY: -Math.PI / 2, scale: 1, seed: 75221,
-  pad: { mode: "hidden" },
-};
-export function withDocksideMarina(map) {
-  if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Dockside playtest only runs on Vice Key");
-  const existing = map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID);
-  if (existing && !existing.deleted && existing.assetType === MARINA_LOT.assetType) return map;
-  return { ...map, objects: [...map.objects.filter(({ id }) => id !== DOCKSIDE_MARINA_ID), { ...MARINA_LOT }] };
+
+export function soleDocksideMarina(map) {
+  const authored = map?.objects?.filter((object) => !object.deleted && object.assetType === "house:redban") ?? [];
+  return authored.length === 1 ? authored[0] : null;
 }
 
-export function docksideLocations(inputMap) {
-  const map = withDocksideMarina(inputMap);
-  const marina = map.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID);
-  const bait = map.objects.find(({ id, deleted }) => id === DOCKSIDE_BAIT_SHOP_ID && !deleted);
-  if (!bait) throw new Error("Dockside playtest needs building " + DOCKSIDE_BAIT_SHOP_ID);
+// Pins are intentional map edits and always take precedence. A building
+// supplies defaults only when the author left exactly one valid marina.
+export function docksideMarinaPoint(map, id, localX, localZ, { allowUnplaced = false } = {}) {
+  const saved = storyPoint(map, id, null);
+  if (saved) return saved;
+  const marina = soleDocksideMarina(map);
+  if (!marina) {
+    if (allowUnplaced) return undefined;
+    throw new Error("Story marker " + id + " needs a saved pin or exactly one Redban Marina. Remove the duplicate in your map editor or place the missing pin.");
+  }
   const cos = Math.cos(marina.rotY), sin = Math.sin(marina.rotY);
-  const near = (x, z) => ({
-    x: marina.pos[0] + x * cos + z * sin,
-    z: marina.pos[2] - x * sin + z * cos,
-  });
-  const car = storyPoint(map, "dockside.car", near(7.3, 3.3));
-  const pickup = storyPoint(map, "dockside.pickup", { ...near(15.4, 9.5), radius: 3.5 });
   return {
-    meet: storyPoint(map, "wake.redban", near(6.2, 0.2)),
-    spawn: storyPoint(map, "dockside.spawn", { ...near(9.7, 2), heading: marina.rotY - 1.7 }),
-    car: { ...car, modelId: DOCKSIDE_CAR_ID, colorHex: DOCKSIDE_CAR_COLOR,
-      heading: car.heading ?? Math.atan2(pickup.x - car.x, pickup.z - car.z), respawnDelay: 2 },
-    MARINA: pickup,
-    BAIT_SHOP: storyPoint(map, "dockside.drop", { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2, radius: 3.5 }),
+    x: marina.pos[0] + localX * cos + localZ * sin,
+    z: marina.pos[2] - localX * sin + localZ * cos,
+  };
+}
+
+export function docksideLocations(map, { allowUnplaced = false } = {}) {
+  if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Dockside playtest only runs on Vice Key");
+  const point = (id, x, z) => docksideMarinaPoint(map, id, x, z, { allowUnplaced });
+  const car = point("dockside.car", 7.3, 3.3);
+  const pickup = point("dockside.pickup", 15.4, 9.5);
+  const spawn = point("dockside.spawn", 9.7, 2);
+  const bait = map.objects.find(({ id, deleted }) => id === DOCKSIDE_BAIT_SHOP_ID && !deleted);
+  const drop = storyPoint(map, "dockside.drop", bait ? { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2 } : null);
+  if (!drop && !allowUnplaced) throw new Error("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice.");
+  const marina = soleDocksideMarina(map);
+  return {
+    meet: point("wake.redban", 6.2, 0.2),
+    spawn: spawn && { ...spawn, heading: spawn.heading ?? (marina ? marina.rotY - 1.7 : 0) },
+    car: car && { ...car, modelId: DOCKSIDE_CAR_ID, colorHex: DOCKSIDE_CAR_COLOR,
+      heading: car.heading ?? (pickup ? Math.atan2(pickup.x - car.x, pickup.z - car.z) : 0), respawnDelay: 2 },
+    MARINA: pickup && { ...pickup, radius: 3.5 },
+    BAIT_SHOP: drop && { ...drop, radius: 3.5 },
   };
 }
 

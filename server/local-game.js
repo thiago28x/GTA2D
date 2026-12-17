@@ -12,6 +12,13 @@ const branch = Bun.spawnSync(["git", "branch", "--show-current"], {
 const reload = createLocalReload(root);
 const wakeUpBroke = process.argv[3] === "--wake-up-broke";
 const docksidePlaytest = wakeUpBroke || process.argv[3] === "--dockside-playtest";
+const extra = process.argv.slice(4);
+if (extra.length && (!wakeUpBroke || extra.length !== 2 || extra[0] !== "--map-source" || !extra[1])) {
+  throw new Error("Usage: bun server/local-game.js <port> --wake-up-broke [--map-source <Vice Key JSON file>]");
+}
+// Read exactly once, so the server simulation and client render always use
+// the same authored map. This preview never writes to the source file.
+const readOnlyMap = extra.length ? await Bun.file(resolve(extra[1])).json() : undefined;
 const game = await createGameServer({
   host: "127.0.0.1",
   port,
@@ -19,7 +26,7 @@ const game = await createGameServer({
   apiUrl: "",
   trustProxy: false,
   devMode: true,
-  localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke },
+  localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke, readOnlyMap },
   ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",
     adminEmails: [], enabledRegions: Object.fromEntries(REGIONS.map(({ id }) => [id, id === DOCKSIDE_REGION])),
     trafficCount: 0, maxPlayers: 1 } : {}),
