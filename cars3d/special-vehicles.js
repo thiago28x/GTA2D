@@ -357,41 +357,112 @@ function buildHarley(body, wheels, ctx) {
 
 function buildSportBike(body, wheels, ctx) {
   const red = "#d8232a";
-  wheels.push(bikeWheel(body, -0.78, 0.29, 0.29, { tireTube: 0.068, rim: "#2b2f36", spokes: 3, spokeW: 0.055 }));
-  wheels.push(bikeWheel(body, 0.8, 0.29, 0.29, { tireTube: 0.06, rim: "#2b2f36", spokes: 3, spokeW: 0.055, isFront: true }));
+  const darkRed = "#9e141c";
+  const carbon = "#1c1f26";
+  // Wider rear tire, 5-spoke wheels with brake discs + red rim stripes.
+  wheels.push(bikeWheel(body, -0.78, 0.30, 0.30, { tireTube: 0.082, rim: "#23262e", spokes: 5, spokeW: 0.045 }));
+  wheels.push(bikeWheel(body, 0.80, 0.30, 0.30, { tireTube: 0.066, rim: "#23262e", spokes: 5, spokeW: 0.045, isFront: true }));
+  for (const [wx, discR] of [[0.80, 0.125], [-0.78, 0.105]]) {
+    for (const s of [-1, 1]) {
+      cylZ(body, discR, 0.018, "#7d858f", wx, 0.30, s * 0.075, 18);
+      cylZ(body, discR * 0.45, 0.024, "#3a4048", wx, 0.30, s * 0.075, 12);
+    }
+    const stripe = addMesh(body, new THREE.TorusGeometry(0.245, 0.014, 6, 28), mat(red), wx, 0.30, 0.085);
+    const stripe2 = addMesh(body, new THREE.TorusGeometry(0.245, 0.014, 6, 28), mat(red), wx, 0.30, -0.085);
+    stripe.castShadow = stripe2.castShadow = false;
+  }
 
-  // Full fairing silhouette + white slash + dark belly pan
+  // --- Layered fairing: sharp nose, sculpted mid panel, upswept tail ---
+  // Main upper fairing (nose -> tank -> tail spine), narrower than before.
   profile(body, [
-    [1.04, 0.52], [0.94, 0.8], [0.62, 0.92], [0.2, 0.9], [-0.18, 0.82],
-    [-0.52, 0.9], [-0.94, 0.94], [-0.9, 0.8], [-0.48, 0.64], [-0.05, 0.5],
-    [0.5, 0.42], [0.9, 0.42],
-  ], 0.34, red, { taper: 0.2, crown: 0.03 });
-  profile(body, [[0.92, 0.58], [0.3, 0.72], [-0.3, 0.68], [0.2, 0.52], [0.8, 0.46]], 0.355, "#f2f0ea", { taper: 0.2, crown: 0.01 });
-  profile(body, [[0.78, 0.44], [0.2, 0.4], [-0.35, 0.46], [-0.2, 0.58], [0.6, 0.56]], 0.32, "#22252d", { taper: 0.15 });
-  // Tank hump, stepped seat, tail unit
-  profile(body, [[0.42, 0.88], [0.1, 0.96], [-0.24, 0.9], [-0.1, 0.8], [0.3, 0.8]], 0.3, red, { taper: 0.25, crown: 0.04 });
-  profile(body, [[-0.2, 0.92], [-0.58, 0.94], [-0.6, 0.86], [-0.24, 0.84]], 0.26, DARK, { taper: 0.2 });
-  // Smoked windscreen
-  profile(body, [[0.92, 0.82], [0.66, 1.04], [0.44, 0.97], [0.58, 0.8]], 0.26, GLASS, { taper: 0.3, crown: 0.02 });
-
-  // Gold inverted fork, swingarm, engine
+    [1.10, 0.60], [1.02, 0.84], [0.72, 0.94], [0.30, 0.92], [-0.05, 0.86],
+    [-0.42, 0.92], [-0.98, 1.00], [-1.02, 0.90], [-0.55, 0.72], [-0.05, 0.62],
+    [0.55, 0.54], [0.98, 0.50],
+  ], 0.30, red, { taper: 0.28, crown: 0.035 });
+  // Side fairing panels (slightly proud of the spine) with a black vent slash.
   for (const s of [-1, 1]) {
-    tube(body, 0.64, 0.9, s * 0.07, 0.8, 0.29, s * 0.07, 0.034, "#c9962e");
-    tube(body, -0.78, 0.29, s * 0.08, -0.08, 0.44, s * 0.08, 0.045, "#3a4048");
-    box(body, 0.16, 0.05, 0.05, DARK, -0.05, 0.36, s * 0.2); // rearsets
+    const panel = profile(body, [
+      [0.98, 0.52], [0.72, 0.80], [0.28, 0.84], [-0.18, 0.72], [0.05, 0.50], [0.62, 0.44],
+    ], 0.045, red, { taper: 0.1 });
+    panel.position.z = s * 0.155;
+    const vent = profile(body, [
+      [0.72, 0.62], [0.44, 0.72], [0.14, 0.66], [0.34, 0.57], [0.66, 0.56],
+    ], 0.02, carbon, { taper: 0.05 });
+    vent.position.z = s * 0.185;
+    // White slash + lime pinstripe (Ninja accent) low on the panel.
+    const slash = box(body, 0.68, 0.045, 0.02, "#f2f0ea", 0.42, 0.515, s * 0.19, 0, 0, 0.16);
+    slash.castShadow = false;
+    const pin = box(body, 0.68, 0.022, 0.02, "#7ee65a", 0.42, 0.56, s * 0.19, 0, 0, 0.16);
+    pin.castShadow = false;
+    // Aero winglet at the nose.
+    const wing = box(body, 0.34, 0.025, 0.20, carbon, 0.94, 0.62, s * 0.24, 0, s * -0.35, -0.12);
+    wing.castShadow = true;
   }
-  fender(body, 0.8, 0.29, 0.35, red, { arc: 1.3, start: 0.9, tubeR: 0.03 });
-  box(body, 0.44, 0.3, 0.3, "#2e333c", 0.05, 0.42, 0);
-
-  // Clip-ons, mirrors, angular headlights, undertail exhaust
+  // Dark belly pan + radiator shroud.
+  profile(body, [[0.82, 0.46], [0.25, 0.38], [-0.38, 0.44], [-0.22, 0.58], [0.62, 0.58]], 0.30, carbon, { taper: 0.18 });
+  box(body, 0.30, 0.34, 0.30, "#14171d", 0.62, 0.52, 0, 0, 0, -0.35);
+  // Tank with knee cutouts (darker side pads) + fuel cap.
+  profile(body, [[0.44, 0.86], [0.14, 0.97], [-0.26, 0.92], [-0.14, 0.80], [0.30, 0.79]], 0.32, red, { taper: 0.3, crown: 0.045 });
   for (const s of [-1, 1]) {
-    tube(body, 0.58, 0.92, s * 0.06, 0.48, 0.9, s * 0.26, 0.024, DARK);
-    tube(body, 0.8, 0.9, s * 0.14, 0.86, 1.02, s * 0.3, 0.016, DARK);
-    box(body, 0.14, 0.07, 0.05, DARK, 0.87, 1.04, s * 0.32, 0, s * 0.4, 0);
-    box(body, 0.06, 0.09, 0.13, "#eaf4ff", 1.0, 0.68, s * 0.1, 0, s * 0.35, -0.3);
+    const pad = profile(body, [[0.22, 0.82], [-0.05, 0.90], [-0.20, 0.84], [0.02, 0.78]], 0.03, carbon, { taper: 0.1 });
+    pad.position.z = s * 0.15;
   }
-  taperedTube(body, -0.35, 0.5, 0.16, -0.92, 0.78, 0.14, 0.04, 0.06, "#b9c1ca", 10);
-  box(body, 0.05, 0.06, 0.14, "#e52b2b", -0.95, 0.88, 0);
+  addMesh(body, new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), mat("#2b2f36"), 0.16, 0.985, 0);
+  // Stepped seat + passenger cowl, tail hump.
+  profile(body, [[-0.18, 0.94], [-0.56, 0.95], [-0.58, 0.87], [-0.22, 0.85]], 0.25, "#171a20", { taper: 0.22 });
+  profile(body, [[-0.54, 0.97], [-0.94, 1.01], [-0.98, 0.92], [-0.60, 0.89]], 0.24, darkRed, { taper: 0.3, crown: 0.03 });
+  // Smoked windscreen, taller + raked.
+  profile(body, [[0.98, 0.84], [0.74, 1.10], [0.46, 1.02], [0.60, 0.82]], 0.24, GLASS, { taper: 0.35, crown: 0.02 });
+
+  // --- Chassis: gold inverted fork, frame spars, swingarm, engine ---
+  for (const s of [-1, 1]) {
+    tube(body, 0.66, 0.94, s * 0.075, 0.80, 0.30, s * 0.075, 0.038, "#c9962e"); // fork outer
+    tube(body, 0.75, 0.55, s * 0.075, 0.80, 0.30, s * 0.075, 0.028, "#e8e2d4"); // fork lower
+    tube(body, 0.58, 0.88, s * 0.10, -0.05, 0.62, s * 0.13, 0.042, "#3a4048"); // frame spar
+    tube(body, -0.78, 0.30, s * 0.085, -0.06, 0.46, s * 0.085, 0.05, "#2e333c"); // swingarm
+    tube(body, -0.45, 0.88, s * 0.07, -0.10, 0.55, s * 0.09, 0.028, "#3a4048"); // subframe
+    box(body, 0.17, 0.045, 0.06, DARK, -0.04, 0.38, s * 0.21); // rearsets
+    box(body, 0.10, 0.03, 0.05, "#9aa3ad", -0.04, 0.42, s * 0.21); // peg
+  }
+  fender(body, 0.80, 0.30, 0.37, red, { arc: 1.25, start: 0.95, tubeR: 0.032 });
+  fender(body, -0.78, 0.30, 0.375, carbon, { arc: 0.9, start: 1.15, tubeR: 0.028 }); // rear hugger
+  // Engine cases with cooling fins + round clutch cover.
+  box(body, 0.46, 0.32, 0.30, "#2e333c", 0.04, 0.42, 0);
+  for (let i = 0; i < 4; i++) box(body, 0.40, 0.025, 0.33, "#454c58", 0.04, 0.32 + i * 0.07, 0);
+  for (const s of [-1, 1]) cylZ(body, 0.11, 0.045, "#454c58", -0.02, 0.42, s * 0.165, 14);
+  // Chain run (left) + rear sprocket.
+  tube(body, -0.04, 0.44, -0.115, -0.78, 0.36, -0.115, 0.016, "#14171d");
+  tube(body, -0.04, 0.36, -0.115, -0.78, 0.25, -0.115, 0.016, "#14171d");
+  cylZ(body, 0.10, 0.02, "#9aa3ad", -0.78, 0.30, -0.115, 14);
+  // Upswept titanium exhaust, carbon tip.
+  tube(body, 0.30, 0.40, 0.15, -0.05, 0.32, 0.17, 0.038, "#8a929c");
+  taperedTube(body, -0.05, 0.34, 0.17, -0.88, 0.74, 0.15, 0.045, 0.068, "#b9c1ca", 12);
+  taperedTube(body, -0.88, 0.74, 0.15, -1.00, 0.80, 0.15, 0.068, 0.058, carbon, 12);
+
+  // --- Controls + lights ---
+  for (const s of [-1, 1]) {
+    tube(body, 0.60, 0.94, s * 0.06, 0.50, 0.92, s * 0.27, 0.024, DARK); // clip-on
+    tube(body, 0.52, 0.92, s * 0.24, 0.48, 0.92, s * 0.34, 0.032, "#171a20"); // grip
+    tube(body, 0.84, 0.92, s * 0.13, 0.88, 1.05, s * 0.30, 0.015, DARK); // mirror stalk
+    box(body, 0.16, 0.075, 0.045, carbon, 0.89, 1.07, s * 0.32, 0, s * 0.45, 0); // mirror
+    // Angular twin headlights: black housing wedge sunk into the nose,
+    // inset lens, twin projector dots, DRL brow strip on top.
+    box(body, 0.10, 0.13, 0.17, carbon, 1.035, 0.70, s * 0.095, 0, s * 0.42, -0.30);
+    box(body, 0.045, 0.10, 0.145, "#dfeaf2", 1.085, 0.70, s * 0.10, 0, s * 0.42, -0.30);
+    for (const dy of [-0.028, 0.028]) {
+      const proj = addMesh(body, new THREE.CylinderGeometry(0.024, 0.024, 0.02, 12), mat("#8fd8ff"),
+        1.105, 0.70 + dy, s * 0.10 + (dy > 0 ? s * 0.018 : -s * 0.018));
+      proj.rotation.set(0, s * 0.42, Math.PI / 2 - 0.30);
+      proj.castShadow = false;
+    }
+    const drl = box(body, 0.035, 0.026, 0.16, "#9fe8ff", 1.055, 0.78, s * 0.10, 0, s * 0.42, -0.30);
+    drl.castShadow = false;
+    // Front turn signals on stalks.
+    tube(body, 0.92, 0.66, s * 0.16, 0.94, 0.66, s * 0.24, 0.014, DARK);
+    box(body, 0.05, 0.045, 0.07, "#ffb02a", 0.94, 0.66, s * 0.27);
+  }
+  box(body, 0.06, 0.07, 0.20, "#e52b2b", -1.01, 0.94, 0, 0, 0, 0.15); // tail light strip
+  box(body, 0.03, 0.16, 0.22, "#f2f0ea", -1.04, 0.72, 0, 0, 0, 0.25); // plate
   kickstand(body, ctx, -0.1, 0.34, -0.12, -0.26, 0.02, -0.3, 0.02, STEEL);
 }
 
