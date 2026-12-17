@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createPixelMaterial, createSignTexture } from "../textures.js";
 import { createWorldBox } from "../geometry.js";
+import { createGlowMaterial } from "../props.js";
 
 function palette(spec) {
   return Object.fromEntries(Object.entries(spec).map(([key, color]) => [key, createPixelMaterial(color)]));
@@ -264,6 +265,12 @@ export function buildPayNSpray(recipe, textures = []) {
     box(g, cyan, [.13, .68, .05], [x, 5.43, 6.28]);
     box(g, cyan, [.43, .13, .05], [x, 5.47, 6.29]).rotation.z = -.77;
     box(g, cyan, [.43, .13, .05], [x, 5.47, 6.29]).rotation.z = .77;
+  }
+
+  const bayWorkLight = createGlowMaterial("#cdbba3", { emissive: "#ffd6a5", intensity: 1.3 });
+  for (const x of [-1.85, 1.85]) {
+    box(g, m.frame, [.83, .11, .32], [x, 3.43, 6.18]);
+    box(g, bayWorkLight, [.71, .05, .22], [x, 3.35, 6.22]);
   }
 
   const door = new THREE.Group();

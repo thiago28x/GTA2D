@@ -9,6 +9,55 @@ import {
   isSeatedOpenVehicle,
 } from "./seated-rider.js";
 
+function addSceneryProp(built, type) {
+  if (type === "rod") {
+    const rod = new THREE.Group();
+    const tip = new THREE.Vector3(0, 0.49, 1.88);
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.031, tip.length(), 5),
+      new THREE.MeshStandardMaterial({ color: "#614227", roughness: 0.88 }),
+    );
+    shaft.position.copy(tip).multiplyScalar(0.5);
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().normalize());
+    rod.add(shaft);
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([tip, new THREE.Vector3(0.05, -1.24, 2.7)]),
+      new THREE.LineBasicMaterial({ color: "#d8e8c9", transparent: true, opacity: 0.78 }),
+    );
+    rod.add(line);
+    const float = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.055),
+      new THREE.MeshStandardMaterial({ color: "#e65350", roughness: 0.85 }),
+    );
+    float.position.set(0.05, -1.24, 2.7);
+    rod.add(float);
+    built.parts.rightHandMount.add(rod);
+    return rod;
+  }
+  if (type === "board") {
+    const gear = new THREE.Group();
+    const board = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 9, 6),
+      new THREE.MeshStandardMaterial({ color: "#f6ce54", roughness: 0.82, flatShading: true }),
+    );
+    board.scale.set(0.045, 0.38, 1.05);
+    gear.add(board);
+    for (const z of [-0.16, 0.16]) {
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.10, 0.68, 0.12),
+        new THREE.MeshStandardMaterial({ color: "#2d9a96", roughness: 0.82 }),
+      );
+      stripe.position.z = z;
+      gear.add(stripe);
+    }
+    gear.position.set(-0.53, 0.86, 0.05);
+    gear.rotation.x = -0.12;
+    built.group.add(gear);
+    return gear;
+  }
+  return null;
+}
+
 /**
  * Visual counterpart of shared/npc-manager.js. Keeps one modular 3D pixel-art
  * townsperson mesh per NPC id, updates transform/visibility/pose every frame,
@@ -31,7 +80,7 @@ export class NpcRenderer {
       const npc = npcs[i];
       if (!npc) continue;
       seen.add(npc.id);
-      const floor = surfaceHeight(npc.x,npc.z,this.map);
+      const floor = npc.floorY ?? surfaceHeight(npc.x, npc.z, this.map);
 
       let entry = this.entries.get(npc.id);
       if (!entry || entry.presetId !== npc.presetId) {
@@ -41,6 +90,7 @@ export class NpcRenderer {
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
         entry = { presetId: npc.presetId, built };
+        if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");
           built.parts.rightHandMount.add(entry.sidearm.group);
@@ -89,6 +139,13 @@ export class NpcRenderer {
     this.group.remove(entry.built.group);
     entry.sidearm?.group.removeFromParent();
     entry.sidearm?.dispose();
+    if (entry.prop) {
+      entry.prop.traverse((part) => {
+        part.geometry?.dispose();
+        part.material?.dispose();
+      });
+      entry.prop.removeFromParent();
+    }
     entry.built.dispose();
   }
 

@@ -236,7 +236,7 @@ export const ASSETS = [
     }, ...[
       "lifeguardStand", "beachUmbrellaSet", "surfboardRack", "tikiTorches",
       "flamingoOrnament", "inflatableFlamingo", "bbqGrill", "hammock",
-      "propaneTank", "dockBuoyRope", "fishCleaningTable",
+      "propaneTank", "dockBuoyRope", "fishCleaningTable", "sundialSurfRental", "seagrapeBaitCrates",
     ].map((id) => {
       const prop = streetPropById.get(id);
       return {

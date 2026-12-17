@@ -27361,6 +27361,219 @@
       "rotY": 3.117,
       "scale": 0.985,
       "seed": 3035
+    },
+    {
+      "id": "vk-waterfront-dressing-sundial-counter",
+      "source": "added",
+      "assetType": "beach:sundialSurfRental",
+      "category": "beach",
+      "name": "Sundial surf rental counter",
+      "deleted": false,
+      "pos": [
+        62.6,
+        0,
+        76.8
+      ],
+      "rotY": -2.65,
+      "scale": 1,
+      "seed": 22510
+    },
+    {
+      "id": "vk-waterfront-dressing-sundial-longboards",
+      "source": "added",
+      "assetType": "beach:surfboardRack",
+      "category": "beach",
+      "name": "Sundial longboard rentals",
+      "deleted": false,
+      "pos": [
+        65.05,
+        0,
+        77.3
+      ],
+      "rotY": -2.9,
+      "scale": 0.9,
+      "seed": 22511
+    },
+    {
+      "id": "vk-waterfront-dressing-sundial-shade",
+      "source": "added",
+      "assetType": "beach:beachUmbrellaSet",
+      "category": "beach",
+      "name": "Sundial striped shade and towels",
+      "deleted": false,
+      "pos": [
+        63.25,
+        0,
+        81.4
+      ],
+      "rotY": 2.04,
+      "scale": 0.82,
+      "seed": 22512
+    },
+    {
+      "id": "vk-waterfront-dressing-sundial-bench",
+      "source": "added",
+      "assetType": "picnic",
+      "category": "prop",
+      "name": "Sundial surf school meetup",
+      "deleted": false,
+      "pos": [
+        59.25,
+        0,
+        75.45
+      ],
+      "rotY": 0.22,
+      "scale": 0.8,
+      "seed": 22513
+    },
+    {
+      "id": "vk-waterfront-dressing-sundial-bin",
+      "source": "added",
+      "assetType": "trash",
+      "category": "prop",
+      "name": "Sundial beach cleanup bin",
+      "deleted": false,
+      "pos": [
+        64.33,
+        0,
+        76.17
+      ],
+      "rotY": -0.18,
+      "scale": 0.68,
+      "seed": 22514
+    },
+    {
+      "id": "vk-waterfront-dressing-seagrape-bait",
+      "source": "added",
+      "assetType": "beach:seagrapeBaitCrates",
+      "category": "beach",
+      "name": "Seagrape bait and ice crates",
+      "deleted": false,
+      "pos": [
+        -147,
+        0,
+        59.4
+      ],
+      "rotY": 0.35,
+      "scale": 1,
+      "seed": 22515
+    },
+    {
+      "id": "vk-waterfront-dressing-seagrape-cleaning",
+      "source": "added",
+      "assetType": "beach:fishCleaningTable",
+      "category": "beach",
+      "name": "Seagrape fish-cleaning station",
+      "deleted": false,
+      "pos": [
+        -141.85,
+        0,
+        62.6
+      ],
+      "rotY": 2.2,
+      "scale": 0.77,
+      "seed": 22516
+    },
+    {
+      "id": "vk-waterfront-dressing-seagrape-rope",
+      "source": "added",
+      "assetType": "beach:dockBuoyRope",
+      "category": "beach",
+      "name": "Seagrape spare line and dock float",
+      "deleted": false,
+      "pos": [
+        -147.9,
+        0,
+        57.03
+      ],
+      "rotY": 0.68,
+      "scale": 0.76,
+      "seed": 22517
+    },
+    {
+      "id": "vk-arrival-redban-parking-chevron",
+      "source": "added",
+      "assetType": "house:rh-arrival-chevron",
+      "category": "flat",
+      "name": "Redban driveway lead-in",
+      "deleted": false,
+      "pos": [
+        -31.9,
+        0,
+        -24.1
+      ],
+      "rotY": 3.29,
+      "scale": 0.8,
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-arrival-redban-bay-crossing",
+      "source": "added",
+      "assetType": "house:rh-arrival-walk",
+      "category": "flat",
+      "name": "Redban parking-to-office crossing",
+      "deleted": false,
+      "pos": [
+        -33.35,
+        0,
+        -31.35
+      ],
+      "rotY": 1.51,
+      "scale": 0.9,
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-arrival-redban-office-walk",
+      "source": "added",
+      "assetType": "house:rh-arrival-walk",
+      "category": "flat",
+      "name": "Redban office approach",
+      "deleted": false,
+      "pos": [
+        -29.63,
+        0,
+        -33.75
+      ],
+      "rotY": 2.49,
+      "scale": 0.8,
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-arrival-fish-parking-chevron",
+      "source": "added",
+      "assetType": "house:rh-arrival-chevron",
+      "category": "flat",
+      "name": "Fish Counter driveway lead-in",
+      "deleted": false,
+      "pos": [
+        -96.235,
+        0,
+        64.24
+      ],
+      "rotY": 0.37,
+      "scale": 0.81,
+      "seed": 1,
+      "parentId": "seagrape-fish"
+    },
+    {
+      "id": "vk-arrival-fish-counter-walk",
+      "source": "added",
+      "assetType": "house:rh-arrival-walk",
+      "category": "flat",
+      "name": "Fish Counter parking-to-window walk",
+      "deleted": false,
+      "pos": [
+        -99.12,
+        0,
+        69.98
+      ],
+      "rotY": -0.38,
+      "scale": 0.85,
+      "seed": 1,
+      "parentId": "seagrape-fish"
     }
   ],
   "ground": {

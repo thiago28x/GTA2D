@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { addElCaminoLamps } from "../cars3d/el-camino.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getLampSpots } from "../shared/road-furniture.js";
+import { viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
 
 // =====================================================================
 // Night lighting — cozy warm sodium street lamps + car headlights /
@@ -275,6 +276,17 @@ export class NightLighting {
     this.activeLampCount = 0;
 
     this._buildStreetLamps();
+
+    // Keep the number of real point lights bounded regardless of how many
+    // sites are authored. Baked emissive signs still read from a distance.
+    this.landmarkSpots = viceKeyLandmarkLights(map);
+    this.landmarkLights = Array.from({ length: Math.min(2, this.landmarkSpots.length) }, () => {
+      const light = new THREE.PointLight("#ffd297", 0, 8, 2);
+      this.group.add(light);
+      return light;
+    });
+    this.nearLandmarks = [];
+    this.landmarkRefresh = 0;
 
     // Real point lights, pooled onto the nearest street lamps.
     this.lampLights = [];
@@ -750,6 +762,25 @@ export class NightLighting {
     for (const [i, light] of this.lampLights.entries()) {
       light.intensity = i < this.activeLampCount ? lampFactor * 38 : 0;
     }
+
+    this.landmarkRefresh -= dt;
+    if (player && lampFactor > 0.01 && this.landmarkRefresh <= 0) {
+      this.landmarkRefresh = .4;
+      this.nearLandmarks = this.landmarkSpots
+        .map(spot => ({ spot, distance: Math.hypot(spot.x - player.x, spot.z - player.z) }))
+        .filter(({ distance }) => distance < 45)
+        .sort((a, b) => a.distance - b.distance);
+      this.landmarkLights.forEach((light, index) => {
+        const spot = this.nearLandmarks[index]?.spot;
+        if (!spot) return;
+        light.position.set(spot.x, spot.y, spot.z);
+        light.color.set(spot.color);
+        light.distance = spot.range;
+      });
+    }
+    this.landmarkLights.forEach((light, index) => {
+      light.intensity = player ? lampFactor * (this.nearLandmarks[index]?.spot.intensity ?? 0) : 0;
+    });
 
     // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).
     // Houses: individual WindowGlass panes. Hotels: painted facades carry a

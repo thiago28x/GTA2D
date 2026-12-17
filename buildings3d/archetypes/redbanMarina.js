@@ -7,7 +7,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
-import { createWindow, createRoofVent, createBarrel, createTrashCan } from "../props.js";
+import { createWindow, createRoofVent, createBarrel, createTrashCan, createGlowMaterial } from "../props.js";
 
 /**
  * Compact 5x7 pixel-art bitmap glyphs for 3D extruded rooftop block letters.
@@ -54,7 +54,7 @@ function create3DRooftopLetters(text = "REDBAN", {
 } = {}) {
   const group = new THREE.Group();
   const word = String(text || "REDBAN").toUpperCase().slice(0, 10);
-  const frontMat = createPixelMaterial(letterColor);
+  const frontMat = createGlowMaterial(letterColor, { emissive: "#ff985f", intensity: 0.92 });
   const backMat = createPixelMaterial(sideColor);
   const steelMat = createPixelMaterial(frameColor);
 
@@ -363,7 +363,7 @@ function createFramedSign(text, width, height, {
   textures.push(signTex);
 
   const frameMat = createPixelMaterial(frameColor);
-  const faceMat = createPixelMaterial(signTex);
+  const faceMat = createGlowMaterial("#ffffff", { map: signTex, emissive: "#ffd6a1", emissiveMap: signTex, intensity: 0.8 });
 
   const board = createWorldBox(width + 0.14, height + 0.14, 0.12, frameMat);
   group.add(board);
@@ -497,6 +497,13 @@ export function buildRedbanMarina(recipe, textures) {
   roofLetters.position.set(w * 0.24, slabH + wallH + roofH * 0.52, 0.1);
   compound.add(roofLetters);
 
+  // Matching, correctly oriented letters on the water-facing roof pitch.
+  // Put both copies below the ridge so they do not disappear in silhouette.
+  const waterLetters = roofLetters.clone(true);
+  waterLetters.position.set(-w * 0.24, roofLetters.position.y, -0.1);
+  waterLetters.rotation.y = Math.PI;
+  compound.add(waterLetters);
+
   // 5. Front (+X) wide open boat bay
   const bayW = 3.55;
   const bayH = 2.48;
@@ -511,6 +518,9 @@ export function buildRedbanMarina(recipe, textures) {
   const bayHeader = createWorldBox(0.22, 0.34, bayW + 0.16, trimWhiteMat);
   bayHeader.position.set(w * 0.5 + 0.02, slabH + bayH + 0.14, bayZ);
   compound.add(bayHeader);
+  const bayLight = createWorldBox(0.16, 0.08, 1.16, createGlowMaterial("#d9b38a", { emissive: "#ffd097", intensity: 1.35 }));
+  bayLight.position.set(w * 0.5 + 0.12, slabH + bayH + 0.04, bayZ);
+  compound.add(bayLight);
 
   // Flanking bay framing pillars
   for (const side of [-1, 1]) {
