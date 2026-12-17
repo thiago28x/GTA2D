@@ -132,6 +132,13 @@ CREATE TABLE IF NOT EXISTS mission_progress (
   PRIMARY KEY (player_id, mission_id)
 );
 CREATE INDEX IF NOT EXISTS mission_progress_status_idx ON mission_progress (player_id, status);
+CREATE TABLE IF NOT EXISTS npc_relationships (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  npc_id TEXT NOT NULL,
+  state JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, npc_id)
+);
 CREATE TABLE IF NOT EXISTS player_flags (
   player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   flag_key TEXT NOT NULL,
@@ -269,3 +276,70 @@ ALTER TABLE owned_properties ADD COLUMN IF NOT EXISTS garage_capacity INTEGER NO
 ALTER TABLE owned_vehicles ADD COLUMN IF NOT EXISTS garage_property_id UUID REFERENCES owned_properties(id) ON DELETE SET NULL;
 ALTER TABLE owned_vehicles ADD COLUMN IF NOT EXISTS color_hex TEXT;
 CREATE INDEX IF NOT EXISTS owned_vehicles_garage_idx ON owned_vehicles (garage_property_id) WHERE garage_property_id IS NOT NULL;
+
+-- Crime leveling: banked points are the source of truth (level is derived
+-- in shared/crime-levels.js; players.level is kept in sync for lobby/admin).
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_points BIGINT NOT NULL DEFAULT 0 CHECK (crime_points >= 0);
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_kills INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_missions INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_fares INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_arrests INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_escapes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS crime_cars_stolen INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS players_crime_points_idx ON players (crime_points DESC);
+
+-- Lean ads/funnel analytics (migration 007; kept here for fresh installs).
+ALTER TABLE players ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS signup_method TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS utm_source TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS utm_medium TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS utm_campaign TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS utm_content TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS fbclid TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer_domain TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS device_type TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS country_code TEXT;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS setup_completed_at TIMESTAMPTZ;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS first_play_at TIMESTAMPTZ;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS session_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS total_play_seconds BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS players_created_utm_idx
+  ON players (created_at DESC, utm_campaign, utm_content) WHERE is_test = FALSE;
+ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS is_impersonation BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS impersonated_by_player_id TEXT;
+CREATE TABLE IF NOT EXISTS play_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ,
+  duration_seconds INTEGER CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
+  end_reason TEXT,
+  start_region_id TEXT,
+  end_region_id TEXT,
+  is_test BOOLEAN NOT NULL DEFAULT FALSE,
+  is_impersonation BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS play_sessions_player_started_idx
+  ON play_sessions (player_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS play_sessions_started_idx
+  ON play_sessions (started_at DESC) WHERE is_test = FALSE AND is_impersonation = FALSE;
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id BIGSERIAL PRIMARY KEY,
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  event_name TEXT NOT NULL CHECK (event_name IN (
+    'setup_completed', 'first_play', 'mission_completed', 'mission_failed',
+    'island_unlocked', 'vehicle_purchased', 'property_purchased',
+    'purchase_completed'
+  )),
+  properties JSONB NOT NULL DEFAULT '{}'::jsonb,
+  region_id TEXT,
+  is_test BOOLEAN NOT NULL DEFAULT FALSE,
+  is_impersonation BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS analytics_events_name_time_idx
+  ON analytics_events (event_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS analytics_events_player_time_idx
+  ON analytics_events (player_id, created_at DESC);

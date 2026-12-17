@@ -1,15 +1,32 @@
 import * as THREE from "three";
-import { CAR_CATALOG, CAR_ORDER, buildCar } from "./builders.js";
-import { VEHICLE_SPECS, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar, buildShowModelOpeningDoors } from "./builders.js";
+import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { ZONE_TYPES } from "../shared/island-zones.js";
+import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
+import { stepHelicopter } from "../shared/helicopter-physics.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
   isSeatedOpenVehicle,
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
+import {
+  BIKE_LIGHT_RIGS,
+  beamTexture,
+  createBikeLightRig,
+  radialGlowTexture,
+} from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
+import { buildStockShowCar } from "./show-models/coachwork.js";
+import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
+import {
+  DEFORMATION_PROTOTYPE_CAR_ID,
+  attachVehicleDeformation,
+  createCrashBrickWall,
+  resolveWallCollision,
+} from "./deformations.js";
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
@@ -18,6 +35,7 @@ const renderer = new PixelCarRenderer(canvas, {
   frustumHalfH: 9.2,
   sunAngle: 120,
   background: "#76777a",
+  minimumZoom: 0.08,
   distance: 160, // far pull-back so the lot never clips through the near plane
 });
 
@@ -25,6 +43,7 @@ const els = {
   carTitle: document.getElementById("carTitle"),
   hudHint: document.getElementById("hudHint"),
   focusSelect: document.getElementById("focusSelect"),
+  carSearch: document.getElementById("carSearch"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -34,6 +53,10 @@ const els = {
   carList: document.getElementById("carList"),
   btnTrackSpawn: document.getElementById("btnTrackSpawn"),
   btnTrackView: document.getElementById("btnTrackView"),
+  btnCrashCorrala: document.getElementById("btnCrashCorrala"),
+  btnCrashReset: document.getElementById("btnCrashReset"),
+  btnBikeLights: document.getElementById("btnBikeLights"),
+  crashStatus: document.getElementById("crashStatus"),
 };
 
 /**
@@ -89,7 +112,7 @@ renderer.scene.add(roadPad);
 // checkered start/finish strip, laid flat on the checker lot (no walls or
 // collision — drive on/off it freely, like an open test pad). Spawn sits on
 // the south straight at the start line, heading +X along the track.
-const TRACK_CENTER = new THREE.Vector3(110, 0, 0); // east of the category-sorted lineup (ends ~x=25)
+const TRACK_CENTER = new THREE.Vector3(155, 0, 0); // east of the showroom lots
 const TRACK_OUTER = { x: 62, z: 32 };
 const TRACK_WIDTH = 11;
 const TRACK_INNER = { x: TRACK_OUTER.x - TRACK_WIDTH, z: TRACK_OUTER.z - TRACK_WIDTH };
@@ -186,26 +209,58 @@ function buildTestTrack() {
 
 renderer.scene.add(buildTestTrack());
 
-// Arrange the lineup in category bands: sort the roster by vehicle
-// category (spec.category) so same-type cars sit side by side — one band
-// per category running north-south (along Z), bands packed into two
-// columns advancing east (+X). Band spacing follows the widest body in
-// the band; aircraft/watercraft/special get extra room for rotors,
-// wings and masts.
-const CATEGORY_ORDER = [
-  "economy", "sedan", "sports", "exotic", "hypercar", "luxury", "classic",
-  "utility", "offroad", "heavy", "emergency", "motorcycle", "bicycle",
-  "kart", "watercraft", "aircraft", "special",
-];
-const CATEGORY_SPACING = { aircraft: 6, watercraft: 5.5, special: 5 };
+const crashWall = createCrashBrickWall({
+  x: TRACK_SPAWN.x + 26,
+  z: TRACK_SPAWN.z,
+  thickness: 1.6,
+  width: 7.0,
+  height: 2.4,
+});
+renderer.scene.add(crashWall.group);
+
 const carEntries = [];
+const bikeGlowTex = radialGlowTexture();
+const bikeBeamTex = beamTexture();
+const bikeLightRigs = [];
+let bikeLightsOn = true;
+
+function applyBikeLightsState() {
+  for (const rigEntry of bikeLightRigs) {
+    rigEntry.rig.visible = bikeLightsOn;
+    if (rigEntry.bodyRig) rigEntry.bodyRig.visible = bikeLightsOn;
+    rigEntry.lensMat.emissiveIntensity = bikeLightsOn ? 2.2 : 0;
+    rigEntry.beamMat.opacity = bikeLightsOn ? 0.18 : 0;
+    rigEntry.poolMat.opacity = bikeLightsOn ? 0.16 : 0;
+    rigEntry.headGlowMat.opacity = bikeLightsOn ? 0.4 : 0;
+    rigEntry.brakeMat.emissiveIntensity = bikeLightsOn ? 1.35 : 0.25;
+    rigEntry.tailGlowMat.opacity = bikeLightsOn ? 0.28 : 0;
+  }
+  if (els.btnBikeLights) {
+    els.btnBikeLights.textContent = `Bike Lights: ${bikeLightsOn ? "ON" : "OFF"}`;
+  }
+}
+
+els.btnBikeLights?.addEventListener("click", () => {
+  bikeLightsOn = !bikeLightsOn;
+  applyBikeLightsState();
+});
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
+  const detailed = buildStockShowCar(carId);
+  let doors = built.doors;
+  if (detailed) {
+    detailed.group.rotation.y = -Math.PI / 2;
+    built.group.children.forEach(child => { child.visible = false; });
+    built.group.add(detailed.group);
+    doors = buildShowModelOpeningDoors(detailed.bodyGroup, carId);
+  }
   const spec = getVehicleSpec(carId);
   const homeHeading = Math.PI * 0.5;
-  carEntries.push({
+  const entryObj = {
     ...built,
+    doors,
+    detailed,
     carId,
     spec,
     category: spec.category || "special",
@@ -222,69 +277,173 @@ CAR_ORDER.forEach((carId, idx) => {
     heading: homeHeading,
     speed: 0,
     prevSpeed: 0,
-  });
-});
-
-// Assign home positions band by band. carEntries stays in catalog order
-// (only homeX/homeZ change), so chips/picking by index are unaffected.
-// Bands are packed into two columns (balanced by length) so the overall
-// footprint stays compact enough to read at the load zoom.
-{
-  const categoryRank = (cat) => {
-    const r = CATEGORY_ORDER.indexOf(cat);
-    return r === -1 ? CATEGORY_ORDER.length : r;
+    altitude: 0,
+    velX: 0,
+    velZ: 0,
+    rotorSpool: 0,
+    flightPhase: "grounded",
+    _heliPitch: 0,
+    _heliRoll: 0,
   };
-  const byCategory = new Map();
-  const sorted = [...carEntries].sort(
-    (a, b) => categoryRank(a.category) - categoryRank(b.category) || a.index - b.index
-  );
-  for (const entry of sorted) {
-    const list = byCategory.get(entry.category) || [];
-    list.push(entry);
-    byCategory.set(entry.category, list);
+  entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
+  const bikeSpec = BIKE_LIGHT_RIGS[carId];
+  if (bikeSpec) {
+    const bikeRig = createBikeLightRig(entryObj, bikeSpec, {
+      glowTex: bikeGlowTex,
+      beamTex: bikeBeamTex,
+      glowLayer: 0,
+    });
+    bikeLightRigs.push(bikeRig);
   }
+  carEntries.push(entryObj);
+});
+applyBikeLightsState();
 
-  const BAND_GAP_Z = 3;
-  const bands = [];
-  for (const [category, group] of byCategory) {
-    const maxLen = Math.max(...group.map((e) => e.meta.length));
-    const maxWid = Math.max(...group.map((e) => e.meta.width));
-    const spacingZ = Math.max(2.7, maxWid + 0.9, CATEGORY_SPACING[category] || 0);
-    bands.push({ category, group, maxLen, spacingZ, spanZ: (group.length - 1) * spacingZ });
+const lots = buildShowroomLayout(carEntries);
+const lotPaint = new THREE.Group();
+lotPaint.name = "ShowroomLots";
+const badgeLayer = document.getElementById("lotBadges");
+const lotBadges = [];
+const lotInk = new THREE.MeshBasicMaterial({ color: "#e5d6b3", toneMapped: false });
+const lotSurface = new THREE.MeshBasicMaterial({ color: "#202532", transparent: true, opacity: 0.34, depthWrite: false });
+
+function addLotPlane(group, material, minX, maxZ, depth, width, height) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2), material);
+  mesh.rotation.y = Math.PI / 2;
+  mesh.position.set(minX + depth / 2, height, maxZ - width / 2);
+  group.add(mesh);
+  return mesh;
+}
+
+const labelProjection = new THREE.Matrix4(), labelCameraPose = new THREE.Matrix4();
+let labelWidth = 0, labelHeight = 0;
+const labelCenter = new THREE.Vector3(), labelEdge = new THREE.Vector3();
+function updateLotBadges() {
+  badgeLayer.hidden = !lotPaint.visible;
+  if (!lotPaint.visible) return;
+  const { camera } = renderer;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (width === labelWidth && height === labelHeight
+    && labelProjection.equals(camera.projectionMatrix) && labelCameraPose.equals(camera.matrixWorldInverse)) return;
+  labelWidth = width;
+  labelHeight = height;
+  labelProjection.copy(camera.projectionMatrix);
+  labelCameraPose.copy(camera.matrixWorldInverse);
+  for (const lot of lotBadges) {
+    labelCenter.copy(lot.anchor).project(camera);
+    labelEdge.copy(lot.anchor);
+    labelEdge.z += lot.width / 2;
+    labelEdge.project(camera);
+    const span = Math.abs(labelCenter.x - labelEdge.x) * width;
+    lot.badge.hidden = span < 44;
+    lot.badge.style.left = ((1 + labelCenter.x) * width / 2) + "px";
+    lot.badge.style.top = ((1 - labelCenter.y) * height / 2) + "px";
+    const minLabelWidth = width > 650 && span >= 105 ? 158 : 44;
+    lot.badge.style.maxWidth = Math.max(minLabelWidth, span - 6) + "px";
   }
+}
 
-  const columns = [
-    { bands: [], total: 0 },
-    { bands: [], total: 0 },
+function paintLot(lot, index) {
+  const { minX, maxZ, width, depth, label, group } = lot;
+  const paint = new THREE.Group();
+  paint.name = lot.id;
+  const line = 0.34;
+  addLotPlane(paint, lotSurface, minX, maxZ, depth, width, 0.004).renderOrder = 1;
+  addLotPlane(paint, lotInk, minX, maxZ, line, width, 0.008);
+  addLotPlane(paint, lotInk, minX + depth - line, maxZ, line, width, 0.008);
+  addLotPlane(paint, lotInk, minX, maxZ, depth, line, 0.008);
+  addLotPlane(paint, lotInk, minX, maxZ - width + line, depth, line, 0.008);
+
+  // Keep typography outside the pixel pass so headings stay readable at overview zoom.
+  const badge = document.createElement("span");
+  badge.className = "lot-badge";
+  const number = document.createElement("b");
+  number.textContent = String(index + 1).padStart(2, "0");
+  const title = document.createElement("span");
+  title.textContent = label;
+  const count = document.createElement("small");
+  count.textContent = group.length;
+  badge.append(number, title, count);
+  badgeLayer.append(badge);
+  lotBadges.push({ badge, anchor: new THREE.Vector3(minX + 1.35, 0.01, maxZ - width / 2), width });
+  lotPaint.add(paint);
+}
+
+for (const [index, lot] of lots.entries()) {
+  paintLot(lot, index);
+  for (const { entry, x, z } of lot.placements) {
+    entry.homeX = entry.xPos = entry.x = x;
+    entry.homeZ = entry.zPos = entry.z = z;
+    entry.group.position.set(x, 0, z);
+    entry.group.rotation.y = entry.homeHeading;
+    renderer.scene.add(entry.group);
+  }
+}
+renderer.scene.add(lotPaint);
+
+// Put swatches on the pavement in front of each showroom bay. All squares
+// of one color share a draw call; the palette is the same as the map editor.
+const zonePaint = new THREE.Group();
+zonePaint.name = "VehicleSpawnDistricts";
+const square = new THREE.PlaneGeometry(0.57, 0.57).rotateX(-Math.PI / 2);
+const squarePose = new THREE.Matrix4();
+const zoneMaterials = new Map(ZONE_TYPES.map(district => [district.id, new THREE.MeshBasicMaterial({
+  color: district.color, toneMapped: false,
+})]));
+function squarePosition(entry, index) {
+  return [
+    entry.homeX + entry.meta.length * 0.5 + 0.48 + Math.floor(index / 3) * 0.71,
+    0.014, entry.homeZ + (index % 3 - 1) * 0.71,
   ];
-  for (const band of bands) {
-    const col = columns[0].total <= columns[1].total ? columns[0] : columns[1];
-    if (col.bands.length) col.total += BAND_GAP_Z;
-    col.bands.push(band);
-    col.total += band.spanZ;
-  }
+}
+for (const [index, district] of ZONE_TYPES.entries()) {
+  const bays = carEntries.filter(entry => vehicleDistricts(VEHICLE_SPECS[entry.carId]).includes(district));
+  if (!bays.length) continue;
+  const paint = new THREE.InstancedMesh(square, zoneMaterials.get(district.id), bays.length);
+  paint.name = district.id;
+  bays.forEach((entry, i) => {
+    squarePose.makeTranslation(...squarePosition(entry, index));
+    paint.setMatrixAt(i, squarePose);
+  });
+  paint.computeBoundingSphere();
+  zonePaint.add(paint);
+}
+const focusPaint = new THREE.Group();
+focusPaint.name = "SelectedVehicleDistricts";
+renderer.scene.add(zonePaint, focusPaint);
 
-  let cursorX = 0;
-  for (const col of columns) {
-    if (!col.bands.length) continue;
-    const colWidth = Math.max(...col.bands.map((b) => b.maxLen));
-    let cursorZ = col.total * 0.5;
-    for (const band of col.bands) {
-      const centerX = cursorX + band.maxLen * 0.5;
-      band.group.forEach((entry, i) => {
-        entry.homeX = centerX;
-        entry.homeZ = cursorZ - i * band.spacingZ;
-        entry.xPos = entry.homeX;
-        entry.zPos = entry.homeZ;
-        entry.x = entry.homeX;
-        entry.z = entry.homeZ;
-        entry.group.position.set(entry.homeX, 0, entry.homeZ);
-        entry.group.rotation.y = entry.homeHeading;
-        renderer.scene.add(entry.group);
-      });
-      cursorZ -= band.spanZ + BAND_GAP_Z;
-    }
-    cursorX += colWidth + 3;
+function makeZoneSquare(district) {
+  const square = document.createElement("span");
+  square.className = "zone-square";
+  square.dataset.zone = district.id;
+  square.style.background = district.color;
+  square.title = district.label;
+  square.setAttribute("aria-hidden", "true");
+  return square;
+}
+function makeZoneKey(district) {
+  const label = document.createElement("span");
+  label.className = "zone-key";
+  label.append(makeZoneSquare(district), district.label);
+  return label;
+}
+
+document.getElementById("zoneLegend").append(...ZONE_TYPES.map(makeZoneKey));
+function updateFocusedDistricts(entry) {
+  zonePaint.visible = !entry;
+  lotPaint.visible = !entry;
+  focusPaint.clear();
+  const labels = document.getElementById("focusZones");
+  labels.hidden = !entry;
+  labels.replaceChildren();
+  if (!entry) return;
+  const districts = vehicleDistricts(VEHICLE_SPECS[entry.carId]);
+  if (!districts.length) labels.textContent = "No ambient district spawns";
+  else labels.append(...districts.map(makeZoneKey));
+  for (const district of districts) {
+    const mesh = new THREE.Mesh(square, zoneMaterials.get(district.id));
+    mesh.position.set(...squarePosition(entry, ZONE_TYPES.indexOf(district)));
+    focusPaint.add(mesh);
   }
 }
 
@@ -297,7 +456,7 @@ renderer.sunLight.shadow.camera.updateProjectionMatrix();
 
 const allOpt = document.createElement("option");
 allOpt.value = "all";
-allOpt.textContent = `All ${CAR_ORDER.length} Vehicles (Lineup)`;
+allOpt.textContent = `All ${CAR_ORDER.length} Vehicles (Lots)`;
 els.focusSelect.appendChild(allOpt);
 
 /**
@@ -321,21 +480,56 @@ function catalogStatsHtml(carId) {
 
   const pools = Array.isArray(spec.pools) && spec.pools.length ? spec.pools.join(" / ") : "none";
   return [
+    `<span class="car-chip-stats">${formatVehiclePrice(spec.price)}</span>`,
     `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
     `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
     `<span class="car-chip-pools">${pools}</span>`,
   ].join("");
 }
 
-CAR_CATALOG.forEach((item, idx) => {
+for (const lot of lots) {
+  const options = document.createElement("optgroup");
+  options.label = lot.label;
+  els.focusSelect.appendChild(options);
+  const section = document.createElement("details");
+  section.className = "car-category";
+  section.dataset.lot = lot.id;
+  const label = document.createElement("summary");
+  label.textContent = lot.label;
+  const count = document.createElement("span");
+  count.textContent = lot.group.length;
+  label.appendChild(count);
+  const list = document.createElement("div");
+  list.className = "car-category-list";
+  section.append(label, list);
+  els.carList.appendChild(section);
+  for (const { index: idx } of lot.group) addCarControls(CAR_CATALOG[idx], idx, options, list);
+}
+
+els.carSearch.addEventListener("input", () => {
+  const query = els.carSearch.value.trim().toLocaleLowerCase();
+  for (const section of els.carList.querySelectorAll(".car-category")) {
+    let matchingCars = 0;
+    for (const car of section.querySelectorAll(".car-chip")) {
+      const matches = car.querySelector(".car-chip-label").textContent.toLocaleLowerCase().includes(query);
+      car.hidden = !matches;
+      if (matches) matchingCars++;
+    }
+    section.hidden = matchingCars === 0;
+    if (query && matchingCars) section.open = true;
+  }
+});
+
+function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
-  opt.textContent = item.label;
-  els.focusSelect.appendChild(opt);
+  opt.textContent = `${item.label} — ${formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
+  options.appendChild(opt);
 
   const btn = document.createElement("button");
   btn.className = "car-chip";
   btn.dataset.carIndex = String(idx);
+  btn.dataset.model = item.id;
   btn.innerHTML = [
     `<span class="swatch" style="background:${item.color}"></span>`,
     `<span class="car-chip-body">`,
@@ -343,12 +537,21 @@ CAR_CATALOG.forEach((item, idx) => {
     catalogStatsHtml(item.id),
     `</span>`,
   ].join("");
+  const districts = vehicleDistricts(VEHICLE_SPECS[item.id]);
+  if (districts.length) {
+    const swatches = document.createElement("span");
+    swatches.className = "car-chip-zones";
+    swatches.setAttribute("role", "img");
+    swatches.setAttribute("aria-label", "Spawns in: " + districts.map(zone => zone.label).join(", "));
+    swatches.append(...districts.map(makeZoneSquare));
+    btn.querySelector(".car-chip-label").after(swatches);
+  }
   btn.addEventListener("click", () => {
     btn.blur();
     focusTarget(String(idx));
   });
-  els.carList.appendChild(btn);
-});
+  list.appendChild(btn);
+}
 
 const driveKeys = {
   up: false,
@@ -356,6 +559,7 @@ const driveKeys = {
   left: false,
   right: false,
   brake: false,
+  sprint: false,
 };
 
 let activeEntry = null;
@@ -377,6 +581,13 @@ function resetEntryPose(entry, at = null) {
   entry.onTrack = Boolean(at?.onTrack);
   entry.speed = 0;
   entry.prevSpeed = 0;
+  entry.altitude = 0;
+  entry.velX = 0;
+  entry.velZ = 0;
+  entry.rotorSpool = 0;
+  entry.flightPhase = "grounded";
+  entry._heliPitch = 0;
+  entry._heliRoll = 0;
   entry.suspension.pitch = 0;
   entry.suspension.pitchVel = 0;
   entry.suspension.roll = 0;
@@ -386,9 +597,46 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.steerVisual = 0;
   entry.suspension.kickstandT = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  for (const door of entry.doors || []) {
+    door.open = door.target = 0;
+    door.group.rotation.y = 0;
+    door.group.visible = false;
+    if (door.doorway) door.doorway.visible = false;
+  }
+  if (entry.detailed) {
+    for (const child of entry.group.children) child.visible = child === entry.detailed.group;
+    entry.detailed.bodyGroup.position.y = entry.bodyGroup.position.y;
+    entry.detailed.bodyGroup.rotation.copy(entry.bodyGroup.rotation);
+    for (const wheel of entry.detailed.wheels) wheel.rotation.set(0, 0, 0);
+  }
   entry.suspension.animateKickstand(entry.kickstand, 0, 1);
+  entry.deformation?.reset();
   entry.group.position.set(entry.x, entry.groundY, entry.z);
   entry.group.rotation.y = entry.heading;
+  updateCrashStatus(entry);
+}
+
+function updateCrashStatus(entry) {
+  if (!els.crashStatus) return;
+  if (!entry) {
+    els.crashStatus.textContent = "Select a car to place on the test track";
+    return;
+  }
+  if (!entry.deformation) {
+    els.crashStatus.textContent = `${entry.meta.name} — rigid hull (no front hood)`;
+    return;
+  }
+  const st = entry.deformation.getState();
+  const parts = [];
+  if (st.hoodStatus === "detached") parts.push("HOOD DETACHED");
+  else if (st.hoodStatus === "buckled") parts.push("Hood Buckled (Stage 3)");
+  else if (st.hoodStatus === "ajar") parts.push("Hood Ajar (Stage 2)");
+  else if (st.hoodStatus === "dented") parts.push("Hood Dented (Stage 1)");
+  if (st.detachedDoors > 0) parts.push(`${st.detachedDoors} Door${st.detachedDoors > 1 ? "s" : ""} Detached`);
+  if (st.looseDoors > 0) parts.push(`${st.looseDoors} Door${st.looseDoors > 1 ? "s" : ""} Loose`);
+  const label = parts.length ? parts.join(" • ") : "Intact — crash front or side into wall";
+  const spd = st.lastImpactSpeed > 0 ? ` (${st.lastImpactSpeed.toFixed(1)} m/s)` : "";
+  els.crashStatus.textContent = label + spd;
 }
 
 function mountRandomNpc(entry) {
@@ -406,7 +654,51 @@ function mountRandomNpc(entry) {
   applySeatedRiderTransform(riderNpc.group, entry);
 }
 
+function stepStudioHelicopter(entry, dt) {
+  entry.prevSpeed = entry.speed;
+  const res = stepHelicopter(entry, driveKeys, dt, [], entry.spec, null);
+  if (res.crashed) {
+    // Test page: a crash just resets the heli where it went down.
+    resetEntryPose(entry, {
+      x: entry.x, z: entry.z, heading: entry.heading, onTrack: entry.onTrack,
+    });
+    return;
+  }
+  // Stay over the 680x640 lot like the cars.
+  entry.x = Math.max(-315, Math.min(353, entry.x));
+  entry.z = Math.max(-314, Math.min(314, entry.z));
+
+  const throttle = (driveKeys.up ? 1 : 0) - (driveKeys.down ? 1 : 0);
+  const steer = (driveKeys.left ? 1 : 0) - (driveKeys.right ? 1 : 0);
+  entry.suspension.update(dt, {
+    speed: entry.speed, prevSpeed: entry.prevSpeed, steer, throttle,
+    brake: driveKeys.brake,
+  });
+  entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  // Nose drops under pitch input / forward speed, body banks into yaw.
+  const airborne = entry.altitude > 0.05;
+  const speedNorm = Math.min(1, Math.abs(entry.speed) / Math.max(1, entry.spec.maxSpeed));
+  const targetPitch = airborne ? -(throttle * 0.16 + Math.sign(entry.speed) * speedNorm * 0.13) : 0;
+  const targetRoll = airborne ? -steer * (0.1 + speedNorm * 0.16) : 0;
+  const blend = Math.min(1, dt * 5);
+  entry._heliPitch += (targetPitch - entry._heliPitch) * blend;
+  entry._heliRoll += (targetRoll - entry._heliRoll) * blend;
+  if (entry.bodyGroup) {
+    entry.bodyGroup.rotation.z = entry._heliPitch;
+    entry.bodyGroup.rotation.x = entry._heliRoll;
+  }
+  for (const r of entry.rotors || []) {
+    r.group.rotation[r.axis] += (r.speed || 20) * Math.max(entry.rotorSpool, airborne ? 1 : 0) * dt;
+  }
+  entry.group.position.set(entry.x, entry.groundY + entry.altitude, entry.z);
+  entry.group.rotation.y = entry.heading;
+}
+
 function stepStudioDrive(entry, dt) {
+  if (entry.carId === "helicopter") {
+    stepStudioHelicopter(entry, dt);
+    return;
+  }
   const spec = entry.spec || {};
   const maxSpeed = spec.maxSpeed ?? 22;
   const reverseMax = spec.reverseMax ?? -8;
@@ -461,6 +753,13 @@ function stepStudioDrive(entry, dt) {
   entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(entry.heading) * entry.speed * dt));
   entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(entry.heading) * entry.speed * dt));
 
+  const wallHit = resolveWallCollision(entry, crashWall.collider);
+  if (wallHit.collided) {
+    entry.suspension.triggerImpact(Math.min(2.4, wallHit.impactSpeed / 9), steer * 0.45);
+    entry.deformation?.onImpact(wallHit.impactSpeed, wallHit);
+    updateCrashStatus(entry);
+  }
+
   entry.suspension.update(dt, {
     speed: entry.speed,
     prevSpeed: entry.prevSpeed,
@@ -508,6 +807,10 @@ function setDriveKey(code, key, pressed) {
     driveKeys.brake = pressed;
     return true;
   }
+  if (k === "shift" || code === "ShiftLeft" || code === "ShiftRight") {
+    driveKeys.sprint = pressed;
+    return true;
+  }
   return false;
 }
 
@@ -519,6 +822,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (!activeEntry) return;
+  if (e.key.toLowerCase() === "f" && !e.repeat && activeEntry.doors?.length) {
+    const target = activeEntry.doors[0].target > 0.5 ? 0 : 1;
+    for (const door of activeEntry.doors) door.target = target;
+    return;
+  }
   if (e.key.toLowerCase() === "r" && !e.repeat) {
     resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
     if (riderNpc) {
@@ -541,37 +849,39 @@ window.addEventListener("blur", () => {
   driveKeys.left = false;
   driveKeys.right = false;
   driveKeys.brake = false;
+  driveKeys.sprint = false;
 });
 
 function frameLineupOverview() {
-  // Fit the whole lineup into the visible area left of the sidebar,
-  // derived from the actual car positions (category bands) so the framing
-  // stays correct if the layout changes.
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0;
-  for (const e of carEntries) {
-    minX = Math.min(minX, e.homeX - e.meta.length * 0.5);
-    maxX = Math.max(maxX, e.homeX + e.meta.length * 0.5);
-    minZ = Math.min(minZ, e.homeZ - e.meta.width * 0.5);
-    maxZ = Math.max(maxZ, e.homeZ + e.meta.width * 0.5);
-    maxH = Math.max(maxH, e.meta.height);
-  }
+  // Frame the paint and labels as well as the vehicles.
+  const minX = Math.min(...lots.map(lot => lot.minX));
+  const maxX = Math.max(...lots.map(lot => lot.minX + lot.depth));
+  const minZ = Math.min(...lots.map(lot => lot.maxZ - lot.width));
+  const maxZ = Math.max(...lots.map(lot => lot.maxZ));
+  const maxH = Math.max(...carEntries.map(e => e.meta.height));
   const center = new THREE.Vector3((minX + maxX) * 0.5, 0.5, (minZ + maxZ) * 0.5);
-  const halfDx = (maxX - minX) * 0.5 + 1.5;
-  const halfDz = (maxZ - minZ) * 0.5 + 2;
+  const halfDx = (maxX - minX) * 0.5 + 1.2;
+  const halfDz = (maxZ - minZ) * 0.5 + 1.2;
   const sinA = Math.sin(renderer.azimuth), cosA = Math.cos(renderer.azimuth);
   const sinE = Math.sin(renderer.elevation), cosE = Math.cos(renderer.elevation);
   const halfRight = Math.abs(cosA) * halfDx + Math.abs(sinA) * halfDz;
   const halfUp = sinE * (Math.abs(sinA) * halfDx + Math.abs(cosA) * halfDz) + cosE * maxH;
   const aspect = Math.max(0.5, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-  const visibleFrac = THREE.MathUtils.clamp(
-    (canvas.clientWidth - 300) / Math.max(1, canvas.clientWidth),
-    0.45,
-    0.85
+  const panel = document.querySelector(".panel").getBoundingClientRect();
+  const mobile = window.matchMedia("(max-width: 650px)").matches;
+  const top = Math.min(65, canvas.clientHeight * 0.1);
+  const bottom = mobile ? panel.top - 8 : canvas.clientHeight - 12;
+  const left = 10;
+  const rightEdge = mobile ? canvas.clientWidth - 10 : panel.left - 12;
+  const halfH = Math.max(
+    halfUp * canvas.clientHeight / Math.max(1, bottom - top),
+    halfRight / (aspect * Math.max(1, rightEdge - left) / canvas.clientWidth),
   );
-  const halfH = Math.max(halfUp, halfRight / (aspect * visibleFrac));
-  const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
-  const shift = (0.5 - visibleFrac * 0.5) * 2 * aspect * halfH;
-  const target = center.addScaledVector(right, shift);
+  const right = new THREE.Vector3(cosA, 0, -sinA);
+  const up = new THREE.Vector3(-sinE * sinA, cosE, -sinE * cosA);
+  const offsetX = (canvas.clientWidth - left - rightEdge) / canvas.clientWidth * aspect * halfH;
+  const offsetY = (top + bottom - canvas.clientHeight) / canvas.clientHeight * halfH;
+  const target = center.addScaledVector(right, offsetX).addScaledVector(up, offsetY);
   renderer.setFocus(target, renderer.baseFrustumHalfH / halfH);
 }
 
@@ -584,7 +894,9 @@ function carFocusZoom(entry) {
 function focusTarget(val) {
   els.focusSelect.value = val;
   document.querySelectorAll(".car-chip").forEach((chip) => {
-    chip.classList.toggle("active", chip.dataset.carIndex === val);
+    const selected = chip.dataset.carIndex === val;
+    chip.classList.toggle("active", selected);
+    if (selected) chip.closest("details").open = true;
   });
 
   if (activeEntry && String(activeEntry.index) !== val) {
@@ -593,25 +905,37 @@ function focusTarget(val) {
 
   if (val === "all") {
     activeEntry = null;
+    updateFocusedDistricts(null);
+    updateCrashStatus(null);
     clearRider();
     carEntries.forEach((e) => {
       e.group.visible = true;
     });
-    els.carTitle.textContent = `Cozy Pixel Vehicles (1–${CAR_ORDER.length} Roster)`;
+    els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
     if (els.hudHint) els.hudHint.textContent = "Click a car to select • Drag to orbit • Middle-drag to pan • Scroll to zoom • T test track";
+    renderer.azimuth = Math.PI / 2;
+    renderer.elevation = 1.28;
     frameLineupOverview();
   } else {
     const idx = Number(val);
     const entry = carEntries[idx];
     if (!entry) return;
+    if (!activeEntry) renderer.snapIso(0);
     activeEntry = entry;
+    updateFocusedDistricts(entry);
     carEntries.forEach((e) => {
       e.group.visible = e.index === idx;
     });
+    // Place selected car on the test track facing the crash-test brick wall
+    resetEntryPose(entry, TRACK_SPAWN);
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
-      els.hudHint.textContent = "WASD / Arrows drive • Space brake • R reset • T test track • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
+      els.hudHint.textContent = entry.carId === "helicopter"
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
+        : "WASD / Arrows drive into brick wall • Space brake • R reset" +
+          (entry.doors?.length ? " • F doors" : "") +
+          " • Drag orbit • Scroll zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -689,6 +1013,7 @@ function spawnOnTestTrack() {
 }
 
 function viewTestTrack() {
+  lotPaint.visible = false;
   // Frame the whole oval, shifted left on screen so the east curve isn't
   // hidden behind the sidebar panel.
   const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
@@ -706,6 +1031,21 @@ els.btnTrackView?.addEventListener("click", (e) => {
   e.currentTarget.blur();
   viewTestTrack();
 });
+
+els.btnCrashCorrala?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  const idx = carEntries.findIndex((entry) => entry.carId === DEFORMATION_PROTOTYPE_CAR_ID);
+  if (idx >= 0) focusTarget(String(idx));
+});
+
+els.btnCrashReset?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  if (!activeEntry) return;
+  resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
+  if (riderNpc) applySeatedRiderTransform(riderNpc.group, activeEntry);
+});
+
+document.getElementById("btnVehicleLots").addEventListener("click", () => focusTarget("all"));
 
 els.focusSelect.addEventListener("change", () => {
   focusTarget(els.focusSelect.value);
@@ -732,12 +1072,14 @@ els.rngSun.addEventListener("input", () => {
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
     renderer.snapIso(Number(btn.dataset.iso));
+    if (!activeEntry && lotPaint.visible) frameLineupOverview();
   });
 });
 
 window.addEventListener("resize", () => {
   renderer.resize();
-  renderer.render();
+  if (!activeEntry && lotPaint.visible) frameLineupOverview();
+  else renderer.render();
 });
 
 focusTarget("all");
@@ -749,10 +1091,38 @@ function animateStudio(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
 
+  updateLotBadges();
   if (!activeEntry) return;
+  // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
+  for (const door of activeEntry.doors || []) {
+    if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
+    if (door.open !== door.target) {
+      const step = dt / 0.45; // full swing in ~0.45s
+      door.open = door.target > door.open
+        ? Math.min(door.target, door.open + step)
+        : Math.max(door.target, door.open - step);
+      const eased = door.open * door.open * (3 - 2 * door.open);
+      door.group.rotation.y = door.side * eased * DOOR_SWING;
+    }
+    const isOpen = door.open > 0.005;
+    door.group.visible = isOpen;
+    if (door.doorway) door.doorway.visible = isOpen;
+  }
   stepStudioDrive(activeEntry, dt);
+  activeEntry.deformation?.update(dt);
+  const detail = activeEntry.detailed;
+  if (detail) {
+    detail.bodyGroup.position.y = activeEntry.bodyGroup.position.y;
+    detail.bodyGroup.rotation.copy(activeEntry.bodyGroup.rotation);
+    for (const wheel of detail.wheels) {
+      wheel.rotation.y = wheel.position.x > 0 ? activeEntry.suspension.steerVisual : 0;
+      wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
+    }
+  }
   renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
   renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
+  const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
+  renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
   renderer._updateCamera();
   renderer.render();
 }

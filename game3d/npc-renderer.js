@@ -1,3 +1,5 @@
+import { surfaceHeight } from "../shared/island-math.js";
+import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
 import { buildNpc } from "../npcs3d/builders.js";
@@ -13,7 +15,8 @@ import {
  * and disposes meshes when NPCs leave the simulation.
  */
 export class NpcRenderer {
-  constructor(scene) {
+  constructor(scene, map = null) {
+    this.map = map;
     this.scene = scene;
     this.group = new THREE.Group();
     this.group.name = "NPCs";
@@ -28,15 +31,20 @@ export class NpcRenderer {
       const npc = npcs[i];
       if (!npc) continue;
       seen.add(npc.id);
+      const floor = surfaceHeight(npc.x,npc.z,this.map);
 
       let entry = this.entries.get(npc.id);
       if (!entry || entry.presetId !== npc.presetId) {
         if (entry) this._remove(entry);
         const built = buildNpc(npc.presetId);
-        built.group.position.set(npc.x, 0.04, npc.z);
+        built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
         entry = { presetId: npc.presetId, built };
+        if (npc.armed) {
+          entry.sidearm = buildWeaponMesh("pistol");
+          built.parts.rightHandMount.add(entry.sidearm.group);
+        }
         this.entries.set(npc.id, entry);
       }
 
@@ -55,15 +63,16 @@ export class NpcRenderer {
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
           entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
         } else if (npc.ejection) {
-          renderEjection(entry.built.group, entry.built, npc.ejection, npc.x, 0.04, npc.z);
+          renderEjection(entry.built.group, entry.built, npc.ejection, npc.x, floor + 0.04, npc.z);
         } else if (npc.dead) {
-          entry.built.group.position.set(npc.x, 0.24, npc.z);
+          entry.built.group.position.set(npc.x, floor + 0.24, npc.z);
           entry.built.group.rotation.set(Math.PI * 0.5, npc.heading, 0);
           entry.built.setPose("idle", 0);
         } else {
-          entry.built.group.position.set(npc.x, 0.04, npc.z);
+          entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
-          entry.built.setPose(npc.pose || "idle", npc.animPhase || 0);
+          entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
+            ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
         }
       }
     }
@@ -78,6 +87,8 @@ export class NpcRenderer {
 
   _remove(entry) {
     this.group.remove(entry.built.group);
+    entry.sidearm?.group.removeFromParent();
+    entry.sidearm?.dispose();
     entry.built.dispose();
   }
 

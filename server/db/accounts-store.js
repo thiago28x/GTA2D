@@ -19,6 +19,20 @@ function publicFields(p, email) {
     money: Number(p.money ?? 0),
     createdAt: p.createdAt ?? null,
     lastLoginAt: p.lastLoginAt ?? null,
+    isTest: !!p.isTest,
+    signupMethod: p.signupMethod ?? null,
+    utmSource: p.utmSource ?? null,
+    utmCampaign: p.utmCampaign ?? null,
+    utmContent: p.utmContent ?? null,
+    deviceType: p.deviceType ?? null,
+    countryCode: p.countryCode ?? null,
+    setupCompletedAt: p.setupCompletedAt ?? null,
+    firstPlayAt: p.firstPlayAt ?? null,
+    activatedAt: p.activatedAt ?? null,
+    lastActiveAt: p.lastActiveAt ?? null,
+    sessionCount: Number(p.sessionCount ?? 0),
+    totalPlaySeconds: Number(p.totalPlaySeconds ?? 0),
+    isImpersonation: !!p.isImpersonation,
   };
 }
 
@@ -63,6 +77,22 @@ export const memoryAccountMethods = {
       onboarded: false,
       createdAt: new Date().toISOString(),
       lastLoginAt: null,
+      isTest: !!a.isTest,
+      signupMethod: a.signupMethod ?? null,
+      utmSource: a.attribution?.utmSource ?? null,
+      utmMedium: a.attribution?.utmMedium ?? null,
+      utmCampaign: a.attribution?.utmCampaign ?? null,
+      utmContent: a.attribution?.utmContent ?? null,
+      fbclid: a.attribution?.fbclid ?? null,
+      referrerDomain: a.attribution?.referrerDomain ?? null,
+      deviceType: a.attribution?.deviceType ?? null,
+      countryCode: a.attribution?.countryCode ?? null,
+      setupCompletedAt: null,
+      firstPlayAt: null,
+      activatedAt: null,
+      lastActiveAt: null,
+      sessionCount: 0,
+      totalPlaySeconds: 0,
     });
     this.inventory.set(a.id, new Map());
     this.missions.set(a.id, new Map());
@@ -112,6 +142,22 @@ export const memoryAccountMethods = {
       onboarded: false,
       createdAt: new Date().toISOString(),
       lastLoginAt: null,
+      isTest: !!a.isTest,
+      signupMethod: a.signupMethod ?? null,
+      utmSource: a.attribution?.utmSource ?? null,
+      utmMedium: a.attribution?.utmMedium ?? null,
+      utmCampaign: a.attribution?.utmCampaign ?? null,
+      utmContent: a.attribution?.utmContent ?? null,
+      fbclid: a.attribution?.fbclid ?? null,
+      referrerDomain: a.attribution?.referrerDomain ?? null,
+      deviceType: a.attribution?.deviceType ?? null,
+      countryCode: a.attribution?.countryCode ?? null,
+      setupCompletedAt: null,
+      firstPlayAt: null,
+      activatedAt: null,
+      lastActiveAt: null,
+      sessionCount: 0,
+      totalPlaySeconds: 0,
     });
     this.inventory.set(a.id, new Map());
     this.missions.set(a.id, new Map());
@@ -140,14 +186,19 @@ export const memoryAccountMethods = {
     if (p) p.role = role;
   },
 
-  async createSession({ playerId, tokenHash, expiresAt }) {
-    this.sessions.set(tokenHash, { playerId, expiresAt: expiresAt.getTime(), revoked: false });
+  async createSession({ playerId, tokenHash, expiresAt, isImpersonation = false, impersonatedBy = null }) {
+    this.sessions.set(tokenHash, {
+      playerId, expiresAt: expiresAt.getTime(), revoked: false,
+      isImpersonation: !!isImpersonation, impersonatedBy,
+    });
   },
 
   async getSessionUser(tokenHash) {
     const s = this.sessions.get(tokenHash);
     if (!s || s.revoked || s.expiresAt <= Date.now()) return null;
-    return this._userOf(s.playerId);
+    const user = this._userOf(s.playerId);
+    if (user) user.isImpersonation = !!s.isImpersonation;
+    return user;
   },
 
   async revokeSession(tokenHash) {
@@ -178,13 +229,13 @@ export const memoryAccountMethods = {
     if (patch.username !== undefined && this._usernameTaken(patch.username, id)) {
       return { ok: false, error: "USERNAME_TAKEN" };
     }
-    for (const k of ["username", "level", "avatar", "playerMesh", "role", "money"]) {
+    for (const k of ["username", "level", "avatar", "playerMesh", "role", "money", "crimePoints"]) {
       if (patch[k] !== undefined) p[k] = patch[k];
     }
     return { ok: true, user: this._userOf(id) };
   },
 
-  async completeSetup(id, { playerMesh, username, spawn }) {
+  async completeSetup(id, { playerMesh, username, spawn, startingMoney }) {
     const p = this.players.get(id);
     if (!p) return { ok: false, error: "NOT_FOUND" };
     if (username !== undefined && this._usernameTaken(username, id)) {
@@ -197,7 +248,11 @@ export const memoryAccountMethods = {
       p.z = spawn.z;
       p.heading = spawn.heading;
     }
+    if (p.isTest && p.onboarded !== true && Number.isSafeInteger(startingMoney) && startingMoney >= 0) {
+      p.money = startingMoney;
+    }
     p.onboarded = true;
+    p.setupCompletedAt = p.setupCompletedAt || new Date().toISOString();
     return { ok: true, user: this._userOf(id) };
   },
 
@@ -212,7 +267,10 @@ export const memoryAccountMethods = {
 };
 
 const USER_COLS = `p.id, p.username, p.level, p.avatar, p.player_mesh, p.role, p.banned,
-  p.ban_reason, p.onboarded, p.money, p.created_at, p.last_login_at, c.email`;
+  p.ban_reason, p.onboarded, p.money, p.created_at, p.last_login_at, c.email,
+  p.is_test, p.signup_method, p.utm_source, p.utm_campaign, p.utm_content,
+  p.device_type, p.country_code, p.setup_completed_at, p.first_play_at,
+  p.activated_at, p.last_active_at, p.session_count, p.total_play_seconds`;
 
 function rowToUser(r) {
   return {
@@ -229,6 +287,20 @@ function rowToUser(r) {
     money: Number(r.money),
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
     lastLoginAt: r.last_login_at ? new Date(r.last_login_at).toISOString() : null,
+    isTest: !!r.is_test,
+    signupMethod: r.signup_method ?? null,
+    utmSource: r.utm_source ?? null,
+    utmCampaign: r.utm_campaign ?? null,
+    utmContent: r.utm_content ?? null,
+    deviceType: r.device_type ?? null,
+    countryCode: r.country_code ?? null,
+    setupCompletedAt: r.setup_completed_at ? new Date(r.setup_completed_at).toISOString() : null,
+    firstPlayAt: r.first_play_at ? new Date(r.first_play_at).toISOString() : null,
+    activatedAt: r.activated_at ? new Date(r.activated_at).toISOString() : null,
+    lastActiveAt: r.last_active_at ? new Date(r.last_active_at).toISOString() : null,
+    sessionCount: Number(r.session_count ?? 0),
+    totalPlaySeconds: Number(r.total_play_seconds ?? 0),
+    isImpersonation: !!r.is_impersonation,
   };
 }
 
@@ -237,8 +309,15 @@ export const pgAccountMethods = {
     try {
       await this.sql.begin(async (tx) => {
         await tx`
-          INSERT INTO players (id, username, level, avatar, player_mesh, role)
-          VALUES (${a.id}, ${a.username}, ${a.level ?? 1}, ${a.avatar}, ${a.playerMesh}, ${a.role || "player"})
+          INSERT INTO players (id, username, level, avatar, player_mesh, role,
+            is_test, signup_method, utm_source, utm_medium, utm_campaign,
+            utm_content, fbclid, referrer_domain, device_type, country_code)
+          VALUES (${a.id}, ${a.username}, ${a.level ?? 1}, ${a.avatar}, ${a.playerMesh}, ${a.role || "player"},
+            ${!!a.isTest}, ${a.signupMethod ?? null},
+            ${a.attribution?.utmSource ?? null}, ${a.attribution?.utmMedium ?? null},
+            ${a.attribution?.utmCampaign ?? null}, ${a.attribution?.utmContent ?? null},
+            ${a.attribution?.fbclid ?? null}, ${a.attribution?.referrerDomain ?? null},
+            ${a.attribution?.deviceType ?? null}, ${a.attribution?.countryCode ?? null})
         `;
         await tx`
           INSERT INTO auth_credentials (player_id, email, email_normalized, password_hash)
@@ -290,8 +369,15 @@ export const pgAccountMethods = {
     try {
       await this.sql.begin(async (tx) => {
         await tx`
-          INSERT INTO players (id, username, level, avatar, player_mesh, role)
-          VALUES (${a.id}, ${a.username}, ${a.level ?? 1}, ${a.avatar}, ${a.playerMesh}, ${a.role || "player"})
+          INSERT INTO players (id, username, level, avatar, player_mesh, role,
+            is_test, signup_method, utm_source, utm_medium, utm_campaign,
+            utm_content, fbclid, referrer_domain, device_type, country_code)
+          VALUES (${a.id}, ${a.username}, ${a.level ?? 1}, ${a.avatar}, ${a.playerMesh}, ${a.role || "player"},
+            ${!!a.isTest}, ${a.signupMethod ?? null},
+            ${a.attribution?.utmSource ?? null}, ${a.attribution?.utmMedium ?? null},
+            ${a.attribution?.utmCampaign ?? null}, ${a.attribution?.utmContent ?? null},
+            ${a.attribution?.fbclid ?? null}, ${a.attribution?.referrerDomain ?? null},
+            ${a.attribution?.deviceType ?? null}, ${a.attribution?.countryCode ?? null})
         `;
         await tx`
           INSERT INTO auth_identities (player_id, provider, provider_subject, provider_email, provider_email_verified)
@@ -335,16 +421,16 @@ export const pgAccountMethods = {
     await this.sql`UPDATE players SET role = ${role} WHERE id = ${id}`;
   },
 
-  async createSession({ playerId, tokenHash, expiresAt }) {
+  async createSession({ playerId, tokenHash, expiresAt, isImpersonation = false, impersonatedBy = null }) {
     await this.sql`
-      INSERT INTO auth_sessions (player_id, token_hash, expires_at)
-      VALUES (${playerId}, ${tokenHash}, ${expiresAt})
+      INSERT INTO auth_sessions (player_id, token_hash, expires_at, is_impersonation, impersonated_by_player_id)
+      VALUES (${playerId}, ${tokenHash}, ${expiresAt}, ${!!isImpersonation}, ${impersonatedBy})
     `;
   },
 
   async getSessionUser(tokenHash) {
     const rows = await this.sql.unsafe(
-      `SELECT ${USER_COLS} FROM auth_sessions s
+      `SELECT ${USER_COLS}, s.is_impersonation FROM auth_sessions s
        JOIN players p ON p.id = s.player_id
        LEFT JOIN auth_credentials c ON c.player_id = p.id
        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()`,
@@ -386,6 +472,7 @@ export const pgAccountMethods = {
           player_mesh = COALESCE(${patch.playerMesh ?? null}, player_mesh),
           role = COALESCE(${patch.role ?? null}, role),
           money = COALESCE(${patch.money ?? null}, money),
+          crime_points = COALESCE(${patch.crimePoints ?? null}, crime_points),
           updated_at = NOW()
         WHERE id = ${id} RETURNING id
       `;
@@ -418,6 +505,7 @@ export const pgAccountMethods = {
           pos_z = COALESCE(${spawn?.z ?? null}, pos_z),
           heading = COALESCE(${spawn?.heading ?? null}, heading),
           onboarded = TRUE,
+          setup_completed_at = COALESCE(setup_completed_at, NOW()),
           updated_at = NOW()
         WHERE id = ${id} RETURNING id
       `;

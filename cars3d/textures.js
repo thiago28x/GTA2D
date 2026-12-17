@@ -106,15 +106,24 @@ function drawTinyPixelText(ctx, text, startX, startY, color, scale = 1) {
  * Generates the pixel-art wrap texture covering front, hood, windshield, roof,
  * rearWindow, trunk, rear, and underbody.
  */
+function fillLensOval(ctx, color, x, y, rx, ry, angle = 0) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function createCarWrapTexture(spec) {
   const w = WRAP_TEX_W;
   const h = WRAP_TEX_H;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-
   const { palette, features = {} } = spec;
+  // Only the Corsa fascia needs half-pixel curves. Keep the same UV layout.
+  const scale = features.livery === "corsa" ? 2 : 1;
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
   const body = palette.body;
   const bodyLight = palette.bodyLight || shadeHex(body, 0.08);
   const bodyDark = palette.bodyDark || shadeHex(body, -0.11, 0.35);
@@ -253,6 +262,36 @@ export function createCarWrapTexture(spec) {
     }
   }
 
+  if (features.livery === "corsa") {
+    const { y0, y1 } = WRAP_BANDS.front;
+    const rect = (color, x, y, width, height) => {
+      ctx.fillStyle = color; ctx.fillRect(x, y0 + y, width, height);
+    };
+    // Thin upper grille with center emblem, sloping teardrop lamps, and a
+    // separate low inlet in the wraparound black plastic bumper.
+    rect(body, 0, 0, w, y1 - y0);
+    rect(bumper, 0, 6, w, 8);
+    rect("#101417", 7, 4, 10, 3);
+    rect("#596065", 8, 5, 8, 1);
+    rect("#b6a78d", 11, 4, 2, 2);
+    for (const flip of [false, true]) {
+      ctx.save();
+      ctx.translate(flip ? w : 0, y0);
+      if (flip) ctx.scale(-1, 1);
+      // Broad, low elliptical lens, rising gently into the outer fender.
+      fillLensOval(ctx, "#252d31", 3.45, 4.15, 3.4, 2.85, 0.14);
+      fillLensOval(ctx, "#aeb6b5", 3.45, 4.12, 3.05, 2.45, 0.14);
+      fillLensOval(ctx, "#eeeee4", 3.16, 3.82, 2.52, 1.83, 0.14);
+      fillLensOval(ctx, "#fffdf1", 2.86, 3.26, 1.55, 0.62, 0.12);
+      ctx.restore();
+    }
+    rect("#40464a", 2, 8, 20, 1);
+    rect("#15191d", 6, 11, 12, 2);
+    rect("#c2c5b7", 9, 8, 6, 2);
+    rect("#44494a", 10, 9, 4, 1);
+    rect("#161a1e", 2, 13, 20, 1);
+  }
+
   // 3. Hood (t=0 nose at y1-1 -> t=1 windshield cowl at y0)
   {
     const { y0, y1 } = WRAP_BANDS.hood;
@@ -290,6 +329,15 @@ export function createCarWrapTexture(spec) {
       ctx.fillRect(10, y0 + 6, 4, 2);
     }
 
+    if (features.livery === "corsa") {
+      ctx.fillStyle = body;
+      ctx.fillRect(0, y0, w, bh);
+      ctx.fillStyle = shadeHex(body, 0.045);
+      ctx.fillRect(5, y0 + 2, w - 10, bh - 4);
+      ctx.fillStyle = bodyDark;
+      ctx.fillRect(4, y0 + 2, 1, bh - 4);
+      ctx.fillRect(w - 5, y0 + 2, 1, bh - 4);
+    }
     // Dark windshield wiper / cowl vents at base of windshield
     ctx.fillStyle = trim;
     ctx.fillRect(3, y0, w - 6, 2);
@@ -513,6 +561,42 @@ export function createCarWrapTexture(spec) {
     }
     ctx.fillStyle = bodyDark;
     ctx.fillRect(0, y1 - 2, w, 2);
+  }
+
+  if (features.livery === "corsa") {
+    const { y0 } = WRAP_BANDS.rear;
+    const rect = (color, x, y, width, height) => {
+      ctx.fillStyle = color; ctx.fillRect(x, y0 + y, width, height);
+    };
+    rect(body, 0, 0, w, 14);
+    rect(bumper, 0, 0, w, 5);
+    rect("#151a1e", 0, 0, w, 2);
+    rect("#3a4046", 2, 3, 20, 1);
+    rect(bodyDark, 8, 5, 8, 4);
+    rect("#d3d0bd", 9, 6, 6, 2);
+    rect("#343c42", 11, 10, 2, 2);
+    for (const flip of [false, true]) {
+      ctx.save();
+      ctx.translate(flip ? w : 0, y0);
+      if (flip) ctx.scale(-1, 1);
+      // The rear band is upside down in the atlas: its low Y edge is the
+      // bumper. The tall red pod has a domed top and a nearly flat foot.
+      ctx.fillStyle = "#671421";
+      ctx.beginPath();
+      ctx.moveTo(0.35, 6.25);
+      ctx.quadraticCurveTo(0.35, 5, 1.25, 5);
+      ctx.lineTo(3.5, 5);
+      ctx.quadraticCurveTo(4.5, 5.1, 4.45, 6.6);
+      ctx.lineTo(4.27, 10.15);
+      ctx.quadraticCurveTo(4.12, 12.65, 2.35, 12.7);
+      ctx.quadraticCurveTo(0.55, 12.45, 0.35, 9.65);
+      ctx.closePath();
+      ctx.fill();
+      fillLensOval(ctx, "#be2230", 2.36, 8.86, 1.58, 3.04, -0.04);
+      fillLensOval(ctx, "#e9484e", 2.35, 10.79, 1.02, 0.66);
+      fillLensOval(ctx, "#aeb1a7", 3.12, 7.13, 0.77, 0.66);
+      ctx.restore();
+    }
   }
 
   return finalizePixelTexture(canvas, false);
@@ -876,6 +960,57 @@ export function createCarSideTexture(spec) {
     } else if (L === "ae86") {
       lower("#14161c", 0.46);
       drawTinyPixelText(ctx, "TOFU", Math.round(toPxX(-0.45)), Math.round(toPxY(0.62)), "#14161c", 1);
+    } else if (L === "corsa") {
+      // Body-colored doors, with small bumper returns and corner lamp wraps.
+      const rect = (color, x1, y1, x2, y2) => {
+        const px = Math.round(toPxX(x1)), py = Math.round(toPxY(y2));
+        ctx.fillStyle = color;
+        ctx.fillRect(px, py, Math.max(1, Math.round(toPxX(x2)) - px),
+          Math.max(1, Math.round(toPxY(y1)) - py));
+      };
+      rect(bumper, -1.56, 0.19, -1.24, 0.43);
+      rect(bumper, 1.24, 0.19, 1.58, 0.44);
+      fillLensOval(ctx, "#801824", toPxX(-1.5), toPxY(0.551), 1.58, 2.05, -0.16);
+      fillLensOval(ctx, "#bb2835", toPxX(-1.485), toPxY(0.573), 0.94, 1.23, -0.16);
+      fillLensOval(ctx, "#2e383b", toPxX(1.5), toPxY(0.489), 2.07, 1.27, 0.24);
+      fillLensOval(ctx, "#e6e7dc", toPxX(1.5), toPxY(0.50), 1.68, 0.88, 0.24);
+      rect(bodyDark, -1.21, 0.61, -1.11, 0.69);
+      rect(bodyDark, -0.53, 0.28, -0.50, 0.72);
+    } else if (L === "uno" || L === "fiorino2" || L === "chevette" || L === "monza" || L === "palio") {
+      band("#1c1e24", L === "uno" || L === "fiorino2" ? 0.44 : 0.5, 2);
+    } else if (L === "gol") {
+      band("#5a626e", 0.42, 2);
+      ctx.fillStyle = "#1c1e24";
+      ctx.fillRect(Math.round(toPxX(-1.52)), Math.round(toPxY(0.58)), 2, 2);
+    } else if (L === "brasilia") {
+      band("#4a2c14", 0.62, 3);
+      band("#f2c230", 0.665, 1);
+      band("#e03428", 0.69, 1);
+      ctx.fillStyle = "#2c1a0c";
+      for (let i = 0; i < 7; i++) {
+        ctx.fillRect(Math.round(toPxX(-1.52 + i * 0.09)), Math.round(toPxY(0.78)), 1, 4);
+      }
+    } else if (L === "opala") {
+      lower("#14161c", 0.44);
+      band("#8a939e", 0.47, 1);
+    } else if (L === "kombi2") {
+      ctx.fillStyle = "#3a404c";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(Math.round(toPxX(-1.68)), Math.round(toPxY(1.28 - i * 0.09)), 3, 1);
+      }
+    } else if (L === "kombiT1") {
+      upper("#f2f2ee", 0.95);
+      band("#c22a3a", 0.97, 1);
+      ctx.fillStyle = "#e8f6fa";
+      for (const wx of [0.4, -0.38, -1.16]) {
+        ctx.fillRect(Math.round(toPxX(wx)), Math.round(toPxY(1.34)), 2, 5);
+      }
+    } else if (L === "kombi") {
+      lower("#2c6ea8", 0.62);
+      band("#f2f2ee", 0.66, 2);
+    } else if (L === "fiorino") {
+      band("#c22a1c", 0.58, 3);
+      drawTinyPixelText(ctx, "ENTREGA", Math.round(toPxX(-1.15)), Math.round(toPxY(0.92)), "#c22a1c", 1);
     } else if (L === "bean") {
       // Black hood panel
       ctx.fillStyle = "#14161c";
@@ -979,17 +1114,32 @@ export function createCarSideTexture(spec) {
   }
 
   // Side corner lights (front amber, rear red)
-  const lightY = Math.round(toPxY(bounds.yMin + 0.34));
-  ctx.fillStyle = "#e03a2c";
-  ctx.fillRect(0, lightY, 2, 2);
-  ctx.fillStyle = "#f2b844";
-  ctx.fillRect(texW - 2, lightY, 2, 2);
+  if (features.livery !== "corsa") {
+    const lightY = Math.round(toPxY(bounds.yMin + 0.34));
+    ctx.fillStyle = "#e03a2c";
+    ctx.fillRect(0, lightY, 2, 2);
+    ctx.fillStyle = "#f2b844";
+    ctx.fillRect(texW - 2, lightY, 2, 2);
+  }
 
   // Dark wheel arch lip shading around each wheel cutout
   for (const wInfo of wheels) {
     const wx = toPxX(wInfo.x);
     const wy = toPxY(wInfo.y);
     const r = (wInfo.archR / spanX) * texW;
+    if (features.livery === "corsa") {
+      const bottom = toPxY(spec.yBottom);
+      const shoulder = toPxY(wInfo.y + wInfo.archR * 0.72);
+      const top = toPxY(wInfo.y + wInfo.archR);
+      ctx.beginPath();
+      ctx.moveTo(wx - r, bottom); ctx.lineTo(wx - r * 0.74, shoulder);
+      ctx.lineTo(wx, top); ctx.lineTo(wx + r * 0.74, shoulder); ctx.lineTo(wx + r, bottom);
+      ctx.strokeStyle = bumper;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      continue;
+    }
     ctx.fillStyle = "#16181e";
     ctx.fillRect(Math.round(wx - r - 1), Math.round(wy - r - 1), Math.round(r * 2 + 2), Math.round(r + 2));
   }
@@ -1000,7 +1150,7 @@ export function createCarSideTexture(spec) {
 /**
  * Crisp 16x16 pixel-art tire & silver hubcap texture for wheel outer faces.
  */
-export function createWheelTexture(rimColor = "#cfd5dc") {
+export function createWheelTexture(rimColor = "#cfd5dc", stampedSteel = false) {
   const size = 16;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -1009,6 +1159,22 @@ export function createWheelTexture(rimColor = "#cfd5dc") {
 
   ctx.fillStyle = "#17191f";
   ctx.fillRect(0, 0, size, size);
+  if (stampedSteel) {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const radius = Math.hypot(x - 7.5, y - 7.5);
+      if (radius > 5.8) continue;
+      ctx.fillStyle = radius > 5.1 ? "#858e96" : radius > 2.1 ? rimColor : "#b5bdc1";
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = "#393f46";
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      ctx.fillRect(Math.round(7.5 + 4 * Math.cos(angle)), Math.round(7.5 + 4 * Math.sin(angle)), 1, 1);
+    }
+    ctx.fillStyle = "#e0e2df";
+    ctx.fillRect(7, 7, 2, 1);
+    return finalizePixelTexture(canvas, false);
+  }
 
   ctx.fillStyle = "#262932";
   ctx.fillRect(3, 3, 10, 10);
@@ -1085,4 +1251,96 @@ export function createRoadCheckerTexture(colorA = "#747578", colorB = "#828386")
   ctx.fillRect(half, half, half, half);
 
   return finalizePixelTexture(canvas, true);
+}
+
+/**
+ * Stylized 24x24 pixel-art cabin interior silhouette (seat, headrest, dash,
+ * steering wheel, footwell shadow, and subtle upper light streaks matching
+ * the windshield's 3-tone pixel recipe).
+ * U = 0..1 runs rear -> front; V = 0..1 runs floor -> roof.
+ */
+export function createDoorwayInteriorTexture() {
+  const size = 24;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  // 1. Deep slate cabin shadow base (matches cool-slate ambient fill)
+  ctx.fillStyle = "#1d212b";
+  ctx.fillRect(0, 0, size, size);
+
+  // 2. Subtle upper diagonal light streaks echoing the windshield highlights
+  ctx.fillStyle = "#272e3c";
+  ctx.fillRect(7, 3, 6, 2);
+  ctx.fillRect(9, 5, 5, 2);
+  ctx.fillRect(14, 4, 3, 1);
+
+  // 3. Lower footwell shadow + crisp door sill step
+  ctx.fillStyle = "#14171f";
+  ctx.fillRect(1, 18, size - 2, 5);
+  ctx.fillStyle = "#2b303c";
+  ctx.fillRect(2, 21, size - 4, 2);
+  ctx.fillStyle = "#3e4656";
+  ctx.fillRect(2, 21, size - 4, 1);
+
+  // 4. Driver/passenger seat silhouette (rear half)
+  // Headrest
+  ctx.fillStyle = "#3b3632";
+  ctx.fillRect(3, 5, 4, 4);
+  ctx.fillStyle = "#5e554c";
+  ctx.fillRect(4, 5, 3, 1);
+
+  // Backrest + front bolster edge
+  ctx.fillStyle = "#35302c";
+  ctx.fillRect(2, 9, 7, 9);
+  ctx.fillStyle = "#4b443d";
+  ctx.fillRect(7, 9, 2, 8);
+  ctx.fillStyle = "#5e554c";
+  ctx.fillRect(4, 9, 4, 1);
+
+  // Seat cushion
+  ctx.fillStyle = "#3d3732";
+  ctx.fillRect(2, 15, 10, 4);
+  ctx.fillStyle = "#5b5249";
+  ctx.fillRect(4, 15, 7, 1);
+
+  // 5. Dashboard cowl + steering wheel silhouette (front half)
+  ctx.fillStyle = "#2a303c";
+  ctx.fillRect(17, 11, 6, 6);
+  ctx.fillStyle = "#495366";
+  ctx.fillRect(17, 11, 5, 1);
+  // Steering wheel rim + top highlight glint
+  ctx.fillStyle = "#373f4f";
+  ctx.fillRect(14, 10, 3, 4);
+  ctx.fillStyle = "#5a677e";
+  ctx.fillRect(15, 10, 2, 1);
+  // Lower dash / knee area
+  ctx.fillStyle = "#1b1f29";
+  ctx.fillRect(18, 17, 5, 3);
+
+  // 6. 1px dark door-jamb frame (like glassRim on windshields)
+  ctx.fillStyle = "#111319";
+  ctx.fillRect(0, 0, size, 1);
+  ctx.fillRect(0, size - 1, size, 1);
+  ctx.fillRect(0, 0, 1, size);
+  ctx.fillRect(size - 1, 0, 1, size);
+
+  return finalizePixelTexture(canvas, false);
+}
+
+let _sharedDoorwayMat = null;
+
+/**
+ * Single shared material for all open doorways across every car in the scene
+ * (1 tiny 24x24 GPU texture total, zero per-car texture allocation).
+ */
+export function getSharedDoorwayMaterial() {
+  if (!_sharedDoorwayMat) {
+    _sharedDoorwayMat = createPixelMaterial(createDoorwayInteriorTexture(), {
+      side: THREE.DoubleSide,
+    });
+    _sharedDoorwayMat.userData.shared = true;
+  }
+  return _sharedDoorwayMat;
 }

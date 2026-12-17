@@ -4,6 +4,15 @@ import { getAutoJoinRegion } from "./shared/auto-join.js";
 
 const STORAGE_TOKEN_KEY = "vk_token";
 const STORAGE_LOBBY_MSG_KEY = "vk_lobby_msg";
+const STORAGE_LAST_REGION_KEY = "vk_last_region";
+
+function getLastPlayedRegionId() {
+  try {
+    return localStorage.getItem(STORAGE_LAST_REGION_KEY) || null;
+  } catch {
+    return null;
+  }
+}
 
 const HEALTH_LABELS = {
   healthy: "Healthy",
@@ -86,6 +95,9 @@ function hideAlert() {
 }
 
 function redirectToGame({ ticket, roomId, regionId }) {
+  try {
+    if (regionId) localStorage.setItem(STORAGE_LAST_REGION_KEY, regionId);
+  } catch {}
   const url =
     `game.html?ticket=${encodeURIComponent(ticket)}` +
     `&roomId=${encodeURIComponent(roomId)}` +
@@ -179,6 +191,7 @@ async function initLobby() {
     }
 
     const lvl = userLevel();
+    const lastPlayedRegionId = getLastPlayedRegionId();
     let unlockedCount = 0;
     const cards = regions.map((baseRegion) => {
       const live = state.regionStatsById.get(baseRegion.id) || baseRegion;
@@ -187,7 +200,6 @@ async function initLobby() {
 
       const selected = state.selectedRegionId === baseRegion.id;
       const playerCount = Number(live?.playerCount ?? 0);
-      const activeRooms = Number(live?.activeRooms ?? 0);
 
       const card = el(
         "button",
@@ -203,24 +215,21 @@ async function initLobby() {
         el("span", "island-index", `#${baseRegion.index}`),
         el("span", "island-name", baseRegion.name)
       );
+      if (baseRegion.id === lastPlayedRegionId) {
+        nameWrap.append(el("span", "last-played-pill", "Last played"));
+      }
       const badge = el("span", "lv-badge", `Lv ${baseRegion.minLevel}+`);
       top.append(nameWrap, badge);
 
       const footer = el("div", "island-footer");
       footer.append(
-        el("span", "island-pop", `${playerCount} online · ${activeRooms} ${activeRooms === 1 ? "room" : "rooms"}`)
+        el("span", "island-pop", `${playerCount} online`)
       );
 
       if (unlocked) {
-        const playBtn = el("button", "btn btn-primary island-play-btn", state.joining && selected ? "Dispatching..." : "Play");
-        playBtn.type = "button";
-        playBtn.disabled = state.joining;
-        playBtn.addEventListener("click", (event) => {
-          event.stopPropagation();
-          state.selectedRegionId = baseRegion.id;
-          renderIslandGrid();
-          requestJoin(baseRegion.id, null);
-        });
+        // Visual only: the whole card is the button, clicking anywhere plays.
+        const playBtn = el("span", "btn btn-primary island-play-btn", state.joining && selected ? "Dispatching..." : "Play");
+        playBtn.setAttribute("aria-hidden", "true");
         footer.append(playBtn);
       } else {
         footer.append(el("span", "island-state-tag", `Locked · Lv ${baseRegion.minLevel}`));
@@ -229,9 +238,12 @@ async function initLobby() {
       card.append(top, footer);
 
       if (unlocked) {
+        card.setAttribute("aria-label", `Play ${baseRegion.name}`);
         card.addEventListener("click", () => {
+          if (state.joining) return;
           state.selectedRegionId = baseRegion.id;
           renderIslandGrid();
+          requestJoin(baseRegion.id, null);
         });
       }
 
@@ -286,7 +298,7 @@ async function initLobby() {
     const selected = getSelectedVisibleRegion();
     if (!selected || !isRegionUnlockedForUser(selected)) {
       state.selectedRegionId = pickDefaultVisibleRegionId(
-        state.selectedRegionId || requestedRegionParam
+        state.selectedRegionId || requestedRegionParam || getLastPlayedRegionId()
       );
     }
 

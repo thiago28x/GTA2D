@@ -54,10 +54,10 @@ test("reward settlement recovers after restart between ledger credit and progres
   });
   const service = new MissionService(store, "vice-key-1");
   await service.attach(account);
-  expect(service.view(account)).toMatchObject({
-    ready: true, run: null, money: 1250,
-    catalog: [{ id: missionId, completed: true, rewardPending: false }],
-  });
+  const view = service.view(account);
+  expect(view).toMatchObject({ ready: true, run: null, money: 1250 });
+  expect(view.catalog.find((entry) => entry.id === missionId))
+    .toMatchObject({ completed: true, rewardPending: false });
   expect(await store.getMissionProgress(account.id)).toEqual([
     { missionId, status: "succeeded", progress },
   ]);
@@ -139,7 +139,9 @@ test("online clients can run independently, abandon, replay, and claim their fir
       server.room.step(0.05);
       Object.assign(vehicle, destination);
       server.room.step(0.05);
-      expect(await succeeded).toMatchObject({ money: 1250, catalog: [{ completed: true }] });
+      const succeededState = await succeeded;
+      expect(succeededState.money).toBe(1250);
+      expect(succeededState.catalog.find((entry) => entry.id === missionId).completed).toBe(true);
     }
     expect(peersStates).toEqual(["active", "abandoned"]);
     expect(await store.getMissionProgress(peerWelcome.playerId)).toEqual([]);
@@ -148,4 +150,70 @@ test("online clients can run independently, abandon, replay, and claim their fir
     for (const socket of sockets) socket.close();
     await server.stop();
   }
+});
+
+test("taxi fares need a yellow taxi, carry a named passenger, and anchor on clear land", async () => {
+  const map = loadRegionMap();
+  const { colliders, initialParkedVehicles } = buildIslandStaticLayout({ map });
+  // A fare is only playable if a cab actually spawns near the parkway spawn.
+  const taxis = initialParkedVehicles.filter((v) => v.modelId === "yellowTaxiCab");
+  expect(taxis.length).toBeGreaterThanOrEqual(1);
+  expect(Math.hypot(taxis[0].x + 6, taxis[0].z - 1)).toBeLessThan(20);
+
+  const runner = createMissionRunner(map.regionId);
+  const taxiIds = runner.catalog.map((m) => m.id).filter((id) => id.startsWith("taxi_"));
+  expect(taxiIds).toEqual(["taxi_hotel_run", "taxi_surf_shop", "taxi_diner_shift"]);
+
+  // Fares are invisible and unstartable outside a taxi; visible inside one.
+  const store = createStore();
+  const cabbie = await store.loadOrCreatePlayer({
+    id: "taxi_visibility", username: "Cabbie", spawn: { x: 0, z: 0, heading: 0 },
+  });
+  const service = new MissionService(store, map.regionId);
+  await service.attach(cabbie);
+  const visibleIds = () => service.view(cabbie).catalog.map((entry) => entry.id);
+  cabbie.vehicleModel = null;
+  expect(visibleIds()).toEqual(["dockside_drop"]);
+  cabbie.vehicleModel = "redHatchback";
+  expect(visibleIds()).toEqual(["dockside_drop"]);
+  cabbie.vehicleModel = "yellowTaxiCab";
+  expect(visibleIds()).toEqual(["dockside_drop", ...taxiIds]);
+
+  for (const id of taxiIds) {
+    const run = createMissionRunner(map.regionId);
+    expect(startMission(run, id)).toBe(false);
+    expect(startMission(run, id, { vehicleModel: "redHatchback" })).toBe(false);
+    expect(startMission(run, id, { vehicleModel: "yellowTaxiCab" })).toBe(true);
+    const pickup = getMissionState(run).objective;
+    expect(pickup).toMatchObject({ role: "pickup", vehicleModel: "yellowTaxiCab" });
+    expect(pickup.passenger.name).toBeTruthy();
+    expect(pickup.passenger.presetId).toBeTruthy();
+    for (const anchor of [pickup]) {
+      expect(isOnLandOrBridge(anchor.x, anchor.z, 1.6, map)).toBe(true);
+      expect(colliders.some((c) =>
+        Math.abs(anchor.x - c.x) <= c.halfW + 1 && Math.abs(anchor.z - c.z) <= c.halfD + 1)).toBe(false);
+    }
+    // Wrong car and on foot don't count; the yellow taxi does.
+    stepMission(run, { ...pickup, mode: "vehicle", vehicleModel: "redHatchback" }, 0.05);
+    expect(getMissionState(run).stepIndex).toBe(0);
+    stepMission(run, { ...pickup, mode: "foot", vehicleModel: "yellowTaxiCab" }, 0.05);
+    expect(getMissionState(run).stepIndex).toBe(0);
+    stepMission(run, { ...pickup, mode: "vehicle", vehicleModel: "yellowTaxiCab" }, 0.05);
+    const dropoff = getMissionState(run).objective;
+    expect(dropoff).toMatchObject({ role: "dropoff", vehicleModel: "yellowTaxiCab" });
+    expect(dropoff.passenger).toEqual(pickup.passenger);
+    expect(isOnLandOrBridge(dropoff.x, dropoff.z, 1.6, map)).toBe(true);
+    // Pickup and dropoff are a real drive apart, not the same corner.
+    expect(Math.hypot(dropoff.x - pickup.x, dropoff.z - pickup.z)).toBeGreaterThan(50);
+    stepMission(run, { ...dropoff, mode: "vehicle", vehicleModel: "yellowTaxiCab" }, 0.05);
+    expect(getMissionState(run)).toMatchObject({ status: "succeeded", objective: null });
+  }
+
+  // Stepping out mid-fare hides the other fares but keeps the active one
+  // listed so it can still be abandoned.
+  cabbie.sendFn = () => {};
+  service.action(cabbie, { action: "start", missionId: "taxi_hotel_run" });
+  expect(service.view(cabbie).run).toMatchObject({ missionId: "taxi_hotel_run", status: "active" });
+  cabbie.vehicleModel = null;
+  expect(visibleIds()).toEqual(["dockside_drop", "taxi_hotel_run"]);
 });

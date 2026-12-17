@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Turbo Heat NPC Island Map</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --ink:#1b1e3a; --paper:#fff6e3; --card:#fffdf4;
+    --pink:#ff2e88; --teal:#00b8a9; --yellow:#ffd21f; --orange:#ff7a1a; --red:#e63b2e;
+    --crew:#ff7a1a; --lead:#ff2e88; --boss:#f5b800; --side:#009e92; --antag:#d92b20; --local:#7a7f9a;
+  }
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .checker{height:14px;background:repeating-conic-gradient(var(--pink) 0 25%, var(--teal) 0 50%) 0 0/28px 28px;border-bottom:3px solid var(--ink);}
+  .stripes{height:10px;background:linear-gradient(180deg,var(--yellow) 0 34%,var(--orange) 34% 67%,var(--red) 67% 100%);}
+  .wrap{max-width:1500px;margin:0 auto;padding:18px 16px 28px;}
+  h1{
+    margin:2px 0 4px;font-size:clamp(28px,4.5vw,46px);font-weight:900;font-style:italic;
+    letter-spacing:-.5px;text-transform:uppercase;line-height:1;
+    text-shadow:3px 3px 0 var(--yellow), 6px 6px 0 rgba(255,46,136,.55);
+  }
+  .sub{font-weight:700;font-size:15px;margin:8px 0 16px;}
+  .sub b{background:var(--ink);color:#fff;padding:1px 8px;border-radius:99px;}
+
+  /* story flow */
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:0 0 14px;}
+  .flow .node{
+    flex:1 1 120px;border:3px solid var(--ink);border-radius:12px;background:var(--card);
+    padding:9px 10px;text-align:center;box-shadow:4px 4px 0 var(--ink);
+  }
+  .flow .node b{display:block;font-size:15px;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.15;}
+  .flow .node span{font-size:11.5px;font-weight:600;opacity:.75;line-height:1.25;display:block;margin-top:2px;}
+  .flow .node.core{background:var(--ink);color:#fff;}
+  .flow .node.core span{opacity:.85;}
+  .flow .node.fall{background:var(--red);color:#fff;}
+  .flow .node.parked{background:repeating-linear-gradient(45deg,#efe6cf 0 10px,#e6d9b8 10px 20px);color:#6b6248;}
+  .flow .arr{align-self:center;font-size:22px;font-weight:900;padding:0 5px;color:var(--pink);}
+
+  /* legend / filter */
+  .legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px;}
+  .legend .lab,.mlegend .lab{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;}
+  .legend button{
+    min-height:36px;border:2.5px solid var(--ink);border-radius:99px;background:#fff;
+    font:inherit;font-size:13px;font-weight:800;padding:5px 13px 5px 9px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;box-shadow:2.5px 2.5px 0 var(--ink);
+  }
+  .legend button .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);}
+  .legend button[aria-pressed="true"]{background:var(--ink);color:#fff;}
+  .legend .hint{font-size:12.5px;font-weight:600;opacity:.65;}
+
+  /* mission-type legend */
+  .mlegend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 16px;font-size:12.5px;font-weight:700;}
+  .mlegend .mitem{display:inline-flex;align-items:center;gap:6px;}
+  .badge{
+    display:inline-flex;align-items:center;justify-content:center;flex:none;
+    min-width:22px;border:2px solid var(--ink);border-radius:99px;padding:1px 6px;
+    font-size:10.5px;font-weight:900;line-height:1.25;letter-spacing:.03em;color:#fff;
+  }
+  .badge.b-S{background:var(--pink);}
+  .badge.b-R{background:var(--yellow);color:var(--ink);}
+  .badge.b-F{background:#009e92;}
+  .badge.b-X{background:var(--red);}
+  .badge.iconic{background:var(--ink);color:var(--yellow);letter-spacing:.05em;}
+
+  /* island columns */
+  .islands{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:start;}
+  .island{
+    border:3px solid var(--ink);border-radius:16px;background:var(--card);overflow:hidden;
+    box-shadow:5px 5px 0 var(--ink);
+  }
+  .island header{padding:12px 12px 10px;border-bottom:3px solid var(--ink);position:relative;}
+  .island .num{
+    position:absolute;top:8px;right:10px;font-size:44px;font-weight:900;font-style:italic;line-height:1;
+    color:rgba(255,255,255,.9);text-shadow:2px 2px 0 var(--ink);
+  }
+  .island .lv{display:inline-block;background:var(--ink);color:var(--yellow);font-size:11px;font-weight:900;
+    padding:2px 8px;border-radius:99px;letter-spacing:.05em;}
+  .island h2{margin:5px 0 1px;font-size:21px;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.05;padding-right:38px;}
+  .island .theme{font-size:12.5px;font-weight:700;opacity:.85;line-height:1.3;padding-right:34px;}
+  .job{
+    margin:10px 10px 2px;border:2.5px solid var(--ink);border-radius:10px;background:var(--yellow);
+    padding:7px 9px;font-size:12.5px;font-weight:800;line-height:1.3;
+  }
+  .job small{display:block;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.07em;opacity:.7;}
+  .job b{font-size:14px;}
+  .count{margin:8px 12px 0;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;opacity:.55;}
+
+  .group{padding:8px 10px 2px;}
+  .group > h3{
+    margin:0 0 6px;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.09em;
+    display:flex;align-items:center;gap:6px;
+  }
+  .group > h3::after{content:"";flex:1;border-top:2px dotted rgba(27,30,58,.35);}
+  .group > h3 .dot{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);flex:none;}
+  .chip{
+    display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;cursor:pointer;
+    border:2.5px solid var(--ink);border-radius:11px;background:#fff;padding:7px 8px 7px 6px;
+    margin:0 0 7px;font:inherit;min-height:48px;transition:transform .08s, opacity .15s, box-shadow .08s;
+  }
+  .chip:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink);}
+  .chip.sel{background:var(--yellow);box-shadow:3px 3px 0 var(--ink);}
+  .chip.dim{opacity:.22;}
+  .chip .ava{
+    width:40px;height:40px;border-radius:8px;border:2px solid var(--ink);flex:none;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff;
+  }
+  .chip .ava img{width:100%;height:100%;object-fit:cover;display:block;}
+  .chip .who{min-width:0;flex:1;}
+  .chip .name-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;}
+  .chip .name{font-size:14.5px;font-weight:900;line-height:1.15;}
+  .chip .role{display:block;font-size:11px;font-weight:800;opacity:.68;line-height:1.25;margin-top:1px;}
+  .chip .mission{display:block;font-size:11.5px;font-weight:600;line-height:1.32;margin-top:4px;color:rgba(27,30,58,.88);}
+  .chip .bar{margin-left:auto;width:7px;align-self:stretch;border-radius:99px;flex:none;}
+
+  /* bible sync: triangle, iconic women, dating */
+  .syncbox{
+    margin-top:20px;border:3.5px solid var(--ink);border-radius:18px;background:var(--ink);color:#fff;
+    box-shadow:6px 6px 0 var(--pink);overflow:hidden;
+  }
+  .syncbox > header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:13px 16px 11px;border-bottom:3px solid var(--pink);}
+  .syncbox h2{margin:0;font-size:clamp(22px,3vw,34px);font-weight:900;font-style:italic;text-transform:uppercase;line-height:1;color:var(--yellow);}
+  .syncbox header span{font-size:13px;font-weight:800;opacity:.88;}
+  .sync-grid{display:grid;grid-template-columns:1.15fr 1.25fr .9fr;}
+  .sync-grid section{padding:14px 16px 16px;}
+  .sync-grid section + section{border-left:2px dotted rgba(255,255,255,.35);}
+  .sync-grid h3{margin:0 0 10px;font-size:15px;font-weight:900;font-style:italic;text-transform:uppercase;color:var(--yellow);line-height:1.15;}
+  .sync-grid ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .sync-grid li{font-size:13.5px;font-weight:650;line-height:1.35;}
+  .sync-grid li b{font-weight:900;}
+  .sync-grid .dating p{margin:0;font-size:14px;font-weight:750;line-height:1.45;}
+  .sync-grid .dating strong{color:var(--yellow);}
+
+  /* vice key events */
+  .vice{
+    margin-top:26px;border:3.5px solid var(--ink);border-radius:18px;background:var(--card);
+    box-shadow:6px 6px 0 var(--orange);overflow:hidden;
+  }
+  .vice > header{background:#e8842c;color:#fff;padding:14px 16px 12px;border-bottom:3px solid var(--ink);position:relative;}
+  .vice .chapter{display:inline-block;background:var(--ink);color:var(--yellow);font-size:11px;font-weight:900;
+    padding:2px 9px;border-radius:99px;letter-spacing:.06em;text-transform:uppercase;}
+  .vice h2{margin:5px 0 2px;font-size:clamp(24px,3.6vw,38px);font-weight:900;font-style:italic;
+    text-transform:uppercase;line-height:1;text-shadow:2.5px 2.5px 0 var(--ink);}
+  .vice .plan{display:inline-block;margin-top:7px;background:#fff;color:var(--ink);border:2.5px solid var(--ink);
+    border-radius:99px;padding:3px 11px;font-size:12px;font-weight:800;}
+  .vice-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;padding:18px 16px 20px;align-items:start;}
+
+  .timeline{list-style:none;margin:0;padding:0;position:relative;}
+  .timeline::before{content:"";position:absolute;left:21px;top:14px;bottom:14px;width:5px;border-radius:99px;
+    background:repeating-linear-gradient(180deg,var(--orange) 0 12px,var(--yellow) 12px 24px);border:1.5px solid var(--ink);}
+  .event{position:relative;padding:0 0 14px 62px;}
+  .event:last-child{padding-bottom:0;}
+  .event .num{
+    position:absolute;left:0;top:8px;width:46px;height:46px;border-radius:50%;z-index:1;
+    background:var(--orange);color:#fff;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
+    display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;font-style:italic;
+  }
+  .event.finale .num{background:var(--pink);}
+  .event .card{border:2.5px solid var(--ink);border-radius:13px;background:#fff;padding:10px 12px;box-shadow:3.5px 3.5px 0 rgba(27,30,58,.9);}
+  .event.finale .card{background:var(--yellow);}
+  .event .title-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;}
+  .event h3{margin:0;font-size:17px;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.1;}
+  .event .where{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;opacity:.6;}
+  .givers{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 7px;}
+  .giver{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:99px;
+    background:var(--paper);padding:2px 10px 2px 2px;font-size:12.5px;font-weight:900;}
+  .giver .gava{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);overflow:hidden;flex:none;
+    display:flex;align-items:center;justify-content:center;background:#e8842c;color:#fff;font-size:10.5px;font-weight:900;}
+  .giver .gava img{width:100%;height:100%;object-fit:cover;display:block;}
+  .event .what{margin:0;font-size:13.5px;font-weight:650;line-height:1.35;}
+  .event .unlock{margin:7px 0 0;font-size:13px;font-weight:800;line-height:1.35;}
+  .event .unlock b{background:var(--teal);color:#fff;border:2px solid var(--ink);border-radius:6px;
+    padding:0 6px;font-size:10.5px;font-weight:900;letter-spacing:.05em;margin-right:5px;white-space:nowrap;}
+  .event .choice{color:var(--red);font-weight:900;}
+
+  .vice-side{position:sticky;top:14px;display:flex;flex-direction:column;gap:14px;}
+  .loop{border:3px solid var(--ink);border-radius:14px;background:var(--ink);color:#fff;padding:13px 14px;box-shadow:4px 4px 0 var(--orange);}
+  .loop h3{margin:0 0 9px;font-size:16px;font-weight:900;font-style:italic;text-transform:uppercase;color:var(--yellow);line-height:1.15;}
+  .loop ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .loop li{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:750;line-height:1.25;}
+  .exit{border:3px solid var(--ink);border-radius:14px;background:#1d9e75;color:#fff;padding:13px 14px;
+    box-shadow:4px 4px 0 var(--ink);text-align:center;}
+  .exit .arr{font-size:30px;font-weight:900;line-height:1;}
+  .exit b{display:block;font-size:19px;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.15;margin-top:2px;}
+  .exit span{font-size:13px;font-weight:800;}
+
+  footer{margin-top:20px;text-align:center;font-weight:800;font-size:14.5px;line-height:1.45;}
+  footer .src{display:block;margin-top:4px;font-size:12px;font-weight:600;opacity:.6;}
+
+  /* vice key deliverable: mission spec cards */
+  .deliverable{
+    background:var(--ink);color:#fff;padding:11px 16px;border-bottom:3px solid var(--ink);
+    font-size:14.5px;font-weight:800;line-height:1.4;
+  }
+  .deliverable b{color:var(--yellow);text-transform:uppercase;font-style:italic;}
+  .missions{display:flex;flex-direction:column;gap:10px;padding:16px;}
+  .mission{border:2.5px solid var(--ink);border-radius:13px;background:#fff;box-shadow:3.5px 3.5px 0 rgba(27,30,58,.9);overflow:hidden;}
+  .mission.finale{background:#fffbe8;}
+  .mission.outscope{opacity:.82;background:repeating-linear-gradient(45deg,#fff 0 14px,#f7efdb 14px 28px);}
+  .mission summary{
+    list-style:none;cursor:pointer;padding:10px 12px;display:flex;align-items:center;
+    flex-wrap:wrap;gap:7px 10px;min-height:56px;
+  }
+  .mission summary::-webkit-details-marker{display:none;}
+  .mission summary:focus-visible{outline:3px solid var(--pink);outline-offset:-3px;}
+  .mission .mid{
+    background:var(--orange);color:#fff;border:2.5px solid var(--ink);border-radius:8px;
+    padding:2px 8px;font-size:13px;font-weight:900;font-style:italic;white-space:nowrap;
+  }
+  .mission.finale .mid{background:var(--pink);}
+  .mission .mtitle{font-size:17px;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.1;}
+  .mission .mgivers{display:flex;flex-wrap:wrap;gap:5px;}
+  .mission .mmeta{margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+  .mission .reward{
+    background:var(--yellow);border:2px solid var(--ink);border-radius:99px;padding:2px 10px;
+    font-size:13px;font-weight:900;white-space:nowrap;
+  }
+  .status{border:2px solid var(--ink);border-radius:99px;padding:2px 9px;font-size:10.5px;font-weight:900;letter-spacing:.04em;white-space:nowrap;}
+  .status.exists{background:#1d9e75;color:#fff;}
+  .status.data{background:var(--teal);color:#fff;}
+  .status.newmech{background:var(--pink);color:#fff;}
+  .mission .chev{font-size:15px;font-weight:900;color:var(--pink);transition:transform .15s;}
+  .mission[open ] .chev{transform:rotate(90deg);}
+  .spec{border-top:2.5px dashed rgba(27,30,58,.35);padding:11px 14px 13px;display:grid;grid-template-columns:1fr 1fr;gap:9px 22px;}
+  .spec .row{display:flex;gap:9px;font-size:13.5px;font-weight:650;line-height:1.35;align-items:flex-start;}
+  .spec .row.wide{grid-column:1 / -1;}
+  .spec .k{
+    flex:none;background:var(--ink);color:var(--yellow);border-radius:6px;padding:1px 7px;
+    font-size:10.5px;font-weight:900;letter-spacing:.06em;margin-top:1px;min-width:64px;text-align:center;
+  }
+  .spec ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px;}
+  .spec .choice{color:var(--red);font-weight:900;}
+  .spec code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:800;background:var(--paper);border:1.5px solid rgba(27,30,58,.4);border-radius:5px;padding:0 4px;white-space:nowrap;}
+  .vice-bottom{display:grid;grid-template-columns:1.5fr 1fr .8fr;gap:14px;padding:0 16px 18px;align-items:stretch;}
+  .buildorder{border:3px solid var(--ink);border-radius:14px;background:#fff;padding:13px 14px;box-shadow:4px 4px 0 var(--ink);}
+  .buildorder h3{margin:0 0 9px;font-size:16px;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1.15;}
+  .buildorder .phase{display:flex;gap:9px;font-size:13.5px;font-weight:700;line-height:1.35;margin-bottom:8px;align-items:flex-start;}
+  .buildorder .phase .pk{flex:none;border:2px solid var(--ink);border-radius:7px;padding:1px 8px;font-size:11px;font-weight:900;white-space:nowrap;}
+  .buildorder .phase.a .pk{background:#1d9e75;color:#fff;}
+  .buildorder .phase.b .pk{background:var(--pink);color:#fff;}
+  .buildorder .reuse{font-size:12px;font-weight:650;line-height:1.45;opacity:.85;border-top:2px dotted rgba(27,30,58,.35);padding-top:8px;}
+  .buildorder code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;font-weight:800;}
+
+  @media (max-width:1180px){ .islands{grid-template-columns:repeat(3,1fr);} .vice-bottom{grid-template-columns:1fr 1fr;} }
+  @media (max-width:760px){
+    .islands{grid-template-columns:1fr;}
+    .flow .node{flex:1 1 40%;}
+    .flow .arr{padding:0 2px;font-size:18px;}
+    .island h2{font-size:24px;}
+    .chip .name{font-size:16px;}
+    .chip .mission{font-size:12.5px;}
+    .sync-grid{grid-template-columns:1fr;}
+    .sync-grid section + section{border-left:0;border-top:2px dotted rgba(255,255,255,.35);}
+    .vice-grid{grid-template-columns:1fr;padding:14px 12px 16px;}
+    .vice-side{position:static;}
+    .event{padding-left:54px;}
+    .event .num{width:40px;height:40px;font-size:18px;}
+    .timeline::before{left:18px;}
+    .event h3{font-size:16px;}
+    .event .what,.event .unlock{font-size:13px;}
+    .missions{padding:12px;}
+    .mission .mtitle{font-size:15.5px;}
+    .mission .mmeta{margin-left:0;width:100%;}
+    .spec{grid-template-columns:1fr;padding:10px 11px 12px;}
+    .vice-bottom{grid-template-columns:1fr;padding:0 12px 14px;}
+    .deliverable{font-size:13.5px;padding:10px 12px;}
+  }
+  @media (prefers-reduced-motion:reduce){ .chip{transition:none;} }
+</style>
+</head>
+<body>
+<div class="checker"></div>
+<div class="wrap">
+  <h1>NPCs by Island</h1>
+  <p class="sub"><b>32 named NPCs</b> &nbsp;islands 1–5 · who lives where, who gives which missions.</p>
+
+  <div class="flow" aria-label="Story flow">
+    <div class="node core"><b>Miami Core</b><span>intro: glamour, one big score, betrayed</span></div>
+    <div class="arr">➜</div>
+    <div class="node fall"><b>The Fall</b><span>wake broke on island 1, debt + ankle monitor</span></div>
+    <div class="arr">➜</div>
+    <div class="node"><b>Islands 1–5</b><span>the climb, one act per island ↓</span></div>
+    <div class="arr">➜</div>
+    <div class="node parked"><b>Islands 6–10</b><span>parked: Neon Marina → Miami Core</span></div>
+    <div class="arr">➜</div>
+    <div class="node core"><b>Miami Core</b><span>the return: clear your name or take the throne</span></div>
+  </div>
+
+  <div class="legend" id="legend">
+    <span class="lab">Role:</span>
+    <!-- buttons injected -->
+    <span class="hint">tap a role to spotlight it · tap an NPC to pin it</span>
+  </div>
+
+  <div class="mlegend" aria-label="Mission types">
+    <span class="lab">Missions:</span>
+    <span class="mitem"><span class="badge b-S">S</span> Story, one-time</span>
+    <span class="mitem"><span class="badge b-R">R</span> Repeatable job</span>
+    <span class="mitem"><span class="badge b-F">F</span> Local favor</span>
+    <span class="mitem"><span class="badge b-X">X</span> Illegal / antagonist alternative</span>
+  </div>
+
+  <div class="islands" id="islands"></div>
+
+  <section class="syncbox" aria-label="Crew triangle, iconic women, and dating rule">
+    <header>
+      <h2>The Triangle</h2>
+      <span>Luana runs the crew. Jake pays. Travis ruins everything.</span>
+    </header>
+    <div class="sync-grid">
+      <section>
+        <h3>Comedy engine</h3>
+        <ul>
+          <li><b>Luana:</b> dom boss of Jake, runs the plan, openly with Travis.</li>
+          <li><b>Jake:</b> resident cuck who pays for everything: rent, food, repairs, bail, dates he is not invited to.</li>
+          <li><b>Travis:</b> deranged but fun chaos. Lives with Luana in his messy Vice Key trailer and runs smuggling jobs out of Mangrove Bay.</li>
+          <li><b>Junior:</b> Luana's toddler. She says he is Jake's; obviously Travis's. Jake pays for diapers. Junior is never in danger and never in missions.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>★ Five iconic women</h3>
+        <ul>
+          <li><b>Luana Caminos:</b> dom getaway queen and crew boss.</li>
+          <li><b>Stephanie:</b> corrections dom, Law path, parole checks and prison.</li>
+          <li><b>Bia Lux:</b> livestream fame queen; your comeback is her content.</li>
+          <li><b>Roxie:</b> brand-deal getaway driver and Luana's rival.</li>
+          <li><b>Catarina:</b> cartel money with suburb elegance.</li>
+        </ul>
+      </section>
+      <section class="dating">
+        <h3>Dating rule</h3>
+        <p>Every female NPC is <strong>optionally dateable</strong>: hearts, dates, jealousy comedy, marriage perks later.</p>
+        <p style="margin-top:8px">Dating <strong>never affects or blocks</strong> the main story.</p>
+      </section>
+    </div>
+  </section>
+
+  <section class="vice" aria-label="Vice Key deliverable, exact mission definitions">
+    <header>
+      <span class="chapter">Chapter 1: Broke</span>
+      <h2>Vice Key — Every Mission, Exactly</h2>
+      <span class="plan">Tap a mission to expand its exact spec.</span>
+    </header>
+    <div class="deliverable"><b>Vice Key deliverable</b> — Chapter 1: Broke. Debt to Redban: $2,500. Finish = debt paid + trailer yours + Mangrove unlocked.</div>
+    <div class="missions" id="missions"></div>
+    <div class="vice-bottom">
+      <div class="buildorder">
+        <h3>Build order</h3>
+        <div class="phase a"><span class="pk">PHASE A · SHIPS FIRST</span><span>Data only: VK-01, VK-02, VK-03, VK-04, VK-05, VK-07, VK-08</span></div>
+        <div class="phase b"><span class="pk">PHASE B · NEW MECHANICS</span><span>VK-06 tow hook · VK-09/VK-10 choice dialogue · VK-11 island gate · VK-00 intro last</span></div>
+        <div class="reuse">
+          Reuse what exists: talk (T) dialogue · reach_zone rings in vehicle · passenger pickup/dropoff · timers · wanted/police · JOB DONE receipt.<br>
+          Anchors that exist: <code>JAKE_BLUE_STILT</code> <code>TRAILER_HOUSE</code> <code>MARINA</code> <code>BAIT_SHOP</code> <code>VICE_KEY_HOTEL</code> <code>PARKWAY_DINER</code> <code>SURF_SHOP</code> <code>NORTH_LOOP_HOUSE</code> <code>SOUTH_LOOP_HOUSE</code>
+        </div>
+      </div>
+      <div class="loop">
+        <h3>Repeatable loop<br>(any time)</h3>
+        <ul>
+          <li><span class="badge b-R">R</span> Redban courier, random anchors, $300–600</li>
+          <li><span class="badge b-F">F</span> Bob tow + repair</li>
+          <li><span class="badge b-F">F</span> Marta / Rosa / Ray favors, daily hearts</li>
+          <li><span class="badge b-F">F</span> Talk + hearts</li>
+          <li><span class="badge b-X">X</span> Free-roam crime + wanted</li>
+        </ul>
+      </div>
+      <div class="exit">
+        <div class="arr">➜</div>
+        <b>2 Mangrove Bay · Lv 3</b>
+        <span>ALL taxi = Nico</span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Story leads give the chapter. Job bosses give repeatable money.<br>
+    Locals give favors. Antagonists give the dirty alternative.
+    <span class="src">One NPC = one home island · One job family = one owner</span>
+    <span class="src">Synced with docs/world-bible.md. Update both together, always.</span>
+  </footer>
+</div>
+<div class="stripes"></div>
+
+<script>
+var ROLES = {
+  crew:  { label: "Crew",       color: "#ff7a1a" },
+  lead:  { label: "Story lead", color: "#ff2e88" },
+  boss:  { label: "Job boss",   color: "#f5b800" },
+  side:  { label: "Side",       color: "#009e92" },
+  antag: { label: "Antagonist", color: "#d92b20" },
+  local: { label: "Local",      color: "#7a7f9a" }
+};
+var GROUP_ORDER = ["crew", "lead", "boss", "side", "antag", "local"];
+var TYPES = {
+  S: "Story, one-time",
+  R: "Repeatable job",
+  F: "Local favor",
+  X: "Illegal / antagonist alternative"
+};
+
+/* [name, roleType, tiny role label, avatar file or null, mission badge, mission line] */
+var ISLANDS = [
+  { n:1, lv:"Lv 1", name:"Vice Key", theme:"Really poor · trailer homes", color:"#e8842c",
+    job:"Courier deliveries", owner:"Redban",
+    npcs:[
+      ["Jake Duval","crew","Crew / boat contact · resident cuck who pays for everything","jake-duval","S",
+        "Crew/boat story: finds you, boat runs, Mangrove escape finale"],
+      ["Luana Caminos","crew","Crew / getaway mentor · dom boss of Jake","luana-caminos","S",
+        "Getaway story: runs Jake, openly with Travis; escape tutorial, getaway tests, heist prep"],
+      ["Redban","boss","Job boss of island 1","redban","R",
+        "Courier deliveries + boat rental"],
+      ["Bob","local","Mechanic",null,"F",
+        "Mechanic tutorial, repair/tow errands, unlocks mechanic role"],
+      ["Marta","local","Trailer-row neighbor",null,"F",
+        "Trailer/hotel errands, passenger"],
+      ["Rosa","local","Diner gossip hub",null,"F",
+        "Diner errands + gossip intel"],
+      ["Ray","local","Lifeguard",null,"F",
+        "Beach rescue / lifeguard errands"]
+    ]},
+  { n:2, lv:"Lv 3", name:"Mangrove Bay", theme:"Fishing map · swamp docks", color:"#1d9e75",
+    job:"ALL taxi missions", owner:"Nico Belic",
+    npcs:[
+      ["Carl Hampton","lead","Conspiracy radio host","carl-hampton","S",
+        "Conspiracy investigation"],
+      ["Nico Belic","boss","Job boss: ALL taxi","nico-belic","R",
+        "ALL taxi + taxi license story"],
+      ["Ramon Belic","side","Taxi dispatch / cousin chaos","ramon-belic","S/F",
+        "Special fares, debt disasters, bowling (Nico owns taxi)"],
+      ["Travis Philips","antag","Deranged but fun chaos","travis-philips","X",
+        "Smuggling + chaos deliveries · has a messy Vice Key trailer with Luana"],
+      ["Kai","local","Fisher",null,"F",
+        "Fishing runs + boat tutorial"],
+      ["Mrs. Alvarez","local","Island memory",null,"F",
+        "Food/market errands, regular passenger"]
+    ]},
+  { n:3, lv:"Lv 6", name:"Rust Harbor", theme:"Industrial port · nuclear plant · prison", color:"#c94f38",
+    job:"ALL repo missions", owner:"Frank Clinton",
+    npcs:[
+      ["Lester Crust","lead","Heist planner","lester-crust","S",
+        "Industrial heist chain"],
+      ["Frank Clinton","boss","Job boss: ALL repo","frank-clinton","R",
+        "ALL repo + repo license story"],
+      ["Stephanie","side","Corrections dom · Law / prison, the cop path","stephanie","S/R",
+        "Law path: prison transport, parole checks, cop unlock"],
+      ["Claudio Speed","side","Getaway driver","claudio-speed","R",
+        "Getaway contracts"],
+      ["Lamarr Davis","side","Street racer","lamarr-davis","R",
+        "Street races + roast battles"],
+      ["Big Vape","antag","Dock + prison muscle","big-vape","X",
+        "Dock muscle + food runs gone wrong"]
+    ]},
+  { n:4, lv:"Lv 10", name:"Pelican Strip", theme:"Neon motels · beach fame", color:"#ff2e88",
+    job:"Fame / promo / stunts", owner:"Bobby Ice + Dre King",
+    npcs:[
+      ["Bia Lux","lead","Livestream fame queen","bia-lux","S",
+        "Livestream comeback story"],
+      ["Roxie","lead","Brand-deal getaway driver · Luana's rival","roxie","S",
+        "Brand deals + getaway story"],
+      ["Bobby Ice","boss","Job boss: promo / security","bobby-ice","R",
+        "Promo stunts + club security"],
+      ["Dre King","boss","Job boss: viral / races","dre-king","R",
+        "Viral shoots + promo races"],
+      ["Lancelot Dance","side","Nightclub deals","lancelot-dance","X",
+        "Club deals + double-crosses"],
+      ["Luna","local","Barista, daytime Strip",null,"F",
+        "Cafe errands"],
+      ["DJ Groove","local","Club host",null,"F",
+        "Party + race-night hosting"]
+    ]},
+  { n:5, lv:"Lv 15", name:"Coral Heights", theme:"Pastel suburbs · property", color:"#7c5cbf",
+    job:"Property: buy / flip / rent", owner:"Mike Townsend",
+    npcs:[
+      ["Carlos Johnson","lead","Defends his block","carlos-johnson","S",
+        "Neighborhood defense story"],
+      ["Mike Townsend","boss","Job boss: property empire","mike-townsend","R",
+        "Property buy/flip/rent + family heist side"],
+      ["Raul Batista","antag","The betrayer, now “developer”","raul-batista","S",
+        "Antagonist only: developer buying islands, dirty-deal temptations, no repeatable job"],
+      ["Catarina","side","Cartel money · suburb elegance","catarina","X",
+        "Cartel courier + money laundering through houses"],
+      ["Ken Rosenburger","side","Lawyer","ken-rosenburger","R",
+        "Legal cleanups, fight Raul on paper"],
+      ["Tony Verano","side","Old empire, retiring rich","tony-verano","X",
+        "Turf + club takeover, old empire"]
+    ]}
+];
+
+function initials(name){
+  var parts = name.replace(".", "").split(" ");
+  return (parts[0][0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
+}
+var ICONIC = {
+  "Luana Caminos": true,
+  "Stephanie": true,
+  "Bia Lux": true,
+  "Roxie": true,
+  "Catarina": true
+};
+function badgeLabel(badge){
+  return badge.split("/").map(function(t){ return TYPES[t]; }).join(" + ");
+}
+
+var islandsEl = document.getElementById("islands");
+ISLANDS.forEach(function(isl){
+  var card = document.createElement("section");
+  card.className = "island";
+  var html =
+    '<header style="background:' + isl.color + ';color:#fff">' +
+      '<span class="num">' + isl.n + '</span>' +
+      '<span class="lv">' + isl.lv + ' GATE</span>' +
+      '<h2>' + isl.name + '</h2>' +
+      '<div class="theme">' + isl.theme + '</div>' +
+    '</header>' +
+    '<div class="job"><small>Main job here</small>' + isl.job + ' → <b>' + isl.owner + '</b></div>' +
+    '<div class="count">' + isl.npcs.length + ' NPCs live here</div>';
+
+  GROUP_ORDER.forEach(function(g){
+    var members = isl.npcs.filter(function(x){ return x[1] === g; });
+    if (!members.length) return;
+    html += '<div class="group"><h3><span class="dot" style="background:' + ROLES[g].color + '"></span>' +
+            ROLES[g].label + '</h3>';
+    members.forEach(function(m){
+      var ava = m[3]
+        ? '<span class="ava"><img src="../assets/npcs/avatars/' + m[3] + '.webp" alt="" loading="lazy"></span>'
+        : '<span class="ava" style="background:' + isl.color + '">' + initials(m[0]) + '</span>';
+      html += '<button type="button" class="chip" data-role="' + g + '" data-mission="' + m[4] + '" aria-pressed="false"' +
+                ' aria-label="' + m[0] + (ICONIC[m[0]] ? ', iconic woman' : '') + ', ' + m[2] + '. ' + badgeLabel(m[4]) + ': ' + m[5] + '">' +
+                ava +
+                '<span class="who">' +
+                  '<span class="name-row"><span class="name">' + m[0] + '</span>' +
+                  '<span class="badge b-' + m[4].charAt(0) + '">' + m[4] + '</span>' +
+                  (ICONIC[m[0]] ? '<span class="badge iconic">★ ICONIC</span>' : '') + '</span>' +
+                  '<span class="role">' + m[2] + '</span>' +
+                  '<span class="mission">' + m[5] + '</span>' +
+                '</span>' +
+                '<span class="bar" style="background:' + ROLES[g].color + '"></span>' +
+              '</button>';
+    });
+    html += '</div>';
+  });
+  card.innerHTML = html;
+  islandsEl.appendChild(card);
+});
+
+/* legend filter buttons */
+var legend = document.getElementById("legend");
+var hint = legend.querySelector(".hint");
+var activeRole = null;
+GROUP_ORDER.forEach(function(g){
+  var b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-pressed", "false");
+  b.innerHTML = '<span class="dot" style="background:' + ROLES[g].color + '"></span>' + ROLES[g].label;
+  b.addEventListener("click", function(){
+    activeRole = (activeRole === g) ? null : g;
+    legend.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", "false"); });
+    if (activeRole) b.setAttribute("aria-pressed", "true");
+    document.querySelectorAll(".chip").forEach(function(c){
+      c.classList.toggle("dim", !!activeRole && c.getAttribute("data-role") !== activeRole);
+    });
+  });
+  legend.insertBefore(b, hint);
+});
+
+/* tap an NPC to pin-highlight it */
+document.querySelectorAll(".chip").forEach(function(c){
+  c.addEventListener("click", function(){
+    var was = c.classList.contains("sel");
+    document.querySelectorAll(".chip.sel").forEach(function(x){
+      x.classList.remove("sel"); x.setAttribute("aria-pressed", "false");
+    });
+    if (!was) { c.classList.add("sel"); c.setAttribute("aria-pressed", "true"); }
+  });
+});
+
+/* vice key missions: exact spec per mission.
+   [id, title, badge, [[giver, avatar|null],...], reward, statusClass, statusLabel,
+    start, [steps], fail, rewardLine, unlock, extraClass] */
+var MISSIONS = [
+  ["VK-00", "The Fall · Intro, Miami Core", "S",
+    [["Jake", "jake-duval"], ["Luana", "luana-caminos"]],
+    "No reward", "newmech", "NEW MECHANIC · intro island, later",
+    "New character created.",
+    ["Drive supercar with crew to the score.",
+     "Raul betrays crew, Stephanie raid, wanted max.",
+     "Boat chase, crash, blackout."],
+    "None. Scripted, cannot fail.",
+    "None.",
+    "Wake on Vice Key: $0, broken car, ankle monitor, debt $2,500 to Redban. Not in Vice Key deliverable scope.",
+    "outscope"],
+  ["VK-01", "Wake Up Broke", "S",
+    [["Luana", "luana-caminos"], ["Travis", "travis-philips"], ["Jake", "jake-duval"], ["Redban", "redban"]],
+    "$0", "exists", "PLAYTEST",
+    "Open at Travis’s messy Vice Key trailer. Travis drives Luana’s smoking Corsa Wind ’98 into a wall. They argue about the stuff and send the player after Jake’s car.",
+    ["Steal Jake’s yellow Chevre El Caminbro at <code>JAKE_BLUE_STILT</code> (F).",
+     "Drive it to <code>MARINA</code>, get out and talk to Redban. He takes over the delivery and explains the $2,500 debt.",
+     "Talk to Bob. Leave Jake’s car at the marina; Redban texts the Gulf courier job."],
+    "No timer or wanted level. The Caminbro respawns at Jake’s if wrecked.",
+    "$0.",
+    "Contacts, Redban courier jobs, local favors.",
+    ""],
+  ["VK-02", "Dockside Drop", "S/R",
+    [["Redban", "redban"]],
+    "$750 first clear", "exists", "EXISTS",
+    "Talk Redban at <code>MARINA</code>, or Missions menu.",
+    ["Drive through <code>MARINA</code> pickup ring.",
+     "Package loaded. 45s timer starts.",
+     "Drive to <code>BAIT_SHOP</code> ring before timer ends."],
+    "Timer runs out = retry. No debt penalty.",
+    "$750 first clear.",
+    "Repeatable Redban courier variants (R): $300–600, random anchor pairs.",
+    ""],
+  ["VK-03", "Marta's Check-In", "F",
+    [["Marta", null]],
+    "$350", "data", "DATA ONLY · any car",
+    "Talk Marta at <code>TRAILER_HOUSE</code>. Reuse taxi_hotel_run, remove taxi-only.",
+    ["Pick up Marta as passenger.",
+     "Drive her to <code>VICE_KEY_HOTEL</code> in 120s.",
+     "Drop off. She tips + gossip: Raul flyer buying trailers."],
+    "Late = half pay, still completes.",
+    "$350 (half if late).",
+    "Marta hearts, hotel intel.",
+    ""],
+  ["VK-04", "Rosa's Diner Run", "F",
+    [["Rosa", null]],
+    "$300", "data", "DATA ONLY",
+    "Talk Rosa at <code>PARKWAY_DINER</code>.",
+    ["Pick up food crate at <code>PARKWAY_DINER</code>.",
+     "Deliver to <code>VICE_KEY_HOTEL</code> in 90s.",
+     "Return empty crates to the diner."],
+    "Timer runs out = retry.",
+    "$300.",
+    "Rosa hearts, free diner meal perk, gossip intel.",
+    ""],
+  ["VK-05", "Ray's Beach Rescue", "F",
+    [["Ray", null]],
+    "$300", "data", "DATA ONLY",
+    "Talk Ray at <code>SURF_SHOP</code>.",
+    ["Drive checkpoint rings along beach loop, in order, x4.",
+     "Stop at <code>SURF_SHOP</code>. Rescued swimmer safe."],
+    "Miss a ring = turn back. No timer fail first run, 90s bonus timer only.",
+    "$300.",
+    "Ray hearts, beach shortcut knowledge.",
+    ""],
+  ["VK-06", "Bob Fixes It", "F/S",
+    [["Bob", null]],
+    "$400", "newmech", "NEW MECHANIC · tow hook",
+    "Talk Bob at <code>MARINA</code>. Fallback data-only version: drive slow escort, no tow hook.",
+    ["Drive Bob as passenger to broken car at <code>TRAILER_HOUSE</code>.",
+     "Tow/escort broken car to <code>MARINA</code> garage, slow. Damage meter runs.",
+     "Bob repairs it. Test drive ring at marina."],
+    "Tow damage hits 100% = restart tow step only.",
+    "$400.",
+    "YOUR CAR fixed, mechanic role path, repair discount.",
+    ""],
+  ["VK-07", "Jake's Boat Run", "S",
+    [["Jake", "jake-duval"]],
+    "$800", "data", "DATA ONLY · car version, boat later",
+    "Talk Jake at <code>MARINA</code>, after VK-06.",
+    ["Pick up crate at <code>MARINA</code>.",
+     "Checkpoints: <code>BAIT_SHOP</code>, then <code>SURF_SHOP</code>.",
+     "Scripted wanted +1. Lose the police.",
+     "Deliver to <code>PARKWAY_DINER</code> back door."],
+    "Busted = retry, keep your cash.",
+    "$800.",
+    "Crew trust, Jake hearts, smuggling hint: Carl / Mangrove.",
+    ""],
+  ["VK-08", "Luana's Getaway Test", "S",
+    [["Luana", "luana-caminos"]],
+    "$800", "data", "DATA ONLY",
+    "Talk Luana at <code>TRAILER_HOUSE</code>, after VK-07.",
+    ["Luana rides passenger. Drive rings x5, fast.",
+     "Scripted wanted +2.",
+     "Lose police before timer ends.",
+     "Park at <code>MARINA</code> clean, no wanted."],
+    "Busted or timer out = retry.",
+    "$800.",
+    "Getaway perk, Luana hearts/dating unlocked (optional), heist prep flag.",
+    ""],
+  ["VK-09", "Parole Check", "S",
+    [["Stephanie", "stephanie"], ["Raul flyer", "raul-batista"]],
+    "$0", "newmech", "NEW MECHANIC · choice dialogue",
+    "Auto trigger at <code>TRAILER_HOUSE</code> after VK-08. Stephanie arrives.",
+    ["<span class=\"choice\">Choice dialogue:</span> polite (law) / lie (street) / flirt (chaos).",
+     "Drive clean to <code>PARKWAY_DINER</code>, gain no wanted.",
+     "Find Raul developer flyer on trailer. <span class=\"choice\">Choice: keep / tear.</span>"],
+    "Gain wanted = Stephanie warning + retry the drive.",
+    "$0.",
+    "Wanted system explained, Law/Street flags set, Raul plot planted.",
+    ""],
+  ["VK-10", "Pay Redban", "S",
+    [["Redban", "redban"]],
+    "$1,500", "newmech", "NEW MECHANIC · choice",
+    "Talk Redban at <code>MARINA</code>. Debt balance shown. Data-only version: two delivery rings = the choice.",
+    ["Pick up big package at <code>MARINA</code>.",
+     "<span class=\"choice\">Choice:</span> ring A <code>BAIT_SHOP</code> deliver clean (mercy/law) · ring B <code>VICE_KEY_HOTEL</code> skim buyer (greed/street, +$500 extra, wanted +2).",
+     "Return to Redban at <code>MARINA</code>."],
+    "Busted = retry.",
+    "$1,500 clean · $2,000 skim.",
+    "DEBT PAID. Trailer is yours. Boat rental discount.",
+    "finale"],
+  ["VK-11", "Leave Vice Key", "S",
+    [["Jake", "jake-duval"], ["Luana", "luana-caminos"]],
+    "$1,000", "newmech", "NEW MECHANIC · island gate",
+    "Talk Luana at <code>TRAILER_HOUSE</code> after VK-10. Lv 3 required, grind courier/favors if short.",
+    ["Crew passenger run: <code>TRAILER_HOUSE</code> to <code>MARINA</code> checkpoints.",
+     "Stephanie chase, wanted +2. Lose her.",
+     "Board boat / bridge gate. Ankle monitor range expands."],
+    "Busted = retry.",
+    "$1,000.",
+    "MANGROVE BAY unlocked, Nico taxi. Trailer stays home base. Chapter 1 DONE receipt.",
+    "finale"]
+];
+
+var missionsEl = document.getElementById("missions");
+MISSIONS.forEach(function(m, idx){
+  var givers = m[3].map(function(g){
+    var ava = g[1]
+      ? '<span class="gava"><img src="../assets/npcs/avatars/' + g[1] + '.webp" alt="" loading="lazy"></span>'
+      : '<span class="gava">' + initials(g[0]) + '</span>';
+    return '<span class="giver">' + ava + g[0] + '</span>';
+  }).join("");
+  var steps = m[8].map(function(s){ return "<li>" + s + "</li>"; }).join("");
+  var d = document.createElement("details");
+  d.className = "mission" + (m[12] ? " " + m[12] : "");
+  if (idx === 0) d.open = true;
+  d.innerHTML =
+    "<summary>" +
+      '<span class="mid">' + m[0] + "</span>" +
+      '<span class="mtitle">' + m[1] + "</span>" +
+      '<span class="badge b-' + m[2].charAt(0) + '">' + m[2] + "</span>" +
+      '<span class="mgivers">' + givers + "</span>" +
+      '<span class="mmeta">' +
+        '<span class="reward">' + m[4] + "</span>" +
+        '<span class="status ' + m[5] + '">' + m[6] + "</span>" +
+        '<span class="chev">▶</span>' +
+      "</span>" +
+    "</summary>" +
+    '<div class="spec">' +
+      '<div class="row wide"><span class="k">START</span><span>' + m[7] + "</span></div>" +
+      '<div class="row wide"><span class="k">STEPS</span><ol>' + steps + "</ol></div>" +
+      '<div class="row"><span class="k">FAIL</span><span>' + m[9] + "</span></div>" +
+      '<div class="row"><span class="k">REWARD</span><span>' + m[10] + "</span></div>" +
+      '<div class="row wide"><span class="k">UNLOCK</span><span>' + m[11] + "</span></div>" +
+    "</div>";
+  missionsEl.appendChild(d);
+});
+</script>
+</body>
+</html>

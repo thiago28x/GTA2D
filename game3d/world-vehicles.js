@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
+import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { createDamageState } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 
 function shortestAngleDiff(from, to) {
@@ -26,6 +28,7 @@ export class WorldVehiclesManager {
     this.byNetId = new Map(); // netId -> DrivableVehicle
     this.metadata = new Map();
     this.inactive = new Map();
+    this.closeups = new VehicleCloseups();
     this.list = []; // cached array for physics/HUD iteration
   }
 
@@ -41,7 +44,29 @@ export class WorldVehiclesManager {
   applyMetaList(metaList = []) {
     // Welcome describes the entire island. Build meshes lazily when the
     // first nearby snapshot arrives, including parked vehicles.
-    for (const m of metaList) if (m?.n) this.metadata.set(m.n, m);
+    for (const m of metaList) {
+      if (!m?.n) continue;
+      const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
+      if (vehicle && m.color !== undefined && vehicle.colorHex !== m.color) {
+        this.closeups.remove(vehicle);
+        const model = buildCar(vehicle.carId, { forwardAxis: "z", color: m.color });
+        batchVehicleBody(model);
+        const prior = vehicle.group;
+        const parent = prior.parent;
+        prior.removeFromParent();
+        vehicle.dispose();
+        Object.assign(vehicle, {
+          group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels,
+          rotors: model.rotors ?? [], kickstand: model.kickstand ?? null,
+          colorHex: m.color, _disposeModel: model.dispose,
+        });
+        vehicle.group.rotation.order = "YXZ";
+        if (parent) parent.add(vehicle.group);
+        vehicle.syncTransform();
+      }
+      if (vehicle) vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+      this.metadata.set(m.n, m);
+    }
   }
 
   updateInterest(snapshot = [], removed = []) {
@@ -49,11 +74,13 @@ export class WorldVehiclesManager {
     for (const id of removed) {
       const v = this.byNetId.get(id);
       if (!v) continue;
+      this.closeups.remove(v);
       this.group.remove(v.group);
       this.byNetId.delete(id);
       if (v.sinking) {
         v.dispose?.();
       } else {
+        v.deformation?.reset();
         this.inactive.set(id, v);
       }
       changed = true;
@@ -69,13 +96,17 @@ export class WorldVehiclesManager {
         v.z = sv.z;
         v.heading = sv.h;
         v.speed = sv.s;
+        v.fallAngle = sv.fa ?? 0;
+        v.bounceY = sv.by ?? 0;
         v.ownerEjected = false;
         v.ownerEjectedAt = 0;
+        v.riderDead = Boolean(sv.rd);
         v.syncTransform();
       } else {
         const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
         batchVehicleBody(built);
         v = new DrivableVehicle({
+          map: this.map,
           id: `veh_${m.n}`,
           carId: m.model,
           colorHex: m.color ?? null,
@@ -89,6 +120,8 @@ export class WorldVehiclesManager {
         });
         v.netId = m.n;
       }
+      v.engineLocked = Boolean(m.engineLocked);
+      v.storyUnavailable = Boolean(m.storyUnavailable);
       this.group.add(v.group);
       this.byNetId.set(m.n, v);
       changed = true;
@@ -110,6 +143,7 @@ export class WorldVehiclesManager {
       if (!v) continue;
 
       v.netState = sv.st || v.netState;
+      v.riderDead = Boolean(sv.rd);
       v.driverNetId = sv.d || 0;
       v.targetX = sv.x;
       v.targetZ = sv.z;
@@ -119,25 +153,43 @@ export class WorldVehiclesManager {
 
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
+      v.targetFallAngle = sv.fa ?? 0;
+      v.targetBounceY = sv.by ?? 0;
       v.contactTarget = null;
       if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
         if (v.startSinking()) {
           onWaterSplash?.(v);
         }
       }
-      if (sv.st === VEHICLE_STATE.WRECKED && !v.damage?.exploded) {
-        v.damage.exploded = true;
-        v.damage.stage = "wrecked";
-        v.damage.hp = 0;
-        v.altitude = 0;
-        v.flightPhase = "water";
+      if (sv.st === VEHICLE_STATE.WRECKED) {
+        v.speed = 0;
+        v.targetSpeed = 0;
+        v.bumpVx = 0;
+        v.bumpVz = 0;
+        v.targetBumpX = 0;
+        v.targetBumpZ = 0;
+        if (!v.damage?.exploded) {
+          v.damage.exploded = true;
+          v.damage.stage = "wrecked";
+          v.damage.hp = 0;
+          v.altitude = 0;
+          v.flightPhase = "water";
+        }
+      } else if (v.damage?.exploded) {
+        // Vehicle slot was garbage-collected & recycled out of sight by the server
+        v.damage = createDamageState(v.spec?.maxHp ?? 800, { isNpc: v.isNpc });
+        v.speedMultiplier = 1;
       }
       // Keep the raw snapshot object `sv` (not `v`): _reconcileDriven expects `sv.n`/server coords,
       // and throwing here aborts onSnapshot before npcManager.syncDrivers() can mount traffic drivers.
       if (sv.n === localDrivenNetId) driven = sv;
     }
     // Replay only after every nearby vehicle has its target for this tick.
-    if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
+    if (driven?.sm) {
+      const v = this.get(driven.n);
+      Object.assign(v, { x: driven.x, z: driven.z, heading: driven.h, speed: driven.s, bumpVx: 0, bumpVz: 0 });
+      v.syncTransform();
+    } else if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
   }
 
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
@@ -183,7 +235,11 @@ export class WorldVehiclesManager {
       const prevX = v.x;
       const prevZ = v.z;
       const prevAlt = v.altitude || 0;
+      const prevFall = v.fallAngle || 0;
+      const prevBounce = v.bounceY || 0;
       v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
+      v.fallAngle = prevFall + ((v.targetFallAngle || 0) - prevFall) * alpha;
+      v.bounceY = prevBounce + ((v.targetBounceY || 0) - prevBounce) * alpha;
       const dist = Math.hypot(tx - v.x, tz - v.z);
       if (dist > 14) {
         v.x = tx;
@@ -207,9 +263,17 @@ export class WorldVehiclesManager {
         }
       }
 
+      v.updateDoors?.(dt);
+      v.updateDeformation?.(dt);
       if (v.sinking) {
         v.updateSinking(dt);
-      } else if (dt > 0.0001 && (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 || Math.abs((v.altitude || 0) - prevAlt) > 0.0005)) {
+      } else if (
+        dt > 0.0001 &&
+        (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 ||
+          Math.abs((v.altitude || 0) - prevAlt) > 0.0005 ||
+          Math.abs((v.fallAngle || 0) - prevFall) > 0.001 ||
+          Math.abs((v.bounceY || 0) - prevBounce) > 0.001)
+      ) {
         v.syncTransform();
       } else if (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) {
         v.syncTransform();
@@ -217,7 +281,12 @@ export class WorldVehiclesManager {
     }
   }
 
+  updateCloseups(dt, focus, activeVehicle, overview) {
+    this.closeups.update(dt, this.list, focus, activeVehicle, overview || !this.group.visible);
+  }
+
   clear() {
+    this.closeups.clear();
     for (const v of this.byNetId.values()) {
       this.group.remove(v.group);
       v.dispose?.();

@@ -127,9 +127,11 @@ export class RoomRegistry {
       checkpointIntervalMs: this.config.checkpointIntervalMs,
       store: this.store,
       colliders: layout.colliders || [],
+      buildingAnchors: layout.buildingAnchors || [],
       parkedVehicles: layout.initialParkedVehicles || [],
       trafficCount,
       map: layout.map || null,
+      docksidePlaytest: layout.docksidePlaytest ?? null,
     });
     room.start();
 

@@ -16,10 +16,17 @@ export const NET_DEFAULTS = {
 
 export const C2S = {
   JOIN: "join",
+  ATTACK: "attack",
   INPUT: "input",
   VEHICLE_ENTER: "vehicle_enter",
   VEHICLE_EXIT: "vehicle_exit",
+  DEV_SPAWN_CAR: "dev_spawn_car",
   MISSION_ACTION: "mission_action",
+  NPC_ACTION: "npc_action",
+  INTERIOR_ENTER: "interior_enter",
+  INTERIOR_EXIT: "interior_exit",
+  INTERIOR_TRANSACT: "interior_transact",
+  PICKUP_CLAIM: "pickup_claim",
   PING: "ping",
   CHAT: "chat",
 };
@@ -30,6 +37,11 @@ export const S2C = {
   PLAYER_META: "player_meta",
   VEHICLE_META: "vehicle_meta",
   MISSION_STATE: "mission_state",
+  NPC_STATE: "npc_state",
+  INTERIOR_STATE: "interior_state",
+  INTERIOR_RESULT: "interior_result",
+  PICKUP_RESULT: "pickup_result",
+  PICKUP_TAKEN: "pickup_taken",
   PONG: "pong",
   ERROR: "error",
   CHAT: "chat",
@@ -78,6 +90,7 @@ export function sanitizeInput(raw) {
     right: Boolean(raw?.right),
     brake: Boolean(raw?.brake),
     sprint: Boolean(raw?.sprint),
+    jump: Boolean(raw?.jump),
     azimuth,
   };
 }

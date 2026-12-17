@@ -161,32 +161,51 @@ export class PixelBuildingRenderer {
   }
 
   _setupPointerControls() {
-    let dragging = false;
+    let dragMode = null;
     let lastX = 0;
     let lastY = 0;
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      dragging = true;
+      if (e.button === 0) {
+        dragMode = "orbit";
+      } else if (e.button === 1) {
+        dragMode = "pan";
+      } else {
+        return;
+      }
+      e.preventDefault();
       lastX = e.clientX;
       lastY = e.clientY;
       this.canvas.setPointerCapture(e.pointerId);
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
+      if (!dragMode) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
 
-      this.azimuth -= dx * 0.008;
-      this.elevation = Math.max(0.22, Math.min(1.25, this.elevation + dy * 0.006));
+      if (dragMode === "orbit") {
+        this.azimuth -= dx * 0.008;
+        this.elevation = Math.max(0.22, Math.min(1.25, this.elevation + dy * 0.006));
+      } else {
+        this.camera.updateMatrixWorld();
+        const unitsPerPixel =
+          (this.camera.top - this.camera.bottom) /
+          Math.max(1, this.canvas.clientHeight || window.innerHeight);
+        const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+        this.target
+          .addScaledVector(right, -dx * unitsPerPixel)
+          .addScaledVector(up, dy * unitsPerPixel);
+      }
       this._updateCamera();
       this.render();
     });
 
     const endDrag = () => {
-      dragging = false;
+      dragMode = null;
     };
     this.canvas.addEventListener("pointerup", endDrag);
     this.canvas.addEventListener("pointercancel", endDrag);
@@ -204,10 +223,10 @@ export class PixelBuildingRenderer {
     );
   }
 
-  /** Frame either a whole house (zoom 1) or a single small prop. */
-  setView(zoom, targetY) {
+  /** Set the camera zoom and target for the current model. */
+  setView(zoom, targetY, targetX = 0, targetZ = 0) {
     this.zoom = zoom;
-    this.target.y = targetY;
+    this.target.set(targetX, targetY, targetZ);
     this._updateCamera();
     this.render();
   }

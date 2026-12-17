@@ -1,9 +1,12 @@
 export const DEFAULT_REGION_ID = "vice-key-1";
 
 /**
- * 10-island progression map. Each island is an isolated regionId backed by
+ * Island progression map. Each island is an isolated regionId backed by
  * its own <=30-player GameRoom instances so sync & physics stay O(30).
  * Level gating is unlock-based (minLevel only: higher-level players can revisit earlier islands).
+ * Crime leveling gates for the 5 live islands: Lv 1 / 3 / 6 / 10 / 15
+ * (level derives from banked crime points, shared/crime-levels.js).
+ * Islands 6-10 are parked for now; their gates are placeholders.
  */
 export const REGIONS = [
   {
@@ -25,7 +28,7 @@ export const REGIONS = [
     index: 2,
     name: "Mangrove Bay",
     tagline: "Muddy docks, boardwalk shacks & beat-up coastal pickups.",
-    minLevel: 6,
+    minLevel: 3,
     maxPlayers: 30,
     trafficCount: 30,
     mapScale: 1.15,
@@ -39,7 +42,7 @@ export const REGIONS = [
     index: 3,
     name: "Rust Harbor",
     tagline: "Container yards, dry docks & heavy street muscle.",
-    minLevel: 11,
+    minLevel: 6,
     maxPlayers: 30,
     trafficCount: 30,
     mapScale: 1.3,
@@ -53,7 +56,7 @@ export const REGIONS = [
     index: 4,
     name: "Pelican Strip",
     tagline: "Neon motels, midnight diners & fast coastal coupes.",
-    minLevel: 16,
+    minLevel: 10,
     maxPlayers: 30,
     trafficCount: 32,
     mapScale: 1.45,
@@ -67,7 +70,7 @@ export const REGIONS = [
     index: 5,
     name: "Coral Heights",
     tagline: "Pastel bungalows, palm boulevards & armored SUVs.",
-    minLevel: 21,
+    minLevel: 15,
     maxPlayers: 30,
     trafficCount: 32,
     mapScale: 1.6,

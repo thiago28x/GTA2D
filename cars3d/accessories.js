@@ -176,7 +176,7 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     bodyGroup.add(cherry);
   }
 
-  // 7. Open-Top Interiors (Red Convertible, Beach Buggy, Offroad Jeep)
+  // 7. Open-Top Interiors (Mustbang Convertible, Meyers Minx Buggy, Jeepers Dangler)
   if (f.openTop) {
     const seatColor = spec.palette.seat || "#d9c2a0";
     const seatMat = createPixelMaterial(seatColor);
@@ -201,12 +201,21 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     // Optional rear bench seat (convertible / jeep)
     if (f.rearBench) {
       addBox(bodyGroup, 0.32, 0.12, cabinW * 0.82, seatMat, seatX - 0.56, floorY + 0.1, 0);
-      addBox(bodyGroup, 0.11, f.seatBackH ?? 0.34, cabinW * 0.82, seatMat, seatX - 0.7, floorY + backY - 0.01, 0, 0, 0, 0.12);
+      addBox(bodyGroup, 0.11, f.rearSeatBackH ?? f.seatBackH ?? 0.34, cabinW * 0.82, seatMat,
+        seatX - 0.7, floorY + (f.rearSeatBackY ?? backY - 0.01), 0, 0, 0, 0.12);
     }
 
     // Dashboard & steering wheel
     const dashX = cabinX + cabinLen * 0.36;
-    addBox(bodyGroup, 0.22, 0.2, cabinW * 0.92, darkMat, dashX, floorY + 0.15, 0);
+    addBox(bodyGroup, 0.22, 0.2, cabinW * 0.96, darkMat, dashX, floorY + 0.15, 0);
+    // Steering column + wheel
+    const colMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6),
+      darkMat
+    );
+    colMesh.rotation.z = Math.PI * 0.35;
+    colMesh.position.set(dashX - 0.08, floorY + 0.22, -cabinW * 0.24);
+    bodyGroup.add(colMesh);
     const wheelRing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.11, 0.04, 8),
       darkMat
@@ -214,6 +223,32 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     wheelRing.rotation.z = Math.PI * 0.35;
     wheelRing.position.set(dashX - 0.14, floorY + 0.26, -cabinW * 0.24);
     bodyGroup.add(wheelRing);
+
+    // Convertible recessed cockpit walls, center console & folded boot cover
+    if (f.convertibleInterior) {
+      const deckY = f.cabinDeckY ?? (floorY + 0.09);
+      const wallH = 0.13;
+      const wallLen = cabinLen + 0.12;
+      const innerMat = createPixelMaterial(spec.palette.interior || "#342b24");
+      const bootMat = createPixelMaterial(spec.palette.trim || "#262830");
+
+      // Body-colored outer door rails + interior-colored inner door panels
+      for (const side of [-1, 1]) {
+        const outerZ = side * (spec.width * 0.5 - 0.055);
+        const innerZ = side * (spec.width * 0.5 - 0.105);
+        addBox(bodyGroup, wallLen, wallH, 0.08, bodyMat, cabinX + 0.04, deckY + wallH * 0.45, outerZ);
+        addBox(bodyGroup, wallLen - 0.08, wallH - 0.01, 0.04, innerMat, cabinX + 0.02, deckY + wallH * 0.42, innerZ);
+      }
+
+      // Folded soft-top boot cover behind the rear bench
+      const bootX = cabinX - cabinLen * 0.5 - 0.05;
+      addBox(bodyGroup, 0.18, wallH + 0.01, spec.width * 0.90, bootMat, bootX, deckY + wallH * 0.48, 0);
+
+      // Center console + chrome gear shifter between front seats
+      addBox(bodyGroup, 0.52, 0.14, 0.16, darkMat, seatX + 0.16, floorY + 0.13, 0);
+      addBox(bodyGroup, 0.03, 0.11, 0.03, chromeMat, seatX + 0.26, floorY + 0.24, 0, 0, 0, -0.18);
+      addBox(bodyGroup, 0.05, 0.05, 0.05, darkMat, seatX + 0.28, floorY + 0.30, 0);
+    }
 
     // Raked 3D windshield frame + glass
     const wsX = f.windshieldX ?? dashX + 0.08;
@@ -227,7 +262,7 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     });
 
     const wsGroup = new THREE.Group();
-    wsGroup.position.set(wsX, floorY + 0.18, 0);
+    wsGroup.position.set(wsX, f.windshieldBaseY ?? (floorY + 0.18), 0);
     wsGroup.rotation.z = wsTilt;
     addBox(wsGroup, 0.05, wsH, wsW, glassMat, 0, wsH * 0.5, 0);
     addBox(wsGroup, 0.07, 0.05, wsW + 0.04, frameMat, 0, wsH, 0);
@@ -585,7 +620,9 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         for (const sz of [-0.55, 0.55]) {
           addBox(bodyGroup, 0.08, 0.18, 0.08, darkMat, b.xMin + 0.3, roofY + 0.05, sz);
         }
-        addBox(bodyGroup, 0.3, 0.05, spec.width * 0.9, darkMat, 1.32, roofY - 0.04, 0, 0, 0, -0.3);
+        const roofFront = spec.profilePoints.find(point => point.tag === "roof").x;
+        // Seat the rear edge on the roof; only the lip projects across the windshield.
+        addBox(bodyGroup, 0.3, 0.055, spec.width * 0.9, darkMat, roofFront + 0.065, roofY - 0.023, 0, 0, 0, -0.26);
         addBox(bodyGroup, 0.09, 0.09, spec.width * 0.8, steelMat, b.xMax + 0.09, 0.62, 0);
         addBox(bodyGroup, 0.09, 0.09, spec.width * 0.8, steelMat, b.xMax + 0.09, 0.36, 0);
         for (const sz of [-0.45, 0.45]) {
@@ -712,7 +749,85 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         addBox(bodyGroup, 0.3, 0.07, 0.3, darkMat, 1.02, 0.66, 0);
         break;
       }
+      case "corsa98": {
+        // Fitted lenses, bumpers and arch moldings use the common body atlas.
+        // Only the little roof aerial needs a separate mesh.
+        cyl(0.009, 0.012, 0.27, darkMat, -0.70, 1.28, 0, 5, 0, 0, 0.32);
+        break;
+      }
+      case "kombiT1": {
+        // White bumpers, big round headlights + indicators, VW nose disc,
+        // safari windshield frame, twin roof racks with suitcases
+        addBox(bodyGroup, 0.22, 0.26, halfW * 2 - 0.02, M("#f2f2ee"), 1.68, 0.34, 0);
+        addBox(bodyGroup, 0.22, 0.26, halfW * 2 - 0.02, M("#f2f2ee"), -1.8, 0.36, 0);
+        for (const sz of [-halfW + 0.22, halfW - 0.22]) {
+          cyl(0.16, 0.16, 0.1, M("#f4eed2"), 1.7, 0.68, sz, 14, 0, 0, Math.PI / 2);
+          cyl(0.18, 0.18, 0.06, steelMat, 1.68, 0.68, sz, 14, 0, 0, Math.PI / 2);
+          ball(0.07, M("#f08a1c"), 1.7, 0.92, sz, 0.6, 1, 1);
+        }
+        cyl(0.24, 0.24, 0.07, steelMat, 1.7, 0.95, 0, 18, 0, 0, Math.PI / 2);
+        cyl(0.17, 0.17, 0.09, M("#22b8d8"), 1.71, 0.95, 0, 18, 0, 0, Math.PI / 2);
+        addBox(bodyGroup, 0.06, 0.52, 0.07, darkMat, 1.62, 1.18, 0, 0, 0, -0.32);
+        for (const rx of [0.75, -1.05]) {
+          for (const sz of [-halfW + 0.14, halfW - 0.14]) {
+            cyl(0.03, 0.03, 1.15, steelMat, rx, 1.68, sz, 6, 0, 0, Math.PI / 2);
+            for (const dx of [-0.5, 0.5]) {
+              cyl(0.025, 0.025, 0.2, steelMat, rx + dx, 1.58, sz, 6);
+            }
+          }
+          for (let i = 0; i < 5; i++) {
+            cyl(0.025, 0.025, halfW * 2 - 0.28, steelMat, rx - 0.5 + i * 0.25, 1.68, 0, 6, Math.PI / 2);
+          }
+          addBox(bodyGroup, 0.85, 0.26, 0.62, M("#a87043"), rx, 1.84, 0);
+          addBox(bodyGroup, 0.87, 0.07, 0.64, M("#7a4a28"), rx, 1.84, 0);
+        }
+        break;
+      }
+      case "golSpoiler": {
+        // Black rear spoiler on two feet + grey bumpers
+        addBox(bodyGroup, 0.3, 0.06, halfW * 2 - 0.3, darkMat, -1.64, 0.96, 0, 0, 0, 0.08);
+        for (const sz of [-halfW + 0.22, halfW - 0.22]) {
+          addBox(bodyGroup, 0.22, 0.14, 0.07, darkMat, -1.6, 0.87, sz, 0, 0, 0.2);
+        }
+        addBox(bodyGroup, 0.2, 0.26, halfW * 2 - 0.06, M("#5a626e"), 1.68, 0.36, 0);
+        addBox(bodyGroup, 0.2, 0.26, halfW * 2 - 0.06, M("#5a626e"), -1.7, 0.38, 0);
+        break;
+      }
+      case "blackBumpers": {
+        addBox(bodyGroup, 0.2, 0.3, halfW * 2 - 0.06, darkMat, 1.62, 0.34, 0);
+        addBox(bodyGroup, 0.2, 0.3, halfW * 2 - 0.06, darkMat, -1.64, 0.36, 0);
+        break;
+      }
+      case "unoLadder": {
+        // Roof ladder (firma Uno) + roof rails
+        for (const sz of [-0.34, 0.34]) {
+          addBox(bodyGroup, 1.9, 0.05, 0.06, M("#c9a84c"), -0.15, roofY + 0.14, sz);
+          addBox(bodyGroup, 1.7, 0.04, 0.05, darkMat, -0.15, roofY + 0.05, sz * 1.55);
+        }
+        for (let i = 0; i < 7; i++) {
+          addBox(bodyGroup, 0.06, 0.05, 0.72, M("#c9a84c"), -1.0 + i * 0.29, roofY + 0.14, 0);
+        }
+        break;
+      }
+      case "saveiroBed": {
+        // Open cargo bed walls + tailgate + spare wheel in the bed
+        for (const sz of [-halfW + 0.05, halfW - 0.05]) {
+          addBox(bodyGroup, 1.42, 0.34, 0.09, bodyMat, -1.12, 0.86, sz);
+        }
+        addBox(bodyGroup, 0.09, 0.34, halfW * 2 - 0.1, bodyMat, -1.8, 0.86, 0);
+        addBox(bodyGroup, 1.42, 0.06, halfW * 2 - 0.16, darkMat, -1.12, 0.72, 0);
+        cyl(0.27, 0.27, 0.16, darkMat, -1.45, 0.86, -0.32, 14, Math.PI / 2);
+        cyl(0.13, 0.13, 0.18, steelMat, -1.45, 0.86, -0.32, 10, Math.PI / 2);
+        addBox(bodyGroup, 0.55, 0.34, 0.55, M("#b07a45"), -0.78, 0.92, 0.3);
+        for (const sz of [-halfW + 0.12, halfW - 0.12]) {
+          cyl(0.045, 0.045, 0.62, darkMat, -0.52, 1.0, sz, 7);
+        }
+        cyl(0.045, 0.045, halfW * 2 - 0.24, darkMat, -0.52, 1.31, 0, 7, Math.PI / 2);
+        break;
+      }
       case "bean": {
+        // Black hood (Mr Bean's Mini) as a panel over the nose
+        addBox(bodyGroup, 0.78, 0.06, halfW * 2 - 0.14, M("#14161c"), 1.02, 0.74, 0, 0, 0, -0.1);
         // Armchair strapped to the roof
         const chairMat = M("#c98d54");
         addBox(bodyGroup, 0.62, 0.14, 0.62, chairMat, -0.15, roofY + 0.12, 0);

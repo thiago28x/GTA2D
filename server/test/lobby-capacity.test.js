@@ -99,6 +99,8 @@ describe("10-island lobby, multi-room scaling, VPS capacity guard & tickets", ()
     expect(REGIONS[0].minLevel).toBe(1);
     expect(REGIONS[9].id).toBe("miami-core-10");
     expect(REGIONS[9].minLevel).toBe(46);
+    // Crime-leveling gates for the 5 live islands.
+    expect(REGIONS.slice(0, 5).map((r) => r.minLevel)).toEqual([1, 3, 6, 10, 15]);
     expect(isRegionUnlocked("vice-key-1", 1)).toBe(true);
     expect(isRegionUnlocked("mangrove-bay-2", 1)).toBe(false);
 
@@ -125,10 +127,10 @@ describe("10-island lobby, multi-room scaling, VPS capacity guard & tickets", ()
       const lockedJoin = await lobbyJoinHttp(srv.url, a1.token, { regionId: "mangrove-bay-2" });
       expect(lockedJoin.status).toBe(403);
       expect(lockedJoin.body.error).toBe("LEVEL_LOCKED");
-      expect(lockedJoin.body.requiredLevel).toBe(6);
+      expect(lockedJoin.body.requiredLevel).toBe(3);
 
-      // Upgrade player to Lv 6 and verify unlock-based revisit (both Lv 6 and Lv 1 islands allowed)
-      srv.store.players.get(a1.user.id).level = 6;
+      // Upgrade player to Lv 3 and verify unlock-based revisit (both Lv 3 and Lv 1 islands allowed)
+      srv.store.players.get(a1.user.id).level = 3;
 
       const joinIsland2 = await lobbyJoinHttp(srv.url, a1.token, { regionId: "mangrove-bay-2" });
       expect(joinIsland2.status).toBe(200);

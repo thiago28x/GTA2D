@@ -1,0 +1,134 @@
+import { getNpc, namedNpcs, resolveMissionNpc } from "./npc-registry.js";
+import { MISSIONS, isRoadMissionCar, validateMissionSteps } from "./missions.js";
+import { DOCKSIDE_CAR_NAME, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "./dockside-playtest.js";
+import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT } from "./wake-up-broke.js";
+import { VEHICLE_IDS } from "./vehicle-catalog.js";
+
+export const MISSION_CATEGORIES = Object.freeze({
+  story: "Story", composite: "Composite", fetch: "Fetch / delivery", passenger: "Passenger",
+  drive_car: "Drive a car", combat: "Combat", drive_boat: "Drive a boat", drive_plane: "Fly a plane",
+});
+export const WORKSHOP_ANCHORS = Object.freeze({
+  MARINA: "Redban Marina • pickup", BAIT_SHOP: "Sundial Bait & Ice • delivery",
+  MARTA_TRAILER: "Trailer Row • Bellflower Bend", MARTA_HOTEL: "Laurel Bay Art Deco Hotel",
+  JAKE_BLUE_STILT: "Jake Blue Stilt", PAY_N_SPRAY: "Pay ’n Spray", TRAVIS_TRAILER: "Travis's motorhome", TRAVIS_HANDOFF: "Travis's motorhome • handoff",
+  ROSA_DINER: "Seagrape Diner", RAY_SURF: "Sundial Surf Repair",
+  BEACH_CHECKPOINT_1: "Beach circuit 1", BEACH_CHECKPOINT_2: "Beach circuit 2",
+  BEACH_CHECKPOINT_3: "Beach circuit 3", BEACH_CHECKPOINT_4: "Beach circuit 4",
+  BOB_MARINA: "Redban Marina • workshop", BOB_TEST_DRIVE: "Marina test drive",
+  JAKE_DINER_BACK: "Road behind Seagrape Diner",
+  JAKE_MARINA: "Redban Marina • Jake's pickup",
+  LUANA_CHECKPOINT_1: "Getaway checkpoint 1", LUANA_CHECKPOINT_2: "Getaway checkpoint 2",
+  LUANA_CHECKPOINT_3: "Getaway checkpoint 3", LUANA_CHECKPOINT_4: "Getaway checkpoint 4",
+  LUANA_CHECKPOINT_5: "Getaway checkpoint 5", STEPHANIE_DINER: "Seagrape Diner • parole stop",
+  MARINA_CROSSING: "Marina crossing", OWNED_TRAILER: "Your Oyster Mill trailer",
+});
+const ID = /^[a-z][a-z0-9_]{0,47}$/;
+const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
+const shape = (value, keys) => !!value && Object.getPrototypeOf(value) === Object.prototype
+  && Object.keys(value).every((key) => keys.includes(key));
+const placeholders = (value) => [...new Set([...value.matchAll(/\$\{(\w+)\}/g)].map((match) => match[1]))].sort().join(",");
+const selectNpc = (value) => shape(value, ["npcId"]) && namedNpcs().some(({ id }) => id === value.npcId);
+const rescuedSwimmerId = "archetype-swimmer_max";
+const selectPassenger = (value) => selectNpc(value)
+  || (shape(value, ["npcId"]) && value.npcId === rescuedSwimmerId && !!getNpc(rescuedSwimmerId));
+
+export function validateWorkshop(input) {
+  const fail = (message) => { throw new Error(message); };
+  if (!shape(input, ["schema", "wake", "missions"]) || input.schema !== 1 ||
+      !shape(input.wake, ["category", "copy"]) || !Object.hasOwn(MISSION_CATEGORIES, input.wake.category) ||
+      !shape(input.wake.copy, Object.keys(WAKE_ENGLISH)) || !Array.isArray(input.missions) ||
+      input.missions.length < 1 || input.missions.length > 40) fail("Invalid mission catalog or Wake Up Broke settings.");
+  for (const [key, value] of Object.entries(input.wake.copy)) {
+    if (!text(value, 900) || placeholders(value) !== placeholders(WAKE_ENGLISH[key])) {
+      fail(key + ": enter text and keep its original placeholders.");
+    }
+  }
+  const ids = new Set([WAKE_UP_BROKE]);
+  for (const mission of input.missions) {
+    if (!shape(mission, ["id", "version", "category", "title", "giver", "requires", "briefing", "preview", "reward", "steps"]) ||
+        typeof mission.id !== "string" || !ID.test(mission.id) || ids.has(mission.id) || !Number.isSafeInteger(mission.version)
+        || mission.version < 1 || !Object.hasOwn(MISSION_CATEGORIES, mission.category)
+        || !text(mission.title, 80) || !selectNpc(mission.giver) || !text(mission.briefing, 900)
+        || !text(mission.preview, 200) || !shape(mission.reward, ["cash", "debtCash"]) || !Number.isSafeInteger(mission.reward.cash)
+        || (mission.reward.debtCash !== undefined && (mission.id !== "pay_redban" || mission.reward.debtCash !== WAKE_DEBT))
+        || mission.reward.cash < 0 || mission.reward.cash > 100000 || !Array.isArray(mission.requires)
+        || mission.requires.length > 8 || !Array.isArray(mission.steps) || mission.steps.length > 12) {
+      fail("Invalid mission or parameter: " + (mission?.id ?? "(missing ID)"));
+    }
+    if (mission.requires.some((dep) => typeof dep !== "string" || !ids.has(dep))
+        || new Set(mission.requires).size !== mission.requires.length) {
+      fail(mission.id + ": prerequisites must be distinct and appear earlier in the list.");
+    }
+    const legalTokens = mission.id === DOCKSIDE_MISSION ? ["cash", "car"] : ["cash"];
+    if ([mission.briefing, mission.preview].some((line) => placeholders(line).split(",").some((token) => token && !legalTokens.includes(token)))) {
+      fail(mission.id + ": unknown message placeholder.");
+    }
+    validateMissionSteps(mission);
+    let passenger = null;
+    for (const [index, step] of mission.steps.entries()) {
+      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger", "label", "modifiers", "options"])
+          || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
+          || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
+          || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))
+          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage"])
+            || step.modifiers.timeLimitSec > 7200))
+          || placeholders(step.label).split(",").some((token) => token && !legalTokens.includes(token))) {
+        fail(mission.id + ": invalid step " + (index + 1) + ".");
+      }
+      if (step.type === "choice" && step.options.some(({ route }) => route?.anchor && !Object.hasOwn(WORKSHOP_ANCHORS, route.anchor))) {
+        fail(mission.id + ": one of the choices refers to an unknown route location.");
+      }
+      if (step.vehicleModel || step.vehicleKind || step.passenger || step.role) {
+        if (step.mode !== "vehicle") fail(mission.id + ": vehicle/passenger steps must require a vehicle.");
+      }
+      if (step.passenger && (!selectPassenger(step.passenger) || !step.role)) fail(mission.id + ": invalid passenger.");
+      if (step.role === "pickup") {
+        if (passenger || !step.passenger) fail(mission.id + ": finish the current passenger before another pickup.");
+        passenger = step.passenger.npcId;
+      } else if (step.role === "ride" || step.role === "dropoff") {
+        if (!passenger || passenger !== step.passenger?.npcId) fail(mission.id + ": ride/drop-off must match the preceding pickup.");
+        if (step.role === "dropoff") passenger = null;
+      } else if (passenger) fail(mission.id + ": use same-passenger ride steps before the matching drop-off.");
+    }
+    if (passenger) fail(mission.id + ": a pickup needs a drop-off.");
+    ids.add(mission.id);
+  }
+  if (!ids.has(DOCKSIDE_MISSION)) fail("Keep Dockside Drop: it connects the opening story to paid work.");
+  const finale = input.missions.find(({ id }) => id === "leave_vice_key");
+  if (finale && (!finale.requires.includes("pay_redban")
+      || input.missions.find(({ id }) => id === "pay_redban")?.reward.debtCash !== WAKE_DEBT)) {
+    fail("Leave Vice Key must follow the paid Redban debt and existing trailer entitlement.");
+  }
+  return input;
+}
+
+export function missionOfferId(mission) {
+  if (mission.id === DOCKSIDE_MISSION && mission.giver.npcId === "redban" && mission.version === 1) return DOCKSIDE_OFFER;
+  return mission.giver.npcId + ":" + mission.id + ":" + mission.version;
+}
+const dollars = (cash) => "$" + new Intl.NumberFormat("en-US").format(cash);
+export function materializeWorkshop(snapshot) {
+  return snapshot.missions.map((mission) => {
+    const vars = { cash: dollars(mission.reward.cash), car: mission.id === DOCKSIDE_MISSION ? DOCKSIDE_CAR_NAME : "" };
+    const format = (value) => value.replace(/\$\{(\w+)\}/g, (_match, key) => vars[key] ?? "");
+    return {
+      ...mission, trigger: { type: "sms" }, briefing: format(mission.briefing), preview: format(mission.preview),
+      steps: mission.steps.map((step) => ({ ...step, label: format(step.label) })),
+    };
+  });
+}
+
+export function workshopMeta() {
+  return {
+    categories: MISSION_CATEGORIES, anchors: WORKSHOP_ANCHORS,
+    npcs: namedNpcs().map(({ id, name }) => ({ id, name })),
+    additionalPassengers: [{ id: rescuedSwimmerId, name: "Stranded swimmer" }],
+    cars: VEHICLE_IDS.filter(isRoadMissionCar),
+    wake: { id: WAKE_UP_BROKE, version: WAKE_VERSION, reward: 0, english: WAKE_ENGLISH,
+      cues: WAKE_INTRO_CUES, steps: WAKE_STEPS },
+    legacy: Object.values(MISSIONS).filter(({ id }) => id !== DOCKSIDE_MISSION).map((m) => ({
+      ...m, giverName: resolveMissionNpc(m.giver)?.name, category: "passenger",
+    })),
+  };
+}

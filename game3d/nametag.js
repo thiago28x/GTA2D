@@ -32,10 +32,11 @@ function isObjectVisible(obj) {
  * Floating username tag rendered as a crisp HTML overlay element anchored to a THREE.Object3D.
  * Returns the anchor THREE.Object3D; call .userData.dispose() to remove the DOM element.
  */
-export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" } = {}) {
+export function createNameTag(text, { level = null, title = null, y = 2.6, color = "#ffffff" } = {}) {
   const container = ensureOverlay();
 
   const el = document.createElement("div");
+  el.className = "th-nametag";
   Object.assign(el.style, {
     position: "absolute",
     left: "0",
@@ -44,7 +45,7 @@ export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" }
     padding: "2px 7px",
     borderRadius: "4px",
     background: "rgba(18, 22, 34, 0.78)",
-    border: "1px solid rgba(255, 255, 255, 0.16)",
+    borderLeft: `6px solid ${color}`,
     color,
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     fontSize: "12px",
@@ -61,14 +62,15 @@ export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" }
   nameSpan.textContent = String(text || "");
   el.appendChild(nameSpan);
 
-  if (level != null) {
-    const lvSpan = document.createElement("span");
-    lvSpan.textContent = ` Lv${level}`;
-    lvSpan.style.color = "#f6c667";
-    lvSpan.style.marginLeft = "3px";
-    lvSpan.style.fontWeight = "600";
-    el.appendChild(lvSpan);
-  }
+  const lvSpan = document.createElement("span");
+  lvSpan.className = "th-nametag-lv";
+  lvSpan.style.marginLeft = "3px";
+  lvSpan.style.fontWeight = "600";
+  el.appendChild(lvSpan);
+  const renderLevel = (lv, rankTitle) => {
+    lvSpan.textContent = lv != null ? ` Lv${lv}${rankTitle ? ` ${rankTitle}` : ""}` : "";
+  };
+  renderLevel(level, title);
 
   container.appendChild(el);
 
@@ -78,6 +80,7 @@ export function createNameTag(text, { level = null, y = 2.6, color = "#ffffff" }
   const entry = { anchor, el };
   activeTags.add(entry);
 
+  anchor.userData.setLevelTitle = renderLevel;
   anchor.userData.dispose = () => {
     activeTags.delete(entry);
     el.remove();

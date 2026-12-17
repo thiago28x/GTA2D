@@ -1,0 +1,717 @@
+import { SpatialGrid } from "./spatial-grid.js";
+import {
+  isTwoWheeler,
+  isVehicleInWater,
+  resolveVehiclePairCollision,
+  stepVehicle,
+  VEHICLE_SINK_DURATION,
+} from "./vehicle-physics.js";
+import { isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "./seaplane-physics.js";
+import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
+import { getVehicleSpec } from "./vehicle-catalog.js";
+import {
+  applyImpactDamage,
+  createDamageState,
+  getDamageSpeedMultiplier,
+  stepDamageAndExplosions,
+} from "./vehicle-damage.js";
+import {
+  buildRoadLaneGraph, resetTrafficRoute, spawnTrafficFleet, stepTraffic, trafficFromAbandonedCar,
+} from "./traffic-ai.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
+
+const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
+const WATER_VEHICLE_ENTER_RADIUS = 5.5;
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function round3(n) {
+  return Math.round(n * 1000) / 1000;
+}
+
+function makeRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Server-authoritative registry of all world vehicles (parked, ambient traffic,
+ * player-driven, coasting, and wrecked) with an explicit VehicleState lifecycle.
+ */
+export class VehicleRegistry {
+  constructor({ colliderGrid, parkedVehicles = [], trafficCount = 32, seed = 2027, map = null } = {}) {
+    this.colliderGrid = colliderGrid;
+    this.map = map;
+    this.vehicles = new Map(); // netId -> Vehicle
+    this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
+    this.nextNetId = 1;
+    this.rng = makeRng(seed);
+    this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map, colliderGrid?.all) : null;
+    this.trafficCount = trafficCount;
+    this.pendingRespawns = [];
+
+    for (let i = 0; i < parkedVehicles.length; i++) {
+      const p = parkedVehicles[i];
+      this.spawnVehicle({
+        modelId: p.modelId,
+        colorHex: p.colorHex ?? null,
+        x: p.x,
+        z: p.z,
+        heading: p.heading,
+        state: VEHICLE_STATE.PARKED,
+        respawnDelay: p.respawnDelay ?? (p.modelId === "seaplane" ? SEAPLANE_RESPAWN_DELAY : 0),
+      });
+    }
+
+    if (trafficCount > 0 && this.trafficGraph) {
+      const fleet = spawnTrafficFleet(trafficCount, this.trafficGraph, this.rng, parkedVehicles);
+      for (let i = 0; i < fleet.length; i++) {
+        const tv = fleet[i];
+        this.spawnVehicle({
+          modelId: tv.carId,
+          colorHex: tv.colorHex ?? null,
+          x: tv.x,
+          z: tv.z,
+          heading: tv.heading,
+          speed: tv.speed,
+          state: VEHICLE_STATE.TRAFFIC,
+          trafficData: tv,
+        });
+      }
+    }
+  }
+
+  spawnVehicle({
+    modelId,
+    colorHex = null,
+    x,
+    z,
+    heading = 0,
+    speed = 0,
+    state = VEHICLE_STATE.PARKED,
+    trafficData = null,
+    tick = 0,
+    respawnDelay = 0,
+    engineLocked = false,
+  }) {
+    const netId = this.nextNetId++;
+    const spec = getVehicleSpec(modelId);
+    const isNpcTraffic = state === VEHICLE_STATE.TRAFFIC;
+    const v = {
+      netId,
+      modelId: spec.id || modelId,
+      colorHex,
+      spec,
+      state,
+      driverId: null,
+      driverNetId: 0,
+      x,
+      z,
+      heading,
+      speed,
+      altitude: 0,
+      flightPhase: "water",
+      bumpVx: 0,
+      bumpVz: 0,
+      fallAngle: 0,
+      fallTarget: 0,
+      spinVel: 0,
+      bounceY: 0,
+      bounceVy: 0,
+      idleTimer: 0,
+      gcTimer: 0,
+      dirtyTick: tick,
+      trafficData,
+      damage: createDamageState(
+        isNpcTraffic ? (spec.npcMaxHp ?? spec.maxHp ?? 480) : (spec.maxHp ?? 800),
+        { isNpc: isNpcTraffic, graceHits: isNpcTraffic ? 0 : 4 }
+      ),
+      speedMultiplier: 1,
+      engineLocked,
+      originalTraffic: trafficData,
+      parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
+      respawnDelay: Number(respawnDelay) || 0,
+      abandoned: false,
+      sinking: state === VEHICLE_STATE.SINKING,
+      sinkTimer: 0,
+    };
+    this.vehicles.set(netId, v);
+    this.grid.upsert(netId, x, z);
+    return v;
+  }
+
+  clearReservedVehicle(spec) {
+    const matches = (v) => v.modelId === spec.modelId && v.colorHex === spec.colorHex;
+    const existing = [...this.vehicles.values()].filter(matches);
+    // Never move a vehicle with a live driver.
+    if (existing.some((v) => v.driverId)) return false;
+    this.pendingRespawns = this.pendingRespawns.filter((entry) => !matches(entry));
+    for (const v of existing) this.removeVehicle(v.netId);
+    return true;
+  }
+
+  /** Restore a reserved, stationary car to its bay for an isolated playtest. */
+  resetParkedVehicle(spec, tick = 0, resumePose = null) {
+    if (!this.clearReservedVehicle(spec)) return false;
+    const spawned = this.spawnVehicle({ ...spec, ...(resumePose ?? {}), state: VEHICLE_STATE.PARKED, tick });
+    // After damage or sinking, recovery always uses the authored bay,
+    // not a spot where a cross-room reload happened to resume the car.
+    spawned.parkingSpot = { x: spec.x, z: spec.z, heading: spec.heading };
+    return spawned;
+  }
+
+  removeVehicle(netId) {
+    const id = Number(netId);
+    const v = this.vehicles.get(id);
+    if (!v) return false;
+    this.vehicles.delete(id);
+    this.grid.remove(id);
+    return true;
+  }
+
+  startSinking(v, tick, playersMap = null) {
+    if (!v || isWaterCapableVehicle(v.spec)) return false;
+    if (v.state === VEHICLE_STATE.SINKING || v.sinking) return false;
+
+    let ejectedDriver = null;
+    if (v.driverId !== null && playersMap) {
+      const driver = playersMap.get(v.driverId);
+      if (driver) {
+        this.exitVehicle(driver, tick, { preferWater: true });
+        ejectedDriver = driver;
+      }
+    }
+
+    v.state = VEHICLE_STATE.SINKING;
+    v.sinking = true;
+    v.sinkTimer = 0;
+    v.driverId = null;
+    v.driverNetId = 0;
+    v.trafficData = null;
+    v.abandoned = false;
+    v.idleTimer = 0;
+    v.dirtyTick = tick;
+    this.grid.upsert(v.netId, v.x, v.z);
+    return ejectedDriver || true;
+  }
+
+  destroyVehicle(v, tick, playersMap = null) {
+    if (!v || v.state === VEHICLE_STATE.WRECKED) return false;
+
+    if (v.driverId !== null && playersMap) {
+      const driver = playersMap.get(v.driverId);
+      if (driver) {
+        this.exitVehicle(driver, tick, { preferWater: isVehicleInWater(v.x, v.z, this.map) });
+      }
+    }
+
+    v.state = VEHICLE_STATE.WRECKED;
+    v.speed = 0;
+    v.altitude = 0;
+    v.flightPhase = "water";
+    v.bumpVx = 0;
+    v.bumpVz = 0;
+    v.driverId = null;
+    v.driverNetId = 0;
+    v.trafficData = null;
+    v.abandoned = false;
+    v.gcTimer = 0;
+    v.speedMultiplier = 0;
+    v.damage = { ...(v.damage || {}), exploded: true, stage: "wrecked", hp: 0 };
+    v.dirtyTick = tick;
+    this.grid.upsert(v.netId, v.x, v.z);
+
+    if (v.respawnDelay > 0 && v.parkingSpot) {
+      const alreadyQueued = this.pendingRespawns.some((r) => r.replaceNetId === v.netId);
+      if (!alreadyQueued) {
+        this.pendingRespawns.push({
+          modelId: v.modelId,
+          colorHex: v.colorHex ?? null,
+          x: v.parkingSpot.x,
+          z: v.parkingSpot.z,
+          heading: v.parkingSpot.heading,
+          respawnDelay: v.respawnDelay,
+          timer: v.respawnDelay,
+          replaceNetId: v.netId,
+        });
+      }
+    }
+
+    return true;
+  }
+
+  get(netId) {
+    return this.vehicles.get(netId) || null;
+  }
+
+  getNearbyObstacles(x, z, radius = 14, excludeNetId = 0) {
+    const ids = this.grid.queryRadius(x, z, radius);
+    const out = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (id === excludeNetId) continue;
+      const v = this.vehicles.get(id);
+      if (!v) continue;
+      out.push(vehicleObstacle(v));
+    }
+    return out;
+  }
+
+  // The client predicts this impulse immediately. Persist both sides so the
+  // next snapshot doesn't drive through a car or restore its old parking spot.
+  resolveDrivenContacts(driver, tick, colliders = [], input = null) {
+    if ((driver.altitude || 0) > 3.5) return;
+    for (const id of this.grid.queryRadius(driver.x, driver.z, 8)) {
+      const other = this.get(id);
+      if (!other || other === driver) continue;
+      if ((other.altitude || 0) > 3.5) continue;
+      const traffic = other.trafficData;
+      if (traffic) {
+        other.knockbackVx = traffic.knockbackVx;
+        other.knockbackVz = traffic.knockbackVz;
+      }
+      const hit = resolveVehiclePairCollision(driver, other, this.map, colliders, input);
+      if (!hit.collided) continue;
+      if (hit.impactSpeed > 3.2) {
+        const massA = driver.spec?.mass ?? 1.2;
+        const massB = other.spec?.mass ?? 1.2;
+        if (driver.damage) {
+          applyImpactDamage(driver, hit.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA)));
+          driver.speedMultiplier = getDamageSpeedMultiplier(driver.damage.stage);
+        }
+        if (other.damage) {
+          applyImpactDamage(other, hit.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25));
+          other.speedMultiplier = getDamageSpeedMultiplier(other.damage.stage);
+        }
+      }
+      if (traffic) {
+        const bikeKnocked =
+          isTwoWheeler(other) &&
+          (hit.impactSpeed > 1.4 || Math.abs(other.fallTarget || 0) > 0.1 || Math.abs(other.fallAngle || 0) > 0.1);
+        if (bikeKnocked) {
+          // Detach knocked bike from traffic AI so it flies & tumbles freely!
+          other.trafficData = null;
+          other.state = VEHICLE_STATE.COASTING;
+          other.abandoned = true;
+          other.idleTimer = 0;
+        } else {
+          // Preserve the positional separation as well as the impulse. Otherwise
+          // the lane follower immediately snaps back into the driver's bumper.
+          traffic.knockbackX += other.x - traffic.x;
+          traffic.knockbackZ += other.z - traffic.z;
+          traffic.x = other.x;
+          traffic.z = other.z;
+          traffic.speed = other.speed;
+          traffic.knockbackVx = other.knockbackVx;
+          traffic.knockbackVz = other.knockbackVz;
+          other.bumpVx = other.bumpVz = 0;
+        }
+      } else if (other.state === VEHICLE_STATE.PARKED) {
+        other.state = VEHICLE_STATE.COASTING;
+        other.abandoned = true;
+        other.idleTimer = 0;
+      }
+      if (!isWaterCapableVehicle(other.spec) && isVehicleInWater(other.x, other.z, this.map)) {
+        this.startSinking(other, tick);
+      }
+      other.dirtyTick = tick;
+      this.grid.upsert(id, other.x, other.z);
+    }
+  }
+
+  enterVehicle(vehicleNetId, player, tick) {
+    if (
+      (player.mode !== PLAYER_MODE.ON_FOOT && player.mode !== PLAYER_MODE.SWIMMING) ||
+      player.vehicleId !== null
+    ) {
+      return { ok: false, code: "ALREADY_IN_VEHICLE" };
+    }
+    const v = this.vehicles.get(Number(vehicleNetId));
+    if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
+    if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
+    if (v.state === VEHICLE_STATE.SINKING || v.sinking) return { ok: false, code: "VEHICLE_SINKING" };
+    if (v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
+
+    const dist = Math.hypot(player.x - v.x, player.z - v.z);
+    const enterRadius = isWaterCapableVehicle(v.spec) ? WATER_VEHICLE_ENTER_RADIUS : DEFAULT_PLAYER_SPEC.enterVehicleRadius;
+    if (dist > enterRadius) {
+      return { ok: false, code: "TOO_FAR" };
+    }
+
+    // Transition: PARKED | TRAFFIC | COASTING -> DRIVEN
+    v.state = VEHICLE_STATE.DRIVEN;
+    v.driverId = player.id;
+    v.driverNetId = player.netId;
+    v.trafficData = null;
+    v.abandoned = false;
+    v.riderDead = false;
+    v.idleTimer = 0;
+    v.fallAngle = 0;
+    v.fallTarget = 0;
+    v.spinVel = 0;
+    v.bounceY = 0;
+    v.bounceVy = 0;
+    v.dirtyTick = tick;
+
+    player.mode = PLAYER_MODE.IN_VEHICLE;
+    player.vehicleId = v.netId;
+    player.vx = 0;
+    player.vz = 0;
+    player.x = v.x;
+    player.z = v.z;
+    player.heading = v.heading;
+    player.speed = v.speed;
+    player.animState = "idle";
+    player.dirtyCheckpoint = true;
+
+    return { ok: true, vehicle: v };
+  }
+
+  exitVehicle(player, tick, { preferWater = false } = {}) {
+    if (player.mode !== PLAYER_MODE.IN_VEHICLE || player.vehicleId === null) {
+      return { ok: false, code: "NOT_IN_VEHICLE" };
+    }
+    const v = this.vehicles.get(player.vehicleId);
+    let spot = { x: player.x, z: player.z, heading: player.heading };
+
+    if (v) {
+      const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+      const inWaterExit = preferWater || (!isWaterCapableVehicle(v.spec) && isVehicleInWater(v.x, v.z, this.map));
+      spot = findSafeVehicleExitPoint(
+        v,
+        colliders,
+        undefined,
+        this.getNearbyObstacles(v.x, v.z, 12, v.netId),
+        this.map,
+        { preferWater: inWaterExit }
+      );
+
+      if (v.driverId === player.id) {
+        v.driverId = null;
+        v.driverNetId = 0;
+      }
+      if (v.state === VEHICLE_STATE.DRIVEN) {
+        v.abandoned = true;
+        v.state = Math.abs(v.speed) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
+        v.idleTimer = 0;
+        v.dirtyTick = tick;
+      }
+    }
+
+    const inWater = preferWater || isPlayerInWater(spot.x, spot.z, undefined, this.map);
+    player.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
+    player.vehicleId = null;
+    player.x = spot.x;
+    player.z = spot.z;
+    player.heading = spot.heading;
+    player.vx = 0;
+    player.vz = 0;
+    player.speed = 0;
+    player.animState = inWater ? "swim_idle" : "idle";
+    player.dirtyCheckpoint = true;
+
+    return { ok: true, vehicle: v || null };
+  }
+
+  // Reuse the existing vehicle slot. A recent driver can always get back
+  // in. Relocation is allowed only outside every player's interest area.
+  recoverAbandoned(v, tick, observers) {
+    if (v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
+    const fallen = Math.abs(v.fallAngle || 0) > 0.1 || Math.abs(v.fallTarget || 0) > 0.1;
+    const visible = point => observers.some(p =>
+      Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS);
+    if (visible(v)) {
+      // Never stand a fallen bike back up or drive it away while a player can see it.
+      if (fallen) return;
+      if (observers.some(p => Math.hypot(p.x - v.x, p.z - v.z) < 10)) return;
+      if (this.grid.queryRadius(v.x, v.z, 6).some(id => id !== v.netId)) return;
+      const route = trafficFromAbandonedCar(v, this.trafficGraph);
+      if (!route) return;
+      v.state = VEHICLE_STATE.TRAFFIC;
+      v.trafficData = route;
+    } else if (v.originalTraffic) {
+      const all = Array.from(this.vehicles.values());
+      if (!resetTrafficRoute(v.originalTraffic, this.trafficGraph, all, observers, this.rng)) return;
+      v.trafficData = v.originalTraffic;
+      v.state = VEHICLE_STATE.TRAFFIC;
+      const { x, z, heading, speed } = v.trafficData;
+      Object.assign(v, { x, z, heading, speed });
+    } else {
+      const spot = v.parkingSpot;
+      if (!spot || visible(spot)) return;
+      if (this.grid.queryRadius(spot.x, spot.z, 3.8).some(id => id !== v.netId)) return;
+      Object.assign(v, spot, { speed: 0 });
+    }
+    v.abandoned = false;
+    v.riderDead = false;
+    v.riderHp = 100;
+    v.bumpVx = v.bumpVz = 0;
+    v.fallAngle = 0;
+    v.fallTarget = 0;
+    v.spinVel = 0;
+    v.bounceY = 0;
+    v.bounceVy = 0;
+    v.gcTimer = 0;
+    v.dirtyTick = tick;
+    this.grid.upsert(v.netId, v.x, v.z);
+  }
+
+  _resetVehicleHealth(v, isNpcTraffic = false) {
+    const spec = v.spec || getVehicleSpec(v.modelId);
+    v.damage = createDamageState(
+      isNpcTraffic ? (spec.npcMaxHp ?? spec.maxHp ?? 480) : (spec.maxHp ?? 800),
+      { isNpc: isNpcTraffic, graceHits: isNpcTraffic ? 0 : 4 }
+    );
+    v.speedMultiplier = 1;
+    v.riderDead = false;
+    v.riderHp = 100;
+    v.fallAngle = 0;
+    v.fallTarget = 0;
+    v.spinVel = 0;
+    v.bounceY = 0;
+    v.bounceVy = 0;
+    v.bumpVx = 0;
+    v.bumpVz = 0;
+    v.gcTimer = 0;
+    v.idleTimer = 0;
+    v.abandoned = false;
+  }
+
+  step(dt, tick, playersMap) {
+    const observers = playersMap
+      ? Array.from(playersMap.values(), p => ({
+          x: p.x, z: p.z, heading: p.heading, speed: p.speed, radius: 0.5,
+          observer: true, passive: p.mode !== PLAYER_MODE.ON_FOOT,
+        }))
+      : [];
+    const isVisible = (point) => observers.some(
+      (p) => Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS
+    );
+
+    // 0. Step burning/explosion timers & chain reactions authoritatively so exploded
+    // vehicles stop immediately and never keep driving around on the server.
+    const allVehicles = Array.from(this.vehicles.values());
+    const explosions = stepDamageAndExplosions(allVehicles, dt);
+    for (let i = 0; i < explosions.length; i++) {
+      const ev = explosions[i];
+      const v = this.vehicles.get(ev.id) || allVehicles.find((item) => item.netId === ev.id || item.id === ev.id);
+      if (v) this.destroyVehicle(v, tick, playersMap);
+    }
+
+    if (this.trafficGraph) {
+      const obstacles = observers.slice();
+      const traffic = [];
+      const owners = [];
+      for (const v of this.vehicles.values()) {
+        if (v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) {
+          if (v.state !== VEHICLE_STATE.WRECKED) this.destroyVehicle(v, tick, playersMap);
+          obstacles.push(v);
+          continue;
+        }
+        if (v.abandoned && v.state === VEHICLE_STATE.PARKED && !isWaterCapableVehicle(v.spec)) {
+          v.idleTimer += dt;
+          const fallen = Math.abs(v.fallAngle || 0) > 0.1 || Math.abs(v.fallTarget || 0) > 0.1;
+          const delay = fallen ? 15 : 8;
+          if (v.idleTimer >= delay) {
+            this.recoverAbandoned(v, tick, observers);
+            v.idleTimer = v.abandoned ? delay - 1 : 0; // retry at most once per second
+          }
+        }
+        if (v.state === VEHICLE_STATE.TRAFFIC && v.trafficData) {
+          traffic.push(v.trafficData);
+          owners.push(v);
+        } else if (!isWaterCapableVehicle(v.spec)) {
+          obstacles.push(v);
+        }
+      }
+
+      stepTraffic(traffic, this.trafficGraph, dt, obstacles, this.rng, this.colliderGrid);
+      for (const v of owners) {
+        const td = v.trafficData;
+        v.x = td.x;
+        v.z = td.z;
+        v.heading = td.heading;
+        v.speed = td.speed;
+        v.honk = td.honkTimer > 0 ? 1 : 0;
+        this.grid.upsert(v.netId, v.x, v.z);
+      }
+    }
+
+    // 2. Step coasting, sinking, and garbage-collect wrecked vehicles when far from players
+    const toRemove = [];
+    for (const v of this.vehicles.values()) {
+      if (v.storyScripted) continue;
+      if (v.state === VEHICLE_STATE.WRECKED) {
+        v.speed = 0;
+        v.trafficData = null;
+        v.gcTimer = (v.gcTimer || 0) + dt;
+        const far = !isVisible(v);
+        const hasPendingRespawn = v.respawnDelay > 0 && v.parkingSpot;
+        if (!hasPendingRespawn && ((v.gcTimer >= 12 && far) || v.gcTimer >= 90)) {
+          if (v.originalTraffic && this.trafficGraph && far) {
+            const all = Array.from(this.vehicles.values());
+            if (resetTrafficRoute(v.originalTraffic, this.trafficGraph, all, observers, this.rng)) {
+              v.trafficData = v.originalTraffic;
+              v.state = VEHICLE_STATE.TRAFFIC;
+              const { x, z, heading, speed } = v.trafficData;
+              Object.assign(v, { x, z, heading, speed });
+              this._resetVehicleHealth(v, true);
+              v.dirtyTick = tick;
+              this.grid.upsert(v.netId, v.x, v.z);
+              continue;
+            }
+          } else if (v.parkingSpot && far && !isVisible(v.parkingSpot) &&
+                     !this.grid.queryRadius(v.parkingSpot.x, v.parkingSpot.z, 3.8).some(id => id !== v.netId)) {
+            Object.assign(v, v.parkingSpot, { speed: 0, state: VEHICLE_STATE.PARKED });
+            this._resetVehicleHealth(v, false);
+            v.dirtyTick = tick;
+            this.grid.upsert(v.netId, v.x, v.z);
+            continue;
+          } else if (far || v.gcTimer >= 90) {
+            toRemove.push(v.netId);
+          }
+        }
+        continue;
+      }
+      if (v.state !== VEHICLE_STATE.SINKING && (v.altitude || 0) <= 0 && !isWaterCapableVehicle(v.spec) && isVehicleInWater(v.x, v.z, this.map)) {
+        this.startSinking(v, tick, playersMap);
+      }
+
+      if (v.state === VEHICLE_STATE.SINKING) {
+        const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+        stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
+        v.sinkTimer = (v.sinkTimer || 0) + dt;
+        v.dirtyTick = tick;
+        this.grid.upsert(v.netId, v.x, v.z);
+        if (v.sinkTimer >= VEHICLE_SINK_DURATION) {
+          toRemove.push(v.netId);
+        }
+        continue;
+      }
+
+      if (v.state !== VEHICLE_STATE.COASTING) continue;
+      const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
+      const res = stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
+      if (res?.crashed) {
+        this.destroyVehicle(v, tick, playersMap);
+        continue;
+      }
+      this.grid.upsert(v.netId, v.x, v.z);
+      v.dirtyTick = tick;
+
+      const stillTumbling =
+        (v.bounceY || 0) > 0.01 ||
+        Math.abs(v.bounceVy || 0) > 0.1 ||
+        Math.abs(v.spinVel || 0) > 0.05 ||
+        Math.abs((v.fallTarget || 0) - (v.fallAngle || 0)) > 0.02;
+
+      if (!stillTumbling && (v.altitude || 0) <= 0 && Math.abs(v.speed) < 0.15 && Math.hypot(v.bumpVx || 0, v.bumpVz || 0) < 0.1) {
+        v.idleTimer += dt;
+        if (v.idleTimer >= 1.5) {
+          v.speed = 0;
+          v.bumpVx = 0;
+          v.bumpVz = 0;
+          v.state = VEHICLE_STATE.PARKED;
+          v.dirtyTick = tick;
+        }
+      } else {
+        v.idleTimer = 0;
+      }
+    }
+
+    for (let i = 0; i < toRemove.length; i++) {
+      this.removeVehicle(toRemove[i]);
+    }
+
+    // 3. Step pending respawns (e.g., 20s delay for destroyed marina seaplane)
+    if (this.pendingRespawns.length > 0) {
+      for (let i = this.pendingRespawns.length - 1; i >= 0; i--) {
+        const entry = this.pendingRespawns[i];
+        entry.timer -= dt;
+        if (entry.timer <= 0) {
+          this.pendingRespawns.splice(i, 1);
+          if (entry.replaceNetId) {
+            this.removeVehicle(entry.replaceNetId);
+          }
+          this.spawnVehicle({
+            modelId: entry.modelId,
+            colorHex: entry.colorHex,
+            x: entry.x,
+            z: entry.z,
+            heading: entry.heading,
+            state: VEHICLE_STATE.PARKED,
+            tick,
+            respawnDelay: entry.respawnDelay,
+          });
+        }
+      }
+    }
+  }
+
+  serializeMeta(v) {
+    return {
+      n: v.netId,
+      model: v.modelId,
+      color: v.colorHex,
+      engineLocked: v.engineLocked || undefined,
+      storyUnavailable: v.storyLocked || undefined,
+      storyDriver: v.storyNpcDriver || undefined,
+      x: round2(v.x),
+      z: round2(v.z),
+      h: round3(v.heading),
+      s: round2(v.speed),
+      y: v.altitude ? round2(v.altitude) : undefined,
+      fa: v.fallAngle ? round2(v.fallAngle) : undefined,
+      by: v.bounceY ? round2(v.bounceY) : undefined,
+      st: v.state,
+      rd: v.riderDead ? 1 : undefined,
+      d: v.driverNetId || 0,
+      honk: v.honk ? 1 : undefined,
+    };
+  }
+
+  serializeHot(v) {
+    return {
+      n: v.netId,
+      sm: v.storyScripted || undefined,
+      x: round2(v.x),
+      z: round2(v.z),
+      h: round3(v.heading),
+      s: round2(v.speed),
+      y: v.altitude ? round2(v.altitude) : undefined,
+      bx: v.bumpVx ? round2(v.bumpVx) : undefined,
+      bz: v.bumpVz ? round2(v.bumpVz) : undefined,
+      fa: v.fallAngle ? round2(v.fallAngle) : undefined,
+      by: v.bounceY ? round2(v.bounceY) : undefined,
+      st: v.state,
+      rd: v.riderDead ? 1 : undefined,
+      d: v.driverNetId || 0,
+      honk: v.honk ? 1 : undefined,
+    };
+  }
+
+  getAllMeta() {
+    const out = [];
+    for (const v of this.vehicles.values()) {
+      out.push(this.serializeMeta(v));
+    }
+    return out;
+  }
+
+  getStats() {
+    let parked = 0;
+    let traffic = 0;
+    let driven = 0;
+    for (const v of this.vehicles.values()) {
+      if (v.state === VEHICLE_STATE.PARKED) parked++;
+      else if (v.state === VEHICLE_STATE.TRAFFIC) traffic++;
+      else if (v.state === VEHICLE_STATE.DRIVEN) driven++;
+    }
+    return { total: this.vehicles.size, parked, traffic, driven };
+  }
+}

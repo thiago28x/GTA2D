@@ -172,6 +172,10 @@ export function createLeanToRoof({
   thickness = 0.1,
   roofMaterial,
   trimMaterial,
+  // Opt-in: solid wedge under the slab, closing the open side triangles
+  // when the lean-to caps a room/bump-out instead of shading open space.
+  fillMaterial = null,
+  fillWidth = null,
   tileWorldSize = 2.0,
 }) {
   const group = new THREE.Group();
@@ -191,6 +195,31 @@ export function createLeanToRoof({
   slab.rotation.x = angle;
   slab.position.set(0, slopeDrop * 0.5 + thickness * 0.5, 0);
   group.add(slab);
+
+  if (fillMaterial) {
+    // Triangular prism: back edge rises to the slab underside, front tip
+    // lands on the wall top (local y=0), cheeks flush with the room below.
+    const fw = fillWidth ?? width;
+    const shape = new THREE.Shape();
+    shape.moveTo(-depth * 0.5, 0);
+    shape.lineTo(depth * 0.5, 0);
+    shape.lineTo(-depth * 0.5, slopeDrop + 0.03);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: fw, bevelEnabled: false });
+    geo.translate(0, 0, -fw * 0.5);
+    geo.rotateY(-Math.PI / 2); // shape X (depth) -> world Z, extrusion -> world X
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) / tileWorldSize, uv.getY(i) / tileWorldSize);
+    }
+    uv.needsUpdate = true;
+    const mat = fillMaterial.clone();
+    mat.side = THREE.DoubleSide;
+    const wedge = new THREE.Mesh(geo, mat);
+    wedge.castShadow = true;
+    wedge.receiveShadow = true;
+    group.add(wedge);
+  }
 
   return group;
 }
@@ -373,4 +402,13 @@ export function createRailing({
   }
 
   return group;
+}
+
+// Keep the source dimensions on the mesh so a cloned or trimmed lot can be rebuilt.
+export function createGroundPad(width, height, depth, material, tile = 2) {
+  const mesh = createWorldBox(width, height, depth, material, tile);
+  mesh.userData.groundPad = { width, height, depth, tile };
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  return mesh;
 }

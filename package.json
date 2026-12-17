@@ -7,6 +7,8 @@
         "dev:db":  "bun dev-local.js --db",
         "dev:memory":  "bun dev-local.js --memory",
                     "server":  "bun server/index.js",
+                    "playtest:dockside":  "bun server/local-game.js 5187 --dockside-playtest",
+                    "playtest:wake-up":  "bun server/local-game.js 5193 --wake-up-broke",
                     "test":  "bun test server/test",
                     "loadtest":  "bun server/test/load-30.js",
                     "db":  "bun server/dev-db.js",

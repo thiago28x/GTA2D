@@ -11,3 +11,5 @@ description: Schedule and create regular git commits in English after meaningful
 - Use concise Conventional Commits format in English (e.g., `feat: add spline road network and coastal pier`, `chore: add live-reload dev server`, `docs: add building manifest and todo list`).
 - Before committing, check `git status` and avoid staging temporary/raw scratch files or unintended artifacts.
 - Never force-push or rewrite published history unless explicitly requested by the user.
+- Agents commit under their own author identity (e.g. `Rumi (Muse)`) so `git log` shows which agent did what and when; see `git-branching.md`.
+- Agent commits end with trailers: `Agent: <name>`, `Base: dev@<sha the branch was cut from>`, `Tests: <proof actually run>`.

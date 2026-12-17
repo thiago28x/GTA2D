@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_TERRAIN_POLYGON_VERTS } from "../shared/island-map-schema.js";
+import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_COAST_EDGES, landParts } from "../shared/island-map-schema.js";
 
 const OCEAN_VERT = /* glsl */ `
   varying vec3 vWorldPos;
@@ -24,6 +24,8 @@ const OCEAN_FRAG = /* glsl */ `
   uniform vec3 uSunColor;
   uniform vec3 uSunDir;
   uniform vec3 uCameraPos;
+  uniform vec4 uMarshTint;
+  uniform float uMarshEnabled;
   uniform float uSunIntensity;
   uniform float uTwilight;
   uniform float uNightAmount;
@@ -41,7 +43,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uMainCurveTilt;
   uniform float uMainCurveFreq;
   uniform int uPolyCount;
-  uniform vec2 uPoly[${MAX_TERRAIN_POLYGON_VERTS}];
+  uniform highp sampler2D uEdges;
 
   varying vec3 vWorldPos;
 
@@ -66,11 +68,11 @@ const OCEAN_FRAG = /* glsl */ `
   float polygonShoreDist(vec2 p) {
     float minDistSq = 1e9;
     bool inside = false;
-    vec2 first = uPoly[0];
-    vec2 prev = first;
-    for (int i = 1; i < ${MAX_TERRAIN_POLYGON_VERTS}; i++) {
+    for (int i = 0; i < ${MAX_COAST_EDGES}; i++) {
       if (i >= uPolyCount) break;
-      vec2 curr = uPoly[i];
+      vec4 edge = texelFetch(uEdges, ivec2(i, 0), 0);
+      vec2 prev = edge.xy;
+      vec2 curr = edge.zw;
       vec2 ab = curr - prev;
       float lenSq = dot(ab, ab);
       float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
@@ -78,18 +80,6 @@ const OCEAN_FRAG = /* glsl */ `
       minDistSq = min(minDistSq, dot(diff, diff));
       if ((prev.y > p.y) != (curr.y > p.y)) {
         float xInt = prev.x + (p.y - prev.y) * (curr.x - prev.x) / (curr.y - prev.y);
-        if (p.x < xInt) inside = !inside;
-      }
-      prev = curr;
-    }
-    {
-      vec2 ab = first - prev;
-      float lenSq = dot(ab, ab);
-      float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
-      vec2 diff = p - (prev + t * ab);
-      minDistSq = min(minDistSq, dot(diff, diff));
-      if ((prev.y > p.y) != (first.y > p.y)) {
-        float xInt = prev.x + (p.y - prev.y) * (first.x - prev.x) / (first.y - prev.y);
         if (p.x < xInt) inside = !inside;
       }
     }
@@ -238,6 +228,16 @@ const OCEAN_FRAG = /* glsl */ `
     foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
     col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35));
 
+    // This small sheltered marsh traps sediment. Fade it into the open bay
+    // over several metres rather than changing the ocean or the beaches.
+    if(uMarshEnabled > 0.5){
+      float dMarsh = length((p-uMarshTint.xy) / uMarshTint.zw);
+      float marsh = (1.0-smoothstep(0.64,1.14,dMarsh)) * 0.95;
+      vec3 brackish = mix(vec3(0.044,0.083,0.056),vec3(0.137,0.193,0.103),clamp(nB*0.62 + (1.0-smoothstep(0.0,10.0,shoreDist))*0.40,0.0,1.0));
+      brackish *= 1.0-(uNightAmount*0.66);
+      col = mix(col,brackish,marsh);
+    }
+
     // 6. Gentle horizon atmospheric blend (smoothly meets sky horizon with no harsh black bar)
     float horizonFog = smoothstep(230.0, 485.0, dist);
     col = mix(col, uHorizonColor, horizonFog * 0.58);
@@ -269,6 +269,8 @@ export class WaterSystem {
       uSunColor: { value: new THREE.Color("#fff2c8") },
       uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },
       uCameraPos: { value: new THREE.Vector3() },
+      uMarshEnabled: { value:tCfg.marshTint?.length===4?1:0 },
+      uMarshTint: { value:new THREE.Vector4(...(tCfg.marshTint ?? [0,0,1,1])) },
       uSunIntensity: { value: 1.0 },
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
@@ -286,9 +288,8 @@ export class WaterSystem {
       uMainCurveTilt: { value: rCfg.mainCurveTilt ?? DEFAULT_ROADS.mainCurveTilt },
       uMainCurveFreq: { value: rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq },
       uPolyCount: { value: 0 },
-      uPoly: {
-        value: Array.from({ length: MAX_TERRAIN_POLYGON_VERTS }, () => new THREE.Vector2(0, 0)),
-      },
+      uEdges: { value: new THREE.DataTexture(new Float32Array(MAX_COAST_EDGES * 4),
+        MAX_COAST_EDGES, 1, THREE.RGBAFormat, THREE.FloatType) },
     };
 
     this.updateTerrain(map);
@@ -305,8 +306,10 @@ export class WaterSystem {
     const tCfg = map?.terrain || DEFAULT_TERRAIN;
     const rCfg = map?.roads || DEFAULT_ROADS;
     const u = this.sharedUniforms;
+    u.uMarshEnabled.value=tCfg.marshTint?.length===4?1:0;
+    u.uMarshTint.value.set(...(tCfg.marshTint ?? [0,0,1,1]));
     u.uHalfLen.value = tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen;
-    u.uBridgeExtent.value = tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
+    u.uBridgeExtent.value = Array.isArray(rCfg.paths) ? -2 : tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
     u.uHalfWidth.value = tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth;
     u.uTipHalfWidth.value = tCfg.tipHalfWidth ?? DEFAULT_TERRAIN.tipHalfWidth;
     u.uTaperPow.value = tCfg.taperPow ?? DEFAULT_TERRAIN.taperPow;
@@ -320,16 +323,22 @@ export class WaterSystem {
     u.uMainCurveFreq.value = rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq;
 
     const poly = Array.isArray(tCfg.polygon) && tCfg.polygon.length >= 3 ? tCfg.polygon : null;
+    let count = 0;
     if (poly) {
-      const count = Math.min(poly.length, MAX_TERRAIN_POLYGON_VERTS);
-      u.uPolyCount.value = count;
-      const arr = u.uPoly.value;
-      for (let i = 0; i < count; i++) {
-        arr[i].set(poly[i][0], poly[i][1]);
+      // Explicit edge pairs keep water between detached islands free of phantom seams.
+      const data = u.uEdges.value.image.data;
+      for (const part of landParts(tCfg)) {
+        for (const ring of part) {
+          let prev = ring.at(-1);
+          for (const p of ring) {
+            data.set([prev[0], prev[1], p[0], p[1]], count++ * 4);
+            prev = p;
+          }
+        }
       }
-    } else {
-      u.uPolyCount.value = 0;
     }
+    u.uPolyCount.value = count;
+    u.uEdges.value.needsUpdate = true;
   }
 
   setAtmosphere({

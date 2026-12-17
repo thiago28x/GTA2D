@@ -1,3 +1,4 @@
+import { padHeight } from "./ground-pads.js";
 import * as THREE from "three";
 import { createEjection } from "../shared/ejection.js";
 import { renderEjection } from "./ejection.js";
@@ -9,7 +10,7 @@ import {
   stepPlayerOnFoot,
   vehicleObstacle,
 } from "../shared/player-physics.js";
-import { isOnPier } from "../shared/island-math.js";
+import { surfaceHeight, isOnPier } from "../shared/island-math.js";
 import { isVehicleInWater } from "../shared/vehicle-physics.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import {
@@ -85,6 +86,10 @@ export class UserPlayer {
     this.x = 0;
     this.y = 0.04;
     this.z = 0;
+    this.elevY = 0;
+    this.jumpY = 0;
+    this.jumpVy = 0;
+    this.isJumping = false;
     this.vx = 0;
     this.vz = 0;
     this.heading = 0;
@@ -99,6 +104,8 @@ export class UserPlayer {
     this.npc = null;
 
     this.equippedWeaponId = "pistol";
+    this.interiorMode = false;
+    this.holstered = false;
     this.weaponMesh = null;
     this.weaponAnim = {
       aimTimer: 0,
@@ -137,10 +144,25 @@ export class UserPlayer {
     return this.isDriveByVehicle && isDriveByWeapon(weaponId);
   }
 
+  jump() {
+    if (this.isInVehicle || this.isSwimming || this.isJumping || this.eject) return false;
+    this.isJumping = true;
+    this.jumpVy = 6.2;
+    return true;
+  }
+
   _getTargetY() {
+    if (this.interiorMode) return 0.04;
+    if ((this.elevY || 0) > 0.01) {
+      const lift = surfaceHeight(this.x, this.z, this.map) || 0;
+      return 0.04 + lift + this.elevY;
+    }
     if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -1.70;
     }
+    const lift = surfaceHeight(this.x, this.z, this.map);
+    const floor = Math.max(lift || 0, padHeight(this.map, this.x, this.z));
+    if (floor) return 0.04 + floor;
     if (isOnPier(this.x, this.z, this.spec.boundsMargin, this.map)) {
       return -0.06;
     }
@@ -190,7 +212,7 @@ export class UserPlayer {
 
   _syncWeaponVisibility() {
     if (!this.weaponMesh) return;
-    if (this.isSwimming || this.isEnteringVehicle || this.eject) {
+    if (this.holstered || this.isSwimming || this.isEnteringVehicle || this.eject) {
       this.weaponMesh.group.visible = false;
       return;
     }
@@ -202,6 +224,11 @@ export class UserPlayer {
       return;
     }
     this.weaponMesh.group.visible = true;
+  }
+
+  setHolstered(holstered) {
+    this.holstered = Boolean(holstered);
+    this._syncWeaponVisibility();
   }
 
   setEquippedWeapon(weaponId) {
@@ -336,6 +363,7 @@ export class UserPlayer {
     this.vehicle = null;
     this.x = spot.x;
     this.z = spot.z;
+    this.elevY = 0;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
@@ -349,8 +377,7 @@ export class UserPlayer {
   }
 
   _getEnterRadius(vehicle) {
-    const base = this.spec.enterVehicleRadius;
-    return isWaterCapableVehicle(vehicle?.spec) ? Math.max(base, 5.2) : base;
+    return isWaterCapableVehicle(vehicle?.spec) ? 5.2 : this.spec.enterVehicleRadius;
   }
 
   canEnterVehicle(vehicle) {
@@ -444,7 +471,7 @@ export class UserPlayer {
       }
 
       // Smooth Y height while approaching (ground, pier, or water).
-      const targetY = inWater ? -1.70 : isOnPier(this.x, this.z, this.spec.boundsMargin, this.map) ? -0.06 : 0.04;
+      const targetY = inWater ? -1.70 : this._getTargetY();
       this.y += (targetY - this.y) * Math.min(1, dt * 14);
 
       this.animState = inWater ? "swim" : "run";
@@ -466,6 +493,41 @@ export class UserPlayer {
 
       if (ent.t >= ent.maxApproachDur) {
         this._beginBoardPhase();
+      }
+      return;
+    }
+
+    // Phase 2a: Driver door swings open while player stands at driver side.
+    if (ent.phase === "door_open") {
+      ent.doorT += dt;
+      v.updateDoors?.(dt);
+      const target = vehicleLocalToWorld(v, ent.doorLocal.lx, ent.doorLocal.lz);
+      this.x = target.x;
+      this.z = target.z;
+      this.group.visible = true;
+      this.group.position.set(this.x, this.y, this.z);
+      this.npc.setPose("idle", this.animPhase);
+      if (ent.doorT >= 0.24) {
+        // Player slides into driver seat and pulls driver door shut.
+        ent.phase = "door_close";
+        ent.doorT = 0;
+        this.group.visible = false;
+        v.setDriverDoorOpen?.(false);
+      }
+      return;
+    }
+
+    // Phase 2b: Driver door swings shut before finalizing entry (and ejecting NPC driver).
+    if (ent.phase === "door_close") {
+      ent.doorT += dt;
+      v.updateDoors?.(dt);
+      this.x = v.x;
+      this.z = v.z;
+      this.heading = v.heading;
+      this.group.visible = false;
+      if (ent.doorT >= 0.25) {
+        v.updateDoors?.(0.25); // ensure cleanly snapped closed
+        this._finalizeEnterVehicle();
       }
       return;
     }
@@ -510,8 +572,14 @@ export class UserPlayer {
   _beginBoardPhase() {
     const ent = this.entering;
     if (!ent) return;
-    // Enclosed cars hide immediately upon reaching the driver door.
+    // Enclosed cars: open driver door -> slide in -> close driver door -> finalize (eject NPC).
     if (ent.style === "car") {
+      if (this.vehicle?.hasDriverDoor?.()) {
+        ent.phase = "door_open";
+        ent.doorT = 0;
+        this.vehicle.setDriverDoorOpen?.(true);
+        return;
+      }
       this._finalizeEnterVehicle();
       return;
     }
@@ -632,6 +700,10 @@ export class UserPlayer {
     const wasEntering = Boolean(this.entering);
     this.entering = null;
     const prevVehicle = this.vehicle;
+    if (wasEntering && prevVehicle) {
+      prevVehicle.setDriverDoorOpen?.(false);
+      prevVehicle.updateDoors?.(1);
+    }
     const prevSpeed = prevVehicle.speed || 0;
     const preferWater = Boolean(
       !wasEntering &&
@@ -645,11 +717,15 @@ export class UserPlayer {
           preferWater,
         });
     const inWater = preferWater || isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
+    if (!wasEntering && !inWater && !prevVehicle.damage?.exploded && Math.abs(prevSpeed) < EJECT_MIN_SPEED) {
+      prevVehicle.pulseDriverDoorExit?.();
+    }
 
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = spot.x;
     this.z = spot.z;
+    this.elevY = 0;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
@@ -703,15 +779,35 @@ export class UserPlayer {
 
     if (this.eject && this.eject.t < this.eject.cfg.lockInput) input = {};
 
-    const vehicleObstacles = nearbyObstacles(this.x, this.z, vehicles);
-    const context = { azimuth, colliders, vehicleObstacles, spec: this.spec, map: this.map };
+    const vehicleObstacles = this.interiorMode ? [] : nearbyObstacles(this.x, this.z, vehicles);
+    const context = {
+      azimuth,
+      colliders,
+      vehicleObstacles,
+      spec: this.spec,
+      map: this.map,
+      interior: this.interiorMode,
+    };
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     for (let left = dt; left > 1e-9; left -= step) {
       stepPlayerOnFoot(this, input, Math.min(step, left), context);
     }
 
     const targetY = this._getTargetY();
-    this.y += (targetY - this.y) * Math.min(1, dt * 14);
+    if (this.isJumping) {
+      this.jumpVy -= 18.0 * dt;
+      this.y += this.jumpVy * dt;
+      if (this.y <= targetY) {
+        this.y = targetY;
+        this.jumpVy = 0;
+        this.isJumping = false;
+      }
+      this.jumpY = Math.max(0, this.y - targetY);
+    } else {
+      this.jumpY = 0;
+      const yRate = (this.elevY || 0) > 0.01 ? 22 : 14;
+      this.y += (targetY - this.y) * Math.min(1, dt * yRate);
+    }
 
     this.npc.setPose(this.animState, this.animPhase, {
       weapon: this._buildWeaponPoseOpts(false),
@@ -721,7 +817,7 @@ export class UserPlayer {
 
     return {
       mode: this.mode,
-      nearbyVehicle: this.findNearbyVehicle(enterable),
+      nearbyVehicle: this.interiorMode ? null : this.findNearbyVehicle(enterable),
     };
   }
 
@@ -740,11 +836,12 @@ export class UserPlayer {
   setPosition(x, z, heading = 0) {
     this.eject = null;
     this.entering = null;
-    const inWater = isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
+    const inWater = !this.interiorMode && isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = x;
     this.z = z;
+    this.elevY = 0;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;
@@ -764,6 +861,7 @@ export class UserPlayer {
       mode: serverSelf.mode || this.mode,
       x: serverSelf.x,
       z: serverSelf.z,
+      elevY: serverSelf.elevY ?? this.elevY ?? 0,
       vx: serverSelf.vx ?? this.vx,
       vz: serverSelf.vz ?? this.vz,
       heading: serverSelf.heading,
@@ -787,16 +885,18 @@ export class UserPlayer {
     if (errDist >= 3.0) {
       this.x = sim.x;
       this.z = sim.z;
+      this.elevY = sim.elevY ?? 0;
       this.vx = sim.vx;
       this.vz = sim.vz;
       this.speed = sim.speed;
       this.heading = sim.heading;
       this.mode = sim.mode;
-      this.y = this._getTargetY();
-    } else if (errDist > 0.06) {
+      if (!this.isJumping) this.y = this._getTargetY();
+    } else if (errDist > 0.06 || Math.abs((sim.elevY ?? 0) - (this.elevY ?? 0)) > 0.15) {
       const blend = Math.min(0.4, 0.15 + errDist * 0.1);
       this.x += (sim.x - this.x) * blend;
       this.z += (sim.z - this.z) * blend;
+      this.elevY = sim.elevY ?? 0;
     }
     this.syncTransform();
   }

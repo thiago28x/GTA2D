@@ -16,13 +16,16 @@ async function boot() {
   }
   return createGameServer({ port: 0, databaseUrl: url, adminEmails: [ADMIN] });
 }
-const post = (srv, path, body, token) =>
+const post = (srv, path, body, token, headers = {}) =>
   fetch(`${srv.url}${path}`, {
     method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     body: JSON.stringify(body || {}),
   });
-const get = (srv, path, token) => fetch(`${srv.url}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+const remoteHeaders = { "X-Forwarded-For": "203.0.113.5" };
+const get = (srv, path, token, headers = {}) => fetch(`${srv.url}${path}`, {
+  headers: { Authorization: `Bearer ${token}`, ...headers },
+});
 const patch = (srv, path, body, token) =>
   fetch(`${srv.url}${path}`, { method: "PATCH", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 
@@ -104,15 +107,16 @@ describe("accounts & auth", () => {
     }
   });
 
-  test("admin authz, edit, ban kicks socket and blocks login", async () => {
+  test("localhost admin access, edit, ban kicks socket and blocks login", async () => {
     const srv = await boot();
     try {
       const admin = await (await post(srv, "/auth/signup", { email: ADMIN, password: "password123" })).json();
       expect(admin.user.role).toBe("admin");
       const u = await (await post(srv, "/auth/signup", { email: "u@test.dev", password: "password123" })).json();
 
-      expect((await get(srv, "/admin/users", u.token)).status).toBe(403);
-      expect((await get(srv, "/admin/users", "bad")).status).toBe(401);
+      expect((await get(srv, "/admin/users", u.token)).status).toBe(200);
+      expect((await get(srv, "/admin/users", "bad")).status).toBe(200);
+      expect((await get(srv, "/admin/users", admin.token, remoteHeaders)).status).toBe(403);
 
       const list = await (await get(srv, "/admin/users?q=u@test", admin.token)).json();
       expect(list.total).toBe(1);
@@ -122,6 +126,30 @@ describe("accounts & auth", () => {
       expect((await patch(srv, `/admin/users/${u.user.id}`, { level: 0 }, admin.token)).status).toBe(400);
       expect((await patch(srv, `/admin/users/${u.user.id}`, { playerMesh: "nope" }, admin.token)).status).toBe(400);
       expect((await patch(srv, `/admin/users/${admin.user.id}`, { username: "Renamed_1" }, admin.token)).status).toBe(409);
+
+      // Login-as mints a working session for the target user.
+      expect((await post(srv, `/admin/users/${admin.user.id}/login-as`, {}, u.token, remoteHeaders)).status).toBe(403);
+      const asRes = await post(srv, `/admin/users/${u.user.id}/login-as`, {}, admin.token);
+      expect(asRes.status).toBe(200);
+      const as = await asRes.json();
+      expect(as.user.id).toBe(u.user.id);
+      expect(as.token).not.toBe(u.token);
+      expect((await (await get(srv, "/me", as.token)).json()).user.id).toBe(u.user.id);
+      expect((await get(srv, "/admin/users", as.token)).status).toBe(200); // localhost access ignores account role
+      expect((await get(srv, "/admin/users", as.token, remoteHeaders)).status).toBe(403);
+      expect((await get(srv, "/admin/users", admin.token)).status).toBe(200); // admin session untouched
+
+      // Create a random Test_ account that shows up in search.
+      expect((await post(srv, "/admin/users/test-user", {}, u.token, remoteHeaders)).status).toBe(403);
+      const testRes = await post(srv, "/admin/users/test-user", {}, admin.token);
+      expect(testRes.status).toBe(200);
+      const testUser = (await testRes.json()).user;
+      expect(testUser.username).toStartWith("Test_");
+      expect(testUser.email).toEndWith("@test.local");
+      expect(testUser.role).toBe("player");
+      const found = await (await get(srv, `/admin/users?q=${testUser.username}`, admin.token)).json();
+      expect(found.total).toBe(1);
+      expect(found.users[0].id).toBe(testUser.id);
 
       const c = await openWs(srv, u.token);
       c.ws.send(JSON.stringify({ type: "join" }));
@@ -134,6 +162,7 @@ describe("accounts & auth", () => {
       expect(login.status).toBe(403);
       expect((await login.json()).reason).toBe("cheating");
       expect((await get(srv, "/me", u.token)).status).toBe(401);
+      expect((await post(srv, `/admin/users/${u.user.id}/login-as`, {}, admin.token)).status).toBe(403); // banned
 
       await post(srv, `/admin/users/${u.user.id}/unban`, {}, admin.token);
       expect((await post(srv, "/auth/login", { email: "u@test.dev", password: "password123" })).status).toBe(200);

@@ -1,29 +1,38 @@
+import { DEFAULT_REGION_ID } from "../../shared/regions.js";
 import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
+import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 
 class MemoryStore {
   constructor() {
     this.mode = "memory";
     this.players = new Map();
+    this.positions = new Map();
     this.inventory = new Map(); // playerId -> Map(itemId -> qty)
     this.ledger = new Map(); // idempotencyKey -> record
     this.missions = new Map(); // playerId -> Map(missionId -> { status, progress })
+    this.npcStates = new Map(); // playerId -> Map(npcId -> relationship state)
+    this.flags = new Map(); // playerId -> Set(flagKey)
     this._initAccounts();
+    this._initAnalytics();
   }
 
   async init() {}
 
   async close() {}
 
-  async loadOrCreatePlayer({ id, username, spawn, vehicleModel }) {
+  async loadOrCreatePlayer({ id, username, spawn, vehicleModel, regionId = DEFAULT_REGION_ID }) {
     let player = this.players.get(id);
     if (!player) {
       player = {
         id,
         username,
         money: 500,
+        level: 1,
+        crimePoints: 0,
+        crimeCounters: { kills: 0, missions: 0, fares: 0, arrests: 0, escapes: 0, carsStolen: 0 },
         vehicleModel,
         x: spawn.x,
         z: spawn.z,
@@ -35,12 +44,25 @@ class MemoryStore {
     } else if (username) {
       player.username = username;
     }
-    return { ...player };
+    return {
+      ...player,
+      ...(this.positions.get(id)?.get(regionId) ?? spawn),
+      crime: { points: player.crimePoints ?? 0, counters: { ...(player.crimeCounters ?? {}) } },
+    };
+  }
+
+  async setPlayerMesh(playerId, playerMesh) {
+    const player = this.players.get(playerId);
+    if (player) player.playerMesh = playerMesh;
   }
 
   async savePlayerCheckpoint(playerId, state) {
     const player = this.players.get(playerId);
     if (!player) return;
+    if (!this.positions.has(playerId)) this.positions.set(playerId, new Map());
+    this.positions.get(playerId).set(state.regionId ?? DEFAULT_REGION_ID, {
+      x: state.x, z: state.z, heading: state.heading,
+    });
     player.x = state.x;
     player.z = state.z;
     player.heading = state.heading;
@@ -145,6 +167,63 @@ class MemoryStore {
       progress: { ...v.progress },
     }));
   }
+
+  async getNpcStates(playerId) {
+    const map = this.npcStates.get(playerId);
+    if (!map) return [];
+    return Array.from(map.values()).map((state) => structuredClone(state));
+  }
+
+  async saveNpcState(playerId, state) {
+    let map = this.npcStates.get(playerId);
+    if (!map) {
+      map = new Map();
+      this.npcStates.set(playerId, map);
+    }
+    map.set(state.npcId, structuredClone(state));
+  }
+
+  async saveCrimeStats(playerId, { points, level, counters }) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    player.crimePoints = points;
+    // Legacy published accounts had island access via this level before
+    // crime points existed. Saving crime stats must not revoke that access
+    // or synthesize points/rank to retain it. Admin changes are separate.
+    if (level) player.level = Math.max(player.level ?? 1, level);
+    player.crimeCounters = { ...counters };
+  }
+
+  async getLeaderboard(limit = 10) {
+    return [...this.players.values()]
+      .filter((player) => (player.crimePoints ?? 0) > 0 && !player.banned)
+      .sort((a, b) => b.crimePoints - a.crimePoints)
+      .slice(0, limit)
+      .map((player) => ({
+        username: player.username,
+        points: player.crimePoints,
+        money: player.money,
+        kills: player.crimeCounters?.kills ?? 0,
+        missions: player.crimeCounters?.missions ?? 0,
+      }));
+  }
+
+  async getPlayerFlags(playerId, prefix = "") {
+    const set = this.flags.get(playerId);
+    if (!set) return [];
+    return [...set].filter((k) => k.startsWith(prefix));
+  }
+
+  async setPlayerFlag(playerId, flagKey) {
+    let set = this.flags.get(playerId);
+    if (!set) {
+      set = new Set();
+      this.flags.set(playerId, set);
+    }
+    if (set.has(flagKey)) return { ok: true, alreadySet: true };
+    set.add(flagKey);
+    return { ok: true, alreadySet: false };
+  }
 }
 
 class PostgresStore {
@@ -184,14 +263,14 @@ class PostgresStore {
     await this.sql.close();
   }
 
-  async loadOrCreatePlayer({ id, username, spawn, vehicleModel }) {
+  async loadOrCreatePlayer({ id, username, spawn, vehicleModel, regionId = DEFAULT_REGION_ID }) {
     const rows = await this.sql`
       INSERT INTO players (id, username, vehicle_model, pos_x, pos_z, heading)
       VALUES (${id}, ${username}, ${vehicleModel}, ${spawn.x}, ${spawn.z}, ${spawn.heading})
       ON CONFLICT (id) DO UPDATE
         SET username = EXCLUDED.username,
             updated_at = NOW()
-      RETURNING id, username, money, vehicle_model, pos_x, pos_z, heading, level, avatar, player_mesh, role
+      RETURNING id, username, money, vehicle_model, island_positions -> ${regionId}::text AS position, level, avatar, player_mesh, role, crime_points, crime_kills, crime_missions, crime_fares, crime_arrests, crime_escapes, crime_cars_stolen
     `;
     const r = rows[0];
     return {
@@ -199,20 +278,39 @@ class PostgresStore {
       username: r.username,
       money: Number(r.money),
       vehicleModel: r.vehicle_model,
-      x: Number(r.pos_x),
-      z: Number(r.pos_z),
-      heading: Number(r.heading),
+      ...(r.position ?? spawn),
       level: Number(r.level),
+      crime: {
+        points: Number(r.crime_points ?? 0),
+        counters: {
+          kills: Number(r.crime_kills ?? 0),
+          missions: Number(r.crime_missions ?? 0),
+          fares: Number(r.crime_fares ?? 0),
+          arrests: Number(r.crime_arrests ?? 0),
+          escapes: Number(r.crime_escapes ?? 0),
+          carsStolen: Number(r.crime_cars_stolen ?? 0),
+        },
+      },
       avatar: r.avatar,
       playerMesh: r.player_mesh,
       role: r.role,
     };
   }
 
+  async setPlayerMesh(playerId, playerMesh) {
+    await this.sql`
+      UPDATE players SET player_mesh = ${playerMesh}, updated_at = NOW()
+      WHERE id = ${playerId}
+    `;
+  }
+
   async savePlayerCheckpoint(playerId, state) {
     await this.sql`
       UPDATE players
-      SET pos_x = ${state.x},
+      SET island_positions = island_positions || jsonb_build_object(
+            ${state.regionId ?? DEFAULT_REGION_ID}::text,
+            jsonb_build_object('x', ${state.x}::float8, 'z', ${state.z}::float8, 'heading', ${state.heading}::float8)),
+          pos_x = ${state.x},
           pos_z = ${state.z},
           heading = ${state.heading},
           vehicle_model = COALESCE(${state.vehicleModel ?? null}, vehicle_model),
@@ -227,14 +325,16 @@ class PostgresStore {
     const tuples = [];
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      const base = i * 4;
-      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision)`);
-      params.push(e.playerId, e.x, e.z, e.heading);
+      const base = i * 5;
+      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision, $${base + 5}::text)`);
+      params.push(e.playerId, e.x, e.z, e.heading, e.regionId ?? DEFAULT_REGION_ID);
     }
     await this.sql.unsafe(
       `UPDATE players AS p
-       SET pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
-       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading)
+       SET island_positions = p.island_positions || jsonb_build_object(
+             v.region_id, jsonb_build_object('x', v.pos_x, 'z', v.pos_z, 'heading', v.heading)),
+           pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
+       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading, region_id)
        WHERE p.id = v.id`,
       params
     );
@@ -351,10 +451,77 @@ class PostgresStore {
       progress: typeof r.progress === "string" ? JSON.parse(r.progress) : r.progress,
     }));
   }
+
+  async getNpcStates(playerId) {
+    const rows = await this.sql`
+      SELECT state FROM npc_relationships WHERE player_id = ${playerId}
+    `;
+    return rows.map((r) => (typeof r.state === "string" ? JSON.parse(r.state) : r.state));
+  }
+
+  async saveNpcState(playerId, state) {
+    await this.sql`
+      INSERT INTO npc_relationships (player_id, npc_id, state, updated_at)
+      VALUES (${playerId}, ${state.npcId}, ${JSON.stringify(state)}, NOW())
+      ON CONFLICT (player_id, npc_id) DO UPDATE
+        SET state = EXCLUDED.state,
+            updated_at = NOW()
+    `;
+  }
+
+  async saveCrimeStats(playerId, { points, level, counters }) {
+    await this.sql`
+      UPDATE players
+      SET crime_points = ${points},
+          level = GREATEST(level, COALESCE(${level ?? null}, level)),
+          crime_kills = ${counters.kills ?? 0},
+          crime_missions = ${counters.missions ?? 0},
+          crime_fares = ${counters.fares ?? 0},
+          crime_arrests = ${counters.arrests ?? 0},
+          crime_escapes = ${counters.escapes ?? 0},
+          crime_cars_stolen = ${counters.carsStolen ?? 0},
+          updated_at = NOW()
+      WHERE id = ${playerId}
+    `;
+  }
+  async getLeaderboard(limit = 10) {
+    const rows = await this.sql`
+      SELECT username, crime_points, money, crime_kills, crime_missions
+      FROM players
+      WHERE crime_points > 0 AND banned = FALSE
+      ORDER BY crime_points DESC, username ASC
+      LIMIT ${limit}
+    `;
+    return rows.map((r) => ({
+      username: r.username,
+      points: Number(r.crime_points),
+      money: Number(r.money),
+      kills: Number(r.crime_kills),
+      missions: Number(r.crime_missions),
+    }));
+  }
+
+  async getPlayerFlags(playerId, prefix = "") {
+    const rows = await this.sql`
+      SELECT flag_key FROM player_flags
+      WHERE player_id = ${playerId} AND flag_key LIKE ${prefix + "%"}
+    `;
+    return rows.map((r) => r.flag_key);
+  }
+
+  async setPlayerFlag(playerId, flagKey) {
+    const rows = await this.sql`
+      INSERT INTO player_flags (player_id, flag_key)
+      VALUES (${playerId}, ${flagKey})
+      ON CONFLICT (player_id, flag_key) DO NOTHING
+      RETURNING flag_key
+    `;
+    return { ok: true, alreadySet: rows.length === 0 };
+  }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

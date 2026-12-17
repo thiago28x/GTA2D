@@ -40,6 +40,28 @@
     }
     #viewport:active { cursor: grabbing; }
 
+    #lotBadges { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .lot-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1px 4px 1px 0;
+      border: 1px solid #e5d6b3;
+      border-radius: 2px;
+      background: #212632;
+      color: #fff2d8;
+      font-size: 11px;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+    .lot-badge[hidden] { display: none; }
+    .lot-badge b { margin: -1px 0; padding: 1px 4px; background: #e5d6b3; color: #212632; }
+    .lot-badge span { overflow: hidden; text-overflow: ellipsis; }
+    .lot-badge small { color: #edcf91; }
+    @media (max-width: 650px) { .lot-badge { font-size: 9px; gap: 2px; } .lot-badge small { display: none; } }
+
     .hud-badge {
       position: fixed;
       top: 14px;
@@ -57,14 +79,15 @@
 
     .panel {
       position: fixed;
-      top: 14px;
-      right: 14px;
+      top: 0;
+      right: 0;
       width: 276px;
-      max-height: calc(100vh - 28px);
+      height: 100vh;
+      max-height: 100vh;
       overflow-y: auto;
       background: rgba(20, 24, 31, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 8px;
+      border-radius: 0 0 0 8px;
       padding: 12px;
       font-size: 12px;
       backdrop-filter: blur(8px);
@@ -107,6 +130,16 @@
       font-family: inherit;
       font-size: 12px;
     }
+    .car-search {
+      width: 100%;
+      background: #12161d;
+      color: #e8edf2;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 6px 7px;
+      font-family: inherit;
+      font-size: 12px;
+    }
     input[type="range"] {
       width: 120px;
       accent-color: #f6c667;
@@ -132,6 +165,20 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+    }
+    .car-category > summary {
+      padding: 6px 7px;
+      background: #222b37;
+      border: 1px solid #394653;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .car-category > summary span { float: right; color: #edcf91; }
+    .car-category-list { display: grid; gap: 4px; padding-top: 4px; }
+    .car-chip[hidden], .car-category[hidden] { display: none; }
+    @media (max-width: 650px) {
+      .panel { inset: auto 8px 8px; width: auto; height: auto; max-height: 38dvh; border-radius: 8px; }
+      .hud-badge { inset: 8px 8px auto; font-size: 10px; }
     }
     .car-chip {
       display: flex;
@@ -166,6 +213,37 @@
       color: #72829a;
       overflow-wrap: anywhere;
     }
+    .zone-legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .zone-key {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 23px;
+      padding: 3px 5px;
+      border-radius: 4px;
+      background: #273140;
+      font-size: 10px;
+    }
+    .zone-square {
+      display: inline-block;
+      flex: 0 0 auto;
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      border: 1px solid rgba(0, 0, 0, .45);
+    }
+    .car-chip-zones {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 2px 0;
+    }
+    #zoneLegendHint, #focusZones { font-size: 10px; color: #a9b9cc; }
+    #focusZones:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px; }
     .rar-high { color: #7fd18a; }
     .rar-mid { color: #8fc6e8; }
     .rar-low { color: #c9a2ff; }
@@ -182,9 +260,10 @@
 </head>
 <body>
   <canvas id="viewport"></canvas>
+  <div id="lotBadges" aria-hidden="true"></div>
 
   <div class="hud-badge">
-    <strong id="carTitle">Cozy Pixel Cars (1–5 Lineup)</strong><br />
+    <strong id="carTitle">Vehicle Lots</strong><br />
     <span id="hudHint">Click a car to select &bull; Drag to orbit &bull; Middle-drag to pan &bull; Scroll to zoom &bull; T test track</span>
   </div>
 
@@ -192,8 +271,17 @@
     <h1>3D Pixel Cars</h1>
 
     <div class="section">
+      <div class="section-title">Vehicle Spawn Districts</div>
+      <div class="zone-legend" id="zoneLegend"></div>
+      <p id="zoneLegendHint">Colored squares show where each vehicle can spawn naturally. No squares means a separate spawn rule.</p>
+    </div>
+
+    <div class="section">
       <div class="section-title">Camera Focus</div>
-      <select id="focusSelect"></select>
+      <button id="btnVehicleLots" type="button">Show All Lots</button>
+      <select id="focusSelect" aria-label="Focus vehicle"></select>
+      <div id="focusZones" hidden aria-label="Selected vehicle spawn districts"></div>
+      <input id="carSearch" class="car-search" type="search" placeholder="Search car names..." aria-label="Search car names" />
       <div id="carList" class="car-list"></div>
     </div>
 
@@ -211,14 +299,18 @@
         <span>Sun (<span id="valSun">120</span>&deg;)</span>
         <input type="range" id="rngSun" min="0" max="360" step="5" value="120" />
       </div>
+      <button id="btnBikeLights" type="button">Bike Lights: ON</button>
     </div>
 
     <div class="section">
-      <div class="section-title">Test Track</div>
+      <div class="section-title">Test Track &amp; Crash Test</div>
       <div class="btn-grid">
-        <button id="btnTrackSpawn">Spawn on Track</button>
-        <button id="btnTrackView">View Track</button>
+        <button id="btnCrashCorrala" type="button">Test Corrala</button>
+        <button id="btnCrashReset" type="button">Repair / Reset (R)</button>
+        <button id="btnTrackSpawn" type="button">Spawn on Track</button>
+        <button id="btnTrackView" type="button">View Track</button>
       </div>
+      <div id="crashStatus" style="font-size:10px;color:#edcf91;line-height:1.35;">Select a car to place on the test track</div>
     </div>
 
     <div class="section">

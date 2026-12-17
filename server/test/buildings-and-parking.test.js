@@ -31,7 +31,7 @@ describe("Building presets, categories & non-emergency shop parking", () => {
 
   test("all building presets belong to valid categories with valid archetype configs", () => {
     const categoryIds = new Set(BUILDING_CATEGORIES.map((c) => c.id));
-    expect(categoryIds).toEqual(new Set(["houses", "shops", "commercial", "civic", "parking"]));
+    expect(categoryIds).toEqual(new Set(["family", "stilt", "trailer", "rich", "hotels", "marina", "shops", "commercial", "landmarks", "civic", "parking"]));
 
     const requiredPresets = [
       "policeStation",
@@ -83,5 +83,35 @@ describe("Building presets, categories & non-emergency shop parking", () => {
       },
     });
     expect(withLotLayout.colliders.length).toBe(baseLayout.colliders.length);
+  });
+
+  test("recipe model scale combines with map-instance scale for house footprints", () => {
+    const defaultSize = getAssetApproxSize("house:colony_deco");
+    const scaledSize = getAssetApproxSize("house:colony_deco", 1, 2);
+    const oceanViewSize = getAssetApproxSize("house:ocean_view_hotel");
+
+    expect(defaultSize.radiusX).toBeCloseTo((7.2 * 0.5 + 2.75) * 1.25);
+    expect(defaultSize.radiusZ).toBeCloseTo((4.6 * 0.5 + 3.85) * 1.25);
+    expect(scaledSize.radiusX).toBeCloseTo(defaultSize.radiusX * 2);
+    expect(scaledSize.radiusZ).toBeCloseTo(defaultSize.radiusZ * 2);
+    expect(oceanViewSize.radiusX).toBeCloseTo(7.3 * 1.25);
+    expect(oceanViewSize.radiusZ).toBeCloseTo(6.7 * 1.25);
+
+    const layout = buildIslandStaticLayout({
+      seed: 7777,
+      map: {
+        objects: [{
+          id: "added-scaled-hotel",
+          source: "added",
+          assetType: "house:colony_deco",
+          pos: [300, 0, 300],
+          rotY: 0,
+          scale: 2,
+        }],
+      },
+    });
+    const hotelCollider = layout.colliders.find((collider) => collider.x === 300 && collider.z === 300);
+    expect(hotelCollider.radiusX).toBeCloseTo(defaultSize.radiusX * 2);
+    expect(hotelCollider.radiusZ).toBeCloseTo(defaultSize.radiusZ * 2);
   });
 });

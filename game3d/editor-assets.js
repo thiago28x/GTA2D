@@ -1,4 +1,9 @@
-import { PRESETS, PALETTES, BUILDING_CATEGORIES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
+import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
+import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
+import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
+import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
   createPalmTree,
   createLeafyTree,
@@ -6,6 +11,8 @@ import {
   createTreeCluster,
   createGrassTuftCluster,
   createHedgeRow,
+  createHarborPlant,
+  createMangroveTree,
 } from "./foliage.js";
 import {
   createPicketFence,
@@ -24,6 +31,8 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
+import { streetPropById } from "../buildings3d/street-props.js";
 
 export function rngFromSeed(seed) {
   let s = (seed >>> 0) || 1;
@@ -37,6 +46,17 @@ const PALETTE_LIST = Object.values(PALETTES);
 
 function varyPresetRecipe(base, seed) {
   const recipe = structuredClone(base);
+  if (base.npcProperty) return recipe;
+  if (base.category === "hotels") {
+    // Hotels always pick a Miami pastel scheme from the placement seed
+    // (even the default seed), so duplicates never populate in one color.
+    const rng = rngFromSeed(((seed ?? 1) >>> 0) * 2654435761 + (base.seed ?? 0));
+    recipe.seed = seed ?? 1;
+    recipe.palette = structuredClone(
+      HOTEL_PALETTES[Math.floor(rng() * HOTEL_PALETTES.length)]
+    );
+    return recipe;
+  }
   if (!seed || seed === 1) return recipe;
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
@@ -57,7 +77,7 @@ function varyPresetRecipe(base, seed) {
 
 function buildingPresetsForCategory(catId) {
   return Object.entries(PRESETS)
-    .filter(([, p]) => (p.category || "houses") === catId)
+    .filter(([, p]) => p.category === catId)
     .map(([key, p]) => ({
       type: `house:${key}`,
       label: p.label.replace(/^Ref #\d+ — /, ""),
@@ -67,14 +87,52 @@ function buildingPresetsForCategory(catId) {
 }
 
 export const ASSETS = [
+  {
+    section: "Detailed homes",
+    items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
+      .map(([key,base])=>({
+        type: "house:detailed_"+key, label: base.label+(base.npcProperty ? " · NPC property" : " (detailed)"), category: "building",
+        make: seed=>buildProceduralHouse(detailHouseRecipe(base,seed)).group,
+      })),
+  },
+  {
+    section: "Rust Harbor",
+    items: Object.entries(HARBOR_ASSETS).map(([id, spec]) => ({
+      type: `house:rh-${id}`,
+      label: spec.name,
+      category: spec.tier ?? (spec.flat ? "flat" : "building"),
+      make: (seed) => buildHarborAsset(spec, seed),
+    })),
+  },
+  {
+    section: "Mangrove Bay",
+    items: Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({
+      type: `house:mb-${id}`, label: spec.name, category: spec.flat ? "flat" : "building",
+      make: seed => buildMangroveAsset(spec, seed),
+    })),
+  },
   ...BUILDING_CATEGORIES.map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
-    if (cat.id === "houses") {
+    if (cat.id === "family") {
       items.push({
         type: "house:random",
-        label: "Random house",
+        label: "Random family home",
         category: "building",
         make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "bungalow")).group,
+      });
+    } else if (cat.id === "stilt") {
+      items.push({
+        type: "house:randomStilt",
+        label: "Random stilt home",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "stiltHouse")).group,
+      });
+    } else if (cat.id === "trailer") {
+      items.push({
+        type: "house:randomTrailer",
+        label: "Random mobile home",
+        category: "building",
+        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "mobileHome")).group,
       });
     } else if (cat.id === "shops") {
       items.push({
@@ -91,7 +149,7 @@ export const ASSETS = [
         make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "commercialHall")).group,
       });
     }
-    return { section: cat.label, items };
+    return { section: cat.label, categoryId: cat.id, zone: cat.zone, tier: cat.tier, items };
   }),
   {
     section: "Cars",
@@ -109,6 +167,12 @@ export const ASSETS = [
   {
     section: "Foliage",
     items: [
+      { type:"mangrove-tree", label:"Mangrove tree with exposed roots", category:"foliage", make:s=>createMangroveTree(s) },
+      { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
+      { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
+      { type:"rust-reed", label:"Salt marsh reeds", category:"foliage", make:s=>createHarborPlant("reed",s) },
+      { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
+      { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
       { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
       { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },
@@ -137,12 +201,34 @@ export const ASSETS = [
   },
   {
     section: "Piers & Docks",
-    items: Object.entries(PIER_PRESETS).map(([type, spec]) => ({
-      type,
-      label: spec.label,
-      category: "pier",
-      make: () => createPierObject(spec.length, spec.width),
-    })),
+    items: [
+      ...Object.entries(PIER_PRESETS).map(([type, spec]) => ({
+        type, label: spec.label, category: "pier",
+        make: () => createPierObject(spec.length, spec.width),
+      })),
+      {
+        type: "prop:moored-skiff", label: "Moored Fishing Skiff (decorative)", category: "prop",
+        make: () => createBoatHull({ length: 3.6, beam: 1.22, hullColor: "#ded9be",
+          trimColor: "#45796f", deckColor: "#9f8159" }),
+      },
+    ],
+  },
+  {
+    section: "Beach Props",
+    categoryId: "beach",
+    items: [
+      "lifeguardStand", "beachUmbrellaSet", "surfboardRack", "tikiTorches",
+      "flamingoOrnament", "inflatableFlamingo", "bbqGrill", "hammock",
+      "propaneTank", "dockBuoyRope", "fishCleaningTable",
+    ].map((id) => {
+      const prop = streetPropById.get(id);
+      return {
+        type: `beach:${id}`,
+        label: prop.label,
+        category: "beach",
+        make: prop.make,
+      };
+    }),
   },
 ];
 

@@ -1,0 +1,217 @@
+import {
+  WEAPONS_BY_ID,
+  createLoadout,
+  fireWeapon,
+  reloadWeapon,
+  resolveExplosion,
+  intersectRayBox,
+  intersectRayCircle,
+} from "./weapons.js";
+import { getSeatedVehicleConfig, isSeatedOpenVehicle } from "./rider-config.js";
+import { createEjection } from "./ejection.js";
+import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
+import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
+
+export function responderTarget(u) {
+  const shape = u.car ? { halfW: 1, halfD: 2.15, heading: u.heading } : { radius: 0.65 };
+  return { id: u.id, type: "police", x: u.x, z: u.z, ...shape, ref: u };
+}
+
+// Only an attack intent crosses the network. Resolve impacts against room entities.
+export class Combat {
+  constructor(room) {
+    this.room = room;
+    this.time = 0;
+    this.rockets = [];
+  }
+
+  targets(p) {
+    const { police, vehicles, colliders } = this.room;
+    const list = police.units.filter((u) => u.hp > 0).map(responderTarget);
+    for (const n of police.people.npcs) {
+      if (!n.dead && !n.dispatched && !n.inVehicle)
+        list.push({ id: n.id, type: "npc", x: n.x, z: n.z, radius: 0.65, ref: n });
+    }
+    for (const v of vehicles.vehicles.values()) {
+      if (v.netId === p.vehicleId || v.sinking) continue;
+      // Exposed rider: NPC traffic on a bike / bicycle / boat / open-top is
+      // mounted outside, visible, so the rider is a target of their own.
+      // Closed cars have no seated config, so their hidden driver is not.
+      // Priority: a ray through the rider circle hits the rider, not the
+      // vehicle body underneath them.
+      const seat = v.state === VEHICLE_STATE.TRAFFIC && !v.driverNetId && !v.riderDead
+        ? getSeatedVehicleConfig(v) : null;
+      if (seat) {
+        const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+        list.push({
+          id: `rider_${v.netId}`,
+          type: "rider",
+          x: v.x + fx * seat.seatLocal.x + fz * seat.seatLocal.z,
+          z: v.z + fz * seat.seatLocal.x - fx * seat.seatLocal.z,
+          radius: 0.65,
+          priority: true,
+          ref: v,
+        });
+      }
+      list.push({
+        id: v.netId,
+        type: "vehicle",
+        x: v.x,
+        z: v.z,
+        heading: v.heading,
+        halfW: v.spec.width / 2 || 0.9,
+        halfD: v.spec.length / 2 || 1.85,
+      });
+    }
+    for (const c of colliders) {
+      if (c.halfW >= 0.35 || c.halfD >= 0.35) list.push({ ...c, type: "collider", blocker: true });
+    }
+    return list;
+  }
+
+  attack(p, { weaponId, heading }) {
+    if (
+      typeof weaponId !== "string" ||
+      !Object.hasOwn(WEAPONS_BY_ID, weaponId) ||
+      !Number.isFinite(heading) ||
+      p.mode === PLAYER_MODE.SWIMMING
+    )
+      return false;
+    const weapon = WEAPONS_BY_ID[weaponId];
+    if (p.vehicleId && (!weapon.driveBy || !isSeatedOpenVehicle(this.room.vehicles.get(p.vehicleId))))
+      return false;
+    const loadout = (p.loadout ??= createLoadout());
+    const state = loadout.weapons[weaponId];
+    // A quiet interval long enough for a reload can refill a partial magazine too.
+    if (!weapon.infiniteAmmo && this.time - state.lastFireMs >= weapon.reloadSec * 1000 - 25) {
+      reloadWeapon(loadout, weaponId);
+    }
+    const now = Math.max(this.time, state.lastFireMs + 1000 / weapon.fireRate);
+    if (now > this.time + 45 || (state.mag <= 0 && !weapon.infiniteAmmo)) return false;
+    const melee = weapon.category === "melee";
+    const offset = melee ? 0.35 : 0.65;
+    const origin = { x: p.x + Math.sin(heading) * offset, z: p.z + Math.cos(heading) * offset };
+    const result = fireWeapon(loadout, weaponId, origin, heading, this.targets(p), now, loadout.rng);
+    if (!result.fired) return false;
+    if (!melee) {
+      // Gunfire is noticeable, but firing into empty space is not itself a crime.
+      // Hits on people and officers are scored separately in apply().
+      this.room.police.report(p, 0, true);
+      for (const n of this.room.police.people.npcs) {
+        const d = Math.hypot(n.x - p.x, n.z - p.z);
+        if (!n.dead && d > 0 && d < 18 && n.routineId !== "police_patrol") {
+          n.reaction = { type: "panic", timer: 3.4, dirX: (n.x - p.x) / d, dirZ: (n.z - p.z) / d };
+        }
+      }
+    }
+    if (result.projectile) this.rockets.push({ ...result.projectile, p, ...origin });
+    this.apply(p, result.hits);
+    return true;
+  }
+
+  // Shot-down exposed rider falls off; the vehicle loses its driver and
+  // coasts to a stop (bikes tip over). The body is a normal dead NPC with
+  // the ejection fall animation, so every client sees the same fall.
+  fallOffRider(p, v) {
+    v.riderDead = true;
+    v.trafficData = null;
+    v.state = Math.abs(v.speed || 0) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
+    v.abandoned = true;
+    v.idleTimer = 0;
+    v.dirtyTick = this.room.tickCount;
+    const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+    const rx = fz, rz = -fx; // right vector
+    // Fall away from the shooter.
+    const side = (v.x - p.x) * rx + (v.z - p.z) * rz >= 0 ? 1 : -1;
+    if (["bicycle", "bmxBike", "scooter", "harleyCruiser", "dirtBike", "sportBike", "quadBike"]
+      .includes(v.modelId)) v.fallTarget = side * 1.48;
+    const carry = Math.min(2.5, Math.abs(v.speed || 0) * 0.3);
+    const body = this.room.police.people.spawnNpc({
+      x: v.x + rx * side * ((v.spec.width || 1.8) / 2 + 1.1) + fx * carry,
+      z: v.z + rz * side * ((v.spec.width || 1.8) / 2 + 1.1) + fz * carry,
+      allowWater: true, // boat riders fall in the water beside the boat
+    });
+    body.heading = v.heading;
+    body.hp = 0;
+    body.dead = true;
+    body.deadTimer = 0;
+    body.respawnTimer = 15;
+    body.reaction = null;
+    body.ejection = createEjection(v, body, v.speed || 0, "bike_crash", Math.atan2(rx * side, rz * side));
+    body.remaining = 28;
+    return body;
+  }
+
+  apply(p, hits) {
+    const damaged = new Set();
+    for (const { targetType, ref, damage } of hits) {
+      if (targetType === "rider") {
+        if (!ref || ref.riderDead || ref.state !== VEHICLE_STATE.TRAFFIC) continue;
+        const officer = /police/i.test(ref.modelId || "");
+        if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
+        damaged.add(ref);
+        ref.riderHp = Math.max(0, (ref.riderHp ?? 100) - damage);
+        if (ref.riderHp === 0) {
+          p.kills = (p.kills ?? 0) + 1;
+          this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+          this.fallOffRider(p, ref);
+        }
+        continue;
+      }
+      if (targetType === "vehicle") {
+        if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
+        if (ref.damage) {
+          applyDirectDamage(ref, damage);
+          ref.speedMultiplier = getDamageSpeedMultiplier(ref.damage.stage);
+          ref.dirtyTick = this.room.tickCount;
+          if (ref.damage.hp <= 0 && ref.damage.stage === "burning") {
+            ref.damage.burnTimer = Math.min(ref.damage.burnTimer || 3.5, 1.5);
+          }
+        }
+        continue;
+      }
+      if (targetType !== "npc" && targetType !== "police") continue;
+      if (ref.dead || ref.hp <= 0) continue;
+      const officer = targetType === "police" || ref.routineId === "police_patrol";
+      if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
+      damaged.add(ref);
+      ref.hp = Math.max(0, (ref.hp ?? 100) - damage);
+      if (ref.hp === 0) {
+        p.kills = (p.kills ?? 0) + 1;
+        this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+      }
+      if (targetType === "npc") {
+        const d = Math.hypot(ref.x - p.x, ref.z - p.z) || 1;
+        ref.dead = !ref.hp;
+        ref.respawnTimer = 15;
+        ref.reaction = ref.dead
+          ? null
+          : { type: "panic", timer: 4, dirX: (ref.x - p.x) / d, dirZ: (ref.z - p.z) / d };
+      }
+    }
+  }
+
+  step(dt) {
+    this.time += dt * 1000;
+    this.rockets = this.rockets.filter((r) => {
+      if (this.room.players.get(r.p.id) !== r.p) return false;
+      const targets = this.targets(r.p);
+      let step = Math.min(r.range, r.speed * dt);
+      let impact = false;
+      for (const t of targets) {
+        const d = t.radius ? intersectRayCircle(r, r.dir, t) : intersectRayBox(r, r.dir, t);
+        if (d != null && d <= step) {
+          step = d;
+          impact = true;
+        }
+      }
+      r.x += r.dir.x * step;
+      r.z += r.dir.z * step;
+      r.range -= step;
+      if (!impact && r.range > 0) return true;
+      this.room.police.report(r.p, 3);
+      this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback));
+      return false;
+    });
+  }
+}

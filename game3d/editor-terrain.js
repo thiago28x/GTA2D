@@ -53,6 +53,7 @@ export class TerrainEditorController {
       depthTest: false,
     });
     this.matVertex = new THREE.MeshBasicMaterial({ color: 0x10b981, depthTest: false });
+    this.matBeach = new THREE.MeshBasicMaterial({ color: 0xffb555, depthTest: false });
     this.matVertexHover = new THREE.MeshBasicMaterial({ color: 0xfbbf24, depthTest: false });
     this.matVertexSelected = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
     this.matVertexRing = new THREE.MeshBasicMaterial({
@@ -245,7 +246,8 @@ export class TerrainEditorController {
       const isHover = i === this.hoverIndex;
       const scale = isSelected ? r * 1.25 : isHover ? r * 1.15 : r;
 
-      const mat = isSelected ? this.matVertexSelected : isHover ? this.matVertexHover : this.matVertex;
+      const base = this.getTerrain().beachWidths?.[i] ? this.matBeach : this.matVertex;
+      const mat = isSelected ? this.matVertexSelected : isHover ? this.matVertexHover : base;
       const dot = new THREE.Mesh(this.geoVertex, mat);
       dot.position.set(vx, HANDLE_Y, vz);
       dot.scale.set(scale, 1, scale);
@@ -531,6 +533,9 @@ export class TerrainEditorController {
 
   reseedFromSliders(vertexCount = 32) {
     const t = this.getTerrain?.();
+    delete t.beachWidths;
+    delete t.islets;
+    delete t.holes;
     const poly = sampleAnalyticalIslandPolygon({ terrain: t }, vertexCount);
     this.setPolygon(poly);
     this.selectedIndex = -1;

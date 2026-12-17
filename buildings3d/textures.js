@@ -444,7 +444,7 @@ export function createSignTexture(
   rawText = "HONEY",
   { bgColor = "#f2c144", textColor = "#241d29", borderColor = "#241d29" } = {}
 ) {
-  const text = String(rawText || "SHOP").toUpperCase().slice(0, 10);
+  const text = String(rawText || "SHOP").toUpperCase().slice(0, 12);
   const scale = 4;
   const charW = 5 * scale;
   const charH = 7 * scale;

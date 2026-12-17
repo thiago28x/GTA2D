@@ -92,6 +92,40 @@ export const ROAD_TYPE_LIST = Object.freeze([
     upgradeRank: 2,
   },
   {
+    id: "residential",
+    label: "Residential Street",
+    shortLabel: "Residential",
+    width: 5.8,
+    lanes: 2,
+    hasMedian: false,
+    lineStyle: "none",
+    shoulder: false,
+    defaultSidewalk: "standard",
+    defaultMedian: "double_yellow",
+    defaultCrosswalks: false,
+    defaultPoles: false,
+    surface: "asphalt",
+    yOffset: 0.081,
+    upgradeRank: 1.5,
+  },
+  {
+    id: "lane",
+    label: "Narrow Residential Lane",
+    shortLabel: "Lane",
+    width: 4.1,
+    lanes: 2,
+    hasMedian: false,
+    lineStyle: "none",
+    shoulder: false,
+    defaultSidewalk: "none",
+    defaultMedian: "double_yellow",
+    defaultCrosswalks: false,
+    defaultPoles: false,
+    surface: "asphalt",
+    yOffset: 0.080,
+    upgradeRank: 1.2,
+  },
+  {
     id: "alley",
     label: "Narrow Alley",
     shortLabel: "Alley",
@@ -130,6 +164,35 @@ export const ROAD_TYPE_LIST = Object.freeze([
 export const ROAD_TYPES = Object.freeze(
   Object.fromEntries(ROAD_TYPE_LIST.map((t) => [t.id, t]))
 );
+
+// A divided road needs a paved crossover before its rounded end. Measure
+// both the lane center and the clearance from the same median edges.
+export function dividedRoadLayout(spec) {
+  if (!spec.hasMedian) return null;
+  const medianWidth = spec.id === "parkway" ? 3.4 : 1.55;
+  const stripe = spec.id === "parkway" ? (spec.width + medianWidth) / 4 : spec.width / 4;
+  const innerEdge = spec.id === "parkway" ? 2 : medianWidth / 2;
+  const offset = Math.max(innerEdge + 1.45, (innerEdge + stripe) / 2);
+  return { medianWidth, stripe, innerEdge, offset, turnSetback: offset, clearLength: offset + 3.5 };
+}
+
+function joinDistance(sourceWidth, targetWidth) {
+  return Math.max((sourceWidth + targetWidth) * 0.35, targetWidth / 2);
+}
+
+export function exposedRoadEnd(entry, start, roads) {
+  const [x, z] = start ? entry.samples[0] : entry.samples.at(-1);
+  const opposite = start ? entry.samples.at(-1) : entry.samples[0];
+  if (Math.hypot(x - opposite[0], z - opposite[1]) < 0.08) return false;
+  for (const other of roads) {
+    if (other.road === entry.road) continue;
+    const limit = joinDistance(entry.width, other.width);
+    for (let i = 1; i < other.samples.length; i++) {
+      if (closestPointOnSegment2D(x, z, ...other.samples[i - 1], ...other.samples[i]).dist <= limit) return false;
+    }
+  }
+  return true;
+}
 
 export const SIDEWALK_STYLE_LIST = Object.freeze([
   { id: "none", label: "None", extraWidth: 0, material: null },
@@ -200,6 +263,11 @@ export function getSidewalkSpec(style) {
   return SIDEWALK_STYLES[style] || SIDEWALK_STYLES.standard;
 }
 
+export function clampPlanterDensity(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(Math.max(0, Math.min(100, n))) : 0;
+}
+
 export function createRoadPath({
   id,
   name,
@@ -209,9 +277,13 @@ export function createRoadPath({
   crosswalks = null,
   poles = null,
   smooth = true,
+  culDeSac = false,
+  culDeSacStart = false,
+  culDeSacEnd = false,
   skipSidewalkAtBridge = false,
   lampSpacing = null,
   treeSpacing = null,
+  planterDensity = 0,
   homeSetback = null,
   homeSpacing = null,
   commerceSetback = null,
@@ -230,9 +302,13 @@ export function createRoadPath({
     crosswalks: crosswalks === null || crosswalks === undefined ? spec.defaultCrosswalks : Boolean(crosswalks),
     poles: poles === null || poles === undefined ? spec.defaultPoles : Boolean(poles),
     smooth: smooth !== false,
+    culDeSac: Boolean(culDeSac),
+    culDeSacStart: Boolean(culDeSacStart || culDeSac),
+    culDeSacEnd: Boolean(culDeSacEnd || culDeSac),
     skipSidewalkAtBridge: Boolean(skipSidewalkAtBridge),
     lampSpacing: clampSpacing(lampSpacing),
     treeSpacing: clampSpacing(treeSpacing),
+    ...(clampPlanterDensity(planterDensity) ? { planterDensity: clampPlanterDensity(planterDensity) } : {}),
     homeSetback: clampBuildingGap(homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
     homeSpacing: clampBuildingGap(homeSpacing, ROAD_BUILDING_DEFAULTS.homeSpacing),
     commerceSetback: clampBuildingGap(commerceSetback, ROAD_BUILDING_DEFAULTS.commerceSetback),
@@ -264,9 +340,15 @@ export function normalizeRoadPath(raw, index = 0) {
     crosswalks: raw.crosswalks === undefined ? spec.defaultCrosswalks : Boolean(raw.crosswalks),
     poles: raw.poles === undefined ? spec.defaultPoles : Boolean(raw.poles),
     smooth: raw.smooth === undefined ? true : Boolean(raw.smooth),
+    culDeSac: Boolean(raw.culDeSac) && spec.surface === "asphalt",
+    culDeSacStart: Boolean(raw.culDeSacStart ?? raw.culDeSac) && spec.surface === "asphalt",
+    culDeSacEnd: Boolean(raw.culDeSacEnd ?? raw.culDeSac) && spec.surface === "asphalt",
     skipSidewalkAtBridge: Boolean(raw.skipSidewalkAtBridge),
+    bridgeStyle: ["coral", "teal"].includes(raw.bridgeStyle) ? raw.bridgeStyle : "concrete",
+    bridgeHeight: Number.isFinite(Number(raw.bridgeHeight)) ? Math.max(0.25, Math.min(6, Number(raw.bridgeHeight))) : 0.85,
     lampSpacing: clampSpacing(raw.lampSpacing),
     treeSpacing: clampSpacing(raw.treeSpacing),
+    ...(clampPlanterDensity(raw.planterDensity) ? { planterDensity: clampPlanterDensity(raw.planterDensity) } : {}),
     homeSetback: clampBuildingGap(raw.homeSetback, ROAD_BUILDING_DEFAULTS.homeSetback),
     homeSpacing: clampBuildingGap(raw.homeSpacing, ROAD_BUILDING_DEFAULTS.homeSpacing),
     commerceSetback: clampBuildingGap(raw.commerceSetback, ROAD_BUILDING_DEFAULTS.commerceSetback),
@@ -304,6 +386,14 @@ export function validateRoadPaths(paths) {
     }
     if (r.median !== undefined && !MEDIAN_STYLES[r.median]) {
       errors.push(`roads.paths[${i}].median '${r.median}' is not a valid median style.`);
+    }
+    if (r.bridgeHeight !== undefined && (!Number.isFinite(Number(r.bridgeHeight)) ||
+        Number(r.bridgeHeight) < 0.25 || Number(r.bridgeHeight) > 6)) {
+      errors.push(`roads.paths[${i}].bridgeHeight must be from 0.25 to 6 meters.`);
+    }
+    if (r.planterDensity !== undefined && (!Number.isFinite(Number(r.planterDensity)) ||
+        Number(r.planterDensity) < 0 || Number(r.planterDensity) > 100)) {
+      errors.push(`roads.paths[${i}].planterDensity must be from 0 to 100.`);
     }
     for (const key of ["lampSpacing", "treeSpacing", "homeSetback", "homeSpacing", "commerceSetback", "commerceSpacing"]) {
       if (r[key] !== undefined && !Number.isFinite(Number(r[key]))) {
@@ -579,32 +669,18 @@ export function computeRoadIntersections(sampledRoads) {
       }
 
       // 2. Endpoint-to-segment T-junctions
-      const snapDist = (rA.width + rB.width) * 0.35;
-      const endsA = [ptsA[0], ptsA[ptsA.length - 1]];
-      for (const ep of endsA) {
-        for (let sb = 0; sb < ptsB.length - 1; sb++) {
-          const cp = closestPointOnSegment2D(ep[0], ep[1], ptsB[sb][0], ptsB[sb][1], ptsB[sb + 1][0], ptsB[sb + 1][1]);
-          if (cp.dist <= snapDist) {
-            rawHits.push({
-              x: cp.x,
-              z: cp.z,
-              radius: Math.max(rA.width, rB.width) * 0.62,
-            });
-            break;
+      // A wide road can cover several samples. Only the nearest projection
+      // represents the connection, independent of the order of the points.
+      for (const [source, target, limit] of [[ptsA, ptsB, joinDistance(rA.width, rB.width)],
+                                            [ptsB, ptsA, joinDistance(rB.width, rA.width)]]) {
+        for (const [x, z] of [source[0], source.at(-1)]) {
+          let closest = null;
+          for (let k = 1; k < target.length; k++) {
+            const cp = closestPointOnSegment2D(x, z, ...target[k - 1], ...target[k]);
+            if (!closest || cp.dist < closest.dist) closest = cp;
           }
-        }
-      }
-      const endsB = [ptsB[0], ptsB[ptsB.length - 1]];
-      for (const ep of endsB) {
-        for (let sa = 0; sa < ptsA.length - 1; sa++) {
-          const cp = closestPointOnSegment2D(ep[0], ep[1], ptsA[sa][0], ptsA[sa][1], ptsA[sa + 1][0], ptsA[sa + 1][1]);
-          if (cp.dist <= snapDist) {
-            rawHits.push({
-              x: cp.x,
-              z: cp.z,
-              radius: Math.max(rA.width, rB.width) * 0.62,
-            });
-            break;
+          if (closest.dist <= limit) {
+            rawHits.push({ x: closest.x, z: closest.z, radius: Math.max(rA.width, rB.width) * 0.62 });
           }
         }
       }

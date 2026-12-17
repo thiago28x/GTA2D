@@ -2,6 +2,7 @@ const EJECT_VARIANTS = {
   speed: { dur: 0.62, fallSplit: 0.56, arc: 0.22, sideKick: 0.55, backCarry: 0.06, tilt: 1.2, spins: 0, lockInput: 0.5 },
   explosion: { dur: 0.85, fallSplit: 0.58, arc: 0.65, sideKick: 1.1, backCarry: 0.1, tilt: 1.25, spins: 1.5, lockInput: 0.72 },
   water: { dur: 0.68, fallSplit: 0.58, arc: 0.32, sideKick: 0.65, backCarry: 0.07, tilt: 1.2, spins: 0, lockInput: 0.55 },
+  bike_crash: { dur: 1.45, fallSplit: 0.72, arc: 2.6, sideKick: 2.8, backCarry: 0.25, tilt: 1.35, spins: 2.2, lockInput: 1.0 },
 };
 
 export function createEjection(prevVehicle, spot, speedSigned, variant = "speed", facing = null) {

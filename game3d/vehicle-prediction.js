@@ -10,7 +10,10 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     heading: serverState.h,
     speed: serverState.s || 0,
     altitude: serverState.y ?? 0,
-    flightPhase: (serverState.y ?? 0) > 0.05 ? (v.flightPhase || "cruise") : "water",
+    flightPhase: v.spec?.id === "helicopter"
+      ? ((serverState.y ?? 0) > 0 ? "airborne" : "grounded")
+      : (serverState.y ?? 0) > 0.05 ? (v.flightPhase || "cruise") : "water",
+    rotorSpool: (serverState.y ?? 0) > 0.05 ? 1 : (v.rotorSpool ?? 0),
     bumpVx: serverState.bx ?? 0,
     bumpVz: serverState.bz ?? 0,
     damage: v.damage,

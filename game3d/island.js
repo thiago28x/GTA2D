@@ -1,4 +1,12 @@
+import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
+import { buildIslandWalkways } from "./island-walkways.js";
+import { harborFinish } from "../buildings3d/harbor-finishes.js";
+import { buildGradedCap, drapeMeshes } from "./terrain-grade.js";
+import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
+import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
+import { roadSections, roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
+import { createBeachSurface } from "./beach.js";
 import {
   createGrassTexture,
   createDrivewayTexture,
@@ -24,6 +32,9 @@ import {
   getSouthRoadZ,
   getIslandBoundsZ,
   getCustomIslandPolygon,
+  bridgeProfiles,
+  bridgeHeight,
+  landHeight,
   getMainRoadZ,
   getNorthRoadZ,
   getPierDefs,
@@ -32,9 +43,13 @@ import {
 import {
   getRoadTypeSpec,
   getSidewalkSpec,
+  dividedRoadLayout,
+  exposedRoadEnd,
 } from "../shared/road-network.js";
 
 import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
+import { roadsidePlanterSpots } from "../shared/road-planters.js";
+import { buildRoadPlanters, disposeRoadPlanters } from "./road-planters.js";
 
 export {
   ISLAND_HALF_LEN,
@@ -49,11 +64,106 @@ export {
   isOnLandOrBridge,
 };
 
+// Cut each marking independently where it enters another road's pavement.
+// At a T junction this leaves the far side of the through road intact.
+function visibleMarking(row, offset, nearby, includeWalk = false, openings = null) {
+  const cuts = [];
+  const steps = row.length - 1;
+  for (let i = 0; i < steps; i++) {
+    const a = row[i], b = row[i+1];
+    const x = a[0]+offset*a[2], z = a[1]+offset*a[3];
+    const dx = b[0]+offset*b[2]-x, dz = b[1]+offset*b[3]-z;
+    for (const s of nearby) {
+      let lo = 0, hi = 1;
+      const clip = (p,d,min,max) => {
+        if (Math.abs(d) < 1e-8) return p >= min && p <= max;
+        const u = (min-p)/d, v = (max-p)/d;
+        lo = Math.max(lo, Math.min(u,v));
+        hi = Math.min(hi, Math.max(u,v));
+        return lo < hi;
+      };
+      const px = x-s.x, pz = z-s.z;
+      const half = s.half + (includeWalk ? s.walk : 0);
+      if (clip(px*s.u+pz*s.v, dx*s.u+dz*s.v, -0.15, s.len+0.15) &&
+          clip(px*s.v-pz*s.u, dx*s.v-dz*s.u, -half, half)) {
+        cuts.push([(i+lo)/steps, (i+hi)/steps]);
+      }
+    }
+  }
+  if (!cuts.length) return [row];
+  const paths = [];
+  let start = 0;
+  for (const [from,to] of cuts.sort((a,b) => a[0]-b[0])) {
+    if (from-start > 1e-6) paths.push(sliceRoadSection(row,start,from));
+    const cutStart = Math.max(start, from);
+    if (openings && to > cutStart) openings.push(sliceRoadSection(row,cutStart,to));
+    start = Math.max(start,to);
+  }
+  if (start < 1-1e-6) paths.push(sliceRoadSection(row,start,1));
+  return paths;
+}
+
+// Build a snapped bend once in travel order, then give each editable path
+// its own half. Reversing a path also reverses its lateral axis.
+function joinedRoadSections(entries, bridges) {
+  const ends = [];
+  const layouts = new Map();
+  for (const entry of entries) {
+    const {road, samples, width} = entry;
+    const profile = bridges?.profiles.get(road);
+    const half = (width + getSidewalkSpec(road.sidewalk).extraWidth)/2;
+    const rows = roadSections(samples, profile, road.smooth !== false, half);
+    const layout = {rows, neighbors: new Map(), freeEnds: [true, false].filter(start => exposedRoadEnd(entry, start, entries))};
+    layouts.set(road, layout);
+    for (const start of [true,false]) {
+      const point = samples[start ? 0 : samples.length-1];
+      ends.push({road, samples, profile, half, layout, start, point});
+    }
+  }
+  const reverse = row => row.slice().reverse().map(([x,z,u,v,h]) => [x,z,-u,-v,h]);
+  for (const a of ends) {
+    const matches = ends.filter(b => Math.hypot(a.point[0]-b.point[0], a.point[1]-b.point[1]) <= 0.08);
+    if (matches.length !== 2 || matches[0] !== a) continue;
+    const b = matches[1];
+    if (a.road.type !== b.road.type) continue;
+    // Use up to two dry spans per side. Keep the remote faces fixed so
+    // neighboring curves and bridge ramps still meet their original edges.
+    const approach = end => {
+      const {samples, start, profile, layout} = end;
+      const pts = [end.point], indices = [];
+      for (let k = 0; k < Math.min(2,layout.rows.length); k++) {
+        const i = start ? k : layout.rows.length-1-k;
+        if (profile?.heights[i] || profile?.heights[i+1]) break;
+        indices.push(i);
+        pts.push(samples[start ? i+1 : i]);
+      }
+      return {pts, indices};
+    };
+    const left = approach(a), right = approach(b);
+    if (!left.indices.length || !right.indices.length) continue;
+    const points = left.pts.reverse().concat(right.pts.slice(1));
+    const curve = roadSections(points, null, true, Math.max(a.half,b.half));
+    const split = left.indices.length;
+    for (const [end, part, other] of [[a,left,b],[b,right,a]]) {
+      const {rows, neighbors} = end.layout;
+      part.indices.forEach((i,k) => {
+        let row = end === a ? curve[split-1-k] : curve[split+k];
+        if (end.start === (end === a)) row = reverse(row);
+        const far = end.start ? row.length-1 : 0;
+        if (k === part.indices.length-1) row[far] = end.start ? rows[i].at(-1) : rows[i][0];
+        rows[i] = row;
+        neighbors.set(i,other.road);
+      });
+    }
+  }
+  return layouts;
+}
+
 /**
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders = null) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded, refineGrade) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -61,7 +171,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   group.userData.roadId = road.id;
 
   const width = spec.width;
-  const asphaltTopY = spec.yOffset;
+  const asphaltTopY = spec.yOffset + (graded ? 0.023 : 0);
   const sidewalkTopY = swSpec.id === "boardwalk" ? 0.066 : swSpec.id === "wide" ? 0.064 : 0.062;
   const shoulderTopY = asphaltTopY + 0.003;
   const centerTopY = asphaltTopY + 0.006;
@@ -79,151 +189,187 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         ? mats.sidewalkMat
         : null;
 
+  const sections = layout.rows;
   let accumDist = 0;
 
+  const divided = dividedRoadLayout(spec);
+  // Raised ends have their own supported deck in bridgeProfiles.
+  const ends = layout.freeEnds.filter(start => spec.surface !== "dirt" &&
+    !profile?.heights[start ? 0 : samples.length - 1]);
+  const bulbs = ends.filter(start => start ? road.culDeSacStart : road.culDeSacEnd);
+  const walkWidth = swSpec.extraWidth/2;
+  const shape = bulbs.length ? turnaroundShape(width, walkWidth) : null;
+  const distances = [0];
+  for (let i = 1; i < samples.length; i++) {
+    distances.push(distances[i-1]+Math.hypot(samples[i][0]-samples[i-1][0],samples[i][1]-samples[i-1][1]));
+  }
+  const total = distances.at(-1);
+  const trim = Math.min(shape?.trim ?? 0, total*0.42);
+  const begin = bulbs.includes(true) ? trim : 0;
+  const finish = total - (bulbs.includes(false) ? trim : 0);
+  const inTurnaround = (from, to) => divided && (
+    (layout.freeEnds.includes(true) && from < divided.clearLength) ||
+    (layout.freeEnds.includes(false) && total - to < divided.clearLength));
+  const mouths = new Map();
   for (let i = 0; i < samples.length - 1; i++) {
-    const [x1, z1] = samples[i];
-    const [x2, z2] = samples[i + 1];
+    const size = distances[i+1]-distances[i];
+    if (size < 0.05 || distances[i+1] <= begin || distances[i] >= finish) continue;
+    const from = Math.max(0,(begin-distances[i])/size);
+    const to = Math.min(1,(finish-distances[i])/size);
+    const path = from === 0 && to === 1 ? sections[i] : sliceRoadSection(sections[i],from,to);
+    if (!mouths.has(true)) mouths.set(true,path[0]);
+    mouths.set(false,path.at(-1));
+    const [x1, z1] = from ? path[0] : samples[i];
+    const [x2, z2] = to < 1 ? path.at(-1) : samples[i + 1];
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.hypot(dx, dz);
-    if (len < 0.05) continue;
+    if (len < 1e-7) continue;
 
     const midX = (x1 + x2) * 0.5;
     const midZ = (z1 + z2) * 0.5;
     const angle = Math.atan2(dx, dz);
     const nx = -dz / len;
     const nz = dx / len;
-    const onBridge = road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
-
-    // 1. Sidewalk / boardwalk border underneath road
-    if (sidewalkMat && swSpec.extraWidth > 0 && !onBridge) {
-      const swH = 0.06;
-      const sw = createWorldBox(width + swSpec.extraWidth, swH, len + width * 0.48, sidewalkMat, 4.0);
-      sw.position.set(midX, sidewalkTopY - swH * 0.5, midZ);
-      sw.rotation.y = angle;
-      sw.castShadow = false;
-      sw.userData.roadId = road.id;
-      group.add(sw);
-    }
-
-    // 2. Road surface
-    const roadH = 0.06;
-    const seg = createWorldBox(width, roadH, len + width * 0.42, surfaceMat, 4.0);
-    seg.position.set(midX, asphaltTopY - roadH * 0.5, midZ);
-    seg.rotation.y = angle;
-    seg.castShadow = false;
-    seg.userData.roadId = road.id;
-    group.add(seg);
-
-    // 3. Outer shoulder stripes
-    if (spec.shoulder) {
-      const off = width * 0.5 - 0.36;
-      for (const side of [-1, 1]) {
-        const sh = createWorldBox(0.16, 0.02, len + width * 0.12, mats.shoulderMat, 2.0);
-        sh.position.set(midX + nx * off * side, shoulderTopY - 0.01, midZ + nz * off * side);
-        sh.rotation.y = angle;
-        sh.castShadow = false;
-        group.add(sh);
+    const onBridge = profile ? profile.wet[i] : road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
+    const nearby = pavement.filter(s => s.road !== road && s.road !== layout.neighbors.get(i) &&
+      Math.abs(midX-s.x) < s.range+width && Math.abs(midZ-s.z) < s.range+width);
+    const paved = spec.surface === "dirt" ? nearby.filter(s => s.road.type !== "dirt") : [];
+    // Recess only the unpaved approach beneath the paved entrance. Use each
+    // station's distance so adjacent spans meet at exactly the same height.
+    const row = !paved.length ? path : path.map(([x,z,rx,rz,h]) => {
+      let dip = 0;
+      for (const s of paved) {
+        const t = Math.max(0, Math.min(s.len, (x-s.x)*s.u + (z-s.z)*s.v));
+        const gap = Math.hypot(x-s.x-t*s.u, z-s.z-t*s.v) - s.half - s.walk;
+        const reach = Math.abs(rx*s.v-rz*s.u)*width/2;
+        dip = Math.max(dip, Math.min(1, (reach+1.6-gap)/1.4));
       }
-    }
-
-    // 4. Road markings / median / dirt ruts
-    if (spec.lineStyle === "dirt-ruts") {
-      const rutOff = width * 0.24;
-      for (const side of [-1, 1]) {
-        const rut = createWorldBox(0.55, 0.014, len + 0.3, mats.dirtRutMat, 2.0);
-        rut.position.set(midX + nx * rutOff * side, asphaltTopY + 0.002 - 0.007, midZ + nz * rutOff * side);
-        rut.rotation.y = angle;
-        rut.castShadow = false;
-        group.add(rut);
-      }
-    } else if (spec.lineStyle === "boulevard" || spec.lineStyle === "parkway") {
-      // Dashed white lane dividers in each direction (4-lane divided road).
-      // Parkway carriageways sit either side of a wider center median.
-      const isParkway = spec.lineStyle === "parkway";
-      const medianW = isParkway ? 3.4 : 1.55;
-      const laneOff = isParkway ? medianW / 2 + (width - medianW) / 4 : width * 0.25;
-      const dashCount = Math.max(1, Math.floor(len / 4.2));
-      for (let d = 0; d < dashCount; d++) {
-        const frac = (d + 0.5) / dashCount;
-        const px = x1 + dx * frac;
-        const pz = z1 + dz * frac;
-        if (isNearJunction(px, pz, junctions, 1.4)) continue;
+      return [x,z,rx,rz,h-0.039*dip];
+    });
+    const strip = (offset, w, top, thickness, material, path = row) => {
+      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade);
+      mesh.userData.roadId = road.id;
+      group.add(mesh);
+      return mesh;
+    };
+    const h0 = profile?.heights[i] || 0, h1 = profile?.heights[i+1] || 0;
+    const raised = h0 > 0 || h1 > 0;
+    const skipWalk = onBridge && road.skipSidewalkAtBridge;
+    const deckWidth = width + (skipWalk ? 0 : swSpec.extraWidth);
+    if (raised) {
+      const railMat = mats.bridgeStyles[road.bridgeStyle] || mats.bridgeStyles.concrete;
+      const steel = railMat !== mats.bridgeStyles.concrete;
+      strip(0, deckWidth, -0.02, 0.48, mats.bridgeSlab).castShadow = true;
+      if (onBridge && !isNearJunction(midX, midZ, junctions, 0.5)) {
         for (const side of [-1, 1]) {
-          const dash = createWorldBox(0.2, 0.02, 1.8, mats.whiteLineMat, 2.0);
-          dash.position.set(px + nx * laneOff * side, centerTopY - 0.01, pz + nz * laneOff * side);
-          dash.rotation.y = angle;
-          dash.castShadow = false;
-          group.add(dash);
-        }
-      }
-
-      // Center median divider
-      if (!isNearJunction(midX, midZ, junctions, 1.6)) {
-        if (road.median === "double_yellow") {
-          for (const side of [-0.22, 0.22]) {
-            const line = createWorldBox(0.2, 0.02, len + 0.25, mats.yellowLineMat, 2.0);
-            line.position.set(midX + nx * side, centerTopY - 0.01, midZ + nz * side);
-            line.rotation.y = angle;
-            line.castShadow = false;
-            group.add(line);
+          const off = side * (deckWidth/2 - 0.12);
+          const rx = midX + nx*off, rz = midZ + nz*off;
+          strip(-off, 0.26, steel ? 0.77 : 0.64, steel ? 0.20 : 0.60, railMat).castShadow = true;
+          if (steel) {
+            const post = createWorldBox(0.23, 0.66, 0.25, railMat);
+            post.position.set(rx, 0.36 + (h0+h1)/2, rz);
+            post.rotation.y = angle;
+            group.add(post);
           }
-        } else if ((road.median === "grass" || road.median === "grass_wide") && !onBridge) {
-          const curb = createWorldBox(isParkway ? medianW + 0.6 : 1.55, 0.14, len + 0.35, mats.sidewalkMat, 2.0);
-          curb.position.set(midX, 0.08, midZ);
-          curb.rotation.y = angle;
-          curb.castShadow = false;
-          group.add(curb);
-          const turf = createWorldBox(isParkway ? medianW : 1.05, 0.16, len + 0.2, mats.grassMat, 2.0);
-          turf.position.set(midX, 0.09, midZ);
-          turf.rotation.y = angle;
-          turf.castShadow = false;
-          group.add(turf);
-        } else if (road.median === "planter" && !onBridge) {
-          // Periodic raised concrete planter islands (with yellow edge lines on bridge)
-          const cycle = (accumDist + len * 0.5) % 24;
-          if (cycle > 4 && cycle < 18) {
-            const planter = createWorldBox(isParkway ? medianW - 0.2 : 1.35, 0.16, Math.min(len + 0.2, 4.6), mats.sidewalkMat, 2.0);
-            planter.position.set(midX, 0.09, midZ);
-            planter.rotation.y = angle;
-            planter.castShadow = false;
-            group.add(planter);
-          } else {
-            const dash = createWorldBox(0.24, 0.02, Math.min(1.9, len * 0.7), mats.yellowLineMat, 2.0);
-            dash.position.set(midX, centerTopY - 0.01, midZ);
-            dash.rotation.y = angle;
-            dash.castShadow = false;
-            group.add(dash);
-          }
-        } else {
-          // On bridges, fall back to clean double yellow
-          for (const side of [-0.22, 0.22]) {
-            const line = createWorldBox(0.2, 0.02, len + 0.25, mats.yellowLineMat, 2.0);
-            line.position.set(midX + nx * side, centerTopY - 0.01, midZ + nz * side);
-            line.rotation.y = angle;
-            line.castShadow = false;
-            group.add(line);
+          if (Math.floor((accumDist+len)/13) !== Math.floor(accumDist/13) || !profile.wet[i-1]) {
+            const pier = createWorldBox(0.85, 2.8 + (h0+h1)/2, 1.1, mats.bridgeSlab);
+            pier.position.set(midX + nx*off*0.72, -1.78 + (h0+h1)/4, midZ + nz*off*0.72);
+            pier.rotation.y = angle;
+            group.add(pier);
           }
         }
-      }
-    } else if (spec.lineStyle === "yellow-dashed" || spec.lineStyle === "white-dashed") {
-      const lineMat = spec.lineStyle === "yellow-dashed" ? mats.yellowLineMat : mats.whiteLineMat;
-      const dashCount = Math.max(1, Math.floor(len / 4.2));
-      for (let d = 0; d < dashCount; d++) {
-        const frac = (d + 0.5) / dashCount;
-        const px = x1 + dx * frac;
-        const pz = z1 + dz * frac;
-        if (isNearJunction(px, pz, junctions, 1.3)) continue;
-        const dash = createWorldBox(0.24, 0.02, 1.9, lineMat, 2.0);
-        dash.position.set(px, centerTopY - 0.01, pz);
-        dash.rotation.y = angle;
-        dash.castShadow = false;
-        group.add(dash);
       }
     }
 
+    if (sidewalkMat && swSpec.extraWidth > 0 && !skipWalk) {
+      const entrances = nearby.filter(s => s.road.type === "dirt" && s.width < width);
+      if (!graded && !entrances.length) {
+        strip(0, deckWidth, sidewalkTopY, 0.06, sidewalkMat);
+      } else {
+        const walk = swSpec.extraWidth/2;
+        for (const side of [-1, 1]) {
+          const offset = side * (width+walk)/2;
+          const openings = [];
+          const pieces = entrances.length ? visibleMarking(row, offset, entrances, false, openings) : [row];
+          for (const path of pieces) strip(offset, walk, sidewalkTopY, 0.06, sidewalkMat, path);
+          for (const path of openings) {
+            strip(offset, walk, asphaltTopY, 0.06, surfaceMat, path);
+          }
+        }
+      }
+    }
+    strip(0, width, asphaltTopY, 0.06, surfaceMat);
+    if (spec.shoulder) {
+      for (const side of [-1, 1]) {
+        const offset = side * (width/2 - 0.36);
+        for (const path of visibleMarking(row, offset, nearby)) {
+          strip(offset, 0.16, shoulderTopY, 0.02, mats.shoulderMat, path);
+        }
+      }
+    }
+
+    const parkway = spec.lineStyle === "parkway";
+    const medianW = divided?.medianWidth;
+    const turning = inTurnaround(distances[i], distances[i+1]);
+    const planter = divided && !onBridge && road.median === "planter";
+    const cycle = (accumDist + len/2) % 24;
+    const planterGap = planter && (cycle <= 4 || cycle >= 18);
+    if (spec.lineStyle === "dirt-ruts") {
+      for (const side of [-1, 1]) {
+        const offset = side * width * 0.24;
+        for (const path of visibleMarking(row, offset, paved, true)) {
+          strip(offset, 0.55, asphaltTopY + 0.005, 0.014, mats.dirtRutMat, path);
+        }
+      }
+    } else if (divided && !turning && !isNearJunction(midX, midZ, junctions, 1.6)) {
+      if (!onBridge && (road.median === "grass" || road.median === "grass_wide")) {
+        strip(0, parkway ? medianW + 0.6 : 1.55, 0.15, 0.14, mats.sidewalkMat);
+        strip(0, parkway ? medianW : 1.05, 0.17, 0.16, mats.grassMat);
+      } else if (planter) {
+        if (!planterGap) strip(0, parkway ? medianW-0.2 : 1.35, 0.17, 0.16, mats.sidewalkMat);
+      } else {
+        for (const side of [-1, 1]) strip(side * 0.22, 0.2, centerTopY, 0.02, mats.yellowLineMat);
+      }
+    }
+
+    // Clip the continuous dash pattern to each span, keeping its phase through bends.
+    if (!turning && (divided || spec.lineStyle === "yellow-dashed" || spec.lineStyle === "white-dashed")) {
+      const period = 4.2, dashLen = divided ? 1.8 : 1.9;
+      const laneOff = divided?.stripe;
+      for (let d = Math.floor(accumDist/period)*period; d < accumDist+len; d += period) {
+        const center = d + period/2;
+        const from = Math.max(0, (center - dashLen/2 - accumDist)/len);
+        const to = Math.min(1, (center + dashLen/2 - accumDist)/len);
+        if (to-from < 1e-5) continue;
+        const frac = (center-accumDist)/len;
+        if (isNearJunction(x1+dx*frac, z1+dz*frac, junctions, 1.4)) continue;
+        if (isNearJunction(x1+dx*frac, z1+dz*frac, crosswalks, 2.2)) continue;
+        const dash = sliceRoadSection(row, from, to);
+        if (divided) {
+          for (const side of [-1, 1]) strip(side*laneOff, 0.2, centerTopY, 0.02, mats.whiteLineMat, dash);
+        }
+        if (!divided || planterGap) {
+          const mat = spec.lineStyle === "white-dashed" ? mats.whiteLineMat : mats.yellowLineMat;
+          strip(0, 0.24, centerTopY, 0.02, mat, dash);
+        }
+      }
+    }
     accumDist += len;
+  }
+
+  for (const start of ends) {
+    const mouth = mouths.get(start);
+    if (!mouth) continue;
+    const bulb = bulbs.includes(start);
+    const materials = {asphalt: surfaceMat, walk: sidewalkMat || mats.sidewalkMat, paint: mats.shoulderMat};
+    const cap = bulb ? shape : semicircleShape(width);
+    const curb = bulb ? walkWidth : walkWidth || 0.45;
+    for (const mesh of turnaroundMeshes(cap,mouth,start,spec,curb,sidewalkTopY,materials)) {
+      mesh.name = bulb ? "CulDeSac" : "RoadEndCap";
+      mesh.userData.roadId = road.id;
+      group.add(mesh);
+    }
   }
 
   // Parkway grass medians carry interleaved streetlamps and trees, spaced by
@@ -249,6 +395,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       lampIndex++;
       lamp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       lamp.userData.roadId = road.id;
+      lamp.userData.gradeUpright = true;
       group.add(lamp);
     };
     const placeTree = (ax, az) => {
@@ -259,6 +406,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       if (roll >= 0.3) tree.rotation.y = rng() * Math.PI * 2;
       tree.position.set(ax, 0.16, az);
       tree.userData.roadId = road.id;
+      tree.userData.gradeUpright = true;
       group.add(tree);
     };
     const walkSpacing = (spacing, startDist, place) => {
@@ -277,13 +425,17 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         const nz = dx / segLen;
         while (nextDist <= acc + segLen) {
           const frac = (nextDist - acc) / segLen;
+          if (inTurnaround(nextDist-1, nextDist+1) || nextDist < begin+1 && begin > 0 || nextDist > finish-1 && finish < total) {
+            nextDist += spacing;
+            continue;
+          }
           const px = x1 + dx * frac;
           const pz = z1 + dz * frac;
           const lateral = (rng() - 0.5) * 1.4;
           const ax = px + nx * lateral;
           const az = pz + nz * lateral;
           nextDist += spacing;
-          if (Math.abs(px) > halfLen - 3) continue; // no grass median on the bridges
+          if (profile ? profile.heights[i] || profile.heights[i+1] : Math.abs(px) > halfLen - 3) continue;
           if (isNearJunction(px, pz, junctions, 3.2)) continue;
           // At high density allow tighter packing; at low density keep the
           // original 7m breathing room between lamps and trees.
@@ -306,13 +458,42 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   return group;
 }
 
+// These are the same end-face polygons that support cars and pedestrians.
+function addBridgeJoint(group, joint, mats) {
+  const { deck, pavement, height, road, sidewalk } = joint;
+  const spec = getRoadTypeSpec(road.type);
+  const addLayer = (ring, bottom, top, material) => {
+    if (ring.length < 3) return;
+    const shape = new THREE.Shape(ring.map(([x,z]) => new THREE.Vector2(x,z)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: top-bottom, bevelEnabled: false });
+    geo.rotateX(Math.PI/2);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.y = height + top;
+    mesh.receiveShadow = true;
+    mesh.userData.roadId = road.id;
+    group.add(mesh);
+  };
+  // Recess the infill slightly where it overlaps the inside of the turn.
+  addLayer(deck, -0.50, -0.021, mats.bridgeSlab);
+  if (sidewalk) {
+    const walk = getSidewalkSpec(road.sidewalk);
+    addLayer(deck, -0.022, 0.061, walk.material === "wood" ? mats.woodMat : mats.sidewalkMat);
+  }
+  const surface = spec.surface === "dirt" ? mats.dirtMat :
+    spec.surface === "cobble" ? mats.cobbleMat : mats.roadMat;
+  addLayer(pavement, -0.022, spec.yOffset - 0.001, surface);
+}
+
 /**
  * Builds the complete road network + crosswalks + road-side utility poles from map.roads.paths
  * (or auto-seeded legacy roads).
  */
 function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   const halfLen = getIslandHalfLen(map);
-  const { sampledRoads, junctions, lines } = getRoadLayout(map);
+  const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
+  // Only paved approaches count toward automatic crosswalks.
+  const paved = arm => arm.type !== "dirt" && arm.type !== "alley";
+  const crossings = junctions.filter(j => j.arms.filter(paved).length >= 3);
   const roadGroup = new THREE.Group();
   roadGroup.name = "RoadNetwork";
   const poleGroup = new THREE.Group();
@@ -320,23 +501,97 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
 
   // Render roads in elevation order so dirt/alley sit cleanly under paved streets
   const ordered = [...sampledRoads].sort((a, b) => a.spec.yOffset - b.spec.yOffset);
-  for (const entry of ordered) {
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, junctions, mats, halfLen, poleColliders));
+  // One crossing per junction, favoring the narrow side street.
+  const marked = [];
+  for (const jc of crossings) {
+    const candidates = jc.arms.filter(a => paved(a) && a.crosswalks).sort((a,b) => a.width-b.width);
+    for (const arm of candidates) {
+      if (marked.some(m => Math.hypot(m.x-arm.x, m.z-arm.z) < 28)) continue;
+      if (Math.hypot(arm.x-jc.x, arm.z-jc.z) < jc.radius) continue;
+      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(4.8, arm.width - 1.0), arm.angle, mats.whiteLineMat, 0.094 + bridgeHeight(arm.x, arm.z, map));
+      marked.push({ ...arm, radius: 0 });
+      break;
+    }
   }
 
-  // Render auto-populated zebra crosswalks at detected intersections
-  for (const jc of junctions) {
-    for (const arm of jc.arms) {
-      if (!arm.crosswalks) continue;
-      if (arm.type === "dirt" || arm.type === "alley") continue;
-      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(4.8, arm.width - 1.0), arm.angle, mats.whiteLineMat, 0.094);
+  const bridges = bridgeProfiles(map);
+  const graded = Boolean(map?.terrain?.elevationZones?.length);
+  const viceKeyGrade = graded && map?.regionId === "vice-key-1";
+  const layouts = joinedRoadSections(sampledRoads, bridges);
+  const pavement = [];
+  for (const { road, samples, width } of sampledRoads) {
+    for (let i = 1; i < samples.length; i++) {
+      const [x,z] = samples[i-1];
+      const dx = samples[i][0]-x, dz = samples[i][1]-z;
+      const len = Math.hypot(dx,dz);
+      if (len < 0.05) continue;
+      const half = width/2 + 0.1;
+      const walk = getSidewalkSpec(road.sidewalk).extraWidth/2;
+      pavement.push({ road, width, x, z, u: dx/len, v: dz/len, len, half, walk, range: len+half+walk+3 });
     }
+  }
+  for (const entry of ordered) {
+    const profile = bridges?.profiles.get(entry.road);
+    const planted = ["grass", "grass_wide", "planter"].includes(entry.road.median);
+    // Traffic can turn across the median from dirt roads and alleys too.
+    // Preserve a continuous divider only between two divided approaches.
+    const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
+      j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
+    const stripes = marked.filter(a => a.roadId === entry.id);
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), graded, viceKeyGrade));
+  }
+  for (const joint of bridges?.joints ?? []) addBridgeJoint(roadGroup, joint, mats);
+  if (map?.terrain?.elevationZones?.length) {
+    // Pole/tree groups remain upright; do not shear trunks or lamp posts.
+    const furnishings = [];
+    roadGroup.traverse(o => { if (o.userData.gradeUpright) furnishings.push(o); });
+    for (const o of furnishings) o.removeFromParent();
+    // A few centimetres of render clearance keeps the faceted land from
+    // showing through the asphalt/sidewalk where their triangle seams differ.
+    drapeMeshes(roadGroup, map, 0, viceKeyGrade ? 0.035 : 0);
+    for (const o of furnishings) {
+      o.position.y += landHeight(o.position.x,o.position.z,map);
+      roadGroup.add(o);
+    }
+  }
+
+  const planterBatches = new Map();
+  const roadById = new Map(sampledRoads.map(entry => [entry.id, entry]));
+  function setPlanterDensity(id, density) {
+    const entry = roadById.get(id);
+    if (!entry) return false;
+    const prev = planterBatches.get(id);
+    if (prev) {
+      disposeRoadPlanters(prev);
+      planterBatches.delete(id);
+    }
+    const { road, width } = entry;
+    const spots = roadsidePlanterSpots({
+      road, width, density, rows: layouts.get(road).rows, profile: bridges?.profiles.get(road),
+      junctions, crosswalks: marked, pavement, poles,
+      onGround: (x, z) => isOnLandOrBridge(x, z, 0.15, map),
+      heightAt: (x, z) => landHeight(x, z, map),
+    });
+    if (spots.length) {
+      const group = buildRoadPlanters(spots);
+      group.userData.roadId = id;
+      roadGroup.add(group);
+      planterBatches.set(id, group);
+    }
+    return true;
+  }
+  function disposePlanters() {
+    for (const batch of planterBatches.values()) disposeRoadPlanters(batch);
+    planterBatches.clear();
+  }
+  for (const { road } of sampledRoads) {
+    if (road.planterDensity) setPlanterDensity(road.id, road.planterDensity);
   }
 
   // Render auto-populated utility poles & sagging overhead power lines along roads with poles: true
   function addPoleAt(x, z, armRotY = 0) {
     const pole = createUtilityPole(mats.poleMat, mats.armMat, mats.wireMat, armRotY);
-    pole.position.set(x, 0, z);
+    pole.position.set(x, landHeight(x,z,map), z);
     poleGroup.add(pole);
     poleColliders.push({ x, z, halfW: 0.28, halfD: 0.28 });
     cullables.push({ obj: pole, x, z, tier: "pole" });
@@ -345,9 +600,10 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   function wirePointsForPole(p) {
     const cosR = Math.cos(p.armRotY);
     const sinR = Math.sin(p.armRotY);
+    const y = 4.82 + landHeight(p.x,p.z,map);
     return [
-      new THREE.Vector3(p.x - 0.58 * cosR, 4.82, p.z + 0.58 * sinR),
-      new THREE.Vector3(p.x + 0.58 * cosR, 4.82, p.z - 0.58 * sinR),
+      new THREE.Vector3(p.x - 0.58 * cosR, y, p.z + 0.58 * sinR),
+      new THREE.Vector3(p.x + 0.58 * cosR, y, p.z - 0.58 * sinR),
     ];
   }
 
@@ -361,7 +617,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     }
   }
 
-  return { roadGroup, poleGroup, junctions };
+  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters };
 }
 
 /**
@@ -478,27 +734,30 @@ export function buildIslandTerrain(map = null) {
   const southRoadZ = getSouthRoadZ(map);
   const scaleX = halfLen / ISLAND_HALF_LEN;
 
-  const grassTex = createGrassTexture("#7dc243", 901);
-  const sandTex = createDrivewayTexture("#eedca8", 902);
+  const harbor = map?.regionId === RUST_HARBOR_ID;
+  const mangrove = map?.regionId === MANGROVE_BAY_ID;
+  const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
+  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
-  const dirtTex = createDrivewayTexture("#b78f5c", 906);
+  const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
-  const grassMat = createPixelMaterial(grassTex);
+  const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);
+  let beachSurface;
   const sandMat = createPixelMaterial(sandTex);
-  const shoreSandMat = createPixelMaterial("#ecd8a4");
-  const shoreWallMat = createPixelMaterial("#c9b386");
+  const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
+  const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
-  const roadMat = createPixelMaterial("#4d535e");
+  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965"}) : createPixelMaterial("#4d535e");
   const dirtMat = createPixelMaterial(dirtTex);
   const dirtRutMat = createPixelMaterial("#967145");
   const cobbleMat = createPixelMaterial(cobbleTex);
-  const sidewalkMat = createPixelMaterial(sidewalkTex);
-  const yellowLineMat = createPixelMaterial("#f5ca48");
-  const whiteLineMat = createPixelMaterial("#f0ede2");
-  const shoulderMat = createPixelMaterial("#d8dce0");
+  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489"}) : createPixelMaterial(sidewalkTex);
+  const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48");
+  const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2");
+  const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0");
   const woodMat = createPixelMaterial(woodTex);
   const pilingMat = createPixelMaterial("#664428");
   const bridgeRailMat = createPixelMaterial("#d7dce0");
@@ -507,7 +766,9 @@ export function buildIslandTerrain(map = null) {
   const wireMat = createPixelMaterial("#252038");
 
   const roadMaterials = {
-    grassMat,
+    bridgeStyles: { concrete: createPixelMaterial("#efe3c7"), teal: createPixelMaterial("#18b5ad"), coral: createPixelMaterial("#ff7059") },
+    bridgeSlab: createPixelMaterial("#737988"),
+    grassMat: harbor ? createPixelMaterial(grassTex) : grassMat,
     roadMat,
     dirtMat,
     dirtRutMat,
@@ -623,14 +884,9 @@ export function buildIslandTerrain(map = null) {
         nextNorthPts.push(customPoly[i]);
       }
     } else {
-      const samples = 72;
-      for (let i = 0; i <= samples; i++) {
-        const x = -activeHalfLen + (i / samples) * (activeHalfLen * 2);
-        const b = getIslandBoundsZ(x, activeMap);
-        if (!b) continue;
-        nextNorthPts.push([x, b.northZ]);
-        nextSouthPts.push([x, b.southZ]);
-      }
+      const { north, south } = plateauEdges(activeMap);
+      nextNorthPts.push(...north);
+      nextSouthPts.push(...south);
 
       islandShape.moveTo(nextNorthPts[0][0], nextNorthPts[0][1]);
       for (let i = 1; i < nextNorthPts.length; i++) islandShape.lineTo(nextNorthPts[i][0], nextNorthPts[i][1]);
@@ -647,7 +903,25 @@ export function buildIslandTerrain(map = null) {
     northPts = nextNorthPts;
     southPts = nextSouthPts;
 
-    const sandRimGeo = new THREE.ExtrudeGeometry(sandRimShape, { depth: 0.45, bevelEnabled: false });
+    const islands = [islandShape], rims = [sandRimShape];
+    if (customPoly) {
+      const vectors = ring => ring.map(([x, z]) => new THREE.Vector2(x, z));
+      function addHoles(shape, rim, holes = []) {
+        for (const hole of holes) {
+          shape.holes.push(new THREE.Path(vectors(hole)));
+          rim.holes.push(new THREE.Path(vectors(hole)));
+        }
+      }
+      addHoles(islandShape, sandRimShape, activeMap.terrain.holes);
+      for (const [outer, ...holes] of activeMap.terrain.islets ?? []) {
+        const shape = new THREE.Shape(vectors(outer));
+        const rim = new THREE.Shape(vectors(offsetPolygonOutward(outer, 0.38)));
+        addHoles(shape, rim, holes);
+        islands.push(shape);
+        rims.push(rim);
+      }
+    }
+    const sandRimGeo = new THREE.ExtrudeGeometry(rims, { depth: 0.45, bevelEnabled: false });
     sandRimGeo.rotateX(Math.PI / 2);
     const sandRimMesh = new THREE.Mesh(sandRimGeo, shoreSandMat);
     sandRimMesh.position.y = -0.22;
@@ -655,7 +929,7 @@ export function buildIslandTerrain(map = null) {
     grp.add(sandRimMesh);
 
     // Main grass island plateau
-    const islandGeo = new THREE.ExtrudeGeometry(islandShape, {
+    const islandGeo = new THREE.ExtrudeGeometry(islands, {
       depth: 1.0,
       bevelEnabled: false,
     });
@@ -668,7 +942,22 @@ export function buildIslandTerrain(map = null) {
     }
     uvAttr.needsUpdate = true;
 
-    const islandMesh = new THREE.Mesh(islandGeo, [grassMat, shoreWallMat]);
+    const widths = activeMap?.terrain?.beachWidths;
+    let surface = grassMat;
+    const strokes = activeMap?.terrain?.beachStrokes;
+    if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
+      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4);
+      surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
+    }
+    const graded = Boolean(activeMap?.terrain?.elevationZones?.length);
+    if (graded) {
+      const walls = islandGeo.groups.filter(g => g.materialIndex===1)
+        .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
+      islandGeo.clearGroups();
+      islandGeo.setIndex(walls);
+      grp.add(buildGradedCap(islands,activeMap,surface));
+    }
+    const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
     islandMesh.position.y = 0.0;
     islandMesh.receiveShadow = true;
     grp.add(islandMesh);
@@ -710,6 +999,7 @@ export function buildIslandTerrain(map = null) {
       }
     }
 
+    if (activeMap?.terrain?.walkways?.length) grp.add(buildIslandWalkways(activeMap));
     return grp;
   }
 
@@ -722,11 +1012,13 @@ export function buildIslandTerrain(map = null) {
   // =========================================================
   const poleColliders = [];
   const cullables = [];
-  let { roadGroup, poleGroup } = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables);
+  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables);
+  let { roadGroup, poleGroup } = roadLayers;
   root.add(roadGroup);
   root.add(poleGroup);
 
   function rebuildRoads(nextMap) {
+    roadLayers.disposePlanters();
     root.remove(roadGroup);
     root.remove(poleGroup);
     poleColliders.length = 0;
@@ -735,17 +1027,17 @@ export function buildIslandTerrain(map = null) {
         cullables.splice(i, 1);
       }
     }
-    const built = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables);
-    roadGroup = built.roadGroup;
-    poleGroup = built.poleGroup;
+    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables);
+    ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);
-    return { roadGroup, poleGroup, junctions: built.junctions };
+    return { roadGroup, poleGroup, junctions: roadLayers.junctions };
   }
 
   // =========================================================
   // 6. WEST & EAST CAUSEWAY BRIDGES + OVERHEAD HIGHWAY GANTRY
   // =========================================================
+  if (!Array.isArray(map?.roads?.paths)) {
   for (const side of [-1, 1]) {
     const startX = side * (halfLen - 5);
     const endX = side * bridgeExtent;
@@ -789,6 +1081,7 @@ export function buildIslandTerrain(map = null) {
   const gantryBoard = createWorldBox(0.3, 1.8, 7.6, signBoardMat);
   gantryBoard.position.set(gantryX - 0.15, 4.8, gantryZ);
   root.add(gantryBoard);
+  }
 
   // Piers are now spawned as editable world objects in game3d/world.js
   function rebuildTerrain(nextMap) {
@@ -806,6 +1099,11 @@ export function buildIslandTerrain(map = null) {
     get poleGroup() { return poleGroup; },
     rebuildRoads,
     rebuildTerrain,
+    setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
+    disposeRoadPlanters() { roadLayers.disposePlanters(); },
+    paintBeachSegment(stroke) {
+      beachSurface.drawSegment(stroke, stroke.points.length - 2);
+    },
     get northPts() { return northPts; },
     get southPts() { return southPts; },
     poleColliders,

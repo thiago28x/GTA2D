@@ -18,7 +18,11 @@ export function renderEjection(group, npc, e, x, y, z) {
     group.position.set(x + ox, y + arcY + Math.abs(Math.sin(lean)) * 0.1, z + oz);
     group.rotation.order = "YXZ";
     group.rotation.set(pitch, e.startHeading, 0);
-    npc.setPose("eject", e.t * 14, { flail: 1 - p * 0.5 });
+    if (e.variant === "bike_crash") {
+      npc.setPose("panic", e.t * 22);
+    } else {
+      npc.setPose("eject", e.t * 14, { flail: 1 - p * 0.5 });
+    }
     return e.startHeading;
   }
 

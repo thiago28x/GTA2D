@@ -7,7 +7,7 @@ import {
   pickDrivewayColor,
   createPixelMaterial,
 } from "../textures.js";
-import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { createGroundPad, createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import {
   createWindow,
   createRooftopSign,
@@ -18,7 +18,17 @@ import {
   createTrashCan,
   createStreetlight,
   createPicketFence,
+  createGlowMaterial,
+  createNeonMaterial,
+  createBulbMaterial,
+  addNeonStrip,
+  addBulbRow,
 } from "../props.js";
+
+const STAND_NEON = {
+  HONEY: "#ffb020", FRUIT: "#2ee66b", FISH: "#22d3ee", BAIT: "#2dd4bf",
+  TACOS: "#ff5a2e", JUICE: "#ff2e88",
+};
 
 /**
  * Archetype: Roadside Market Kiosk / Stand (References #5 "HONEY" & #7 "FRUIT")
@@ -31,6 +41,8 @@ export function buildRoadsideStand(recipe, textures) {
 
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.fitFoundation = true;
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
   const slabH = 0.14;
@@ -47,14 +59,23 @@ export function buildRoadsideStand(recipe, textures) {
   // 1. KIOSK BODY & ROOF
   const slab = createWorldBox(w + 0.14, slabH, d + 0.14, foundationMat);
   slab.position.y = slabH * 0.5;
+  slab.userData.footing = "slab";
   root.add(slab);
 
   const walls = createWorldBox(w, wallH, d, wallMat);
   walls.position.y = slabH + wallH * 0.5;
   root.add(walls);
 
-  // Counter opening + counter ledge on front (+Z) face
-  const counterHole = createWorldBox(w * 0.72, 0.76, 0.08, createPixelMaterial("#232933"));
+  const neonColor = cfg.neon || STAND_NEON[cfg.signText] || "#ffd34d";
+  const neonMat = createNeonMaterial(neonColor);
+  const bulbMat = createBulbMaterial("#ffd9a0");
+
+  // Counter opening + counter ledge on front (+Z) face. The opening
+  // glows warm at night like a lit interior.
+  const counterHole = createWorldBox(
+    w * 0.72, 0.76, 0.08,
+    createGlowMaterial("#232933", { emissive: "#ffb45e", intensity: 0.6 })
+  );
   counterHole.position.set(0, slabH + wallH * 0.62, d * 0.5 + 0.02);
   root.add(counterHole);
 
@@ -90,7 +111,22 @@ export function buildRoadsideStand(recipe, textures) {
     });
     awning.position.set(0, slabH + wallH - 0.32, d * 0.5 + 0.52);
     root.add(awning);
+    // Neon edge + bulb row under the awning front.
+    addNeonStrip(root, neonMat, w + 0.62, 0.055, 0.055, 0, slabH + wallH - 0.5, d * 0.5 + 0.97);
+    addBulbRow(
+      root, bulbMat,
+      [-w / 2 - 0.1, slabH + wallH - 0.64, d * 0.5 + 0.95],
+      [w / 2 + 0.1, slabH + wallH - 0.64, d * 0.5 + 0.95],
+      Math.round(w / 0.4), { r: 0.05 }
+    );
   }
+  // Bulbs over the counter opening.
+  addBulbRow(
+    root, bulbMat,
+    [-w * 0.34, slabH + wallH * 0.62 + 0.48, d * 0.5 + 0.1],
+    [w * 0.34, slabH + wallH * 0.62 + 0.48, d * 0.5 + 0.1],
+    Math.max(5, Math.round(w / 0.45)), { r: 0.045 }
+  );
 
   // Iconic pixel-art rooftop billboard sign ("HONEY", "FRUIT", or custom text!)
   const sign = createRooftopSign({
@@ -100,8 +136,9 @@ export function buildRoadsideStand(recipe, textures) {
     bgColor: pal.signBg,
     textColor: pal.signText,
     borderColor: pal.signBorder,
+    neonColor,
   });
-  textures.push(sign.texture);
+  textures.push(sign.texture, sign.emissiveTexture);
   sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
   root.add(sign.group);
 
@@ -126,10 +163,12 @@ export function buildRoadsideStand(recipe, textures) {
   // Stacked produce crates & barrels beside kiosk
   const crates = createCrateStack();
   crates.position.set(w * 0.5 + 0.38, 0, 0.15);
+  crates.userData.groundY = crates.position.y;
   root.add(crates);
 
   const barrel = createBarrel({ color: "#e6e4dc" });
   barrel.position.set(w * 0.5 + 0.38, 0, 0.95);
+  barrel.userData.groundY = barrel.position.y;
   root.add(barrel);
 
   // 2. PARKING LOT, PICNIC TABLE, LAWN CHAIR, TRASH CAN & STREETLIGHT
@@ -139,7 +178,8 @@ export function buildRoadsideStand(recipe, textures) {
     const lotTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, lotTex);
 
-    const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    grass.userData.lawn = true;
     grass.position.set(-1.0, -0.12, 1.4);
     grass.castShadow = false;
     yardGroup.add(grass);
@@ -149,30 +189,32 @@ export function buildRoadsideStand(recipe, textures) {
     const lotD = 7.4;
     const lotX = -1.6;
     const lotZ = 3.2;
-    const lot = createWorldBox(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
+    const lot = createGroundPad(lotW, 0.04, lotD, createPixelMaterial(lotTex), 2.5);
     lot.position.set(lotX, 0.015, lotZ);
     lot.castShadow = false;
-    lot.userData.isDriveway = true;
+    lot.userData.parking = true;
     yardGroup.add(lot);
 
     // Painted white parking stall stripes
     const stripeMat = createPixelMaterial("#eae6da");
     for (const sx of [-4.2, -2.2]) {
-      const stripe = createWorldBox(0.14, 0.05, 2.7, stripeMat);
+      const stripe = createGroundPad(0.14, 0.05, 2.7, stripeMat);
       stripe.position.set(sx, 0.02, 1.2);
       stripe.castShadow = false;
       yardGroup.add(stripe);
     }
 
     // Asphalt road strip along the front edge
-    const road = createWorldBox(16, 0.05, 2.3, createPixelMaterial("#4a4e57"));
+    const road = createGroundPad(16, 0.05, 2.3, createPixelMaterial("#4a4e57"));
     road.position.set(-1.0, 0.02, 7.6);
     road.castShadow = false;
+    road.userData.isDriveway = true;
     yardGroup.add(road);
 
-    const roadLine = createWorldBox(15, 0.06, 0.14, stripeMat);
+    const roadLine = createGroundPad(15, 0.06, 0.14, stripeMat);
     roadLine.position.set(-1.0, 0.025, 6.65);
     roadLine.castShadow = false;
+    roadLine.userData.isDriveway = true;
     yardGroup.add(roadLine);
 
     // Picnic table in front of kiosk
@@ -208,6 +250,7 @@ export function buildRoadsideStand(recipe, textures) {
       yardGroup.add(fence);
     }
 
+    yardGroup.userData.groundY = yardGroup.position.y;
     root.add(yardGroup);
   }
 

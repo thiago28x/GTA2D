@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   VEHICLE_IDS,
   VEHICLE_SPECS,
+  formatVehiclePrice,
   getVehicleSpec,
   isHeavyVehicle,
   pickWeightedVehicle,
@@ -18,8 +19,40 @@ function seededRng(seed = 42) {
 }
 
 describe("Vehicle catalog & rarity", () => {
-  test("defines all 82 vehicles with valid physics, mass, HP, and suspension fields", () => {
-    expect(VEHICLE_IDS.length).toBe(82);
+  test("every vehicle has a unique parody name and a $ price; 90s Brazilian cars are super cheap", () => {
+    const names = VEHICLE_IDS.map((id) => getVehicleSpec(id).name);
+    expect(new Set(names).size).toBe(VEHICLE_IDS.length);
+    for (const id of VEHICLE_IDS) {
+      const spec = getVehicleSpec(id);
+      expect(spec.name.length).toBeGreaterThan(2);
+      // Any car can spawn in any color, so no color-led display names.
+      expect(spec.name).not.toMatch(/^(Red|Blue|Tan|Slate|Silver|Yellow|Brown|Lime|Orange)\b/);
+      expect(Number.isInteger(spec.price)).toBe(true);
+      expect(spec.price).toBeGreaterThan(0);
+    }
+
+    const brazilian = [
+      "unoMille", "golQuadrado", "corsaWind", "brasilia", "kombi", "chevette",
+      "opalaDiplomata", "monza", "palio", "logan", "saveiro", "fiorino",
+    ];
+    for (const id of brazilian) {
+      expect(getVehicleSpec(id).price).toBeLessThan(getVehicleSpec("redHatchback").price);
+      expect(getVehicleSpec(id).price).toBeLessThanOrEqual(2500);
+    }
+    expect(getVehicleSpec("chevette").price).toBeLessThan(getVehicleSpec("corsaWind").price);
+    // Price ladder tops out at the hypercar.
+    const prices = VEHICLE_IDS.map((id) => getVehicleSpec(id).price);
+    expect(Math.max(...prices)).toBe(getVehicleSpec("bugattiHypercar").price);
+
+    expect(formatVehiclePrice(750)).toBe("$750");
+    expect(formatVehiclePrice(1100)).toBe("$1,100");
+    expect(formatVehiclePrice(2900000)).toBe("$2,900,000");
+    expect(formatVehiclePrice(0)).toBe("");
+    expect(formatVehiclePrice(undefined)).toBe("");
+  });
+
+  test("defines all 95 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(95);
     for (const id of VEHICLE_IDS) {
       const spec = getVehicleSpec(id);
       expect(spec.id).toBe(id);
@@ -35,27 +68,40 @@ describe("Vehicle catalog & rarity", () => {
       expect(spec.rarityWeight).toBeGreaterThan(0);
       expect(spec.suspension).toBeDefined();
 
-      // Verify full compatibility with stepVehicle
+      // Verify full compatibility with stepVehicle. The helicopter is the
+      // exception: W is pitch, so on skids it correctly does not move.
       const state = { x: -6, z: 2.2, heading: Math.PI * 0.5, speed: 0 };
       const res = stepVehicle(state, { up: true }, 0.05, [], spec);
       expect(res.collided).toBe(false);
-      expect(state.speed).toBeGreaterThan(0);
-      expect(state.x).toBeGreaterThan(-6);
+      if (spec.id === "helicopter") {
+        expect(state.speed).toBe(0);
+        expect(state.x).toBe(-6);
+      } else {
+        expect(state.speed).toBeGreaterThan(0);
+        expect(state.x).toBeGreaterThan(-6);
+      }
     }
   });
 
-  test("tank and monster truck never spawn in normal city pools; boats stay in water", () => {
+  test("tank, monster truck, and famous icon cars never spawn in normal city pools; boats stay in water", () => {
+    const famousIconCars = [
+      "deloreanTimeMachine", "mysteryMachine", "ectoWagon", "batmobile66",
+      "kittTransAm", "jurassicJeep", "aTeamVan", "mach5", "flintstoneCar",
+      "testarossaVice", "hippieBus", "donkCaprice", "conchTrain", "cybertruck",
+      "countachWing", "shelbyCobra", "gt40Gulf", "ae86Tofu", "r34Skyline",
+      "beanMini",
+    ];
     for (const pool of ["all", "traffic", "commercial", "residential", "roadside"]) {
       const rng = seededRng(777);
       for (let i = 0; i < 4000; i++) {
         const picked = pickWeightedVehicle(rng, { pool });
-        expect(["tank", "monsterTruck", "jetSki", "speedboat", "sailboat", "helicopter"]).not.toContain(picked.modelId);
+        expect(["tank", "monsterTruck", "jetSki", "speedboat", "sailboat", "helicopter", ...famousIconCars]).not.toContain(picked.modelId);
       }
     }
     const rng = seededRng(99);
     const special = new Set();
     for (let i = 0; i < 200; i++) special.add(pickWeightedVehicle(rng, { pool: "special" }).modelId);
-    expect(special).toEqual(new Set(["tank", "monsterTruck"]));
+    expect(special).toEqual(new Set(["tank", "monsterTruck", ...famousIconCars]));
   });
 
   test("utility vans and heavy trucks feel noticeably slower and heavier than regular and sports cars", () => {

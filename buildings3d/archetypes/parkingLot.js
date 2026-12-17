@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createDrivewayTexture, createPixelMaterial } from "../textures.js";
-import { createWorldBox } from "../geometry.js";
+import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createStreetlight, createTrashCan, createPottedShrub } from "../props.js";
 
 /**
@@ -25,13 +25,13 @@ export function buildParkingLot(recipe, textures) {
   const stopMat = createPixelMaterial("#cfd4da");
 
   // Concrete perimeter pad / curb
-  const curb = createWorldBox(w + 0.5, 0.08, d + 0.5, curbMat);
+  const curb = createGroundPad(w + 0.5, 0.08, d + 0.5, curbMat);
   curb.position.y = 0.04;
   curb.castShadow = false;
   root.add(curb);
 
   // Asphalt surface
-  const lot = createWorldBox(w, 0.1, d, asphaltMat, Math.max(w, d) / 4);
+  const lot = createGroundPad(w, 0.1, d, asphaltMat, Math.max(w, d) / 4);
   lot.position.y = 0.05;
   lot.castShadow = false;
   root.add(lot);
@@ -44,14 +44,14 @@ export function buildParkingLot(recipe, textures) {
   function addStallRow(rowZ, stopDir) {
     for (let i = 0; i <= stallCount; i++) {
       const lx = startX + i * stallW;
-      const stripe = createWorldBox(0.11, 0.02, stallD, lineMat);
+      const stripe = createGroundPad(0.11, 0.02, stallD, lineMat);
       stripe.position.set(lx, 0.105, rowZ);
       stripe.castShadow = false;
       root.add(stripe);
     }
     for (let i = 0; i < stallCount; i++) {
       const cx = startX + (i + 0.5) * stallW;
-      const stop = createWorldBox(1.55, 0.14, 0.22, stopMat);
+      const stop = createGroundPad(1.55, 0.14, 0.22, stopMat);
       stop.position.set(cx, 0.17, rowZ + stopDir * (stallD * 0.5 - 0.45));
       root.add(stop);
     }
@@ -64,7 +64,7 @@ export function buildParkingLot(recipe, textures) {
 
     // Center dashed lane divider
     for (let dx = -w * 0.38; dx <= w * 0.38; dx += 2.2) {
-      const dash = createWorldBox(1.1, 0.02, 0.1, lineMat);
+      const dash = createGroundPad(1.1, 0.02, 0.1, lineMat);
       dash.position.set(dx, 0.105, 0);
       dash.castShadow = false;
       root.add(dash);

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { PRESETS } from "../../buildings3d/recipes.js";
+import { getApproxBuildingSize } from "../../shared/island-layout.js";
 import { getIslandBoundsZ, getMainRoadZ } from "../../shared/island-math.js";
 import {
   DEFAULT_PLAYER_SPEC,
@@ -168,5 +170,138 @@ describe("On-foot player physics", () => {
       if (pierWaterState.mode === "foot") break;
     }
     expect(pierWaterState.mode).toBe("foot");
+  });
+
+  test("stilt house stairs and wider decks are walkable for all 3 variants with railing containment", () => {
+    const makeCollider = (recipe, x = 0, z = 0, rotY = 0, scale = 1.0) => {
+      const sz = getApproxBuildingSize(recipe, scale);
+      return { x, z, rotY, body: sz.body, platform: sz.platform, halfW: sz.radiusX, halfD: sz.radiusZ };
+    };
+    const walkDir = (state, input, steps, colliders, azimuth = 0) => {
+      for (let i = 0; i < steps; i++) {
+        stepPlayerOnFoot(state, input, 0.05, { azimuth, colliders });
+      }
+    };
+
+    // 1. bayouCabin (ref3): climb right stairs (-X), walk across front veranda, turn onto left veranda, and return down stairs
+    const bayou = makeCollider(PRESETS.ref3, 0, 0, 0, 1.0);
+    const bStair = bayou.platform.stairs[0];
+    const p1 = {
+      mode: "foot",
+      x: bStair.rampEnd + 0.4,
+      z: (bStair.minZ + bStair.maxZ) * 0.5,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    // Walk west (-X -> left at azimuth 0) up the stairs onto the deck
+    walkDir(p1, { left: true }, 24, [bayou]);
+    expect(p1.elevY).toBeCloseTo(bayou.platform.floorY, 2);
+
+    // Try walking south (+Z -> down) through the front railing: should stay contained on the deck
+    walkDir(p1, { down: true }, 16, [bayou]);
+    expect(p1.elevY).toBeCloseTo(bayou.platform.floorY, 2);
+    expect(p1.z).toBeLessThan(bayou.platform.deck.maxZ);
+
+    // Walk all the way across the front veranda to the left wrap-around corner
+    walkDir(p1, { left: true }, 36, [bayou]);
+    expect(p1.elevY).toBeCloseTo(bayou.platform.floorY, 2);
+    expect(p1.x).toBeLessThan(-PRESETS.ref3.stilt.width * 0.5 - 0.5);
+
+    // Walk north (-Z -> up) along the wider left veranda
+    walkDir(p1, { up: true }, 26, [bayou]);
+    expect(p1.elevY).toBeCloseTo(bayou.platform.floorY, 2);
+    expect(p1.z).toBeLessThan(0.5);
+
+    // 2. coastalHip (ref2) rotated 180 deg: climb front-right stairs, walk along right veranda, descend back to ground
+    const coastal = makeCollider(PRESETS.ref2, 10, 10, Math.PI, 1.0);
+    const cStair = coastal.platform.stairs[0];
+    // At rotY = PI, local (lx, lz) -> world (10 - lx, 10 - lz)
+    const p2 = {
+      mode: "foot",
+      x: 10 - (cStair.minX + cStair.maxX) * 0.5,
+      z: 10 - (cStair.rampEnd + 0.4),
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    // Local -Z (up the stairs) is world +Z (down at azimuth 0)
+    walkDir(p2, { down: true }, 24, [coastal]);
+    expect(p2.elevY).toBeCloseTo(coastal.platform.floorY, 2);
+
+    // Walk back down the stairs (world -Z -> up at azimuth 0) to ground
+    walkDir(p2, { up: true }, 30, [coastal]);
+    expect(p2.elevY).toBe(0);
+
+    // 3. jakeBlue (jake_blue_stilt): climb front stairs, walk around right side to back deck, descend back stairs
+    const jake = makeCollider(PRESETS.jake_blue_stilt, 0, 0, 0, 1.0);
+    const jFront = jake.platform.stairs[0];
+    const p3 = {
+      mode: "foot",
+      x: (jFront.minX + jFront.maxX) * 0.5,
+      z: jFront.rampEnd + 0.4,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(p3, { up: true }, 26, [jake]);
+    expect(p3.elevY).toBeCloseTo(jake.platform.floorY, 2);
+    // Walk to the widened right veranda (+X -> right), then north (-Z -> up) to the back deck
+    walkDir(p3, { right: true }, 24, [jake]);
+    expect(p3.x).toBeGreaterThan(PRESETS.jake_blue_stilt.stilt.width * 0.5 + 0.4);
+    walkDir(p3, { up: true }, 36, [jake]);
+    expect(p3.elevY).toBeCloseTo(jake.platform.floorY, 2);
+    expect(p3.z).toBeLessThan(-PRESETS.jake_blue_stilt.stilt.depth * 0.5 - 0.5);
+
+    // 4. Walking under the deck from ground level never teleports the player onto the elevated deck
+    const pGround = {
+      mode: "foot",
+      x: -PRESETS.ref3.stilt.width * 0.5 - 1.0,
+      z: PRESETS.ref3.stilt.depth * 0.5 + 2.5,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pGround, { up: true }, 15, [bayou]);
+    expect(pGround.elevY).toBe(0);
+
+    // 5. Spawning/reloading inside stairs or approaching from the side/behind self-corrects onto stairs
+    //    and allows walking both up onto the deck and down to the ground
+    const coastalFlat = makeCollider(PRESETS.ref2, 0, 0, 0, 1.0);
+    const cfStair = coastalFlat.platform.stairs[0];
+    const midZ = (cfStair.rampMinZ + cfStair.rampMaxZ) * 0.5;
+    const midX = (cfStair.minX + cfStair.maxX) * 0.5;
+
+    // Reloaded in the middle of stairs with elevY = 0 -> walk UP onto deck
+    const pStuckUp = {
+      mode: "foot",
+      x: midX,
+      z: midZ,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pStuckUp, { up: true }, 16, [coastalFlat]);
+    expect(pStuckUp.elevY).toBeCloseTo(coastalFlat.platform.floorY, 2);
+
+    // Reloaded in the middle of stairs with elevY = 0 -> walk DOWN to ground
+    const pStuckDown = {
+      mode: "foot",
+      x: midX,
+      z: midZ,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pStuckDown, { down: true }, 20, [coastalFlat]);
+    expect(pStuckDown.elevY).toBe(0);
+    expect(pStuckDown.z).toBeGreaterThan(cfStair.rampMaxZ);
+
+    // Approaching from the side/behind ("wrong way") -> snaps onto stairs and climbs to deck
+    const pSide = {
+      mode: "foot",
+      x: cfStair.minX - 0.5,
+      z: midZ,
+      elevY: 0,
+      vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
+    };
+    walkDir(pSide, { right: true }, 6, [coastalFlat]);
+    expect(pSide.elevY).toBeGreaterThan(0.5);
+    walkDir(pSide, { up: true }, 16, [coastalFlat]);
+    expect(pSide.elevY).toBeCloseTo(coastalFlat.platform.floorY, 2);
   });
 });

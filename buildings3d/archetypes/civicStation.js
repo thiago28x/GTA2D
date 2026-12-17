@@ -22,6 +22,7 @@ export function buildCivicStation(recipe, textures) {
 
   const w = cfg.width || (variant === "hospital" ? 10.6 : variant === "fire" ? 9.6 : 9.0);
   const d = cfg.depth || (variant === "hospital" ? 6.8 : 6.0);
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight || (variant === "hospital" ? 3.8 : 3.25);
   const slabH = 0.18;
 
@@ -234,7 +235,8 @@ export function buildCivicStation(recipe, textures) {
     borderColor: pal.signBorder || "#1d2d44",
   });
   textures.push(sign.texture);
-  sign.group.position.set(0, roofTopY + 0.02, d * 0.28);
+  // Bring the name to the public-facing roof edge, away from equipment behind it.
+  sign.group.position.set(0,roofTopY+.13,d*.5+.12);
   root.add(sign.group);
 
   // Perimeter shrubs & trash can

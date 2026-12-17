@@ -1,527 +1,1510 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp">
-<title>Turbo Vice — GTA 6 in 2D. Free. Online. Fast.</title>
-<meta name="description" content="Turbo Vice is a free online 2D parody of GTA 6. No download, no loading screens, no slow animations. Click, drive, cause chaos in Turbo Coast.">
-<meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
-<meta property="og:image:type" content="image/webp">
-<meta property="og:image:width" content="394">
-<meta property="og:image:height" content="366">
-<meta property="og:image:alt" content="Turbo Vice gator logo">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
-<!-- TODO: replace hero-placeholder.png and the .shot placeholders with real screenshots -->
-<style>
-:root{
-  --navy:#14102e; --navy2:#1e1745; --ink:#fff7ea;
-  --pink:#ff2e88; --magenta:#c724b1; --teal:#00d9c0; --cyan:#19b8e6;
-  --orange:#ff8a1e; --yellow:#ffd21e; --purple:#6c2bd9;
-  --card:#241b52; --line:#3d2f7a;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:var(--navy);color:var(--ink);font-family:Verdana,Geneva,system-ui,sans-serif;line-height:1.55;overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-img{max-width:100%;display:block}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-.display{font-family:"Arial Black",Arial,sans-serif;font-style:italic;text-transform:uppercase;letter-spacing:.5px}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp">
+  <title>Turbo Vice — GTA 6 in 2D. Free. Online. Fast.</title>
+  <meta name="description"
+    content="Turbo Vice is a free online 2D parody of GTA 6. No download, no loading screens, no slow animations. Click, drive, cause chaos in Turbo Coast.">
+  <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
+  <meta property="og:image:type" content="image/webp">
+  <meta property="og:image:width" content="394">
+  <meta property="og:image:height" content="366">
+  <meta property="og:image:alt" content="Turbo Vice gator logo">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
+  <!-- TODO: replace hero-placeholder.png and the .shot placeholders with real screenshots -->
+  <style>
+    :root {
+      --navy: #14102e;
+      --navy2: #1e1745;
+      --ink: #fff7ea;
+      --pink: #ff2e88;
+      --magenta: #c724b1;
+      --teal: #00d9c0;
+      --cyan: #19b8e6;
+      --orange: #ff8a1e;
+      --yellow: #ffd21e;
+      --purple: #6c2bd9;
+      --card: #241b52;
+      --line: #3d2f7a;
+    }
 
-/* sunset sky + palms, flat 2D shapes only */
-.sky{background:linear-gradient(180deg,#2b1055 0%,#6c2bd9 34%,#c724b1 58%,#ff2e88 76%,#ff8a1e 100%);position:relative;overflow:hidden}
-.sky::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;
-  background:
-   radial-gradient(circle at 12% 100%,transparent 58px,#14102e 59px),
-   radial-gradient(circle at 88% 100%,transparent 72px,#14102e 73px);
-  opacity:.9;pointer-events:none}
-.sun{position:absolute;right:6%;top:70px;width:190px;height:190px;border-radius:50%;
-  background:repeating-linear-gradient(180deg,var(--yellow) 0 26px,var(--orange) 26px 34px,#ff2e88 34px 44px);
-  opacity:.9}
-.palm{position:absolute;bottom:-10px;font-size:150px;line-height:1;color:#14102e;opacity:.92;pointer-events:none;user-select:none}
-.palm.l{left:-18px;transform:scaleX(-1) rotate(-6deg)}
-.palm.r{right:-10px;transform:rotate(5deg)}
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
 
-header{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:18px 0}
-.logo{font-size:30px;color:#fff;text-shadow:3px 3px 0 var(--pink),6px 6px 0 rgba(0,0,0,.35)}
-.logo span{color:var(--yellow)}
-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-nav a{font-weight:bold;font-size:14px;padding:9px 14px}
-.btn{display:inline-block;border:3px solid #14102e;padding:13px 26px;font-weight:900;text-transform:uppercase;
-  box-shadow:5px 5px 0 #14102e;cursor:pointer;font-size:16px;transition:transform .08s,box-shadow .08s;background:#fff;color:#14102e}
-.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 #14102e}
-.btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #14102e}
-.btn.play{background:var(--yellow)}
-.btn.pink{background:var(--pink);color:#fff}
-.btn.small{padding:9px 18px;font-size:14px}
-.btn.ghost{background:transparent;color:#fff;border-color:#fff;box-shadow:5px 5px 0 rgba(0,0,0,.4)}
+    html {
+      scroll-behavior: smooth
+    }
 
-.hero{position:relative;z-index:4;text-align:center;padding:54px 0 130px}
-.badge{display:inline-block;background:#14102e;color:var(--teal);font-weight:900;font-size:13px;
-  padding:7px 14px;letter-spacing:2px;text-transform:uppercase;border:2px solid var(--teal)}
-.hero h1{font-size:clamp(44px,8.5vw,96px);line-height:.98;margin:22px 0 14px;color:#fff;
-  text-shadow:4px 4px 0 var(--pink),8px 8px 0 rgba(20,16,46,.55)}
-.hero h1 .y{color:var(--yellow)} .hero h1 .t{color:var(--teal)}
-.hero p{max-width:680px;margin:0 auto 30px;font-size:clamp(16px,2.4vw,20px);font-weight:bold;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
-.cta-row{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
-.cta-note{margin-top:14px;font-size:13px;font-weight:bold;opacity:.95}
+    body {
+      background: var(--navy);
+      color: var(--ink);
+      font-family: Verdana, Geneva, system-ui, sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden
+    }
 
-.hero-shot{position:relative;z-index:6;margin:-92px auto 0;max-width:980px;border:5px solid #14102e;
-  box-shadow:10px 10px 0 var(--pink);background:#000}
-.hero-shot img{width:100%;image-rendering:pixelated}
-.hero-shot figcaption{background:#14102e;color:var(--yellow);font-size:12px;font-weight:bold;
-  letter-spacing:1.5px;text-transform:uppercase;padding:8px 12px;text-align:left}
+    a {
+      color: inherit;
+      text-decoration: none
+    }
 
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:56px 0 8px}
-.stat{background:var(--card);border:3px solid var(--line);padding:20px 12px;text-align:center}
-.stat b{display:block;font-size:34px;color:var(--yellow)}
-.stat span{font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;opacity:.85}
+    img {
+      max-width: 100%;
+      display: block
+    }
 
-section{padding:70px 0 10px}
-.kicker{color:var(--teal);font-weight:900;letter-spacing:3px;text-transform:uppercase;font-size:13px;text-align:center}
-h2{font-size:clamp(30px,5vw,48px);text-align:center;margin:10px 0 14px;text-shadow:3px 3px 0 var(--magenta)}
-.sub{text-align:center;max-width:660px;margin:0 auto 38px;opacity:.92}
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px
+    }
 
-.vs{max-width:820px;margin:0 auto;border:4px solid #14102e;box-shadow:8px 8px 0 var(--teal);background:var(--card)}
-.vs table{width:100%;border-collapse:collapse;font-size:15px}
-.vs th,.vs td{padding:14px 16px;text-align:left;border-bottom:2px solid var(--line)}
-.vs th{background:#14102e;text-transform:uppercase;letter-spacing:1px}
-.vs th.us{color:var(--yellow)} .vs td.us{font-weight:bold;color:var(--teal)}
-.vs td.them{opacity:.75}
+    .display {
+      font-family: "Arial Black", Arial, sans-serif;
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: .5px
+    }
 
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.card{background:var(--card);border:3px solid var(--line);padding:24px 20px}
-.card:hover{border-color:var(--pink)}
-.card .icon{font-size:36px;line-height:1;margin-bottom:12px}
-.card h3{font-size:19px;margin-bottom:8px;text-transform:uppercase}
-.card p{font-size:14.5px;opacity:.92}
+    /* sunset sky + palms, flat 2D shapes only */
+    .sky {
+      background: linear-gradient(180deg, #2b1055 0%, #6c2bd9 34%, #c724b1 58%, #ff2e88 76%, #ff8a1e 100%);
+      position: relative;
+      overflow: hidden
+    }
 
-.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.shot{aspect-ratio:16/10;border:3px dashed var(--line);background:
-  repeating-linear-gradient(45deg,#1e1745 0 16px,#241b52 16px 32px);
-  display:flex;align-items:center;justify-content:center;text-align:center;
-  color:var(--yellow);font-weight:900;text-transform:uppercase;letter-spacing:1px;font-size:13px;padding:16px}
+    .sky::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 90px;
+      background:
+        radial-gradient(circle at 12% 100%, transparent 58px, #14102e 59px),
+        radial-gradient(circle at 88% 100%, transparent 72px, #14102e 73px);
+      opacity: .9;
+      pointer-events: none
+    }
 
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;text-align:center}
-.step{background:var(--card);border:3px solid var(--line);padding:26px 18px}
-.step b{display:inline-flex;width:52px;height:52px;align-items:center;justify-content:center;border-radius:50%;
-  background:var(--pink);border:3px solid #14102e;font-size:24px;margin-bottom:12px}
-.step h3{margin-bottom:8px;text-transform:uppercase}
-.step p{font-size:14.5px;opacity:.92}
+    .sun {
+      position: absolute;
+      right: 6%;
+      top: 70px;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: repeating-linear-gradient(180deg, var(--yellow) 0 26px, var(--orange) 26px 34px, #ff2e88 34px 44px);
+      opacity: .9
+    }
 
-.cast{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.person{border:4px solid #14102e;padding:0;text-align:center;color:#14102e;display:flex;flex-direction:column;overflow:hidden;
-  box-shadow:6px 6px 0 #14102e;transition:transform .12s,box-shadow .12s}
-.person:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 #14102e}
-.person.jake{background:var(--cyan)} .person.luana{background:var(--pink);color:#fff} .person.redban{background:var(--orange)}
-.person.carl{background:var(--yellow)} .person.bobby{background:var(--purple);color:#fff} .person.dre{background:var(--teal)}
-.person.bia{background:var(--orange)} .person.roxie{background:var(--magenta);color:#fff} .person.raul{background:var(--cyan)}
-.person-photo{aspect-ratio:1/1;overflow:hidden;border-bottom:4px solid #14102e;background:#14102e}
-.person-photo img{width:100%;height:100%;object-fit:cover}
-.person-body{padding:22px 20px 26px;flex:1}
-.person h3{font-size:clamp(19px,2.4vw,26px)} .person .role{font-weight:900;text-transform:uppercase;font-size:12px;letter-spacing:2px;margin:4px 0 10px}
-.person p{font-size:14.5px;font-weight:bold}
+    .palm {
+      position: absolute;
+      bottom: -10px;
+      font-size: 150px;
+      line-height: 1;
+      color: #14102e;
+      opacity: .92;
+      pointer-events: none;
+      user-select: none
+    }
 
-.faq{max-width:820px;margin:0 auto}
-.faq details{background:var(--card);border:3px solid var(--line);padding:16px 20px;margin-bottom:12px}
-.faq summary{cursor:pointer;font-weight:900;font-size:16px}
-.faq p{margin-top:10px;font-size:14.5px;opacity:.92}
+    .palm.l {
+      left: -18px;
+      transform: scaleX(-1) rotate(-6deg)
+    }
 
-.final{margin:80px 0 0;text-align:center;padding:70px 20px 80px;position:relative;overflow:hidden}
-.final h2{position:relative;z-index:2}
-.final p{position:relative;z-index:2;font-weight:bold;margin-bottom:28px}
-.final .btn{position:relative;z-index:2}
-footer{padding:34px 0 44px;text-align:center;font-size:13px;opacity:.75}
+    .palm.r {
+      right: -10px;
+      transform: rotate(5deg)
+    }
 
-/* login / signup modal — frontend placeholder only, no backend yet */
-.modal-backdrop{position:fixed;inset:0;background:rgba(10,6,32,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:18px}
-.modal-backdrop.open{display:flex}
-.modal{background:var(--navy2);border:4px solid #14102e;box-shadow:9px 9px 0 var(--pink);max-width:420px;width:100%;padding:30px 28px;position:relative}
-.modal h3{font-size:28px;text-align:center;text-shadow:2px 2px 0 var(--pink);margin-bottom:6px}
-.modal .hint{text-align:center;font-size:13.5px;opacity:.9;margin-bottom:20px}
-.modal .close{position:absolute;top:8px;right:12px;background:none;border:none;color:#fff;font-size:26px;cursor:pointer;font-weight:900}
-.tabs{display:grid;grid-template-columns:1fr 1fr;border:3px solid #14102e;margin-bottom:20px}
-.tabs button{padding:11px;background:#14102e;color:#fff;border:none;font-weight:900;text-transform:uppercase;cursor:pointer;font-size:14px}
-.tabs button.active{background:var(--yellow);color:#14102e}
-.modal label{display:block;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px}
-.modal input{width:100%;padding:13px;border:3px solid var(--line);background:#14102e;color:#fff;font-size:16px}
-.modal input:focus{outline:none;border-color:var(--teal)}
-.modal .btn{width:100%;margin-top:22px}
-.modal .msg{display:none;margin-top:16px;background:#14102e;border:2px solid var(--teal);color:var(--teal);
-  padding:11px 13px;font-size:13.5px;font-weight:bold;text-align:center}
-.modal .msg.show{display:block}
-.auth-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:rgba(255,255,255,.45);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
-.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.15)}
-#googleBtnWrap{display:flex;justify-content:center;min-height:40px}
-#googleAuthSection[hidden]{display:none}
+    header {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 0
+    }
 
-@media(max-width:820px){
-  .grid,.shots,.steps{grid-template-columns:1fr}
-  .cast{grid-template-columns:repeat(2,1fr)}
-  .person h3{font-size:19px}
-  .person .role{font-size:10px;letter-spacing:1px}
-  .person-body{padding:16px 12px 20px}
-  .person p{font-size:13px}
-  .stats{grid-template-columns:repeat(2,1fr)}
-  nav a:not(.btn){display:none}
-  .palm{font-size:90px}.sun{width:110px;height:110px;top:110px}
-}
-@media(max-width:360px){
-  .cast{grid-template-columns:1fr}
-  .person h3{font-size:24px}
-  .person .role{font-size:11px;letter-spacing:1.5px}
-  .person-body{padding:18px 16px 22px}
-  .person p{font-size:14px}
-}
-#navUser[hidden]{display:none!important}
-[data-open-auth][hidden]{display:none!important}</style>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+    .logo {
+      font-size: 30px;
+      color: #fff;
+      text-shadow: 3px 3px 0 var(--pink), 6px 6px 0 rgba(0, 0, 0, .35)
+    }
+
+    .logo span {
+      color: var(--yellow)
+    }
+
+    nav {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap
+    }
+
+    nav a {
+      font-weight: bold;
+      font-size: 14px;
+      padding: 9px 14px
+    }
+
+    .btn {
+      display: inline-block;
+      border: 3px solid #14102e;
+      padding: 13px 26px;
+      font-weight: 900;
+      text-transform: uppercase;
+      box-shadow: 5px 5px 0 #14102e;
+      cursor: pointer;
+      font-size: 16px;
+      transition: transform .08s, box-shadow .08s;
+      background: #fff;
+      color: #14102e
+    }
+
+    .btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 7px 7px 0 #14102e
+    }
+
+    .btn:active {
+      transform: translate(3px, 3px);
+      box-shadow: 2px 2px 0 #14102e
+    }
+
+    .btn.play {
+      background: var(--yellow)
+    }
+
+    .btn.pink {
+      background: var(--pink);
+      color: #fff
+    }
+
+    .btn.small {
+      padding: 9px 18px;
+      font-size: 14px
+    }
+
+    .btn.ghost {
+      background: transparent;
+      color: #fff;
+      border-color: #fff;
+      box-shadow: 5px 5px 0 rgba(0, 0, 0, .4)
+    }
+
+    .hero {
+      position: relative;
+      z-index: 4;
+      text-align: center;
+      padding: 54px 0 130px
+    }
+
+    .badge {
+      display: inline-block;
+      background: #14102e;
+      color: var(--teal);
+      font-weight: 900;
+      font-size: 13px;
+      padding: 7px 14px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border: 2px solid var(--teal)
+    }
+
+    .hero h1 {
+      font-size: clamp(44px, 8.5vw, 96px);
+      line-height: .98;
+      margin: 22px 0 14px;
+      color: #fff;
+      text-shadow: 4px 4px 0 var(--pink), 8px 8px 0 rgba(20, 16, 46, .55)
+    }
+
+    .hero h1 .y {
+      color: var(--yellow)
+    }
+
+    .hero h1 .t {
+      color: var(--teal)
+    }
+
+    .hero p {
+      max-width: 680px;
+      margin: 0 auto 30px;
+      font-size: clamp(16px, 2.4vw, 20px);
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 1px 1px 0 rgba(0, 0, 0, .45)
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap
+    }
+
+    .cta-note {
+      margin-top: 14px;
+      font-size: 13px;
+      font-weight: bold;
+      opacity: .95
+    }
+
+    .hero-shot {
+      position: relative;
+      z-index: 6;
+      margin: -92px auto 0;
+      max-width: 980px;
+      border: 5px solid #14102e;
+      box-shadow: 10px 10px 0 var(--pink);
+      background: #000
+    }
+
+    .hero-shot img {
+      width: 100%;
+      image-rendering: pixelated
+    }
+
+    .hero-shot figcaption {
+      background: #14102e;
+      color: var(--yellow);
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 8px 12px;
+      text-align: left
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 56px 0 8px
+    }
+
+    .stat {
+      background: var(--card);
+      border: 3px solid var(--line);
+      padding: 20px 12px;
+      text-align: center
+    }
+
+    .stat b {
+      display: block;
+      font-size: 34px;
+      color: var(--yellow)
+    }
+
+    .stat span {
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: .85
+    }
+
+    section {
+      padding: 70px 0 10px
+    }
+
+    /* Most Wanted leaderboard — wanted poster */
+    .wanted-poster {
+      max-width: 760px;
+      margin: 34px auto 0;
+      background: linear-gradient(180deg, #f7e8c3, #eed9a4);
+      color: #2b1d0e;
+      border: 3px solid #2b1d0e;
+      box-shadow: 8px 8px 0 rgba(0, 0, 0, .45);
+      transform: rotate(-.6deg);
+      padding: 26px 26px 18px;
+    }
+    .wanted-poster h3 {
+      text-align: center;
+      font-size: clamp(30px, 6vw, 46px);
+      letter-spacing: 4px;
+      border-bottom: 3px double #2b1d0e;
+      padding-bottom: 8px;
+    }
+    .wanted-sub { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin: 8px 0 14px; }
+    .wanted-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    .wanted-table th { text-align: left; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; border-bottom: 2px solid #2b1d0e; padding: 6px 8px; }
+    .wanted-table td { padding: 8px; border-bottom: 1px dashed rgba(43, 29, 14, .4); font-variant-numeric: tabular-nums; }
+    .wanted-table .num { text-align: right; }
+    .wanted-table th.num { text-align: right; }
+    .wanted-rank { font-family: "Arial Black", Arial, sans-serif; font-style: italic; }
+    .wanted-name { font-weight: 900; }
+    .wanted-title { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #8a5a12; }
+    .wanted-table tr.me td { background: rgba(255, 46, 136, .18); }
+    .wanted-table tr.top1 td { font-size: 17px; }
+    .wanted-empty { text-align: center; padding: 26px 10px; font-weight: 700; }
+    .wanted-foot { text-align: center; font-size: 12px; margin-top: 12px; letter-spacing: 1px; text-transform: uppercase; }
+    @media (max-width: 560px) {
+      .wanted-table .hide-sm { display: none; }
+      .wanted-poster { padding: 18px 12px 12px; }
+    }
+
+    .kicker {
+      color: var(--teal);
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      font-size: 13px;
+      text-align: center
+    }
+
+    h2 {
+      font-size: clamp(30px, 5vw, 48px);
+      text-align: center;
+      margin: 10px 0 14px;
+      text-shadow: 3px 3px 0 var(--magenta)
+    }
+
+    .sub {
+      text-align: center;
+      max-width: 660px;
+      margin: 0 auto 38px;
+      opacity: .92
+    }
+
+    .vs {
+      max-width: 820px;
+      margin: 0 auto;
+      border: 4px solid #14102e;
+      box-shadow: 8px 8px 0 var(--teal);
+      background: var(--card)
+    }
+
+    .vs table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px
+    }
+
+    .vs th,
+    .vs td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 2px solid var(--line)
+    }
+
+    .vs th {
+      background: #14102e;
+      text-transform: uppercase;
+      letter-spacing: 1px
+    }
+
+    .vs th.us {
+      color: var(--yellow)
+    }
+
+    .vs td.us {
+      font-weight: bold;
+      color: var(--teal)
+    }
+
+    .vs td.them {
+      opacity: .75
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px
+    }
+
+    .card {
+      background: var(--card);
+      border: 3px solid var(--line);
+      padding: 24px 20px
+    }
+
+    .card:hover {
+      border-color: var(--pink)
+    }
+
+    .card .icon {
+      font-size: 36px;
+      line-height: 1;
+      margin-bottom: 12px
+    }
+
+    .card h3 {
+      font-size: 19px;
+      margin-bottom: 8px;
+      text-transform: uppercase
+    }
+
+    .card p {
+      font-size: 14.5px;
+      opacity: .92
+    }
+
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px
+    }
+
+    .shot {
+      aspect-ratio: 16/10;
+      border: 3px dashed var(--line);
+      background:
+        repeating-linear-gradient(45deg, #1e1745 0 16px, #241b52 16px 32px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--yellow);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-size: 13px;
+      padding: 16px
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      text-align: center
+    }
+
+    .step {
+      background: var(--card);
+      border: 3px solid var(--line);
+      padding: 26px 18px
+    }
+
+    .step b {
+      display: inline-flex;
+      width: 52px;
+      height: 52px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: var(--pink);
+      border: 3px solid #14102e;
+      font-size: 24px;
+      margin-bottom: 12px
+    }
+
+    .step h3 {
+      margin-bottom: 8px;
+      text-transform: uppercase
+    }
+
+    .step p {
+      font-size: 14.5px;
+      opacity: .92
+    }
+
+    .cast {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px
+    }
+
+    .person {
+      border: 4px solid #14102e;
+      padding: 0;
+      text-align: center;
+      color: #14102e;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 6px 6px 0 #14102e;
+      transition: transform .12s, box-shadow .12s
+    }
+
+    .person:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 8px 8px 0 #14102e
+    }
+
+    .person.jake {
+      background: var(--cyan)
+    }
+
+    .person.luana {
+      background: var(--pink);
+      color: #fff
+    }
+
+    .person.redban {
+      background: var(--orange)
+    }
+
+    .person.carl {
+      background: var(--yellow)
+    }
+
+    .person.bobby {
+      background: var(--purple);
+      color: #fff
+    }
+
+    .person.dre {
+      background: var(--teal)
+    }
+
+    .person.bia {
+      background: var(--orange)
+    }
+
+    .person.roxie {
+      background: var(--magenta);
+      color: #fff
+    }
+
+    .person.raul {
+      background: var(--cyan)
+    }
+
+    .person-photo {
+      aspect-ratio: 1/1;
+      overflow: hidden;
+      border-bottom: 4px solid #14102e;
+      background: #14102e
+    }
+
+    .person-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    .person-body {
+      padding: 22px 20px 26px;
+      flex: 1
+    }
+
+    .person h3 {
+      font-size: clamp(19px, 2.4vw, 26px)
+    }
+
+    .person .role {
+      font-weight: 900;
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 2px;
+      margin: 4px 0 10px
+    }
+
+    .person p {
+      font-size: 14.5px;
+      font-weight: bold
+    }
+
+    .faq {
+      max-width: 820px;
+      margin: 0 auto
+    }
+
+    .faq details {
+      background: var(--card);
+      border: 3px solid var(--line);
+      padding: 16px 20px;
+      margin-bottom: 12px
+    }
+
+    .faq summary {
+      cursor: pointer;
+      font-weight: 900;
+      font-size: 16px
+    }
+
+    .faq p {
+      margin-top: 10px;
+      font-size: 14.5px;
+      opacity: .92
+    }
+
+    .final {
+      margin: 80px 0 0;
+      text-align: center;
+      padding: 70px 20px 80px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .final h2 {
+      position: relative;
+      z-index: 2
+    }
+
+    .final p {
+      position: relative;
+      z-index: 2;
+      font-weight: bold;
+      margin-bottom: 28px
+    }
+
+    .final .btn {
+      position: relative;
+      z-index: 2
+    }
+
+    footer {
+      padding: 34px 0 44px;
+      text-align: center;
+      font-size: 13px;
+      opacity: .75
+    }
+
+    /* login / signup modal — frontend placeholder only, no backend yet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 6, 32, .82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 18px
+    }
+
+    .modal-backdrop.open {
+      display: flex
+    }
+
+    .modal {
+      background: var(--navy2);
+      border: 4px solid #14102e;
+      box-shadow: 9px 9px 0 var(--pink);
+      max-width: 420px;
+      width: 100%;
+      padding: 30px 28px;
+      position: relative
+    }
+
+    .modal h3 {
+      font-size: 28px;
+      text-align: center;
+      text-shadow: 2px 2px 0 var(--pink);
+      margin-bottom: 6px
+    }
+
+    .modal .hint {
+      text-align: center;
+      font-size: 13.5px;
+      opacity: .9;
+      margin-bottom: 20px
+    }
+
+    .modal .close {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 26px;
+      cursor: pointer;
+      font-weight: 900
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 3px solid #14102e;
+      margin-bottom: 20px
+    }
+
+    .tabs button {
+      padding: 11px;
+      background: #14102e;
+      color: #fff;
+      border: none;
+      font-weight: 900;
+      text-transform: uppercase;
+      cursor: pointer;
+      font-size: 14px
+    }
+
+    .tabs button.active {
+      background: var(--yellow);
+      color: #14102e
+    }
+
+    .modal label {
+      display: block;
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin: 14px 0 6px
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 13px;
+      border: 3px solid var(--line);
+      background: #14102e;
+      color: #fff;
+      font-size: 16px
+    }
+
+    .modal input:focus {
+      outline: none;
+      border-color: var(--teal)
+    }
+
+    .modal .btn {
+      width: 100%;
+      margin-top: 22px
+    }
+
+    .modal .msg {
+      display: none;
+      margin-top: 16px;
+      background: #14102e;
+      border: 2px solid var(--teal);
+      color: var(--teal);
+      padding: 11px 13px;
+      font-size: 13.5px;
+      font-weight: bold;
+      text-align: center
+    }
+
+    .modal .msg.show {
+      display: block
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 16px 0;
+      color: rgba(255, 255, 255, .45);
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .08em
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, .15)
+    }
+
+    #googleBtnWrap {
+      display: flex;
+      justify-content: center;
+      min-height: 40px
+    }
+
+    #googleAuthSection[hidden] {
+      display: none
+    }
+
+    @media(max-width:820px) {
+
+      .grid,
+      .shots,
+      .steps {
+        grid-template-columns: 1fr
+      }
+
+      .cast {
+        grid-template-columns: repeat(2, 1fr)
+      }
+
+      .person h3 {
+        font-size: 19px
+      }
+
+      .person .role {
+        font-size: 10px;
+        letter-spacing: 1px
+      }
+
+      .person-body {
+        padding: 16px 12px 20px
+      }
+
+      .person p {
+        font-size: 13px
+      }
+
+      .stats {
+        grid-template-columns: repeat(2, 1fr)
+      }
+
+      nav a:not(.btn) {
+        display: none
+      }
+
+      .palm {
+        font-size: 90px
+      }
+
+      .sun {
+        width: 110px;
+        height: 110px;
+        top: 110px
+      }
+    }
+
+    @media(max-width:360px) {
+      .cast {
+        grid-template-columns: 1fr
+      }
+
+      .person h3 {
+        font-size: 24px
+      }
+
+      .person .role {
+        font-size: 11px;
+        letter-spacing: 1.5px
+      }
+
+      .person-body {
+        padding: 18px 16px 22px
+      }
+
+      .person p {
+        font-size: 14px
+      }
+    }
+
+    #navUser[hidden] {
+      display: none !important
+    }
+
+    [data-open-auth][hidden] {
+      display: none !important
+    }
+    .lang-switch { margin-top: 10px; font-size: 12px; opacity: .8 }
+    .lang-switch button {
+      background: none; border: 0; color: inherit; cursor: pointer;
+      font: inherit; font-weight: bold; padding: 2px 4px; text-decoration: underline
+    }
+  </style>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="attribution.js"></script>
 </head>
+
 <body>
 
-<div class="sky">
-  <div class="sun"></div><div class="palm l">🌴</div><div class="palm r">🌴</div>
-  <div class="wrap">
-    <header>
-<!--       <a class="logo display" href="#">Turbo <span>Vice</span></a> -->
-      <nav>
-       <!--  <a href="#features">Features</a>
+  <div class="sky">
+    <div class="sun"></div>
+    <div class="palm l">🌴</div>
+    <div class="palm r">🌴</div>
+    <div class="wrap">
+      <header>
+        <!--       <a class="logo display" href="#">Turbo <span>Vice</span></a> -->
+        <nav>
+          <!--  <a href="#features">Features</a>
         <a href="#cast">Cast</a>
         <a href="#faq">FAQ</a> -->
-        <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span id="navName"></span><button type="button" id="navLogout" class="btn ghost small">Log out</button></span>
-    <button class="btn ghost small" data-open-auth="login">Log in</button>
-        <a class="btn play small" href="lobby.html">▶ Play free</a>
-      </nav>
-    </header>
+          <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img
+              id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span
+              id="navName"></span><button type="button" id="navLogout" class="btn ghost small" data-i18n="navLogout">Log out</button></span>
+          <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
+          <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
+        </nav>
+      </header>
 
-    <div class="hero">
-      <!-- <span class="badge">Free · Online</span> -->
-      <h1 class="display">TURBO <span class="t"></span><br><span class="y">VICE</span></h1>
-      <p>The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click. Drive. Cause chaos.</p>
-      <div class="cta-row">
-        <a class="btn play" href="lobby.html">▶ Play free now</a>
-        <button class="btn pink" data-open-auth="signup">Create account</button>
+      <div class="hero">
+        <!-- <span class="badge">Free · Online</span> -->
+        <h1 class="display">TURBO <span class="t"></span><br><span class="y">VICE</span></h1>
+        <p data-i18n="heroTagline">The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click. Drive. Cause chaos.</p>
+        <div class="cta-row">
+          <a class="btn play" href="lobby.html" data-i18n="heroPlay">▶ Play free now</a>
+          <a class="btn ghost" href="game.html?offline=1" data-i18n="heroSolo">Play solo</a>
+          <button class="btn pink" data-open-auth="signup" data-i18n="heroCreate">Create account</button>
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-<div class="wrap">
-  <figure class="hero-shot">
-    <img src="assets/landing/hero-placeholder.png" alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
-  </figure>
+  <div class="wrap">
+    <figure class="hero-shot">
+      <img src="assets/landing/hero-placeholder.png"
+        data-i18n-alt="heroAlt" alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
+    </figure>
 
-  <div class="stats">
-    <div class="stat"><b>3s</b><span>Click to driving</span></div>
-    <div class="stat"><b>$0</b><span>Free forever</span></div>
-    <div class="stat"><b>25+</b><span>Players online</span></div>
-  </div>
+    <!--     <div class="stats">
+      <div class="stat"><b>3s</b><span>Click to driving</span></div>
+      <div class="stat"><b>$0</b><span>Free forever</span></div>
+      <div class="stat"><b>25+</b><span>Players online</span></div>
+    </div> -->
 
 
     <section id="cast">
-    <h2 class="display">Meet the locals</h2>
-    <p class="sub">A full storyline cast of parody characters — plus some very familiar legends
-       who retired to the coast.</p>
-    <div class="cast">
-      <article class="person jake">
-        <div class="person-photo"><img src="assets/npcs/avatars/jake-duval.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Jake Duval in a pink palm-print shirt against a neon-pink sunset"></div>
-        <div class="person-body"><h3 class="display">Jake Duval</h3><div class="role">The drifter</div>
-        <p>Fixes boats, breaks laws, in that order. Just wants an easy life.</p></div>
-      </article>
-      <article class="person luana">
-        <div class="person-photo"><img src="assets/npcs/avatars/luana-caminos.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Luana Caminos with long dark wavy hair and a red shirt against a teal palm sunset"></div>
-        <div class="person-body"><h3 class="display">Luana Caminos</h3><div class="role">The planner</div>
-        <p>Fresh out, already planning the next score. Trust her. Mostly.</p></div>
-      </article>
-      <article class="person redban">
-        <div class="person-photo"><img src="assets/npcs/avatars/redban.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Redban with a grey beard and straw hat in a floral Hawaiian shirt, pointing at the viewer"></div>
-        <div class="person-body"><h3 class="display">Redban</h3><div class="role">Boat kingpin</div>
-        <p>Sunburnt rental-boat legend. Every felony is a tax deduction.</p></div>
-      </article>
-      <article class="person carl">
-        <div class="person-photo"><img src="assets/npcs/avatars/carl-hampton.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Carl Hampton in a camo cap and tie-dye shirt looking alarmed against an orange palm sunset"></div>
-        <div class="person-body"><h3 class="display">Carl Hampton</h3><div class="role">Conspiracy radio</div>
-        <p>Paranoid radio host. The government, the gators and his ex are all listening.</p></div>
-      </article>
-      <article class="person bobby">
-        <div class="person-photo"><img src="assets/npcs/avatars/bobby-ice.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Bobby Ice in a purple jacket and gold chains adjusting his collar against a dark purple palm skyline"></div>
-        <div class="person-body"><h3 class="display">Bobby Ice</h3><div class="role">Music mogul</div>
-        <p>Flashy mogul who calls everyone 'family' — right before he bills them.</p></div>
-      </article>
-      <article class="person dre">
-        <div class="person-photo"><img src="assets/npcs/avatars/dre-king.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Dre King with braided hair and sunglasses pushed up on his head, arms crossed in a multicolored hoodie against a magenta palm sunset"></div>
-        <div class="person-body"><h3 class="display">Dre King</h3><div class="role">Hit producer</div>
-        <p>Young producer chasing viral hits and very questionable investors.</p></div>
-      </article>
-      <article class="person bia">
-        <div class="person-photo"><img src="assets/npcs/avatars/bia-lux.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Bia Lux with long black hair and a pink sequined top, hand in her hair against a hot-pink palm sunburst"></div>
-        <div class="person-body"><h3 class="display">Bia Lux</h3><div class="role">Influencer rapper</div>
-        <p>Influencer rapper. Everything is content — including the felonies.</p></div>
-      </article>
-      <article class="person roxie">
-        <div class="person-photo"><img src="assets/npcs/avatars/roxie.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Roxie with long wavy highlighted hair, gold hoops and chains and a teal top against a teal palm sunburst"></div>
-        <div class="person-body"><h3 class="display">Roxie</h3><div class="role">Rhyme &amp; crime</div>
-        <p>Bia's partner in rhyme and crime. Dance challenge or getaway? She's in.</p></div>
-      </article>
-      <article class="person raul">
-        <div class="person-photo"><img src="assets/npcs/avatars/raul-batista.webp" width="512" height="512" loading="lazy" decoding="async" alt="Comic portrait of Raul Batista with slicked-back hair in a black suit adjusting his cufflinks against a purple palm sunset"></div>
-        <div class="person-body"><h3 class="display">Raul Batista</h3><div class="role">Bank-robber boss</div>
-        <p>Slick veteran bank robber. Every job is 'one last job' — for real this time.</p></div>
-      </article>
+      <h2 class="display" data-i18n="castTitle">Meet the locals</h2>
+      <p class="sub" data-i18n="castSub">A full storyline cast of parody characters — plus some very familiar legends
+        who retired to the coast.</p>
+      <div class="cast">
+        <article class="person jake">
+          <div class="person-photo"><img src="assets/npcs/avatars/jake-duval.webp" width="512" height="512"
+              loading="lazy" decoding="async"
+              alt="Comic portrait of Jake Duval in a pink palm-print shirt against a neon-pink sunset"></div>
+          <div class="person-body">
+            <h3 class="display">Jake Duval</h3>
+            <div class="role" data-i18n="jakeRole">The drifter</div>
+            <p data-i18n="jakeBio">Fixes boats, breaks laws, in that order. Just wants an easy life.</p>
+          </div>
+        </article>
+        <article class="person luana">
+          <div class="person-photo"><img src="assets/npcs/avatars/luana-caminos.webp" width="512" height="512"
+              loading="lazy" decoding="async"
+              alt="Comic portrait of Luana Caminos with long dark wavy hair and a red shirt against a teal palm sunset">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Luana Caminos</h3>
+            <div class="role" data-i18n="luanaRole">The planner</div>
+            <p data-i18n="luanaBio">Fresh out, already planning the next score. Trust her. Mostly.</p>
+          </div>
+        </article>
+        <article class="person redban">
+          <div class="person-photo"><img src="assets/npcs/avatars/redban.webp" width="512" height="512" loading="lazy"
+              decoding="async"
+              alt="Comic portrait of Redban with a grey beard and straw hat in a floral Hawaiian shirt, pointing at the viewer">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Redban</h3>
+            <div class="role" data-i18n="redbanRole">Boat kingpin</div>
+            <p data-i18n="redbanBio">Sunburnt rental-boat legend. Every felony is a tax deduction.</p>
+          </div>
+        </article>
+        <article class="person carl">
+          <div class="person-photo"><img src="assets/npcs/avatars/carl-hampton.webp" width="512" height="512"
+              loading="lazy" decoding="async"
+              alt="Comic portrait of Carl Hampton in a camo cap and tie-dye shirt looking alarmed against an orange palm sunset">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Carl Hampton</h3>
+            <div class="role" data-i18n="carlRole">Conspiracy radio</div>
+            <p data-i18n="carlBio">Paranoid radio host. The government, the gators and his ex are all listening.</p>
+          </div>
+        </article>
+        <article class="person bobby">
+          <div class="person-photo"><img src="assets/npcs/avatars/bobby-ice.webp" width="512" height="512"
+              loading="lazy" decoding="async"
+              alt="Comic portrait of Bobby Ice in a purple jacket and gold chains adjusting his collar against a dark purple palm skyline">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Bobby Ice</h3>
+            <div class="role" data-i18n="bobbyRole">Music mogul</div>
+            <p data-i18n="bobbyBio">Flashy mogul who calls everyone 'family' — right before he bills them.</p>
+          </div>
+        </article>
+        <article class="person dre">
+          <div class="person-photo"><img src="assets/npcs/avatars/dre-king.webp" width="512" height="512" loading="lazy"
+              decoding="async"
+              alt="Comic portrait of Dre King with braided hair and sunglasses pushed up on his head, arms crossed in a multicolored hoodie against a magenta palm sunset">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Dre King</h3>
+            <div class="role" data-i18n="dreRole">Hit producer</div>
+            <p data-i18n="dreBio">Young producer chasing viral hits and very questionable investors.</p>
+          </div>
+        </article>
+        <article class="person bia">
+          <div class="person-photo"><img src="assets/npcs/avatars/bia-lux.webp" width="512" height="512" loading="lazy"
+              decoding="async"
+              alt="Comic portrait of Bia Lux with long black hair and a pink sequined top, hand in her hair against a hot-pink palm sunburst">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Bia Lux</h3>
+            <div class="role" data-i18n="biaRole">Influencer rapper</div>
+            <p data-i18n="biaBio">Everything is content, including the felonies.</p>
+          </div>
+        </article>
+        <article class="person roxie">
+          <div class="person-photo"><img src="assets/npcs/avatars/roxie.webp" width="512" height="512" loading="lazy"
+              decoding="async"
+              alt="Comic portrait of Roxie with long wavy highlighted hair, gold hoops and chains and a teal top against a teal palm sunburst">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Roxie</h3>
+            <div class="role" data-i18n="roxieRole">Rhyme &amp; crime</div>
+            <p data-i18n="roxieBio">Bia's partner in rhyme and crime. Dance challenge or getaway? She's in.</p>
+          </div>
+        </article>
+        <article class="person raul">
+          <div class="person-photo"><img src="assets/npcs/avatars/raul-batista.webp" width="512" height="512"
+              loading="lazy" decoding="async"
+              alt="Comic portrait of Raul Batista with slicked-back hair in a black suit adjusting his cufflinks against a purple palm sunset">
+          </div>
+          <div class="person-body">
+            <h3 class="display">Raul Batista</h3>
+            <div class="role" data-i18n="raulRole">Bank-robber boss</div>
+            <p data-i18n="raulBio">Slick veteran bank robber. Every job is 'one last job' — for real this time.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!--   <section>
+      <div class="kicker">Our whole pitch</div>
+      <h2 class="display">Same chaos. None of the waiting.</h2>
+      <p class="sub">The big games got slow. Everything takes forever: booting, walking, driving, respawning.
+        Turbo Vice is built the opposite way — arcade-fast, every single second.</p>
+      <div class="vs">
+        <table>
+          <tr>
+            <th></th>
+            <th class="us">Turbo Vice</th>
+            <th>The other guys</th>
+          </tr>
+          <tr>
+            <td><b>Start playing</b></td>
+            <td class="us">3 seconds, in the browser</td>
+            <td class="them">100 GB download + patches</td>
+          </tr>
+          <tr>
+            <td><b>Get in a car</b></td>
+            <td class="us">1 button, you're driving</td>
+            <td class="them">Slow door animation, every time</td>
+          </tr>
+          <tr>
+            <td><b>Driving</b></td>
+            <td class="us">Arcade, drift, instant fun</td>
+            <td class="them">Heavy, sluggish, hard to control</td>
+          </tr>
+          <tr>
+            <td><b>Missions</b></td>
+            <td class="us">2–3 minutes of action</td>
+            <td class="them">Drive 10 minutes to start</td>
+          </tr>
+          <tr>
+            <td><b>You died</b></td>
+            <td class="us">Respawn instantly</td>
+            <td class="them">Loading screen. Again.</td>
+          </tr>
+          <tr>
+            <td><b>Price</b></td>
+            <td class="us">Free</td>
+            <td class="them">You already know</td>
+          </tr>
+        </table>
+      </div>
+    </section>
+ -->
+
+    <section id="most-wanted">
+      <div class="kicker" data-i18n="wantedKicker">Crime pays. If you escape.</div>
+      <h2 class="display" data-i18n="wantedTitle">Most Wanted</h2>
+      <p class="sub" data-i18n="wantedSub">Every crime earns points — but they only count if you lose the cops.
+        Bank your spree, climb from Petty Thug to Kingpin, and get your name on the poster.</p>
+      <div class="wanted-poster">
+        <h3 class="display" data-i18n="posterTitle">★ Most Wanted ★</h3>
+        <div class="wanted-sub" data-i18n="posterSub">Top 10 criminals of Turbo Coast</div>
+        <div id="wantedBoard"><div class="wanted-empty" data-i18n="posterLoading">Loading the poster…</div></div>
+        <div class="wanted-foot" data-i18n="posterFoot">Reward: bragging rights · Dead or alive (alive pays more)</div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="kicker" data-i18n="featKicker">What's in the game</div>
+      <h2 class="display" data-i18n="featTitle">A whole coast to wreck</h2>
+      <p class="sub" data-i18n="featSub">One tropical island town: main highway full of businesses, back-street houses,
+        a trailer park, downtown, a harbor and a marina across the water.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="icon">🏎️</div>
+          <h3 data-i18n="card1Title">Arcade driving</h3>
+          <p data-i18n="card1Body">Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that bounces.
+            From beat-up traffic cars to a hypercar — and yes, a seaplane.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🌐</div>
+          <h3 data-i18n="card2Title">Online with friends</h3>
+          <p data-i18n="card2Body">Drop into the same town as your friends, race the highway, steal each other's cars,
+            start a police chase together. No lobbies that take forever.</p>
+        </div>
+        <div class="card">
+          <div class="icon">⭐</div>
+          <h3 data-i18n="card3Title">Wanted system</h3>
+          <p data-i18n="card3Body">Steal a car, punch a witness, earn your stars. Police escalate from arrest attempts
+            to a relentless 6-star manhunt. Lose them, and the stars blink away.</p>
+        </div>
+        <div class="card">
+          <div class="icon">💥</div>
+          <h3 data-i18n="card4Title">Damage &amp; explosions</h3>
+          <p data-i18n="card4Body">Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next to them.
+            Parking lots are basically fireworks waiting to happen.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🎯</div>
+          <h3 data-i18n="card5Title">Story missions</h3>
+          <p data-i18n="card5Body">Meet Redban, chase down a fleeing ice-cream truck for rent money, and drop cargo
+            from a seaplane over the marina. Short, funny, straight to the point.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🌇</div>
+          <h3 data-i18n="card6Title">Living town</h3>
+          <p data-i18n="card6Body">Traffic that follows lanes and turns at intersections, townspeople on the sidewalks
+            who dive out of your way, and a full day-night cycle with neon sunsets.</p>
+        </div>
+      </div>
+    </section>
+
+    <!--     <section>
+      <h2 class="display">Postcards from Turbo Coast</h2>
+      <div class="shots">
+        <div class="shot">Screenshot<br>coming soon</div>
+        <div class="shot">Screenshot<br>coming soon</div>
+        <div class="shot">Screenshot<br>coming soon</div>
+      </div>
+    </section> -->
+
+
+
+
+
+    <section id="faq">
+      <div class="kicker" data-i18n="faqKicker">Questions</div>
+      <h2 class="display" data-i18n="faqTitle">Before you ask</h2>
+      <div class="faq">
+        <details>
+          <summary data-i18n="faq1Q">Is it really free?</summary>
+          <p data-i18n="faq1A">Yes. Turbo Vice runs free in your browser. An account is optional and only saves your progress.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq2Q">Do I need to download anything?</summary>
+          <p data-i18n="faq2A">No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq3Q">Can I play with friends?</summary>
+          <p data-i18n="faq3A">Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars in the first
+            minute.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq4Q">What are the controls?</summary>
+          <p data-i18n="faq4A">WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual required.</p>
+        </details>
+
+      </div>
+    </section>
+  </div>
+
+  <div class="sky final">
+    <div class="sun"></div>
+    <div class="palm l">🌴</div>
+    <div class="palm r">🌴</div>
+    <h2 class="display" data-i18n="finalTitle">Your car is waiting.</h2>
+    <p data-i18n="finalSub">Free. Online. Fast. See you on the coast.</p>
+    <a class="btn play" href="lobby.html" data-i18n="finalPlay">▶ Play free now</a>
+  </div>
+
+  <footer>
+    <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or Take-Two Interactive.<br>
+    Made fast, on purpose. 🌴</span>
+    <div class="lang-switch" aria-label="Language">
+      <button type="button" data-set-lang="en">EN</button> ·
+      <button type="button" data-set-lang="pt">PT</button> ·
+      <button type="button" data-set-lang="es">ES</button>
     </div>
-  </section>
+  </footer>
 
-  <section>
-    <div class="kicker">Our whole pitch</div>
-    <h2 class="display">Same chaos. None of the waiting.</h2>
-    <p class="sub">The big games got slow. Everything takes forever: booting, walking, driving, respawning.
-       Turbo Vice is built the opposite way — arcade-fast, every single second.</p>
-    <div class="vs"><table>
-      <tr><th></th><th class="us">Turbo Vice</th><th>The other guys</th></tr>
-      <tr><td><b>Start playing</b></td><td class="us">3 seconds, in the browser</td><td class="them">100 GB download + patches</td></tr>
-      <tr><td><b>Get in a car</b></td><td class="us">1 button, you're driving</td><td class="them">Slow door animation, every time</td></tr>
-      <tr><td><b>Driving</b></td><td class="us">Arcade, drift, instant fun</td><td class="them">Heavy, sluggish, hard to control</td></tr>
-      <tr><td><b>Missions</b></td><td class="us">2–3 minutes of action</td><td class="them">Drive 10 minutes to start</td></tr>
-      <tr><td><b>You died</b></td><td class="us">Respawn instantly</td><td class="them">Loading screen. Again.</td></tr>
-      <tr><td><b>Price</b></td><td class="us">Free</td><td class="them">You already know</td></tr>
-    </table></div>
-  </section>
-
-  <section id="features">
-    <div class="kicker">What's in the game</div>
-    <h2 class="display">A whole coast to wreck</h2>
-    <p class="sub">One tropical island town: main highway full of businesses, back-street houses,
-       a trailer park, downtown, a harbor and a marina across the water.</p>
-    <div class="grid">
-      <div class="card"><div class="icon">🏎️</div><h3>Arcade driving</h3>
-        <p>Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that bounces.
-           From beat-up traffic cars to a hypercar — and yes, a seaplane.</p></div>
-      <div class="card"><div class="icon">🌐</div><h3>Online with friends</h3>
-        <p>Drop into the same town as your friends, race the highway, steal each other's cars,
-           start a police chase together. No lobbies that take forever.</p></div>
-      <div class="card"><div class="icon">⭐</div><h3>Wanted system</h3>
-        <p>Steal a car, punch a witness, earn your stars. Police escalate from arrest attempts
-           to a relentless 6-star manhunt. Lose them, and the stars blink away.</p></div>
-      <div class="card"><div class="icon">💥</div><h3>Damage &amp; explosions</h3>
-        <p>Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next to them.
-           Parking lots are basically fireworks waiting to happen.</p></div>
-      <div class="card"><div class="icon">🎯</div><h3>Story missions</h3>
-        <p>Meet Redban, chase down a fleeing ice-cream truck for rent money, and drop cargo
-           from a seaplane over the marina. Short, funny, straight to the point.</p></div>
-      <div class="card"><div class="icon">🌇</div><h3>Living town</h3>
-        <p>Traffic that follows lanes and turns at intersections, townspeople on the sidewalks
-           who dive out of your way, and a full day-night cycle with neon sunsets.</p></div>
-    </div>
-  </section>
-
-  <section>
-    <div class="kicker">Screenshots</div>
-    <h2 class="display">Postcards from Turbo Coast</h2>
-    <p class="sub">Placeholder slots — real screenshots drop in here soon.</p>
-    <div class="shots">
-      <div class="shot">Screenshot<br>coming soon</div>
-      <div class="shot">Screenshot<br>coming soon</div>
-      <div class="shot">Screenshot<br>coming soon</div>
-    </div>
-  </section>
-
-
-
-
-
-  <section id="faq">
-    <div class="kicker">Questions</div>
-    <h2 class="display">Before you ask</h2>
-    <div class="faq">
-      <details><summary>Is it really free?</summary>
-        <p>Yes. Turbo Vice runs free in your browser. An account is optional and only saves your progress.</p></details>
-      <details><summary>Do I need to download anything?</summary>
-        <p>No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.</p></details>
-      <details><summary>Can I play with friends?</summary>
-        <p>Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars in the first minute.</p></details>
-      <details><summary>What are the controls?</summary>
-        <p>WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual required.</p></details>
-     
-    </div>
-  </section>
-</div>
-
-<div class="sky final">
-  <div class="sun"></div><div class="palm l">🌴</div><div class="palm r">🌴</div>
-  <h2 class="display">Your car is waiting.</h2>
-  <p>Free. Online. Fast. See you on the coast.</p>
-  <a class="btn play" href="lobby.html">▶ Play free now</a>
-</div>
-
-<footer>
-  Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or Take-Two Interactive.<br>
-  Made fast, on purpose. 🌴
-</footer>
-
-<!-- Login / signup modal: FRONTEND PLACEHOLDER ONLY.
+  <!-- Login / signup modal: FRONTEND PLACEHOLDER ONLY.
      TODO(backend): wire submit to the auth API (POST /auth/login, POST /auth/signup),
      store session token, then redirect to game.html. No credentials are sent anywhere yet. -->
-<div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <div class="modal">
-    <button class="close" data-close-auth aria-label="Close">×</button>
-    <h3 class="display" id="authTitle">Welcome back</h3>
-    <p class="hint" id="authHint">Log in to save your cash, cars and chaos.</p>
-    <div class="tabs">
-      <button type="button" id="tabLogin" class="active">Log in</button>
-      <button type="button" id="tabSignup">Sign up</button>
-    </div>
-    <form id="authForm" novalidate>
-      <div id="nameField" hidden>
-        <label for="authName">Driver name</label>
-        <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99">
+  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="modal">
+      <button class="close" data-close-auth aria-label="Close" data-i18n-aria="authClose">×</button>
+      <h3 class="display" id="authTitle" data-i18n="authWelcome">Welcome back</h3>
+      <p class="hint" id="authHint" data-i18n="authHintLogin">Log in to save your cash, cars and chaos.</p>
+      <div class="tabs">
+        <button type="button" id="tabLogin" class="active" data-i18n="tabLogin">Log in</button>
+        <button type="button" id="tabSignup" data-i18n="tabSignup">Sign up</button>
       </div>
-      <label for="authEmail">Email</label>
-      <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com" required>
-      <label for="authPassword">Password</label>
-      <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
-      <button class="btn play" type="submit" id="authSubmit">Log in</button>
-      <div class="msg" id="authMsg"></div>
-    </form>
-    <div id="googleAuthSection" hidden>
-      <div class="auth-divider"><span>or</span></div>
-      <div id="googleBtnWrap"></div>
+      <form id="authForm" novalidate>
+        <div id="nameField" hidden>
+          <label for="authName" data-i18n="authNameLabel">Driver name</label>
+          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99" data-i18n-placeholder="authNamePlaceholder">
+        </div>
+        <label for="authEmail" data-i18n="authEmailLabel">Email</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com" data-i18n-placeholder="authEmailPlaceholder" required>
+        <label for="authPassword" data-i18n="authPasswordLabel">Password</label>
+        <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
+        <button class="btn play" type="submit" id="authSubmit" data-i18n="authSubmitLogin">Log in</button>
+        <div class="msg" id="authMsg"></div>
+      </form>
+      <div id="googleAuthSection" hidden>
+        <div class="auth-divider"><span data-i18n="authOr">or</span></div>
+        <div id="googleBtnWrap"></div>
+      </div>
     </div>
   </div>
-</div>
 
-<script>
-(function(){
-  var modal=document.getElementById('authModal'),
-      tabLogin=document.getElementById('tabLogin'), tabSignup=document.getElementById('tabSignup'),
-      nameField=document.getElementById('nameField'), title=document.getElementById('authTitle'),
-      hint=document.getElementById('authHint'), submit=document.getElementById('authSubmit'),
-      msg=document.getElementById('authMsg'), mode='login';
-  function setMode(m){
-    mode=m;
-    tabLogin.classList.toggle('active',m==='login');
-    tabSignup.classList.toggle('active',m==='signup');
-    nameField.hidden = m==='login';
-    title.textContent = m==='login' ? 'Welcome back' : 'Join Turbo Vice';
-    hint.textContent  = m==='login' ? 'Log in to save your cash, cars and chaos.'
-                                    : 'Free account. Save progress, cash and your garage.';
-    submit.textContent = m==='login' ? 'Log in' : 'Create free account';
-    msg.classList.remove('show');
-  }
-  function open(m){ setMode(m||'login'); modal.classList.add('open');
-    document.getElementById('authEmail').focus(); }
-  function close(){ modal.classList.remove('open'); }
-  document.querySelectorAll('[data-open-auth]').forEach(function(el){
-    el.addEventListener('click',function(){ open(el.getAttribute('data-open-auth')); });
-  });
-  document.querySelector('[data-close-auth]').addEventListener('click',close);
-  modal.addEventListener('click',function(e){ if(e.target===modal) close(); });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
-  tabLogin.addEventListener('click',function(){ setMode('login'); });
-  tabSignup.addEventListener('click',function(){ setMode('signup'); });
-  var API=(window.__GAME_CONFIG__&&window.__GAME_CONFIG__.apiUrl)||(location.port!=='5173'&&location.origin!=='null'?location.origin:'http://localhost:3001');
-  var KEY='vk_token', busy=false;
-  function showMsg(t){ msg.textContent=t; msg.classList.add('show'); }
-  function setAuthBtnsHidden(hide){
-    document.querySelectorAll('[data-open-auth]').forEach(function(b){ b.hidden=hide; });
-  }
-  function setUser(u){
-    var box=document.getElementById('navUser');
-    if(!u){ box.hidden=true; setAuthBtnsHidden(false); return; }
-    box.hidden=false; setAuthBtnsHidden(true);
-    document.getElementById('navName').textContent=u.username;
-    var av=document.getElementById('navAvatar');
-    if(u.avatar){ av.src=u.avatar; av.hidden=false; } else av.hidden=true;
-  }
-  function api(path,opts){
-    return fetch(API+path,opts).then(function(r){ return r.json().catch(function(){return {};}).then(function(b){ b._status=r.status; return b; }); });
-  }
-  function ticketGameUrl(a){
-    return 'game.html?ticket='+encodeURIComponent(a.ticket)+'&roomId='+encodeURIComponent(a.roomId)+'&regionId='+encodeURIComponent(a.regionId);
-  }
-  var autoJoinCache={token:null,promise:null};
-  function tryDirectPlay(){
-    var tk=localStorage.getItem(KEY); if(!tk) return Promise.resolve(null);
-    if(autoJoinCache.token!==tk){
-      autoJoinCache={token:tk,promise:import('./game3d/auto-join.js').then(function(m){ return m.tryAutoJoinIsland1({token:tk,apiUrl:API}); }).catch(function(){ return null; })};
-    }
-    return autoJoinCache.promise;
-  }
-  function goPlay(){
-    return tryDirectPlay().then(function(a){
-      if(a&&a.ticket){ location.href=ticketGameUrl(a); return true; }
-      return false;
-    });
-  }
-  function enterAfterAuth(user){
-    if(user&&!user.onboarded){ location.href='setup.html'; return; }
-    goPlay().then(function(direct){ if(!direct) location.href='lobby.html'; });
-  }
-  function checkSession(){
-    var tk=localStorage.getItem(KEY); if(!tk){ setUser(null); return; }
-    setAuthBtnsHidden(true); /* token present: hide login/signup now, restored by setUser(null) if /me rejects it */
-    api('/me',{headers:{Authorization:'Bearer '+tk}}).then(function(b){
-      if(b.user) setUser(b.user); else { if(b._status===401) localStorage.removeItem(KEY); setUser(null); }
-    }).catch(function(){ setUser(null); });
-  }
-  document.getElementById('authForm').addEventListener('submit',function(e){
-    e.preventDefault(); if(busy) return;
-    var email=document.getElementById('authEmail').value.trim(), pw=document.getElementById('authPassword').value;
-    var body={email:email,password:pw};
-    if(mode==='signup'){ var n=document.getElementById('authName').value.trim(); if(n) body.username=n; }
-    busy=true; submit.disabled=true; showMsg('Please wait...');
-    api(mode==='signup'?'/auth/signup':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-      .then(function(b){
-        if(b.token){ localStorage.setItem(KEY,b.token); enterAfterAuth(b.user); }
-        else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
-        else showMsg(b.message||b.error||'Something went wrong');
-      }).catch(function(){ showMsg('Cannot reach the server.'); })
-      .then(function(){ busy=false; submit.disabled=false; });
-  });
-  document.getElementById('navLogout').addEventListener('click',function(){
-    var tk=localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
-    if(tk) api('/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+tk}}).catch(function(){});
-  });
-  document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function(a){
-    a.addEventListener('click',function(e){
-      if(!localStorage.getItem(KEY)){ e.preventDefault(); open('login'); return; }
-      if(a.getAttribute('href')==='lobby.html'){
-        e.preventDefault();
-        goPlay().then(function(direct){ if(!direct) location.href='lobby.html'; });
+  <script src="landing-i18n.js"></script>
+  <script>
+    (function () {
+      var modal = document.getElementById('authModal'),
+        tabLogin = document.getElementById('tabLogin'), tabSignup = document.getElementById('tabSignup'),
+        nameField = document.getElementById('nameField'), title = document.getElementById('authTitle'),
+        hint = document.getElementById('authHint'), submit = document.getElementById('authSubmit'),
+        msg = document.getElementById('authMsg'), mode = 'login', testBtn = null;
+      var I18N = window.TurboI18n || { t: function (k, f) { return f; }, rank: function (x) { return x; }, locale: 'en-US' };
+      function setMode(m) {
+        mode = m;
+        tabLogin.classList.toggle('active', m === 'login');
+        tabSignup.classList.toggle('active', m === 'signup');
+        nameField.hidden = m === 'login';
+        title.textContent = m === 'login' ? I18N.t('authWelcome', 'Welcome back') : I18N.t('authJoin', 'Join Turbo Vice');
+        hint.textContent = m === 'login' ? I18N.t('authHintLogin', 'Log in to save your cash, cars and chaos.')
+          : I18N.t('authHintSignup', 'Free account. Save progress, cash and your garage.');
+        submit.textContent = m === 'login' ? I18N.t('authSubmitLogin', 'Log in') : I18N.t('authSubmitSignup', 'Create free account');
+        if (testBtn) testBtn.hidden = m !== 'signup';
+        msg.classList.remove('show');
       }
-    });
-  });
-  try{ var reason=sessionStorage.getItem('vk_msg'); if(reason){ sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } }catch(_){}
-  function handleGoogleCredential(resp){
-    if(!resp||!resp.credential||busy) return;
-    var body={credential:resp.credential};
-    if(mode==='signup'){ var n=document.getElementById('authName').value.trim(); if(n) body.username=n; }
-    busy=true; submit.disabled=true; showMsg('Signing in with Google...');
-    api('/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-      .then(function(b){
-        if(b.token){ localStorage.setItem(KEY,b.token); enterAfterAuth(b.user); }
-        else if(b.error==='banned') showMsg('Account banned'+(b.reason?': '+b.reason:''));
-        else showMsg(b.message||b.error||'Google sign-in failed');
-      }).catch(function(){ showMsg('Cannot reach the server.'); })
-      .then(function(){ busy=false; submit.disabled=false; });
-  }
-  function initGoogleAuth(){
-    var cid=window.__GAME_CONFIG__&&window.__GAME_CONFIG__.googleClientId;
-    var sec=document.getElementById('googleAuthSection');
-    if(!cid||!sec) return;
-    if(!window.google||!window.google.accounts||!window.google.accounts.id){
-      setTimeout(initGoogleAuth,150);
-      return;
-    }
-    sec.hidden=false;
-    window.google.accounts.id.initialize({client_id:cid,callback:handleGoogleCredential});
-    window.google.accounts.id.renderButton(document.getElementById('googleBtnWrap'),{
-      theme:'filled_black',size:'large',width:320,text:'continue_with',shape:'rectangular'
-    });
-  }
-  initGoogleAuth();
-  checkSession();
-})();
-</script>
+      function open(m) {
+        setMode(m || 'login'); modal.classList.add('open');
+        document.getElementById('authEmail').focus();
+      }
+      function close() { modal.classList.remove('open'); }
+      document.querySelectorAll('[data-open-auth]').forEach(function (el) {
+        el.addEventListener('click', function () { open(el.getAttribute('data-open-auth')); });
+      });
+      document.querySelector('[data-close-auth]').addEventListener('click', close);
+      modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+      tabLogin.addEventListener('click', function () { setMode('login'); });
+      tabSignup.addEventListener('click', function () { setMode('signup'); });
+      var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || (location.port !== '5173' && location.origin !== 'null' ? location.origin : 'http://localhost:3001');
+      var KEY = 'vk_token', busy = false;
+      function showMsg(t) { msg.textContent = t; msg.classList.add('show'); }
+      function setAuthBtnsHidden(hide) {
+        document.querySelectorAll('[data-open-auth]').forEach(function (b) { b.hidden = hide; });
+      }
+
+      var wantedEntries = null, currentUsername = null;
+      function renderWanted() {
+        var box = document.getElementById('wantedBoard');
+        if (!box || !wantedEntries) return;
+        box.innerHTML = '';
+        if (!wantedEntries.length) {
+          var empty = document.createElement('div');
+          empty.className = 'wanted-empty';
+          empty.textContent = I18N.t('wantedEmpty', 'No bounties yet — be the first name on the poster.');
+          box.appendChild(empty);
+          return;
+        }
+        var table = document.createElement('table');
+        table.className = 'wanted-table';
+        var head = document.createElement('tr');
+        [['#', ''], [I18N.t('colCriminal', 'Criminal'), ''], [I18N.t('colLevel', 'Level'), 'num'], [I18N.t('colPoints', 'Points'), 'num'], [I18N.t('colCash', 'Cash'), 'num hide-sm'], [I18N.t('colKills', 'Kills'), 'num hide-sm'], [I18N.t('colJobs', 'Jobs'), 'num hide-sm']].forEach(function (h) {
+          var th = document.createElement('th');
+          th.textContent = h[0]; th.className = h[1];
+          head.appendChild(th);
+        });
+        table.appendChild(head);
+        wantedEntries.forEach(function (e) {
+          var tr = document.createElement('tr');
+          if (currentUsername && e.name === currentUsername) tr.className = 'me';
+          if (e.rank === 1) tr.classList.add('top1');
+          function cell(text, cls) {
+            var td = document.createElement('td');
+            td.textContent = text; td.className = cls || '';
+            tr.appendChild(td); return td;
+          }
+          cell(String(e.rank), 'wanted-rank');
+          var nameCell = cell(e.name, 'wanted-name');
+          var title = document.createElement('span');
+          title.className = 'wanted-title';
+          title.textContent = I18N.rank(e.title);
+          nameCell.appendChild(title);
+          cell(String(e.level), 'num');
+          cell(new Intl.NumberFormat(I18N.locale).format(e.points), 'num');
+          cell('$' + new Intl.NumberFormat(I18N.locale).format(e.money), 'num hide-sm');
+          cell(String(e.kills), 'num hide-sm');
+          cell(String(e.missions), 'num hide-sm');
+          table.appendChild(tr);
+        });
+        box.appendChild(table);
+      }
+      function loadWanted() {
+        api('/leaderboard').then(function (b) {
+          wantedEntries = (b && b.entries) || [];
+          renderWanted();
+        }).catch(function () {
+          wantedEntries = [];
+          renderWanted();
+        });
+      }
+      function setUser(u) {
+        var box = document.getElementById('navUser');
+        currentUsername = u ? u.username : null;
+        renderWanted();
+        if (!u) { box.hidden = true; setAuthBtnsHidden(false); return; }
+        box.hidden = false; setAuthBtnsHidden(true);
+        document.getElementById('navName').textContent = u.username;
+        var av = document.getElementById('navAvatar');
+        if (u.avatar) { av.src = u.avatar; av.hidden = false; } else av.hidden = true;
+      }
+      function api(path, opts) {
+        return fetch(API + path, opts).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { b._status = r.status; return b; }); });
+      }
+      function ticketGameUrl(a) {
+        return 'game.html?ticket=' + encodeURIComponent(a.ticket) + '&roomId=' + encodeURIComponent(a.roomId) + '&regionId=' + encodeURIComponent(a.regionId);
+      }
+      var autoJoinCache = { token: null, promise: null };
+      function tryDirectPlay() {
+        var tk = localStorage.getItem(KEY); if (!tk) return Promise.resolve(null);
+        if (autoJoinCache.token !== tk) {
+          autoJoinCache = { token: tk, promise: import('./game3d/auto-join.js').then(function (m) { return m.tryAutoJoinIsland1({ token: tk, apiUrl: API }); }).catch(function () { return null; }) };
+        }
+        return autoJoinCache.promise;
+      }
+      function goPlay() {
+        return tryDirectPlay().then(function (a) {
+          if (a && a.ticket) { location.href = ticketGameUrl(a); return true; }
+          return false;
+        });
+      }
+      function enterAfterAuth(user) {
+        if (user && !user.onboarded) { location.href = 'setup.html'; return; }
+        goPlay().then(function (direct) { if (!direct) location.href = 'lobby.html'; });
+      }
+      function checkSession() {
+        var tk = localStorage.getItem(KEY); if (!tk) { setUser(null); return; }
+        setAuthBtnsHidden(true); /* token present: hide login/signup now, restored by setUser(null) if /me rejects it */
+        api('/me', { headers: { Authorization: 'Bearer ' + tk } }).then(function (b) {
+          if (b.user) setUser(b.user); else { if (b._status === 401) localStorage.removeItem(KEY); setUser(null); }
+        }).catch(function () { setUser(null); });
+      }
+      document.getElementById('authForm').addEventListener('submit', function (e) {
+        e.preventDefault(); if (busy) return;
+        var email = document.getElementById('authEmail').value.trim(), pw = document.getElementById('authPassword').value;
+        var body = { email: email, password: pw };
+        if (mode === 'signup') {
+          var n = document.getElementById('authName').value.trim(); if (n) body.username = n;
+          if (window.TurboAttribution) body.attribution = window.TurboAttribution.get();
+        }
+        busy = true; submit.disabled = true; showMsg(I18N.t('pleaseWait', 'Please wait...'));
+        api(mode === 'signup' ? '/auth/signup' : '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(function (b) {
+            if (b.token) {
+              localStorage.setItem(KEY, b.token);
+              if (mode === 'signup' && window.TurboAttribution) {
+                window.TurboAttribution.trackMetaOnce('vk_meta_registered', 'CompleteRegistration');
+              }
+              enterAfterAuth(b.user);
+            }
+            else if (b.error === 'banned') showMsg(I18N.t('accountBanned', 'Account banned') + (b.reason ? ': ' + b.reason : ''));
+            else showMsg(b.message || b.error || I18N.t('somethingWrong', 'Something went wrong'));
+          }).catch(function () { showMsg(I18N.t('cannotReach', 'Cannot reach the server.')); })
+          .then(function () { busy = false; submit.disabled = false; });
+      });
+      /* Local dev only: button is injected here, not present in the HTML markup. */
+      if (location.hostname === 'localhost' || location.hostname.endsWith('.localhost') ||
+          location.hostname === '127.0.0.1' || location.hostname === '::1') {
+        testBtn = document.createElement('button');
+        testBtn.type = 'button';
+        testBtn.className = 'btn ghost';
+        testBtn.textContent = 'Create test user';
+        testBtn.hidden = mode !== 'signup';
+        submit.after(testBtn);
+        testBtn.addEventListener('click', function () {
+          if (busy) return;
+          busy = true; submit.disabled = true; testBtn.disabled = true;
+          (function attempt(left) {
+            var suffix = Date.now().toString(36) +
+              Array.from(crypto.getRandomValues(new Uint8Array(6)), function (b) { return (b % 36).toString(36); }).join('');
+            var username = 'Test_' + suffix.slice(-10);
+            var email = 'test_' + suffix + '@test.local';
+            var password = 'Test!' + suffix + 'x9';
+            document.getElementById('authName').value = username;
+            document.getElementById('authEmail').value = email;
+            document.getElementById('authPassword').value = password;
+            showMsg('Creating test user ' + username + '...');
+            api('/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: email, password: password, username: username }) })
+              .then(function (b) {
+                if (b.token) { localStorage.setItem(KEY, b.token); enterAfterAuth(b.user); return; }
+                if (b._status === 409 && left > 1) { attempt(left - 1); return; }
+                showMsg(b.message || b.error || 'Something went wrong');
+                busy = false; submit.disabled = false; testBtn.disabled = false;
+              }).catch(function () {
+                showMsg('Cannot reach the server.');
+                busy = false; submit.disabled = false; testBtn.disabled = false;
+              });
+          })(3);
+        });
+      }
+      document.getElementById('navLogout').addEventListener('click', function () {
+        var tk = localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
+        if (tk) api('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () { });
+      });
+      document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          if (!localStorage.getItem(KEY)) { e.preventDefault(); open('login'); return; }
+          if (a.getAttribute('href') === 'lobby.html') {
+            e.preventDefault();
+            goPlay().then(function (direct) { if (!direct) location.href = 'lobby.html'; });
+          }
+        });
+      });
+      try { var reason = sessionStorage.getItem('vk_msg'); if (reason) { sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } } catch (_) { }
+      function handleGoogleCredential(resp) {
+        if (!resp || !resp.credential || busy) return;
+        var body = { credential: resp.credential };
+        if (mode === 'signup') {
+          var n = document.getElementById('authName').value.trim(); if (n) body.username = n;
+          if (window.TurboAttribution) body.attribution = window.TurboAttribution.get();
+        }
+        busy = true; submit.disabled = true; showMsg(I18N.t('signingGoogle', 'Signing in with Google...'));
+        api('/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(function (b) {
+            if (b.token) {
+              localStorage.setItem(KEY, b.token);
+              if (window.TurboAttribution) {
+                window.TurboAttribution.trackMetaOnce('vk_meta_registered', 'CompleteRegistration');
+              }
+              enterAfterAuth(b.user);
+            }
+            else if (b.error === 'banned') showMsg('Account banned' + (b.reason ? ': ' + b.reason : ''));
+            else showMsg(b.message || b.error || I18N.t('googleFailed', 'Google sign-in failed'));
+          }).catch(function () { showMsg(I18N.t('cannotReach', 'Cannot reach the server.')); })
+          .then(function () { busy = false; submit.disabled = false; });
+      }
+      var googleClientId = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.googleClientId) || '';
+      function renderGoogleBtn(cid) {
+        var sec = document.getElementById('googleAuthSection');
+        if (!cid || !sec) return;
+        if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+          setTimeout(function () { renderGoogleBtn(cid); }, 150);
+          return;
+        }
+        sec.hidden = false;
+        window.google.accounts.id.initialize({ client_id: cid, callback: handleGoogleCredential });
+        window.google.accounts.id.renderButton(document.getElementById('googleBtnWrap'), {
+          theme: 'filled_black', size: 'large', width: 320, text: 'continue_with', shape: 'rectangular', locale: I18N.locale
+        });
+      }
+      function initGoogleAuth() {
+        if (googleClientId) { renderGoogleBtn(googleClientId); return; }
+        api('/auth/config').then(function (b) {
+          if (b && b.googleClientId) { googleClientId = b.googleClientId; renderGoogleBtn(googleClientId); }
+        }).catch(function () { });
+      }
+      document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+        b.addEventListener('click', function () { if (window.TurboI18n) window.TurboI18n.setLang(b.getAttribute('data-set-lang')); });
+      });
+      initGoogleAuth();
+      checkSession();
+      loadWanted();
+    })();
+  </script>
 </body>
+
 </html>

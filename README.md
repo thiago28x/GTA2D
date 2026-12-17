@@ -14,6 +14,8 @@ Open the URL printed in the terminal — it shows both the local URL and the LAN
 
 By default, when `.env` points `DATABASE_URL` at the embedded local PostgreSQL database, dev runs in **persistent mode**: accounts survive restarts in the main checkout’s `.pgdata`. Use `bun run dev:memory` for disposable in-memory accounts, and `bun run dev:db` to explicitly force the database (required when `DATABASE_URL` is blank or non-local).
 
+Game and map editor tabs stay open when files change. Use **Dev update ready · Reload** to apply client or map edits after saving your work. Backend and shared simulation edits can still restart Bun, but the game keeps its rendered city and tries to rejoin the same island for up to a minute. Local reloads within that window also resume the same island without the lobby; sign-in and island access still apply.
+
 The terminal shows the running branch and checkout. Browser assets live-reload, and Bun restarts the game server when backend modules change. Press **Ctrl+C** to stop the game. After a branch switch, run the command from the checkout you intend to play.
 
 The launcher uses `DATABASE_URL` from `.env`. Linked worktrees use the main checkout’s `.env` if they have no local one. The built-in PostgreSQL database starts on demand and keeps accounts in the main checkout’s `.pgdata` across restarts. A blank `DATABASE_URL` selects disposable in-memory accounts. Changing ports can require signing in again with the same account.
@@ -54,7 +56,7 @@ buildings3d/              Standalone Procedural 3D Building System
 ## Accounts (dev)
 
 1. Run `bun run dev`, open the printed URL, and sign in or create an account.
-2. Set `ADMIN_EMAILS=you@mail.com` in `.env` and restart the launcher to grant that account access to `/admin.html`.
+2. Open `/admin.html` on the same machine as the server for local admin access. The page and its API are restricted to direct localhost connections; remote clients are denied. For a remote server, forward the app's listening port directly over SSH (bypassing the public proxy) and open the forwarded localhost URL.
 3. Run `bun test server/test` for server tests or `bun run loadtest` for the load test.
 
 ### Playtest Dockside Drop

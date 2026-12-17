@@ -4,7 +4,7 @@
  * Returns the island #1 region when ALL of the following hold:
  * - the user has already set up their 3D character (`onboarded`),
  * - island #1 is the ONLY enabled island unlocked for the user
- *   (low-level user, e.g. level 1-5: island #2 unlocks at level 6),
+ *   (uses the current regional level gates),
  * - nobody is queued and the server can admit players, and
  * - island #1 is ready to enter: either no room exists yet but the server
  *   can spin a fresh one, or an existing room still has free capacity

@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { createTVAntenna } from './props.js';
 import { buildBungalow } from "./archetypes/bungalow.js";
 import { buildPorchCottage } from "./archetypes/porchCottage.js";
 import { buildStiltHouse } from "./archetypes/stiltHouse.js";
@@ -7,8 +9,17 @@ import { buildMobileHome } from "./archetypes/mobileHome.js";
 import { buildRedbanMarina } from "./archetypes/redbanMarina.js";
 import { buildParkingLot } from "./archetypes/parkingLot.js";
 import { buildCivicStation } from "./archetypes/civicStation.js";
+import { buildMiamiHotel } from "./archetypes/miamiHotel.js";
+import { buildWaterTower } from "./archetypes/waterTower.js";
+import { buildLandmark } from "./archetypes/landmarks.js";
+import { buildMansion } from "./archetypes/mansions.js";
+import { buildTrailerHome } from "./archetypes/trailers.js";
+import { buildTravisMotorhome, buildPayNSpray } from "./archetypes/storyLocations.js";
+import { buildAmmuNation } from "./archetypes/ammuNation.js";
+import { buildDonutShop } from "./archetypes/donutShop.js";
+import { buildTikiBar, buildNeonBar, buildFishBar } from "./archetypes/diveBars.js";
 
-export { PALETTES, PRESETS, BUILDING_CATEGORIES, generateRecipeFromSeed } from "./recipes.js";
+export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
 const ARCHETYPE_BUILDERS = {
   bungalow: buildBungalow,
@@ -20,6 +31,18 @@ const ARCHETYPE_BUILDERS = {
   redbanMarina: buildRedbanMarina,
   parkingLot: buildParkingLot,
   civicStation: buildCivicStation,
+  miamiHotel: buildMiamiHotel,
+  waterTower: buildWaterTower,
+  landmark: buildLandmark,
+  mansion: buildMansion,
+  trailerHome: buildTrailerHome,
+  travisMotorhome: buildTravisMotorhome,
+  payNSpray: buildPayNSpray,
+  ammuNation: buildAmmuNation,
+  donutShop: buildDonutShop,
+  tikiBar: buildTikiBar,
+  neonBar: buildNeonBar,
+  fishBar: buildFishBar,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder
@@ -28,10 +51,29 @@ const ARCHETYPE_BUILDERS = {
 export function buildProceduralHouse(recipe) {
   const archetype = recipe.archetype || "bungalow";
   const builder = ARCHETYPE_BUILDERS[archetype] || buildBungalow;
+  const modelScale = recipe.modelScale ?? 1;
+  if (!Number.isFinite(modelScale) || modelScale <= 0) {
+    throw new RangeError(`Invalid building modelScale: ${modelScale}`);
+  }
   const textures = [];
 
   const group = builder(recipe, textures);
+  if (recipe.details?.roofAntenna) {
+    // Find the native roof surface instead of assuming that every archetype has the same roof height.
+    group.updateMatrixWorld(true);
+    const ray=new THREE.Raycaster(new THREE.Vector3(.32,30,-.48),new THREE.Vector3(0,-1,0));
+    const hit=ray.intersectObject(group,true).find(({object})=>!object.userData.groundPad);
+    if (hit?.point.y>1.9) {
+      const antenna=createTVAntenna();
+      antenna.scale.setScalar(.67);
+      antenna.rotation.y=(recipe.seed%13)*.18;
+      antenna.position.copy(hit.point);
+      group.add(antenna);
+    }
+  }
   group.name = recipe.label || "ProceduralBuilding";
+  group.scale.setScalar(modelScale);
+  group.userData.modelScale = modelScale;
 
   return {
     group,

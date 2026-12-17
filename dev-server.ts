@@ -3,6 +3,7 @@ import { extname, resolve } from "path";
 import { REGIONS_BY_ID } from "./shared/regions.js";
 import { validateIslandMap } from "./shared/island-map-schema.js";
 import { createLocalReload } from "./server/local-reload.js";
+import { serveStaticAsset } from "./server/static-cache.js";
 
 const ROOT = resolve(import.meta.dir);
 const PORT = 5173;
@@ -81,10 +82,10 @@ Bun.serve({
       const withConfig = html.includes("</head>")
         ? html.replace("</head>", `${configScript}</head>`)
         : configScript + html;
-      return new Response(reload.inject(withConfig), { headers });
+      return new Response(reload.inject(withConfig, relPath), { headers });
     }
 
-    return new Response(file, { headers });
+    return serveStaticAsset(req, file, headers["Content-Type"]);
   },
 });
 

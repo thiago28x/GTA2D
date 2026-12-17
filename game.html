@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -15,13 +16,21 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        "three": "./game3d/vendor/three.module.min.js"
       }
     }
   </script>
+  <link rel="modulepreload" href="./game3d/main.js" />
+  <link rel="modulepreload" href="./game3d/vendor/three.module.min.js" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -30,6 +39,7 @@
       color: #eef2f6;
       user-select: none;
     }
+
     #gameCanvas {
       position: fixed;
       inset: 0;
@@ -54,9 +64,21 @@
         linear-gradient(165deg, #3b235f 0%, #2a1c52 46%, #16102f 100%);
       transition: opacity 0.45s ease;
     }
-    #loadingScreen[hidden] { display: none; }
-    #loadingScreen.done { opacity: 0; pointer-events: none; }
-    .loading-panel { width: min(420px, 100%); text-align: center; }
+
+    #loadingScreen[hidden] {
+      display: none;
+    }
+
+    #loadingScreen.done {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loading-panel {
+      width: min(420px, 100%);
+      text-align: center;
+    }
+
     .loading-title {
       color: #ff8fe0;
       font-size: 30px;
@@ -65,6 +87,7 @@
       text-transform: uppercase;
       text-shadow: 0 0 24px rgba(255, 119, 208, 0.45);
     }
+
     .loading-tagline {
       margin-top: 8px;
       color: #c9a8e8;
@@ -72,6 +95,7 @@
       letter-spacing: 0.18em;
       text-transform: uppercase;
     }
+
     .loading-track {
       margin-top: 32px;
       height: 10px;
@@ -80,6 +104,7 @@
       background: rgba(255, 255, 255, 0.06);
       overflow: hidden;
     }
+
     #loadingProgressFill {
       width: 0%;
       height: 100%;
@@ -88,10 +113,12 @@
       box-shadow: 0 0 16px rgba(255, 119, 208, 0.5);
       transition: width 0.3s ease;
     }
+
     #loadingScreen.error #loadingProgressFill {
       background: #ff6b9d;
       box-shadow: none;
     }
+
     .loading-meta {
       display: flex;
       justify-content: space-between;
@@ -100,28 +127,42 @@
       font-size: 11px;
       color: #b79ad6;
     }
-    #loadingPercent { color: #ff8fe0; font-variant-numeric: tabular-nums; }
 
-    .hud-top-left {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      background: rgba(18, 23, 30, 0.84);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 7px;
-      padding: 9px 13px;
-      font-size: 12px;
-      line-height: 1.5;
-      backdrop-filter: blur(6px);
+    #loadingPercent {
+      color: #ff8fe0;
+      font-variant-numeric: tabular-nums;
     }
-    .hud-top-left strong {
-      color: #f6c667;
-      font-size: 13px;
-      letter-spacing: 0.04em;
+
+    #pursuit {
+      text-align: right;
+      pointer-events: none;
     }
-    .hud-top-left .keys {
-      color: #aeb8c6;
-      font-size: 11px;
+
+    #wantedStars {
+      font: 22px/1.1 system-ui;
+      color: #ffca54;
+      letter-spacing: 2px;
+      text-shadow: 0 2px 0 #1c1821, 0 0 8px rgba(0, 0, 0, 0.55);
+    }
+
+    #pursuit.search #wantedStars {
+      animation: searching .65s infinite alternate;
+    }
+
+    @keyframes searching {
+      to {
+        opacity: .35;
+      }
+    }
+
+    body.game-ui-hidden #pursuit {
+      display: none;
+    }
+
+    @media(max-height:520px) {
+      #pursuit {
+        zoom: .85;
+      }
     }
 
     /* Semi-transparent global chat window (press C to show / hide) */
@@ -141,7 +182,11 @@
       backdrop-filter: blur(4px);
       font-size: 12px;
     }
-    .chat-window[hidden] { display: none; }
+
+    .chat-window[hidden] {
+      display: none;
+    }
+
     .chat-header {
       display: flex;
       justify-content: space-between;
@@ -154,12 +199,14 @@
       font-weight: 700;
       letter-spacing: 0.05em;
     }
+
     .chat-hint {
       color: #9ba8b8;
       font-size: 10px;
       font-weight: 400;
       letter-spacing: 0;
     }
+
     .chat-messages {
       flex: 1;
       min-height: 0;
@@ -171,10 +218,25 @@
       user-select: text;
       scrollbar-width: thin;
     }
-    .chat-line { line-height: 1.4; word-break: break-word; }
-    .chat-name { color: #f6c667; font-weight: 700; }
-    .chat-line.own .chat-name { color: #7ee88b; }
-    .chat-text { color: #eef2f6; }
+
+    .chat-line {
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .chat-name {
+      color: #f6c667;
+      font-weight: 700;
+    }
+
+    .chat-line.own .chat-name {
+      color: #7ee88b;
+    }
+
+    .chat-text {
+      color: #eef2f6;
+    }
+
     .chat-form {
       display: flex;
       gap: 6px;
@@ -182,6 +244,7 @@
       border-top: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(0, 0, 0, 0.2);
     }
+
     .chat-form input {
       flex: 1;
       min-width: 0;
@@ -194,25 +257,170 @@
       font-size: 12px;
       user-select: text;
     }
-    .chat-form input:focus { outline: none; border-color: #f6c667; }
+
+    .chat-form input:focus {
+      outline: none;
+      border-color: #f6c667;
+    }
 
     .hud-top-right {
       position: fixed;
       top: 14px;
       right: 14px;
       display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      max-width: calc(100vw - 28px);
+      pointer-events: none;
+    }
+
+    .hud-top-right>* {
+      pointer-events: auto;
+    }
+
+    .hud-vitals {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .hud-hp-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-hp-heart {
+      width: 20px;
+      height: 18px;
+      flex-shrink: 0;
+      filter: drop-shadow(2px 2px 0 #1c1821);
+    }
+
+    .hud-hp-track {
+      width: 152px;
+      height: 14px;
+      background: #1c1821;
+      border: 2px solid #1c1821;
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+      padding: 1px;
+    }
+
+    .hud-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: #e03c3c;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+      transition: width 0.15s linear;
+    }
+
+    .hud-armor-track {
+      width: 152px;
+      height: 8px;
+      background: #1c1821;
+      border: 2px solid #1c1821;
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+      padding: 1px;
+    }
+
+    .hud-armor-fill {
+      height: 100%;
+      width: 0%;
+      background: #4da3ff;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+      transition: width 0.15s linear;
+    }
+
+    .hud-flamingos {
+      color: #f2b33d;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+    }
+
+    .hud-money {
+      color: #9ef056;
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      text-shadow:
+        -2px -2px 0 #1c1821,
+        2px -2px 0 #1c1821,
+        -2px 2px 0 #1c1821,
+        2px 2px 0 #1c1821,
+        0px 3px 0 #1c1821,
+        3px 3px 0 #1c1821;
+    }
+
+    .hud-xp {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-xp-label {
+      color: #f5efe0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+    }
+
+    .hud-xp-label .hud-xp-title {
+      color: #f6c667;
+    }
+
+    .hud-xp-track {
+      width: 152px;
+      height: 9px;
+      background: #1c1821;
+      border: 2px solid #1c1821;
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+      padding: 1px;
+    }
+
+    .hud-xp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #d96b27, #f6c667);
+      transition: width 0.25s ease;
+    }
+
+    .hud-spree {
+      color: #ff8a5c;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+    }
+
+    .hud-spree[hidden] {
+      display: none;
+    }
+
+    .hud-utility-bar {
+      display: none;
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 8px;
       align-items: center;
-      max-width: calc(100vw - 28px);
-      background: rgba(18, 23, 30, 0.84);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 7px;
-      padding: 7px 10px;
+      background: #1c1821;
+      border: 2px solid #f5efe0;
+      box-shadow: 3px 3px 0 #1c1821;
+      border-radius: 2px;
+      padding: 5px 9px;
       font-size: 11px;
-      backdrop-filter: blur(6px);
     }
+
     .world-clock {
       display: inline-flex;
       align-items: center;
@@ -222,12 +430,14 @@
       color: #aeb8c6;
       white-space: nowrap;
     }
+
     .world-clock::before {
       content: "◷";
       color: #f6c667;
       font-size: 15px;
       line-height: 1;
     }
+
     .world-clock time {
       color: #fff;
       font-size: 13px;
@@ -235,6 +445,7 @@
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.04em;
     }
+
     .music-player {
       display: inline-flex;
       align-items: center;
@@ -243,6 +454,7 @@
       padding-left: 8px;
       border-left: 1px solid rgba(255, 255, 255, 0.18);
     }
+
     .music-player-label {
       max-width: 150px;
       overflow: hidden;
@@ -250,6 +462,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
     button {
       background: #273242;
       color: #eef2f6;
@@ -261,13 +474,18 @@
       cursor: pointer;
       transition: background 0.12s;
     }
-    button:hover { background: #34445a; }
+
+    button:hover {
+      background: #34445a;
+    }
+
     button.active {
       background: #d96b27;
       border-color: #f29456;
       color: #fff;
       font-weight: 600;
     }
+
     select {
       background: #141922;
       color: #eef2f6;
@@ -278,38 +496,70 @@
       font-size: 11px;
     }
 
+    /* HUD LAYOUT RULE (Thiago, 2026-12-14): NEVER put HUD elements in the
+       bottom-center of the screen. The player/car sits there, so anything
+       parked in that strip is distracting on desktop and hides the player
+       entirely on mobile. Permanent HUD lives in the corners only
+       (minimap bottom-left, weapon + car info stacked bottom-right);
+       transient prompts anchor to a corner stack, never bottom-center. */
     .hud-bottom-left {
       position: fixed;
       bottom: 14px;
       left: 14px;
-      background: rgba(18, 23, 30, 0.86);
-      border: 2px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      padding: 6px;
-      backdrop-filter: blur(6px);
+      background: #1c1821;
+      border: 3px solid #1c1821;
+      outline: 2px solid #f5efe0;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.7);
+      border-radius: 2px;
+      padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 0;
     }
+
+    .minimap-compass {
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1c1821;
+      color: #f5efe0;
+      border: 2px solid #f5efe0;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 2px 5px;
+      letter-spacing: 0.05em;
+      z-index: 2;
+    }
+
     #minimap {
       display: block;
       width: 248px;
       height: 112px;
-      border-radius: 4px;
+      border-radius: 0;
       background: #248a8f;
       image-rendering: pixelated;
     }
+
     .minimap-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
       font-size: 10px;
-      color: #b4c0cf;
-      padding: 0 2px;
+      font-weight: 700;
+      color: #f5efe0;
+      background: #1c1821;
+      padding: 3px 6px;
+      border-top: 2px solid #2d2736;
       white-space: nowrap;
     }
-    .minimap-bar span strong { color: #f6c667; }
+
+    .minimap-bar span strong {
+      color: #f7b538;
+    }
+
     .net-badge {
       padding: 3px 7px;
       border-radius: 4px;
@@ -318,11 +568,13 @@
       color: #aeb8c6;
       font-size: 11px;
     }
+
     .net-badge.online {
       background: rgba(46, 170, 95, 0.22);
       border-color: rgba(88, 224, 140, 0.5);
       color: #9bf3bc;
     }
+
     .net-badge.connecting {
       background: rgba(217, 155, 39, 0.22);
       border-color: rgba(246, 198, 103, 0.5);
@@ -330,15 +582,17 @@
     }
 
     .interact-prompt {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: max-content;
+      max-width: min(80vw, 340px);
+      text-align: right;
       background: rgba(18, 23, 30, 0.9);
       border: 1px solid rgba(246, 198, 103, 0.65);
       border-radius: 7px;
       padding: 8px 14px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       color: #f6e7c1;
       letter-spacing: 0.03em;
@@ -347,10 +601,12 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
       transition: opacity 0.14s ease, transform 0.14s ease;
     }
+
     .interact-prompt.hidden {
       opacity: 0;
-      transform: translate(-50%, 6px);
+      transform: translateY(6px);
     }
+
     .interact-prompt kbd {
       display: inline-block;
       background: #d96b27;
@@ -362,6 +618,7 @@
       font-family: inherit;
       font-size: 11px;
     }
+
     .settings-overlay {
       position: fixed;
       inset: 0;
@@ -371,7 +628,11 @@
       background: rgba(7, 10, 15, 0.72);
       backdrop-filter: blur(5px);
     }
-    .settings-overlay[hidden] { display: none; }
+
+    .settings-overlay[hidden] {
+      display: none;
+    }
+
     .settings-modal {
       display: flex;
       flex-direction: column;
@@ -386,20 +647,32 @@
       border-radius: 0 12px 12px 0;
       box-shadow: 12px 0 48px rgba(0, 0, 0, 0.45);
     }
+
     .settings-heading {
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 6px;
     }
-    .settings-heading h2 { color: #f6c667; font-size: 18px; }
-    .settings-modal p { color: #aeb8c6; font-size: 11px; line-height: 1.5; }
+
+    .settings-heading h2 {
+      color: #f6c667;
+      font-size: 18px;
+    }
+
+    .settings-modal p {
+      color: #aeb8c6;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
     .settings-close {
       padding: 5px 9px;
       color: #aeb8c6;
       font: inherit;
       font-size: 16px;
     }
+
     .settings-tabs {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -408,6 +681,7 @@
       padding-bottom: 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
+
     .settings-tab {
       min-width: 0;
       padding: 8px 3px;
@@ -418,20 +692,34 @@
       font-size: 10px;
       white-space: nowrap;
     }
+
     .settings-tab[aria-selected="true"] {
       color: #f6c667;
       background: rgba(246, 198, 103, 0.1);
       border-color: rgba(246, 198, 103, 0.35);
     }
+
     .settings-content {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
       padding: 2px 2px 10px 0;
     }
-    .settings-panel[hidden] { display: none; }
-    .settings-panel h3 { margin-bottom: 6px; color: #eef2f6; font-size: 14px; }
-    .settings-panel > p { margin-bottom: 18px; }
+
+    .settings-panel[hidden] {
+      display: none;
+    }
+
+    .settings-panel h3 {
+      margin-bottom: 6px;
+      color: #eef2f6;
+      font-size: 14px;
+    }
+
+    .settings-panel>p {
+      margin-bottom: 18px;
+    }
+
     .settings-subheading {
       margin-top: 20px;
       color: #f6c667;
@@ -439,6 +727,7 @@
       letter-spacing: 0.06em;
       text-transform: uppercase;
     }
+
     #settingsPanel .hud-top-left {
       position: static;
       margin-top: 8px;
@@ -450,9 +739,21 @@
       font-size: 12px;
       line-height: 1.5;
     }
-    #settingsPanel .hud-top-left #controlsHint { display: inline; }
-    body.game-ui-hidden #settingsPanel .hud-top-left { display: block !important; }
-    .settings-control { display: grid; gap: 8px; margin-top: 20px; }
+
+    #settingsPanel .hud-top-left #controlsHint {
+      display: inline;
+    }
+
+    body.game-ui-hidden #settingsPanel .hud-top-left {
+      display: block !important;
+    }
+
+    .settings-control {
+      display: grid;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
     .settings-control label {
       display: flex;
       justify-content: space-between;
@@ -460,14 +761,55 @@
       color: #eef2f6;
       font-size: 12px;
     }
-    .settings-control output { color: #f6c667; font-variant-numeric: tabular-nums; }
-    .settings-control input { width: 100%; accent-color: #e87932; cursor: pointer; }
-    .settings-footer { margin-top: 22px; text-align: right; }
-    .settings-footer button { padding: 7px 14px; }
+
+    .settings-control output {
+      color: #f6c667;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .settings-control input {
+      width: 100%;
+      accent-color: #e87932;
+      cursor: pointer;
+    }
+
+    .settings-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      color: #eef2f6;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .settings-toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: #e87932;
+      cursor: pointer;
+    }
+
+    .settings-footer {
+      margin-top: 22px;
+      text-align: right;
+    }
+
+    .settings-footer button {
+      padding: 7px 14px;
+    }
+
     .mobile-controls,
-    .orientation-blocker { display: none; }
+    .orientation-blocker {
+      display: none;
+    }
+
     .mobile-controls[hidden],
-    .orientation-blocker[hidden] { display: none; }
+    .orientation-blocker[hidden] {
+      display: none;
+    }
+
     .mobile-control-button {
       min-width: 52px;
       min-height: 48px;
@@ -480,11 +822,13 @@
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
     }
+
     .mobile-control-button:active,
     .mobile-control-button[aria-pressed="true"] {
       background: rgba(217, 107, 39, 0.92);
       border-color: #f6c667;
     }
+
     .mobile-controls {
       position: fixed;
       inset: 0;
@@ -492,7 +836,11 @@
       pointer-events: none;
       touch-action: none;
     }
-    .mobile-controls > * { pointer-events: auto; }
+
+    .mobile-controls>* {
+      pointer-events: auto;
+    }
+
     .mobile-stick {
       position: absolute;
       left: max(18px, env(safe-area-inset-left));
@@ -504,14 +852,28 @@
       background: rgba(18, 23, 30, 0.42);
       touch-action: none;
     }
+
     .mobile-stick::before,
     .mobile-stick::after {
       content: "";
       position: absolute;
       background: rgba(255, 255, 255, 0.17);
     }
-    .mobile-stick::before { left: 50%; top: 12%; bottom: 12%; width: 1px; }
-    .mobile-stick::after { top: 50%; left: 12%; right: 12%; height: 1px; }
+
+    .mobile-stick::before {
+      left: 50%;
+      top: 12%;
+      bottom: 12%;
+      width: 1px;
+    }
+
+    .mobile-stick::after {
+      top: 50%;
+      left: 12%;
+      right: 12%;
+      height: 1px;
+    }
+
     .mobile-stick-knob {
       position: absolute;
       left: 50%;
@@ -524,6 +886,7 @@
       transform: translate(-50%, -50%);
       pointer-events: none;
     }
+
     .mobile-button-cluster {
       position: absolute;
       right: max(14px, env(safe-area-inset-right));
@@ -534,8 +897,20 @@
       align-items: end;
       justify-items: center;
     }
-    #mobileFire { grid-row: span 2; min-width: 64px; min-height: 64px; border-radius: 50%; }
-    #mobileAction { min-width: 58px; min-height: 58px; border-radius: 50%; }
+
+    #mobileFire {
+      grid-row: span 2;
+      min-width: 64px;
+      min-height: 64px;
+      border-radius: 50%;
+    }
+
+    #mobileAction {
+      min-width: 58px;
+      min-height: 58px;
+      border-radius: 50%;
+    }
+
     .mobile-tool-row {
       position: absolute;
       top: max(8px, env(safe-area-inset-top));
@@ -543,14 +918,27 @@
       display: flex;
       gap: 6px;
     }
-    .mobile-tool-row > span { align-self: center; color: #d6deea; font-size: 9px; text-shadow: 0 1px 3px #000; }
-    .mobile-tool-row .mobile-control-button { min-width: 46px; min-height: 38px; padding: 5px; }
+
+    .mobile-tool-row>span {
+      align-self: center;
+      color: #d6deea;
+      font-size: 9px;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    .mobile-tool-row .mobile-control-button {
+      min-width: 46px;
+      min-height: 38px;
+      padding: 5px;
+    }
+
     .mobile-aim-zone {
       position: absolute;
       inset: 12% 18% 22%;
       pointer-events: auto;
       touch-action: none;
     }
+
     .mobile-aim-reticle {
       position: absolute;
       top: 50%;
@@ -562,6 +950,7 @@
       transform: translate(-50%, -50%);
       box-shadow: 0 0 5px #000;
     }
+
     .orientation-blocker {
       position: fixed;
       inset: 0;
@@ -572,21 +961,57 @@
       background: #111722;
       text-align: center;
     }
-    .orientation-card { width: min(360px, 100%); }
-    .orientation-icon { margin-bottom: 12px; color: #f6c667; font-size: 46px; }
-    .orientation-card h2 { margin-bottom: 10px; color: #f6c667; font-size: 18px; }
-    .orientation-card p { color: #c4ccd7; font-size: 12px; line-height: 1.6; }
-    .orientation-card button { margin-top: 18px; padding: 10px 16px; }
-    #orientationStatus { min-height: 1.5em; margin-top: 10px; color: #aeb8c6; font-size: 10px; }
+
+    .orientation-card {
+      width: min(360px, 100%);
+    }
+
+    .orientation-icon {
+      margin-bottom: 12px;
+      color: #f6c667;
+      font-size: 46px;
+    }
+
+    .orientation-card h2 {
+      margin-bottom: 10px;
+      color: #f6c667;
+      font-size: 18px;
+    }
+
+    .orientation-card p {
+      color: #c4ccd7;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .orientation-card button {
+      margin-top: 18px;
+      padding: 10px 16px;
+    }
+
+    #orientationStatus {
+      min-height: 1.5em;
+      margin-top: 10px;
+      color: #aeb8c6;
+      font-size: 10px;
+    }
+
     @media (max-height: 520px) and (pointer: coarse) {
-      body.touch-device { touch-action: none; }
+      body.touch-device {
+        touch-action: none;
+      }
+
       body.touch-device .hud-top-left {
         top: max(6px, env(safe-area-inset-top));
         left: max(8px, env(safe-area-inset-left));
         padding: 5px 8px;
         font-size: 9px;
       }
-      body.touch-device .hud-top-left #controlsHint { display: none; }
+
+      body.touch-device .hud-top-left #controlsHint {
+        display: none;
+      }
+
       body.touch-device .hud-top-right {
         top: max(6px, env(safe-area-inset-top));
         right: max(8px, env(safe-area-inset-right));
@@ -595,7 +1020,11 @@
         padding: 4px 6px;
         font-size: 9px;
       }
-      body.touch-device .hud-top-right .music-player { display: none; }
+
+      body.touch-device .hud-top-right .music-player {
+        display: none;
+      }
+
       body.touch-device .hud-bottom-left {
         top: 40px;
         bottom: auto;
@@ -605,26 +1034,62 @@
         transform: scale(0.65);
         transform-origin: top left;
       }
+
+      body.touch-device .hud-right-stack {
+        right: max(8px, env(safe-area-inset-right));
+        /* Above the mobile button cluster (bottom-right), never center. */
+        bottom: calc(162px + env(safe-area-inset-bottom));
+        gap: 6px;
+      }
+
       body.touch-device .hud-bottom-right {
-        left: 50%;
-        right: auto;
-        bottom: 7px;
-        min-width: 0;
-        width: 180px;
+        width: 158px;
         padding: 5px 7px;
-        transform: translateX(-50%);
         gap: 3px;
       }
-      body.touch-device .weapon-hud-hint { display: none; }
-      body.touch-device .weapon-hud-name { font-size: 11px; }
-      body.touch-device .weapon-hud-ammo { font-size: 12px; }
-      body.touch-device .weapon-hud-slot { padding: 2px 1px; font-size: 8px; }
-      body.touch-device .vehicle-hud { bottom: 72px; }
-      body.touch-device .interact-prompt { bottom: 72px; font-size: 10px; }
-      body.touch-device .mobile-controls { display: block; }
+
+      body.touch-device .weapon-hud-hint {
+        display: none;
+      }
+
+      body.touch-device .weapon-hud-name {
+        font-size: 11px;
+      }
+
+      body.touch-device .weapon-hud-ammo {
+        font-size: 12px;
+      }
+
+      body.touch-device .weapon-hud-slot {
+        padding: 2px 1px;
+        font-size: 8px;
+      }
+
+      body.touch-device .vehicle-hud {
+        width: 188px;
+      }
+
+      body.touch-device .vehicle-hud-name {
+        font-size: 9px;
+      }
+
+      body.touch-device .interact-prompt {
+        font-size: 10px;
+      }
+
+      body.touch-device .mobile-controls {
+        display: block;
+      }
     }
-    body.mobile-portrait-blocked .mobile-controls { display: none !important; }
-    body.touch-device .mobile-controls { display: block; }
+
+    body.mobile-portrait-blocked .mobile-controls {
+      display: none !important;
+    }
+
+    body.touch-device .mobile-controls {
+      display: block;
+    }
+
     @media (orientation: landscape) and (pointer: coarse) {
       body.touch-device .hud-bottom-left {
         top: 44px;
@@ -633,47 +1098,182 @@
         transform: scale(0.72);
         transform-origin: top left;
       }
-      body.touch-device .hud-bottom-right {
-        left: 50%;
-        right: auto;
-        bottom: 8px;
-        transform: translateX(-50%);
+
+      body.touch-device .hud-right-stack {
+        right: max(8px, env(safe-area-inset-right));
+        bottom: calc(162px + env(safe-area-inset-bottom));
       }
     }
+
     body.mobile-portrait-blocked .hud-top-left,
     body.mobile-portrait-blocked .hud-top-right,
     body.mobile-portrait-blocked .hud-bottom-left,
+    body.mobile-portrait-blocked .hud-right-stack,
     body.mobile-portrait-blocked .hud-bottom-right,
     body.mobile-portrait-blocked .chat-window,
     body.mobile-portrait-blocked .vehicle-hud,
     body.mobile-portrait-blocked .interact-prompt,
-    body.mobile-portrait-blocked .settings-overlay { visibility: hidden; }
-    body.mobile-portrait-blocked .orientation-blocker { display: grid; }
-    .profile-card, .mission-card, .person-card {
+    body.mobile-portrait-blocked .settings-overlay {
+      visibility: hidden;
+    }
+
+    body.mobile-portrait-blocked .orientation-blocker {
+      display: grid;
+    }
+
+    .profile-card,
+    .mission-card,
+    .person-card {
       padding: 14px;
       background: rgba(255, 255, 255, 0.035);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 8px;
     }
-    .profile-card { margin-bottom: 12px; }
-    .profile-character { margin-top: 12px; }
-    .profile-character span { display: block; color: #aeb8c6; font-size: 10px; text-transform: uppercase; }
-    .profile-character strong { display: block; margin-top: 5px; color: #eef2f6; font-size: 13px; text-transform: capitalize; }
-    .profile-name { color: #f6c667; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
-    .profile-role { margin-top: 4px; color: #aeb8c6; font-size: 11px; text-transform: capitalize; }
+
+    .profile-card {
+      margin-bottom: 12px;
+    }
+
+    .profile-character {
+      margin-top: 12px;
+    }
+
+    .profile-character span {
+      display: block;
+      color: #aeb8c6;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .profile-character strong {
+      display: block;
+      margin-top: 5px;
+      color: #eef2f6;
+      font-size: 13px;
+      text-transform: capitalize;
+    }
+
+    .profile-name {
+      color: #f6c667;
+      font-size: 18px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-role {
+      margin-top: 4px;
+      color: #aeb8c6;
+      font-size: 11px;
+      text-transform: capitalize;
+    }
+
     .profile-stats {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
       margin-top: 12px;
     }
-    .profile-stat { padding: 11px; background: rgba(255, 255, 255, 0.035); border-radius: 7px; }
-    .profile-stat span { display: block; color: #aeb8c6; font-size: 10px; text-transform: uppercase; }
-    .profile-stat strong { display: block; margin-top: 5px; color: #eef2f6; font-size: 15px; }
-    .mission-list, .people-list { display: grid; gap: 10px; }
-    .mission-card button { margin-top: 10px; }
-    .mission-card strong, .person-card strong { display: block; color: #eef2f6; font-size: 12px; }
-    .mission-card span, .person-card span { display: block; margin-top: 6px; color: #aeb8c6; font-size: 11px; }
+
+    .profile-stat {
+      padding: 11px;
+      background: rgba(255, 255, 255, 0.035);
+      border-radius: 7px;
+    }
+
+    .profile-stat span {
+      display: block;
+      color: #aeb8c6;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .profile-stat strong {
+      display: block;
+      margin-top: 5px;
+      color: #eef2f6;
+      font-size: 15px;
+    }
+
+    .mission-list,
+    .people-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .mission-card button {
+      margin-top: 10px;
+    }
+
+    .mission-card strong,
+    .person-card strong {
+      display: block;
+      color: #eef2f6;
+      font-size: 12px;
+    }
+
+    .mission-card span,
+    .person-card span {
+      display: block;
+      margin-top: 6px;
+      color: #aeb8c6;
+      font-size: 11px;
+    }
+
+    .leaderboard-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .leaderboard-row {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 9px 11px;
+      background: rgba(255, 255, 255, 0.035);
+      border-radius: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .leaderboard-row.me {
+      outline: 2px solid #f6c667;
+      background: rgba(246, 198, 103, 0.12);
+    }
+
+    .leaderboard-rank {
+      font-weight: 900;
+      color: #f6c667;
+      font-size: 16px;
+    }
+
+    .leaderboard-name {
+      font-weight: 700;
+      color: #eef2f6;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .leaderboard-name span {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #aeb8c6;
+    }
+
+    .leaderboard-points {
+      font-weight: 900;
+      color: #ff8a5c;
+    }
+
+    .leaderboard-meta {
+      color: #aeb8c6;
+      font-size: 12px;
+      text-align: right;
+    }
+
     .mission-hud {
       position: fixed;
       top: 54px;
@@ -695,9 +1295,21 @@
       pointer-events: none;
       font-size: 12px;
     }
-    .mission-hud[hidden], body.game-ui-hidden .mission-hud { display: none; }
-    .mission-hud strong { grid-column: 1; color: #ffd166; }
-    .mission-hud [role=status] { grid-column: 1; }
+
+    .mission-hud[hidden],
+    body.game-ui-hidden .mission-hud {
+      display: none;
+    }
+
+    .mission-hud strong {
+      grid-column: 1;
+      color: #ffd166;
+    }
+
+    .mission-hud [role=status] {
+      grid-column: 1;
+    }
+
     .mission-hud time {
       grid-area: 1 / 2 / span 2;
       color: #5bf4ed;
@@ -705,54 +1317,241 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-    .mission-hud.urgent time { color: #ff8074; }
-    .person-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .people-empty { padding: 18px 12px; color: #aeb8c6; font-size: 11px; text-align: center; }
+
+    .mission-hud.urgent time {
+      color: #ff8074;
+    }
+
+    .person-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .people-empty {
+      padding: 18px 12px;
+      color: #aeb8c6;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .npc-portrait {
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex: none;
+    }
+
+    .npc-portrait-sm {
+      width: 48px;
+      height: 48px;
+    }
+
+    .npc-portrait-fallback {
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 22px;
+      text-shadow: 0 1px 3px #0009;
+    }
+
+    .npc-portrait-sm.npc-portrait-fallback {
+      font-size: 16px;
+    }
+
+    .npc-dialogue {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      width: min(92vw, 430px);
+      padding: 12px;
+      background: rgba(18, 23, 30, 0.94);
+      color: #eef2f6;
+      border: 1px solid #ffffff36;
+      border-left: 3px solid #e66ca4;
+      border-radius: 10px;
+      box-shadow: 0 6px 22px #0009;
+      z-index: 40;
+      font-size: 13px;
+    }
+
+    .npc-dialogue[hidden],
+    body.game-ui-hidden .npc-dialogue {
+      display: none;
+    }
+
+    .npc-dialogue-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .npc-dialogue-body strong {
+      display: block;
+      color: #ffd166;
+      font-size: 15px;
+    }
+
+    .npc-dialogue-meta {
+      display: block;
+      margin-top: 2px;
+      color: #aeb8c6;
+      font-size: 11px;
+      text-transform: capitalize;
+    }
+
+    .npc-dialogue-body p {
+      margin: 7px 0 0;
+      line-height: 1.45;
+    }
+
+    .npc-dialogue-close {
+      flex: none;
+      background: none;
+      border: 0;
+      color: #aeb8c6;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .contacts-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .contact-card {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+    }
+
+    .contact-card strong {
+      display: block;
+      color: #eef2f6;
+      font-size: 13px;
+    }
+
+    .contact-card span {
+      display: block;
+      margin-top: 3px;
+      color: #aeb8c6;
+      font-size: 11px;
+      text-transform: capitalize;
+    }
+
+    .contact-card .contact-detail {
+      text-transform: none;
+      font-style: italic;
+    }
+
+    .mission-giver {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .mission-giver .npc-portrait {
+      width: 40px;
+      height: 40px;
+    }
+
+    .mission-giver span {
+      margin: 0;
+    }
+
     @media (max-width: 380px) {
-      .settings-modal { padding: 18px 14px; }
-      .settings-tabs { gap: 2px; }
-      .settings-tab { font-size: 9px; }
+      .settings-modal {
+        padding: 18px 14px;
+      }
+
+      .settings-tabs {
+        gap: 2px;
+      }
+
+      .settings-tab {
+        font-size: 9px;
+      }
+    }
+
+    /* Right-corner stack: interact prompt (absolute, above), car info,
+       weapon HUD. See HUD LAYOUT RULE above — nothing bottom-center. */
+    .hud-right-stack {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
     }
 
     .hud-bottom-right {
-      position: fixed;
-      bottom: 14px;
-      right: 14px;
-      min-width: 248px;
-      background: rgba(18, 23, 30, 0.88);
-      border: 2px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      padding: 9px 12px;
-      backdrop-filter: blur(6px);
+      position: relative;
+      width: 190px;
+      background: #1c1821;
+      border: 2px solid #f5efe0;
+      box-shadow: 4px 4px 0 #1c1821;
+      border-radius: 2px;
+      padding: 10px 9px 7px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
+      overflow: hidden;
     }
+
+    .hud-bottom-right::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: repeating-linear-gradient(90deg, #eb5489 0 12px, #37b7a6 12px 24px);
+    }
+
     .weapon-hud-top {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
+      white-space: nowrap;
     }
+
     .weapon-hud-name {
       color: #f6c667;
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
     }
+
     .weapon-hud-ammo {
       color: #fff;
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.04em;
     }
+
     .weapon-hud-ammo .reserve {
       color: #9ba8b8;
       font-size: 12px;
       font-weight: 500;
     }
+
     .weapon-hud-reload {
       height: 4px;
       border-radius: 999px;
@@ -761,176 +1560,272 @@
       opacity: 0;
       transition: opacity 0.12s ease;
     }
-    .weapon-hud-reload.active { opacity: 1; }
+
+    .weapon-hud-reload.active {
+      opacity: 1;
+    }
+
     .weapon-hud-reload-fill {
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, #f6c667, #ff8f3f);
     }
+
     .weapon-hud-slots {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 4px;
+      gap: 3px;
     }
+
     .weapon-hud-slot {
-      padding: 4px 2px;
-      font-size: 10px;
+      padding: 3px 1px;
+      font-size: 9px;
+      font-weight: 700;
       text-align: center;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #b4c0cf;
+      border-radius: 2px;
+      background: #282230;
+      border: 1px solid #433a4f;
+      color: #d6cfc2;
       cursor: pointer;
     }
+
     .weapon-hud-slot.active {
-      background: #d96b27;
-      border-color: #f6c667;
+      background: #e84a27;
+      border-color: #f7b538;
       color: #fff;
-      font-weight: 700;
+      font-weight: 800;
     }
+
+    /* Status line only (RELOADING / EXIT CAR TO SHOOT / ...). The old
+       controls hint is gone — the weapon wheel + Settings cover it, and
+       the row collapses entirely while there is no status. */
     .weapon-hud-hint {
-      font-size: 10px;
+      font-size: 9px;
+      white-space: nowrap;
       color: #95a3b4;
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 8px;
     }
+
+    .weapon-hud-hint:has(.weapon-hud-status:empty) {
+      display: none;
+    }
+
     .weapon-hud-status {
       color: #f6c667;
       font-weight: 600;
     }
-    /* Developer debugger overlay (press G to toggle) */
+
+    /* Developer debugger (press G): compact black panel, top-left corner */
     #debugger {
       position: fixed;
-      inset: 0;
+      top: 8px;
+      left: 8px;
       z-index: 9000;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 24px;
-      overflow: auto;
-      background: rgba(8, 12, 18, 0.78);
-      backdrop-filter: blur(3px);
+      pointer-events: none;
     }
-    #debugger[hidden] { display: none; }
+
+    #debugger[hidden] {
+      display: none;
+    }
+
     .debugger-panel {
-      width: min(840px, 100%);
-      padding: 16px 18px;
-      background: rgba(16, 22, 32, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 10px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+      width: 308px;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 16px);
+      overflow: auto;
+      padding: 9px 10px;
+      background: rgba(0, 0, 0, 0.74);
+      color: #e8e8e8;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 11px;
     }
+
     .debugger-header {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      color: #f6c667;
-      font-size: 14px;
+      gap: 8px;
+      padding-bottom: 7px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
+
     .debugger-header #gameVersionOut {
-      color: #9bb0c9;
-      font-size: 11px;
-      letter-spacing: normal;
-      text-transform: none;
-    }
-    .debugger-hint {
-      margin-left: auto;
-      color: #aeb8c6;
+      color: #9a9a9a;
       font-size: 10px;
       letter-spacing: normal;
       text-transform: none;
     }
-    #debuggerClose { padding: 2px 8px; }
+
+    .debugger-hint {
+      margin-left: auto;
+      color: #9a9a9a;
+      font-size: 9px;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+
+    #debuggerClose {
+      padding: 0 6px;
+    }
+
     .debugger-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
     }
+
     .debugger-cell {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 8px;
-      min-height: 76px;
-      padding: 12px;
-      background: rgba(255, 255, 255, 0.04);
+      gap: 4px;
+      padding: 6px 7px;
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      font-size: 12px;
+      border-radius: 4px;
+      font-size: 11px;
     }
+
+    .debugger-cell:last-child {
+      grid-column: 1 / -1;
+    }
+
+    #branchCell[hidden] {
+      display: none;
+    }
+
     .debugger-label {
-      color: #9bb0c9;
-      font-size: 10px;
+      color: #9a9a9a;
+      font-size: 9px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
-    .debugger-cell strong { color: #f6c667; font-size: 14px; }
-    .debugger-cell select { min-width: 180px; }
-    .debugger-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-    #movementStats { color: #aeb8c6; font-size: 10px; }
-    #movementStats[hidden] { display: none; }
+
+    .debugger-cell strong {
+      color: #ffd166;
+      font-size: 12px;
+    }
+
+    .debugger-cell select {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .debugger-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    #movementStats {
+      color: #bdbdbd;
+      font-size: 10px;
+    }
+
+    #movementStats[hidden] {
+      display: none;
+    }
+
     .vehicle-hud {
-      position: fixed;
-      bottom: 68px;
-      left: 50%;
-      transform: translateX(-50%);
-      min-width: 240px;
-      background: rgba(18, 23, 30, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 7px;
-      padding: 7px 11px;
-      backdrop-filter: blur(6px);
+      width: 220px;
+      background: #1c1821;
+      border: 2px solid #f5efe0;
+      box-shadow: 3px 3px 0 #1c1821;
+      border-radius: 2px;
+      padding: 6px 9px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
       pointer-events: none;
     }
-    .vehicle-hud[hidden] { display: none; }
+
+    .vehicle-hud[hidden] {
+      display: none;
+    }
+
     .vehicle-hud-row {
       display: flex;
-      justify-content: space-between;
       align-items: baseline;
-      gap: 12px;
       font-size: 11px;
     }
+
     .vehicle-hud-name {
       color: #f6c667;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
+    /* DMG % lives inside the bar, centered over the fill. */
     .vehicle-hud-stage {
-      color: #aeb8c6;
-      font-size: 10px;
-      font-weight: 600;
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
     }
-    .vehicle-hud-stage.warn { color: #f6b24c; }
-    .vehicle-hud-stage.danger { color: #ff5b4d; animation: pulseWarn 0.55s infinite alternate; }
+
+    .vehicle-hud-stage.warn {
+      color: #f6b24c;
+    }
+
+    .vehicle-hud-stage.danger {
+      color: #ff5b4d;
+      animation: pulseWarn 0.55s infinite alternate;
+    }
+
     .vehicle-hp-bar {
-      height: 5px;
+      position: relative;
+      height: 15px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.12);
       overflow: hidden;
     }
+
     .vehicle-hp-fill {
-      height: 100%;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
       width: 100%;
       background: linear-gradient(90deg, #43d17a, #7ee88b);
       transition: width 0.1s linear;
     }
+
     @keyframes pulseWarn {
-      from { opacity: 1; }
-      to { opacity: 0.4; }
+      from {
+        opacity: 1;
+      }
+
+      to {
+        opacity: 0.4;
+      }
     }
+
     body.game-ui-hidden .hud-top-left,
     body.game-ui-hidden .hud-top-right,
     body.game-ui-hidden .hud-bottom-left,
+    body.game-ui-hidden .hud-right-stack,
     body.game-ui-hidden .hud-bottom-right,
     body.game-ui-hidden .chat-window,
     body.game-ui-hidden .vehicle-hud,
@@ -938,14 +1833,52 @@
     body.game-ui-hidden .weapon-wheel-overlay {
       display: none !important;
     }
+    .wake-intro { position: fixed; z-index: 55; inset: 0; pointer-events: auto; border-block: 4vh solid #181823;
+      color: #27243a; user-select: none; }
+    .wake-intro[hidden], .wake-intro-subtitle[hidden],
+    body.wake-cinematic #nametag-overlay, body.wake-cinematic #missionHud,
+    #storyCrossing[hidden] { display: none !important; }
+    #storyCrossing {
+      position: fixed; top: calc(env(safe-area-inset-top, 0px) + 104px); left: 50%;
+      transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 32px);
+      border: 2px solid #17152b; background: #f3ca50; color: #17152b;
+      padding: 10px 15px; font: 800 12px system-ui, sans-serif; cursor: pointer;
+      box-shadow: 3px 3px 0 #17152b;
+    }
+    #storyCrossing:focus-visible { outline: 3px solid #fff4d6; outline-offset: 2px; }
+    .wake-intro-title, .wake-intro button { position: absolute; top: 14px; color: #292439; background: #fff3da;
+      border: 2px solid #282537; padding: 8px 12px; box-shadow: 0 3px #1b182a; font: 800 12px system-ui, sans-serif; }
+    .wake-intro-title { left: 18px; letter-spacing: .09em; }
+    .wake-intro button { right: 18px; cursor: pointer; }
+    .wake-intro-subtitle {
+      --wake-portrait-size: clamp(68px, 18vw, 150px);
+      --wake-portrait-overhang: clamp(5px, 2vw, 25px);
+      position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
+      transform: translateX(-50%); background: #fff3da; border: 3px solid #29243a;
+      border-top: 5px solid #e8a833; box-shadow: 0 5px #201a337c;
+      box-sizing: border-box; display: flex; align-items: center; min-height: 96px;
+      padding: 12px clamp(9px, 2vw, 17px);
+      padding-left: calc(var(--wake-portrait-size) - var(--wake-portrait-overhang) + 13px);
+      font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
+    .wake-intro-portrait { position: absolute; left: calc(-1 * var(--wake-portrait-overhang)); bottom: -3px; }
+    .wake-intro-portrait[hidden] { display: none; }
+    body.th-game .wake-intro-portrait .npc-portrait { display: block; width: var(--wake-portrait-size);
+      height: var(--wake-portrait-size); border: 0; outline: 0; border-radius: 0; background: transparent; }
+    body.th-game .wake-intro-portrait .npc-portrait-fallback { display: grid; }
+    .wake-intro-copy { min-width: 0; overflow-wrap: anywhere; }
+    .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
   </style>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/dockside-phone.css" />
 </head>
-<body>
+
+<body class="th-game">
   <div id="loadingScreen" role="status" aria-live="polite">
     <div class="loading-panel">
       <div class="loading-title">Turbo Vice</div>
-      <div class="loading-tagline">Loading your city</div>
-      <div class="loading-track"><div id="loadingProgressFill"></div></div>
+      <div class="loading-track">
+        <div id="loadingProgressFill"></div>
+      </div>
       <div class="loading-meta">
         <span id="loadingStatus">Starting up...</span>
         <span id="loadingPercent">0%</span>
@@ -963,13 +1896,16 @@
     <div class="mobile-tool-row">
       <button id="mobileChat" class="mobile-control-button" type="button" aria-label="Open chat">CHAT</button>
       <button id="mobileMenu" class="mobile-control-button" type="button" aria-label="Open player menu">MENU</button>
-      <button id="mobileGyro" class="mobile-control-button" type="button" aria-pressed="false" aria-label="Enable gyro camera">GYRO OFF</button>
-      <button id="mobileGyroCalibrate" class="mobile-control-button" type="button" aria-label="Calibrate gyro camera">CAL</button>
+      <button id="mobileGyro" class="mobile-control-button" type="button" aria-pressed="false"
+        aria-label="Enable gyro camera">GYRO OFF</button>
+      <button id="mobileGyroCalibrate" class="mobile-control-button" type="button"
+        aria-label="Calibrate gyro camera">CAL</button>
       <span id="mobileGyroStatus" role="status" aria-live="polite"></span>
     </div>
     <div class="mobile-button-cluster">
       <button id="mobileFire" class="mobile-control-button" type="button" aria-label="Fire weapon">FIRE</button>
-      <button id="mobileAction" class="mobile-control-button" type="button" aria-label="Enter or exit vehicle">ENTER</button>
+      <button id="mobileAction" class="mobile-control-button" type="button"
+        aria-label="Enter or exit vehicle">ENTER</button>
       <button id="mobileReload" class="mobile-control-button" type="button" aria-label="Reload">RELOAD</button>
       <button id="mobileRun" class="mobile-control-button" type="button" aria-label="Sprint">RUN</button>
       <button id="mobileBrake" class="mobile-control-button" type="button" aria-label="Brake">BRAKE</button>
@@ -977,7 +1913,8 @@
     </div>
   </div>
 
-  <div id="orientationBlocker" class="orientation-blocker" hidden role="dialog" aria-modal="true" aria-labelledby="orientationTitle">
+  <div id="orientationBlocker" class="orientation-blocker" hidden role="dialog" aria-modal="true"
+    aria-labelledby="orientationTitle">
     <div class="orientation-card">
       <div class="orientation-icon" aria-hidden="true">▱ ↻</div>
       <h2 id="orientationTitle">Rotate your phone</h2>
@@ -994,56 +1931,91 @@
     </div>
     <div id="chatMessages" class="chat-messages" role="log" aria-live="polite"></div>
     <form id="chatForm" class="chat-form">
-      <input id="chatInput" type="text" maxlength="140" placeholder="Type a message..." autocomplete="off" aria-label="Chat message" />
+      <input id="chatInput" type="text" maxlength="140" placeholder="Type a message..." autocomplete="off"
+        aria-label="Chat message" />
       <button type="submit">Send</button>
     </form>
   </div>
 
   <div class="hud-top-right">
-    <span class="world-clock" aria-label="In-game time"><time id="worldClock">11:00</time></span>
-    <div class="music-player" aria-label="Background music">
-      <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
-      <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
+    <div class="hud-vitals" aria-label="Player health and cash">
+      <div class="hud-hp-row">
+        <svg class="hud-hp-heart" viewBox="0 0 10 9" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#1c1821" d="M1 0h3v1h2V0h3v1h1v3H9v1H8v1H7v1H6v1H4V7H3V6H2V5H1V4H0V1h1V0z" />
+          <path fill="#e03c3c" d="M1 1h2v1h1v1h2V2h1V1h2v3H8v1H7v1H6v1H4V6H3V5H2V4H1V1z" />
+          <path fill="#ff8a8a" d="M2 2h1v1H2V2z" />
+        </svg>
+        <div class="hud-hp-track">
+          <div id="hudHpFill" class="hud-hp-fill"></div>
+        </div>
+      </div>
+      <div class="hud-armor-track" aria-label="Armor">
+        <div id="hudArmorFill" class="hud-armor-fill"></div>
+      </div>
+      <div id="hudMoney" class="hud-money">$0</div>
+      <div class="hud-xp" aria-label="Crime level progress">
+        <div class="hud-xp-label"><span id="hudLevel">Lv 1</span> <span class="hud-xp-title" id="hudTitle">Petty
+            Thug</span> <span id="hudXpText">0/100</span></div>
+        <div class="hud-xp-track">
+          <div id="hudXpFill" class="hud-xp-fill"></div>
+        </div>
+        <div id="hudSpree" class="hud-spree" hidden></div>
+      </div>
+      <div id="hudFlamingos" class="hud-flamingos" hidden></div>
+      <aside id="pursuit" hidden>
+        <div id="wantedStars"></div>
+      </aside>
     </div>
-    <a href="lobby.html" style="color:#00d9c0;text-decoration:none;font-weight:700;padding:3px 7px;border:1px solid rgba(0,217,192,0.45);border-radius:4px;">Lobby</a>
+    <div class="hud-utility-bar">
+      <span class="world-clock" aria-label="In-game time"><time id="worldClock">11:00</time></span>
+      <div class="music-player" aria-label="Background music">
+        <span id="musicTrack" class="music-player-label">Palm &amp; Pastel</span>
+        <button id="musicToggle" type="button" aria-pressed="true" aria-label="Pause music">Music: On</button>
+      </div>
+      <button id="contactsButton" type="button" aria-label="Open contacts">Contacts</button>
+      <a href="lobby.html">Lobby</a>
+    </div>
   </div>
 
-  <div class="hud-bottom-left">
+  <div class="hud-bottom-left" id="minimapHud">
+    <span class="minimap-compass" aria-hidden="true">N</span>
     <canvas id="minimap" width="248" height="112"></canvas>
     <div class="minimap-bar">
       <span><strong id="speedOut">0</strong> <span id="speedUnit">MPH</span></span>
     </div>
   </div>
 
-  <div class="hud-bottom-right" id="weaponHud" aria-label="Equipped Weapon">
-    <div class="weapon-hud-top">
-      <span id="weaponName" class="weapon-hud-name">PISTOL</span>
-      <span id="weaponAmmo" class="weapon-hud-ammo">12 <span class="reserve">/ 36</span></span>
+  <!-- Right-corner HUD stack. NEVER move any of this to bottom-center:
+       the player/car sits there (see HUD LAYOUT RULE in the CSS). -->
+  <div class="hud-right-stack">
+    <div id="interactPrompt" class="interact-prompt hidden" role="status" aria-live="polite">
+      F to enter vehicle
     </div>
-    <div id="weaponReloadBar" class="weapon-hud-reload">
-      <div id="weaponReloadFill" class="weapon-hud-reload-fill"></div>
+    <div id="vehicleHud" class="vehicle-hud" hidden aria-label="Vehicle Status">
+      <div class="vehicle-hud-row">
+        <span id="vehicleHudName" class="vehicle-hud-name">PORCH NINE-ELEVEN GT</span>
+      </div>
+      <div class="vehicle-hp-bar">
+        <div id="vehicleHpFill" class="vehicle-hp-fill"></div>
+        <span id="vehicleHudStage" class="vehicle-hud-stage">DMG 100%</span>
+      </div>
     </div>
-    <div id="weaponSlots" class="weapon-hud-slots"></div>
-    <div class="weapon-hud-hint">
-      <span>LMB: Shoot &bull; R: Reload &bull; Q/Tab: Wheel</span>
-      <span id="weaponStatus" class="weapon-hud-status"></span>
+    <div class="hud-bottom-right" id="weaponHud" aria-label="Equipped Weapon">
+      <div class="weapon-hud-top">
+        <span id="weaponName" class="weapon-hud-name">PISTOL</span>
+        <span id="weaponAmmo" class="weapon-hud-ammo">12 <span class="reserve">/ 36</span></span>
+      </div>
+      <div id="weaponReloadBar" class="weapon-hud-reload">
+        <div id="weaponReloadFill" class="weapon-hud-reload-fill"></div>
+      </div>
+      <div id="weaponSlots" class="weapon-hud-slots"></div>
+      <div class="weapon-hud-hint">
+        <span id="weaponStatus" class="weapon-hud-status"></span>
+      </div>
     </div>
   </div>
 
-  <div id="vehicleHud" class="vehicle-hud" hidden aria-label="Vehicle Status">
-    <div class="vehicle-hud-row">
-      <span id="vehicleHudName" class="vehicle-hud-name">BLUE SPORT GT</span>
-      <span id="vehicleHudStage" class="vehicle-hud-stage">100%</span>
-    </div>
-    <div class="vehicle-hp-bar">
-      <div id="vehicleHpFill" class="vehicle-hp-fill"></div>
-    </div>
-  </div>
-
-  <div id="interactPrompt" class="interact-prompt hidden" role="status" aria-live="polite">
-    Press <kbd>F</kbd> or <kbd>E</kbd> to enter vehicle
-  </div>
-
+  <button id="storyCrossing" type="button" hidden>Cross to Mangrove Bay</button>
   <aside id="missionHud" class="mission-hud" aria-label="Current contract" hidden>
     <strong></strong>
     <span role="status"></span>
@@ -1053,15 +2025,26 @@
   <div id="settingsOverlay" class="settings-overlay" hidden>
     <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="settings-heading">
-        <h2 id="settingsTitle">Player Menu</h2>
+        <div>
+          <h2 id="settingsTitle">Island</h2>
+          <button id="changeIslandBtn" type="button" onclick="location.href='lobby.html'"
+            style="font-size: 13px; padding: 5px 10px; margin-top: 6px;">&lt; Back to Lobby</button>
+        </div>
         <button id="dismissSettings" class="settings-close" type="button" aria-label="Close menu">×</button>
       </div>
-      <p class="keys">ESC to close</p>
       <div class="settings-tabs" role="tablist" aria-label="Player menu">
-        <button class="settings-tab" id="profileTab" type="button" role="tab" aria-selected="true" aria-controls="profilePanel">Profile</button>
-        <button class="settings-tab" id="missionsTab" type="button" role="tab" aria-selected="false" aria-controls="missionsPanel" tabindex="-1">Missions</button>
-        <button class="settings-tab" id="peopleTab" type="button" role="tab" aria-selected="false" aria-controls="peoplePanel" tabindex="-1">People</button>
-        <button class="settings-tab" id="settingsTab" type="button" role="tab" aria-selected="false" aria-controls="settingsPanel" tabindex="-1">Settings</button>
+        <button class="settings-tab" id="profileTab" type="button" role="tab" aria-selected="true"
+          aria-controls="profilePanel">Profile</button>
+        <button class="settings-tab" id="missionsTab" type="button" role="tab" aria-selected="false"
+          aria-controls="missionsPanel" tabindex="-1">Missions</button>
+        <button class="settings-tab" id="peopleTab" type="button" role="tab" aria-selected="false"
+          aria-controls="peoplePanel" tabindex="-1">People</button>
+        <button class="settings-tab" id="contactsTab" type="button" role="tab" aria-selected="false"
+          aria-controls="contactsPanel" tabindex="-1">Contacts</button>
+        <button class="settings-tab" id="leaderboardTab" type="button" role="tab" aria-selected="false"
+          aria-controls="leaderboardPanel" tabindex="-1">Most Wanted</button>
+        <button class="settings-tab" id="settingsTab" type="button" role="tab" aria-selected="false"
+          aria-controls="settingsPanel" tabindex="-1">Settings</button>
       </div>
       <div class="settings-content">
         <section id="profilePanel" class="settings-panel" role="tabpanel" aria-labelledby="profileTab">
@@ -1071,11 +2054,22 @@
           </div>
           <div class="profile-stats">
             <div class="profile-stat"><span>Level</span><strong id="profileLevel">1</strong></div>
+            <div class="profile-stat"><span>Rank</span><strong id="profileTitle">Petty Thug</strong></div>
+            <div class="profile-stat"><span>Crime points</span><strong id="profilePoints">0</strong></div>
             <div class="profile-stat"><span>Money</span><strong id="profileMoney">$0</strong></div>
+            <div class="profile-stat"><span>Kills</span><strong id="profileKills">0</strong></div>
+            <div class="profile-stat"><span>Cars stolen</span><strong id="profileCarsStolen">0</strong></div>
+            <div class="profile-stat"><span>Missions</span><strong id="profileMissions">0</strong></div>
+            <div class="profile-stat"><span>Taxi fares</span><strong id="profileFares">0</strong></div>
+            <div class="profile-stat"><span>Escapes</span><strong id="profileEscapes">0</strong></div>
+            <div class="profile-stat"><span>Arrests</span><strong id="profileArrests">0</strong></div>
           </div>
-          <div class="profile-card profile-character">
-            <span>Character</span>
-            <strong id="profileCharacter">Default</strong>
+          <div class="profile-card">
+            <span class="profile-next-label">Next level</span>
+            <div class="hud-xp-track profile-xp-track">
+              <div id="profileXpFill" class="hud-xp-fill"></div>
+            </div>
+            <strong id="profileXpText" class="profile-xp-text">0/100 pts</strong>
           </div>
         </section>
         <section id="missionsPanel" class="settings-panel" role="tabpanel" aria-labelledby="missionsTab" hidden>
@@ -1089,6 +2083,21 @@
             <div class="people-empty">No other players online.</div>
           </div>
         </section>
+        <section id="contactsPanel" class="settings-panel" role="tabpanel" aria-labelledby="contactsTab" hidden>
+          <h3>Contacts</h3>
+          <p>Locals and storyline faces. Walk up and press F to talk. Relationships grow over real conversations.
+          </p>
+          <div id="contactsList" class="contacts-list" aria-live="polite">
+            <div class="people-empty">No contacts yet.</div>
+          </div>
+        </section>
+        <section id="leaderboardPanel" class="settings-panel" role="tabpanel" aria-labelledby="leaderboardTab" hidden>
+          <h3>★ Most Wanted ★</h3>
+          <p>Top 10 criminals by banked crime points. Escape the cops to bank your spree.</p>
+          <div id="leaderboardList" class="leaderboard-list" aria-live="polite">
+            <div class="people-empty">Loading…</div>
+          </div>
+        </section>
         <section id="settingsPanel" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab" hidden>
           <h3>Settings</h3>
           <p>Adjust camera, graphics, and audio preferences.</p>
@@ -1097,7 +2106,8 @@
             <input id="cameraSpeed" type="range" min="0.2" max="5" step="0.1" value="2.2" />
           </div>
           <div class="settings-control">
-            <label for="drivingCameraPosition">Driving camera distance <output id="drivingCameraPositionValue"></output></label>
+            <label for="drivingCameraPosition">Driving camera distance <output
+                id="drivingCameraPositionValue"></output></label>
             <input id="drivingCameraPosition" type="range" min="6" max="20" step="0.5" value="10.5" />
           </div>
           <div class="settings-control">
@@ -1105,18 +2115,32 @@
             <input id="drivingCameraTilt" type="range" min="8" max="45" step="1" value="18" />
           </div>
           <div class="settings-control">
-            <label for="walkingCameraPosition">Walking camera distance <output id="walkingCameraPositionValue"></output></label>
+            <label for="walkingCameraPosition">Walking camera distance <output
+                id="walkingCameraPositionValue"></output></label>
             <input id="walkingCameraPosition" type="range" min="3.5" max="16" step="0.5" value="6.2" />
           </div>
           <div class="settings-control">
             <label for="drawDistance">Draw distance <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="1" max="4" step="1" value="2" />
           </div>
+          <h4 class="settings-subheading">HUD</h4>
+          <label class="settings-toggle" for="hudToggleMinimap">
+            <span>Show minimap</span>
+            <input id="hudToggleMinimap" type="checkbox" checked />
+          </label>
+          <label class="settings-toggle" for="hudToggleVehicle">
+            <span>Show car info (off = 10s on enter only)</span>
+            <input id="hudToggleVehicle" type="checkbox" checked />
+          </label>
+          <label class="settings-toggle" for="hudToggleWeapons">
+            <span>Show weapons</span>
+            <input id="hudToggleWeapons" type="checkbox" checked />
+          </label>
           <h4 class="settings-subheading">Controls</h4>
-          <div class="hud-top-left">
-            <strong id="map-name">Loading map...</strong><br />
-
-            <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q / 1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag: Orbit</span>
+          <div class="settings-controls-hint">
+            <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q /
+              1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag:
+              Orbit</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
         </section>
@@ -1145,6 +2169,10 @@
         <div class="debugger-cell">
           <span class="debugger-label">Connection</span>
           <span id="netStatus" class="net-badge">Offline (Solo)</span>
+        </div>
+        <div class="debugger-cell" id="branchCell" hidden>
+          <span class="debugger-label">Branch</span>
+          <strong id="branchOut"></strong>
         </div>
         <div class="debugger-cell">
           <span class="debugger-label">Set time</span>
@@ -1204,14 +2232,57 @@
 
     document.getElementById("debuggerClose")?.addEventListener("click", toggleDebugger);
   </script>
+
+  <script src="attribution.js"></script>
   <script type="module">
-    // Versioned asset path: busts browser/Cloudflare caches after a deploy.
+    // Match production nginx’s versioned cache path for the whole module graph.
     import { setLoadProgress, finishLoading, showLoadError } from "/v2/game3d/loading.js";
     import { requireAuth } from "/v2/game3d/auth.js";
+    import { fetchRegionMap } from "/v2/shared/island-map-schema.js";
+    import { DEFAULT_REGION_ID, getRegion } from "/v2/shared/regions.js";
+    import { prepareDevResume } from "/v2/game3d/dev-resume.js";
+    import { DOCKSIDE_SESSION, loadDocksideProfile } from "/v2/game3d/dockside-phone.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
-      window.__AUTH__ = await requireAuth();
+      const params = new URLSearchParams(location.search);
+      // Replay uses a canonical URL and a tab-local test token. Validate it
+      // via the same protected loopback endpoint even if this document
+      // navigation omitted its injected playtest UI flag.
+      const replay = params.get("playtest") === "dockside" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+        Boolean(sessionStorage.getItem(DOCKSIDE_SESSION));
+      const dockside = window.__GAME_CONFIG__?.docksidePlaytest || replay;
+      let regionId = dockside ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
+      const resume = dockside ? null : prepareDevResume(params, regionId);
+      const offline = params.get("offline") === "1";
+      const arrivalRegion = window.__GAME_CONFIG__?.storyArrivalRegion;
+      const crossing = dockside && !offline && arrivalRegion && params.get("regionId") === arrivalRegion;
+      // A reconnect may open while Bun is still restarting. In that case,
+      // wait for /me before reading the map so we don't render its fallback.
+      const mapLoading = resume || crossing ? null : fetchRegionMap(regionId);
+      if (dockside && !offline) {
+        window.__AUTH__ = await loadDocksideProfile();
+        window.__GAME_CONFIG__ ??= {};
+        window.__GAME_CONFIG__.docksidePlaytest = true;
+        window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
+        if (crossing) {
+          if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
+            location.replace(new URL("./game.html", location.href).href);
+            await new Promise(() => {});
+          }
+          regionId = arrivalRegion;
+        }
+      } else {
+        window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
+      }
+      if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
+        location.replace("lobby.html");
+        await new Promise(() => { });
+      }
+      window.__DEV_RESUME__ = resume;
+      window.__GAME_ACTIVE_REGION_ID__ = regionId;
+      window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
       const game = await import("/v2/game3d/main.js");
@@ -1225,4 +2296,5 @@
     }
   </script>
 </body>
+
 </html>

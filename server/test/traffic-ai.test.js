@@ -205,4 +205,122 @@ describe("Traffic simulation", () => {
     stepTraffic([solo], graph, 0.05, [{ x: ahead.x, z: ahead.z, speed: 0 }], () => 0.5);
     expect(solo.speed).toBeLessThan(12);
   });
+
+  test("steers around a road obstacle in smooth curves without sliding sideways", () => {
+    const graph = buildRoadLaneGraph();
+    const lane = mainEastLaneToward(graph, "main:-82");
+    const [car] = spawnTrafficFleet(1, graph, seededRng(23));
+    const start = samplePathAt(lane, 12);
+    Object.assign(car, {
+      pathId: lane.id,
+      laneId: lane.id,
+      pathKind: "lane",
+      pathS: 12,
+      x: start.x,
+      z: start.z,
+      heading: start.heading,
+      speed: 9.5,
+      cruiseSpeed: 9.5,
+      radius: 1.44,
+    });
+
+    const player = { ...samplePathAt(lane, 28), speed: 0, radius: 0.5, observer: true };
+    let maxLateral = 0;
+    let maxSteerAngle = 0;
+    let maxSlipAngle = 0;
+    let maxHeadingStep = 0;
+    let maxSidewaysWhileStopped = 0;
+    let minDistance = Infinity;
+    let prev = { x: car.x, z: car.z, heading: car.heading, lat: 0 };
+
+    for (let i = 0; i < 140; i++) {
+      stepTraffic([car], graph, 0.05, [player], () => 0);
+      const dx = car.x - prev.x;
+      const dz = car.z - prev.z;
+      const moved = Math.hypot(dx, dz);
+      const dLat = Math.abs(car.lateralOffset - prev.lat);
+
+      if (Math.abs(car.speed) < 0.05) {
+        maxSidewaysWhileStopped = Math.max(maxSidewaysWhileStopped, dLat);
+      }
+      if (moved > 0.02) {
+        const velAngle = Math.atan2(dx, dz);
+        const expected = car.speed >= 0 ? car.heading : car.heading + Math.PI;
+        maxSlipAngle = Math.max(maxSlipAngle, Math.abs(shortestAngle(expected, velAngle)));
+      }
+      const roadHeading = samplePathAt(graph.pathsById[car.pathId], car.pathS).heading;
+      maxSteerAngle = Math.max(maxSteerAngle, Math.abs(shortestAngle(roadHeading, car.heading)));
+      maxHeadingStep = Math.max(maxHeadingStep, Math.abs(shortestAngle(prev.heading, car.heading)));
+      maxLateral = Math.max(maxLateral, Math.abs(car.lateralOffset));
+      minDistance = Math.min(minDistance, Math.hypot(car.x - player.x, car.z - player.z));
+      prev = { x: car.x, z: car.z, heading: car.heading, lat: car.lateralOffset };
+      if (car.pathId === lane.id && car.pathS > 44) break;
+    }
+
+    expect(car.pathS).toBeGreaterThan(42);
+    expect(maxLateral).toBeGreaterThan(1.5);
+    expect(car.lateralOffset).toBeCloseTo(0, 2);
+    expect(car.lateralSlope).toBeCloseTo(0, 2);
+    expect(minDistance).toBeGreaterThan(1.9);
+    // Heading must turn into the curve (not stay parallel), stay aligned with motion,
+    // and never slide sideways while stopped.
+    expect(maxSidewaysWhileStopped).toBe(0);
+    expect(maxSteerAngle).toBeGreaterThan(0.25);
+    expect(maxSteerAngle).toBeLessThan(0.7);
+    expect(maxSlipAngle).toBeLessThan(0.18);
+    expect(maxHeadingStep).toBeLessThan(0.25);
+  });
+
+  test("backs up to gain steering runway when blocked point-blank instead of crab-walking", () => {
+    const graph = buildRoadLaneGraph();
+    const lane = mainEastLaneToward(graph, "main:-82");
+    const [car] = spawnTrafficFleet(1, graph, seededRng(29));
+    const start = samplePathAt(lane, 24.8);
+    Object.assign(car, {
+      pathId: lane.id,
+      laneId: lane.id,
+      pathKind: "lane",
+      pathS: 24.8,
+      x: start.x,
+      z: start.z,
+      heading: start.heading,
+      speed: 0,
+      cruiseSpeed: 9.5,
+      radius: 1.44,
+    });
+
+    const player = { ...samplePathAt(lane, 28), speed: 0, radius: 0.5, observer: true };
+    let reversed = false;
+    let maxSidewaysWhileStopped = 0;
+    let maxSlipAngle = 0;
+    let minDistance = Infinity;
+    let prev = { x: car.x, z: car.z, lat: 0 };
+
+    for (let i = 0; i < 180; i++) {
+      stepTraffic([car], graph, 0.05, [player], () => 0);
+      if (car.speed < -0.5) reversed = true;
+      const dx = car.x - prev.x;
+      const dz = car.z - prev.z;
+      const moved = Math.hypot(dx, dz);
+      const dLat = Math.abs(car.lateralOffset - prev.lat);
+      if (Math.abs(car.speed) < 0.05) {
+        maxSidewaysWhileStopped = Math.max(maxSidewaysWhileStopped, dLat);
+      }
+      if (moved > 0.02) {
+        const velAngle = Math.atan2(dx, dz);
+        const expected = car.speed >= 0 ? car.heading : car.heading + Math.PI;
+        maxSlipAngle = Math.max(maxSlipAngle, Math.abs(shortestAngle(expected, velAngle)));
+      }
+      minDistance = Math.min(minDistance, Math.hypot(car.x - player.x, car.z - player.z));
+      prev = { x: car.x, z: car.z, lat: car.lateralOffset };
+      if (car.pathId === lane.id && car.pathS > 44) break;
+    }
+
+    expect(reversed).toBe(true);
+    expect(car.pathS).toBeGreaterThan(42);
+    expect(car.lateralOffset).toBeCloseTo(0, 2);
+    expect(minDistance).toBeGreaterThan(1.9);
+    expect(maxSidewaysWhileStopped).toBe(0);
+    expect(maxSlipAngle).toBeLessThan(0.18);
+  });
 });

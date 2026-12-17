@@ -7,6 +7,8 @@ import {
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
+import { buildNpc } from "../npcs3d/builders.js";
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
@@ -15,6 +17,10 @@ const renderer = new PixelBuildingRenderer(canvas);
 const els = {
   title: document.getElementById("houseTitle"),
   presetSelect: document.getElementById("presetSelect"),
+  buildingMenu: document.getElementById("buildingMenu"),
+  buildingMenuList: document.getElementById("buildingMenuList"),
+  openBuildingMenu: document.getElementById("openBuildingMenu"),
+  closeBuildingMenu: document.getElementById("closeBuildingMenu"),
   paletteSelect: document.getElementById("paletteSelect"),
   propSelect: document.getElementById("propSelect"),
   seedInput: document.getElementById("seedInput"),
@@ -32,6 +38,11 @@ const els = {
   chkAntenna: document.getElementById("chkAntenna"),
   chkTank: document.getElementById("chkTank"),
   chkYard: document.getElementById("chkYard"),
+  scaleSection: document.getElementById("scaleSection"),
+  rngBuildingScale: document.getElementById("rngBuildingScale"),
+  valBuildingScale: document.getElementById("valBuildingScale"),
+  saveBuildingScaleBtn: document.getElementById("saveBuildingScaleBtn"),
+  buildingScaleStatus: document.getElementById("buildingScaleStatus"),
   wrapSideWing: document.getElementById("wrapSideWing"),
   wrapCarport: document.getElementById("wrapCarport"),
   wrapAwning: document.getElementById("wrapAwning"),
@@ -54,18 +65,59 @@ const els = {
 for (const cat of BUILDING_CATEGORIES) {
   const groupEl = document.createElement("optgroup");
   groupEl.label = cat.label;
+  const categoryEl = document.createElement("section");
+  categoryEl.className = "building-menu-category";
+  const headingEl = document.createElement("h3");
+  headingEl.textContent = cat.label;
+  const listEl = document.createElement("div");
+  listEl.className = "building-menu-list";
+  categoryEl.append(headingEl, listEl);
+
   for (const [key, preset] of Object.entries(PRESETS)) {
-    if ((preset.category || "houses") !== cat.id) continue;
+    if (preset.category !== cat.id) continue;
     const opt = document.createElement("option");
     opt.value = key;
     opt.textContent = preset.label;
     groupEl.appendChild(opt);
+
+    const buildingButton = document.createElement("button");
+    buildingButton.type = "button";
+    buildingButton.dataset.building = key;
+    buildingButton.textContent = preset.label;
+    buildingButton.addEventListener("click", () => {
+      els.presetSelect.value = key;
+      els.presetSelect.dispatchEvent(new Event("change"));
+    });
+    listEl.appendChild(buildingButton);
   }
   if (groupEl.children.length > 0) {
     els.presetSelect.appendChild(groupEl);
+    els.buildingMenuList.appendChild(categoryEl);
   }
 }
 els.presetSelect.value = "ref6";
+
+function setBuildingMenuOpen(isOpen) {
+  els.buildingMenu.classList.toggle("hidden", !isOpen);
+  els.buildingMenu.setAttribute("aria-hidden", String(!isOpen));
+  els.openBuildingMenu.classList.toggle("hidden", isOpen);
+  els.openBuildingMenu.setAttribute("aria-expanded", String(isOpen));
+}
+
+function syncBuildingMenuSelection(key) {
+  els.buildingMenuList.querySelectorAll("[data-building]").forEach((button) => {
+    if (button.dataset.building === key) {
+      button.setAttribute("aria-current", "true");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  });
+}
+
+els.openBuildingMenu.addEventListener("click", () => setBuildingMenuOpen(true));
+els.closeBuildingMenu.addEventListener("click", () => setBuildingMenuOpen(false));
+setBuildingMenuOpen(true);
+syncBuildingMenuSelection(els.presetSelect.value);
 
 for (const [key, pal] of Object.entries(PALETTES)) {
   const opt = document.createElement("option");
@@ -95,6 +147,66 @@ for (const [key, pal] of Object.entries(PALETTES)) {
 
 let currentRecipe = structuredClone(PRESETS.ref6);
 let currentBuild = null;
+const SCALE_STORAGE_KEY = "buildings3d.saved-scales";
+
+function setBuildingScaleStatus(message, isError = false) {
+  els.buildingScaleStatus.textContent = message;
+  els.buildingScaleStatus.classList.toggle("error", isError);
+}
+
+function readBuildingScaleOverrides() {
+  const saved = window.localStorage.getItem(SCALE_STORAGE_KEY);
+  if (saved === null) return {};
+  const overrides = JSON.parse(saved);
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
+    throw new Error("Saved scale data is not a building map.");
+  }
+  return overrides;
+}
+
+function loadSavedBuildingScale(recipe, presetKey) {
+  try {
+    const savedScale = readBuildingScaleOverrides()[presetKey];
+    if (savedScale === undefined) {
+      setBuildingScaleStatus("");
+      return;
+    }
+    if (!Number.isFinite(savedScale) || savedScale < 0.5 || savedScale > 2) {
+      throw new RangeError(`Saved scale for ${presetKey} must be between 50% and 200%.`);
+    }
+    recipe.modelScale = savedScale;
+    setBuildingScaleStatus(`Loaded saved scale (${Math.round(savedScale * 100)}%).`);
+  } catch (error) {
+    setBuildingScaleStatus(`Could not load saved scale: ${error.message}`, true);
+  }
+}
+
+loadSavedBuildingScale(currentRecipe, els.presetSelect.value);
+
+const scaleReferenceNpc = buildNpc(NPC_PRESETS_BY_ID.jason_coastal);
+scaleReferenceNpc.setPose("idle", 0);
+scaleReferenceNpc.group.name = "BuildingScaleReference";
+
+function placeScaleReference(bounds) {
+  scaleReferenceNpc.group.position.set(bounds.max.x + 0.7, 0, bounds.max.z + 0.7);
+}
+
+function fitViewToBounds(bounds) {
+  const center = bounds.getCenter(new THREE.Vector3());
+  const radius = bounds.getSize(new THREE.Vector3()).length() / 2 + 0.6;
+  const aspect = renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
+  const zoom = Math.max(0.55, Math.min(2.4, (5.8 * Math.min(1, aspect)) / radius));
+  renderer.setView(zoom, center.y, center.x, center.z);
+}
+
+function showHouseView() {
+  renderer.scene.add(currentBuild.group, scaleReferenceNpc.group);
+  setVisible(els.scaleSection, true);
+  const bounds = new THREE.Box3().setFromObject(currentBuild.group);
+  placeScaleReference(bounds);
+  bounds.union(new THREE.Box3().setFromObject(scaleReferenceNpc.group));
+  fitViewToBounds(bounds);
+}
 
 function setVisible(el, show) {
   el.classList.toggle("hidden", !show);
@@ -104,6 +216,9 @@ function syncUIFromRecipe(recipe) {
   const arch = recipe.archetype || "bungalow";
   els.title.textContent = recipe.label;
   els.seedInput.value = recipe.seed;
+  const modelScale = recipe.modelScale ?? 1;
+  els.rngBuildingScale.value = String(Math.round(modelScale * 100));
+  els.valBuildingScale.textContent = String(Math.round(modelScale * 100));
 
   // Show/hide archetype-specific controls cleanly
   setVisible(
@@ -159,6 +274,7 @@ function showProp(id) {
   if (!def) return;
   clearProp();
   if (currentBuild) renderer.scene.remove(currentBuild.group);
+  setVisible(els.scaleSection, false);
 
   // Sidewalk slab so the prop reads at street scale
   const display = new THREE.Group();
@@ -177,14 +293,13 @@ function showProp(id) {
   road.receiveShadow = true;
   display.add(road);
   display.add(def.make());
+  display.add(scaleReferenceNpc.group);
+  scaleReferenceNpc.group.position.set(2.15, 0, 0.45);
   currentProp = display;
   renderer.scene.add(display);
 
-  const size = new THREE.Box3().setFromObject(display).getSize(new THREE.Vector3());
-  const halfH = Math.max(size.y, size.x * 0.62) / 2 + 0.55;
-  const zoom = Math.max(0.7, Math.min(2.4, 5.8 / halfH));
+  fitViewToBounds(new THREE.Box3().setFromObject(display));
   els.title.textContent = `${def.label} — ${def.category}`;
-  renderer.setView(zoom, Math.min(size.y / 2, 1.6));
 }
 
 els.propSelect.addEventListener("change", () => {
@@ -192,9 +307,8 @@ els.propSelect.addEventListener("change", () => {
     showProp(els.propSelect.value);
   } else {
     clearProp();
-    if (currentBuild) renderer.scene.add(currentBuild.group);
+    if (currentBuild) showHouseView();
     els.title.textContent = currentRecipe.label;
-    renderer.setView(1.0, 1.1);
   }
 });
 
@@ -206,14 +320,41 @@ function rebuildHouse() {
     currentBuild.dispose();
   }
   currentBuild = buildProceduralHouse(currentRecipe);
-  renderer.scene.add(currentBuild.group);
-  renderer.setView(1.0, 1.1);
+  showHouseView();
 }
 
 // Event handlers
+els.rngBuildingScale.addEventListener("input", () => {
+  const percentage = Number(els.rngBuildingScale.value);
+  const modelScale = percentage / 100;
+  currentRecipe.modelScale = modelScale;
+  els.valBuildingScale.textContent = String(percentage);
+  setBuildingScaleStatus("Unsaved scale changes.");
+  if (currentBuild) {
+    currentBuild.group.scale.setScalar(modelScale);
+    showHouseView();
+  }
+});
+
+els.saveBuildingScaleBtn.addEventListener("click", () => {
+  try {
+    const overrides = readBuildingScaleOverrides();
+    const presetKey = els.presetSelect.value;
+    overrides[presetKey] = currentRecipe.modelScale ?? 1;
+    window.localStorage.setItem(SCALE_STORAGE_KEY, JSON.stringify(overrides));
+    setBuildingScaleStatus(
+      `Saved ${els.presetSelect.options[els.presetSelect.selectedIndex].textContent} in this browser.`
+    );
+  } catch (error) {
+    setBuildingScaleStatus(`Could not save scale: ${error.message}`, true);
+  }
+});
+
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
   currentRecipe = structuredClone(PRESETS[key]);
+  loadSavedBuildingScale(currentRecipe, key);
+  syncBuildingMenuSelection(key);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
 });
@@ -235,7 +376,9 @@ els.signTextInput.addEventListener("input", () => {
 
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = Math.floor(1 + Math.random() * 99998);
+  const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
+  currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
 });
@@ -249,7 +392,9 @@ els.randomAnyBtn.addEventListener("click", () => {
 
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
+  const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
+  currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
 });

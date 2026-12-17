@@ -24,21 +24,124 @@ test("one local origin serves the game, map editor, API, and live-reload events"
       const html = await response.text();
       expect(html).toContain(`"apiUrl":"${game.url}"`);
       expect(html).toContain('new EventSource("/__reload")');
+      if (page === "game.html") {
+        expect(html).toContain('"branch":"local-test"');
+        expect(html).toContain('id="branchOut"');
+      }
     }
+    expect((await fetch(`${game.url}/admin.html`)).status).toBe(200);
+    expect((await fetch(`${game.url}/admin/users`)).status).toBe(200);
+    expect((await fetch(`${game.url}/admin.html`, {
+      headers: { "X-Forwarded-For": "203.0.113.5" },
+    })).status).toBe(403);
+    expect((await fetch(`${game.url}/admin.html`, {
+      headers: { "Sec-Fetch-Site": "cross-site" },
+    })).status).toBe(403);
+    expect((await fetch(`${game.url}/admin/users`, {
+      headers: { "X-Forwarded-For": "203.0.113.5" },
+    })).status).toBe(403);
+    expect((await fetch(`${game.url}/admin/users`, {
+      headers: { Origin: "https://attacker.example" },
+    })).status).toBe(403);
+    expect((await fetch(`${game.url}/admin.js`, {
+      headers: { "X-Forwarded-For": "203.0.113.5" },
+    })).status).toBe(403);
+    const adminPage = await fetch(`${game.url}/admin.html`);
+    expect(adminPage.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     expect((await fetch(`${game.url}/me`)).status).toBe(401);
+    for (const asset of ["/game3d/main.js", "/data/island-maps/vice-key-1.json"]) {
+      const initial = await fetch(game.url + asset);
+      const etag = initial.headers.get("etag");
+      expect(initial.headers.get("cache-control")).toBe("public, no-cache");
+      expect(etag).toBeTruthy();
+      expect((await initial.text()).length).toBeGreaterThan(0);
+      const repeated = await fetch(game.url + asset, { headers: { "If-None-Match": etag } });
+      expect(repeated.status).toBe(304);
+      expect(await repeated.text()).toBe("");
+    }
 
     const response = await fetch(`${game.url}/__reload`, { signal: AbortSignal.timeout(2500) });
     expect(response.headers.get("content-type")).toContain("text/event-stream");
     events = response.body.getReader();
     const decoder = new TextDecoder();
     expect(decoder.decode((await events.read()).value)).toContain("connected");
-    await writeFile(join(root, "trigger.html"), "<!doctype html>");
-    expect(decoder.decode((await events.read()).value)).toContain("data: reload");
+    await writeFile(join(root, "notes.json"), "{}"); // Not a client file: do not announce it.
+    await writeFile(join(root, "game.html"), "<!doctype html>");
+    expect(decoder.decode((await events.read()).value)).toBe('data: ["game.html"]\n\n');
   } finally {
     await events?.cancel().catch(() => {});
     reload.close();
     await game?.stop();
-    await rm(join(root, "trigger.html"), { force: true });
+    await rm(join(root, "game.html"), { force: true });
+    await rm(join(root, "notes.json"), { force: true });
     await rmdir(root);
+  }
+});
+
+test("the detached auto shop is served only on the local dev origin", async () => {
+  const config = { host: "127.0.0.1", port: 0, serveStatic: true, apiUrl: "", databaseUrl: "", trafficCount: 0 };
+  const reload = createLocalReload(import.meta.dir);
+  let dev;
+  let production;
+  try {
+    dev = await createGameServer({ ...config, localDev: { checkout: { branch: "local-test" }, reload } });
+    production = await createGameServer(config);
+    let entryHtml;
+    for (const path of ["/auto-shop/", "/auto-shop/index.html"]) {
+      const page = await fetch(dev.url + path);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-type")).toContain("text/html");
+      entryHtml = await page.text();
+      expect(entryHtml).toContain("Afterhours Customs");
+      expect(entryHtml).not.toContain("__GAME_CONFIG__");
+      expect((await fetch(production.url + path)).status).toBe(403);
+    }
+    const css = await fetch(dev.url + "/auto-shop/shop.css");
+    expect(css.status).toBe(200);
+    expect(css.headers.get("content-type")).toContain("text/css");
+    expect((await fetch(production.url + "/auto-shop/shop.css")).status).toBe(403);
+
+    // Loading the HTML alone is not enough: one missing import stops the shop boot.
+    const pageUrl = new URL("/auto-shop/index.html", dev.url);
+    const entry = entryHtml.match(/<script type="module" src="([^"]+)"/)[1];
+    const { imports } = JSON.parse(entryHtml.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    const transpiler = new Bun.Transpiler({ loader: "js" });
+    const pending = [new URL(entry, pageUrl)];
+    const checked = new Set();
+    while (pending.length) {
+      const url = pending.pop();
+      if (checked.has(url.href)) continue;
+      checked.add(url.href);
+      expect(url.origin).toBe(pageUrl.origin);
+      const asset = await fetch(url);
+      expect(asset.status, url.pathname).toBe(200);
+      expect(asset.headers.get("content-type")).toContain("javascript");
+      for (const { kind, path } of transpiler.scanImports(await asset.text())) {
+        if (kind !== "import-statement" && kind !== "dynamic-import") continue;
+        const resolved = Object.hasOwn(imports, path) ? new URL(imports[path], pageUrl) : new URL(path, url);
+        pending.push(resolved);
+      }
+      if (url.pathname.startsWith("/auto-shop/")) {
+        expect((await fetch(production.url + url.pathname)).status).toBe(403);
+      }
+    }
+    for (const name of ["profiles.js", "coachwork.js", "signatures.js"]) {
+      for (const server of [dev, production]) {
+        const asset = await fetch(server.url + "/cars3d/show-models/" + name);
+        expect(asset.status).toBe(200);
+        expect(asset.headers.get("content-type")).toContain("javascript");
+        await asset.text();
+      }
+    }
+    for (const path of ["README.md", "export-local.mjs", "shop.test.mjs", "%2e%2e%2fserver%2findex.js"]) {
+      expect((await fetch(dev.url + "/auto-shop/" + path)).status).toBe(403);
+    }
+    expect((await fetch(dev.url + "/auto-shop/index.html", {
+      headers: { "X-Forwarded-For": "203.0.113.5" },
+    })).status).toBe(403);
+  } finally {
+    reload.close();
+    await dev?.stop();
+    await production?.stop();
   }
 });

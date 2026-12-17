@@ -1,3 +1,11 @@
+import { getMangroveAsset } from "../shared/mangrove-assets.js";
+import { resolveMapGround } from "../shared/ground-resolver.js";
+import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
+import { landHeight } from "../shared/island-math.js";
+import { getHarborAsset } from "../shared/rust-harbor.js";
+import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
+import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
+import { indexPadFloors, padMeshes, padTerrain, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
 import { buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -6,7 +14,7 @@ import {
   createWoodPlankTexture,
   createPixelMaterial,
 } from "../buildings3d/textures.js";
-import { createWorldBox } from "../buildings3d/geometry.js";
+import { createGroundPad, createWorldBox } from "../buildings3d/geometry.js";
 import { createPicketFence, createPicnicTable, createTrashCan } from "../buildings3d/props.js";
 import {
   getCrossStreetsX,
@@ -24,6 +32,8 @@ import {
   buildIslandStaticLayout,
   getApproxBuildingSize,
   getAssetApproxSize,
+  getDriveThroughWallColliders,
+  viceKeyDrivingFootprint,
   getRotatedAabbExtents,
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
@@ -54,10 +64,51 @@ function makeRng(seed) {
  * natural tree clusters, scattered lawn grass tufts, and optional parked cars
  * and authored region map object overrides.
  */
+const foundationMat = new THREE.MeshStandardMaterial({color:"#797567", roughness:.96});
+const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","stack","jib","mast","beacon","container","wreck","panel","prison","watch","frame","crane","reactor","cooling","switchgear","depot","kiosk","shelter","districtsign","pallets","mural","cornerhall","stepshop","taproom","signalbox","fishhut","lookout","payphone","servicebin","sliphouse","showroom","atelier","art","watertower","billboard","mascotdiner","dockstack","dockreefer","docktanks","dockcrates","docklift","trailerhome"]);
+
+const CIVIC_PRESETS = new Set(["house:policeStation","house:fireStation","house:hospital"]);
+
+function groundAuthoredObject(obj, assetType, scale, map) {
+  // Fitted homes are handled together with default lots after all overrides.
+  if (obj.userData.fitFoundation) return;
+  const spec = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
+  const {x,z} = obj.position, angle = obj.rotation.y;
+  const base = landHeight(x,z,map);
+  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall","securitypanel","securitygate"].includes(spec.kind)) {
+    drapeMeshes(obj,map);
+    return;
+  }
+  const civic = !spec && CIVIC_PRESETS.has(assetType) ? getAssetApproxSize(assetType,1,scale).body : null;
+  if ((spec && FOUNDATION_KINDS.has(spec.kind)) || civic) {
+    const worldW=civic?civic.halfW*2:spec.w*scale, worldD=civic?civic.halfD*2:spec.d*scale;
+    const c=Math.cos(angle), s=Math.sin(angle);
+    let high=base, low=base;
+    for(const ix of [-1,0,1]) for(const iz of [-1,0,1]) {
+      const a=worldW*ix/2, b=worldD*iz/2;
+      const elevation=landHeight(x+a*c+b*s,z-a*s+b*c,map);
+      high=Math.max(high,elevation); low=Math.min(low,elevation);
+    }
+    if (high-low > .15) {
+      const modelScale=obj.scale.x;
+      const depth=(high-low+.10)/modelScale;
+      const slab=new THREE.Mesh(new THREE.BoxGeometry(worldW/modelScale,depth,worldD/modelScale),foundationMat);
+      slab.position.y=-depth/2;
+      slab.receiveShadow=true;
+      obj.add(slab);
+    }
+    obj.position.y+=high;
+  } else {
+    obj.position.y+=base;
+  }
+}
+
 export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
 ) {
+  const ground = applyMapObjects && map ? resolveMapGround(map) : null;
+  const derived = ground ? createGroundLayer(map, ground) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
   root.name = "IslandBuildingsAndFoliage";
 
@@ -160,7 +211,7 @@ export function populateIslandWorld(
     const { group } = buildProceduralHouse(cleanRecipe);
     group.position.set(x, 0, z);
     group.rotation.y = rotY;
-    group.scale.setScalar(scale);
+    group.scale.setScalar(scale * (cleanRecipe.modelScale ?? 1));
     group.userData.stableId = lotId;
     group.userData.lotId = lotId;
     group.userData.isBuilding = true;
@@ -170,7 +221,8 @@ export function populateIslandWorld(
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(cleanRecipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    const colliderRef = { x, z, halfW: rotExt.halfW, halfD: rotExt.halfD };
+    const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD,
+      drivingFootprint: viceKeyDrivingFootprint(map, lotId, sz) };
     colliders.push(colliderRef);
 
     const footprintRef = {
@@ -232,7 +284,7 @@ export function populateIslandWorld(
       const fullD = padZMax - padZMin;
       const fullMidZ = (padZMin + padZMax) * 0.5;
 
-      const pad = createWorldBox(padW, 0.036, fullD, concreteMat, 2.5);
+      const pad = createGroundPad(padW, 0.036, fullD, concreteMat, 2.5);
       pad.position.set(x, 0.018, fullMidZ);
       pad.castShadow = false;
       root.add(pad);
@@ -262,17 +314,17 @@ export function populateIslandWorld(
           : [x - 2.6, x + 0.4];
 
       for (const sx of stallXs) {
-        const line = createWorldBox(0.14, 0.044, 2.8, stripeMat, 1.0);
+        const line = createGroundPad(0.14, 0.044, 2.8, stripeMat, 1.0);
         line.position.set(sx - 1.15, 0.022, stallBaseZ);
         line.castShadow = false;
         root.add(line);
 
-        const stop = createWorldBox(1.45, 0.1, 0.18, curbStopMat, 1.0);
+        const stop = createGroundPad(1.45, 0.1, 0.18, curbStopMat, 1.0);
         stop.position.set(sx, 0.05, stallBaseZ - frontDirZ * 1.25);
         stop.castShadow = false;
         root.add(stop);
       }
-      const endLine = createWorldBox(0.14, 0.044, 2.8, stripeMat, 1.0);
+      const endLine = createGroundPad(0.14, 0.044, 2.8, stripeMat, 1.0);
       endLine.position.set(stallXs[stallXs.length - 1] + 1.15, 0.022, stallBaseZ);
       endLine.castShadow = false;
       root.add(endLine);
@@ -299,13 +351,13 @@ export function populateIslandWorld(
     } else if (lotKind === "waterfront") {
       const padW = sz.w + 2.4;
       const padD = sz.d + 2.2;
-      const yardPad = createWorldBox(padW, 0.036, padD, sandPatchMat, 2.5);
+      const yardPad = createGroundPad(padW, 0.036, padD, sandPatchMat, 2.5);
       yardPad.position.set(x, 0.018, z);
       yardPad.castShadow = false;
       root.add(yardPad);
       registerNoFoliage(x, z, padW + 1.0, padD + 1.0);
 
-      const deckPad = createWorldBox(sz.w * 0.72, 0.044, 1.5, deckPatchMat, 1.5);
+      const deckPad = createGroundPad(sz.w * 0.72, 0.044, 1.5, deckPatchMat, 1.5);
       deckPad.position.set(x, 0.022, z + frontDirZ * (sz.radiusZ + 0.4));
       deckPad.castShadow = false;
       root.add(deckPad);
@@ -315,7 +367,7 @@ export function populateIslandWorld(
       const driveLen = Math.abs(roadCurbZ - startZ);
       if (driveLen > 1.2) {
         const driveZ = (startZ + roadCurbZ) * 0.5;
-        const drive = createWorldBox(2.6, 0.032, driveLen + 0.5, gravelMat, 2.0);
+        const drive = createGroundPad(2.6, 0.032, driveLen + 0.5, gravelMat, 2.0);
         drive.position.set(driveX, 0.016, driveZ);
         drive.castShadow = false;
         root.add(drive);
@@ -328,7 +380,7 @@ export function populateIslandWorld(
     } else {
       const padW = sz.w + 2.0;
       const padD = sz.d + 1.8;
-      const housePad = createWorldBox(padW, 0.036, padD, concreteMat, 2.0);
+      const housePad = createGroundPad(padW, 0.036, padD, concreteMat, 2.0);
       housePad.position.set(x, 0.018, z);
       housePad.castShadow = false;
       root.add(housePad);
@@ -340,7 +392,7 @@ export function populateIslandWorld(
       const driveLen = Math.abs(roadCurbZ - driveStartZ);
       if (driveLen > 1.0) {
         const driveZ = (driveStartZ + roadCurbZ) * 0.5;
-        const drive = createWorldBox(2.75, 0.034, driveLen + 0.5, concreteMat, 2.0);
+        const drive = createGroundPad(2.75, 0.034, driveLen + 0.5, concreteMat, 2.0);
         drive.position.set(driveX, 0.017, driveZ);
         drive.castShadow = false;
         root.add(drive);
@@ -353,7 +405,7 @@ export function populateIslandWorld(
       const walkLen = Math.abs(roadCurbZ - walkStartZ);
       if (walkLen > 0.8) {
         const walkZ = (walkStartZ + roadCurbZ) * 0.5;
-        const walk = createWorldBox(1.15, 0.034, walkLen + 0.4, concreteMat, 1.5);
+        const walk = createGroundPad(1.15, 0.034, walkLen + 0.4, concreteMat, 1.5);
         walk.position.set(walkX, 0.017, walkZ);
         walk.castShadow = false;
         root.add(walk);
@@ -411,74 +463,76 @@ export function populateIslandWorld(
     return true;
   }
 
-  let foliageSeq = 0;
+  if (map?.regionId !== RUST_HARBOR_ID && !map?.terrain?.authoredOnly) {
+    let foliageSeq = 0;
 
-  // Beachfront palm clusters along the golden north beach
-  for (let x = -18; x <= Math.min(96, halfLen - 24); x += 11) {
-    const b = getIslandBoundsZ(x, map);
-    if (!b) continue;
-    const tz = b.northZ + 5.8 + (rng() - 0.5) * 3.0;
-    if (isSpotFreeForFoliage(x, tz, 2.0)) {
-      const cluster = rng() > 0.35
-        ? createTreeCluster(rng, "palm")
-        : createPalmTree(0.95 + rng() * 0.4, rng() * Math.PI * 2);
-      cluster.position.set(x, 0, tz);
-      cluster.userData.stableId = `foliage-beach-${++foliageSeq}`;
-      root.add(cluster);
-      cullables.push({ obj: cluster, x, z: tz, tier: "tree" });
-      registerNoFoliage(x, tz, 3.6, 3.6);
+    // Beachfront palm clusters along the golden north beach
+    for (let x = -18; x <= Math.min(96, halfLen - 24); x += 11) {
+      const b = getIslandBoundsZ(x, map);
+      if (!b) continue;
+      const tz = b.northZ + 5.8 + (rng() - 0.5) * 3.0;
+      if (isSpotFreeForFoliage(x, tz, 2.0)) {
+        const cluster = rng() > 0.35
+          ? createTreeCluster(rng, "palm")
+          : createPalmTree(0.95 + rng() * 0.4, rng() * Math.PI * 2);
+        cluster.position.set(x, 0, tz);
+        cluster.userData.stableId = `foliage-beach-${++foliageSeq}`;
+        root.add(cluster);
+        cullables.push({ obj: cluster, x, z: tz, tier: "tree" });
+        registerNoFoliage(x, tz, 3.6, 3.6);
+      }
     }
-  }
 
-  // Tight multi-tree clusters
-  let placedClusters = 0;
-  for (let attempt = 0; attempt < 360 && placedClusters < 34; attempt++) {
-    const tx = -(halfLen - 12) + rng() * ((halfLen - 12) * 2);
-    const tz = -46 + rng() * 92;
-    if (!isSpotFreeForFoliage(tx, tz, 2.7)) continue;
+    // Tight multi-tree clusters
+    let placedClusters = 0;
+    for (let attempt = 0; attempt < 360 && placedClusters < 34; attempt++) {
+      const tx = -(halfLen - 12) + rng() * ((halfLen - 12) * 2);
+      const tz = -46 + rng() * 92;
+      if (!isSpotFreeForFoliage(tx, tz, 2.7)) continue;
 
-    const r = rng();
-    const style = r < 0.25 ? "palm" : r > 0.80 ? "poinciana" : "mixed";
-    const cluster = createTreeCluster(rng, style);
-    cluster.position.set(tx, 0, tz);
-    cluster.userData.stableId = `foliage-cluster-${++foliageSeq}`;
-    root.add(cluster);
-    cullables.push({ obj: cluster, x: tx, z: tz, tier: "tree" });
-    registerNoFoliage(tx, tz, 4.4, 4.4);
-    placedClusters++;
-  }
+      const r = rng();
+      const style = r < 0.25 ? "palm" : r > 0.80 ? "poinciana" : "mixed";
+      const cluster = createTreeCluster(rng, style);
+      cluster.position.set(tx, 0, tz);
+      cluster.userData.stableId = `foliage-cluster-${++foliageSeq}`;
+      root.add(cluster);
+      cullables.push({ obj: cluster, x: tx, z: tz, tier: "tree" });
+      registerNoFoliage(tx, tz, 4.4, 4.4);
+      placedClusters++;
+    }
 
-  // Small flowering shrubs near building corners / yard edges
-  let placedShrubs = 0;
-  for (let attempt = 0; attempt < 220 && placedShrubs < 42; attempt++) {
-    const sx = -(halfLen - 16) + rng() * ((halfLen - 16) * 2);
-    const sz = -46 + rng() * 92;
-    if (!isSpotFreeForFoliage(sx, sz, 0.9)) continue;
-    const bush = createGroundBush(0.75 + rng() * 0.45, rng() > 0.5);
-    bush.position.set(sx, 0, sz);
-    bush.userData.stableId = `foliage-shrub-${++foliageSeq}`;
-    root.add(bush);
-    cullables.push({ obj: bush, x: sx, z: sz, tier: "prop" });
-    placedShrubs++;
-  }
+    // Small flowering shrubs near building corners / yard edges
+    let placedShrubs = 0;
+    for (let attempt = 0; attempt < 220 && placedShrubs < 42; attempt++) {
+      const sx = -(halfLen - 16) + rng() * ((halfLen - 16) * 2);
+      const sz = -46 + rng() * 92;
+      if (!isSpotFreeForFoliage(sx, sz, 0.9)) continue;
+      const bush = createGroundBush(0.75 + rng() * 0.45, rng() > 0.5);
+      bush.position.set(sx, 0, sz);
+      bush.userData.stableId = `foliage-shrub-${++foliageSeq}`;
+      root.add(bush);
+      cullables.push({ obj: bush, x: sx, z: sz, tier: "prop" });
+      placedShrubs++;
+    }
 
-  // Scatter small outlined grass/weed/bush tufts across open green lawns
-  let placedTufts = 0;
-  for (let attempt = 0; attempt < 650 && placedTufts < 210; attempt++) {
-    const gx = -(halfLen - 8) + rng() * ((halfLen - 8) * 2);
-    const gz = -48 + rng() * 96;
-    const b = getIslandBoundsZ(gx, map);
-    if (!b) continue;
-    if (gx >= -24 && gx <= 108 && gz < Math.min(b.northZ + 14.5, northRoadBaseZ - 4.5)) continue;
-    if (!isSpotFreeForFoliage(gx, gz, 0.45)) continue;
+    // Scatter small outlined grass/weed/bush tufts across open green lawns
+    let placedTufts = 0;
+    for (let attempt = 0; attempt < 650 && placedTufts < 210; attempt++) {
+      const gx = -(halfLen - 8) + rng() * ((halfLen - 8) * 2);
+      const gz = -48 + rng() * 96;
+      const b = getIslandBoundsZ(gx, map);
+      if (!b) continue;
+      if (gx >= -24 && gx <= 108 && gz < Math.min(b.northZ + 14.5, northRoadBaseZ - 4.5)) continue;
+      if (!isSpotFreeForFoliage(gx, gz, 0.45)) continue;
 
-    const tuft = createGrassTuftCluster(rng);
-    tuft.position.set(gx, 0, gz);
-    tuft.rotation.y = rng() * Math.PI * 2;
-    tuft.userData.stableId = `foliage-tuft-${++foliageSeq}`;
-    root.add(tuft);
-    cullables.push({ obj: tuft, x: gx, z: gz, tier: "grass" });
-    placedTufts++;
+      const tuft = createGrassTuftCluster(rng);
+      tuft.position.set(gx, 0, gz);
+      tuft.rotation.y = rng() * Math.PI * 2;
+      tuft.userData.stableId = `foliage-tuft-${++foliageSeq}`;
+      root.add(tuft);
+      cullables.push({ obj: tuft, x: gx, z: gz, tier: "grass" });
+      placedTufts++;
+    }
   }
 
   // =========================================================
@@ -519,6 +573,7 @@ export function populateIslandWorld(
   // =========================================================
   // APPLY AUTHORED MAP OBJECTS (OVERRIDES / ADDED / CLONED)
   // =========================================================
+  const padSettings = new Map();
   if (applyMapObjects && Array.isArray(map?.objects) && map.objects.length > 0) {
     const byStableId = new Map();
     const creationOrder = [...root.children];
@@ -556,6 +611,8 @@ export function populateIslandWorld(
       if (entry.source === "default" || !entry.source) {
         const obj = resolveDefaultChild(entry.id);
         if (!obj) continue;
+        if (entry.pad) padSettings.set(obj, entry.pad);
+        const lotEntry = lotEntriesById.get(obj.userData?.stableId);
         if (entry.deleted) {
           obj.visible = false;
           obj.userData.deletedByMap = true;
@@ -566,7 +623,7 @@ export function populateIslandWorld(
           obj.userData.deletedByMap = false;
           obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
           obj.rotation.y = rotY;
-          obj.scale.setScalar(scale);
+          obj.scale.setScalar(scale * (lotEntry?.recipe?.modelScale ?? 1));
           const cullEntry = cullableByObj.get(obj);
           if (cullEntry) {
             cullEntry.x = obj.position.x;
@@ -574,7 +631,6 @@ export function populateIslandWorld(
           }
         }
 
-        const lotEntry = lotEntriesById.get(obj.userData?.stableId);
         if (lotEntry) {
           if (entry.deleted) {
             removedColliders.add(lotEntry.colliderRef);
@@ -583,6 +639,10 @@ export function populateIslandWorld(
           } else {
             const sz = getApproxBuildingSize(lotEntry.recipe, scale);
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+            lotEntry.colliderRef.rotY = rotY;
+            lotEntry.colliderRef.body = sz.body;
+            lotEntry.colliderRef.platform = sz.platform;
+            lotEntry.colliderRef.drivingFootprint = viceKeyDrivingFootprint(map, entry.id, sz);
             lotEntry.colliderRef.x = obj.position.x;
             lotEntry.colliderRef.z = obj.position.z;
             lotEntry.colliderRef.halfW = rotExt.halfW;
@@ -608,6 +668,7 @@ export function populateIslandWorld(
           }
         }
       } else if (entry.source === "added" && !entry.deleted) {
+        if (derived?.replaced?.has(entry.id)) continue;
         if (!spawnLocalParkedCars && entry.assetType?.startsWith("car:")) continue;
         if (entry.assetType?.startsWith("car:")) {
           const modelId = entry.assetType.slice("car:".length);
@@ -624,8 +685,13 @@ export function populateIslandWorld(
         const { obj, def } = created;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
-        obj.scale.setScalar(scale);
+        const recipeScale = entry.assetType?.startsWith("house:") ? (obj.userData?.modelScale ?? 1) : 1;
+        obj.scale.setScalar(scale * recipeScale);
+        if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
+        if (map?.terrain?.elevationZones?.length) {
+          if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
+        }
         root.add(obj);
 
         const tier =
@@ -646,9 +712,13 @@ export function populateIslandWorld(
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
           if (!sz.isFlat) {
-            colliders.push({
+            const walls = getDriveThroughWallColliders(sz, obj.position.x, obj.position.z, rotY);
+            if (walls) colliders.push(...walls);
+            else colliders.push({
               x: obj.position.x,
               z: obj.position.z,
+              rotY, body: sz.body, platform: sz.platform,
+              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -676,23 +746,29 @@ export function populateIslandWorld(
           }
         }
         const obj = src.clone(true);
+        const srcLot = lotEntriesById.get(src.userData?.stableId);
         obj.visible = true;
         obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
-        obj.scale.setScalar(scale);
+        obj.scale.setScalar(scale * (srcLot?.recipe?.modelScale ?? 1));
+        if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
+        if (map?.terrain?.elevationZones?.length) {
+          if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
+        }
         root.add(obj);
 
         if (entry.category === "building") {
           cullables.push({ obj, x: obj.position.x, z: obj.position.z, tier: "building" });
-          const srcLot = lotEntriesById.get(src.userData?.stableId);
           if (srcLot) {
             const sz = getApproxBuildingSize(srcLot.recipe, scale);
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
             colliders.push({
               x: obj.position.x,
               z: obj.position.z,
+              rotY, body: sz.body, platform: sz.platform,
+              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -728,6 +804,29 @@ export function populateIslandWorld(
         if (removedPois.has(pois[i])) pois.splice(i, 1);
       }
     }
+  }
+
+  // Apply after cloning and transforms, before static batching.
+  if (applyMapObjects) {
+    const land = ground ? null : padTerrain(map);
+    const floors = [];
+    for (const obj of root.children) {
+      if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
+      const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
+      if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") && map?.terrain?.elevationZones?.length) {
+        obj.position.y += foundationOwner?.entry.foundation === "flatten"
+          ? foundationOwner.foundationHeight ?? fitHouseFoundation(obj, map)
+          : fitHouseFoundation(obj, map);
+      }
+      const owner = lotEntriesById.get(obj.userData.lotId)?.group;
+      const pads = padMeshes(obj);
+      const settings = padSettings.get(obj) ?? padSettings.get(owner);
+      if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings, map);
+      else updatePads(pads, land, settings, map);
+      floors.push(...pads);
+    }
+    indexPadFloors(map, [...floors, ...(derived?.floorMeshes || [])]);
+    if (derived) root.add(derived.layer);
   }
 
   return {

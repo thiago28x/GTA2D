@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getStiltHouseMetrics } from "../../shared/stilt-house-layout.js";
 import {
   createSidingTexture,
   createShingleTexture,
@@ -11,7 +12,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import {
-  createWorldBox,
+  createGroundPad, createWorldBox,
   createGableRoof,
   createHipRoof,
   createLeanToRoof,
@@ -47,18 +48,20 @@ export function buildStiltHouse(recipe, textures) {
   const f = recipe.features;
   const cfg = recipe.stilt;
   const isBayou = cfg.variant === "bayouCabin";
+  const isJake = cfg.variant === "jakeBlue";
 
   const stiltH = cfg.stiltHeight;
   const w = cfg.width;
   const d = cfg.depth;
+  root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
 
-  const wallTex = isBayou
+  const wallTex = isBayou || isJake
     ? createWoodPlankTexture(pal.wall, recipe.seed + 11)
     : createSidingTexture(pal.wall, recipe.seed + 11);
   const deckTex = createWoodPlankTexture(pal.deckWood || "#9d683d", recipe.seed + 33);
-  const roofTex = isBayou
+  const roofTex = isBayou || isJake
     ? createPatchedCorrugatedTexture(pal.roof, pal.rustPatch || "#a85a32", recipe.seed + 22)
     : createShingleTexture(pal.roof, recipe.seed + 22);
   textures.push(wallTex, deckTex, roofTex);
@@ -73,22 +76,16 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   // 1. ELEVATED DECK PLATFORM & STILTS WITH X-BRACING
   // =========================================================
-  const deckW = isBayou ? w + 2.1 : w + 1.3;
-  const deckD = isBayou ? d + 1.5 : d + 0.2;
-  const deckOffX = isBayou ? -0.35 : 0.55;
-  const deckOffZ = isBayou ? 0.55 : 0;
+  const metrics = getStiltHouseMetrics(cfg);
+  const { deckW, deckD, deckOffX, deckOffZ, xMin, xMax, zMin, zMax, floorY } = metrics;
 
   const deckSlab = createWorldBox(deckW, 0.22, deckD, deckMat, 1.8);
   deckSlab.position.set(deckOffX, stiltH, deckOffZ);
   root.add(deckSlab);
 
   // Corner & mid stilt posts
-  const cols = 3;
-  const rows = 2;
-  const xMin = deckOffX - deckW * 0.5 + 0.24;
-  const xMax = deckOffX + deckW * 0.5 - 0.24;
-  const zMin = deckOffZ - deckD * 0.5 + 0.24;
-  const zMax = deckOffZ + deckD * 0.5 - 0.24;
+  const cols = isJake ? 4 : 3;
+  const rows = isJake ? 3 : 2;
 
   for (let ix = 0; ix < cols; ix++) {
     const px = xMin + (ix / (cols - 1)) * (xMax - xMin);
@@ -129,12 +126,296 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   // 2. MAIN ELEVATED HOUSE VOLUME & ROOF
   // =========================================================
-  const floorY = stiltH + 0.11;
   const walls = createWorldBox(w, wallH, d, wallMat);
   walls.position.set(0, floorY + wallH * 0.5, 0);
   root.add(walls);
 
-  if (isBayou) {
+
+  if (isJake) {
+    // jake_blue_stilt: faded teal Keys house on tall weathered posts,
+    // big wrap deck, external front staircase, ground-floor room below.
+    const roof = createGableRoof({
+      width: w,
+      depth: d,
+      ridgeHeight: roofH,
+      overhangX: 0.4,
+      overhangZ: 0.42,
+      thickness: 0.13,
+      roofMaterial: roofMat,
+      trimMaterial: roofTrimMat,
+      gableWallMaterial: wallMat,
+      ridgeAxis: "x",
+    });
+    roof.position.set(0, floorY + wallH, 0);
+    root.add(roof);
+
+    const shutterMat = createPixelMaterial(pal.shutter || "#9aa39b");
+    const addShutterWindow = (x, y, z, ry = 0, hasAC = false) => {
+      const win = createWindow({ width: 0.72, height: 0.92, hasAC });
+      win.position.set(x, y, z);
+      win.rotation.y = ry;
+      root.add(win);
+      for (const side of [-1, 1]) {
+        const shutter = createWorldBox(0.3, 0.98, 0.06, shutterMat);
+        const off = side * 0.56;
+        shutter.position.set(
+          x + (ry === 0 ? off : 0),
+          y,
+          z + (ry === 0 ? 0 : -off)
+        );
+        shutter.rotation.y = ry;
+        root.add(shutter);
+      }
+    };
+
+    // Front wall: shutter windows, sliding door onto the deck, AC unit
+    addShutterWindow(-w * 0.34, floorY + 1.25, d * 0.5);
+    addShutterWindow(-w * 0.08, floorY + 1.25, d * 0.5, 0, f.acUnit);
+    const slider = createWorldBox(1.15, 1.85, 0.09, createPixelMaterial("#31424e"));
+    slider.position.set(w * 0.3, floorY + 0.95, d * 0.5);
+    root.add(slider);
+    const sliderFrame = createWorldBox(1.27, 0.1, 0.11, createPixelMaterial("#e8e4da"));
+    sliderFrame.position.set(w * 0.3, floorY + 1.92, d * 0.5);
+    root.add(sliderFrame);
+    addShutterWindow(w * 0.44, floorY + 1.25, d * 0.5);
+    // Side walls
+    addShutterWindow(-w * 0.5, floorY + 1.25, 0.5, -Math.PI / 2);
+    addShutterWindow(-w * 0.5, floorY + 1.25, -0.9, -Math.PI / 2);
+    addShutterWindow(w * 0.5, floorY + 1.25, 0.4, Math.PI / 2);
+    addShutterWindow(w * 0.5, floorY + 1.25, -1.0, Math.PI / 2, true);
+
+    // Wrap deck railing: front (gap at the stairs), left and right
+    const [frontStair, backStair] = metrics.stairs;
+    const stairX = frontStair.x;
+    const stairGapHalf = frontStair.width * 0.5 + 0.08;
+    const railSeg = (len, x, z, ry = 0) => {
+      if (len < 0.3) return;
+      const rail = createRailing({ length: len, height: 0.82, material: railMat, slatted: true });
+      rail.rotation.y = ry;
+      rail.position.set(x, floorY, z);
+      root.add(rail);
+    };
+    const frontLeftLen = stairX - stairGapHalf - xMin;
+    railSeg(frontLeftLen, xMin + frontLeftLen * 0.5, zMax);
+    const frontRightLen = xMax - (stairX + stairGapHalf);
+    railSeg(frontRightLen, stairX + stairGapHalf + frontRightLen * 0.5, zMax);
+    railSeg(deckD - 0.2, xMin, deckOffZ, Math.PI / 2);
+    railSeg(deckD - 0.2, xMax, deckOffZ, Math.PI / 2);
+
+    // Back deck railing, gap at the second (back) staircase
+    const backStairX = backStair.x;
+    const backLeftLen = backStairX - stairGapHalf - xMin;
+    railSeg(backLeftLen, xMin + backLeftLen * 0.5, zMin);
+    const backRightLen = xMax - (backStairX + stairGapHalf);
+    railSeg(backRightLen, backStairX + stairGapHalf + backRightLen * 0.5, zMin);
+
+    // External staircase down the front, with handrails
+    const stairDepth = frontStair.depth;
+    const handHalfW = frontStair.width * 0.5 + 0.04;
+    const stairs = createStairs({
+      width: frontStair.width,
+      height: stiltH,
+      depth: stairDepth,
+      steps: Math.max(8, Math.round(stiltH / 0.27)),
+      stepMaterial: deckMat,
+      stringerMaterial: stiltMat,
+    });
+    stairs.position.set(stairX, 0, frontStair.z);
+    root.add(stairs);
+    const handLen = Math.hypot(stiltH, stairDepth);
+    const handAng = Math.atan2(stiltH, stairDepth);
+    for (const side of [-1, 1]) {
+      const hand = createWorldBox(0.07, 0.09, handLen, railMat);
+      hand.position.set(stairX + side * handHalfW, stiltH * 0.5 + 0.82, frontStair.z + stairDepth * 0.5);
+      hand.rotation.x = handAng;
+      root.add(hand);
+      for (let i = 0; i <= 3; i++) {
+        const t = i / 3;
+        const post = createWorldBox(0.07, 0.82, 0.07, railMat);
+        post.position.set(
+          stairX + side * handHalfW,
+          stiltH * (1 - t) + 0.41,
+          frontStair.z + 0.1 + t * (stairDepth - 0.2)
+        );
+        root.add(post);
+      }
+    }
+
+    // Second staircase off the big back deck, descending to the yard
+    const backStairs = createStairs({
+      width: backStair.width,
+      height: stiltH,
+      depth: stairDepth,
+      steps: Math.max(8, Math.round(stiltH / 0.27)),
+      stepMaterial: deckMat,
+      stringerMaterial: stiltMat,
+    });
+    backStairs.rotation.y = backStair.rotY;
+    backStairs.position.set(backStairX, 0, backStair.z);
+    root.add(backStairs);
+    for (const side of [-1, 1]) {
+      const hand = createWorldBox(0.07, 0.09, handLen, railMat);
+      hand.position.set(backStairX + side * handHalfW, stiltH * 0.5 + 0.82, backStair.z - stairDepth * 0.5);
+      hand.rotation.x = -handAng;
+      root.add(hand);
+      for (let i = 0; i <= 3; i++) {
+        const t = i / 3;
+        const post = createWorldBox(0.07, 0.82, 0.07, railMat);
+        post.position.set(
+          backStairX + side * handHalfW,
+          stiltH * (1 - t) + 0.41,
+          backStair.z - 0.1 - t * (stairDepth - 0.2)
+        );
+        root.add(post);
+      }
+    }
+
+    // Satellite dish by the stair head (signature detail in the refs)
+    const dish = createSatelliteDish();
+    dish.position.set(stairX - 1.05, floorY + 0.55, zMax - 0.35);
+    root.add(dish);
+
+    // Front deck: one chair + cooler by the door
+    const frontChair = createLawnChair({ seatColor: "#3ec2b8", frameColor: "#e8e4da" });
+    frontChair.position.set(xMin + 1.1, floorY, zMax - 0.85);
+    frontChair.rotation.y = 0.4;
+    root.add(frontChair);
+    const cooler = createWorldBox(0.62, 0.42, 0.4, createPixelMaterial("#e03428"));
+    cooler.position.set(xMax - 0.7, floorY + 0.21, zMax - 0.6);
+    root.add(cooler);
+    const coolerLid = createWorldBox(0.66, 0.1, 0.44, createPixelMaterial("#f2f0e8"));
+    coolerLid.position.set(xMax - 0.7, floorY + 0.47, zMax - 0.6);
+    root.add(coolerLid);
+
+    // BACK DECK (the big one): patio table + umbrella, towel on the rail,
+    // and the outdoor gym -- bench, squat rack, dumbbell rack.
+    const backZ = zMin + 1.35;
+    const tableTop = createWorldBox(1.5, 0.08, 0.95, createPixelMaterial("#e8e4da"));
+    tableTop.position.set(-1.9, floorY + 0.74, backZ);
+    root.add(tableTop);
+    for (const tx of [-2.55, -1.25]) {
+      for (const tz of [-0.36, 0.36]) {
+        const leg = createWorldBox(0.07, 0.74, 0.07, createPixelMaterial("#9aa39b"));
+        leg.position.set(tx, floorY + 0.37, backZ + tz);
+        root.add(leg);
+      }
+    }
+    const umbPole = createWorldBox(0.06, 1.9, 0.06, createPixelMaterial("#e8e4da"));
+    umbPole.position.set(-1.9, floorY + 0.95, backZ);
+    root.add(umbPole);
+    const umbTop = new THREE.Mesh(
+      new THREE.ConeGeometry(1.25, 0.48, 10),
+      createPixelMaterial("#f2e39a")
+    );
+    umbTop.position.set(-1.9, floorY + 2.02, backZ);
+    umbTop.castShadow = true;
+    root.add(umbTop);
+    const umbBand = new THREE.Mesh(
+      new THREE.ConeGeometry(0.82, 0.34, 10),
+      createPixelMaterial("#f6f2e4")
+    );
+    umbBand.position.set(-1.9, floorY + 2.12, backZ);
+    root.add(umbBand);
+    for (const [cx, cz, ry] of [[-2.75, backZ + 0.15, 1.2], [-1.05, backZ - 0.1, -1.4], [-1.9, backZ + 0.95, 3.1]]) {
+      const chair = createLawnChair({ seatColor: "#cfd6da", frameColor: "#9aa39b" });
+      chair.position.set(cx, floorY, cz);
+      chair.rotation.y = ry;
+      root.add(chair);
+    }
+    const towel = createWorldBox(0.85, 0.72, 0.05, createPixelMaterial("#2ec8c0"));
+    towel.position.set(0.4, floorY + 0.52, zMin - 0.05);
+    root.add(towel);
+    const towelStripe = createWorldBox(0.85, 0.16, 0.06, createPixelMaterial("#f2e39a"));
+    towelStripe.position.set(0.4, floorY + 0.62, zMin - 0.05);
+    root.add(towelStripe);
+
+    // Gym corner: squat rack with barbell, bench, dumbbell rack, mat
+    const gymMat = createWorldBox(2.6, 0.04, 1.9, createPixelMaterial("#3a4048"));
+    gymMat.position.set(2.2, floorY + 0.02, backZ);
+    root.add(gymMat);
+    const rackMat = createPixelMaterial("#454d59");
+    for (const rx of [1.55, 2.85]) {
+      const upright = createWorldBox(0.1, 1.85, 0.1, rackMat);
+      upright.position.set(rx, floorY + 0.93, backZ - 0.55);
+      root.add(upright);
+      const foot = createWorldBox(0.12, 0.08, 0.85, rackMat);
+      foot.position.set(rx, floorY + 0.04, backZ - 0.3);
+      root.add(foot);
+    }
+    const rackBar = createWorldBox(1.9, 0.05, 0.05, createPixelMaterial("#7d8794"));
+    rackBar.position.set(2.2, floorY + 1.72, backZ - 0.55);
+    root.add(rackBar);
+    for (const px of [1.38, 3.02]) {
+      const plate = createWorldBox(0.13, 0.62, 0.62, createPixelMaterial("#22262c"));
+      plate.position.set(px, floorY + 1.72, backZ - 0.55);
+      root.add(plate);
+    }
+    const bench = createWorldBox(1.25, 0.12, 0.36, createPixelMaterial("#2c3138"));
+    bench.position.set(2.2, floorY + 0.44, backZ + 0.35);
+    root.add(bench);
+    for (const bx of [1.75, 2.65]) {
+      const leg = createWorldBox(0.09, 0.44, 0.32, rackMat);
+      leg.position.set(bx, floorY + 0.22, backZ + 0.35);
+      root.add(leg);
+    }
+    const dbRack = createWorldBox(1.3, 0.09, 0.42, rackMat);
+    dbRack.position.set(3.55, floorY + 0.52, backZ + 0.55);
+    root.add(dbRack);
+    for (const rx of [3.0, 4.1]) {
+      const leg = createWorldBox(0.08, 0.52, 0.36, rackMat);
+      leg.position.set(rx, floorY + 0.26, backZ + 0.55);
+      root.add(leg);
+    }
+    for (let i = 0; i < 4; i++) {
+      const dx = 3.12 + i * 0.3;
+      const handle = createWorldBox(0.05, 0.05, 0.34, createPixelMaterial("#7d8794"));
+      handle.position.set(dx, floorY + 0.62, backZ + 0.55);
+      root.add(handle);
+      for (const dz of [-0.15, 0.15]) {
+        const bell = createWorldBox(0.16, 0.2, 0.09, createPixelMaterial("#22262c"));
+        bell.position.set(dx, floorY + 0.62, backZ + 0.55 + dz);
+        root.add(bell);
+      }
+    }
+
+    // Enclosed ground-floor room under the right half (refs show one)
+    const roomW = 2.6;
+    const roomD = d - 0.4;
+    const roomH = stiltH - 0.18;
+    const room = createWorldBox(roomW, roomH, roomD, wallMat);
+    room.position.set(w * 0.5 - roomW * 0.5 + 0.3, roomH * 0.5, -0.2);
+    root.add(room);
+    const roomWin = createWindow({ width: 0.66, height: 0.8, hasAC: false });
+    roomWin.position.set(w * 0.5 - 0.6, 1.35, roomD * 0.5 - 0.2);
+    root.add(roomWin);
+    const roomDoor = createFrontDoor({ doorColor: "#5d7a72", hasAwning: false });
+    roomDoor.position.set(w * 0.5 - 1.7, 0, roomD * 0.5 - 0.2);
+    root.add(roomDoor);
+
+    // Lattice screen under the front-left of the deck
+    const latticeMat = createPixelMaterial("#a88a68");
+    const latW = 2.4;
+    const latX = xMin + latW * 0.5 + 0.3;
+    for (let i = 0; i < 7; i++) {
+      for (const dir of [-1, 1]) {
+        const slat = createWorldBox(0.07, stiltH * 1.18, 0.05, latticeMat);
+        slat.position.set(latX - latW * 0.5 + i * (latW / 6), stiltH * 0.44, zMax - 0.55);
+        slat.rotation.z = dir * 0.62;
+        root.add(slat);
+      }
+    }
+
+    // Basketball hoop mounted under the deck, right side
+    const hoop = createBasketballHoop();
+    hoop.position.set(xMax - 1.3, stiltH - 1.05, zMax - 0.5);
+    root.add(hoop);
+
+    if (f.roofVent) {
+      const vent = createRoofVent();
+      vent.position.set(-1.4, floorY + wallH + roofH * 0.72, -0.4);
+      root.add(vent);
+    }
+  } else if (isBayou) {
     // Ref #3: Corrugated silver gable roof with rusty patches
     const mainRoof = createGableRoof({
       width: w,
@@ -202,6 +483,18 @@ export function buildStiltHouse(recipe, textures) {
     leftRail.position.set(xMin, floorY, deckOffZ);
     root.add(leftRail);
 
+    const backLeftLen = -w * 0.5 - xMin;
+    if (backLeftLen > 0.3) {
+      const backLeftRail = createRailing({
+        length: backLeftLen,
+        height: 0.78,
+        material: railMat,
+        slatted: true,
+      });
+      backLeftRail.position.set(xMin + backLeftLen * 0.5, floorY, zMin);
+      root.add(backLeftRail);
+    }
+
     // Iconic basketball hoop mounted right on front deck railing (Ref #3!)
     const hoop = createBasketballHoop();
     hoop.position.set(0.2, floorY + 0.25, zMax + 0.08);
@@ -209,17 +502,17 @@ export function buildStiltHouse(recipe, textures) {
 
     // Satellite dish on deck corner
     const dish = createSatelliteDish();
-    dish.position.set(xMax - 0.2, floorY + 0.72, zMax - 0.15);
+    dish.position.set(xMax - 0.15, floorY + 0.72, zMax - 0.12);
     root.add(dish);
 
     // Cozy deck props on left wrap-around deck (patio chairs + potted plants)
     const chair = createLawnChair({ seatColor: "#c97b59", frameColor: "#8c5339" });
-    chair.position.set(xMin + 0.65, floorY, 0.2);
+    chair.position.set(xMin + 0.55, floorY, -0.35);
     chair.rotation.y = 0.6;
     root.add(chair);
 
     const shrub1 = createPottedShrub();
-    shrub1.position.set(xMin + 0.5, floorY, zMax - 0.45);
+    shrub1.position.set(xMin + 0.42, floorY, zMax - 0.42);
     root.add(shrub1);
 
     // Front wall windows & orange door
@@ -244,16 +537,17 @@ export function buildStiltHouse(recipe, textures) {
     }
 
     // Wooden stairs descending from the right side of the front deck
+    const [bayouStair] = metrics.stairs;
     const bayouStairs = createStairs({
-      width: 0.9,
+      width: bayouStair.width,
       height: stiltH,
-      depth: stiltH * 0.95,
+      depth: bayouStair.depth,
       steps: Math.max(6, Math.round(stiltH / 0.27)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
-    bayouStairs.rotation.y = Math.PI / 2;
-    bayouStairs.position.set(xMax + 0.12, 0, zMax - 0.55);
+    bayouStairs.rotation.y = bayouStair.rotY;
+    bayouStairs.position.set(bayouStair.x, 0, bayouStair.z);
     root.add(bayouStairs);
   } else {
     // Ref #2: Coastal Stilt House with 4-sided Hip Roof
@@ -293,7 +587,8 @@ export function buildStiltHouse(recipe, textures) {
     const bumpRoofTex = createCorrugatedTexture("#c9ced1", recipe.seed + 66);
     textures.push(bumpWoodTex, bumpRoofTex);
 
-    const bumpBox = createWorldBox(bumpW, bumpH, bumpD, createPixelMaterial(bumpWoodTex));
+    const bumpMat = createPixelMaterial(bumpWoodTex);
+    const bumpBox = createWorldBox(bumpW, bumpH, bumpD, bumpMat);
     bumpBox.position.set(w * 0.22, floorY + bumpH * 0.5, d * 0.5 + bumpD * 0.45);
     root.add(bumpBox);
 
@@ -311,6 +606,9 @@ export function buildStiltHouse(recipe, textures) {
       thickness: 0.09,
       roofMaterial: createPixelMaterial(bumpRoofTex),
       trimMaterial: createPixelMaterial("#464d54"),
+      // Close the open triangles between bump walls and the sloped slab.
+      fillMaterial: bumpMat,
+      fillWidth: bumpW,
     });
     bumpRoof.position.set(w * 0.22, floorY + bumpH, d * 0.5 + bumpD * 0.5);
     root.add(bumpRoof);
@@ -332,24 +630,37 @@ export function buildStiltHouse(recipe, textures) {
 
     // White railing on right deck + exterior wooden stairs descending to ground
     const deckRail = createRailing({
-      length: deckD - 1.1,
+      length: deckD - 0.24,
       height: 0.72,
       material: railMat,
       slatted: false,
     });
     deckRail.rotation.y = Math.PI / 2;
-    deckRail.position.set(xMax, floorY, -0.4);
+    deckRail.position.set(xMax, floorY, deckOffZ);
     root.add(deckRail);
 
+    const backRightLen = xMax - w * 0.5;
+    if (backRightLen > 0.3) {
+      const backRightRail = createRailing({
+        length: backRightLen,
+        height: 0.72,
+        material: railMat,
+        slatted: false,
+      });
+      backRightRail.position.set(w * 0.5 + backRightLen * 0.5, floorY, zMin);
+      root.add(backRightRail);
+    }
+
+    const [coastalStair] = metrics.stairs;
     const stairs = createStairs({
-      width: 0.92,
+      width: coastalStair.width,
       height: stiltH,
-      depth: stiltH * 0.92,
+      depth: coastalStair.depth,
       steps: Math.max(6, Math.round(stiltH / 0.28)),
       stepMaterial: deckMat,
       stringerMaterial: stiltMat,
     });
-    stairs.position.set(xMax - 0.45, 0, zMax);
+    stairs.position.set(coastalStair.x, 0, coastalStair.z);
     root.add(stairs);
   }
 
@@ -377,17 +688,18 @@ export function buildStiltHouse(recipe, textures) {
     const sandTex = createDrivewayTexture(isBayou ? "#e0c88a" : pickDrivewayColor(recipe.seed), recipe.seed + 88);
     textures.push(grassTex, sandTex);
 
-    const grass = createWorldBox(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+    grass.userData.lawn = true;
     grass.position.set(0, -0.12, 0.5);
     grass.castShadow = false;
     yardGroup.add(grass);
 
     if (isBayou) {
       // Sandy yard pad + clothesline (Ref #3!)
-      const sandPad = createWorldBox(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
+      const sandPad = createGroundPad(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
       sandPad.position.set(0.8, 0.015, 2.2);
       sandPad.castShadow = false;
-      sandPad.userData.isDriveway = true;
+      sandPad.userData.sand = true;
       yardGroup.add(sandPad);
 
       const clothesline = createClothesline();
@@ -396,7 +708,7 @@ export function buildStiltHouse(recipe, textures) {
       yardGroup.add(clothesline);
     } else {
       // Driveway strip running past front of stilt house
-      const road = createWorldBox(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
+      const road = createGroundPad(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
       road.position.set(0, 0.015, zMax + 2.4);
       road.castShadow = false;
       road.userData.isDriveway = true;

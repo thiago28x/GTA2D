@@ -56,8 +56,12 @@ export const DEFAULT_NPC_CONFIG = {
 };
 
 /**
- * 44 distinct townspeople — each defined as a single compact config line
- * (just like Grenzo's 1-line JSON citizen system).
+ * 44 distinct townspeople + 24 storyline cast — each defined as a single
+ * compact config line (just like Grenzo's 1-line JSON citizen system).
+ * Presets flagged `storyline: true` are named cast bodies tuned to their
+ * portraits in assets/npcs/avatars/; they are not crowd archetypes. These
+ * are config-level placeholder bodies: final meshes will be modeled later
+ * and swapped in behind the same preset ids (see docs/npc-registry.md).
  */
 export const NPC_PRESETS = [
   { id: "jason_coastal", name: "Jason (Tank Top)", body: "regular", skin: "#e8b48a", topStyle: "tank", topColor: "#f2f0e6", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "shorts", bottomColor: "#3f618c", shoesColor: "#edece6", hair: "short", hairColor: "#5c3b24", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
@@ -105,6 +109,57 @@ export const NPC_PRESETS = [
   { id: "bikini_turquesa", name: "Turquoise Bikini", body: "glam", skin: "#f5cba7", topStyle: "bikiniTop", topColor: "#1fb8c4", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#1fb8c4", shoesColor: "#edece6", hair: "highPonytail", hairColor: "#dec268", beard: "none", hat: "visor", hatColor: "#f0e8d5", glasses: "none", makeup: "soft" },
   { id: "bikini_vermelho", name: "Red Bikini", body: "glam", skin: "#e8b48a", topStyle: "bikiniTop", topColor: "#d92332", patternColor: "#f4cc4d", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#d92332", shoesColor: "#d9b468", hair: "sidePartLong", hairColor: "#18141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#c22233", earrings: true, necklace: true },
   { id: "bikini_lilas", name: "Lilac Bikini", body: "glam", skin: "#8d5636", topStyle: "bikiniTop", topColor: "#b48ce8", patternColor: "#f2f0e6", undershirtColor: "#f2f0e6", bottomStyle: "bikiniBottom", bottomColor: "#b48ce8", shoesColor: "#edece6", hair: "longWavy", hairColor: "#241f29", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "aviator", makeup: "soft", bowColor: "#b48ce8" },
+  // --- Storyline leads: unique bodies tuned to assets/npcs/avatars/ portraits ---
+  // Luana: long loose dark-brown waves, gold hoops, crimson open shirt, dark jeans.
+  { id: "luana_caminos", name: "Luana Caminos", storyline: true, body: "glam", skin: "#d69a6c", topStyle: "openShirt", topColor: "#c22233", patternColor: "#c22233", undershirtColor: "#2f1a1e", bottomStyle: "pants", bottomColor: "#2f3a56", shoesColor: "#1d1f28", shoesStyle: "heels", hair: "longWavy", hairColor: "#3a2418", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#b84a52", earrings: true },
+  // Jake: spiky dirty-blond hair, stubble, pink palm shirt over a white tank, jeans.
+  { id: "jake_duval", name: "Jake Duval", storyline: true, body: "regular", skin: "#d69a6c", topStyle: "hawaiian", topColor: "#d96a9e", patternColor: "#9e3a68", undershirtColor: "#f2f0e6", bottomStyle: "pants", bottomColor: "#3f618c", shoesColor: "#edece6", hair: "spiky", hairColor: "#7a5a34", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Redban: grey hair + full grey beard, wide straw hat, black hibiscus shirt, gold chain.
+  { id: "redban", name: "Redban", storyline: true, body: "regular", skin: "#b87a50", topStyle: "hawaiian", topColor: "#1d1f28", patternColor: "#f0644a", undershirtColor: "#1d1f28", bottomStyle: "pants", bottomColor: "#c9b18c", shoesColor: "#7d4f32", hair: "long", hairColor: "#9aa0a8", beard: "full", hat: "sunHat", hatColor: "#d9b468", glasses: "none", necklace: true },
+  // --- Rest of the storyline cast: one unique preset per character, ---
+  // --- config-matched to each portrait (hair/skin/outfit/accessories). ---
+  // Carl: camo cap, scruffy beard, tie-dye tee.
+  { id: "carl_hampton", name: "Carl Hampton", storyline: true, body: "regular", skin: "#e8b48a", topStyle: "hawaiian", topColor: "#3aa655", patternColor: "#f28b50", undershirtColor: "#3aa655", bottomStyle: "shorts", bottomColor: "#6b7a4f", shoesColor: "#7d4f32", hair: "parted", hairColor: "#5c3b24", beard: "full", hat: "cap", hatColor: "#5a6e46", glasses: "none" },
+  // Bobby Ice: short black hair, goatee stubble, purple jacket, gold chains.
+  { id: "bobby_ice", name: "Bobby Ice", storyline: true, body: "regular", skin: "#5e3824", topStyle: "jacket", topColor: "#6a2d91", patternColor: "#6a2d91", undershirtColor: "#1d1f28", bottomStyle: "pants", bottomColor: "#23252d", shoesColor: "#1d1f28", hair: "short", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
+  // Dre King: braids, shades, loud multicolor hoodie colors.
+  { id: "dre_king", name: "Dre King", storyline: true, body: "regular", skin: "#8d5636", topStyle: "hawaiian", topColor: "#2b6fd4", patternColor: "#e83e9e", undershirtColor: "#f2c144", bottomStyle: "pants", bottomColor: "#2f3542", shoesColor: "#edece6", hair: "twinBraids", hairColor: "#241f29", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "sunglasses", necklace: true },
+  // Bia Lux: long black waves, pink sequin dress, glam makeup.
+  { id: "bia_lux", name: "Bia Lux", storyline: true, body: "glam", skin: "#e8b48a", topStyle: "dress", topColor: "#e85d9e", patternColor: "#f2c9dd", undershirtColor: "#e85d9e", bottomStyle: "miniSkirt", bottomColor: "#e85d9e", shoesColor: "#e85d9e", shoesStyle: "heels", hair: "longWavy", hairColor: "#18141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#d94a7a", earrings: true },
+  // Roxie: caramel waves, teal dress, gold hoops + chain.
+  { id: "roxie", name: "Roxie", storyline: true, body: "glam", skin: "#8d5636", topStyle: "dress", topColor: "#14919b", patternColor: "#0e6e75", undershirtColor: "#14919b", bottomStyle: "miniSkirt", bottomColor: "#0e6e75", shoesColor: "#d9b468", shoesStyle: "heels", hair: "longWavy", hairColor: "#6e3f1d", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#b84a52", earrings: true, necklace: true },
+  // Raul Batista: slicked black hair, stubble, black suit.
+  { id: "raul_batista", name: "Raul Batista", storyline: true, body: "regular", skin: "#e8b48a", topStyle: "jacket", topColor: "#191b22", patternColor: "#191b22", undershirtColor: "#23252d", bottomStyle: "pants", bottomColor: "#191b22", shoesColor: "#14141c", hair: "parted", hairColor: "#18141c", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Stephanie: dark ponytail, navy police uniform (no cap in portrait).
+  { id: "stephanie", name: "Stephanie", storyline: true, body: "woman", skin: "#e8b48a", topStyle: "police", topColor: "#22304f", patternColor: "#f2c84b", undershirtColor: "#22304f", bottomStyle: "pants", bottomColor: "#1d2738", shoesColor: "#14141c", hair: "ponytail", hairColor: "#2a1c14", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Tony Verano: slicked grey-temple hair, teal hawaiian, gold chain, white pants.
+  { id: "tony_verano", name: "Tony Verano", storyline: true, body: "regular", skin: "#e8b48a", topStyle: "hawaiian", topColor: "#177e89", patternColor: "#0f5a63", undershirtColor: "#177e89", bottomStyle: "pants", bottomColor: "#f2f0e6", shoesColor: "#7d4f32", hair: "parted", hairColor: "#4a4444", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
+  // Catarina: side-part black waves, red dress with gold trim.
+  { id: "catarina", name: "Catarina", storyline: true, body: "glam", skin: "#e8b48a", topStyle: "dress", topColor: "#a31621", patternColor: "#d9a441", undershirtColor: "#a31621", bottomStyle: "miniSkirt", bottomColor: "#a31621", shoesColor: "#7a0f18", shoesStyle: "heels", hair: "sidePartLong", hairColor: "#18141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none", makeup: "glam", lipColor: "#c22233", earrings: true, necklace: true },
+  // Carlos Johnson: short black hair, white tank, green bandana colors, jeans.
+  { id: "carlos_johnson", name: "Carlos Johnson", storyline: true, body: "regular", skin: "#8d5636", topStyle: "tank", topColor: "#f2f0e6", patternColor: "#2e7d46", undershirtColor: "#2e7d46", bottomStyle: "pants", bottomColor: "#3f618c", shoesColor: "#edece6", hair: "short", hairColor: "#14141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Nico Belic: messy dark hair, stubble, brown jacket.
+  { id: "nico_belic", name: "Nico Belic", storyline: true, body: "regular", skin: "#e8b48a", topStyle: "jacket", topColor: "#6e4526", patternColor: "#6e4526", undershirtColor: "#3a3a3a", bottomStyle: "pants", bottomColor: "#2f3542", shoesColor: "#2c2f38", hair: "short", hairColor: "#3a2a1c", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Mike Townsend: parted brown hair, clean shaven, light blue polo, khakis.
+  { id: "mike_townsend", name: "Mike Townsend", storyline: true, body: "regular", skin: "#f5cba7", topStyle: "openShirt", topColor: "#8fb8d8", patternColor: "#8fb8d8", undershirtColor: "#8fb8d8", bottomStyle: "pants", bottomColor: "#c9b18c", shoesColor: "#7d4f32", hair: "parted", hairColor: "#5c3b24", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Frank Clinton: short black hair, full beard, olive shirt, gold chain.
+  { id: "frank_clinton", name: "Frank Clinton", storyline: true, body: "regular", skin: "#5e3824", topStyle: "openShirt", topColor: "#556b2f", patternColor: "#556b2f", undershirtColor: "#2f3542", bottomStyle: "pants", bottomColor: "#23252d", shoesColor: "#edece6", hair: "short", hairColor: "#14141c", beard: "full", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
+  // Travis Philips: balding, stubble, dirty white tee.
+  { id: "travis_philips", name: "Travis Philips", storyline: true, body: "regular", skin: "#f5cba7", topStyle: "tshirt", topColor: "#e8e2d4", patternColor: "#c9c2b2", undershirtColor: "#e8e2d4", bottomStyle: "pants", bottomColor: "#4a4a42", shoesColor: "#2c2f38", hair: "none", hairColor: "#3a2a1c", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Claudio Speed: slicked black hair, clean, black leather jacket.
+  { id: "claudio_speed", name: "Claudio Speed", storyline: true, body: "regular", skin: "#e8b48a", topStyle: "jacket", topColor: "#23252d", patternColor: "#23252d", undershirtColor: "#14141c", bottomStyle: "pants", bottomColor: "#1d1f28", shoesColor: "#14141c", hair: "short", hairColor: "#14141c", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Lancelot Dance: wavy dark hair, light stubble, pink suit, gold chain.
+  { id: "lancelot_dance", name: "Lancelot Dance", storyline: true, body: "regular", skin: "#b87a50", topStyle: "jacket", topColor: "#e8a0b8", patternColor: "#e8a0b8", undershirtColor: "#f2f0e6", bottomStyle: "pants", bottomColor: "#e8a0b8", shoesColor: "#edece6", hair: "parted", hairColor: "#241f29", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
+  // Ramon Belic: heavy build, messy hair, orange/teal geometric shirt.
+  { id: "ramon_belic", name: "Ramon Belic", storyline: true, body: "heavy", skin: "#e8b48a", topStyle: "hawaiian", topColor: "#e8762d", patternColor: "#177e89", undershirtColor: "#e8762d", bottomStyle: "shorts", bottomColor: "#d8c49a", shoesColor: "#7d4f32", hair: "parted", hairColor: "#3a2418", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none" },
+  // Lester Crust: receding hair, round glasses, green plaid shirt.
+  { id: "lester_crust", name: "Lester Crust", storyline: true, body: "regular", skin: "#f5cba7", topStyle: "striped", topColor: "#3a7d44", patternColor: "#2c5f34", undershirtColor: "#3a7d44", bottomStyle: "pants", bottomColor: "#5a4a3a", shoesColor: "#2c2f38", hair: "parted", hairColor: "#6e5136", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "round" },
+  // Lamarr Davis: short black hair, stubble, purple hoodie, gold chain.
+  { id: "lamarr_davis", name: "Lamarr Davis", storyline: true, body: "regular", skin: "#5e3824", topStyle: "longsleeve", topColor: "#7b4fd0", patternColor: "#7b4fd0", undershirtColor: "#7b4fd0", bottomStyle: "pants", bottomColor: "#2f3542", shoesColor: "#edece6", hair: "short", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
+  // Big Vape: heavy, bald, full beard, purple shirt, gold chain.
+  { id: "big_vape", name: "Big Vape", storyline: true, body: "heavy", skin: "#5e3824", topStyle: "openShirt", topColor: "#5b2a86", patternColor: "#5b2a86", undershirtColor: "#1d1f28", bottomStyle: "pants", bottomColor: "#23252d", shoesColor: "#1d1f28", hair: "none", hairColor: "#14141c", beard: "full", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
+  // Ken Rosenburger: parted light-brown hair, round glasses, beige suit.
+  { id: "ken_rosenburger", name: "Ken Rosenburger", storyline: true, body: "regular", skin: "#f5cba7", topStyle: "jacket", topColor: "#c9b18c", patternColor: "#c9b18c", undershirtColor: "#f2f0e6", bottomStyle: "pants", bottomColor: "#a08b68", shoesColor: "#7d4f32", hair: "parted", hairColor: "#7a5a34", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "round" },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.fromEntries(

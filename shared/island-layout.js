@@ -1,3 +1,6 @@
+import { resolveMapGround } from "./ground-resolver.js";
+import { getMangroveAsset } from "./mangrove-assets.js";
+import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
 import {
   getIslandBoundsZ,
   getMainRoadZ,
@@ -8,9 +11,11 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
+import { buildStiltPlatform } from "./stilt-house-layout.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -29,49 +34,151 @@ function getTargetRoadCurbZ(x, z, facingSouth, map = null) {
   return getMainRoadZ(x, map) + 6.0;
 }
 
+// Parking and vehicle clearance use lot bounds. Foot traffic only collides
+// with the oriented body, leaving the surrounding yard accessible.
 export function getApproxBuildingSize(recipe, scale = 1.0) {
+  const size = lotSize(recipe, scale);
   const arch = recipe?.archetype || "bungalow";
+  const cfg = recipe?.[{
+    bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
+    stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
+    commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
+    travisMotorhome: "dimensions", payNSpray: "dimensions",
+    tikiBar: "bar", neonBar: "bar", fishBar: "bar",
+  }[arch]];
+  const factor = scale * (recipe?.modelScale ?? 1);
+  let w = cfg?.width, d = cfg?.depth, z = 0;
+  if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w,d] = [8.6,4.8];
+  if (arch === "mansion") {
+    const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
+    [w,d,z] = [12,8,6.2-depth/2];
+  }
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+    // Body is the shop at the back of the parcel; the lot in front stays
+    // drivable/parkable, so the collider must not cover the whole parcel.
+    const lotDepth = cfg?.lotDepth || 14.8;
+    z = -lotDepth / 2 + 0.3 + (d || 5.6) / 2;
+  }
+  if (arch === "commercialHall" && cfg?.parking) {
+    // Integrated lot in front: body (shop) sits at the back of the parcel.
+    z = -(cfg.parking.depth || 9.4) / 2;
+  }
+  if (arch === "trailerHome") {
+    [w,d] = ({
+      singleWide:[9.6,3], doubleWide:[10,4.8], gulfstream:[8.3,2.8],
+      airstream:[8,2.9], classC:[9,3.3], container:[8.5,3.9], teardrop:[5,2.7],
+    })[recipe.trailer?.variant] ?? [9.6,3];
+  }
+  size.body = {
+    halfW: w ? w*factor/2 : size.radiusX,
+    halfD: d ? d*factor/2 : size.radiusZ,
+    offsetZ: z*factor,
+  };
+  if (arch === "stiltHouse") {
+    size.platform = buildStiltPlatform(recipe, scale);
+  }
+  return size;
+}
+
+function lotSize(recipe, scale) {
+  const arch = recipe?.archetype || "bungalow";
+  const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "travisMotorhome" || arch === "payNSpray") {
+    const { width, depth, bayHalfWidth } = recipe.dimensions;
+    const w = width * effectiveScale, d = depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2,
+      ...(bayHalfWidth ? { bayHalfWidth: bayHalfWidth * effectiveScale } : {}) };
+  }
   if (arch === "commercialHall") {
     const cfg = recipe.commercial || {};
+    if (cfg.parking) {
+      const lotW = cfg.parking.lotWidth || Math.max((cfg.width || 8.4) + 3, (cfg.parking.stalls || 5) * 2.6 + 1.6);
+      const parcelD = (cfg.depth || 6.0) + (cfg.parking.depth || 9.4);
+      return {
+        w: (lotW + 0.5) * effectiveScale,
+        d: (parcelD + 0.5) * effectiveScale,
+        radiusX: (lotW * 0.5 + 0.25) * effectiveScale,
+        radiusZ: (parcelD * 0.5 + 0.25) * effectiveScale,
+      };
+    }
     return {
-      w: ((cfg.width || 8.4) + 1.8) * scale,
-      d: ((cfg.depth || 6.0) + 1.2) * scale,
-      radiusX: ((cfg.width || 8.4) * 0.5 + 0.8) * scale,
-      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.4) * scale,
+      w: ((cfg.width || 8.4) + 1.8) * effectiveScale,
+      d: ((cfg.depth || 6.0) + 1.2) * effectiveScale,
+      radiusX: ((cfg.width || 8.4) * 0.5 + 0.8) * effectiveScale,
+      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.4) * effectiveScale,
     };
   }
   if (arch === "mobileHome") {
     const cfg = recipe.mobile || {};
     return {
-      w: (cfg.width || 6.6) * scale,
-      d: ((cfg.depth || 2.85) + 1.1) * scale,
-      radiusX: ((cfg.width || 6.6) * 0.5) * scale,
-      radiusZ: ((cfg.depth || 2.85) * 0.5 + 0.5) * scale,
+      w: (cfg.width || 6.6) * effectiveScale,
+      d: ((cfg.depth || 2.85) + 1.1) * effectiveScale,
+      radiusX: ((cfg.width || 6.6) * 0.5) * effectiveScale,
+      radiusZ: ((cfg.depth || 2.85) * 0.5 + 0.5) * effectiveScale,
     };
   }
   if (arch === "civicStation") {
     const cfg = recipe.civic || {};
     return {
-      w: ((cfg.width || 9.0) + 1.2) * scale,
-      d: ((cfg.depth || 6.0) + 1.2) * scale,
-      radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * scale,
-      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * scale,
+      w: ((cfg.width || 9.0) + 1.2) * effectiveScale,
+      d: ((cfg.depth || 6.0) + 1.2) * effectiveScale,
+      radiusX: ((cfg.width || 9.0) * 0.5 + 0.5) * effectiveScale,
+      radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
+    };
+  }
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+    const cfg = recipe.ammu || recipe.donut || recipe.bar || {};
+    const lotW = cfg.lotWidth || 14.6;
+    const lotD = cfg.lotDepth || 14.8;
+    return {
+      w: (lotW + 0.5) * effectiveScale,
+      d: (lotD + 0.5) * effectiveScale,
+      radiusX: (lotW * 0.5 + 0.25) * effectiveScale,
+      radiusZ: (lotD * 0.5 + 0.25) * effectiveScale,
     };
   }
   if (arch === "parkingLot") {
     const cfg = recipe.parking || {};
     return {
-      w: ((cfg.width || 8.6) + 0.5) * scale,
-      d: ((cfg.depth || 6.8) + 0.5) * scale,
-      radiusX: ((cfg.width || 8.6) * 0.5 + 0.25) * scale,
-      radiusZ: ((cfg.depth || 6.8) * 0.5 + 0.25) * scale,
+      w: ((cfg.width || 8.6) + 0.5) * effectiveScale,
+      d: ((cfg.depth || 6.8) + 0.5) * effectiveScale,
+      radiusX: ((cfg.width || 8.6) * 0.5 + 0.25) * effectiveScale,
+      radiusZ: ((cfg.depth || 6.8) * 0.5 + 0.25) * effectiveScale,
       isFlat: true,
     };
   }
-  if (arch === "bungalow") return { w: 9.2 * scale, d: 6.2 * scale, radiusX: 4.5 * scale, radiusZ: 3.3 * scale };
-  if (arch === "stiltHouse") return { w: 6.8 * scale, d: 5.6 * scale, radiusX: 3.5 * scale, radiusZ: 2.9 * scale };
-  if (arch === "roadsideStand") return { w: 4.6 * scale, d: 3.6 * scale, radiusX: 2.4 * scale, radiusZ: 1.9 * scale };
-  return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale };
+  if (arch === "miamiHotel") {
+    const cfg = recipe.hotel || {};
+    const width = cfg.width || 7;
+    const depth = cfg.depth || 4.6;
+    const radiusX = (width * 0.5 + 2.75) * effectiveScale;
+    const radiusZ = (depth * 0.5 + 3.85) * effectiveScale;
+    return { w: radiusX * 2, d: radiusZ * 2, radiusX, radiusZ };
+  }
+  if (arch === "landmark" && recipe.landmark?.variant === "oceanView") {
+    const radiusX = 7.3 * effectiveScale;
+    const radiusZ = 6.7 * effectiveScale;
+    return { w: radiusX * 2, d: radiusZ * 2, radiusX, radiusZ };
+  }
+  if (arch === "bungalow") return { w: 9.2 * effectiveScale, d: 6.2 * effectiveScale, radiusX: 4.5 * effectiveScale, radiusZ: 3.3 * effectiveScale };
+  if (arch === "stiltHouse") return { w: 6.8 * effectiveScale, d: 5.6 * effectiveScale, radiusX: 3.5 * effectiveScale, radiusZ: 2.9 * effectiveScale };
+  if (arch === "roadsideStand") return { w: 4.6 * effectiveScale, d: 3.6 * effectiveScale, radiusX: 2.4 * effectiveScale, radiusZ: 1.9 * effectiveScale };
+  return { w: 5.8 * effectiveScale, d: 5.4 * effectiveScale, radiusX: 3.0 * effectiveScale, radiusZ: 2.8 * effectiveScale };
+}
+
+// On Vice Key, the broad lot rectangle remains useful for indexing and parking
+// layout. For actual driving, narrow-phase collision follows the rotated lot.
+// The listed storefronts have separately described walls and open frontage,
+// so vehicles must not hit their unbuilt parking/porch envelope.
+const VICE_KEY_OPEN_FRONTAGE = new Set([
+  "citrus-grocery", "garden-grocery", "salt-coffee", "shoreline-diner",
+  "vk-lot-37", "vk-lot-225", "vk-lot-227", "vk-lot-239", "vk-lot-280",
+]);
+
+export function viceKeyDrivingFootprint(map, id, size) {
+  if (map?.regionId !== "vice-key-1") return undefined;
+  if (VICE_KEY_OPEN_FRONTAGE.has(id) && size.body) return size.body;
+  return { halfW: size.radiusX, halfD: size.radiusZ, offsetZ: 0 };
 }
 
 export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
@@ -81,6 +188,32 @@ export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
     halfW: radiusX * c + radiusZ * s,
     halfD: radiusX * s + radiusZ * c,
   };
+}
+
+/** Side walls for an open workshop bay, leaving its centerline open at any rotation. */
+export function getDriveThroughWallColliders(size, x, z, rotY = 0) {
+  const opening = size.bayHalfWidth;
+  if (!(opening > 0) || opening >= size.radiusX) return null;
+  const wallHalfW = (size.radiusX - opening) * .5;
+  const wallOffset = opening + wallHalfW;
+  // Short overlapping boxes keep the conservative world AABB from swallowing
+  // the open lane when the garage is placed at an angle.
+  const count = Math.max(1, Math.ceil(size.d / 2.10));
+  const run = size.d / count;
+  const halfD = run * .5 + .012;
+  const extents = getRotatedAabbExtents(wallHalfW, halfD, rotY);
+  const sin = Math.sin(rotY), cos = Math.cos(rotY);
+  const walls = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < count; i++) {
+      const u = side * wallOffset, v = -size.radiusZ + (i + .5) * run;
+      walls.push({
+        x: x + u * cos + v * sin, z: z - u * sin + v * cos,
+        ...extents, rotY, body: { halfW: wallHalfW, halfD, offsetZ: 0 },
+      });
+    }
+  }
+  return walls;
 }
 
 /** Returns false when an oriented car footprint overlaps a sampled road surface. */
@@ -124,26 +257,77 @@ export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWi
 }
 
 const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse"]);
+
+// Reverse lookup so default lots built from a PRESETS entry report their key.
+const PRESET_KEY_BY_RECIPE = new Map(Object.entries(PRESETS).map(([key, recipe]) => [recipe, key]));
+
+export function recipeSignText(recipe) {
+  return (
+    recipe?.commercial?.signText ||
+    recipe?.ammu?.signText ||
+    recipe?.donut?.signText ||
+    recipe?.bar?.signText ||
+    recipe?.stand?.signText ||
+    recipe?.civic?.signText ||
+    recipe?.marina?.signText ||
+    recipe?.signText ||
+    null
+  );
+}
+
+function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz }) {
+  return {
+    id,
+    presetKey: presetKey ?? PRESET_KEY_BY_RECIPE.get(recipe) ?? null,
+    category: recipe?.category || null,
+    archetype: recipe?.archetype || "bungalow",
+    signText: recipeSignText(recipe),
+    x,
+    z,
+    rotY,
+    scale,
+    radiusX: sz.radiusX,
+    radiusZ: sz.radiusZ,
+    bodyHalfW: sz.body?.halfW ?? sz.radiusX,
+    bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
+    bodyOffsetZ: sz.body?.offsetZ ?? 0,
+  };
+}
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
 
 export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
+  const harbor = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
+  if (harbor) {
+    const w = harbor.w * scale, d = harbor.d * scale;
+    const radiusX = w / 2, radiusZ = d / 2;
+    return {
+      w, d, radiusX, radiusZ, body: { halfW: radiusX, halfD: radiusZ, offsetZ: 0 },
+      roofColor: harbor.color, archetype: "rustHarbor", isFlat: Boolean(harbor.flat),
+    };
+  }
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) {
     return { w: 5.8 * scale, d: 5.4 * scale, radiusX: 3.0 * scale, radiusZ: 2.8 * scale, roofColor: "#318264", archetype: null };
   }
-  const key = assetType.slice("house:".length);
-  const recipe =
-    key === "random"
-      ? generateRecipeFromSeed(seed || 1)
-      : key === "randomShop"
-        ? generateRecipeFromSeed(seed || 1, "roadsideStand")
-        : key === "randomCommercial"
-          ? generateRecipeFromSeed(seed || 1, "commercialHall")
-          : PRESETS[key] || generateRecipeFromSeed(seed || 1);
+  const key = assetType.slice("house:".length).replace(/^detailed_/, "");
+  const randomType = {
+    random: "bungalow", randomShop: "roadsideStand", randomCommercial: "commercialHall",
+    randomStilt: "stiltHouse", randomTrailer: "mobileHome",
+  }[key];
+  const recipe = PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType);
   const sz = getApproxBuildingSize(recipe, scale);
-  return { ...sz, roofColor: recipe?.palette?.roof || "#318264", archetype: recipe?.archetype || "bungalow" };
+  return {
+    ...sz,
+    roofColor: recipe?.palette?.roof || "#318264",
+    archetype: recipe?.archetype || "bungalow",
+    presetKey: PRESETS[key] ? key : null,
+    category: recipe?.category || null,
+    signText: recipeSignText(recipe),
+  };
 }
 
 export function getViceKeyLots(map = null) {
+  if (map?.regionId === RUST_HARBOR_ID || map?.terrain?.authoredOnly) return [];
+
   const marketRec = generateRecipeFromSeed(6101, "commercialHall");
   marketRec.commercial.variant = "commercial";
   marketRec.commercial.signText = "MARKET";
@@ -263,6 +447,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const map = opts.map ?? null;
 
   const rng = makeRng(seed);
+  const ground = map?.objects?.length ? resolveMapGround(map) : null;
   const lots = getViceKeyLots(map);
   const sampledRoads = getRoadLayout(map).sampledRoads;
   const lotById = new Map(lots.map((l) => [l.id, l]));
@@ -284,6 +469,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   const colliders = [];
+  const buildingAnchors = [];
   const parkingLotSpots = [];
   const drivewaySpots = [];
   const backyardSpots = [];
@@ -305,7 +491,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, lot.id, sz) });
+    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -369,32 +557,65 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      const walls = getDriveThroughWallColliders(sz, x, z, rotY);
+      if (walls) colliders.push(...walls);
+      else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
+      buildingAnchors.push({
+        id: entry.id,
+        presetKey: sz.presetKey ?? null,
+        category: sz.category ?? null,
+        archetype: sz.archetype || "bungalow",
+        signText: sz.signText ?? null,
+        x,
+        z,
+        rotY,
+        scale,
+        radiusX: sz.radiusX,
+        radiusZ: sz.radiusZ,
+        bodyHalfW: sz.body?.halfW ?? sz.radiusX,
+        bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
+        bodyOffsetZ: sz.body?.offsetZ ?? 0,
+      });
 
       // Editor road-generated lots have authored parking (explicit car objects
-      // parented to the lot), so no random yard cars/bikes are spawned for them.
-      if (entry.roadGen) continue;
+      // parented to the lot). Curated district frontage stays car-free unless
+      // parking is authored explicitly, so narrow verges remain clear.
+      if (entry.roadGen || entry.id?.startsWith("fd-") || map?.regionId === RUST_HARBOR_ID || getMangroveAsset(entry.assetType)) continue;
 
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
 
-      // Editor-added homes get real yard parking candidates, including on regions
-      // whose authored default lots are not usable (for example Miami Core).
-      // Keep the backyard side reserved for backyard bikes on house archetypes.
-      const offsetX = rotExt.halfW + 3.4;
-      const offsetZ = rotExt.halfD + 3.4;
-      const isHouse = HOUSE_ARCHETYPES.has(sz.archetype);
-      const facingSouth = Math.cos(rotY) >= 0;
-      drivewaySpots.push(
-        { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
-        { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" }
-      );
-      if (!isHouse || !facingSouth) {
-        drivewaySpots.push({ x, z: z - offsetZ, rotY: 0, axis: "ns" });
+      if (!ground) {
+        const offsetX = rotExt.halfW + 3.4;
+        const offsetZ = rotExt.halfD + 3.4;
+        const isHouse = HOUSE_ARCHETYPES.has(sz.archetype);
+        const facingSouth = Math.cos(rotY) >= 0;
+        drivewaySpots.push(
+          { x: x - offsetX, z, rotY: Math.PI * 0.5, axis: "ew" },
+          { x: x + offsetX, z, rotY: Math.PI * 0.5, axis: "ew" }
+        );
+        if (!isHouse || !facingSouth) {
+          drivewaySpots.push({ x, z: z - offsetZ, rotY: 0, axis: "ns" });
+        }
+        if (!isHouse || facingSouth) {
+          drivewaySpots.push({ x, z: z + offsetZ, rotY: 0, axis: "ns" });
+        }
+        continue;
       }
-      if (!isHouse || facingSouth) {
-        drivewaySpots.push({ x, z: z + offsetZ, rotY: 0, axis: "ns" });
+      const drive = ground.getOwner(entry.id)?.driveway;
+      if (!drive) continue;
+      const [px,pz] = drive.port;
+      const dx = drive.target[0]-px, dz = drive.target[1]-pz;
+      const length = Math.hypot(dx,dz);
+      const heading = Math.atan2(dx,dz);
+      for (let dist = 2.5; dist < length; dist += .5) {
+        const sx = px + dx * dist / length, sz = pz + dz * dist / length;
+        if (!ground.validateCarAt(sx,sz,heading)) continue;
+        drivewaySpots.push({x:sx, z:sz, rotY:heading-Math.PI/2,
+          axis:Math.abs(dx)>Math.abs(dz) ? "ew" : "ns", resolved:true});
+        break;
       }
     }
   }
@@ -409,7 +630,11 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
+      buildingAnchors.push(
+        buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
+      );
       if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
@@ -423,6 +648,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
     return arr;
   }
+
+  if (map?.terrain?.noParkedVehicles) return { colliders, buildingAnchors, initialParkedVehicles: [], map };
 
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
@@ -439,10 +666,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     return true;
   }
 
+  const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);
   function addParked(spot, jitter = 0.04, pool = "all", forcedModelId = null) {
-    const picked = forcedModelId
+    const zoneId = spawnZone(spot.x, spot.z);
+    const picked = forcedModelId && canVehicleSpawnInZone(getVehicleSpec(forcedModelId), zoneId)
       ? { modelId: forcedModelId, colorHex: null }
-      : pickWeightedVehicle(rng, { pool });
+      : pickWeightedVehicle(rng, { pool, zoneId });
+    if (!picked) return false;
     const spec = getVehicleSpec(picked.modelId);
     const rotY = spot.rotY + (rng() - 0.5) * jitter;
     const heading = rotY + Math.PI * 0.5;
@@ -450,6 +680,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const estWid = (spec.radius || 1.44) * 1.4;
     const halfW = spot.axis === "ew" ? estLen * 0.46 : estWid * 0.48;
     const halfD = spot.axis === "ew" ? estWid * 0.48 : estLen * 0.46;
+    if (spot.resolved && !ground.validateCarAt(spot.x, spot.z, heading, picked.modelId)) return false;
     if (!canPlace(spot.x, spot.z, heading, estLen * 0.46, estWid * 0.48)) return false;
     parkedCarBounds.push({ x: spot.x, z: spot.z, halfW, halfD });
     initialParkedVehicles.push({
@@ -501,7 +732,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     for (const lat of lateralCandidates) {
       const bx = spot.x + backX * backDist + rightX * lat;
       const bz = spot.z + backZ * backDist + rightZ * lat;
-      if (!canPlace(bx, bz, heading, halfLength, halfWidth, { colliderPad: 0.8, roadClearance: 0.55 })) continue;
+      if (!canVehicleSpawnInZone(spec, spawnZone(bx, bz)) ||
+          !canPlace(bx, bz, heading, halfLength, halfWidth, { colliderPad: 0.8, roadClearance: 0.55 })) continue;
       parkedCarBounds.push({ x: bx, z: bz, halfW: rotExt.halfW, halfD: rotExt.halfD });
       initialParkedVehicles.push({
         modelId,
@@ -514,16 +746,31 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
   }
 
-  if (opts.generatedLotsOnly) return { colliders, initialParkedVehicles, map };
+  // Taxi rank on the parkway verge by spawn: taxi fares require a yellow
+  // taxi, and authored lots may all be suppressed while a map is rebuilt,
+  // so guarantee two cabs. canPlace() guards land/road/collider clearance,
+  // so on maps where these spots no longer fit they simply don't spawn.
+  for (const spot of [
+    { x: -10, z: 7, rotY: 0, axis: "ew" },
+    { x: -4, z: 7, rotY: 0, axis: "ew" },
+  ]) {
+    addParked(spot, 0.02, "commercial", "yellowTaxiCab");
+  }
+
+  if (opts.generatedLotsOnly) return { colliders, buildingAnchors, initialParkedVehicles, map };
 
   // Editor-added parked cars
   for (const entry of addedObjects) {
     if (!entry.assetType?.startsWith("car:")) continue;
+    if (ground && !ground.isCarAllowed(entry.id)) continue;
     const modelId = entry.assetType.slice("car:".length);
     const x = Number(entry.pos?.[0]) || 0;
     const z = Number(entry.pos?.[2]) || 0;
     const heading = Number(entry.rotY) || 0;
     const spec = getVehicleSpec(modelId);
+    // Editor-generated driveway cars remain subject to zoning on reload;
+    // deliberate hand placements and authored service cars are not ambient.
+    if (entry.roadGen && !canVehicleSpawnInZone(spec, spawnZone(x, z))) continue;
     if (
       spec?.category !== "watercraft" &&
       !isVehicleFootprintClearOfRoads(
@@ -580,7 +827,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  return { colliders, initialParkedVehicles, map };
+  return { colliders, buildingAnchors, initialParkedVehicles, map };
 }
 
 /**
@@ -593,10 +840,12 @@ export class StaticColliderGrid {
     this.cells = new Map();
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
-      const minX = Math.floor((c.x - c.halfW) / cellSize);
-      const maxX = Math.floor((c.x + c.halfW) / cellSize);
-      const minZ = Math.floor((c.z - c.halfD) / cellSize);
-      const maxZ = Math.floor((c.z + c.halfD) / cellSize);
+      const reachW = Math.max(c.halfW, c.platform?.boundRadius || 0);
+      const reachD = Math.max(c.halfD, c.platform?.boundRadius || 0);
+      const minX = Math.floor((c.x - reachW) / cellSize);
+      const maxX = Math.floor((c.x + reachW) / cellSize);
+      const minZ = Math.floor((c.z - reachD) / cellSize);
+      const maxZ = Math.floor((c.z + reachD) / cellSize);
       for (let cx = minX; cx <= maxX; cx++) {
         for (let cz = minZ; cz <= maxZ; cz++) {
           const key = `${cx},${cz}`;

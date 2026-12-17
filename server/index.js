@@ -1,11 +1,20 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
+import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
+import { martaLocations } from "../shared/marta-locations.js";
+import { travisOpeningLocations, withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
+import { viceKeyLocations } from "../shared/vice-key-locations.js";
+import { createStoryWorkshop } from "./services/story-workshop.js";
+import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
+import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { createLobbyRoutes } from "./http/lobby-routes.js";
+import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
+import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { createSystemMonitor } from "./services/system-monitor.js";
@@ -29,6 +38,11 @@ import {
   decodeMessage,
   encodeMessage,
 } from "../shared/protocol.js";
+
+const STORY_ARRIVAL_REGION = "mangrove-bay-2";
+const STORY_DEPARTURE_MISSION = "leave_vice_key";
+const STORY_DEBT_MISSION = "pay_redban";
+const STORY_CROSSING_GUIDANCE = "Settle Redban's debt, finish Leave Vice Key, then use the story crossing.";
 
 const ROOT = resolve(import.meta.dir, "..");
 const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
@@ -61,6 +75,8 @@ const PUBLIC_ROOT_FILES = new Set([
   "setup.js",
   "admin.html",
   "admin.js",
+  "attribution.js",
+  "landing-i18n.js",
 ]);
 
 // "/", "/index.html" and "/landing.html" all serve landing.html.
@@ -80,8 +96,35 @@ const PUBLIC_STATIC_DIRS = new Set([
   "shared",
 ]);
 
+// Detached browser prototype: expose only its runtime files on the local dev server.
+const AUTO_SHOP_FILES = new Set([
+  "/auto-shop/index.html",
+  "/auto-shop/shop.css",
+  "/auto-shop/ui.js",
+  "/auto-shop/catalog.js",
+  "/auto-shop/dyno.js",
+  "/auto-shop/garage.js",
+  "/auto-shop/el-camino-shop.js",
+]);
+
+const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
+
 function isLoopbackIp(ip) {
   return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+}
+
+function isDirectLocalRequest(req, srv) {
+  if (!isLoopbackIp(srv.requestIP(req)?.address)) return false;
+  if (["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "cf-connecting-ip"]
+    .some((header) => req.headers.has(header))) return false;
+  if (req.headers.get("sec-fetch-site") === "cross-site") return false;
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(req.url).origin;
+  } catch {
+    return false;
+  }
 }
 
 function resolveClientIp(req, srv, trustProxy) {
@@ -134,13 +177,62 @@ export async function createGameServer(overrides = {}) {
   const localDev = overrides.localDev;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+  const docksidePlaytest = Boolean(localDev?.docksidePlaytest);
+  const wakeUpBroke = docksidePlaytest && localDev.wakeUpBroke === true;
+  if (docksidePlaytest && (config.host !== "127.0.0.1" || store.mode !== "memory")) {
+    throw new Error("Dockside playtest requires loopback and a clean in-memory store.");
+  }
+
+  if (localDev?.storyWorkshopPath && (!wakeUpBroke || !config.devMode || config.trustProxy)) {
+    throw new Error("The mission workshop requires the isolated, direct local story playtest.");
+  }
+  const storyWorkshop = localDev?.storyWorkshopPath ? createStoryWorkshop(localDev.storyWorkshopPath) : null;
+  const isWorkshopArrival = (regionId) => !!storyWorkshop && regionId === STORY_ARRIVAL_REGION;
+  const isStoryProfile = (user) => !!user?.isTest && user.username?.startsWith("Dockside_");
+  async function hasWorkshopCrossing(user, req, srv) {
+    if (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)) return false;
+    const homeId = room.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER?.buildingId;
+    if (!homeId) return false;
+    const records = await store.getMissionProgress(user.id);
+    const paid = records.some(({ missionId, status, progress }) =>
+      missionId === STORY_DEBT_MISSION && status === "succeeded" &&
+      progress?.debtCash === WAKE_DEBT && progress.homeId === homeId);
+    return paid && records.some(({ missionId, status }) =>
+      missionId === STORY_DEPARTURE_MISSION && status === "succeeded");
+  }
+
+  let reviewMap = null;
+  if (localDev?.readOnlyMap !== undefined) {
+    if (!wakeUpBroke) throw new Error("Read-only map source is only supported for the local Wake Up Broke review.");
+    const result = validateIslandMap(localDev.readOnlyMap, DOCKSIDE_REGION);
+    if (!result.ok) throw new Error("Invalid read-only Vice Key map: " + result.errors.join(" "));
+    reviewMap = result.map;
+  }
+  if (wakeUpBroke) reviewMap = withTravisOpeningAssets(reviewMap ?? loadRegionMap(DOCKSIDE_REGION));
+  const readMap = (id) => id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
   const layoutFactory = (regionId) => {
-    const map = loadRegionMap(regionId);
-    return hasLayoutOverride
-      ? { colliders: overrides.colliders || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
+    const map = readMap(regionId);
+    const isDocksideMap = docksidePlaytest && regionId === DOCKSIDE_REGION;
+    const layout = hasLayoutOverride
+      ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
+    if (!isDocksideMap) return layout;
+    const locations = docksideLocations(map);
+    const wakeLayout = wakeUpBroke ? wakeUpBrokeLocations(map) : null;
+    const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
+    return {
+      ...layout,
+      initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
+      docksidePlaytest: {
+        ...locations, wakeUpBroke: wakeLayout, travisOpening,
+        ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: {
+          ...martaLocations(map, { allowUnplaced: true }),
+          ...viceKeyLocations(map),
+        } } : {}),
+      },
+    };
   };
 
   const regionStatusPath =
@@ -313,6 +405,9 @@ export async function createGameServer(overrides = {}) {
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
   const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
+  const leaderboardRoutes = createLeaderboardRoutes({
+    leaderboard: createLeaderboardService(store),
+  });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -335,6 +430,55 @@ export async function createGameServer(overrides = {}) {
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
+      if (url.pathname === "/__story-workshop") {
+        if (!storyWorkshop || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
+        const layout = room.docksidePlaytest;
+        const available = {
+          MARINA: layout?.MARINA, BAIT_SHOP: layout?.BAIT_SHOP,
+          ...layout?.workshopAnchors,
+          JAKE_BLUE_STILT: layout?.wakeUpBroke?.signatureCar,
+          TRAVIS_TRAILER: layout?.wakeUpBroke?.returnCar,
+          PAY_N_SPRAY: layout?.travisOpening?.PAY_N_SPRAY,
+          TRAVIS_HANDOFF: layout?.travisOpening?.TRAVIS_HANDOFF,
+        };
+        const needed = new Set(storyWorkshop.snapshot().missions.flatMap(({ steps, reward }) => [
+          ...(reward?.debtCash ? ["OWNED_TRAILER"] : []),
+          ...steps.flatMap((step) => [step.anchor, ...(step.options ?? []).flatMap(({ route }) => route?.anchor ?? [])]),
+        ]));
+        return storyWorkshop.handle(req, [...needed].filter((anchor) => !available[anchor]));
+      }
+
+      if (url.pathname === "/__dockside-playtest") {
+        if (!docksidePlaytest || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
+        if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+        const token = bearer(req);
+        const existing = token ? await auth.authenticate(token) : null;
+        if (isStoryProfile(existing)) {
+          const crossingRegionId = await hasWorkshopCrossing(existing, req, srv) ? STORY_ARRIVAL_REGION : null;
+          return Response.json({ token, user: existing, wakeUpBroke,
+            ...(storyWorkshop ? { crossingRegionId } : {}),
+          }, { headers: { "Cache-Control": "no-store" } });
+        }
+        const id = crypto.randomUUID();
+        const account = await auth.signup({
+          email: "dockside-" + id + "@test.local",
+          username: "Dockside_" + id.slice(0, 8),
+          password: crypto.randomUUID(),
+        });
+        if (!account.ok) return new Response("Could not create test profile", { status: 503 });
+        const setup = await store.completeSetup(account.user.id, {
+          playerMesh: account.user.playerMesh,
+          spawn: wakeUpBroke
+            ? wakeUpBrokeLocations(readMap(DOCKSIDE_REGION)).spawn
+            : docksideLocations(readMap(DOCKSIDE_REGION)).spawn,
+          ...(wakeUpBroke ? { startingMoney: WAKE_STARTING_CASH } : {}),
+        });
+        if (!setup.ok) return new Response("Could not set up test profile", { status: 503 });
+        return Response.json({ token: account.token, user: setup.user, wakeUpBroke,
+          ...(storyWorkshop ? { crossingRegionId: null } : {}),
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+
       if (localDev && req.method === "GET") {
         if (url.pathname === "/__dev") return Response.json(localDev.checkout);
         if (url.pathname === "/__reload") {
@@ -343,15 +487,21 @@ export async function createGameServer(overrides = {}) {
         }
       }
 
-      // Lets `bun run dev` replace a stale instance of this same checkout.
-      if (localDev && req.method === "POST" && url.pathname === "/__stop") {
-        const directIp = srv.requestIP(req)?.address || "";
-        if (!isLoopbackIp(directIp)) return err(403, "forbidden", "Local loopback only.", cors);
-        queueMicrotask(() => { void localDev.stop?.(); });
+      // The local launcher can replace a stale instance of this same checkout.
+      if (localDev?.stop && req.method === "POST" && url.pathname === "/__stop") {
+        if (!isDirectLocalRequest(req, srv)) return err(403, "forbidden", "Local loopback only.", cors);
+        queueMicrotask(() => { void localDev.stop(); });
         return Response.json({ ok: true });
       }
 
+      if (reviewMap && url.pathname === "/data/island-maps/vice-key-1.json" &&
+          (req.method === "GET" || req.method === "HEAD")) {
+        const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+        return req.method === "HEAD" ? new Response(null, { headers }) : Response.json(reviewMap, { headers });
+      }
+
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
+        if (reviewMap) return err(403, "read_only_map", "This preview cannot save map files. Save in your original editor, then start a new preview.", cors);
         const directIp = srv.requestIP(req)?.address || "";
         const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
         if (!isLocal) return err(403, "forbidden", "Local loopback only.", cors);
@@ -415,11 +565,22 @@ export async function createGameServer(overrides = {}) {
       }
 
       try {
+        // The isolated workshop crossing is an in-game story handoff, not a
+        // generic level-gated lobby route. Never issue a lobby ticket for it.
+        if (storyWorkshop && url.pathname === "/lobby/join" && req.method === "POST") {
+          const request = await req.clone().json().catch(() => null);
+          if (isWorkshopArrival(typeof request?.regionId === "string" ? request.regionId.trim() : null)) {
+            const user = await auth.authenticate(bearer(req));
+            if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+            return err(403, "STORY_CROSSING_ONLY", STORY_CROSSING_GUIDANCE, cors);
+          }
+        }
         const ip = resolveClientIp(req, srv, config.trustProxy);
         const res =
           (await authRoutes(req, url, cors, ip)) ||
-          (await adminRoutes(req, url, cors)) ||
-          (await lobbyRoutes(req, url, cors));
+          (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv))) ||
+          (await lobbyRoutes(req, url, cors)) ||
+          (await leaderboardRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);
@@ -445,6 +606,8 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/ws") {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        // Resolve before upgrading; JOIN keeps its synchronous admission path.
+        const workshopCrossing = await hasWorkshopCrossing(user, req, srv);
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "game",
@@ -455,6 +618,7 @@ export async function createGameServer(overrides = {}) {
             ticket: url.searchParams.get("ticket") || "",
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
+            workshopCrossing,
             handshakeTimer: null,
             win: { t: 0, n: 0 },
           },
@@ -468,13 +632,22 @@ export async function createGameServer(overrides = {}) {
         try {
           const decodedPath = decodeURIComponent(url.pathname);
           relPath = LANDING_PATHS.has(decodedPath) ? "/landing.html" : decodedPath;
+          if (relPath === "/auto-shop/") relPath = "/auto-shop/index.html";
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
-        // /v2/ is a cache-busting prefix handled by nginx in production.
-        // In local dev Bun serves it directly, so strip it before validation.
+        // Production's nginx handles /v2 static aliases. Apply the same path
+        // and authorization checks when testing locally through Bun.
         if (relPath.startsWith("/v2/")) relPath = relPath.slice(3);
-        if (!isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
+        if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
+          return new Response("Forbidden", { status: 403 });
+        }
+        const localAutoShop = localDev && AUTO_SHOP_FILES.has(relPath) &&
+          isDirectLocalRequest(req, srv) &&
+          (req.method === "GET" || req.method === "HEAD");
+        const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
+          && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
+        if (!localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
         const filePath = resolve(ROOT, "." + relPath);
@@ -482,35 +655,38 @@ export async function createGameServer(overrides = {}) {
           return new Response("Forbidden", { status: 403 });
         }
         const file = Bun.file(filePath);
+        const ext = extname(filePath).toLowerCase();
+        const contentType = MIME[ext] || "application/octet-stream";
+        if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
-          const ext = extname(filePath).toLowerCase();
-          const contentType = MIME[ext] || "application/octet-stream";
-          if (ext === ".html") {
             const html = await file.text();
             const gameConfig = {
               version: config.gameVersion,
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
+              ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
+              ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
+              ...(reviewMap ? { readOnlyMap: true } : {}),
+              ...(storyWorkshop && isDirectLocalRequest(req, srv)
+                ? { storyWorkshop: true, storyArrivalRegion: STORY_ARRIVAL_REGION, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
+              ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
             const injected = html.includes("</head>")
               ? html.replace("</head>", `${configScript}</head>`)
               : configScript + html;
-            return new Response(localDev ? localDev.reload.inject(injected) : injected, {
+            return new Response(localDev ? localDev.reload.inject(injected, relPath) : injected, {
               headers: {
                 "Content-Type": contentType,
                 "Cache-Control": "no-store, must-revalidate",
+                ...(relPath === "/admin.html" ? {
+                  "Content-Security-Policy": "frame-ancestors 'none'",
+                  "X-Frame-Options": "DENY",
+                } : {}),
               },
             });
-          }
-          return new Response(file, {
-            headers: {
-              "Content-Type": contentType,
-              ...(localDev ? { "Cache-Control": "no-store" } : {}),
-            },
-          });
         }
       }
 
@@ -569,6 +745,10 @@ export async function createGameServer(overrides = {}) {
         if (ws.data.kind === "lobby") {
           const user = ws.data.user;
           if (msg.type === "lobby_join") {
+            if (isWorkshopArrival(String(msg.regionId ?? "").trim())) {
+              ws.send(encodeMessage({ type: S2C.ERROR, code: "STORY_CROSSING_ONLY", message: STORY_CROSSING_GUIDANCE }));
+              return;
+            }
             const res = roomRegistry.requestJoin({
               playerId: user.id,
               username: user.username,
@@ -637,6 +817,10 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
               return;
             }
+            if (isWorkshopArrival(targetRoom.regionId) && !ws.data.workshopCrossing) {
+              sendWsErrorAndClose(ws, "LEVEL_LOCKED", STORY_CROSSING_GUIDANCE, 4003);
+              return;
+            }
           } else {
             const targetRegionId = String(msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
             const preferredRoomId = String(msg.roomId || ws.data.requestedRoomId || "").trim() || null;
@@ -649,8 +833,10 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "REGION_DISABLED", `${region.name} is currently disabled.`, 4003);
               return;
             }
-            if (!isRegionUnlocked(targetRegionId, user.level)) {
-              sendWsErrorAndClose(ws, "LEVEL_LOCKED", `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
+            const storyArrival = isWorkshopArrival(targetRegionId);
+            if (storyArrival ? !ws.data.workshopCrossing : !isRegionUnlocked(targetRegionId, user.level)) {
+              sendWsErrorAndClose(ws, "LEVEL_LOCKED",
+                storyArrival ? STORY_CROSSING_GUIDANCE : `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
               return;
             }
             const admit = systemMonitor.canAdmitPlayer();
@@ -740,7 +926,17 @@ export async function createGameServer(overrides = {}) {
 
           ws.data.state = SOCKET_STATE.ACTIVE;
           ws.data.playerId = res.player.id;
+          ws.data.regionId = targetRoom.regionId;
           sockets.set(res.player.id, { ws, roomId: targetRoomId });
+          // Do not gate the first playable frame on analytics writes.
+          ws.data.playSession = store.startPlaySession({
+            playerId: user.id,
+            regionId: targetRoom.regionId,
+            isImpersonation: !!user.isImpersonation,
+          }).catch((e) => {
+            console.warn("[analytics] startPlaySession failed:", e.message);
+            return null;
+          });
           ws.send(encodeMessage(res.welcomePayload));
           return;
         }
@@ -751,12 +947,26 @@ export async function createGameServer(overrides = {}) {
 
         if (msg.type === C2S.INPUT) {
           targetRoom.enqueueInput(playerId, msg);
+        } else if (msg.type === C2S.ATTACK) {
+          targetRoom.handleAttack(playerId, msg);
         } else if (msg.type === C2S.VEHICLE_ENTER) {
           targetRoom.handleVehicleEnter(playerId, msg.vehicleId);
         } else if (msg.type === C2S.VEHICLE_EXIT) {
           targetRoom.handleVehicleExit(playerId);
+        } else if (msg.type === C2S.DEV_SPAWN_CAR) {
+          targetRoom.handleDevSpawnCar(playerId);
         } else if (msg.type === C2S.MISSION_ACTION) {
           targetRoom.handleMissionAction(playerId, msg);
+        } else if (msg.type === C2S.NPC_ACTION) {
+          targetRoom.handleNpcAction(playerId, msg);
+        } else if (msg.type === C2S.INTERIOR_ENTER) {
+          targetRoom.handleInteriorEnter(playerId, msg.doorId);
+        } else if (msg.type === C2S.INTERIOR_EXIT) {
+          targetRoom.handleInteriorExit(playerId);
+        } else if (msg.type === C2S.INTERIOR_TRANSACT) {
+          targetRoom.handleInteriorTransact(playerId, msg);
+        } else if (msg.type === C2S.PICKUP_CLAIM) {
+          targetRoom.handlePickupClaim(playerId, msg.pickupId);
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
@@ -764,7 +974,7 @@ export async function createGameServer(overrides = {}) {
           targetRoom.broadcastGlobalChat(playerId, msg.text);
         }
       },
-      async close(ws) {
+      async close(ws, code, reason) {
         if (ws.data?.kind === "lobby") {
           clearLobbyTimer(ws);
           ws.data.state = SOCKET_STATE.CLOSED;
@@ -792,6 +1002,16 @@ export async function createGameServer(overrides = {}) {
         }
 
         ws.data.state = SOCKET_STATE.CLOSED;
+        const playSession = ws.data.playSession;
+        ws.data.playSession = null;
+        void playSession?.then((started) => {
+          if (!started?.sessionId) return;
+          return store.endPlaySession({
+            sessionId: started.sessionId,
+            regionId: ws.data.regionId || null,
+            endReason: String(reason || code || "disconnect").slice(0, 60),
+          });
+        }).catch((e) => console.warn("[analytics] endPlaySession failed:", e.message));
         if (playerId) {
           ws.data.playerId = null;
           ws.data.roomId = null;

@@ -1,4 +1,5 @@
 import { validUsername } from "../auth/auth-service.js";
+import { totalXpForLevel } from "../../shared/crime-levels.js";
 import { isValidMesh } from "../../data/player-meshes.js";
 import { err, json, readJson, bearer } from "./util.js";
 
@@ -11,6 +12,9 @@ function validatePatch(b) {
   if (b.level !== undefined) {
     if (!Number.isInteger(b.level) || b.level < 1 || b.level > 999) return { error: "Level must be 1-999." };
     out.level = b.level;
+    // Level derives from banked crime points, so an admin grant must set
+    // the points too — otherwise the next join overwrites level from points.
+    out.crimePoints = totalXpForLevel(b.level);
   }
   if (b.money !== undefined) {
     if (!Number.isInteger(b.money) || b.money < 0 || b.money > 1_000_000_000) return { error: "Invalid money." };
@@ -33,7 +37,7 @@ function validatePatch(b) {
   return { value: out };
 }
 
-/** Handles /admin/*. Admin role required. `online` = { has(id), count() }, `kickPlayer(id, code, reason)`. */
+/** Handles /admin/*. Direct loopback requests use a local admin; all others are denied. */
 export function createAdminRoutes({
   auth,
   store,
@@ -44,13 +48,21 @@ export function createAdminRoutes({
   getRegions,
   setRegionEnabled,
 }) {
-  return async function handle(req, url, cors) {
+  return async function handle(req, url, cors, isLocalRequest = false) {
     if (!url.pathname.startsWith("/admin/")) return null;
-    const admin = await auth.authenticate(bearer(req));
-    if (!admin) return err(401, "unauthorized", "Not logged in.", cors);
-    if (admin.role !== "admin") return err(403, "forbidden", "Admin only.", cors);
+    if (!isLocalRequest) return err(403, "forbidden", "Localhost only.", cors);
+    const user = await auth.authenticate(bearer(req));
+    const admin = user
+      ? { ...user, role: "admin" }
+      : { id: "localhost", username: "localhost", role: "admin" };
 
     const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
+    if (parts[1] === "analytics") {
+      if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const days = [7, 30, 90].includes(Number(url.searchParams.get("days")))
+        ? Number(url.searchParams.get("days")) : 30;
+      return json(await store.getAnalyticsSummary({ days }), 200, cors);
+    }
     if (parts[1] === "settings") {
       if (req.method === "GET") return json(getSettings(), 200, cors);
       if (req.method !== "PATCH") return err(405, "method_not_allowed", "Method not allowed.", cors);
@@ -93,6 +105,12 @@ export function createAdminRoutes({
       return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total }, 200, cors);
     }
 
+    if (parts.length === 3 && parts[2] === "test-user" && req.method === "POST") {
+      const res = await auth.createTestUser(admin);
+      if (!res.ok) return err(res.status, res.error, res.message, cors);
+      return json({ user: { ...res.user, online: false } }, 200, cors);
+    }
+
     const id = parts[2];
     if (!id) return err(404, "not_found", "Not found.", cors);
     const target = await store.getUserById(id);
@@ -122,6 +140,17 @@ export function createAdminRoutes({
 
     if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
 
+    if (action === "login-as") {
+      const res = await auth.loginAs(admin, target);
+      if (!res.ok) {
+        const out = { error: res.error, message: res.message };
+        if (res.reason) out.reason = res.reason;
+        return json(out, res.status, cors);
+      }
+      // Like a fresh login: the account's live connection is taken over.
+      if (id !== admin.id) kickPlayer(id, 4002, "taken_over");
+      return json({ token: res.token, user: res.user }, 200, cors);
+    }
     if (action === "ban") {
       if (id === admin.id) return err(400, "invalid", "You can't ban yourself.", cors);
       const body = await readJson(req);

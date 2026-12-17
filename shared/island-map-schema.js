@@ -1,8 +1,49 @@
+import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
+import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
+import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
+import { normalizeZones } from "./island-zones.js";
 
 export const MAP_SCHEMA_VERSION = 2;
-export const MAX_TERRAIN_POLYGON_VERTS = 96;
+export const MAX_TERRAIN_POLYGON_VERTS = 512;
+export const MAX_COAST_EDGES = 1024;
+export const MAX_ELEVATION_ZONES = 24;
+
+function validElevationZone(zone) {
+  return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
+    zone.bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 500) &&
+    zone.bounds[0] <= zone.bounds[2] && zone.bounds[1] <= zone.bounds[3] &&
+    Number.isFinite(zone.height) && zone.height > 0 && zone.height <= 18 &&
+    Number.isFinite(zone.feather) && zone.feather >= zone.height * 9 && zone.feather <= 260;
+}
+
+// Each part is an outer ring followed by any enclosed water rings.
+export function landParts(terrain) {
+  return [[terrain.polygon, ...(terrain.holes ?? [])], ...(terrain.islets ?? [])];
+}
+
+function validParts(t) {
+  if (!Array.isArray(t.polygon) || !Array.isArray(t.holes ?? []) || !Array.isArray(t.islets ?? [])) return false;
+  let count = 0;
+  return landParts(t).every(part => Array.isArray(part) && part.length > 0 &&
+    part.every(ring => Array.isArray(ring) && ring.length >= 3 &&
+      (count += ring.length) <= MAX_COAST_EDGES &&
+      ring.every(p => Array.isArray(p) && p.length === 2 &&
+        p.every(v => Number.isFinite(v) && Math.abs(v) <= 500))));
+}
+
+function validMarshTint(p) {
+  return Array.isArray(p) && p.length===4 &&
+    p.every(Number.isFinite) && Math.abs(p[0])<=500 && Math.abs(p[1])<=500 &&
+    p[2]>=6 && p[2]<=130 && p[3]>=6 && p[3]<=130;
+}
+
+function validBeachStroke(s) {
+  return Number.isFinite(s?.radius) && s.radius >= 1 && s.radius <= 60 &&
+    typeof s.erase === "boolean" && Array.isArray(s.points) &&
+    s.points.length >= 2 && s.points.length % 2 === 0 && s.points.every(Number.isFinite);
+}
 
 export const DEFAULT_TERRAIN = Object.freeze({
   halfLen: 124,
@@ -25,6 +66,56 @@ export const DEFAULT_ROADS = Object.freeze({
   southRoadZ: 31,
   crossStreetsX: [-82, -48, -14, 20, 54, 86],
 });
+
+export function normalizeGround(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const overrides = [];
+  if (Array.isArray(raw.overrides)) {
+    for (const o of raw.overrides.slice(0, 1000)) {
+      if (!o || typeof o !== "object") continue;
+      const id = typeof o.objectId === "string" ? o.objectId.trim()
+        : typeof o.id === "string" ? o.id.trim() : "";
+      if (!id) continue;
+      const out = { objectId: id.slice(0, 160) };
+      if (o.action === "suppress" || o.action === "remove") out.action = o.action;
+      if (o.suppress === true) out.suppress = true;
+      if (o.hide === true) out.hide = true;
+      const roles = ["yardBase", "driveway", "parking", "walkway", "sandPad", "fence", "marking", "playcourt"];
+      if (typeof o.role === "string" && roles.includes(o.role)) out.role = o.role;
+      if (["asphalt", "concrete", "gravel", "sand", "wood"].includes(o.material)) out.material = o.material;
+      if (typeof o.color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(o.color)) out.color = o.color;
+      if (Number.isFinite(Number(o.priority))) out.priority = round3(clampNum(o.priority, 50, 0, 100));
+      if (typeof o.parkable === "boolean") out.parkable = o.parkable;
+      if (typeof o.driveway === "boolean") out.driveway = o.driveway;
+      if (typeof o.autoFence === "boolean") out.autoFence = o.autoFence;
+      if (Number.isFinite(Number(o.width))) out.width = round3(clampNum(o.width, 3.2, 0.6, 8));
+      if (typeof o.material === "string" && !out.material && /^[a-z0-9_-]{2,24}$/i.test(o.material)) out.material = o.material;
+      overrides.push(out);
+    }
+  }
+  const ground = { overrides };
+  if (raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache)) {
+    const cache = {};
+    if (Number.isFinite(Number(raw.cache.version))) cache.version = Math.floor(Number(raw.cache.version));
+    if (typeof raw.cache.signature === "string") cache.signature = raw.cache.signature.slice(0, 64);
+    if (Number.isFinite(Number(raw.cache.patchCount))) cache.patchCount = Math.max(0, Math.floor(Number(raw.cache.patchCount)));
+    if (Number.isFinite(Number(raw.cache.diagnosticCount))) cache.diagnosticCount = Math.max(0, Math.floor(Number(raw.cache.diagnosticCount)));
+    if (Object.keys(cache).length) ground.cache = cache;
+  }
+  if (!overrides.length && !ground.cache) return null;
+  return ground;
+}
+
+export function normalizePad(p = {}) {
+  return {
+    mode: ["original", "hidden"].includes(p.mode) ? p.mode : "auto",
+    setback: round3(clampNum(p.setback, 0.2, 0, 3)),
+    width: round3(clampNum(p.width, 1, 0.1, 3)),
+    depth: round3(clampNum(p.depth, 1, 0.1, 3)),
+    x: round3(clampNum(p.x, 0, -30, 30)),
+    z: round3(clampNum(p.z, 0, -30, 30)),
+  };
+}
 
 function clampNum(value, fallback, min, max) {
   const n = Number(value);
@@ -83,6 +174,10 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     southFactor: round3(clampNum(rawTerrain.southFactor, DEFAULT_TERRAIN.southFactor, 0.4, 1.8)),
   };
 
+  for (const flag of ["authoredOnly", "noParkedVehicles", "roadsideLights"]) {
+    if (rawTerrain[flag] === true) terrain[flag] = true;
+  }
+
   if (Array.isArray(rawTerrain.polygon) && rawTerrain.polygon.length >= 3) {
     const poly = [];
     for (let i = 0; i < Math.min(rawTerrain.polygon.length, MAX_TERRAIN_POLYGON_VERTS); i++) {
@@ -98,6 +193,32 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     }
     if (poly.length >= 3) {
       terrain.polygon = poly;
+      if ((rawTerrain.holes || rawTerrain.islets) && validParts(rawTerrain)) {
+        if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
+        if (rawTerrain.islets?.length) terrain.islets = structuredClone(rawTerrain.islets);
+      }
+      if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
+      if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
+        terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
+          .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
+      }
+      if (Array.isArray(rawTerrain.elevationZones)) {
+        const zones = rawTerrain.elevationZones.slice(0, MAX_ELEVATION_ZONES).filter(validElevationZone)
+          .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
+        if (zones.length) terrain.elevationZones = zones;
+      }
+      if (Array.isArray(rawTerrain.walkways)) {
+        const seen=new Set();
+        const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
+          if(!validWalkway(w)||seen.has(w.id))return false;
+          seen.add(w.id);return true;
+        }).map(({id,name,width,surface,points})=>({id,name,width:round3(width),surface,points:points.map(p=>p.map(round3))}));
+        if (walks.length) terrain.walkways=walks;
+      }
+      const widths = rawTerrain.beachWidths;
+      if (Array.isArray(widths) && widths.length === poly.length && widths.some(w => w > 0)) {
+        terrain.beachWidths = widths.map(w => round3(clampNum(w, 0, 0, 60)));
+      }
     }
   }
 
@@ -166,7 +287,17 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         pos,
         rotY,
         scale,
+        ...(entry.foundation === "flatten" ? { foundation: "flatten" } : {}),
       };
+      if (entry.pad && typeof entry.pad === "object") {
+        normalized.pad = normalizePad(entry.pad);
+        if (normalized.pad.mode === "original" && Array.isArray(entry.pad.decks)) {
+          normalized.pad.decks = entry.pad.decks.slice(0,128).filter(d =>
+            Array.isArray(d) && d.length === 5 && d.every(Number.isFinite) &&
+            d[2] > 0 && d[3] > 0 && d[2] <= 500 && d[3] <= 500
+          ).map(d => d.map(round3));
+        }
+      }
       if (source === "added") {
         normalized.assetType = typeof entry.assetType === "string" ? entry.assetType : null;
         normalized.seed = Number.isFinite(Number(entry.seed)) ? Math.floor(Number(entry.seed)) : 1;
@@ -186,6 +317,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     }
   }
 
+  const zones = normalizeZones(raw.zones);
+  const ground = normalizeGround(raw.ground);
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: base.regionId,
@@ -193,7 +326,12 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     mapScale: Number.isFinite(Number(raw.mapScale)) ? Number(raw.mapScale) : base.mapScale,
     terrain,
     roads,
+    // Painted zoning grid (rich/trailer/hotels/...); omitted when unpainted.
+    ...(zones ? { zones } : {}),
+    // Derived ground overrides/cache; generated ground is compiled at runtime.
+    ...(ground ? { ground } : {}),
     objects,
+    ...(raw.storyAnchors && Object.keys(raw.storyAnchors).length ? { storyAnchors: normalizeStoryOverrides(base.regionId, raw.storyAnchors) } : {}),
   };
 }
 
@@ -218,6 +356,33 @@ export function validateIslandMap(raw, expectedRegionId = null) {
         if (raw.terrain[key] !== undefined && !Number.isFinite(Number(raw.terrain[key]))) {
           errors.push(`terrain.${key} must be a finite number.`);
         }
+      }
+      const walks=raw.terrain.walkways;
+      if (walks!==undefined && (!Array.isArray(raw.terrain.polygon) || !Array.isArray(walks) ||
+          walks.length>MAX_WALKWAYS || !walks.every(validWalkway) || new Set(walks.map(w=>w.id)).size!==walks.length)) {
+        errors.push("Walkways require a coastline and unique names, a known finish and valid points.");
+      }
+      const elevation = raw.terrain.elevationZones;
+      if (elevation !== undefined && (!Array.isArray(elevation) ||
+          !Array.isArray(raw.terrain.polygon) || elevation.length > MAX_ELEVATION_ZONES || !elevation.every(validElevationZone))) {
+        errors.push("Elevation zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a gradual feather.");
+      }
+      const widths = raw.terrain.beachWidths;
+      if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {
+        errors.push("Invalid land rings or too many coastline edges.");
+      }
+      if(raw.terrain.marshTint!==undefined && (!Array.isArray(raw.terrain.polygon)||!validMarshTint(raw.terrain.marshTint))){
+        errors.push("Marsh tint requires a custom coastline, a center and two finite radii.");
+      }
+      const strokes = raw.terrain.beachStrokes;
+      if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||
+          !Array.isArray(strokes) || !strokes.every(validBeachStroke))) {
+        errors.push("Beach strokes require a coastline, radius from 1 to 60 m, erase flag and paired coordinates.");
+      }
+      if (widths !== undefined && (!Array.isArray(widths) ||
+          widths.length !== raw.terrain.polygon?.length ||
+          widths.some(w => !Number.isFinite(w) || w < 0 || w > 60))) {
+        errors.push("terrain.beachWidths needs one width from 0 to 60 meters per coastline vertex.");
       }
       if (raw.terrain.polygon !== undefined && raw.terrain.polygon !== null) {
         if (!Array.isArray(raw.terrain.polygon) || raw.terrain.polygon.length < 3) {
@@ -265,6 +430,30 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
   if (raw.objects !== undefined && !Array.isArray(raw.objects)) {
     errors.push("objects must be an array.");
+  } else if (Array.isArray(raw.objects)) {
+    const properties = new Set();
+    for (const object of raw.objects) {
+      if (object?.deleted) continue;
+      const property = npcPropertyForAssetType(object?.assetType);
+      if (!property) continue;
+      if (object.id !== property.id || regionId !== property.regionId || object.roadGen || properties.has(property.id)) {
+        errors.push("NPC property " + property.id + " must be a single authored object on " + property.regionId + ".");
+      }
+      properties.add(property.id);
+    }
+  }
+
+  if (raw.storyAnchors !== undefined && (!raw.storyAnchors || typeof raw.storyAnchors !== "object" || Array.isArray(raw.storyAnchors) ||
+      Object.entries(raw.storyAnchors).some(([id, value]) => !validStoryOverride(regionId, id, value)))) {
+    errors.push("Story anchors must be known markers with finite X/Z coordinates on their mission island.");
+  }
+
+  if (raw.zones !== undefined && raw.zones !== null) {
+    if (typeof raw.zones !== "object" || Array.isArray(raw.zones) ||
+        (raw.zones.cells !== undefined && (!raw.zones.cells || typeof raw.zones.cells !== "object" || Array.isArray(raw.zones.cells))) ||
+        (raw.zones.protected !== undefined && (!raw.zones.protected || typeof raw.zones.protected !== "object" || Array.isArray(raw.zones.protected)))) {
+      errors.push("zones must contain valid district and protected cell objects.");
+    }
   }
 
   if (errors.length > 0) {
@@ -281,7 +470,7 @@ export async function fetchRegionMap(regionId = DEFAULT_REGION_ID) {
   const id = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
   try {
     const res = await fetch(`./data/island-maps/${encodeURIComponent(id)}.json`, {
-      cache: "no-store",
+      cache: "no-cache",
     });
     if (!res.ok) return createDefaultIslandMap(id);
     const json = await res.json();

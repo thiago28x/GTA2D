@@ -4,8 +4,15 @@
     "version": 1,
     "title": "Dockside Drop",
     "briefing": "Pick up a package on the marina road. Then you have 45 seconds to get it to the bait shop.",
-    "trigger": { "type": "menu" },
-    "reward": { "cash": 750 },
+    "giver": {
+      "npcId": "redban"
+    },
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 750
+    },
     "steps": [
       {
         "id": "pickup",
@@ -19,8 +26,142 @@
         "type": "reach_zone",
         "anchor": "BAIT_SHOP",
         "mode": "vehicle",
-        "modifiers": { "timeLimitSec": 45 },
+        "modifiers": {
+          "timeLimitSec": 45
+        },
         "label": "Get the package to the bait shop"
+      }
+    ]
+  },
+  {
+    "id": "taxi_hotel_run",
+    "version": 1,
+    "title": "Taxi: Hotel Run",
+    "briefing": "Marta is waiting at her Trailer Row house. Get her to the Vice Key Hotel before her check-in closes.",
+    "giver": {
+      "npcId": "marta"
+    },
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 350
+    },
+    "steps": [
+      {
+        "id": "pickup",
+        "type": "reach_zone",
+        "anchor": "TRAILER_HOUSE",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "role": "pickup",
+        "passenger": {
+          "npcId": "marta"
+        },
+        "label": "Pick up Marta at her Trailer Row house"
+      },
+      {
+        "id": "dropoff",
+        "type": "reach_zone",
+        "anchor": "VICE_KEY_HOTEL",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "role": "dropoff",
+        "passenger": {
+          "npcId": "marta"
+        },
+        "modifiers": {
+          "timeLimitSec": 120
+        },
+        "label": "Drop Marta at the Vice Key Hotel"
+      }
+    ]
+  },
+  {
+    "id": "taxi_surf_shop",
+    "version": 1,
+    "title": "Taxi: Surf Shop Fare",
+    "briefing": "Kai is waiting at his North Loop house with a busted board. Run him down to the surf shop on the South Beach Loop.",
+    "giver": {
+      "npcId": "kai"
+    },
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 300
+    },
+    "steps": [
+      {
+        "id": "pickup",
+        "type": "reach_zone",
+        "anchor": "NORTH_LOOP_HOUSE",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "role": "pickup",
+        "passenger": {
+          "npcId": "kai"
+        },
+        "label": "Pick up Kai at his North Loop house"
+      },
+      {
+        "id": "dropoff",
+        "type": "reach_zone",
+        "anchor": "SURF_SHOP",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "role": "dropoff",
+        "passenger": {
+          "npcId": "kai"
+        },
+        "modifiers": {
+          "timeLimitSec": 100
+        },
+        "label": "Drop Kai at the surf shop"
+      }
+    ]
+  },
+  {
+    "id": "taxi_diner_shift",
+    "version": 1,
+    "title": "Taxi: Diner Shift",
+    "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house and get her to the Parkway Diner, fast.",
+    "giver": {
+      "npcId": "mrs-alvarez"
+    },
+    "trigger": {
+      "type": "menu"
+    },
+    "reward": {
+      "cash": 400
+    },
+    "steps": [
+      {
+        "id": "pickup",
+        "type": "reach_zone",
+        "anchor": "SOUTH_LOOP_HOUSE",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "role": "pickup",
+        "passenger": {
+          "npcId": "mrs-alvarez"
+        },
+        "label": "Pick up Mrs. Alvarez at her South Loop house"
+      },
+      {
+        "id": "dropoff",
+        "type": "reach_zone",
+        "anchor": "PARKWAY_DINER",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "role": "dropoff",
+        "passenger": {
+          "npcId": "mrs-alvarez"
+        },
+        "modifiers": {
+          "timeLimitSec": 120
+        },
+        "label": "Drop Mrs. Alvarez at the Parkway Diner"
       }
     ]
   }

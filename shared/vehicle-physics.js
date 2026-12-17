@@ -1,11 +1,12 @@
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
 import { stepSeaplane } from "./seaplane-physics.js";
+import { stepHelicopter } from "./helicopter-physics.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
-  maxSpeed: 24,
+  maxSpeed: 26,
   reverseMax: -9,
-  accel: 22,
+  accel: 19,
   brakeDecel: 32,
   drag: 7.5,
   turnRate: 2.6,
@@ -32,6 +33,14 @@ function shortestAngle(from, to) {
 export const VEHICLE_SINK_DURATION = 2.6;
 
 /**
+ * Returns true if the vehicle or its spec is a two-wheeled bike (bicycle or motorcycle).
+ */
+export function isTwoWheeler(vehicleOrSpec) {
+  const cat = vehicleOrSpec?.spec?.category ?? vehicleOrSpec?.category;
+  return cat === "bicycle" || cat === "motorcycle";
+}
+
+/**
  * Returns true if a land vehicle at (x, z) has left land/bridges/piers and entered water.
  */
 export function isVehicleInWater(x, z, map = null) {
@@ -40,7 +49,7 @@ export function isVehicleInWater(x, z, map = null) {
 
 /**
  * Returns true if a vehicle circle at (x, z) is on drivable land/bridge
- * (unless allowWater is true) and free of static AABB colliders.
+ * (unless allowWater is true) and free of static solids.
  */
 export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null, { allowWater = false } = {}) {
   if (!allowWater && !isOnLandOrBridge(x, z, boundsMargin, map)) return false;
@@ -50,13 +59,7 @@ export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.
     if ((c.halfW ?? 0) < MIN_HARD_COLLIDER_EXTENT && (c.halfD ?? 0) < MIN_HARD_COLLIDER_EXTENT) {
       continue;
     }
-    const cx = clamp(x, c.x - c.halfW, c.x + c.halfW);
-    const cz = clamp(z, c.z - c.halfD, c.z + c.halfD);
-    const dx = x - cx;
-    const dz = z - cz;
-    if (dx * dx + dz * dz < radius * radius) {
-      return false;
-    }
+    if (computeVehicleStaticOverlap(x, z, radius, c)) return false;
   }
   return true;
 }
@@ -100,6 +103,24 @@ function computeCircleAabbOverlap(x, z, radius, c) {
   return { nx: 0, nz: 1, depth: penBottom + radius };
 }
 
+// Some building envelopes carry a precise oriented driving rectangle.
+// The hash grid and outer AABB still act as the cheap broad phase.
+function computeVehicleStaticOverlap(x, z, radius, c) {
+  const shape = c.drivingFootprint;
+  if (!shape) return computeCircleAabbOverlap(x, z, radius, c);
+
+  const dx = x - c.x, dz = z - c.z;
+  if (Math.abs(dx) > c.halfW + radius || Math.abs(dz) > c.halfD + radius) return null;
+  const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
+  const localX = dx*cos - dz*sin, localZ = dx*sin + dz*cos;
+  const hit = computeCircleAabbOverlap(localX, localZ, radius, {
+    x: 0, z: shape.offsetZ, halfW: shape.halfW, halfD: shape.halfD,
+  });
+  return hit && {
+    nx: hit.nx*cos + hit.nz*sin, nz: -hit.nx*sin + hit.nz*cos, depth: hit.depth,
+  };
+}
+
 /**
  * Resolves a dynamic collision between two vehicles using mass-weighted push-out
  * and momentum transfer so heavy trucks bully compact cars and neither gets stuck.
@@ -123,8 +144,10 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const nz = dist < 1e-4 ? 0 : dz / dist;
   const overlap = minDist - dist + 0.04;
 
-  const massA = Math.max(0.5, a.spec?.mass ?? a.mass ?? 1.2);
-  const massB = Math.max(0.5, b.spec?.mass ?? b.mass ?? 1.2);
+  const massA = Math.max(0.18, a.spec?.mass ?? a.mass ?? 1.2);
+  const massB = Math.max(0.18, b.spec?.mass ?? b.mass ?? 1.2);
+  const bikeA = isTwoWheeler(a);
+  const bikeB = isTwoWheeler(b);
   const lockedA = Boolean(a.damage?.exploded);
   const lockedB = Boolean(b.damage?.exploded);
   const invA = lockedA ? 0.05 : 1 / massA;
@@ -187,27 +210,62 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const impactSpeed = Math.max(0, -relVn);
 
   if (relVn < 0) {
-    const restitution = 0.38;
+    const involvesBike = bikeA || bikeB;
+    const restitution = involvesBike ? 0.72 : 0.38;
     const impulse = (-(1 + restitution) * relVn) / invSum;
     const jA = impulse * invA;
     const jB = impulse * invB;
 
+    const applyBikeTumble = (bike, pushX, pushZ, jImpulse) => {
+      if (jImpulse < 1.0) return;
+      const h = bike.heading || 0;
+      // Right vector of bike in XZ plane (forward is (sin h, cos h), right is (cos h, -sin h))
+      const rightX = Math.cos(h);
+      const rightZ = -Math.sin(h);
+      const sideDot = pushX * rightX + pushZ * rightZ;
+      const fallSide = Math.abs(sideDot) > 0.12
+        ? Math.sign(sideDot)
+        : (Math.sin(h + (bike.x || 0) * 0.7) >= 0 ? 1 : -1);
+
+      // Tip onto the side it was pushed toward (~85 degrees)
+      bike.fallTarget = fallSide * 1.48;
+      bike.fallAngle = fallSide * Math.max(Math.abs(bike.fallAngle || 0), Math.min(0.85, jImpulse * 0.08));
+
+      // Wild yaw spin as the bike flies and skids
+      const spinKick = clamp((jImpulse * 0.72) * (sideDot >= 0 ? 1 : -1), -15, 15);
+      bike.spinVel = clamp((bike.spinVel || 0) + spinKick, -18, 18);
+
+      // Punchy vertical launch into the air
+      if (jImpulse > 2.2) {
+        const launchVy = clamp(2.8 + jImpulse * 0.40, 3.2, 10.6);
+        bike.bounceVy = Math.max(bike.bounceVy || 0, launchVy);
+      }
+    };
+
     if (!lockedA) {
-      a.bumpVx = clamp((a.bumpVx || 0) - nx * jA * 0.72, -16, 16);
-      a.bumpVz = clamp((a.bumpVz || 0) - nz * jA * 0.72, -16, 16);
+      const capA = bikeA ? 26 : 16;
+      const multA = bikeA ? 1.15 : 0.72;
+      a.bumpVx = clamp((a.bumpVx || 0) - nx * jA * multA, -capA, capA);
+      a.bumpVz = clamp((a.bumpVz || 0) - nz * jA * multA, -capA, capA);
       // Heavy vehicle keeps plowing forward; light vehicle loses more forward speed
       const heavyRetention = clamp(massA / (massA + massB), 0.35, 0.88);
       a.speed = (a.speed || 0) * (0.45 + heavyRetention * 0.48);
+      if (bikeA) applyBikeTumble(a, -nx, -nz, jA);
     }
     if (!lockedB) {
-      b.bumpVx = clamp((b.bumpVx || 0) + nx * jB * 0.85, -18, 18);
-      b.bumpVz = clamp((b.bumpVz || 0) + nz * jB * 0.85, -18, 18);
+      const capB = bikeB ? 26 : 18;
+      const multB = bikeB ? 1.2 : 0.85;
+      b.bumpVx = clamp((b.bumpVx || 0) + nx * jB * multB, -capB, capB);
+      b.bumpVz = clamp((b.bumpVz || 0) + nz * jB * multB, -capB, capB);
       if (typeof b.knockbackVx === "number" || b.pathId) {
-        b.knockbackVx = clamp((b.knockbackVx || 0) + nx * jB * 0.9, -18, 18);
-        b.knockbackVz = clamp((b.knockbackVz || 0) + nz * jB * 0.9, -18, 18);
+        const kbCap = bikeB ? 26 : 18;
+        const kbMult = bikeB ? 1.2 : 0.9;
+        b.knockbackVx = clamp((b.knockbackVx || 0) + nx * jB * kbMult, -kbCap, kbCap);
+        b.knockbackVz = clamp((b.knockbackVz || 0) + nz * jB * kbMult, -kbCap, kbCap);
       }
       const bRetention = clamp(massB / (massA + massB), 0.3, 0.85);
       b.speed = (b.speed || 0) * (0.45 + bRetention * 0.45);
+      if (bikeB) applyBikeTumble(b, nx, nz, jB);
     }
   }
 
@@ -223,6 +281,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   if (spec?.id === "seaplane") {
     return stepSeaplane(state, input, dt, colliders, spec, map);
   }
+  if (spec?.id === "helicopter") {
+    return stepHelicopter(state, input, dt, colliders, spec, map);
+  }
   if (spec?.category === "watercraft") {
     return stepWaterVehicle(state, input, dt, spec, map);
   }
@@ -233,7 +294,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   // Immobilized / exploded wrecks cannot drive, only decay any residual bump velocity
   const speedMult =
-    state.damage?.exploded
+    (state.engineLocked || state.damage?.exploded)
       ? 0
       : Number.isFinite(state.speedMultiplier)
         ? Math.max(0, state.speedMultiplier)
@@ -265,7 +326,18 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
   } else if (throttle > 0) {
-    state.speed += accel * clampedDt;
+    // Accel tapers as speed approaches top speed (launch stays punchy,
+    // the last stretch takes a while — no more 0-to-top in one second).
+    // Exact integral of dv/dt = accel * (1 - 0.55 * (v/top)^2) so client
+    // prediction and server agree at any frame rate.
+    if (effectiveMaxSpeed > 0 && state.speed >= 0) {
+      const k = Math.sqrt(0.55);
+      const u = Math.min(0.999, (state.speed * k) / effectiveMaxSpeed);
+      const next = Math.atanh(u) + (accel * k * clampedDt) / effectiveMaxSpeed;
+      state.speed = (effectiveMaxSpeed / k) * Math.tanh(next);
+    } else {
+      state.speed += accel * clampedDt;
+    }
   } else if (throttle < 0) {
     state.speed -= (state.speed > 0 ? brakeDecel : accel * 0.72) * clampedDt;
   } else {
@@ -289,9 +361,45 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     state.heading += steer * turnRate * speedFactor * driftBoost * dir * clampedDt;
   }
 
-  // Decay bump-out impulse smoothly
-  let bumpVx = (state.bumpVx || 0) * Math.exp(-7.5 * clampedDt);
-  let bumpVz = (state.bumpVz || 0) * Math.exp(-7.5 * clampedDt);
+  // Bike tumble/bounce/spin integration
+  const bike = isTwoWheeler(spec);
+  if (bike) {
+    if (state.spinVel) {
+      state.heading += state.spinVel * clampedDt;
+      state.spinVel *= Math.exp(-3.2 * clampedDt);
+      if (Math.abs(state.spinVel) < 0.04) state.spinVel = 0;
+    }
+    if ((state.bounceY || 0) > 0 || (state.bounceVy || 0) !== 0) {
+      state.bounceVy = (state.bounceVy || 0) - 22 * clampedDt;
+      state.bounceY = (state.bounceY || 0) + state.bounceVy * clampedDt;
+      if (state.bounceY <= 0) {
+        state.bounceY = 0;
+        if (state.bounceVy < -2.5) {
+          state.bounceVy = -state.bounceVy * 0.30;
+        } else {
+          state.bounceVy = 0;
+        }
+      }
+    }
+    // If actively driven with throttle, smoothly right the bike back up
+    if (throttle !== 0 && state.fallTarget) {
+      state.fallTarget = 0;
+    }
+    const targetFall = state.fallTarget || 0;
+    const curFall = state.fallAngle || 0;
+    if (Math.abs(targetFall - curFall) > 0.005) {
+      state.fallAngle = curFall + (targetFall - curFall) * Math.min(1, 9.5 * clampedDt);
+    } else if (targetFall === 0 && curFall !== 0) {
+      state.fallAngle = 0;
+    }
+  }
+
+  // Decay bump-out impulse smoothly (airborne/tumbling bikes sail across the road)
+  const bikeAirborne = bike && (state.bounceY || 0) > 0.05;
+  const bikeSliding = bike && Math.abs(state.fallTarget || 0) > 0.1;
+  const bumpDecayRate = bikeAirborne ? 1.8 : bikeSliding ? 3.1 : 7.5;
+  let bumpVx = (state.bumpVx || 0) * Math.exp(-bumpDecayRate * clampedDt);
+  let bumpVz = (state.bumpVz || 0) * Math.exp(-bumpDecayRate * clampedDt);
   if (Math.abs(bumpVx) < 0.05) bumpVx = 0;
   if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
 
@@ -312,7 +420,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   let hitNz = 0;
   let glancing = false;
 
-  // 1. Multi-pass smooth push-out against static AABBs (buildings, walls)
+  // 1. Multi-pass smooth push-out against static solids (buildings, walls)
   for (let pass = 0; pass < 3; pass++) {
     let anyHit = false;
     for (let i = 0; i < colliders.length; i++) {
@@ -329,7 +437,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
         continue;
       }
 
-      const hit = computeCircleAabbOverlap(nextX, nextZ, radius, c);
+      const hit = computeVehicleStaticOverlap(nextX, nextZ, radius, c);
       if (!hit) continue;
 
       anyHit = true;
@@ -394,8 +502,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   state.x = nextX;
   state.z = nextZ;
-  state.bumpVx = clamp(bumpVx, -16, 16);
-  state.bumpVz = clamp(bumpVz, -16, 16);
+  const bumpCap = bike ? 26 : 16;
+  state.bumpVx = clamp(bumpVx, -bumpCap, bumpCap);
+  state.bumpVz = clamp(bumpVz, -bumpCap, bumpCap);
 
   const inWater = isVehicleInWater(nextX, nextZ, map);
 

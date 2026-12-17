@@ -1,7 +1,8 @@
+import { padHeight } from "./ground-pads.js";
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/index.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
-import { isOnPier } from "../shared/island-math.js";
+import { surfaceHeight, isOnPier } from "../shared/island-math.js";
 import { createNameTag } from "./nametag.js";
 import {
   computeSeatedRiderWorldTransform,
@@ -42,7 +43,7 @@ export class RemotePlayersManager {
       const entry = this.players.get(m.n);
       if (
         entry &&
-        (entry.playerMesh !== m.playerMesh || entry.username !== m.username || entry.level !== m.level)
+        (entry.playerMesh !== m.playerMesh || entry.username !== m.username || entry.level !== m.level || entry.title !== m.title)
       ) {
         this._rebuildEntry(entry, m);
       }
@@ -59,7 +60,7 @@ export class RemotePlayersManager {
     } catch {
       npc = null;
     }
-    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, y: 1.75 });
+    const tag = createNameTag(meta?.username || "Driver", { level: meta?.level ?? 1, title: meta?.title ?? null, y: 1.75 });
     root.add(tag);
     return { root, npc, tag };
   }
@@ -76,6 +77,7 @@ export class RemotePlayersManager {
     entry.tag = tag;
     entry.username = meta?.username || "Driver";
     entry.level = meta?.level ?? 1;
+    entry.title = meta?.title ?? null;
     entry.playerMesh = meta?.playerMesh || null;
   }
 
@@ -112,13 +114,16 @@ export class RemotePlayersManager {
           tag,
           mode: p.m || PLAYER_MODE.ON_FOOT,
           vehicleId: p.v || 0,
+          prevVehicleId: p.v || 0,
           animState: p.a || "idle",
           animPhase: 0,
           x: p.x,
           z: p.z,
+          elevY: p.y || 0,
           heading: p.h,
           targetX: p.x,
           targetZ: p.z,
+          targetElevY: p.y || 0,
           targetHeading: p.h,
         };
         this.players.set(netId, entry);
@@ -128,6 +133,7 @@ export class RemotePlayersManager {
         entry.animState = p.a || "idle";
         entry.targetX = p.x;
         entry.targetZ = p.z;
+        entry.targetElevY = p.y || 0;
         entry.targetHeading = p.h;
       }
     }
@@ -145,6 +151,13 @@ export class RemotePlayersManager {
     const alpha = Math.min(1, dt * 14);
     for (const entry of this.players.values()) {
       const inVehicle = entry.mode === PLAYER_MODE.IN_VEHICLE;
+      const curVehId = inVehicle ? (entry.vehicleId || 0) : 0;
+      if (curVehId !== (entry.prevVehicleId || 0) && getVehiclePos) {
+        const changedId = curVehId || entry.prevVehicleId;
+        const changedVeh = changedId ? getVehiclePos(changedId) : null;
+        changedVeh?.pulseDriverDoorExit?.();
+        entry.prevVehicleId = curVehId;
+      }
 
       let seatedVehicle = null;
       if (inVehicle && entry.vehicleId && getVehiclePos) {
@@ -165,6 +178,7 @@ export class RemotePlayersManager {
         if (dist > 12) {
           entry.x = entry.targetX;
           entry.z = entry.targetZ;
+          entry.elevY = entry.targetElevY || 0;
           entry.heading = entry.targetHeading;
         } else {
           entry.x += (entry.targetX - entry.x) * alpha;
@@ -202,7 +216,16 @@ export class RemotePlayersManager {
         continue;
       }
 
-      const targetY = !inVehicle && isSwimming ? -1.70 : isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0;
+      if (!inVehicle) {
+        entry.elevY = (entry.elevY || 0) + ((entry.targetElevY || 0) - (entry.elevY || 0)) * alpha;
+      } else {
+        entry.elevY = 0;
+      }
+      const elev = !inVehicle ? (entry.elevY || 0) : 0;
+      const targetY = elev > 0.01
+        ? (surfaceHeight(entry.x, entry.z, this.map) || 0) + elev
+        : !inVehicle && isSwimming ? -1.70 :
+          Math.max(surfaceHeight(entry.x, entry.z, this.map) || 0, inVehicle ? 0 : padHeight(this.map, entry.x, entry.z)) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0);
       entry.root.position.set(entry.x, targetY, entry.z);
       entry.root.rotation.set(0, 0, 0);
 

@@ -45,18 +45,19 @@ describe("getAutoJoinRegion (skip-lobby predicate)", () => {
     expect(region?.index).toBe(1);
   });
 
-  test("level 5 is still island #1 only; level 6 unlocks island #2 and no longer skips", () => {
+  test("auto-join stops at the current unlock level for Island 2", () => {
+    const firstUnlock = REGIONS.find(({ index }) => index === 2).minLevel;
     expect(
       getAutoJoinRegion({
-        user: { level: 5, onboarded: true },
-        regions: lobbyRegions({ level: 5 }),
+        user: { level: firstUnlock - 1, onboarded: true },
+        regions: lobbyRegions({ level: firstUnlock - 1 }),
         server: readyServer,
       })?.id
     ).toBe("vice-key-1");
     expect(
       getAutoJoinRegion({
-        user: { level: 6, onboarded: true },
-        regions: lobbyRegions({ level: 6 }),
+        user: { level: firstUnlock, onboarded: true },
+        regions: lobbyRegions({ level: firstUnlock }),
         server: readyServer,
       })
     ).toBeNull();

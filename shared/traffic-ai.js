@@ -11,6 +11,7 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { VEHICLE_IDS, getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 
 /**
  * Server-authoritative ambient traffic simulation, independent of rendering.
@@ -32,8 +33,19 @@ export const TRAFFIC_CAR_MODELS = VEHICLE_IDS;
 const TURN_SETBACK = 5;
 
 const MAX_LOOKAHEAD = 28;
+// Opposing lanes on the narrowest roads are 2.8 m apart. Reserving
+// both for one car can lock the entrance and exit of a short street.
+const CONFLICT_DISTANCE = 2.65;
 const ACCEL = 9;
 const BRAKE_DECEL = 17;
+// Steering limits for obstacle passing: lateral motion is strictly coupled
+// to longitudinal travel so cars carve smooth S-curves instead of sliding sideways.
+const MAX_LATERAL_SLOPE = 0.62; // ~32 deg max angle relative to lane
+const SQUEEZE_LATERAL_SLOPE = 0.72; // ~36 deg max angle during tight junction escape
+const LATERAL_CURVATURE = 0.38; // max |d(slope)/ds| per metre (~2.6 m turn radius)
+const SQUEEZE_CURVATURE = 0.46;
+const REVERSE_SPEED = 2.6;
+const PASS_APPROACH_DIST = 14;
 const TURN_SPEED = Object.freeze({
   straight: Infinity,
   right: 8.0,
@@ -159,7 +171,9 @@ function buildTurn(node, fromLane, toLane) {
   } else {
     const handle =
       type === "uturn"
-        ? fromLane.corridor === "main"
+        ? fromLane.divided && node.kind === "terminal"
+          ? distance * 2 / 3
+          : fromLane.corridor === "main"
           ? 7
           : 4.5
         : Math.max(1.4, Math.min(6, distance * 0.44));
@@ -191,7 +205,7 @@ function turnPriority(turn) {
 /**
  * Builds the directed lane graph of the island road network.
  */
-export function buildRoadLaneGraph(map = null, colliders = []) {
+export function buildRoadLaneGraph(map = null, colliders = [], diagnostics) {
   const nodes = [];
   const nodesById = new Map();
   const lanes = [];
@@ -205,8 +219,12 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
     nodesById.set(id, node);
   }
 
-  function addLane(id, corridor, direction, from, to, points) {
+  function addLane(id, corridor, direction, from, to, points, segment) {
     const lane = buildLane({ id, corridor, direction, from, to, samples: points });
+    if (segment?.divided) {
+      lane.divided = segment.divided;
+      lane.halfWidth = segment.width / 2;
+    }
     lanes.push(lane);
     lanesById.set(id, lane);
     nodesById.get(from).lanesOut.push(lane);
@@ -214,12 +232,12 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
   }
 
   if (map) {
-    for (const segment of trafficRoadSegments(map, colliders)) {
+    for (const segment of trafficRoadSegments(map, colliders, diagnostics)) {
       for (const n of [segment.from, segment.to]) {
         if (!nodesById.has(n.id)) addNode(n.id, n.kind, n.corridor, n.x, n.z);
       }
       addLane(segment.id, segment.corridor, segment.direction,
-        segment.from.id, segment.to.id, segment.samples);
+        segment.from.id, segment.to.id, segment.samples, segment);
     }
   } else {
     // Preserve named routes for standalone simulations without a map.
@@ -346,7 +364,7 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
       if (lane.id === turn.fromLane) continue;
       for (const p of exit.samples) {
         if (p.s > 5) break;
-        if (lane.samples.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 3 ** 2)) {
+        if (lane.samples.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < CONFLICT_DISTANCE ** 2)) {
           turn.exitBuffer = p.s + 2;
         }
       }
@@ -356,13 +374,13 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
       if (other.toLane !== turn.toLane) {
         for (const p of exit.samples) {
           if (p.s > 4) break;
-          if (other.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 3.1 ** 2)) {
+          if (other.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < CONFLICT_DISTANCE ** 2)) {
             turn.exitBuffer = Math.max(turn.exitBuffer, p.s + 2);
           }
         }
       }
       if (other.toLane === turn.toLane || other.fromLane === turn.fromLane ||
-          turn.samples.some(a => other.samples.some(b => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < 3.05 ** 2))) {
+          turn.samples.some(a => other.samples.some(b => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < CONFLICT_DISTANCE ** 2))) {
         turn.conflicts.add(id);
       }
     }
@@ -377,7 +395,7 @@ export function buildRoadLaneGraph(map = null, colliders = []) {
     lane.stopGap = 0.6;
     for (const p of lane.samples) {
       if (lane.length - p.s > 6) continue;
-      if (crossing.some(t => t.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 3.1 ** 2))) {
+      if (crossing.some(t => t.samples.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < CONFLICT_DISTANCE ** 2))) {
         lane.stopGap = Math.min(lane.length * 0.65, lane.length - p.s + 1.6);
         break;
       }
@@ -447,7 +465,11 @@ function chooseTurn(lane, graph, rng) {
   const options = graph.turnsByFromLane.get(lane.id) || [];
   if (options.length === 0) return null;
   if (options.length === 1) return options[0];
-  const weight = t => t.type === "straight" ? 0.62 : 0.19;
+  const weight = t => {
+    const exit = graph.lanesById.get(t.toLane);
+    if (graph.nodesById.get(exit.to).lanesOut.length === 1) return 0.12;
+    return t.type === "straight" ? 0.62 : 0.32;
+  };
   let roll = rng() * options.reduce((sum, t) => sum + weight(t), 0);
   for (const turn of options) {
     roll -= weight(turn);
@@ -558,6 +580,20 @@ function junctionOwners(vehicles, graph, groups) {
   return owners;
 }
 
+// Positive lateral offsets point toward the center divider. Keep the body
+// between the curbs and ease back onto the turn path before a junction.
+function roadOffset(path, s, offset, graph) {
+  if (path.kind === "turn") {
+    return graph.lanesById.get(path.fromLane).divided || graph.lanesById.get(path.toLane).divided ? 0 : offset;
+  }
+  if (!path.divided) return offset;
+  const { innerEdge, offset: center } = path.divided;
+  const margin = 1.15;
+  const taper = Math.max(0, Math.min(1, s / 7, (path.length - s) / 7));
+  return Math.max((center - path.halfWidth + margin) * taper,
+    Math.min((center - innerEdge - margin) * taper, offset));
+}
+
 function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid) {
   const { side, width, distance } = obstacle;
   // Prefer the side away from the blocker. Check both the approach and
@@ -566,8 +602,10 @@ function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid)
   for (const sign of [preferred, -preferred]) {
     const offset = side + sign * (width + 0.55);
     if (Math.abs(offset) > 3.45) continue;
+    if (roadOffset(graph.pathsById[v.pathId], v.pathS, offset, graph) !== offset) continue;
     let clear = true;
-    for (const d of [0, distance, distance + 3]) {
+    const checks = distance > 3 ? [Math.min(2, distance * 0.4), distance * 0.65, distance, distance + 3] : [0, distance, distance + 3];
+    for (const d of checks) {
       const x = here.x + here.dx * d + here.dz * offset;
       const z = here.z + here.dz * d - here.dx * offset;
       if (!canMoveTo(x, z, colliderGrid?.query(x, z, 4), v.radius, 1.2, graph.map)) {
@@ -594,16 +632,90 @@ function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid)
   return 0;
 }
 
-function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false) {
+function rearClearance(v, path, here, vehicles, obstacles, graph, colliderGrid) {
+  let room = Math.max(0, v.pathS - 0.5);
+  if (room < 0.25) return 0;
+  for (const group of [vehicles, obstacles]) {
+    for (const o of group) {
+      if (o === v || o.passive || o.damage?.exploded) continue;
+      const dx = o.x - v.x;
+      const dz = o.z - v.z;
+      const behind = -(dx * here.dx + dz * here.dz);
+      if (behind <= 0 || behind > 10) continue;
+      const side = Math.abs(dx * here.dz - dz * here.dx);
+      const oRadius = o.spec?.radius ?? o.radius ?? 1.4;
+      if (side < v.radius + oRadius + 0.6) {
+        room = Math.min(room, behind - (v.radius + oRadius + 0.8));
+      }
+    }
+  }
+  for (const d of [1.5, 3.0, 4.5]) {
+    if (d > room) break;
+    const x = v.x - here.dx * d;
+    const z = v.z - here.dz * d;
+    if (!canMoveTo(x, z, colliderGrid?.query(x, z, 4), v.radius, 1.2, graph.map)) {
+      room = Math.min(room, Math.max(0, d - 1.5));
+      break;
+    }
+  }
+  return Math.max(0, room);
+}
+
+function stepLateralSteering(vehicle, targetOffset, distance, maxSlope, curvature) {
+  const prevSlope = vehicle.lateralSlope || 0;
+  if (Math.abs(distance) < 1e-6) return;
+
+  if (distance < 0) {
+    // Reversing to gain steering runway: gently straighten along the car's own
+    // heading axis without sliding sideways.
+    const travel = -distance;
+    const maxDelta = curvature * travel;
+    const nextSlope = prevSlope + Math.max(-maxDelta, Math.min(maxDelta, -prevSlope));
+    const avgSlope = 0.5 * (prevSlope + nextSlope);
+    vehicle.lateralOffset = (vehicle.lateralOffset || 0) + avgSlope * distance;
+    vehicle.lateralSlope = Math.abs(nextSlope) < 1e-3 ? 0 : nextSlope;
+    return;
+  }
+
+  const currentOffset = vehicle.lateralOffset || 0;
+  const err = targetOffset - currentOffset;
+  let desiredSlope = 0;
+  if (Math.abs(err) > 1e-4) {
+    // Account for half-step discrete advance and leave curvature headroom so
+    // the curve settles monotonically without overshoot or heading snaps.
+    const toward = Math.max(0, Math.sign(err) * prevSlope);
+    const effErr = Math.max(0, Math.abs(err) - toward * distance * 0.5);
+    const brakingSlope = Math.sqrt(2 * 0.72 * curvature * effErr);
+    const linearSlope = Math.abs(err) * 1.15;
+    desiredSlope = Math.sign(err) * Math.min(maxSlope, brakingSlope, linearSlope);
+  }
+  const maxDelta = curvature * distance;
+  const nextSlope = prevSlope + Math.max(-maxDelta, Math.min(maxDelta, desiredSlope - prevSlope));
+  const avgSlope = 0.5 * (prevSlope + nextSlope);
+  const nextOffset = currentOffset + avgSlope * distance;
+
+  if (Math.abs(targetOffset - nextOffset) < 2e-3 && Math.abs(nextSlope) < 1e-2) {
+    vehicle.lateralOffset = targetOffset;
+    vehicle.lateralSlope = 0;
+  } else {
+    vehicle.lateralOffset = nextOffset;
+    vehicle.lateralSlope = nextSlope;
+  }
+}
+
+function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false, respawnSpec = null) {
   let best = null;
   let bestScore = 7;
-  for (let attempt = 0; attempt < 48; attempt++) {
-    const lane = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
-    const s = (0.1 + rng() * 0.8) * lane.length;
+  function consider(lane, s) {
     const point = samplePathAt(lane, s);
+    if (respawnSpec && !canVehicleSpawnInZone(respawnSpec, vehicleSpawnZoneAt(graph.map?.zones, point.x, point.z))) return;
     let nearest = Infinity;
     for (const other of vehicles) {
-      nearest = Math.min(nearest, Math.hypot(other.x - point.x, other.z - point.z));
+      const distance = Math.hypot(other.x - point.x, other.z - point.z);
+      // Allow side-by-side spawns on opposing lanes, keeping a physical gap.
+      const opposite = graph.lanesById.get(other.pathId);
+      const across = opposite?.from === lane.to && opposite.to === lane.from && opposite.corridor === lane.corridor;
+      nearest = Math.min(nearest, across && distance > CONFLICT_DISTANCE ? distance + 7 : distance);
     }
     for (const o of obstacles) {
       const distance = Math.hypot(o.x - point.x, o.z - point.z);
@@ -612,15 +724,29 @@ function findOpenLaneSpot(graph, vehicles, obstacles, rng, avoidPlayers = false)
     if (nearest > bestScore) {
       best = { lane, s };
       bestScore = nearest;
-      if (nearest >= 16) break;
+    }
+  }
+  for (let attempt = 0; attempt < 96; attempt++) {
+    const lane = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
+    consider(lane, (0.05 + rng() * 0.9) * lane.length);
+    if (bestScore >= 16) break;
+  }
+  // A densely populated map may only have a few viable gaps left.
+  // Search them explicitly at startup, never during runtime recovery.
+  if (!best && !avoidPlayers) {
+    bestScore = 6;
+    for (const lane of graph.lanes) {
+      for (let s = 1; s < lane.length - 1; s += 0.5) consider(lane, s);
     }
   }
   return best;
 }
 
-function createTrafficVehicleData(id, lane, s, rng) {
+function createTrafficVehicleData(id, lane, s, rng, map) {
   const point = samplePathAt(lane, s);
-  const picked = pickWeightedVehicle(rng, { pool: "traffic" });
+  const zoneId = vehicleSpawnZoneAt(map?.zones, point.x, point.z);
+  const picked = pickWeightedVehicle(rng, { pool: "traffic", zoneId });
+  if (!picked) return null;
   const spec = picked.spec || getVehicleSpec(picked.modelId);
   const baseCruise = spec.trafficCruiseSpeed ?? 9.5;
   const cruiseSpeed = baseCruise * (0.96 + rng() * 0.18);
@@ -651,6 +777,10 @@ function createTrafficVehicleData(id, lane, s, rng) {
     blockedTimer: 0,
     lateralOffset: 0,
     targetLateralOffset: 0,
+    lateralSlope: 0,
+    reverseRemaining: 0,
+    honkTimer: 0,
+    honkCooldown: 0,
     knockbackVx: 0,
     knockbackVz: 0,
     knockbackX: 0,
@@ -659,12 +789,12 @@ function createTrafficVehicleData(id, lane, s, rng) {
   };
 }
 
-function advanceVehicle(vehicle, path, distance, graph, rng) {
+function advanceVehicle(vehicle, path, distance, graph, rng, prevLateralOffset = vehicle.lateralOffset || 0) {
   let current = path;
-  vehicle.pathS += Math.max(0, distance);
+  vehicle.pathS = Math.max(0, vehicle.pathS + distance);
   let guard = 0;
 
-  while (current && vehicle.pathS >= current.length - 1e-9 && guard++ < 12) {
+  while (distance >= 0 && current && vehicle.pathS >= current.length - 1e-9 && guard++ < 12) {
     const overshoot = Math.max(0, vehicle.pathS - current.length);
     let next = null;
 
@@ -686,8 +816,23 @@ function advanceVehicle(vehicle, path, distance, graph, rng) {
     }
 
     if (!next) {
-      const fallback = graph.lanes[Math.floor(rng() * graph.lanes.length) % graph.lanes.length];
-      next = fallback || graph.lanes[0];
+      // A missing connection reseeds onto a new lane. Treat that relocation
+      // as a spawn, but don't restrict normal turns through district borders.
+      const start = Math.floor(rng() * graph.lanes.length);
+      const spec = getVehicleSpec(vehicle.carId);
+      for (let i = 0; i < graph.lanes.length; i++) {
+        const lane = graph.lanes[(start + i) % graph.lanes.length];
+        const p = samplePathAt(lane, Math.min(overshoot, Math.max(0, lane.length - 1e-4)));
+        if (canVehicleSpawnInZone(spec, vehicleSpawnZoneAt(graph.map?.zones, p.x, p.z))) {
+          next = lane;
+          break;
+        }
+      }
+      if (!next) {
+        vehicle.pathS = Math.max(0, current.length - 1e-4);
+        vehicle.speed = 0;
+        break;
+      }
       vehicle.turnsCompleted = 0;
     }
 
@@ -699,7 +844,20 @@ function advanceVehicle(vehicle, path, distance, graph, rng) {
   }
 
   const point = samplePathAt(current, vehicle.pathS);
-  const offset = vehicle.lateralOffset || 0;
+  const desiredOffset = vehicle.lateralOffset || 0;
+  const offset = roadOffset(current, vehicle.pathS, desiredOffset, graph);
+  vehicle.lateralOffset = offset;
+  if (offset !== desiredOffset) {
+    if (Math.abs(distance) > 1e-4) {
+      const actualSlope = (offset - prevLateralOffset) / distance;
+      vehicle.lateralSlope = Math.max(
+        -SQUEEZE_LATERAL_SLOPE,
+        Math.min(SQUEEZE_LATERAL_SLOPE, actualSlope)
+      );
+    } else if (offset === 0) {
+      vehicle.lateralSlope = 0;
+    }
+  }
   const rightX = point.dz;
   const rightZ = -point.dx;
   const baseX = point.x + rightX * offset + (vehicle.knockbackX || 0);
@@ -712,14 +870,16 @@ function advanceVehicle(vehicle, path, distance, graph, rng) {
     vehicle.x = point.x;
     vehicle.z = point.z;
     vehicle.lateralOffset = 0;
+    vehicle.lateralSlope = 0;
     vehicle.knockbackX = 0;
     vehicle.knockbackZ = 0;
   }
   if (vehicle.mergeAngle) {
-    vehicle.mergeAngle *= Math.exp(-3 * distance);
+    vehicle.mergeAngle *= Math.exp(-3 * Math.abs(distance));
     if (Math.abs(vehicle.mergeAngle) < 0.01) vehicle.mergeAngle = 0;
   }
-  vehicle.heading = point.heading + (vehicle.mergeAngle || 0);
+  const steerAngle = Math.atan(vehicle.lateralSlope || 0);
+  vehicle.heading = point.heading + steerAngle + (vehicle.mergeAngle || 0);
   vehicle.pathId = current.id;
 }
 
@@ -730,7 +890,8 @@ export function spawnTrafficFleet(count, graph, rng = Math.random, obstacles = [
   for (let i = 0; i < Math.floor(count); i++) {
     const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng);
     if (!spot) break;
-    vehicles.push(createTrafficVehicleData(`traffic-${i}`, spot.lane, spot.s, rng));
+    const car = createTrafficVehicleData(`traffic-${i}`, spot.lane, spot.s, rng, graph.map);
+    if (car) vehicles.push(car);
   }
   return vehicles;
 }
@@ -761,7 +922,7 @@ export function trafficFromAbandonedCar(car, graph) {
     x: car.x, z: car.z, heading: car.heading, mergeAngle: angle,
     pathId: path.id, pathKind: path.kind, pathS: p.s, laneId: path.fromLane ?? path.id,
     currentTurnId: turning ? path.id : null, currentTurnType: path.type ?? null,
-    turnsCompleted: 0, blockedTimer: 0, lateralOffset: 0, targetLateralOffset: 0,
+    turnsCompleted: 0, blockedTimer: 0, lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0, honkTimer: 0, honkCooldown: 0,
     knockbackX: dx, knockbackZ: dz, knockbackVx: 0, knockbackVz: 0,
   };
 }
@@ -770,7 +931,7 @@ export function trafficFromAbandonedCar(car, graph) {
 // its route is new. A failed search retries later instead of stacking cars.
 export function resetTrafficRoute(v, graph, vehicles, obstacles, rng) {
   if (!graph.lanes.length) return false;
-  const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng, true);
+  const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng, true, getVehicleSpec(v.carId ?? v.modelId));
   if (!spot) return false;
   const { lane, s } = spot;
   const point = samplePathAt(lane, s);
@@ -778,7 +939,7 @@ export function resetTrafficRoute(v, graph, vehicles, obstacles, rng) {
     pathId: lane.id, laneId: lane.id, pathKind: "lane", pathS: s,
     x: point.x, z: point.z, heading: point.heading, speed: Math.min(5, v.cruiseSpeed),
     plannedTurnId: null, currentTurnType: null, currentTurnId: null, lastTurnId: null, grant: null,
-    lateralOffset: 0, targetLateralOffset: 0, passRemaining: 0, squeezeRemaining: 0, mergeAngle: 0,
+    lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0, honkTimer: 0, honkCooldown: 0, passRemaining: 0, squeezeRemaining: 0, mergeAngle: 0,
     knockbackVx: 0, knockbackVz: 0, knockbackX: 0, knockbackZ: 0,
     waitTime: 0, blockedTimer: 0, wreckTimer: 0, damage: null, speedMultiplier: 1,
   });
@@ -833,43 +994,121 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
     }
 
     const here = samplePathAt(path, v.pathS);
+    v.honkTimer = Math.max(0, (v.honkTimer || 0) - step);
+    v.honkCooldown = Math.max(0, (v.honkCooldown || 0) - step);
     if (v.passRemaining > 0 && !v.squeezeRemaining) {
       v.passTime += step;
-      if (v.passTime > 4) v.passRemaining = 0;
+      if (v.passTime > 6) {
+        v.passRemaining = 0;
+        v.reverseRemaining = 0;
+      }
     }
     const obstacle = findObstacle(v, here, obstacles);
     if (obstacle && !v.squeezeRemaining) {
       const o = obstacle.other;
+      const oRadius = o.spec?.radius ?? o.radius ?? 1.4;
       const room = obstacle.distance - clearance(v, o);
+      const physicalGap = obstacle.distance - (v.radius + oRadius + 0.45);
       const forwardSpeed = (o.speed || 0) * Math.cos((o.heading ?? here.heading) - here.heading);
-      if (Math.abs(o.speed || 0) < 0.8 && room < 2 && v.waitTime > 2.5) {
+      const isSlowObstacle = Math.abs(o.speed || 0) < 0.8;
+      const onCurrentStretch = path.kind === "turn" || obstacle.distance <= remaining + 1 || turn?.type === "straight";
+
+      // Are we already actively curving around this obstacle on a clear target line?
+      const steeringAway =
+        v.passRemaining > 0 &&
+        Math.abs(v.targetLateralOffset - obstacle.side) > obstacle.width &&
+        Math.sign(v.targetLateralOffset - v.lateralOffset) === Math.sign(v.targetLateralOffset - obstacle.side);
+
+      if (isSlowObstacle && room < 2 && v.waitTime > 2.5) {
         // A blocked junction can leave no completely clear passing corridor.
-        // Ease around the nearest obstruction at walking speed. Retain the
-        // NPC spacing and junction limits, even during this arcade escape.
+        // Ease around the nearest obstruction at walking speed along a tight curve.
         const direction = obstacle.side > 0 ? -1 : 1;
         const offset = obstacle.side + direction * (obstacle.width + 0.6);
         v.targetLateralOffset = Math.max(-3.2, Math.min(3.2, offset));
-        v.passRemaining = v.squeezeRemaining = obstacle.distance + clearance(v, o);
+        v.passRemaining = v.squeezeRemaining = obstacle.distance + v.radius + oRadius + 0.8;
+        v.reverseRemaining = 0;
         v.passTime = 0;
-      } else if (Math.abs(o.speed || 0) < 0.8 && room < 2 && !v.passRemaining) {
+        if (v.honkCooldown <= 0) {
+          v.honkTimer = rng() < 0.3 ? 0.75 + rng() * 0.65 : 0.22 + rng() * 0.33;
+          v.honkCooldown = 2.4 + rng() * 2.6;
+        }
+      } else if (isSlowObstacle && !steeringAway && (room < 2 || (obstacle.distance <= PASS_APPROACH_DIST && onCurrentStretch))) {
         v.blockedTimer += step;
-        if (v.blockedTimer >= 0.75) {
+        const delay = room < 2 ? 0.35 : 0.25;
+        if (v.blockedTimer >= delay) {
           const offset = passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid);
           if (offset) {
             v.targetLateralOffset = offset;
-            v.passRemaining = obstacle.distance + clearance(v, o);
+            v.passRemaining = obstacle.distance + v.radius + oRadius + 0.8;
             v.passTime = 0;
+            if (v.honkCooldown <= 0) {
+              v.honkTimer = rng() < 0.3 ? 0.75 + rng() * 0.65 : 0.22 + rng() * 0.33;
+              v.honkCooldown = 2.4 + rng() * 2.6;
+            }
+            const needLat = Math.max(0, obstacle.width + 0.15 - Math.abs(obstacle.side - v.lateralOffset));
+            const minRunway = needLat / (MAX_LATERAL_SLOPE * 0.82) + 0.9;
+            if (physicalGap < minRunway) {
+              const backRoom = rearClearance(v, path, here, vehicles, obstacles, graph, colliderGrid);
+              if (backRoom >= 0.4) {
+                v.reverseRemaining = Math.min(4.5, backRoom, minRunway - physicalGap + 1.1);
+              }
+            }
           }
           v.blockedTimer = 0;
         }
-      } else v.blockedTimer = 0;
-      free = Math.min(free, room);
-      desired = Math.min(desired, Math.max(0, forwardSpeed) + room / 0.8);
-    } else v.blockedTimer = 0;
+      } else {
+        v.blockedTimer = 0;
+      }
+
+      if (steeringAway) {
+        const remainLat = Math.max(0, obstacle.width + 0.08 - Math.abs(obstacle.side - v.lateralOffset));
+        const rampBuffer = Math.abs(v.lateralSlope || 0) < 0.3 ? 0.75 : 0.2;
+        const neededToClear = remainLat / (MAX_LATERAL_SLOPE * 0.85) + rampBuffer;
+        if (physicalGap < neededToClear) {
+          free = Math.min(free, Math.max(0, physicalGap));
+          desired = Math.min(desired, Math.max(0, forwardSpeed) + Math.max(0, physicalGap) / 0.8);
+          if (!(v.reverseRemaining > 0) && v.speed < 0.5 && isSlowObstacle) {
+            const backRoom = rearClearance(v, path, here, vehicles, obstacles, graph, colliderGrid);
+            if (backRoom >= 0.4) {
+              v.reverseRemaining = Math.min(4.5, backRoom, neededToClear - physicalGap + 1.1);
+            }
+          }
+        } else {
+          // Curve has sufficient forward runway to clear the obstacle cleanly.
+          free = Math.min(free, Math.max(0, physicalGap + 1.5));
+        }
+      } else {
+        free = Math.min(free, room);
+        desired = Math.min(desired, Math.max(0, forwardSpeed) + room / 0.8);
+      }
+    } else {
+      v.blockedTimer = 0;
+      if (v.reverseRemaining > 0 && !obstacle) v.reverseRemaining = 0;
+    }
 
     if (v.squeezeRemaining > 0) desired = Math.min(desired, 3.6);
     else if (v.passRemaining > 0) desired = Math.min(desired, 5.8);
-    else v.targetLateralOffset = 0;
+    else {
+      v.targetLateralOffset = 0;
+      if (Math.abs(v.lateralOffset || 0) > 0.15 || Math.abs(v.lateralSlope || 0) > 0.08) {
+        desired = Math.min(desired, 7.2);
+      }
+    }
+
+    if (v.reverseRemaining > 0 && !v.squeezeRemaining) {
+      const backRoom = rearClearance(v, path, here, vehicles, obstacles, graph, colliderGrid);
+      const wantBack = Math.min(v.reverseRemaining, backRoom);
+      if (wantBack < 0.15) {
+        v.reverseRemaining = 0;
+      } else {
+        const targetRev = -Math.min(REVERSE_SPEED, wantBack / step, Math.sqrt(2 * BRAKE_DECEL * wantBack));
+        const acceleratingBack = targetRev < v.speed && v.speed <= 0;
+        const rate = acceleratingBack ? ACCEL * 0.7 : BRAKE_DECEL;
+        const change = Math.max(-rate * step, Math.min(rate * step, targetRev - v.speed));
+        v.nextSpeed = Math.max(-backRoom / step, Math.min(0, v.speed + change));
+        continue;
+      }
+    }
 
     // The distance cap also handles late spawns, point-blank player stops
     // and exact overlaps without letting a follower overtake its leader.
@@ -909,11 +1148,22 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
     }
 
     const distance = vehicle.speed * step;
-    vehicle.passRemaining = Math.max(0, (vehicle.passRemaining || 0) - distance);
-    vehicle.squeezeRemaining = Math.max(0, (vehicle.squeezeRemaining || 0) - distance);
-    const delta = vehicle.targetLateralOffset - vehicle.lateralOffset;
-    vehicle.lateralOffset += Math.max(-3.6 * step, Math.min(3.6 * step, delta));
-    advanceVehicle(vehicle, graph.pathsById[vehicle.pathId], distance, graph, rng);
+    if (distance >= 0) {
+      vehicle.passRemaining = Math.max(0, (vehicle.passRemaining || 0) - distance);
+      vehicle.squeezeRemaining = Math.max(0, (vehicle.squeezeRemaining || 0) - distance);
+    } else {
+      const backed = -distance;
+      vehicle.reverseRemaining = Math.max(0, (vehicle.reverseRemaining || 0) - backed);
+      if (vehicle.passRemaining > 0) vehicle.passRemaining += backed;
+    }
+    const currentPath = graph.pathsById[vehicle.pathId];
+    const lookS = Math.min(currentPath.length, vehicle.pathS + Math.max(0, distance) + 3);
+    const effectiveTarget = roadOffset(currentPath, lookS, vehicle.targetLateralOffset || 0, graph);
+    const prevLateralOffset = vehicle.lateralOffset || 0;
+    const maxSlope = vehicle.squeezeRemaining > 0 ? SQUEEZE_LATERAL_SLOPE : MAX_LATERAL_SLOPE;
+    const curvature = vehicle.squeezeRemaining > 0 ? SQUEEZE_CURVATURE : LATERAL_CURVATURE;
+    stepLateralSteering(vehicle, effectiveTarget, distance, maxSlope, curvature);
+    advanceVehicle(vehicle, currentPath, distance, graph, rng, prevLateralOffset);
   }
   return vehicles;
 }

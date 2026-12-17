@@ -1,5 +1,6 @@
 import {
   isOnLandOrBridge,
+  bridgeHeight,
   getIslandHalfLen,
   getBridgeExtent,
   getCrossStreetsX,
@@ -54,7 +55,7 @@ export function getRoadLayout(map) {
 
   const lines = [];
   const poles = [];
-  const poleSpacing = 32;
+  const poleSpacing = map?.terrain?.roadsideLights ? 25 : 32;
   for (const entry of sampledRoads) {
     const { road, spec, samples } = entry;
     if (!road.poles) continue;
@@ -84,7 +85,7 @@ export function getRoadLayout(map) {
         const pz = z1 + dz * frac;
         distSincePole = 0;
 
-        if (Math.abs(px) > halfLen - 6) continue;
+        if (Math.abs(px) > halfLen - 6 || bridgeHeight(px, pz, map)) continue;
         if (isNearJunction(px, pz, junctions, 2.4)) continue;
 
         for (const s of sides) {
@@ -100,7 +101,7 @@ export function getRoadLayout(map) {
             }
           }
           if (tooClose) continue;
-          const pole = { x: ox, z: oz, armRotY: angle };
+          const pole = { x: ox, z: oz, armRotY: angle, roadwardX: -nx * s, roadwardZ: -nz * s };
           poles.push(pole);
           poleLines[s].push(pole);
         }
@@ -113,7 +114,37 @@ export function getRoadLayout(map) {
   return { sampledRoads, junctions, lines, poles };
 }
 
-export function getLampSpots(map) {
+// True when a foliage trunk would land on drivable pavement. Sidewalks sit
+// outside the road width. Planted boulevard medians are safe placement areas.
+export function isRoadPavement(x, z, map, margin = 0) {
+  for (const road of getEffectiveRoadPaths(map)) {
+    const spec = getRoadTypeSpec(road.type);
+    const pts = sampleRoadCurve(road.points, road.smooth, 3.0);
+    const roadHalf = spec.width / 2;
+    let medianHalf = 0;
+    if (road.median === "grass") medianHalf = road.type === "parkway" ? 1.7 : 0.775;
+    if (road.median === "grass_wide") medianHalf = road.type === "parkway" ? 1.7 : 0.775;
+    if (road.median === "planter") medianHalf = road.type === "parkway" ? 1.6 : road.type === "boulevard" ? 0.775 : 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i+1];
+      const dx=b[0]-a[0], dz=b[1]-a[1], len2=dx*dx+dz*dz;
+      const t=len2>1e-8?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/len2)):0;
+      const ox=x-(a[0]+t*dx), oz=z-(a[1]+t*dz);
+      const distance=Math.hypot(ox,oz);
+      if (distance <= roadHalf + margin && distance >= medianHalf - margin) return true;
+    }
+  }
+  return false;
+}
+
+export function getLampSpots(map, utilityPoles) {
+  if (map?.regionId === "rust-harbor-3" || map?.terrain?.roadsideLights) {
+    // Light its authored streets from existing poles rather than the legacy grid.
+    return (utilityPoles ?? getRoadLayout(map).poles).map(pole => ({
+      x: pole.x, z: pole.z, dirX: pole.roadwardX, dirZ: pole.roadwardZ,
+      onUtilityPole: true,
+    }));
+  }
   const halfLen = getIslandHalfLen(map);
   const bridgeExtent = getBridgeExtent(map);
   const crossXs = getCrossStreetsX(map);
@@ -150,6 +181,7 @@ export function getLampSpots(map) {
     }
   }
   // Bridges.
+  if (Array.isArray(map?.roads?.paths)) return spots.filter(p => !bridgeHeight(p.x, p.z, map));
   for (const sign of [-1, 1]) {
     for (let x = halfLen + 6; x <= bridgeExtent - 8; x += 16) {
       const bx = sign * x;
@@ -165,6 +197,6 @@ export function roadFurnitureColliders(map) {
   const { poles } = getRoadLayout(map);
   return [
     ...poles.map(({ x, z }) => ({ x, z, halfW: 0.28, halfD: 0.28 })),
-    ...getLampSpots(map).map(({ x, z }) => ({ x, z, halfW: 0.22, halfD: 0.22 })),
+    ...getLampSpots(map, poles).filter(spot => !spot.onUtilityPole).map(({ x, z }) => ({ x, z, halfW: 0.22, halfD: 0.22 })),
   ];
 }

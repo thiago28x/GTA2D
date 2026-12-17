@@ -1,4 +1,6 @@
+import { RUST_HARBOR_ID } from "./rust-harbor.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
+import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
 
 export const ISLAND_HALF_LEN = DEFAULT_TERRAIN.halfLen; // X: -124 .. +124 (248m long)
 export const BRIDGE_EXTENT = DEFAULT_TERRAIN.bridgeExtent; // Bridges extend out to +/-175
@@ -235,6 +237,8 @@ export const PIER_PRESETS = Object.freeze({
  * Each pier has a stable `id`, world center `(x, zCenter)`, `rotY`, `length`, `width`, `shoreZ`, `dirZ`.
  */
 export function getBasePierDefs(map = null) {
+  if (map?.regionId === RUST_HARBOR_ID || map?.terrain?.authoredOnly) return [];
+
   const halfLen = getIslandHalfLen(map);
   const scale = halfLen / ISLAND_HALF_LEN;
   const piers = [];
@@ -405,19 +409,233 @@ export function isOnPier(x, z, margin = 0.4, map = null) {
 /**
  * Returns true if (x, z) is on drivable land, on the West/East bridges, or on a pier.
  */
+function insidePart(x, z, margin, outer, holes) {
+  if (!isPointInPolygon2D(x, z, outer)) return false;
+  if (margin > 0 && distanceToPolygonEdges2D(x, z, outer) < margin) return false;
+  return !holes?.some(h => isPointInPolygon2D(x, z, h) ||
+    (margin > 0 && distanceToPolygonEdges2D(x, z, h) < margin));
+}
+
+export function onCustomLand(x, z, margin, terrain) {
+  return insidePart(x, z, margin, terrain.polygon, terrain.holes) ||
+    !!terrain.islets?.some(([outer, ...holes]) => insidePart(x, z, margin, outer, holes));
+}
+
+// The outer corners of two angled road ends can be meters apart even when
+// their centers coincide. Fill only the area bounded by their actual end faces.
+function joinOutline(ends, pavement) {
+  const points = [];
+  for (const { span, atEnd, roadHalf } of ends) {
+    const { x, z, ux, uz, len, half, start, end } = span;
+    const radius = pavement ? roadHalf : half;
+    for (const side of [-radius, radius]) {
+      const along = atEnd ? len - side * end : -side * start;
+      points.push([x + ux * along + uz * side, z + uz * along - ux * side]);
+    }
+  }
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const chain = list => {
+    const hull = [];
+    for (const p of list) {
+      while (hull.length >= 2) {
+        const a = hull.at(-2), b = hull.at(-1);
+        if ((b[0]-a[0])*(p[1]-a[1]) - (b[1]-a[1])*(p[0]-a[0]) > 1e-7) break;
+        hull.pop();
+      }
+      hull.push(p);
+    }
+    return hull.slice(0, -1);
+  };
+  return chain(points).concat(chain(points.reverse()));
+}
+
+function bridgeJoints(profiles) {
+  const nodes = new Map();
+  for (const [road, { joins, heights }] of profiles) {
+    const roadHalf = getRoadTypeSpec(road.type).width / 2;
+    for (const span of joins) {
+      if (!span) continue;
+      for (const atEnd of [false, true]) {
+        const i = span.i + Number(atEnd);
+        const x = span.x + (atEnd ? span.ux * span.len : 0);
+        const z = span.z + (atEnd ? span.uz * span.len : 0);
+        // Editor waypoints snap to hundredths of a meter.
+        const key = Math.round(x * 100) + "," + Math.round(z * 100);
+        if (!nodes.has(key)) nodes.set(key, []);
+        nodes.get(key).push({ span, atEnd, roadHalf, road, height: heights[i] });
+      }
+    }
+  }
+  const joints = [];
+  for (const ends of nodes.values()) {
+    if (ends.length < 2) continue;
+    const height = Math.max(...ends.map(e => e.height));
+    if (!height) continue;
+    const deck = joinOutline(ends, false);
+    if (deck.length < 3) continue; // Ordinary mitered cross sections already meet.
+    const pavement = joinOutline(ends, true);
+    joints.push({ deck, pavement, height, road: ends[0].road,
+      sidewalk: ends.some(e => e.span.half > e.roadHalf) });
+  }
+  return joints;
+}
+
+// Runtime maps are immutable. Editor rebuilds supply a fresh map after each edit.
+const bridgeCache = new WeakMap();
+export function bridgeProfiles(map) {
+  if (!Array.isArray(map?.roads?.paths)) return null;
+  if (bridgeCache.has(map)) return bridgeCache.get(map);
+  const profiles = new Map(), spans = [];
+  const dry = (x, z) => {
+    if (map.terrain?.polygon) return onCustomLand(x, z, 0, map.terrain);
+    const bounds = getIslandBoundsZ(x, map);
+    return bounds && z >= bounds.northZ && z <= bounds.southZ;
+  };
+  for (const road of map.roads.paths) {
+    const pts = sampleRoadCurve(road.points, road.smooth, 4.2);
+    const width = getRoadTypeSpec(road.type).width;
+    const fullHalf = (width + getSidewalkSpec(road.sidewalk).extraWidth) / 2;
+    const heights = pts.map(() => 0);
+    const wet = [], joins = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x,z] = pts[i], dx = pts[i+1][0]-x, dz = pts[i+1][1]-z;
+      const len = Math.hypot(dx,dz);
+      if (len < 0.05) continue;
+      const ux = dx/len, uz = dz/len;
+      const mx = x+dx/2, mz = z+dz/2;
+      wet[i] = !dry(x,z) || !dry(...pts[i+1]) || !dry(mx,mz) ||
+        !dry(mx-uz*fullHalf,mz+ux*fullHalf) || !dry(mx+uz*fullHalf,mz-ux*fullHalf);
+      const half = wet[i] && road.skipSidewalkAtBridge ? width/2 : fullHalf;
+      if (wet[i]) heights[i] = heights[i+1] = Math.max(0.25, Math.min(6, road.bridgeHeight ?? 0.85));
+      const span = { x,z,ux,uz,len,half,pad:width*(half > width/2 ? 0.24 : 0.21),heights,i, start:0, end:0 };
+      const prev = joins[i-1];
+      if (prev) {
+        const turn = Math.atan2(ux,uz) - Math.atan2(prev.ux,prev.uz);
+        const limit = Math.min(len,prev.len)/(2*Math.max(half,prev.half));
+        span.start = Math.max(-limit, Math.min(limit, -Math.tan(turn/2)));
+        prev.end = -span.start;
+      }
+      joins[i] = span;
+      spans.push(span);
+    }
+    // Grade the approaches over about nine meters on each bank.
+    for (const dir of [1,-1]) {
+      for (let i = dir > 0 ? 1 : pts.length-2; i >= 0 && i < pts.length; i += dir) {
+        const j = i-dir;
+        const distance = Math.hypot(pts[i][0]-pts[j][0], pts[i][1]-pts[j][1]);
+        heights[i] = Math.max(heights[i], heights[j]-distance*0.10);
+      }
+    }
+    profiles.set(road, { heights, wet, joins, road, width, samples: pts });
+  }
+  const data = { profiles, spans, joints: bridgeJoints(profiles) };
+  // Use the same convex deck outline for rendering and supporting vehicles.
+  for (const entry of profiles.values()) {
+    const { road, joins, heights, width } = entry;
+    if (!joins.length || getRoadTypeSpec(road.type).surface === "dirt") continue;
+    for (const start of [true, false]) {
+      const height = start ? heights[0] : heights.at(-1);
+      if (!height || !exposedRoadEnd(entry, start, profiles.values())) continue;
+      const span = start ? joins[0] : joins.at(-1);
+      const [x, z] = start ? entry.samples[0] : entry.samples.at(-1);
+      const u = start ? -span.ux : span.ux, v = start ? -span.uz : span.uz;
+      const arc = radius => Array.from({ length: 33 }, (_, i) => {
+        const theta = Math.PI * i / 32;
+        const a = radius * Math.sin(theta), b = radius * Math.cos(theta);
+        return [x + u*a + v*b, z + v*a - u*b];
+      });
+      data.joints.push({ deck: arc(span.half), pavement: arc(width / 2),
+        height, road, sidewalk: span.half > width / 2 });
+    }
+  }
+  bridgeCache.set(map, data);
+  return data;
+}
+
+function roadHeight(x, z, map) {
+  const data = bridgeProfiles(map);
+  if (!data) return -1;
+  let height = -1;
+  for (const joint of data.joints) {
+    // Inclusive convex containment also supports the exact seam and curb edges.
+    const ring = joint.deck;
+    let inside = true;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i+1) % ring.length];
+      if ((b[0]-a[0])*(z-a[1]) - (b[1]-a[1])*(x-a[0]) < -1e-6) {
+        inside = false;
+        break;
+      }
+    }
+    if (inside) height = Math.max(height, joint.height);
+  }
+  for (const s of data.spans) {
+    const dx = x-s.x, dz = z-s.z;
+    const along = dx*s.ux+dz*s.uz;
+    const lateral = dx*s.uz-dz*s.ux;
+    if (Math.abs(lateral) > s.half+1e-6) continue;
+    const raised = s.heights[s.i] || s.heights[s.i+1];
+    const start = raised ? -lateral*s.start : -s.pad;
+    const end = s.len + (raised ? -lateral*s.end : s.pad);
+    if (along < start-1e-6 || along > end+1e-6) continue;
+    const t = Math.max(0, Math.min(1, (along-start)/Math.max(1e-6,end-start)));
+    height = Math.max(height, s.heights[s.i]*(1-t)+s.heights[s.i+1]*t);
+  }
+  return height;
+}
+
+export function bridgeHeight(x, z, map) {
+  return Math.max(0, roadHeight(x, z, map));
+}
+
+function gradeEase(v) {
+  const t = Math.max(0, Math.min(1, v));
+  return t*t*(3-2*t);
+}
+
+/** Authored ground height; the shore and all navigable water stay at the old datum. */
+export function landHeight(x, z, map = null) {
+  const terrain = map?.terrain;
+  if (!terrain?.polygon || !terrain.elevationZones?.length) return 0;
+  let height = 0;
+  for (const { bounds: [left, top, right, bottom], height: rise, feather } of terrain.elevationZones) {
+    const dx = Math.max(left-x, 0, x-right), dz = Math.max(top-z, 0, z-bottom);
+    if (dx >= feather || dz >= feather) continue;
+    height = Math.max(height, rise * gradeEase(1 - Math.hypot(dx,dz) / feather));
+  }
+  if (!height) return 0;
+  const phase = [terrain.polygon, ...(terrain.holes ?? [])];
+  let rings = insidePart(x,z,0,phase[0],phase.slice(1)) ? phase : null;
+  if (!rings) rings = terrain.islets?.find(([outer,...holes]) => insidePart(x,z,0,outer,holes));
+  if (!rings) return 0;
+  let shoreDistance = Infinity;
+  for (const ring of rings) shoreDistance = Math.min(shoreDistance,distanceToPolygonEdges2D(x,z,ring));
+  // A 12 m level apron, then a gentle coastal transition. The cap, rather
+  // than multiplying slopes together, keeps large inland grades driveable.
+  const coastalCap = gradeEase((shoreDistance-12)/145) * 18;
+  return Math.min(coastalCap,height);
+}
+
+// Bridge lift is relative to local land, but bridges over inlets keep the
+// existing water clearance. Flat maps return exactly the previous floor.
+export function surfaceHeight(x, z, map = null) {
+  return landHeight(x,z,map) + bridgeHeight(x,z,map);
+}
+
 export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
   const halfLen = getIslandHalfLen(map);
   const bridgeExtent = getBridgeExtent(map);
-  if (Math.abs(x) > halfLen - 4 && Math.abs(x) <= bridgeExtent - 4) {
+  if (Array.isArray(map?.roads?.paths)) {
+    if (roadHeight(x, z, map) >= 0) return true;
+  } else if (Math.abs(x) > halfLen - 4 && Math.abs(x) <= bridgeExtent - 4) {
     const bridgeZ = getMainRoadZ(x, map);
-    return Math.abs(z - bridgeZ) < 6.2;
+    if (Math.abs(z - bridgeZ) < 6.2) return true;
+    if (!getCustomIslandPolygon(map)) return false;
   }
   if (isOnPier(x, z, margin, map)) return true;
   const poly = getCustomIslandPolygon(map);
   if (poly) {
-    if (!isPointInPolygon2D(x, z, poly)) return false;
-    if (margin <= 0) return true;
-    return distanceToPolygonEdges2D(x, z, poly) >= margin;
+    return onCustomLand(x, z, margin, map.terrain);
   }
   const b = getIslandBoundsZ(x, map);
   if (!b) return false;
@@ -428,6 +646,20 @@ export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
  * Picks a random spawn point alongside one of the island's paved roads/sidewalks.
  */
 export function getRandomRoadsideSpawn(rng = Math.random, map = null) {
+  if (map?.terrain?.roadsideLights && map.roads?.paths?.length) {
+    const paved = map.roads.paths.filter(road => getRoadTypeSpec(road.type).width >= 5);
+    for (let i = 0; i < 24 && paved.length; i++) {
+      const road = paved[Math.floor(rng()*paved.length)];
+      const points = sampleRoadCurve(road.points, road.smooth, 4);
+      const k = Math.min(points.length - 2, Math.floor(rng()*(points.length - 1)));
+      const a = points[k], b = points[k+1], dx=b[0]-a[0], dz=b[1]-a[1];
+      const len = Math.hypot(dx,dz);
+      if (len < .1) continue;
+      const offset=(getRoadTypeSpec(road.type).width/2 + .55)*(rng() < .5 ? -1 : 1);
+      const x=(a[0]+b[0])/2-dz/len*offset, z=(a[1]+b[1])/2+dx/len*offset;
+      if (onCustomLand(x,z,1.75,map.terrain)) return {x,z,heading:Math.atan2(dx,dz)};
+    }
+  }
   const halfLen = getIslandHalfLen(map);
   const mainSpan = Math.max(40, halfLen - 16);
   const sideSpan = Math.max(30, halfLen - 34);
@@ -472,5 +704,25 @@ export function getRandomRoadsideSpawn(rng = Math.random, map = null) {
       };
     }
   }
-  return { x: -6, z: getMainRoadZ(-6, map) + 5.2, heading: Math.PI * 0.5 };
+  const fallback = { x: -6, z: getMainRoadZ(-6, map) + 5.2, heading: Math.PI * 0.5 };
+  const polygon = getCustomIslandPolygon(map);
+  if (!polygon || isOnLandOrBridge(fallback.x, fallback.z, 2.2, map)) return fallback;
+
+  // Small or offset islands can miss every sample along the default roads.
+  const xs = polygon.map(([x]) => x);
+  const zs = polygon.map(([, z]) => z);
+  const left = Math.min(...xs), top = Math.min(...zs);
+  const width = Math.max(...xs) - left, depth = Math.max(...zs) - top;
+  for (const margin of [2.2, 0.4]) {
+    for (let n = 1; n <= 32; n *= 2) {
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const x = left + width * (i + 0.5) / n;
+          const z = top + depth * (j + 0.5) / n;
+          if (onCustomLand(x, z, margin, map.terrain)) return { x, z, heading: fallback.heading };
+        }
+      }
+    }
+  }
+  return fallback;
 }

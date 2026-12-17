@@ -1,0 +1,98 @@
+import { GameRoom } from "../shared/room.js";
+import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import { C2S, S2C, decodeMessage } from "../shared/protocol.js";
+import { NpcService } from "../shared/npc-service.js";
+import { NET_STATE } from "./net.js";
+
+// Loop back the same input stream and snapshots without a socket or account.
+export async function connectSolo(net, map, regionId) {
+  const { colliders, buildingAnchors, initialParkedVehicles } = buildIslandStaticLayout({ map });
+  let money = 500;
+  const ledger = new Set();
+  const flags = new Map();
+  const room = new GameRoom({
+    map,
+    regionId,
+    colliders,
+    buildingAnchors,
+    parkedVehicles: initialParkedVehicles,
+    maxPlayers: 1,
+    npcs: new NpcService(null, regionId, map),
+    store: {
+      loadOrCreatePlayer: async ({ id, username, spawn }) => ({ id, username, ...spawn, money }),
+      applyEconomyTx: async ({ idempotencyKey, deltaMoney = 0 }) => {
+        if (idempotencyKey && ledger.has(idempotencyKey)) {
+          return { ok: true, idempotentReplay: true, money };
+        }
+        if (money + deltaMoney < 0) return { ok: false, error: "INSUFFICIENT_FUNDS", money };
+        if (idempotencyKey) ledger.add(idempotencyKey);
+        money += deltaMoney;
+        return { ok: true, idempotentReplay: false, money };
+      },
+      getPlayerFlags: async (_playerId, prefix = "") =>
+        [...flags.keys()].filter((k) => k.startsWith(prefix)),
+      setPlayerFlag: async (_playerId, flagKey) => {
+        if (flags.has(flagKey)) return { ok: true, alreadySet: true };
+        flags.set(flagKey, true);
+        return { ok: true, alreadySet: false };
+      },
+      savePlayerCheckpoint: async () => {},
+      savePlayerCheckpointsBatch: async () => {},
+    },
+  });
+  const id = "solo";
+  const { welcomePayload } = await room.addPlayer({
+    id,
+    username: "Driver",
+    sendFn(raw) {
+      const msg = decodeMessage(raw);
+      if (msg.type === S2C.VEHICLE_META) net.onVehicleMeta(msg);
+      if (msg.type === S2C.NPC_STATE) net.onNpcState(msg);
+      if (msg.type === S2C.INTERIOR_STATE) net.onInteriorState(msg);
+      if (msg.type === S2C.INTERIOR_RESULT) net.onInteriorResult(msg);
+      if (msg.type === S2C.PICKUP_RESULT) net.onPickupResult(msg);
+      if (msg.type === S2C.PICKUP_TAKEN) net.onPickupTaken(msg);
+      if (msg.type === S2C.SNAPSHOT) {
+        net.acknowledge(msg.self.lastSeq);
+        net.onSnapshot(msg, net.predictedInputs());
+      }
+    },
+  });
+  net.playerId = id;
+  net.netId = welcomePayload.netId;
+  net.ws = {
+    readyState: 1,
+    close: () => room.stop(),
+    send(raw) {
+      const msg = decodeMessage(raw);
+      switch (msg.type) {
+        case C2S.INPUT:
+          return room.enqueueInput(id, msg);
+        case C2S.ATTACK:
+          return room.handleAttack(id, msg);
+        case C2S.VEHICLE_ENTER:
+          return room.handleVehicleEnter(id, msg.vehicleId);
+        case C2S.VEHICLE_EXIT:
+          return room.handleVehicleExit(id);
+        case C2S.DEV_SPAWN_CAR:
+          return room.handleDevSpawnCar(id);
+        case C2S.NPC_ACTION:
+          return room.handleNpcAction(id, msg);
+        case C2S.INTERIOR_ENTER:
+          return room.handleInteriorEnter(id, msg.doorId);
+        case C2S.INTERIOR_EXIT:
+          return room.handleInteriorExit(id);
+        case C2S.INTERIOR_TRANSACT:
+          return room.handleInteriorTransact(id, msg);
+        case C2S.PICKUP_CLAIM:
+          return room.handlePickupClaim(id, msg.pickupId);
+      }
+    },
+  };
+  net.soloRoom = room;
+  net.state = NET_STATE.ONLINE;
+  net.onWelcome(welcomePayload);
+  net.onStatusChange({ status: "offline" });
+  room.start();
+  return room;
+}
