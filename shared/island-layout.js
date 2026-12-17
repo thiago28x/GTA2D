@@ -43,6 +43,8 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
     stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
     commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
+    travisMotorhome: "dimensions", payNSpray: "dimensions",
+    tikiBar: "bar", neonBar: "bar", fishBar: "bar",
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
@@ -51,10 +53,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
     [w,d,z] = [12,8,6.2-depth/2];
   }
-  if (arch === "ammuNation" || arch === "donutShop") {
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
     // Body is the shop at the back of the parcel; the lot in front stays
     // drivable/parkable, so the collider must not cover the whole parcel.
-    const lotDepth = cfg?.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
+    const lotDepth = cfg?.lotDepth || 14.8;
     z = -lotDepth / 2 + 0.3 + (d || 5.6) / 2;
   }
   if (arch === "commercialHall" && cfg?.parking) {
@@ -81,6 +83,12 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
 function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "travisMotorhome" || arch === "payNSpray") {
+    const { width, depth, bayHalfWidth } = recipe.dimensions;
+    const w = width * effectiveScale, d = depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2,
+      ...(bayHalfWidth ? { bayHalfWidth: bayHalfWidth * effectiveScale } : {}) };
+  }
   if (arch === "commercialHall") {
     const cfg = recipe.commercial || {};
     if (cfg.parking) {
@@ -118,10 +126,10 @@ function lotSize(recipe, scale) {
       radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
     };
   }
-  if (arch === "ammuNation" || arch === "donutShop") {
-    const cfg = (arch === "ammuNation" ? recipe.ammu : recipe.donut) || {};
-    const lotW = cfg.lotWidth || (arch === "ammuNation" ? 15.2 : 14.6);
-    const lotD = cfg.lotDepth || (arch === "ammuNation" ? 15.4 : 14.8);
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+    const cfg = recipe.ammu || recipe.donut || recipe.bar || {};
+    const lotW = cfg.lotWidth || 14.6;
+    const lotD = cfg.lotDepth || 14.8;
     return {
       w: (lotW + 0.5) * effectiveScale,
       d: (lotD + 0.5) * effectiveScale,
@@ -158,6 +166,21 @@ function lotSize(recipe, scale) {
   return { w: 5.8 * effectiveScale, d: 5.4 * effectiveScale, radiusX: 3.0 * effectiveScale, radiusZ: 2.8 * effectiveScale };
 }
 
+// On Vice Key, the broad lot rectangle remains useful for indexing and parking
+// layout. For actual driving, narrow-phase collision follows the rotated lot.
+// The listed storefronts have separately described walls and open frontage,
+// so vehicles must not hit their unbuilt parking/porch envelope.
+const VICE_KEY_OPEN_FRONTAGE = new Set([
+  "citrus-grocery", "garden-grocery", "salt-coffee", "shoreline-diner",
+  "vk-lot-37", "vk-lot-225", "vk-lot-227", "vk-lot-239", "vk-lot-280",
+]);
+
+export function viceKeyDrivingFootprint(map, id, size) {
+  if (map?.regionId !== "vice-key-1") return undefined;
+  if (VICE_KEY_OPEN_FRONTAGE.has(id) && size.body) return size.body;
+  return { halfW: size.radiusX, halfD: size.radiusZ, offsetZ: 0 };
+}
+
 export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
   const c = Math.abs(Math.cos(rotY));
   const s = Math.abs(Math.sin(rotY));
@@ -165,6 +188,32 @@ export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
     halfW: radiusX * c + radiusZ * s,
     halfD: radiusX * s + radiusZ * c,
   };
+}
+
+/** Side walls for an open workshop bay, leaving its centerline open at any rotation. */
+export function getDriveThroughWallColliders(size, x, z, rotY = 0) {
+  const opening = size.bayHalfWidth;
+  if (!(opening > 0) || opening >= size.radiusX) return null;
+  const wallHalfW = (size.radiusX - opening) * .5;
+  const wallOffset = opening + wallHalfW;
+  // Short overlapping boxes keep the conservative world AABB from swallowing
+  // the open lane when the garage is placed at an angle.
+  const count = Math.max(1, Math.ceil(size.d / 2.10));
+  const run = size.d / count;
+  const halfD = run * .5 + .012;
+  const extents = getRotatedAabbExtents(wallHalfW, halfD, rotY);
+  const sin = Math.sin(rotY), cos = Math.cos(rotY);
+  const walls = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < count; i++) {
+      const u = side * wallOffset, v = -size.radiusZ + (i + .5) * run;
+      walls.push({
+        x: x + u * cos + v * sin, z: z - u * sin + v * cos,
+        ...extents, rotY, body: { halfW: wallHalfW, halfD, offsetZ: 0 },
+      });
+    }
+  }
+  return walls;
 }
 
 /** Returns false when an oriented car footprint overlaps a sampled road surface. */
@@ -217,9 +266,11 @@ export function recipeSignText(recipe) {
     recipe?.commercial?.signText ||
     recipe?.ammu?.signText ||
     recipe?.donut?.signText ||
+    recipe?.bar?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||
+    recipe?.signText ||
     null
   );
 }
@@ -440,7 +491,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, lot.id, sz) });
     buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
 
     if (HOUSE_ARCHETYPES.has(arch)) {
@@ -505,7 +557,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      const walls = getDriveThroughWallColliders(sz, x, z, rotY);
+      if (walls) colliders.push(...walls);
+      else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push({
         id: entry.id,
         presetKey: sz.presetKey ?? null,
@@ -575,7 +630,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push(
         buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
       );

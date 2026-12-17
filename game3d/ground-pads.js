@@ -188,7 +188,11 @@ export function updatePads(pads, land, options, map) {
       continue;
     }
     mesh.updateWorldMatrix(true,false);
-    if (trim(mesh,land,settings,mesh.parent === yard ? grade : undefined)) trimmed = true;
+    // Integrated parking lots (and keepPad surfaces) are part of the
+    // building, not the yard pad that "hidden" mode suppresses.
+    const meshSettings = settings.mode === "hidden" && (mesh.userData.parking || mesh.userData.keepPad)
+      ? { ...settings, mode: "auto" } : settings;
+    if (trim(mesh,land,meshSettings,mesh.parent === yard ? grade : undefined)) trimmed = true;
   }
   return trimmed;
 }

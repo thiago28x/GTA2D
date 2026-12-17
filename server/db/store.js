@@ -4,6 +4,7 @@ import { resolve } from "path";
 import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
+import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 
 class MemoryStore {
   constructor() {
@@ -17,6 +18,7 @@ class MemoryStore {
     this.flags = new Map(); // playerId -> Set(flagKey)
     this._initAccounts();
     this._initAnalytics();
+    this._initFeatureRequests();
   }
 
   async init() {}
@@ -49,6 +51,11 @@ class MemoryStore {
       ...(this.positions.get(id)?.get(regionId) ?? spawn),
       crime: { points: player.crimePoints ?? 0, counters: { ...(player.crimeCounters ?? {}) } },
     };
+  }
+
+  async setPlayerMesh(playerId, playerMesh) {
+    const player = this.players.get(playerId);
+    if (player) player.playerMesh = playerMesh;
   }
 
   async savePlayerCheckpoint(playerId, state) {
@@ -289,6 +296,13 @@ class PostgresStore {
     };
   }
 
+  async setPlayerMesh(playerId, playerMesh) {
+    await this.sql`
+      UPDATE players SET player_mesh = ${playerMesh}, updated_at = NOW()
+      WHERE id = ${playerId}
+    `;
+  }
+
   async savePlayerCheckpoint(playerId, state) {
     await this.sql`
       UPDATE players
@@ -505,8 +519,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

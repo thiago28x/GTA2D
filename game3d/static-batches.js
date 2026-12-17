@@ -125,6 +125,8 @@ export function batchStaticCity(island, world) {
       boundaries.add(obj);
       if (lodNear) boundaries.add(lodNear);
       if (lodFar) boundaries.add(lodFar);
+      const trailerDetail = obj.children.find(child => child.userData.trailerCloseDetail);
+      if (trailerDetail) boundaries.add(trailerDetail);
     }
     for (const root of boundaries) {
       if (root.parent && !root.userData.deletedByMap) batchGroup(root, boundaries);

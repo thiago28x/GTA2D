@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
@@ -31,6 +32,9 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
+import { createBoatRamp } from "./boat-ramp.js";
+import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { streetPropById } from "../buildings3d/street-props.js";
 
 export function rngFromSeed(seed) {
@@ -45,6 +49,7 @@ const PALETTE_LIST = Object.values(PALETTES);
 
 function varyPresetRecipe(base, seed) {
   const recipe = structuredClone(base);
+  if (base.npcProperty) return recipe;
   if (base.category === "hotels") {
     // Hotels always pick a Miami pastel scheme from the placement seed
     // (even the default seed), so duplicates never populate in one color.
@@ -89,7 +94,7 @@ export const ASSETS = [
     section: "Detailed homes",
     items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
       .map(([key,base])=>({
-        type: "house:detailed_"+key, label: base.label+" (detailed)", category: "building",
+        type: "house:detailed_"+key, label: base.label+(base.npcProperty ? " · NPC property" : " (detailed)"), category: "building",
         make: seed=>buildProceduralHouse(detailHouseRecipe(base,seed)).group,
       })),
   },
@@ -199,20 +204,44 @@ export const ASSETS = [
   },
   {
     section: "Piers & Docks",
-    items: Object.entries(PIER_PRESETS).map(([type, spec]) => ({
-      type,
-      label: spec.label,
-      category: "pier",
-      make: () => createPierObject(spec.length, spec.width),
-    })),
+    items: [
+      ...Object.entries(PIER_PRESETS).map(([type, spec]) => ({
+        type, label: spec.label, category: "pier",
+        make: () => createPierObject(spec.length, spec.width),
+      })),
+      {
+        type: BOAT_RAMP_ASSET, label: "Concrete Boat Launch", category: "prop", make: createBoatRamp,
+      },
+      {
+        type: "prop:moored-skiff", label: "Moored Fishing Skiff (decorative)", category: "prop",
+        make: () => createBoatHull({ length: 3.6, beam: 1.22, hullColor: "#ded9be",
+          trimColor: "#45796f", deckColor: "#9f8159" }),
+      },
+    ],
   },
   {
     section: "Beach Props",
     categoryId: "beach",
-    items: [
+    items: [{
+      type: "beach:limestone", label: "Tideworn limestone", category: "beach",
+      make: (seed) => {
+        const group = new THREE.Group();
+        const random = rngFromSeed(seed);
+        for (let i = 0; i < 3; i++) {
+          const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78 - i * 0.13),
+            new THREE.MeshLambertMaterial({ color: [0xb3a790, 0xc6bb9e, 0x9f9580][i], flatShading: true }));
+          stone.position.set((i - 1) * 0.63, 0.16, (random() - 0.5) * 0.6);
+          stone.scale.set(1.2, 0.35 + random() * 0.30, 0.8);
+          stone.rotation.y = random() * Math.PI;
+          stone.castShadow = stone.receiveShadow = true;
+          group.add(stone);
+        }
+        return group;
+      },
+    }, ...[
       "lifeguardStand", "beachUmbrellaSet", "surfboardRack", "tikiTorches",
       "flamingoOrnament", "inflatableFlamingo", "bbqGrill", "hammock",
-      "propaneTank", "dockBuoyRope", "fishCleaningTable",
+      "propaneTank", "dockBuoyRope", "fishCleaningTable", "sundialSurfRental", "seagrapeBaitCrates",
     ].map((id) => {
       const prop = streetPropById.get(id);
       return {
@@ -221,7 +250,7 @@ export const ASSETS = [
         category: "beach",
         make: prop.make,
       };
-    }),
+    })],
   },
 ];
 

@@ -40,20 +40,84 @@ export const INTERIOR_TYPES = Object.freeze({
       meal: Object.freeze({ label: "Meal", price: 20, heal: "full" }),
     }),
   }),
-  // Reserved for #3: no building preset exists yet, so no door maps here
-  // until the Ammu-Nation mesh lands and a preset/sign is registered.
   ammuNation: Object.freeze({
     label: "Ammu-Nation",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({}),
+    transactions: Object.freeze({
+      armor: Object.freeze({ label: "Body Armor", price: 250, armor: 100 }),
+      ammo9mm: Object.freeze({
+        label: "9mm Ammo", price: 40,
+        ammo: Object.freeze([
+          Object.freeze({ weaponId: "pistol", amount: 60 }),
+          Object.freeze({ weaponId: "smg", amount: 128 }),
+        ]),
+      }),
+      shells: Object.freeze({
+        label: "Shotgun Shells", price: 60,
+        ammo: Object.freeze([Object.freeze({ weaponId: "shotgun", amount: 24 })]),
+      }),
+      rifleAmmo: Object.freeze({
+        label: "Rifle Ammo", price: 90,
+        ammo: Object.freeze([
+          Object.freeze({ weaponId: "rifle", amount: 90 }),
+          Object.freeze({ weaponId: "sniper", amount: 15 }),
+        ]),
+      }),
+    }),
+  }),
+  donut: Object.freeze({
+    label: "glazed",
+    counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
+    transactions: Object.freeze({
+      glazedDonut: Object.freeze({ label: "Glazed Donut", price: 8, heal: 25 }),
+      coffee: Object.freeze({ label: "Coffee", price: 6, heal: 15 }),
+    }),
+  }),
+  barber: Object.freeze({
+    label: "Barber",
+    counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
+    transactions: Object.freeze({
+      haircut: Object.freeze({ label: "New Look", price: 25, look: true }),
+    }),
+  }),
+  bar: Object.freeze({
+    label: "Bar",
+    counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
+    transactions: Object.freeze({
+      beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
+      rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
+    }),
+  }),
+  surf: Object.freeze({
+    label: "Surf Shop",
+    counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
+    transactions: Object.freeze({
+      sunscreen: Object.freeze({ label: "Sunscreen", price: 15, heal: 20 }),
+      beachKit: Object.freeze({ label: "Beach Day Kit", price: 35, heal: 50 }),
+    }),
   }),
 });
+
+// Looks the barber cycles through (player-mesh preset ids, see
+// data/player-meshes.js). Buying again moves to the next look.
+export const BARBER_LOOKS = Object.freeze([
+  "skater_kid", "afro_groove", "artist_bob", "retro_rocker", "beach_surfer",
+  "jogger_woman", "barista_girl", "night_clubber", "neon_club", "diva_noite",
+  "musa_dia", "garota_cidade", "downtown_exec", "lifeguard_ray",
+  "sailor_girl", "coral_breeze",
+]);
 
 // Building preset key -> interior type.
 const PRESET_INTERIORS = Object.freeze({
   groceryStore: "grocery",
   diner: "diner",
   ammuNation: "ammuNation",
+  donutShop: "donut",
+  barberShop: "barber",
+  surfShop: "surf",
+  tikiBar: "bar",
+  neonBar: "bar",
+  fishBar: "bar",
 });
 
 // Building sign text (upper-case) -> interior type. Covers default lots and
@@ -64,6 +128,13 @@ const SIGN_INTERIORS = Object.freeze({
   DINER: "diner",
   "AMMU-NATION": "ammuNation",
   AMMUNATION: "ammuNation",
+  GLAZED: "donut",
+  DONUTS: "donut",
+  BARBER: "barber",
+  SURF: "surf",
+  "SALTY PARROT": "bar",
+  "RUSTY ANCHOR": "bar",
+  "SNAPPER JACK": "bar",
 });
 
 /**
@@ -199,7 +270,44 @@ export function interiorColliders(type) {
       colliders.push({ x: sx, z: 0.9, halfW: 0.55, halfD: 0.55 });
     }
   } else if (type === "ammuNation") {
+    // Counter + glass display cases either side, armor rack mid-room.
     colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
+    for (const sx of [-4.4, 4.4]) {
+      colliders.push({ x: sx, z: 0.2, halfW: 0.7, halfD: 1.8 });
+    }
+    colliders.push({ x: 0, z: 1.6, halfW: 0.8, halfD: 0.5 });
+  } else if (type === "donut") {
+    // Counter, display cases flanking it, cafe tables mid-room.
+    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
+    for (const sx of [-4.9, 4.9]) {
+      colliders.push({ x: sx, z: -3.4, halfW: 0.9, halfD: 0.45 });
+    }
+    for (const sx of [-2.4, 0, 2.4]) {
+      colliders.push({ x: sx, z: 0.9, halfW: 0.55, halfD: 0.55 });
+    }
+  } else if (type === "barber") {
+    // Reception counter, row of barber chairs, waiting bench.
+    colliders.push({ x: 0, z: -3.4, halfW: 2.2, halfD: 0.45 });
+    for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
+      colliders.push({ x: sx, z: -0.6, halfW: 0.6, halfD: 0.6 });
+    }
+    colliders.push({ x: 0, z: 2.2, halfW: 1.4, halfD: 0.4 });
+  } else if (type === "bar") {
+    // Long counter, pool table mid-room, booths on the side walls.
+    colliders.push({ x: 0, z: -3.4, halfW: 3.6, halfD: 0.45 });
+    colliders.push({ x: 0, z: 0.9, halfW: 1.5, halfD: 0.85 });
+    for (const sx of [-4.9, 4.9]) {
+      colliders.push({ x: sx, z: 0.9, halfW: 0.8, halfD: 1.6 });
+    }
+  } else if (type === "surf") {
+    // Counter, surfboard racks on side walls, clothing racks mid-room.
+    colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });
+    for (const sx of [-4.9, 4.9]) {
+      colliders.push({ x: sx, z: 0.2, halfW: 0.6, halfD: 2.0 });
+    }
+    for (const sx of [-2.2, 2.2]) {
+      colliders.push({ x: sx, z: 0.6, halfW: 0.55, halfD: 1.6 });
+    }
   }
   return colliders;
 }

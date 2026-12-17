@@ -962,6 +962,50 @@ export function createSurfboardRack() {
   return group;
 }
 
+export function createSundialSurfRental() {
+  const group = new THREE.Group();
+  const timber = "#865941", teal = "#237e83", cream = "#f7e8bb", coral = "#eb725a";
+  // A shaded, open-sided counter facing the beach path.
+  for (const x of [-1.03, 1.03]) for (const z of [-0.55, 0.55]) {
+    box(group, .10, 2.25, .10, timber, x, 1.125, z);
+  }
+  box(group, 2.08, .78, .55, teal, 0, .39, .26);
+  box(group, 2.22, .11, .68, "#d7b289", 0, .825, .26);
+  box(group, 1.85, .055, .04, cream, 0, .25, .545);
+  box(group, 1.85, .055, .04, cream, 0, .56, .545);
+  for (let i = 0; i < 7; i++) {
+    const x = (i - 3) * .35;
+    const color = i % 2 ? cream : coral;
+    box(group, .35, .085, 1.55, color, x, 2.22, -.05);
+    box(group, .35, .19, .055, color, x, 2.13, .72);
+  }
+  // Front and back so the rental station is readable from either approach.
+  const sign = createSignTexture("SURF RENTAL", {
+    bgColor: cream, textColor: "#164953", borderColor: teal,
+  });
+  for (const side of [-1, 1]) {
+    box(group, 1.85, .38, .045, teal, 0, 2.42, side * .63);
+    facePlane(group, 1.80, .34, sign, 0, 2.42, side * .657, side === 1 ? 0 : Math.PI);
+  }
+  return group;
+}
+
+export function createSeagrapeBaitCrates() {
+  const group = new THREE.Group();
+  for (const [x,z,ry] of [[-.32,.08,-.12],[.29,-.10,.2]]) {
+    const crate = new THREE.Group();
+    box(crate,.53,.29,.43,"#896145",0,.145,0);
+    for(const y of [.07,.19])box(crate,.55,.045,.45,"#ba9461",0,y,0);
+    box(crate,.56,.05,.46,"#5c4937",0,.295,0);
+    crate.position.set(x,0,z);
+    crate.rotation.y=ry;
+    group.add(crate);
+  }
+  box(group,.39,.25,.32,"#789e98",-.28,.465,.09);
+  box(group,.42,.055,.35,"#d3d8bf",-.28,.598,.09);
+  return group;
+}
+
 export function createTikiTorches() {
   const group = new THREE.Group();
   const torch = (x, z, h) => {
@@ -1252,6 +1296,8 @@ export const STREET_PROP_ROSTER = [
       { id: "lifeguardStand", label: "Lifeguard stand", make: createLifeguardStand },
       { id: "beachUmbrellaSet", label: "Beach umbrella set", make: createBeachUmbrellaSet },
       { id: "surfboardRack", label: "Surfboard rack", make: createSurfboardRack },
+      { id: "sundialSurfRental", label: "Sundial surf rental", make: createSundialSurfRental },
+      { id: "seagrapeBaitCrates", label: "Seagrape bait crates", make: createSeagrapeBaitCrates },
       { id: "tikiTorches", label: "Tiki torches", make: createTikiTorches },
       { id: "flamingoOrnament", label: "Flamingo ornament", make: createFlamingoOrnament },
       { id: "inflatableFlamingo", label: "Inflatable flamingo", make: createInflatableFlamingo },

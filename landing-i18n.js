@@ -1,17 +1,20 @@
 // Landing page translations: English (default, in the HTML), Português
 // (Brasil) and Español. Language pick order: ?lang= override, saved choice
-// (footer switcher), then the browser's language list — first pt/es/en
-// match wins, anything else falls back to English.
+// (footer switcher), then the browser's language list, with the server's
+// Accept-Language as a cross-check — a pt/es signal from either source wins
+// over a default-English navigator (in-app WebViews report en-US even on
+// pt-BR phones). Anything else falls back to English.
 // Static copy is tagged with data-i18n="key" in landing.html; dynamic
 // strings in the page script go through TurboI18n.t(key, englishFallback).
 (function () {
   var STRINGS = {
     pt: {
-      docTitle: "Turbo Vice — GTA 6 em 2D. Grátis. Online. Rápido.",
-      metaDesc: "Turbo Vice é uma paródia 2D gratuita e online de GTA 6. Sem download, sem telas de carregamento, sem animações lentas. Clique, dirija, cause o caos em Turbo Coast.",
+      docTitle: "Turbo Vice — Grátis. Online. Rápido.",
+      metaDesc: "Turbo Vice é um sandbox costeiro gratuito e online. Sem download, sem telas de carregamento, sem animações lentas. Clique, dirija, cause o caos em Turbo Coast.",
       heroAlt: "Gameplay de Turbo Vice: cidade costeira em pixel art, ruas, casas e carros",
       navLogout: "Sair",
       navLogin: "Entrar",
+      navFeatures: "💡 Pedidos de recursos",
       navPlay: "▶ Jogar grátis",
       heroTagline: "A Miami melhorada, um sandbox que respeita seu tempo. Sem instalação de 200 GB. Clique. Dirija. Cause o caos.",
       heroPlay: "▶ Jogar grátis agora",
@@ -112,11 +115,12 @@
       }
     },
     es: {
-      docTitle: "Turbo Vice — GTA 6 en 2D. Gratis. Online. Rápido.",
-      metaDesc: "Turbo Vice es una parodia 2D gratuita y online de GTA 6. Sin descarga, sin pantallas de carga, sin animaciones lentas. Haz clic, maneja, causa caos en Turbo Coast.",
+      docTitle: "Turbo Vice — Gratis. Online. Rápido.",
+      metaDesc: "Turbo Vice es un sandbox costero gratuito y online. Sin descarga, sin pantallas de carga, sin animaciones lentas. Haz clic, maneja, causa caos en Turbo Coast.",
       heroAlt: "Gameplay de Turbo Vice: pueblo costero en pixel art, calles, casas y autos",
       navLogout: "Salir",
       navLogin: "Iniciar sesión",
+      navFeatures: "💡 Solicitudes",
       navPlay: "▶ Jugar gratis",
       heroTagline: "El Miami mejorado, un sandbox que respeta tu tiempo. Sin instalación de 200 GB. Haz clic. Maneja. Causa caos.",
       heroPlay: "▶ Jugar gratis ahora",
@@ -227,22 +231,30 @@
     return null;
   }
 
+  // v2 key: the old "turboViceLang" key could hold a stale "en" from a
+  // one-off switcher click, which then overrode browser detection forever.
+  var SAVED_KEY = "turboViceLang.v2";
+
   function detect() {
     try {
       var q = new URLSearchParams(location.search).get("lang");
       if (normalize(q)) return normalize(q);
     } catch (e) { /* ignore */ }
     try {
-      var saved = localStorage.getItem("turboViceLang");
+      var saved = localStorage.getItem(SAVED_KEY);
       if (normalize(saved)) return normalize(saved);
     } catch (e) { /* ignore */ }
     var langs = navigator.languages && navigator.languages.length
       ? navigator.languages : [navigator.language];
+    var navHit = null;
     for (var i = 0; i < langs.length; i++) {
-      var hit = normalize(langs[i]);
-      if (hit) return hit;
+      navHit = normalize(langs[i]);
+      if (navHit) break;
     }
-    return "en";
+    var serverHit = normalize(window.__GAME_CONFIG__ && window.__GAME_CONFIG__.lang);
+    if (navHit && navHit !== "en") return navHit;
+    if (serverHit && serverHit !== "en") return serverHit;
+    return navHit || serverHit || "en";
   }
 
   var lang = detect();
@@ -290,7 +302,7 @@
     setLang: function (code) {
       var next = normalize(code);
       if (!next) return;
-      try { localStorage.setItem("turboViceLang", next); } catch (e) { /* ignore */ }
+      try { localStorage.setItem(SAVED_KEY, next); } catch (e) { /* ignore */ }
       var url = new URL(location.href);
       url.searchParams.delete("lang");
       location.href = url.toString();

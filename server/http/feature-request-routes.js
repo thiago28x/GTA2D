@@ -1,0 +1,114 @@
+import { createRateLimiter } from "../realtime/rate-limiter.js";
+import { FEATURE_CATEGORIES, FEATURE_STATUSES } from "../db/feature-requests-store.js";
+import { err, json, readJson, bearer } from "./util.js";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/**
+ * Feature requests (Waifu Dungeon's /features, adapted to Turbo Vice auth):
+ * - GET    /features?sort=newest|popular&category=&status=   public list
+ * - POST   /features                                          create (login)
+ * - POST   /features/:id/upvote                               toggle (login)
+ * - POST   /features/:id/comments                             comment (login)
+ * - POST   /features/:id/comments/:commentId/upvote           toggle (login)
+ * - PATCH  /features/:id/status                               admin only
+ * - DELETE /features/:id                                      admin only
+ * The page itself is /features.html.
+ */
+export function createFeatureRequestRoutes({ auth, store }) {
+  const createLimiter = createRateLimiter({ max: 10, windowMs: 60 * 60_000 });
+  const commentLimiter = createRateLimiter({ max: 30, windowMs: 60 * 60_000 });
+  const voteLimiter = createRateLimiter({ max: 120, windowMs: 60_000 });
+
+  return async function handle(req, url, cors) {
+    if (url.pathname !== "/features" && !url.pathname.startsWith("/features/")) return null;
+    const parts = url.pathname.split("/").filter(Boolean); // features, :id?, action?, :commentId?, upvote?
+
+    if (parts.length === 1 && req.method === "GET") {
+      const sort = url.searchParams.get("sort") === "popular" ? "popular" : "newest";
+      const category = FEATURE_CATEGORIES.includes(url.searchParams.get("category"))
+        ? url.searchParams.get("category") : null;
+      const status = FEATURE_STATUSES.includes(url.searchParams.get("status"))
+        ? url.searchParams.get("status") : null;
+      const viewer = await auth.authenticate(bearer(req));
+      const features = await store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null });
+      return json(features, 200, cors);
+    }
+
+    const user = await auth.authenticate(bearer(req));
+    if (!user) return err(401, "unauthorized", "Log in to do that.", cors);
+    if (user.banned) return err(403, "banned", "This account is banned.", cors);
+
+    if (parts.length === 1 && req.method === "POST") {
+      if (!createLimiter.check(user.id)) {
+        return err(429, "rate_limited", "Too many requests. Try again later.", cors);
+      }
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const title = clean(body.value.title, 120);
+      const textContent = clean(body.value.textContent, 4000);
+      const category = body.value.category;
+      if (title.length < 3) return err(400, "invalid_field", "Title needs at least 3 characters.", cors);
+      if (!textContent) return err(400, "invalid_field", "Details are required.", cors);
+      if (!FEATURE_CATEGORIES.includes(category)) {
+        return err(400, "invalid_field", "Category must be bug, feature or QoL.", cors);
+      }
+      const feature = await store.createFeatureRequest({ title, textContent, category, createdBy: user.id });
+      return json(feature, 201, cors);
+    }
+
+    const id = parts[1];
+    if (!id || !UUID_RE.test(id)) return err(404, "not_found", "Feature request not found.", cors);
+
+    if (parts.length === 2 && req.method === "DELETE") {
+      if (user.role !== "admin") return err(403, "forbidden", "Admin access required.", cors);
+      if (!(await store.deleteFeatureRequest(id))) {
+        return err(404, "not_found", "Feature request not found.", cors);
+      }
+      return json({ success: true }, 200, cors);
+    }
+
+    if (parts.length === 3 && parts[2] === "status" && req.method === "PATCH") {
+      if (user.role !== "admin") return err(403, "forbidden", "Admin access required.", cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      if (!FEATURE_STATUSES.includes(body.value.status)) {
+        return err(400, "invalid_field", `Status must be one of: ${FEATURE_STATUSES.join(", ")}.`, cors);
+      }
+      const feature = await store.setFeatureStatus(id, body.value.status, user.id);
+      if (!feature) return err(404, "not_found", "Feature request not found.", cors);
+      return json(feature, 200, cors);
+    }
+
+    if (parts.length === 3 && parts[2] === "upvote" && req.method === "POST") {
+      if (!voteLimiter.check(user.id)) return err(429, "rate_limited", "Slow down.", cors);
+      const feature = await store.toggleFeatureUpvote(id, user.id);
+      if (!feature) return err(404, "not_found", "Feature request not found.", cors);
+      return json(feature, 200, cors);
+    }
+
+    if (parts.length === 3 && parts[2] === "comments" && req.method === "POST") {
+      if (!commentLimiter.check(user.id)) {
+        return err(429, "rate_limited", "Too many comments. Try again later.", cors);
+      }
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const text = clean(body.value.text, 1000);
+      if (!text) return err(400, "invalid_field", "Comment text required.", cors);
+      const feature = await store.addFeatureComment(id, { text, createdBy: user.id });
+      if (!feature) return err(404, "not_found", "Feature request not found.", cors);
+      return json(feature, 200, cors);
+    }
+
+    if (parts.length === 5 && parts[2] === "comments" && parts[4] === "upvote" && req.method === "POST") {
+      if (!UUID_RE.test(parts[3])) return err(404, "not_found", "Comment not found.", cors);
+      if (!voteLimiter.check(user.id)) return err(429, "rate_limited", "Slow down.", cors);
+      const feature = await store.toggleFeatureCommentUpvote(id, parts[3], user.id);
+      if (!feature) return err(404, "not_found", "Comment not found.", cors);
+      return json(feature, 200, cors);
+    }
+
+    return err(404, "not_found", "Not found.", cors);
+  };
+}

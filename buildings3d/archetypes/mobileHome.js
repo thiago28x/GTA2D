@@ -1,11 +1,10 @@
 import * as THREE from "three";
 import {
-  createSidingTexture,
   createCorrugatedTexture,
   createWoodPlankTexture,
   createPixelMaterial,
 } from "../textures.js";
-import { createWorldBox, createGableRoof, createRailing } from "../geometry.js";
+import { createWorldBox, createRailing } from "../geometry.js";
 import {
   createWindow,
   createFrontDoor,
@@ -13,6 +12,9 @@ import {
   createWaterTank,
   createMailbox,
 } from "../props.js";
+import {
+  createTrailerDetail, paintedTrailerMetal, trailerBox, trailerDoor, trailerGable, trailerShell, trailerWindow,
+} from "./trailerDetails.js";
 
 /**
  * Archetype: Compact Coastal Mobile Home / Trailer
@@ -20,6 +22,7 @@ import {
  */
 export function buildMobileHome(recipe, textures) {
   const root = new THREE.Group();
+  const detail = createTrailerDetail(root);
   const pal = recipe.palette;
   const cfg = recipe.mobile || {};
 
@@ -31,15 +34,16 @@ export function buildMobileHome(recipe, textures) {
   const roofH = cfg.roofHeight || 0.56;
   const skirtH = 0.32;
 
-  const wallTex = createSidingTexture(pal.wall, recipe.seed + 11);
   const roofTex = createCorrugatedTexture(pal.roof || "#d8dde0", recipe.seed + 22);
   const deckTex = createWoodPlankTexture(pal.porchWood || "#a5693c", recipe.seed + 33);
-  textures.push(wallTex, roofTex, deckTex);
+  textures.push(roofTex, deckTex);
 
-  const wallMat = createPixelMaterial(wallTex);
+  const wallMat = paintedTrailerMetal(pal.wall, "#777b68", textures, {seed:recipe.seed+11,repeat:2,rough:true});
   const roofMat = createPixelMaterial(roofTex);
   const trimMat = createPixelMaterial(pal.roofTrim || "#363b47");
-  const skirtMat = createPixelMaterial(pal.foundation || "#8a8e94");
+  const skirtMat = paintedTrailerMetal(pal.foundation || "#8a8e94","#595f57",textures,{
+    seed:recipe.seed+17,vertical:true,repeat:4,rough:true,
+  });
   const stripeMat = createPixelMaterial(pal.awning || "#e06d26");
   const deckMat = createPixelMaterial(deckTex);
 
@@ -58,22 +62,17 @@ export function buildMobileHome(recipe, textures) {
   const stripe = createWorldBox(w + 0.04, 0.24, d + 0.04, stripeMat);
   stripe.position.y = skirtH + wallH * 0.78;
   root.add(stripe);
+  const narrowFascia=createPixelMaterial(pal.trim || "#c3bfa8");
+  trailerBox(root,w+.055,.045,d+.055,narrowFascia,0,stripe.position.y+.155,0);
+  trailerBox(root,w+.058,.056,d+.058,narrowFascia,0,skirtH+wallH-.04,0);
+  for(const x of [-w*.34,w*.28]){
+    trailerBox(detail,.46,.17,.055,trimMat,x,skirtH*.5,d*.5-.044);
+    for(const y of [-.047,0,.047]) trailerBox(detail,.39,.014,.06,narrowFascia,x,skirtH*.5+y,d*.5-.012);
+  }
 
   // Low-pitched metal gable roof
-  const roof = createGableRoof({
-    width: w,
-    depth: d,
-    ridgeHeight: roofH,
-    overhangX: 0.18,
-    overhangZ: 0.2,
-    thickness: 0.1,
-    roofMaterial: roofMat,
-    trimMaterial: trimMat,
-    gableWallMaterial: wallMat,
-    ridgeAxis: "x",
-  });
-  roof.position.y = skirtH + wallH;
-  root.add(roof);
+  trailerGable(root,{w,d,rise:roofH,y:skirtH+wallH,overX:.18,overZ:.20,
+    wall:wallMat,roof:roofMat,trim:trimMat});
 
   // Small wooden entry deck & steps on front (+Z) face
   const deckW = 2.0;
@@ -119,11 +118,26 @@ export function buildMobileHome(recipe, textures) {
   sideWin.position.set(w * 0.5, skirtH + 1.12, 0);
   sideWin.rotation.y = Math.PI / 2;
   root.add(sideWin);
+  for (const x of [-w*.29,w*.24]) {
+    trailerWindow(root,detail,x,skirtH+1.19,-d*.5-.027,.87,.64,Math.PI,pal.trim || "#b0a187");
+  }
+  // Shade the entry, but keep the entry deck and doorway in their original positions.
+  const miniAwning=trailerBox(root,1.44,.062,.51,stripeMat,deckX-.2,skirtH+1.86,d*.5+.23);
+  miniAwning.rotation.x=.18;
+  trailerBox(root,1.44,.088,.049,narrowFascia,deckX-.2,skirtH+1.789,d*.5+.47);
+  for (const x of [deckX-.80,deckX+.4]) {
+    const brace=trailerBox(detail,.041,.39,.045,trimMat,x,skirtH+1.72,d*.5+.19);
+    brace.rotation.x=.69;
+  }
+  trailerBox(detail,.19,.22,.095,trimMat,deckX+.34,skirtH+1.5,d*.5+.048);
+  trailerBox(detail,.145,.129,.099,createPixelMaterial("#c9ac76"),deckX+.34,skirtH+1.49,d*.5+.080);
 
   // Roof vents & propane tank
   const vent = createRoofVent();
   vent.position.set(-w * 0.22, skirtH + wallH + roofH * 0.6, 0.2);
   root.add(vent);
+  const patch=trailerBox(detail,.43,.025,.29,narrowFascia,w*.29,skirtH+wallH+roofH*.5+.112,-d*.25);
+  patch.rotation.x=-Math.atan2(roofH,d*.5);
 
   const tank = createWaterTank();
   tank.position.set(-w * 0.5 - 0.34, 0, -0.3);
@@ -135,5 +149,56 @@ export function buildMobileHome(recipe, textures) {
   mailbox.userData.groundY = mailbox.position.y;
   root.add(mailbox);
 
+  return root;
+}
+
+/**
+ * Tinwater's local manufactured housing: weathered double-wide with a steel
+ * skirt and a narrow metal porch. Preserve its seeded paint and nominal lot.
+ */
+export function buildTinwaterTrailer(spec, seed) {
+  const {w,d}=spec, root=new THREE.Group(), detail=createTrailerDetail(root);
+  const shades=["#9ca69a","#b69c80","#b8978e","#8ba5a9","#ab9a81","#9eac86"];
+  const variant=Math.abs(seed)%shades.length;
+  const paint=shades[variant], stripe=shades[(variant+2)%shades.length];
+  // Harbor assets own their material maps through their own mesh lifecycle.
+  const metal=(color,seam,opts)=>paintedTrailerMetal(color,seam,[],{seed,...opts});
+  const siding=metal(paint,"#6c7668",{repeat:4,rough:true});
+  const roof=metal("#737f78","#505952",{repeat:5,vertical:true,rough:true});
+  const dark=createPixelMaterial("#414c4c"), pale=createPixelMaterial("#b9b09a");
+  const tape=createPixelMaterial(stripe), cement=createPixelMaterial("#88877c");
+  const end=trailerBox;
+  end(root,w*.92,.74,d*.90,dark,0,.37,0);
+  end(root,w,3.05,d,siding,0,2.22,0);
+  trailerShell(root,[[-w*.514,3.68,4.19,d*.533],[w*.514,3.68,4.19,d*.533]],0,roof);
+  end(root,w+.06,.29,d+.05,tape,0,2.45,0);
+  end(root,w+.08,.055,d+.06,pale,0,2.64,0);
+  end(root,w+.08,.115,d+.06,dark,0,.83,0);
+  for(const side of [-1,1]){
+    const z=side*(d*.5+.03), ry=side===1?0:Math.PI;
+    trailerDoor(root,detail,-w*.31,1.97,z,"#657c80",ry,.91,2.37);
+    for(const dx of [-.13,.095,.31]) {
+      trailerWindow(root,detail,w*dx,2.32,z,dx===.095?1.44:1.03,.90,ry,"#958873");
+    }
+  }
+  // Existing yard/porch dimensions and no interior changes.
+  end(root,2.75,.37,1.34,cement,-w*.19,.18,d*.5+.48);
+  end(root,2.25,.17,1.12,cement,-w*.19,.39,d*.5+.34);
+  for(const x of [-w*.39,-w*.06]) end(root,.12,2.88,.12,dark,x,1.80,d*.5+1.52);
+  const canopy=end(root,w*.37,.14,1.98,tape,-w*.228,3.26,d*.5+1.01);
+  canopy.rotation.x=.095;
+  end(root,w*.37,.20,.10,pale,-w*.228,3.09,d*.5+1.96);
+  const ac=end(root,1.05,.38,.96,cement,w*.22,4.19,-d*.26);
+  ac.rotation.y=.035;
+  for(let i=0;i<5;i++) end(detail,.72,.035,.035,dark,w*.22,4.09+i*.047,-d*.26+.494);
+  for(const dx of [-.19,.24,.37]){
+    end(detail,.65,.22,.055,dark,w*dx,.45,d*.5*.905);
+    for(const dy of [-.064,0,.064])end(detail,.57,.021,.06,pale,w*dx,.45+dy,d*.5*.908);
+  }
+  if(seed%3!==0){
+    end(detail,.077,1.01,.079,dark,w*.31,4.64,-d*.31);
+    end(detail,1.63,.063,.064,dark,w*.31,4.98,-d*.31);
+    for (const dx of [-.61,-.26,.21,.63]) end(detail,.047,.053,.84-Math.abs(dx)*.5,dark,w*.31+dx,4.98,-d*.31);
+  }
   return root;
 }

@@ -154,6 +154,20 @@ export class Police {
     people.drivableVehicles = [];
   }
 
+  // Story scripts can request a minimum response, but only in the isolated
+  // Workshop. Reuse normal dispatch/search state; never lower or refresh
+  // existing heat when the requested stars are already met.
+  raiseTo(p, stars) {
+    if (!this.room.docksidePlaytest?.workshop || !p?.law || p.interior ||
+        this.room.players.get(p.id) !== p ||
+        !Number.isInteger(stars) || stars < 1 || stars > RESPONSE.length ||
+        p.law.stars >= stars) return false;
+    const points = RESPONSE[stars - 1][0] - p.law.points;
+    if (!(points > 0)) return false;
+    this.report(p, points);
+    return true;
+  }
+
   report(p, points, noise = false) {
     const c = p.law;
     if (noise && c.noise > 0) {
@@ -180,8 +194,9 @@ export class Police {
     p.law = { ...newCase(), outcome, notice: 2.8, grace: captured ? 3 : 0, respawns };
     if (fine) this.room.issueFine(p, fine, outcome);
     if (captured) {
-      let spawn;
-      for (let i = 0; i < 16; i++) {
+      let spawn = this.room.missionSafehouseSpawn?.(p);
+      if (spawn && !this.valid(spawn, .55)) spawn = null;
+      if (!spawn) for (let i = 0; i < 16; i++) {
         spawn = getRandomRoadsideSpawn(Math.random, this.room.map);
         if (this.valid(spawn, 0.55) && !this.room.vehicles.grid.queryRadius(spawn.x, spawn.z, 3).length)
           break;

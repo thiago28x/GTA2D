@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createWorldBox, createLeanToRoof } from "./geometry.js";
-import { createPixelMaterial, createWoodPlankTexture, createSignTexture } from "./textures.js";
+import { createPixelMaterial, createWoodPlankTexture } from "./textures.js";
+import { createSignPanel } from "./world-sign.js";
 
 /**
  * Night-glow material: dark by day, emissive after dusk. The game
@@ -389,7 +390,7 @@ export function createMailbox() {
 
 /**
  * Framed rooftop billboard sign with crisp pixel-art lettering (HONEY, FRUIT, etc.)
- * Returns { group, texture } so the caller can dispose the texture cleanly.
+ * Returns { group }; the lettering is world geometry with no text texture.
  */
 export function createRooftopSign({
   text = "HONEY",
@@ -397,65 +398,46 @@ export function createRooftopSign({
   height = 0.92,
   bgColor = "#f2c144",
   textColor = "#241d29",
-  borderColor = "#241d29",
   postColor = "#2a2d34",
   neonColor = null,
   neonFlicker = false,
+  mounted = false,
 } = {}) {
   const group = new THREE.Group();
-  const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
-  // Neon twin: same lettering/border in neon color on black, used as the
-  // emissive map so letters + outline glow after dusk, day look unchanged.
-  const emissiveTex = neonColor
-    ? createSignTexture(text, { bgColor: "#000000", textColor: neonColor, borderColor: neonColor })
-    : null;
-  const faceMat = emissiveTex
-    ? createGlowMaterial("#ffffff", { map: signTex, emissiveMap: emissiveTex, emissive: "#ffffff", intensity: 1.55, flicker: neonFlicker })
-    : createPixelMaterial(signTex);
-  const frameMat = createPixelMaterial(borderColor);
   const postMat = createPixelMaterial(postColor);
-
-  const mats = [
-    frameMat,
-    frameMat,
-    frameMat,
-    frameMat,
-    faceMat, // +Z front sign face
-    faceMat, // -Z back sign face
-  ];
-
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.16), mats);
+  const board = createSignPanel(text, width, height, {
+    bgColor, textColor: neonColor || textColor, twoSided: !mounted, depth: .16,
+  });
   board.position.y = height * 0.5 + 0.18;
-  board.castShadow = true;
-  board.receiveShadow = true;
   group.add(board);
 
-  // Two short mounting struts
-  for (const sx of [-width * 0.34, width * 0.34]) {
+  // Two short mounting struts (wall-mounted boards need neither struts nor bulbs).
+  for (const sx of mounted ? [] : [-width * 0.34, width * 0.34]) {
     const strut = createWorldBox(0.1, 0.3, 0.1, postMat);
     strut.position.set(sx, 0.12, 0);
     group.add(strut);
   }
 
-  // Bulb row along the bottom edge of the board (marquee style).
-  if (neonColor) {
+  // Bulb row under the solid board rather than over the bottom of the letters.
+  if (neonColor && !mounted) {
     const bulbMat = createBulbMaterial("#ffd9a0");
+    bulbMat.userData.nightGlow.flicker = neonFlicker;
     const count = Math.max(5, Math.round(width / 0.34));
     addBulbRow(
       group, bulbMat,
-      [-width / 2 + 0.14, 0.24, 0.13],
-      [width / 2 - 0.14, 0.24, 0.13],
+      [-width / 2 + 0.14, 0.11, 0.13],
+      [width / 2 - 0.14, 0.11, 0.13],
       count, { r: 0.045 }
     );
     addBulbRow(
       group, bulbMat,
-      [-width / 2 + 0.14, 0.24, -0.13],
-      [width / 2 - 0.14, 0.24, -0.13],
+      [-width / 2 + 0.14, 0.11, -0.13],
+      [width / 2 - 0.14, 0.11, -0.13],
       count, { r: 0.045 }
     );
   }
 
-  return { group, texture: signTex, emissiveTexture: emissiveTex };
+  return { group };
 }
 
 /**

@@ -97,6 +97,7 @@ export class VehicleRegistry {
     trafficData = null,
     tick = 0,
     respawnDelay = 0,
+    engineLocked = false,
   }) {
     const netId = this.nextNetId++;
     const spec = getVehicleSpec(modelId);
@@ -131,6 +132,7 @@ export class VehicleRegistry {
         { isNpc: isNpcTraffic, graceHits: isNpcTraffic ? 0 : 4 }
       ),
       speedMultiplier: 1,
+      engineLocked,
       originalTraffic: trafficData,
       parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
       respawnDelay: Number(respawnDelay) || 0,
@@ -141,6 +143,26 @@ export class VehicleRegistry {
     this.vehicles.set(netId, v);
     this.grid.upsert(netId, x, z);
     return v;
+  }
+
+  clearReservedVehicle(spec) {
+    const matches = (v) => v.modelId === spec.modelId && v.colorHex === spec.colorHex;
+    const existing = [...this.vehicles.values()].filter(matches);
+    // Never move a vehicle with a live driver.
+    if (existing.some((v) => v.driverId)) return false;
+    this.pendingRespawns = this.pendingRespawns.filter((entry) => !matches(entry));
+    for (const v of existing) this.removeVehicle(v.netId);
+    return true;
+  }
+
+  /** Restore a reserved, stationary car to its bay for an isolated playtest. */
+  resetParkedVehicle(spec, tick = 0, resumePose = null) {
+    if (!this.clearReservedVehicle(spec)) return false;
+    const spawned = this.spawnVehicle({ ...spec, ...(resumePose ?? {}), state: VEHICLE_STATE.PARKED, tick });
+    // After damage or sinking, recovery always uses the authored bay,
+    // not a spot where a cross-room reload happened to resume the car.
+    spawned.parkingSpot = { x: spec.x, z: spec.z, heading: spec.heading };
+    return spawned;
   }
 
   removeVehicle(netId) {
@@ -523,6 +545,7 @@ export class VehicleRegistry {
     // 2. Step coasting, sinking, and garbage-collect wrecked vehicles when far from players
     const toRemove = [];
     for (const v of this.vehicles.values()) {
+      if (v.storyScripted) continue;
       if (v.state === VEHICLE_STATE.WRECKED) {
         v.speed = 0;
         v.trafficData = null;
@@ -635,6 +658,9 @@ export class VehicleRegistry {
       n: v.netId,
       model: v.modelId,
       color: v.colorHex,
+      engineLocked: v.engineLocked || undefined,
+      storyUnavailable: v.storyLocked || undefined,
+      storyDriver: v.storyNpcDriver || undefined,
       x: round2(v.x),
       z: round2(v.z),
       h: round3(v.heading),
@@ -652,6 +678,7 @@ export class VehicleRegistry {
   serializeHot(v) {
     return {
       n: v.netId,
+      sm: v.storyScripted || undefined,
       x: round2(v.x),
       z: round2(v.z),
       h: round3(v.heading),

@@ -100,6 +100,12 @@ export const SEATED_VEHICLE_CONFIGS = {
     poseIdle: "sit_speedboat_idle",
     tagOffsetY: 1.60,
   },
+  homerPinkSedan: {
+    seatLocal: { x: -0.06, y: 0.56, z: -0.32 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.62,
+  },
   beachBuggy: {
     seatLocal: { x: -0.20, y: 0.48, z: -0.24 },
     poseActive: "sit_speedboat",

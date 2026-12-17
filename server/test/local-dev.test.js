@@ -86,21 +86,44 @@ test("the detached auto shop is served only on the local dev origin", async () =
   try {
     dev = await createGameServer({ ...config, localDev: { checkout: { branch: "local-test" }, reload } });
     production = await createGameServer(config);
+    let entryHtml;
     for (const path of ["/auto-shop/", "/auto-shop/index.html"]) {
       const page = await fetch(dev.url + path);
       expect(page.status).toBe(200);
       expect(page.headers.get("content-type")).toContain("text/html");
-      const html = await page.text();
-      expect(html).toContain("Afterhours Customs");
-      expect(html).not.toContain("__GAME_CONFIG__");
+      entryHtml = await page.text();
+      expect(entryHtml).toContain("Afterhours Customs");
+      expect(entryHtml).not.toContain("__GAME_CONFIG__");
       expect((await fetch(production.url + path)).status).toBe(403);
     }
-    for (const path of ["ui.js", "garage.js", "catalog.js", "dyno.js", "shop.css"]) {
-      const asset = await fetch(dev.url + "/auto-shop/" + path);
-      expect(asset.status).toBe(200);
-      expect(asset.headers.get("content-type")).toContain(path.endsWith(".css") ? "text/css" : "javascript");
-      await asset.text();
-      expect((await fetch(production.url + "/auto-shop/" + path)).status).toBe(403);
+    const css = await fetch(dev.url + "/auto-shop/shop.css");
+    expect(css.status).toBe(200);
+    expect(css.headers.get("content-type")).toContain("text/css");
+    expect((await fetch(production.url + "/auto-shop/shop.css")).status).toBe(403);
+
+    // Loading the HTML alone is not enough: one missing import stops the shop boot.
+    const pageUrl = new URL("/auto-shop/index.html", dev.url);
+    const entry = entryHtml.match(/<script type="module" src="([^"]+)"/)[1];
+    const { imports } = JSON.parse(entryHtml.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    const transpiler = new Bun.Transpiler({ loader: "js" });
+    const pending = [new URL(entry, pageUrl)];
+    const checked = new Set();
+    while (pending.length) {
+      const url = pending.pop();
+      if (checked.has(url.href)) continue;
+      checked.add(url.href);
+      expect(url.origin).toBe(pageUrl.origin);
+      const asset = await fetch(url);
+      expect(asset.status, url.pathname).toBe(200);
+      expect(asset.headers.get("content-type")).toContain("javascript");
+      for (const { kind, path } of transpiler.scanImports(await asset.text())) {
+        if (kind !== "import-statement" && kind !== "dynamic-import") continue;
+        const resolved = Object.hasOwn(imports, path) ? new URL(imports[path], pageUrl) : new URL(path, url);
+        pending.push(resolved);
+      }
+      if (url.pathname.startsWith("/auto-shop/")) {
+        expect((await fetch(production.url + url.pathname)).status).toBe(403);
+      }
     }
     for (const name of ["profiles.js", "coachwork.js", "signatures.js"]) {
       for (const server of [dev, production]) {

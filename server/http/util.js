@@ -6,7 +6,7 @@ export function corsHeaders(req, config) {
   if (origin && config.corsOrigins.includes(origin)) {
     h["Access-Control-Allow-Origin"] = origin;
     h["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
-    h["Access-Control-Allow-Methods"] = "GET, POST, PATCH, OPTIONS";
+    h["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS";
     h["Access-Control-Max-Age"] = "600";
   }
   return h;

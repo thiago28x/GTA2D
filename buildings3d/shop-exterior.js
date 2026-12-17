@@ -279,5 +279,8 @@ export function buildShopParking({ lotW, lotDepth, stalls, doubleRow = false, th
     }
   }
 
+  // Integrated lot surfaces must survive pad.mode "hidden" on placed
+  // buildings (that setting hides yard lawns, not parking lots).
+  root.traverse((m) => { if (m.userData.groundPad) m.userData.parking = true; });
   return root;
 }

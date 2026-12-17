@@ -82,7 +82,7 @@ export const INFILL = {
     ["corner-market",-9,10,"groceryStore",1.1],["starter-bait",44,32,"baitShop",.94],["beach-surf",68,27,"surfShop",1.0],
     ["family-01",-35,-16,"ref1",.92],["family-02",-49,-29,"ref4",.96],["family-03",-17,-30,"ref6",1.0],
     ["trailer-01",-57,19,"trailer_single_wide",.85],["trailer-02",-44,26,"trailer_gulfstream",.86],
-    ["trailer-03",-65,27,"trailer_teardrop",.83],["boardwalk-01",46,42,"jake_blue_stilt",.94],
+    ["trailer-03",-65,27,"trailer_teardrop",.83],["boardwalk-01",46,42,"coastal_stilt",.94],
     ["boardwalk-02",63,44,"ref2",.90],["soda-stand",80,31,"juiceStand",.92],
     ["shore-homes",3,-18,"ref3",.94],["parkway-diner",18,8,"diner",1.05],
   ],
@@ -97,7 +97,7 @@ export const INFILL = {
   ],
   "neon-marina-6":[
     ["slipfront-market",51,34,"juiceStand",.95],["marina-outfitter",30,28,"surfShop",.94],
-    ["small-night-diner",-30,11,"diner",.94],["west-canal-house",-59,-24,"jake_blue_stilt",.86],
+    ["small-night-diner",-30,11,"diner",.94],["west-canal-house",-59,-24,"coastal_stilt",.86],
   ],
   "sunset-blvd-7":[
     ["south-afterhours-tacos",40,33,"tacoStand",.96],["boulevard-surf",47,22,"surfShop",.97],
@@ -112,7 +112,7 @@ export const INFILL = {
     ["west-estate-a",-42,12,"mansion_spanish",.86],["west-estate-b",-53,-9,"mansion_modern",.84],
     ["west-estate-c",-27,-9,"mansion_mediterranean",.84],["east-estate-a",65,18,"mansion_modern",.89],
     ["east-estate-b",64,0,"mansion_colonial",.82],["east-estate-c",79,23,"mansion_spanish",.82],
-    ["landing-shop",41,37,"baitShop",.85],["landing-house",24,38,"jake_blue_stilt",.89],
+    ["landing-shop",41,37,"baitShop",.85],["landing-house",24,38,"coastal_stilt",.89],
     ["canal-house",-14,42,"ref2",.90],["key-market",9,19,"groceryStore",.91],
     ["gate-diner",-12,12,"diner",.87],
   ],

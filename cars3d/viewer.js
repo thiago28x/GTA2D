@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar } from "./builders.js";
+import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar, buildShowModelOpeningDoors } from "./builders.js";
 import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
@@ -11,10 +11,22 @@ import {
   isSeatedOpenVehicle,
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
+import {
+  BIKE_LIGHT_RIGS,
+  beamTexture,
+  createBikeLightRig,
+  radialGlowTexture,
+} from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
+import {
+  DEFORMATION_PROTOTYPE_CAR_ID,
+  attachVehicleDeformation,
+  createCrashBrickWall,
+  resolveWallCollision,
+} from "./deformations.js";
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
@@ -31,6 +43,7 @@ const els = {
   carTitle: document.getElementById("carTitle"),
   hudHint: document.getElementById("hudHint"),
   focusSelect: document.getElementById("focusSelect"),
+  carSearch: document.getElementById("carSearch"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -40,6 +53,10 @@ const els = {
   carList: document.getElementById("carList"),
   btnTrackSpawn: document.getElementById("btnTrackSpawn"),
   btnTrackView: document.getElementById("btnTrackView"),
+  btnCrashCorrala: document.getElementById("btnCrashCorrala"),
+  btnCrashReset: document.getElementById("btnCrashReset"),
+  btnBikeLights: document.getElementById("btnBikeLights"),
+  crashStatus: document.getElementById("crashStatus"),
 };
 
 /**
@@ -192,20 +209,57 @@ function buildTestTrack() {
 
 renderer.scene.add(buildTestTrack());
 
+const crashWall = createCrashBrickWall({
+  x: TRACK_SPAWN.x + 26,
+  z: TRACK_SPAWN.z,
+  thickness: 1.6,
+  width: 7.0,
+  height: 2.4,
+});
+renderer.scene.add(crashWall.group);
+
 const carEntries = [];
+const bikeGlowTex = radialGlowTexture();
+const bikeBeamTex = beamTexture();
+const bikeLightRigs = [];
+let bikeLightsOn = true;
+
+function applyBikeLightsState() {
+  for (const rigEntry of bikeLightRigs) {
+    rigEntry.rig.visible = bikeLightsOn;
+    if (rigEntry.bodyRig) rigEntry.bodyRig.visible = bikeLightsOn;
+    rigEntry.lensMat.emissiveIntensity = bikeLightsOn ? 2.2 : 0;
+    rigEntry.beamMat.opacity = bikeLightsOn ? 0.18 : 0;
+    rigEntry.poolMat.opacity = bikeLightsOn ? 0.16 : 0;
+    rigEntry.headGlowMat.opacity = bikeLightsOn ? 0.4 : 0;
+    rigEntry.brakeMat.emissiveIntensity = bikeLightsOn ? 1.35 : 0.25;
+    rigEntry.tailGlowMat.opacity = bikeLightsOn ? 0.28 : 0;
+  }
+  if (els.btnBikeLights) {
+    els.btnBikeLights.textContent = `Bike Lights: ${bikeLightsOn ? "ON" : "OFF"}`;
+  }
+}
+
+els.btnBikeLights?.addEventListener("click", () => {
+  bikeLightsOn = !bikeLightsOn;
+  applyBikeLightsState();
+});
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
   const detailed = buildStockShowCar(carId);
+  let doors = built.doors;
   if (detailed) {
     detailed.group.rotation.y = -Math.PI / 2;
     built.group.children.forEach(child => { child.visible = false; });
     built.group.add(detailed.group);
+    doors = buildShowModelOpeningDoors(detailed.bodyGroup, carId);
   }
   const spec = getVehicleSpec(carId);
   const homeHeading = Math.PI * 0.5;
-  carEntries.push({
+  const entryObj = {
     ...built,
+    doors,
     detailed,
     carId,
     spec,
@@ -230,8 +284,20 @@ CAR_ORDER.forEach((carId, idx) => {
     flightPhase: "grounded",
     _heliPitch: 0,
     _heliRoll: 0,
-  });
+  };
+  entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
+  const bikeSpec = BIKE_LIGHT_RIGS[carId];
+  if (bikeSpec) {
+    const bikeRig = createBikeLightRig(entryObj, bikeSpec, {
+      glowTex: bikeGlowTex,
+      beamTex: bikeBeamTex,
+      glowLayer: 0,
+    });
+    bikeLightRigs.push(bikeRig);
+  }
+  carEntries.push(entryObj);
 });
+applyBikeLightsState();
 
 const lots = buildShowroomLayout(carEntries);
 const lotPaint = new THREE.Group();
@@ -440,6 +506,20 @@ for (const lot of lots) {
   for (const { index: idx } of lot.group) addCarControls(CAR_CATALOG[idx], idx, options, list);
 }
 
+els.carSearch.addEventListener("input", () => {
+  const query = els.carSearch.value.trim().toLocaleLowerCase();
+  for (const section of els.carList.querySelectorAll(".car-category")) {
+    let matchingCars = 0;
+    for (const car of section.querySelectorAll(".car-chip")) {
+      const matches = car.querySelector(".car-chip-label").textContent.toLocaleLowerCase().includes(query);
+      car.hidden = !matches;
+      if (matches) matchingCars++;
+    }
+    section.hidden = matchingCars === 0;
+    if (query && matchingCars) section.open = true;
+  }
+});
+
 function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
@@ -517,19 +597,46 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.steerVisual = 0;
   entry.suspension.kickstandT = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  for (const door of entry.doors || []) {
+    door.open = door.target = 0;
+    door.group.rotation.y = 0;
+    door.group.visible = false;
+    if (door.doorway) door.doorway.visible = false;
+  }
   if (entry.detailed) {
-    for (const door of entry.doors || []) {
-      door.open = door.target = 0;
-      door.group.rotation.y = 0;
-    }
     for (const child of entry.group.children) child.visible = child === entry.detailed.group;
     entry.detailed.bodyGroup.position.y = entry.bodyGroup.position.y;
     entry.detailed.bodyGroup.rotation.copy(entry.bodyGroup.rotation);
     for (const wheel of entry.detailed.wheels) wheel.rotation.set(0, 0, 0);
   }
   entry.suspension.animateKickstand(entry.kickstand, 0, 1);
+  entry.deformation?.reset();
   entry.group.position.set(entry.x, entry.groundY, entry.z);
   entry.group.rotation.y = entry.heading;
+  updateCrashStatus(entry);
+}
+
+function updateCrashStatus(entry) {
+  if (!els.crashStatus) return;
+  if (!entry) {
+    els.crashStatus.textContent = "Select a car to place on the test track";
+    return;
+  }
+  if (!entry.deformation) {
+    els.crashStatus.textContent = `${entry.meta.name} — rigid hull (no front hood)`;
+    return;
+  }
+  const st = entry.deformation.getState();
+  const parts = [];
+  if (st.hoodStatus === "detached") parts.push("HOOD DETACHED");
+  else if (st.hoodStatus === "buckled") parts.push("Hood Buckled (Stage 3)");
+  else if (st.hoodStatus === "ajar") parts.push("Hood Ajar (Stage 2)");
+  else if (st.hoodStatus === "dented") parts.push("Hood Dented (Stage 1)");
+  if (st.detachedDoors > 0) parts.push(`${st.detachedDoors} Door${st.detachedDoors > 1 ? "s" : ""} Detached`);
+  if (st.looseDoors > 0) parts.push(`${st.looseDoors} Door${st.looseDoors > 1 ? "s" : ""} Loose`);
+  const label = parts.length ? parts.join(" • ") : "Intact — crash front or side into wall";
+  const spd = st.lastImpactSpeed > 0 ? ` (${st.lastImpactSpeed.toFixed(1)} m/s)` : "";
+  els.crashStatus.textContent = label + spd;
 }
 
 function mountRandomNpc(entry) {
@@ -645,6 +752,13 @@ function stepStudioDrive(entry, dt) {
   // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
   entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(entry.heading) * entry.speed * dt));
   entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(entry.heading) * entry.speed * dt));
+
+  const wallHit = resolveWallCollision(entry, crashWall.collider);
+  if (wallHit.collided) {
+    entry.suspension.triggerImpact(Math.min(2.4, wallHit.impactSpeed / 9), steer * 0.45);
+    entry.deformation?.onImpact(wallHit.impactSpeed, wallHit);
+    updateCrashStatus(entry);
+  }
 
   entry.suspension.update(dt, {
     speed: entry.speed,
@@ -792,6 +906,7 @@ function focusTarget(val) {
   if (val === "all") {
     activeEntry = null;
     updateFocusedDistricts(null);
+    updateCrashStatus(null);
     clearRider();
     carEntries.forEach((e) => {
       e.group.visible = true;
@@ -811,14 +926,16 @@ function focusTarget(val) {
     carEntries.forEach((e) => {
       e.group.visible = e.index === idx;
     });
+    // Place selected car on the test track facing the crash-test brick wall
+    resetEntryPose(entry, TRACK_SPAWN);
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
         ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
-        : "WASD / Arrows drive • Space brake • R reset • T test track" +
+        : "WASD / Arrows drive into brick wall • Space brake • R reset" +
           (entry.doors?.length ? " • F doors" : "") +
-          " • Click car to select • Drag orbit • Middle-drag pan • Scroll zoom";
+          " • Drag orbit • Scroll zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -915,6 +1032,19 @@ els.btnTrackView?.addEventListener("click", (e) => {
   viewTestTrack();
 });
 
+els.btnCrashCorrala?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  const idx = carEntries.findIndex((entry) => entry.carId === DEFORMATION_PROTOTYPE_CAR_ID);
+  if (idx >= 0) focusTarget(String(idx));
+});
+
+els.btnCrashReset?.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  if (!activeEntry) return;
+  resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
+  if (riderNpc) applySeatedRiderTransform(riderNpc.group, activeEntry);
+});
+
 document.getElementById("btnVehicleLots").addEventListener("click", () => focusTarget("all"));
 
 els.focusSelect.addEventListener("change", () => {
@@ -963,8 +1093,9 @@ function animateStudio(now) {
 
   updateLotBadges();
   if (!activeEntry) return;
-  // Door swing animation (Corrala prototype): ease toward open/closed.
+  // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {
+    if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
     if (door.open !== door.target) {
       const step = dt / 0.45; // full swing in ~0.45s
       door.open = door.target > door.open
@@ -973,13 +1104,14 @@ function animateStudio(now) {
       const eased = door.open * door.open * (3 - 2 * door.open);
       door.group.rotation.y = door.side * eased * DOOR_SWING;
     }
+    const isOpen = door.open > 0.005;
+    door.group.visible = isOpen;
+    if (door.doorway) door.doorway.visible = isOpen;
   }
   stepStudioDrive(activeEntry, dt);
+  activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
   if (detail) {
-    // The original rig still handles test driving, suspension and opening doors.
-    const showDetail = !(activeEntry.doors || []).some(door => door.open > 0 || door.target > 0);
-    for (const child of activeEntry.group.children) child.visible = child === detail.group ? showDetail : !showDetail;
     detail.bodyGroup.position.y = activeEntry.bodyGroup.position.y;
     detail.bodyGroup.rotation.copy(activeEntry.bodyGroup.rotation);
     for (const wheel of detail.wheels) {

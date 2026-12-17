@@ -131,6 +131,7 @@ export class RoomRegistry {
       parkedVehicles: layout.initialParkedVehicles || [],
       trafficCount,
       map: layout.map || null,
+      docksidePlaytest: layout.docksidePlaytest ?? null,
     });
     room.start();
 

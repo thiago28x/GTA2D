@@ -9,3 +9,13 @@
 @media(max-width:1220px){.workspace{grid-template-columns:166px minmax(355px,1fr) 300px}.car-row{grid-template-columns:17px 1fr 5px}.roster{padding-inline:8px}.stage-foot small{width:100%;margin-left:0}.preview-state{font-size:9px}}
 @media(max-width:880px){.workspace{grid-template-columns:minmax(0,1fr) 280px}.roster{grid-column:1/-1;border-bottom:1px solid var(--line);border-right:0;padding:7px 10px}.roster .section-label{min-height:12px;padding:0 0 4px}#roster{display:flex;overflow:auto;gap:4px}.car-row{min-width:120px;margin:0}.local-note{display:none}.mast{height:59px;padding:0 11px;gap:7px}.shop-state{display:none}.brand{margin-right:auto}.stage{height:520px}}
 @media(max-width:620px){.workspace{display:block}.options{border-left:0;max-height:none;min-height:0}.stage{height:360px;min-height:0}.stage-head{left:10px;top:11px}.stage-head h2{font-size:24px}.preview-state{top:11px;right:8px}.stage-foot{left:6px;right:6px;bottom:6px}.stats{grid-template-columns:repeat(3,1fr)}.metric strong{font-size:17px}.chooser-scroll{max-height:44vh}.wallet{padding-left:9px;min-width:0}.wallet strong{font-size:15px}.wallet small,.brand small{font-size:7px}.mark{width:32px;height:35px;font-size:13px}.icon-btn{width:29px;height:32px}.modal footer label{font-size:11px}}
+
+#recipes{position:absolute;left:21px;top:121px;z-index:2;padding:6px 7px;background:#141924e8;border:1px solid #65748860;border-radius:5px}
+#recipes .section-label{min-height:16px;margin-bottom:5px;font-size:9px}
+#recipes .section-label small{font-size:8px}
+#recipeButtons{display:flex;gap:5px;flex-wrap:wrap}
+#recipeButtons button{padding:6px 7px}
+#recipeButtons button[aria-pressed=true]{background:#303b27;border-color:var(--acid);color:var(--acid)}
+#recipeButtons i{display:inline-block;vertical-align:-1px;width:10px;height:10px;border:1px solid #ffffff65;border-radius:2px;margin-right:5px}
+@media(max-width:880px){#recipes{top:100px}}
+@media(max-width:620px){#recipes{left:10px;top:70px;padding:4px 5px}#recipeButtons button{font-size:8px;padding:4px 5px}#recipes .section-label{margin-bottom:3px}}

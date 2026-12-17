@@ -79,14 +79,15 @@
 
     .panel {
       position: fixed;
-      top: 14px;
-      right: 14px;
+      top: 0;
+      right: 0;
       width: 276px;
-      max-height: calc(100vh - 28px);
+      height: 100vh;
+      max-height: 100vh;
       overflow-y: auto;
       background: rgba(20, 24, 31, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 8px;
+      border-radius: 0 0 0 8px;
       padding: 12px;
       font-size: 12px;
       backdrop-filter: blur(8px);
@@ -129,6 +130,16 @@
       font-family: inherit;
       font-size: 12px;
     }
+    .car-search {
+      width: 100%;
+      background: #12161d;
+      color: #e8edf2;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 6px 7px;
+      font-family: inherit;
+      font-size: 12px;
+    }
     input[type="range"] {
       width: 120px;
       accent-color: #f6c667;
@@ -164,8 +175,9 @@
     }
     .car-category > summary span { float: right; color: #edcf91; }
     .car-category-list { display: grid; gap: 4px; padding-top: 4px; }
+    .car-chip[hidden], .car-category[hidden] { display: none; }
     @media (max-width: 650px) {
-      .panel { inset: auto 8px 8px; width: auto; max-height: 38dvh; }
+      .panel { inset: auto 8px 8px; width: auto; height: auto; max-height: 38dvh; border-radius: 8px; }
       .hud-badge { inset: 8px 8px auto; font-size: 10px; }
     }
     .car-chip {
@@ -269,6 +281,7 @@
       <button id="btnVehicleLots" type="button">Show All Lots</button>
       <select id="focusSelect" aria-label="Focus vehicle"></select>
       <div id="focusZones" hidden aria-label="Selected vehicle spawn districts"></div>
+      <input id="carSearch" class="car-search" type="search" placeholder="Search car names..." aria-label="Search car names" />
       <div id="carList" class="car-list"></div>
     </div>
 
@@ -286,14 +299,18 @@
         <span>Sun (<span id="valSun">120</span>&deg;)</span>
         <input type="range" id="rngSun" min="0" max="360" step="5" value="120" />
       </div>
+      <button id="btnBikeLights" type="button">Bike Lights: ON</button>
     </div>
 
     <div class="section">
-      <div class="section-title">Test Track</div>
+      <div class="section-title">Test Track &amp; Crash Test</div>
       <div class="btn-grid">
-        <button id="btnTrackSpawn">Spawn on Track</button>
-        <button id="btnTrackView">View Track</button>
+        <button id="btnCrashCorrala" type="button">Test Corrala</button>
+        <button id="btnCrashReset" type="button">Repair / Reset (R)</button>
+        <button id="btnTrackSpawn" type="button">Spawn on Track</button>
+        <button id="btnTrackView" type="button">View Track</button>
       </div>
+      <div id="crashStatus" style="font-size:10px;color:#edcf91;line-height:1.35;">Select a car to place on the test track</div>
     </div>
 
     <div class="section">

@@ -54,10 +54,11 @@ function blocksLane(c, p) {
   const x = p.x - c.x, z = p.z - c.z;
   if (c.halfW < 0.36 && c.halfD < 0.36) return false;
   if (Math.abs(x) >= c.halfW + 1 || Math.abs(z) >= c.halfD + 1) return false;
-  if (!c.rotY || c.radiusX == null || c.radiusZ == null) return true;
+  const shape = c.drivingFootprint;
+  if (!shape && (!c.rotY || c.radiusX == null || c.radiusZ == null)) return true;
   const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
-  return Math.abs(x * cos - z * sin) < c.radiusX + 1 &&
-    Math.abs(x * sin + z * cos) < c.radiusZ + 1;
+  return Math.abs(x * cos - z * sin) < (shape?.halfW ?? c.radiusX) + 1 &&
+    Math.abs(x * sin + z * cos - (shape?.offsetZ ?? 0)) < (shape?.halfD ?? c.radiusZ) + 1;
 }
 
 function sampleLane(center, offset, map, onUnsupported) {

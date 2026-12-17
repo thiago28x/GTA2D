@@ -36,7 +36,14 @@ for (const id of ["vice-key-1", "mangrove-bay-2"]) {
     expect(getRoadTypeSpec("lane").width).toBeLessThan(getRoadTypeSpec("residential").width);
     const closes = sampledRoads.filter(({road})=>road.id.startsWith("mb-")&&road.culDeSacEnd);
     if (id === "mangrove-bay-2") expect(closes.length).toBe(6);
-    else expect(sampledRoads).toHaveLength(24);
+    else {
+      const beachLane = sampledRoads.filter(({ id }) => id === "vk-jake-beach-lane");
+      expect(sampledRoads.filter(({ id }) => id !== "vk-jake-beach-lane")).toHaveLength(24);
+      expect(beachLane).toHaveLength(1);
+      expect(beachLane[0].road).toMatchObject({ type: "dirt", sidewalk: "none", poles: false });
+      expect(beachLane[0].samples.every(point => isOnLandOrBridge(...point, 0, map))).toBe(true);
+      expect(junctions.some(({ arms }) => arms.some(({ roadId }) => roadId === beachLane[0].id))).toBe(true);
+    }
     for (const road of closes) {
       expect(junctions.filter(j=>j.arms.some(a=>a.roadId===road.id)).length,road.id).toBe(1);
       expect(road.samples.every(p=>isOnLandOrBridge(...p,0,map)),road.id).toBe(true);

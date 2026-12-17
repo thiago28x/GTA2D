@@ -165,9 +165,26 @@ export function sliceRoadSection(row, from, to) {
   return [at(from), ...row.slice(Math.floor(from*last)+1, Math.ceil(to*last)), at(to)];
 }
 
-export function roadStrip(row, offset, width, top, thickness, material, distance, length, graded = false) {
+// Long straight spans were only subdivided across their width. Their top
+// could cut through the independently triangulated ground on a rising curb.
+// Reuse the same exact end stations, but sample each graded span along its run.
+function gradedStripStations(stations) {
+  const result = [stations[0]];
+  for (let i = 1; i < stations.length; i++) {
+    const a = stations[i - 1], b = stations[i];
+    const pieces = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.1));
+    for (let step = 1; step < pieces; step++) {
+      result.push(a.map((value, axis) => value + (b[axis] - value) * step / pieces));
+    }
+    result.push(b);
+  }
+  return result;
+}
+
+export function roadStrip(row, offset, width, top, thickness, material, distance, length, graded = false, refineGrade = false) {
+  if (refineGrade) row = gradedStripStations(row);
   const steps = row.length - 1;
-  // Graded roads sample across the lane, not just on the two edges.
+  // Graded roads sample along and across the lane.
   const geo = new THREE.BoxGeometry(1, 1, 1, graded ? Math.max(1, Math.ceil(width / 1.2)) : 1, 1, steps);
   const { position, uv } = geo.attributes;
   for (let i = 0; i < position.count; i++) {

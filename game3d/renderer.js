@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -170,6 +171,7 @@ export class PixelGameRenderer {
     // Camera modes: "thirdPerson" (default 3D chase) | "follow" (3D chase) | "overview" (orthographic island map)
     this.mode = "thirdPerson";
     this.overviewOutline = null;
+    this.overviewPan = { x: 0, z: 0 }; // map pan offset from island center
     this.azimuth = Math.PI * 0.25;
     this.elevation = THREE.MathUtils.degToRad(18);
     this.zoom = 1.0;
@@ -225,6 +227,7 @@ export class PixelGameRenderer {
 
     // Post-processing pixelation + outline quad
     this.normalMaterial = new THREE.MeshNormalMaterial();
+    this._worldSignBufferSize = new THREE.Vector2();
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -323,7 +326,7 @@ export class PixelGameRenderer {
         } else if (e.deltaY !== 0) {
           const factor = e.deltaY > 0 ? 0.9 : 1.1;
           const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
-          const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
+          const maxZoom = this.mode === "overview" ? 6 : 1.8;
           this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
         }
       },
@@ -358,8 +361,9 @@ export class PixelGameRenderer {
     this.mode = mode;
     if (mode === "overview") {
       this.camera = this.orthoCamera;
-      this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
-      this.elevation = 0.72;
+      this.azimuth = 0; // literal top-down, north up, long island horizontal
+      this.elevation = 1.45;
+      this.overviewPan = { x: 0, z: 0 };
       this.zoom = this.overviewOutline ? 1 : 2.2;
       this.postUniforms.uIsPerspective.value = 0.0;
       this.postUniforms.uCameraFar.value = this.orthoCamera.far;
@@ -502,7 +506,7 @@ export class PixelGameRenderer {
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
       const outline = this.overviewOutline;
-      this.desiredTarget.set(outline?.x ?? 0, 0, outline?.z ?? 2);
+      this.desiredTarget.set((outline?.x ?? 0) + this.overviewPan.x, 0, (outline?.z ?? 2) + this.overviewPan.z);
       const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
       this.target.lerp(this.desiredTarget, lerpAmt);
 
@@ -662,5 +666,27 @@ export class PixelGameRenderer {
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);
+
+    // The scene remains pixelated; only sign glyphs are sampled at native
+    // resolution. They are still geometry, using this camera and world depth.
+    const previousLayerMask = this.camera.layers.mask;
+    const background = this.scene.background;
+    const autoClear = this.renderer.autoClear;
+    const updateWorld = this.scene.matrixWorldAutoUpdate;
+    this.camera.layers.set(WORLD_SIGN_LAYER);
+    this.scene.background = null;
+    this.renderer.autoClear = false;
+    this.scene.matrixWorldAutoUpdate = false;
+    const viewport = this.renderer.getDrawingBufferSize(this._worldSignBufferSize);
+    setWorldSignDepth(this.colorTarget.depthTexture, viewport.x, viewport.y, this.pixelScale);
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      setWorldSignDepth(null, 1, 1);
+      this.renderer.autoClear = autoClear;
+      this.scene.matrixWorldAutoUpdate = updateWorld;
+      this.scene.background = background;
+      this.camera.layers.mask = previousLayerMask;
+    }
   }
 }

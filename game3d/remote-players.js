@@ -2,7 +2,7 @@ import { padHeight } from "./ground-pads.js";
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/index.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
-import { surfaceHeight, isOnPier } from "../shared/island-math.js";
+import { surfaceHeight, isOnPier, boatRampSurfaceHeight } from "../shared/island-math.js";
 import { createNameTag } from "./nametag.js";
 import {
   computeSeatedRiderWorldTransform,
@@ -114,6 +114,7 @@ export class RemotePlayersManager {
           tag,
           mode: p.m || PLAYER_MODE.ON_FOOT,
           vehicleId: p.v || 0,
+          prevVehicleId: p.v || 0,
           animState: p.a || "idle",
           animPhase: 0,
           x: p.x,
@@ -150,6 +151,13 @@ export class RemotePlayersManager {
     const alpha = Math.min(1, dt * 14);
     for (const entry of this.players.values()) {
       const inVehicle = entry.mode === PLAYER_MODE.IN_VEHICLE;
+      const curVehId = inVehicle ? (entry.vehicleId || 0) : 0;
+      if (curVehId !== (entry.prevVehicleId || 0) && getVehiclePos) {
+        const changedId = curVehId || entry.prevVehicleId;
+        const changedVeh = changedId ? getVehiclePos(changedId) : null;
+        changedVeh?.pulseDriverDoorExit?.();
+        entry.prevVehicleId = curVehId;
+      }
 
       let seatedVehicle = null;
       if (inVehicle && entry.vehicleId && getVehiclePos) {
@@ -217,7 +225,8 @@ export class RemotePlayersManager {
       const targetY = elev > 0.01
         ? (surfaceHeight(entry.x, entry.z, this.map) || 0) + elev
         : !inVehicle && isSwimming ? -1.70 :
-          Math.max(surfaceHeight(entry.x, entry.z, this.map) || 0, inVehicle ? 0 : padHeight(this.map, entry.x, entry.z)) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0);
+          boatRampSurfaceHeight(entry.x,entry.z,this.map) ??
+          (Math.max(surfaceHeight(entry.x, entry.z, this.map) || 0, inVehicle ? 0 : padHeight(this.map, entry.x, entry.z)) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0));
       entry.root.position.set(entry.x, targetY, entry.z);
       entry.root.rotation.set(0, 0, 0);
 

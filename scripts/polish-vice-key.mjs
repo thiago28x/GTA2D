@@ -108,7 +108,7 @@ finish("Four land-use districts",1);
 const housing=map.objects.filter(o=>o.id.startsWith("vk-lot-")&&district(o.pos[0],o.pos[2])==="housing-budget");
 for(const [i,o] of housing.entries()){
  if(o.assetType==="house:trailer_single_wide")replace(o,["trailer_airstream","trailer_double_wide","trailer_gulfstream","trailer_teardrop"][i%4],"Oyster Mill Trailer");
- if(i%7===0&&/house:ref[23]/.test(o.assetType))replace(o,"jake_blue_stilt","Seagrape Stilt House");
+ if(i%7===0&&/house:ref[23]/.test(o.assetType))replace(o,"coastal_stilt","Seagrape Stilt House");
 }
 refresh();finish("West-side stilt homes and trailers",2);
 
@@ -138,7 +138,7 @@ for(const [id,key,name] of premium){
 }
 for(const [id,key,name] of [["vk-lot-225","surfShop","Laurel Surf Club"],["vk-lot-37","barberShop","Laurel Barber"],["vk-lot-94","juiceStand","Hibiscus Juice Terrace"]])replace(by(id),key,name);
 for(const [i,o] of map.objects.filter(o=>o.id.startsWith("vk-lot-")&&district(o.pos[0],o.pos[2])==="housing-rich").entries()){
- if(i%9===0&&/house:ref[23]/.test(o.assetType))replace(o,"jake_blue_stilt","Pearl Ridge Veranda");
+ if(i%9===0&&/house:ref[23]/.test(o.assetType))replace(o,"coastal_stilt","Pearl Ridge Veranda");
 }
 refresh();finish("Art deco and Pearl Ridge",4);
 

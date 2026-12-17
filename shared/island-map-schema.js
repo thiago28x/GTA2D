@@ -1,3 +1,5 @@
+import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
+import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
@@ -85,6 +87,7 @@ export function normalizeGround(raw) {
       if (Number.isFinite(Number(o.priority))) out.priority = round3(clampNum(o.priority, 50, 0, 100));
       if (typeof o.parkable === "boolean") out.parkable = o.parkable;
       if (typeof o.driveway === "boolean") out.driveway = o.driveway;
+      if (typeof o.autoFence === "boolean") out.autoFence = o.autoFence;
       if (Number.isFinite(Number(o.width))) out.width = round3(clampNum(o.width, 3.2, 0.6, 8));
       if (typeof o.material === "string" && !out.material && /^[a-z0-9_-]{2,24}$/i.test(o.material)) out.material = o.material;
       overrides.push(out);
@@ -328,6 +331,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     // Derived ground overrides/cache; generated ground is compiled at runtime.
     ...(ground ? { ground } : {}),
     objects,
+    ...(raw.storyAnchors && Object.keys(raw.storyAnchors).length ? { storyAnchors: normalizeStoryOverrides(base.regionId, raw.storyAnchors) } : {}),
   };
 }
 
@@ -426,6 +430,22 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
   if (raw.objects !== undefined && !Array.isArray(raw.objects)) {
     errors.push("objects must be an array.");
+  } else if (Array.isArray(raw.objects)) {
+    const properties = new Set();
+    for (const object of raw.objects) {
+      if (object?.deleted) continue;
+      const property = npcPropertyForAssetType(object?.assetType);
+      if (!property) continue;
+      if (object.id !== property.id || regionId !== property.regionId || object.roadGen || properties.has(property.id)) {
+        errors.push("NPC property " + property.id + " must be a single authored object on " + property.regionId + ".");
+      }
+      properties.add(property.id);
+    }
+  }
+
+  if (raw.storyAnchors !== undefined && (!raw.storyAnchors || typeof raw.storyAnchors !== "object" || Array.isArray(raw.storyAnchors) ||
+      Object.entries(raw.storyAnchors).some(([id, value]) => !validStoryOverride(regionId, id, value)))) {
+    errors.push("Story anchors must be known markers with finite X/Z coordinates on their mission island.");
   }
 
   if (raw.zones !== undefined && raw.zones !== null) {

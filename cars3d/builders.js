@@ -1,16 +1,19 @@
 import * as THREE from "three";
+import { createElCaminoBody, createRallyWheelTexture } from "./el-camino.js";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import {
   createCarSideTexture,
   createCarWrapTexture,
   createPixelMaterial,
   createWheelTexture,
+  getSharedDoorwayMaterial,
   shadeHex,
 } from "./textures.js";
 import { attachVehicleAccessories } from "./accessories.js";
 import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 import { FAMOUS_CAR_IDS, FAMOUS_CAR_SPECS } from "./famous-cars.js";
 import { BRAZIL_CAR_IDS, BRAZIL_CAR_SPECS } from "./brazil-cars.js";
+import { PROFILES } from "./show-models/profiles.js";
 import {
   SPECIAL_VEHICLE_CATALOG,
   SPECIAL_VEHICLE_ORDER,
@@ -367,7 +370,35 @@ function withColorOverride(spec, colorHex) {
  */
 export const DOOR_SWING = 1.05; // ~60 degrees
 
-function doorShapeMesh(points, depth, material, spec, side, zBase) {
+// Vehicles where front side-swinging doors do not make sense or use a custom shell
+const DOOR_EXCLUDED_IDS = new Set([
+  "cityBus",
+  "fireTruck",
+  "iceCreamTruck",
+  "garbageTruck",
+  "conchTrain",
+  "beachBuggy",
+  "flintstoneCar",
+  "airboat",
+  "hippieBus",
+  "kombi",
+  "elCamino",
+]);
+
+// Shared flat-color materials for door parts so 40+ cars reuse the same GPU materials
+const _sharedDoorColorMats = new Map();
+function getSharedDoorColorMat(hex, extra = null) {
+  const key = extra ? `${hex}|ds` : hex;
+  let mat = _sharedDoorColorMats.get(key);
+  if (!mat) {
+    mat = createPixelMaterial(hex, extra || undefined);
+    mat.userData.shared = true;
+    _sharedDoorColorMats.set(key, mat);
+  }
+  return mat;
+}
+
+function doorShapeMesh(points, depth, material, spec, side, zBase, uvBounds = null) {
   const shape = new THREE.Shape();
   shape.moveTo(points[0][0], points[0][1]);
   for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
@@ -379,8 +410,17 @@ function doorShapeMesh(points, depth, material, spec, side, zBase) {
   const upperSpan = Math.max(0.08, spec.height - beltY);
   const taper = spec.shaping?.cabinTaper ?? 0.17;
   const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const uSpan = uvBounds ? Math.max(1e-5, uvBounds.xMax - uvBounds.xMin) : 1;
+  const vSpan = uvBounds ? Math.max(1e-5, uvBounds.yMax - uvBounds.yMin) : 1;
   for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
     const y = pos.getY(i);
+    if (uvBounds && uv) {
+      const u = Math.max(0, Math.min(1, (x - uvBounds.xMin) / uSpan));
+      const v = Math.max(0, Math.min(1, (y - uvBounds.yMin) / vSpan));
+      uv.setXY(i, u, v);
+    }
     let zScale = 1;
     if (y > beltY) {
       const t = Math.min(1, (y - beltY) / upperSpan);
@@ -410,57 +450,258 @@ function doorShapeMesh(points, depth, material, spec, side, zBase) {
 }
 
 function buildOpeningDoors(bodyGroup, spec) {
-  if (spec.id !== "tanCompactSedan") return [];
-  const win = spec.sideWindows[0]; // front window polygon
-  const rearX = Math.min(...win.map((p) => p[0])) - 0.04;
-  const hingeX = 0.80;
-  const outline = [
-    [rearX, 0.24], [hingeX, 0.24], [hingeX + 0.02, 0.62],
-    [win[1][0] + 0.02, win[1][1]], [win[2][0] + 0.02, win[2][1] + 0.01],
-    [rearX, win[3][1] + 0.01],
+  if (!spec || DOOR_EXCLUDED_IDS.has(spec.id)) return [];
+  const win = spec.sideWindows?.[0];
+  if (!win || win.length < 3) return [];
+
+  const winMinX = Math.min(...win.map((p) => p[0]));
+  const winMaxX = Math.max(...win.map((p) => p[0]));
+  const winMinY = Math.min(...win.map((p) => p[1]));
+  const winMaxY = Math.max(...win.map((p) => p[1]));
+
+  const frontWheel = [...(spec.wheels || [])].sort((a, b) => b.x - a.x)[0];
+  const archRearX = frontWheel
+    ? frontWheel.x - (frontWheel.archR ?? frontWheel.radius + 0.05)
+    : 99;
+
+  const rearX = winMinX - 0.04;
+  // Keep door hinge cleanly behind the front wheel well
+  const hingeX = Math.min(winMaxX + 0.08, archRearX - 0.02);
+  if (hingeX - rearX < 0.35) return [];
+
+  const yBottom = Math.max(0.22, (spec.yBottom ?? 0.18) + 0.05);
+  const beltY = Math.max(yBottom + 0.16, Math.min(winMinY - 0.01, spec.beltlineY ?? 0.65));
+
+  const topPts = win.filter((p) => p[1] >= winMaxY - 0.04);
+  const botPts = win.filter((p) => p[1] < winMaxY - 0.04);
+  const topFrontX = Math.min(hingeX, Math.max(...(topPts.length ? topPts : win).map((p) => p[0])) + 0.02);
+  const botFrontX = Math.min(hingeX + 0.02, Math.max(...(botPts.length ? botPts : win).map((p) => p[0])) + 0.02);
+
+  // Split at beltlineY so triangulation never cuts diagonally across the
+  // vertical-to-tapered cabin bend (which otherwise dips behind the side cap).
+  const lowerOutline = [
+    [rearX, yBottom], [hingeX, yBottom], [hingeX + 0.02, beltY], [rearX, beltY],
   ];
-  const bodyMat = createPixelMaterial(spec.palette.body);
-  const glassMat = createPixelMaterial(spec.palette.glass);
-  const trimMat = createPixelMaterial(spec.palette.trim);
-  const innerMat = createPixelMaterial("#4a4238", { side: THREE.DoubleSide });
-  const doorwayMat = createPixelMaterial("#0c0d10", {
-    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-  });
+  const upperOutline = [
+    [rearX, beltY], [hingeX + 0.02, beltY],
+    [botFrontX, Math.max(beltY + 0.02, winMinY)],
+    [topFrontX, winMaxY + 0.01],
+    [rearX, winMaxY + 0.01],
+  ];
+
+  const bodyMat = getSharedDoorColorMat(spec.palette.body);
+  const glassMat = getSharedDoorColorMat(spec.palette.glass);
+  const trimMat = getSharedDoorColorMat(spec.palette.trim || "#262830");
+  const innerMat = getSharedDoorColorMat("#4a4238", { side: THREE.DoubleSide });
+  const doorwayMat = getSharedDoorwayMaterial();
+  const doorwayUvBounds = {
+    xMin: rearX,
+    xMax: hingeX + 0.02,
+    yMin: yBottom,
+    yMax: winMaxY + 0.01,
+  };
+  const midWinX = (winMinX + winMaxX) * 0.5;
+  const glassPts = win.map(([x, y]) => [
+    Math.min(hingeX, Math.max(rearX + 0.02, x + (x > midWinX ? -0.015 : 0.015))),
+    y + 0.008,
+  ]);
+  const handleCandidate = (spec.doorHandlesX || []).find(
+    (hx) => hx > rearX + 0.08 && hx < hingeX - 0.08
+  );
+  const handleX = handleCandidate ?? (rearX + (hingeX - rearX) * 0.24);
+  const handleY = Math.max(yBottom + 0.14, beltY - 0.06);
+  const hasTrim = Number.isFinite(spec.trimY) && spec.trimY > yBottom + 0.04 && spec.trimY < beltY - 0.04;
   const doors = [];
 
   for (const side of [1, -1]) {
-    // Just shadow inside: one near-black doorway slab, slightly proud of
-    // the side cap so it fully hides the painted door/handle/trim and
-    // does not z-fight the side texture.
-    const doorway = doorShapeMesh(outline, 0.012, doorwayMat, spec, side, 0.010);
-    doorway.renderOrder = 2; // win depth against the painted side cap
+    // Stylized cabin interior silhouette split at beltlineY; hidden when closed (0 GPU cost).
+    const doorway = new THREE.Group();
+    doorway.name = side > 0 ? "DoorwayRight" : "DoorwayLeft";
+    doorway.add(doorShapeMesh(lowerOutline, 0.014, doorwayMat, spec, side, 0.012, doorwayUvBounds));
+    doorway.add(doorShapeMesh(upperOutline, 0.014, doorwayMat, spec, side, 0.012, doorwayUvBounds));
+    doorway.visible = false;
     bodyGroup.add(doorway);
 
-    // Hinged door panel: body skin + glass + trim + handle + inner card.
+    // Hinged door panel: hidden when closed so parked/driving cars pay 0 extra draw calls!
     const hinge = new THREE.Group();
     hinge.name = side > 0 ? "DoorRight" : "DoorLeft";
-    // Hinge axis sits on the door's front edge at the body side, not the
-    // car centreline, or the panel orbits forward across the fender.
     hinge.position.set(hingeX, 0, side * spec.width * 0.5);
+    hinge.visible = false;
     const panel = new THREE.Group();
     panel.position.set(-hingeX, 0, -side * spec.width * 0.5);
     hinge.add(panel);
-    panel.add(doorShapeMesh(outline, 0.04, bodyMat, spec, side, 0.028));
-    const glassPts = win.map(([x, y]) => [x + (x > 0.3 ? -0.015 : 0.015), y + 0.008]);
+    panel.add(doorShapeMesh(lowerOutline, 0.04, bodyMat, spec, side, 0.028));
+    panel.add(doorShapeMesh(upperOutline, 0.04, bodyMat, spec, side, 0.028));
     panel.add(doorShapeMesh(glassPts, 0.012, glassMat, spec, side, 0.070));
+    if (hasTrim) {
+      panel.add(doorShapeMesh(
+        [[rearX + 0.02, spec.trimY - 0.025], [hingeX - 0.02, spec.trimY - 0.025],
+         [hingeX - 0.02, spec.trimY + 0.025], [rearX + 0.02, spec.trimY + 0.025]],
+        0.01, trimMat, spec, side, 0.070));
+    }
     panel.add(doorShapeMesh(
-      [[rearX + 0.02, spec.trimY - 0.025], [hingeX - 0.02, spec.trimY - 0.025],
-       [hingeX - 0.02, spec.trimY + 0.025], [rearX + 0.02, spec.trimY + 0.025]],
-      0.01, trimMat, spec, side, 0.070));
-    const handleX = spec.doorHandlesX[0] ?? 0.16;
-    panel.add(doorShapeMesh(
-      [[handleX - 0.07, 0.575], [handleX + 0.07, 0.575],
-       [handleX + 0.07, 0.615], [handleX - 0.07, 0.615]],
+      [[handleX - 0.07, handleY - 0.02], [handleX + 0.07, handleY - 0.02],
+       [handleX + 0.07, handleY + 0.02], [handleX - 0.07, handleY + 0.02]],
       0.02, trimMat, spec, side, 0.072));
-    panel.add(doorShapeMesh(outline, 0, innerMat, spec, side, 0.026));
+    panel.add(doorShapeMesh(lowerOutline, 0, innerMat, spec, side, 0.026));
+    panel.add(doorShapeMesh(upperOutline, 0, innerMat, spec, side, 0.026));
     bodyGroup.add(hinge);
-    doors.push({ group: hinge, side, open: 0, target: 0 });
+    doors.push({ group: hinge, doorway, side, open: 0, target: 0 });
   }
+  return doors;
+}
+
+function sampleProfileRows(rows, x) {
+  const i = rows.findIndex((r) => r[0] >= x);
+  if (i < 0) return rows[rows.length - 1];
+  if (i === 0) return rows[0];
+  const a = rows[i - 1];
+  const b = rows[i];
+  const t = (x - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return a.map((v, j) => v + (b[j] - v) * t);
+}
+
+/**
+ * Builds lightweight, zero-idle-cost opening doors directly on a high-poly
+ * show-model's bodyGroup using PROFILES[carId] (no LOD downgrade needed).
+ */
+export function buildShowModelOpeningDoors(bodyGroup, carId, colorOverride = null) {
+  const p = PROFILES[carId];
+  if (!bodyGroup || !p?.door) return [];
+
+  const [rearX, frontX] = p.door;
+  const hingeX = frontX;
+  const sRear = sampleProfileRows(p.stations, rearX);
+  const sFront = sampleProfileRows(p.stations, frontX);
+  const cRear = sampleProfileRows(p.cab, rearX);
+  const cFront = sampleProfileRows(p.cab, frontX);
+  const cMid = sampleProfileRows(p.cab, (rearX + frontX) * 0.5);
+
+  const yBottom = Math.max(0.16, p.lip ?? 0.14);
+  const beltY = Math.min(sRear[2], sFront[2]);
+  const roofRearY = Math.max(beltY + 0.14, cRear[1] - 0.02);
+  const roofMidY = Math.max(beltY + 0.16, cMid[1] - 0.02);
+  const roofFrontY = Math.max(beltY + 0.08, cFront[1] - 0.02);
+  const roofTopY = Math.max(roofRearY, roofMidY, roofFrontY);
+  const halfWBase = Math.max(sRear[1], sFront[1]);
+  const roofHalfW = Math.min(cRear[2], cMid[2]);
+
+  // Shape helper that conforms cleanly to show-model's halfBreadth -> roofHalfBreadth taper
+  const upperSpan = Math.max(0.08, roofTopY - beltY);
+  function showDoorMesh(points, depth, material, side, zBase, uvBounds = null) {
+    const shape = new THREE.Shape();
+    shape.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    shape.closePath();
+    let geo = depth > 0
+      ? new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+      : new THREE.ShapeGeometry(shape);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const uSpan = uvBounds ? Math.max(1e-5, uvBounds.xMax - uvBounds.xMin) : 1;
+    const vSpan = uvBounds ? Math.max(1e-5, uvBounds.yMax - uvBounds.yMin) : 1;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      if (uvBounds && uv) {
+        uv.setXY(
+          i,
+          Math.max(0, Math.min(1, (x - uvBounds.xMin) / uSpan)),
+          Math.max(0, Math.min(1, (y - uvBounds.yMin) / vSpan))
+        );
+      }
+      const st = sampleProfileRows(p.stations, x);
+      let hw = st[1];
+      if (y > beltY) {
+        const cabAtX = sampleProfileRows(p.cab, x);
+        const t = Math.min(1, (y - beltY) / upperSpan);
+        const s = t * t * (3 - 2 * t);
+        hw = hw + (Math.min(hw, cabAtX[2]) - hw) * s;
+      }
+      pos.setZ(i, side * (hw + zBase + pos.getZ(i)));
+    }
+    if (side < 0) {
+      const flat = geo.index ? geo.toNonIndexed() : geo;
+      for (const attr of Object.values(flat.attributes)) {
+        const item = attr.itemSize, arr = attr.array;
+        for (let i = 0; i < attr.count; i += 3) {
+          for (let k = 0; k < item; k++) {
+            const a = (i + 1) * item + k, b = (i + 2) * item + k;
+            [arr[a], arr[b]] = [arr[b], arr[a]];
+          }
+        }
+      }
+      geo = flat;
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  const lowerOutline = [
+    [rearX, yBottom], [hingeX, yBottom], [hingeX, beltY], [rearX, beltY],
+  ];
+  const upperOutline = [
+    [rearX, beltY], [hingeX, beltY],
+    [hingeX - 0.04, roofFrontY],
+    [(rearX + hingeX) * 0.5, roofMidY],
+    [rearX, roofRearY],
+  ];
+  const glassOutline = [
+    [rearX + 0.03, beltY + 0.02],
+    [hingeX - 0.04, beltY + 0.02],
+    [hingeX - 0.08, Math.max(beltY + 0.06, roofFrontY - 0.02)],
+    [(rearX + hingeX) * 0.5, Math.max(beltY + 0.08, roofMidY - 0.025)],
+    [rearX + 0.03, Math.max(beltY + 0.08, roofRearY - 0.025)],
+  ];
+
+  const bodyMat = getSharedDoorColorMat(colorOverride || p.paint);
+  const glassMat = getSharedDoorColorMat("#22303f");
+  const trimMat = getSharedDoorColorMat("#22252d");
+  const innerMat = getSharedDoorColorMat("#3d3a36", { side: THREE.DoubleSide });
+  const doorwayMat = getSharedDoorwayMaterial();
+  const doorwayUvBounds = {
+    xMin: rearX,
+    xMax: hingeX,
+    yMin: yBottom,
+    yMax: roofTopY,
+  };
+  const handleX = rearX + (hingeX - rearX) * 0.22;
+  const handleY = Math.max(yBottom + 0.14, beltY - 0.07);
+  const doors = [];
+
+  for (const side of [1, -1]) {
+    const doorway = new THREE.Group();
+    doorway.name = side > 0 ? "DoorwayRight" : "DoorwayLeft";
+    doorway.add(showDoorMesh(lowerOutline, 0.014, doorwayMat, side, 0.014, doorwayUvBounds));
+    doorway.add(showDoorMesh(upperOutline, 0.014, doorwayMat, side, 0.014, doorwayUvBounds));
+    doorway.visible = false;
+    bodyGroup.add(doorway);
+
+    const hinge = new THREE.Group();
+    hinge.name = side > 0 ? "DoorRight" : "DoorLeft";
+    hinge.position.set(hingeX, 0, side * sFront[1]);
+    hinge.visible = false;
+    const panel = new THREE.Group();
+    panel.position.set(-hingeX, 0, -side * sFront[1]);
+    hinge.add(panel);
+    panel.add(showDoorMesh(lowerOutline, 0.036, bodyMat, side, 0.026));
+    panel.add(showDoorMesh(upperOutline, 0.036, bodyMat, side, 0.026));
+    panel.add(showDoorMesh(glassOutline, 0.01, glassMat, side, 0.064));
+    panel.add(showDoorMesh(
+      [[handleX - 0.07, handleY - 0.018], [handleX + 0.07, handleY - 0.018],
+       [handleX + 0.07, handleY + 0.018], [handleX - 0.07, handleY + 0.018]],
+      0.018, trimMat, side, 0.064));
+    panel.add(showDoorMesh(lowerOutline, 0, innerMat, side, 0.024));
+    panel.add(showDoorMesh(upperOutline, 0, innerMat, side, 0.024));
+    bodyGroup.add(hinge);
+    doors.push({ group: hinge, doorway, side, open: 0, target: 0 });
+  }
+
+  void halfWBase;
+  void roofHalfW;
   return doors;
 }
 
@@ -493,26 +734,27 @@ export function buildCarFromSpec(rawSpec, options = {}) {
 
   const textures = [];
 
-  const sideTex = createCarSideTexture(spec);
-  const wrapTex = createCarWrapTexture(spec);
-  const wheelTex = createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
-  textures.push(sideTex, wrapTex, wheelTex);
-
-  const sideMat = createPixelMaterial(sideTex);
-  const wrapMat = createPixelMaterial(wrapTex);
+  const isCaminbro = spec.id === "elCamino";
+  const wheelTex = isCaminbro
+    ? createRallyWheelTexture()
+    : createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
+  textures.push(wheelTex);
   const tireMat = createPixelMaterial("#17191f");
   const wheelCapMat = createPixelMaterial(wheelTex);
   const chassisMat = createPixelMaterial("#16181e");
 
-  // 1. Sculpted extruded 2D side-profile silhouette (tapered roof & subtle crown!)
-  const bodyMesh = createExtrudedCarBody(
-    spec.profilePoints,
-    spec.width,
-    sideMat,
-    wrapMat,
-    spec.shaping
-  );
-  bodyGroup.add(bodyMesh);
+  // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
+  if (isCaminbro) {
+    bodyGroup.add(createElCaminoBody(spec, textures));
+  } else {
+    const sideTex = createCarSideTexture(spec);
+    const wrapTex = createCarWrapTexture(spec);
+    textures.push(sideTex, wrapTex);
+    bodyGroup.add(createExtrudedCarBody(
+      spec.profilePoints, spec.width,
+      createPixelMaterial(sideTex), createPixelMaterial(wrapTex), spec.shaping
+    ));
+  }
 
   // 2. Solid dark underbody/axle core inside wheel wells
   const axleSpan = Math.abs(spec.wheels[1].x - spec.wheels[0].x) + 0.35;
@@ -548,7 +790,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   }
 
   // 4. Vehicle-specific 3D accessories (lightbars, wings, ice cream cone, ladders, etc.)
-  attachVehicleAccessories(bodyGroup, spec, textures);
+  if (!isCaminbro) attachVehicleAccessories(bodyGroup, spec, textures);
 
   // 5. Opening front doors (Corrala prototype; empty for other cars)
   const doors = buildOpeningDoors(bodyGroup, spec);
@@ -586,8 +828,8 @@ export function buildCarFromSpec(rawSpec, options = {}) {
         if (obj.isMesh) {
           obj.geometry?.dispose();
           if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose());
-          } else {
+            obj.material.forEach((m) => { if (!m?.userData?.shared) m?.dispose(); });
+          } else if (!obj.material?.userData?.shared) {
             obj.material?.dispose();
           }
         }

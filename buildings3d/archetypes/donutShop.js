@@ -396,5 +396,6 @@ export function buildDonutShop(recipe, textures) {
   donut.position.set(poleX, donutY, poleZ);
   root.add(donut);
 
+  root.traverse((m) => { if (m.userData.groundPad) m.userData.parking = true; });
   return root;
 }

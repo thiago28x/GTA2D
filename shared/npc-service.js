@@ -16,10 +16,15 @@ import { encodeMessage, S2C } from "./protocol.js";
  * then lives in memory for the session.
  */
 export class NpcService {
-  constructor(store, regionId = "vice-key-1", map = null) {
+  constructor(store, regionId = "vice-key-1", map = null, positions = null) {
     this.store = store;
     this.regionId = regionId;
     this.map = map;
+    this.positions = positions;
+  }
+
+  position(card) {
+    return this.positions ? this.positions[card.id] : npcSpawnPosition(card, this.regionId, this.map);
   }
 
   async attach(player) {
@@ -46,9 +51,9 @@ export class NpcService {
 
   /** Contacts view: met NPCs first (by affection), then unmet locals/cast. */
   view(player) {
-    const contacts = namedNpcs().map((card) => {
+    const contacts = namedNpcs().filter((card) => !this.positions || this.positions[card.id]).map((card) => {
       const state = this.stateFor(player, card.id);
-      const pos = npcSpawnPosition(card, this.regionId, this.map);
+      const pos = this.position(card);
       return {
         ...npcCardSummary(card),
         stage: stageFor(state),
@@ -85,10 +90,10 @@ export class NpcService {
     }
   }
 
-  talk(player, npcId) {
+  talk(player, npcId, story = null) {
     const card = getNpc(npcId);
     if (!card || card.tier < 1) return;
-    const pos = npcSpawnPosition(card, this.regionId, this.map);
+    const pos = this.position(card);
     if (!pos) return;
     // Server-authoritative proximity: no talking across the island.
     if (Math.hypot(player.x - pos.x, player.z - pos.z) > TALK_RANGE) {
@@ -99,7 +104,7 @@ export class NpcService {
     const { state, counted, stageBefore, stageAfter } = applyTalk(prev);
     // Line is chosen by the stage you were at when you walked up, so the
     // first conversation sounds like a first conversation.
-    const line = npcDialogueLine(card, stageBefore, prev.talkCount);
+    const line = story?.line ?? npcDialogueLine(card, stageBefore, prev.talkCount);
     state.lastLine = line;
     player.npcs.states.set(npcId, state);
     if (counted && this.store?.saveNpcState) {
@@ -112,6 +117,7 @@ export class NpcService {
         ok: true,
         counted,
         line,
+        ...(story ? { story: true } : {}),
         stageBefore,
         stage: stageAfter,
         affection: state.affection,

@@ -659,10 +659,10 @@ export const PRESETS = {
     },
   },
 
-  jake_blue_stilt: {
+  coastal_stilt: {
     archetype: "stiltHouse",
     category: "stilt",
-    label: "Jake Blue Stilt",
+    label: "Coastal Stilt House",
     seed: 606,
     palette: PALETTES.jakeBlue,
     stilt: {
@@ -1160,6 +1160,43 @@ export const PRESETS = {
     features: { doorAwning: true, yardBase: true },
   },
 
+  viceNetLoft: {
+    archetype:"commercialHall", category:"marina", label:"Redban Net Loft & Rigging", seed:6511,
+    palette:{...PALETTES.redbanMarina,wall:"#ac7c62",roof:"#445d60",roofTrim:"#294348",bayDoor:"#517473",signBg:"#ead4a0",signText:"#28373a"},
+    commercial:{variant:"boatShed",width:8.2,depth:5.0,wallHeight:2.95,roofHeight:1.07,signText:"NET & LINE",neon:"#e6bc80"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceFishPacking: {
+    archetype:"commercialHall", category:"marina", label:"Citrus Fish Packing", seed:6512,
+    palette:{...PALETTES.redbanMarina,wall:"#8ea39a",roof:"#677a78",roofTrim:"#314947",bayDoor:"#4c6570",signBg:"#d3e4d5",signText:"#234f55"},
+    commercial:{variant:"boatShed",width:9.8,depth:5.8,wallHeight:3.15,roofHeight:1.12,signText:"FISH PACKING",neon:"#aae2d8"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceIceHouse: {
+    archetype:"commercialHall", category:"marina", label:"Seagrape Ice & Cold Storage", seed:6513,
+    palette:{...PALETTES.redbanMarina,wall:"#9fa9ab",roof:"#537080",roofTrim:"#3d515e",bayDoor:"#83939d",signBg:"#d8e9ec",signText:"#284e64"},
+    commercial:{variant:"boatShed",width:8.9,depth:5.6,wallHeight:3.02,roofHeight:.87,signText:"ICE STORAGE",neon:"#afdbf8"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceNetMarket: {
+    archetype:"commercialHall", category:"shops", label:"Dayboat Fish Market", seed:6514,
+    palette:{...PALETTES.redbanMarina,wall:"#c8b88e",roof:"#5b7868",roofTrim:"#3f534c",awning:"#aa513c",signBg:"#f2dcad",signText:"#2d5347"},
+    commercial:{variant:"commercial",width:6.5,depth:4.45,wallHeight:2.8,roofHeight:1.02,signText:"DAYBOAT FISH",neon:"#e6d08e"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  vicePearlBakery: {
+    archetype:"commercialHall", category:"shops", label:"Pearl Bakery & Coffee", seed:6515,
+    palette:{...PALETTES.creamStucco,wall:"#f1d8c6",roof:"#627b83",roofTrim:"#48616b",awning:"#668384",signBg:"#f4e4c9",signText:"#3c5e64"},
+    commercial:{variant:"commercial",width:6.1,depth:4.4,wallHeight:2.85,roofHeight:.85,flatRoof:true,signText:"PEARL BAKERY",neon:"#e9c2aa"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceLaurelBoutique: {
+    archetype:"commercialHall", category:"shops", label:"Laurel Bay Outfitters", seed:6516,
+    palette:{...PALETTES.creamStucco,wall:"#dccbc2",roof:"#637384",roofTrim:"#354a61",awning:"#873e63",signBg:"#ead6e6",signText:"#4d2647"},
+    commercial:{variant:"commercial",width:6.4,depth:4.6,wallHeight:3.0,roofHeight:.88,flatRoof:true,signText:"LAUREL BAY",neon:"#e1a5cd"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+
   barberShop: {
     archetype: "commercialHall",
     category: "shops",
@@ -1327,6 +1364,55 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  tikiBar: {
+    archetype: "tikiBar",
+    category: "commercial",
+    label: "Salty Parrot Tiki Bar",
+    seed: 6107,
+    palette: {
+      ...PALETTES.policeCivic,
+      name: "Tiki Hut Thatch & Bamboo",
+      wall: "#c2a05e", roof: "#b08d4f", roofTrim: "#8a6a38", door: "#5e4630",
+      awning: "#1f6a4a", awningTrim: "#ffd94a", foundation: "#a89a8c",
+      signBg: "#1f6a4a", signText: "#ffd94a", signBorder: "#0f3d2a",
+    },
+    bar: { width: 10.2, depth: 6.0, wallHeight: 3.1, lotWidth: 15.4, lotDepth: 15.6, stalls: 5, signText: "SALTY PARROT" },
+    roofStyle: "thatched",
+    features: { yardBase: false },
+  },
+  neonBar: {
+    archetype: "neonBar",
+    category: "commercial",
+    label: "Rusty Anchor Dive Bar",
+    seed: 6108,
+    palette: {
+      ...PALETTES.policeCivic,
+      name: "Neon Dive Cream, Pink & Teal",
+      wall: "#f0e2cc", roof: "#2e4a5a", roofTrim: "#1f3442", door: "#a51f2a",
+      awning: "#1f7a7a", awningTrim: "#ff4a9a", foundation: "#a89a8c",
+      signBg: "#1d2430", signText: "#ffb02a", signBorder: "#0f141c",
+    },
+    bar: { width: 10.4, depth: 5.6, wallHeight: 3.4, lotWidth: 15.2, lotDepth: 15.2, stalls: 5, signText: "RUSTY ANCHOR" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+  fishBar: {
+    archetype: "fishBar",
+    category: "commercial",
+    label: "Snapper Jack Fish Shack Bar",
+    seed: 6109,
+    palette: {
+      ...PALETTES.policeCivic,
+      name: "Fish Shack Weathered Teal & Rust",
+      wall: "#7a9a94", roof: "#9a6a4a", roofTrim: "#5e4630", door: "#a83a2a",
+      awning: "#7a9a94", awningTrim: "#f2ead2", foundation: "#a89a8c",
+      signBg: "#f2ead2", signText: "#a83a2a", signBorder: "#6b4a2f",
+    },
+    bar: { width: 9.8, depth: 5.8, wallHeight: 3.2, lotWidth: 15.0, lotDepth: 15.4, stalls: 5, signText: "SNAPPER JACK" },
+    roofStyle: "corrugated",
+    features: { yardBase: false },
+  },
+
   policeStation: {
     archetype: "civicStation",
     category: "civic",
@@ -1424,8 +1510,48 @@ export const PRESETS = {
   },
 };
 
+PRESETS.travis_motorhome_70s = {
+  archetype: "travisMotorhome",
+  category: "trailer",
+  label: "Travis's 70s Motorhome",
+  seed: 6203,
+  palette: { wall: "#dbc69c", roof: "#d0c8ad" },
+  dimensions: { width: 10.2, depth: 4.0 },
+  npcProperty: Object.freeze({
+    id: "vk-lot-3", regionId: "vice-key-1", ownerIds: Object.freeze(["travis-philips"]),
+  }),
+};
+
+PRESETS.pay_n_spray = {
+  archetype: "payNSpray",
+  category: "commercial",
+  label: "Pay 'n Spray",
+  seed: 9208,
+  palette: { wall: "#eddfc8", roof: "#4e5c6f" },
+  dimensions: { width: 10.4, depth: 12, bayHalfWidth: 2.95 },
+  signText: "PAY N SPRAY",
+};
+
 const COMMERCIAL_SIGNS = ["MARKET", "DINER", "SURF", "SEAFOOD", "HARDWARE"];
 const BOATSHED_SIGNS = ["MARINA", "BOATS", "BAIT & DOCK", "CHARTERS"];
+
+// A named property has one canonical map object, independent of seed or
+// the base/detailed mesh variant. Generic coastal houses keep their recipe.
+PRESETS.jake_blue_stilt = {
+  ...PRESETS.coastal_stilt,
+  label: "Jake Blue Stilt",
+  palette: { ...PALETTES.jakeBlue, wall: "#5196b0", door: "#456c81", shutter: "#adc1bb" },
+  npcProperty: Object.freeze({
+    id: "vk-jake-blue-stilt",
+    regionId: "vice-key-1",
+    ownerIds: Object.freeze(["jake-duval", "luana-caminos"]),
+  }),
+};
+
+export function npcPropertyForAssetType(assetType) {
+  if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;
+  return PRESETS[assetType.slice(6).replace(/^detailed_/, "")]?.npcProperty ?? null;
+}
 
 /**
  * Generates a reproducible procedural Building Recipe from any seed,

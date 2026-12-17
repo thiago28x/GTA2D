@@ -1,3 +1,4 @@
+import { buildTinwaterTrailer } from "./mobileHome.js";
 import { harborMascot } from "../harbor-mascots.js";
 import * as THREE from "three";
 import { harborFinish } from "../harbor-finishes.js";
@@ -13,6 +14,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 // detail into the silhouette need not mean hundreds of draw calls per shed.
 export function buildHarborAsset(spec, seed = 1) {
   const { kind, w, d, h } = spec;
+  if (kind === "trailerhome") return buildTinwaterTrailer(spec,seed);
   const colors = ["#a96548","#618388","#9b955a","#7b7770","#626e68","#71657e"];
   const colorsHarrow = ["#a59a81","#a28a76","#a39b89","#878a80","#929c99","#9e8b83"];
   const color = kind === "container" || kind === "wreck" ? colors[Math.abs(seed) % colors.length]
@@ -355,32 +357,6 @@ export function buildHarborAsset(spec, seed = 1) {
   } else if(kind==="securitylabel"){
     box(0,2.15,-.055,w,.83,.16,color);
     label(spec.sign,0,2.15,.039,w*.96,.78,color,"#ece1b8");
-  } else if(kind==="trailerhome"){
-    const shades=["#9ca69a","#b69c80","#b8978e","#8ba5a9","#ab9a81","#9eac86"];
-    const siding=shades[Math.abs(seed)%shades.length],tape=shades[(seed+2)%shades.length];
-    box(0,.37,0,w*.92,.74,d*.90,STEEL);
-    box(0,2.22,0,w,3.05,d,siding);
-    for(let y=.99;y<3.64;y+=.36)box(0,y,0,w+.056,.079,d+.056,"#868d83");
-    for(const z of [-d/2,d/2]){
-      box(0,2.45,z,w+.07,.33,.11,tape);
-      box(-w*.31,1.98,z,.98,2.46,.17,"#657c80");
-      box(-w*.31,2.41,z,1.35,.27,.35,CONCRETE);
-    }
-    for(let i=-1;i<3;i++)sill(i*w*.23,2.32,d/2,1.04,.86);
-    box(0,3.82,0,w+.33,.28,d+.39,STEEL);
-    box(0,4.04,0,w*.88,.15,d*.87,siding);
-    box(-w*.19,.18,d/2+.48,2.75,.37,1.34,CONCRETE);
-    box(-w*.19,.39,d/2+.34,2.25,.17,1.12,CONCRETE);
-    for(const x of [-w*.39,-w*.06])box(x,1.70,d/2+1.52,.12,3.0,.12,STEEL);
-    box(-w*.228,3.27,d/2+1.03,w*.37,.17,2.0,tape);
-    box(-w*.228,3.24,d/2+2.0,w*.37,.20,.10,WHITE);
-    box(w*.22,4.14,-d*.26,1.05,.38,.96,"#8b9390");
-    if(seed%3!==0){
-      beam([w*.31,4.02,-d*.31],[w*.32,5.09,-d*.33],.072,STEEL);
-      beam([w*.09,4.88,-d*.33],[w*.57,4.88,-d*.33],.092,STEEL);
-      beam([w*.34,5.09,-d*.68],[w*.34,5.09,d*.11],.061,STEEL);
-      for(const x of [w*.18,w*.38])beam([x,4.86,-d*.46],[x,4.86,d*.09],.053,STEEL);
-    }
   } else if(kind==="lotpicket"||kind==="lotwire"||kind==="lotwall"||kind==="lothedge"){
     const pieces=Math.round(w/.65);
     if(kind==="lotpicket"){
@@ -716,6 +692,22 @@ export function buildHarborAsset(spec, seed = 1) {
     cyl(0,2.76,0,w*.86,.20,STEEL);
     beam([-w*.42,0,d*.36],[w*.42,1.54,d*.36],.092,STEEL);
     beam([w*.42,0,d*.36],[-w*.42,1.54,d*.36],.092,STEEL);
+  } else if (kind === "arrivalMark") {
+    // Diegetic pavement paint: no walls, collision or floating markers.
+    const paint = (x, z, sx, sz, angle = 0) => {
+      part(UNIT_BOX,x,.135,z,sx,.013,sz,color,angle ? new THREE.Quaternion().setFromAxisAngle(Y,angle) : null);
+    };
+    if (spec.marking === "walk") {
+      for (let i = -2; i <= 2; i++) paint(0,i*.57,w,.20);
+      for (const x of [-.74,.74]) paint(x,0,.043,d*.95);
+    } else if (spec.marking === "chevron") {
+      paint(-.28,-.06,.15,.81,-.74);
+      paint(.28,-.06,.15,.81,.74);
+      paint(0,.44,.17,.64);
+    } else {
+      paint(0,.63,w,.16);
+      for (const x of [-2.25,2.25]) paint(x,-.04,.13,1.34);
+    }
   } else if(kind==="paving"){
     // A fine grid lets paint and concrete follow graded roads without clipping.
     const nonflat = new THREE.BoxGeometry(1,1,1,Math.ceil(w/2.4),1,Math.ceil(d/2.4));

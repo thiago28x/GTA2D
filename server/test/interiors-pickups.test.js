@@ -66,7 +66,10 @@ describe("interior doors", () => {
         anchor({ presetKey: "mobileHome", category: "trailer", archetype: "mobileHome", signText: null }),
       ),
     ).toBeNull();
-    expect(interiorTypeForAnchor(anchor({ presetKey: "surfShop", signText: "SURF" }))).toBeNull();
+    expect(interiorTypeForAnchor(anchor({ presetKey: "surfShop", signText: "SURF" }))).toBe("surf");
+    expect(interiorTypeForAnchor(anchor({ presetKey: "donutShop", signText: "glazed" }))).toBe("donut");
+    expect(interiorTypeForAnchor(anchor({ presetKey: "barberShop", signText: "BARBER" }))).toBe("barber");
+    expect(interiorTypeForAnchor(anchor({ presetKey: "ammuNation", signText: "AMMU-NATION" }))).toBe("ammuNation");
   });
 
   test("door point sits on the mesh door (left of center) and follows rotY", () => {
@@ -259,6 +262,57 @@ describe("interior transactions", () => {
     const broke = await room.handleInteriorTransact("shopper", { action: "snack", txId: "s2" });
     expect(broke.ok).toBe(false);
     expect(player.law.hp).toBe(40);
+  });
+});
+
+describe("new shop interiors", () => {
+  async function enterShop(presetKey, signText, id) {
+    const shop = anchor({ id: "shop1", presetKey, signText });
+    const { room } = await makeRoom([shop]);
+    const { player, sent } = await addPlayer(room, id, { x: 0, z: 4.4 });
+    room.handleInteriorEnter(id, "door:shop1");
+    return { room, player, sent };
+  }
+
+  test("donut heals, surf kit heals more", async () => {
+    const d = await enterShop("donutShop", "glazed", "donut-fan");
+    d.player.law.hp = 50;
+    expect((await d.room.handleInteriorTransact("donut-fan", { action: "glazedDonut", txId: "d1" })).ok).toBe(true);
+    expect(d.player.law.hp).toBe(75);
+    const s = await enterShop("surfShop", "SURF", "surfer");
+    s.player.law.hp = 30;
+    expect((await s.room.handleInteriorTransact("surfer", { action: "beachKit", txId: "s1" })).ok).toBe(true);
+    expect(s.player.law.hp).toBe(80);
+  });
+
+  test("ammu-nation sells armor and ammo, rejects when full", async () => {
+    const { room, player } = await enterShop("ammuNation", "AMMU-NATION", "gunner");
+    player.money = 1000;
+    room.store.players.get("gunner").money = 1000;
+    expect((await room.handleInteriorTransact("gunner", { action: "armor", txId: "a1" })).ok).toBe(true);
+    expect(player.armor).toBe(100);
+    player.lastTransactAt = 0;
+    expect((await room.handleInteriorTransact("gunner", { action: "armor", txId: "a2" })).code).toBe("FULL_ARMOR");
+    player.loadout = undefined;
+    player.lastTransactAt = 0;
+    const ammo = await room.handleInteriorTransact("gunner", { action: "ammo9mm", txId: "a3" });
+    expect(ammo.ok).toBe(true);
+    expect(player.loadout.weapons.pistol.reserve).toBeGreaterThan(0);
+    expect(ammo.reserves.pistol).toBe(player.loadout.weapons.pistol.reserve);
+  });
+
+  test("barber cycles the player look and persists it", async () => {
+    const { room, player, sent } = await enterShop("barberShop", "BARBER", "styled");
+    player.playerMesh = "jason_coastal";
+    const first = await room.handleInteriorTransact("styled", { action: "haircut", txId: "b1" });
+    expect(first.ok).toBe(true);
+    expect(first.playerMesh).toBe("skater_kid");
+    expect(player.playerMesh).toBe("skater_kid");
+    expect(room.store.players.get("styled").playerMesh).toBe("skater_kid");
+    expect(sent.some((m) => m.type === "interior_result" && m.playerMesh === "skater_kid")).toBe(true);
+    player.lastTransactAt = 0;
+    const second = await room.handleInteriorTransact("styled", { action: "haircut", txId: "b2" });
+    expect(second.playerMesh).toBe("afro_groove");
   });
 });
 

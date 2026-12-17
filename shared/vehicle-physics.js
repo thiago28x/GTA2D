@@ -4,9 +4,9 @@ import { stepSeaplane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
-  maxSpeed: 24,
+  maxSpeed: 26,
   reverseMax: -9,
-  accel: 22,
+  accel: 19,
   brakeDecel: 32,
   drag: 7.5,
   turnRate: 2.6,
@@ -49,7 +49,7 @@ export function isVehicleInWater(x, z, map = null) {
 
 /**
  * Returns true if a vehicle circle at (x, z) is on drivable land/bridge
- * (unless allowWater is true) and free of static AABB colliders.
+ * (unless allowWater is true) and free of static solids.
  */
 export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null, { allowWater = false } = {}) {
   if (!allowWater && !isOnLandOrBridge(x, z, boundsMargin, map)) return false;
@@ -59,13 +59,7 @@ export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.
     if ((c.halfW ?? 0) < MIN_HARD_COLLIDER_EXTENT && (c.halfD ?? 0) < MIN_HARD_COLLIDER_EXTENT) {
       continue;
     }
-    const cx = clamp(x, c.x - c.halfW, c.x + c.halfW);
-    const cz = clamp(z, c.z - c.halfD, c.z + c.halfD);
-    const dx = x - cx;
-    const dz = z - cz;
-    if (dx * dx + dz * dz < radius * radius) {
-      return false;
-    }
+    if (computeVehicleStaticOverlap(x, z, radius, c)) return false;
   }
   return true;
 }
@@ -107,6 +101,24 @@ function computeCircleAabbOverlap(x, z, radius, c) {
   if (minPen === penRight) return { nx: 1, nz: 0, depth: penRight + radius };
   if (minPen === penTop) return { nx: 0, nz: -1, depth: penTop + radius };
   return { nx: 0, nz: 1, depth: penBottom + radius };
+}
+
+// Some building envelopes carry a precise oriented driving rectangle.
+// The hash grid and outer AABB still act as the cheap broad phase.
+function computeVehicleStaticOverlap(x, z, radius, c) {
+  const shape = c.drivingFootprint;
+  if (!shape) return computeCircleAabbOverlap(x, z, radius, c);
+
+  const dx = x - c.x, dz = z - c.z;
+  if (Math.abs(dx) > c.halfW + radius || Math.abs(dz) > c.halfD + radius) return null;
+  const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
+  const localX = dx*cos - dz*sin, localZ = dx*sin + dz*cos;
+  const hit = computeCircleAabbOverlap(localX, localZ, radius, {
+    x: 0, z: shape.offsetZ, halfW: shape.halfW, halfD: shape.halfD,
+  });
+  return hit && {
+    nx: hit.nx*cos + hit.nz*sin, nz: -hit.nx*sin + hit.nz*cos, depth: hit.depth,
+  };
 }
 
 /**
@@ -282,7 +294,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   // Immobilized / exploded wrecks cannot drive, only decay any residual bump velocity
   const speedMult =
-    state.damage?.exploded
+    (state.engineLocked || state.damage?.exploded)
       ? 0
       : Number.isFinite(state.speedMultiplier)
         ? Math.max(0, state.speedMultiplier)
@@ -314,7 +326,18 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
   } else if (throttle > 0) {
-    state.speed += accel * clampedDt;
+    // Accel tapers as speed approaches top speed (launch stays punchy,
+    // the last stretch takes a while — no more 0-to-top in one second).
+    // Exact integral of dv/dt = accel * (1 - 0.55 * (v/top)^2) so client
+    // prediction and server agree at any frame rate.
+    if (effectiveMaxSpeed > 0 && state.speed >= 0) {
+      const k = Math.sqrt(0.55);
+      const u = Math.min(0.999, (state.speed * k) / effectiveMaxSpeed);
+      const next = Math.atanh(u) + (accel * k * clampedDt) / effectiveMaxSpeed;
+      state.speed = (effectiveMaxSpeed / k) * Math.tanh(next);
+    } else {
+      state.speed += accel * clampedDt;
+    }
   } else if (throttle < 0) {
     state.speed -= (state.speed > 0 ? brakeDecel : accel * 0.72) * clampedDt;
   } else {
@@ -397,7 +420,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   let hitNz = 0;
   let glancing = false;
 
-  // 1. Multi-pass smooth push-out against static AABBs (buildings, walls)
+  // 1. Multi-pass smooth push-out against static solids (buildings, walls)
   for (let pass = 0; pass < 3; pass++) {
     let anyHit = false;
     for (let i = 0; i < colliders.length; i++) {
@@ -414,7 +437,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
         continue;
       }
 
-      const hit = computeCircleAabbOverlap(nextX, nextZ, radius, c);
+      const hit = computeVehicleStaticOverlap(nextX, nextZ, radius, c);
       if (!hit) continue;
 
       anyHit = true;

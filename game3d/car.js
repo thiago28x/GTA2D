@@ -1,4 +1,5 @@
-import { buildCar } from "../cars3d/builders.js";
+import { DOOR_SWING, buildCar } from "../cars3d/builders.js";
+import { attachVehicleDeformation, isHoodDeformableCar } from "../cars3d/deformations.js";
 import { surfaceHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
@@ -59,6 +60,9 @@ export class DrivableVehicle {
     this.group = model.group;
     this.bodyGroup = model.bodyGroup || model.group.userData?.bodyGroup || null;
     this.wheels = model.wheels || model.group.userData?.wheels || [];
+    this.doors = model.doors || model.group.userData?.doors || [];
+    this.deformation = null;
+    this._driverDoorAutoCloseTimer = 0;
     this.rotors = model.rotors || model.group.userData?.rotors || [];
     this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
     this._disposeModel = model.dispose;
@@ -120,6 +124,90 @@ export class DrivableVehicle {
     this.syncTransform();
   }
 
+  hasDriverDoor() {
+    const list = this.closeupModel?.doors?.length ? this.closeupModel.doors : this.doors;
+    const d = list?.find((door) => door.side === -1);
+    return Boolean(d && d.damageStatus !== "detached");
+  }
+
+  /**
+   * Opens or closes only the driver-side door (side === -1 in local +X forward space).
+   * Passenger door (side === +1) stays closed.
+   */
+  setDriverDoorOpen(isOpen) {
+    this._driverDoorAutoCloseTimer = 0;
+    const target = isOpen ? 1 : 0;
+    for (const d of this.doors || []) {
+      if (d.side === -1) d.target = target;
+    }
+    for (const d of this.closeupModel?.doors || []) {
+      if (d.side === -1) d.target = target;
+    }
+  }
+
+  /**
+   * Opens the driver door briefly on player exit, then swings it shut automatically.
+   */
+  pulseDriverDoorExit() {
+    if (!this.hasDriverDoor()) return;
+    this.setDriverDoorOpen(true);
+    this._driverDoorAutoCloseTimer = 0.42;
+  }
+
+  /**
+   * Lazily attaches hood deformation on the first qualifying frontal hit
+   * (0 extra GPU meshes/draw calls on intact cars).
+   */
+  triggerImpactDeformation(impactSpeed, scene, options = {}) {
+    if (impactSpeed < 4.8) return null;
+    if (!this.deformation) {
+      if (!isHoodDeformableCar(this) && !(this.doors?.length || this.closeupModel?.doors?.length)) {
+        return null;
+      }
+      const targetScene = scene || this.group.parent?.parent || this.group.parent;
+      if (!targetScene) return null;
+      // Temporarily expose closeupModel as `detailed` if active so show-models deform too
+      this.detailed = this.closeupModel || null;
+      this.deformation = attachVehicleDeformation(this, targetScene);
+    }
+    return this.deformation?.onImpact(impactSpeed, options) ?? null;
+  }
+
+  updateDeformation(dt) {
+    if (!this.deformation) return;
+    this.deformation.update(dt);
+  }
+
+  updateDoors(dt) {
+    if (this._driverDoorAutoCloseTimer > 0) {
+      this._driverDoorAutoCloseTimer -= Math.max(0, Number(dt) || 0);
+      if (this._driverDoorAutoCloseTimer <= 0) {
+        this._driverDoorAutoCloseTimer = 0;
+        this.setDriverDoorOpen(false);
+      }
+    }
+    const step = Math.max(0, Number(dt) || 0) / 0.24;
+    const stepList = (list) => {
+      if (!list?.length) return;
+      for (let i = 0; i < list.length; i++) {
+        const door = list[i];
+        if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
+        if (door.open !== door.target) {
+          door.open = door.target > door.open
+            ? Math.min(door.target, door.open + step)
+            : Math.max(door.target, door.open - step);
+          const eased = door.open * door.open * (3 - 2 * door.open);
+          door.group.rotation.y = door.side * eased * DOOR_SWING;
+        }
+        const isOpen = door.open > 0.005;
+        door.group.visible = isOpen;
+        if (door.doorway) door.doorway.visible = isOpen;
+      }
+    };
+    stepList(this.doors);
+    stepList(this.closeupModel?.doors);
+  }
+
   getCollider() {
     return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.9, this.halfD * 0.9);
   }
@@ -134,6 +222,17 @@ export class DrivableVehicle {
       const lateralBias = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
       this.suspension.triggerImpact(Math.min(2.2, res.impactSpeed / 10), lateralBias * 0.5);
       damageResult = applyImpactDamage(this, res.impactSpeed);
+      if (res.impactSpeed >= 4.8) {
+        const hasNorm = Math.hypot(res.normalX || 0, res.normalZ || 0) > 0.1;
+        const nx = hasNorm ? res.normalX : -Math.sin(this.heading);
+        const nz = hasNorm ? res.normalZ : -Math.cos(this.heading);
+        const frontFactor = -(Math.sin(this.heading) * nx + Math.cos(this.heading) * nz);
+        this.triggerImpactDeformation(res.impactSpeed, null, {
+          nx,
+          nz,
+          frontFactor,
+        });
+      }
     }
 
     const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
@@ -168,6 +267,8 @@ export class DrivableVehicle {
     }
     this.suspension.animateWheels(this.wheels, this.speed, dt);
     this.suspension.animateKickstand(this.kickstand, this.speed, dt);
+    this.updateDoors(dt);
+    this.updateDeformation(dt);
     if (this.rotors.length > 0 && !this.damage?.exploded) {
       const spinScale = this.carId === "helicopter"
         ? Math.max(this.rotorSpool || 0, (this.altitude || 0) > 0.05 ? 1.0 : 0)
@@ -311,5 +412,11 @@ export class PlayerCar extends DrivableVehicle {
 
   _canMoveTo(x, z, colliders) {
     return canMoveTo(x, z, colliders, this.spec.radius);
+  }
+
+  dispose() {
+    this.deformation?.dispose();
+    this.deformation = null;
+    this._disposeModel?.();
   }
 }

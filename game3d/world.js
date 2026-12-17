@@ -32,6 +32,8 @@ import {
   buildIslandStaticLayout,
   getApproxBuildingSize,
   getAssetApproxSize,
+  getDriveThroughWallColliders,
+  viceKeyDrivingFootprint,
   getRotatedAabbExtents,
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
@@ -73,7 +75,7 @@ function groundAuthoredObject(obj, assetType, scale, map) {
   const spec = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
   const {x,z} = obj.position, angle = obj.rotation.y;
   const base = landHeight(x,z,map);
-  if (spec && ["yard","hardstand","gravel","rail","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall","securitypanel","securitygate"].includes(spec.kind)) {
+  if (spec && ["yard","hardstand","gravel","rail","arrivalMark","fence","quay","wall","playcourt","paving","hoarding","boardwalk","glassrail","lotwire","lotpicket","lothedge","lotwall","securitypanel","securitygate"].includes(spec.kind)) {
     drapeMeshes(obj,map);
     return;
   }
@@ -219,7 +221,8 @@ export function populateIslandWorld(
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(cleanRecipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD };
+    const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD,
+      drivingFootprint: viceKeyDrivingFootprint(map, lotId, sz) };
     colliders.push(colliderRef);
 
     const footprintRef = {
@@ -639,6 +642,7 @@ export function populateIslandWorld(
             lotEntry.colliderRef.rotY = rotY;
             lotEntry.colliderRef.body = sz.body;
             lotEntry.colliderRef.platform = sz.platform;
+            lotEntry.colliderRef.drivingFootprint = viceKeyDrivingFootprint(map, entry.id, sz);
             lotEntry.colliderRef.x = obj.position.x;
             lotEntry.colliderRef.z = obj.position.z;
             lotEntry.colliderRef.halfW = rotExt.halfW;
@@ -708,10 +712,13 @@ export function populateIslandWorld(
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
           if (!sz.isFlat) {
-            colliders.push({
+            const walls = getDriveThroughWallColliders(sz, obj.position.x, obj.position.z, rotY);
+            if (walls) colliders.push(...walls);
+            else colliders.push({
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,
+              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -761,6 +768,7 @@ export function populateIslandWorld(
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,
+              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });

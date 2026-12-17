@@ -1,3 +1,4 @@
+import { buildShowModelOpeningDoors } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { selectCloseupVehicles } from "./closeup-vehicle-selection.js";
@@ -18,6 +19,15 @@ export class VehicleCloseups {
     if (!model) return false;
     model.group.name = "RemodeledVehicleCloseup";
     model.group.rotation.y = -Math.PI / 2;
+    model.doors = buildShowModelOpeningDoors(model.bodyGroup, vehicle.carId, vehicle.colorHex);
+    // Sync current door animation state if swapped mid-open
+    for (let i = 0; i < model.doors.length; i++) {
+      const src = vehicle.doors?.find((d) => d.side === model.doors[i].side);
+      if (src) {
+        model.doors[i].open = src.open;
+        model.doors[i].target = src.target;
+      }
+    }
     // Match the existing road footprint; the model is visual only.
     model.group.scale.set(2 * vehicle.halfD / model.length, 1, vehicle.halfW / (0.52 * model.width));
     vehicle.group.add(model.group);
