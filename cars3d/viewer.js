@@ -537,11 +537,12 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.steerVisual = 0;
   entry.suspension.kickstandT = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
+  for (const door of entry.doors || []) {
+    door.open = door.target = 0;
+    door.group.rotation.y = 0;
+    if (door.doorway) door.doorway.visible = false;
+  }
   if (entry.detailed) {
-    for (const door of entry.doors || []) {
-      door.open = door.target = 0;
-      door.group.rotation.y = 0;
-    }
     for (const child of entry.group.children) child.visible = child === entry.detailed.group;
     entry.detailed.bodyGroup.position.y = entry.bodyGroup.position.y;
     entry.detailed.bodyGroup.rotation.copy(entry.bodyGroup.rotation);
@@ -1038,6 +1039,7 @@ function animateStudio(now) {
       const eased = door.open * door.open * (3 - 2 * door.open);
       door.group.rotation.y = door.side * eased * DOOR_SWING;
     }
+    if (door.doorway) door.doorway.visible = door.open > 0.005;
   }
   stepStudioDrive(activeEntry, dt);
   activeEntry.deformation?.update(dt);

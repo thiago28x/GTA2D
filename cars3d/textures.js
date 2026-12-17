@@ -1252,3 +1252,95 @@ export function createRoadCheckerTexture(colorA = "#747578", colorB = "#828386")
 
   return finalizePixelTexture(canvas, true);
 }
+
+/**
+ * Stylized 24x24 pixel-art cabin interior silhouette (seat, headrest, dash,
+ * steering wheel, footwell shadow, and subtle upper light streaks matching
+ * the windshield's 3-tone pixel recipe).
+ * U = 0..1 runs rear -> front; V = 0..1 runs floor -> roof.
+ */
+export function createDoorwayInteriorTexture() {
+  const size = 24;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  // 1. Deep slate cabin shadow base (matches cool-slate ambient fill)
+  ctx.fillStyle = "#1d212b";
+  ctx.fillRect(0, 0, size, size);
+
+  // 2. Subtle upper diagonal light streaks echoing the windshield highlights
+  ctx.fillStyle = "#272e3c";
+  ctx.fillRect(7, 3, 6, 2);
+  ctx.fillRect(9, 5, 5, 2);
+  ctx.fillRect(14, 4, 3, 1);
+
+  // 3. Lower footwell shadow + crisp door sill step
+  ctx.fillStyle = "#14171f";
+  ctx.fillRect(1, 18, size - 2, 5);
+  ctx.fillStyle = "#2b303c";
+  ctx.fillRect(2, 21, size - 4, 2);
+  ctx.fillStyle = "#3e4656";
+  ctx.fillRect(2, 21, size - 4, 1);
+
+  // 4. Driver/passenger seat silhouette (rear half)
+  // Headrest
+  ctx.fillStyle = "#3b3632";
+  ctx.fillRect(3, 5, 4, 4);
+  ctx.fillStyle = "#5e554c";
+  ctx.fillRect(4, 5, 3, 1);
+
+  // Backrest + front bolster edge
+  ctx.fillStyle = "#35302c";
+  ctx.fillRect(2, 9, 7, 9);
+  ctx.fillStyle = "#4b443d";
+  ctx.fillRect(7, 9, 2, 8);
+  ctx.fillStyle = "#5e554c";
+  ctx.fillRect(4, 9, 4, 1);
+
+  // Seat cushion
+  ctx.fillStyle = "#3d3732";
+  ctx.fillRect(2, 15, 10, 4);
+  ctx.fillStyle = "#5b5249";
+  ctx.fillRect(4, 15, 7, 1);
+
+  // 5. Dashboard cowl + steering wheel silhouette (front half)
+  ctx.fillStyle = "#2a303c";
+  ctx.fillRect(17, 11, 6, 6);
+  ctx.fillStyle = "#495366";
+  ctx.fillRect(17, 11, 5, 1);
+  // Steering wheel rim + top highlight glint
+  ctx.fillStyle = "#373f4f";
+  ctx.fillRect(14, 10, 3, 4);
+  ctx.fillStyle = "#5a677e";
+  ctx.fillRect(15, 10, 2, 1);
+  // Lower dash / knee area
+  ctx.fillStyle = "#1b1f29";
+  ctx.fillRect(18, 17, 5, 3);
+
+  // 6. 1px dark door-jamb frame (like glassRim on windshields)
+  ctx.fillStyle = "#111319";
+  ctx.fillRect(0, 0, size, 1);
+  ctx.fillRect(0, size - 1, size, 1);
+  ctx.fillRect(0, 0, 1, size);
+  ctx.fillRect(size - 1, 0, 1, size);
+
+  return finalizePixelTexture(canvas, false);
+}
+
+let _sharedDoorwayMat = null;
+
+/**
+ * Single shared material for all open doorways across every car in the scene
+ * (1 tiny 24x24 GPU texture total, zero per-car texture allocation).
+ */
+export function getSharedDoorwayMaterial() {
+  if (!_sharedDoorwayMat) {
+    _sharedDoorwayMat = createPixelMaterial(createDoorwayInteriorTexture(), {
+      side: THREE.DoubleSide,
+    });
+    _sharedDoorwayMat.userData.shared = true;
+  }
+  return _sharedDoorwayMat;
+}
