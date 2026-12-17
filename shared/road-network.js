@@ -343,6 +343,8 @@ export function normalizeRoadPath(raw, index = 0) {
     culDeSac: Boolean(raw.culDeSac) && spec.surface === "asphalt",
     culDeSacStart: Boolean(raw.culDeSacStart ?? raw.culDeSac) && spec.surface === "asphalt",
     culDeSacEnd: Boolean(raw.culDeSacEnd ?? raw.culDeSac) && spec.surface === "asphalt",
+    ...(raw.cutStart === true ? { cutStart: true } : {}),
+    ...(raw.cutEnd === true ? { cutEnd: true } : {}),
     skipSidewalkAtBridge: Boolean(raw.skipSidewalkAtBridge),
     bridgeStyle: ["coral", "teal"].includes(raw.bridgeStyle) ? raw.bridgeStyle : "concrete",
     bridgeHeight: Number.isFinite(Number(raw.bridgeHeight)) ? Math.max(0.25, Math.min(6, Number(raw.bridgeHeight))) : 0.85,
@@ -671,15 +673,23 @@ export function computeRoadIntersections(sampledRoads) {
       // 2. Endpoint-to-segment T-junctions
       // A wide road can cover several samples. Only the nearest projection
       // represents the connection, independent of the order of the points.
-      for (const [source, target, limit] of [[ptsA, ptsB, joinDistance(rA.width, rB.width)],
-                                            [ptsB, ptsA, joinDistance(rB.width, rA.width)]]) {
-        for (const [x, z] of [source[0], source.at(-1)]) {
+      for (const [source, target] of [[rA, rB], [rB, rA]]) {
+        const limit = joinDistance(source.width, target.width);
+        const samples = target.samples;
+        for (const start of [true, false]) {
+          const [x, z] = start ? source.samples[0] : source.samples.at(-1);
+          const sourceCut = start ? source.road?.cutStart : source.road?.cutEnd;
           let closest = null;
-          for (let k = 1; k < target.length; k++) {
-            const cp = closestPointOnSegment2D(x, z, ...target[k - 1], ...target[k]);
-            if (!closest || cp.dist < closest.dist) closest = cp;
+          for (let k = 1; k < samples.length; k++) {
+            const cp = closestPointOnSegment2D(x, z, ...samples[k - 1], ...samples[k]);
+            if (!closest || cp.dist < closest.dist) {
+              const targetCut = k === 1 && cp.t === 0 && target.road?.cutStart ||
+                k === samples.length - 1 && cp.t === 1 && target.road?.cutEnd;
+              closest = { ...cp, targetCut };
+            }
           }
-          if (closest.dist <= limit) {
+          // Explicit cuts stay open unless the endpoints actually touch again.
+          if (closest.dist <= limit && (closest.dist <= 0.08 || (!sourceCut && !closest.targetCut))) {
             rawHits.push({ x: closest.x, z: closest.z, radius: Math.max(rA.width, rB.width) * 0.62 });
           }
         }

@@ -321,6 +321,11 @@
     <div class="row">
       <button id="btnRoadSelect" class="active" title="Select roads and drag control nodes (V)">Select / Edit (V)</button>
       <button id="btnRoadDraw" title="Click waypoints on ground to draw a new road (R)">Draw Road (R)</button>
+      <button id="btnRoadCut" title="Mark two points and remove the road between them" disabled>Cut Section</button>
+    </div>
+    <div id="cutRoadConfig" hidden>
+      <p class="note">Click two points on this road. The red section between them is removed.</p>
+      <button id="btnCancelCut" title="Esc">Cancel Cut (Esc)</button>
     </div>
     <div id="drawRoadConfig" hidden>
       <label class="road-field">New Road Type (4–9)
@@ -3195,7 +3200,11 @@ function isGrassMedianRoad(type, median) {
 
 function refreshRoadUI() {
   const isDraw = roadEditor.tool === "draw";
-  $("btnRoadSelect").classList.toggle("active", !isDraw);
+  const isCut = roadEditor.tool === "cut";
+  $("btnRoadSelect").classList.toggle("active", !isDraw && !isCut);
+  $("btnRoadCut").classList.toggle("active", isCut);
+  $("btnRoadCut").disabled = isDraw || isCut || !roadEditor.getSelectedRoad();
+  $("cutRoadConfig").hidden = !isCut;
   $("btnRoadDraw").classList.toggle("active", isDraw);
   $("drawRoadConfig").hidden = !isDraw;
   $("wrapDrawMedian").hidden = !(roadEditor.drawOptions.type === "boulevard" || roadEditor.drawOptions.type === "parkway");
@@ -3213,7 +3222,7 @@ function refreshRoadUI() {
   $("drawLampSpacingVal").textContent = formatDensity(spacingToDensity(roadEditor.drawOptions.lampSpacing ?? 30));
   $("drawTreeSpacingVal").textContent = formatDensity(spacingToDensity(roadEditor.drawOptions.treeSpacing ?? 30));
   $("btnFinishRoad").disabled = roadEditor.drawingPoints.length < 2;
-  canvas.classList.toggle("placing", editorMode === "roads" && isDraw);
+  canvas.classList.toggle("placing", editorMode === "roads" && (isDraw || isCut));
 
   const road = roadEditor.getSelectedRoad();
   if (!road) {
@@ -3435,6 +3444,7 @@ canvas.addEventListener("pointerdown", (e) => {
       drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
+    if (e.button === 2 && roadEditor.tool === "cut") { cancelRoadCut(); return; }
     if (e.button === 2 && roadEditor.tool === "draw" && roadEditor.drawingPoints.length > 0) {
       const p = groundPoint(e);
       roadEditor.handlePointerDown(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
@@ -3660,7 +3670,7 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerleave", () => {
   if (placingPreview) placingPreview.visible = false;
-  if (editorMode === "roads") roadEditor.updateNodeHover(null);
+  if (editorMode === "roads") { roadEditor.updateNodeHover(null); roadEditor.showCutPreview(null); }
   if (!drag) setGizmoHover(null);
 });
 
@@ -3990,6 +4000,12 @@ $("btnFocusVertex").addEventListener("click", () => {
   }
 });
 
+function cancelRoadCut() {
+  roadEditor.setTool("select");
+  setStatus("Road cut canceled.");
+}
+$("btnRoadCut").addEventListener("click", () => roadEditor.setTool("cut"));
+$("btnCancelCut").addEventListener("click", cancelRoadCut);
 $("btnRoadSelect").addEventListener("click", () => roadEditor.setTool("select"));
 $("btnRoadDraw").addEventListener("click", () => {
   roadEditor.setTool("draw");
@@ -4577,6 +4593,7 @@ addEventListener("keydown", (e) => {
       terrainEditor.clearSelection();
     } else if (editorMode === "roads") {
       if (roadEditor.tool === "draw") { roadEditor.cancelDrawing(); roadEditor.setTool("select"); }
+      else if (roadEditor.tool === "cut") cancelRoadCut();
       else { roadEditor.clearSelection(); clearSelection(); }
     } else {
       setPlacing(null);

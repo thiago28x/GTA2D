@@ -14,6 +14,7 @@ import {
 const OVERLAY_Y = 0.34;
 const NODE_Y = 0.48;
 const SNAP_RADIUS = 4.2;
+const CUT_MIN_LENGTH = 0.75;
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -31,7 +32,8 @@ export class RoadEditorController {
     this.onStatus = onStatus;
 
     this.active = false;
-    this.tool = "select"; // "select" | "draw"
+    this.tool = "select"; // "select" | "draw" | "cut"
+    this.cut = null;
     this.drawOptions = {
       type: "suburb",
       sidewalk: "standard",
@@ -98,6 +100,24 @@ export class RoadEditorController {
     halo(1.14, 1.46, 0x7cf4ff, 1005, 0.01);
     this.nodeHover.visible = false;
     this.scene.add(this.nodeHover);
+
+    this.cutOverlay = new THREE.Group();
+    this.cutOverlay.visible = false;
+    const cutMaterial = new THREE.MeshBasicMaterial({ color: 0xff4e67, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const cutBarGeometry = new THREE.PlaneGeometry(1, 0.36).rotateX(-Math.PI / 2);
+    this.cutBars = [0, 1].map(() => {
+      const bar = new THREE.Mesh(cutBarGeometry, cutMaterial);
+      bar.renderOrder = 1007;
+      this.cutOverlay.add(bar);
+      return bar;
+    });
+    this.cutBand = new THREE.Mesh(new THREE.BufferGeometry(), cutMaterial.clone());
+    this.cutBand.material.transparent = true;
+    this.cutBand.material.opacity = 0.55;
+    this.cutBand.renderOrder = 1006;
+    this.cutBand.frustumCulled = false;
+    this.cutOverlay.add(this.cutBand);
+    this.scene.add(this.cutOverlay);
   }
 
   setActive(flag) {
@@ -115,7 +135,14 @@ export class RoadEditorController {
   }
 
   setTool(tool) {
-    this.tool = tool === "draw" ? "draw" : "select";
+    const road = tool === "cut" ? this.getSelectedRoad() : null;
+    if (tool === "cut" && !road) {
+      this.onStatus?.("Select the road you want to cut first.");
+      return;
+    }
+    this.cut = null;
+    this.cutOverlay.visible = false;
+    this.tool = tool === "draw" || tool === "cut" ? tool : "select";
     if (this.tool !== "draw") {
       if (this.drawingRoadId) this.cancelDrawing(false);
       this.drawingPoints = [];
@@ -124,6 +151,18 @@ export class RoadEditorController {
       this.snapRing.visible = false;
     }
     this.rebuildOverlay();
+    if (road) {
+      // Freeze a gently sampled centerline on a curved road. Splitting the
+      // control points directly would change the splines on both sides.
+      const baked = road.smooth && road.points.length > 2;
+      const points = baked ? sampleRoadCurve(road.points, true, 1.5) : road.points;
+      const arc = [0];
+      for (let i = 1; i < points.length; i++) {
+        arc.push(arc[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+      }
+      this.cut = { road, points, arc, baked, first: null, hover: null };
+      this.onStatus?.("Cut Section: click the first cut on the selected road. Esc or right-click cancels.");
+    }
     this.onSelectionChange?.();
   }
 
@@ -279,9 +318,129 @@ export class RoadEditorController {
     return bestIdx;
   }
 
+  cutPointAt(groundPt) {
+    const cut = this.cut;
+    if (!cut || !groundPt) return null;
+    const { points, arc, road } = cut;
+    let best = null;
+    let limit = getRoadTypeSpec(road.type).width / 2 + 1;
+    for (let i = 1; i < points.length; i++) {
+      if (arc[i] - arc[i - 1] < 0.05) continue;
+      const cp = closestPointOnSegment2D(groundPt.x, groundPt.z, ...points[i - 1], ...points[i]);
+      if (cp.dist >= limit) continue;
+      limit = cp.dist;
+      best = { x: round2(cp.x), z: round2(cp.z), i, s: arc[i - 1] + cp.t * (arc[i] - arc[i - 1]) };
+    }
+    return best && best.s >= CUT_MIN_LENGTH && arc.at(-1) - best.s >= CUT_MIN_LENGTH ? best : null;
+  }
+
+  showCutPreview(groundPt) {
+    const cut = this.cut;
+    if (!cut) return false;
+    const hover = this.cutPointAt(groundPt);
+    if (cut.hover?.x === hover?.x && cut.hover?.z === hover?.z && cut.hover?.i === hover?.i) return false;
+    cut.hover = hover;
+    this.updateCutOverlay();
+    return true;
+  }
+
+  updateCutOverlay() {
+    const { first, hover, points, road } = this.cut;
+    const y = NODE_Y + 0.2;
+    this.cutOverlay.visible = Boolean(first || hover);
+    for (const [index, pt] of [first, hover].entries()) {
+      const bar = this.cutBars[index];
+      bar.visible = Boolean(pt);
+      if (!pt) continue;
+      const [ax, az] = points[pt.i - 1], [bx, bz] = points[pt.i];
+      bar.position.set(pt.x, y + 0.01, pt.z);
+      bar.rotation.y = Math.atan2(bx - ax, bz - az);
+      bar.scale.x = getRoadTypeSpec(road.type).width + 0.4;
+    }
+    this.cutBand.visible = Boolean(first && hover);
+    if (!this.cutBand.visible) return;
+    const [a, b] = first.s <= hover.s ? [first, hover] : [hover, first];
+    const band = [[a.x, a.z], ...points.slice(a.i, b.i), [b.x, b.z]];
+    const geo = this.cutBand.geometry;
+    let position = geo.getAttribute("position");
+    if (!position || position.count < (band.length - 1) * 6) {
+      geo.dispose();
+      position = new THREE.BufferAttribute(new Float32Array(points.length * 18), 3).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute("position", position);
+    }
+    const width = getRoadTypeSpec(road.type).width * 0.28;
+    let index = 0;
+    for (let i = 1; i < band.length; i++) {
+      const [x, z] = band[i - 1], [nx, nz] = band[i];
+      const len = Math.hypot(nx - x, nz - z);
+      if (len < 0.05) continue;
+      const ox = (nz - z) * width / len, oz = (x - nx) * width / len;
+      position.setXYZ(index++, x + ox, y, z + oz);
+      position.setXYZ(index++, x - ox, y, z - oz);
+      position.setXYZ(index++, nx + ox, y, nz + oz);
+      position.setXYZ(index++, nx + ox, y, nz + oz);
+      position.setXYZ(index++, x - ox, y, z - oz);
+      position.setXYZ(index++, nx - ox, y, nz - oz);
+    }
+    geo.setDrawRange(0, index);
+    position.needsUpdate = true;
+  }
+
+  cutSectionAt(groundPt) {
+    const cut = this.cut;
+    const hit = this.cutPointAt(groundPt);
+    if (!cut || !hit) {
+      this.onStatus?.("Click the selected road, away from either original endpoint.");
+      return true;
+    }
+    if (!cut.first) {
+      cut.first = hit;
+      cut.hover = null;
+      this.updateCutOverlay();
+      this.onStatus?.("Click the other end of the section to remove. Esc or right-click cancels.");
+      return true;
+    }
+    const [a, b] = cut.first.s < hit.s ? [cut.first, hit] : [hit, cut.first];
+    if (b.s - a.s < CUT_MIN_LENGTH || Math.hypot(b.x - a.x, b.z - a.z) < 0.25) {
+      this.onStatus?.("Move the second cut farther along the road to leave a gap.");
+      return true;
+    }
+    const { road, points, baked } = cut;
+    const roads = this.getRoads();
+    const index = roads.indexOf(road);
+    if (index < 0) { this.setTool("select"); return true; }
+    const left = points.slice(0, a.i);
+    const right = points.slice(b.i);
+    if (Math.hypot(left.at(-1)[0] - a.x, left.at(-1)[1] - a.z) < 0.06) left.pop();
+    if (Math.hypot(right[0][0] - b.x, right[0][1] - b.z) < 0.06) right.shift();
+    left.push([a.x, a.z]);
+    right.unshift([b.x, b.z]);
+    if (left.length < 2 || right.length < 2) return true;
+    let id;
+    do { id = road.id.slice(0, 60) + "-cut-" + (this.roadSeq++).toString(36); } while (roads.some(r => r.id === id));
+    const smooth = baked ? false : road.smooth;
+    const continuation = {
+      ...road, id, name: road.name.slice(0, 78) + " B", points: right, smooth,
+      culDeSac: false, culDeSacStart: false, culDeSacEnd: road.culDeSacEnd ?? road.culDeSac, cutStart: true,
+    };
+    Object.assign(road, {
+      points: left, smooth, culDeSac: false, culDeSacStart: road.culDeSacStart ?? road.culDeSac,
+      culDeSacEnd: false, cutEnd: true,
+    });
+    roads.splice(index + 1, 0, continuation);
+    this.tool = "select";
+    this.selectedNodeIndex = left.length - 1;
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.("Removed the marked road section and kept both ends.");
+    return true;
+  }
+
   // ---------- pointer handlers ----------
   handlePointerDown(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
     if (!this.active || !groundPt) return false;
+    if (this.tool === "cut") return e.button === 0 && this.cutSectionAt(groundPt);
 
     if (this.tool === "draw") {
       if (e.button === 2) {
@@ -353,6 +512,7 @@ export class RoadEditorController {
   }
 
   handlePointerMove(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
+    if (this.tool === "cut") return this.showCutPreview(this.active ? groundPt : null);
     if (!this.active || !groundPt) return this.updateNodeHover(null);
 
     if (this.tool === "draw") {
@@ -690,6 +850,11 @@ export class RoadEditorController {
 
   // ---------- 3D overlay ----------
   rebuildOverlay() {
+    if (this.cut) {
+      this.cut = null;
+      if (this.tool === "cut") this.tool = "select";
+    }
+    this.cutOverlay.visible = false;
     this.updateNodeHover(null);
     while (this.overlayGroup.children.length > 0) {
       const child = this.overlayGroup.children[0];
