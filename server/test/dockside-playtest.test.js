@@ -76,6 +76,24 @@ test("Dockside respects a relocated marina or explicit pins, never the old synth
   }
 });
 
+test("relocated marina defaults to a dry Dockside pickup, without rewriting an authored pin", () => {
+  const base = loadRegionMap(DOCKSIDE_REGION);
+  const marina = base.objects.find(({ id }) => id === DOCKSIDE_MARINA_ID);
+  const map = {
+    ...base,
+    objects: base.objects.map((entry) => entry === marina
+      ? { ...entry, id: "placed-by-editor", pos: [-23, 0, -37], rotY: -2.77 }
+      : entry),
+  };
+  const wet = { x: -40.7984, z: -40.2599 };
+  expect(isOnLandOrBridge(wet.x, wet.z, 0, map)).toBe(false);
+  const fallback = docksideLocations(map).MARINA;
+  expect(isOnLandOrBridge(fallback.x, fallback.z, 0, map)).toBe(true);
+  expect(Math.hypot(fallback.x - marina.pos[0], fallback.z - marina.pos[2])).toBeGreaterThan(50);
+  const explicit = docksideLocations({ ...map, storyAnchors: { "dockside.pickup": wet } }).MARINA;
+  expect(explicit).toMatchObject(wet);
+});
+
 test("local playtest accepts Redban's text, retries a timeout, and pays once across reload", async () => {
   const store = createStore();
   const localDev = { docksidePlaytest: true, checkout: { branch: "test" }, reload: { inject: (html) => html } };

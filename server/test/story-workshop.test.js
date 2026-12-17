@@ -9,6 +9,12 @@ import { WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION } from "../../shared/wake-up-br
 import { materializeWorkshop, missionOfferId, validateWorkshop, workshopMeta } from "../../shared/story-workshop.js";
 import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
+import { loadRegionMap } from "../world/map-loader.js";
+import { martaLocations } from "../../shared/marta-locations.js";
+import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
+import { canMoveTo } from "../../shared/vehicle-physics.js";
 
 const MARTA = "martas_check_in";
 const OFFER = "marta:martas_check_in:1";
@@ -123,6 +129,16 @@ test("mission catalog composes and validates reusable steps separately from cate
     invalid(draft);
     expect(() => validateWorkshop(draft)).toThrow();
   }
+});
+
+test("Marta's default hotel checkpoint permits the actual road car collider", () => {
+  const map = loadRegionMap("vice-key-1");
+  const hotel = martaLocations(map).MARTA_HOTEL;
+  const collisions = buildIslandStaticLayout({ map }).colliders.concat(roadFurnitureColliders(map));
+  const radius = getVehicleSpec(DOCKSIDE_CAR_ID).radius;
+  expect(canMoveTo(hotel.x, hotel.z, collisions, radius, 1.5, map)).toBe(true);
+  const explicit = { x: 121.715, z: -12.595 };
+  expect(martaLocations({ ...map, storyAnchors: { "marta.hotel": explicit } }).MARTA_HOTEL).toMatchObject(explicit);
 });
 
 test("only the local workshop can save; revisions reject stale and invalid edits", async () => {

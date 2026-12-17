@@ -1,4 +1,8 @@
 import { storyPoint } from "./story-anchors.js";
+import { buildIslandStaticLayout } from "./island-layout.js";
+import { roadFurnitureColliders } from "./road-furniture.js";
+import { sampleRoadCurve } from "./road-network.js";
+import { canMoveTo } from "./vehicle-physics.js";
 
 export const MARTA_TRAILER_ID = "vk-lot-116";
 export const MARTA_HOTEL_ID = "laurel-inn";
@@ -23,10 +27,30 @@ function roadside(map, buildingId, roadId) {
   return { x: nearest.x, z: nearest.z };
 }
 
+function clearHotelApproach(map, center, roadId) {
+  if (!center) return undefined;
+  const colliders = [...buildIslandStaticLayout({ map }).colliders, ...roadFurnitureColliders(map)];
+  if (canMoveTo(center.x, center.z, colliders, 1.97, 1.5, map)) return center;
+  const road = map.roads?.paths?.find(({ id }) => id === roadId);
+  if (!road) return undefined;
+  let best, nearest = 30;
+  // Keep the replacement on the same authored approach, with enough room
+  // for a car to enter the ring rather than merely grazing the footprint.
+  for (const [x, z] of sampleRoadCurve(road.points, road.smooth, .6)) {
+    const distance = Math.hypot(x - center.x, z - center.z);
+    if (distance >= nearest || !canMoveTo(x, z, colliders, 1.97, 1.5, map)) continue;
+    best = { x, z };
+    nearest = distance;
+  }
+  return best;
+}
+
 export function martaLocations(map, { allowUnplaced = false } = {}) {
   if (map?.regionId !== "vice-key-1") return {};
   function location(pin, building, road, radius) {
-    const spot = storyPoint(map, pin, roadside(map, building, road));
+    const saved = storyPoint(map, pin, null);
+    const fallback = saved ? null : roadside(map, building, road);
+    const spot = saved ?? (pin === "marta.hotel" ? clearHotelApproach(map, fallback, road) : fallback);
     if (!spot && !allowUnplaced) throw new Error("Marta's Check-In needs story pin " + pin + " or its live roadside landmark.");
     if (!spot) return undefined;
     const site = map.objects.find(({ id, deleted }) => id === building && !deleted);

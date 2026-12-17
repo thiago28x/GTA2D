@@ -1,5 +1,10 @@
 import { storyPoint } from "./story-anchors.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { isOnLandOrBridge } from "./island-math.js";
+import { buildIslandStaticLayout } from "./island-layout.js";
+import { closestPointOnSegment2D, getRoadTypeSpec, sampleRoadCurve } from "./road-network.js";
+import { roadFurnitureColliders } from "./road-furniture.js";
+import { canMoveTo } from "./vehicle-physics.js";
 
 export const DOCKSIDE_REGION = "vice-key-1";
 export const DOCKSIDE_MISSION = "dockside_drop";
@@ -34,11 +39,34 @@ export function docksideMarinaPoint(map, id, localX, localZ, { allowUnplaced = f
   };
 }
 
+function dryMarinaPickup(map, defaultPoint) {
+  if (!defaultPoint || storyPoint(map, "dockside.pickup", null)
+      || isOnLandOrBridge(defaultPoint.x, defaultPoint.z, 1.44, map)) return defaultPoint;
+  const colliders = [...buildIslandStaticLayout({ map }).colliders, ...roadFurnitureColliders(map)];
+  let best, nearest = 45;
+  for (const path of map.roads?.paths ?? []) {
+    const spec = getRoadTypeSpec(path.type);
+    if (!spec.lanes || spec.hasMedian) continue;
+    const points = sampleRoadCurve(path.points, path.smooth);
+    for (let i = 1; i < points.length; i++) {
+      const hit = closestPointOnSegment2D(defaultPoint.x, defaultPoint.z, ...points[i - 1], ...points[i]);
+      for (const candidate of [hit, { x: points[i][0], z: points[i][1] }]) {
+        const dist = Math.hypot(defaultPoint.x - candidate.x, defaultPoint.z - candidate.z);
+        if (dist >= nearest || !canMoveTo(candidate.x, candidate.z, colliders, 1.44, 1.5, map)) continue;
+        nearest = dist;
+        best = { x: candidate.x, z: candidate.z };
+      }
+    }
+  }
+  return best;
+}
+
 export function docksideLocations(map, { allowUnplaced = false } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Dockside playtest only runs on Vice Key");
   const point = (id, x, z) => docksideMarinaPoint(map, id, x, z, { allowUnplaced });
   const car = point("dockside.car", 7.3, 3.3);
-  const pickup = point("dockside.pickup", 15.4, 9.5);
+  const pickup = dryMarinaPickup(map, point("dockside.pickup", 15.4, 9.5));
+  if (!pickup && !allowUnplaced) throw new Error("Set the Dockside pickup pin on a road in Map Editor → Story Mode.");
   const spawn = point("dockside.spawn", 9.7, 2);
   const bait = map.objects.find(({ id, deleted }) => id === DOCKSIDE_BAIT_SHOP_ID && !deleted);
   const drop = storyPoint(map, "dockside.drop", bait ? { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2 } : null);
