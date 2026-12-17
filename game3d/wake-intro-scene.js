@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { buildNpc } from "../npcs3d/builders.js";
+import { getNpc } from "../shared/npc-registry.js";
+import { portraitElement } from "./npc-ui.js";
 import { WAKE_INTRO_CUES, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
 
 const IMPACT = 2.65;
@@ -23,12 +25,30 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
   subtitle.className = "wake-intro-subtitle";
   subtitle.hidden = true;
   subtitle.setAttribute("aria-live", "polite");
+  const portraits = new Map();
+  for (const [, id] of WAKE_INTRO_CUES) {
+    if (portraits.has(id)) continue;
+    const card = getNpc(id) ?? { name: id };
+    const slot = document.createElement("div");
+    slot.className = "wake-intro-portrait";
+    slot.hidden = true;
+    slot.setAttribute("aria-hidden", "true");
+    const portrait = portraitElement(card);
+    if (portrait.tagName === "IMG") portrait.loading = "eager";
+    slot.append(portrait);
+    subtitle.append(slot);
+    portraits.set(id, slot);
+  }
+  let visiblePortrait = null;
+  const copy = document.createElement("div");
+  copy.className = "wake-intro-copy";
   const speaker = document.createElement("strong");
   const line = document.createElement("span");
   const skip = document.createElement("button");
   skip.type = "button";
   skip.textContent = wakeText("wake.intro.skip");
-  subtitle.append(speaker, line);
+  copy.append(speaker, line);
+  subtitle.append(copy);
   wrapper.append(top, skip, subtitle);
   document.body.append(wrapper);
 
@@ -162,7 +182,13 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
       subtitle.hidden = cue < 0;
       if (cue >= 0) {
         const [, id, key] = WAKE_INTRO_CUES[cue];
-        speaker.textContent = id === "luana-caminos" ? "LUANA" : "TRAVIS";
+        const nextPortrait = portraits.get(id);
+        if (nextPortrait !== visiblePortrait) {
+          if (visiblePortrait) visiblePortrait.hidden = true;
+          visiblePortrait = nextPortrait;
+          nextPortrait.hidden = false;
+        }
+        speaker.textContent = (getNpc(id)?.name ?? id).split(" ")[0].toUpperCase();
         line.textContent = wakeText(key);
       }
     }

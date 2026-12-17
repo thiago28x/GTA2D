@@ -1844,7 +1844,14 @@
     .wake-intro-subtitle { position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
       transform: translateX(-50%); background: #fff3da; border: 3px solid #29243a;
       border-top: 5px solid #e8a833; box-shadow: 0 5px #201a337c;
-      padding: 12px 17px; font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
+      box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr);
+      align-items: center; gap: clamp(8px, 2vw, 14px); padding: 12px clamp(9px, 2vw, 17px);
+      font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
+    .wake-intro-portrait[hidden] { display: none; }
+    .wake-intro-portrait .npc-portrait { display: block; width: clamp(42px, 9vw, 64px); height: clamp(42px, 9vw, 64px);
+      border: 2px solid #29243a; border-radius: 5px; background: #eac88d; }
+    .wake-intro-portrait .npc-portrait-fallback { display: grid; }
+    .wake-intro-copy { min-width: 0; overflow-wrap: anywhere; }
     .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
