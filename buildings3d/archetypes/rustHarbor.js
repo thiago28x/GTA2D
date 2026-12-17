@@ -692,6 +692,22 @@ export function buildHarborAsset(spec, seed = 1) {
     cyl(0,2.76,0,w*.86,.20,STEEL);
     beam([-w*.42,0,d*.36],[w*.42,1.54,d*.36],.092,STEEL);
     beam([w*.42,0,d*.36],[-w*.42,1.54,d*.36],.092,STEEL);
+  } else if (kind === "arrivalMark") {
+    // Diegetic pavement paint: no walls, collision or floating markers.
+    const paint = (x, z, sx, sz, angle = 0) => {
+      part(UNIT_BOX,x,.135,z,sx,.013,sz,color,angle ? new THREE.Quaternion().setFromAxisAngle(Y,angle) : null);
+    };
+    if (spec.marking === "walk") {
+      for (let i = -2; i <= 2; i++) paint(0,i*.57,w,.20);
+      for (const x of [-.74,.74]) paint(x,0,.043,d*.95);
+    } else if (spec.marking === "chevron") {
+      paint(-.28,-.06,.15,.81,-.74);
+      paint(.28,-.06,.15,.81,.74);
+      paint(0,.44,.17,.64);
+    } else {
+      paint(0,.63,w,.16);
+      for (const x of [-2.25,2.25]) paint(x,-.04,.13,1.34);
+    }
   } else if(kind==="paving"){
     // A fine grid lets paint and concrete follow graded roads without clipping.
     const nonflat = new THREE.BoxGeometry(1,1,1,Math.ceil(w/2.4),1,Math.ceil(d/2.4));

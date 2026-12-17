@@ -569,6 +569,15 @@ export function buildNpc(configOrId = {}, options = {}) {
     leftLegPivot.rotation.set(0, 0, 0);
     rightLegPivot.rotation.set(0, 0, 0);
 
+    if (state === "fish") {
+      const reel = Math.sin(phase * 2.6);
+      rightArmPivot.rotation.set(-1.38 + 0.05 * reel, 0.08, -0.15);
+      leftArmPivot.rotation.set(-1.19 - 0.09 * reel, -0.45, 0.18);
+      headPivot.rotation.x = 0.09;
+      headPivot.rotation.y = 0.07 * reel;
+      return;
+    }
+
     if (state === "idle") {
       const breath = Math.sin(phase * 2.2);
       bodyPivot.position.y = hipY + breath * 0.014;

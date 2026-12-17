@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import { createPixelMaterial, createSignTexture } from "../textures.js";
+import { createPixelMaterial } from "../textures.js";
+import { createSignPanel } from "../world-sign.js";
 import { createWorldBox } from "../geometry.js";
+import { createGlowMaterial } from "../props.js";
 
 function palette(spec) {
   return Object.fromEntries(Object.entries(spec).map(([key, color]) => [key, createPixelMaterial(color)]));
@@ -42,13 +44,8 @@ function light(color) {
   return new THREE.MeshBasicMaterial({ color, toneMapped: false });
 }
 
-function sign(group, textures, text, width, height, x, y, z, fg, bg) {
-  const texture = createSignTexture(text, { textColor: fg, bgColor: bg, borderColor: "#252231" });
-  textures.push(texture);
-  const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, height),
-    new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }),
-  );
+function sign(group, text, width, height, x, y, z, textColor, bgColor) {
+  const face = createSignPanel(text, width, height, { textColor, bgColor, depth: .014 });
   face.position.set(x, y, z);
   group.add(face);
 }
@@ -204,7 +201,7 @@ export function buildTravisMotorhome() {
   return g;
 }
 
-export function buildPayNSpray(recipe, textures = []) {
+export function buildPayNSpray(recipe) {
   const g = new THREE.Group();
   g.userData.supportSize = [10.4, 12];
   const m = palette({
@@ -256,14 +253,18 @@ export function buildPayNSpray(recipe, textures = []) {
   box(g, m.pink, [10.70, .16, .64], [0, 6.62, 5.88]);
   box(g, m.blue, [10.50, .30, .18], [0, 3.82, 6.23]);
   box(g, m.dark, [8.58, 1.68, .24], [0, 5.29, 6.21]);
-  sign(g, textures, "PAY N SPRAY", 8.42, 1.52, 0, 5.29, 6.345, "#fff7d6", "#b83a63");
-  // The block font has no apostrophe. Add a lit pixel to the letter gap.
-  box(g, cream, [.095, .14, .026], [-1.48, 5.72, 6.355]);
-  sign(g, textures, "NO QUESTIONS", 4.12, .58, 0, 4.16, 6.285, "#effee9", "#286475");
+  sign(g, "PAY 'N SPRAY", 8.42, 1.52, 0, 5.29, 6.345, "#fff7d6", "#b83a63");
+  sign(g, "NO QUESTIONS", 4.12, .58, 0, 4.16, 6.285, "#effee9", "#286475");
   for (const x of [-4.58, 4.58]) {
     box(g, cyan, [.13, .68, .05], [x, 5.43, 6.28]);
     box(g, cyan, [.43, .13, .05], [x, 5.47, 6.29]).rotation.z = -.77;
     box(g, cyan, [.43, .13, .05], [x, 5.47, 6.29]).rotation.z = .77;
+  }
+
+  const bayWorkLight = createGlowMaterial("#cdbba3", { emissive: "#ffd6a5", intensity: 1.3 });
+  for (const x of [-1.85, 1.85]) {
+    box(g, m.frame, [.83, .11, .32], [x, 3.43, 6.18]);
+    box(g, bayWorkLight, [.71, .05, .22], [x, 3.35, 6.22]);
   }
 
   const door = new THREE.Group();

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { WORLD_SIGN_LAYER } from "./world-sign.js";
 
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -107,6 +108,7 @@ export class PixelBuildingRenderer {
     this.scene.background = new THREE.Color("#68a33e");
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 80);
+    this.camera.layers.enable(WORLD_SIGN_LAYER);
 
     // Warm sun + cool purple-slate ambient fill (matching the reference palette)
     this.hemiLight = new THREE.HemisphereLight(0xdce4ff, 0x675a8f, 0.95);

@@ -3,11 +3,11 @@ import {
   createCorrugatedTexture,
   createConcreteTexture,
   createWoodPlankTexture,
-  createSignTexture,
   createPixelMaterial,
 } from "../textures.js";
+import { createSignPanel } from "../world-sign.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
-import { createWindow, createRoofVent, createBarrel, createTrashCan } from "../props.js";
+import { createWindow, createRoofVent, createBarrel, createTrashCan, createGlowMaterial } from "../props.js";
 
 /**
  * Compact 5x7 pixel-art bitmap glyphs for 3D extruded rooftop block letters.
@@ -54,7 +54,7 @@ function create3DRooftopLetters(text = "REDBAN", {
 } = {}) {
   const group = new THREE.Group();
   const word = String(text || "REDBAN").toUpperCase().slice(0, 10);
-  const frontMat = createPixelMaterial(letterColor);
+  const frontMat = createGlowMaterial(letterColor, { emissive: "#ffd1a0", intensity: 1.35 });
   const backMat = createPixelMaterial(sideColor);
   const steelMat = createPixelMaterial(frameColor);
 
@@ -354,22 +354,13 @@ function createForklift() {
 function createFramedSign(text, width, height, {
   bgColor = "#f7f1e1",
   textColor = "#d93829",
-  borderColor = "#9e2b20",
   frameColor = "#3a2926",
-  textures = [],
 } = {}) {
   const group = new THREE.Group();
-  const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
-  textures.push(signTex);
-
   const frameMat = createPixelMaterial(frameColor);
-  const faceMat = createPixelMaterial(signTex);
-
-  const board = createWorldBox(width + 0.14, height + 0.14, 0.12, frameMat);
-  group.add(board);
-
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), faceMat);
-  face.position.z = 0.07;
+  group.add(createWorldBox(width + .14, height + .14, .12, frameMat));
+  const face = createSignPanel(text, width, height, { bgColor, textColor, depth: .018 });
+  face.position.z = .07;
   group.add(face);
 
   return group;
@@ -467,35 +458,59 @@ export function buildRedbanMarina(recipe, textures) {
   // Subtle rusty weathered patches on the +X roof slope (matching brian.png's weathered metal roof)
   const rustMat = createPixelMaterial(pal.rustPatch || "#b5663a");
   const slopeAngle = Math.atan2(roofH, w * 0.5);
+  // Project the weather plates onto the *actual* rendered sheet, rather
+  // than a second approximation of the slope that intersects the sheet.
+  mainRoof.updateMatrixWorld(true);
+  const slopeSheet = mainRoof.children[1]; // +X sheet after the ridge-axis rotation
+  const slopeNormal = new THREE.Vector3(0, 1, 0).transformDirection(slopeSheet.matrixWorld);
+  const roofPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(slopeNormal,
+    compound.worldToLocal(slopeSheet.localToWorld(new THREE.Vector3(0, 0.08, 0))));
+  function roofYAt(x, z, clearance = 0) {
+    return (clearance - roofPlane.constant - slopeNormal.x * Math.abs(x) - slopeNormal.z * z) / slopeNormal.y;
+  }
   const rustPatches = [
-    [1.15, 0.92, -1.9, 0.85, 1.3],
-    [1.65, 0.62, 2.2, 0.75, 1.1],
-    [0.75, 1.15, 0.8, 0.6, 0.9],
+    [1.15, -1.9, 0.85, 1.3],
+    [1.65, 2.2, 0.75, 1.1],
+    [0.75, 0.8, 0.6, 0.9],
   ];
-  for (const [rx, ry, rz, rw, rd] of rustPatches) {
-    const patch = createWorldBox(rw, 0.03, rd, rustMat);
-    patch.position.set(rx, slabH + wallH + ry, rz);
+  for (const [rx, rz, rw, rd] of rustPatches) {
+    const patch = createWorldBox(rw, 0.02, rd, rustMat);
+    patch.position.set(rx, roofYAt(rx, rz, 0.025), rz);
     patch.rotation.z = -slopeAngle;
     compound.add(patch);
   }
 
-  // Roof ridge vents
-  for (const vz of [-2.4, 2.1]) {
+  // Keep roof vents out of the ridge sign and bolt them down on the two pitches.
+  for (const [vx, vz] of [[1.38, -2.62], [-1.38, 2.63]]) {
     const vent = createRoofVent("#7c878f");
-    vent.position.set(0, slabH + wallH + roofH + 0.04, vz);
+    vent.position.set(vx, roofYAt(vx, vz, 0.06), vz);
     compound.add(vent);
   }
 
-  // 4. Giant 3D "REDBAN" rooftop sign on the +X roof slope
+  // 4. One, two-sided rooftop sign. The opaque ridge-mounted backing
+  // occludes the reverse lettering instead of exposing a mirrored second
+  // sign through the gaps. Both faces clear the ridge cap and roof vents.
   const roofLetters = create3DRooftopLetters(signText, {
-    letterColor: "#e03c28",
+    letterColor: "#ffad86",
     sideColor: "#7a1b13",
     frameColor: "#232730",
     pixelSize: 0.155,
     depth: 0.2,
   });
-  roofLetters.position.set(w * 0.24, slabH + wallH + roofH * 0.52, 0.1);
+  const signBottom = slabH + wallH + roofH + 0.36;
+  const signWidth = (signText.length * 5 + Math.max(0, signText.length - 1) * 1.4) * 0.155 + 0.4;
+  const backboard = createWorldBox(0.32, 1.28, signWidth, createPixelMaterial("#3b2825"));
+  backboard.position.set(0, signBottom + 0.545, 0);
+  compound.add(backboard);
+  roofLetters.name = "RedbanStreetSign";
+  roofLetters.position.set(0.17, signBottom, 0);
   compound.add(roofLetters);
+
+  const waterLetters = roofLetters.clone(true);
+  waterLetters.name = "RedbanWaterSign";
+  waterLetters.position.x = -0.17;
+  waterLetters.rotation.y = Math.PI;
+  compound.add(waterLetters);
 
   // 5. Front (+X) wide open boat bay
   const bayW = 3.55;
@@ -511,6 +526,9 @@ export function buildRedbanMarina(recipe, textures) {
   const bayHeader = createWorldBox(0.22, 0.34, bayW + 0.16, trimWhiteMat);
   bayHeader.position.set(w * 0.5 + 0.02, slabH + bayH + 0.14, bayZ);
   compound.add(bayHeader);
+  const bayLight = createWorldBox(0.16, 0.08, 1.16, createGlowMaterial("#d9b38a", { emissive: "#ffd097", intensity: 1.35 }));
+  bayLight.position.set(w * 0.5 + 0.12, slabH + bayH + 0.04, bayZ);
+  compound.add(bayLight);
 
   // Flanking bay framing pillars
   for (const side of [-1, 1]) {
