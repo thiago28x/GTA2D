@@ -23,6 +23,7 @@ import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
+import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
 } from "../shared/dockside-playtest.js";
@@ -329,10 +330,12 @@ const dayNight = new DayNightController({
 // Build Coastal Island Terrain, Roads, Bridges & Piers for active region
 const urlParams = new URLSearchParams(location.search);
 const requestedRegionId = urlParams.get("regionId");
-const inDocksidePlaytest = gameConfig.docksidePlaytest === true && urlParams.get("offline") !== "1";
-const inWakeUpBroke = inDocksidePlaytest && gameConfig.wakeUpBroke === true;
-const activeRegion = getRegion(inDocksidePlaytest ? DOCKSIDE_REGION : requestedRegionId) || getRegion(DEFAULT_REGION_ID);
+const inLocalStoryPlaytest = gameConfig.docksidePlaytest === true && urlParams.get("offline") !== "1";
+const activeRegion = getRegion(window.__GAME_ACTIVE_REGION_ID__ ?? (inLocalStoryPlaytest ? DOCKSIDE_REGION : requestedRegionId))
+  || getRegion(DEFAULT_REGION_ID);
 const activeRegionId = activeRegion.id;
+const inDocksidePlaytest = inLocalStoryPlaytest && activeRegionId === DOCKSIDE_REGION;
+const inWakeUpBroke = inDocksidePlaytest && gameConfig.wakeUpBroke === true;
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
@@ -623,6 +626,10 @@ const missionHud = new MissionHUD({
   },
 });
 
+const missionChoiceUI = inDocksidePlaytest && gameConfig.storyWorkshop ? createMissionChoiceUI({
+  send: ({ missionId, stepId, optionId }) => net.sendMissionAction("choose", missionId, { stepId, optionId }),
+}) : null;
+
 let wakeContacts = [];
 const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
@@ -722,6 +729,15 @@ function setWakeContacts(contacts) {
   npcUi.updateContacts(!inWakeUpBroke || missionState?.wakeUpBroke?.completed ? contacts : []);
 }
 
+const storyCrossing = inDocksidePlaytest && gameConfig.storyWorkshop && gameConfig.storyArrivalRegion
+  ? document.getElementById("storyCrossing") : null;
+storyCrossing?.addEventListener("click", () => {
+  if (storyCrossing.hidden || !net.isOnline) return;
+  const destination = new URL("./game.html", location.href);
+  destination.searchParams.set("regionId", gameConfig.storyArrivalRegion);
+  location.assign(destination.href);
+});
+
 function applyMissionState(state, notify = false) {
   const currentId = state?.run?.missionId;
   if (notify && state?.run?.status === "succeeded" && window.TurboAttribution) {
@@ -730,6 +746,8 @@ function applyMissionState(state, notify = false) {
   const paid = notify && currentId && state.run.status === "succeeded"
     && missionState?.run?.status === "reward_pending";
   missionState = state;
+  if (storyCrossing) storyCrossing.hidden = state?.chapter?.debtDue !== 0 ||
+    !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);
   missionHud.update(state, { paid });
   syncDocksidePhone(state);
   if (inWakeUpBroke) {
@@ -752,7 +770,7 @@ const net = new NetClient({
   initialResume: window.__DEV_RESUME__,
   onAuthClosed(code) {
     clearDevResume();
-    if (inDocksidePlaytest) {
+    if (inLocalStoryPlaytest) {
       showLoadError(code === 4002 ? "This playtest is open in another tab." : "Refresh to reconnect the local playtest.");
       return;
     }
@@ -763,7 +781,7 @@ const net = new NetClient({
   },
   onLobbyRedirect(_code, message) {
     clearDevResume();
-    if (inDocksidePlaytest) {
+    if (inLocalStoryPlaytest) {
       // The old disposable session can still be leaving when Replay
       // requests a room. A local test has no regular lobby/login.
       if (playtestJoinRetries++ < 5) {
@@ -781,7 +799,7 @@ const net = new NetClient({
     location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
-    if (!inDocksidePlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
+    if (!inLocalStoryPlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
       rememberDevRegion(authUser?.id, net.resumeRegionId, net.resumeUntil);
     }
     // No server means there is no saved checkpoint to restore: the default
@@ -899,7 +917,7 @@ const net = new NetClient({
     }
   },
   onWelcome(msg) {
-    if (inDocksidePlaytest) playtestJoinRetries = 0;
+    if (inLocalStoryPlaytest) playtestJoinRetries = 0;
     else rememberDevRegion(authUser?.id, msg.regionId);
     if (interiorState) {
       interiorState = null;
@@ -2442,7 +2460,7 @@ window.addEventListener("focus", () => {
   syncAudioWithTabState();
 });
 window.addEventListener("pagehide", () => {
-  if (inDocksidePlaytest) net.disconnect();
+  if (inLocalStoryPlaytest) net.disconnect();
   else if (net.isOnline) rememberDevRegion(authUser?.id, net.resumeRegionId);
   tabHidden = true;
   syncAudioWithTabState();
@@ -3207,8 +3225,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "q" && !e.repeat && interiorState) interiorShopIndex += 1;
   if (k === "t" && !e.repeat) {
-    if (inWakeUpBroke) talkToNearestNpc();
-    else if (!inDocksidePlaytest) net.sendDevSpawnCar();
+    if (inLocalStoryPlaytest && gameConfig.wakeUpBroke) talkToNearestNpc();
+    else if (!inLocalStoryPlaytest) net.sendDevSpawnCar();
   } // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {
@@ -3680,6 +3698,11 @@ function tick(now) {
   policeView.update(dt, now);
   syncNamedNpcs(now);
   missionMarker.tick(dt, player);
+  if (missionChoiceUI) {
+    const run = settingsOverlay.hidden && !wakeIntro?.playing && !interiorState ? missionState?.run : null;
+    missionChoiceUI.update(run, player, run?.objective?.kind === "choice"
+      ? missionState?.catalog?.find(({ id }) => id === run.missionId)?.giver : null);
+  }
   docksidePhone?.refreshAvailability();
   if (docksideCarMarker) {
     const run = missionState?.run;

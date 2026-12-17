@@ -1,12 +1,12 @@
 import {
-  abandonMission, createMissionRunner, getMissionState, requiredVehicleModel,
+  abandonMission, chooseMissionOption, createMissionRunner, getMissionState, requiredVehicleModel,
   startMission, stepMission,
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
 import baseWorkshop from "../../data/missions/story-workshop.json" with { type: "json" };
 import {
   TRAVIS_CAR_MISSION, WAKE_UP_BROKE, WAKE_STEPS, WAKE_VERSION,
-  wakeText, wakeUpBrokeRun,
+  WAKE_DEBT, wakeText, wakeUpBrokeRun,
 } from "../../shared/wake-up-broke.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, docksideText } from "../../shared/dockside-playtest.js";
@@ -15,6 +15,25 @@ import { materializeWorkshop, missionOfferId } from "../../shared/story-workshop
 // The loopback playtest uses an isolated memory store. Preserve an active
 // attempt across a page reload without writing to production mission rows.
 const docksideRunsByStore = new WeakMap();
+
+function addCourierOvertime(catalog) {
+  const dockside = catalog.find(({ id }) => id === DOCKSIDE_MISSION);
+  const settlement = catalog.find(({ id }) => id === "pay_redban");
+  if (!dockside || !settlement?.reward.debtCash) return catalog;
+  const cash = Math.ceil(Math.max(0, settlement.reward.debtCash - settlement.reward.cash) / 2);
+  if (!cash) return catalog;
+  return [...catalog, ...[1, 2].map((number) => ({
+    ...dockside, id: "redban_overtime_" + number, overtime: true, requires: ["parole_check"],
+    title: "Redban's Courier Overtime " + number,
+    preview: "An optional paid run if you're short of Redban's settlement.",
+    briefing: "If you're short, take an extra parcel from the marina to Sundial Bait & Ice. Pays $" + cash + ".",
+    reward: { cash },
+    steps: [
+      { id: "pickup", type: "reach_zone", anchor: "MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Pick up Redban's extra parcel at the marina." },
+      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Deliver the extra parcel to Sundial Bait & Ice.", modifiers: { timeLimitSec: 50 } },
+    ],
+  }))];
+}
 
 export class MissionService {
   constructor(store, regionId, docksidePlaytest = null) {
@@ -42,6 +61,7 @@ export class MissionService {
         } : {}),
       };
       runner.catalog = materializeWorkshop(story ?? baseWorkshop);
+      if (story) runner.catalog = addCourierOvertime(runner.catalog);
       if (!story) runner.catalog = runner.catalog.filter(({ id }) => [TRAVIS_CAR_MISSION, DOCKSIDE_MISSION].includes(id));
     } else if (this.docksidePlaytest) {
       runner.anchors = {
@@ -62,6 +82,7 @@ export class MissionService {
       runner,
       story,
       paidCash: new Map(),
+      storyHome: null,
       wake: this.docksidePlaytest?.wakeUpBroke ? { index: 0, saving: null } : null,
       completed: new Set(),
       pending: new Map(),
@@ -82,7 +103,13 @@ export class MissionService {
         const late = expired && step.modifiers?.latePayoutPercent !== undefined;
         const status = expired && !late ? "failed" : "active";
         runner.uiCard = mission; // The in-flight briefing/reward also stays pinned after edits.
-        runner.run = { mission, status, stepIndex: saved.stepIndex, elapsed, late };
+        runner.run = {
+          mission, status, stepIndex: saved.stepIndex, elapsed, late,
+          ...(saved.pursuit ? { pursuit: { ...saved.pursuit, captures: player.law?.respawns ?? 0, restore: !saved.pursuit.escaped } } : {}),
+          ...(saved.ride ? { ride: { ...saved.ride, rebind: true } } : {}),
+          ...(saved.choices ? { choices: { ...saved.choices }, choiceRoute: saved.choiceRoute, rewardBonus: saved.rewardBonus } : {}),
+          ...(saved.escort ? { escort: saved.escort } : {}),
+        };
         if (status === "active") {
           player.docksideCarPose = saved.carPose;
           player.travisCarPose = saved.travisCarPose;
@@ -94,12 +121,23 @@ export class MissionService {
   }
 
   unlocked(player, mission) {
+    if (mission.overtime) {
+      const { runner, storyHome, completed } = player.missions;
+      const pay = runner.catalog.find(({ id }) => id === "pay_redban");
+      if (storyHome || completed.has("pay_redban") || !pay || player.money >= pay.reward.debtCash - pay.reward.cash) return false;
+    }
     return (mission.requires ?? []).every((id) => id === WAKE_UP_BROKE
       ? !!player.missions.wake && !this.wakeUpBrokeInProgress(player) : player.missions.completed.has(id));
   }
 
   missingAnchor(player, mission) {
-    return mission.steps.find(({ anchor }) => !player.missions.runner.anchors[anchor])?.anchor ?? null;
+    if (mission.reward.debtCash && !this.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER) return "OWNED_TRAILER";
+    for (const step of mission.steps) {
+      if (!player.missions.runner.anchors[step.anchor]) return step.anchor;
+      const missing = step.options?.find(({ route }) => route?.anchor && !player.missions.runner.anchors[route.anchor]);
+      if (missing) return missing.route.anchor;
+    }
+    return null;
   }
 
   offerFor(player) {
@@ -110,7 +148,10 @@ export class MissionService {
       ? runner.catalog.find(({ id }) => id === runner.run.mission.id) : null;
     const available = (mission) => mission && mission.id !== TRAVIS_CAR_MISSION && this.unlocked(player, mission)
       && !completed.has(mission.id) && !this.missingAnchor(player, mission);
-    const mission = available(retry) ? retry : runner.catalog.find(available);
+    const mission = player.missions.overtimeSuggested
+      ? runner.catalog.find((card) => card.overtime && available(card))
+        ?? (available(retry) ? retry : runner.catalog.find(available))
+      : available(retry) ? retry : runner.catalog.find((card) => !card.overtime && available(card));
     return mission ? { id: missionOfferId(mission), missionId: mission.id } : null;
   }
 
@@ -136,6 +177,9 @@ export class MissionService {
         index: wake.index, completed: !waking,
       } } : {}),
       ...(this.docksidePlaytest ? { offer: this.offerFor(player) } : {}),
+      ...(story && (completed.has("parole_check") || player.missions.storyHome) ? {
+        chapter: { debtDue: player.missions.storyHome ? 0 : WAKE_DEBT, trailer: player.missions.storyHome },
+      } : {}),
       // Vehicle-locked missions (taxi fares) are only visible while driving
       // that vehicle. The active run stays listed so it can be abandoned
       // after stepping out mid-fare.
@@ -157,6 +201,7 @@ export class MissionService {
             ...(category ? { category } : {}),
             ...(missingAnchor ? { blocked: "Set the " + missingAnchor + " pin in Map Editor → Story Mode." } : {}),
             ...(story || wake ? { preview, firstClearOnly: true } : {}),
+            ...(reward.debtCash ? { debtCash: reward.debtCash, debtPaid: completed.has(id) && !!player.missions.storyHome } : {}),
             ...(id === TRAVIS_CAR_MISSION ? { noPayout: true } : {}),
             rewardCash: paidCash.get(id) ?? pending.get(id)?.progress.cash ?? reward.cash,
             giver: resolveMissionNpc(giver),
@@ -213,6 +258,10 @@ export class MissionService {
       return;
     }
     if (this.wakeUpBrokeInProgress(player)) return;
+    if (message.action === "choose") {
+      if (player.missions.story && chooseMissionOption(runner, player, message)) this.handleTransition(player);
+      return;
+    }
     if ((player.missions.story || player.missions.wake) && message.action !== "abandon") {
       const { completed } = player.missions;
       const offer = this.offerFor(player);
@@ -242,44 +291,57 @@ export class MissionService {
     if (message.action === "start" && typeof message.missionId === "string" && !pending.size) {
       if (startMission(runner, message.missionId, player)) this.publish(player);
     } else if (message.action === "abandon" && abandonMission(runner)) {
+      this.stepsAuthority?.cleanupEscort?.(player, runner.run);
       this.publish(player);
     }
   }
 
-  step(player, dt) {
+  handleTransition(player) {
     const session = player.missions;
-    if (stepMission(session.runner, player, dt)) {
-      const { mission, status } = session.runner.run;
-      if (status === "succeeded" || status === "failed") {
-        player.analyticsPending = Promise.resolve(player.analyticsPending)
-          .then(async () => {
-            await this.store.recordAnalyticsEvent?.({
-              playerId: player.id,
-              eventName: status === "succeeded" ? "mission_completed" : "mission_failed",
-              properties: { missionId: mission.id },
-              regionId: this.regionId,
-              isTest: player.isTest,
+    const { mission, status, choices } = session.runner.run;
+    if (session.runner.run.settlementShortfall > 0) session.overtimeSuggested = true;
+    if (status === "failed") this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);
+    if (status === "succeeded" || status === "failed") {
+      player.analyticsPending = Promise.resolve(player.analyticsPending)
+        .then(async () => {
+          await this.store.recordAnalyticsEvent?.({
+            playerId: player.id,
+            eventName: status === "succeeded" ? "mission_completed" : "mission_failed",
+            properties: { missionId: mission.id },
+            regionId: this.regionId,
+            isTest: player.isTest,
+            isImpersonation: player.isImpersonation,
+          });
+          if (status === "succeeded") {
+            await this.store.markActivated?.(player.id, {
               isImpersonation: player.isImpersonation,
             });
-            if (status === "succeeded") {
-              await this.store.markActivated?.(player.id, {
-                isImpersonation: player.isImpersonation,
-              });
-            }
-          })
-          .catch((e) => console.warn("[analytics] mission event failed:", e.message));
-      }
-      // Crime points pay on every completion (fares are repeatable);
-      // cash below stays first-clear only.
-      if (status === "succeeded") this.onComplete?.(player, mission);
-      if (status === "succeeded" && !session.completed.has(mission.id)) {
-        session.pending.set(mission.id, {
-          progress: { version: mission.version, cash: session.runner.run.awardCash ?? mission.reward.cash },
-          saved: false,
-        });
-      }
-      this.publish(player);
+          }
+        })
+        .catch((e) => console.warn("[analytics] mission event failed:", e.message));
     }
+    // Crime points pay on every completion (fares are repeatable);
+    // cash below stays first-clear only.
+    if (status === "succeeded") this.onComplete?.(player, mission);
+    if (status === "succeeded" && !session.completed.has(mission.id)) {
+      session.pending.set(mission.id, {
+        progress: {
+          version: mission.version, cash: session.runner.run.awardCash ?? mission.reward.cash,
+          ...(choices ? { choices: { ...choices } } : {}),
+          ...(mission.reward.debtCash && session.story ? {
+            debtCash: mission.reward.debtCash,
+            homeId: this.docksidePlaytest.workshopAnchors.OWNED_TRAILER.buildingId,
+          } : {}),
+        },
+        saved: false,
+      });
+    }
+    this.publish(player);
+  }
+
+  step(player, dt) {
+    const session = player.missions;
+    if (stepMission(session.runner, player, dt, this.stepsAuthority)) this.handleTransition(player);
     if ((!session.ready || session.pending.size) && Date.now() >= session.retryAt) {
       this.flush(player);
     }
@@ -312,11 +374,13 @@ export class MissionService {
         if (status === "succeeded") {
           session.completed.add(missionId);
           if (Number.isSafeInteger(progress?.cash)) session.paidCash.set(missionId, progress.cash);
+          if (session.story && progress?.debtCash === WAKE_DEBT) this.rememberTrailer(player, progress);
         }
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });
       }
       if (this.docksidePlaytest) {
-        const mission = session.runner.catalog.findLast(({ id }) => session.completed.has(id) || session.pending.has(id));
+        const mission = session.runner.catalog.findLast(({ id, overtime }) => !overtime && (session.completed.has(id) || session.pending.has(id)))
+          ?? session.runner.catalog.findLast(({ id }) => session.completed.has(id) || session.pending.has(id));
         if (mission) {
           session.runner.run = { mission, status: "succeeded", stepIndex: mission.steps.length, elapsed: 0 };
         }
@@ -328,21 +392,43 @@ export class MissionService {
         await this.store.saveMissionProgress(player.id, missionId, "reward_pending", pending.progress);
         pending.saved = true;
       }
-      if (pending.progress.cash > 0) {
+      const gross = pending.progress.cash;
+      const debt = session.story ? pending.progress.debtCash ?? 0 : 0;
+      const deltaMoney = gross - debt;
+      if (deltaMoney !== 0) {
         const result = await this.store.applyEconomyTx({
           playerId: player.id,
           idempotencyKey: `mission:${missionId}:${player.id}`,
-          deltaMoney: pending.progress.cash,
-          reason: "mission_reward",
-          meta: { missionId },
+          deltaMoney,
+          reason: debt ? "mission_debt_settlement" : "mission_reward",
+          meta: debt ? { missionId, debt, gross } : { missionId },
         });
-        if (!result.ok) throw new Error(result.error);
+        if (!result.ok) {
+          if (debt && result.error === "INSUFFICIENT_FUNDS" && session.runner.run?.mission.id === missionId) {
+            const run = session.runner.run;
+            await this.store.saveMissionProgress(player.id, missionId, "active", { version: run.mission.version });
+            run.status = "active";
+            run.stepIndex = run.mission.steps.length - 1;
+            run.settlementShortfall = Math.max(1, debt - gross - player.money);
+            session.pending.delete(missionId);
+            continue;
+          }
+          throw new Error(result.error);
+        }
         player.money = result.money;
       }
       await this.store.saveMissionProgress(player.id, missionId, "succeeded", pending.progress);
       session.completed.add(missionId);
       session.paidCash.set(missionId, pending.progress.cash);
+      if (debt) this.rememberTrailer(player, pending.progress);
       session.pending.delete(missionId);
+    }
+  }
+
+  rememberTrailer(player, progress) {
+    const home = this.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER;
+    if (home?.buildingId && home.buildingId === progress.homeId) {
+      player.missions.storyHome = { id: home.buildingId, name: "Your trailer · Oyster Mill", x: home.x, z: home.z };
     }
   }
 
@@ -359,6 +445,16 @@ export class MissionService {
           leftAt: Date.now(),
           carPose: player.docksideCarPose ?? null,
           travisCarPose: player.travisCarPose ?? null,
+          pursuit: run.pursuit ? {
+            ...run.pursuit,
+            minimum: Math.max(run.pursuit.minimum, player.law?.stars ?? 0),
+            escaped: (player.law?.stars ?? 0) === 0 && run.pursuit.escaped,
+          } : null,
+          ride: run.ride ? { ...run.ride } : null,
+          choices: run.choices ? { ...run.choices } : null,
+          choiceRoute: run.choiceRoute ? { ...run.choiceRoute } : null,
+          rewardBonus: run.rewardBonus ?? 0,
+          escort: run.escort ? structuredClone(run.escort) : null,
         });
       } else this.docksideRuns.delete(player.id);
     }

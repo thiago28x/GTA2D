@@ -364,7 +364,7 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
       ]));
       expect(cards[0].id).toBe("get_travis_a_car");
       expect(cards.every((card, i) => card.requires.includes(cards[i - 1]?.id ?? WAKE_UP_BROKE))).toBe(true);
-      const action = (verb, missionId) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId });
+      const action = (verb, missionId, options = {}) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId, ...options });
       const next = (name, match) => receive(socket, (p) => p.type === S2C.MISSION_STATE && match(p), name);
       const paidKeys = [];
       let activation = next("automatic first job", ({ run }) => run?.missionId === cards[0].id && run.status === "active");
@@ -383,10 +383,7 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
         }
 
         let { run } = await activation;
-        const vehicle = server.room.vehicles.getAllMeta().find((car) =>
-          i === 0 ? car.model === card.steps[0].vehicleModel : car.model === DOCKSIDE_CAR_ID);
-        expect(vehicle).toBeTruthy();
-        const car = server.room.vehicles.get(vehicle.n);
+        const leadModel = i === 0 ? card.steps[0].vehicleModel : DOCKSIDE_CAR_ID;
         for (const [index, step] of card.steps.entries()) {
           expect(run.stepIndex).toBe(index);
           expect(run.objective.label).toBe(step.label);
@@ -395,21 +392,70 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
           const last = index === card.steps.length - 1;
           const advanced = next(card.id + "/" + step.id, (state) => state.run?.missionId === card.id &&
             (last ? state.run.status === "succeeded" && state.offer?.missionId === cards[i + 1]?.id : state.run.stepIndex === index + 1));
+          if (step.type === "choice") {
+            if (player.vehicleId) {
+              const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, card.id + " exit to choose");
+              send(socket, { type: C2S.VEHICLE_EXIT });
+              await exited;
+            }
+            Object.assign(player, { x, z });
+            const optionId = step.id === "delivery_choice" ? "skim" : step.options[0].id;
+            action("choose", card.id, { stepId: step.id, optionId });
+            ({ run } = await advanced);
+            continue;
+          }
+          const repairedCar = step.modifiers?.repairedEscortCar && server.room.vehicles.get(player.missions.runner.run.escort?.netId);
+          const vehicle = repairedCar ? { n: repairedCar.netId } : server.room.vehicles.getAllMeta().find(({ model }) => model === leadModel);
+          expect(vehicle).toBeTruthy();
+          const car = server.room.vehicles.get(vehicle.n);
           if (player.vehicleId !== vehicle.n) {
+            if (player.vehicleId) {
+              const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, card.id + " change cars");
+              send(socket, { type: C2S.VEHICLE_EXIT });
+              await exited;
+            }
             Object.assign(player, { x: car.x, z: car.z + 1 });
             const entered = receive(socket, (p) => p.type === S2C.SNAPSHOT && p.self.vehicleId === vehicle.n, card.id + " vehicle");
             send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: vehicle.n });
             await entered;
           }
+          if (step.modifiers?.escort) {
+            for (let attempt = 0; attempt < 35 && !player.missions.runner.run.escort; attempt++) await Bun.sleep(15);
+            const escort = player.missions.runner.run.escort;
+            const follower = server.room.vehicles.get(escort?.netId);
+            expect(follower).toMatchObject({ modelId: "corsaWind", missionEscortLocked: true });
+            Object.assign(car, { x, z });
+            await Bun.sleep(90);
+            expect(player.missions.runner.run.stepIndex).toBe(index);
+            // Fixture positioning covers the authoritative arrival/repair
+            // hook; physical following and obstacles have their own suite.
+            Object.assign(follower, { x, z });
+            server.room.vehicles.grid.upsert(follower.netId, x, z);
+            Object.assign(escort.state, { x, z, traveled: 10, trail: [], sampledLeader: { x, z } });
+          }
           Object.assign(car, { x, z });
+          const expectedHeat = step.modifiers?.startWantedStars ?? (card.id === "pay_redban" && step.id === "delivery" ? 2 : 0);
+          if (expectedHeat) {
+            for (let attempt = 0; attempt < 30 && player.law.stars < expectedHeat; attempt++) {
+              await Bun.sleep(15);
+            }
+            expect(player.law.stars).toBeGreaterThanOrEqual(expectedHeat);
+            expect(player.missions.runner.run.stepIndex).toBe(index);
+            server.room.police.clear(player, "ESCAPED");
+          }
           ({ run } = await advanced);
         }
 
         const progress = (await store.getMissionProgress(profile.user.id)).find(({ missionId }) => missionId === card.id);
-        expect(progress).toMatchObject({ status: "succeeded", progress: { cash: card.reward.cash } });
+        const grossCash = card.reward.cash + (card.id === "pay_redban" ? 500 : 0);
+        expect(progress).toMatchObject({ status: "succeeded", progress: { cash: grossCash } });
+        if (card.id === "pay_redban") {
+          expect(progress.progress).toMatchObject({ debtCash: 2500, homeId: "vk-lot-15", choices: { delivery_choice: "skim" } });
+          expect(server.room.missions.view(player).chapter).toMatchObject({ debtDue: 0, trailer: { id: "vk-lot-15" } });
+        }
         const key = "mission:" + card.id + ":" + profile.user.id;
-        if (card.reward.cash > 0) {
-          expect(store.ledger.get(key)).toMatchObject({ deltaMoney: card.reward.cash });
+        if (grossCash > 0) {
+          expect(store.ledger.get(key)).toMatchObject({ deltaMoney: grossCash - (card.reward.debtCash ?? 0) });
           paidKeys.push(key);
         } else {
           expect(store.ledger.has(key)).toBe(false);

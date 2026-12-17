@@ -86,15 +86,16 @@ export class MissionMarker {
     if (passenger) {
       this._ensurePassenger(passenger);
       this.lastObjective = objective;
+      const passengerAboard = objective.role === "ride" || objective.role === "dropoff";
       if (objective.role === "pickup" && this.passengerState !== "waiting") {
         const spot = curbSpot(objective);
         this.passenger.built.group.position.set(spot.x, 0.04, spot.z);
         this._setPassengerState("waiting");
-      } else if (objective.role === "dropoff" && this.passengerState === "waiting") {
+      } else if (passengerAboard && this.passengerState === "waiting") {
         const pos = this.passenger.built.group.position;
         this.from = { x: pos.x, z: pos.z };
         this._setPassengerState("boarding");
-      } else if (objective.role === "dropoff" && this.passengerState === "none") {
+      } else if (passengerAboard && this.passengerState === "none") {
         // Reconnected after picking up: already aboard, never spawn at origin.
         this._setPassengerState("riding");
       }

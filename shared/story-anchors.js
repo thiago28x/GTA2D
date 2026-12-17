@@ -46,11 +46,13 @@ export const STORY_MISSIONS = Object.freeze([
       { id: "vicekey.bob_marina", label: "Bob's marina meeting", role: "NPC", buildingId: "vk-redban-marina" },
       { id: "vicekey.bob_test_drive", label: "Marina test drive", role: "Checkpoint" },
       { id: "vicekey.jake_marina", label: "Jake's marina pickup", role: "Pickup", buildingId: "vk-redban-marina" },
+      { id: "vicekey.jake_diner_back", label: "Jake's handoff behind Seagrape Diner", role: "Delivery", buildingId: "shoreline-diner" },
       ...Array.from({ length: 5 }, (_, i) => ({
         id: "vicekey.luana_checkpoint_" + (i + 1), label: "Getaway checkpoint " + (i + 1), role: "Checkpoint",
       })),
       { id: "vicekey.stephanie_diner", label: "Stephanie's diner stop", role: "Checkpoint", buildingId: "shoreline-diner" },
       { id: "vicekey.marina_crossing", label: "Marina crossing", role: "Checkpoint" },
+      { id: "vicekey.owned_trailer", label: "Your Oyster Mill safehouse", role: "Spawn", auxiliary: true, buildingId: "vk-lot-15" },
     ],
   },
 ].map((mission) => Object.freeze({ ...mission, points: Object.freeze(mission.points.map(Object.freeze)) })));

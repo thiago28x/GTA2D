@@ -4,7 +4,7 @@ import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.
 import { martaLocations } from "../shared/marta-locations.js";
 import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { createStoryWorkshop } from "./services/story-workshop.js";
-import { WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
+import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
@@ -37,6 +37,11 @@ import {
   decodeMessage,
   encodeMessage,
 } from "../shared/protocol.js";
+
+const STORY_ARRIVAL_REGION = "mangrove-bay-2";
+const STORY_DEPARTURE_MISSION = "leave_vice_key";
+const STORY_DEBT_MISSION = "pay_redban";
+const STORY_CROSSING_GUIDANCE = "Settle Redban's debt, finish Leave Vice Key, then use the story crossing.";
 
 const ROOT = resolve(import.meta.dir, "..");
 const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
@@ -181,6 +186,19 @@ export async function createGameServer(overrides = {}) {
     throw new Error("The mission workshop requires the isolated, direct local story playtest.");
   }
   const storyWorkshop = localDev?.storyWorkshopPath ? createStoryWorkshop(localDev.storyWorkshopPath) : null;
+  const isWorkshopArrival = (regionId) => !!storyWorkshop && regionId === STORY_ARRIVAL_REGION;
+  const isStoryProfile = (user) => !!user?.isTest && user.username?.startsWith("Dockside_");
+  async function hasWorkshopCrossing(user, req, srv) {
+    if (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)) return false;
+    const homeId = room.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER?.buildingId;
+    if (!homeId) return false;
+    const records = await store.getMissionProgress(user.id);
+    const paid = records.some(({ missionId, status, progress }) =>
+      missionId === STORY_DEBT_MISSION && status === "succeeded" &&
+      progress?.debtCash === WAKE_DEBT && progress.homeId === homeId);
+    return paid && records.some(({ missionId, status }) =>
+      missionId === STORY_DEPARTURE_MISSION && status === "succeeded");
+  }
 
   let reviewMap = null;
   if (localDev?.readOnlyMap !== undefined) {
@@ -410,8 +428,18 @@ export async function createGameServer(overrides = {}) {
 
       if (url.pathname === "/__story-workshop") {
         if (!storyWorkshop || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
-        const missing = Object.entries(room.docksidePlaytest?.workshopAnchors ?? {}).filter(([, point]) => !point).map(([anchor]) => anchor);
-        return storyWorkshop.handle(req, missing);
+        const layout = room.docksidePlaytest;
+        const available = {
+          MARINA: layout?.MARINA, BAIT_SHOP: layout?.BAIT_SHOP,
+          ...layout?.workshopAnchors,
+          JAKE_BLUE_STILT: layout?.wakeUpBroke?.signatureCar,
+          TRAVIS_TRAILER: layout?.wakeUpBroke?.returnCar,
+        };
+        const needed = new Set(storyWorkshop.snapshot().missions.flatMap(({ steps, reward }) => [
+          ...(reward?.debtCash ? ["OWNED_TRAILER"] : []),
+          ...steps.flatMap((step) => [step.anchor, ...(step.options ?? []).flatMap(({ route }) => route?.anchor ?? [])]),
+        ]));
+        return storyWorkshop.handle(req, [...needed].filter((anchor) => !available[anchor]));
       }
 
       if (url.pathname === "/__dockside-playtest") {
@@ -419,8 +447,11 @@ export async function createGameServer(overrides = {}) {
         if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
         const token = bearer(req);
         const existing = token ? await auth.authenticate(token) : null;
-        if (existing?.isTest && existing.username?.startsWith("Dockside_")) {
-          return Response.json({ token, user: existing, wakeUpBroke }, { headers: { "Cache-Control": "no-store" } });
+        if (isStoryProfile(existing)) {
+          const crossingRegionId = await hasWorkshopCrossing(existing, req, srv) ? STORY_ARRIVAL_REGION : null;
+          return Response.json({ token, user: existing, wakeUpBroke,
+            ...(storyWorkshop ? { crossingRegionId } : {}),
+          }, { headers: { "Cache-Control": "no-store" } });
         }
         const id = crypto.randomUUID();
         const account = await auth.signup({
@@ -437,7 +468,9 @@ export async function createGameServer(overrides = {}) {
           ...(wakeUpBroke ? { startingMoney: WAKE_STARTING_CASH } : {}),
         });
         if (!setup.ok) return new Response("Could not set up test profile", { status: 503 });
-        return Response.json({ token: account.token, user: setup.user, wakeUpBroke }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ token: account.token, user: setup.user, wakeUpBroke,
+          ...(storyWorkshop ? { crossingRegionId: null } : {}),
+        }, { headers: { "Cache-Control": "no-store" } });
       }
 
       if (localDev && req.method === "GET") {
@@ -519,6 +552,16 @@ export async function createGameServer(overrides = {}) {
       }
 
       try {
+        // The isolated workshop crossing is an in-game story handoff, not a
+        // generic level-gated lobby route. Never issue a lobby ticket for it.
+        if (storyWorkshop && url.pathname === "/lobby/join" && req.method === "POST") {
+          const request = await req.clone().json().catch(() => null);
+          if (isWorkshopArrival(typeof request?.regionId === "string" ? request.regionId.trim() : null)) {
+            const user = await auth.authenticate(bearer(req));
+            if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+            return err(403, "STORY_CROSSING_ONLY", STORY_CROSSING_GUIDANCE, cors);
+          }
+        }
         const ip = resolveClientIp(req, srv, config.trustProxy);
         const res =
           (await authRoutes(req, url, cors, ip)) ||
@@ -550,6 +593,8 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/ws") {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        // Resolve before upgrading; JOIN keeps its synchronous admission path.
+        const workshopCrossing = await hasWorkshopCrossing(user, req, srv);
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "game",
@@ -560,6 +605,7 @@ export async function createGameServer(overrides = {}) {
             ticket: url.searchParams.get("ticket") || "",
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
+            workshopCrossing,
             handshakeTimer: null,
             win: { t: 0, n: 0 },
           },
@@ -607,7 +653,7 @@ export async function createGameServer(overrides = {}) {
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
               ...(reviewMap ? { readOnlyMap: true } : {}),
               ...(storyWorkshop && isDirectLocalRequest(req, srv)
-                ? { storyWorkshop: true, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
+                ? { storyWorkshop: true, storyArrivalRegion: STORY_ARRIVAL_REGION, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
               ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
@@ -683,6 +729,10 @@ export async function createGameServer(overrides = {}) {
         if (ws.data.kind === "lobby") {
           const user = ws.data.user;
           if (msg.type === "lobby_join") {
+            if (isWorkshopArrival(String(msg.regionId ?? "").trim())) {
+              ws.send(encodeMessage({ type: S2C.ERROR, code: "STORY_CROSSING_ONLY", message: STORY_CROSSING_GUIDANCE }));
+              return;
+            }
             const res = roomRegistry.requestJoin({
               playerId: user.id,
               username: user.username,
@@ -751,6 +801,10 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
               return;
             }
+            if (isWorkshopArrival(targetRoom.regionId) && !ws.data.workshopCrossing) {
+              sendWsErrorAndClose(ws, "LEVEL_LOCKED", STORY_CROSSING_GUIDANCE, 4003);
+              return;
+            }
           } else {
             const targetRegionId = String(msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
             const preferredRoomId = String(msg.roomId || ws.data.requestedRoomId || "").trim() || null;
@@ -763,8 +817,10 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "REGION_DISABLED", `${region.name} is currently disabled.`, 4003);
               return;
             }
-            if (!isRegionUnlocked(targetRegionId, user.level)) {
-              sendWsErrorAndClose(ws, "LEVEL_LOCKED", `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
+            const storyArrival = isWorkshopArrival(targetRegionId);
+            if (storyArrival ? !ws.data.workshopCrossing : !isRegionUnlocked(targetRegionId, user.level)) {
+              sendWsErrorAndClose(ws, "LEVEL_LOCKED",
+                storyArrival ? STORY_CROSSING_GUIDANCE : `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
               return;
             }
             const admit = systemMonitor.canAdmitPlayer();

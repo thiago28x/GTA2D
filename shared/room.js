@@ -1,4 +1,5 @@
 import { TRAVIS_CAR_MISSION, wakeSignatureVehicle } from "./wake-up-broke.js";
+import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
 import { Combat } from "./combat.js";
 import { SpatialGrid } from "./spatial-grid.js";
@@ -147,6 +148,19 @@ export class GameRoom {
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
+    if (this.missions && this.docksidePlaytest?.workshop) {
+      const escort = createRoomMissionEscort(this);
+      this.missions.stepsAuthority = {
+        stepEscort: escort.step,
+        cleanupEscort: escort.cleanup,
+        restoreEscort: escort.restore,
+        raiseWanted: (player, stars) => this.police.raiseTo(player, stars),
+        carStillUsable: (id) => {
+          const car = this.vehicles.get(id);
+          return !!car && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(car.state);
+        },
+      };
+    }
     this.combat = new Combat(this);
     this.tickCount = 0;
     this.crimeClock = 0; // seconds, drives streak/cap windows
@@ -372,6 +386,7 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.interior) return { ok: false, code: "IN_INTERIOR" };
     const target = this.vehicles.get(Number(vehicleNetId));
+    if (target?.missionEscortLocked) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
     const approach = { x: player.x, z: player.z };
     const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
@@ -845,6 +860,16 @@ export class GameRoom {
     });
     if (tx.ok) player.money = tx.money;
     return reply({ ok: true, amount });
+  }
+
+  missionSafehouseSpawn(player) {
+    if (!this.docksidePlaytest?.workshop) return null;
+    const home = player.missions?.storyHome;
+    if (!home) return null;
+    const point = this.docksidePlaytest.workshopAnchors?.OWNED_TRAILER;
+    if (point?.buildingId !== home.id || isPlayerInWater(point.x, point.z, .55, this.map)) return null;
+    if (this.vehicles.grid.queryRadius(point.x, point.z, 1.8).length) return null;
+    return { x: point.x, z: point.z };
   }
 
   handleMissionAction(playerId, message) {

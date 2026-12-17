@@ -14,6 +14,7 @@ export const VICE_KEY_ANCHORS = Object.freeze({
   BOB_TEST_DRIVE: "Redban Marina · Test drive ring",
   TRAVIS_TRAILER: "Travis's Trailer · Roadside",
   JAKE_MARINA: "Redban Marina · Jake's crate pickup",
+  JAKE_DINER_BACK: "Road behind Seagrape Diner",
   LUANA_CHECKPOINT_1: "Getaway practice 1 · West Coast",
   LUANA_CHECKPOINT_2: "Getaway practice 2 · West Inner",
   LUANA_CHECKPOINT_3: "Getaway practice 3 · West Cross",
@@ -26,6 +27,7 @@ export const VICE_KEY_ANCHORS = Object.freeze({
 const DINER = "shoreline-diner";
 const SURF = "vk-polish-sundial-surf-333";
 const TRAILER = "vk-lot-3";
+const DEED_TRAILER = "vk-lot-15";
 
 // Provisional route rings use fractions of existing drivable road paths.
 // They are defaults for playtest, never persisted as author-saved markers.
@@ -105,9 +107,23 @@ export function viceKeyLocations(map) {
   const roadBy = (site, id) => (roads.has(id) ? nearestRoad(site, [roads.get(id)]) : null)
     ?? nearestRoad(site, roads.values());
   const dinerRoad = roadBy(diner, "blue-west-inner");
+  // The diner has a front entrance only. Jake's handoff is on the authored
+  // road behind it, never a guessed door. If the author moves the building
+  // away from that road, only an explicit saved story pin can replace it.
+  const dinerRearLine = roads.get("blue-south-long");
+  const dinerRearRoad = dinerRearLine ? nearestRoad(diner, [dinerRearLine]) : undefined;
+  // Shift down the road past the building's nearest lot access.
+  const rearSpur = dinerRearRoad && atDistance(dinerRearLine, dinerRearRoad.along + 5);
+  const rearDx = rearSpur ? rearSpur.x - diner.pos[0] : 0;
+  const rearDz = rearSpur ? rearSpur.z - diner.pos[2] : 0;
+  const dinerRear = rearSpur && Math.hypot(rearDx, rearDz) < 20 &&
+    rearDx * Math.sin(diner.rotY ?? 0) + rearDz * Math.cos(diner.rotY ?? 0) <= -5
+    ? rearSpur : undefined;
   const surfRoad = roadBy(surf, "blue-south-neck");
   const trailerRoad = roadBy(trailer);
   const marinaRoad = roadBy(marina);
+  const deedTrailer = object(DEED_TRAILER);
+  const deedRoad = deedTrailer?.assetType?.includes("trailer") ? roadBy(deedTrailer) : null;
   const roadOffset = (hit, offset) => {
     if (!hit) return undefined;
     const { line, along } = hit;
@@ -130,8 +146,13 @@ export function viceKeyLocations(map) {
   set("BOB_TEST_DRIVE", roadOffset(marinaRoad, 18), 4.8);
   set("TRAVIS_TRAILER", storyPoint(map, "travis.return", trailerRoad), 5, trailer);
   set("JAKE_MARINA", roadOffset(marinaRoad, 7), 5, marina);
+  set("JAKE_DINER_BACK", dinerRear, 4.5);
   set("STEPHANIE_DINER", roadOffset(dinerRoad, 14), 4.5, diner);
   set("MARINA_CROSSING", roadOffset(marinaRoad, 28), 4.5);
+  if (deedRoad) {
+    set("OWNED_TRAILER", deedRoad, 4, deedTrailer);
+    if (locations.OWNED_TRAILER) locations.OWNED_TRAILER.buildingId = deedTrailer.id;
+  }
   for (const [key, [roadId, fraction]] of Object.entries(ROUTE_RINGS)) {
     const road = roads.get(roadId);
     set(key, road && atDistance(road, road.length * fraction), 5.8);

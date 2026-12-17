@@ -1,14 +1,23 @@
 # Mission Workshop: the small, reusable mission system
 
-This is the implementation and rollout guide for the Vice Key story playtest. The older [deep design](mission-system-plan.md) and [content plan](mission-content-plan.md) are a backlog, not a list of shipped mechanics.
+This is the implementation and rollout guide for the complete local Vice Key chapter playtest. The older [deep design](mission-system-plan.md) and [content plan](mission-content-plan.md) are a backlog, not a list of shipped mechanics.
 
 ## What is in this slice
 
 | Story order | Mission | Category | How it runs |
 | --- | --- | --- | --- |
-| 1 | Wake Up Broke | Composite | The Corsa crash uses the existing cinematic adapter. The catalog supplies the category and English copy overrides; the camera cues and theft/handoff logic remain code-owned. |
-| 2 | Dockside Drop | Fetch / delivery | SMS offer, vehicle pickup marker, then a 45-second delivery. Default reward: $750 on time. |
-| 3 | Marta's Check-In | Passenger | After Dockside, Marta texts for a pickup at Trailer Row and a ride to Laurel Bay. The 120-second clock starts at pickup. Default reward: $350 on time or $175 late. |
+| 1 | Wake Up Broke | Opening | The Corsa crash leaves Travis needing a car. The intro ends before the car job begins. |
+| 2 | Get Travis a Car | Vehicle fetch | Take the yellow Caminbro from Jake Blue Stilt back to Travis's trailer. |
+| 3 | Dockside Drop | Fetch / delivery | Separate SMS; marina pickup begins a 45-second delivery. |
+| 4 | Marta's Check-In | Passenger | 120-second fare to Laurel Bay; $350 on time or $175 late. |
+| 5 | Rosa's Diner Run | Fetch | Timed food delivery and empty crate return. |
+| 6 | Ray's Beach Rescue | Rescue | Four beach checkpoints, pick up the swimmer, then return them to the surf shop. |
+| 7 | Bob Fixes It | Escort / repair | Take Bob to the wreck; physically escort the Corsa to the garage. Drive that repaired Corsa on the test loop. Not a towing simulation. |
+| 8 | Jake's Boat Run | Delivery / escape | Car-based first version. Checkpoint delivery with actual one-star heat and a clean handoff. |
+| 9 | Luana's Getaway Test | Passenger / escape | Luana rides in the same car through five checkpoints and an actual two-star escape. |
+| 10 | Parole Check | Story choice | Tell Stephanie your side, drive without drawing police, and keep or tear Raul's flyer. |
+| 11 | Pay Redban | Branch / debt | Clean $1,500 delivery or $2,000 skim with heat. Pay $2,500 via one ledger settlement and unlock the Oyster Mill safehouse. Two optional courier runs can supply a shortfall. |
+| 12 | Leave Vice Key | Finale | Lose the police and reach the crossing. Settled debt plus the completed finale opens an actual Mangrove Bay playtest room at any level. |
 
 The **category is for browsing**, not a switch that changes gameplay. Gameplay comes from the ordered steps and their parameters. A fetch job and a passenger job both use the same zone check; the passenger job adds a matching pickup/drop-off pair and a late-pay rule. Combat, boat and plane are available as categories; those labels do not implement new objectives or claim that a vehicle has been tested.
 
@@ -18,7 +27,7 @@ The **category is for browsing**, not a switch that changes gameplay. Gameplay c
 2. Choose **+ Mission** or open an existing row. Pick a category, enter the title and briefing, choose an NPC, and list prerequisites by stable mission ID. Leave the ID stable after people start playing; increment the version deliberately when an edit changes the mission contract.
 3. Add ordered steps using existing location IDs. For a simple delivery: first reach the pickup zone in a road car, then reach the drop zone in a road car. Set the timer on the **second** step so it starts when the player reaches the first. Add optional passenger pickup and matching drop-off when the job needs someone in the car. Set the cash reward once.
 4. Save. Keep supported placeholders such as `${cash}`; the Workshop rejects invalid definitions rather than saving half a mission. If another tab saved first, reload its changes before editing again.
-5. To change a world position, place and save the pin in **Story Mode** in the Map Editor. The dashboard refers to existing named anchors; it does not create arbitrary anchors or move world objects. A new named anchor needs a small registry entry before the Workshop can offer it. General attachment of a pin to any building is still a separate editor improvement. If the game was launched using a read-only `--map-source` snapshot, reload the saved map by restarting **only that preview**, when it is idle.
+5. To change a world position, place and save the pin in **Story Mode** in the Map Editor. The dashboard refers to existing named anchors; it does not create arbitrary anchors or move world objects. A new named anchor needs a small registry entry before the Workshop can offer it. Workshop-owned draft phases and debt/boat/other room features are not production profile migrations. General attachment of a pin to any building is still a separate editor improvement. If the game was launched using a read-only `--map-source` snapshot, reload the saved map by restarting **only that preview**, when it is idle.
 6. Start a fresh playtest after saving, then exercise the mission from its real offer. In-flight runs keep their accepted settings.
 
 Editable data lives in [`story-workshop.json`](../data/missions/story-workshop.json): category, title, NPC, prerequisites, briefing/preview, reward, ordered steps, anchors, movement/vehicle rules, passenger pairing and optional time/late-pay rules. Wake's bespoke scene settings and existing menu taxi contracts are shown separately where they are read-only. The Workshop does not edit a live account, published maps or production data.
@@ -34,9 +43,9 @@ Editable data lives in [`story-workshop.json`](../data/missions/story-workshop.j
 
 - [ ] For each new job: validate map anchor IDs, category, prerequisite IDs, ordered steps and reward; then play the real SMS-to-payout route.
 - [ ] Test the edge that matters: wrong vehicle; duplicate accepts; timeout and retry or late completion; refresh during the mission; repeat finish without a second payout. Check that new edits do not affect an active run.
-- [ ] Build the next two Vice Key jobs as data where possible. If authoring them requires different engine code for similar behavior, consolidate that exact duplication before creating more content.
+- [x] Route the authored Vice Key cards through reusable reach, passenger, wanted, choice and escort logic in the local playtest.
 - [ ] Before production: use durable story progress and the reward ledger, test refresh/reconnect on real accounts, choose a migration rule for older saves, and wire the Island 2 unlock to story completion without revoking existing access.
-- [ ] Only then start Mangrove Bay's depot and taxi arc. Retest the Island 1 to 2 handoff and leave other islands out of this rollout.
+- [ ] Author Mangrove Bay's depot and taxi arc separately. The real local crossing only opens the existing map, not Chapter 2 jobs.
 
 Run the focused checks with `bun test shared/missions.test.js server/test/story-workshop.test.js server/test/wake-up-broke.test.js server/test/dockside-playtest.test.js`. Run the full browser route before marking a new job playable.
 

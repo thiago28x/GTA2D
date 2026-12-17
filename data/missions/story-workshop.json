@@ -139,7 +139,7 @@
         "martas_check_in"
       ],
       "preview": "Collect food, make the hotel drop, return the crates.",
-      "briefing": "Pick up the food at Parkway Diner, get it to the Laurel Bay hotel in 90 seconds, then bring back the empties. Pays ${cash}.",
+      "briefing": "Pick up the food at Seagrape Diner, get it to the Laurel Bay hotel in 90 seconds, then bring back the empties. Pays ${cash}.",
       "reward": {
         "cash": 300
       },
@@ -150,7 +150,7 @@
           "anchor": "ROSA_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Pick up the food at Parkway Diner."
+          "label": "Pick up the food at Seagrape Diner."
         },
         {
           "id": "hotel",
@@ -169,13 +169,13 @@
           "anchor": "ROSA_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Bring the empty crates back to Parkway Diner."
+          "label": "Bring the empty crates back to Seagrape Diner."
         }
       ]
     },
     {
       "id": "rays_beach_rescue",
-      "version": 1,
+      "version": 2,
       "category": "drive_car",
       "title": "Ray’s Beach Rescue",
       "giver": {
@@ -184,8 +184,8 @@
       "requires": [
         "rosas_diner_run"
       ],
-      "preview": "Playtest route: four beach checkpoints and a return to the surf shop.",
-      "briefing": "Let’s rehearse the rescue loop. Start at the surf shop, take all four beach checkpoints in order, and come back. Pays ${cash}. No swimmer pickup in this rehearsal.",
+      "preview": "Ray needs help getting a stranded swimmer back safely.",
+      "briefing": "Meet me at Sundial Surf Repair. Follow the four beach checkpoints, pick up the stranded swimmer at the last one, and bring them back to the shop. Pays ${cash}.",
       "reward": {
         "cash": 300
       },
@@ -196,7 +196,7 @@
           "anchor": "RAY_SURF",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Start the rescue rehearsal at the surf shop."
+          "label": "Meet Ray at Sundial Surf Repair."
         },
         {
           "id": "beach_1",
@@ -228,7 +228,11 @@
           "anchor": "BEACH_CHECKPOINT_4",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through beach checkpoint 4 of 4."
+          "label": "Pick up the stranded swimmer at the fourth beach checkpoint.",
+          "role": "pickup",
+          "passenger": {
+            "npcId": "archetype-swimmer_max"
+          }
         },
         {
           "id": "return",
@@ -236,13 +240,17 @@
           "anchor": "RAY_SURF",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Return to the surf shop."
+          "label": "Drop the swimmer off safely at Sundial Surf Repair.",
+          "role": "dropoff",
+          "passenger": {
+            "npcId": "archetype-swimmer_max"
+          }
         }
       ]
     },
     {
       "id": "bob_fixes_it",
-      "version": 1,
+      "version": 2,
       "category": "composite",
       "title": "Bob Fixes It",
       "giver": {
@@ -251,8 +259,8 @@
       "requires": [
         "rays_beach_rescue"
       ],
-      "preview": "Playtest route: drive Bob to the wreck, then rehearse the garage return.",
-      "briefing": "Meet me at the marina and drive me to the wrecked Corsa. Then loop back to the garage for a test run. Pays ${cash}. This rehearsal does not tow or repair the Corsa.",
+      "preview": "Bring Bob to the Corsa, escort it to the marina, then test-drive it repaired.",
+      "briefing": "Pick me up at the marina and take me to the Corsa at Travis's. I'll get it moving. Drive slowly and give me room to follow you back to the garage. Then take the repaired Corsa through the test ring. Pays ${cash}.",
       "reward": {
         "cash": 400
       },
@@ -287,7 +295,11 @@
           "anchor": "BOB_MARINA",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive the return route to the marina garage."
+          "label": "Slowly lead Bob's Corsa back to the marina garage. Pull through the ring and wait for him.",
+          "modifiers": {
+            "escort": true,
+            "timeLimitSec": 180
+          }
         },
         {
           "id": "test",
@@ -295,13 +307,18 @@
           "anchor": "BOB_TEST_DRIVE",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through the marina test-drive checkpoint."
+          "label": "Get into the repaired teal Corsa and drive through Bob's test ring.",
+          "vehicleModel": "corsaWind",
+          "vehiclePaint": "#299890",
+          "modifiers": {
+            "repairedEscortCar": true
+          }
         }
       ]
     },
     {
       "id": "jakes_boat_run",
-      "version": 1,
+      "version": 2,
       "category": "fetch",
       "title": "Jake’s Boat Run",
       "giver": {
@@ -310,8 +327,8 @@
       "requires": [
         "bob_fixes_it"
       ],
-      "preview": "Playtest route: the car delivery is available; the heat sequence is not.",
-      "briefing": "Grab my crate at the marina and take it past the bait shop and surf shop to Parkway Diner. You’ll be doing it by car. Pays ${cash}.",
+      "preview": "Jake needs a crate moved by car. Lose the police before the diner.",
+      "briefing": "Grab my crate at Redban Marina. Drive past the bait shop and surf shop, shake the cops, and bring it to the diner. Use a car. Pays ${cash}.",
       "reward": {
         "cash": 800
       },
@@ -343,16 +360,21 @@
         {
           "id": "diner",
           "type": "reach_zone",
-          "anchor": "ROSA_DINER",
+          "anchor": "JAKE_DINER_BACK",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drop Jake’s crate at Parkway Diner."
+          "label": "Lose the police, then hand off Jake's crate on the road behind Seagrape Diner.",
+          "modifiers": {
+            "startWantedStars": 1,
+            "requireWantedClear": true,
+            "timeLimitSec": 110
+          }
         }
       ]
     },
     {
       "id": "luanas_getaway_test",
-      "version": 1,
+      "version": 2,
       "category": "drive_car",
       "title": "Luana’s Getaway Test",
       "giver": {
@@ -361,8 +383,8 @@
       "requires": [
         "jakes_boat_run"
       ],
-      "preview": "Playtest route: short checkpoint rehearsal without the police chase.",
-      "briefing": "Start at Travis’s trailer. Run five checkpoints and finish at the marina. Pays ${cash}. This route rehearsal does not include a passenger or pursuit.",
+      "preview": "Take Luana along, run all five checkpoints and lose a two-star pursuit.",
+      "briefing": "Pick me up at Travis's trailer. Run five checkpoints with me in the same car. Lose the police, then drop me off at the marina. Pays ${cash}.",
       "reward": {
         "cash": 800
       },
@@ -373,7 +395,11 @@
           "anchor": "TRAVIS_TRAILER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Start the getaway rehearsal at Travis’s trailer."
+          "label": "Pick up Luana outside Travis's trailer.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "pickup"
         },
         {
           "id": "street_1",
@@ -381,7 +407,11 @@
           "anchor": "LUANA_CHECKPOINT_1",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 1 of 5."
+          "label": "Drive through getaway checkpoint 1 of 5.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "ride"
         },
         {
           "id": "street_2",
@@ -389,7 +419,11 @@
           "anchor": "LUANA_CHECKPOINT_2",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 2 of 5."
+          "label": "Drive through getaway checkpoint 2 of 5.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "ride"
         },
         {
           "id": "street_3",
@@ -397,7 +431,11 @@
           "anchor": "LUANA_CHECKPOINT_3",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 3 of 5."
+          "label": "Drive through getaway checkpoint 3 of 5.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "ride"
         },
         {
           "id": "street_4",
@@ -405,7 +443,11 @@
           "anchor": "LUANA_CHECKPOINT_4",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 4 of 5."
+          "label": "Drive through getaway checkpoint 4 of 5.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "ride"
         },
         {
           "id": "street_5",
@@ -413,7 +455,11 @@
           "anchor": "LUANA_CHECKPOINT_5",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 5 of 5."
+          "label": "Drive through getaway checkpoint 5 of 5.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "ride"
         },
         {
           "id": "marina",
@@ -421,13 +467,22 @@
           "anchor": "MARINA",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Finish the getaway rehearsal at the marina."
+          "label": "Lose the police, then drop Luana off at the marina.",
+          "passenger": {
+            "npcId": "luana-caminos"
+          },
+          "role": "dropoff",
+          "modifiers": {
+            "startWantedStars": 2,
+            "requireWantedClear": true,
+            "timeLimitSec": 100
+          }
         }
       ]
     },
     {
       "id": "parole_check",
-      "version": 1,
+      "version": 3,
       "category": "story",
       "title": "Parole Check",
       "giver": {
@@ -436,12 +491,33 @@
       "requires": [
         "luanas_getaway_test"
       ],
-      "preview": "Playtest route: meeting and drive only; choices come later.",
-      "briefing": "Meet me at Travis’s trailer. We’re taking a short drive to Parkway Diner. The parole and flyer choices aren’t part of this rehearsal.",
+      "preview": "Stephanie has questions about parole. Don’t attract the police.",
+      "briefing": "Meet me outside Travis's trailer. Tell me your side, drive me to the diner without drawing the cops, then decide what to do with Raul's flyer.",
       "reward": {
         "cash": 0
       },
       "steps": [
+        {
+          "id": "parole_reply",
+          "type": "choice",
+          "anchor": "TRAVIS_TRAILER",
+          "mode": "foot",
+          "label": "What do you tell Stephanie?",
+          "options": [
+            {
+              "id": "polite",
+              "label": "Be polite. Tell her the truth."
+            },
+            {
+              "id": "lie",
+              "label": "Tell her it was just a misunderstanding."
+            },
+            {
+              "id": "flirt",
+              "label": "Flirt and try to change the subject."
+            }
+          ]
+        },
         {
           "id": "stephanie",
           "type": "reach_zone",
@@ -460,17 +536,37 @@
           "anchor": "STEPHANIE_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive Stephanie to Parkway Diner.",
+          "label": "Drive Stephanie to the diner without gaining wanted stars.",
           "role": "dropoff",
           "passenger": {
             "npcId": "stephanie"
+          },
+          "modifiers": {
+            "failIfWanted": true
           }
+        },
+        {
+          "id": "raul_flyer",
+          "type": "choice",
+          "anchor": "STEPHANIE_DINER",
+          "mode": "foot",
+          "label": "Raul's buying trailers. What do you do with his flyer?",
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep Raul's flyer."
+            },
+            {
+              "id": "tear",
+              "label": "Tear it up."
+            }
+          ]
         }
       ]
     },
     {
       "id": "pay_redban",
-      "version": 1,
+      "version": 2,
       "category": "fetch",
       "title": "Pay Redban",
       "giver": {
@@ -479,10 +575,11 @@
       "requires": [
         "parole_check"
       ],
-      "preview": "Playtest route: clean delivery only; no debt or property changes.",
-      "briefing": "Take the large package from my marina to the bait shop and come back. Pays ${cash}. This is a rehearsal of the clean route only.",
+      "preview": "Redban has a big delivery and wants his $2,500 settled.",
+      "briefing": "My next run pays $1,500. Deliver straight to the bait shop, or skim $500 more from the hotel buyer and lose the heat. Bring it back to me and settle the $2,500. The trailer's yours when we're even.",
       "reward": {
-        "cash": 1500
+        "cash": 1500,
+        "debtCash": 2500
       },
       "steps": [
         {
@@ -494,12 +591,38 @@
           "label": "Collect Redban’s package at the marina."
         },
         {
+          "id": "delivery_choice",
+          "type": "choice",
+          "anchor": "MARINA",
+          "mode": "foot",
+          "label": "Which buyer gets Redban's package?",
+          "options": [
+            {
+              "id": "clean",
+              "label": "Bait shop · straight delivery ($1,500)"
+            },
+            {
+              "id": "skim",
+              "label": "Hotel · skim $500 extra, two-star pursuit",
+              "route": {
+                "anchor": "MARTA_HOTEL",
+                "bonusCash": 500,
+                "startWantedStars": 2,
+                "requireWantedClear": true
+              }
+            }
+          ]
+        },
+        {
           "id": "delivery",
           "type": "reach_zone",
           "anchor": "BAIT_SHOP",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drop off the package at Sundial Bait & Ice."
+          "label": "Deliver the package to the chosen buyer. Arrive without wanted stars.",
+          "modifiers": {
+            "requireWantedClear": true
+          }
         },
         {
           "id": "return",
@@ -507,13 +630,13 @@
           "anchor": "MARINA",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Return to Redban at the marina."
+          "label": "Return to Redban Marina and settle the $2,500."
         }
       ]
     },
     {
       "id": "leave_vice_key",
-      "version": 1,
+      "version": 2,
       "category": "composite",
       "title": "Leave Vice Key",
       "giver": {
@@ -522,8 +645,8 @@
       "requires": [
         "pay_redban"
       ],
-      "preview": "Playtest route: drive to the crossing; it does not unlock Mangrove Bay.",
-      "briefing": "Get me at Travis’s trailer and drive to the marina crossing. Pays ${cash}. This run stops at the crossing; it doesn’t unlock Mangrove Bay.",
+      "preview": "Get Luana to the crossing and unlock Mangrove Bay.",
+      "briefing": "Pick me up at Travis's trailer. Get to the marina crossing, but lose Stephanie's police first. Finishing the job unlocks Mangrove Bay.",
       "reward": {
         "cash": 1000
       },
@@ -546,10 +669,15 @@
           "anchor": "MARINA_CROSSING",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drop Luana at the marina crossing.",
+          "label": "Lose the cops and take Luana to the marina crossing.",
           "role": "dropoff",
           "passenger": {
             "npcId": "luana-caminos"
+          },
+          "modifiers": {
+            "startWantedStars": 2,
+            "requireWantedClear": true,
+            "timeLimitSec": 120
           }
         }
       ]

@@ -11,6 +11,7 @@ const newButton = byId("newMission");
 const dialog = byId("createDialog");
 let revision, catalog, meta, selected, baseline;
 let busy = false;
+let missionStatuses = new Map();
 
 const dollars = (value) => new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
@@ -33,7 +34,7 @@ function button(label, action, { classes, disabled = false, title } = {}) {
   return node;
 }
 const category = (key) => meta.categories[key] ?? key;
-const person = (id) => meta.npcs.find((entry) => entry.id === id)?.name ?? id;
+const person = (id) => [...meta.npcs, ...(meta.additionalPassengers ?? [])].find((entry) => entry.id === id)?.name ?? id;
 const npcOptions = () => meta.npcs.map(({ id, name }) => [id, name]);
 const dirty = () => !!catalog && baseline !== JSON.stringify(catalog);
 function status(text, level = "info") {
@@ -75,12 +76,12 @@ const APPROVED_STORY_ROUTE = [
       { name: "Get Travis a Car", kind: "Vehicle fetch", liveId: "get_travis_a_car", stops: ["Jake Blue Stilt", "Travis’s trailer"], beat: "Steal Jake’s yellow Caminbro and bring it back to Travis. No cargo, Redban, or Bob." },
       { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"], beat: "A separate paid parcel job with 45 seconds to deliver." },
       { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "$350 on time, $175 late. Marta mentions Raul buying trailers." },
-      { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch", stops: ["Parkway Diner", "Hotel", "Parkway Diner"], beat: "Deliver food, then bring back the empty crates." },
+      { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch", stops: ["Seagrape Diner", "Hotel", "Seagrape Diner"], beat: "Deliver food, then bring back the empty crates." },
       { name: "Ray’s Beach Rescue", liveId: "rays_beach_rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
       { name: "Bob Fixes It", liveId: "bob_fixes_it", kind: "Tow / repair", stops: ["Marina", "Travis’s trailer", "Marina garage"], beat: "Bring Bob to the wrecked Corsa, tow or escort it back, then test-drive it." },
-      { name: "Jake’s Boat Run", liveId: "jakes_boat_run", kind: "Delivery / escape", stops: ["Marina", "Bait shop", "Surf shop", "Parkway Diner"], beat: "Run Jake’s crate, lose the heat, and use the back door. The first version is by car." },
+      { name: "Jake’s Boat Run", liveId: "jakes_boat_run", kind: "Delivery / escape", stops: ["Marina", "Bait shop", "Surf shop", "Road behind Seagrape Diner"], beat: "Run Jake’s crate, lose the heat, and make the handoff behind the diner. The first version is by car." },
       { name: "Luana’s Getaway Test", liveId: "luanas_getaway_test", kind: "Driving / escape", stops: ["Travis’s trailer", "Street checkpoints", "Marina"], beat: "Take Luana along and finish without a wanted level." },
-      { name: "Parole Check", liveId: "parole_check", kind: "Story / choice", stops: ["Travis’s trailer", "Parkway Diner"], beat: "Meet Stephanie, drive clean, and decide what to do with Raul’s flyer." },
+      { name: "Parole Check", liveId: "parole_check", kind: "Story / choice", stops: ["Travis’s trailer", "Seagrape Diner"], beat: "Meet Stephanie, drive clean, and decide what to do with Raul’s flyer." },
       { name: "Pay Redban", liveId: "pay_redban", kind: "Delivery / choice", stops: ["Marina", "Bait shop or hotel", "Marina"], beat: "Deliver straight or skim and risk it. Settle the $2,500 debt and get your own trailer." },
       { name: "Leave Vice Key", liveId: "leave_vice_key", kind: "Finale", stops: ["Travis’s trailer", "Marina crossing"], beat: "Get the crew out. The story unlocks Mangrove Bay, with no XP gate." },
     ],
@@ -102,16 +103,35 @@ function revisedOpeningLoaded() {
   return meta?.wake?.id === "wake_up_broke" && meta.wake.version >= 3
     && !meta.wake.steps.some(({ id }) => ["take", "redban", "bob"].includes(id));
 }
+function routeOnly(mission) {
+  const steps = mission.steps;
+  const any = (key) => steps.some((step) => step.modifiers?.[key]);
+  const choice = steps.some((step) => step.type === "choice");
+  const role = (value) => steps.some((step) => step.role === value);
+  switch (mission.id) {
+    case "rays_beach_rescue": return !role("pickup") || !role("dropoff");
+    case "bob_fixes_it": return !any("escort") || !any("repairedEscortCar");
+    case "jakes_boat_run": return !any("startWantedStars") || !any("requireWantedClear");
+    case "luanas_getaway_test": return !role("ride") || !any("requireWantedClear");
+    case "parole_check": return !choice || !any("failIfWanted");
+    case "pay_redban": return !mission.reward.debtCash || !choice;
+    case "leave_vice_key": return !role("pickup") || !role("dropoff") || !any("requireWantedClear");
+    default: return false;
+  }
+}
 function refreshApprovedStatus() {
   byId("routeLiveView").querySelector("p").textContent = revisedOpeningLoaded()
     ? "What the playtest runs today. Choose a card to edit its live mission data."
     : "What the playtest runs today, including the earlier Wake Up Broke. Choose a card to edit its live mission data.";
   const unplaced = new Set(meta.unplacedAnchors ?? []);
-  const status = new Map();
+  const status = missionStatuses = new Map();
   for (const mission of catalog.missions) {
-    const missingPin = mission.steps.some(({ anchor }) => unplaced.has(anchor));
+    const missingPin = (mission.reward.debtCash && unplaced.has("OWNED_TRAILER"))
+      || mission.steps.some(({ anchor, options }) => unplaced.has(anchor)
+        || options?.some(({ route }) => route?.anchor && unplaced.has(route.anchor)));
     const earlierBlocked = mission.requires.some((id) => status.has(id) && status.get(id) !== "Playable");
-    status.set(mission.id, missingPin ? "Needs map pins" : earlierBlocked ? "Earlier mission blocked" : "Playable");
+    status.set(mission.id, missingPin ? "Needs map pins" : routeOnly(mission) ? "Route only"
+      : earlierBlocked ? "Earlier mission blocked" : "Playable");
   }
   for (const badge of byId("storyRoute").querySelectorAll("[data-plan-live-id]")) {
     const id = badge.dataset.planLiveId;
@@ -180,7 +200,7 @@ const menuPlaces = {
   NORTH_LOOP_HOUSE: "North Loop",
   SURF_SHOP: "South Beach Loop Surf Shop",
   SOUTH_LOOP_HOUSE: "South Loop",
-  PARKWAY_DINER: "Parkway Diner",
+  PARKWAY_DINER: "Seagrape Diner",
 };
 function chooseMission(id, fromRoute = false) {
   selected = id;
@@ -206,11 +226,15 @@ function routeStops(item) {
       ? [{ place: "Redban Marina", action: "Take Redban's Gulf" }] : []),
     ...(item.steps ?? []).map((step) => ({
       place: (item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor]) ?? "Location not set",
-      action: step.role === "pickup" ? "Pick up " + (person(step.passenger?.npcId) ?? "passenger")
+      action: step.type === "choice" ? "Make a choice"
+        : step.role === "ride" ? "Keep " + (person(step.passenger?.npcId) ?? "passenger") + " aboard"
+        : step.modifiers?.escort ? "Escort the repair vehicle"
+        : step.role === "pickup" ? "Pick up " + (person(step.passenger?.npcId) ?? "passenger")
         : step.role === "dropoff" ? "Drop off " + (person(step.passenger?.npcId) ?? "passenger")
         : step.mode === "vehicle" ? "Drive to checkpoint" : "Reach checkpoint",
       unplaced: !(item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor])
-        || (meta.unplacedAnchors ?? []).includes(step.anchor),
+        || (meta.unplacedAnchors ?? []).includes(step.anchor)
+        || step.options?.some(({ route }) => route?.anchor && (meta.unplacedAnchors ?? []).includes(route.anchor)),
     })),
   ];
 }
@@ -240,7 +264,10 @@ function renderRoute() {
       stop.append(el("span", "route-action", action));
       stops.append(stop);
     }
-    card.append(heading, el("p", "route-deps", depText), stops);
+    card.append(heading, el("p", "route-deps", depText));
+    const readiness = missionStatuses.get(item.id);
+    if (readiness && readiness !== "Playable") card.append(el("p", "route-unplaced", readiness));
+    card.append(stops);
     (legacy ? sideCards : mainCards).push(card);
   }
   story.replaceChildren(...mainCards);
@@ -298,6 +325,7 @@ function field(label, value, set, options = {}) {
   if (type === "number") input.step = "1";
   input.required = required;
   input.readOnly = readOnly;
+  input.disabled = !!options.disabled;
   input.autocomplete = "off";
   input.value = value ?? "";
   if (type === "text" || textarea) input.spellcheck = !!options.spellcheck;
@@ -428,6 +456,34 @@ function focusStep(index, label) {
   if (!target) return;
   (label && [...target.querySelectorAll("button")].find((node) => !node.disabled && node.textContent === label) || target).focus();
 }
+function addMissionStep(mission, type) {
+  const ids = new Set(mission.steps.map((step) => step.id));
+  let n = 1;
+  while (ids.has("step_" + n)) n++;
+  const step = soloStep("step_" + n, Object.keys(meta.anchors)[0]);
+  if (type === "choice") {
+    step.type = "choice";
+    step.label = "What do you choose?";
+    step.options = [{ id: "first", label: "First option" }, { id: "second", label: "Second option" }];
+  }
+  mission.steps.push(step);
+  edit();
+  renderDetail();
+  focusStep(mission.steps.length - 1);
+}
+function toggleField(label, checked, set, { disabled = false, hint = "" } = {}) {
+  const row = el("div", "checks full");
+  const toggle = el("label", "control");
+  const input = el("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  input.disabled = disabled;
+  input.addEventListener("change", () => { set(input.checked); edit(); });
+  toggle.append(input, el("span", "", label));
+  row.append(toggle);
+  if (hint) row.append(el("small", "hint", hint));
+  return row;
+}
 function renderStory(mission) {
   detail.append(header(mission.title, "Editable mission", "Story mission · Phone offer"));
   const overview = el("div", "grid");
@@ -440,6 +496,10 @@ function renderStory(mission) {
     choice("Mission giver", mission.giver.npcId, npcOptions(), (value) => { mission.giver.npcId = value; }, { refreshList: true }),
     field("Reward ($)", mission.reward.cash, (value) => { mission.reward.cash = value; },
       { type: "number", min: 0, max: 100000, required: true }),
+    ...(mission.reward.debtCash !== undefined ? [
+      field("Debt to settle ($)", mission.reward.debtCash, null, { readOnly: true,
+        hint: "Fixed story debt, separate from base payout. Settlement grants the authored trailer as your story home." }),
+    ] : []),
     field("Mission ID", mission.id, null, { readOnly: true, hint: "Stable ID used by prerequisites and saved progress." }),
     field("Version", mission.version, (value) => { mission.version = value; }, { type: "number", required: true, min: 1 }),
     prerequisites(mission),
@@ -455,15 +515,10 @@ function renderStory(mission) {
   steps.append(rows);
   const actions = el("div", "actions");
   actions.style.marginTop = ".65rem";
-  actions.append(button("+ Step", () => {
-    const ids = new Set(mission.steps.map((step) => step.id));
-    let n = 1;
-    while (ids.has("step_" + n)) n++;
-    mission.steps.push(soloStep("step_" + n, Object.keys(meta.anchors)[0]));
-    edit();
-    renderDetail();
-    focusStep(mission.steps.length - 1);
-  }, { disabled: mission.steps.length >= 12 }));
+  actions.append(
+    button("+ Step", () => addMissionStep(mission, "reach_zone"), { disabled: mission.steps.length >= 12 }),
+    button("+ Choice", () => addMissionStep(mission, "choice"), { disabled: mission.steps.length >= 12 }),
+  );
   if (mission.id !== "dockside_drop") {
     const dependents = catalog.missions.filter((item) => item.requires.includes(mission.id));
     actions.append(button("Remove mission", () => {
@@ -488,7 +543,66 @@ function modify(step, key, value) {
     if (!Object.keys(step.modifiers).length) delete step.modifiers;
   }
 }
+function changeRoute(option, key, value) {
+  if (value === undefined || value === "") {
+    if (!option.route) return;
+    delete option.route[key];
+    if (!Object.keys(option.route).length) delete option.route;
+  } else (option.route ??= {})[key] = value;
+}
+function choiceOptions(mission, step, index) {
+  const box = el("section", "section");
+  box.append(el("h3", "", "Player options"),
+    el("p", "hint", "Two to four options. Route settings affect only the immediately following reach-location step."));
+  const canRoute = mission.steps[index + 1]?.type === "reach_zone";
+  const list = el("div", "step-list");
+  for (const [i, option] of step.options.entries()) {
+    const row = el("fieldset", "fieldset");
+    row.append(el("legend", "", "Option " + (i + 1)));
+    const fields = el("div", "grid");
+    fields.append(
+      field("Option ID", option.id, (value) => { option.id = value; },
+        { required: true, maxLength: 48, pattern: "[a-z][a-z0-9_]{0,47}" }),
+      field("Option label", option.label, (value) => { option.label = value; },
+        { required: true, maxLength: 160, spellcheck: true }),
+    );
+    if (canRoute || option.route) {
+      fields.append(
+        choice("Next location override", option.route?.anchor, [["", "Use next step location"], ...Object.entries(meta.anchors)],
+          (value) => changeRoute(option, "anchor", value)),
+        field("Bonus cash ($)", option.route?.bonusCash, (value) => changeRoute(option, "bonusCash", value),
+          { type: "number", min: 0, max: 5000, hint: "Added to the base reward on success." }),
+        field("Raise wanted level on next step", option.route?.startWantedStars,
+          (value) => changeRoute(option, "startWantedStars", value),
+          { type: "number", min: 1, max: 5, hint: "Leave blank for no change." }),
+        toggleField("Next step requires losing wanted level", !!option.route?.requireWantedClear,
+          (value) => changeRoute(option, "requireWantedClear", value ? true : undefined)),
+      );
+      if (!canRoute) fields.append(el("p", "hint full", "Move a reach-location step after this choice or clear these route settings before saving."));
+    }
+    const actions = el("div", "actions");
+    actions.append(button("Remove option", () => {
+      step.options.splice(i, 1);
+      edit();
+      renderDetail();
+      focusStep(index);
+    }, { classes: "danger", disabled: step.options.length <= 2 }));
+    row.append(fields, actions);
+    list.append(row);
+  }
+  box.append(list, button("+ Option", () => {
+    const ids = new Set(step.options.map((option) => option.id));
+    let n = 1;
+    while (ids.has("option_" + n)) n++;
+    step.options.push({ id: "option_" + n, label: "New option" });
+    edit();
+    renderDetail();
+    focusStep(index);
+  }, { disabled: step.options.length >= 4 }));
+  return box;
+}
 function stepEditor(mission, step, index) {
+  const isChoice = step.type === "choice";
   const node = el("div", "step");
   node.tabIndex = -1;
   const heading = el("div", "step-head");
@@ -512,7 +626,7 @@ function stepEditor(mission, step, index) {
       focusStep(Math.min(index, mission.steps.length - 1));
     }, { classes: "danger", disabled: mission.steps.length <= 1 }),
   );
-  heading.append(el("h3", "", "Step " + (index + 1) + " · Reach location"), actions);
+  heading.append(el("h3", "", "Step " + (index + 1) + " · " + (isChoice ? "Player choice" : "Reach location")), actions);
   const fields = el("div", "grid");
   fields.append(
     field("Objective text", step.label, (value) => { step.label = value; },
@@ -520,31 +634,60 @@ function stepEditor(mission, step, index) {
     field("Step ID", step.id, (value) => { step.id = value; },
       { required: true, maxLength: 48, pattern: "[a-z][a-z0-9_]{0,47}" }),
     choice("Location", step.anchor, Object.entries(meta.anchors), (value) => { step.anchor = value; }),
-    choice("How to arrive", step.mode, [["", "Any"], ["foot", "On foot"], ["vehicle", "In a vehicle"], ["swim", "Swimming"]], (value) => {
-      optional(step, "mode", value);
-      if (value !== "vehicle") {
-        for (const key of ["vehicleModel", "vehicleKind", "role", "passenger"]) delete step[key];
+    choice("How to arrive", step.mode, isChoice
+      ? [["", "Any"], ["foot", "On foot"]]
+      : [["", "Any"], ["foot", "On foot"], ["vehicle", "In a vehicle"], ["swim", "Swimming"]], (value) => {
+      const vehicleFields = ["vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger"];
+      if (value !== "vehicle" && (vehicleFields.some((key) => Object.hasOwn(step, key)) || step.modifiers?.escort || step.modifiers?.repairedEscortCar)) {
+        if (!window.confirm("Changing arrival mode clears the car, passenger and escort/test-drive settings on this step. Continue?")) return;
+        for (const key of vehicleFields) delete step[key];
+        modify(step, "escort", undefined);
+        modify(step, "repairedEscortCar", undefined);
       }
+      optional(step, "mode", value);
     }, { rerender: true }),
+  );
+  if (!isChoice) fields.append(
     choice("Vehicle class", step.vehicleKind, [["", "Any"], ["roadCar", "Road car"]], (value) => optional(step, "vehicleKind", value),
       { disabled: step.mode !== "vehicle" }),
     choice("Specific vehicle model", step.vehicleModel, [["", "Any"], ...meta.cars.map((id) => [id, id])],
-      (value) => optional(step, "vehicleModel", value), { disabled: step.mode !== "vehicle" }),
-    choice("Passenger action", step.role, [["", "None"], ["pickup", "Pick up"], ["dropoff", "Drop off"]], (value) => {
+      (value) => { optional(step, "vehicleModel", value); if (!value) delete step.vehiclePaint; },
+      { disabled: step.mode !== "vehicle", rerender: true }),
+    field("Exact vehicle paint", step.vehiclePaint, (value) => optional(step, "vehiclePaint", value ? value.toLowerCase() : value),
+      { pattern: "#[a-f0-9A-F]{6}", disabled: !step.vehicleModel, hint: "Optional #RRGGBB." }),
+    choice("Passenger action", step.role, [["", "None"], ["pickup", "Pick up"], ["ride", "Keep aboard"], ["dropoff", "Drop off"]], (value) => {
       optional(step, "role", value);
       if (value) step.passenger ??= { npcId: mission.giver.npcId };
       else delete step.passenger;
     }, { disabled: step.mode !== "vehicle", rerender: true }),
-    choice("Passenger", step.passenger?.npcId, [["", "None"], ...npcOptions()], (value) => {
+    choice("Passenger", step.passenger?.npcId, [["", "None"], ...npcOptions(),
+      ...(meta.additionalPassengers ?? []).map(({ id, name }) => [id, name])], (value) => {
       if (value) step.passenger = { npcId: value };
       else delete step.passenger;
     }, { disabled: !step.role }),
+    toggleField("Escort the mission vehicle to this checkpoint", !!step.modifiers?.escort,
+      (value) => modify(step, "escort", value ? true : undefined),
+      { disabled: step.mode !== "vehicle", hint: "Uses the escort mechanic, not a physical tow." }),
+    ...(step.modifiers?.repairedEscortCar || mission.steps.some((item) => item.modifiers?.escort) ? [
+      toggleField("Require the actual repaired escort car", !!step.modifiers?.repairedEscortCar,
+        (value) => modify(step, "repairedEscortCar", value ? true : undefined),
+        { disabled: step.mode !== "vehicle", hint: "Use at a test-drive checkpoint after the escort." }),
+    ] : []),
+  );
+  fields.append(
     field("Time limit (seconds)", step.modifiers?.timeLimitSec, (value) => modify(step, "timeLimitSec", value),
       { type: "number", min: 1, max: 7200, hint: "Leave blank for untimed." }),
     field("Late payout (%)", step.modifiers?.latePayoutPercent, (value) => modify(step, "latePayoutPercent", value),
       { type: "number", min: 0, max: 99, hint: "Timed final step only. Blank means timeout fails the job." }),
+    field("Raise wanted level to", step.modifiers?.startWantedStars, (value) => modify(step, "startWantedStars", value),
+      { type: "number", min: 1, max: 5, hint: "Leave blank for no scripted pursuit." }),
+    choice("Police condition", step.modifiers?.requireWantedClear ? "lose" : step.modifiers?.failIfWanted ? "clean" : "",
+      [["", "None"], ["lose", "Lose wanted level before progressing"], ["clean", "Fail if wanted"]],
+      (value) => { modify(step, "requireWantedClear", value === "lose" ? true : undefined);
+        modify(step, "failIfWanted", value === "clean" ? true : undefined); }),
   );
   node.append(heading, fields);
+  if (isChoice) node.append(choiceOptions(mission, step, index));
   return node;
 }
 async function request(options = {}) {

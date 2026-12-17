@@ -1,4 +1,5 @@
 import { DOCKSIDE_MISSION, docksideText as t } from "../shared/dockside-playtest.js";
+import { missionFailureText } from "./mission-ui.js";
 export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
 
 export async function loadDocksideProfile({ fresh = false } = {}) {
@@ -68,7 +69,10 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
     thread.hidden = stage === "incoming";
     copy.textContent = stage === "inbox" ? mission.preview ?? t("phone.preview") : mission.briefing;
     note.textContent = stage !== "detail" ? "" : ({
-      active: t("phone.accepted"), failed: t("dockside.timeout"), reward_pending: t("dockside.pending"),
+      active: t("phone.accepted"),
+      failed: mission.id === DOCKSIDE_MISSION && state?.run?.failureReason === "timeout"
+        ? t("dockside.timeout") : missionFailureText(state?.run?.failureReason),
+      reward_pending: t("dockside.pending"),
       succeeded: t("dockside.paid", { cash: "$" + mission.rewardCash }),
     }[runStatus] || "");
     primary.textContent = stage !== "detail" ? t("phone.readKey")

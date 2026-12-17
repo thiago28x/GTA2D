@@ -31,7 +31,8 @@ const game = await createGameServer({
     ...(storyWorkshop ? { storyWorkshopPath: resolve(root, "data/missions/story-workshop.json") } : {}),
   },
   ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",
-    adminEmails: [], enabledRegions: Object.fromEntries(REGIONS.map(({ id }) => [id, id === DOCKSIDE_REGION])),
+    adminEmails: [], enabledRegions: Object.fromEntries(REGIONS.map(({ id }) =>
+      [id, id === DOCKSIDE_REGION || (storyWorkshop && id === "mangrove-bay-2")])),
     trafficCount: 0, maxPlayers: 1 } : {}),
 });
 console.log(`[dev] ${branch} · ${root} · ${game.store.mode}`);

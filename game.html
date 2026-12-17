@@ -1836,7 +1836,16 @@
     .wake-intro { position: fixed; z-index: 55; inset: 0; pointer-events: auto; border-block: 4vh solid #181823;
       color: #27243a; user-select: none; }
     .wake-intro[hidden], .wake-intro-subtitle[hidden],
-    body.wake-cinematic #nametag-overlay, body.wake-cinematic #missionHud { display: none !important; }
+    body.wake-cinematic #nametag-overlay, body.wake-cinematic #missionHud,
+    #storyCrossing[hidden] { display: none !important; }
+    #storyCrossing {
+      position: fixed; top: calc(env(safe-area-inset-top, 0px) + 104px); left: 50%;
+      transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 32px);
+      border: 2px solid #17152b; background: #f3ca50; color: #17152b;
+      padding: 10px 15px; font: 800 12px system-ui, sans-serif; cursor: pointer;
+      box-shadow: 3px 3px 0 #17152b;
+    }
+    #storyCrossing:focus-visible { outline: 3px solid #fff4d6; outline-offset: 2px; }
     .wake-intro-title, .wake-intro button { position: absolute; top: 14px; color: #292439; background: #fff3da;
       border: 2px solid #282537; padding: 8px 12px; box-shadow: 0 3px #1b182a; font: 800 12px system-ui, sans-serif; }
     .wake-intro-title { left: 18px; letter-spacing: .09em; }
@@ -2001,6 +2010,7 @@
     </div>
   </div>
 
+  <button id="storyCrossing" type="button" hidden>Cross to Mangrove Bay</button>
   <aside id="missionHud" class="mission-hud" aria-label="Current contract" hidden>
     <strong></strong>
     <span role="status"></span>
@@ -2237,17 +2247,26 @@
         ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
         Boolean(sessionStorage.getItem(DOCKSIDE_SESSION));
       const dockside = window.__GAME_CONFIG__?.docksidePlaytest || replay;
-      const regionId = dockside ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
+      let regionId = dockside ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
       const resume = dockside ? null : prepareDevResume(params, regionId);
       const offline = params.get("offline") === "1";
+      const arrivalRegion = window.__GAME_CONFIG__?.storyArrivalRegion;
+      const crossing = dockside && !offline && arrivalRegion && params.get("regionId") === arrivalRegion;
       // A reconnect may open while Bun is still restarting. In that case,
       // wait for /me before reading the map so we don't render its fallback.
-      const mapLoading = resume ? null : fetchRegionMap(regionId);
+      const mapLoading = resume || crossing ? null : fetchRegionMap(regionId);
       if (dockside && !offline) {
         window.__AUTH__ = await loadDocksideProfile();
         window.__GAME_CONFIG__ ??= {};
         window.__GAME_CONFIG__.docksidePlaytest = true;
         window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
+        if (crossing) {
+          if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
+            location.replace(new URL("./game.html", location.href).href);
+            await new Promise(() => {});
+          }
+          regionId = arrivalRegion;
+        }
       } else {
         window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
       }
@@ -2256,6 +2275,7 @@
         await new Promise(() => { });
       }
       window.__DEV_RESUME__ = resume;
+      window.__GAME_ACTIVE_REGION_ID__ = regionId;
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
