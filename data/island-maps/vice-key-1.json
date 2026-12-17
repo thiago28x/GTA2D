@@ -26135,56 +26135,6 @@
       "parentId": "added-1-house-redban"
     },
     {
-      "id": "vk-redban-parking",
-      "source": "added",
-      "name": "Redban visitor parking",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -37.33,
-        0,
-        -29.75
-      ],
-      "rotY": 3.142,
-      "scale": 1,
-      "assetType": "house:rh-guestpair",
-      "seed": 1,
-      "parentId": "added-1-house-redban"
-    },
-    {
-      "id": "vk-redban-pier-walk",
-      "source": "added",
-      "name": "Redban pier approach",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -33.9,
-        0,
-        -42.2
-      ],
-      "rotY": 0.06,
-      "scale": 0.85,
-      "assetType": "house:mb-ramp",
-      "seed": 1,
-      "parentId": "added-1-house-redban"
-    },
-    {
-      "id": "vk-redban-pier",
-      "source": "added",
-      "name": "Redban working pier",
-      "category": "pier",
-      "deleted": false,
-      "pos": [
-        -33.9,
-        0,
-        -49.95
-      ],
-      "rotY": 3.142,
-      "scale": 1,
-      "assetType": "pier:wide",
-      "seed": 1
-    },
-    {
       "id": "vk-redban-nets",
       "source": "added",
       "name": "Working fishing nets",
@@ -26207,9 +26157,9 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -30.2,
+        -27.4,
         0,
-        -43.35
+        -44.4
       ],
       "rotY": 0.22,
       "scale": 0.77,
@@ -26223,9 +26173,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -36.85,
+        -29.74,
         -0.91,
-        -50.9
+        -48.93
       ],
       "rotY": 1.571,
       "scale": 1,
@@ -26625,9 +26575,9 @@
       "name": "Redban mooring gear",
       "deleted": false,
       "pos": [
-        -31.55,
+        -26.6,
         0,
-        -43.85
+        -46.8
       ],
       "rotY": 0.7,
       "scale": 1,
@@ -27512,7 +27462,7 @@
       "source": "added",
       "assetType": "house:rh-arrival-walk",
       "category": "flat",
-      "name": "Redban parking-to-office crossing",
+      "name": "Redban boatyard approach crossing",
       "deleted": false,
       "pos": [
         -33.35,
@@ -27574,6 +27524,40 @@
       "scale": 0.85,
       "seed": 1,
       "parentId": "seagrape-fish"
+    },
+    {
+      "id": "vk-redban-boat-launch",
+      "source": "added",
+      "name": "Redban concrete boat launch",
+      "assetType": "prop:boat-launch-ramp",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -32.8,
+        0,
+        -44.2
+      ],
+      "rotY": -2.3,
+      "scale": 1,
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-redban-boat-launch-approach",
+      "source": "added",
+      "name": "Redban paved launch approach",
+      "assetType": "house:rh-arrival-apron",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -32.08,
+        0,
+        -40.45
+      ],
+      "rotY": 2.54,
+      "scale": 0.79,
+      "seed": 1,
+      "parentId": "added-1-house-redban"
     }
   ],
   "ground": {

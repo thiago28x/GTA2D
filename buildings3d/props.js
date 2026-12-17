@@ -401,17 +401,22 @@ export function createRooftopSign({
   postColor = "#2a2d34",
   neonColor = null,
   neonFlicker = false,
+  mounted = false,
 } = {}) {
   const group = new THREE.Group();
   const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
-  // Neon twin: same lettering/border in neon color on black, used as the
-  // emissive map so letters + outline glow after dusk, day look unchanged.
+  // Restrained backlit boards keep the silhouette of letters at night.
+  // Don't light the outline as brightly as the ink: on small angled signs
+  // its bleed otherwise competes with the only row of text.
   const emissiveTex = neonColor
-    ? createSignTexture(text, { bgColor: "#000000", textColor: neonColor, borderColor: neonColor })
+    ? createSignTexture(text, { bgColor: "#272735", textColor: neonColor, borderColor: "#39333c" })
     : null;
-  const faceMat = emissiveTex
-    ? createGlowMaterial("#ffffff", { map: signTex, emissiveMap: emissiveTex, emissive: "#ffffff", intensity: 1.55, flicker: neonFlicker })
-    : createPixelMaterial(signTex);
+  const faceMat = createGlowMaterial("#ffffff", {
+    map: signTex, emissiveMap: emissiveTex ?? signTex, emissive: "#ffffff",
+    intensity: neonColor ? 1.22 : 0.72, flicker: neonFlicker,
+  });
+  faceMat.userData.nightGlow.dayBase = .12;
+  faceMat.emissiveIntensity = .12;
   const frameMat = createPixelMaterial(borderColor);
   const postMat = createPixelMaterial(postColor);
 
@@ -430,27 +435,27 @@ export function createRooftopSign({
   board.receiveShadow = true;
   group.add(board);
 
-  // Two short mounting struts
-  for (const sx of [-width * 0.34, width * 0.34]) {
+  // Two short mounting struts (wall-mounted boards need neither struts nor bulbs).
+  for (const sx of mounted ? [] : [-width * 0.34, width * 0.34]) {
     const strut = createWorldBox(0.1, 0.3, 0.1, postMat);
     strut.position.set(sx, 0.12, 0);
     group.add(strut);
   }
 
-  // Bulb row along the bottom edge of the board (marquee style).
-  if (neonColor) {
+  // Bulb row under the solid board rather than over the bottom of the letters.
+  if (neonColor && !mounted) {
     const bulbMat = createBulbMaterial("#ffd9a0");
     const count = Math.max(5, Math.round(width / 0.34));
     addBulbRow(
       group, bulbMat,
-      [-width / 2 + 0.14, 0.24, 0.13],
-      [width / 2 - 0.14, 0.24, 0.13],
+      [-width / 2 + 0.14, 0.11, 0.13],
+      [width / 2 - 0.14, 0.11, 0.13],
       count, { r: 0.045 }
     );
     addBulbRow(
       group, bulbMat,
-      [-width / 2 + 0.14, 0.24, -0.13],
-      [width / 2 - 0.14, 0.24, -0.13],
+      [-width / 2 + 0.14, 0.11, -0.13],
+      [width / 2 - 0.14, 0.11, -0.13],
       count, { r: 0.045 }
     );
   }

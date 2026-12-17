@@ -54,7 +54,7 @@ function create3DRooftopLetters(text = "REDBAN", {
 } = {}) {
   const group = new THREE.Group();
   const word = String(text || "REDBAN").toUpperCase().slice(0, 10);
-  const frontMat = createGlowMaterial(letterColor, { emissive: "#ff985f", intensity: 0.92 });
+  const frontMat = createGlowMaterial(letterColor, { emissive: "#ffd1a0", intensity: 1.35 });
   const backMat = createPixelMaterial(sideColor);
   const steelMat = createPixelMaterial(frameColor);
 
@@ -467,40 +467,57 @@ export function buildRedbanMarina(recipe, textures) {
   // Subtle rusty weathered patches on the +X roof slope (matching brian.png's weathered metal roof)
   const rustMat = createPixelMaterial(pal.rustPatch || "#b5663a");
   const slopeAngle = Math.atan2(roofH, w * 0.5);
+  // Project the weather plates onto the *actual* rendered sheet, rather
+  // than a second approximation of the slope that intersects the sheet.
+  mainRoof.updateMatrixWorld(true);
+  const slopeSheet = mainRoof.children[1]; // +X sheet after the ridge-axis rotation
+  const slopeNormal = new THREE.Vector3(0, 1, 0).transformDirection(slopeSheet.matrixWorld);
+  const roofPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(slopeNormal,
+    compound.worldToLocal(slopeSheet.localToWorld(new THREE.Vector3(0, 0.08, 0))));
+  function roofYAt(x, z, clearance = 0) {
+    return (clearance - roofPlane.constant - slopeNormal.x * Math.abs(x) - slopeNormal.z * z) / slopeNormal.y;
+  }
   const rustPatches = [
-    [1.15, 0.92, -1.9, 0.85, 1.3],
-    [1.65, 0.62, 2.2, 0.75, 1.1],
-    [0.75, 1.15, 0.8, 0.6, 0.9],
+    [1.15, -1.9, 0.85, 1.3],
+    [1.65, 2.2, 0.75, 1.1],
+    [0.75, 0.8, 0.6, 0.9],
   ];
-  for (const [rx, ry, rz, rw, rd] of rustPatches) {
-    const patch = createWorldBox(rw, 0.03, rd, rustMat);
-    patch.position.set(rx, slabH + wallH + ry, rz);
+  for (const [rx, rz, rw, rd] of rustPatches) {
+    const patch = createWorldBox(rw, 0.02, rd, rustMat);
+    patch.position.set(rx, roofYAt(rx, rz, 0.025), rz);
     patch.rotation.z = -slopeAngle;
     compound.add(patch);
   }
 
-  // Roof ridge vents
-  for (const vz of [-2.4, 2.1]) {
+  // Keep roof vents out of the ridge sign and bolt them down on the two pitches.
+  for (const [vx, vz] of [[1.38, -2.62], [-1.38, 2.63]]) {
     const vent = createRoofVent("#7c878f");
-    vent.position.set(0, slabH + wallH + roofH + 0.04, vz);
+    vent.position.set(vx, roofYAt(vx, vz, 0.06), vz);
     compound.add(vent);
   }
 
-  // 4. Giant 3D "REDBAN" rooftop sign on the +X roof slope
+  // 4. One, two-sided rooftop sign. The opaque ridge-mounted backing
+  // occludes the reverse lettering instead of exposing a mirrored second
+  // sign through the gaps. Both faces clear the ridge cap and roof vents.
   const roofLetters = create3DRooftopLetters(signText, {
-    letterColor: "#e03c28",
+    letterColor: "#ffad86",
     sideColor: "#7a1b13",
     frameColor: "#232730",
     pixelSize: 0.155,
     depth: 0.2,
   });
-  roofLetters.position.set(w * 0.24, slabH + wallH + roofH * 0.52, 0.1);
+  const signBottom = slabH + wallH + roofH + 0.36;
+  const signWidth = (signText.length * 5 + Math.max(0, signText.length - 1) * 1.4) * 0.155 + 0.4;
+  const backboard = createWorldBox(0.32, 1.28, signWidth, createPixelMaterial("#3b2825"));
+  backboard.position.set(0, signBottom + 0.545, 0);
+  compound.add(backboard);
+  roofLetters.name = "RedbanStreetSign";
+  roofLetters.position.set(0.17, signBottom, 0);
   compound.add(roofLetters);
 
-  // Matching, correctly oriented letters on the water-facing roof pitch.
-  // Put both copies below the ridge so they do not disappear in silhouette.
   const waterLetters = roofLetters.clone(true);
-  waterLetters.position.set(-w * 0.24, roofLetters.position.y, -0.1);
+  waterLetters.name = "RedbanWaterSign";
+  waterLetters.position.x = -0.17;
   waterLetters.rotation.y = Math.PI;
   compound.add(waterLetters);
 

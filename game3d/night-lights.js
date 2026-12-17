@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { addElCaminoLamps } from "../cars3d/el-camino.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getLampSpots } from "../shared/road-furniture.js";
+import { getPierLampSpots } from "./pier.js";
 import { viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
 
 // =====================================================================
@@ -279,7 +280,7 @@ export class NightLighting {
 
     // Keep the number of real point lights bounded regardless of how many
     // sites are authored. Baked emissive signs still read from a distance.
-    this.landmarkSpots = viceKeyLandmarkLights(map);
+    this.landmarkSpots = viceKeyLandmarkLights(map).concat(getPierLampSpots(map));
     this.landmarkLights = Array.from({ length: Math.min(2, this.landmarkSpots.length) }, () => {
       const light = new THREE.PointLight("#ffd297", 0, 8, 2);
       this.group.add(light);

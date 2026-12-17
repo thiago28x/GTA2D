@@ -437,6 +437,7 @@ const PIXEL_FONT_5X7 = {
   "!": ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
   "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
   "&": ["01100", "10010", "10100", "01000", "10101", "10010", "01101"],
+  "'": ["00100", "00100", "01000", "00000", "00000", "00000", "00000"],
   " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
 };
 
@@ -444,7 +445,8 @@ export function createSignTexture(
   rawText = "HONEY",
   { bgColor = "#f2c144", textColor = "#241d29", borderColor = "#241d29" } = {}
 ) {
-  const text = String(rawText || "SHOP").toUpperCase().slice(0, 12);
+  const text = String(rawText || "SHOP").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase().replace(/[‘’]/g, "'").replace(/[–—]/g, "-").trim().slice(0, 24) || "SHOP";
   const scale = 4;
   const charW = 5 * scale;
   const charH = 7 * scale;
@@ -472,7 +474,18 @@ export function createSignTexture(
 
   // Slightly bolder strokes (+1px overlap) + mipmapped linear sampling into the low-res pixel buffer
   // prevents thin strokes from dropping out on 45° isometric foreshortened signboards
-  ctx.fillStyle = textColor;
+  function luminance(color) {
+    const { r, g, b } = new THREE.Color(color);
+    return .2126 * r + .7152 * g + .0722 * b;
+  }
+  const background = luminance(bgColor);
+  const ink = luminance(textColor);
+  const contrast = (fg) => (Math.max(background, fg) + .05) / (Math.min(background, fg) + .05);
+  const fallbacks = ["#110e13", "#fff9ed", "#000000", "#ffffff"];
+  // Retain the authored palette whenever it meets a strong text contrast.
+  // Otherwise the painted lettering, not the building, shifts to readable ink.
+  ctx.fillStyle = contrast(ink) >= 4.5 ? textColor
+    : fallbacks.find(color => contrast(luminance(color)) >= 4.5);
   for (const ch of text) {
     const glyph = PIXEL_FONT_5X7[ch] || PIXEL_FONT_5X7[" "];
     for (let r = 0; r < 7; r++) {

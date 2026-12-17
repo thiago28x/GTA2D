@@ -32,6 +32,8 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
+import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { streetPropById } from "../buildings3d/street-props.js";
 
@@ -207,6 +209,9 @@ export const ASSETS = [
         type, label: spec.label, category: "pier",
         make: () => createPierObject(spec.length, spec.width),
       })),
+      {
+        type: BOAT_RAMP_ASSET, label: "Concrete Boat Launch", category: "prop", make: createBoatRamp,
+      },
       {
         type: "prop:moored-skiff", label: "Moored Fishing Skiff (decorative)", category: "prop",
         make: () => createBoatHull({ length: 3.6, beam: 1.22, hullColor: "#ded9be",
