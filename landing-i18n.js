@@ -7,8 +7,8 @@
 (function () {
   var STRINGS = {
     pt: {
-      docTitle: "Turbo Vice — GTA 6 em 2D. Grátis. Online. Rápido.",
-      metaDesc: "Turbo Vice é uma paródia 2D gratuita e online de GTA 6. Sem download, sem telas de carregamento, sem animações lentas. Clique, dirija, cause o caos em Turbo Coast.",
+      docTitle: "Turbo Vice — Grátis. Online. Rápido.",
+      metaDesc: "Turbo Vice é um sandbox costeiro gratuito e online. Sem download, sem telas de carregamento, sem animações lentas. Clique, dirija, cause o caos em Turbo Coast.",
       heroAlt: "Gameplay de Turbo Vice: cidade costeira em pixel art, ruas, casas e carros",
       navLogout: "Sair",
       navLogin: "Entrar",
@@ -113,8 +113,8 @@
       }
     },
     es: {
-      docTitle: "Turbo Vice — GTA 6 en 2D. Gratis. Online. Rápido.",
-      metaDesc: "Turbo Vice es una parodia 2D gratuita y online de GTA 6. Sin descarga, sin pantallas de carga, sin animaciones lentas. Haz clic, maneja, causa caos en Turbo Coast.",
+      docTitle: "Turbo Vice — Gratis. Online. Rápido.",
+      metaDesc: "Turbo Vice es un sandbox costero gratuito y online. Sin descarga, sin pantallas de carga, sin animaciones lentas. Haz clic, maneja, causa caos en Turbo Coast.",
       heroAlt: "Gameplay de Turbo Vice: pueblo costero en pixel art, calles, casas y autos",
       navLogout: "Salir",
       navLogin: "Iniciar sesión",
