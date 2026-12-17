@@ -3279,6 +3279,9 @@ window.addEventListener("blur", () => {
 
 window.addEventListener("resize", () => renderer.resize());
 
+const minimapRoads = getRoadLayout(regionMap).sampledRoads;
+missionNav.setMap(regionMap, minimapRoads, world.colliders);
+
 // Pre-render static island minimap base onto offscreen canvas for fast per-frame blit
 const mmBase = document.createElement("canvas");
 mmBase.width = minimapCanvas.width;
@@ -3349,7 +3352,7 @@ function drawStaticMinimap() {
 
   // Match the scene's authored road network instead of drawing the legacy grid.
   const roadScale = (mmScaleX + mmScaleZ) * 0.5;
-  for (const { samples, width } of getRoadLayout(regionMap).sampledRoads) {
+  for (const { samples, width } of minimapRoads) {
     bCtx.beginPath();
     samples.forEach(([x, z], idx) => {
       const [mx, my] = worldToBaseMap(x, z);
