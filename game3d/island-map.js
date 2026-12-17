@@ -7,6 +7,16 @@
  */
 import { getRoadLayout } from "../shared/road-furniture.js";
 
+/** Mix a hex color toward warm gray so footprints sit quietly on the land. */
+function muteColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#cfc4ae";
+  const n = parseInt(m[1], 16);
+  const mix = (c, g) => Math.round(c * 0.45 + g * 0.55);
+  const r = mix((n >> 16) & 255, 207), g = mix((n >> 8) & 255, 196), b = mix(n & 255, 174);
+  return `rgb(${r},${g},${b})`;
+}
+
 const PLATE_STYLES = {
   mission: { dot: "#f43f7f", bg: "rgba(67,10,32,0.92)", fg: "#ffd7e6", border: "#f43f7f" },
   npc: { dot: "#ffd166", bg: "rgba(46,36,8,0.92)", fg: "#ffe9b0", border: "#ffd166" },
@@ -157,8 +167,12 @@ export class IslandMap {
       H / 2 + (wz - this.centerZ) * this.scale,
     ];
 
-    // Water
-    ctx.fillStyle = "#1d9db0";
+    // Water: soft vertical gradient, deeper at the edges
+    const water = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.75);
+    water.addColorStop(0, "#5fb6c4");
+    water.addColorStop(0.55, "#3d9db2");
+    water.addColorStop(1, "#257d95");
+    ctx.fillStyle = water;
     ctx.fillRect(0, 0, W, H);
 
     const terrain = this.regionMap?.terrain;
@@ -178,14 +192,24 @@ export class IslandMap {
       traceRing(outer);
       for (const hole of holes) traceRing(hole);
     }
-    ctx.fillStyle = "#7dc243";
+    // Depth contour rings around the coast (stroke the outline fat + faint)
+    for (const [ringW, alpha] of [[26, 0.10], [15, 0.13], [7, 0.16]]) {
+      ctx.strokeStyle = `rgba(230,250,252,${alpha})`;
+      ctx.lineWidth = ringW;
+      ctx.stroke();
+    }
+    // Sand rim, then land
+    ctx.strokeStyle = "#ecd9a8";
+    ctx.lineWidth = Math.max(3, this.scale * 2.2);
+    ctx.stroke();
+    ctx.fillStyle = "#a9c46a";
     ctx.fill("evenodd");
-    ctx.strokeStyle = "#e8d7aa";
-    ctx.lineWidth = Math.max(2, this.scale * 1.1);
+    ctx.strokeStyle = "rgba(120,100,60,0.35)";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     // Walkways
-    ctx.strokeStyle = "#c9bd9a";
+    ctx.strokeStyle = "rgba(240,230,200,0.8)";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (const walk of terrain?.walkways ?? []) {
@@ -205,12 +229,19 @@ export class IslandMap {
         const [sx, sy] = toScreen(x, z);
         if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
       });
-      ctx.strokeStyle = "#f5f0e0";
-      ctx.lineWidth = Math.max(2, width * this.scale + 2);
+      ctx.strokeStyle = "rgba(255,252,240,0.9)";
+      ctx.lineWidth = Math.max(2, width * this.scale + 2.5);
       ctx.stroke();
-      ctx.strokeStyle = "#4a505c";
+      ctx.strokeStyle = "#7a808c";
       ctx.lineWidth = Math.max(1.5, width * this.scale);
       ctx.stroke();
+      if (this.scale >= 1.3) {
+        ctx.strokeStyle = "rgba(255,214,120,0.85)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([7, 7]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     // Building footprints
@@ -219,8 +250,8 @@ export class IslandMap {
       const w = Math.max(2, (fp.w || 4) * this.scale);
       const d = Math.max(2, (fp.d || 4) * this.scale);
       if (sx < -w || sy < -d || sx > W + w || sy > H + d) continue;
-      ctx.fillStyle = fp.color || "#d8cfc0";
-      ctx.strokeStyle = "rgba(60,50,35,0.55)";
+      ctx.fillStyle = muteColor(fp.color || "#d8cfc0");
+      ctx.strokeStyle = "rgba(90,80,60,0.4)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.rect(sx - w / 2, sy - d / 2, w, d);
