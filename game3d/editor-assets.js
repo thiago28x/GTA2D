@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
@@ -216,7 +217,23 @@ export const ASSETS = [
   {
     section: "Beach Props",
     categoryId: "beach",
-    items: [
+    items: [{
+      type: "beach:limestone", label: "Tideworn limestone", category: "beach",
+      make: (seed) => {
+        const group = new THREE.Group();
+        const random = rngFromSeed(seed);
+        for (let i = 0; i < 3; i++) {
+          const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78 - i * 0.13),
+            new THREE.MeshLambertMaterial({ color: [0xb3a790, 0xc6bb9e, 0x9f9580][i], flatShading: true }));
+          stone.position.set((i - 1) * 0.63, 0.16, (random() - 0.5) * 0.6);
+          stone.scale.set(1.2, 0.35 + random() * 0.30, 0.8);
+          stone.rotation.y = random() * Math.PI;
+          stone.castShadow = stone.receiveShadow = true;
+          group.add(stone);
+        }
+        return group;
+      },
+    }, ...[
       "lifeguardStand", "beachUmbrellaSet", "surfboardRack", "tikiTorches",
       "flamingoOrnament", "inflatableFlamingo", "bbqGrill", "hammock",
       "propaneTank", "dockBuoyRope", "fishCleaningTable",
@@ -228,7 +245,7 @@ export const ASSETS = [
         category: "beach",
         make: prop.make,
       };
-    }),
+    })],
   },
 ];
 
