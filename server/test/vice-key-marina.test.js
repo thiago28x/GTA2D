@@ -1,13 +1,14 @@
+import { stepWaterVehicle } from "../../shared/water-vehicle-physics.js";
 import { expect, test } from "bun:test";
 import { loadRegionMap } from "../world/map-loader.js";
 import { docksideLocations, soleDocksideMarina } from "../../shared/dockside-playtest.js";
 import { partsArea, pointInParts, resolveGround } from "../../shared/ground-resolver.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { getPierDefs, isOnPier, onCustomLand } from "../../shared/island-math.js";
+import { boatRampSurfaceHeight, getPierDefs, isOnLandOrBridge, onCustomLand } from "../../shared/island-math.js";
 import { districtAt } from "../../shared/island-zones.js";
 import { roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
-import { DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
+import { canMoveTo, DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
 
 const map = loadRegionMap("vice-key-1");
 const marina = soleDocksideMarina(map);
@@ -36,22 +37,50 @@ test("Redban's exact placement and whole compound sit on a working waterfront", 
       expect(onCustomLand(...local(neighbor, u, v), .15, map.terrain)).toBe(true);
     }
   }
-  const pier = getPierDefs(map).find(({ id }) => id === "vk-redban-pier");
-  const inland = pier.zCenter + pier.length / 2 - .25;
-  expect(onCustomLand(pier.x, inland, 0, map.terrain)).toBe(true);
-  expect(onCustomLand(pier.x, pier.zCenter, 0, map.terrain)).toBe(false);
-  expect(isOnPier(pier.x, pier.zCenter, 0, map)).toBe(true);
-  expect(pointInParts(pier.x, inland, ground.getSurface("vk-redban-pier-walk").allowed)).toBe(true);
+  expect(getPierDefs(map).some(({id}) => id === "vk-redban-pier")).toBe(false);
+  expect(find("vk-redban-parking")).toBeUndefined();
+  expect(find("vk-redban-pier-walk")).toBeUndefined();
+});
+test("the Redban launch descends continuously and transitions to water on the same surface", () => {
+  const ramp = find("vk-redban-boat-launch");
+  expect(ramp.assetType).toBe("prop:boat-launch-ramp");
+  const dry = local(ramp,0,-2.65);
+  const slope = local(ramp,0,2.4);
+  const wet = local(ramp,0,5.7);
+  expect(onCustomLand(...dry,0,map.terrain)).toBe(true);
+  expect(onCustomLand(...slope,0,map.terrain)).toBe(false);
+  expect(boatRampSurfaceHeight(...dry,map)).toBeGreaterThan(0);
+  expect(boatRampSurfaceHeight(...slope,map)).toBeLessThan(-.30);
+  expect(boatRampSurfaceHeight(...wet,map)).toBeLessThan(-1.15);
+  expect(isOnLandOrBridge(...slope,.1,map)).toBe(true);
+  expect(isOnLandOrBridge(...wet,.1,map)).toBe(false);
+  const colliders = buildIslandStaticLayout({ map }).colliders.concat(roadFurnitureColliders(map));
+  const end = local(ramp,0,3.55);
+  for (const [a,b] of [[[-33.7,-37.4],dry],[dry,end]]) for (let k=0;k<=40;k++) {
+    const t=k/40;
+    expect(canMoveTo(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,colliders,1.48,.1,map)).toBe(true);
+  }
+  const [x,z] = local(ramp,0,5.5);
+  const spec = getVehicleSpec("speedboat");
+  const outbound = { x,z,heading:ramp.rotY,speed:1.5 };
+  for (let k=0;k<45;k++) expect(stepWaterVehicle(outbound,{up:true},.03,spec,map).collided).toBe(false);
+  expect(Math.hypot(outbound.x-x,outbound.z-z)).toBeGreaterThan(4);
+  const incoming = { x,z,heading:ramp.rotY+Math.PI,speed:1.5 };
+  let grounded = false;
+  for (let k=0;k<60 && !grounded;k++) grounded = stepWaterVehicle(incoming,{up:true},.03,spec,map).collided;
+  expect(grounded).toBe(true);
+  expect(Math.hypot(incoming.x-x,incoming.z-z)).toBeGreaterThan(1);
+
 });
 
 test("both cars can enter and leave the marina's mission bay and visitor parking", () => {
   const locations = docksideLocations(map);
-  const parking = ground.getSurface("vk-redban-parking");
+  const parking = ground.getSurface("vk-coastal-pass-marina-1");
   expect(partsArea(parking.allowed)).toBeCloseTo(parking.fp.w * parking.fp.d, 3);
   expect(pointInParts(locations.car.x, locations.car.z, ground.getSurface("vk-redban-apron").allowed)).toBe(true);
   const arrival = [locations.MARINA.x, locations.MARINA.z];
   const bay = [arrival, [locations.car.x, locations.car.z]];
-  const lot = [arrival, [-30.9, -28.8], [-32, -33.5], [-34.6, -35.25], [-36.6, -34.2], [-37.32, -31.0]];
+  const lot = [[-14.35, -23.56], [-15.02, -26.0], [-15.5, -30.25]];
   expect(pointInParts(...lot.at(-1), parking.allowed)).toBe(true);
   const colliders = buildIslandStaticLayout({ map }).colliders.concat(roadFurnitureColliders(map));
   for (const id of ["redHatchback", "elCamino"]) {

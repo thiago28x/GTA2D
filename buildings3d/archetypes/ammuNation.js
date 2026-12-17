@@ -129,7 +129,6 @@ export function buildAmmuNation(recipe, textures) {
     borderColor: pal.signBorder || "#40262a",
     neonColor: "#ff3355",
   });
-  textures.push(sign.texture, sign.emissiveTexture);
   sign.group.position.set(0, roofY - 0.06, frontZ + 0.16);
   root.add(sign.group);
 
@@ -317,7 +316,6 @@ export function buildAmmuNation(recipe, textures) {
     borderColor: pal.signBorder || "#40262a",
     neonColor: "#ff3355",
   });
-  textures.push(poleSign.texture, poleSign.emissiveTexture);
   poleSign.group.position.set(poleX - 0.55, 4.15, poleZ);
   root.add(poleSign.group);
 

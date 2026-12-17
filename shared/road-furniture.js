@@ -1,3 +1,4 @@
+import { getAssetApproxSize } from "./island-layout.js";
 import {
   isOnLandOrBridge,
   bridgeHeight,
@@ -15,6 +16,7 @@ import {
   getSidewalkSpec,
   sampleRoadCurve,
   computeRoadIntersections,
+  closestPointOnSegment2D,
 } from "./road-network.js";
 
 /**
@@ -55,6 +57,30 @@ export function getRoadLayout(map) {
 
   const lines = [];
   const poles = [];
+  // Vice Key has tight authored shop frontages. Keep the pole model and its
+  // matching server collider out of walls, paved bays and driveway mouths.
+  const viceKeySites = map?.regionId === "vice-key-1" ? (map.objects ?? [])
+    .filter(o => !o.deleted && o.assetType?.startsWith("house:"))
+    .map(o => ({ o, size: getAssetApproxSize(o.assetType, o.seed, o.scale) })) : null;
+  const poleSiteClear = (x,z) => !viceKeySites?.some(({o,size}) => {
+    const [ox,,oz] = o.pos, c=Math.cos(o.rotY ?? 0), s=Math.sin(o.rotY ?? 0);
+    const lx=(x-ox)*c-(z-oz)*s, lz=(x-ox)*s+(z-oz)*c;
+    const body=size.body;
+    if (Math.abs(lx)<size.radiusX+.58 && Math.abs(lz)<size.radiusZ+.60) return true;
+    // A marked frontage lot also needs its curb-side entrance kept open.
+    return size.isFlat && /parking|drive|apron/i.test(o.name ?? "") &&
+      Math.abs(lx)<body.halfW+.8 && Math.abs(lz-(body.offsetZ ?? 0))<body.halfD+1.35;
+  });
+  const poleTravelClear = (x,z) => !sampledRoads.some(({samples,width}) => {
+    const limit=width*.5+.40;
+    for (let i=1; i<samples.length; i++) {
+      const [ax,az]=samples[i-1], [bx,bz]=samples[i];
+      if (x<Math.min(ax,bx)-limit || x>Math.max(ax,bx)+limit ||
+          z<Math.min(az,bz)-limit || z>Math.max(az,bz)+limit) continue;
+      if (closestPointOnSegment2D(x,z,ax,az,bx,bz).dist<limit) return true;
+    }
+    return false;
+  });
   const poleSpacing = map?.terrain?.roadsideLights ? 25 : 32;
   for (const entry of sampledRoads) {
     const { road, spec, samples } = entry;
@@ -89,9 +115,17 @@ export function getRoadLayout(map) {
         if (isNearJunction(px, pz, junctions, 2.4)) continue;
 
         for (const s of sides) {
-          const ox = px + nx * sideOffset * s;
-          const oz = pz + nz * sideOffset * s;
-          if (!isOnLandOrBridge(ox, oz, 1.4, map)) continue;
+          const ax = px + nx * sideOffset * s;
+          const az = pz + nz * sideOffset * s;
+          let ox = ax, oz = az;
+          if (viceKeySites) {
+            const candidate = [0, -1.8, 1.8, -3.6, 3.6, -5.4, 5.4].map(shift =>
+              [ax + dx / segLen * shift, az + dz / segLen * shift]).find(([x,z]) =>
+                isOnLandOrBridge(x,z,0,map) && poleSiteClear(x,z) &&
+                !isNearJunction(x,z,junctions,1.0) && poleTravelClear(x,z));
+            if (!candidate) continue;
+            [ox,oz] = candidate;
+          } else if (!isOnLandOrBridge(ox, oz, 1.4, map)) continue;
           // Avoid overlapping poles from intersecting roads
           let tooClose = false;
           for (let k = 0; k < poles.length; k++) {

@@ -14,6 +14,7 @@ import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { createLobbyRoutes } from "./http/lobby-routes.js";
 import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
+import { createFeatureRequestRoutes } from "./http/feature-request-routes.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
@@ -77,6 +78,8 @@ const PUBLIC_ROOT_FILES = new Set([
   "admin.js",
   "attribution.js",
   "landing-i18n.js",
+  "features.html",
+  "features.js",
 ]);
 
 // "/", "/index.html" and "/landing.html" all serve landing.html.
@@ -408,6 +411,7 @@ export async function createGameServer(overrides = {}) {
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
+  const featureRequestRoutes = createFeatureRequestRoutes({ auth, store });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -580,7 +584,8 @@ export async function createGameServer(overrides = {}) {
           (await authRoutes(req, url, cors, ip)) ||
           (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv))) ||
           (await lobbyRoutes(req, url, cors)) ||
-          (await leaderboardRoutes(req, url, cors));
+          (await leaderboardRoutes(req, url, cors)) ||
+          (await featureRequestRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);
@@ -636,9 +641,9 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
-        // Production's nginx handles /v2 static aliases. Apply the same path
-        // and authorization checks when testing locally through Bun.
-        if (relPath.startsWith("/v2/")) relPath = relPath.slice(3);
+        // Keep old /v2 clients working. The fresh /v3 graph goes through
+        // Bun's same allowlist and revalidating static cache in production.
+        if (/^\/v[23]\//.test(relPath)) relPath = relPath.slice(3);
         if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
           return new Response("Forbidden", { status: 403 });
         }

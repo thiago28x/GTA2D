@@ -309,23 +309,43 @@ export function buildCommercialHall(recipe, textures) {
 
   // Prominent commercial / marina rooftop billboard sign (neon at night;
   // the diner sign flickers like a proper roadside diner)
+  const isHarborLabel = isBoatShed && ["NET & LINE", "FISH PACKING", "ICE STORAGE"].includes(signWord);
+  // Dark-backed boards keep the letter silhouettes at gameplay scale;
+  // a bright board and bright neon blend into a white stripe in the pixel pass.
+  const labelBackground = isHarborLabel ? "#211f26" : pal.signBg || "#f2c144";
+  const labelInk = isHarborLabel ? "#ffefcb" : pal.signText || "#241d29";
+  const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
   const sign = createRooftopSign({
     text: signWord,
-    width: Math.min(w * 0.68, 4.4),
-    height: 1.12,
-    bgColor: pal.signBg || "#f2c144",
-    textColor: pal.signText || "#241d29",
+    width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
+    height: isHarborLabel ? 1.28 : 1.12,
+    bgColor: labelBackground,
+    textColor: labelInk,
     borderColor: pal.signBorder || "#241d29",
-    neonColor,
+    neonColor: labelGlow,
     neonFlicker: signWord === "DINER",
   });
-  textures.push(sign.texture, sign.emissiveTexture);
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
   // Flat-roof signs read from the street without the parapet masking their lower edge.
   const flatSign = !isBoatShed && cfg.flatRoof;
   sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
     flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
   root.add(sign.group);
+
+  // Gable boards are perpendicular to the rooftop board. In the inlet
+  // view behind Redban, the net loft and fish-packing warehouse are
+  // nearly edge-on, so rely on the actual side façades to identify them.
+  if (isHarborLabel) {
+    const gableSign = createRooftopSign({
+      text: signWord,
+      width: Math.min(d * .89, 5.4), height: 1.02, mounted: true,
+      bgColor: labelBackground, textColor: labelInk, borderColor: pal.roofTrim,
+      neonColor: labelGlow,
+    });
+    gableSign.group.position.set(-w * .5 - .17, slabH + wallH - 1.11, 0);
+    gableSign.group.rotation.y = -Math.PI / 2;
+    root.add(gableSign.group);
+  }
 
   // Roof vents
   const vent = createRoofVent();

@@ -1,3 +1,4 @@
+import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
 import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
@@ -618,7 +619,14 @@ export function landHeight(x, z, map = null) {
 
 // Bridge lift is relative to local land, but bridges over inlets keep the
 // existing water clearance. Flat maps return exactly the previous floor.
+export function boatRampSurfaceHeight(x, z, map = null, margin = 0) {
+  const sample = boatRampAt(map,x,z,margin);
+  return sample ? sample.y + landHeight(sample.x,sample.z,map) : null;
+}
+
 export function surfaceHeight(x, z, map = null) {
+  const ramp = boatRampSurfaceHeight(x,z,map);
+  if (ramp !== null) return ramp;
   return landHeight(x,z,map) + bridgeHeight(x,z,map);
 }
 
@@ -633,6 +641,8 @@ export function isOnLandOrBridge(x, z, margin = 1.6, map = null) {
     if (!getCustomIslandPolygon(map)) return false;
   }
   if (isOnPier(x, z, margin, map)) return true;
+  const ramp = boatRampSurfaceHeight(x,z,map,margin);
+  if (ramp !== null) return ramp > BOAT_RAMP_WATERLINE;
   const poly = getCustomIslandPolygon(map);
   if (poly) {
     return onCustomLand(x, z, margin, map.terrain);

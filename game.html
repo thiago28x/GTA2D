@@ -16,12 +16,12 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./game3d/vendor/three.module.min.js"
+        "three": "/v3/game3d/vendor/three.module.min.js"
       }
     }
   </script>
-  <link rel="modulepreload" href="./game3d/main.js" />
-  <link rel="modulepreload" href="./game3d/vendor/three.module.min.js" />
+  <link rel="modulepreload" href="/v3/game3d/main.js" />
+  <link rel="modulepreload" href="/v3/game3d/vendor/three.module.min.js" />
   <style>
     * {
       box-sizing: border-box;
@@ -2236,12 +2236,12 @@
   <script src="attribution.js"></script>
   <script type="module">
     // Match production nginx’s versioned cache path for the whole module graph.
-    import { setLoadProgress, finishLoading, showLoadError } from "/v2/game3d/loading.js";
-    import { requireAuth } from "/v2/game3d/auth.js";
-    import { fetchRegionMap } from "/v2/shared/island-map-schema.js";
-    import { DEFAULT_REGION_ID, getRegion } from "/v2/shared/regions.js";
-    import { prepareDevResume } from "/v2/game3d/dev-resume.js";
-    import { DOCKSIDE_SESSION, loadDocksideProfile } from "/v2/game3d/dockside-phone.js";
+    import { setLoadProgress, finishLoading, showLoadError } from "/v3/game3d/loading.js";
+    import { requireAuth } from "/v3/game3d/auth.js";
+    import { fetchRegionMap } from "/v3/shared/island-map-schema.js";
+    import { DEFAULT_REGION_ID, getRegion } from "/v3/shared/regions.js";
+    import { prepareDevResume } from "/v3/game3d/dev-resume.js";
+    import { DOCKSIDE_SESSION, loadDocksideProfile } from "/v3/game3d/dockside-phone.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
@@ -2285,7 +2285,7 @@
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
-      const game = await import("/v2/game3d/main.js");
+      const game = await import("/v3/game3d/main.js");
 
       setLoadProgress(96, "Entering the city...");
       await game.gameReady;

@@ -22,17 +22,37 @@ const garageDefault = Object.freeze({
   pad: { mode: "hidden", setback: .2, width: 1, depth: 1, x: 0, z: 0 },
 });
 
+function garageApproachAssets(garage) {
+  const [x,y,z] = garage.pos;
+  const scale = garage.scale;
+  const facing = [Math.sin(garage.rotY), Math.cos(garage.rotY)];
+  return [
+    ["apron", "Garage approach apron", "arrival-apron", 10.66],
+    ["hold", "Painted garage hold line", "arrival-stop", 9.16],
+    ["entry", "Painted garage entrance cue", "arrival-chevron", 10.45, .62],
+  ].map(([suffix,name,type,distance,markScale = 1]) => ({
+    id: `${garage.id}-frontage-${suffix}`,
+    source: "added", category: "flat", deleted: false, name, seed: 1,
+    assetType: `house:rh-${type}`, parentId: garage.id,
+    pos: [x + facing[0]*distance*scale, y, z + facing[1]*distance*scale],
+    rotY: garage.rotY, scale: scale * markScale,
+  }));
+}
+
 export function withTravisOpeningAssets(map) {
   if (map?.regionId !== "vice-key-1") return map;
   const trailer = map.objects.find((entry) => entry.id === WAKE_TRAILER_ID && !entry.deleted);
   if (!trailer) throw new Error("The opening needs the authored Travis trailer object.");
   const existing = map.objects.find((entry) => entry.id === PAY_N_SPRAY_ID && !entry.deleted);
   if (existing && existing.assetType !== PAY_N_SPRAY_ASSET) throw new Error("Pay ’n Spray ID conflicts with an authored map object.");
+  const garage = existing ?? { ...garageDefault, pos: [...garageDefault.pos], pad: { ...garageDefault.pad } };
+  const generated = garageApproachAssets(garage);
+  const generatedIds = new Set(generated.map(({id}) => id));
   return {
     ...map,
-    objects: [...map.objects.filter((entry) => !(entry.id === PAY_N_SPRAY_ID && entry.deleted)).map((entry) =>
+    objects: [...map.objects.filter((entry) => !(entry.id === PAY_N_SPRAY_ID && entry.deleted) && !generatedIds.has(entry.id)).map((entry) =>
       entry.id === trailer.id ? { ...entry, assetType: TRAVIS_MOTORHOME_ASSET, name: "Travis’s Motorhome" } : entry),
-      ...(existing ? [] : [{ ...garageDefault, pos: [...garageDefault.pos], pad: { ...garageDefault.pad } }]),
+      ...(existing ? [] : [garage]), ...generated,
     ],
   };
 }

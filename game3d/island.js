@@ -946,7 +946,8 @@ export function buildIslandTerrain(map = null) {
     let surface = grassMat;
     const strokes = activeMap?.terrain?.beachStrokes;
     if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
-      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4);
+      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4,
+        activeMap?.regionId === "vice-key-1");
       surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
     }
     const graded = Boolean(activeMap?.terrain?.elevationZones?.length);

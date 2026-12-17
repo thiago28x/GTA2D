@@ -234,7 +234,6 @@ export function buildCivicStation(recipe, textures) {
     textColor: pal.signText || "#1d2d44",
     borderColor: pal.signBorder || "#1d2d44",
   });
-  textures.push(sign.texture);
   // Bring the name to the public-facing roof edge, away from equipment behind it.
   sign.group.position.set(0,roofTopY+.13,d*.5+.12);
   root.add(sign.group);

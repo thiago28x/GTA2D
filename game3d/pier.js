@@ -1,44 +1,121 @@
 import * as THREE from "three";
-import { createWoodPlankTexture, createPixelMaterial } from "../buildings3d/textures.js";
-import { createWorldBox } from "../buildings3d/geometry.js";
+import { createGlowMaterial } from "../buildings3d/props.js";
+import { createSeagrapeBaitCrates } from "../buildings3d/street-props.js";
+import { createPixelMaterial } from "../buildings3d/textures.js";
+import { getPierDefs, landHeight } from "../shared/island-math.js";
 
-let sharedWoodMat = null;
-let sharedPilingMat = null;
+// Match the previous deck top and every existing pier footprint.
+const DECK_Y = -.06;
+const PLANKS = ["#a77955", "#966d50", "#b2835b", "#8d694a", "#a88362", "#9b7557"];
+const GLASS_HEIGHT = .58;
+const meshCache = new Map();
+let timberMat, lanternMat;
 
-function getPierMaterials() {
-  if (!sharedWoodMat) {
-    const woodTex = createWoodPlankTexture("#9c6b42", 903);
-    sharedWoodMat = createPixelMaterial(woodTex);
-    sharedPilingMat = createPixelMaterial("#664428");
-  }
-  return { woodMat: sharedWoodMat, pilingMat: sharedPilingMat };
+function lampAnchors(length, width) {
+  const anchors = [[width * .435, -length * .35], [-width * .435, length * .33]];
+  if (length > 12) anchors.splice(1, 0, [width * .435, 0]);
+  return anchors;
 }
 
-/**
- * Builds a wooden boat dock / pier centered at local (0, 0, 0),
- * extending along local Z from -length/2 (inland) to +length/2 (waterward).
- */
+/** Relocate two shared real-light slots instead of creating lights for every pier. */
+export function getPierLampSpots(map) {
+  if (!map) return [];
+  return getPierDefs(map).flatMap((p) => {
+    const c = Math.cos(p.rotY), s = Math.sin(p.rotY);
+    const entry = map.objects?.find?.(obj => obj.id === p.id);
+    const scale = Number(entry?.scale) > 0 ? Number(entry.scale) : 1;
+    const lift = Number(entry?.pos?.[1]) || 0;
+    const terrainY = entry && map.terrain?.elevationZones?.length ? landHeight(p.x, p.zCenter, map) : 0;
+    const y = terrainY + lift + GLASS_HEIGHT * scale;
+    return lampAnchors(p.length / scale, p.width / scale).map(([x, z], i) => ({
+      id: `pier-light:${p.id}:${i}`, x: p.x + (x * c + z * s) * scale, y,
+      z: p.zCenter + (-x * s + z * c) * scale, color: "#ffce8d", range: 4.3, intensity: 5.6,
+    }));
+  });
+}
+
+// Merge deck, structure and hardware by material; individually shaped
+// boards don't add individual draw calls or per-pier material instances.
+function makeBoxes(boxes) {
+  const vertices = [], normals = [], colors = [];
+  const color = new THREE.Color();
+  for (const [w, h, d, x, y, z, tint] of boxes) {
+    const box = new THREE.BoxGeometry(w, h, d);
+    const pos = box.getAttribute("position"), normal = box.getAttribute("normal");
+    color.set(tint);
+    for (const idx of box.index.array) {
+      vertices.push(pos.getX(idx) + x, pos.getY(idx) + y, pos.getZ(idx) + z);
+      normals.push(normal.getX(idx), normal.getY(idx), normal.getZ(idx));
+      colors.push(color.r, color.g, color.b);
+    }
+    box.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  return geo;
+}
+
+function getGeometry(length, width) {
+  const key = `${length}:${width}`;
+  if (meshCache.has(key)) return meshCache.get(key);
+  const frame = "#5b4433", wood = "#795b44", cap = "#403e37", algae = "#4d5643";
+  const boxes = [[width, .12, length, 0, DECK_Y - .125, 0, wood]];
+  const glass = [];
+  const boardCount = Math.ceil(length / .42);
+  const pitch = length / boardCount;
+  for (let i = 0; i < boardCount; i++) {
+    const z = (i + .5) * pitch - length * .5;
+    boxes.push([width, .068, pitch - .018, 0, DECK_Y - .034, z, PLANKS[(i * 13 + (i >> 2)) % PLANKS.length]]);
+  }
+  for (const side of [-1, 1]) {
+    boxes.push([.105, .24, length, side * (width * .5 - .055), DECK_Y - .12, 0, wood]);
+    boxes.push([.055, .025, length, side * (width * .5 - .045), DECK_Y - .013, 0, "#c09361"]);
+    const pairs = Math.max(3, Math.ceil(length / 3.4));
+    for (let i = 0; i < pairs; i++) {
+      const z = -length * .5 + .61 + (length - 1.22) * i / (pairs - 1);
+      const x = side * (width * .5 - .14);
+      boxes.push([.245, 1.76, .23, x, -.79, z, frame]);
+      boxes.push([.256, .20, .241, x, -.61, z, algae]);
+      boxes.push([.26, .056, .25, x, .118, z, wood]);
+      if (side === 1) boxes.push([width - .09, .18, .25, 0, -.294, z, frame]);
+    }
+    for (const end of [-.28, .405]) {
+      const x = side * (width * .5 - .17), z = length * end;
+      boxes.push([.12, .07, .26, x, DECK_Y + .031, z, cap]);
+      boxes.push([.09, .048, .1, x, DECK_Y + .084, z, "#938777"]);
+    }
+  }
+  for (const [x, z] of lampAnchors(length, width)) {
+    boxes.push([.19, .56, .18, x, .21, z, frame]);
+    boxes.push([.16, .14, .15, x, .565, z, cap]);
+    boxes.push([.225, .045, .205, x, .653, z, cap]);
+    glass.push([.166, .058, .154, x, GLASS_HEIGHT, z, "#fff1d7"]);
+  }
+
+  const geometry = { timber: makeBoxes(boxes), glass: makeBoxes(glass) };
+  if (meshCache.size < 48) meshCache.set(key, geometry);
+  return geometry;
+}
+
+/** Wooden pier: local -Z is shoreward; keep the middle and fishing ends open. */
 export function createPierObject(length = 11.5, width = 2.6) {
-  const { woodMat, pilingMat } = getPierMaterials();
+  timberMat ??= createPixelMaterial("#ffffff", { vertexColors: true });
+  lanternMat ??= createGlowMaterial("#aa8052", { emissive: "#ffc181", intensity: .82 });
+  const geometry = getGeometry(length, width);
   const pier = new THREE.Group();
   pier.userData.isPier = true;
   pier.userData.pierLength = length;
   pier.userData.pierWidth = width;
 
-  const deck = createWorldBox(width, 0.18, length, woodMat, 2.0);
-  deck.position.set(0, -0.15, 0);
-  pier.add(deck);
-
-  const steps = Math.max(2, Math.floor(length / 4.2));
-  const startLocalZ = -length * 0.5;
-  for (let i = 1; i <= steps; i++) {
-    const pz = startLocalZ + i * (length / steps) - 0.2;
-    for (const px of [-width * 0.42, width * 0.42]) {
-      const post = createWorldBox(0.24, 1.35, 0.24, pilingMat);
-      post.position.set(px, -0.45, pz);
-      pier.add(post);
-    }
-  }
-
+  const timber = new THREE.Mesh(geometry.timber, timberMat);
+  timber.castShadow = timber.receiveShadow = true;
+  pier.add(timber, new THREE.Mesh(geometry.glass, lanternMat));
+  const bait = createSeagrapeBaitCrates();
+  bait.rotation.y = Math.PI * .5;
+  bait.scale.setScalar(Math.min(.65, width * .24));
+  bait.position.set(-width * .337, DECK_Y, -length * .025);
+  pier.add(bait);
   return pier;
 }
