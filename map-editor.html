@@ -610,6 +610,7 @@
       </div>
       <div class="row danger-row">
         <button id="btnDeleteNode" class="danger" title="Remove only the selected vertex (Backspace)">Del Vertex (Backspace)</button>
+        <button id="btnDeleteSection" class="danger" title="Remove the selected span between vertices (Delete)" disabled>Del Section (Del)</button>
         <button id="btnDeleteRoad" class="danger" title="Delete entire road (0)">Del Road (0)</button>
       </div>
     </div>
@@ -1201,6 +1202,7 @@ function applyState(state) {
     if (roadEditor.selectedRoadId && !currentRoads.paths?.some((r) => r.id === roadEditor.selectedRoadId)) {
       roadEditor.selectedRoadId = null;
       roadEditor.selectedNodeIndex = -1;
+      roadEditor.selectedSectionIndex = -1;
     }
     roadEditor.rebuildOverlay();
     refreshRoadUI();
@@ -3234,10 +3236,13 @@ function refreshRoadUI() {
   } else {
     const spec = getRoadTypeSpec(road.type);
     $("roadSelName").textContent = road.name;
+    const section = roadEditor.getSelectedSection();
     const nodeInfo = roadEditor.selectedNodeIndex >= 0
       ? ` · Node #${roadEditor.selectedNodeIndex + 1} (${road.points[roadEditor.selectedNodeIndex][0]}, ${road.points[roadEditor.selectedNodeIndex][1]})`
       : "";
     $("roadSelMeta").textContent = `${spec.label} (${spec.width}m) · ${road.points.length} nodes${nodeInfo}`;
+    if (section) $("roadSelMeta").textContent += " | Section: vertices " + (section.from + 1) + " to " + (section.to + 1);
+    $("btnDeleteSection").disabled = !section || roadEditor.tool !== "select";
     $("roadInspectorControls").hidden = false;
     if (document.activeElement !== $("inRoadName")) $("inRoadName").value = road.name;
     $("selRoadSidewalk").value = road.sidewalk;
@@ -3438,7 +3443,7 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 
   if (editorMode === "roads") {
-    if (roadEditor.updateNodeHover(null)) needsRender = true;
+    if (roadEditor.updatePickHover(null)) needsRender = true;
     if (e.button === 1) {
       e.preventDefault();
       drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
@@ -3670,7 +3675,7 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerleave", () => {
   if (placingPreview) placingPreview.visible = false;
-  if (editorMode === "roads") { roadEditor.updateNodeHover(null); roadEditor.showCutPreview(null); }
+  if (editorMode === "roads") { roadEditor.updatePickHover(null); roadEditor.showCutPreview(null); }
   if (!drag) setGizmoHover(null);
 });
 
@@ -4143,6 +4148,7 @@ $("btnRoadCulDeSac").addEventListener("click", () => {
 $("btnInsertNode").addEventListener("click", () => roadEditor.insertNodeOnSelected());
 $("btnSplitRoad").addEventListener("click", () => roadEditor.splitSelectedRoadAtNode());
 $("btnDeleteNode").addEventListener("click", () => roadEditor.deleteSelectedNode());
+$("btnDeleteSection").addEventListener("click", () => roadEditor.deleteSelectedPart());
 $("btnDeleteRoad").addEventListener("click", () => roadEditor.deleteSelectedRoad());
 $("btnAddCommerce").addEventListener("click", () => generateRoadBuildings("commerce", { append: true }));
 $("btnAddResidential").addEventListener("click", () => generateRoadBuildings("residential", { append: true }));
@@ -4157,7 +4163,7 @@ $("btnGrid").addEventListener("click", (e) => {
 $("btnUndo").addEventListener("click", undo);
 $("btnRedo").addEventListener("click", redo);
 $("btnDelete").addEventListener("click", () => {
-  if (editorMode === "roads") roadEditor.deleteSelectedNode();
+  if (editorMode === "roads") roadEditor.deleteSelectedPart();
   else deleteSelection();
 });
 $("btnClearObjects").addEventListener("click", clearAllObjects);
@@ -4608,7 +4614,10 @@ addEventListener("keydown", (e) => {
     else if (editorMode === "roads") {
       if (document.activeElement?.isContentEditable) return;
       e.preventDefault();
-      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) roadEditor.deleteSelectedNode();
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (key === "backspace") roadEditor.deleteSelectedNode();
+        else roadEditor.deleteSelectedPart();
+      }
     }
     else deleteSelection();
     return;

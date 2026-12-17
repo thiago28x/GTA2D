@@ -556,14 +556,16 @@ function evalCentripetalCatmullRom(p0, p1, p2, p3, t) {
 /**
  * Samples a road's control points into a dense 2D polyline [[x, z], ...].
  */
-export function sampleRoadCurve(points, smooth = true, maxStep = 4.2) {
+export function sampleRoadCurve(points, smooth = true, maxStep = 4.2, spans = null) {
   if (!Array.isArray(points) || points.length < 2) return [];
   const cleaned = [points[0]];
+  const index = spans ? [0] : null;
   for (let i = 1; i < points.length; i++) {
     const prev = cleaned[cleaned.length - 1];
     const cur = points[i];
     if (Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) > 0.05) {
       cleaned.push(cur);
+      index?.push(i);
     }
   }
   if (cleaned.length < 2) return [];
@@ -571,6 +573,7 @@ export function sampleRoadCurve(points, smooth = true, maxStep = 4.2) {
   const out = [];
   if (!smooth || cleaned.length === 2) {
     for (let i = 0; i < cleaned.length - 1; i++) {
+      if (spans) spans.push({ from: index[i], to: index[i + 1], start: out.length });
       const a = cleaned[i];
       const b = cleaned[i + 1];
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -585,6 +588,7 @@ export function sampleRoadCurve(points, smooth = true, maxStep = 4.2) {
   }
 
   for (let i = 0; i < cleaned.length - 1; i++) {
+    if (spans) spans.push({ from: index[i], to: index[i + 1], start: out.length });
     const p1 = cleaned[i];
     const p2 = cleaned[i + 1];
     const p0 = i > 0 ? cleaned[i - 1] : [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]];
