@@ -11,6 +11,12 @@ import {
   isSeatedOpenVehicle,
 } from "../game3d/seated-rider.js";
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
+import {
+  BIKE_LIGHT_RIGS,
+  beamTexture,
+  createBikeLightRig,
+  radialGlowTexture,
+} from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
@@ -49,6 +55,7 @@ const els = {
   btnTrackView: document.getElementById("btnTrackView"),
   btnCrashCorrala: document.getElementById("btnCrashCorrala"),
   btnCrashReset: document.getElementById("btnCrashReset"),
+  btnBikeLights: document.getElementById("btnBikeLights"),
   crashStatus: document.getElementById("crashStatus"),
 };
 
@@ -212,6 +219,31 @@ const crashWall = createCrashBrickWall({
 renderer.scene.add(crashWall.group);
 
 const carEntries = [];
+const bikeGlowTex = radialGlowTexture();
+const bikeBeamTex = beamTexture();
+const bikeLightRigs = [];
+let bikeLightsOn = true;
+
+function applyBikeLightsState() {
+  for (const rigEntry of bikeLightRigs) {
+    rigEntry.rig.visible = bikeLightsOn;
+    if (rigEntry.bodyRig) rigEntry.bodyRig.visible = bikeLightsOn;
+    rigEntry.lensMat.emissiveIntensity = bikeLightsOn ? 2.2 : 0;
+    rigEntry.beamMat.opacity = bikeLightsOn ? 0.18 : 0;
+    rigEntry.poolMat.opacity = bikeLightsOn ? 0.16 : 0;
+    rigEntry.headGlowMat.opacity = bikeLightsOn ? 0.4 : 0;
+    rigEntry.brakeMat.emissiveIntensity = bikeLightsOn ? 1.35 : 0.25;
+    rigEntry.tailGlowMat.opacity = bikeLightsOn ? 0.28 : 0;
+  }
+  if (els.btnBikeLights) {
+    els.btnBikeLights.textContent = `Bike Lights: ${bikeLightsOn ? "ON" : "OFF"}`;
+  }
+}
+
+els.btnBikeLights?.addEventListener("click", () => {
+  bikeLightsOn = !bikeLightsOn;
+  applyBikeLightsState();
+});
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
@@ -254,8 +286,18 @@ CAR_ORDER.forEach((carId, idx) => {
     _heliRoll: 0,
   };
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
+  const bikeSpec = BIKE_LIGHT_RIGS[carId];
+  if (bikeSpec) {
+    const bikeRig = createBikeLightRig(entryObj, bikeSpec, {
+      glowTex: bikeGlowTex,
+      beamTex: bikeBeamTex,
+      glowLayer: 0,
+    });
+    bikeLightRigs.push(bikeRig);
+  }
   carEntries.push(entryObj);
 });
+applyBikeLightsState();
 
 const lots = buildShowroomLayout(carEntries);
 const lotPaint = new THREE.Group();

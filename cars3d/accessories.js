@@ -228,7 +228,7 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     });
 
     const wsGroup = new THREE.Group();
-    wsGroup.position.set(wsX, floorY + 0.18, 0);
+    wsGroup.position.set(wsX, f.windshieldBaseY ?? (floorY + 0.18), 0);
     wsGroup.rotation.z = wsTilt;
     addBox(wsGroup, 0.05, wsH, wsW, glassMat, 0, wsH * 0.5, 0);
     addBox(wsGroup, 0.07, 0.05, wsW + 0.04, frameMat, 0, wsH, 0);
