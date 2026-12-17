@@ -37,6 +37,7 @@ const els = {
   carTitle: document.getElementById("carTitle"),
   hudHint: document.getElementById("hudHint"),
   focusSelect: document.getElementById("focusSelect"),
+  carSearch: document.getElementById("carSearch"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -460,6 +461,20 @@ for (const lot of lots) {
   for (const { index: idx } of lot.group) addCarControls(CAR_CATALOG[idx], idx, options, list);
 }
 
+els.carSearch.addEventListener("input", () => {
+  const query = els.carSearch.value.trim().toLocaleLowerCase();
+  for (const section of els.carList.querySelectorAll(".car-category")) {
+    let matchingCars = 0;
+    for (const car of section.querySelectorAll(".car-chip")) {
+      const matches = car.querySelector(".car-chip-label").textContent.toLocaleLowerCase().includes(query);
+      car.hidden = !matches;
+      if (matches) matchingCars++;
+    }
+    section.hidden = matchingCars === 0;
+    if (query && matchingCars) section.open = true;
+  }
+});
+
 function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
@@ -540,6 +555,7 @@ function resetEntryPose(entry, at = null) {
   for (const door of entry.doors || []) {
     door.open = door.target = 0;
     door.group.rotation.y = 0;
+    door.group.visible = false;
     if (door.doorway) door.doorway.visible = false;
   }
   if (entry.detailed) {
@@ -1029,7 +1045,7 @@ function animateStudio(now) {
 
   updateLotBadges();
   if (!activeEntry) return;
-  // Door swing animation (Corrala prototype): ease toward open/closed.
+  // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {
     if (door.open !== door.target) {
       const step = dt / 0.45; // full swing in ~0.45s
@@ -1039,7 +1055,9 @@ function animateStudio(now) {
       const eased = door.open * door.open * (3 - 2 * door.open);
       door.group.rotation.y = door.side * eased * DOOR_SWING;
     }
-    if (door.doorway) door.doorway.visible = door.open > 0.005;
+    const isOpen = door.open > 0.005;
+    door.group.visible = isOpen;
+    if (door.doorway) door.doorway.visible = isOpen;
   }
   stepStudioDrive(activeEntry, dt);
   activeEntry.deformation?.update(dt);
