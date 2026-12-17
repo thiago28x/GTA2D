@@ -58,6 +58,7 @@ export class WorldVehiclesManager {
       if (v.sinking) {
         v.dispose?.();
       } else {
+        v.deformation?.reset();
         this.inactive.set(id, v);
       }
       changed = true;
@@ -234,6 +235,8 @@ export class WorldVehiclesManager {
         }
       }
 
+      v.updateDoors?.(dt);
+      v.updateDeformation?.(dt);
       if (v.sinking) {
         v.updateSinking(dt);
       } else if (

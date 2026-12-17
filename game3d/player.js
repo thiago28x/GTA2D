@@ -717,6 +717,9 @@ export class UserPlayer {
           preferWater,
         });
     const inWater = preferWater || isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
+    if (!wasEntering && !inWater && !prevVehicle.damage?.exploded && Math.abs(prevSpeed) < EJECT_MIN_SPEED) {
+      prevVehicle.pulseDriverDoorExit?.();
+    }
 
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;

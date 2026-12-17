@@ -3385,6 +3385,25 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
       damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
       activeVehicle.suspension?.triggerImpact?.(fxScale * 0.85);
       b.suspension?.triggerImpact?.(fxScale * 1.05);
+      if (pair.impactSpeed >= 5.0) {
+        // pair.nx/nz points from activeVehicle -> b; compute frontal alignment for each car
+        const afx = Math.sin(activeVehicle.heading || 0);
+        const afz = Math.cos(activeVehicle.heading || 0);
+        const frontA = afx * pair.nx + afz * pair.nz;
+        activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+          nx: -pair.nx,
+          nz: -pair.nz,
+          frontFactor: frontA,
+        });
+        const bfx = Math.sin(b.heading || 0);
+        const bfz = Math.cos(b.heading || 0);
+        const frontB = -(bfx * pair.nx + bfz * pair.nz);
+        b.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+          nx: pair.nx,
+          nz: pair.nz,
+          frontFactor: frontB,
+        });
+      }
       playVehicleSound("bump", fxScale);
     }
   }
