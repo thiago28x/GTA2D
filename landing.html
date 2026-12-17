@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp">
-  <title>Turbo Vice — GTA 6 in 2D. Free. Online. Fast.</title>
+  <title>Turbo Vice</title>
   <meta name="description"
     content="Turbo Vice is a free online 2D parody of GTA 6. No download, no loading screens, no slow animations. Click, drive, cause chaos in Turbo Coast.">
   <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
@@ -330,6 +330,7 @@
       transform: rotate(-.6deg);
       padding: 26px 26px 18px;
     }
+
     .wanted-poster h3 {
       text-align: center;
       font-size: clamp(30px, 6vw, 46px);
@@ -337,22 +338,93 @@
       border-bottom: 3px double #2b1d0e;
       padding-bottom: 8px;
     }
-    .wanted-sub { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin: 8px 0 14px; }
-    .wanted-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-    .wanted-table th { text-align: left; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; border-bottom: 2px solid #2b1d0e; padding: 6px 8px; }
-    .wanted-table td { padding: 8px; border-bottom: 1px dashed rgba(43, 29, 14, .4); font-variant-numeric: tabular-nums; }
-    .wanted-table .num { text-align: right; }
-    .wanted-table th.num { text-align: right; }
-    .wanted-rank { font-family: "Arial Black", Arial, sans-serif; font-style: italic; }
-    .wanted-name { font-weight: 900; }
-    .wanted-title { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #8a5a12; }
-    .wanted-table tr.me td { background: rgba(255, 46, 136, .18); }
-    .wanted-table tr.top1 td { font-size: 17px; }
-    .wanted-empty { text-align: center; padding: 26px 10px; font-weight: 700; }
-    .wanted-foot { text-align: center; font-size: 12px; margin-top: 12px; letter-spacing: 1px; text-transform: uppercase; }
+
+    .wanted-sub {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin: 8px 0 14px;
+    }
+
+    .wanted-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+    }
+
+    .wanted-table th {
+      text-align: left;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border-bottom: 2px solid #2b1d0e;
+      padding: 6px 8px;
+    }
+
+    .wanted-table td {
+      padding: 8px;
+      border-bottom: 1px dashed rgba(43, 29, 14, .4);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wanted-table .num {
+      text-align: right;
+    }
+
+    .wanted-table th.num {
+      text-align: right;
+    }
+
+    .wanted-rank {
+      font-family: "Arial Black", Arial, sans-serif;
+      font-style: italic;
+    }
+
+    .wanted-name {
+      font-weight: 900;
+    }
+
+    .wanted-title {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #8a5a12;
+    }
+
+    .wanted-table tr.me td {
+      background: rgba(255, 46, 136, .18);
+    }
+
+    .wanted-table tr.top1 td {
+      font-size: 17px;
+    }
+
+    .wanted-empty {
+      text-align: center;
+      padding: 26px 10px;
+      font-weight: 700;
+    }
+
+    .wanted-foot {
+      text-align: center;
+      font-size: 12px;
+      margin-top: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
     @media (max-width: 560px) {
-      .wanted-table .hide-sm { display: none; }
-      .wanted-poster { padding: 18px 12px 12px; }
+      .wanted-table .hide-sm {
+        display: none;
+      }
+
+      .wanted-poster {
+        padding: 18px 12px 12px;
+      }
     }
 
     .kicker {
@@ -889,10 +961,22 @@
     [data-open-auth][hidden] {
       display: none !important
     }
-    .lang-switch { margin-top: 10px; font-size: 12px; opacity: .8 }
+
+    .lang-switch {
+      margin-top: 10px;
+      font-size: 12px;
+      opacity: .8
+    }
+
     .lang-switch button {
-      background: none; border: 0; color: inherit; cursor: pointer;
-      font: inherit; font-weight: bold; padding: 2px 4px; text-decoration: underline
+      background: none;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      font-weight: bold;
+      padding: 2px 4px;
+      text-decoration: underline
     }
   </style>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -914,7 +998,8 @@
         <a href="#faq">FAQ</a> -->
           <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img
               id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span
-              id="navName"></span><button type="button" id="navLogout" class="btn ghost small" data-i18n="navLogout">Log out</button></span>
+              id="navName"></span><button type="button" id="navLogout" class="btn ghost small" data-i18n="navLogout">Log
+              out</button></span>
           <a class="btn ghost small" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
           <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
           <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
@@ -924,7 +1009,8 @@
       <div class="hero">
         <!-- <span class="badge">Free · Online</span> -->
         <h1 class="display">TURBO <span class="t"></span><br><span class="y">VICE</span></h1>
-        <p data-i18n="heroTagline">The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click. Drive. Cause chaos.</p>
+        <p data-i18n="heroTagline">The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click.
+          Drive. Cause chaos.</p>
         <div class="cta-row">
           <a class="btn play" href="lobby.html" data-i18n="heroPlay">▶ Play free now</a>
           <a class="btn ghost" href="game.html?offline=1" data-i18n="heroSolo">Play solo</a>
@@ -936,8 +1022,8 @@
 
   <div class="wrap">
     <figure class="hero-shot">
-      <img src="assets/landing/hero-placeholder.png"
-        data-i18n-alt="heroAlt" alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
+      <img src="assets/landing/hero-placeholder.png" data-i18n-alt="heroAlt"
+        alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
     </figure>
 
     <!--     <div class="stats">
@@ -1108,7 +1194,9 @@
       <div class="wanted-poster">
         <h3 class="display" data-i18n="posterTitle">★ Most Wanted ★</h3>
         <div class="wanted-sub" data-i18n="posterSub">Top 10 criminals of Turbo Coast</div>
-        <div id="wantedBoard"><div class="wanted-empty" data-i18n="posterLoading">Loading the poster…</div></div>
+        <div id="wantedBoard">
+          <div class="wanted-empty" data-i18n="posterLoading">Loading the poster…</div>
+        </div>
         <div class="wanted-foot" data-i18n="posterFoot">Reward: bragging rights · Dead or alive (alive pays more)</div>
       </div>
     </section>
@@ -1122,7 +1210,8 @@
         <div class="card">
           <div class="icon">🏎️</div>
           <h3 data-i18n="card1Title">Arcade driving</h3>
-          <p data-i18n="card1Body">Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that bounces.
+          <p data-i18n="card1Body">Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that
+            bounces.
             From beat-up traffic cars to a hypercar — and yes, a seaplane.</p>
         </div>
         <div class="card">
@@ -1140,7 +1229,8 @@
         <div class="card">
           <div class="icon">💥</div>
           <h3 data-i18n="card4Title">Damage &amp; explosions</h3>
-          <p data-i18n="card4Body">Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next to them.
+          <p data-i18n="card4Body">Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next
+            to them.
             Parking lots are basically fireworks waiting to happen.</p>
         </div>
         <div class="card">
@@ -1177,20 +1267,24 @@
       <div class="faq">
         <details>
           <summary data-i18n="faq1Q">Is it really free?</summary>
-          <p data-i18n="faq1A">Yes. Turbo Vice runs free in your browser. An account is optional and only saves your progress.</p>
+          <p data-i18n="faq1A">Yes. Turbo Vice runs free in your browser. An account is optional and only saves your
+            progress.</p>
         </details>
         <details>
           <summary data-i18n="faq2Q">Do I need to download anything?</summary>
-          <p data-i18n="faq2A">No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.</p>
+          <p data-i18n="faq2A">No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.
+          </p>
         </details>
         <details>
           <summary data-i18n="faq3Q">Can I play with friends?</summary>
-          <p data-i18n="faq3A">Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars in the first
+          <p data-i18n="faq3A">Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars
+            in the first
             minute.</p>
         </details>
         <details>
           <summary data-i18n="faq4Q">What are the controls?</summary>
-          <p data-i18n="faq4A">WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual required.</p>
+          <p data-i18n="faq4A">WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual
+            required.</p>
         </details>
 
       </div>
@@ -1207,8 +1301,9 @@
   </div>
 
   <footer>
-    <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or Take-Two Interactive.<br>
-    Made fast, on purpose. 🌴</span>
+    <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or
+      Take-Two Interactive.<br>
+      Made fast, on purpose. 🌴</span>
     <div class="lang-switch" aria-label="Language">
       <button type="button" data-set-lang="en">EN</button> ·
       <button type="button" data-set-lang="pt">PT</button> ·
@@ -1231,10 +1326,12 @@
       <form id="authForm" novalidate>
         <div id="nameField" hidden>
           <label for="authName" data-i18n="authNameLabel">Driver name</label>
-          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99" data-i18n-placeholder="authNamePlaceholder">
+          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99"
+            data-i18n-placeholder="authNamePlaceholder">
         </div>
         <label for="authEmail" data-i18n="authEmailLabel">Email</label>
-        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com" data-i18n-placeholder="authEmailPlaceholder" required>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com"
+          data-i18n-placeholder="authEmailPlaceholder" required>
         <label for="authPassword" data-i18n="authPasswordLabel">Password</label>
         <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
         <button class="btn play" type="submit" id="authSubmit" data-i18n="authSubmitLogin">Log in</button>
@@ -1408,7 +1505,7 @@
       });
       /* Local dev only: button is injected here, not present in the HTML markup. */
       if (location.hostname === 'localhost' || location.hostname.endsWith('.localhost') ||
-          location.hostname === '127.0.0.1' || location.hostname === '::1') {
+        location.hostname === '127.0.0.1' || location.hostname === '::1') {
         testBtn = document.createElement('button');
         testBtn.type = 'button';
         testBtn.className = 'btn ghost';
@@ -1428,8 +1525,10 @@
             document.getElementById('authEmail').value = email;
             document.getElementById('authPassword').value = password;
             showMsg('Creating test user ' + username + '...');
-            api('/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: email, password: password, username: username }) })
+            api('/auth/signup', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: email, password: password, username: username })
+            })
               .then(function (b) {
                 if (b.token) { localStorage.setItem(KEY, b.token); enterAfterAuth(b.user); return; }
                 if (b._status === 409 && left > 1) { attempt(left - 1); return; }
