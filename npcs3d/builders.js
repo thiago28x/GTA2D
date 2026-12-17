@@ -195,11 +195,17 @@ export function buildNpc(configOrId = {}, options = {}) {
   headPivot.position.set(0, shoulderTopY + arch.neckH + arch.head.h * 0.5, 0);
   bodyPivot.add(headPivot);
 
-  const headMesh = makeBox(arch.head.w, arch.head.h, arch.head.d, headMats);
+  // Shape only: keep the original head joint and overall NPC scale. Using the
+  // same dimensions for accessories avoids leaving floating hair/hats.
+  const refinedPortrait = !debugPlaceholder && ["natural", "glam", "mature"].includes(config.portraitStyle);
+  const headSize = refinedPortrait
+    ? { w: arch.head.w * 0.93, h: arch.head.h * 0.95, d: arch.head.d * 0.94 }
+    : arch.head;
+  const headMesh = makeBox(headSize.w, headSize.h, headSize.d, headMats);
   headPivot.add(headMesh);
 
   // Attach Hair (skip bulky top hair conflict only slightly if needed; keep ponytail/long/bob visible under hats!)
-  const hairGroup = buildHairAccessory(config.hair, config.hairColor, arch.head, debugPlaceholder);
+  const hairGroup = buildHairAccessory(config.hair, config.hairColor, headSize, debugPlaceholder);
   if (hairGroup) {
     // Slightly tuck hair height if wearing a hat so hat sits cleanly over hair
     if (config.hat && config.hat !== "none" && config.hair === "spiky") {
@@ -208,13 +214,13 @@ export function buildNpc(configOrId = {}, options = {}) {
     headPivot.add(hairGroup);
   }
 
-  const hatGroup = buildHatAccessory(config.hat, config.hatColor, arch.head, debugPlaceholder);
+  const hatGroup = buildHatAccessory(config.hat, config.hatColor, headSize, debugPlaceholder);
   if (hatGroup) headPivot.add(hatGroup);
 
-  const glassesGroup = buildGlassesAccessory(config.glasses, arch.head, debugPlaceholder);
+  const glassesGroup = buildGlassesAccessory(config.glasses, headSize, debugPlaceholder);
   if (glassesGroup) headPivot.add(glassesGroup);
 
-  const glamExtras = buildGlamExtras(config, arch.head, debugPlaceholder);
+  const glamExtras = buildGlamExtras(config, headSize, debugPlaceholder);
   if (glamExtras) headPivot.add(glamExtras);
 
   // 4) Arms (Left = +X, Right = -X; pivot at shoulder joint)
