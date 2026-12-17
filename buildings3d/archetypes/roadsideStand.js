@@ -138,7 +138,6 @@ export function buildRoadsideStand(recipe, textures) {
     borderColor: pal.signBorder,
     neonColor,
   });
-  textures.push(sign.texture, sign.emissiveTexture);
   sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
   root.add(sign.group);
 

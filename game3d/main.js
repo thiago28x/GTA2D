@@ -61,6 +61,7 @@ import { PoliceView } from "./police-view.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
+import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
   WEAPONS,
   WEAPONS_BY_ID,
@@ -461,6 +462,7 @@ const policeView = new PoliceView(renderer.scene, regionMap);
 let respawns = 0;
 let confirmedKills = 0;
 const npcRenderer = new NpcRenderer(renderer.scene, regionMap);
+const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap);
 npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
@@ -687,7 +689,9 @@ function syncNamedNpcs(now) {
   const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && (!hidesTravis || b.npcId !== "travis-philips") &&
     (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   for (const body of bodies) body.animPhase = now / 1000;
-  npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies], worldVehicles.list);
+  const scenery = (interiorState || wakeIntro?.playing || travisCinematics?.hidesTravis)
+    ? [] : waterfrontActivity(player.x, player.z, now);
+  npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies, ...scenery], worldVehicles.list);
   for (const body of bodies) {
     if (namedNpcTags.has(body.id)) continue;
     const entry = npcRenderer.entries.get(body.id);
