@@ -646,7 +646,7 @@ import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { growLand, carveWater } from "./game3d/land-brush.js";
-import { isRoadPavement } from "./shared/road-furniture.js";
+import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
@@ -1235,13 +1235,13 @@ async function loadMapForRegion(mapId) {
 
 let history = [];
 let historyIndex = -1;
-function pushHistory({ markDirty = true } = {}) {
+function pushHistory({ markDirty = true, refreshGround = true } = {}) {
   needsRender = true;
   traffic.invalidate();
   view.requestShadowUpdate();
   history = history.slice(0, historyIndex + 1);
   const state = serializeState();
-  rebuildGround(state);
+  if (refreshGround) rebuildGround(state);
   history.push(JSON.stringify(state));
   if (history.length > 80) history.shift();
   historyIndex = history.length - 1;
@@ -1254,6 +1254,8 @@ function pushHistory({ markDirty = true } = {}) {
 function undo() {
   finishStroke();
   finishFoliageStroke();
+  finishBeachPropStroke();
+  finishZoneStroke();
   if (historyIndex <= 0) return;
   historyIndex--;
   applyState(JSON.parse(history[historyIndex]));
@@ -1262,6 +1264,8 @@ function undo() {
 function redo() {
   finishStroke();
   finishFoliageStroke();
+  finishBeachPropStroke();
+  finishZoneStroke();
   if (historyIndex >= history.length - 1) return;
   historyIndex++;
   applyState(JSON.parse(history[historyIndex]));
@@ -2198,6 +2202,7 @@ function focusSelection() {
 // ---------- picking & pointer tools ----------
 const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const terrainPickPlane = groundPlane.clone();
 function pointerNDC(e) {
   const rect = canvas.getBoundingClientRect();
   return new THREE.Vector2(
@@ -2210,7 +2215,7 @@ function groundPoint(e) {
   const p = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
   if (!currentTerrain.elevationZones?.length) return p;
-  const map = { terrain: currentTerrain }, plane = groundPlane.clone();
+  const map = { terrain: currentTerrain }, plane = terrainPickPlane;
   for (let i=0;i<4;i++) {
     plane.constant = -landHeight(p.x,p.z,map);
     if (!raycaster.ray.intersectPlane(plane,p)) return null;
@@ -2299,16 +2304,19 @@ function paintFoliageAt(point, force = false) {
   if (foliageBrushKind === "erase") {
     if (!force && previous && distance < Math.max(0.5, radius * 0.25)) return;
     const start = previous || point;
-    for (const rec of records.values()) {
-      if (rec.deleted || !isBrushFoliage(rec)) continue;
+    const dx = point.x - start.x, dz = point.z - start.z, span2 = dx * dx + dz * dz;
+    const minX = Math.min(start.x, point.x) - radius, maxX = Math.max(start.x, point.x) + radius;
+    const minZ = Math.min(start.z, point.z) - radius, maxZ = Math.max(start.z, point.z) + radius;
+    for (const rec of foliageStroke.erasable) {
+      if (rec.deleted) continue;
       const p = rec.obj.position;
-      const dx = point.x - start.x, dz = point.z - start.z;
-      const t = distance ? THREE.MathUtils.clamp(((p.x - start.x) * dx + (p.z - start.z) * dz) / (distance * distance), 0, 1) : 0;
-      if (Math.hypot(p.x - (start.x + dx * t), p.z - (start.z + dz * t)) > radius) continue;
+      if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) continue;
+      const t = span2 ? THREE.MathUtils.clamp(((p.x - start.x) * dx + (p.z - start.z) * dz) / span2, 0, 1) : 0;
+      if ((p.x - (start.x + dx * t)) ** 2 + (p.z - (start.z + dz * t)) ** 2 > radius * radius) continue;
       rec.deleted = true;
       rec.obj.visible = false;
       selection.delete(rec.id);
-      foliageStroke.changed = true;
+      brushObjectsChanged = foliageStroke.changed = true;
     }
     foliageStroke.last = point.clone();
     return;
@@ -2319,8 +2327,7 @@ function paintFoliageAt(point, force = false) {
   const palette = foliageBrushKind === "palm"
     ? (chosenPalm ? [chosenPalm] : palmBrushTypes) : mixedTreeBrushTypes;
   const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
-  const map = { terrain: currentTerrain, roads: currentRoads };
-  if (!onCustomLand(x, z, 0, currentTerrain) || isRoadPavement(x, z, map)) return;
+  if (!onCustomLand(x, z, 0, currentTerrain) || foliageStroke.onPavement(x, z)) return;
   const onBeach = isBeachPoint(x, z);
   if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
   const asset = assetByType.get(onBeach && !isPalmAsset(type)
@@ -2332,7 +2339,7 @@ function paintFoliageAt(point, force = false) {
   rec.obj.position.z = z;
   rec.obj.rotation.y = rotY;
   rec.original = snapshotTransform(rec.obj);
-  foliageStroke.changed = true;
+  brushObjectsChanged = foliageStroke.changed = true;
 }
 
 function isBeachPoint(x, z) {
@@ -2376,8 +2383,10 @@ function isBeachPoint(x, z) {
 
 function finishFoliageStroke() {
   if (!foliageStroke) return;
+  flushBrushInput("foliage");
   const changed = foliageStroke.changed;
   foliageStroke = null;
+  brushPreviewUntil = 0;
   if (!changed) return;
   selection.clear();
   refreshList();
@@ -2412,13 +2421,15 @@ function paintBeachPropAt(point, force = false) {
   rec.obj.position.z = z;
   rec.obj.rotation.y = Math.random() * Math.PI * 2;
   rec.original = snapshotTransform(rec.obj);
-  beachPropStroke.changed = true;
+  brushObjectsChanged = beachPropStroke.changed = true;
 }
 
 function finishBeachPropStroke() {
   if (!beachPropStroke) return;
+  flushBrushInput("beach-prop");
   const changed = beachPropStroke.changed;
   beachPropStroke = null;
+  brushPreviewUntil = 0;
   if (!changed) return;
   selection.clear();
   refreshList();
@@ -2433,6 +2444,8 @@ function setFoliageBrush(kind) {
   if (kind && beachPropBrushing) setBeachPropBrush(false);
   foliageBrushKind = kind || null;
   foliageBrushing = Boolean(kind);
+  brushInput = null;
+  brushPreviewUntil = 0;
   for (const [tool, id] of Object.entries(foliageBrushButtons)) {
     $(id).classList.toggle("active", tool === kind);
     $(id).setAttribute("aria-pressed", String(tool === kind));
@@ -2485,10 +2498,10 @@ function rebuildRoadsLive() {
 
 function clearRoadFoliage() {
   let cleared = 0;
-  const map = { terrain: currentTerrain, roads: currentRoads };
+  const onPavement = createRoadPavementTest({ terrain: currentTerrain, roads: currentRoads });
   for (const rec of records.values()) {
     if (rec.deleted || rec.category !== "foliage") continue;
-    if (!isRoadPavement(rec.obj.position.x, rec.obj.position.z, map, 0.35)) continue;
+    if (!onPavement(rec.obj.position.x, rec.obj.position.z, 0.35)) continue;
     rec.deleted = true;
     rec.obj.visible = false;
     selection.delete(rec.id);
@@ -2501,11 +2514,13 @@ function clearRoadFoliage() {
   return cleared;
 }
 
-function rebuildTerrainLive() {
+function rebuildTerrainLive({ refreshPads: refit = true } = {}) {
   if (!island?.rebuildTerrain) return;
-  padLand = padTerrain({ terrain: currentTerrain });
-  refreshAllPads();
-  refreshPadInspector(selectedRecords());
+  if (refit) {
+    padLand = padTerrain({ terrain: currentTerrain });
+    refreshAllPads();
+    refreshPadInspector(selectedRecords());
+  }
   island.rebuildTerrain({
     regionId: activeMapId,
     terrain: currentTerrain,
@@ -2699,12 +2714,7 @@ function paintPoint(p, shift, final = false) {
   if (waterBrush) {
     try {
       const result = carveWater(currentTerrain, lastPoint, next, radius);
-      terrainEditor.setPolygon(result.polygon, true);
-      for (const key of ["holes", "islets"]) {
-        if (result[key].length) currentTerrain[key] = result[key];
-        else delete currentTerrain[key];
-      }
-      stroke.changed = true;
+      applyBrushTerrain(result);
     } catch (error) {
       stroke.failed = true;
       setStatus(error.message);
@@ -2719,56 +2729,75 @@ function paintPoint(p, shift, final = false) {
       return;
     }
     if (growth) {
-      terrainEditor.setPolygon(growth.polygon, true);
+      applyBrushTerrain(growth);
       terrainEditor.selectedIndex = -1;
-      for (const key of ["holes", "islets"]) {
-        if (growth[key].length) currentTerrain[key] = growth[key];
-        else delete currentTerrain[key];
-      }
-      stroke.changed = true;
     }
   }
   stroke.last = next;
   const erase = shift || grassBrush || waterBrush;
-  if (waterBrush) {
-    rebuildTerrainLive();
-    return;
-  }
-  if (erase && !currentTerrain.beachStrokes?.length && !currentTerrain.beachWidths) {
-    if (growth) rebuildTerrainLive();
-    return;
-  }
+  if (waterBrush || (erase && !currentTerrain.beachStrokes?.length && !currentTerrain.beachWidths)) return;
   stroke.changed = true;
   let segment = stroke.segment;
   if (!segment || segment.erase !== erase) {
     const last = segment?.points.slice(-2) ?? [];
     stroke.segment = segment = { radius, erase, points: last };
     (currentTerrain.beachStrokes ??= []).push(segment);
-    if (last.length) island.paintBeachSegment(segment);
+    if (last.length && !stroke.geometryDirty) island.paintBeachSegment(segment);
   }
   const points = segment.points;
   points.push(x, z);
   // Reuse the existing mask when the land geometry hasn't changed.
-  if (growth || (currentTerrain.beachStrokes.length === 1 && points.length === 2)) rebuildTerrainLive();
-  else island.paintBeachSegment(segment);
+  if (currentTerrain.beachStrokes.length === 1 && points.length === 2 && !currentTerrain.beachWidths) stroke.geometryDirty = true;
+  if (!stroke.geometryDirty) island.paintBeachSegment(segment);
+}
+
+function applyBrushTerrain(result) {
+  terrainEditor.setPolygon(result.polygon, true);
+  for (const key of ["holes", "islets"]) {
+    if (result[key].length) currentTerrain[key] = result[key];
+    else delete currentTerrain[key];
+  }
+  stroke.changed = stroke.shapeChanged = stroke.geometryDirty = true;
+}
+
+function flushBrushTerrain(now, force = false) {
+  if (!stroke?.geometryDirty || (!force && now < stroke.nextGeometryAt)) return;
+  const start = performance.now();
+  rebuildTerrainLive({ refreshPads: false });
+  stroke.geometryDirty = false;
+  // Rebuilding the coastline and water mask is far costlier than moving the
+  // cursor. Leave time for several cheap frames between complete previews.
+  stroke.nextGeometryAt = start + THREE.MathUtils.clamp((performance.now() - start) * 5, 100, 350);
+  needsRender = true;
 }
 
 function finishStroke() {
   if (!stroke) return;
-  const changed = stroke.changed;
+  flushBrushInput("terrain");
+  flushBrushTerrain(performance.now(), true);
+  const { changed, shapeChanged } = stroke;
   stroke = null;
-  if (changed) {
+  brushPreviewUntil = 0;
+  if (!changed) return;
+  if (shapeChanged) {
+    padLand = padTerrain({ terrain: currentTerrain });
+    for (const { obj } of records.values()) obj._gradeTerrain = null;
     rebuildRoadsLive();
-    pushHistory();
   }
+  pushHistory({ refreshGround: Boolean(shapeChanged) });
 }
-canvas.addEventListener("lostpointercapture", finishStroke);
-canvas.addEventListener("pointercancel", (e) => {
-  finishStroke();
+function finishCapturedBrush(e) {
+  if (stroke?.pointerId === e.pointerId) finishStroke();
   if (foliageStroke?.pointerId === e.pointerId) finishFoliageStroke();
   if (beachPropStroke?.pointerId === e.pointerId) finishBeachPropStroke();
+  if (zoneStroke?.pointerId === e.pointerId) finishZoneStroke();
+}
+canvas.addEventListener("lostpointercapture", finishCapturedBrush);
+canvas.addEventListener("pointercancel", finishCapturedBrush);
+canvas.addEventListener("pointerleave", () => {
+  if (!activeStroke(brushInput?.kind)) brushInput = null;
+  brushPreview.visible = false;
 });
-canvas.addEventListener("pointerleave", () => { brushPreview.visible = false; });
 window.addEventListener("blur", () => { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke(); });
 
 // ---------- zoning brush (paint rich / trailer / hotels / shops areas) ----------
@@ -2868,17 +2897,27 @@ function paintZoneAt(p, erase) {
     erase ? null : selectedZone
   );
   if (changed) {
-    zoneStroke.changed = true;
-    rebuildZoneOverlay();
+    zoneStroke.changed = zoneStroke.overlayDirty = true;
   }
+}
+
+function flushZoneBrushOverlay(now, force = false) {
+  if (!zoneStroke?.overlayDirty || (!force && now < (zoneStroke.nextOverlayAt ?? 0))) return;
+  rebuildZoneOverlay();
+  zoneStroke.nextOverlayAt = now + 90;
+  zoneStroke.overlayDirty = false;
+  needsRender = true;
 }
 
 function finishZoneStroke() {
   if (!zoneStroke) return;
+  flushBrushInput("zones");
+  flushZoneBrushOverlay(performance.now(), true);
   const changed = zoneStroke.changed;
   zoneStroke = null;
+  brushPreviewUntil = 0;
   if (changed) {
-    pushHistory();
+    pushHistory({ refreshGround: false });
     setStatus(`Zones painted (${zoneCellCount(currentZones)} cells). Roads → Add Residential / Add Commerce now follows them.`);
   }
 }
@@ -2892,6 +2931,8 @@ function setEditorMode(mode) {
   finishFoliageStroke();
   finishBeachPropStroke();
   finishZoneStroke();
+  brushInput = null;
+  brushPreviewUntil = 0;
   if (editorMode === "roads") roadEditor.clearSelection();
   else clearSelection();
   setFoliageBrush(null);
@@ -3191,9 +3232,64 @@ function refreshRoadUI() {
   }
 }
 
+// Pointer events may arrive faster than the renderer. Keep a few points to
+// retain corners in a fast stroke, but move the hover ring at most once a frame.
+let brushInput = null;
+let brushPreviewUntil = 0;
+let brushObjectsChanged = false;
+function activeStroke(kind) {
+  if (kind === "terrain") return stroke;
+  if (kind === "foliage") return foliageStroke;
+  if (kind === "beach-prop") return beachPropStroke;
+  if (kind === "zones") return zoneStroke;
+  return null;
+}
+function queueBrushInput(kind, e) {
+  if (brushInput?.kind !== kind) brushInput = { kind, samples: [] };
+  const samples = brushInput.samples;
+  const sample = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, shiftKey: e.shiftKey };
+  if (activeStroke(kind)?.pointerId !== e.pointerId) {
+    if (activeStroke(kind)) return;
+    samples.length = 0;
+  } else if (samples.length >= 8) {
+    brushInput.samples = samples.filter((_, i) => i % 2 === 0);
+  }
+  brushInput.samples.push(sample);
+}
+function flushBrushInput(onlyKind) {
+  if (!brushInput || (onlyKind && brushInput.kind !== onlyKind)) return;
+  const { kind, samples } = brushInput;
+  brushInput = null;
+  if (!samples.length || drag ||
+      (kind === "foliage" && !foliageBrushing) ||
+      (kind === "beach-prop" && !beachPropBrushing) ||
+      (kind === "terrain" && !brushing) ||
+      (kind === "zones" && editorMode !== "zones")) return;
+  const current = activeStroke(kind);
+  const lastInput = samples.at(-1);
+  const point = groundPoint(lastInput);
+  if (kind === "foliage") previewFoliageBrush(point);
+  else if (point && kind === "terrain") previewBrush(point, lastInput.shiftKey);
+  else if (point && kind === "zones") previewZoneBrush(point, lastInput.shiftKey);
+  if (current) {
+    for (const sample of samples) {
+      if (sample.pointerId !== current.pointerId) continue;
+      const p = sample === lastInput ? point : groundPoint(sample);
+      if (!p) continue;
+      if (kind === "foliage") paintFoliageAt(p);
+      else if (kind === "beach-prop") paintBeachPropAt(p);
+      else if (kind === "terrain") paintPoint(p, sample.shiftKey);
+      else paintZoneAt(p, sample.shiftKey);
+    }
+  }
+  brushPreviewUntil = performance.now() + 145;
+  needsRender = true;
+}
+
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
+  brushInput = null;
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
   canvas.setPointerCapture(e.pointerId);
@@ -3201,7 +3297,11 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "foliage" && foliageBrushing && e.button === 0) {
     const p = groundPoint(e);
     if (!p || foliageStroke) return;
-    foliageStroke = { pointerId: e.pointerId, changed: false, last: null };
+    foliageStroke = { pointerId: e.pointerId, changed: false, last: null,
+      ...(foliageBrushKind === "erase"
+        ? { erasable: [...records.values()].filter(isBrushFoliage) }
+        : { onPavement: createRoadPavementTest({ terrain: currentTerrain, roads: currentRoads }) }),
+    };
     previewFoliageBrush(p);
     paintFoliageAt(p, true);
     return;
@@ -3250,7 +3350,7 @@ canvas.addEventListener("pointerdown", (e) => {
       if (brushing) {
         if (!p || stroke) return;
         terrainEditor.ensurePolygon();
-        stroke = { pointerId: e.pointerId };
+        stroke = { pointerId: e.pointerId, nextGeometryAt: 0 };
         previewBrush(p, e.shiftKey);
         paintPoint(p, e.shiftKey);
         return;
@@ -3369,32 +3469,12 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
-  if (editorMode === "foliage" && foliageBrushing && !drag) {
-    const p = groundPoint(e);
-    previewFoliageBrush(p);
-    if (p && foliageStroke?.pointerId === e.pointerId) paintFoliageAt(p);
-    return;
-  }
-  if (editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) {
-    const p = groundPoint(e);
-    if (p) paintBeachPropAt(p);
-    return;
-  }
-  if (editorMode === "zones" && !drag) {
-    const p = groundPoint(e);
-    if (p) {
-      previewZoneBrush(p, e.shiftKey);
-      if (zoneStroke?.pointerId === e.pointerId) paintZoneAt(p, e.shiftKey);
-    }
-    return;
-  }
+  if (!drag && editorMode === "foliage" && foliageBrushing) { queueBrushInput("foliage", e); return; }
+  if (!drag && editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) { queueBrushInput("beach-prop", e); return; }
+  if (!drag && editorMode === "zones") { queueBrushInput("zones", e); return; }
+  if (!drag && editorMode === "terrain" && brushing) { queueBrushInput("terrain", e); return; }
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
-    if (brushing && p) {
-      previewBrush(p, e.shiftKey);
-      if (stroke?.pointerId === e.pointerId) paintPoint(p, e.shiftKey);
-      return;
-    }
     if (p) terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
     return;
   }
@@ -3516,24 +3596,28 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
   if (beachPropStroke?.pointerId === e.pointerId) {
+    flushBrushInput("beach-prop");
     const p = groundPoint(e);
     if (p) paintBeachPropAt(p);
     finishBeachPropStroke();
     return;
   }
   if (foliageStroke?.pointerId === e.pointerId) {
+    flushBrushInput("foliage");
     const p = groundPoint(e);
     if (p) paintFoliageAt(p, foliageBrushKind === "erase");
     finishFoliageStroke();
     return;
   }
   if (stroke?.pointerId === e.pointerId) {
+    flushBrushInput("terrain");
     const p = groundPoint(e);
     if (p) paintPoint(p, e.shiftKey, true);
     finishStroke();
     return;
   }
   if (zoneStroke?.pointerId === e.pointerId) {
+    flushBrushInput("zones");
     const p = groundPoint(e);
     if (p) paintZoneAt(p, e.shiftKey);
     finishZoneStroke();
@@ -4126,6 +4210,11 @@ $("chkAutoSave").addEventListener("change", (e) => {
 
 async function saveToServer({ auto = false } = {}) {
   if (readOnlyMapPreview) { if (!auto) setStatus("Read-only preview. Save your edits in the original editor."); return; }
+  if (auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
+    autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
+    return;
+  }
+  if (!auto) { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke(); }
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();
@@ -4483,7 +4572,7 @@ for (const ev of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "clic
 }
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
-  if (drag || placing || foliageBrushing || beachPropBrushing || (editorMode !== "objects" && editorMode !== "foliage")) needsRender = true;
+  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && !brushing)) needsRender = true;
 }, true);
 canvas.addEventListener("pointerleave", () => { needsRender = true; });
 
@@ -4548,7 +4637,13 @@ function frame(now) {
     if (!isInitial) scheduleCameraSave();
   }
 
-  if ((needsRender || camChanged || pendingPads.size) && currentTerrain.elevationZones?.length) {
+  flushBrushInput();
+  const brushNow = performance.now();
+  flushBrushTerrain(brushNow);
+  flushZoneBrushOverlay(brushNow);
+  const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
+  if ((!brushInMotion || brushObjectsChanged || pendingPads.size) &&
+      (needsRender || camChanged || pendingPads.size) && currentTerrain.elevationZones?.length) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
@@ -4575,7 +4670,7 @@ function frame(now) {
     view.requestShadowUpdate();
     needsRender = true;
   }
-  const usePreview = Boolean(editableRoot && (keysDown.size > 0 ||
+  const usePreview = Boolean(editableRoot && (brushInMotion || keysDown.size > 0 ||
     (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
   const qualityChanged = usePreview !== showingMotionPreview;
   if (camChanged || needsRender || traffic.running || qualityChanged) {
@@ -4583,18 +4678,20 @@ function frame(now) {
     updateSelectionBounds(); // foundation grading can move the building after input
     const drawStart = performance.now();
     view.renderer.info.reset();
-    // Skip the extra outline and shadow redraws during navigation only. Terrain,
-    // road meshes, selection handles and all editing data stay at full detail.
+    // During navigation or brushing, keep the scene responsive instead of
+    // redrawing full-detail objects and post effects around every new dab.
     view.outlineStrength = usePreview || cam.halfH > 45 ? 0 : 0.78;
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
     if (usePreview) {
-      motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }));
+      motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }),
+        { reuse: brushInMotion && !qualityChanged && !brushObjectsChanged && !camChanged });
     } else {
       updateEditorShadows();
       if (qualityChanged) view.requestShadowUpdate();
       view.render();
     }
     showingMotionPreview = usePreview;
+    brushObjectsChanged = false;
     needsRender = false;
     lastDrawAt = performance.now();
     lastDrawMs = lastDrawAt - drawStart;

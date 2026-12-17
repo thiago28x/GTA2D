@@ -103,8 +103,11 @@ export class EditorMotionPreview {
     }
   }
 
-  render(root, records, draw) {
-    this.update(root, records);
+  render(root, records, draw, { reuse = false } = {}) {
+    if (!reuse || this.lastRoot !== root) {
+      this.update(root, records);
+      this.lastRoot = root;
+    }
     const wasVisible = root.visible;
     root.visible = false;
     this.group.visible = wasVisible;

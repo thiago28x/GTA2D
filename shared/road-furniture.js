@@ -148,27 +148,43 @@ export function getRoadLayout(map) {
   return { sampledRoads, junctions, lines, poles };
 }
 
-// True when a foliage trunk would land on drivable pavement. Sidewalks sit
-// outside the road width. Planted boulevard medians are safe placement areas.
-export function isRoadPavement(x, z, map, margin = 0) {
+function* roadPavementSamples(map) {
   for (const road of getEffectiveRoadPaths(map)) {
-    const spec = getRoadTypeSpec(road.type);
-    const pts = sampleRoadCurve(road.points, road.smooth, 3.0);
-    const roadHalf = spec.width / 2;
+    const { width } = getRoadTypeSpec(road.type);
+    const points = sampleRoadCurve(road.points, road.smooth, 3.0);
     let medianHalf = 0;
-    if (road.median === "grass") medianHalf = road.type === "parkway" ? 1.7 : 0.775;
-    if (road.median === "grass_wide") medianHalf = road.type === "parkway" ? 1.7 : 0.775;
+    if (road.median === "grass" || road.median === "grass_wide") medianHalf = road.type === "parkway" ? 1.7 : 0.775;
     if (road.median === "planter") medianHalf = road.type === "parkway" ? 1.6 : road.type === "boulevard" ? 0.775 : 0;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i], b = pts[i+1];
-      const dx=b[0]-a[0], dz=b[1]-a[1], len2=dx*dx+dz*dz;
-      const t=len2>1e-8?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/len2)):0;
-      const ox=x-(a[0]+t*dx), oz=z-(a[1]+t*dz);
-      const distance=Math.hypot(ox,oz);
-      if (distance <= roadHalf + margin && distance >= medianHalf - margin) return true;
+    yield { points, roadHalf: width / 2, medianHalf };
+  }
+}
+
+function pointOnRoadPavement(x, z, samples, margin) {
+  for (const { points, roadHalf, medianHalf } of samples) {
+    const max = roadHalf + margin, min = Math.max(0, medianHalf - margin);
+    if (max < min) continue;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1];
+      if (x < Math.min(a[0], b[0]) - max || x > Math.max(a[0], b[0]) + max ||
+          z < Math.min(a[1], b[1]) - max || z > Math.max(a[1], b[1]) + max) continue;
+      const dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz;
+      const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2)) : 0;
+      const distance = Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
+      if (distance <= max && distance >= min) return true;
     }
   }
   return false;
+}
+
+// Sidewalks and planted medians are not drivable pavement.
+export function isRoadPavement(x, z, map, margin = 0) {
+  return pointOnRoadPavement(x, z, roadPavementSamples(map), margin);
+}
+
+// Brush strokes and bulk cleanup evaluate many points without editing roads.
+export function createRoadPavementTest(map) {
+  const samples = [...roadPavementSamples(map)];
+  return (x, z, margin = 0) => pointOnRoadPavement(x, z, samples, margin);
 }
 
 export function getLampSpots(map, utilityPoles) {
