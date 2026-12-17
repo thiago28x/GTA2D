@@ -212,6 +212,7 @@
       <button id="btnModeRoads" title="Roads mode (2)">Roads (2)</button>
       <button id="btnModeTerrain" title="Terrain mode (3)">Terrain (3)</button>
       <button id="btnModeZones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
+      <button id="btnModeFoliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
       <button id="btnModeStory" title="Edit mission points and see building names">Story Mode</button>
     </div>
     <label class="check">Map
@@ -383,14 +384,6 @@
   </div>
   <div id="assetPaletteWrap">
     <h2 style="margin-top:10px">ADD ASSET</h2>
-    <div id="foliageBrushControls">
-      <div class="row" style="align-items:center;margin-bottom:4px">
-        <button id="btnFoliageBrush" title="Paint a random mix of trees, bushes and grass (B)">Foliage Brush (B)</button>
-        <span class="badge" id="foliageBrushSize">12 m radius</span>
-      </div>
-      <input id="foliageBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
-      <p class="note">Drag to scatter. Ctrl+scroll = radius.</p>
-    </div>
     <div id="beachPropBrushControls">
       <div class="row" style="align-items:center;margin-bottom:4px">
         <button id="btnBeachPropBrush" title="Scatter beach props on beach terrain only">Beach Prop Brush</button>
@@ -402,6 +395,23 @@
     <div id="paletteBody"></div>
     <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
+  </div>
+  <div id="foliageToolPanel" hidden>
+    <h2 style="margin-top:10px">FOLIAGE</h2>
+    <div id="foliageBrushControls">
+      <div class="row" style="align-items:center;margin-bottom:4px;flex-wrap:wrap">
+        <button id="btnPalmBrush" aria-pressed="false" title="Paint only palm trees">Palm Brush</button>
+        <button id="btnFoliageBrush" aria-pressed="false" title="Paint a mix of trees (B)">Mixed Tree Brush</button>
+        <button id="btnEraseFoliage" aria-pressed="false" title="Erase foliage without touching buildings or props">Erase Foliage</button>
+      </div>
+      <label class="road-field">Palm Brush style <select id="selPalmBrushStyle" aria-label="Palm Brush style"><option value="">Mix palm styles</option></select></label>
+      <span class="badge" id="foliageBrushSize">12 m radius</span>
+      <input id="foliageBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
+      <p class="note">Click or drag to brush. Ctrl+scroll resizes. Esc stops. Undo restores a whole stroke.</p>
+    </div>
+    <h2 style="margin-top:10px">PLACE ONE</h2>
+    <div id="foliagePaletteBody"></div>
+    <p class="note">Choose a plant, then click to place. Press Esc to finish placing and select a plant to rotate with Q / E, the rotation field, or the rotation ring.</p>
   </div>
 </aside>
 
@@ -1365,7 +1375,7 @@ const selectionBoundsMatrix = new THREE.Matrix4();
 function clearSelection() { selection.clear(); refreshSelectionUI(); }
 function clearActiveSelection() {
   if (editorMode === "roads") roadEditor.clearSelection();
-  else if (editorMode === "objects") clearSelection();
+  else if (editorMode === "objects" || editorMode === "foliage") clearSelection();
 }
 function lotIdsFor(rec) {
   if (!$("chkLot").checked || !rec.lotId) return [rec.id];
@@ -1374,7 +1384,8 @@ function lotIdsFor(rec) {
     .map((r) => r.id);
 }
 function selectRecord(rec, { additive = false, lot = true } = {}) {
-  const ids = lot ? lotIdsFor(rec) : [rec.id];
+  if (editorMode === "foliage" && !isFoliageEditable(rec)) return;
+  const ids = lot && editorMode !== "foliage" ? lotIdsFor(rec) : [rec.id];
   if (!additive) selection.clear();
   for (const id of ids) selection.add(id);
   refreshSelectionUI();
@@ -1383,12 +1394,12 @@ function selectObjectsInScreenRect(rect, additive = true) {
   if (!additive) selection.clear();
   const p = new THREE.Vector3();
   for (const rec of records.values()) {
-    if (rec.deleted || !rec.obj.visible) continue;
+    if (rec.deleted || !rec.obj.visible || editorMode === "foliage" && !isFoliageEditable(rec)) continue;
     p.set(rec.obj.position.x, rec.obj.position.y, rec.obj.position.z).project(view.camera);
     const sx = (p.x + 1) * 0.5 * canvas.clientWidth + canvas.getBoundingClientRect().left;
     const sy = (1 - p.y) * 0.5 * canvas.clientHeight + canvas.getBoundingClientRect().top;
     if (p.z >= -1 && p.z <= 1 && sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
-      for (const id of lotIdsFor(rec)) selection.add(id);
+      for (const id of editorMode === "foliage" ? [rec.id] : lotIdsFor(rec)) selection.add(id);
     }
   }
   refreshSelectionUI();
@@ -1479,7 +1490,7 @@ function setGizmoHover(axis) {
   needsRender = true;
 }
 function updateGizmo() {
-  const center = editorMode === "objects" && !placing && !foliageBrushing && !beachPropBrushing
+  const center = (editorMode === "objects" || editorMode === "foliage") && !placing && !foliageBrushing && !beachPropBrushing
     ? selectionCenter() : null;
   gizmo.visible = Boolean(center);
   if (!center) { setGizmoHover(null); return; }
@@ -1703,7 +1714,7 @@ function refreshSelectionUI() {
   }
   if (!recs.length) {
     $("selName").textContent = "Nothing selected";
-    $("selMeta").textContent = "Click a house, tree, car or prop.";
+    $("selMeta").textContent = editorMode === "foliage" ? "Click a plant to select it." : "Click a house, tree, car or prop.";
     for (const id of ["inX", "inY", "inZ", "inRot", "inScale"]) $(id).value = "";
   } else {
     const primary = recs[0];
@@ -1755,12 +1766,13 @@ function refreshInspectorValues(force = false) {
 // ---------- object list ----------
 function refreshList() {
   const q = $("inSearch").value.trim().toLowerCase();
-  const cat = $("selCategory").value;
+  const cat = editorMode === "foliage" ? "" : $("selCategory").value;
   const list = $("objectList");
   list.innerHTML = "";
   let shown = 0;
   for (const rec of records.values()) {
     if (rec.deleted) continue;
+    if (editorMode === "foliage" && !isFoliageEditable(rec)) continue;
     if (cat === "added" && rec.source === "default") continue;
     if (cat && cat !== "added" && rec.category !== cat) continue;
     if (q && !`${rec.name} ${rec.id}`.toLowerCase().includes(q)) continue;
@@ -2215,7 +2227,7 @@ function pickRecord(e) {
     while (node && node.parent !== editableRoot) node = node.parent;
     if (node?.userData.editorId) {
       const rec = records.get(node.userData.editorId);
-      if (rec && !rec.deleted) return rec;
+      if (rec && !rec.deleted && (editorMode !== "foliage" || isFoliageEditable(rec))) return rec;
     }
   }
   return null;
@@ -2251,24 +2263,68 @@ const storyEditor = createStoryEditor({
   status: setStatus, requestDraw: () => { needsRender = true; },
 });
 let foliageBrushing = false;
+let foliageBrushKind = null;
+const foliageBrushButtons = { palm: "btnPalmBrush", mixed: "btnFoliageBrush", erase: "btnEraseFoliage" };
+const newPalmAssets = ASSETS.flatMap(({ items }) => items)
+  .filter(({ category, type }) => category === "foliage" && type.startsWith("foliage:palm-"));
+const palmBrushTypes = newPalmAssets.length ? newPalmAssets.map(({ type }) => type) : ["palm"];
+const mixedTreeBrushTypes = [...palmBrushTypes, "leafy", "poinciana",
+  "mangrove-tree", "rust-oak", "rust-poplar"].filter((type) => assetByType.has(type));
+const isPalmAsset = (type) => type === "palm" || type === "foliage:palm" || type?.startsWith("foliage:palm-");
+const isBrushFoliage = (rec) => rec.source === "default"
+  ? rec.id.startsWith("foliage-")
+  : (assetByType.get(rec.assetType)?.category === "foliage" || rec.assetType === "hedge") || rec.category === "foliage" && rec.cloneFrom?.startsWith("foliage-");
+const isFoliagePaletteAsset = (item) => item.category === "foliage" || item.type === "hedge";
+const isFoliageEditable = isBrushFoliage;
 let foliageStroke = null;
 let beachPropBrushing = false;
 let beachPropStroke = null;
 const beachPropBrushAssets = ASSETS.flatMap((section) => section.items)
   .filter((asset) => asset.category === "beach");
 
+function previewFoliageBrush(point) {
+  brushPreview.visible = Boolean(point);
+  if (!point) return;
+  brushPreview.position.copy(point);
+  brushPreview.scale.setScalar($("foliageBrushRadius").valueAsNumber);
+  const color = foliageBrushKind === "erase" ? 0xff6378 : foliageBrushKind === "palm" ? 0xffd284 : 0x8df579;
+  for (const mesh of brushPreview.children) mesh.material.color.setHex(color);
+}
+
 function paintFoliageAt(point, force = false) {
   if (!foliageStroke || !point) return;
-  const radius = Number($("foliageBrushRadius").value) || 12;
-  const spacing = Math.max(1.4, radius * 0.42);
-  if (!force && foliageStroke.last && Math.hypot(point.x - foliageStroke.last.x, point.z - foliageStroke.last.z) < spacing) return;
+  const radius = $("foliageBrushRadius").valueAsNumber || 12;
+  const previous = foliageStroke.last;
+  const distance = previous ? Math.hypot(point.x - previous.x, point.z - previous.z) : 0;
+  if (foliageBrushKind === "erase") {
+    if (!force && previous && distance < Math.max(0.5, radius * 0.25)) return;
+    const start = previous || point;
+    for (const rec of records.values()) {
+      if (rec.deleted || !isBrushFoliage(rec)) continue;
+      const p = rec.obj.position;
+      const dx = point.x - start.x, dz = point.z - start.z;
+      const t = distance ? THREE.MathUtils.clamp(((p.x - start.x) * dx + (p.z - start.z) * dz) / (distance * distance), 0, 1) : 0;
+      if (Math.hypot(p.x - (start.x + dx * t), p.z - (start.z + dz * t)) > radius) continue;
+      rec.deleted = true;
+      rec.obj.visible = false;
+      selection.delete(rec.id);
+      foliageStroke.changed = true;
+    }
+    foliageStroke.last = point.clone();
+    return;
+  }
+  if (!force && previous && distance < Math.max(1.4, radius * 0.42)) return;
   foliageStroke.last = point.clone();
-  const {x,z,type,seed,rotY}=sampleFoliageBrush(point.x,point.z,radius,{snap:snapValue});
+  const chosenPalm = $("selPalmBrushStyle").value;
+  const palette = foliageBrushKind === "palm"
+    ? (chosenPalm ? [chosenPalm] : palmBrushTypes) : mixedTreeBrushTypes;
+  const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
   const map = { terrain: currentTerrain, roads: currentRoads };
   if (!onCustomLand(x, z, 0, currentTerrain) || isRoadPavement(x, z, map)) return;
   const onBeach = isBeachPoint(x, z);
   if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
-  const asset=assetByType.get(onBeach?"palm":type);
+  const asset = assetByType.get(onBeach && !isPalmAsset(type)
+    ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type);
   if (!asset) return;
   const rec = addAssetObject(asset.type, seed);
   if (!rec) return;
@@ -2327,7 +2383,7 @@ function finishFoliageStroke() {
   refreshList();
   refreshSelectionUI();
   pushHistory();
-  setStatus("Painted foliage. Click Save File to update the game map.");
+  setStatus(`${foliageBrushKind === "erase" ? "Erased" : "Painted"} foliage. Undo restores the previous stroke. Save File updates the game map.`);
 }
 
 function canPlaceBeachProp(x, z) {
@@ -2371,31 +2427,30 @@ function finishBeachPropStroke() {
   setStatus("Painted beach props. Click Save File to update the game map.");
 }
 
-function setFoliageBrush(active) {
-  if (active && beachPropBrushing) {
-    beachPropBrushing = false;
-    $("btnBeachPropBrush").classList.remove("active");
-    finishBeachPropStroke();
+function setFoliageBrush(kind) {
+  finishFoliageStroke();
+  if (kind && editorMode !== "foliage") setEditorMode("foliage");
+  if (kind && beachPropBrushing) setBeachPropBrush(false);
+  foliageBrushKind = kind || null;
+  foliageBrushing = Boolean(kind);
+  for (const [tool, id] of Object.entries(foliageBrushButtons)) {
+    $(id).classList.toggle("active", tool === kind);
+    $(id).setAttribute("aria-pressed", String(tool === kind));
   }
-  foliageBrushing = Boolean(active);
-  $("btnFoliageBrush").classList.toggle("active", foliageBrushing);
-  canvas.classList.toggle("placing", foliageBrushing || beachPropBrushing || !!placing);
-  if (foliageBrushing) {
+  brushPreview.visible = false;
+  if (kind) {
     setPlacing(null);
     clearSelection();
-    setStatus("Foliage brush: drag to scatter random trees, bushes and grass. Esc to stop.");
-  } else {
-    finishFoliageStroke();
-    setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
+    setStatus(kind === "erase" ? "Erase Foliage: drag to remove trees and plants only. Esc to stop."
+      : kind === "palm" ? "Palm Brush: click or drag to place only palms. Esc to stop."
+      : "Mixed Tree Brush: click or drag to plant mixed trees. Esc to stop.");
   }
+  canvas.classList.toggle("placing", foliageBrushing || beachPropBrushing || !!placing);
+  updateGizmo();
 }
 
 function setBeachPropBrush(active) {
-  if (active && foliageBrushing) {
-    foliageBrushing = false;
-    $("btnFoliageBrush").classList.remove("active");
-    finishFoliageStroke();
-  }
+  if (active && foliageBrushing) setFoliageBrush(null);
   beachPropBrushing = Boolean(active);
   $("btnBeachPropBrush").classList.toggle("active", beachPropBrushing);
   canvas.classList.toggle("placing", foliageBrushing || beachPropBrushing || !!placing);
@@ -2411,6 +2466,7 @@ function setBeachPropBrush(active) {
 
 function sizeFoliageBrush() {
   $("foliageBrushSize").textContent = `${$("foliageBrushRadius").value} m radius`;
+  if (foliageBrushing && brushPreview.visible) brushPreview.scale.setScalar($("foliageBrushRadius").valueAsNumber);
 }
 
 function sizeBeachPropBrush() {
@@ -2838,9 +2894,8 @@ function setEditorMode(mode) {
   finishZoneStroke();
   if (editorMode === "roads") roadEditor.clearSelection();
   else clearSelection();
-  foliageBrushing = false;
+  setFoliageBrush(null);
   beachPropBrushing = false;
-  $("btnFoliageBrush").classList.remove("active");
   $("btnBeachPropBrush").classList.remove("active");
   grassBrush = mode === "land";
   waterBrush = mode === "water";
@@ -2858,19 +2913,19 @@ function setEditorMode(mode) {
   $("btnWater").classList.toggle("active", waterBrush);
   $("btnCoast").classList.toggle("active", !brushing);
   $("right").hidden = brushing;
-  editorMode = mode === "roads" ? "roads" : mode === "terrain" ? "terrain" : mode === "zones" ? "zones" : mode === "story" ? "story" : "objects";
+  editorMode = mode === "roads" ? "roads" : mode === "terrain" ? "terrain" : mode === "zones" ? "zones" : mode === "story" ? "story" : mode === "foliage" ? "foliage" : "objects";
   const isStory = editorMode === "story";
   const isObjects = editorMode === "objects";
+  const isFoliage = editorMode === "foliage";
   const isRoads = editorMode === "roads";
   const isTerrain = editorMode === "terrain";
   const isZones = editorMode === "zones";
-  if (!isObjects) {
-    setPlacing(null);
-    clearSelection();
-  }
+  setPlacing(null);
+  clearSelection();
   roadEditor.setActive(isRoads);
   terrainEditor.setActive(isTerrain && !brushing);
   $("btnModeObjects").classList.toggle("active", isObjects);
+  $("btnModeFoliage").classList.toggle("active", isFoliage);
   $("btnModeRoads").classList.toggle("active", isRoads);
   $("btnModeTerrain").classList.toggle("active", isTerrain);
   $("btnModeZones").classList.toggle("active", isZones);
@@ -2883,8 +2938,11 @@ function setEditorMode(mode) {
   rebuildZoneOverlay();
   if (isZones) { $("chkZoneOverlay").checked = true; rebuildZoneOverlay(); refreshZoneUI(); }
   $("assetPaletteWrap").hidden = !isObjects;
+  $("foliageToolPanel").hidden = !isFoliage;
   $("terrainShapeWrap").hidden = !isTerrain;
-  $("objectInspectorWrap").hidden = !isObjects;
+  $("objectInspectorWrap").hidden = !isObjects && !isFoliage;
+  $("selCategory").hidden = isFoliage;
+  refreshList();
   $("roadInspectorWrap").hidden = !isRoads;
   $("terrainInspectorWrap").hidden = !isTerrain;
   canvas.classList.toggle("placing", brushing || isZones || isRoads && roadEditor.tool === "draw");
@@ -2900,6 +2958,8 @@ function setEditorMode(mode) {
     setStatus("Zones mode: drag to paint neighborhoods (Shift erases). Then Roads → Add Residential / Add Commerce follows the paint.");
   } else if (isStory) {
     setStatus("Story Mode: drag a mission pin or select a step to center it. Save File to use the changes.");
+  } else if (isFoliage) {
+    setStatus("Foliage mode: choose a brush or place a single plant. Select a plant to move or rotate it.");
   } else {
     setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
   }
@@ -3138,10 +3198,11 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
   canvas.setPointerCapture(e.pointerId);
 
-  if (editorMode === "objects" && foliageBrushing && e.button === 0) {
+  if (editorMode === "foliage" && foliageBrushing && e.button === 0) {
     const p = groundPoint(e);
     if (!p || foliageStroke) return;
     foliageStroke = { pointerId: e.pointerId, changed: false, last: null };
+    previewFoliageBrush(p);
     paintFoliageAt(p, true);
     return;
   }
@@ -3243,7 +3304,7 @@ canvas.addEventListener("pointerdown", (e) => {
           setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
           return;
         }
-        if (isBeachPoint(x, z) && placing.type !== "palm") {
+        if (isBeachPoint(x, z) && !isPalmAsset(placing.type)) {
           setStatus("Only palm trees can be placed on the beach.");
           return;
         }
@@ -3308,9 +3369,10 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
-  if (editorMode === "objects" && foliageBrushing && foliageStroke?.pointerId === e.pointerId) {
+  if (editorMode === "foliage" && foliageBrushing && !drag) {
     const p = groundPoint(e);
-    if (p) paintFoliageAt(p);
+    previewFoliageBrush(p);
+    if (p && foliageStroke?.pointerId === e.pointerId) paintFoliageAt(p);
     return;
   }
   if (editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) {
@@ -3352,7 +3414,7 @@ canvas.addEventListener("pointermove", (e) => {
         : placing.category === "foliage" && (
           !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
-          (isBeachPoint(previewX, previewZ) && placing.type !== "palm"));
+          (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
       if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
     } else {
@@ -3360,7 +3422,7 @@ canvas.addEventListener("pointermove", (e) => {
     }
   }
   if (!drag) {
-    if (editorMode === "objects" && !placing) setGizmoHover(pickGizmo(e));
+    if ((editorMode === "objects" || editorMode === "foliage") && !placing) setGizmoHover(pickGizmo(e));
     return;
   }
   e.stopPropagation();
@@ -3461,7 +3523,7 @@ canvas.addEventListener("pointerup", (e) => {
   }
   if (foliageStroke?.pointerId === e.pointerId) {
     const p = groundPoint(e);
-    if (p) paintFoliageAt(p, true);
+    if (p) paintFoliageAt(p, foliageBrushKind === "erase");
     finishFoliageStroke();
     return;
   }
@@ -3487,7 +3549,7 @@ canvas.addEventListener("pointerup", (e) => {
   if (drag.mode === "selectRect") {
     const rect = { left: Math.min(drag.startX, e.clientX), right: Math.max(drag.startX, e.clientX), top: Math.min(drag.startY, e.clientY), bottom: Math.max(drag.startY, e.clientY) };
     $("selectionRect").style.display = "none";
-    if (drag.moved && drag.active === "objects" && editorMode === "objects") selectObjectsInScreenRect(rect, drag.additive);
+    if (drag.moved && drag.active === "objects" && (editorMode === "objects" || editorMode === "foliage")) selectObjectsInScreenRect(rect, drag.additive);
     if (drag.moved && drag.active === "roads" && editorMode === "roads") {
       let selected = roadEditor.selectedRoadId;
       for (const road of currentRoads.paths || []) {
@@ -3601,7 +3663,7 @@ function refreshPlacingPreview(at) {
   if (!created) return;
   placingPreview = created.obj;
   previewPads = padMeshes(placingPreview);
-  placingPreviewRotY = ["foliage", "beach"].includes(placing.category) ? Math.random() * Math.PI * 2 : 0;
+  placingPreviewRotY = ["foliage", "beach"].includes(placing.category) && !isPalmAsset(placing.type) ? Math.random() * Math.PI * 2 : 0;
   placingPreview.rotation.y = placingPreviewRotY;
   placingPreview.traverse((node) => {
     if (!node.isMesh) return;
@@ -3632,43 +3694,53 @@ function refreshPlacingPreview(at) {
 
 function setPlacing(def, btn) {
   placing = def;
-  if (def && foliageBrushing) setFoliageBrush(false);
+  if (def && foliageBrushing) setFoliageBrush(null);
   if (def && beachPropBrushing) setBeachPropBrush(false);
   if (def) refreshPlacingPreview();
   else clearPlacingPreview();
   updateGizmo();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
-  document.querySelectorAll("#paletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
+  document.querySelectorAll("#paletteBody button, #foliagePaletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
   if (def) setStatus(def.category === "beach"
     ? `Placing: ${def.label}. Beach terrain only. Shift+click = more, Esc = cancel.`
     : `Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
 }
 
-$("btnFoliageBrush").addEventListener("click", () => setFoliageBrush(!foliageBrushing));
+for (const [kind, id] of Object.entries(foliageBrushButtons)) {
+  $(id).addEventListener("click", () => setFoliageBrush(foliageBrushKind === kind ? null : kind));
+}
+for (const { type, label } of newPalmAssets) $("selPalmBrushStyle").append(new Option(label, type));
 $("foliageBrushRadius").addEventListener("input", sizeFoliageBrush);
 $("btnBeachPropBrush").addEventListener("click", () => setBeachPropBrush(!beachPropBrushing));
 $("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
 sizeBeachPropBrush();
-{
-  const body = $("paletteBody");
-  for (const section of ASSETS) {
-    const details = document.createElement("details");
-    details.open = section.categoryId === "family";
-    const summary = document.createElement("summary");
-    summary.textContent = section.section;
-    const gridEl = document.createElement("div");
-    gridEl.className = "grid";
-    for (const item of section.items) {
-      const btn = document.createElement("button");
-      btn.textContent = item.label;
-      btn.title = `Place: ${item.label}`;
-      btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
-      gridEl.appendChild(btn);
-    }
-    details.append(summary, gridEl);
-    body.appendChild(details);
+function addAssetPaletteGroup(body, name, items, open = false) {
+  if (!items.length) return;
+  const details = document.createElement("details");
+  details.open = open;
+  const summary = document.createElement("summary");
+  summary.textContent = name;
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  for (const item of items) {
+    const btn = document.createElement("button");
+    btn.textContent = item.label;
+    btn.title = `Place: ${item.label}`;
+    btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
+    grid.appendChild(btn);
   }
+  details.append(summary, grid);
+  body.appendChild(details);
+}
+const allFoliageAssets = ASSETS.flatMap(({ items }) => items).filter(isFoliagePaletteAsset);
+addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
+  allFoliageAssets.filter(({ type }) => palmBrushTypes.includes(type)), true);
+addAssetPaletteGroup($("foliagePaletteBody"), "Other trees, plants and hedges",
+  allFoliageAssets.filter(({ type }) => !isPalmAsset(type)), true);
+for (const section of ASSETS) {
+  addAssetPaletteGroup($("paletteBody"), section.section,
+    section.items.filter((item) => !isFoliagePaletteAsset(item)), section.categoryId === "family");
 }
 
 // ---------- toolbar / terrain / inspector wiring ----------
@@ -3735,6 +3807,7 @@ $("btnModeRoads").addEventListener("click", () => setEditorMode("roads"));
 $("btnModeTerrain").addEventListener("click", () => setEditorMode("terrain"));
 $("btnModeZones").addEventListener("click", () => setEditorMode("zones"));
 $("btnModeStory").addEventListener("click", () => setEditorMode("story"));
+$("btnModeFoliage").addEventListener("click", () => setEditorMode("foliage"));
 
 $("selTerrainPullRadius").addEventListener("change", (e) => {
   terrainEditor.setPullRadius(Number(e.currentTarget.value));
@@ -4167,13 +4240,12 @@ addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (foliageBrushing && (e.ctrlKey || e.metaKey) && key === "z") {
-    e.preventDefault();
-    foliageStroke = null;
-    undo();
+  if (foliageBrushing && (e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) finishFoliageStroke();
+  if (foliageBrushing && key === "escape") {
+    setFoliageBrush(null);
+    setStatus("Foliage brush stopped. Choose a plant or another brush.");
     return;
   }
-  if (foliageBrushing && key === "escape") { setFoliageBrush(false); return; }
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
   if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
   if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
@@ -4196,7 +4268,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if ((e.ctrlKey || e.metaKey) && key === "y") { e.preventDefault(); redo(); return; }
-  if ((e.ctrlKey || e.metaKey) && key === "d") { e.preventDefault(); if (editorMode === "objects") duplicateSelection(); return; }
+  if ((e.ctrlKey || e.metaKey) && key === "d") { e.preventDefault(); if (editorMode === "objects" || editorMode === "foliage") duplicateSelection(); return; }
   if (key === "r" && editorMode === "roads" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     // R activates the Draw Road tool in Roads mode.
     if (!e.repeat && roadEditor.tool !== "draw") {
@@ -4298,9 +4370,14 @@ addEventListener("keydown", (e) => {
       default: break;
     }
   }
+  if ((editorMode === "objects" || editorMode === "foliage") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (key === "b") {
+      if (!e.repeat) setFoliageBrush(foliageBrushKind === "mixed" ? null : "mixed");
+      return;
+    }
+  }
   if (editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     switch (key) {
-      case "b": if (!e.repeat) setFoliageBrush(!foliageBrushing); return;
       case "4": if (!e.repeat) $("btnOverview").click(); return;
       case "5": if (!e.repeat) $("btnIso").click(); return;
       case "6": if (!e.repeat) $("btnTop").click(); return;
@@ -4406,7 +4483,7 @@ for (const ev of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "clic
 }
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
-  if (drag || placing || foliageBrushing || beachPropBrushing || editorMode !== "objects") needsRender = true;
+  if (drag || placing || foliageBrushing || beachPropBrushing || (editorMode !== "objects" && editorMode !== "foliage")) needsRender = true;
 }, true);
 canvas.addEventListener("pointerleave", () => { needsRender = true; });
 

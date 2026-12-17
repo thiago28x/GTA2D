@@ -15,6 +15,7 @@ import {
   createHarborPlant,
   createMangroveTree,
 } from "./foliage.js";
+import { createPalmMesh, PALM_FOLIAGE_PRESETS } from "./palm-foliage-presets.js";
 import {
   createPicketFence,
   createPicnicTable,
@@ -179,6 +180,12 @@ export const ASSETS = [
       { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
       { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
+      ...PALM_FOLIAGE_PRESETS.map(({type,id,name}) => ({
+        type,
+        label:name,
+        category:"foliage",
+        make:() => createPalmMesh(THREE,id),
+      })),
       { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
       { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },
       { type: "cluster", label: "Tree cluster", category: "foliage", make: (s) => createTreeCluster(rngFromSeed(s), "mixed") },
