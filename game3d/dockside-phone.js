@@ -44,6 +44,55 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
 
   let stage = "closed", mission = null, state = null, offered = null, rendered = "", acceptedRequest = false;
   const seen = new Set((sessionStorage.getItem(storageKey) || "").split("|").filter(Boolean));
+  // Transaction receipts are ordinary texts, not mission offers. Display
+  // the whole message non-modally while the shutter runs, then keep it
+  // available for replay without interrupting the next mission offer.
+  const receipt = document.createElement("section");
+  receipt.className = "dockside-phone dockside-respray-sms";
+  receipt.dataset.stage = "incoming";
+  receipt.hidden = true;
+  receipt.setAttribute("aria-label", "Pay ’n Spray text message");
+  const phoneNotch = document.createElement("div");
+  phoneNotch.className = "dockside-notch";
+  const receiptScreen = document.createElement("div");
+  receiptScreen.className = "dockside-screen";
+  const receiptHeader = document.createElement("header");
+  receiptHeader.className = "dockside-top";
+  const receiptBody = document.createElement("div");
+  receiptBody.className = "dockside-thread";
+  receiptBody.setAttribute("role", "status");
+  const receiptCopy = document.createElement("p");
+  receiptBody.append(receiptCopy);
+  receiptScreen.append(receiptHeader, receiptBody);
+  receipt.append(phoneNotch, receiptScreen);
+  const receiptPill = document.createElement("button");
+  receiptPill.type = "button";
+  receiptPill.className = "dockside-sms-pill dockside-respray-pill";
+  receiptPill.textContent = "Travis’s text";
+  receiptPill.hidden = true;
+  document.body.append(receipt, receiptPill);
+  let latestReceiptId, receiptTimer;
+  function showReceipt() {
+    clearTimeout(receiptTimer);
+    receipt.hidden = false;
+    receiptTimer = setTimeout(() => { receipt.hidden = true; }, 7800);
+  }
+  receiptPill.onclick = () => {
+    if (receipt.hidden) showReceipt();
+    else receipt.hidden = true;
+  };
+  function receiveText(message) {
+    if (!message?.id || !message.text || message.id === latestReceiptId) return;
+    latestReceiptId = message.id;
+    receiptHeader.textContent = `SMS / ${message.sender || "Travis"}`;
+    receiptCopy.textContent = message.text;
+    receiptPill.hidden = false;
+    // A reconnected session should retain the text but not pop it again.
+    if (seen.has(latestReceiptId)) return;
+    seen.add(latestReceiptId);
+    try { sessionStorage.setItem(storageKey, [...seen].slice(-40).join("|")); } catch {}
+    showReceipt();
+  }
   const status = () => (state?.run?.missionId === mission?.id && state?.run?.status)
     || (mission?.completed ? "succeeded" : "offer");
   function markSeen() {
@@ -207,6 +256,7 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
   }
   return {
     show,
+    receiveText,
     refreshAvailability,
     update(next) {
       state = next;

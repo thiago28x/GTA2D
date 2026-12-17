@@ -86,6 +86,11 @@ class MemoryStore {
       .map(([itemId, quantity]) => ({ itemId, quantity }));
   }
 
+  async getResprayReceipt(playerId, idempotencyKey) {
+    const saved = this.ledger.get(idempotencyKey);
+    return saved?.playerId === playerId && saved.reason === "pay_n_spray" ? saved.meta : null;
+  }
+
   async applyEconomyTx({
     playerId,
     idempotencyKey,
@@ -347,6 +352,14 @@ class PostgresStore {
       ORDER BY item_id
     `;
     return rows.map((r) => ({ itemId: r.item_id, quantity: Number(r.quantity) }));
+  }
+
+  async getResprayReceipt(playerId, idempotencyKey) {
+    const [saved] = await this.sql`
+      SELECT meta FROM economy_ledger
+      WHERE player_id = ${playerId} AND idempotency_key = ${idempotencyKey} AND reason = 'pay_n_spray'
+    `;
+    return saved?.meta ?? null;
   }
 
   async applyEconomyTx({

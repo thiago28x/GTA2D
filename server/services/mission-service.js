@@ -185,6 +185,11 @@ export class MissionService {
       } } : {}),
       ...(this.docksidePlaytest ? { offer: this.offerFor(player) } : {}),
       ...(runner.run?.travis?.scene ? { travisScene: runner.run.travis.scene } : {}),
+      ...(runner.run?.travis?.vehicleId ? { storyVehicleId: runner.run.travis.vehicleId } : {}),
+      ...(runner.run?.travis?.selectedPaint ? { storyPaint: runner.run.travis.selectedPaint } : {}),
+      ...(runner.run?.travis?.respraySms || player.missions.respraySms ? {
+        respraySms: runner.run?.travis?.respraySms ?? player.missions.respraySms,
+      } : {}),
       ...(player.missions.docksideAfter && Date.now() < player.missions.docksideAfter - 250 ? {
         storyReaction: {
           id: TRAVIS_REACTION.id, line: TRAVIS_REACTION.text,
@@ -349,7 +354,7 @@ export class MissionService {
           version: mission.version, cash: session.runner.run.awardCash ?? mission.reward.cash,
           ...(choices ? { choices: { ...choices } } : {}),
           ...(mission.id === TRAVIS_CAR_MISSION && session.runner.run.travis?.departed
-            ? { docksideAfter: Date.now() + REDBAN_HANDOFF_DELAY_MS } : {}),
+            ? { docksideAfter: Date.now() + REDBAN_HANDOFF_DELAY_MS, respraySms: session.runner.run.travis.respraySms } : {}),
           ...(mission.reward.debtCash && session.story ? {
             debtCash: mission.reward.debtCash,
             homeId: this.docksidePlaytest.workshopAnchors.OWNED_TRAILER.buildingId,
@@ -400,7 +405,10 @@ export class MissionService {
         if (status === "succeeded") {
           session.completed.add(missionId);
           if (Number.isSafeInteger(progress?.cash)) session.paidCash.set(missionId, progress.cash);
-          if (missionId === TRAVIS_CAR_MISSION && Number.isFinite(progress?.docksideAfter)) session.docksideAfter = progress.docksideAfter;
+          if (missionId === TRAVIS_CAR_MISSION) {
+            if (Number.isFinite(progress?.docksideAfter)) session.docksideAfter = progress.docksideAfter;
+            if (progress?.respraySms) session.respraySms = progress.respraySms;
+          }
           if (session.story && progress?.debtCash === WAKE_DEBT) this.rememberTrailer(player, progress);
         }
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });

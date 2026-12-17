@@ -440,7 +440,15 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
             server.room.vehicles.grid.upsert(follower.netId, x, z);
             Object.assign(escort.state, { x, z, traveled: 10, trail: [], sampledLeader: { x, z } });
           }
-          Object.assign(car, { x, z });
+          Object.assign(car, { x, z, speed: 0 });
+          if (i === 0 && step.id === "spray") {
+            const quote = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "quote", "story respray quote");
+            send(socket, { type: C2S.RESPRAY_QUOTE });
+            const { quoteId } = await quote;
+            const confirm = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "confirm", "story respray receipt");
+            send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, color: "#30895d" });
+            expect(await confirm).toMatchObject({ ok: true, story: true, price: 0 });
+          }
           const expectedHeat = step.modifiers?.startWantedStars ?? (card.id === "pay_redban" && step.id === "delivery" ? 2 : 0);
           if (expectedHeat) {
             for (let attempt = 0; attempt < 30 && player.law.stars < expectedHeat; attempt++) {

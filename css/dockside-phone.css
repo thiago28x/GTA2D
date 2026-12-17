@@ -62,3 +62,11 @@ body.th-game .dockside-actions button:focus-visible { outline:2px solid var(--th
   body.th-game .dockside-sms-pill { bottom:9px; right:100px; }
   body.th-game .dockside-replay-pill { bottom:43px; }
 }
+
+/* Story garage receipt: visible across the cinematic, never steals controls. */
+.dockside-respray-sms { z-index:78; pointer-events:none; }
+.dockside-respray-sms .dockside-thread { margin:0; }
+body.th-game .dockside-respray-pill { bottom:205px; }
+@media (max-height:500px) {
+  body.th-game .dockside-respray-pill { bottom:77px; }
+}

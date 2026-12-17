@@ -27558,6 +27558,81 @@
       "scale": 0.79,
       "seed": 1,
       "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "story-pay-n-spray",
+      "category": "building",
+      "source": "added",
+      "deleted": false,
+      "name": "Pay ’n Spray",
+      "assetType": "house:pay_n_spray",
+      "seed": 88421,
+      "pos": [
+        151.12535,
+        0,
+        -43.17853
+      ],
+      "rotY": -0.83576662,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "story-pay-n-spray-frontage-apron",
+      "source": "added",
+      "category": "flat",
+      "deleted": false,
+      "name": "Garage approach apron",
+      "seed": 1,
+      "assetType": "house:rh-arrival-apron",
+      "parentId": "story-pay-n-spray",
+      "pos": [
+        143.2176465300282,
+        0,
+        -36.02983600522056
+      ],
+      "rotY": -0.83576662,
+      "scale": 1
+    },
+    {
+      "id": "story-pay-n-spray-frontage-hold",
+      "source": "added",
+      "category": "flat",
+      "deleted": false,
+      "name": "Painted garage hold line",
+      "seed": 1,
+      "assetType": "house:rh-arrival-stop",
+      "parentId": "story-pay-n-spray",
+      "pos": [
+        144.33036277814804,
+        0,
+        -37.03574979435463
+      ],
+      "rotY": -0.83576662,
+      "scale": 1
+    },
+    {
+      "id": "story-pay-n-spray-frontage-entry",
+      "source": "added",
+      "category": "flat",
+      "deleted": false,
+      "name": "Painted garage entrance cue",
+      "seed": 1,
+      "assetType": "house:rh-arrival-chevron",
+      "parentId": "story-pay-n-spray",
+      "pos": [
+        143.37342680476496,
+        0,
+        -36.17066393569933
+      ],
+      "rotY": -0.83576662,
+      "scale": 0.62
     }
   ],
   "ground": {

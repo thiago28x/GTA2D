@@ -17,7 +17,7 @@ export const STORY_MISSIONS = Object.freeze([
     id: "get_travis_a_car", name: "Get Travis a Car", points: [
       { id: "wake.car", label: "Take Jake's yellow Caminbro", role: "Vehicle", heading: true, buildingId: "vk-jake-blue-stilt" },
       { id: "travis.spray", label: "Respray the Caminbro at Pay ’n Spray", role: "Scene", buildingId: "story-pay-n-spray" },
-      { id: "travis.return", label: "Bring the blue Caminbro to Travis's motorhome", role: "Delivery", buildingId: "vk-lot-3" },
+      { id: "travis.return", label: "Bring the repainted Caminbro to Travis's motorhome", role: "Delivery", buildingId: "vk-lot-3" },
       { id: "travis.handoff", label: "Hand the truck over to Travis", role: "Handoff", buildingId: "vk-lot-3" },
       { id: "wake.jake", label: "Jake at the stilt house", role: "NPC", auxiliary: true, buildingId: "vk-jake-blue-stilt" },
     ],

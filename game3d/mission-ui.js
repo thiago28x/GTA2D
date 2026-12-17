@@ -242,7 +242,7 @@ export class MissionHUD {
       } else if (mission.noPayout) {
         this.receiptBarLabel.textContent = "Delivered";
         this.receiptAmount.textContent = "Caminbro";
-        this.receiptThanks.textContent = "Travis took the blue Caminbro.";
+        this.receiptThanks.textContent = "Travis took the repainted Caminbro.";
       } else if (paid) {
         this.receiptBarLabel.textContent = "Paid";
         this.receiptAmount.textContent = dollars.format(mission.rewardCash);

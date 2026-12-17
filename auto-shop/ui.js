@@ -1,3 +1,4 @@
+import { createPaintPicker } from "../game3d/respray-paint-menu.js";
 import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, slotName, stock, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
 import { Garage } from "./garage.js";
@@ -90,7 +91,7 @@ function showParts(resetScroll=false){
   if(focused)target.querySelector('[data-option="'+focused+'"]')?.focus({preventScroll:true});
 }
 function addField(label,type,key,value){
-  const form=el("div","part-fields"), l=el("label","",label), input=el("input");
+  const form=el("div","part-fields"), l=el("label","",label), input=type==="color" ? createPaintPicker(document,{color:value,label}) : el("input");
   input.type=type;input.id="detail-"+key;input.value=value;
   if(type==="number"){input.min=0;input.max=99;input.step=1;}
   if(type==="text"){input.maxLength=8;input.autocomplete="off";}

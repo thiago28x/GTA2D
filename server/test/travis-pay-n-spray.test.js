@@ -18,11 +18,11 @@ import { roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 import {
-  PAY_N_SPRAY_ID, TRAVIS_BLUE_PAINT, TRAVIS_MOTORHOME_ASSET, REDBAN_HANDOFF_DELAY_MS,
+  PAY_N_SPRAY_ID, TRAVIS_MOTORHOME_ASSET, REDBAN_HANDOFF_DELAY_MS,
   withTravisOpeningAssets, travisOpeningLocations,
 } from "../../shared/travis-opening-layout.js";
 
-const BLUE = TRAVIS_BLUE_PAINT;
+const CHOSEN = "#ad438e";
 const send = (socket, packet) => socket.send(JSON.stringify(packet));
 
 function receive(socket, match, label, ms = 6500) {
@@ -86,7 +86,8 @@ test("Travis Workshop card describes the authoritative theft, respray, return an
     ["take", "JAKE_BLUE_STILT"], ["spray", "PAY_N_SPRAY"], ["return", "TRAVIS_TRAILER"], ["handoff", "TRAVIS_HANDOFF"],
   ]);
   expect(carJob.steps[0]).toMatchObject({ vehicleModel: WAKE_CAR_ID, vehiclePaint: WAKE_CAR_PAINT });
-  expect(carJob.steps[2]).toMatchObject({ vehicleModel: WAKE_CAR_ID, vehiclePaint: BLUE });
+  expect(carJob.steps[2]).toMatchObject({ vehicleModel: WAKE_CAR_ID });
+  expect(carJob.steps[2].vehiclePaint).toBeUndefined();
   expect(catalog.missions.find(({ id }) => id === DOCKSIDE_MISSION).requires).toContain(TRAVIS_CAR_MISSION);
 });
 
@@ -193,7 +194,7 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     expect(yellow.colorHex).toBe(WAKE_CAR_PAINT);
 
     await exit();
-    const pretendedBlue = room.vehicles.spawnVehicle({ modelId: WAKE_CAR_ID, colorHex: BLUE, x: spray.x, z: spray.z + 20, tick: room.tickCount });
+    const pretendedBlue = room.vehicles.spawnVehicle({ modelId: WAKE_CAR_ID, colorHex: CHOSEN, x: spray.x, z: spray.z + 20, tick: room.tickCount });
     await seat(pretendedBlue);
     setPose(pretendedBlue, spray);
     await Bun.sleep(120);
@@ -204,13 +205,24 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     await seat(yellow);
 
     setPose(yellow, spray);
+    const quoted = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "quote", "story paint quote");
+    send(socket, { type: C2S.RESPRAY_QUOTE });
+    const { quoteId } = await quoted;
+    expect(await quoted).toMatchObject({ ok: true, price: 0, story: true, vehicleId: id });
+    expect(phases).toHaveLength(0);
+    const confirmed = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "confirm", "story paint confirmation");
+    send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, color: CHOSEN });
+    const respray = await confirmed;
+    expect(respray).toMatchObject({ ok: true, price: 0, color: CHOSEN, vehicleId: id,
+      sms: { sender: "Travis", text: "this guy owes me a favor, paint job is already paid" } });
+    expect(state().respraySms.id).toBe(respray.sms.id);
     await until(() => watchedPhase("spray_enter"), "garage door opens");
     await until(() => watchedPhase("spray_closed"), "garage door closes");
     await until(() => watchedPhase("spray_exit"), "garage door reopens");
     const back = (await getStep(2)).objective;
     expect(phases.slice(0, 3).map(({ phase }) => phase)).toEqual(["spray_enter", "spray_closed", "spray_exit"]);
-    expect(room.vehicles.get(id)?.colorHex).toBe(BLUE);
-    await until(() => paints.get(id) === BLUE, "blue paint metadata on the same network car");
+    expect(room.vehicles.get(id)?.colorHex).toBe(CHOSEN);
+    await until(() => paints.get(id) === CHOSEN, "selected paint metadata on the same network car");
     expect(player().vehicleId).toBe(id);
     expect(unpaidOffer()).toBe(true);
     expect(vehicle(DOCKSIDE_CAR_ID)).toBeNull();
@@ -220,7 +232,7 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     expect(speaking).toMatchObject({ vehicleId: id, speaker: { npcId: "travis-philips" } });
     expect(speaking.line).toMatch(/deliver(?:ing)? the stuff/i);
     expect(player().vehicleId).toBeNull();
-    expect(room.vehicles.get(id)?.colorHex).toBe(BLUE);
+    expect(room.vehicles.get(id)?.colorHex).toBe(CHOSEN);
     action("accept_offer", DOCKSIDE_OFFER);
     send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: id });
     const driveOff = await until(() => watchedPhase("travis_depart"), "Travis starts driving the car away");
