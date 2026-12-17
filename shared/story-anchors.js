@@ -24,6 +24,12 @@ export const STORY_MISSIONS = Object.freeze([
       { id: "dockside.spawn", label: "Dockside-only playtest start", role: "Spawn", heading: true, auxiliary: true, buildingId: "vk-redban-marina" },
     ],
   },
+  {
+    id: "martas_check_in", name: "Marta's Check-In", points: [
+      { id: "marta.pickup", label: "Pick up Marta on Bellflower Bend", role: "Pickup", buildingId: "vk-lot-116" },
+      { id: "marta.hotel", label: "Drop Marta at Laurel Bay Art Deco Hotel", role: "Delivery", buildingId: "laurel-inn" },
+    ],
+  },
 ].map((mission) => Object.freeze({ ...mission, points: Object.freeze(mission.points.map(Object.freeze)) })));
 
 export const STORY_POINTS = Object.freeze(Object.fromEntries(

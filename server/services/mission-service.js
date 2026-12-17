@@ -10,6 +10,7 @@ import {
 } from "../../shared/wake-up-broke.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, docksideText } from "../../shared/dockside-playtest.js";
+import { materializeWorkshop, missionOfferId } from "../../shared/story-workshop.js";
 
 // The loopback playtest uses an isolated memory store. Preserve an active
 // attempt across a page reload without writing to production mission rows.
@@ -29,7 +30,14 @@ export class MissionService {
 
   async attach(player) {
     const runner = createMissionRunner(this.regionId);
-    if (this.docksidePlaytest) {
+    const story = this.docksidePlaytest?.workshop?.snapshot() ?? null;
+    if (story) {
+      runner.anchors = {
+        MARINA: this.docksidePlaytest.MARINA, BAIT_SHOP: this.docksidePlaytest.BAIT_SHOP,
+        ...this.docksidePlaytest.workshopAnchors,
+      };
+      runner.catalog = materializeWorkshop(story);
+    } else if (this.docksidePlaytest) {
       runner.anchors = {
         ...runner.anchors,
         MARINA: this.docksidePlaytest.MARINA,
@@ -46,6 +54,8 @@ export class MissionService {
     }
     player.missions = {
       runner,
+      story,
+      paidCash: new Map(),
       wake: this.docksidePlaytest?.wakeUpBroke ? { index: 0, saving: null } : null,
       completed: new Set(),
       pending: new Map(),
@@ -55,31 +65,55 @@ export class MissionService {
       detached: false,
     };
     if (!player.missions.ready) await this.flush(player, false);
-    if (this.docksideRuns && !runner.run) {
+    if (this.docksideRuns && !player.missions.pending.size) {
       const saved = this.docksideRuns.get(player.id);
-      const mission = runner.catalog[0];
+      const mission = saved?.mission;
       const step = mission?.steps[saved?.stepIndex];
-      if (saved && step && saved.version === mission.version) {
+      if (step && !player.missions.completed.has(mission.id)) {
         const limit = step.modifiers?.timeLimitSec;
         const elapsed = saved.elapsed + (limit ? Math.max(0, Date.now() - saved.leftAt) / 1000 : 0);
-        const status = limit && elapsed >= limit ? "failed" : "active";
-        runner.run = { mission, status, stepIndex: saved.stepIndex, elapsed };
+        const expired = limit !== undefined && elapsed >= limit;
+        const late = expired && step.modifiers?.latePayoutPercent !== undefined;
+        const status = expired && !late ? "failed" : "active";
+        runner.uiCard = mission; // The in-flight briefing/reward also stays pinned after edits.
+        runner.run = { mission, status, stepIndex: saved.stepIndex, elapsed, late };
         if (status === "active") player.docksideCarPose = saved.carPose;
         else this.docksideRuns.delete(player.id);
       }
     }
   }
 
+  unlocked(player, mission) {
+    return (mission.requires ?? []).every((id) => id === WAKE_UP_BROKE
+      ? !!player.missions.wake && !this.wakeUpBrokeInProgress(player) : player.missions.completed.has(id));
+  }
+
+  missingAnchor(player, mission) {
+    return mission.steps.find(({ anchor }) => !player.missions.runner.anchors[anchor])?.anchor ?? null;
+  }
+
+  offerFor(player) {
+    const { runner, story, ready, pending, completed } = player.missions;
+    if (!ready || this.wakeUpBrokeInProgress(player) || pending.size || runner.run?.status === "active") return null;
+    if (!story) return completed.has(DOCKSIDE_MISSION) ? null : { id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION };
+    const retry = runner.run && ["failed", "abandoned"].includes(runner.run.status)
+      ? runner.catalog.find(({ id }) => id === runner.run.mission.id) : null;
+    const available = (mission) => mission && this.unlocked(player, mission) && !completed.has(mission.id) && !this.missingAnchor(player, mission);
+    const mission = available(retry) ? retry : runner.catalog.find(available);
+    return mission ? { id: missionOfferId(mission), missionId: mission.id } : null;
+  }
+
   view(player) {
-    const { runner, ready, completed, pending, wake } = player.missions;
+    const { runner, story, ready, completed, pending, paidCash, wake } = player.missions;
     const waking = this.wakeUpBrokeInProgress(player);
     const run = getMissionState(runner)
-      ?? (wake ? wakeUpBrokeRun(wake.index, this.docksidePlaytest.wakeUpBroke) : null);
+      ?? (wake ? wakeUpBrokeRun(wake.index, this.docksidePlaytest.wakeUpBroke, story?.wake.copy ?? null) : null);
     if (run && pending.has(run.missionId)) run.status = "reward_pending";
     const wakeEntry = wake ? {
       id: WAKE_UP_BROKE,
-      title: wakeText("wake.title"),
-      briefing: wakeText("wake.briefing"),
+      title: wakeText("wake.title", {}, story?.wake.copy ?? null),
+      briefing: wakeText("wake.briefing", {}, story?.wake.copy ?? null),
+      ...(story ? { category: story.wake.category } : {}),
       rewardCash: 0,
       giver: resolveMissionNpc({ npcId: WAKE_STEPS[wake.index]?.npcId ?? "bob-mechanic" }),
       completed: !waking,
@@ -91,26 +125,34 @@ export class MissionService {
         index: wake.index, completed: !waking,
         debtDue: wake.index >= 2 ? WAKE_DEBT : null,
       } } : {}),
-      ...(this.docksidePlaytest ? {
-        offer: ready && !waking && !pending.size && !completed.has(DOCKSIDE_MISSION) && run?.status !== "active"
-          ? { id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION }
-          : null,
-      } : {}),
+      ...(this.docksidePlaytest ? { offer: this.offerFor(player) } : {}),
       // Vehicle-locked missions (taxi fares) are only visible while driving
       // that vehicle. The active run stays listed so it can be abandoned
       // after stepping out mid-fare.
-      catalog: (waking ? [] : runner.catalog)
+      catalog: (waking ? [] : [
+        ...runner.catalog.filter((m) => m.id !== runner.uiCard?.id),
+        ...(runner.uiCard ? [runner.uiCard] : []),
+      ])
         .filter((mission) => {
+          if (run?.missionId === mission.id) return true;
+          if (story && !this.unlocked(player, mission) && !completed.has(mission.id)) return false;
           const required = requiredVehicleModel(mission);
-          return !required || player.vehicleModel === required
-            || run?.missionId === mission.id;
+          return !required || player.vehicleModel === required;
         })
-        .map(({ id, title, briefing, reward, giver }) => ({
-          id, title, briefing, rewardCash: reward.cash,
-          giver: resolveMissionNpc(giver),
-          completed: completed.has(id),
-          rewardPending: pending.has(id),
-        }))
+        .map((mission) => {
+          const { id, title, briefing, preview, category, reward, giver } = mission;
+          const missingAnchor = this.missingAnchor(player, mission);
+          return {
+            id, title, briefing,
+            ...(category ? { category } : {}),
+            ...(missingAnchor ? { blocked: "Set the " + missingAnchor + " pin in Map Editor → Story Mode." } : {}),
+            ...(story ? { preview, firstClearOnly: true } : {}),
+            rewardCash: paidCash.get(id) ?? pending.get(id)?.progress.cash ?? reward.cash,
+            giver: resolveMissionNpc(giver),
+            completed: completed.has(id),
+            rewardPending: pending.has(id),
+          };
+        })
         .concat(wakeEntry ?? []),
       run,
       money: player.money,
@@ -140,7 +182,8 @@ export class MissionService {
 
   wakeUpBrokeTalk(player, npcId, tell, storyCar) {
     if (!this.wakeUpBrokeInProgress(player)) return false;
-    const { wake, ready } = player.missions;
+    const { wake, ready, story } = player.missions;
+    const copy = story?.wake.copy ?? null;
     const step = WAKE_STEPS[wake.index];
     const pos = this.docksidePlaytest.wakeUpBroke.positions[npcId];
     if (!ready || wake.saving || !pos || player.interior || player.mode !== PLAYER_MODE.ON_FOOT ||
@@ -150,16 +193,16 @@ export class MissionService {
       "luana-caminos": "wake.luana.line", "travis-philips": "wake.travis.line", "jake-duval": "wake.jake.line",
     }[npcId];
     if (aside) {
-      tell({ line: wakeText(aside) }, false);
+      tell({ line: wakeText(aside, {}, copy) }, false);
       return true;
     }
     if (step.kind !== "talk" || npcId !== step.npcId) return true;
     if (step.id === "redban" && (!storyCar ||
         Math.hypot(storyCar.x - pos.x, storyCar.z - pos.z) > WAKE_MARINA_CAR_RADIUS)) {
-      tell({ line: wakeText("wake.redban.needCar") }, false);
+      tell({ line: wakeText("wake.redban.needCar", {}, copy) }, false);
       return true;
     }
-    this.advanceWake(player, (complete) => tell({ line: wakeText(step.line, { debt: wakeDebtText() }) }, complete));
+    this.advanceWake(player, (complete) => tell({ line: wakeText(step.line, { debt: wakeDebtText() }, copy) }, complete));
     return true;
   }
 
@@ -186,12 +229,29 @@ export class MissionService {
   action(player, message) {
     const { runner, ready, pending } = player.missions;
     if (!ready || this.wakeUpBrokeInProgress(player)) return;
+    if (player.missions.story && message.action !== "abandon") {
+      const { completed } = player.missions;
+      const offer = this.offerFor(player);
+      const target = message.action === "accept_offer" && offer?.id === message.missionId
+        ? offer.missionId : message.action === "start" ? message.missionId : null;
+      const mission = runner.catalog.find(({ id }) => id === target);
+      if (!pending.size && !player.vehicleId && mission && !completed.has(mission.id)
+          && this.unlocked(player, mission) && !this.missingAnchor(player, mission)
+          && startMission(runner, mission.id, player)) {
+        runner.uiCard = null;
+        this.publish(player);
+      }
+      return;
+    }
     if (this.docksidePlaytest && message.action !== "abandon") {
       const { completed } = player.missions;
       const acceptsOffer = message.action === "accept_offer" && message.missionId === DOCKSIDE_OFFER;
       const startsFromMenu = message.action === "start" && message.missionId === DOCKSIDE_MISSION;
       if ((acceptsOffer || startsFromMenu) && !pending.size && !completed.has(DOCKSIDE_MISSION) && !player.vehicleId) {
-        if (startMission(runner, DOCKSIDE_MISSION, player)) this.publish(player);
+        if (startMission(runner, DOCKSIDE_MISSION, player)) {
+          runner.uiCard = null;
+          this.publish(player);
+        }
       }
       return;
     }
@@ -230,7 +290,7 @@ export class MissionService {
       if (status === "succeeded") this.onComplete?.(player, mission);
       if (status === "succeeded" && !session.completed.has(mission.id)) {
         session.pending.set(mission.id, {
-          progress: { version: mission.version, cash: mission.reward.cash },
+          progress: { version: mission.version, cash: session.runner.run.awardCash ?? mission.reward.cash },
           saved: false,
         });
       }
@@ -265,12 +325,15 @@ export class MissionService {
           continue;
         }
         if (!session.runner.catalog.some((mission) => mission.id === missionId)) continue;
-        if (status === "succeeded") session.completed.add(missionId);
+        if (status === "succeeded") {
+          session.completed.add(missionId);
+          if (Number.isSafeInteger(progress?.cash)) session.paidCash.set(missionId, progress.cash);
+        }
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });
       }
       if (this.docksidePlaytest) {
-        const mission = session.runner.catalog[0];
-        if (mission && (session.completed.has(mission.id) || session.pending.has(mission.id))) {
+        const mission = session.runner.catalog.findLast(({ id }) => session.completed.has(id) || session.pending.has(id));
+        if (mission) {
           session.runner.run = { mission, status: "succeeded", stepIndex: mission.steps.length, elapsed: 0 };
         }
       }
@@ -292,6 +355,7 @@ export class MissionService {
       await this.store.saveMissionProgress(player.id, missionId, "succeeded", pending.progress);
       player.money = result.money;
       session.completed.add(missionId);
+      session.paidCash.set(missionId, pending.progress.cash);
       session.pending.delete(missionId);
     }
   }
@@ -303,7 +367,7 @@ export class MissionService {
       const run = session.runner.run;
       if (run?.status === "active") {
         this.docksideRuns.set(player.id, {
-          version: run.mission.version,
+          mission: run.mission,
           stepIndex: run.stepIndex,
           elapsed: run.elapsed,
           leftAt: Date.now(),

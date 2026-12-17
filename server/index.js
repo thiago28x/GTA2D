@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
+import { martaLocations } from "../shared/marta-locations.js";
+import { createStoryWorkshop } from "./services/story-workshop.js";
 import { WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { serveStaticAsset } from "./static-cache.js";
@@ -98,6 +100,8 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/el-camino-shop.js",
 ]);
 
+const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
+
 function isLoopbackIp(ip) {
   return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
 }
@@ -172,6 +176,11 @@ export async function createGameServer(overrides = {}) {
     throw new Error("Dockside playtest requires loopback and a clean in-memory store.");
   }
 
+  if (localDev?.storyWorkshopPath && (!wakeUpBroke || !config.devMode || config.trustProxy)) {
+    throw new Error("The mission workshop requires the isolated, direct local story playtest.");
+  }
+  const storyWorkshop = localDev?.storyWorkshopPath ? createStoryWorkshop(localDev.storyWorkshopPath) : null;
+
   let reviewMap = null;
   if (localDev?.readOnlyMap !== undefined) {
     if (!wakeUpBroke) throw new Error("Read-only map source is only supported for the local Wake Up Broke review.");
@@ -193,7 +202,10 @@ export async function createGameServer(overrides = {}) {
     return {
       ...layout,
       initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
-      docksidePlaytest: { ...locations, wakeUpBroke: wakeUpBroke ? wakeUpBrokeLocations(map) : null },
+      docksidePlaytest: {
+        ...locations, wakeUpBroke: wakeUpBroke ? wakeUpBrokeLocations(map) : null,
+        ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: martaLocations(map, { allowUnplaced: true }) } : {}),
+      },
     };
   };
 
@@ -392,6 +404,12 @@ export async function createGameServer(overrides = {}) {
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
+      if (url.pathname === "/__story-workshop") {
+        if (!storyWorkshop || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
+        const missing = Object.entries(room.docksidePlaytest?.workshopAnchors ?? {}).filter(([, point]) => !point).map(([anchor]) => anchor);
+        return storyWorkshop.handle(req, missing);
+      }
+
       if (url.pathname === "/__dockside-playtest") {
         if (!docksidePlaytest || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
         if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
@@ -561,7 +579,9 @@ export async function createGameServer(overrides = {}) {
         const localAutoShop = localDev && AUTO_SHOP_FILES.has(relPath) &&
           isDirectLocalRequest(req, srv) &&
           (req.method === "GET" || req.method === "HEAD");
-        if (!localAutoShop && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
+        const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
+          && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
+        if (!localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
         const filePath = resolve(ROOT, "." + relPath);
@@ -571,7 +591,7 @@ export async function createGameServer(overrides = {}) {
         const file = Bun.file(filePath);
         const ext = extname(filePath).toLowerCase();
         const contentType = MIME[ext] || "application/octet-stream";
-        if (localAutoShop || ext !== ".html") return serveStaticAsset(req, file, contentType);
+        if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
             const html = await file.text();
             const gameConfig = {
@@ -582,6 +602,8 @@ export async function createGameServer(overrides = {}) {
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
               ...(reviewMap ? { readOnlyMap: true } : {}),
+              ...(storyWorkshop && isDirectLocalRequest(req, srv)
+                ? { storyWorkshop: true, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
               ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");

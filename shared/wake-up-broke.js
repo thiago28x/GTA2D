@@ -32,7 +32,7 @@ export const WAKE_INTRO_CUES = Object.freeze([
   [18.8, "luana-caminos", "wake.intro.luana.job"],
 ]);
 
-const EN = {
+export const WAKE_ENGLISH = Object.freeze({
   "wake.title": "Wake Up Broke",
   "wake.briefing": "Luana's Corsa is toast and the stuff still needs to get to Redban. Take Jake's yellow Caminbro from his blue stilt house.",
   "wake.intro.travis.drive": "That smoke's fine. It means the engine's still in there.",
@@ -60,10 +60,20 @@ const EN = {
   "wake.inSequence": "Follow the next story objective",
   "wake.continue": "Continue",
   "wake.intro.skip": "Skip intro",
-};
-export function wakeText(key, vars = {}) {
-  const message = EN[key];
-  if (message === undefined) throw new Error("Missing Wake Up Broke text: " + key);
+});
+
+let configuredWakeCopy = null;
+
+// Only the isolated playtest configures this browser default. Server callers
+// pass their own snapshot so separate rooms never share mutable story text.
+export function configureWakeText(copy) {
+  configuredWakeCopy = copy == null ? null : Object.freeze({ ...copy });
+}
+
+export function wakeText(key, vars = {}, copy = configuredWakeCopy) {
+  if (!Object.hasOwn(WAKE_ENGLISH, key)) throw new Error("Missing Wake Up Broke text: " + key);
+  const override = copy && Object.hasOwn(copy, key) ? copy[key] : undefined;
+  const message = typeof override === "string" ? override : WAKE_ENGLISH[key];
   return message.replace(/\$\{(\w+)\}/g, (_match, name) => String(vars[name] ?? ""));
 }
 export function wakeDebtText() {
@@ -110,7 +120,7 @@ export function wakeSignatureVehicle(layout, vehicle) {
   return !!vehicle && vehicle.modelId === layout.signatureCar.modelId && vehicle.colorHex === layout.signatureCar.color;
 }
 
-export function wakeUpBrokeRun(index, layout) {
+export function wakeUpBrokeRun(index, layout, copy) {
   const step = WAKE_STEPS[index];
   const taking = step?.kind === "take_car";
   const pos = taking ? layout.signatureCar : layout.positions[step?.npcId];
@@ -119,7 +129,7 @@ export function wakeUpBrokeRun(index, layout) {
     stepCount: WAKE_STEPS.length, remainingSec: null,
     objective: step ? {
       x: pos.x, z: pos.z, npcId: taking ? undefined : step.npcId, radius: TALK_RANGE,
-      kind: step.kind, label: wakeText(step.label, { debt: wakeDebtText() }),
+      kind: step.kind, label: wakeText(step.label, { debt: wakeDebtText() }, copy),
     } : null,
   };
 }

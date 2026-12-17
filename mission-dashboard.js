@@ -1,0 +1,466 @@
+const api = "/__story-workshop";
+const byId = (id) => document.getElementById(id);
+const list = byId("missionList");
+const detail = byId("missionDetail");
+const feedback = byId("feedback");
+const search = byId("search");
+const filter = byId("categoryFilter");
+const saveButton = byId("save");
+const reloadButton = byId("reload");
+const newButton = byId("newMission");
+const dialog = byId("createDialog");
+let revision, catalog, meta, selected, baseline;
+let busy = false;
+
+const dollars = (value) => new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", maximumFractionDigits: 0,
+}).format(value);
+const soloStep = (id, anchor) => ({
+  id, type: "reach_zone", anchor, label: "Reach this location.",
+});
+function el(tag, classes, label) {
+  const node = document.createElement(tag);
+  if (classes) node.className = classes;
+  if (label !== undefined) node.textContent = label;
+  return node;
+}
+function button(label, action, { classes, disabled = false, title } = {}) {
+  const node = el("button", classes, label);
+  node.type = "button";
+  node.disabled = disabled;
+  if (title) node.title = title;
+  node.addEventListener("click", action);
+  return node;
+}
+const category = (key) => meta.categories[key] ?? key;
+const person = (id) => meta.npcs.find((entry) => entry.id === id)?.name ?? id;
+const npcOptions = () => meta.npcs.map(({ id, name }) => [id, name]);
+const dirty = () => !!catalog && baseline !== JSON.stringify(catalog);
+function status(text, level = "info") {
+  feedback.textContent = text;
+  feedback.dataset.level = level;
+}
+function controls() {
+  saveButton.disabled = busy || !dirty();
+  newButton.disabled = busy || !catalog || catalog.missions.length >= 40;
+  reloadButton.disabled = busy;
+  search.disabled = filter.disabled = busy && !catalog;
+}
+function edit({ refreshList = false } = {}) {
+  if (feedback.dataset.level !== "error") {
+    status(dirty() ? "Unsaved changes." : "");
+  }
+  controls();
+  if (refreshList) renderList();
+}
+function records() {
+  return [
+    {
+      id: meta.wake.id, category: catalog.wake.category, kind: "opening",
+      title: catalog.wake.copy["wake.title"] ?? meta.wake.english["wake.title"] ?? "Wake Up Broke",
+    },
+    ...catalog.missions.map((mission) => ({ ...mission, kind: "story" })),
+    ...meta.legacy.map((mission) => ({ ...mission, kind: "legacy" })),
+  ];
+}
+function renderList() {
+  const items = records();
+  const query = search.value.trim().toLowerCase();
+  list.replaceChildren();
+  let visible = 0;
+  let storyIndex = 0;
+  for (const item of items) {
+    const isLegacy = item.kind === "legacy";
+    const rank = isLegacy ? "—" : String(++storyIndex).padStart(2, "0");
+    const from = item.giver ? item.giverName ?? person(item.giver.npcId) : "";
+    if (filter.value && filter.value !== item.category) continue;
+    if (query && ![item.title, from, item.id].join(" ").toLowerCase().includes(query)) continue;
+    visible++;
+    const row = el("li");
+    const select = button("", () => { selected = item.id; renderList(); renderDetail(); }, { classes: "mission-link" });
+    select.dataset.missionId = item.id;
+    select.setAttribute("aria-current", item.id === selected ? "true" : "false");
+    const summary = el("span");
+    summary.append(el("strong", "", item.title), el("small", "", [
+      category(item.category), isLegacy ? "Reference only" : from || (item.kind === "opening" ? "Opening" : ""),
+    ].filter(Boolean).join(" · ")));
+    select.append(el("span", "number", rank), summary);
+    row.append(select);
+    list.append(row);
+  }
+  byId("count").textContent = visible + " of " + items.length + " missions";
+  if (!visible) list.append(el("li", "subtle", "No missions match."));
+}
+function labeled(label, input, { hint, full } = {}) {
+  const wrap = el("label", full ? "control full" : "control");
+  wrap.append(el("span", "", label), input);
+  if (hint) wrap.append(el("small", "", hint));
+  return wrap;
+}
+function field(label, value, set, options = {}) {
+  const { textarea = false, type = "text", maxLength, min, max, required = false, readOnly = false } = options;
+  const input = el(textarea ? "textarea" : "input");
+  if (!textarea) input.type = type;
+  if (maxLength !== undefined) input.maxLength = maxLength;
+  if (min !== undefined) input.min = String(min);
+  if (max !== undefined) input.max = String(max);
+  if (type === "number") input.step = "1";
+  input.required = required;
+  input.readOnly = readOnly;
+  input.autocomplete = "off";
+  input.value = value ?? "";
+  if (type === "text" || textarea) input.spellcheck = !!options.spellcheck;
+  if (options.pattern) input.pattern = options.pattern;
+  if (set) input.addEventListener("input", () => {
+    set(type === "number" ? (input.value === "" ? undefined : input.valueAsNumber) : input.value);
+    edit({ refreshList: options.refreshList });
+  });
+  return labeled(label, input, options);
+}
+function choice(label, value, options, set, config = {}) {
+  const input = el("select");
+  for (const [key, name] of options) {
+    const option = el("option", "", name);
+    option.value = key;
+    input.append(option);
+  }
+  input.value = value ?? "";
+  input.disabled = !!config.disabled;
+  input.addEventListener("change", () => {
+    set(input.value);
+    edit({ refreshList: config.refreshList });
+    if (config.rerender) renderDetail();
+  });
+  return labeled(label, input, config);
+}
+function header(title, badge, subtitle) {
+  const group = el("div");
+  const line = el("div", "detail-head");
+  const heading = el("h2", "", title);
+  heading.tabIndex = -1;
+  line.append(heading, el("span", "badge", badge));
+  group.append(line, el("p", "subtle", subtitle));
+  return group;
+}
+function section(label, help) {
+  const group = el("section", "section");
+  group.append(el("h3", "", label));
+  if (help) group.append(el("p", "hint", help));
+  return group;
+}
+function renderDetail() {
+  detail.replaceChildren();
+  if (!catalog) return;
+  const item = records().find((row) => row.id === selected);
+  if (!item) return;
+  if (item.kind === "opening") return renderWake(item);
+  if (item.kind === "legacy") return renderLegacy(item);
+  return renderStory(catalog.missions.find((mission) => mission.id === item.id));
+}
+function renderWake(item) {
+  detail.append(header(item.title, "Editable script", "Opening cutscene · In-game story start · " + dollars(meta.wake.reward)));
+  const settings = el("div", "grid");
+  settings.append(
+    choice("Category", catalog.wake.category, Object.entries(meta.categories),
+      (value) => { catalog.wake.category = value; }, { refreshList: true }),
+    field("Mission ID", item.id, null, { readOnly: true }),
+  );
+  detail.append(settings);
+  const english = meta.wake.english;
+  function copyField(key, title, multiline = true) {
+    const tokens = [...new Set(english[key].match(/\$\{\w+\}/g) ?? [])].join(", ");
+    return field(title, catalog.wake.copy[key] ?? english[key], (value) => {
+      if (value === english[key]) delete catalog.wake.copy[key];
+      else catalog.wake.copy[key] = value;
+    }, { textarea: multiline, full: multiline, required: true, maxLength: 900, spellcheck: true, refreshList: key === "wake.title",
+      hint: tokens ? "Keep " + tokens + " in this text." : undefined });
+  }
+  const opening = section("Opening dialogue", "The timing, speaker and camera cues are part of the cutscene. Its text is editable here.");
+  const openingGrid = el("div", "grid");
+  const shown = new Set(["wake.title", "wake.briefing"]);
+  for (const [time, speaker, key] of meta.wake.cues) {
+    shown.add(key);
+    openingGrid.append(copyField(key, time + "s · " + person(speaker)));
+  }
+  opening.append(openingGrid);
+  const objectives = section("Story objectives", "Wake Up Broke’s cutscene, car theft and dialogue triggers stay in code.");
+  const objectiveGrid = el("div", "grid");
+  objectiveGrid.append(copyField("wake.title", "Mission title", false), copyField("wake.briefing", "Briefing"));
+  for (const [index, step] of meta.wake.steps.entries()) {
+    for (const [key, suffix] of [[step.label, "objective"], [step.line, "dialogue"]]) {
+      if (!key || shown.has(key)) continue;
+      shown.add(key);
+      objectiveGrid.append(copyField(key, (index + 1) + " · " + person(step.npcId) + " · " + suffix));
+    }
+  }
+  objectives.append(objectiveGrid);
+  const more = el("details", "section");
+  more.append(el("summary", "", "Other opening text"));
+  const otherGrid = el("div", "grid");
+  for (const key of Object.keys(english)) {
+    if (!shown.has(key)) otherGrid.append(copyField(key, key.replace(/^wake\./, "")));
+  }
+  more.append(otherGrid);
+  detail.append(opening, objectives, more);
+}
+function renderLegacy(item) {
+  detail.append(header(item.title, "Reference only", "Legacy menu contract · " + dollars(item.reward.cash)));
+  const info = section("Briefing", item.briefing);
+  const fields = section("Contract parameters", "This menu contract is visible for reference, but isn’t edited by the Story Workshop.");
+  fields.append(el("pre", "", JSON.stringify(item, null, 2)));
+  detail.append(info, fields);
+}
+function prerequisites(mission) {
+  const fieldset = el("fieldset", "fieldset full");
+  fieldset.append(el("legend", "", "Requires completion of"));
+  const checks = el("div", "checks");
+  const candidates = records().slice(0, catalog.missions.indexOf(mission) + 1);
+  for (const { id, title } of candidates) {
+    const label = el("label");
+    const input = el("input");
+    input.type = "checkbox";
+    input.checked = mission.requires.includes(id);
+    input.addEventListener("change", () => {
+      if (input.checked) mission.requires.push(id);
+      else mission.requires = mission.requires.filter((key) => key !== id);
+      edit();
+    });
+    label.append(input, el("span", "", title));
+    checks.append(label);
+  }
+  fieldset.append(checks);
+  return fieldset;
+}
+function focusStep(index, label) {
+  const steps = detail.querySelectorAll(".step");
+  const target = steps[index];
+  if (!target) return;
+  (label && [...target.querySelectorAll("button")].find((node) => !node.disabled && node.textContent === label) || target).focus();
+}
+function renderStory(mission) {
+  detail.append(header(mission.title, "Editable mission", "Story mission · Phone offer"));
+  const overview = el("div", "grid");
+  const messageHint = 'Use ${cash} for reward' + (mission.id === "dockside_drop" ? ' and ${car} for the assigned car.' : '.');
+  overview.append(
+    field("Title", mission.title, (value) => { mission.title = value; },
+      { required: true, maxLength: 80, refreshList: true, spellcheck: true }),
+    choice("Category", mission.category, Object.entries(meta.categories),
+      (value) => { mission.category = value; }, { refreshList: true }),
+    choice("Mission giver", mission.giver.npcId, npcOptions(), (value) => { mission.giver.npcId = value; }, { refreshList: true }),
+    field("Reward ($)", mission.reward.cash, (value) => { mission.reward.cash = value; },
+      { type: "number", min: 0, max: 100000, required: true }),
+    field("Mission ID", mission.id, null, { readOnly: true, hint: "Stable ID used by prerequisites and saved progress." }),
+    field("Version", mission.version, (value) => { mission.version = value; }, { type: "number", required: true, min: 1 }),
+    prerequisites(mission),
+    field("SMS preview", mission.preview, (value) => { mission.preview = value; },
+      { full: true, required: true, maxLength: 200, spellcheck: true, hint: messageHint }),
+    field("SMS briefing", mission.briefing, (value) => { mission.briefing = value; },
+      { textarea: true, full: true, required: true, maxLength: 900, spellcheck: true }),
+  );
+  detail.append(overview);
+  const steps = section("Ordered steps", "Reuse the same reach-location step for deliveries, drives and passenger jobs. Set the physical pin in Map Editor → Story Mode.");
+  const rows = el("div", "step-list");
+  for (const [index, step] of mission.steps.entries()) rows.append(stepEditor(mission, step, index));
+  steps.append(rows);
+  const actions = el("div", "actions");
+  actions.style.marginTop = ".65rem";
+  actions.append(button("+ Step", () => {
+    const ids = new Set(mission.steps.map((step) => step.id));
+    let n = 1;
+    while (ids.has("step_" + n)) n++;
+    mission.steps.push(soloStep("step_" + n, Object.keys(meta.anchors)[0]));
+    edit();
+    renderDetail();
+    focusStep(mission.steps.length - 1);
+  }, { disabled: mission.steps.length >= 12 }));
+  if (mission.id !== "dockside_drop") {
+    const dependents = catalog.missions.filter((item) => item.requires.includes(mission.id));
+    actions.append(button("Remove mission", () => {
+      if (!window.confirm('Remove "' + mission.title + '" from the draft catalog?')) return;
+      catalog.missions.splice(catalog.missions.indexOf(mission), 1);
+      selected = meta.wake.id;
+      edit({ refreshList: true });
+      renderDetail();
+    }, { classes: "danger", disabled: dependents.length > 0, title: dependents.length ? "Remove references from dependent missions first." : "" }));
+  }
+  steps.append(actions);
+  detail.append(steps);
+}
+function optional(target, key, value) {
+  if (value === undefined || value === "") delete target[key];
+  else target[key] = value;
+}
+function modify(step, key, value) {
+  if (value !== undefined) (step.modifiers ??= {})[key] = value;
+  else if (step.modifiers) {
+    delete step.modifiers[key];
+    if (!Object.keys(step.modifiers).length) delete step.modifiers;
+  }
+}
+function stepEditor(mission, step, index) {
+  const node = el("div", "step");
+  node.tabIndex = -1;
+  const heading = el("div", "step-head");
+  const actions = el("div", "actions");
+  function shift(delta, label) {
+    const to = index + delta;
+    if (to < 0 || to >= mission.steps.length) return;
+    mission.steps.splice(index, 1);
+    mission.steps.splice(to, 0, step);
+    edit();
+    renderDetail();
+    focusStep(to, label);
+  }
+  actions.append(
+    button("↑ Up", () => shift(-1, "↑ Up"), { disabled: index === 0, title: "Move step earlier" }),
+    button("↓ Down", () => shift(1, "↓ Down"), { disabled: index === mission.steps.length - 1, title: "Move step later" }),
+    button("Remove", () => {
+      mission.steps.splice(index, 1);
+      edit();
+      renderDetail();
+      focusStep(Math.min(index, mission.steps.length - 1));
+    }, { classes: "danger", disabled: mission.steps.length <= 1 }),
+  );
+  heading.append(el("h3", "", "Step " + (index + 1) + " · Reach location"), actions);
+  const fields = el("div", "grid");
+  fields.append(
+    field("Objective text", step.label, (value) => { step.label = value; },
+      { full: true, required: true, maxLength: 240, spellcheck: true }),
+    field("Step ID", step.id, (value) => { step.id = value; },
+      { required: true, maxLength: 48, pattern: "[a-z][a-z0-9_]{0,47}" }),
+    choice("Location", step.anchor, Object.entries(meta.anchors), (value) => { step.anchor = value; }),
+    choice("How to arrive", step.mode, [["", "Any"], ["foot", "On foot"], ["vehicle", "In a vehicle"], ["swim", "Swimming"]], (value) => {
+      optional(step, "mode", value);
+      if (value !== "vehicle") {
+        for (const key of ["vehicleModel", "vehicleKind", "role", "passenger"]) delete step[key];
+      }
+    }, { rerender: true }),
+    choice("Vehicle class", step.vehicleKind, [["", "Any"], ["roadCar", "Road car"]], (value) => optional(step, "vehicleKind", value),
+      { disabled: step.mode !== "vehicle" }),
+    choice("Specific vehicle model", step.vehicleModel, [["", "Any"], ...meta.cars.map((id) => [id, id])],
+      (value) => optional(step, "vehicleModel", value), { disabled: step.mode !== "vehicle" }),
+    choice("Passenger action", step.role, [["", "None"], ["pickup", "Pick up"], ["dropoff", "Drop off"]], (value) => {
+      optional(step, "role", value);
+      if (value) step.passenger ??= { npcId: mission.giver.npcId };
+      else delete step.passenger;
+    }, { disabled: step.mode !== "vehicle", rerender: true }),
+    choice("Passenger", step.passenger?.npcId, [["", "None"], ...npcOptions()], (value) => {
+      if (value) step.passenger = { npcId: value };
+      else delete step.passenger;
+    }, { disabled: !step.role }),
+    field("Time limit (seconds)", step.modifiers?.timeLimitSec, (value) => modify(step, "timeLimitSec", value),
+      { type: "number", min: 1, max: 7200, hint: "Leave blank for untimed." }),
+    field("Late payout (%)", step.modifiers?.latePayoutPercent, (value) => modify(step, "latePayoutPercent", value),
+      { type: "number", min: 0, max: 99, hint: "Timed final step only. Blank means timeout fails the job." }),
+  );
+  node.append(heading, fields);
+  return node;
+}
+async function request(options = {}) {
+  const rsp = await fetch(api, { cache: "no-store", ...options });
+  const data = await rsp.json().catch(() => null);
+  if (!rsp.ok) {
+    if (rsp.status === 409) throw new Error((data?.error ?? "The catalog changed on disk.") + " Reload data to start from the current version.");
+    if (rsp.status === 404) throw new Error("Start the local mission playtest server to use Mission Workshop.");
+    throw new Error(data?.error ?? "Mission Workshop could not load or save the catalog.");
+  }
+  if (!data?.catalog || !data?.meta || !data.revision) throw new Error("The mission catalog response is incomplete.");
+  return data;
+}
+function update(payload) {
+  ({ revision, catalog, meta } = payload);
+  baseline = JSON.stringify(catalog);
+  const unplaced = meta.unplacedAnchors ?? [];
+  const warning = byId("locationWarning");
+  warning.hidden = !unplaced.length;
+  warning.textContent = unplaced.length ? "Place missing pins in Map Editor → Story Mode: " + unplaced.map((key) => meta.anchors[key] ?? key).join(", ") + "." : "";
+  const previous = filter.value;
+  filter.replaceChildren();
+  for (const [key, label] of [["", "All categories"], ...Object.entries(meta.categories)]) {
+    const option = el("option", "", label);
+    option.value = key;
+    filter.append(option);
+  }
+  filter.value = Object.hasOwn(meta.categories, previous) ? previous : "";
+  if (!records().some((row) => row.id === selected)) selected = meta.wake.id;
+  renderList();
+  renderDetail();
+}
+async function load() {
+  if (busy) return;
+  busy = true;
+  controls();
+  status("Loading the mission catalog…");
+  try {
+    update(await request());
+    status("");
+  } catch (error) {
+    status(error.message, "error");
+  } finally {
+    busy = false;
+    controls();
+  }
+}
+async function save() {
+  if (busy || !dirty()) return;
+  const invalid = detail.querySelector("input:invalid, textarea:invalid, select:invalid");
+  if (invalid) {
+    if (invalid.closest("details")) invalid.closest("details").open = true;
+    invalid.reportValidity();
+    return;
+  }
+  busy = true;
+  detail.inert = true;
+  controls();
+  status("Validating and saving…");
+  try {
+    update(await request({
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision, catalog }),
+    }));
+    status("Saved. Start a fresh playtest to use these changes.");
+  } catch (error) {
+    status(error.message, "error");
+  } finally {
+    busy = false;
+    detail.inert = false;
+    controls();
+  }
+}
+search.addEventListener("input", () => { if (catalog) renderList(); });
+filter.addEventListener("change", () => { if (catalog) renderList(); });
+saveButton.addEventListener("click", save);
+reloadButton.addEventListener("click", () => {
+  if (!dirty() || window.confirm("Reload the saved catalog and discard unsaved changes?")) load();
+});
+newButton.addEventListener("click", () => {
+  byId("createForm").reset();
+  byId("createError").textContent = "";
+  dialog.showModal();
+});
+byId("cancelCreate").addEventListener("click", () => dialog.close());
+byId("createForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const id = byId("newId").value.trim();
+  const title = byId("newTitle").value.trim();
+  if (!title) { byId("createError").textContent = "Enter a mission title."; return; }
+  if (records().some((row) => row.id === id)) { byId("createError").textContent = "That mission ID already exists."; return; }
+  catalog.missions.push({
+    id, version: 1, category: "story", title, giver: { npcId: meta.npcs[0].id },
+    requires: [catalog.missions.at(-1)?.id ?? meta.wake.id], briefing: "I have a job for you.",
+    preview: "A new job.", reward: { cash: 0 }, steps: [soloStep("arrive", Object.keys(meta.anchors)[0])],
+  });
+  selected = id;
+  search.value = filter.value = "";
+  dialog.close();
+  edit({ refreshList: true });
+  renderDetail();
+  detail.querySelector("h2")?.focus();
+});
+window.addEventListener("beforeunload", (event) => {
+  if (!dirty()) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+load();

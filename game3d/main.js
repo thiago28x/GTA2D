@@ -1,7 +1,7 @@
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
-import { WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
+import { configureWakeText, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -89,6 +89,7 @@ const minimapCanvas = document.getElementById("minimap");
 const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
+if (gameConfig.storyWorkshop) configureWakeText(gameConfig.wakeCopy);
 
 const branchCell = document.getElementById("branchCell");
 const branchOut = document.getElementById("branchOut");
@@ -3678,10 +3679,11 @@ function tick(now) {
   policeView.update(dt, now);
   syncNamedNpcs(now);
   missionMarker.tick(dt, player);
+  docksidePhone?.refreshAvailability();
   if (docksideCarMarker) {
     const run = missionState?.run;
     const stealCaminbro = run?.missionId === WAKE_UP_BROKE && run?.objective?.kind === "take_car";
-    const needCar = !player.isInVehicle && !wakeIntro?.playing && (stealCaminbro || missionState?.offer ||
+    const needCar = !player.isInVehicle && !wakeIntro?.playing && (stealCaminbro || missionState?.offer?.missionId === DOCKSIDE_MISSION ||
       (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
     const car = needCar ? worldVehicles.list.find((v) =>
       v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&

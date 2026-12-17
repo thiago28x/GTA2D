@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "wake": {
+    "category": "composite",
+    "copy": {}
+  },
+  "missions": [
+    {
+      "id": "dockside_drop",
+      "version": 1,
+      "category": "fetch",
+      "title": "Dockside Drop",
+      "giver": {
+        "npcId": "redban"
+      },
+      "requires": [
+        "wake_up_broke"
+      ],
+      "briefing": "Meet me at Redban Marina. Take the ${car} out front, pick up my package at the yellow marker, and drop it at Sundial Bait & Ice. Pays ${cash}.",
+      "preview": "A delivery from the marina.",
+      "reward": {
+        "cash": 750
+      },
+      "steps": [
+        {
+          "id": "pickup",
+          "type": "reach_zone",
+          "anchor": "MARINA",
+          "mode": "vehicle",
+          "label": "Take the ${car} (F) and drive through the marina pickup."
+        },
+        {
+          "id": "delivery",
+          "type": "reach_zone",
+          "anchor": "BAIT_SHOP",
+          "mode": "vehicle",
+          "label": "Package loaded. Drive to Sundial Bait & Ice.",
+          "modifiers": {
+            "timeLimitSec": 45
+          }
+        }
+      ]
+    },
+    {
+      "id": "martas_check_in",
+      "version": 1,
+      "category": "passenger",
+      "title": "Marta's Check-In",
+      "giver": {
+        "npcId": "marta"
+      },
+      "requires": [
+        "dockside_drop"
+      ],
+      "briefing": "Sweetie, I'm at Trailer Row. Pick me up in a car and run me to the Laurel Bay hotel. ${cash} if you get me there in two minutes. Half if we're late. I hear Raul's buying trailers; I'll tell you at the hotel.",
+      "preview": "Marta needs a ride to Laurel Bay.",
+      "reward": {
+        "cash": 350
+      },
+      "steps": [
+        {
+          "id": "pickup",
+          "type": "reach_zone",
+          "anchor": "MARTA_TRAILER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "role": "pickup",
+          "passenger": {
+            "npcId": "marta"
+          },
+          "label": "Pick up Marta on Bellflower Bend in a road car."
+        },
+        {
+          "id": "dropoff",
+          "type": "reach_zone",
+          "anchor": "MARTA_HOTEL",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "role": "dropoff",
+          "passenger": {
+            "npcId": "marta"
+          },
+          "label": "Drive Marta to the Laurel Bay Art Deco Hotel.",
+          "modifiers": {
+            "timeLimitSec": 120,
+            "latePayoutPercent": 50
+          }
+        }
+      ]
+    }
+  ]
+}

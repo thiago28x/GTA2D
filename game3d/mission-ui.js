@@ -13,6 +13,10 @@ const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
 });
 
+const categoryLabels = {
+  story: "Story", composite: "Composite", fetch: "Delivery", passenger: "Passenger", drive_car: "Driving",
+  combat: "Combat", drive_boat: "Boating", drive_plane: "Flight",
+};
 const outcomes = {
   reward_pending: "Job done. Saving payout…",
   failed: "Time’s up. Try again from Missions.",
@@ -47,7 +51,7 @@ export function missionKindChip(entry) {
   const kind = missionKind(entry);
   const chip = document.createElement("span");
   chip.className = `mission-chip is-kind-${kind}`;
-  chip.textContent = entry?.story ? wakeText("wake.story") : kind === "taxi" ? "Taxi" : "Contract";
+  chip.textContent = categoryLabels[entry?.category] || (entry?.story ? wakeText("wake.story") : kind === "taxi" ? "Taxi" : "Contract");
   return chip;
 }
 
@@ -90,6 +94,7 @@ export function missionCard(entry, run, onAction) {
   const status = entry.rewardPending ? "reward_pending"
     : active && isCurrent ? "active"
     : entry.completed ? "completed"
+    : entry.blocked ? "locked"
     : isCurrent && MISSION_STATUS[run?.status] ? run.status
     : active ? "busy"
     : "available";
@@ -107,7 +112,7 @@ export function missionCard(entry, run, onAction) {
   const title = document.createElement("strong");
   title.textContent = entry.title;
   const briefing = document.createElement("span");
-  briefing.textContent = entry.briefing;
+  briefing.textContent = entry.blocked || entry.briefing;
 
   const foot = document.createElement("div");
   foot.className = "mission-card-foot";
@@ -116,7 +121,8 @@ export function missionCard(entry, run, onAction) {
   action.className = "mission-action" + (active && isCurrent ? " is-abandon" : "");
   action.dataset.missionId = entry.id;
   action.textContent = entry.story ? wakeText("wake.inSequence") : active && isCurrent ? "Abandon run"
-    : entry.completed ? "Replay" : isCurrent ? "Try again" : "Start contract";
+    : entry.completed ? (entry.firstClearOnly ? "Completed" : "Replay")
+      : entry.blocked ? "Awaiting map pin" : isCurrent ? "Try again" : "Start contract";
   if (entry.story) foot.append(action);
   else foot.append(payoutBar(entry), action);
   action.addEventListener("click", () =>
@@ -220,7 +226,7 @@ export class MissionHUD {
       if (paid) {
         this.receiptBarLabel.textContent = "Paid";
         this.receiptAmount.textContent = dollars.format(mission.rewardCash);
-        this.receiptThanks.textContent = "Thank you, come again";
+        this.receiptThanks.textContent = mission.late ? "Late arrival · reduced payout" : "Thank you, come again";
       } else {
         this.receiptBarLabel.textContent = "Crime pts";
         this.receiptAmount.textContent = "Banked";
@@ -249,9 +255,10 @@ export class MissionHUD {
     this.banner.hidden = !mission;
     if (mission) {
       this.title.textContent = mission.title;
-      const line = run.objective?.label ?? (mission.story && run.status === "succeeded" ? wakeText("wake.done") : null)
+      const line = (run.late && run.objective ? "Late fare: reduced pay. " + run.objective.label : run.objective?.label)
+        ?? (mission.story && run.status === "succeeded" ? wakeText("wake.done") : null)
         ?? outcomes[run.status] ??
-        (paid ? `Fare complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
+        (paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       if (this.objective.textContent !== line) this.objective.textContent = line;
       this.clock.hidden = run.remainingSec === null;
       this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;
@@ -268,7 +275,7 @@ export class MissionHUD {
       const prev = this.prevRun;
       const sameRun = prev && prev.missionId === run.missionId;
       if (!mission.story && (paid || (sameRun && prev.status !== "succeeded" && run.status === "succeeded"))) {
-        this.showReceipt(mission, "done", { paid });
+        this.showReceipt({ ...mission, late: run.late }, "done", { paid });
       } else if (sameRun && prev.status === "active" && run.status === "failed") {
         this.showReceipt(mission, "failed");
       } else if (sameRun && prev.status === "active" && run.status === "abandoned") {
@@ -307,7 +314,8 @@ export class MissionHUD {
     }
     for (const entry of catalog) {
       const { card, action } = missionCard(entry, run, this.onAction);
-      action.disabled = entry.story || catalog.some((item) => item.rewardPending)
+      action.disabled = entry.story || Boolean(entry.blocked) || (entry.firstClearOnly && entry.completed)
+        || catalog.some((item) => item.rewardPending)
         || (run?.status === "active" && run.missionId !== entry.id);
       this.list.append(card);
       if (focusedMission === entry.id) action.focus();

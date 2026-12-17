@@ -7,7 +7,7 @@ const DESTINATION = 0xf43f7f;
 
 // Curb spot inside the objective ring where the passenger waits / gets out.
 function curbSpot(objective) {
-  return { x: objective.x + 3.2, z: objective.z + 3.2 };
+  return objective.passengerCurb ?? { x: objective.x + 3.2, z: objective.z + 3.2 };
 }
 
 export class MissionMarker {
@@ -90,12 +90,13 @@ export class MissionMarker {
         const spot = curbSpot(objective);
         this.passenger.built.group.position.set(spot.x, 0.04, spot.z);
         this._setPassengerState("waiting");
-      } else if (objective.role === "dropoff"
-        && (this.passengerState === "waiting" || this.passengerState === "none")) {
-        // Just picked up: walk from the curb to the cab door, then ride hidden.
+      } else if (objective.role === "dropoff" && this.passengerState === "waiting") {
         const pos = this.passenger.built.group.position;
         this.from = { x: pos.x, z: pos.z };
         this._setPassengerState("boarding");
+      } else if (objective.role === "dropoff" && this.passengerState === "none") {
+        // Reconnected after picking up: already aboard, never spawn at origin.
+        this._setPassengerState("riding");
       }
       return;
     }
@@ -132,7 +133,8 @@ export class MissionMarker {
       if (player) {
         group.rotation.y = Math.atan2(player.x - group.position.x, player.z - group.position.z);
       }
-      group.position.y = 0.04 + Math.abs(Math.sin(this.animTime * 3.2)) * 0.05;
+      group.position.y = (this.groundHeight?.(group.position.x, group.position.z) ?? 0)
+        + 0.04 + Math.abs(Math.sin(this.animTime * 3.2)) * 0.05;
       this.passenger.built.setPose("panic", this.animTime);
       return;
     }
@@ -145,7 +147,7 @@ export class MissionMarker {
       const t = Math.min(1, this.stateTime / duration);
       const x = this.from.x + (target.x - this.from.x) * t;
       const z = this.from.z + (target.z - this.from.z) * t;
-      group.position.set(x, 0.04, z);
+      group.position.set(x, (this.groundHeight?.(x, z) ?? 0) + .04, z);
       group.rotation.y = Math.atan2(target.x - this.from.x, target.z - this.from.z);
       this.passenger.built.setPose("walk", this.animTime * 1.6);
       if (t >= 1) {

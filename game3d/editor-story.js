@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { docksideLocations, soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../shared/dockside-playtest.js";
 import { STORY_MISSIONS, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
 import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
+import { martaLocations } from "../shared/marta-locations.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 function element(tag, className, text) {
@@ -20,7 +21,9 @@ function pointsForMap(raw) {
   let wake, dock;
   try { wake = wakeUpBrokeLocations(map, { allowUnplaced: true }); } catch {}
   try { dock = docksideLocations(map, { allowUnplaced: true }); } catch {}
+  const marta = martaLocations(map, { allowUnplaced: true });
   const points = {
+    "marta.pickup": marta.MARTA_TRAILER, "marta.hotel": marta.MARTA_HOTEL,
     "wake.spawn": wake?.spawn, "wake.jake": wake?.positions["jake-duval"],
     "wake.luana": wake?.positions["luana-caminos"], "wake.travis": wake?.positions["travis-philips"],
     "wake.crash": wake?.crash,

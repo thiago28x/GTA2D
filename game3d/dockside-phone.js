@@ -42,30 +42,37 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
   q("header").textContent = t("phone.label");
 
   let stage = "closed", mission = null, state = null, offered = null, rendered = "", acceptedRequest = false;
-  let seen = sessionStorage.getItem(storageKey) || "";
-  const status = () => state?.run?.status || (mission?.completed ? "succeeded" : "offer");
+  const seen = new Set((sessionStorage.getItem(storageKey) || "").split("|").filter(Boolean));
+  const status = () => (state?.run?.missionId === mission?.id && state?.run?.status)
+    || (mission?.completed ? "succeeded" : "offer");
   function markSeen() {
     if (!offered) return;
-    seen = offered.id;
-    sessionStorage.setItem(storageKey, seen);
+    seen.add(offered.id);
+    sessionStorage.setItem(storageKey, [...seen].slice(-40).join("|"));
   }
   function render() {
     if (!mission || stage === "closed") return;
-    const runStatus = status(), key = stage + ":" + runStatus;
+    const runStatus = status(), key = [mission.id, mission.giver?.npcId, mission.briefing, mission.rewardCash, stage, runStatus].join(":");
     if (key === rendered) return;
     rendered = key;
-    if (mission.giver?.portrait && !avatar.getAttribute("src")) avatar.src = mission.giver.portrait;
+    if (mission.giver?.portrait) {
+      if (avatar.getAttribute("src") !== mission.giver.portrait) avatar.src = mission.giver.portrait;
+      avatar.hidden = false;
+    } else {
+      avatar.removeAttribute("src");
+      avatar.hidden = true;
+    }
     sender.textContent = mission.giver?.name || t("phone.sender");
     label.textContent = t(stage === "incoming" ? "phone.incoming" : stage === "inbox" ? "phone.inbox" : "phone.sms");
     heading.textContent = mission.title;
     thread.hidden = stage === "incoming";
-    copy.textContent = stage === "inbox" ? t("phone.preview") : mission.briefing;
+    copy.textContent = stage === "inbox" ? mission.preview ?? t("phone.preview") : mission.briefing;
     note.textContent = stage !== "detail" ? "" : ({
       active: t("phone.accepted"), failed: t("dockside.timeout"), reward_pending: t("dockside.pending"),
       succeeded: t("dockside.paid", { cash: "$" + mission.rewardCash }),
     }[runStatus] || "");
     primary.textContent = stage !== "detail" ? t("phone.readKey")
-      : runStatus === "succeeded" ? t("dockside.replay")
+      : runStatus === "succeeded" ? replay.textContent
       : runStatus === "failed" || runStatus === "abandoned" ? t("dockside.retry") : t("phone.closeKey");
     back.textContent = t(stage === "incoming" ? "phone.ignoreKey" : "phone.closeEsc");
   }
@@ -106,7 +113,16 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
       if (send) sendOffer();
     }
   }
-  function show() { if (stage === "closed" && mission && canUse()) setStage("inbox"); }
+  function show() {
+    if (stage !== "closed" || !state?.ready || !canUse()) return;
+    const next = state?.catalog?.find(({ id }) => id === state?.offer?.missionId);
+    if (next && mission?.id !== next.id) {
+      mission = next;
+      offered = state.offer;
+      acceptedRequest = false;
+    }
+    if (mission) setStage("inbox");
+  }
   async function replayPlaytest() {
     // Create the new disposable profile before navigating away from the
     // paid receipt. Never replay a URL tagged for the previous session.
@@ -182,17 +198,27 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
     if (heldPhoneKeys.delete(event.key.toLowerCase())) event.stopImmediatePropagation();
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
+  function refreshAvailability() {
+    if (state?.ready && offered && !seen.has(offered.id) && stage === "closed" && canUse()) setStage("incoming");
+  }
   return {
     show,
+    refreshAvailability,
     update(next) {
       state = next;
-      mission = state?.catalog?.find(({ id }) => id === DOCKSIDE_MISSION) || null;
-      offered = state?.offer || null;
-      if (["failed", "abandoned"].includes(status())) acceptedRequest = false;
-      pill.hidden = !mission || !state?.ready;
-      replay.hidden = !state?.ready || status() !== "succeeded";
-      pill.classList.toggle("has-sms", Boolean(offered));
-      if (state?.ready && offered && !seen && stage === "closed" && canUse()) setStage("incoming");
+      const previousMission = mission?.id;
+      const offeredCard = state?.catalog?.find(({ id }) => id === state?.offer?.missionId);
+      const currentCard = state?.catalog?.find(({ id }) => id === state?.run?.missionId);
+      mission = (stage === "detail" && state?.catalog?.find(({ id }) => id === previousMission))
+        || offeredCard || (currentCard?.story ? null : currentCard)
+        || state?.catalog?.find(({ id }) => id === DOCKSIDE_MISSION) || null;
+      if (mission?.id !== previousMission || ["failed", "abandoned"].includes(status())) acceptedRequest = false;
+      offered = state?.offer && mission?.id === state.offer.missionId ? state.offer : null;
+      pill.hidden = (!mission && !offeredCard) || !state?.ready;
+      replay.textContent = mission?.firstClearOnly ? "Restart story playtest" : t("dockside.replay");
+      replay.hidden = !state?.ready || status() !== "succeeded" || Boolean(offeredCard);
+      pill.classList.toggle("has-sms", Boolean(offeredCard));
+      refreshAvailability();
       render();
     },
   };

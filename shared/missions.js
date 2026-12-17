@@ -2,17 +2,46 @@ import anchorsByRegion from "../data/mission-anchors.json" with { type: "json" }
 import contracts from "../data/missions/contracts.json" with { type: "json" };
 import { PLAYER_MODE } from "./protocol.js";
 import { resolveMissionNpc } from "./npc-registry.js";
+import { VEHICLE_SPECS } from "./vehicle-catalog.js";
 
 const objectives = {
   reach_zone: (step, anchor, player) => {
     if (step.mode && player.mode !== step.mode) return false;
     // Taxi fares (and any model-locked step) only count in the right car.
     if (step.vehicleModel && player.vehicleModel !== step.vehicleModel) return false;
+    if (step.vehicleKind === "roadCar" && !isRoadMissionCar(player.vehicleModel)) return false;
     return Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius;
   },
 };
 
 const STEP_ROLES = new Set(["pickup", "dropoff"]);
+const EXCLUDED_ROAD_CATEGORIES = new Set(["watercraft", "aircraft", "motorcycle", "bicycle"]);
+const EXCLUDED_ROAD_MODELS = new Set(["bicycle", "bmxBike", "tractor", "tank", "excavator", "forklift"]);
+export function isRoadMissionCar(model) {
+  const spec = Object.hasOwn(VEHICLE_SPECS, model) ? VEHICLE_SPECS[model] : null;
+  return !!spec && !EXCLUDED_ROAD_CATEGORIES.has(spec.category) && !EXCLUDED_ROAD_MODELS.has(model);
+}
+
+export function validateMissionSteps(mission) {
+  if (!Array.isArray(mission.steps) || !mission.steps.length) throw new Error("Mission " + mission.id + " needs at least one step.");
+  const stepIds = new Set();
+  for (const [index, step] of mission.steps.entries()) {
+    const limit = step?.modifiers?.timeLimitSec;
+    const late = step?.modifiers?.latePayoutPercent;
+    if (!step?.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
+        || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
+        || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
+        || (step.vehicleKind !== undefined && step.vehicleKind !== "roadCar")
+        || (step.role !== undefined && !STEP_ROLES.has(step.role))
+        || (step.passenger !== undefined && !resolveMissionNpc(step.passenger))
+        || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))
+        || (late !== undefined && (!Number.isInteger(late) || late < 0 || late >= 100
+          || limit === undefined || index !== mission.steps.length - 1))) {
+      throw new Error("Invalid step " + mission.id + "/" + (step?.id ?? (index + 1)) + ". Late pay needs a timed final step.");
+    }
+    stepIds.add(step.id);
+  }
+}
 
 function hasMissionAnchors(mission, anchors) {
   return mission.steps.every((step) => Object.hasOwn(anchors, step.anchor));
@@ -34,20 +63,7 @@ for (const mission of contracts) {
       || mission.reward.cash < 0 || !mission.steps?.length) {
     throw new Error(`Invalid mission definition ${mission.id}`);
   }
-  const stepIds = new Set();
-  for (const step of mission.steps) {
-    const limit = step.modifiers?.timeLimitSec;
-    if (!step.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
-        || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
-        || (step.vehicleModel !== undefined
-          && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
-        || (step.role !== undefined && !STEP_ROLES.has(step.role))
-        || (step.passenger !== undefined && !resolveMissionNpc(step.passenger))
-        || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))) {
-      throw new Error(`Invalid objective ${mission.id}/${step.id}`);
-    }
-    stepIds.add(step.id);
-  }
+  validateMissionSteps(mission);
   if (!Object.values(anchorsByRegion).some((anchors) => hasMissionAnchors(mission, anchors))) {
     throw new Error(`No region supplies all anchors for mission ${mission.id}`);
   }
@@ -67,13 +83,14 @@ export function createMissionRunner(regionId) {
 
 /** Vehicle the player must be driving for this mission to show/start (taxi fares). */
 export function requiredVehicleModel(mission) {
-  return mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null;
+  return mission.trigger.type === "menu"
+    ? mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null : null;
 }
 
 export function startMission(runner, missionId, player = null) {
   if (runner.run?.status === "active") return false;
   const mission = runner.catalog.find((entry) => entry.id === missionId);
-  if (!mission || mission.trigger.type !== "menu") return false;
+  if (!mission || !["menu", "sms"].includes(mission.trigger.type)) return false;
   const required = requiredVehicleModel(mission);
   if (required && player?.vehicleModel !== required) return false;
   runner.run = { mission, status: "active", stepIndex: 0, elapsed: 0 };
@@ -104,7 +121,9 @@ export function getMissionState(runner) {
       ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
       ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
     } : null,
-    remainingSec: limit === undefined ? null : Math.max(0, Math.ceil(limit - elapsed)),
+    remainingSec: limit === undefined || run.late ? null : Math.max(0, Math.ceil(limit - elapsed)),
+    ...(run.late ? { late: true } : {}),
+    ...(Number.isSafeInteger(run.awardCash) ? { awardCash: run.awardCash } : {}),
   };
 }
 
@@ -116,15 +135,22 @@ export function stepMission(runner, player, dt) {
   const previousSecond = limit === undefined ? null : Math.ceil(limit - run.elapsed);
   run.elapsed += dt;
 
-  if (limit !== undefined && run.elapsed >= limit) {
-    run.status = "failed";
-    return true;
+  const justLate = !run.late && limit !== undefined && run.elapsed >= limit;
+  if (justLate) {
+    if (step.modifiers.latePayoutPercent === undefined) {
+      run.status = "failed";
+      return true;
+    }
+    run.late = true;
   }
   if (objectives[step.type](step, runner.anchors[step.anchor], player)) {
     run.stepIndex += 1;
     run.elapsed = 0;
-    if (run.stepIndex === run.mission.steps.length) run.status = "succeeded";
+    if (run.stepIndex === run.mission.steps.length) {
+      run.status = "succeeded";
+      if (run.late) run.awardCash = Math.floor(run.mission.reward.cash * step.modifiers.latePayoutPercent / 100);
+    }
     return true;
   }
-  return limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed);
+  return justLate || (!run.late && limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed));
 }
