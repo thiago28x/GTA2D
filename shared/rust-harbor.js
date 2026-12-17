@@ -119,6 +119,7 @@ export const HARBOR_ASSETS = Object.freeze({
   "lot-hedge": { name:"Harbor Parcel Hedge", kind:"lothedge", w:7.7,d:1.03,h:1.15,color:"#778852" },
   "lot-wall": { name:"Low Brick Lot Wall", kind:"lotwall", w:8.25,d:.62,h:1.28,color:"#927d66" },
   "tinwater-blue": { name:"Tinwater Laundry Shed", kind:"fishhut", w:7,d:5.2,h:3.7,color:"#7e9c9c", sign:"TINWATER / LAUNDRY & MAIL", brand:["#4e707c","#f5dbb4","bubble"] },
+  "service-drive": { name:"Commercial Service Drive", kind:"paving", w:5.8,d:20.7,h:.075,color:"#a39c8a",flat:true },
   "porch-walk": { name:"Small Trailer Driveway", kind:"paving", w:11,d:5.0,h:.1,color:"#98947b", flat:true },
   "security-panel": { name:"Tall Utility Security Fence", kind:"securitypanel", w:8.8, d:.48, h:3.7, color:"#737e7d" },
   "security-panel-mid": { name:"Tall Utility Security Fence (Medium)", kind:"securitypanel", w:6.0, d:.48, h:3.7, color:"#737e7d" },

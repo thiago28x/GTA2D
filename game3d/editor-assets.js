@@ -31,6 +31,7 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { streetPropById } from "../buildings3d/street-props.js";
 
 export function rngFromSeed(seed) {
@@ -200,12 +201,17 @@ export const ASSETS = [
   },
   {
     section: "Piers & Docks",
-    items: Object.entries(PIER_PRESETS).map(([type, spec]) => ({
-      type,
-      label: spec.label,
-      category: "pier",
-      make: () => createPierObject(spec.length, spec.width),
-    })),
+    items: [
+      ...Object.entries(PIER_PRESETS).map(([type, spec]) => ({
+        type, label: spec.label, category: "pier",
+        make: () => createPierObject(spec.length, spec.width),
+      })),
+      {
+        type: "prop:moored-skiff", label: "Moored Fishing Skiff (decorative)", category: "prop",
+        make: () => createBoatHull({ length: 3.6, beam: 1.22, hullColor: "#ded9be",
+          trimColor: "#45796f", deckColor: "#9f8159" }),
+      },
+    ],
   },
   {
     section: "Beach Props",

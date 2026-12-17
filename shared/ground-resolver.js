@@ -8,7 +8,7 @@ import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 
-export const GROUND_RESOLVER_VERSION = 4;
+export const GROUND_RESOLVER_VERSION = 5;
 export const GROUND_SURFACE_KINDS = new Set([
   "paving", "yard", "gravel", "hardstand", "quay", "rail", "playcourt", "boardwalk",
 ]);
@@ -53,6 +53,19 @@ function hashString(text) {
     g = Math.imul(g, 33) ^ text.charCodeAt(i);
   }
   return ((h >>> 0).toString(36) + (g >>> 0).toString(36));
+}
+
+const RESIDENTIAL_CATEGORIES = new Set(["family", "trailer", "stilt", "rich"]);
+
+function allowsAutoFence(map, entry, footprint, override) {
+  if (typeof override?.autoFence === "boolean") return override.autoFence;
+  if (map.regionId !== "vice-key-1" || !RESIDENTIAL_CATEGORIES.has(footprint.recipe?.category)) return true;
+  // Keep roughly half of residential plots open. Use the stable ID, not lot
+  // position or iteration order, so moving/editing other lots never rerolls it.
+  const key = "open:" + entry.id;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  return (hash >>> 0) >= 0x80000000;
 }
 
 function ringArea(ring) {
@@ -874,7 +887,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
         procedural: !(getHarborAsset(entry.assetType) || getMangroveAsset(entry.assetType)),
         priority: 80,
         override,
-        autoFence: options.autoFence !== false,
+        autoFence: options.autoFence !== false && allowsAutoFence(map, entry, fp, override),
       });
     }
   }
@@ -1464,6 +1477,13 @@ function computeGround(map, options, extraSites, overrides, signature) {
   }
   const generatedFences = [];
   if (options.autoFence !== false) {
+    // Automatic dividers yield to drawn fences/hedges and building sides.
+    // Do not change or hide a hand-placed fence in order to fit a generated one.
+    const autoFenceMask = map.regionId === "vice-key-1" ? differenceParts(fenceMask, [
+      ...fences.map(f => orientedRectPart(f.x, f.z, f.fp.halfW + .25, f.fp.halfD + .25, f.rotY)),
+      ...buildingOwners.map(o => orientedRectPart(o.x, o.z, o.halfW + .25, o.halfD + .25, o.rotY, o.offsetZ)),
+    ]) : fenceMask;
+    const autoFenceEdgeGrid = autoFenceMask === fenceMask ? fenceEdgeGrid : buildEdgeGrid(autoFenceMask);
     const edgeEntries = [];
     for (const owner of owners) {
       if (owner.type !== "building" || !owner.autoFence || !owner.lot?.length || owner.entry.pad?.mode === "original") continue;
@@ -1551,7 +1571,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
     // roads/water/driveways/walkways.
     let fenceSeq = 0;
     for (const item of emitted.values()) {
-      const clipped = clipSegmentToMask(item.a, item.b, fenceMask, fenceEdgeGrid);
+      const clipped = clipSegmentToMask(item.a, item.b, autoFenceMask, autoFenceEdgeGrid);
       for (const [a, b] of clipped) {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (len < 0.55) continue;

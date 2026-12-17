@@ -87,6 +87,7 @@ export function normalizeGround(raw) {
       if (Number.isFinite(Number(o.priority))) out.priority = round3(clampNum(o.priority, 50, 0, 100));
       if (typeof o.parkable === "boolean") out.parkable = o.parkable;
       if (typeof o.driveway === "boolean") out.driveway = o.driveway;
+      if (typeof o.autoFence === "boolean") out.autoFence = o.autoFence;
       if (Number.isFinite(Number(o.width))) out.width = round3(clampNum(o.width, 3.2, 0.6, 8));
       if (typeof o.material === "string" && !out.material && /^[a-z0-9_-]{2,24}$/i.test(o.material)) out.material = o.material;
       overrides.push(out);

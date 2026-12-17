@@ -295,68 +295,72 @@
         -26.766
       ],
       [
-        -50.494,
-        -27.593
+        -51.01,
+        -27.664
       ],
       [
-        -47.086,
-        -28.32
+        -48.3,
+        -28.816
       ],
       [
-        -43.65,
-        -29.058
+        -45.59,
+        -30.638
       ],
       [
-        -40.313,
-        -29.914
+        -43.07,
+        -32.614
       ],
       [
-        -37.2,
-        -31
+        -40.64,
+        -35.274
       ],
       [
-        -34.546,
-        -32.278
+        -38.4,
+        -38.397
       ],
       [
-        -32.018,
-        -33.761
+        -36.145,
+        -41.55
       ],
       [
-        -29.574,
-        -35.346
+        -33.737,
+        -44.498
       ],
       [
-        -27.171,
-        -36.929
+        -31.255,
+        -46.565
       ],
       [
-        -24.767,
-        -38.408
+        -28.438,
+        -48.107
       ],
       [
-        -22.32,
-        -39.68
+        -25.44,
+        -49.319
       ],
       [
-        -19.518,
-        -40.909
+        -22.37,
+        -49.734
       ],
       [
-        -16.639,
-        -42.06
+        -19.37,
+        -49.435
       ],
       [
-        -13.796,
-        -43.061
+        -16.5,
+        -48.47
       ],
       [
-        -11.105,
-        -43.841
+        -13.715,
+        -47.156
       ],
       [
-        -8.68,
-        -44.33
+        -10.806,
+        -45.889
+      ],
+      [
+        -7.968,
+        -45.032
       ],
       [
         -5.198,
@@ -4520,7 +4524,7 @@
       "-6,8": "commercial-premium",
       "-6,9": "commercial-premium",
       "-6,10": "commercial-premium",
-      "-5,-4": "housing-budget",
+      "-5,-4": "commercial-budget",
       "-5,-3": "commercial-budget",
       "-5,-2": "commercial-budget",
       "-5,-1": "commercial-budget",
@@ -5089,7 +5093,13 @@
       "-14,9": "commercial-budget",
       "-11,10": "commercial-budget",
       "-10,10": "commercial-budget",
-      "4,-6": "commercial-budget"
+      "4,-6": "commercial-budget",
+      "-6,-4": "commercial-budget",
+      "-5,-6": "commercial-budget",
+      "-4,-6": "commercial-budget",
+      "-4,-5": "commercial-budget",
+      "-3,-6": "commercial-budget",
+      "-2,-6": "commercial-budget"
     },
     "protected": {
       "2,2": "civic",
@@ -6783,26 +6793,18 @@
     {
       "id": "vk-lot-87",
       "source": "added",
-      "name": "Juniper 179",
+      "name": "Juniper Ice & Cold Storage",
       "category": "building",
       "deleted": false,
       "pos": [
-        -39.93,
+        -45.7,
         0,
-        -25.39
+        -25.45
       ],
-      "rotY": 0.52,
-      "scale": 0.777,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_trailer_single_wide",
-      "seed": 6287
+      "rotY": 0.35,
+      "scale": 0.88,
+      "assetType": "house:viceIceHouse",
+      "seed": 1
     },
     {
       "id": "vk-lot-88",
@@ -6823,18 +6825,18 @@
     {
       "id": "vk-lot-90",
       "source": "added",
-      "name": "Redban Catch Counter",
+      "name": "Redban Net Loft & Rigging",
       "category": "building",
       "deleted": false,
       "pos": [
-        -27.95,
+        -10.8,
         0,
-        -27.29
+        -41.75
       ],
-      "rotY": 0.37,
-      "scale": 0.9,
-      "assetType": "house:fishStand",
-      "seed": 6290
+      "rotY": 0.06,
+      "scale": 0.8,
+      "assetType": "house:viceNetLoft",
+      "seed": 1
     },
     {
       "id": "vk-lot-91",
@@ -8917,22 +8919,6 @@
       "seed": 7478
     },
     {
-      "id": "vk-green-241",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -2.974,
-        0,
-        -39.929
-      ],
-      "rotY": 1.43,
-      "scale": 1.059,
-      "assetType": "bush",
-      "seed": 7479
-    },
-    {
       "id": "vk-green-264",
       "source": "added",
       "name": "palm",
@@ -9701,22 +9687,6 @@
       "seed": 7527
     },
     {
-      "id": "vk-green-766",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -33.751,
-        0,
-        -26.636
-      ],
-      "rotY": 5.527,
-      "scale": 1.151,
-      "assetType": "grass",
-      "seed": 7528
-    },
-    {
       "id": "vk-green-782",
       "source": "added",
       "name": "bush",
@@ -9891,22 +9861,6 @@
       "scale": 0.746,
       "assetType": "leafy",
       "seed": 7539
-    },
-    {
-      "id": "vk-green-872",
-      "source": "added",
-      "name": "leafy",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -15.407,
-        0,
-        -37.628
-      ],
-      "rotY": 2.779,
-      "scale": 0.888,
-      "assetType": "leafy",
-      "seed": 7540
     },
     {
       "id": "vk-green-880",
@@ -11091,22 +11045,6 @@
       "scale": 1.078,
       "assetType": "grass",
       "seed": 7616
-    },
-    {
-      "id": "vk-green-1640",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -33.228,
-        0,
-        -27.154
-      ],
-      "rotY": 5.994,
-      "scale": 0.911,
-      "assetType": "grass",
-      "seed": 7617
     },
     {
       "id": "vk-green-1676",
@@ -12845,22 +12783,6 @@
       "seed": 8621
     },
     {
-      "id": "vk-polish-district-greens-423",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -22.468,
-        0,
-        -27.111
-      ],
-      "rotY": 4.8,
-      "scale": 0.828,
-      "assetType": "rust-tuft",
-      "seed": 8622
-    },
-    {
       "id": "vk-polish-district-greens-424",
       "source": "added",
       "name": "district greens",
@@ -12877,22 +12799,6 @@
       "seed": 8623
     },
     {
-      "id": "vk-polish-district-greens-425",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -31.678,
-        0,
-        -24.511
-      ],
-      "rotY": 9.6,
-      "scale": 0.881,
-      "assetType": "poinciana",
-      "seed": 8624
-    },
-    {
       "id": "vk-polish-district-greens-426",
       "source": "added",
       "name": "district greens",
@@ -12907,22 +12813,6 @@
       "scale": 0.848,
       "assetType": "rust-tuft",
       "seed": 8625
-    },
-    {
-      "id": "vk-polish-district-greens-427",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -26.432,
-        0,
-        -28.532
-      ],
-      "rotY": 12.566,
-      "scale": 1.202,
-      "assetType": "rust-tuft",
-      "seed": 8626
     },
     {
       "id": "vk-polish-district-greens-428",
@@ -13959,23 +13849,6 @@
       "assetType": "house:rh-porch-walk",
       "seed": 11490,
       "parentId": "vk-lot-81"
-    },
-    {
-      "id": "vk-street-drive-492",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -29.663,
-        0,
-        -26.817
-      ],
-      "rotY": 1.941,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11491,
-      "parentId": "vk-lot-87"
     },
     {
       "id": "vk-street-drive-500",
@@ -18204,23 +18077,6 @@
       "parentId": "vk-lot-83"
     },
     {
-      "id": "vk-home-pad-771",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -39.93,
-        0,
-        -25.39
-      ],
-      "rotY": 0.52,
-      "scale": 1.116,
-      "assetType": "house:rh-homepadlong",
-      "seed": 26770,
-      "parentId": "vk-lot-87"
-    },
-    {
       "id": "vk-home-pad-781",
       "source": "added",
       "name": "Tan house foundation",
@@ -20650,40 +20506,6 @@
       "assetType": "mailbox",
       "seed": 26948,
       "parentId": "vk-lot-83"
-    },
-    {
-      "id": "vk-home-yard-950",
-      "source": "added",
-      "name": "crates",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -44.343,
-        0,
-        -20.991
-      ],
-      "rotY": 0.36,
-      "scale": 1.095,
-      "assetType": "crates",
-      "seed": 26949,
-      "parentId": "vk-lot-87"
-    },
-    {
-      "id": "vk-home-yard-951",
-      "source": "added",
-      "name": "barrel",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -43.627,
-        0,
-        -19.741
-      ],
-      "rotY": 0.468,
-      "scale": 1.077,
-      "assetType": "barrel",
-      "seed": 26950,
-      "parentId": "vk-lot-87"
     },
     {
       "id": "vk-home-yard-972",
@@ -24407,22 +24229,6 @@
       "seed": 27235
     },
     {
-      "id": "vk-home-brush-1237",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -9.002,
-        0,
-        -40.511
-      ],
-      "rotY": 1.41,
-      "scale": 0.943,
-      "assetType": "bush",
-      "seed": 27236
-    },
-    {
       "id": "vk-home-brush-1238",
       "source": "added",
       "name": "Island foliage brush",
@@ -26197,6 +26003,184 @@
       "scale": 1,
       "assetType": "house:parkingSmall",
       "seed": 77433
+    },
+    {
+      "id": "vk-redban-drive",
+      "source": "added",
+      "name": "Redban boatyard driveway",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -31.0,
+        0,
+        -28.95
+      ],
+      "rotY": 0.174,
+      "scale": 1,
+      "assetType": "house:rh-service-drive",
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-redban-apron",
+      "source": "added",
+      "name": "Redban shared loading apron",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -33.15,
+        0,
+        -36.1
+      ],
+      "rotY": -0.03,
+      "scale": 1.19,
+      "assetType": "house:rh-porch-walk",
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-redban-parking",
+      "source": "added",
+      "name": "Redban visitor parking",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -37.33,
+        0,
+        -29.75
+      ],
+      "rotY": 3.142,
+      "scale": 1,
+      "assetType": "house:rh-guestpair",
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-redban-pier-walk",
+      "source": "added",
+      "name": "Redban pier approach",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -33.9,
+        0,
+        -42.2
+      ],
+      "rotY": 0.06,
+      "scale": 0.85,
+      "assetType": "house:mb-ramp",
+      "seed": 1,
+      "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "vk-redban-pier",
+      "source": "added",
+      "name": "Redban working pier",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -33.9,
+        0,
+        -49.95
+      ],
+      "rotY": 3.142,
+      "scale": 1,
+      "assetType": "pier:wide",
+      "seed": 1
+    },
+    {
+      "id": "vk-redban-nets",
+      "source": "added",
+      "name": "Working fishing nets",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -39.1,
+        0,
+        -34.55
+      ],
+      "rotY": -0.18,
+      "scale": 0.7,
+      "assetType": "house:mb-net",
+      "seed": 178
+    },
+    {
+      "id": "vk-redban-gear",
+      "source": "added",
+      "name": "Fish totes and mooring gear",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -30.2,
+        0,
+        -43.35
+      ],
+      "rotY": 0.22,
+      "scale": 0.77,
+      "assetType": "house:mb-crate",
+      "seed": 637
+    },
+    {
+      "id": "vk-redban-skiff",
+      "source": "added",
+      "name": "Redban moored fishing skiff",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -36.85,
+        -0.91,
+        -50.9
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "prop:moored-skiff",
+      "seed": 1
     }
-  ]
+  ],
+  "ground": {
+    "overrides": [
+      {
+        "objectId": "added-1-house-redban",
+        "autoFence": false,
+        "driveway": false
+      },
+      {
+        "objectId": "vk-lot-87",
+        "autoFence": false,
+        "driveway": false
+      },
+      {
+        "objectId": "vk-lot-90",
+        "autoFence": false,
+        "driveway": false
+      },
+      {
+        "objectId": "vk-lot-91",
+        "autoFence": false,
+        "driveway": false
+      },
+      {
+        "objectId": "vk-redban-drive",
+        "role": "driveway",
+        "material": "concrete",
+        "color": "#a39c8a",
+        "priority": 63
+      },
+      {
+        "objectId": "vk-redban-apron",
+        "role": "parking",
+        "material": "concrete",
+        "color": "#a39c8a",
+        "priority": 65
+      },
+      {
+        "objectId": "vk-redban-pier-walk",
+        "role": "walkway",
+        "material": "gravel",
+        "color": "#aaa083",
+        "priority": 59,
+        "parkable": false
+      }
+    ]
+  }
 }
