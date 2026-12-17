@@ -112,6 +112,24 @@ const AUTO_SHOP_FILES = new Set([
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
 
+// First pt/es/en language from Accept-Language (q-value order), or null.
+// The landing page cross-checks this against navigator.languages, which
+// in-app WebViews often report as en-US regardless of the phone language.
+function acceptLanguage(req) {
+  const header = req.headers.get("accept-language") || "";
+  const parts = header.split(",").map((part) => {
+    const [tag, ...params] = part.trim().split(";");
+    const q = params.map((x) => x.trim()).find((x) => x.startsWith("q="));
+    return { tag: tag.toLowerCase(), q: q ? Number(q.slice(2)) || 0 : 1 };
+  }).sort((a, b) => b.q - a.q);
+  for (const { tag } of parts) {
+    if (tag.startsWith("pt")) return "pt";
+    if (tag.startsWith("es")) return "es";
+    if (tag.startsWith("en")) return "en";
+  }
+  return null;
+}
+
 function isLoopbackIp(ip) {
   return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
 }
@@ -669,6 +687,7 @@ export async function createGameServer(overrides = {}) {
               version: config.gameVersion,
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
+              lang: acceptLanguage(req),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),

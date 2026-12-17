@@ -4,7 +4,7 @@ import { createPixelMaterial, shadeHex } from "../textures.js";
 import { createGlowMaterial, createNeonMaterial, createBulbMaterial, addNeonStrip, addBulbRow } from "../props.js";
 
 /**
- * GTA 6 iconic landmarks:
+ * Iconic coastal landmarks:
  * - ferrisPier: Bayside observation wheel on a fishing pier -- wheel
  *   with cabins, pier deck on pilings, string lights, lamp posts,
  *   bait shack, fishing rods/buckets/crates/benches.
