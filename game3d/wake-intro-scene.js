@@ -76,8 +76,8 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
   rig.visible = false;
   renderer.scene.add(rig);
 
-  // The saved story index prevents a progressed profile from replaying on
-  // reconnect. The local marker also covers a refresh before the first theft.
+  // Keep a finished skip locally while the server acknowledges it. A refresh
+  // during an unfinished cutscene still allows the scene to play.
   const seenKey = "tv-wake-corsa-intro:" + WAKE_VERSION + ":" + profileId;
   let seen = false;
   try { seen = sessionStorage.getItem(seenKey) === "1"; } catch {}
@@ -87,6 +87,8 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
   function finish() {
     if (!playing) return;
     playing = false;
+    seen = true;
+    try { sessionStorage.setItem(seenKey, "1"); } catch {}
     wrapper.hidden = true;
     document.body.classList.remove("wake-cinematic");
     if (!hadHiddenHud) document.body.classList.remove("game-ui-hidden");
@@ -110,8 +112,7 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
 
   function update(now, eligible) {
     if (eligible && !seen && !playing) {
-      playing = seen = true;
-      try { sessionStorage.setItem(seenKey, "1"); } catch {}
+      playing = true;
       startedAt = now;
       rig.visible = true;
       wrapper.hidden = false;
@@ -177,5 +178,5 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
     if (t >= END) finish();
   }
 
-  return { update, get playing() { return playing; } };
+  return { update, get playing() { return playing; }, get finished() { return seen; } };
 }

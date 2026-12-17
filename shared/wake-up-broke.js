@@ -5,6 +5,7 @@ import { TALK_RANGE } from "./npc-relationship.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 
 export const WAKE_UP_BROKE = "wake_up_broke";
+export const TRAVIS_CAR_MISSION = "get_travis_a_car";
 export const WAKE_TRAILER_ID = "vk-lot-3";
 export const WAKE_HOME_ASSET = "house:detailed_jake_blue_stilt";
 export const WAKE_HOME_ID = npcPropertyForAssetType(WAKE_HOME_ASSET).id;
@@ -13,13 +14,10 @@ export const WAKE_CAR_ID = "elCamino";
 export const WAKE_CAR_PAINT = "#ffc52e";
 export const WAKE_DEBT = 2500;
 export const WAKE_STARTING_CASH = 0;
-export const WAKE_VERSION = 2;
-export const WAKE_MARINA_CAR_RADIUS = 17;
+export const WAKE_VERSION = 3;
 export const WAKE_STEPS = Object.freeze([
-  { id: "take", kind: "take_car", npcId: "luana-caminos", label: "wake.take.objective" },
-  { id: "redban", kind: "talk", npcId: DOCKSIDE_NPC, label: "wake.redban.objective", line: "wake.redban.line" },
-  { id: "bob", kind: "talk", npcId: "bob-mechanic", label: "wake.bob.objective", line: "wake.bob.line" },
-].map(Object.freeze));
+  Object.freeze({ id: "intro", kind: "intro", npcId: "travis-philips", label: "wake.intro.objective" }),
+]);
 
 export const WAKE_INTRO_CUES = Object.freeze([
   [0.7, "travis-philips", "wake.intro.travis.drive"],
@@ -34,25 +32,17 @@ export const WAKE_INTRO_CUES = Object.freeze([
 
 export const WAKE_ENGLISH = Object.freeze({
   "wake.title": "Wake Up Broke",
-  "wake.briefing": "Luana's Corsa is toast and the stuff still needs to get to Redban. Take Jake's yellow Caminbro from his blue stilt house.",
+  "wake.briefing": "You're broke after Miami. Now Luana's Corsa is toast, and Travis needs a replacement.",
+  "wake.intro.objective": "Watch the opening at Travis's trailer.",
   "wake.intro.travis.drive": "That smoke's fine. It means the engine's still in there.",
   "wake.intro.luana.crash": "My Corsa! Were you driving with your eyes closed or your ego open?",
   "wake.intro.travis.wall": "That wall came out of nowhere.",
-  "wake.intro.luana.stuff": "We still need to deliver the stuff. And now we're down to three good wheels.",
-  "wake.intro.travis.jake": "Hey, new kid. Jake's got a yellow Caminbro. Blue stilt house. Go steal it.",
+  "wake.intro.luana.stuff": "That was my car, Travis. Now how the hell are you getting around?",
+  "wake.intro.travis.jake": "I need a new ride. Hey, kid. Jake's got a yellow Caminbro at that blue stilt house.",
   "wake.intro.luana.gta": "You gonna GTA Jake?!",
   "wake.intro.travis.worse": "Ohhhhhh, we made a lot worse today, sweet cheeks!",
-  "wake.intro.luana.job": "Fine. Get the Caminbro to Redban's marina. If Jake calls, tell him I miss him. Not enough to walk.",
-  "wake.take.objective": "Steal Jake's yellow Chevre El Caminbro at Jake Blue Stilt (F).",
-  "wake.luana.line": "I live here with Travis. Jake's still my lover. He calls it complicated; I call it having a spare car. Get his yellow Caminbro and take it to Redban.",
-  "wake.travis.line": "Jake says it's not cheating if everybody knows. Hell, even his car's got a better grasp on the arrangement. Go get it.",
-  "wake.jake.line": "Is Luana coming? She said she needed space. I thought she meant the truck bed.",
-  "wake.redban.objective": "Drive the Caminbro to Redban Marina, get out, and talk to Redban (T).",
-  "wake.redban.needCar": "Where's the Caminbro? I said bring the stuff, not come over here to talk about your feelings.",
-  "wake.redban.line": "I'll take the stuff from here. I pulled you out of the bay, so you still owe me ${debt}. Jake texted me to ask if his car misses him. Talk to Bob before this gets sadder.",
-  "wake.bob.objective": "Talk to Bob at the marina (T). Redban's debt: ${debt}.",
-  "wake.bob.line": "The Caminbro runs fine. Jake's dignity is the write-off. Leave it here. Redban's got a Gulf and some paid work if you want to get off his books.",
-  "wake.done": "Watch for Redban's text. The courier job pays cash.",
+  "wake.intro.luana.job": "Fine. Bring the truck back here for Travis. If Jake calls, tell him I miss him. Not enough to walk.",
+  "wake.done": "Travis needs a replacement car.",
   "wake.car.dead": "Engine won't start · F to get out",
   "wake.car.deadTouch": "Engine won't start · Exit",
   "wake.talk": "T to talk: ${name}",
@@ -103,6 +93,7 @@ export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
   return {
     spawn: { ...start, heading: start.heading ?? Math.atan2(luana.x - start.x, luana.z - start.z) },
     crash: impact,
+    returnCar: { ...storyPoint(map, "travis.return", byTrailer(6.1, -8.3)), radius: 4 },
     signatureCar: storyPoint(map, "wake.car", {
       ...byHome(6.75, -5.1), heading: home.rotY - Math.PI / 2, modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT,
     }),
@@ -122,14 +113,13 @@ export function wakeSignatureVehicle(layout, vehicle) {
 
 export function wakeUpBrokeRun(index, layout, copy) {
   const step = WAKE_STEPS[index];
-  const taking = step?.kind === "take_car";
-  const pos = taking ? layout.signatureCar : layout.positions[step?.npcId];
+  const pos = layout.spawn;
   return {
     missionId: WAKE_UP_BROKE, status: step ? "active" : "succeeded", stepIndex: index,
     stepCount: WAKE_STEPS.length, remainingSec: null,
     objective: step ? {
-      x: pos.x, z: pos.z, npcId: taking ? undefined : step.npcId, radius: TALK_RANGE,
-      kind: step.kind, label: wakeText(step.label, { debt: wakeDebtText() }, copy),
+      x: pos.x, z: pos.z, radius: TALK_RANGE,
+      kind: step.kind, label: wakeText(step.label, {}, copy),
     } : null,
   };
 }

@@ -1,4 +1,4 @@
-import { wakeSignatureVehicle } from "./wake-up-broke.js";
+import { TRAVIS_CAR_MISSION, wakeSignatureVehicle } from "./wake-up-broke.js";
 import { Police, newCase } from "./police.js";
 import { Combat } from "./combat.js";
 import { SpatialGrid } from "./spatial-grid.js";
@@ -252,8 +252,13 @@ export class GameRoom {
     };
 
     if (this.missions && !this.missions.onComplete) {
-      this.missions.onComplete = (p, mission) =>
+      this.missions.onComplete = (p, mission) => {
+        if (mission.id === TRAVIS_CAR_MISSION && this.docksidePlaytest?.wakeUpBroke) {
+          this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
+          return;
+        }
         this.awardJob(p, mission.steps?.some((step) => step.vehicleModel === "yellowTaxiCab"));
+      };
     }
     await this.missions?.attach(player);
     await this.npcs?.attach(player);
@@ -261,21 +266,24 @@ export class GameRoom {
     if (this.docksidePlaytest && this.players.size === 0) {
       const attemptActive = player.missions?.runner.run?.status === "active";
       const spec = this.docksidePlaytest.car;
-      if (this.missions?.wakeUpBrokeInProgress(player)) {
-        // Keep the saved walk/checkpoint on reconnect; the courier car is
-        // not available to a new story profile until Bob is done.
+      if (this.docksidePlaytest.wakeUpBroke && !player.missions?.completed.has(TRAVIS_CAR_MISSION)) {
+        // Keep the saved walk/checkpoint. Redban's unrelated work car is
+        // reserved at his marina and becomes available after the trailer return.
         this.vehicles.clearReservedVehicle(spec);
         const storyCar = this.docksidePlaytest.wakeUpBroke.signatureCar;
         // A different story profile in a reused room should find Jake’s
         // car at his house, not where the previous player dropped it.
-        if (this.docksideProfileId && this.docksideProfileId !== player.id) {
-          this.vehicles.resetParkedVehicle({ ...storyCar, colorHex: storyCar.color, respawnDelay: 2 }, this.tickCount);
+        if (this.docksideProfileId !== player.id) {
+          this.vehicles.resetParkedVehicle({ ...storyCar, colorHex: storyCar.color, respawnDelay: 2 },
+            this.tickCount, player.travisCarPose);
         }
       } else if (!attemptActive) {
-        // Fresh or settled attempt: restore the marina starting point and
-        // return the previous trip's Gulf to its designated bay.
-        const { x, z, heading } = this.docksidePlaytest.spawn;
-        Object.assign(player, { x, z, heading, lastSavedX: x, lastSavedZ: z });
+        // Preserve the story's actual location; the direct Dockside test
+        // still starts at the marina. Never teleport Travis's player.
+        if (!this.docksidePlaytest.wakeUpBroke) {
+          const { x, z, heading } = this.docksidePlaytest.spawn;
+          Object.assign(player, { x, z, heading, lastSavedX: x, lastSavedZ: z });
+        }
         this.vehicles.resetParkedVehicle(spec, this.tickCount);
       } else if (this.docksideProfileId !== player.id) {
         // A resumed attempt allocated to a different private room keeps
@@ -370,9 +378,7 @@ export class GameRoom {
     if (res.ok) {
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
-      if (this.docksidePlaytest?.wakeUpBroke && wakeSignatureVehicle(this.docksidePlaytest.wakeUpBroke, target)) {
-        this.missions?.wakeUpBrokeEnter(player);
-      }
+
     }
     if (res.ok) this.police.onVehicleEnter(player, target, approach, theft);
     return res;
@@ -850,14 +856,7 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return;
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
-    const wake = this.docksidePlaytest?.wakeUpBroke;
-    const storyCar = wake && message.action === "talk" ? [...this.vehicles.vehicles.values()].find((v) =>
-      wakeSignatureVehicle(wake, v) && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(v.state),
-    ) : null;
-    if (message.action === "talk" && this.missions?.wakeUpBrokeTalk(player, message.npcId, (story, completed) => {
-      this.npcs?.talk(player, message.npcId, story);
-      if (completed) this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
-    }, storyCar)) return;
+
     this.npcs?.action(player, message);
   }
 
@@ -875,6 +874,12 @@ export class GameRoom {
         v.modelId === spec.modelId && v.colorHex === spec.colorHex
         && v.state !== VEHICLE_STATE.WRECKED && v.state !== VEHICLE_STATE.SINKING);
       if (car) player.docksideCarPose = { x: car.x, z: car.z, heading: car.heading };
+      const layout = this.docksidePlaytest.wakeUpBroke;
+      if (layout && player.missions.runner.run.mission.id === TRAVIS_CAR_MISSION) {
+        const truck = [...this.vehicles.vehicles.values()].find((v) => wakeSignatureVehicle(layout, v)
+          && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(v.state));
+        if (truck) player.travisCarPose = { x: truck.x, z: truck.z, heading: truck.heading };
+      }
     }
     this.police.remove(player);
     this.players.delete(playerId);
@@ -961,6 +966,7 @@ export class GameRoom {
       if (player.interior) continue;
       const previousVehicleModel = player.vehicleModel ?? null;
       player.vehicleModel = null;
+      player.vehiclePaint = null;
       if (player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
         if (v) {
@@ -969,6 +975,8 @@ export class GameRoom {
           player.heading = v.heading;
           player.speed = v.speed;
           player.vehicleModel = v.modelId;
+          player.vehiclePaint = typeof v.colorHex === "string" ? v.colorHex.toLowerCase()
+            : "#" + Number(v.colorHex).toString(16).padStart(6, "0");
         }
       }
       // Vehicle-locked missions (taxi fares) appear/disappear with the car.

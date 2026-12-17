@@ -11,6 +11,16 @@ export const MISSION_CATEGORIES = Object.freeze({
 export const WORKSHOP_ANCHORS = Object.freeze({
   MARINA: "Redban Marina • pickup", BAIT_SHOP: "Sundial Bait & Ice • delivery",
   MARTA_TRAILER: "Trailer Row • Bellflower Bend", MARTA_HOTEL: "Laurel Bay Art Deco Hotel",
+  JAKE_BLUE_STILT: "Jake Blue Stilt", TRAVIS_TRAILER: "Travis's trailer",
+  ROSA_DINER: "Seagrape Diner", RAY_SURF: "Sundial Surf Repair",
+  BEACH_CHECKPOINT_1: "Beach circuit 1", BEACH_CHECKPOINT_2: "Beach circuit 2",
+  BEACH_CHECKPOINT_3: "Beach circuit 3", BEACH_CHECKPOINT_4: "Beach circuit 4",
+  BOB_MARINA: "Redban Marina • workshop", BOB_TEST_DRIVE: "Marina test drive",
+  JAKE_MARINA: "Redban Marina • Jake's pickup",
+  LUANA_CHECKPOINT_1: "Getaway checkpoint 1", LUANA_CHECKPOINT_2: "Getaway checkpoint 2",
+  LUANA_CHECKPOINT_3: "Getaway checkpoint 3", LUANA_CHECKPOINT_4: "Getaway checkpoint 4",
+  LUANA_CHECKPOINT_5: "Getaway checkpoint 5", STEPHANIE_DINER: "Seagrape Diner • parole stop",
+  MARINA_CROSSING: "Marina crossing",
 });
 const ID = /^[a-z][a-z0-9_]{0,47}$/;
 const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
@@ -52,7 +62,7 @@ export function validateWorkshop(input) {
     validateMissionSteps(mission);
     let passenger = null;
     for (const [index, step] of mission.steps.entries()) {
-      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehicleKind", "role", "passenger", "label", "modifiers"])
+      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger", "label", "modifiers"])
           || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
           || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
           || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))

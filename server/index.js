@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
+import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { createStoryWorkshop } from "./services/story-workshop.js";
 import { WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
@@ -204,7 +205,10 @@ export async function createGameServer(overrides = {}) {
       initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
       docksidePlaytest: {
         ...locations, wakeUpBroke: wakeUpBroke ? wakeUpBrokeLocations(map) : null,
-        ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: martaLocations(map, { allowUnplaced: true }) } : {}),
+        ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: {
+          ...martaLocations(map, { allowUnplaced: true }),
+          ...viceKeyLocations(map),
+        } } : {}),
       },
     };
   };

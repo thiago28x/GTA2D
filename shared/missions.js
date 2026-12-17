@@ -9,6 +9,7 @@ const objectives = {
     if (step.mode && player.mode !== step.mode) return false;
     // Taxi fares (and any model-locked step) only count in the right car.
     if (step.vehicleModel && player.vehicleModel !== step.vehicleModel) return false;
+    if (step.vehiclePaint && player.vehiclePaint !== step.vehiclePaint) return false;
     if (step.vehicleKind === "roadCar" && !isRoadMissionCar(player.vehicleModel)) return false;
     return Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius;
   },
@@ -32,6 +33,7 @@ export function validateMissionSteps(mission) {
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
         || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
         || (step.vehicleKind !== undefined && step.vehicleKind !== "roadCar")
+        || (step.vehiclePaint !== undefined && (typeof step.vehiclePaint !== "string" || !/^#[a-f0-9]{6}$/.test(step.vehiclePaint) || !step.vehicleModel || step.mode !== "vehicle"))
         || (step.role !== undefined && !STEP_ROLES.has(step.role))
         || (step.passenger !== undefined && !resolveMissionNpc(step.passenger))
         || (limit !== undefined && (!Number.isFinite(limit) || limit <= 0))

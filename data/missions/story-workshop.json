@@ -6,6 +6,45 @@
   },
   "missions": [
     {
+      "id": "get_travis_a_car",
+      "version": 1,
+      "category": "fetch",
+      "title": "Get Travis a Car",
+      "giver": {
+        "npcId": "travis-philips"
+      },
+      "requires": [
+        "wake_up_broke"
+      ],
+      "preview": "A quick car fetch. Jake’s place, then back to Travis.",
+      "briefing": "The Corsa’s dead and I need a replacement. Take Jake’s yellow Caminbro from the stilt house and bring it straight back to my trailer.",
+      "reward": {
+        "cash": 0
+      },
+      "steps": [
+        {
+          "id": "take",
+          "type": "reach_zone",
+          "anchor": "JAKE_BLUE_STILT",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Get in Jake’s yellow Caminbro at the stilt house (F).",
+          "vehicleModel": "elCamino",
+          "vehiclePaint": "#ffc52e"
+        },
+        {
+          "id": "return",
+          "type": "reach_zone",
+          "anchor": "TRAVIS_TRAILER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Bring Jake’s yellow Caminbro back to Travis’s trailer.",
+          "vehicleModel": "elCamino",
+          "vehiclePaint": "#ffc52e"
+        }
+      ]
+    },
+    {
       "id": "dockside_drop",
       "version": 1,
       "category": "fetch",
@@ -14,7 +53,7 @@
         "npcId": "redban"
       },
       "requires": [
-        "wake_up_broke"
+        "get_travis_a_car"
       ],
       "briefing": "Meet me at Redban Marina. Take the ${car} out front, pick up my package at the yellow marker, and drop it at Sundial Bait & Ice. Pays ${cash}.",
       "preview": "A delivery from the marina.",
@@ -84,6 +123,433 @@
           "modifiers": {
             "timeLimitSec": 120,
             "latePayoutPercent": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": "rosas_diner_run",
+      "version": 1,
+      "category": "fetch",
+      "title": "Rosa’s Diner Run",
+      "giver": {
+        "npcId": "rosa-waitress"
+      },
+      "requires": [
+        "martas_check_in"
+      ],
+      "preview": "Collect food, make the hotel drop, return the crates.",
+      "briefing": "Pick up the food at Parkway Diner, get it to the Laurel Bay hotel in 90 seconds, then bring back the empties. Pays ${cash}.",
+      "reward": {
+        "cash": 300
+      },
+      "steps": [
+        {
+          "id": "food",
+          "type": "reach_zone",
+          "anchor": "ROSA_DINER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Pick up the food at Parkway Diner."
+        },
+        {
+          "id": "hotel",
+          "type": "reach_zone",
+          "anchor": "MARTA_HOTEL",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Deliver the food to the Laurel Bay hotel.",
+          "modifiers": {
+            "timeLimitSec": 90
+          }
+        },
+        {
+          "id": "return",
+          "type": "reach_zone",
+          "anchor": "ROSA_DINER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Bring the empty crates back to Parkway Diner."
+        }
+      ]
+    },
+    {
+      "id": "rays_beach_rescue",
+      "version": 1,
+      "category": "drive_car",
+      "title": "Ray’s Beach Rescue",
+      "giver": {
+        "npcId": "ray-lifeguard"
+      },
+      "requires": [
+        "rosas_diner_run"
+      ],
+      "preview": "Playtest route: four beach checkpoints and a return to the surf shop.",
+      "briefing": "Let’s rehearse the rescue loop. Start at the surf shop, take all four beach checkpoints in order, and come back. Pays ${cash}. No swimmer pickup in this rehearsal.",
+      "reward": {
+        "cash": 300
+      },
+      "steps": [
+        {
+          "id": "start",
+          "type": "reach_zone",
+          "anchor": "RAY_SURF",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Start the rescue rehearsal at the surf shop."
+        },
+        {
+          "id": "beach_1",
+          "type": "reach_zone",
+          "anchor": "BEACH_CHECKPOINT_1",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through beach checkpoint 1 of 4."
+        },
+        {
+          "id": "beach_2",
+          "type": "reach_zone",
+          "anchor": "BEACH_CHECKPOINT_2",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through beach checkpoint 2 of 4."
+        },
+        {
+          "id": "beach_3",
+          "type": "reach_zone",
+          "anchor": "BEACH_CHECKPOINT_3",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through beach checkpoint 3 of 4."
+        },
+        {
+          "id": "beach_4",
+          "type": "reach_zone",
+          "anchor": "BEACH_CHECKPOINT_4",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through beach checkpoint 4 of 4."
+        },
+        {
+          "id": "return",
+          "type": "reach_zone",
+          "anchor": "RAY_SURF",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Return to the surf shop."
+        }
+      ]
+    },
+    {
+      "id": "bob_fixes_it",
+      "version": 1,
+      "category": "composite",
+      "title": "Bob Fixes It",
+      "giver": {
+        "npcId": "bob-mechanic"
+      },
+      "requires": [
+        "rays_beach_rescue"
+      ],
+      "preview": "Playtest route: drive Bob to the wreck, then rehearse the garage return.",
+      "briefing": "Meet me at the marina and drive me to the wrecked Corsa. Then loop back to the garage for a test run. Pays ${cash}. This rehearsal does not tow or repair the Corsa.",
+      "reward": {
+        "cash": 400
+      },
+      "steps": [
+        {
+          "id": "bob",
+          "type": "reach_zone",
+          "anchor": "BOB_MARINA",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Pick up Bob by the marina garage.",
+          "role": "pickup",
+          "passenger": {
+            "npcId": "bob-mechanic"
+          }
+        },
+        {
+          "id": "wreck",
+          "type": "reach_zone",
+          "anchor": "TRAVIS_TRAILER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drop Bob by the wrecked Corsa at Travis’s trailer.",
+          "role": "dropoff",
+          "passenger": {
+            "npcId": "bob-mechanic"
+          }
+        },
+        {
+          "id": "garage",
+          "type": "reach_zone",
+          "anchor": "BOB_MARINA",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive the return route to the marina garage."
+        },
+        {
+          "id": "test",
+          "type": "reach_zone",
+          "anchor": "BOB_TEST_DRIVE",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through the marina test-drive checkpoint."
+        }
+      ]
+    },
+    {
+      "id": "jakes_boat_run",
+      "version": 1,
+      "category": "fetch",
+      "title": "Jake’s Boat Run",
+      "giver": {
+        "npcId": "jake-duval"
+      },
+      "requires": [
+        "bob_fixes_it"
+      ],
+      "preview": "Playtest route: the car delivery is available; the heat sequence is not.",
+      "briefing": "Grab my crate at the marina and take it past the bait shop and surf shop to Parkway Diner. You’ll be doing it by car. Pays ${cash}.",
+      "reward": {
+        "cash": 800
+      },
+      "steps": [
+        {
+          "id": "crate",
+          "type": "reach_zone",
+          "anchor": "JAKE_MARINA",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Pick up Jake’s crate at the marina."
+        },
+        {
+          "id": "bait",
+          "type": "reach_zone",
+          "anchor": "BAIT_SHOP",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive past Sundial Bait & Ice."
+        },
+        {
+          "id": "surf",
+          "type": "reach_zone",
+          "anchor": "RAY_SURF",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive past the surf shop."
+        },
+        {
+          "id": "diner",
+          "type": "reach_zone",
+          "anchor": "ROSA_DINER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drop Jake’s crate at Parkway Diner."
+        }
+      ]
+    },
+    {
+      "id": "luanas_getaway_test",
+      "version": 1,
+      "category": "drive_car",
+      "title": "Luana’s Getaway Test",
+      "giver": {
+        "npcId": "luana-caminos"
+      },
+      "requires": [
+        "jakes_boat_run"
+      ],
+      "preview": "Playtest route: short checkpoint rehearsal without the police chase.",
+      "briefing": "Start at Travis’s trailer. Run five checkpoints and finish at the marina. Pays ${cash}. This route rehearsal does not include a passenger or pursuit.",
+      "reward": {
+        "cash": 800
+      },
+      "steps": [
+        {
+          "id": "start",
+          "type": "reach_zone",
+          "anchor": "TRAVIS_TRAILER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Start the getaway rehearsal at Travis’s trailer."
+        },
+        {
+          "id": "street_1",
+          "type": "reach_zone",
+          "anchor": "LUANA_CHECKPOINT_1",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through getaway checkpoint 1 of 5."
+        },
+        {
+          "id": "street_2",
+          "type": "reach_zone",
+          "anchor": "LUANA_CHECKPOINT_2",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through getaway checkpoint 2 of 5."
+        },
+        {
+          "id": "street_3",
+          "type": "reach_zone",
+          "anchor": "LUANA_CHECKPOINT_3",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through getaway checkpoint 3 of 5."
+        },
+        {
+          "id": "street_4",
+          "type": "reach_zone",
+          "anchor": "LUANA_CHECKPOINT_4",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through getaway checkpoint 4 of 5."
+        },
+        {
+          "id": "street_5",
+          "type": "reach_zone",
+          "anchor": "LUANA_CHECKPOINT_5",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive through getaway checkpoint 5 of 5."
+        },
+        {
+          "id": "marina",
+          "type": "reach_zone",
+          "anchor": "MARINA",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Finish the getaway rehearsal at the marina."
+        }
+      ]
+    },
+    {
+      "id": "parole_check",
+      "version": 1,
+      "category": "story",
+      "title": "Parole Check",
+      "giver": {
+        "npcId": "stephanie"
+      },
+      "requires": [
+        "luanas_getaway_test"
+      ],
+      "preview": "Playtest route: meeting and drive only; choices come later.",
+      "briefing": "Meet me at Travis’s trailer. We’re taking a short drive to Parkway Diner. The parole and flyer choices aren’t part of this rehearsal.",
+      "reward": {
+        "cash": 0
+      },
+      "steps": [
+        {
+          "id": "stephanie",
+          "type": "reach_zone",
+          "anchor": "TRAVIS_TRAILER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Pick up Stephanie at Travis’s trailer.",
+          "role": "pickup",
+          "passenger": {
+            "npcId": "stephanie"
+          }
+        },
+        {
+          "id": "diner",
+          "type": "reach_zone",
+          "anchor": "STEPHANIE_DINER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drive Stephanie to Parkway Diner.",
+          "role": "dropoff",
+          "passenger": {
+            "npcId": "stephanie"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pay_redban",
+      "version": 1,
+      "category": "fetch",
+      "title": "Pay Redban",
+      "giver": {
+        "npcId": "redban"
+      },
+      "requires": [
+        "parole_check"
+      ],
+      "preview": "Playtest route: clean delivery only; no debt or property changes.",
+      "briefing": "Take the large package from my marina to the bait shop and come back. Pays ${cash}. This is a rehearsal of the clean route only.",
+      "reward": {
+        "cash": 1500
+      },
+      "steps": [
+        {
+          "id": "package",
+          "type": "reach_zone",
+          "anchor": "MARINA",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Collect Redban’s package at the marina."
+        },
+        {
+          "id": "delivery",
+          "type": "reach_zone",
+          "anchor": "BAIT_SHOP",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drop off the package at Sundial Bait & Ice."
+        },
+        {
+          "id": "return",
+          "type": "reach_zone",
+          "anchor": "MARINA",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Return to Redban at the marina."
+        }
+      ]
+    },
+    {
+      "id": "leave_vice_key",
+      "version": 1,
+      "category": "composite",
+      "title": "Leave Vice Key",
+      "giver": {
+        "npcId": "luana-caminos"
+      },
+      "requires": [
+        "pay_redban"
+      ],
+      "preview": "Playtest route: drive to the crossing; it does not unlock Mangrove Bay.",
+      "briefing": "Get me at Travis’s trailer and drive to the marina crossing. Pays ${cash}. This run stops at the crossing; it doesn’t unlock Mangrove Bay.",
+      "reward": {
+        "cash": 1000
+      },
+      "steps": [
+        {
+          "id": "meet",
+          "type": "reach_zone",
+          "anchor": "TRAVIS_TRAILER",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Pick up Luana at Travis’s trailer.",
+          "role": "pickup",
+          "passenger": {
+            "npcId": "luana-caminos"
+          }
+        },
+        {
+          "id": "crossing",
+          "type": "reach_zone",
+          "anchor": "MARINA_CROSSING",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "label": "Drop Luana at the marina crossing.",
+          "role": "dropoff",
+          "passenger": {
+            "npcId": "luana-caminos"
           }
         }
       ]

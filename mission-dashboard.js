@@ -69,20 +69,20 @@ function records() {
 const APPROVED_STORY_ROUTE = [
   {
     id: "vice-key", name: "Vice Key",
-    note: "12 planned story beats. The current opening is different; its replacement is not playable yet.",
+    note: "12 approved story beats. Badges reflect what the current playtest has loaded.",
     missions: [
-      { name: "Wake Up Broke", kind: "Opening", revision: true, stops: ["Travis’s trailer"], beat: "Broke after Miami, the Corsa crashes, and Travis needs a replacement." },
-      { name: "Get Travis a Car", kind: "Vehicle fetch", stops: ["Jake Blue Stilt", "Travis’s trailer"], beat: "Steal Jake’s yellow Caminbro and bring it back to Travis. No cargo, Redban, or Bob." },
+      { name: "Wake Up Broke", kind: "Opening", liveId: "wake_up_broke", revision: true, stops: ["Travis’s trailer"], beat: "Broke after Miami, the Corsa crashes, and Travis needs a replacement." },
+      { name: "Get Travis a Car", kind: "Vehicle fetch", liveId: "get_travis_a_car", stops: ["Jake Blue Stilt", "Travis’s trailer"], beat: "Steal Jake’s yellow Caminbro and bring it back to Travis. No cargo, Redban, or Bob." },
       { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"], beat: "A separate paid parcel job with 45 seconds to deliver." },
       { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "$350 on time, $175 late. Marta mentions Raul buying trailers." },
-      { name: "Rosa’s Diner Run", kind: "Fetch", stops: ["Parkway Diner", "Hotel", "Parkway Diner"], beat: "Deliver food, then bring back the empty crates." },
-      { name: "Ray’s Beach Rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
-      { name: "Bob Fixes It", kind: "Tow / repair", stops: ["Marina", "Travis’s trailer", "Marina garage"], beat: "Bring Bob to the wrecked Corsa, tow or escort it back, then test-drive it." },
-      { name: "Jake’s Boat Run", kind: "Delivery / escape", stops: ["Marina", "Bait shop", "Surf shop", "Parkway Diner"], beat: "Run Jake’s crate, lose the heat, and use the back door. The first version is by car." },
-      { name: "Luana’s Getaway Test", kind: "Driving / escape", stops: ["Travis’s trailer", "Street checkpoints", "Marina"], beat: "Take Luana along and finish without a wanted level." },
-      { name: "Parole Check", kind: "Story / choice", stops: ["Travis’s trailer", "Parkway Diner"], beat: "Meet Stephanie, drive clean, and decide what to do with Raul’s flyer." },
-      { name: "Pay Redban", kind: "Delivery / choice", stops: ["Marina", "Bait shop or hotel", "Marina"], beat: "Deliver straight or skim and risk it. Settle the $2,500 debt and get your own trailer." },
-      { name: "Leave Vice Key", kind: "Finale", stops: ["Travis’s trailer", "Marina crossing"], beat: "Get the crew out. The story unlocks Mangrove Bay, with no XP gate." },
+      { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch", stops: ["Parkway Diner", "Hotel", "Parkway Diner"], beat: "Deliver food, then bring back the empty crates." },
+      { name: "Ray’s Beach Rescue", liveId: "rays_beach_rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
+      { name: "Bob Fixes It", liveId: "bob_fixes_it", kind: "Tow / repair", stops: ["Marina", "Travis’s trailer", "Marina garage"], beat: "Bring Bob to the wrecked Corsa, tow or escort it back, then test-drive it." },
+      { name: "Jake’s Boat Run", liveId: "jakes_boat_run", kind: "Delivery / escape", stops: ["Marina", "Bait shop", "Surf shop", "Parkway Diner"], beat: "Run Jake’s crate, lose the heat, and use the back door. The first version is by car." },
+      { name: "Luana’s Getaway Test", liveId: "luanas_getaway_test", kind: "Driving / escape", stops: ["Travis’s trailer", "Street checkpoints", "Marina"], beat: "Take Luana along and finish without a wanted level." },
+      { name: "Parole Check", liveId: "parole_check", kind: "Story / choice", stops: ["Travis’s trailer", "Parkway Diner"], beat: "Meet Stephanie, drive clean, and decide what to do with Raul’s flyer." },
+      { name: "Pay Redban", liveId: "pay_redban", kind: "Delivery / choice", stops: ["Marina", "Bait shop or hotel", "Marina"], beat: "Deliver straight or skim and risk it. Settle the $2,500 debt and get your own trailer." },
+      { name: "Leave Vice Key", liveId: "leave_vice_key", kind: "Finale", stops: ["Travis’s trailer", "Marina crossing"], beat: "Get the crew out. The story unlocks Mangrove Bay, with no XP gate." },
     ],
   },
   {
@@ -98,6 +98,29 @@ const APPROVED_STORY_ROUTE = [
     ],
   },
 ];
+function revisedOpeningLoaded() {
+  return meta?.wake?.id === "wake_up_broke" && meta.wake.version >= 3
+    && !meta.wake.steps.some(({ id }) => ["take", "redban", "bob"].includes(id));
+}
+function refreshApprovedStatus() {
+  byId("routeLiveView").querySelector("p").textContent = revisedOpeningLoaded()
+    ? "What the playtest runs today. Choose a card to edit its live mission data."
+    : "What the playtest runs today, including the earlier Wake Up Broke. Choose a card to edit its live mission data.";
+  const unplaced = new Set(meta.unplacedAnchors ?? []);
+  const status = new Map();
+  for (const mission of catalog.missions) {
+    const missingPin = mission.steps.some(({ anchor }) => unplaced.has(anchor));
+    const earlierBlocked = mission.requires.some((id) => status.has(id) && status.get(id) !== "Playable");
+    status.set(mission.id, missingPin ? "Needs map pins" : earlierBlocked ? "Earlier mission blocked" : "Playable");
+  }
+  for (const badge of byId("storyRoute").querySelectorAll("[data-plan-live-id]")) {
+    const id = badge.dataset.planLiveId;
+    const label = id === "wake_up_broke" ? (revisedOpeningLoaded() ? "Playable" : "Planned revision")
+      : status.get(id) ?? "Planned";
+    badge.classList.toggle("is-playable", label === "Playable");
+    badge.textContent = label;
+  }
+}
 function renderApprovedRoute() {
   const selectors = byId("planIslands");
   const route = byId("storyRoute");
@@ -121,8 +144,9 @@ function renderApprovedRoute() {
       const card = el("li", "route-card");
       const rank = String(step + 1).padStart(2, "0");
       const title = el("h4", "plan-name", rank + " · " + mission.name);
-      const state = mission.liveId ? "Playable" : mission.revision ? "Planned revision" : "Planned";
-      const status = el("span", mission.liveId ? "badge plan-status is-playable" : "badge plan-status", state);
+      const state = mission.revision ? "Planned revision" : "Planned";
+      const status = el("span", "badge plan-status", state);
+      if (mission.liveId) status.dataset.planLiveId = mission.liveId;
       const places = el("p", "plan-stops", mission.stops.join(" → "));
       card.append(title, status, el("p", "route-deps", mission.kind), places, el("p", "plan-beat", mission.beat));
       cards.append(card);
@@ -169,7 +193,7 @@ function routeStops(item) {
   if (item.kind === "opening") {
     return [
       { place: "Travis's trailer", action: "Opening Corsa crash" },
-      ...meta.wake.steps.map((step) => {
+      ...meta.wake.steps.filter((step) => !(revisedOpeningLoaded() && ["intro", "cutscene"].includes(step.kind))).map((step) => {
         const [place, action] = openingStops[step.id] ?? [
           "Story location", catalog.wake.copy[step.label] ?? meta.wake.english[step.label] ?? step.id,
         ];
@@ -537,6 +561,7 @@ async function request(options = {}) {
 function update(payload) {
   ({ revision, catalog, meta } = payload);
   baseline = JSON.stringify(catalog);
+  refreshApprovedStatus();
   const unplaced = meta.unplacedAnchors ?? [];
   const warning = byId("locationWarning");
   warning.hidden = !unplaced.length;

@@ -7,12 +7,16 @@ export const STORY_MISSIONS = Object.freeze([
   {
     id: "wake_up_broke", name: "Wake Up Broke", points: [
       { id: "wake.spawn", label: "Wake at Travis's Trailer", role: "Spawn", heading: true, buildingId: "vk-lot-3" },
-      { id: "wake.car", label: "Steal Jake's yellow Caminbro", role: "Vehicle", heading: true, buildingId: "vk-jake-blue-stilt" },
-      { id: "wake.redban", label: "Bring it to Redban Marina", role: "NPC", buildingId: "vk-redban-marina" },
-      { id: "wake.bob", label: "Talk to Bob", role: "NPC", buildingId: "vk-redban-marina" },
+
       { id: "wake.crash", label: "Opening Corsa crash", role: "Scene", auxiliary: true, buildingId: "vk-lot-3" },
       { id: "wake.luana", label: "Luana at the trailer", role: "NPC", auxiliary: true, buildingId: "vk-lot-3" },
       { id: "wake.travis", label: "Travis at the trailer", role: "NPC", auxiliary: true, buildingId: "vk-lot-3" },
+    ],
+  },
+  {
+    id: "get_travis_a_car", name: "Get Travis a Car", points: [
+      { id: "wake.car", label: "Take Jake's yellow Caminbro", role: "Vehicle", heading: true, buildingId: "vk-jake-blue-stilt" },
+      { id: "travis.return", label: "Bring the Caminbro to Travis's trailer", role: "Delivery", buildingId: "vk-lot-3" },
       { id: "wake.jake", label: "Jake at the stilt house", role: "NPC", auxiliary: true, buildingId: "vk-jake-blue-stilt" },
     ],
   },
@@ -22,12 +26,31 @@ export const STORY_MISSIONS = Object.freeze([
       { id: "dockside.pickup", label: "Collect the marina parcel", role: "Pickup", buildingId: "vk-redban-marina" },
       { id: "dockside.drop", label: "Deliver to Sundial Bait & Ice", role: "Delivery", buildingId: "vk-lot-198" },
       { id: "dockside.spawn", label: "Dockside-only playtest start", role: "Spawn", heading: true, auxiliary: true, buildingId: "vk-redban-marina" },
+      { id: "wake.redban", label: "Redban at the marina", role: "NPC", auxiliary: true, buildingId: "vk-redban-marina" },
+      { id: "wake.bob", label: "Bob at the marina", role: "NPC", auxiliary: true, buildingId: "vk-redban-marina" },
     ],
   },
   {
     id: "martas_check_in", name: "Marta's Check-In", points: [
       { id: "marta.pickup", label: "Pick up Marta on Bellflower Bend", role: "Pickup", buildingId: "vk-lot-116" },
       { id: "marta.hotel", label: "Drop Marta at Laurel Bay Art Deco Hotel", role: "Delivery", buildingId: "laurel-inn" },
+    ],
+  },
+  {
+    id: "vice_key_workshop", name: "Vice Key follow-up pins", points: [
+      { id: "vicekey.rosa_diner", label: "Rosa's diner", role: "Pickup", buildingId: "shoreline-diner" },
+      { id: "vicekey.ray_surf", label: "Ray's surf shop", role: "Checkpoint", buildingId: "vk-polish-sundial-surf-333" },
+      ...Array.from({ length: 4 }, (_, i) => ({
+        id: "vicekey.beach_checkpoint_" + (i + 1), label: "Beach checkpoint " + (i + 1), role: "Checkpoint",
+      })),
+      { id: "vicekey.bob_marina", label: "Bob's marina meeting", role: "NPC", buildingId: "vk-redban-marina" },
+      { id: "vicekey.bob_test_drive", label: "Marina test drive", role: "Checkpoint" },
+      { id: "vicekey.jake_marina", label: "Jake's marina pickup", role: "Pickup", buildingId: "vk-redban-marina" },
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: "vicekey.luana_checkpoint_" + (i + 1), label: "Getaway checkpoint " + (i + 1), role: "Checkpoint",
+      })),
+      { id: "vicekey.stephanie_diner", label: "Stephanie's diner stop", role: "Checkpoint", buildingId: "shoreline-diner" },
+      { id: "vicekey.marina_crossing", label: "Marina crossing", role: "Checkpoint" },
     ],
   },
 ].map((mission) => Object.freeze({ ...mission, points: Object.freeze(mission.points.map(Object.freeze)) })));

@@ -4,6 +4,7 @@ import { docksideLocations, soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../sh
 import { STORY_MISSIONS, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
 import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { martaLocations } from "../shared/marta-locations.js";
+import { viceKeyLocations } from "../shared/vice-key-locations.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 function element(tag, className, text) {
@@ -23,12 +24,13 @@ function pointsForMap(raw) {
   try { dock = docksideLocations(map, { allowUnplaced: true }); } catch {}
   const marta = martaLocations(map, { allowUnplaced: true });
   const points = {
+    ...Object.fromEntries(Object.entries(viceKeyLocations(map)).map(([key, value]) => ["vicekey." + key.toLowerCase(), value])),
     "marta.pickup": marta.MARTA_TRAILER, "marta.hotel": marta.MARTA_HOTEL,
     "wake.spawn": wake?.spawn, "wake.jake": wake?.positions["jake-duval"],
     "wake.luana": wake?.positions["luana-caminos"], "wake.travis": wake?.positions["travis-philips"],
     "wake.crash": wake?.crash,
     "wake.redban": dock?.meet, "wake.bob": wake?.positions["bob-mechanic"],
-    "wake.car": wake?.signatureCar,
+    "wake.car": wake?.signatureCar, "travis.return": wake?.returnCar,
     "dockside.car": dock?.car, "dockside.pickup": dock?.MARINA,
     "dockside.drop": dock?.BAIT_SHOP, "dockside.spawn": dock?.spawn,
   };

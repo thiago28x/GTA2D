@@ -223,7 +223,11 @@ export class MissionHUD {
     this.receiptMission.textContent = mission.title;
     if (variant === "done") {
       this.receiptTitle.textContent = "Job Done";
-      if (paid) {
+      if (mission.noPayout) {
+        this.receiptBarLabel.textContent = "Delivered";
+        this.receiptAmount.textContent = "Caminbro";
+        this.receiptThanks.textContent = "Travis has his replacement car.";
+      } else if (paid) {
         this.receiptBarLabel.textContent = "Paid";
         this.receiptAmount.textContent = dollars.format(mission.rewardCash);
         this.receiptThanks.textContent = mission.late ? "Late arrival · reduced payout" : "Thank you, come again";
@@ -258,7 +262,8 @@ export class MissionHUD {
       const line = (run.late && run.objective ? "Late fare: reduced pay. " + run.objective.label : run.objective?.label)
         ?? (mission.story && run.status === "succeeded" ? wakeText("wake.done") : null)
         ?? outcomes[run.status] ??
-        (paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
+        (mission.noPayout ? "The Caminbro is back at Travis's trailer."
+          : paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       if (this.objective.textContent !== line) this.objective.textContent = line;
       this.clock.hidden = run.remainingSec === null;
       this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;

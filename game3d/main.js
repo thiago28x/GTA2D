@@ -1,7 +1,7 @@
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
-import { configureWakeText, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
+import { configureWakeText, TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -653,6 +653,7 @@ const namedNpcBodies = namedNpcs()
   })
   .filter(Boolean);
 const namedNpcTags = new Map();
+let lastIntroAck = -Infinity;
 const wakeIntro = wakeLayout ? createWakeIntro({
   renderer, layout: wakeLayout, actors: namedNpcBodies, profileId: authUser?.id,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
@@ -3682,7 +3683,7 @@ function tick(now) {
   docksidePhone?.refreshAvailability();
   if (docksideCarMarker) {
     const run = missionState?.run;
-    const stealCaminbro = run?.missionId === WAKE_UP_BROKE && run?.objective?.kind === "take_car";
+    const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active";
     const needCar = !player.isInVehicle && !wakeIntro?.playing && (stealCaminbro || missionState?.offer?.missionId === DOCKSIDE_MISSION ||
       (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
     const car = needCar ? worldVehicles.list.find((v) =>
@@ -3783,7 +3784,10 @@ function tick(now) {
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
-    missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "take_car"));
+    missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
+  if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE
+      && !missionState.wakeUpBroke?.completed && now - lastIntroAck >= 1200
+      && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

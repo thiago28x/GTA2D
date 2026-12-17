@@ -226,11 +226,12 @@ async function runMarta({ late }) {
       await store.saveMissionProgress(profile.user.id, WAKE_UP_BROKE, "succeeded", {
         version: WAKE_VERSION, stepIndex: WAKE_STEPS.length,
       });
+      await store.saveMissionProgress(profile.user.id, "get_travis_a_car", "succeeded", { version: 1, cash: 0 });
       let { socket, welcome } = await connect();
       expect(welcome.missions.offer.id).toBe(DOCKSIDE_OFFER);
       accept(socket, OFFER);
       await Bun.sleep(75);
-      expect(getPlayer().missions.runner.run).toBeNull();
+      expect(getPlayer().missions.runner.run).toMatchObject({ mission: { id: "get_travis_a_car" }, status: "succeeded" });
 
       let got = next(socket, "active Dockside", ({ run }) => run?.missionId === DOCKSIDE_MISSION && run.status === "active");
       accept(socket, DOCKSIDE_OFFER);
@@ -301,7 +302,7 @@ async function runMarta({ late }) {
 
       ({ socket, welcome } = await restart(socket));
       expect(welcome.money).toBe(750 + expectedCash);
-      expect(welcome.missions.offer).toBeNull();
+      expect(welcome.missions.offer?.missionId).toBe("rosas_diner_run");
       accept(socket, OFFER);
       await Bun.sleep(100);
       expect(store.ledger.size).toBe(2);
@@ -317,3 +318,92 @@ async function runMarta({ late }) {
 
 test("edited Marta mission unlocks, survives reconnect, and pays full reward once", () => runMarta({ late: false }), 16000);
 test("late Marta completion is still playable and awards only half once", () => runMarta({ late: true }), 16000);
+
+
+// This integration sweep uses real WebSocket offers, vehicle joins, objectives,
+// and settlement. Test-controlled vehicle positions avoid eleven manual drives.
+test("Vice Key chapter unlocks every authored mission in order and settles each exactly once", async () => {
+  await withCatalog(async (path) => {
+    const store = createStore();
+    const server = await boot({ store, localDev: localDev(path) });
+    let socket;
+    try {
+      const profile = await (await fetch(server.url + "/__dockside-playtest", { method: "POST" })).json();
+      socket = new WebSocket(server.wsUrl + "?token=" + profile.token);
+      await new Promise((resolve, reject) => {
+        socket.addEventListener("open", resolve, { once: true });
+        socket.addEventListener("error", reject, { once: true });
+      });
+      const welcomed = receive(socket, (p) => p.type === S2C.WELCOME || p.type === S2C.ERROR, "chapter welcome");
+      send(socket, { type: C2S.JOIN, protocol: PROTOCOL_VERSION });
+      const welcome = await welcomed;
+      expect(welcome.type).toBe(S2C.WELCOME);
+      expect(welcome.missions.run).toMatchObject({ missionId: WAKE_UP_BROKE, stepIndex: 0, status: "active" });
+
+      const player = server.room.players.get(profile.user.id);
+      const cards = materializeWorkshop(copy());
+      expect(cards.map(({ id }) => id)).toEqual(expect.arrayContaining([
+        "get_travis_a_car", "dockside_drop", "martas_check_in", "rosas_diner_run", "rays_beach_rescue",
+        "bob_fixes_it", "jakes_boat_run", "luanas_getaway_test", "parole_check", "pay_redban", "leave_vice_key",
+      ]));
+      expect(cards[0].id).toBe("get_travis_a_car");
+      expect(cards.every((card, i) => card.requires.includes(cards[i - 1]?.id ?? WAKE_UP_BROKE))).toBe(true);
+      const action = (verb, missionId) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId });
+      const next = (name, match) => receive(socket, (p) => p.type === S2C.MISSION_STATE && match(p), name);
+      const paidKeys = [];
+      let activation = next("automatic first job", ({ run }) => run?.missionId === cards[0].id && run.status === "active");
+      action("finish_intro", WAKE_UP_BROKE);
+
+      for (const [i, card] of cards.entries()) {
+        if (i > 0) {
+          expect(server.room.missions.offerFor(player)).toMatchObject({ id: missionOfferId(card), missionId: card.id });
+          if (player.vehicleId) {
+            const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, "leave car");
+            send(socket, { type: C2S.VEHICLE_EXIT });
+            await exited;
+          }
+          activation = next(card.id + " active", ({ run }) => run?.missionId === card.id && run.status === "active");
+          action("accept_offer", missionOfferId(card));
+        }
+
+        let { run } = await activation;
+        const vehicle = server.room.vehicles.getAllMeta().find((car) =>
+          i === 0 ? car.model === card.steps[0].vehicleModel : car.model === DOCKSIDE_CAR_ID);
+        expect(vehicle).toBeTruthy();
+        const car = server.room.vehicles.get(vehicle.n);
+        for (const [index, step] of card.steps.entries()) {
+          expect(run.stepIndex).toBe(index);
+          expect(run.objective.label).toBe(step.label);
+          const { x, z, radius } = run.objective;
+          expect([x, z, radius].every(Number.isFinite)).toBe(true);
+          const last = index === card.steps.length - 1;
+          const advanced = next(card.id + "/" + step.id, (state) => state.run?.missionId === card.id &&
+            (last ? state.run.status === "succeeded" && state.offer?.missionId === cards[i + 1]?.id : state.run.stepIndex === index + 1));
+          if (player.vehicleId !== vehicle.n) {
+            Object.assign(player, { x: car.x, z: car.z + 1 });
+            const entered = receive(socket, (p) => p.type === S2C.SNAPSHOT && p.self.vehicleId === vehicle.n, card.id + " vehicle");
+            send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: vehicle.n });
+            await entered;
+          }
+          Object.assign(car, { x, z });
+          ({ run } = await advanced);
+        }
+
+        const progress = (await store.getMissionProgress(profile.user.id)).find(({ missionId }) => missionId === card.id);
+        expect(progress).toMatchObject({ status: "succeeded", progress: { cash: card.reward.cash } });
+        const key = "mission:" + card.id + ":" + profile.user.id;
+        if (card.reward.cash > 0) {
+          expect(store.ledger.get(key)).toMatchObject({ deltaMoney: card.reward.cash });
+          paidKeys.push(key);
+        } else {
+          expect(store.ledger.has(key)).toBe(false);
+        }
+      }
+      expect(server.room.missions.offerFor(player)).toBeNull();
+      expect([...store.ledger.keys()].filter((key) => key.startsWith("mission:"))).toEqual(paidKeys);
+    } finally {
+      socket?.close();
+      await server.stop();
+    }
+  });
+}, 20000);
