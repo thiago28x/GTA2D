@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createWorldBox, createLeanToRoof } from "./geometry.js";
-import { createPixelMaterial, createWoodPlankTexture, createSignTexture } from "./textures.js";
+import { createPixelMaterial, createWoodPlankTexture } from "./textures.js";
+import { createSignPanel } from "./world-sign.js";
 
 /**
  * Night-glow material: dark by day, emissive after dusk. The game
@@ -389,7 +390,7 @@ export function createMailbox() {
 
 /**
  * Framed rooftop billboard sign with crisp pixel-art lettering (HONEY, FRUIT, etc.)
- * Returns { group, texture } so the caller can dispose the texture cleanly.
+ * Returns { group }; the lettering is world geometry with no text texture.
  */
 export function createRooftopSign({
   text = "HONEY",
@@ -397,42 +398,17 @@ export function createRooftopSign({
   height = 0.92,
   bgColor = "#f2c144",
   textColor = "#241d29",
-  borderColor = "#241d29",
   postColor = "#2a2d34",
   neonColor = null,
   neonFlicker = false,
   mounted = false,
 } = {}) {
   const group = new THREE.Group();
-  const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
-  // Restrained backlit boards keep the silhouette of letters at night.
-  // Don't light the outline as brightly as the ink: on small angled signs
-  // its bleed otherwise competes with the only row of text.
-  const emissiveTex = neonColor
-    ? createSignTexture(text, { bgColor: "#272735", textColor: neonColor, borderColor: "#39333c" })
-    : null;
-  const faceMat = createGlowMaterial("#ffffff", {
-    map: signTex, emissiveMap: emissiveTex ?? signTex, emissive: "#ffffff",
-    intensity: neonColor ? 1.22 : 0.72, flicker: neonFlicker,
-  });
-  faceMat.userData.nightGlow.dayBase = .12;
-  faceMat.emissiveIntensity = .12;
-  const frameMat = createPixelMaterial(borderColor);
   const postMat = createPixelMaterial(postColor);
-
-  const mats = [
-    frameMat,
-    frameMat,
-    frameMat,
-    frameMat,
-    faceMat, // +Z front sign face
-    faceMat, // -Z back sign face
-  ];
-
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.16), mats);
+  const board = createSignPanel(text, width, height, {
+    bgColor, textColor: neonColor || textColor, twoSided: !mounted, depth: .16,
+  });
   board.position.y = height * 0.5 + 0.18;
-  board.castShadow = true;
-  board.receiveShadow = true;
   group.add(board);
 
   // Two short mounting struts (wall-mounted boards need neither struts nor bulbs).
@@ -445,6 +421,7 @@ export function createRooftopSign({
   // Bulb row under the solid board rather than over the bottom of the letters.
   if (neonColor && !mounted) {
     const bulbMat = createBulbMaterial("#ffd9a0");
+    bulbMat.userData.nightGlow.flicker = neonFlicker;
     const count = Math.max(5, Math.round(width / 0.34));
     addBulbRow(
       group, bulbMat,
@@ -460,7 +437,7 @@ export function createRooftopSign({
     );
   }
 
-  return { group, texture: signTex, emissiveTexture: emissiveTex };
+  return { group };
 }
 
 /**

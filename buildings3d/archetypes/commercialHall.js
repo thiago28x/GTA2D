@@ -325,7 +325,6 @@ export function buildCommercialHall(recipe, textures) {
     neonColor: labelGlow,
     neonFlicker: signWord === "DINER",
   });
-  textures.push(sign.texture, sign.emissiveTexture);
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
   // Flat-roof signs read from the street without the parapet masking their lower edge.
   const flatSign = !isBoatShed && cfg.flatRoof;
@@ -343,7 +342,6 @@ export function buildCommercialHall(recipe, textures) {
       bgColor: labelBackground, textColor: labelInk, borderColor: pal.roofTrim,
       neonColor: labelGlow,
     });
-    textures.push(gableSign.texture, gableSign.emissiveTexture);
     gableSign.group.position.set(-w * .5 - .17, slabH + wallH - 1.11, 0);
     gableSign.group.rotation.y = -Math.PI / 2;
     root.add(gableSign.group);

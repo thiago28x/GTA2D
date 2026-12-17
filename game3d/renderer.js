@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -226,6 +227,7 @@ export class PixelGameRenderer {
 
     // Post-processing pixelation + outline quad
     this.normalMaterial = new THREE.MeshNormalMaterial();
+    this._worldSignBufferSize = new THREE.Vector2();
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -646,5 +648,27 @@ export class PixelGameRenderer {
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);
+
+    // The scene remains pixelated; only sign glyphs are sampled at native
+    // resolution. They are still geometry, using this camera and world depth.
+    const previousLayerMask = this.camera.layers.mask;
+    const background = this.scene.background;
+    const autoClear = this.renderer.autoClear;
+    const updateWorld = this.scene.matrixWorldAutoUpdate;
+    this.camera.layers.set(WORLD_SIGN_LAYER);
+    this.scene.background = null;
+    this.renderer.autoClear = false;
+    this.scene.matrixWorldAutoUpdate = false;
+    const viewport = this.renderer.getDrawingBufferSize(this._worldSignBufferSize);
+    setWorldSignDepth(this.colorTarget.depthTexture, viewport.x, viewport.y, this.pixelScale);
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      setWorldSignDepth(null, 1, 1);
+      this.renderer.autoClear = autoClear;
+      this.scene.matrixWorldAutoUpdate = updateWorld;
+      this.scene.background = background;
+      this.camera.layers.mask = previousLayerMask;
+    }
   }
 }

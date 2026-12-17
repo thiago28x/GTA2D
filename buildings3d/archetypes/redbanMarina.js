@@ -3,9 +3,9 @@ import {
   createCorrugatedTexture,
   createConcreteTexture,
   createWoodPlankTexture,
-  createSignTexture,
   createPixelMaterial,
 } from "../textures.js";
+import { createSignPanel } from "../world-sign.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import { createWindow, createRoofVent, createBarrel, createTrashCan, createGlowMaterial } from "../props.js";
 
@@ -354,22 +354,13 @@ function createForklift() {
 function createFramedSign(text, width, height, {
   bgColor = "#f7f1e1",
   textColor = "#d93829",
-  borderColor = "#9e2b20",
   frameColor = "#3a2926",
-  textures = [],
 } = {}) {
   const group = new THREE.Group();
-  const signTex = createSignTexture(text, { bgColor, textColor, borderColor });
-  textures.push(signTex);
-
   const frameMat = createPixelMaterial(frameColor);
-  const faceMat = createGlowMaterial("#ffffff", { map: signTex, emissive: "#ffd6a1", emissiveMap: signTex, intensity: 0.8 });
-
-  const board = createWorldBox(width + 0.14, height + 0.14, 0.12, frameMat);
-  group.add(board);
-
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), faceMat);
-  face.position.z = 0.07;
+  group.add(createWorldBox(width + .14, height + .14, .12, frameMat));
+  const face = createSignPanel(text, width, height, { bgColor, textColor, depth: .018 });
+  face.position.z = .07;
   group.add(face);
 
   return group;
