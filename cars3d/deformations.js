@@ -10,8 +10,10 @@ import { createPixelMaterial, finalizePixelTexture, shadeHex } from "./textures.
 export const DEFORMATION_PROTOTYPE_CAR_ID = "tanCompactSedan";
 
 const WALL_GRAVITY = 22;
-const BUCKLE_IMPACT_SPEED = 5.0; // m/s: pops & buckles the hood
-const DETACH_IMPACT_SPEED = 11.5; // m/s: tears the hood off and sends it flying
+const HOOD_DENT_SPEED = 6.0;    // Stage 1: latched front-corner dent
+const HOOD_AJAR_SPEED = 11.0;   // Stage 2: latch popped / cracked open
+const HOOD_BUCKLE_SPEED = 17.0; // Stage 3: accordion V-fold + wind flutter
+const HOOD_DETACH_SPEED = 9.0;  // Stage 4: only detaches after already Stage 3
 const DOOR_LOOSE_IMPACT_SPEED = 4.8; // m/s: pops & loosens struck side door
 const DOOR_DETACH_IMPACT_SPEED = 10.5; // m/s: tears struck side door off
 const DOOR_SWING_MAX = 1.05;
@@ -760,46 +762,93 @@ export function attachVehicleDeformation(entry, scene) {
     state.resting = false;
   }
 
-  function onImpact(impactSpeed, { nx = -1, nz = 0, frontFactor = 1 } = {}) {
+  function onImpact(impactSpeed, { nx = -1, nz = 0, frontFactor = 1, forceDetach = false } = {}) {
     state.lastImpactSpeed = impactSpeed;
     let changed = false;
 
-    // 1. Frontal / front-quarter impact -> hood buckle or detach
-    if (rig && state.impactCooldown <= 0 && frontFactor >= 0.25 && impactSpeed >= BUCKLE_IMPACT_SPEED) {
-      state.impactCooldown = 0.28;
+    const h = entry.heading || 0;
+    // Left/driver vector in world XZ (+X in DrivableVehicle local space)
+    const lx = Math.cos(h);
+    const lz = -Math.sin(h);
+    // Outward impact normal pointing toward the car: negative dot => hit on driver side (-1)
+    const sideDot = nx * lx + nz * lz;
+
+    // 1. Frontal / front-quarter impact -> 4-stage progressive hood damage
+    //    intact -> dented -> ajar -> buckled -> detached (never flies off on 1st hit!)
+    if (rig && (forceDetach || (state.impactCooldown <= 0 && frontFactor >= 0.25 && impactSpeed >= HOOD_DENT_SPEED))) {
+      state.impactCooldown = 0.3;
       const prev = state.hoodStatus;
 
-      if (state.hoodStatus === "intact") {
-        state.buckleSkew = (Math.random() - 0.5) * 1.4;
-        if (impactSpeed >= DETACH_IMPACT_SPEED) {
-          detachHood(impactSpeed, nx, nz);
-        } else {
+      // Directional left/right corner skew based on actual impact normal
+      const cornerBias = Math.abs(sideDot) > 0.12 ? clamp(sideDot * 1.4, -1.2, 1.2) : (Math.random() - 0.5) * 0.7;
+
+      if (forceDetach) {
+        state.buckleSkew = cornerBias;
+        detachHood(Math.max(14, impactSpeed), nx, nz);
+      } else if (state.hoodStatus === "intact") {
+        state.buckleSkew = cornerBias;
+        if (impactSpeed >= HOOD_BUCKLE_SPEED) {
           state.hoodStatus = "buckled";
-          state.buckleAmount = clamp((impactSpeed - BUCKLE_IMPACT_SPEED) / 7.5 + 0.45, 0.45, 0.9);
-          state.hingeTarget = 0.24 + state.buckleAmount * 0.26;
-          state.hingeVel = 5.5;
+          state.buckleAmount = 0.88;
+          state.hingeTarget = 0.42;
+          state.hingeVel = 5.2;
           rig.hoodPivot.visible = true;
           rig.engineBay.visible = true;
           applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
+        } else if (impactSpeed >= HOOD_AJAR_SPEED) {
+          state.hoodStatus = "ajar";
+          state.buckleAmount = 0.56;
+          state.hingeTarget = 0.16;
+          state.hingeVel = 3.0;
+          rig.hoodPivot.visible = true;
+          rig.engineBay.visible = true;
+          applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
+        } else {
+          state.hoodStatus = "dented";
+          state.buckleAmount = clamp(0.26 + (impactSpeed - HOOD_DENT_SPEED) * 0.025, 0.26, 0.40);
+          state.hingeTarget = 0;
+          state.hingeVel = 0;
+          rig.hoodPivot.visible = true;
+          rig.engineBay.visible = false;
+          applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
         }
+      } else if (state.hoodStatus === "dented") {
+        state.buckleSkew = clamp(state.buckleSkew * 0.6 + cornerBias * 0.6, -1.3, 1.3);
+        if (impactSpeed >= HOOD_BUCKLE_SPEED) {
+          state.hoodStatus = "buckled";
+          state.buckleAmount = 0.90;
+          state.hingeTarget = 0.44;
+          state.hingeVel = 5.2;
+          rig.engineBay.visible = true;
+          applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
+        } else {
+          state.hoodStatus = "ajar";
+          state.buckleAmount = 0.58;
+          state.hingeTarget = 0.17;
+          state.hingeVel = 3.2;
+          rig.engineBay.visible = true;
+          applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
+        }
+      } else if (state.hoodStatus === "ajar") {
+        state.hoodStatus = "buckled";
+        state.buckleAmount = 0.92;
+        state.hingeTarget = 0.46;
+        state.hingeVel = 5.5;
+        rig.engineBay.visible = true;
+        applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
       } else if (state.hoodStatus === "buckled") {
-        if (impactSpeed >= BUCKLE_IMPACT_SPEED * 1.15) {
+        if (impactSpeed >= HOOD_DETACH_SPEED) {
           detachHood(impactSpeed, nx, nz);
         } else {
-          state.hingeVel += 4.2;
+          state.hingeVel += 4.0;
         }
       }
+
       if (prev !== state.hoodStatus) changed = true;
     }
 
     // 2. Side / quarter impact -> knock struck side door loose or tear it off
     if (doorStates.length > 0 && impactSpeed >= DOOR_LOOSE_IMPACT_SPEED) {
-      const h = entry.heading || 0;
-      // Left/driver vector in world XZ (+X in DrivableVehicle local space)
-      const lx = Math.cos(h);
-      const lz = -Math.sin(h);
-      // Outward impact normal pointing toward the car: negative dot => hit on driver side (-1)
-      const sideDot = nx * lx + nz * lz;
       if (Math.abs(sideDot) >= 0.25) {
         const hitSide = sideDot < 0 ? -1 : 1;
         const ds = doorStates.find((d) => d.door.side === hitSide);
@@ -837,15 +886,19 @@ export function attachVehicleDeformation(entry, scene) {
       state.impactCooldown = Math.max(0, state.impactCooldown - dt);
     }
 
-    if (rig && state.hoodStatus === "buckled") {
-      const speedLift = clamp(Math.abs(entry.speed || 0) / 24, 0, 1) * 0.34;
-      const flutter = Math.abs(entry.speed || 0) > 2
-        ? Math.sin(performance.now() * 0.022) * 0.045 * clamp(Math.abs(entry.speed) / 14, 0, 1)
+    if (rig && (state.hoodStatus === "ajar" || state.hoodStatus === "buckled")) {
+      const isBuckled = state.hoodStatus === "buckled";
+      const spd = Math.abs(entry.speed || 0);
+      const speedLift = isBuckled
+        ? clamp(spd / 24, 0, 1) * 0.34
+        : clamp(spd / 28, 0, 1) * 0.06;
+      const flutter = spd > 2
+        ? Math.sin(performance.now() * (isBuckled ? 0.022 : 0.018)) * (isBuckled ? 0.045 : 0.014) * clamp(spd / 14, 0, 1)
         : 0;
       const target = state.hingeTarget + speedLift + flutter;
       const accel = (target - state.hingeAngle) * 58 - state.hingeVel * 6.5;
       state.hingeVel += accel * dt;
-      state.hingeAngle = clamp(state.hingeAngle + state.hingeVel * dt, 0.04, 1.05);
+      state.hingeAngle = clamp(state.hingeAngle + state.hingeVel * dt, 0.04, isBuckled ? 1.05 : 0.32);
       rig.hoodPivot.rotation.z = rig.slopeAngle + state.hingeAngle;
     } else if (rig && state.hoodStatus === "detached" && !state.resting) {
       state.flyingVel.y -= WALL_GRAVITY * dt;

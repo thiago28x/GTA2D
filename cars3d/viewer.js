@@ -587,7 +587,9 @@ function updateCrashStatus(entry) {
   const st = entry.deformation.getState();
   const parts = [];
   if (st.hoodStatus === "detached") parts.push("HOOD DETACHED");
-  else if (st.hoodStatus === "buckled") parts.push("Hood Buckled");
+  else if (st.hoodStatus === "buckled") parts.push("Hood Buckled (Stage 3)");
+  else if (st.hoodStatus === "ajar") parts.push("Hood Ajar (Stage 2)");
+  else if (st.hoodStatus === "dented") parts.push("Hood Dented (Stage 1)");
   if (st.detachedDoors > 0) parts.push(`${st.detachedDoors} Door${st.detachedDoors > 1 ? "s" : ""} Detached`);
   if (st.looseDoors > 0) parts.push(`${st.looseDoors} Door${st.looseDoors > 1 ? "s" : ""} Loose`);
   const label = parts.length ? parts.join(" • ") : "Intact — crash front or side into wall";
