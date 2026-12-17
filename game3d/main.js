@@ -26,6 +26,7 @@ import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
+import { mountResprayStage } from "./respray-stage.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
@@ -1141,6 +1142,7 @@ function getGarageVehicle() {
   return isAtPayNSpray(car, garageLocation) ? car : null;
 }
 const paintGarage = garageLocation ? createPayNSpray({
+  mountStage: mountResprayStage,
   getVehicle: getGarageVehicle,
   sendQuote: () => net.sendResprayQuote(),
   sendConfirm: (quoteId, color) => net.sendResprayConfirm(quoteId, color),
@@ -3689,6 +3691,7 @@ function tick(now) {
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
   paintGarage?.update({
+    storyPhase: missionState?.travisScene?.phase,
     storyEligible: inWakeUpBroke && run?.missionId === TRAVIS_CAR_MISSION &&
       run.status === "active" && run.stepIndex === 1 && activeVehicle?.netId === missionState?.storyVehicleId &&
       !islandMap.open && !chat.isVisible,

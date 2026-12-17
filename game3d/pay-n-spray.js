@@ -31,11 +31,12 @@ export function isAtPayNSpray(vehicle, garage) {
  * persistence or cash mutation happens before an authoritative receipt. */
 export function createPayNSpray({
   sendQuote, sendConfirm, getVehicle, notify,
-  onOpened, onClosed, onReceipt, mountMenu = mountPaintMenu,
+  onOpened, onClosed, onReceipt, mountMenu = mountPaintMenu, mountStage = null,
   doc = document, timeout = TIMEOUT,
 }) {
   let overlay, menu, quote, pendingQuote, pendingConfirm, attemptedColor;
   let storyVisit = false;
+  let stage, entering = false, departing = false, waitingForStoryExit = false, storyExitTimer;
 
   function close(message) {
     if (!overlay && !pendingQuote) return;
@@ -47,11 +48,42 @@ export function createPayNSpray({
     }
     pendingConfirm = null;
     const wasOpen = Boolean(overlay);
+    clearTimeout(storyExitTimer);
+    entering = departing = waitingForStoryExit = false;
     menu?.destroy();
+    stage?.destroy();
+    stage = null;
     overlay?.remove();
     menu = overlay = quote = attemptedColor = null;
     if (wasOpen) onClosed?.();
     if (message) notify?.(message);
+  }
+
+  function playExit() {
+    if (!departing || !overlay) return;
+    waitingForStoryExit = false;
+    clearTimeout(storyExitTimer);
+    const activeOverlay = overlay, activeStage = stage;
+    activeOverlay.setAttribute?.("data-phase", "exiting");
+    Promise.resolve().then(() => activeStage?.exit()).catch(() => {}).finally(() => {
+      if (overlay === activeOverlay) close();
+    });
+  }
+
+  function finishVisit(color, { story = false } = {}) {
+    if (!stage) { close(); return; }
+    if (departing) return;
+    departing = true;
+    stage.setColor(color);
+    overlay.setAttribute?.("data-phase", "settling");
+    menu?.destroy();
+    menu = null;
+    if (!story) { playExit(); return; }
+    // The real story vehicle enters and leaves under server control.
+    // Keep its presentation on the same exit cue but never trap input
+    // if a reconnect or a dropped update hides that cue.
+    waitingForStoryExit = true;
+    storyExitTimer = setTimeout(playExit, 4600);
   }
 
   function open({ automatic = false } = {}) {
@@ -74,7 +106,7 @@ export function createPayNSpray({
   }
 
   function confirm(color) {
-    if (!quote || pendingConfirm) return Promise.resolve({ ok: false, error: FALLBACK });
+    if (!quote || pendingConfirm || entering || departing) return Promise.resolve({ ok: false, error: FALLBACK });
     // An interrupted request must retry the exact same quote and color.
     if (attemptedColor && color !== attemptedColor) {
       menu?.setColor(attemptedColor);
@@ -110,30 +142,51 @@ export function createPayNSpray({
         return;
       }
       // Don’t open a delayed quote after a player exited or switched cars.
-      if (!msg.quoteId || msg.vehicleId !== requested.vehicleId || msg.vehicleId !== getVehicle()?.netId) return;
+      const vehicle = getVehicle();
+      if (!msg.quoteId || msg.vehicleId !== requested.vehicleId || msg.vehicleId !== vehicle?.netId) return;
       quote = msg;
       overlay = doc.createElement("div");
       overlay.className = "game-respray-overlay";
+      overlay.setAttribute?.("style", "position:fixed;inset:0;z-index:72;overflow:hidden");
       const host = doc.createElement("div");
-      overlay.append(host);
       doc.body.append(overlay);
-      menu = mountMenu(host, {
-        theme: "pay-n-spray", color: msg.color,
-        quote: { price: msg.price, story: msg.story },
-        onConfirm: confirm, onCancel: () => close(),
-      });
+      const activeOverlay = overlay;
+      // The preview stage owns its separate vehicle and renderer. It may
+      // never mutate paint or position on the driven world vehicle.
+      try { stage = mountStage?.(overlay, { vehicle, modelId: vehicle.carId, color: msg.color }); }
+      catch { stage = null; }
+      overlay.append(host);
       onOpened?.();
+      function showMenu() {
+        if (overlay !== activeOverlay || departing) return;
+        entering = false;
+        overlay.setAttribute?.("data-phase", "choosing");
+        menu = mountMenu(host, {
+          theme: "pay-n-spray", color: msg.color,
+          quote: { price: msg.price, story: msg.story },
+          onPreview: (color) => stage?.setColor(color),
+          onConfirm: confirm, onCancel: () => finishVisit(msg.color),
+        });
+      }
+      if (stage) {
+        entering = true;
+        overlay.setAttribute?.("data-phase", "entering");
+        const activeStage = stage;
+        Promise.resolve().then(() => {
+          if (overlay === activeOverlay) return activeStage.enter();
+        }).catch(() => {}).finally(showMenu);
+      } else showMenu();
       return;
     }
     if (msg.phase !== "confirm") return;
-    if (!quote || msg.quoteId !== quote.quoteId) return;
+    if (!quote || departing || msg.quoteId !== quote.quoteId) return;
     if (msg.ok) onReceipt?.(msg);
     const current = pendingConfirm;
     if (current) clearTimeout(current.timer);
     pendingConfirm = null;
     if (msg.ok) {
       current?.resolve({ ok: true });
-      close();
+      finishVisit(msg.color || attemptedColor || quote.color, { story: quote.story });
     } else {
       if (String(msg.error).toUpperCase() !== "CHECKOUT_PENDING") attemptedColor = null;
       const error = resultError(msg.error);
@@ -142,7 +195,11 @@ export function createPayNSpray({
     }
   }
 
-  function update({ storyEligible }) {
+  function update({ storyEligible, storyPhase = null }) {
+    if (departing) {
+      if (waitingForStoryExit && storyPhase === "spray_exit") playExit();
+      return;
+    }
     const vehicle = getVehicle();
     if (!vehicle) {
       storyVisit = false;

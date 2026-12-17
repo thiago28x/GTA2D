@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createPayNSpray, isAtPayNSpray } from "../../game3d/pay-n-spray.js";
 
-function setup() {
+function setup(mountStage = () => null) {
   let vehicle = { netId: 17 };
   let options;
   const trace = [];
@@ -11,6 +11,7 @@ function setup() {
     sendConfirm: (...args) => { trace.push(args); return true; },
     getVehicle: () => vehicle,
     doc: { createElement: node, body: node() },
+    mountStage,
     mountMenu: (_element, config) => {
       options = config;
       return { destroy: () => trace.push("closed"), setError: message => trace.push(message),
@@ -89,12 +90,61 @@ describe("Pay ’n Spray gameplay client", () => {
       },
       getVehicle: () => ({ netId: 17 }),
       doc: { createElement: node, body: node() },
+      mountStage: () => null,
       mountMenu: (_, config) => { options = config; return { destroy() {} }; },
     });
     expect(c.open()).toBe(true);
     expect(c.active).toBe(true);
     expect(await options.onConfirm("#006611")).toEqual({ ok: true });
     expect(c.active).toBe(false);
+  });
+
+  test("preview is interior-only, and story waits for the authoritative exit cue", async () => {
+    const seen = [];
+    let enter, leave;
+    const a = setup((_host, config) => ({
+      setColor: color => seen.push(color),
+      enter: () => new Promise(resolve => { enter = resolve; }),
+      exit: () => new Promise(resolve => { leave = resolve; }),
+      destroy: () => seen.push("destroyed"),
+    }));
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+    a.controller.open();
+    a.quote({ price: 0, story: true });
+    await tick();
+    expect(a.options()).toBeUndefined();
+    enter();
+    await tick();
+    a.options().onPreview("#123abc");
+    expect(a.trace).toEqual(["quote"]);
+    const result = a.options().onConfirm("#123abc");
+    a.controller.receive({ phase: "confirm", quoteId: "abc", ok: true, color: "#123abc" });
+    expect(await result).toEqual({ ok: true });
+    a.swap(null);
+    a.controller.update({ storyEligible: false, storyPhase: "spray_closed" });
+    expect(a.controller.active).toBe(true);
+    expect(leave).toBeUndefined();
+    a.controller.update({ storyEligible: false, storyPhase: "spray_exit" });
+    await tick();
+    leave();
+    await tick();
+    expect(a.controller.active).toBe(false);
+    expect(seen).toEqual(["#123abc", "#123abc", "destroyed"]);
+  });
+
+  test("cancel restores the current paint in the stage before leaving", async () => {
+    const seen = [];
+    const a = setup(() => ({ enter() {}, exit() { seen.push("exit"); }, destroy() {},
+      setColor: color => seen.push(color) }));
+    a.controller.open();
+    a.quote();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    a.options().onPreview("#ff00ff");
+    a.options().onCancel();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(seen).toEqual(["#ff00ff", "#e3ee11", "exit"]);
+    expect(a.trace.filter(Array.isArray)).toHaveLength(0);
+    expect(a.controller.active).toBe(false);
   });
 
   test("delayed quote doesn't open after switching cars", () => {
