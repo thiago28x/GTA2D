@@ -37,6 +37,7 @@ export function createResprayCheckout(room) {
       run.travis?.vehicleId === car.netId && car.travisOpeningCar && car.travisOpeningOwner === player.id &&
       !run.travis.scene && !run.travis.selectedPaint);
     if (car.travisOpeningCar && !story) return failure("STORY_VEHICLE_UNAVAILABLE");
+    if (!story && car.ownedVehicleId && car.ownerId !== player.id) return failure("OWNER_REQUIRED");
     const storyAnchor = story ? player.missions.runner.anchors.PAY_N_SPRAY : null;
     const points = story ? [storyAnchor] : [garage.apron, garage.approach];
     if (!points.some(p => p && Math.hypot(car.x - p.x, car.z - p.z) <= RESPRAY_RADIUS))
@@ -95,10 +96,19 @@ export function createResprayCheckout(room) {
     }
     const car = q.car;
     q.pending = (async () => {
-      const tx = await room.store.applyEconomyTx({
-        playerId: player.id, idempotencyKey: key(player, quoteId), deltaMoney: -price,
-        reason: "pay_n_spray", meta: { color: normalized, vehicleId },
-      });
+      const tx = car.ownedVehicleId && room.store.applyOwnedResprayTx
+        ? await room.store.applyOwnedResprayTx({
+            playerId: player.id,
+            vehicleId: car.ownedVehicleId,
+            price,
+            color: normalized,
+            idempotencyKey: key(player, quoteId),
+            netId: vehicleId,
+          })
+        : await room.store.applyEconomyTx({
+            playerId: player.id, idempotencyKey: key(player, quoteId), deltaMoney: -price,
+            reason: "pay_n_spray", meta: { color: normalized, vehicleId },
+          });
       if (!tx.ok) return failure(tx.error ?? "PAYMENT_FAILED");
       player.money = tx.money;
       const connected = room.players.get(player.id);

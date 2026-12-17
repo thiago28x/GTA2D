@@ -432,6 +432,38 @@
         <button id="btnFoundationFlatten" type="button">Flatten plot</button>
       </div>
     </div>
+    <div id="garageControls" hidden>
+      <div class="section-title">Garage &amp; Vehicle Storage</div>
+      <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
+        <label class="check" style="display:flex;gap:7px;align-items:center;margin-bottom:6px;">
+          <input type="checkbox" id="chkGarageEnabled" /> Enable as Garage (store vehicles)
+        </label>
+        <div id="garageOptionsBody" hidden>
+          <label class="check" style="display:flex;gap:7px;align-items:center;margin-bottom:6px;">
+            <input type="checkbox" id="chkGarageBuyable" checked /> Buyable property (unchecked = public/free)
+          </label>
+          <div class="fields" style="margin-bottom:6px;">
+            <label>Label <input type="text" id="inGarageLabel" placeholder="Garage" maxlength="60" /></label>
+            <label>Price ($) <input type="number" id="inGaragePrice" min="0" max="10000000" step="100" value="2500" /></label>
+            <label>Capacity (slots) <input type="number" id="inGarageCapacity" min="1" max="20" step="1" value="4" /></label>
+            <label>Door X (m) <input type="number" id="inGarageDoorX" min="-80" max="80" step="0.5" value="0" /></label>
+            <label>Door Z (m) <input type="number" id="inGarageDoorZ" min="-80" max="80" step="0.5" value="6.5" /></label>
+            <label>Exit X (m) <input type="number" id="inGarageSpawnX" min="-80" max="80" step="0.5" value="0" /></label>
+            <label>Exit Z (m) <input type="number" id="inGarageSpawnZ" min="-80" max="80" step="0.5" value="10.5" /></label>
+            <label>Exit Heading (°) <input type="number" id="inGarageSpawnHeading" min="-360" max="360" step="15" value="0" /></label>
+          </div>
+          <div style="font-size:11px;color:#a9bacd;margin-bottom:4px;">Allowed vehicle kinds (v1 live: Cars; others editor-only unless live-enabled):</div>
+          <div id="garageKindsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;">
+            <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="car" checked /> Cars</label>
+            <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="bike" /> Bikes (editor-only)</label>
+            <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="truck" /> Trucks (editor-only)</label>
+            <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="boat" /> Boats (editor-only)</label>
+            <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="helicopter" /> Helicopters (editor-only)</label>
+            <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="seaplane" /> Seaplanes (editor-only)</label>
+          </div>
+        </div>
+      </div>
+    </div>
     <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
     <div id="padPanel" hidden>
       <div class="section-title">Ground pad</div>
@@ -919,6 +951,25 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
     id, obj, name: nameOverride || def.label, category: def.category, source: "added",
     assetType, seed: seed ?? null, cloneFrom: null, deleted: false, lotId: null,
     roadGen: roadGen || null,
+    garage: def.defaultGarage
+      ? {
+          ...def.defaultGarage,
+          allowedKinds: [...(def.defaultGarage.allowedKinds || ["car"])],
+          doorOffset: [...(def.defaultGarage.doorOffset || [0, 6.5])],
+          spawnOffset: [...(def.defaultGarage.spawnOffset || [0, 10.5])],
+          spawnHeadingOffset: def.defaultGarage.spawnHeadingOffset || 0,
+          label: nameOverride || def.label,
+        }
+      : null,
+    dealership: def.defaultDealership
+      ? {
+          ...def.defaultDealership,
+          doorOffset: [...(def.defaultDealership.doorOffset || [0, 5.5])],
+          spawnOffset: [...(def.defaultDealership.spawnOffset || [0, 9.5])],
+          spawnHeadingOffset: def.defaultDealership.spawnHeadingOffset || 0,
+          label: nameOverride || def.label,
+        }
+      : null,
     original: snapshotTransform(obj),
   };
   records.set(id, rec);
@@ -960,6 +1011,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
 // ---------- state: serialize / apply / history / autosave ----------
 function isChanged(rec) {
   if (rec.foundation === "flatten") return true;
+  if (rec.garage?.enabled || rec.dealership?.enabled) return true;
   if (rec.deleted || rec.pad) return true;
   const o = rec.original, p = rec.obj.position;
   return Math.abs(p.x - o.pos[0]) > 1e-4 || Math.abs(p.y - (rec.obj.userData.editorGrade ?? 0) - o.pos[1]) > 1e-4 ||
@@ -989,6 +1041,8 @@ function serializeState() {
       objects.push({
         id: rec.id, source: "default", name: rec.name, category: rec.category,
         deleted: rec.deleted, ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
+        ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
+        ...(rec.dealership?.enabled ? { dealership: rec.dealership } : {}),
         pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
       });
     } else if (!rec.deleted) {
@@ -998,6 +1052,8 @@ function serializeState() {
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
         ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
+        ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
+        ...(rec.dealership?.enabled ? { dealership: rec.dealership } : {}),
         pad: savedPad(rec), ...snapshotMapTransform(rec.obj),
       });
     }
@@ -1069,6 +1125,8 @@ function applyState(state) {
       if (!rec) { skipped++; continue; }
       rec.pad = entry.pad;
       rec.foundation = entry.foundation === "flatten" ? "flatten" : "raise";
+      rec.garage = entry.garage?.enabled ? { ...entry.garage } : null;
+      rec.dealership = entry.dealership?.enabled ? { ...entry.dealership } : null;
       rec.deleted = !!entry.deleted;
       rec.obj.visible = !rec.deleted;
       rec.obj.position.fromArray(t.pos);
@@ -1077,10 +1135,10 @@ function applyState(state) {
       applied++;
     } else if (entry.source === "added") {
       const added = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id);
-      if (added) { added.pad = entry.pad; added.parentId = entry.parentId; added.foundation = entry.foundation === "flatten" ? "flatten" : "raise"; applied++; } else skipped++;
+      if (added) { added.pad = entry.pad; added.parentId = entry.parentId; added.foundation = entry.foundation === "flatten" ? "flatten" : "raise"; added.garage = entry.garage?.enabled ? { ...entry.garage } : null; added.dealership = entry.dealership?.enabled ? { ...entry.dealership } : null; applied++; } else skipped++;
     } else if (entry.source === "clone") {
       const clone = addCloneObject(entry.cloneFrom, t, entry.name, entry.category, entry.id);
-      if (clone) { clone.pad = entry.pad; clone.parentId = entry.parentId; clone.foundation = entry.foundation === "flatten" ? "flatten" : "raise"; applied++; } else skipped++;
+      if (clone) { clone.pad = entry.pad; clone.parentId = entry.parentId; clone.foundation = entry.foundation === "flatten" ? "flatten" : "raise"; clone.garage = entry.garage?.enabled ? { ...entry.garage } : null; clone.dealership = entry.dealership?.enabled ? { ...entry.dealership } : null; applied++; } else skipped++;
     } else skipped++;
   }
 
@@ -1618,9 +1676,30 @@ function refreshSelectionUI() {
   $("transformWrap").hidden = !recs.length;
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
   $("foundationControls").hidden = !building;
+  $("garageControls").hidden = !building;
   if (building) {
     $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
     $("btnFoundationFlatten").classList.toggle("active", recs[0].foundation === "flatten");
+    const g = recs[0].garage;
+    const enabled = Boolean(g?.enabled);
+    $("chkGarageEnabled").checked = enabled;
+    $("garageOptionsBody").hidden = !enabled;
+    $("chkGarageBuyable").checked = g?.buyable !== undefined ? Boolean(g.buyable) : true;
+    $("inGarageLabel").value = g?.label || recs[0].name || "Garage";
+    $("inGaragePrice").value = Number.isFinite(g?.price) ? g.price : 2500;
+    $("inGaragePrice").disabled = !$("chkGarageBuyable").checked;
+    $("inGarageCapacity").value = Number.isFinite(g?.capacity) ? g.capacity : 4;
+    $("inGarageDoorX").value = Array.isArray(g?.doorOffset) ? g.doorOffset[0] : 0;
+    $("inGarageDoorZ").value = Array.isArray(g?.doorOffset) ? g.doorOffset[1] : 6.5;
+    $("inGarageSpawnX").value = Array.isArray(g?.spawnOffset) ? g.spawnOffset[0] : 0;
+    $("inGarageSpawnZ").value = Array.isArray(g?.spawnOffset) ? g.spawnOffset[1] : 10.5;
+    $("inGarageSpawnHeading").value = Number.isFinite(g?.spawnHeadingOffset)
+      ? Math.round((g.spawnHeadingOffset * 180) / Math.PI)
+      : 0;
+    const kinds = Array.isArray(g?.allowedKinds) ? g.allowedKinds : ["car"];
+    document.querySelectorAll(".chk-garage-kind").forEach((cb) => {
+      cb.checked = kinds.includes(cb.value);
+    });
   }
   if (!recs.length) {
     $("selName").textContent = "Nothing selected";
@@ -3852,6 +3931,49 @@ function setSelectedFoundation(mode) {
 }
 $("btnFoundationRaise").addEventListener("click", () => setSelectedFoundation("raise"));
 $("btnFoundationFlatten").addEventListener("click", () => setSelectedFoundation("flatten"));
+
+function updateSelectedGarageFromUI() {
+  const recs = selectedRecords();
+  if (recs.length !== 1) return;
+  const enabled = $("chkGarageEnabled").checked;
+  $("garageOptionsBody").hidden = !enabled;
+  if (!enabled) {
+    recs[0].garage = null;
+  } else {
+    const buyable = $("chkGarageBuyable").checked;
+    $("inGaragePrice").disabled = !buyable;
+    const allowedKinds = Array.from(document.querySelectorAll(".chk-garage-kind"))
+      .filter((cb) => cb.checked)
+      .map((cb) => cb.value);
+    const doorX = Number($("inGarageDoorX").value);
+    const doorZ = Number($("inGarageDoorZ").value);
+    const spawnX = Number($("inGarageSpawnX").value);
+    const spawnZ = Number($("inGarageSpawnZ").value);
+    const headingDeg = Number($("inGarageSpawnHeading").value);
+    recs[0].garage = {
+      enabled: true,
+      buyable,
+      price: buyable ? Math.max(0, Math.floor(Number($("inGaragePrice").value) || 0)) : 0,
+      capacity: Math.max(1, Math.min(20, Math.floor(Number($("inGarageCapacity").value) || 4))),
+      allowedKinds: allowedKinds.length ? allowedKinds : ["car"],
+      label: ($("inGarageLabel").value || recs[0].name || "Garage").trim().slice(0, 60),
+      doorOffset: [Number.isFinite(doorX) ? doorX : 0, Number.isFinite(doorZ) ? doorZ : 6.5],
+      spawnOffset: [Number.isFinite(spawnX) ? spawnX : 0, Number.isFinite(spawnZ) ? spawnZ : 10.5],
+      spawnHeadingOffset: Number.isFinite(headingDeg) ? Math.round(((headingDeg * Math.PI) / 180) * 1000) / 1000 : 0,
+    };
+  }
+  pushHistory();
+}
+for (const id of [
+  "chkGarageEnabled", "chkGarageBuyable", "inGarageLabel", "inGaragePrice",
+  "inGarageCapacity", "inGarageDoorX", "inGarageDoorZ",
+  "inGarageSpawnX", "inGarageSpawnZ", "inGarageSpawnHeading",
+]) {
+  $(id).addEventListener("change", updateSelectedGarageFromUI);
+}
+document.querySelectorAll(".chk-garage-kind").forEach((cb) => {
+  cb.addEventListener("change", updateSelectedGarageFromUI);
+});
 $("inSearch").addEventListener("input", refreshList);
 $("selCategory").addEventListener("change", refreshList);
 

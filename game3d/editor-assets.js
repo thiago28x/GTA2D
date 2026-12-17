@@ -85,6 +85,8 @@ function buildingPresetsForCategory(catId) {
       type: `house:${key}`,
       label: p.label.replace(/^Ref #\d+ — /, ""),
       category: p.archetype === "parkingLot" ? "flat" : "building",
+      defaultGarage: p.defaultGarage || null,
+      defaultDealership: p.defaultDealership || null,
       make: (seed) => buildProceduralHouse(varyPresetRecipe(p, seed)).group,
     }));
 }

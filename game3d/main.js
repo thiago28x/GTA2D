@@ -55,7 +55,9 @@ import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
-import { redirectToLanding } from "./auth.js";
+import { API_URL, getToken, redirectToLanding } from "./auth.js";
+import { createGarageUI } from "./garage-ui.js";
+import { extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
 import { clearDevResume, rememberDevRegion } from "./dev-resume.js";
 import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
@@ -351,6 +353,8 @@ setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
 const regionMap = baseRegionMap;
 const garageLocation = resprayGarage(regionMap);
+const authoredGarages = extractGaragesFromMap(regionMap);
+const authoredDealerships = extractDealershipsFromMap(regionMap);
 const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
@@ -1066,7 +1070,11 @@ const net = new NetClient({
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
       }
-      const allowModeSync = performance.now() >= pendingVehicleActionUntil;
+      // The F-key approach advances in simulation time, which can lag wall
+      // time on low FPS devices. Ignore foot snapshots until entry actually
+      // sends its request, then let the normal acknowledgement window expire.
+      const entryAnimating = player.isEnteringVehicle && expectedVehicleMode === PLAYER_MODE.IN_VEHICLE;
+      const allowModeSync = !entryAnimating && performance.now() >= pendingVehicleActionUntil;
 
       if (msg.self.mode === PLAYER_MODE.IN_VEHICLE && msg.self.vehicleId) {
         if (allowModeSync) {
@@ -1165,6 +1173,60 @@ const paintGarage = garageLocation ? createPayNSpray({
     if (!receipt.story) showPickupToast("Paint job complete");
   },
 }) : null;
+
+const garageUI = createGarageUI({
+  apiUrl: API_URL,
+  getAuthToken: getToken,
+  getRegionId: () => activeRegionId,
+  onMoneyChanged: (money) => {
+    profileMoney = money;
+    updateProfilePanel();
+  },
+  onOpened: () => {
+    for (const key of Object.keys(input)) input[key] = false;
+    pointerAim.fireHeld = false;
+    sfxHornStop();
+  },
+  onClosed: () => canvas.focus({ preventScroll: true }),
+});
+
+function nearestAuthoredVehicleSpot() {
+  if (!net.isOnline || interiorState || !settingsOverlay.hidden || garageUI.isOpen() || paintGarage?.active || wakeIntro?.playing) {
+    return null;
+  }
+  if (player.isInVehicle && Math.abs(player.vehicle?.speed || 0) > 2.5) return null;
+  let best = null;
+  for (const d of authoredDealerships) {
+    const dist = Math.hypot(player.x - d.x, player.z - d.z);
+    if (dist <= d.radius && (!best || dist < best.dist)) {
+      best = { mode: "dealership", spot: d, dist };
+    }
+  }
+  for (const g of authoredGarages) {
+    const dist = Math.hypot(player.x - g.x, player.z - g.z);
+    if (dist <= g.radius && (!best || dist < best.dist)) {
+      best = { mode: "garage", spot: g, dist };
+    }
+  }
+  return best;
+}
+
+function openAuthoredVehicleSpot() {
+  const hit = nearestAuthoredVehicleSpot();
+  if (!hit) return false;
+  garageUI.open({ mode: hit.mode, locationId: hit.spot.id });
+  return true;
+}
+
+const mobileOwnershipButton = isTouchDevice ? document.createElement("button") : null;
+if (mobileOwnershipButton) {
+  mobileOwnershipButton.type = "button";
+  mobileOwnershipButton.className = "mobile-control-button";
+  mobileOwnershipButton.id = "mobileOwnership";
+  mobileOwnershipButton.hidden = true;
+  mobileOwnershipButton.addEventListener("click", () => openAuthoredVehicleSpot());
+  mobileActionButton.after(mobileOwnershipButton);
+}
 
 const mobilePaintButton = isTouchDevice && paintGarage ? document.createElement("button") : null;
 if (mobilePaintButton) {
@@ -1431,6 +1493,8 @@ function toggleVehicleInteraction() {
       onComplete: () => {
         // Trigger server/solo vehicle entry (and passenger-side NPC driver ejection)
         // right after the player opens and closes the driver door.
+        pendingVehicleActionUntil = performance.now() + 1500;
+        expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
         net.sendVehicleEnter(nearby.netId);
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
@@ -3274,6 +3338,10 @@ window.addEventListener("keydown", (e) => {
   if (paintGarage?.active) return;
   if (e.key === "Escape") {
     e.preventDefault();
+    if (garageUI.isOpen()) {
+      garageUI.close();
+      return;
+    }
     if (islandMap.open) {
       islandMap.setOpen(false);
       return;
@@ -3290,7 +3358,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!settingsOverlay.hidden) return;
+  if (!settingsOverlay.hidden || garageUI.isOpen()) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -3321,6 +3389,7 @@ window.addEventListener("keydown", (e) => {
       paintGarage?.open();
       return;
     }
+    if (k === "e" && openAuthoredVehicleSpot()) return;
     if (!toggleInteriorInteraction()) {
       if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
           && talkToNearestNpc()) {
@@ -3860,6 +3929,14 @@ function tick(now) {
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   if (mobilePaintButton) mobilePaintButton.hidden = !garageVehicle;
+  const authoredSpot = !garageVehicle ? nearestAuthoredVehicleSpot() : null;
+  if (mobileOwnershipButton) {
+    mobileOwnershipButton.hidden = !authoredSpot;
+    if (authoredSpot) {
+      mobileOwnershipButton.textContent = authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE";
+      mobileOwnershipButton.setAttribute("aria-label", authoredSpot.spot.label);
+    }
+  }
   if (interactPrompt) {
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
@@ -3876,6 +3953,10 @@ function tick(now) {
     } else if (prompt) {
       text = prompt.text;
       mobileLabel = prompt.kind === "exit" ? "LEAVE" : "BUY";
+    } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
+      text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
+        ? `E: ${authoredSpot.spot.label} • F: Exit car`
+        : `Press E — ${authoredSpot.spot.label}`;
     } else if (near && near.dist <= vehicleDist) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";

@@ -1,0 +1,194 @@
+/* Vehicle Dealership & Garage overlay — matches Turbo Vice paper/cream theme */
+
+#vkGarageOverlay[hidden] {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.vk-garage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(23, 20, 43, 0.56);
+  backdrop-filter: blur(3px);
+  font-family: var(--th-body, Verdana, system-ui, sans-serif);
+}
+
+.vk-garage-panel {
+  width: min(640px, 95vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--th-cream, #fff6e5);
+  color: var(--th-ink, #23203a);
+  border: 3px solid var(--th-ink, #23203a);
+  box-shadow: var(--th-shadow, 6px 6px 0 #23203a);
+  overflow: hidden;
+}
+
+.vk-garage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 12px;
+  background: var(--th-paper, #fffaf0);
+  border-bottom: 2px dashed var(--th-ink, #23203a);
+}
+
+.vk-garage-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vk-garage-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--th-teal-dark, #0b7c74);
+}
+
+.vk-garage-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.vk-garage-body {
+  padding: 16px 18px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vk-garage-status {
+  padding: 9px 12px;
+  background: var(--th-white, #fffdf7);
+  border: 2px solid var(--th-ink, #23203a);
+  box-shadow: var(--th-shadow-sm, 3px 3px 0 #23203a);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.vk-garage-status.is-error {
+  border-color: var(--th-red, #e83a2a);
+  color: #8f1d14;
+}
+
+.vk-garage-section-title {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--th-muted, #6f6890);
+}
+
+.vk-garage-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  background: var(--th-white, #fffdf7);
+  border: 2px solid var(--th-ink, #23203a);
+  box-shadow: var(--th-shadow-sm, 3px 3px 0 #23203a);
+}
+
+.vk-garage-card.is-selectable {
+  cursor: pointer;
+}
+
+.vk-garage-card.is-selected {
+  background: #fff2cc;
+  border-color: var(--th-pink, #f43f7f);
+}
+
+.vk-garage-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vk-garage-card-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--th-ink, #23203a);
+}
+
+.vk-garage-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--th-muted, #6f6890);
+}
+
+.vk-garage-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--th-ink, #23203a);
+  vertical-align: middle;
+}
+
+.vk-garage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.vk-garage-btn {
+  font-family: var(--th-display, "Arial Black", sans-serif);
+  font-style: italic;
+  text-transform: uppercase;
+  font-size: 12px;
+  padding: 8px 14px;
+  border: 2px solid var(--th-ink, #23203a);
+  background: var(--th-ink, #23203a);
+  color: var(--th-cream, #fff6e5);
+  box-shadow: var(--th-shadow-sm, 3px 3px 0 #23203a);
+  cursor: pointer;
+}
+
+.vk-garage-btn:hover:not(:disabled) {
+  background: var(--th-yellow, #ffc61a);
+  color: var(--th-ink, #23203a);
+}
+
+.vk-garage-btn.is-primary {
+  background: var(--th-yellow, #ffc61a);
+  color: var(--th-ink, #23203a);
+}
+
+.vk-garage-btn.is-primary:hover:not(:disabled) {
+  background: var(--th-pink, #f43f7f);
+  color: #fff;
+}
+
+.vk-garage-btn.is-teal {
+  background: var(--th-teal, #12b5a5);
+  color: #fff;
+}
+
+.vk-garage-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.vk-garage-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--th-muted, #6f6890);
+}

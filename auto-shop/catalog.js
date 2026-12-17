@@ -1,5 +1,6 @@
 import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
 
 export const CARS = [
   ["r34Skyline", "Skyline R34", "AWD tuner", "#35a4ef", 94, 155, 0.91],
@@ -25,13 +26,13 @@ const tiers = (name, rows) => items([["stock", "Factory " + name, 0, "Original e
 export const DEPARTMENTS = [
   { id:"power", badge:"01", name:"Performance", detail:"Build a faster car, not just a bigger number.", slots:[
     {id:"engine", name:"Engine", options:tiers("tune", [
-      ["street","Street ECU",3400,"+12% pull and a little more speed."],["sport","Sport cam & intake",8500,"+26% pull, sharper response."],["race","Built motor",17200,"+44% pull and more top-end."]])},
+      AFTERHOURS_STREET_PARTS.engine,["sport","Sport cam & intake",8500,"+26% pull, sharper response."],["race","Built motor",17200,"+44% pull and more top-end."]])},
     {id:"turbo", name:"Boost", options:tiers("aspiration", [
-      ["street","Quick-spool turbo",6400,"Early boost for tight streets."],["sport","Twin-scroll turbo",12600,"Stronger mid-range pull."],["race","Big single",22800,"Lag off the line, hits hard at speed."]])},
+      AFTERHOURS_STREET_PARTS.turbo,["sport","Twin-scroll turbo",12600,"Stronger mid-range pull."],["race","Big single",22800,"Lag off the line, hits hard at speed."]])},
     {id:"gearbox", name:"Transmission", options:tiers("gearing", [
       ["street","Short final drive",4800,"Quick launches; sacrifices a little top speed."],["sport","Close-ratio six-speed",9200,"Faster shifts; balanced gearing."],["race","Long-leg sequential",14800,"Pulls hardest at high speed."]])},
     {id:"brakes", name:"Brakes", options:tiers("brakes", [
-      ["street","Sport pads",2200,"More bite under hard braking."],["sport","Big brake kit",6400,"Shorter stops; visible red calipers."],["race","Carbon ceramics",12900,"Strongest measured stops; gold calipers."]])},
+      AFTERHOURS_STREET_PARTS.brakes,["sport","Big brake kit",6400,"Shorter stops; visible red calipers."],["race","Carbon ceramics",12900,"Strongest measured stops; gold calipers."]])},
     {id:"armor", name:"Armor", options:tiers("shell", [
       ["street","Door bracing",3500,"+25% durability; +70 kg."],["sport","Reinforced shell",7600,"+55% durability; +155 kg."],["race","Heavy plating",13500,"+100% durability; +285 kg."]])},
   ]},

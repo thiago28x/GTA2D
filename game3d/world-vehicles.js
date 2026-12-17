@@ -8,6 +8,8 @@ import { canMoveTo } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { createDamageState } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { applyUpgradesToSpec } from "../shared/vehicle-registry.js";
 
 function shortestAngleDiff(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -64,7 +66,12 @@ export class WorldVehiclesManager {
         if (parent) parent.add(vehicle.group);
         vehicle.syncTransform();
       }
-      if (vehicle) vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+      if (vehicle) {
+        vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+        vehicle.ownedVehicleId = m.ownedVehicleId || null;
+        vehicle.upgrades = m.upgrades || null;
+        vehicle.spec = applyUpgradesToSpec(getVehicleSpec(vehicle.carId), m.upgrades);
+      }
       this.metadata.set(m.n, m);
     }
   }
@@ -120,6 +127,9 @@ export class WorldVehiclesManager {
         });
         v.netId = m.n;
       }
+      v.ownedVehicleId = m.ownedVehicleId || null;
+      v.upgrades = m.upgrades || null;
+      v.spec = applyUpgradesToSpec(getVehicleSpec(v.carId), m.upgrades);
       v.engineLocked = Boolean(m.engineLocked);
       v.storyUnavailable = Boolean(m.storyUnavailable);
       this.group.add(v.group);
