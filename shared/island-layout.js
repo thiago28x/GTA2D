@@ -166,6 +166,21 @@ function lotSize(recipe, scale) {
   return { w: 5.8 * effectiveScale, d: 5.4 * effectiveScale, radiusX: 3.0 * effectiveScale, radiusZ: 2.8 * effectiveScale };
 }
 
+// On Vice Key, the broad lot rectangle remains useful for indexing and parking
+// layout. For actual driving, narrow-phase collision follows the rotated lot.
+// The listed storefronts have separately described walls and open frontage,
+// so vehicles must not hit their unbuilt parking/porch envelope.
+const VICE_KEY_OPEN_FRONTAGE = new Set([
+  "citrus-grocery", "garden-grocery", "salt-coffee", "shoreline-diner",
+  "vk-lot-37", "vk-lot-225", "vk-lot-227", "vk-lot-239", "vk-lot-280",
+]);
+
+export function viceKeyDrivingFootprint(map, id, size) {
+  if (map?.regionId !== "vice-key-1") return undefined;
+  if (VICE_KEY_OPEN_FRONTAGE.has(id) && size.body) return size.body;
+  return { halfW: size.radiusX, halfD: size.radiusZ, offsetZ: 0 };
+}
+
 export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
   const c = Math.abs(Math.cos(rotY));
   const s = Math.abs(Math.sin(rotY));
@@ -476,7 +491,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+    colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, lot.id, sz) });
     buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
 
     if (HOUSE_ARCHETYPES.has(arch)) {
@@ -543,7 +559,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       const walls = getDriveThroughWallColliders(sz, x, z, rotY);
       if (walls) colliders.push(...walls);
-      else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push({
         id: entry.id,
         presetKey: sz.presetKey ?? null,
@@ -613,7 +630,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const sz = getApproxBuildingSize(srcLot.recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push(
         buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
       );

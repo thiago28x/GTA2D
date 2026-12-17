@@ -93,13 +93,38 @@ export function buildGradedCap(shapes, map, material) {
     return i;
   }
   const distance = (a,b) => (a[0]-b[0])**2+(a[1]-b[1])**2;
-  function tri(a,b,c) {
-    const ab=distance(a,b),bc=distance(b,c),ca=distance(c,a),max=Math.max(ab,bc,ca);
-    if (max > 3.3**2) {
-      if (bc>ab && bc>=ca) return tri(b,c,a);
-      if (ca>ab && ca>bc) return tri(c,a,b);
-      const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-      tri(a,m,c); tri(m,b,c); return;
+  const fineGrade = map?.regionId === "vice-key-1";
+  const mids = new Map();
+  function gradeY(x,z) {
+    const key = x.toFixed(5)+","+z.toFixed(5);
+    if (mids.has(key)) return mids.get(key);
+    const y = landHeight(x,z,map);
+    mids.set(key,y);
+    return y;
+  }
+  function gradeEdge(a,b,distanceSq) {
+    if (!fineGrade || distanceSq < 0.75**2) return false;
+    const delta = Math.abs(gradeY((a[0]+b[0])/2,(a[1]+b[1])/2) -
+      (gradeY(...a) + gradeY(...b))/2);
+    return delta > 0.024;
+  }
+  function tri(a,b,c,depth = 0) {
+    const ab=distance(a,b), bc=distance(b,c), ca=distance(c,a);
+    const largest=Math.max(ab,bc,ca);
+    // First enforce the normal edge size. Then split curvature only in a
+    // short, bounded second pass. Coastline points and the height field stay fixed.
+    let edge;
+    if (depth < 20) {
+      if (largest > 3.3**2) edge = largest === ab ? [a,b,c] : largest === bc ? [b,c,a] : [c,a,b];
+      else if (fineGrade) edge = [
+        gradeEdge(a,b,ab) && [a,b,c,ab], gradeEdge(b,c,bc) && [b,c,a,bc],
+        gradeEdge(c,a,ca) && [c,a,b,ca],
+      ].filter(Boolean).sort((left,right) => right[3] - left[3])[0];
+    }
+    if (edge) {
+      const [u,v,w] = edge;
+      const m=[(u[0]+v[0])/2,(u[1]+v[1])/2];
+      tri(u,m,w,depth+1); tri(m,v,w,depth+1); return;
     }
     // ShapeGeometry rotated X by +pi/2 faces down; terrain faces up.
     indices.push(vertex(a),vertex(c),vertex(b));
@@ -123,7 +148,7 @@ export function buildGradedCap(shapes, map, material) {
 
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
-export function drapeMeshes(root, map, baseHeight = 0) {
+export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {
   if (!map?.terrain?.elevationZones?.length) return;
   root.updateWorldMatrix(true,true);
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
@@ -134,7 +159,7 @@ export function drapeMeshes(root, map, baseHeight = 0) {
     let moved = false;
     for(let i=0;i<pos.count;i++){
       p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
-      const lift=landHeight(p.x,p.z,map)-baseHeight;
+      const lift=landHeight(p.x,p.z,map)-baseHeight+clearance;
       if(Math.abs(lift)<1e-6)continue;
       p.y+=lift; p.applyMatrix4(inv);
       pos.setXYZ(i,p.x,p.y,p.z);

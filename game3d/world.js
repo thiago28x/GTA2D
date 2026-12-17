@@ -33,6 +33,7 @@ import {
   getApproxBuildingSize,
   getAssetApproxSize,
   getDriveThroughWallColliders,
+  viceKeyDrivingFootprint,
   getRotatedAabbExtents,
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
@@ -220,7 +221,8 @@ export function populateIslandWorld(
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(cleanRecipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-    const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD };
+    const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD,
+      drivingFootprint: viceKeyDrivingFootprint(map, lotId, sz) };
     colliders.push(colliderRef);
 
     const footprintRef = {
@@ -640,6 +642,7 @@ export function populateIslandWorld(
             lotEntry.colliderRef.rotY = rotY;
             lotEntry.colliderRef.body = sz.body;
             lotEntry.colliderRef.platform = sz.platform;
+            lotEntry.colliderRef.drivingFootprint = viceKeyDrivingFootprint(map, entry.id, sz);
             lotEntry.colliderRef.x = obj.position.x;
             lotEntry.colliderRef.z = obj.position.z;
             lotEntry.colliderRef.halfW = rotExt.halfW;
@@ -715,6 +718,7 @@ export function populateIslandWorld(
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,
+              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -764,6 +768,7 @@ export function populateIslandWorld(
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,
+              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });

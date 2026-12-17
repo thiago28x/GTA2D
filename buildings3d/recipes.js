@@ -1160,6 +1160,43 @@ export const PRESETS = {
     features: { doorAwning: true, yardBase: true },
   },
 
+  viceNetLoft: {
+    archetype:"commercialHall", category:"marina", label:"Redban Net Loft & Rigging", seed:6511,
+    palette:{...PALETTES.redbanMarina,wall:"#ac7c62",roof:"#445d60",roofTrim:"#294348",bayDoor:"#517473",signBg:"#ead4a0",signText:"#28373a"},
+    commercial:{variant:"boatShed",width:8.2,depth:5.0,wallHeight:2.95,roofHeight:1.07,signText:"NET & LINE",neon:"#e6bc80"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceFishPacking: {
+    archetype:"commercialHall", category:"marina", label:"Citrus Fish Packing", seed:6512,
+    palette:{...PALETTES.redbanMarina,wall:"#8ea39a",roof:"#677a78",roofTrim:"#314947",bayDoor:"#4c6570",signBg:"#d3e4d5",signText:"#234f55"},
+    commercial:{variant:"boatShed",width:9.8,depth:5.8,wallHeight:3.15,roofHeight:1.12,signText:"FISH PACKING",neon:"#aae2d8"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceIceHouse: {
+    archetype:"commercialHall", category:"marina", label:"Seagrape Ice & Cold Storage", seed:6513,
+    palette:{...PALETTES.redbanMarina,wall:"#9fa9ab",roof:"#537080",roofTrim:"#3d515e",bayDoor:"#83939d",signBg:"#d8e9ec",signText:"#284e64"},
+    commercial:{variant:"boatShed",width:8.9,depth:5.6,wallHeight:3.02,roofHeight:.87,signText:"ICE STORAGE",neon:"#afdbf8"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceNetMarket: {
+    archetype:"commercialHall", category:"shops", label:"Dayboat Fish Market", seed:6514,
+    palette:{...PALETTES.redbanMarina,wall:"#c8b88e",roof:"#5b7868",roofTrim:"#3f534c",awning:"#aa513c",signBg:"#f2dcad",signText:"#2d5347"},
+    commercial:{variant:"commercial",width:6.5,depth:4.45,wallHeight:2.8,roofHeight:1.02,signText:"DAYBOAT FISH",neon:"#e6d08e"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  vicePearlBakery: {
+    archetype:"commercialHall", category:"shops", label:"Pearl Bakery & Coffee", seed:6515,
+    palette:{...PALETTES.creamStucco,wall:"#f1d8c6",roof:"#627b83",roofTrim:"#48616b",awning:"#668384",signBg:"#f4e4c9",signText:"#3c5e64"},
+    commercial:{variant:"commercial",width:6.1,depth:4.4,wallHeight:2.85,roofHeight:.85,flatRoof:true,signText:"PEARL BAKERY",neon:"#e9c2aa"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+  viceLaurelBoutique: {
+    archetype:"commercialHall", category:"shops", label:"Laurel Bay Outfitters", seed:6516,
+    palette:{...PALETTES.creamStucco,wall:"#dccbc2",roof:"#637384",roofTrim:"#354a61",awning:"#873e63",signBg:"#ead6e6",signText:"#4d2647"},
+    commercial:{variant:"commercial",width:6.4,depth:4.6,wallHeight:3.0,roofHeight:.88,flatRoof:true,signText:"LAUREL BAY",neon:"#e1a5cd"},
+    roofStyle:"corrugated",features:{yardBase:false},
+  },
+
   barberShop: {
     archetype: "commercialHall",
     category: "shops",

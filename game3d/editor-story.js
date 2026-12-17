@@ -74,8 +74,9 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     label.append(node); grid.append(label);
     return [node, label];
   };
-  const [xInput] = input("X", "0.1");
-  const [zInput] = input("Map Y (world Z)", "0.1");
+  // The editor displays and saves hundredths; native validation must agree.
+  const [xInput] = input("X", "0.01");
+  const [zInput] = input("Map Y (world Z)", "0.01");
   const [hInput, hLabel] = input("Heading °", "1");
   const row = element("div", "row");
   const set = element("button", null, "Set on map");

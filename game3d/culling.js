@@ -31,6 +31,15 @@ const BASE_TIER_DIST = {
 
 // Base LOD swap distance (detailed -> simplified) for fences at Medium
 const BASE_FENCE_LOD_DIST = 38;
+// Close garnish is additive; keep its cutoff below the building draw distance.
+const TRAILER_DETAIL_ENTER_SQ = 32 ** 2;
+const TRAILER_DETAIL_EXIT_SQ = 38 ** 2;
+
+function prepareEntry(entry) {
+  if (!entry?.obj || entry.obj.userData?.deletedByMap) return null;
+  const detail = entry.obj.children?.find(obj => obj.userData.trailerCloseDetail);
+  return detail ? { ...entry, detailNear: detail } : entry;
+}
 
 export function getDrawDistancePreset(level) {
   const id = Math.max(1, Math.min(DRAW_DISTANCE_PRESETS.length, Math.round(Number(level) || 2)));
@@ -75,15 +84,14 @@ export class DrawDistanceManager {
    * @param {THREE.Object3D} [entry.lodFar] - Optional simplified child shown at medium distance
    */
   add(entry) {
-    if (!entry || !entry.obj || entry.obj.userData?.deletedByMap) return;
-    this.entries.push(entry);
+    const prepared = prepareEntry(entry);
+    if (prepared) this.entries.push(prepared);
   }
 
   addMany(list) {
     if (!Array.isArray(list)) return;
     for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      if (e?.obj && !e.obj.userData?.deletedByMap) this.entries.push(e);
+      this.add(list[i]);
     }
   }
 
@@ -111,6 +119,7 @@ export class DrawDistanceManager {
             e.lodNear.visible = false;
             e.lodFar.visible = true;
           }
+          if (e.detailNear) e.detailNear.visible = false;
         }
         this._wasOverview = true;
       }
@@ -153,6 +162,10 @@ export class DrawDistanceManager {
       }
       if (e.obj.visible !== vis) e.obj.visible = vis;
 
+      if (e.detailNear) {
+        const threshold = e.detailNear.visible ? TRAILER_DETAIL_EXIT_SQ : TRAILER_DETAIL_ENTER_SQ;
+        e.detailNear.visible = vis && dSq <= threshold;
+      }
       if (vis && e.lodNear && e.lodFar) {
         const useNear = dSq <= fenceLodSq;
         if (e.lodNear.visible !== useNear) e.lodNear.visible = useNear;

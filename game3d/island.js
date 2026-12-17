@@ -163,7 +163,7 @@ function joinedRoadSections(entries, bridges) {
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded, refineGrade) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -248,7 +248,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       return [x,z,rx,rz,h-0.039*dip];
     });
     const strip = (offset, w, top, thickness, material, path = row) => {
-      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded);
+      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade);
       mesh.userData.roadId = road.id;
       group.add(mesh);
       return mesh;
@@ -515,6 +515,8 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   }
 
   const bridges = bridgeProfiles(map);
+  const graded = Boolean(map?.terrain?.elevationZones?.length);
+  const viceKeyGrade = graded && map?.regionId === "vice-key-1";
   const layouts = joinedRoadSections(sampledRoads, bridges);
   const pavement = [];
   for (const { road, samples, width } of sampledRoads) {
@@ -536,7 +538,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
       j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), Boolean(map?.terrain?.elevationZones?.length)));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), graded, viceKeyGrade));
   }
   for (const joint of bridges?.joints ?? []) addBridgeJoint(roadGroup, joint, mats);
   if (map?.terrain?.elevationZones?.length) {
@@ -544,7 +546,9 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     const furnishings = [];
     roadGroup.traverse(o => { if (o.userData.gradeUpright) furnishings.push(o); });
     for (const o of furnishings) o.removeFromParent();
-    drapeMeshes(roadGroup,map);
+    // A few centimetres of render clearance keeps the faceted land from
+    // showing through the asphalt/sidewalk where their triangle seams differ.
+    drapeMeshes(roadGroup, map, 0, viceKeyGrade ? 0.035 : 0);
     for (const o of furnishings) {
       o.position.y += landHeight(o.position.x,o.position.z,map);
       roadGroup.add(o);
