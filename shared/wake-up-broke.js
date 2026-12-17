@@ -36,7 +36,7 @@ export const WAKE_ENGLISH = Object.freeze({
   "wake.intro.objective": "Watch the opening at Travis's trailer.",
   "wake.intro.travis.drive": "That smoke's fine. It means the engine's still in there.",
   "wake.intro.luana.crash": "My Corsa! Were you driving with your eyes closed or your ego open?",
-  "wake.intro.travis.wall": "That wall came out of nowhere.",
+  "wake.intro.travis.wall": "Wait. That's my trailer.",
   "wake.intro.luana.stuff": "That was my car, Travis. Now how the hell are you getting around?",
   "wake.intro.travis.jake": "I need a new ride. Hey, kid. Jake's got a yellow Caminbro at that blue stilt house.",
   "wake.intro.luana.gta": "You gonna GTA Jake?!",

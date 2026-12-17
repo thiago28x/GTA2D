@@ -5,15 +5,15 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { portraitElement } from "./npc-ui.js";
 import { WAKE_INTRO_CUES, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
+import { WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "./wake-crash-stage.js";
 
 const IMPACT = 2.65;
 const END = 23.6;
-const HEADING = .98;
-const FORWARD = [Math.sin(HEADING), Math.cos(HEADING)];
-const RIGHT = [Math.cos(HEADING), -Math.sin(HEADING)];
+const EXIT_START = 3.12;
+const EXIT_END = 4.42;
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 
-export function createWakeIntro({ renderer, layout, actors, ground, profileId, impactSfx, clearInput }) {
+export function createWakeIntro({ renderer, layout, map, actors, ground, profileId, impactSfx, clearInput }) {
   const wrapper = document.createElement("section");
   wrapper.className = "wake-intro";
   wrapper.hidden = true;
@@ -52,31 +52,12 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
   wrapper.append(top, skip, subtitle);
   document.body.append(wrapper);
 
-  const origin = layout.crash;
+  const stage = wakeCrashStage(map, layout.crash);
   const rig = new THREE.Group();
-  rig.name = "Wake Up Broke / Corsa crash";
+  rig.name = "Wake Up Broke / Corsa hits Travis's trailer";
   const car = buildCar("corsaWind", { forwardAxis: "z", color: "#299890" });
   rig.add(car.group);
-  const loc = (fore, side) => [
-    origin.x + FORWARD[0] * fore + RIGHT[0] * side,
-    origin.z + FORWARD[1] * fore + RIGHT[1] * side,
-  ];
-  const position = (group, fore, side, y = 0) => {
-    const [x, z] = loc(fore, side);
-    group.position.set(x, ground(x, z) + y, z);
-  };
-  const concrete = new THREE.MeshLambertMaterial({ color: "#a9977f", flatShading: true });
-  const blockShape = new THREE.BoxGeometry(1.45, .58, .48);
-  const wall = new THREE.Group();
-  for (let row = 0; row < 2; row++) for (let col = -1; col <= 1; col++) {
-    const block = new THREE.Mesh(blockShape, concrete);
-    block.position.set(col * 1.48 + (row ? .10 : 0), .30 + row * .6, 0);
-    wall.add(block);
-  }
-  position(wall, 2.34, 0);
-  wall.rotation.y = HEADING;
-  rig.add(wall);
-  const loosened = wall.children[4];
+  const position = (group, { x, z }, y = 0) => group.position.set(x, ground(x, z) + y, z);
   const smokeGeo = new THREE.IcosahedronGeometry(.42, 0);
   const smokeColors = ["#b0a59a", "#786762", "#615755"];
   const puffs = Array.from({ length: 14 }, (_, i) => {
@@ -91,7 +72,8 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
     const model = buildNpc(actor?.presetId ?? (i ? "luana_caminos" : "travis_philips"));
     model.group.visible = false;
     rig.add(model.group);
-    return { id, name: i ? "Luana" : "Travis", model, side: i ? 1 : -1 };
+    model.group.name = i ? "Luana / passenger door" : "Travis / driver door";
+    return { id, model, side: WAKE_SEAT_SIDE[id] };
   });
   rig.visible = false;
   renderer.scene.add(rig);
@@ -114,11 +96,11 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
     if (!hadHiddenHud) document.body.classList.remove("game-ui-hidden");
     if (oldMode && renderer.mode !== oldMode) renderer.setMode(oldMode);
     clearInput();
-    // The staged wreck and wall never become live road obstacles.
+    // The cinematic car is not a live road obstacle or a change to the map.
     renderer.scene.remove(rig);
     car.dispose?.();
     for (const { model } of people) model.dispose();
-    blockShape.dispose(); concrete.dispose(); smokeGeo.dispose();
+    smokeGeo.dispose();
     for (const particle of puffs) particle.material.dispose();
   }
   skip.addEventListener("click", finish);
@@ -144,35 +126,52 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
     }
     if (!playing) return;
     const t = (now - startedAt) / 1000;
-    const travel = t < IMPACT ? -16 * (1 - (t / IMPACT) ** 1.18) : 0;
-    position(car.group, travel, 0, .05);
-    car.group.rotation.set(t < IMPACT ? .015 : -.07, HEADING - (t >= IMPACT ? .07 : 0), t < IMPACT ? .03 : .07);
-    for (let i = 0; i < puffs.length; i++) {
-      const f = playing ? (t * .53 + i / puffs.length) % 1 : (now * .00017 + i / puffs.length) % 1;
-      const distance = t < IMPACT ? 3.8 : 1.55;
-      position(puffs[i], travel + 1.47 - f * distance, Math.sin(i * 5 + f * 3) * f * .85,
-        .74 + f * (t < IMPACT ? 1.6 : 2.8));
-      puffs[i].scale.setScalar((.27 + f * 1.65) * (t < IMPACT ? .8 : 1.0));
-      puffs[i].material.opacity = (1 - f) * (playing ? .49 : .20);
-    }
-    if (!playing) return;
-
     const hit = t >= IMPACT;
+    const drive = stage.at(Math.min(1, (t / IMPACT) ** 1.1));
+    const jolt = hit ? Math.max(0, 1 - (t - IMPACT) / .55) : 0;
+    position(car.group, drive, .05);
+    car.group.rotation.set(hit ? .025 + .10 * jolt : .012, drive.heading, .03 * jolt);
+    const carPoint = (fore, left) => ({
+      x: drive.x + Math.sin(drive.heading) * fore + Math.cos(drive.heading) * left,
+      z: drive.z + Math.cos(drive.heading) * fore - Math.sin(drive.heading) * left,
+    });
+    for (let i = 0; i < puffs.length; i++) {
+      const f = (t * .53 + i / puffs.length) % 1;
+      const distance = hit ? 1.55 : 3.8;
+      position(puffs[i], carPoint(1.32 - f * distance, Math.sin(i * 5 + f * 3) * f * .85),
+        .74 + f * (hit ? 2.8 : 1.6));
+      puffs[i].scale.setScalar((.27 + f * 1.65) * (hit ? 1 : .8));
+      puffs[i].material.opacity = (1 - f) * .49;
+    }
+
     if (hit && !didImpact) {
       didImpact = true;
       impactSfx();
     }
-    if (hit) {
-      loosened.rotation.z = -.17;
-      loosened.position.y = .79;
-    }
-    for (const { model, side } of people) {
-      model.group.visible = t > 3.2;
-      const exit = ease((t - 3.2) / .72);
-      position(model.group, -.65 + (side < 0 ? -.45 : .24) * exit, side * (1.05 + exit * 1.24), .025);
-      model.group.rotation.y = HEADING + (side < 0 ? Math.PI / 2 : -Math.PI / 2) +
-        Math.sin(t * (side < 0 ? 5.5 : 3.7)) * .13;
-      model.group.position.y += Math.sin(t * 7 + side) * .021;
+    const circle = wakeLuanaLoop(Math.max(0, t - EXIT_END));
+    const luanaPosition = stage.point(circle.fore, circle.left);
+    for (const { id, model, side } of people) {
+      model.group.visible = t > EXIT_START;
+      const exit = ease((t - EXIT_START) / (EXIT_END - EXIT_START));
+      const driver = id === "travis-philips";
+      if (t < EXIT_END) {
+        const fore = .14 + ((driver ? -.3 : -.86) - .14) * exit;
+        const left = side * (.58 + ((driver ? 2.15 : 2.35) - .58) * exit);
+        position(model.group, stage.point(fore, left), .025);
+        model.group.rotation.y = stage.heading + side * Math.PI / 2;
+        model.setPose("walk", t * 9);
+      } else if (driver) {
+        position(model.group, stage.point(-.3, 2.15), .025);
+        model.group.rotation.y = Math.atan2(luanaPosition.x - model.group.position.x,
+          luanaPosition.z - model.group.position.z);
+        model.setPose("idle", t);
+      } else {
+        position(model.group, luanaPosition, .025);
+        const next = wakeLuanaLoop(t - EXIT_END + .035);
+        const facing = stage.point(next.fore, next.left);
+        model.group.rotation.y = Math.atan2(facing.x - luanaPosition.x, facing.z - luanaPosition.z);
+        model.setPose("panic", t * 2.3);
+      }
     }
 
     let cue = -1;
@@ -195,11 +194,17 @@ export function createWakeIntro({ renderer, layout, actors, ground, profileId, i
 
     const camera = renderer.camera;
     const bump = reduced ? 0 : Math.max(0, 1 - Math.abs(t - IMPACT) * 5) * .15;
-    const talking = t > 4.1;
-    const [cx, cz] = talking ? loc(-4.3 - (t - 4.1) * .019, 6.6) : loc(travel - 5.4, 5.8);
-    const [tx, tz] = talking ? loc(-.34, .04) : loc(travel + .9, .03);
-    camera.position.set(cx + bump * Math.sin(t * 95), ground(cx, cz) + (talking ? 2.88 : 2.65) + bump, cz);
-    camera.lookAt(tx, ground(tx, tz) + (talking ? .87 : .6), tz);
+    const take = ease((t - 2.8) / .9);
+    const follow = carPoint(-5.4, 5.8);
+    const wide = stage.point(-7.0, 7.5);
+    const focus = carPoint(.9, .03);
+    const sceneCenter = stage.point(.10, -.42);
+    const cx = THREE.MathUtils.lerp(follow.x, wide.x, take);
+    const cz = THREE.MathUtils.lerp(follow.z, wide.z, take);
+    const tx = THREE.MathUtils.lerp(focus.x, sceneCenter.x, take);
+    const tz = THREE.MathUtils.lerp(focus.z, sceneCenter.z, take);
+    camera.position.set(cx + bump * Math.sin(t * 95), ground(cx, cz) + 2.65 + take * 1.05 + bump, cz);
+    camera.lookAt(tx, ground(tx, tz) + .7 + take * .42, tz);
     camera.updateMatrixWorld();
     if (t >= END) finish();
   }
