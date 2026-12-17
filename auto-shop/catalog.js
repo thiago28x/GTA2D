@@ -1,3 +1,4 @@
+import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 
 export const CARS = [
@@ -36,7 +37,7 @@ export const DEPARTMENTS = [
   ]},
   { id:"paint", badge:"02", name:"Paint & vinyl", detail:"Make it recognizable from across the bay.", slots:[
     {id:"paint", name:"Base color", options:items([
-      ["stock","Factory color",0,"Keep the original paint."],["petrol","Petrol teal",650,"Deep blue-green.","#087c83"],["coral","Vice coral",650,"Late-night neon red.","#f24d62"],["violet","Ultraviolet",900,"Saturated electric purple.","#713be6"],["cream","Bone white",650,"Warm ivory.","#f1dfb7"],["black","Midnight ink",650,"Blue-black.","#151e30"],["yellow","Mango",800,"Bright sunset gold.","#ffb21a"],["pink","Bubblegum",900,"Hot Miami pink.","#f063b8"],["custom","Custom mix",1450,"Choose any color in the picker."]])},
+      ["stock","Factory color",0,"Keep the original paint."],...PAINT_SWATCHES,["custom","Custom mix",1450,"Choose any color in the picker."]])},
     {id:"finish", name:"Finish", options:items([
       ["stock","Factory gloss",0,"Clean factory reflections."],["matte","Matte",1100,"Soft, low-sheen paint."],["metallic","Metalflake",2200,"Sharp panel reflections and metallic depth."],["pearl","Iridescent pearl",5200,"Paint shifts toward your accent under angled light."],["chrome","Show chrome",9500,"Mirror finish, tinted by the base color."]])},
     {id:"accent", name:"Second color", options:items([

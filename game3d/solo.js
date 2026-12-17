@@ -50,6 +50,7 @@ export async function connectSolo(net, map, regionId) {
       if (msg.type === S2C.NPC_STATE) net.onNpcState(msg);
       if (msg.type === S2C.INTERIOR_STATE) net.onInteriorState(msg);
       if (msg.type === S2C.INTERIOR_RESULT) net.onInteriorResult(msg);
+      if (msg.type === S2C.RESPRAY_RESULT) net.onResprayResult(msg);
       if (msg.type === S2C.PICKUP_RESULT) net.onPickupResult(msg);
       if (msg.type === S2C.PICKUP_TAKEN) net.onPickupTaken(msg);
       if (msg.type === S2C.SNAPSHOT) {
@@ -84,6 +85,9 @@ export async function connectSolo(net, map, regionId) {
           return room.handleInteriorExit(id);
         case C2S.INTERIOR_TRANSACT:
           return room.handleInteriorTransact(id, msg);
+        case C2S.RESPRAY_QUOTE:
+        case C2S.RESPRAY_CONFIRM:
+          return room.handleRespray(id, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);
         case C2S.PICKUP_CLAIM:
           return room.handlePickupClaim(id, msg.pickupId);
       }

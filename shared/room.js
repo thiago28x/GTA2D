@@ -1,4 +1,5 @@
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
+import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
@@ -164,6 +165,7 @@ export class GameRoom {
     this.combat = new Combat(this);
     this.tickCount = 0;
     this.travisCar = createTravisCarRuntime(this);
+    this.respray = createResprayCheckout(this);
     if (this.travisCar) {
       this.travisCar.fresh();
       if (this.missions) this.missions.stepsAuthority = {
@@ -875,6 +877,15 @@ export class GameRoom {
     if (point?.buildingId !== home.id || isPlayerInWater(point.x, point.z, .55, this.map)) return null;
     if (this.vehicles.grid.queryRadius(point.x, point.z, 1.8).length) return null;
     return { x: point.x, z: point.z };
+  }
+
+  async handleRespray(playerId, phase, message) {
+    const original = this.players.get(playerId);
+    const result = await this.respray.handle(playerId, phase, message);
+    if (result && original && this.players.get(playerId) === original) {
+      try { original.sendFn(encodeMessage({ type: S2C.RESPRAY_RESULT, ...result })); } catch {}
+    }
+    return result;
   }
 
   handleMissionAction(playerId, message) {

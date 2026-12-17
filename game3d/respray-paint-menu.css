@@ -1,0 +1,25 @@
+.mod-paint-layer{position:fixed;inset:0;display:grid;align-items:center;justify-items:end;padding:clamp(14px,5vw,72px);z-index:1300;background:linear-gradient(90deg,transparent 20%,#1c151382);box-sizing:border-box;pointer-events:auto;overflow:auto;color:#f8e9bd;font:600 14px/1.3 system-ui,sans-serif}
+.mod-paint-panel{width:min(100%,350px);box-sizing:border-box;color:#f8e9bd;background:linear-gradient(148deg,#494033,#2b2723 76%);border:2px solid #9d8052;box-shadow:5px 6px 0 #160f0cba,0 0 35px #08060366;padding:19px;isolation:isolate}
+.mod-paint-layer[data-shop=afterhours] .mod-paint-panel{background:#192033;border-color:#b396ed}
+.mod-paint-eyebrow,.mod-paint-label,.mod-paint-cost,.mod-paint-hex{font:800 11px/1.3 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+.mod-paint-eyebrow,.mod-paint-subtitle{color:#dbc7a1}
+.mod-paint-title{margin:0;color:#ffe7a6;font:950 clamp(25px,5vw,38px)/1.06 Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;text-transform:uppercase;font-stretch:condensed;text-shadow:2px 2px #6b3423}
+.mod-paint-subtitle{margin:5px 0 14px}
+.mod-paint-label{margin:0 0 6px}
+.mod-paint-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.mod-paint-layer .mod-paint-palette button.mod-paint-swatch{height:29px;clip-path:none;transform:none;padding:0;cursor:pointer;background:var(--swatch);border:2px solid #b5a282;box-shadow:inset 0 -5px 0 #0003}
+.mod-paint-layer .mod-paint-palette button.mod-paint-swatch[aria-pressed=true]{border-color:#ffe7a6;box-shadow:0 0 0 1px #ffe7a6,inset 0 0 0 1px #241911}
+.mod-paint-custom{display:flex;align-items:center;gap:8px;margin:14px 0;font-weight:800}
+.mod-paint-custom>span{flex:1}
+.mod-paint-custom input[type=color]{width:42px;height:31px;min-width:35px;border:1px solid #b5a282;padding:2px;background:#251d17;cursor:pointer}
+.mod-paint-hex{box-sizing:border-box;width:80px;padding:7px 5px;border:1px solid #b5a282;background:#251d17;color:#fff0cb}
+.mod-paint-hex[aria-invalid=true]{border-color:#ff9b71}
+.mod-paint-cost{display:flex;justify-content:space-between;padding:10px 0;border-top:1px dashed #b59c73;border-bottom:1px dashed #b59c73;color:#e2cda5}
+.mod-paint-cost strong{color:#fff2b8}
+.mod-paint-notice{color:#ffc4a9;margin:9px 0 0;font-size:12px}
+.mod-paint-actions{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.mod-paint-layer .mod-paint-panel .mod-paint-actions button{clip-path:none;transform:none;color:#ffeebd;border:1px solid #b19a71;background:#30251d;padding:8px 10px;font:800 12px/1.3 system-ui,sans-serif;cursor:pointer}
+.mod-paint-layer .mod-paint-panel .mod-paint-actions button.mod-paint-confirm{background:#e7be70;color:#231d17;border-color:#f5d68b;box-shadow:inset 0 -3px #9f6d3f}
+.mod-paint-layer button:disabled,.mod-paint-layer input:disabled{opacity:.65;cursor:default}
+.mod-paint-layer :focus-visible{outline:2px solid #fff6c4;outline-offset:2px}
+@media(max-width:550px){.mod-paint-layer{justify-items:center;align-items:end;padding:12px}.mod-paint-panel{max-width:350px}}

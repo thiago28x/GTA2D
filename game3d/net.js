@@ -78,6 +78,7 @@ export class NetClient {
     onNpcState,
     onInteriorState,
     onInteriorResult,
+    onResprayResult,
     onPickupResult,
     onPickupTaken,
     onChat,
@@ -97,6 +98,7 @@ export class NetClient {
     this.onNpcState = onNpcState || (() => {});
     this.onInteriorState = onInteriorState || (() => {});
     this.onInteriorResult = onInteriorResult || (() => {});
+    this.onResprayResult = onResprayResult || (() => {});
     this.onPickupResult = onPickupResult || (() => {});
     this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
@@ -249,6 +251,8 @@ export class NetClient {
         this.onInteriorState(msg);
       } else if (msg.type === S2C.INTERIOR_RESULT) {
         this.onInteriorResult(msg);
+      } else if (msg.type === S2C.RESPRAY_RESULT) {
+        this.onResprayResult(msg);
       } else if (msg.type === S2C.PICKUP_RESULT) {
         this.onPickupResult(msg);
       } else if (msg.type === S2C.PICKUP_TAKEN) {
@@ -438,6 +442,18 @@ export class NetClient {
   sendInteriorTransact(action, txId) {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId }));
+    return true;
+  }
+
+  sendResprayQuote() {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.RESPRAY_QUOTE }));
+    return true;
+  }
+
+  sendResprayConfirm(quoteId, color) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.RESPRAY_CONFIRM, quoteId, color }));
     return true;
   }
 

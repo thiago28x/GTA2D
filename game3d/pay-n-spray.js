@@ -1,0 +1,160 @@
+import { mountPaintMenu } from "./respray-paint-menu.js";
+
+const TIMEOUT = 8_000;
+const FALLBACK = "The garage couldn’t complete that request. Try again.";
+const messages = {
+  INSUFFICIENT_FUNDS: "Not enough cash for this paint job.",
+  DRIVER_REQUIRED: "Pull into the garage in a road vehicle.",
+  DRIVE_TO_APPROACH: "Stop on the garage apron to get a quote.",
+  STOP_VEHICLE: "Stop on the garage apron before repainting.",
+  INVALID_SELECTION: "Use a six-digit paint color, like #6538a1.",
+  QUOTE_EXPIRED: "That quote expired. Close this menu and ask for a new one.",
+  VEHICLE_CHANGED: "You changed vehicles. Ask for a new quote.",
+  GARAGE_UNAVAILABLE: "The paint garage is unavailable right now.",
+  CHECKOUT_PENDING: "The garage is still checking your payment. Try the same color again.",
+  STORY_VEHICLE_UNAVAILABLE: "Bring Jake’s Caminbro to this garage for Travis.",
+  PAYMENT_FAILED: "The garage couldn’t complete the payment. Try again.",
+};
+function resultError(error) {
+  if (typeof error !== "string") return FALLBACK;
+  return messages[error.toUpperCase()] || (/[a-z][ .]/i.test(error) ? error : FALLBACK);
+}
+
+export function isAtPayNSpray(vehicle, garage) {
+  if (!vehicle || !garage || !Number.isFinite(vehicle.x) || !Number.isFinite(vehicle.z)
+      || !Number.isFinite(vehicle.speed) || Math.abs(vehicle.speed) > 2.5) return false;
+  const distance = (point) => Math.hypot(vehicle.x - point.x, vehicle.z - point.z);
+  return distance(garage.apron) <= 4.2 || distance(garage.approach) <= 4.2;
+}
+
+/** Quotes are bound to the server's driver and car. No client paint,
+ * persistence or cash mutation happens before an authoritative receipt. */
+export function createPayNSpray({
+  sendQuote, sendConfirm, getVehicle, notify,
+  onOpened, onClosed, onReceipt, mountMenu = mountPaintMenu,
+  doc = document, timeout = TIMEOUT,
+}) {
+  let overlay, menu, quote, pendingQuote, pendingConfirm, attemptedColor;
+  let storyVisit = false;
+
+  function close(message) {
+    if (!overlay && !pendingQuote) return;
+    if (pendingQuote) clearTimeout(pendingQuote.timer);
+    pendingQuote = null;
+    if (pendingConfirm) {
+      clearTimeout(pendingConfirm.timer);
+      pendingConfirm.resolve({ ok: false, error: message || FALLBACK });
+    }
+    pendingConfirm = null;
+    const wasOpen = Boolean(overlay);
+    menu?.destroy();
+    overlay?.remove();
+    menu = overlay = quote = attemptedColor = null;
+    if (wasOpen) onClosed?.();
+    if (message) notify?.(message);
+  }
+
+  function open({ automatic = false } = {}) {
+    const vehicle = getVehicle();
+    if (!vehicle || overlay || pendingQuote) return false;
+    pendingQuote = {
+      automatic, vehicleId: vehicle.netId,
+      timer: setTimeout(() => {
+        pendingQuote = null;
+        if (!automatic) notify?.("The garage didn’t answer. Try again.");
+      }, timeout),
+    };
+    if (!sendQuote()) {
+      clearTimeout(pendingQuote?.timer);
+      pendingQuote = null;
+      if (!automatic) notify?.("The garage is offline.");
+      return false;
+    }
+    return true;
+  }
+
+  function confirm(color) {
+    if (!quote || pendingConfirm) return Promise.resolve({ ok: false, error: FALLBACK });
+    // An interrupted request must retry the exact same quote and color.
+    if (attemptedColor && color !== attemptedColor) {
+      menu?.setColor(attemptedColor);
+      return Promise.resolve({ ok: false, error: "Retry the same color while the garage checks your last request." });
+    }
+    return new Promise(resolve => {
+      const previous = attemptedColor;
+      attemptedColor = color;
+      pendingConfirm = {
+        resolve,
+        timer: setTimeout(() => {
+          pendingConfirm = null;
+          resolve({ ok: false, error: "No receipt yet. Retry to check the same paint job; you won’t be charged twice." });
+        }, timeout),
+      };
+      if (!sendConfirm(quote.quoteId, color)) {
+        clearTimeout(pendingConfirm?.timer);
+        pendingConfirm = null;
+        attemptedColor = previous;
+        resolve({ ok: false, error: "Reconnecting to the garage. Try again once you’re online." });
+      }
+    });
+  }
+
+  function receive(msg) {
+    if (msg.phase === "quote") {
+      if (!pendingQuote) return;
+      const requested = pendingQuote;
+      clearTimeout(requested.timer);
+      pendingQuote = null;
+      if (!msg.ok) {
+        if (!requested.automatic) notify?.(resultError(msg.error));
+        return;
+      }
+      // Don’t open a delayed quote after a player exited or switched cars.
+      if (!msg.quoteId || msg.vehicleId !== requested.vehicleId || msg.vehicleId !== getVehicle()?.netId) return;
+      quote = msg;
+      overlay = doc.createElement("div");
+      overlay.className = "game-respray-overlay";
+      const host = doc.createElement("div");
+      overlay.append(host);
+      doc.body.append(overlay);
+      menu = mountMenu(host, {
+        theme: "pay-n-spray", color: msg.color,
+        quote: { price: msg.price, story: msg.story },
+        onConfirm: confirm, onCancel: () => close(),
+      });
+      onOpened?.();
+      return;
+    }
+    if (msg.phase !== "confirm") return;
+    if (!quote || msg.quoteId !== quote.quoteId) return;
+    if (msg.ok) onReceipt?.(msg);
+    const current = pendingConfirm;
+    if (current) clearTimeout(current.timer);
+    pendingConfirm = null;
+    if (msg.ok) {
+      current?.resolve({ ok: true });
+      close();
+    } else {
+      if (String(msg.error).toUpperCase() !== "CHECKOUT_PENDING") attemptedColor = null;
+      const error = resultError(msg.error);
+      current?.resolve({ ok: false, error });
+      if (!current) menu?.setError(error);
+    }
+  }
+
+  function update({ storyEligible }) {
+    const vehicle = getVehicle();
+    if (!vehicle) {
+      storyVisit = false;
+      if (!pendingConfirm) close();
+      return;
+    }
+    if (!storyEligible) { storyVisit = false; return; }
+    if (!storyVisit) {
+      storyVisit = true;
+      open({ automatic: true });
+    }
+  }
+
+  return { open, receive, update, close, get active() { return Boolean(overlay); } };
+}
