@@ -126,7 +126,8 @@ export class DrivableVehicle {
 
   hasDriverDoor() {
     const list = this.closeupModel?.doors?.length ? this.closeupModel.doors : this.doors;
-    return Boolean(list?.some((d) => d.side === -1));
+    const d = list?.find((door) => door.side === -1);
+    return Boolean(d && d.damageStatus !== "detached");
   }
 
   /**
@@ -158,8 +159,11 @@ export class DrivableVehicle {
    * (0 extra GPU meshes/draw calls on intact cars).
    */
   triggerImpactDeformation(impactSpeed, scene, options = {}) {
-    if (impactSpeed < 5.0 || !isHoodDeformableCar(this)) return null;
+    if (impactSpeed < 4.8) return null;
     if (!this.deformation) {
+      if (!isHoodDeformableCar(this) && !(this.doors?.length || this.closeupModel?.doors?.length)) {
+        return null;
+      }
       const targetScene = scene || this.group.parent?.parent || this.group.parent;
       if (!targetScene) return null;
       // Temporarily expose closeupModel as `detailed` if active so show-models deform too
@@ -187,6 +191,7 @@ export class DrivableVehicle {
       if (!list?.length) return;
       for (let i = 0; i < list.length; i++) {
         const door = list[i];
+        if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
         if (door.open !== door.target) {
           door.open = door.target > door.open
             ? Math.min(door.target, door.open + step)

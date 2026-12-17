@@ -12,6 +12,9 @@ export const DEFORMATION_PROTOTYPE_CAR_ID = "tanCompactSedan";
 const WALL_GRAVITY = 22;
 const BUCKLE_IMPACT_SPEED = 5.0; // m/s: pops & buckles the hood
 const DETACH_IMPACT_SPEED = 11.5; // m/s: tears the hood off and sends it flying
+const DOOR_LOOSE_IMPACT_SPEED = 4.8; // m/s: pops & loosens struck side door
+const DOOR_DETACH_IMPACT_SPEED = 10.5; // m/s: tears struck side door off
+const DOOR_SWING_MAX = 1.05;
 
 // Non-car / cab-over / novelty vehicles that should NOT get a front hood rig
 const EXCLUDED_LOTS = new Set(["bikes", "air-sea"]);
@@ -581,18 +584,36 @@ function applyHoodBuckle(rig, amount, skewZ = 0) {
 }
 
 /**
- * Attaches a modular hood deformation controller to any normal-looking car,
- * SUV, pickup, or van (skips bikes, boats, aircraft, tanks, buses, heavy equipment).
+ * Attaches a modular deformation controller (hood + side doors) to any eligible car.
  */
 export function attachVehicleDeformation(entry, scene) {
-  if (!entry || !entry.bodyGroup || !isHoodDeformableCar(entry)) {
-    return null;
-  }
+  if (!entry || !entry.bodyGroup) return null;
 
-  const metrics = resolveHoodMetrics(entry);
-  if (!metrics) return null;
+  const hasHood = isHoodDeformableCar(entry);
+  const metrics = hasHood ? resolveHoodMetrics(entry) : null;
+  const rig = metrics ? buildCarHoodRig(metrics) : null;
 
-  const rig = buildCarHoodRig(metrics);
+  const doorList = entry.detailed?.doors?.length
+    ? entry.detailed.doors
+    : (entry.doors || []);
+
+  if (!rig && doorList.length === 0) return null;
+
+  const doorStates = doorList.map((door) => ({
+    door,
+    originalParent: door.group.parent,
+    restPos: door.group.position.clone(),
+    restRot: door.group.rotation.clone(),
+    status: "intact", // "intact" | "loose" | "detached"
+    angle: 0,
+    targetAngle: 0,
+    angVel: 0,
+    cooldown: 0,
+    flyingVel: new THREE.Vector3(),
+    flyingAngVel: new THREE.Vector3(),
+    bounces: 0,
+    resting: false,
+  }));
 
   const state = {
     hoodStatus: "intact", // "intact" | "buckled" | "detached"
@@ -610,15 +631,42 @@ export function attachVehicleDeformation(entry, scene) {
   };
 
   function reset() {
-    if (rig.hoodPivot.parent !== rig.targetBodyGroup) {
-      rig.hoodPivot.removeFromParent();
-      rig.targetBodyGroup.add(rig.hoodPivot);
+    if (rig) {
+      if (rig.hoodPivot.parent !== rig.targetBodyGroup) {
+        rig.hoodPivot.removeFromParent();
+        rig.targetBodyGroup.add(rig.hoodPivot);
+      }
+      rig.hoodPivot.position.set(rig.rearX, rig.rearY + 0.014, 0);
+      rig.hoodPivot.rotation.set(0, 0, rig.slopeAngle);
+      rig.hoodPivot.scale.set(1, 1, 1);
+      rig.hoodPivot.visible = !rig.isShowModel;
+      rig.engineBay.visible = false;
+      applyHoodBuckle(rig, 0, 0);
     }
-    rig.hoodPivot.position.set(rig.rearX, rig.rearY + 0.014, 0);
-    rig.hoodPivot.rotation.set(0, 0, rig.slopeAngle);
-    rig.hoodPivot.scale.set(1, 1, 1);
-    rig.hoodPivot.visible = !rig.isShowModel;
-    rig.engineBay.visible = false;
+
+    for (const ds of doorStates) {
+      if (ds.originalParent && ds.door.group.parent !== ds.originalParent) {
+        ds.door.group.removeFromParent();
+        ds.originalParent.add(ds.door.group);
+      }
+      ds.door.group.position.copy(ds.restPos);
+      ds.door.group.rotation.copy(ds.restRot);
+      ds.door.group.scale.set(1, 1, 1);
+      ds.door.group.visible = false;
+      if (ds.door.doorway) ds.door.doorway.visible = false;
+      ds.door.open = 0;
+      ds.door.target = 0;
+      ds.door.damageStatus = "intact";
+      ds.status = "intact";
+      ds.angle = 0;
+      ds.targetAngle = 0;
+      ds.angVel = 0;
+      ds.cooldown = 0;
+      ds.flyingVel.set(0, 0, 0);
+      ds.flyingAngVel.set(0, 0, 0);
+      ds.bounces = 0;
+      ds.resting = false;
+    }
 
     state.hoodStatus = "intact";
     state.buckleAmount = 0;
@@ -632,12 +680,48 @@ export function attachVehicleDeformation(entry, scene) {
     state.flyingAngVel.set(0, 0, 0);
     state.bounces = 0;
     state.resting = false;
+  }
 
-    applyHoodBuckle(rig, 0, 0);
+  function detachDoor(ds, impactSpeed, nx, nz) {
+    if (ds.status === "detached") return;
+    ds.status = "detached";
+    ds.door.damageStatus = "detached";
+    ds.door.group.visible = true;
+    if (ds.door.doorway) ds.door.doorway.visible = true;
+
+    entry.group.updateMatrixWorld(true);
+    const worldPos = new THREE.Vector3();
+    const worldQuat = new THREE.Quaternion();
+    const worldScale = new THREE.Vector3();
+    ds.door.group.matrixWorld.decompose(worldPos, worldQuat, worldScale);
+
+    ds.door.group.removeFromParent();
+    scene.add(ds.door.group);
+    ds.door.group.position.copy(worldPos);
+    ds.door.group.quaternion.copy(worldQuat);
+    ds.door.group.scale.copy(worldScale);
+
+    const launch = clamp(impactSpeed * 0.42, 3.8, 10.5);
+    const tx = -nz;
+    const tz = nx;
+    const kick = (Math.random() - 0.5) * 3.2;
+
+    ds.flyingVel.set(
+      nx * launch * 0.65 + tx * kick,
+      3.8 + clamp(impactSpeed * 0.2, 1.2, 4.2),
+      nz * launch * 0.65 + tz * kick
+    );
+    ds.flyingAngVel.set(
+      (Math.random() - 0.5) * 6.5,
+      (Math.random() - 0.5) * 8.0,
+      (Math.random() - 0.5) * 6.5
+    );
+    ds.bounces = 0;
+    ds.resting = false;
   }
 
   function detachHood(impactSpeed, nx, nz) {
-    if (state.hoodStatus === "detached") return;
+    if (!rig || state.hoodStatus === "detached") return;
     state.hoodStatus = "detached";
     state.buckleAmount = Math.max(state.buckleAmount, 0.85);
     applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
@@ -677,38 +761,75 @@ export function attachVehicleDeformation(entry, scene) {
   }
 
   function onImpact(impactSpeed, { nx = -1, nz = 0, frontFactor = 1 } = {}) {
-    if (state.impactCooldown > 0) return { changed: false, status: state.hoodStatus };
     state.lastImpactSpeed = impactSpeed;
+    let changed = false;
 
-    if (frontFactor < 0.25 || impactSpeed < BUCKLE_IMPACT_SPEED) {
-      return { changed: false, status: state.hoodStatus };
+    // 1. Frontal / front-quarter impact -> hood buckle or detach
+    if (rig && state.impactCooldown <= 0 && frontFactor >= 0.25 && impactSpeed >= BUCKLE_IMPACT_SPEED) {
+      state.impactCooldown = 0.28;
+      const prev = state.hoodStatus;
+
+      if (state.hoodStatus === "intact") {
+        state.buckleSkew = (Math.random() - 0.5) * 1.4;
+        if (impactSpeed >= DETACH_IMPACT_SPEED) {
+          detachHood(impactSpeed, nx, nz);
+        } else {
+          state.hoodStatus = "buckled";
+          state.buckleAmount = clamp((impactSpeed - BUCKLE_IMPACT_SPEED) / 7.5 + 0.45, 0.45, 0.9);
+          state.hingeTarget = 0.24 + state.buckleAmount * 0.26;
+          state.hingeVel = 5.5;
+          rig.hoodPivot.visible = true;
+          rig.engineBay.visible = true;
+          applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
+        }
+      } else if (state.hoodStatus === "buckled") {
+        if (impactSpeed >= BUCKLE_IMPACT_SPEED * 1.15) {
+          detachHood(impactSpeed, nx, nz);
+        } else {
+          state.hingeVel += 4.2;
+        }
+      }
+      if (prev !== state.hoodStatus) changed = true;
     }
 
-    state.impactCooldown = 0.28;
-    const prev = state.hoodStatus;
-
-    if (state.hoodStatus === "intact") {
-      state.buckleSkew = (Math.random() - 0.5) * 1.4;
-      if (impactSpeed >= DETACH_IMPACT_SPEED) {
-        detachHood(impactSpeed, nx, nz);
-      } else {
-        state.hoodStatus = "buckled";
-        state.buckleAmount = clamp((impactSpeed - BUCKLE_IMPACT_SPEED) / 7.5 + 0.45, 0.45, 0.9);
-        state.hingeTarget = 0.24 + state.buckleAmount * 0.26;
-        state.hingeVel = 5.5;
-        rig.hoodPivot.visible = true;
-        rig.engineBay.visible = true;
-        applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
-      }
-    } else if (state.hoodStatus === "buckled") {
-      if (impactSpeed >= BUCKLE_IMPACT_SPEED * 1.15) {
-        detachHood(impactSpeed, nx, nz);
-      } else {
-        state.hingeVel += 4.2;
+    // 2. Side / quarter impact -> knock struck side door loose or tear it off
+    if (doorStates.length > 0 && impactSpeed >= DOOR_LOOSE_IMPACT_SPEED) {
+      const h = entry.heading || 0;
+      // Left/driver vector in world XZ (+X in DrivableVehicle local space)
+      const lx = Math.cos(h);
+      const lz = -Math.sin(h);
+      // Outward impact normal pointing toward the car: negative dot => hit on driver side (-1)
+      const sideDot = nx * lx + nz * lz;
+      if (Math.abs(sideDot) >= 0.25) {
+        const hitSide = sideDot < 0 ? -1 : 1;
+        const ds = doorStates.find((d) => d.door.side === hitSide);
+        if (ds && ds.cooldown <= 0 && ds.status !== "detached") {
+          ds.cooldown = 0.3;
+          const prevDoor = ds.status;
+          if (ds.status === "intact") {
+            if (impactSpeed >= DOOR_DETACH_IMPACT_SPEED) {
+              detachDoor(ds, impactSpeed, nx, nz);
+            } else {
+              ds.status = "loose";
+              ds.door.damageStatus = "loose";
+              ds.targetAngle = 0.28 + clamp((impactSpeed - DOOR_LOOSE_IMPACT_SPEED) / 10, 0, 0.35);
+              ds.angVel = 4.8;
+              ds.door.group.visible = true;
+              if (ds.door.doorway) ds.door.doorway.visible = true;
+            }
+          } else if (ds.status === "loose") {
+            if (impactSpeed >= DOOR_LOOSE_IMPACT_SPEED * 1.15) {
+              detachDoor(ds, impactSpeed, nx, nz);
+            } else {
+              ds.angVel += 4.0;
+            }
+          }
+          if (prevDoor !== ds.status) changed = true;
+        }
       }
     }
 
-    return { changed: prev !== state.hoodStatus, status: state.hoodStatus };
+    return { changed, status: state.hoodStatus };
   }
 
   function update(dt) {
@@ -716,7 +837,7 @@ export function attachVehicleDeformation(entry, scene) {
       state.impactCooldown = Math.max(0, state.impactCooldown - dt);
     }
 
-    if (state.hoodStatus === "buckled") {
+    if (rig && state.hoodStatus === "buckled") {
       const speedLift = clamp(Math.abs(entry.speed || 0) / 24, 0, 1) * 0.34;
       const flutter = Math.abs(entry.speed || 0) > 2
         ? Math.sin(performance.now() * 0.022) * 0.045 * clamp(Math.abs(entry.speed) / 14, 0, 1)
@@ -726,10 +847,7 @@ export function attachVehicleDeformation(entry, scene) {
       state.hingeVel += accel * dt;
       state.hingeAngle = clamp(state.hingeAngle + state.hingeVel * dt, 0.04, 1.05);
       rig.hoodPivot.rotation.z = rig.slopeAngle + state.hingeAngle;
-      return;
-    }
-
-    if (state.hoodStatus === "detached" && !state.resting) {
+    } else if (rig && state.hoodStatus === "detached" && !state.resting) {
       state.flyingVel.y -= WALL_GRAVITY * dt;
       rig.hoodPivot.position.addScaledVector(state.flyingVel, dt);
       rig.hoodPivot.rotation.x += state.flyingAngVel.x * dt;
@@ -758,6 +876,53 @@ export function attachVehicleDeformation(entry, scene) {
         }
       }
     }
+
+    // Update loose / detached side doors
+    for (let i = 0; i < doorStates.length; i++) {
+      const ds = doorStates[i];
+      if (ds.cooldown > 0) ds.cooldown = Math.max(0, ds.cooldown - dt);
+
+      if (ds.status === "loose") {
+        // Loose door swings/flaps with car speed & braking
+        const spd = Math.abs(entry.speed || 0);
+        const flap = spd > 1.5
+          ? Math.sin(performance.now() * 0.016 + i * 2) * 0.14 * clamp(spd / 12, 0, 1)
+          : 0;
+        const target = ds.targetAngle + clamp(spd / 28, 0, 0.25) + flap;
+        const accel = (target - ds.angle) * 34 - ds.angVel * 4.2;
+        ds.angVel += accel * dt;
+        ds.angle = clamp(ds.angle + ds.angVel * dt, 0.08, DOOR_SWING_MAX);
+        ds.door.group.rotation.y = ds.door.side * ds.angle;
+        ds.door.group.visible = true;
+        if (ds.door.doorway) ds.door.doorway.visible = true;
+      } else if (ds.status === "detached" && !ds.resting) {
+        ds.flyingVel.y -= WALL_GRAVITY * dt;
+        ds.door.group.position.addScaledVector(ds.flyingVel, dt);
+        ds.door.group.rotation.x += ds.flyingAngVel.x * dt;
+        ds.door.group.rotation.y += ds.flyingAngVel.y * dt;
+        ds.door.group.rotation.z += ds.flyingAngVel.z * dt;
+
+        const floorY = 0.06;
+        if (ds.door.group.position.y <= floorY) {
+          ds.door.group.position.y = floorY;
+          if (Math.abs(ds.flyingVel.y) > 1.2 && ds.bounces < 3) {
+            ds.flyingVel.y = -ds.flyingVel.y * 0.36;
+            ds.flyingVel.x *= 0.66;
+            ds.flyingVel.z *= 0.66;
+            ds.flyingAngVel.multiplyScalar(0.55);
+            ds.bounces++;
+          } else {
+            ds.flyingVel.y = 0;
+            ds.flyingVel.x *= Math.max(0, 1 - dt * 5.5);
+            ds.flyingVel.z *= Math.max(0, 1 - dt * 5.5);
+            ds.flyingAngVel.multiplyScalar(Math.max(0, 1 - dt * 7.5));
+            if (ds.flyingVel.lengthSq() < 0.01 && ds.flyingAngVel.lengthSq() < 0.02) {
+              ds.resting = true;
+            }
+          }
+        }
+      }
+    }
   }
 
   return {
@@ -766,14 +931,18 @@ export function attachVehicleDeformation(entry, scene) {
     update,
     reset,
     getState() {
+      const looseDoors = doorStates.filter((d) => d.status === "loose").length;
+      const detachedDoors = doorStates.filter((d) => d.status === "detached").length;
       return {
         hoodStatus: state.hoodStatus,
+        looseDoors,
+        detachedDoors,
         lastImpactSpeed: state.lastImpactSpeed,
       };
     },
     dispose() {
       reset();
-      rig.dispose();
+      rig?.dispose();
     },
   };
 }

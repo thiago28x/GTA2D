@@ -585,11 +585,12 @@ function updateCrashStatus(entry) {
     return;
   }
   const st = entry.deformation.getState();
-  const label = st.hoodStatus === "detached"
-    ? "HOOD DETACHED!"
-    : st.hoodStatus === "buckled"
-      ? "Hood Buckled (hit again to detach)"
-      : "Hood Intact — drive into brick wall";
+  const parts = [];
+  if (st.hoodStatus === "detached") parts.push("HOOD DETACHED");
+  else if (st.hoodStatus === "buckled") parts.push("Hood Buckled");
+  if (st.detachedDoors > 0) parts.push(`${st.detachedDoors} Door${st.detachedDoors > 1 ? "s" : ""} Detached`);
+  if (st.looseDoors > 0) parts.push(`${st.looseDoors} Door${st.looseDoors > 1 ? "s" : ""} Loose`);
+  const label = parts.length ? parts.join(" • ") : "Intact — crash front or side into wall";
   const spd = st.lastImpactSpeed > 0 ? ` (${st.lastImpactSpeed.toFixed(1)} m/s)` : "";
   els.crashStatus.textContent = label + spd;
 }
@@ -1050,6 +1051,7 @@ function animateStudio(now) {
   if (!activeEntry) return;
   // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {
+    if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
     if (door.open !== door.target) {
       const step = dt / 0.45; // full swing in ~0.45s
       door.open = door.target > door.open
