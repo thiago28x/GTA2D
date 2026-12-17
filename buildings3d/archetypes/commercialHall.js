@@ -315,26 +315,26 @@ export function buildCommercialHall(recipe, textures) {
   const labelBackground = isHarborLabel ? "#211f26" : pal.signBg || "#f2c144";
   const labelInk = isHarborLabel ? "#ffefcb" : pal.signText || "#241d29";
   const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
-  const sign = createRooftopSign({
-    text: signWord,
-    width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
-    height: isHarborLabel ? 1.28 : 1.12,
-    bgColor: labelBackground,
-    textColor: labelInk,
-    borderColor: pal.signBorder || "#241d29",
-    neonColor: labelGlow,
-    neonFlicker: signWord === "DINER",
-  });
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
-  // Flat-roof signs read from the street without the parapet masking their lower edge.
-  const flatSign = !isBoatShed && cfg.flatRoof;
-  sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
-    flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
-  root.add(sign.group);
+  if (!isHarborLabel) {
+    const sign = createRooftopSign({
+      text: signWord,
+      width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
+      height: 1.12,
+      bgColor: labelBackground,
+      textColor: labelInk,
+      borderColor: pal.signBorder || "#241d29",
+      neonColor: labelGlow,
+      neonFlicker: signWord === "DINER",
+    });
+    // Flat-roof signs read from the street without the parapet masking their lower edge.
+    const flatSign = !isBoatShed && cfg.flatRoof;
+    sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
+      flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
+    root.add(sign.group);
+  }
 
-  // Gable boards are perpendicular to the rooftop board. In the inlet
-  // view behind Redban, the net loft and fish-packing warehouse are
-  // nearly edge-on, so rely on the actual side façades to identify them.
+  // These decorative waterfront sheds only need the readable gable board.
   if (isHarborLabel) {
     const gableSign = createRooftopSign({
       text: signWord,
