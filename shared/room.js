@@ -265,6 +265,12 @@ export class GameRoom {
         // Keep the saved walk/checkpoint on reconnect; the courier car is
         // not available to a new story profile until Bob is done.
         this.vehicles.clearReservedVehicle(spec);
+        const storyCar = this.docksidePlaytest.wakeUpBroke.signatureCar;
+        // A different story profile in a reused room should find Jake’s
+        // car at his house, not where the previous player dropped it.
+        if (this.docksideProfileId && this.docksideProfileId !== player.id) {
+          this.vehicles.resetParkedVehicle({ ...storyCar, colorHex: storyCar.color, respawnDelay: 2 }, this.tickCount);
+        }
       } else if (!attemptActive) {
         // Fresh or settled attempt: restore the marina starting point and
         // return the previous trip's Gulf to its designated bay.

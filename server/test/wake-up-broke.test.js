@@ -112,8 +112,8 @@ test("Wake Up Broke requires the real Caminbro theft and marina handoff before p
     const profile = await res.json();
     expect(profile.wakeUpBroke).toBe(true);
     expect(profile.user.money).toBe(0);
-    async function join() {
-      const socket = new WebSocket(server.wsUrl + "?token=" + profile.token);
+    async function join(token = profile.token) {
+      const socket = new WebSocket(server.wsUrl + "?token=" + token);
       sockets.push(socket);
       await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
       const ready = receive(socket, (m) => m.type === S2C.WELCOME);
@@ -206,6 +206,19 @@ test("Wake Up Broke requires the real Caminbro theft and marina handoff before p
     Object.assign(car, server.room.docksidePlaytest.BAIT_SHOP);
     expect((await payout).money).toBe(750);
     expect(store.ledger.size).toBe(1);
+
+    // A new profile reusing the vacated room needs a fresh theft, not the
+    // Caminbro left at Redban Marina by the previous profile.
+    socket.close();
+    await Bun.sleep(130);
+    const fresh = await (await fetch(endpoint, { method: "POST" })).json();
+    expect(fresh.user.id).not.toBe(profile.user.id);
+    const replay = await join(fresh.token);
+    expect(replay.welcome.missions.run.objective.kind).toBe("take_car");
+    expect(replay.welcome.vehicles).toHaveLength(1);
+    expect(replay.welcome.vehicles[0]).toMatchObject({ model: WAKE_CAR_ID, color: WAKE_CAR_PAINT });
+    expect(replay.welcome.vehicles[0].x).toBeCloseTo(story.signatureCar.x);
+    expect(replay.welcome.vehicles[0].z).toBeCloseTo(story.signatureCar.z);
   } finally {
     for (const socket of sockets) socket.close();
     await server.stop();
