@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { CAR_SPECS } from "./builders.js";
+import { PROFILES } from "./show-models/profiles.js";
 import { showroomLotFor } from "./showroom-layout.js";
 import { createPixelMaterial, finalizePixelTexture, shadeHex } from "./textures.js";
 
 /**
- * Default featured beater for quick crash-test button: Toyoda Corrala.
+ * Default featured car for the quick crash-test button: Toyoda Corrala.
  */
 export const DEFORMATION_PROTOTYPE_CAR_ID = "tanCompactSedan";
 
@@ -12,21 +13,76 @@ const WALL_GRAVITY = 22;
 const BUCKLE_IMPACT_SPEED = 5.0; // m/s: pops & buckles the hood
 const DETACH_IMPACT_SPEED = 11.5; // m/s: tears the hood off and sends it flying
 
+// Non-car / cab-over / novelty vehicles that should NOT get a front hood rig
+const EXCLUDED_LOTS = new Set(["bikes", "air-sea"]);
+const EXCLUDED_CAR_IDS = new Set([
+  "fireTruck",
+  "cityBus",
+  "kombi",
+  "hippieBus",
+  "iceCreamTruck",
+  "garbageTruck",
+  "conchTrain",
+  "beachBuggy",
+  "flintstoneCar",
+  "airboat",
+]);
+
+// Rear- or mid-engined cars whose front hood covers a frunk (spare tire / cargo)
+const FRUNK_CAR_IDS = new Set([
+  "classicBeetle",
+  "brasilia",
+  "blueSportGT",
+  "redWedgeSuper",
+  "limeExotic",
+  "orangeSupercar",
+  "bugattiHypercar",
+  "testarossaVice",
+  "countachWing",
+  "gt40Gulf",
+  "deloreanTimeMachine",
+  "cybertruck",
+]);
+
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/**
- * Returns true if a vehicle entry belongs to the Economy & Beaters lot.
- */
-export function isBeaterCar(entryOrId, category = null) {
-  if (!entryOrId) return false;
-  const carId = typeof entryOrId === "string" ? entryOrId : entryOrId.carId;
-  const cat = category ?? (typeof entryOrId === "object" ? entryOrId.category : null);
-  return showroomLotFor({ carId, category: cat }) === "economy";
+function sampleRows(rows, x) {
+  const i = rows.findIndex((r) => r[0] >= x);
+  if (i < 0) return rows[rows.length - 1];
+  if (i === 0) return rows[0];
+  const a = rows[i - 1];
+  const b = rows[i];
+  const t = (x - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return a.map((v, j) => v + (b[j] - v) * t);
 }
 
-// Shared materials for engine bays & hood undersides (reused across all beaters)
+/**
+ * Returns true if a vehicle is a normal-looking car/SUV/pickup/van eligible
+ * for front hood deformation (skips bikes, boats, aircraft, tanks, buses, etc.).
+ */
+export function isHoodDeformableCar(entryOrId, category = null) {
+  if (!entryOrId) return false;
+  const carId = typeof entryOrId === "string" ? entryOrId : entryOrId.carId;
+  if (!carId || EXCLUDED_CAR_IDS.has(carId)) return false;
+
+  const cat = category ?? (typeof entryOrId === "object" ? entryOrId.category : null);
+  const lot = showroomLotFor({ carId, category: cat });
+  if (EXCLUDED_LOTS.has(lot)) return false;
+
+  if (carId === "classicBeetle") return true;
+  if (Object.hasOwn(PROFILES, carId)) return true;
+
+  const spec = CAR_SPECS[carId];
+  if (!spec?.profilePoints?.length) return false;
+  return spec.profilePoints.some((p) => p.tag === "hood");
+}
+
+// Keep backward-compatible alias
+export const isBeaterCar = isHoodDeformableCar;
+
+// Shared materials for engine/frunk bays & hood undersides (reused across all cars)
 let _sharedEngineMats = null;
 function getSharedEngineMaterials() {
   if (!_sharedEngineMats) {
@@ -232,14 +288,48 @@ export function resolveWallCollision(entry, collider) {
 }
 
 /**
- * Extracts hood geometry dimensions automatically from CAR_SPECS[carId]
- * (or custom fallback for special beaters like classicBeetle).
+ * Extracts hood geometry metrics automatically from:
+ *   1) PROFILES[carId] when the car uses a high-poly closeup show-model,
+ *   2) custom preset for classicBeetle, or
+ *   3) CAR_SPECS[carId] hood profile points for all standard extruded cars.
  */
 function resolveHoodMetrics(entry) {
   const carId = entry.carId;
+  const isFrunk = FRUNK_CAR_IDS.has(carId);
 
+  // 1. Show-model closeups (visible bodyGroup is entry.detailed.bodyGroup)
+  if (entry.detailed?.bodyGroup && Object.hasOwn(PROFILES, carId)) {
+    const p = PROFILES[carId];
+    const rearX = p.cab[p.cab.length - 1][0] + 0.02;
+    const frontX = p.stations[p.stations.length - 1][0] - 0.06;
+    if (frontX - rearX >= 0.3) {
+      const rearS = sampleRows(p.stations, rearX);
+      const frontS = sampleRows(p.stations, frontX);
+      const rearY = rearS[3] + 0.014;
+      const frontY = frontS[3] + 0.014;
+      const rearW = Math.max(0.72, rearS[1] * 2 * 0.72);
+      const frontW = Math.max(0.62, frontS[1] * 2 * 0.72);
+      return {
+        targetBodyGroup: entry.detailed.bodyGroup,
+        rearX,
+        frontX,
+        rearY,
+        frontY,
+        rearW,
+        frontW,
+        crown: 0.024,
+        bodyColor: entry.colorHex || p.paint,
+        isFrunk,
+        isShowModel: true,
+        sampleDeckY: (x) => sampleRows(p.stations, x)[3] + 0.014,
+      };
+    }
+  }
+
+  // 2. Special beater: Folkswagen Bug
   if (carId === "classicBeetle") {
     return {
+      targetBodyGroup: entry.bodyGroup,
       rearX: 0.64,
       frontX: 1.38,
       rearY: 0.75,
@@ -249,9 +339,12 @@ function resolveHoodMetrics(entry) {
       crown: 0.055,
       bodyColor: entry.colorHex || "#5ca9b8",
       isFrunk: true,
+      isShowModel: false,
+      sampleDeckY: null,
     };
   }
 
+  // 3. Standard CAR_SPECS extruded cars
   const spec = CAR_SPECS[carId];
   const pts = spec?.profilePoints;
   if (!spec || !pts?.length) return null;
@@ -269,7 +362,7 @@ function resolveHoodMetrics(entry) {
   const frontPt = pts[firstIdx];
   const rearPt = pts[(lastIdx + 1) % pts.length];
   const spanX = frontPt.x - rearPt.x;
-  if (spanX < 0.25) return null;
+  if (spanX < 0.35) return null;
 
   const noseTaper = spec.shaping?.noseTaper ?? 0.055;
   const hoodCrown = spec.shaping?.hoodCrown ?? 0.018;
@@ -277,6 +370,7 @@ function resolveHoodMetrics(entry) {
   const frontW = Math.max(0.65, rearW * (1 - noseTaper * 0.85));
 
   return {
+    targetBodyGroup: entry.bodyGroup,
     rearX: rearPt.x + 0.015,
     frontX: frontPt.x - 0.02,
     rearY: rearPt.y + 0.008,
@@ -285,7 +379,9 @@ function resolveHoodMetrics(entry) {
     frontW,
     crown: Math.max(0.014, hoodCrown),
     bodyColor: entry.colorHex || spec.palette?.body || "#b8b8b8",
-    isFrunk: carId === "brasilia", // VW Brasília & Beetle are rear-engined!
+    isFrunk,
+    isShowModel: false,
+    sampleDeckY: null,
   };
 }
 
@@ -293,14 +389,28 @@ function resolveHoodMetrics(entry) {
  * Builds the engine/frunk bay + subdivided deformable/detachable hood panel
  * in bodyGroup local space (+X forward, +Y up, Z width).
  */
-function buildBeaterHoodRig(bodyGroup, metrics) {
-  const { rearX, frontX, rearY, frontY, rearW, frontW, crown, bodyColor, isFrunk } = metrics;
+function buildCarHoodRig(metrics) {
+  const {
+    targetBodyGroup,
+    rearX,
+    frontX,
+    rearY,
+    frontY,
+    rearW,
+    frontW,
+    crown,
+    bodyColor,
+    isFrunk,
+    isShowModel,
+    sampleDeckY,
+  } = metrics;
+
   const hoodLen = frontX - rearX;
   const slopeAngle = Math.atan2(frontY - rearY, hoodLen);
   const panelLen = Math.hypot(hoodLen, rearY - frontY);
   const mats = getSharedEngineMaterials();
 
-  // 1. Dark recessed engine bay (or frunk w/ spare tire on rear-engined VWs)
+  // 1. Dark recessed engine bay (or frunk w/ spare tire on rear/mid-engined cars)
   const engineBay = new THREE.Group();
   engineBay.name = "EngineBay";
   engineBay.position.set(rearX, rearY - 0.006, 0);
@@ -316,7 +426,6 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
   engineBay.add(bayFloor);
 
   if (isFrunk) {
-    // Spare tire lying inside front trunk (Beetle / Brasília)
     const spareR = Math.min(0.22, panelLen * 0.34, bayW * 0.36);
     const spare = new THREE.Mesh(
       new THREE.CylinderGeometry(spareR, spareR, 0.07, 10),
@@ -332,7 +441,6 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
     rim.position.set(panelLen * 0.54, 0.036, 0);
     engineBay.add(rim);
   } else {
-    // Stylized low-poly engine block + valve cover + radiator + battery
     const blockLen = Math.min(0.36, panelLen * 0.45);
     const blockW = Math.min(0.38, bayW * 0.42);
     const engineBlock = new THREE.Mesh(
@@ -365,7 +473,7 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
   }
 
   engineBay.visible = false;
-  bodyGroup.add(engineBay);
+  targetBodyGroup.add(engineBay);
 
   // 2. Subdivided hood panel pivoted at rear cowl edge
   const hoodPivot = new THREE.Group();
@@ -378,6 +486,7 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
   const hoodGeo = new THREE.BoxGeometry(panelLen, 0.03, rearW, segX, 1, segZ);
   hoodGeo.translate(panelLen * 0.5, 0.015, 0);
 
+  const cosS = Math.cos(slopeAngle);
   const pos = hoodGeo.attributes.position;
   const restPositions = new Float32Array(pos.array.length);
   for (let i = 0; i < pos.count; i++) {
@@ -388,7 +497,14 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
     const halfWScale = 1 - (1 - frontW / rearW) * tX;
     z *= halfWScale;
     const uZ = clamp(z / (rearW * 0.5), -1, 1);
-    y += Math.max(0, 1 - uZ * uZ) * crown;
+    let lift = Math.max(0, 1 - uZ * uZ) * crown;
+    if (sampleDeckY) {
+      // Follow curved nose stations on show-models so the hood hugs the bodywork
+      const worldX = rearX + x * cosS;
+      const linearY = rearY + (frontY - rearY) * tX;
+      lift += clamp(sampleDeckY(worldX) - linearY, -0.02, 0.08);
+    }
+    y += lift;
     pos.setXYZ(i, x, y, z);
     restPositions[i * 3] = x;
     restPositions[i * 3 + 1] = y;
@@ -396,7 +512,9 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
   }
   hoodGeo.computeVertexNormals();
 
-  const topMat = createPixelMaterial(bodyColor);
+  const topMat = isShowModel
+    ? new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.32, metalness: 0.2 })
+    : createPixelMaterial(bodyColor);
   const edgeMat = createPixelMaterial(shadeHex(bodyColor, -0.1));
   const hoodMesh = new THREE.Mesh(
     hoodGeo,
@@ -407,9 +525,16 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
   hoodMesh.receiveShadow = true;
   hoodPivot.add(hoodMesh);
 
-  bodyGroup.add(hoodPivot);
+  // On show-models, keep the overlay hood hidden while intact so stock stripes/liveries
+  // stay 100% untouched until a crash buckles or detaches the hood!
+  if (isShowModel) {
+    hoodPivot.visible = false;
+  }
+
+  targetBodyGroup.add(hoodPivot);
 
   return {
+    targetBodyGroup,
     engineBay,
     hoodPivot,
     hoodMesh,
@@ -419,6 +544,7 @@ function buildBeaterHoodRig(bodyGroup, metrics) {
     rearX,
     rearY,
     slopeAngle,
+    isShowModel,
     dispose() {
       engineBay.traverse((obj) => {
         if (obj.isMesh) obj.geometry?.dispose();
@@ -455,17 +581,18 @@ function applyHoodBuckle(rig, amount, skewZ = 0) {
 }
 
 /**
- * Attaches a modular hood deformation controller to any Economy & Beaters car.
+ * Attaches a modular hood deformation controller to any normal-looking car,
+ * SUV, pickup, or van (skips bikes, boats, aircraft, tanks, buses, heavy equipment).
  */
 export function attachVehicleDeformation(entry, scene) {
-  if (!entry || !entry.bodyGroup || !isBeaterCar(entry)) {
+  if (!entry || !entry.bodyGroup || !isHoodDeformableCar(entry)) {
     return null;
   }
 
   const metrics = resolveHoodMetrics(entry);
   if (!metrics) return null;
 
-  const rig = buildBeaterHoodRig(entry.bodyGroup, metrics);
+  const rig = buildCarHoodRig(metrics);
 
   const state = {
     hoodStatus: "intact", // "intact" | "buckled" | "detached"
@@ -483,14 +610,14 @@ export function attachVehicleDeformation(entry, scene) {
   };
 
   function reset() {
-    if (rig.hoodPivot.parent !== entry.bodyGroup) {
+    if (rig.hoodPivot.parent !== rig.targetBodyGroup) {
       rig.hoodPivot.removeFromParent();
-      entry.bodyGroup.add(rig.hoodPivot);
+      rig.targetBodyGroup.add(rig.hoodPivot);
     }
     rig.hoodPivot.position.set(rig.rearX, rig.rearY + 0.014, 0);
     rig.hoodPivot.rotation.set(0, 0, rig.slopeAngle);
     rig.hoodPivot.scale.set(1, 1, 1);
-    rig.hoodPivot.visible = true;
+    rig.hoodPivot.visible = !rig.isShowModel;
     rig.engineBay.visible = false;
 
     state.hoodStatus = "intact";
@@ -514,6 +641,7 @@ export function attachVehicleDeformation(entry, scene) {
     state.hoodStatus = "detached";
     state.buckleAmount = Math.max(state.buckleAmount, 0.85);
     applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
+    rig.hoodPivot.visible = true;
     rig.engineBay.visible = true;
 
     entry.group.updateMatrixWorld(true);
@@ -568,6 +696,7 @@ export function attachVehicleDeformation(entry, scene) {
         state.buckleAmount = clamp((impactSpeed - BUCKLE_IMPACT_SPEED) / 7.5 + 0.45, 0.45, 0.9);
         state.hingeTarget = 0.24 + state.buckleAmount * 0.26;
         state.hingeVel = 5.5;
+        rig.hoodPivot.visible = true;
         rig.engineBay.visible = true;
         applyHoodBuckle(rig, state.buckleAmount, state.buckleSkew);
       }
