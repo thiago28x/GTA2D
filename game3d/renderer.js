@@ -170,6 +170,7 @@ export class PixelGameRenderer {
     // Camera modes: "thirdPerson" (default 3D chase) | "follow" (3D chase) | "overview" (orthographic island map)
     this.mode = "thirdPerson";
     this.overviewOutline = null;
+    this.overviewPan = { x: 0, z: 0 }; // map pan offset from island center
     this.azimuth = Math.PI * 0.25;
     this.elevation = THREE.MathUtils.degToRad(18);
     this.zoom = 1.0;
@@ -306,7 +307,7 @@ export class PixelGameRenderer {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 0.9 : 1.1;
         const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
-        const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
+        const maxZoom = this.mode === "overview" ? 6 : 1.8;
         this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
       },
       { passive: false }
@@ -340,8 +341,9 @@ export class PixelGameRenderer {
     this.mode = mode;
     if (mode === "overview") {
       this.camera = this.orthoCamera;
-      this.azimuth = 0.08; // View long east-west island horizontally just like reference image!
-      this.elevation = 0.72;
+      this.azimuth = 0; // literal top-down, north up, long island horizontal
+      this.elevation = 1.45;
+      this.overviewPan = { x: 0, z: 0 };
       this.zoom = this.overviewOutline ? 1 : 2.2;
       this.postUniforms.uIsPerspective.value = 0.0;
       this.postUniforms.uCameraFar.value = this.orthoCamera.far;
@@ -484,7 +486,7 @@ export class PixelGameRenderer {
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
       const outline = this.overviewOutline;
-      this.desiredTarget.set(outline?.x ?? 0, 0, outline?.z ?? 2);
+      this.desiredTarget.set((outline?.x ?? 0) + this.overviewPan.x, 0, (outline?.z ?? 2) + this.overviewPan.z);
       const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
       this.target.lerp(this.desiredTarget, lerpAmt);
 

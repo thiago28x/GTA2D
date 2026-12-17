@@ -3268,12 +3268,13 @@ function drawStaticMinimap() {
 
 drawStaticMinimap();
 
-// Fullscreen island map (M): drawn from the loaded map data, no traffic,
-// name plates for missions / named NPCs / enterable interiors. SFX pause
-// while it is open.
+// Fullscreen island map (M): literal top-down render of the actual island
+// (orthographic overview camera), traffic/NPCs/vehicles hidden, low-LOD
+// pixel scale, name plates for missions / named NPCs / enterable
+// interiors. SFX pause while it is open.
+let mapPrevPixelScale = null;
 const islandMap = new IslandMap({
-  regionMap,
-  footprints: world.footprints,
+  title: regionMap?.name || "Island Map",
   getMarkers() {
     const runner = createMissionRunner(activeRegionId);
     const missions = runner.catalog
@@ -3293,12 +3294,47 @@ const islandMap = new IslandMap({
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
     return { missions, shops, npcs, player };
   },
+  project(wx, wz) {
+    const v = new THREE.Vector3(wx, 0, wz).project(renderer.camera);
+    return [(v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight];
+  },
+  getZoom: () => renderer.zoom,
+  onPan(dx, dy) {
+    // Convert screen px to world units through the ortho frustum height.
+    const halfH = (renderer.orthoCamera.top - renderer.orthoCamera.bottom) / 2;
+    const perPx = (halfH * 2) / window.innerHeight;
+    renderer.overviewPan.x -= dx * perPx;
+    renderer.overviewPan.z -= dy * perPx;
+  },
+  onZoom(factor) {
+    renderer.zoom = Math.max(0.5, Math.min(6, renderer.zoom * factor));
+  },
   onToggle(open) {
     if (btnOverview) btnOverview.classList.toggle("active", open);
     if (open) {
       input.up = input.down = input.left = input.right = false;
       input.brake = input.sprint = false;
       sfxHornStop();
+      mapPrevPixelScale = renderer.pixelScale;
+      renderer.setPixelScale(4); // low LOD while mapping
+      setCameraMode("overview");
+      worldVehicles.group.visible = false; // no traffic
+      npcRenderer.group.visible = false;
+      remotePlayers.group.visible = false;
+      doorMarkers.setVisible(false);
+      pickupWorld.setVisible(false);
+      missionMarker.group.visible = false;
+      player.group.visible = false;
+    } else {
+      setCameraMode("thirdPerson");
+      if (mapPrevPixelScale) renderer.setPixelScale(mapPrevPixelScale);
+      worldVehicles.group.visible = !interiorState;
+      npcRenderer.group.visible = !interiorState;
+      remotePlayers.group.visible = !interiorState;
+      doorMarkers.setVisible(!interiorState);
+      pickupWorld.setVisible(!interiorState);
+      missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective);
+      player.group.visible = true;
     }
     if (sfxMaster && audioCtx) {
       sfxMaster.gain.setTargetAtTime(open ? 0 : sfxVolume, audioCtx.currentTime, 0.05);
