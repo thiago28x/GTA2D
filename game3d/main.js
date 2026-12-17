@@ -25,7 +25,9 @@ import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
-import { TRAVIS_BLUE_PAINT } from "../shared/travis-opening-layout.js";
+import { resprayGarage } from "../shared/pay-n-spray-location.js";
+import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
+import { mountResprayStage } from "./respray-stage.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
@@ -53,7 +55,9 @@ import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
-import { redirectToLanding } from "./auth.js";
+import { API_URL, getToken, redirectToLanding } from "./auth.js";
+import { createGarageUI } from "./garage-ui.js";
+import { extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
 import { clearDevResume, rememberDevRegion } from "./dev-resume.js";
 import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
@@ -348,6 +352,9 @@ const inWakeUpBroke = inDocksidePlaytest && gameConfig.wakeUpBroke === true;
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
 const regionMap = baseRegionMap;
+const garageLocation = resprayGarage(regionMap);
+const authoredGarages = extractGaragesFromMap(regionMap);
+const authoredDealerships = extractDealershipsFromMap(regionMap);
 const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
@@ -646,7 +653,7 @@ const npcUi = new NpcUI({
 });
 const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
-  canUse: () => !player.isInVehicle && settingsOverlay.hidden && !missionState?.travisScene,
+  canUse: () => !player.isInVehicle && settingsOverlay.hidden && !missionState?.travisScene && !paintGarage?.active,
   profileId: authUser?.id,
   beforeReplay: async () => {
     net.disconnect();
@@ -770,6 +777,7 @@ function applyMissionState(state, notify = false) {
     !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);
   missionHud.update(state, { paid });
   syncDocksidePhone(state);
+  if (state?.respraySms) docksidePhone?.receiveText(state.respraySms);
   if (inWakeUpBroke) {
     const unlocked = Boolean(state?.wakeUpBroke?.completed);
     const button = document.getElementById("contactsButton");
@@ -871,6 +879,9 @@ const net = new NetClient({
       pendingInteriorDoor = null;
       pendingInteriorExit = false;
     }
+  },
+  onResprayResult(msg) {
+    paintGarage?.receive(msg);
   },
   onPickupResult(msg) {
     if (Number.isFinite(msg.money)) {
@@ -1059,7 +1070,11 @@ const net = new NetClient({
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
       }
-      const allowModeSync = performance.now() >= pendingVehicleActionUntil;
+      // The F-key approach advances in simulation time, which can lag wall
+      // time on low FPS devices. Ignore foot snapshots until entry actually
+      // sends its request, then let the normal acknowledgement window expire.
+      const entryAnimating = player.isEnteringVehicle && expectedVehicleMode === PLAYER_MODE.IN_VEHICLE;
+      const allowModeSync = !entryAnimating && performance.now() >= pendingVehicleActionUntil;
 
       if (msg.self.mode === PLAYER_MODE.IN_VEHICLE && msg.self.vehicleId) {
         if (allowModeSync) {
@@ -1129,6 +1144,100 @@ const input = {
   brake: false,
   sprint: false,
 };
+
+function getGarageVehicle() {
+  const car = player.isInVehicle ? player.vehicle : null;
+  if (!car || !car.netId || !net.isOnline || interiorState || !settingsOverlay.hidden ||
+      wakeIntro?.playing || missionState?.travisScene || car.engineLocked || car.damage?.exploded ||
+      isWaterCapableVehicle(car.spec) || car.carId === "helicopter") return null;
+  return isAtPayNSpray(car, garageLocation) ? car : null;
+}
+const paintGarage = garageLocation ? createPayNSpray({
+  mountStage: mountResprayStage,
+  getVehicle: getGarageVehicle,
+  sendQuote: () => net.sendResprayQuote(),
+  sendConfirm: (quoteId, color) => net.sendResprayConfirm(quoteId, color),
+  notify: showPickupToast,
+  onOpened: () => {
+    for (const key of Object.keys(input)) input[key] = false;
+    pointerAim.fireHeld = false;
+    sfxHornStop();
+  },
+  onClosed: () => canvas.focus({ preventScroll: true }),
+  onReceipt: (receipt) => {
+    if (Number.isFinite(receipt.money)) {
+      profileMoney = receipt.money;
+      updateProfilePanel();
+    }
+    if (receipt.sms) docksidePhone?.receiveText(receipt.sms);
+    if (!receipt.story) showPickupToast("Paint job complete");
+  },
+}) : null;
+
+const garageUI = createGarageUI({
+  apiUrl: API_URL,
+  getAuthToken: getToken,
+  getRegionId: () => activeRegionId,
+  onMoneyChanged: (money) => {
+    profileMoney = money;
+    updateProfilePanel();
+  },
+  onOpened: () => {
+    for (const key of Object.keys(input)) input[key] = false;
+    pointerAim.fireHeld = false;
+    sfxHornStop();
+  },
+  onClosed: () => canvas.focus({ preventScroll: true }),
+});
+
+function nearestAuthoredVehicleSpot() {
+  if (!net.isOnline || interiorState || !settingsOverlay.hidden || garageUI.isOpen() || paintGarage?.active || wakeIntro?.playing) {
+    return null;
+  }
+  if (player.isInVehicle && Math.abs(player.vehicle?.speed || 0) > 2.5) return null;
+  let best = null;
+  for (const d of authoredDealerships) {
+    const dist = Math.hypot(player.x - d.x, player.z - d.z);
+    if (dist <= d.radius && (!best || dist < best.dist)) {
+      best = { mode: "dealership", spot: d, dist };
+    }
+  }
+  for (const g of authoredGarages) {
+    const dist = Math.hypot(player.x - g.x, player.z - g.z);
+    if (dist <= g.radius && (!best || dist < best.dist)) {
+      best = { mode: "garage", spot: g, dist };
+    }
+  }
+  return best;
+}
+
+function openAuthoredVehicleSpot() {
+  const hit = nearestAuthoredVehicleSpot();
+  if (!hit) return false;
+  garageUI.open({ mode: hit.mode, locationId: hit.spot.id });
+  return true;
+}
+
+const mobileOwnershipButton = isTouchDevice ? document.createElement("button") : null;
+if (mobileOwnershipButton) {
+  mobileOwnershipButton.type = "button";
+  mobileOwnershipButton.className = "mobile-control-button";
+  mobileOwnershipButton.id = "mobileOwnership";
+  mobileOwnershipButton.hidden = true;
+  mobileOwnershipButton.addEventListener("click", () => openAuthoredVehicleSpot());
+  mobileActionButton.after(mobileOwnershipButton);
+}
+
+const mobilePaintButton = isTouchDevice && paintGarage ? document.createElement("button") : null;
+if (mobilePaintButton) {
+  mobilePaintButton.type = "button";
+  mobilePaintButton.className = "mobile-control-button";
+  mobilePaintButton.textContent = "PAINT";
+  mobilePaintButton.setAttribute("aria-label", "Open Pay ’n Spray");
+  mobilePaintButton.hidden = true;
+  mobileActionButton.after(mobilePaintButton);
+  mobilePaintButton.addEventListener("click", () => { if (getGarageVehicle()) paintGarage.open(); });
+}
 
 function setSettingsOpen(open) {
   settingsOverlay.hidden = !open;
@@ -1384,6 +1493,8 @@ function toggleVehicleInteraction() {
       onComplete: () => {
         // Trigger server/solo vehicle entry (and passenger-side NPC driver ejection)
         // right after the player opens and closes the driver door.
+        pendingVehicleActionUntil = performance.now() + 1500;
+        expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
         net.sendVehicleEnter(nearby.netId);
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
@@ -2824,7 +2935,7 @@ function getPointerAimHeading() {
 
 function attemptFire(usePointerAim = true) {
   if (interiorState) return false; // holstered indoors
-  if (!settingsOverlay.hidden || weaponWheel.isOpen) return false;
+  if (!settingsOverlay.hidden || weaponWheel.isOpen || paintGarage?.active) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
   if (reloadState) return false;
 
@@ -3088,6 +3199,7 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
   mobileActionButton.addEventListener("click", () => {
+    if (paintGarage?.active) return;
     if (toggleInteriorInteraction()) return;
     if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
         && talkToNearestNpc()) return;
@@ -3223,8 +3335,13 @@ worldTimeSelect.addEventListener("change", () => {
 });
 
 window.addEventListener("keydown", (e) => {
+  if (paintGarage?.active) return;
   if (e.key === "Escape") {
     e.preventDefault();
+    if (garageUI.isOpen()) {
+      garageUI.close();
+      return;
+    }
     if (islandMap.open) {
       islandMap.setOpen(false);
       return;
@@ -3241,7 +3358,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!settingsOverlay.hidden) return;
+  if (!settingsOverlay.hidden || garageUI.isOpen()) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -3268,6 +3385,11 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "shift") input.sprint = true;
   if ((k === "f" || k === "e") && !e.repeat) {
+    if (k === "e" && getGarageVehicle()) {
+      paintGarage?.open();
+      return;
+    }
+    if (k === "e" && openAuthoredVehicleSpot()) return;
     if (!toggleInteriorInteraction()) {
       if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
           && talkToNearestNpc()) {
@@ -3667,10 +3789,17 @@ function tick(now) {
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
+  const run = missionState?.run;
+  paintGarage?.update({
+    storyPhase: missionState?.travisScene?.phase,
+    storyEligible: inWakeUpBroke && run?.missionId === TRAVIS_CAR_MISSION &&
+      run.status === "active" && run.stepIndex === 1 && activeVehicle?.netId === missionState?.storyVehicleId &&
+      !islandMap.open && !chat.isVisible,
+  });
   const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
-      ? input
+      ? (paintGarage?.active ? { brake: true } : input)
       : { ...input, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
@@ -3798,6 +3927,16 @@ function tick(now) {
   }
   interiorWorld.tick(dt);
 
+  const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
+  if (mobilePaintButton) mobilePaintButton.hidden = !garageVehicle;
+  const authoredSpot = !garageVehicle ? nearestAuthoredVehicleSpot() : null;
+  if (mobileOwnershipButton) {
+    mobileOwnershipButton.hidden = !authoredSpot;
+    if (authoredSpot) {
+      mobileOwnershipButton.textContent = authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE";
+      mobileOwnershipButton.setAttribute("aria-label", authoredSpot.spot.label);
+    }
+  }
   if (interactPrompt) {
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
@@ -3809,9 +3948,15 @@ function tick(now) {
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead");
       mobileLabel = "EXIT";
+    } else if (garageVehicle) {
+      text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray • F: Exit car";
     } else if (prompt) {
       text = prompt.text;
       mobileLabel = prompt.kind === "exit" ? "LEAVE" : "BUY";
+    } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
+      text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
+        ? `E: ${authoredSpot.spot.label} • F: Exit car`
+        : `Press E — ${authoredSpot.spot.label}`;
     } else if (near && near.dist <= vehicleDist) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
@@ -3832,8 +3977,9 @@ function tick(now) {
     if (isTouchDevice && mobileLabel) {
       mobileActionButton.textContent = mobileLabel;
       mobileActionButton.setAttribute("aria-label", text);
-    } else if (isTouchDevice && !player.isInVehicle) {
-      mobileActionButton.textContent = "ENTER";
+    } else if (isTouchDevice) {
+      mobileActionButton.textContent = player.isInVehicle ? "EXIT" : "ENTER";
+      mobileActionButton.setAttribute("aria-label", player.isInVehicle ? "Exit vehicle" : "Enter nearby vehicle");
     }
   }
 
@@ -3864,7 +4010,9 @@ function tick(now) {
       (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
     const car = needCar ? worldVehicles.list.find((v) =>
       v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
-      v.colorHex === (stealCaminbro ? (run.stepIndex === 2 ? TRAVIS_BLUE_PAINT : WAKE_CAR_PAINT) : DOCKSIDE_CAR_COLOR) &&
+      (stealCaminbro && missionState?.storyVehicleId
+        ? v.netId === missionState.storyVehicleId
+        : v.colorHex === (stealCaminbro ? (missionState?.storyPaint || WAKE_CAR_PAINT) : DOCKSIDE_CAR_COLOR)) &&
       [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
     ) : null;
     docksideCarMarker.update(car, car ? surfaceHeight(car.x, car.z, regionMap) : 0, now);

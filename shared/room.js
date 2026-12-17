@@ -1,4 +1,5 @@
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
+import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
@@ -21,8 +22,8 @@ import {
   sanitizeInput,
   encodeMessage,
 } from "./protocol.js";
-import { VehicleRegistry } from "./vehicle-registry.js";
-import { pickWeightedVehicle } from "./vehicle-catalog.js";
+import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
+import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { createLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import {
   COLLECTIBLE_MILESTONES,
@@ -140,6 +141,7 @@ export class GameRoom {
       trafficCount,
       map: this.map,
     });
+    this.ownedVehicleNetIds = new Map(); // ownedVehicleId -> netId
 
 
 
@@ -164,6 +166,7 @@ export class GameRoom {
     this.combat = new Combat(this);
     this.tickCount = 0;
     this.travisCar = createTravisCarRuntime(this);
+    this.respray = createResprayCheckout(this);
     if (this.travisCar) {
       this.travisCar.fresh();
       if (this.missions) this.missions.stepsAuthority = {
@@ -440,6 +443,81 @@ export class GameRoom {
     resetMovement(player);
     this.grid.upsert(player.id, player.x, player.z);
     return { ok: true, vehicle: car };
+  }
+
+  syncPlayerMoney(playerId, money) {
+    const player = this.players.get(playerId);
+    if (player && Number.isFinite(Number(money))) {
+      player.money = Number(money);
+    }
+  }
+
+  canSpawnOwnedVehicle(modelId, spawn) {
+    if (!spawn || !Number.isFinite(spawn.x) || !Number.isFinite(spawn.z)) return false;
+    const spec = getVehicleSpec(modelId);
+    return this.vehicles.isSpawnPointClear(spawn.x, spawn.z, spec.radius || 1.44, this.players);
+  }
+
+  getOwnedVehicleEntity(ownedVehicleId) {
+    const netId = this.ownedVehicleNetIds.get(ownedVehicleId);
+    if (netId == null) return null;
+    const car = this.vehicles.get(netId);
+    if (!car) {
+      this.ownedVehicleNetIds.delete(ownedVehicleId);
+      return null;
+    }
+    return car;
+  }
+
+  spawnOwnedVehicle(playerId, ownedVehicle, spawn) {
+    if (!ownedVehicle?.id || !spawn) return null;
+    if (this.ownedVehicleNetIds.has(ownedVehicle.id)) {
+      this.despawnOwnedVehicle(ownedVehicle.id);
+    }
+    if (!this.canSpawnOwnedVehicle(ownedVehicle.modelId, spawn)) return null;
+    const car = this.vehicles.spawnVehicle({
+      modelId: ownedVehicle.modelId,
+      colorHex: ownedVehicle.paint ?? null,
+      x: spawn.x,
+      z: spawn.z,
+      heading: spawn.heading ?? 0,
+      state: VEHICLE_STATE.PARKED,
+      tick: this.tickCount,
+      ownedVehicleId: ownedVehicle.id,
+      ownerId: playerId,
+      upgrades: ownedVehicle.upgrades || null,
+    });
+    this.ownedVehicleNetIds.set(ownedVehicle.id, car.netId);
+    return car;
+  }
+
+  despawnOwnedVehicle(ownedVehicleId) {
+    const netId = this.ownedVehicleNetIds.get(ownedVehicleId);
+    if (netId == null) return false;
+    this.ownedVehicleNetIds.delete(ownedVehicleId);
+    const car = this.vehicles.get(netId);
+    if (!car) return false;
+    if (car.driverId != null) {
+      const driver = this.players.get(car.driverId);
+      if (driver) this.vehicles.exitVehicle(driver, this.tickCount);
+    }
+    this.vehicles.removeVehicle(netId);
+    return true;
+  }
+
+  updateOwnedVehicleAppearance(ownedVehicle) {
+    if (!ownedVehicle?.id) return false;
+    const car = this.getOwnedVehicleEntity(ownedVehicle.id);
+    if (!car) return false;
+    car.colorHex = ownedVehicle.paint ?? car.colorHex;
+    car.upgrades = ownedVehicle.upgrades ? { ...ownedVehicle.upgrades } : {};
+    car.spec = applyUpgradesToSpec(getVehicleSpec(car.modelId), car.upgrades);
+    car.dirtyTick = this.tickCount;
+    for (const p of this.players.values()) {
+      p.knownVehicleNetIds.delete(car.netId);
+      p.parkedTicks.delete(car.netId);
+    }
+    return true;
   }
 
   handleAttack(playerId, message) {
@@ -875,6 +953,15 @@ export class GameRoom {
     if (point?.buildingId !== home.id || isPlayerInWater(point.x, point.z, .55, this.map)) return null;
     if (this.vehicles.grid.queryRadius(point.x, point.z, 1.8).length) return null;
     return { x: point.x, z: point.z };
+  }
+
+  async handleRespray(playerId, phase, message) {
+    const original = this.players.get(playerId);
+    const result = await this.respray.handle(playerId, phase, message);
+    if (result && original && this.players.get(playerId) === original) {
+      try { original.sendFn(encodeMessage({ type: S2C.RESPRAY_RESULT, ...result })); } catch {}
+    }
+    return result;
   }
 
   handleMissionAction(playerId, message) {

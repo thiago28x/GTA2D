@@ -5,6 +5,7 @@ import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
+import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 
 class MemoryStore {
   constructor() {
@@ -19,6 +20,7 @@ class MemoryStore {
     this._initAccounts();
     this._initAnalytics();
     this._initFeatureRequests();
+    this._initVehicles();
   }
 
   async init() {}
@@ -84,6 +86,11 @@ class MemoryStore {
     return Array.from(inv.entries())
       .filter(([, qty]) => qty > 0)
       .map(([itemId, quantity]) => ({ itemId, quantity }));
+  }
+
+  async getResprayReceipt(playerId, idempotencyKey) {
+    const saved = this.ledger.get(idempotencyKey);
+    return saved?.playerId === playerId && saved.reason === "pay_n_spray" ? saved.meta : null;
   }
 
   async applyEconomyTx({
@@ -349,6 +356,14 @@ class PostgresStore {
     return rows.map((r) => ({ itemId: r.item_id, quantity: Number(r.quantity) }));
   }
 
+  async getResprayReceipt(playerId, idempotencyKey) {
+    const [saved] = await this.sql`
+      SELECT meta FROM economy_ledger
+      WHERE player_id = ${playerId} AND idempotency_key = ${idempotencyKey} AND reason = 'pay_n_spray'
+    `;
+    return saved?.meta ?? null;
+  }
+
   async applyEconomyTx({
     playerId,
     idempotencyKey,
@@ -519,8 +534,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

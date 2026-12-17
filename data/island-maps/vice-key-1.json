@@ -1960,8 +1960,34 @@
       ]
     ],
     "beachStrokes": [
-      {"radius":4.5,"erase":false,"points":[-224.6,-57.7,-222,-61.2,-219.8,-64,-217.2,-64.35,-213.1,-63.7]},
-      {"radius":2.7,"erase":false,"points":[-209.35,-58.65,-209.85,-61,-210.25,-65.0]},
+      {
+        "radius": 4.5,
+        "erase": false,
+        "points": [
+          -224.6,
+          -57.7,
+          -222,
+          -61.2,
+          -219.8,
+          -64,
+          -217.2,
+          -64.35,
+          -213.1,
+          -63.7
+        ]
+      },
+      {
+        "radius": 2.7,
+        "erase": false,
+        "points": [
+          -209.35,
+          -58.65,
+          -209.85,
+          -61,
+          -210.25,
+          -65
+        ]
+      },
       {
         "radius": 10,
         "erase": false,
@@ -2775,7 +2801,45 @@
       72
     ],
     "paths": [
-      {"id":"vk-jake-beach-lane","name":"Blue Stilt Beach Lane","type":"dirt","sidewalk":"none","median":"double_yellow","crosswalks":false,"poles":false,"smooth":true,"culDeSac":false,"culDeSacStart":false,"culDeSacEnd":false,"points":[[-210.18,-43.09],[-210.25,-46.74],[-209.93,-49.95],[-209.35,-53.47],[-208.98,-56.3],[-209.38,-58.2]]},
+      {
+        "id": "vk-jake-beach-lane",
+        "name": "Blue Stilt Beach Lane",
+        "type": "dirt",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "points": [
+          [
+            -210.18,
+            -43.09
+          ],
+          [
+            -210.25,
+            -46.74
+          ],
+          [
+            -209.93,
+            -49.95
+          ],
+          [
+            -209.35,
+            -53.47
+          ],
+          [
+            -208.98,
+            -56.3
+          ],
+          [
+            -209.38,
+            -58.2
+          ]
+        ]
+      },
       {
         "id": "blue-spine",
         "name": "Aster Coast Road",
@@ -5228,8 +5292,41 @@
     }
   },
   "objects": [
-    {"id":"added-1-house-redban","source":"added","name":"Redban Marina & Boatyard","category":"building","deleted":false,"pos":[-23,0,-37],"rotY":-2.77,"scale":1,"assetType":"house:redban","seed":59386},
-    {"id":"vk-jake-blue-stilt","source":"added","name":"Jake Blue Stilt","category":"building","deleted":false,"pos":[-217,0,-59.7],"rotY":1.5707963267948966,"scale":1,"assetType":"house:detailed_jake_blue_stilt","seed":606,"pad":{"mode":"hidden"}},
+    {
+      "id": "added-1-house-redban",
+      "source": "added",
+      "name": "Redban Marina & Boatyard",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -23,
+        0,
+        -37
+      ],
+      "rotY": -2.77,
+      "scale": 1,
+      "assetType": "house:redban",
+      "seed": 59386
+    },
+    {
+      "id": "vk-jake-blue-stilt",
+      "source": "added",
+      "name": "Jake Blue Stilt",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -217,
+        0,
+        -59.7
+      ],
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "assetType": "house:detailed_jake_blue_stilt",
+      "seed": 606,
+      "pad": {
+        "mode": "hidden"
+      }
+    },
     {
       "id": "civic-vice-key-1-hospital",
       "source": "added",
@@ -27558,6 +27655,145 @@
       "scale": 0.79,
       "seed": 1,
       "parentId": "added-1-house-redban"
+    },
+    {
+      "id": "story-pay-n-spray",
+      "category": "building",
+      "source": "added",
+      "deleted": false,
+      "name": "Pay ’n Spray",
+      "assetType": "house:pay_n_spray",
+      "seed": 88421,
+      "pos": [
+        151.12535,
+        0,
+        -43.17853
+      ],
+      "rotY": -0.83576662,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "story-pay-n-spray-frontage-apron",
+      "source": "added",
+      "category": "flat",
+      "deleted": false,
+      "name": "Garage approach apron",
+      "seed": 1,
+      "assetType": "house:rh-arrival-apron",
+      "parentId": "story-pay-n-spray",
+      "pos": [
+        143.2176465300282,
+        0,
+        -36.02983600522056
+      ],
+      "rotY": -0.83576662,
+      "scale": 1
+    },
+    {
+      "id": "story-pay-n-spray-frontage-hold",
+      "source": "added",
+      "category": "flat",
+      "deleted": false,
+      "name": "Painted garage hold line",
+      "seed": 1,
+      "assetType": "house:rh-arrival-stop",
+      "parentId": "story-pay-n-spray",
+      "pos": [
+        144.33036277814804,
+        0,
+        -37.03574979435463
+      ],
+      "rotY": -0.83576662,
+      "scale": 1
+    },
+    {
+      "id": "story-pay-n-spray-frontage-entry",
+      "source": "added",
+      "category": "flat",
+      "deleted": false,
+      "name": "Painted garage entrance cue",
+      "seed": 1,
+      "assetType": "house:rh-arrival-chevron",
+      "parentId": "story-pay-n-spray",
+      "pos": [
+        143.37342680476496,
+        0,
+        -36.17066393569933
+      ],
+      "rotY": -0.83576662,
+      "scale": 0.62
+    },
+    {
+      "id": "vk-dealership-1",
+      "source": "added",
+      "name": "Vice Key Auto Sales",
+      "category": "building",
+      "assetType": "house:autoDealership",
+      "seed": 6200,
+      "deleted": false,
+      "pos": [
+        121.77,
+        0,
+        61.71
+      ],
+      "rotY": -3.0257,
+      "scale": 1,
+      "dealership": {
+        "enabled": true,
+        "label": "Vice Key Auto Sales",
+        "doorOffset": [
+          0,
+          5.5
+        ],
+        "spawnOffset": [
+          0,
+          8.8
+        ],
+        "spawnHeadingOffset": 0
+      }
+    },
+    {
+      "id": "vk-public-garage-1",
+      "source": "added",
+      "name": "Vice Key Public Garage",
+      "category": "building",
+      "assetType": "house:enclosedGaragePublic",
+      "seed": 6202,
+      "deleted": false,
+      "pos": [
+        147.04,
+        0,
+        57.9
+      ],
+      "rotY": -2.7892,
+      "scale": 1,
+      "garage": {
+        "enabled": true,
+        "buyable": false,
+        "price": 0,
+        "capacity": 4,
+        "allowedKinds": [
+          "car"
+        ],
+        "label": "Vice Key Public Garage",
+        "doorOffset": [
+          0,
+          6
+        ],
+        "spawnOffset": [
+          0,
+          8.4
+        ],
+        "spawnHeadingOffset": 0
+      }
     }
   ],
   "ground": {

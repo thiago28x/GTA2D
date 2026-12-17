@@ -16,6 +16,7 @@ import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { buildStiltPlatform } from "./stilt-house-layout.js";
+import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -159,6 +160,15 @@ function lotSize(recipe, scale) {
     const radiusX = 7.3 * effectiveScale;
     const radiusZ = 6.7 * effectiveScale;
     return { w: radiusX * 2, d: radiusZ * 2, radiusX, radiusZ };
+  }
+  if (arch === "enclosedGarage") {
+    const dims = ENCLOSED_GARAGE_DIMS[recipe.variant || "single"] || ENCLOSED_GARAGE_DIMS.single;
+    return {
+      w: (dims.w + 0.6) * effectiveScale,
+      d: (dims.d + 0.6) * effectiveScale,
+      radiusX: ((dims.w + 0.6) * 0.5) * effectiveScale,
+      radiusZ: ((dims.d + 0.6) * 0.5) * effectiveScale,
+    };
   }
   if (arch === "bungalow") return { w: 9.2 * effectiveScale, d: 6.2 * effectiveScale, radiusX: 4.5 * effectiveScale, radiusZ: 3.3 * effectiveScale };
   if (arch === "stiltHouse") return { w: 6.8 * effectiveScale, d: 5.6 * effectiveScale, radiusX: 3.5 * effectiveScale, radiusZ: 2.9 * effectiveScale };
