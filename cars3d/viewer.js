@@ -562,7 +562,7 @@ function updateCrashStatus(entry) {
     return;
   }
   if (!entry.deformation) {
-    els.crashStatus.textContent = `${entry.meta.name} — rigid hull (hood test is on Toyoda Corrala)`;
+    els.crashStatus.textContent = `${entry.meta.name} — rigid hull (hood deformation is on Economy & Beaters)`;
     return;
   }
   const st = entry.deformation.getState();
