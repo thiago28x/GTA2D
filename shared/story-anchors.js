@@ -6,12 +6,14 @@ export const STORY_REGION = "vice-key-1";
 export const STORY_MISSIONS = Object.freeze([
   {
     id: "wake_up_broke", name: "Wake Up Broke", points: [
-      { id: "wake.spawn", label: "Wake at Jake Blue Stilt", role: "Spawn", heading: true, buildingId: "vk-jake-blue-stilt" },
-      { id: "wake.jake", label: "Talk to Jake", role: "NPC", buildingId: "vk-jake-blue-stilt" },
-      { id: "wake.luana", label: "Talk to Luana", role: "NPC", buildingId: "vk-jake-blue-stilt" },
-      { id: "wake.redban", label: "Talk to Redban", role: "NPC", buildingId: "vk-redban-marina" },
+      { id: "wake.spawn", label: "Wake at Travis's Trailer", role: "Spawn", heading: true, buildingId: "vk-lot-3" },
+      { id: "wake.car", label: "Steal Jake's yellow Caminbro", role: "Vehicle", heading: true, buildingId: "vk-jake-blue-stilt" },
+      { id: "wake.redban", label: "Bring it to Redban Marina", role: "NPC", buildingId: "vk-redban-marina" },
       { id: "wake.bob", label: "Talk to Bob", role: "NPC", buildingId: "vk-redban-marina" },
-      { id: "wake.car", label: "Yellow Caminbro parking", role: "Vehicle", heading: true, auxiliary: true, buildingId: "vk-jake-blue-stilt" },
+      { id: "wake.crash", label: "Opening Corsa crash", role: "Scene", auxiliary: true, buildingId: "vk-lot-3" },
+      { id: "wake.luana", label: "Luana at the trailer", role: "NPC", auxiliary: true, buildingId: "vk-lot-3" },
+      { id: "wake.travis", label: "Travis at the trailer", role: "NPC", auxiliary: true, buildingId: "vk-lot-3" },
+      { id: "wake.jake", label: "Jake at the stilt house", role: "NPC", auxiliary: true, buildingId: "vk-jake-blue-stilt" },
     ],
   },
   {

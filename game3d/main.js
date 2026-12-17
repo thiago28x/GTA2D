@@ -1,7 +1,7 @@
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
-import { wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
+import { WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
@@ -24,12 +24,13 @@ import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import {
-  DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations, withDocksideMarina,
+  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations, withDocksideMarina,
 } from "../shared/dockside-playtest.js";
 import { NpcUI } from "./npc-ui.js";
 import { namedNpcs, npcSpawnPosition } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
+import { createWakeIntro } from "./wake-intro-scene.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { PickupWorld } from "./pickup-world.js";
 import { deriveCollectibles, derivePickups } from "../shared/pickups.js";
@@ -525,7 +526,7 @@ function setOutdoorVisible(visible) {
   doorMarkers.setVisible(visible);
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
-    && missionState.run.objective.kind !== "talk";
+    && !["talk", "take_car"].includes(missionState.run.objective.kind);
   if (nightLights?.group) nightLights.group.visible = visible;
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
@@ -651,11 +652,18 @@ const namedNpcBodies = namedNpcs()
   })
   .filter(Boolean);
 const namedNpcTags = new Map();
+const wakeIntro = wakeLayout ? createWakeIntro({
+  renderer, layout: wakeLayout, actors: namedNpcBodies, profileId: authUser?.id,
+  ground: (x, z) => surfaceHeight(x, z, regionMap),
+  impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
+  clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
+}) : null;
 function syncNamedNpcs(now) {
   // Hide a named body while that NPC is the active mission passenger, so
   // Marta never stands at her trailer and rides in your cab at once.
   const passengerId = missionState?.run?.objective?.passenger?.npcId;
-  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId);
+  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId &&
+    (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   for (const body of bodies) body.animPhase = now / 1000;
   npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies], worldVehicles.list);
   for (const body of bodies) {
@@ -3488,7 +3496,7 @@ function tick(now) {
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
-  const activeInput = player.isEnteringVehicle
+  const activeInput = (wakeIntro?.playing || player.isEnteringVehicle)
     ? {}
     : activeVehicle
       ? input
@@ -3602,7 +3610,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const playerState = player.update(movementDt, input, {
+  const playerState = player.update(movementDt, wakeIntro?.playing ? {} : input, {
     azimuth: renderer.azimuth,
     colliders: interiorState ? interiorColliders(interiorState.type) : world.colliders,
     vehicles: interiorState ? [] : worldVehicles.list,
@@ -3672,9 +3680,13 @@ function tick(now) {
   missionMarker.tick(dt, player);
   if (docksideCarMarker) {
     const run = missionState?.run;
-    const needCar = !player.isInVehicle && (missionState?.offer || (run?.status === "active" && run.stepIndex === 0));
+    const stealCaminbro = run?.missionId === WAKE_UP_BROKE && run?.objective?.kind === "take_car";
+    const needCar = !player.isInVehicle && !wakeIntro?.playing && (stealCaminbro || missionState?.offer ||
+      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
     const car = needCar ? worldVehicles.list.find((v) =>
-      v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR && [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
+      v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
+      v.colorHex === (stealCaminbro ? WAKE_CAR_PAINT : DOCKSIDE_CAR_COLOR) &&
+      [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
     ) : null;
     docksideCarMarker.update(car, car ? surfaceHeight(car.x, car.z, regionMap) : 0, now);
   }
@@ -3768,6 +3780,8 @@ function tick(now) {
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);
+  wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
+    missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "take_car"));
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

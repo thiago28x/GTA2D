@@ -1,3 +1,4 @@
+import { wakeSignatureVehicle } from "./wake-up-broke.js";
 import { Police, newCase } from "./police.js";
 import { Combat } from "./combat.js";
 import { SpatialGrid } from "./spatial-grid.js";
@@ -139,7 +140,7 @@ export class GameRoom {
     });
 
     const storyCar = this.docksidePlaytest?.wakeUpBroke?.signatureCar;
-    if (storyCar) this.vehicles.resetParkedVehicle({ ...storyCar, colorHex: storyCar.color, engineLocked: true });
+    if (storyCar) this.vehicles.resetParkedVehicle({ ...storyCar, colorHex: storyCar.color, respawnDelay: 2 });
 
     this.players = new Map(); // playerId -> Player
     this.playersByNetId = new Map(); // netId -> Player
@@ -363,6 +364,9 @@ export class GameRoom {
     if (res.ok) {
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
+      if (this.docksidePlaytest?.wakeUpBroke && wakeSignatureVehicle(this.docksidePlaytest.wakeUpBroke, target)) {
+        this.missions?.wakeUpBrokeEnter(player);
+      }
     }
     if (res.ok) this.police.onVehicleEnter(player, target, approach, theft);
     return res;
@@ -840,10 +844,14 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return;
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
+    const wake = this.docksidePlaytest?.wakeUpBroke;
+    const storyCar = wake && message.action === "talk" ? [...this.vehicles.vehicles.values()].find((v) =>
+      wakeSignatureVehicle(wake, v) && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(v.state),
+    ) : null;
     if (message.action === "talk" && this.missions?.wakeUpBrokeTalk(player, message.npcId, (story, completed) => {
       this.npcs?.talk(player, message.npcId, story);
       if (completed) this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
-    })) return;
+    }, storyCar)) return;
     this.npcs?.action(player, message);
   }
 

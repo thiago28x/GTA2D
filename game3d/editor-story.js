@@ -22,7 +22,8 @@ function pointsForMap(raw) {
   try { dock = docksideLocations(map); } catch {}
   const points = {
     "wake.spawn": wake?.spawn, "wake.jake": wake?.positions["jake-duval"],
-    "wake.luana": wake?.positions["luana-caminos"],
+    "wake.luana": wake?.positions["luana-caminos"], "wake.travis": wake?.positions["travis-philips"],
+    "wake.crash": wake?.crash,
     "wake.redban": dock?.meet, "wake.bob": wake?.positions["bob-mechanic"],
     "wake.car": wake?.signatureCar,
     "dockside.car": dock?.car, "dockside.pickup": dock?.MARINA,

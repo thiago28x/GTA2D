@@ -36,7 +36,7 @@ everything, Travis ruins everything. That triangle is the comedy engine.
 ```mermaid
 flowchart LR
     INTRO["MIAMI CORE intro (playable)<br/>glamour, supercars, one big score<br/>Raul betrays you, Catarina's money vanishes<br/>Stephanie raids, your face is everywhere"]
-    FALL["THE FALL<br/>boat chase, crash, blackout<br/>wake on Vice Key: $0, broken car<br/>debt to Redban, ankle monitor"]
+    FALL["THE FALL<br/>boat chase, crash, blackout<br/>wake on Vice Key: $0, ankle monitor<br/>Luana's Corsa hits a wall"]
     I1["1 VICE KEY Lv1<br/>poor, trailer homes<br/>JOB: courier + mechanic tutorial<br/>BEAT: survive, pay Redban"]
     I2["2 MANGROVE BAY Lv3<br/>fishing map, swamp docks<br/>JOB: taxi (Nico)<br/>BEAT: Carl smells the setup"]
     I3["3 RUST HARBOR Lv6<br/>industrial port, nuclear plant, prison<br/>JOB: repo (Frank)<br/>BEAT: choose Law or Street"]
@@ -111,7 +111,7 @@ parole checks (story visits only), Raul's shadow.
 | Nico Belic | **Job boss: ALL taxi missions** | Taxi is his whole deal. License, fares, dispatch. |
 | Ramon Belic | Faction/side: Belic Cousins | Taxi family chaos, bowling, debt disasters. |
 | Carl Hampton | Story lead | Conspiracy radio over a fishing dock. He connects your fall to the bigger plot. |
-| Travis Philips | Crew chaos + antagonist pressure | Deranged but lovable maniac. Smuggling, chaos deliveries, illegal money. Home base Mangrove, but he is somehow always at Jake's trailer on Vice Key, with Luana. Nobody knows how he gets there. |
+| Travis Philips | Crew chaos + antagonist pressure | Deranged but lovable maniac. Smuggling, chaos deliveries, illegal money. Lives with Luana in his messy Vice Key trailer and runs jobs out of Mangrove Bay. |
 | Kai | Local heart | Fisher. Fishing runs, water tutorial. |
 | Mrs. Alvarez | Local heart | Regular fare, neighborhood memory. |
 
@@ -169,12 +169,13 @@ everybody loves Trevor. We lean all the way in:
   enjoying it.
 - **Jake is the cuck who pays.** Rent, food, car repairs, bail, dates he
   is not invited to. His catchphrase energy: "we are working on trust"
-  while Luana and Travis disappear into his own trailer. Kind, loyal,
+  while Luana moves in with Travis and still calls him her lover. Kind, loyal,
   pathetic, funny because he never learns.
 - **Travis is deranged but fun.** Screaming, half-dressed, stealing boats,
   starting police chases for sport, giving illegal missions that pay great
-  and go wrong instantly. He is openly with Luana all the time: Jake's
-  trailer, Jake's car, Jake's bed. Every chapter he crashes in, ruins the
+  and go wrong instantly. He and Luana share his messy Vice Key trailer.
+  Jake has his own blue stilt house and a yellow Caminbro. Travis crashes into
+  the story (and a wall) in Luana’s smoking Corsa. Every chapter he ruins the
   plan, makes it funnier and more violent, and Jake pays for the damage.
 - **The kid.** Luana has a toddler son, Junior. She says he is Jake's.
   He is obviously Travis's: same hair, same temper, same evil laugh.
@@ -335,7 +336,7 @@ Debt to Redban: $2,500. Finish = debt paid + trailer yours + Mangrove open.
 | ID | Mission | Giver | Badge | Build status |
 |---|---|---|---|---|
 | VK-00 | The Fall (Miami Core intro) | Jake + Luana | S | New mechanic, intro last |
-| VK-01 | Wake Up Broke | Jake + Luana + Redban | S | Data only |
+| VK-01 | Wake Up Broke | Luana + Travis + Jake + Redban | S | Playtest: Corsa crash → steal the yellow Caminbro → marina handoff |
 | VK-02 | Dockside Drop | Redban | S/R | Exists |
 | VK-03 | Marta's Check-In | Marta | F | Data only |
 | VK-04 | Rosa's Diner Run | Rosa | F | Data only |

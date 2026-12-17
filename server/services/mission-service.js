@@ -5,7 +5,7 @@ import {
 import { encodeMessage, PLAYER_MODE, S2C } from "../../shared/protocol.js";
 import { TALK_RANGE } from "../../shared/npc-relationship.js";
 import {
-  WAKE_UP_BROKE, WAKE_STEPS, WAKE_VERSION, WAKE_DEBT,
+  WAKE_UP_BROKE, WAKE_STEPS, WAKE_VERSION, WAKE_DEBT, WAKE_MARINA_CAR_RADIUS,
   wakeText, wakeDebtText, wakeUpBrokeRun,
 } from "../../shared/wake-up-broke.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
@@ -89,7 +89,7 @@ export class MissionService {
       ready,
       ...(wake ? { wakeUpBroke: {
         index: wake.index, completed: !waking,
-        debtDue: wake.index >= 3 ? WAKE_DEBT : null,
+        debtDue: wake.index >= 2 ? WAKE_DEBT : null,
       } } : {}),
       ...(this.docksidePlaytest ? {
         offer: ready && !waking && !pending.size && !completed.has(DOCKSIDE_MISSION) && run?.status !== "active"
@@ -128,16 +128,44 @@ export class MissionService {
     return Boolean(wake && wake.index < WAKE_STEPS.length);
   }
 
-  // The client requests a normal NPC interaction. Only the expected,
-  // nearby NPC on the server can advance this ordered story.
-  wakeUpBrokeTalk(player, npcId, tell) {
+
+  // The car objective advances from authoritative vehicle entry, never a
+  // client mission action. Talk steps still validate the NPC and proximity.
+  wakeUpBrokeEnter(player) {
+    const session = player.missions;
+    const wake = session?.wake;
+    if (!session?.ready || !wake || wake.saving || WAKE_STEPS[wake.index]?.kind !== "take_car") return;
+    this.advanceWake(player);
+  }
+
+  wakeUpBrokeTalk(player, npcId, tell, storyCar) {
     if (!this.wakeUpBrokeInProgress(player)) return false;
     const { wake, ready } = player.missions;
     const step = WAKE_STEPS[wake.index];
-    const pos = this.docksidePlaytest.wakeUpBroke.positions[step.npcId];
-    if (!ready || wake.saving || npcId !== step.npcId || player.interior
-        || player.mode !== PLAYER_MODE.ON_FOOT
-        || Math.hypot(player.x - pos.x, player.z - pos.z) > TALK_RANGE) return true;
+    const pos = this.docksidePlaytest.wakeUpBroke.positions[npcId];
+    if (!ready || wake.saving || !pos || player.interior || player.mode !== PLAYER_MODE.ON_FOOT ||
+        Math.hypot(player.x - pos.x, player.z - pos.z) > TALK_RANGE) return true;
+
+    const aside = {
+      "luana-caminos": "wake.luana.line", "travis-philips": "wake.travis.line", "jake-duval": "wake.jake.line",
+    }[npcId];
+    if (aside) {
+      tell({ line: wakeText(aside) }, false);
+      return true;
+    }
+    if (step.kind !== "talk" || npcId !== step.npcId) return true;
+    if (step.id === "redban" && (!storyCar ||
+        Math.hypot(storyCar.x - pos.x, storyCar.z - pos.z) > WAKE_MARINA_CAR_RADIUS)) {
+      tell({ line: wakeText("wake.redban.needCar") }, false);
+      return true;
+    }
+    this.advanceWake(player, (complete) => tell({ line: wakeText(step.line, { debt: wakeDebtText() }) }, complete));
+    return true;
+  }
+
+  advanceWake(player, tell) {
+    const wake = player.missions.wake;
+    if (wake.saving) return;
     const index = wake.index + 1;
     const complete = index === WAKE_STEPS.length;
     wake.saving = Promise.resolve(this.store.saveMissionProgress(
@@ -146,15 +174,13 @@ export class MissionService {
     )).then(() => {
       wake.index = index;
       if (!player.missions.detached) {
-        // Publish the conversation first. The phone offer is visible
-        // afterwards, and waits for Bob's line to be dismissed in the UI.
-        tell({ line: wakeText(step.line, { debt: wakeDebtText() }) }, complete);
+        // Bob's dialogue comes before the incoming phone offer.
+        tell?.(complete);
         this.publish(player);
       }
     }).catch((error) => {
       console.warn("[missions] Could not save Wake Up Broke:", error.message);
     }).finally(() => { wake.saving = null; });
-    return true;
   }
 
   action(player, message) {

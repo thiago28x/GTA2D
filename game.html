@@ -1833,6 +1833,19 @@
     body.game-ui-hidden .weapon-wheel-overlay {
       display: none !important;
     }
+    .wake-intro { position: fixed; z-index: 55; inset: 0; pointer-events: auto; border-block: 4vh solid #181823;
+      color: #27243a; user-select: none; }
+    .wake-intro[hidden], .wake-intro-subtitle[hidden],
+    body.wake-cinematic #nametag-overlay, body.wake-cinematic #missionHud { display: none !important; }
+    .wake-intro-title, .wake-intro button { position: absolute; top: 14px; color: #292439; background: #fff3da;
+      border: 2px solid #282537; padding: 8px 12px; box-shadow: 0 3px #1b182a; font: 800 12px system-ui, sans-serif; }
+    .wake-intro-title { left: 18px; letter-spacing: .09em; }
+    .wake-intro button { right: 18px; cursor: pointer; }
+    .wake-intro-subtitle { position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
+      transform: translateX(-50%); background: #fff3da; border: 3px solid #29243a;
+      border-top: 5px solid #e8a833; box-shadow: 0 5px #201a337c;
+      padding: 12px 17px; font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
+    .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/dockside-phone.css" />
