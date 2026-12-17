@@ -225,7 +225,7 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
         shutter.visible = shutter.position.y < 4.11;
         for (const wheel of built?.wheels ?? []) {
           const mesh = wheel?.mesh || wheel?.pivot;
-          if (mesh) mesh.rotation.x = colorHolder.position.z * 3.1;
+          if (mesh) mesh.rotation.z = -colorHolder.position.z / Math.max(.12, wheel.radius || .24);
         }
         draw();
         if (t < 1 && !dead) frame = win.requestAnimationFrame(step);
