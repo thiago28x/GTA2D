@@ -21,6 +21,16 @@
     </nav>
   </header>
   <main class="shell">
+    <section class="panel route-panel" id="missionRoute" aria-labelledby="routeHeading" hidden>
+      <h2 id="routeHeading">Mission route</h2>
+      <p class="subtle">Story jobs in unlock order. Each card shows its stops from top to bottom.</p>
+      <ol id="storyRoute" class="route-cards" aria-label="Story missions and their locations"></ol>
+      <details class="route-side">
+        <summary>Optional taxi jobs</summary>
+        <p class="subtle">These are separate menu contracts, not part of the story sequence.</p>
+        <ul id="sideRoute" class="route-cards" aria-label="Optional taxi missions and their locations"></ul>
+      </details>
+    </section>
     <aside class="panel catalog" aria-labelledby="catalogHeading">
       <div class="catalog-head">
         <div>

@@ -82,3 +82,17 @@ dialog::backdrop { background: #2d2738a5; }
 dialog p, dialog .control, dialog .actions { margin-top: .7rem; }
 @media (max-width: 52rem) { .shell { grid-template-columns: 1fr; } }
 @media (max-width: 32rem) { .grid { grid-template-columns: 1fr; } .shell { padding: .7rem; } .topbar { padding: 1rem; } }
+
+.route-panel { grid-column: 1 / -1; }
+.route-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .6rem; padding: 0; margin: .65rem 0 0; list-style: none; }
+.route-card { min-width: 0; padding: .58rem .7rem; border: 1px solid var(--line); border-radius: .38rem; background: #fffdf7; }
+.route-title { border: 0; background: transparent; color: var(--accent); padding: .08rem 0; font-weight: 750; text-align: left; overflow-wrap: anywhere; }
+.route-deps { color: var(--muted); font-size: .77rem; margin: .08rem 0 .47rem; overflow-wrap: anywhere; }
+.route-stops { list-style: none; padding: 0 0 0 .09rem; margin: 0; }
+.route-stop { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .06rem .45rem; padding: .04rem 0 .32rem .66rem; border-left: 1px solid var(--line); font-size: .8rem; }
+.route-stop::before { content: ""; position: absolute; top: .42rem; left: -.23rem; width: .39rem; height: .39rem; border: 1px solid var(--accent); border-radius: 50%; background: var(--paper); }
+.route-place { color: var(--ink); font-weight: 685; overflow-wrap: anywhere; }
+.route-action { color: var(--muted); font-size: .75rem; grid-column: 1 / -1; overflow-wrap: anywhere; }
+.route-unplaced { font-size: .73rem; font-weight: 700; color: var(--error); }
+.route-side { margin-top: .68rem; }
+.route-side summary { color: var(--muted); font-size: .85rem; }

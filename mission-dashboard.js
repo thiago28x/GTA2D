@@ -52,6 +52,7 @@ function edit({ refreshList = false } = {}) {
   }
   controls();
   if (refreshList) renderList();
+  scheduleRoute();
 }
 function records() {
   return [
@@ -62,6 +63,92 @@ function records() {
     ...catalog.missions.map((mission) => ({ ...mission, kind: "story" })),
     ...meta.legacy.map((mission) => ({ ...mission, kind: "legacy" })),
   ];
+}
+// Display-only labels for the opening's code-owned beats and legacy contracts.
+const openingStops = {
+  take: ["Jake Blue Stilt", "Take Jake's Caminbro"],
+  redban: ["Redban Marina", "Bring the Caminbro to Redban"],
+  bob: ["Redban Marina", "Talk to Bob"],
+};
+const menuPlaces = {
+  TRAILER_HOUSE: "Trailer Row",
+  VICE_KEY_HOTEL: "Vice Key Hotel",
+  NORTH_LOOP_HOUSE: "North Loop",
+  SURF_SHOP: "South Beach Loop Surf Shop",
+  SOUTH_LOOP_HOUSE: "South Loop",
+  PARKWAY_DINER: "Parkway Diner",
+};
+function chooseMission(id, fromRoute = false) {
+  selected = id;
+  if (fromRoute) search.value = filter.value = "";
+  renderList();
+  renderDetail();
+  if (fromRoute) detail.querySelector("h2")?.focus();
+}
+function routeStops(item) {
+  if (item.kind === "opening") {
+    return [
+      { place: "Travis's trailer", action: "Opening Corsa crash" },
+      ...meta.wake.steps.map((step) => {
+        const [place, action] = openingStops[step.id] ?? [
+          "Story location", catalog.wake.copy[step.label] ?? meta.wake.english[step.label] ?? step.id,
+        ];
+        return { place, action };
+      }),
+    ];
+  }
+  return [
+    ...(item.kind === "story" && item.id === "dockside_drop"
+      ? [{ place: "Redban Marina", action: "Take Redban's Gulf" }] : []),
+    ...(item.steps ?? []).map((step) => ({
+      place: (item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor]) ?? "Location not set",
+      action: step.role === "pickup" ? "Pick up " + (person(step.passenger?.npcId) ?? "passenger")
+        : step.role === "dropoff" ? "Drop off " + (person(step.passenger?.npcId) ?? "passenger")
+        : step.mode === "vehicle" ? "Drive to checkpoint" : "Reach checkpoint",
+      unplaced: !(item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor])
+        || (meta.unplacedAnchors ?? []).includes(step.anchor),
+    })),
+  ];
+}
+function renderRoute() {
+  if (!catalog) return;
+  const items = records();
+  const titles = new Map(items.map(({ id, title }) => [id, title]));
+  const story = byId("storyRoute");
+  const side = byId("sideRoute");
+  const mainCards = [], sideCards = [];
+  for (const item of items) {
+    const legacy = item.kind === "legacy";
+    const index = mainCards.length + 1;
+    const card = el("li", "route-card");
+    card.dataset.routeMission = item.id;
+    const name = (legacy ? "" : String(index).padStart(2, "0") + " · ") + item.title;
+    const heading = el("h3");
+    heading.append(button(name, () => chooseMission(item.id, true), { classes: "route-title", title: "Open mission details" }));
+    const after = item.requires?.map((id) => titles.get(id) ?? id).join(" + ");
+    const depText = legacy ? "Optional contract" : item.kind === "opening" ? "Story start" : after ? "After " + after : "No prerequisite";
+    const stops = el("ol", "route-stops", undefined);
+    stops.setAttribute("aria-label", item.title + " stops");
+    for (const { place, action, unplaced } of routeStops(item)) {
+      const stop = el("li", "route-stop");
+      stop.append(el("span", "route-place", place));
+      if (unplaced) stop.append(el("span", "route-unplaced", "Unplaced"));
+      stop.append(el("span", "route-action", action));
+      stops.append(stop);
+    }
+    card.append(heading, el("p", "route-deps", depText), stops);
+    (legacy ? sideCards : mainCards).push(card);
+  }
+  story.replaceChildren(...mainCards);
+  side.replaceChildren(...sideCards);
+  side.closest("details").hidden = !sideCards.length;
+  byId("missionRoute").hidden = false;
+}
+let routeQueued = false;
+function scheduleRoute() {
+  if (routeQueued) return;
+  routeQueued = true;
+  requestAnimationFrame(() => { routeQueued = false; renderRoute(); });
 }
 function renderList() {
   const items = records();
@@ -77,7 +164,7 @@ function renderList() {
     if (query && ![item.title, from, item.id].join(" ").toLowerCase().includes(query)) continue;
     visible++;
     const row = el("li");
-    const select = button("", () => { selected = item.id; renderList(); renderDetail(); }, { classes: "mission-link" });
+    const select = button("", () => chooseMission(item.id), { classes: "mission-link" });
     select.dataset.missionId = item.id;
     select.setAttribute("aria-current", item.id === selected ? "true" : "false");
     const summary = el("span");
@@ -385,6 +472,7 @@ function update(payload) {
   if (!records().some((row) => row.id === selected)) selected = meta.wake.id;
   renderList();
   renderDetail();
+  renderRoute();
 }
 async function load() {
   if (busy) return;
