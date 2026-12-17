@@ -293,7 +293,6 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
     config.body,
     config.makeup || "none",
     config.lipColor || "",
-    config.portraitStyle || "",
   ].join("|");
 
   if (_materialCache.has(key)) return _materialCache.get(key);
@@ -316,72 +315,41 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
   ctx.fillStyle = shadeHex(skinHex, -0.07, 0.2);
   ctx.fillRect(0, size - 1, size, 1);
 
-  const portrait = !debugPlaceholder && config.portraitStyle;
-  if (["natural", "glam", "mature"].includes(portrait)) {
-    // Same ten-by-ten palette, with finer brows, less square eyes and subdued
-    // makeup. Preserve older-looking details on the senior resident.
-    const glam = portrait === "glam";
-    const mature = portrait === "mature";
-    ctx.fillStyle = mature ? "#887272" : shadeHex(hairHex, 0.10);
-    ctx.fillRect(2, 3, 2, 1);
-    ctx.fillRect(6, 3, 2, 1);
+  // Crisp 2-pixel dark eyes (same iconic readability as Grenzo's sprite)
+  const eyeColor = "#1f1d28";
+  ctx.fillStyle = eyeColor;
+  ctx.fillRect(2, 4, 2, 2);
+  ctx.fillRect(6, 4, 2, 2);
 
-    ctx.fillStyle = "#29212d";
-    ctx.fillRect(2, 4, 2, 1);
-    ctx.fillRect(6, 4, 2, 1);
-    ctx.fillRect(3, 5, 1, 1);
-    ctx.fillRect(6, 5, 1, 1);
-    if (glam || config.makeup === "glam") {
+  // Subtle nose/mouth shadow pixel
+  ctx.fillStyle = shadeHex(skinHex, -0.14, 0.25);
+  ctx.fillRect(4, 7, 2, 1);
+
+  // Makeup pass ("soft" = blush + tinted lips, "glam" = + brows & lashes)
+  if (!debugPlaceholder && (config.makeup === "soft" || config.makeup === "glam")) {
+    const glam = config.makeup === "glam";
+    if (glam) {
+      // Brows in hair color + winged lashes framing the eyes
+      ctx.fillStyle = hairHex;
+      ctx.fillRect(2, 3, 2, 1);
+      ctx.fillRect(6, 3, 2, 1);
+      ctx.fillStyle = "#1f1d28";
       ctx.fillRect(1, 4, 1, 1);
       ctx.fillRect(8, 4, 1, 1);
+      ctx.fillRect(2, 3, 1, 1);
+      ctx.fillRect(7, 3, 1, 1);
+      // Eye sparkle
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(3, 4, 1, 1);
+      ctx.fillRect(7, 4, 1, 1);
     }
-    ctx.fillStyle = shadeHex(skinHex, 0.11);
-    ctx.fillRect(2, 5, 1, 1);
-    ctx.fillRect(7, 5, 1, 1);
-
-    ctx.fillStyle = shadeHex(skinHex, mature ? -0.09 : -0.055, 0.32);
-    ctx.fillRect(1, 6, mature ? 2 : 1, 1);
-    ctx.fillRect(mature ? 7 : 8, 6, mature ? 2 : 1, 1);
-    ctx.fillRect(5, 6, 1, 1);
-    ctx.fillStyle = config.lipColor || shadeHex(skinHex, glam ? -0.18 : -0.115, 0.75);
+    // Blush on both cheeks
+    ctx.fillStyle = glam ? "#f28ba0" : "#f2a8a4";
+    ctx.fillRect(1, 6, 2, 1);
+    ctx.fillRect(7, 6, 2, 1);
+    // Lips
+    ctx.fillStyle = config.lipColor || (glam ? "#d94a5e" : "#e88a96");
     ctx.fillRect(4, 7, 2, 1);
-  } else {
-    // Crisp 2-pixel dark eyes (same iconic readability as Grenzo's sprite)
-    const eyeColor = "#1f1d28";
-    ctx.fillStyle = eyeColor;
-    ctx.fillRect(2, 4, 2, 2);
-    ctx.fillRect(6, 4, 2, 2);
-
-    // Subtle nose/mouth shadow pixel
-    ctx.fillStyle = shadeHex(skinHex, -0.14, 0.25);
-    ctx.fillRect(4, 7, 2, 1);
-
-    // Makeup pass ("soft" = blush + tinted lips, "glam" = + brows & lashes)
-    if (!debugPlaceholder && (config.makeup === "soft" || config.makeup === "glam")) {
-      const glam = config.makeup === "glam";
-      if (glam) {
-        // Brows in hair color + winged lashes framing the eyes
-        ctx.fillStyle = hairHex;
-        ctx.fillRect(2, 3, 2, 1);
-        ctx.fillRect(6, 3, 2, 1);
-        ctx.fillStyle = "#1f1d28";
-        ctx.fillRect(1, 4, 1, 1);
-        ctx.fillRect(8, 4, 1, 1);
-        ctx.fillRect(2, 3, 1, 1);
-        ctx.fillRect(7, 3, 1, 1);
-        // Eye sparkle
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(3, 4, 1, 1);
-        ctx.fillRect(7, 4, 1, 1);
-      }
-      // Blush on both cheeks
-      ctx.fillStyle = glam ? "#f28ba0" : "#f2a8a4";
-      ctx.fillRect(1, 6, 2, 1);
-      ctx.fillRect(7, 6, 2, 1);
-      // Lips
-      ctx.fillStyle = config.lipColor || (glam ? "#d94a5e" : "#e88a96");
-      ctx.fillRect(4, 7, 2, 1);
-    }
   }
 
   // Optional facial hair on lower face
