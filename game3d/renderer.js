@@ -271,17 +271,25 @@ export class PixelGameRenderer {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
+    let orbitReleaseTimer = null;
 
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      // Reserve left-click (button 0) for aiming & shooting; orbit with right/middle drag.
+      // Left-click stays available for aiming; right/middle drag orbits.
       if (e.button !== 2 && e.button !== 1) return;
+      e.preventDefault();
+      clearTimeout(orbitReleaseTimer);
+      orbitReleaseTimer = null;
       dragging = true;
       this.isOrbiting = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      this.canvas.setPointerCapture(e.pointerId);
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or inactive pointers have nothing to capture.
+      }
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
@@ -304,10 +312,20 @@ export class PixelGameRenderer {
       "wheel",
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.9 : 1.1;
-        const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
-        const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
-        this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+        if (e.deltaMode === 0 && !e.ctrlKey) {
+          this.isOrbiting = true;
+          this.orbitBy(e.deltaX, e.deltaY);
+          clearTimeout(orbitReleaseTimer);
+          orbitReleaseTimer = window.setTimeout(() => {
+            this.isOrbiting = false;
+            orbitReleaseTimer = null;
+          }, 600);
+        } else if (e.deltaY !== 0) {
+          const factor = e.deltaY > 0 ? 0.9 : 1.1;
+          const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
+          const maxZoom = this.mode === "overview" ? 2.2 : 1.8;
+          this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+        }
       },
       { passive: false }
     );

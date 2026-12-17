@@ -1956,6 +1956,12 @@
     <div id="interactPrompt" class="interact-prompt hidden" role="status" aria-live="polite">
       F to enter vehicle
     </div>
+    <div id="districtHud" class="vehicle-hud district-hud" hidden role="status" aria-live="polite"
+      aria-label="Current District">
+      <div class="vehicle-hud-row">
+        <span id="districtHudName" class="vehicle-hud-name"></span>
+      </div>
+    </div>
     <div id="vehicleHud" class="vehicle-hud" hidden aria-label="Vehicle Status">
       <div class="vehicle-hud-row">
         <span id="vehicleHudName" class="vehicle-hud-name">PORCH NINE-ELEVEN GT</span>
@@ -2104,7 +2110,7 @@
           <div class="settings-controls-hint">
             <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q /
               1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag:
-              Orbit</span>
+              Orbit &bull; Trackpad Scroll: Orbit &bull; Wheel / Pinch: Zoom</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
         </section>

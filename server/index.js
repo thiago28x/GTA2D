@@ -140,6 +140,7 @@ function resolvePublicOrigin(req, url, config) {
 
 function isAllowedStaticPath(relPath) {
   if (!relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0")) return false;
+  if (relPath === "/docs/npc-island-map.html") return true;
   const parts = relPath.slice(1).split("/");
   if (parts.length === 0 || parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) {
     return false;

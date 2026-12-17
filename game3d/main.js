@@ -8,6 +8,7 @@ import {
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
+import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { batchStaticCity } from "./static-batches.js";
 import { populateIslandWorld } from "./world.js";
@@ -143,6 +144,8 @@ const vehicleHudEl = document.getElementById("vehicleHud");
 const vehicleHudNameEl = document.getElementById("vehicleHudName");
 const vehicleHudStageEl = document.getElementById("vehicleHudStage");
 const vehicleHpFillEl = document.getElementById("vehicleHpFill");
+const districtHudEl = document.getElementById("districtHud");
+const districtHudNameEl = document.getElementById("districtHudName");
 const cameraSettingsInputs = {
   followSpeed: document.getElementById("cameraSpeed"),
   drivingViewHeight: document.getElementById("drivingCameraPosition"),
@@ -1159,6 +1162,34 @@ function updateVehicleHud(vehicle) {
       vehicleHudStageEl.textContent = `DMG ${pct}%`;
     }
   }
+}
+
+let currentDistrictId;
+let hasSampledDistrict = false;
+let districtHudHideAt = 0;
+const DISTRICT_HUD_DURATION_MS = 5_000;
+
+function updateDistrictHud(x, z, now) {
+  if (!districtHudEl) return;
+
+  if (!interiorState) {
+    const nextDistrictId = districtAt(regionMap.zones, x, z);
+    if (!hasSampledDistrict) {
+      currentDistrictId = nextDistrictId;
+      hasSampledDistrict = true;
+    } else if (nextDistrictId !== currentDistrictId) {
+      currentDistrictId = nextDistrictId;
+      const district = nextDistrictId ? ZONE_BY_ID[nextDistrictId] : null;
+      if (district && districtHudNameEl) {
+        districtHudNameEl.textContent = district.label;
+        districtHudHideAt = now + DISTRICT_HUD_DURATION_MS;
+      } else {
+        districtHudHideAt = 0;
+      }
+    }
+  }
+
+  districtHudEl.hidden = !districtHudHideAt || now >= districtHudHideAt;
 }
 
 function getVehicleCatalogSpec(vehicle) {
@@ -3511,6 +3542,8 @@ function tick(now) {
     vehicles: interiorState ? [] : worldVehicles.list,
     enterable: interiorState ? [] : allVehicles,
   });
+  const districtPosition = player.isInVehicle && player.vehicle ? player.vehicle : player;
+  updateDistrictHud(districtPosition.x, districtPosition.z, now);
 
   if (!interiorState) {
     doorMarkers.update(player);
