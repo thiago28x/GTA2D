@@ -45,6 +45,7 @@ const PALETTE_LIST = Object.values(PALETTES);
 
 function varyPresetRecipe(base, seed) {
   const recipe = structuredClone(base);
+  if (base.npcProperty) return recipe;
   if (base.category === "hotels") {
     // Hotels always pick a Miami pastel scheme from the placement seed
     // (even the default seed), so duplicates never populate in one color.
@@ -89,7 +90,7 @@ export const ASSETS = [
     section: "Detailed homes",
     items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
       .map(([key,base])=>({
-        type: "house:detailed_"+key, label: base.label+" (detailed)", category: "building",
+        type: "house:detailed_"+key, label: base.label+(base.npcProperty ? " · NPC property" : " (detailed)"), category: "building",
         make: seed=>buildProceduralHouse(detailHouseRecipe(base,seed)).group,
       })),
   },

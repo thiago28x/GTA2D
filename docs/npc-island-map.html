@@ -319,7 +319,7 @@
         <ul>
           <li><b>Luana:</b> dom boss of Jake, runs the plan, openly with Travis.</li>
           <li><b>Jake:</b> resident cuck who pays for everything: rent, food, repairs, bail, dates he is not invited to.</li>
-          <li><b>Travis:</b> deranged but fun chaos. Home is Mangrove, somehow always at Jake's trailer on Vice Key with Luana.</li>
+          <li><b>Travis:</b> deranged but fun chaos. Lives with Luana in his messy Vice Key trailer and runs smuggling jobs out of Mangrove Bay.</li>
           <li><b>Junior:</b> Luana's toddler. She says he is Jake's; obviously Travis's. Jake pays for diapers. Junior is never in danger and never in missions.</li>
         </ul>
       </section>
@@ -356,7 +356,7 @@
         <div class="phase b"><span class="pk">PHASE B · NEW MECHANICS</span><span>VK-06 tow hook · VK-09/VK-10 choice dialogue · VK-11 island gate · VK-00 intro last</span></div>
         <div class="reuse">
           Reuse what exists: talk (T) dialogue · reach_zone rings in vehicle · passenger pickup/dropoff · timers · wanted/police · JOB DONE receipt.<br>
-          Anchors that exist: <code>TRAILER_HOUSE</code> <code>MARINA</code> <code>BAIT_SHOP</code> <code>VICE_KEY_HOTEL</code> <code>PARKWAY_DINER</code> <code>SURF_SHOP</code> <code>NORTH_LOOP_HOUSE</code> <code>SOUTH_LOOP_HOUSE</code>
+          Anchors that exist: <code>JAKE_BLUE_STILT</code> <code>TRAILER_HOUSE</code> <code>MARINA</code> <code>BAIT_SHOP</code> <code>VICE_KEY_HOTEL</code> <code>PARKWAY_DINER</code> <code>SURF_SHOP</code> <code>NORTH_LOOP_HOUSE</code> <code>SOUTH_LOOP_HOUSE</code>
         </div>
       </div>
       <div class="loop">
@@ -433,7 +433,7 @@ var ISLANDS = [
       ["Ramon Belic","side","Taxi dispatch / cousin chaos","ramon-belic","S/F",
         "Special fares, debt disasters, bowling (Nico owns taxi)"],
       ["Travis Philips","antag","Deranged but fun chaos","travis-philips","X",
-        "Smuggling + chaos deliveries · somehow always at Jake's trailer on Vice Key with Luana"],
+        "Smuggling + chaos deliveries · has a messy Vice Key trailer with Luana"],
       ["Kai","local","Fisher",null,"F",
         "Fishing runs + boat tutorial"],
       ["Mrs. Alvarez","local","Island memory",null,"F",
@@ -595,14 +595,13 @@ var MISSIONS = [
     "Wake on Vice Key: $0, broken car, ankle monitor, debt $2,500 to Redban. Not in Vice Key deliverable scope.",
     "outscope"],
   ["VK-01", "Wake Up Broke", "S",
-    [["Jake", "jake-duval"], ["Luana", "luana-caminos"]],
-    "$0", "data", "DATA ONLY",
-    "Spawn at <code>TRAILER_HOUSE</code>.",
-    ["Talk Jake (T). He found you after the crash.",
-     "Talk Luana. Comeback plan: pay Redban, earn the bridge.",
-     "Walk/drive to <code>MARINA</code>, talk Redban. Debt explained: $2,500.",
-     "Talk Bob. Broken car shown, repair promised later."],
-    "None. No timer, no wanted.",
+    [["Luana", "luana-caminos"], ["Travis", "travis-philips"], ["Jake", "jake-duval"], ["Redban", "redban"]],
+    "$0", "exists", "PLAYTEST",
+    "Open at Travis’s messy Vice Key trailer. Travis drives Luana’s smoking Corsa Wind ’98 into a wall. They argue about the stuff and send the player after Jake’s car.",
+    ["Steal Jake’s yellow Chevre El Caminbro at <code>JAKE_BLUE_STILT</code> (F).",
+     "Drive it to <code>MARINA</code>, get out and talk to Redban. He takes over the delivery and explains the $2,500 debt.",
+     "Talk to Bob. Leave Jake’s car at the marina; Redban texts the Gulf courier job."],
+    "No timer or wanted level. The Caminbro respawns at Jake’s if wrecked.",
     "$0.",
     "Contacts, Redban courier jobs, local favors.",
     ""],

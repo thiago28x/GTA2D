@@ -12599,7 +12599,7 @@
     {
       "id": "added-340-house-jake-blue-stilt",
       "source": "added",
-      "name": "Jake Blue Stilt",
+      "name": "Coastal Stilt House",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12609,7 +12609,7 @@
       ],
       "rotY": 3.18,
       "scale": 1,
-      "assetType": "house:jake_blue_stilt",
+      "assetType": "house:coastal_stilt",
       "seed": 71337,
       "roadGen": "road-parkway|residential"
     },
@@ -13316,7 +13316,7 @@
     {
       "id": "added-411-house-jake-blue-stilt",
       "source": "added",
-      "name": "Jake Blue Stilt",
+      "name": "Coastal Stilt House",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13326,7 +13326,7 @@
       ],
       "rotY": 3.265,
       "scale": 1,
-      "assetType": "house:jake_blue_stilt",
+      "assetType": "house:coastal_stilt",
       "seed": 78749,
       "roadGen": "arterial-north-terrace|residential"
     },
@@ -13487,7 +13487,7 @@
     {
       "id": "added-507-house-jake-blue-stilt",
       "source": "added",
-      "name": "Jake Blue Stilt",
+      "name": "Coastal Stilt House",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13497,7 +13497,7 @@
       ],
       "rotY": 1.618,
       "scale": 1,
-      "assetType": "house:jake_blue_stilt",
+      "assetType": "house:coastal_stilt",
       "seed": 90971,
       "roadGen": "road-suburb-mxpjdmvt-2|residential"
     },

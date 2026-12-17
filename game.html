@@ -1833,8 +1833,43 @@
     body.game-ui-hidden .weapon-wheel-overlay {
       display: none !important;
     }
+    .wake-intro { position: fixed; z-index: 55; inset: 0; pointer-events: auto; border-block: 4vh solid #181823;
+      color: #27243a; user-select: none; }
+    .wake-intro[hidden], .wake-intro-subtitle[hidden],
+    body.wake-cinematic #nametag-overlay, body.wake-cinematic #missionHud,
+    #storyCrossing[hidden] { display: none !important; }
+    #storyCrossing {
+      position: fixed; top: calc(env(safe-area-inset-top, 0px) + 104px); left: 50%;
+      transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 32px);
+      border: 2px solid #17152b; background: #f3ca50; color: #17152b;
+      padding: 10px 15px; font: 800 12px system-ui, sans-serif; cursor: pointer;
+      box-shadow: 3px 3px 0 #17152b;
+    }
+    #storyCrossing:focus-visible { outline: 3px solid #fff4d6; outline-offset: 2px; }
+    .wake-intro-title, .wake-intro button { position: absolute; top: 14px; color: #292439; background: #fff3da;
+      border: 2px solid #282537; padding: 8px 12px; box-shadow: 0 3px #1b182a; font: 800 12px system-ui, sans-serif; }
+    .wake-intro-title { left: 18px; letter-spacing: .09em; }
+    .wake-intro button { right: 18px; cursor: pointer; }
+    .wake-intro-subtitle {
+      --wake-portrait-size: clamp(68px, 18vw, 150px);
+      --wake-portrait-overhang: clamp(5px, 2vw, 25px);
+      position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
+      transform: translateX(-50%); background: #fff3da; border: 3px solid #29243a;
+      border-top: 5px solid #e8a833; box-shadow: 0 5px #201a337c;
+      box-sizing: border-box; display: flex; align-items: center; min-height: 96px;
+      padding: 12px clamp(9px, 2vw, 17px);
+      padding-left: calc(var(--wake-portrait-size) - var(--wake-portrait-overhang) + 13px);
+      font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
+    .wake-intro-portrait { position: absolute; left: calc(-1 * var(--wake-portrait-overhang)); bottom: -3px; }
+    .wake-intro-portrait[hidden] { display: none; }
+    body.th-game .wake-intro-portrait .npc-portrait { display: block; width: var(--wake-portrait-size);
+      height: var(--wake-portrait-size); border: 0; outline: 0; border-radius: 0; background: transparent; }
+    body.th-game .wake-intro-portrait .npc-portrait-fallback { display: grid; }
+    .wake-intro-copy { min-width: 0; overflow-wrap: anywhere; }
+    .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/dockside-phone.css" />
 </head>
 
 <body class="th-game">
@@ -1980,6 +2015,7 @@
     </div>
   </div>
 
+  <button id="storyCrossing" type="button" hidden>Cross to Mangrove Bay</button>
   <aside id="missionHud" class="mission-hud" aria-label="Current contract" hidden>
     <strong></strong>
     <span role="status"></span>
@@ -2196,6 +2232,7 @@
 
     document.getElementById("debuggerClose")?.addEventListener("click", toggleDebugger);
   </script>
+
   <script src="attribution.js"></script>
   <script type="module">
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
@@ -2203,22 +2240,47 @@
     import { fetchRegionMap } from "./shared/island-map-schema.js";
     import { DEFAULT_REGION_ID, getRegion } from "./shared/regions.js";
     import { prepareDevResume } from "./game3d/dev-resume.js";
+    import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
-      const regionId = getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
-      const resume = prepareDevResume(params, regionId);
+      // Replay uses a canonical URL and a tab-local test token. Validate it
+      // via the same protected loopback endpoint even if this document
+      // navigation omitted its injected playtest UI flag.
+      const replay = params.get("playtest") === "dockside" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+        Boolean(sessionStorage.getItem(DOCKSIDE_SESSION));
+      const dockside = window.__GAME_CONFIG__?.docksidePlaytest || replay;
+      let regionId = dockside ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
+      const resume = dockside ? null : prepareDevResume(params, regionId);
       const offline = params.get("offline") === "1";
+      const arrivalRegion = window.__GAME_CONFIG__?.storyArrivalRegion;
+      const crossing = dockside && !offline && arrivalRegion && params.get("regionId") === arrivalRegion;
       // A reconnect may open while Bun is still restarting. In that case,
       // wait for /me before reading the map so we don't render its fallback.
-      const mapLoading = resume ? null : fetchRegionMap(regionId);
-      window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
+      const mapLoading = resume || crossing ? null : fetchRegionMap(regionId);
+      if (dockside && !offline) {
+        window.__AUTH__ = await loadDocksideProfile();
+        window.__GAME_CONFIG__ ??= {};
+        window.__GAME_CONFIG__.docksidePlaytest = true;
+        window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
+        if (crossing) {
+          if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
+            location.replace(new URL("./game.html", location.href).href);
+            await new Promise(() => {});
+          }
+          regionId = arrivalRegion;
+        }
+      } else {
+        window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
+      }
       if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
         location.replace("lobby.html");
         await new Promise(() => { });
       }
       window.__DEV_RESUME__ = resume;
+      window.__GAME_ACTIVE_REGION_ID__ = regionId;
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");

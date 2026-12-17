@@ -659,10 +659,10 @@ export const PRESETS = {
     },
   },
 
-  jake_blue_stilt: {
+  coastal_stilt: {
     archetype: "stiltHouse",
     category: "stilt",
-    label: "Jake Blue Stilt",
+    label: "Coastal Stilt House",
     seed: 606,
     palette: PALETTES.jakeBlue,
     stilt: {
@@ -1473,8 +1473,48 @@ export const PRESETS = {
   },
 };
 
+PRESETS.travis_motorhome_70s = {
+  archetype: "travisMotorhome",
+  category: "trailer",
+  label: "Travis's 70s Motorhome",
+  seed: 6203,
+  palette: { wall: "#dbc69c", roof: "#d0c8ad" },
+  dimensions: { width: 10.2, depth: 4.0 },
+  npcProperty: Object.freeze({
+    id: "vk-lot-3", regionId: "vice-key-1", ownerIds: Object.freeze(["travis-philips"]),
+  }),
+};
+
+PRESETS.pay_n_spray = {
+  archetype: "payNSpray",
+  category: "commercial",
+  label: "Pay 'n Spray",
+  seed: 9208,
+  palette: { wall: "#eddfc8", roof: "#4e5c6f" },
+  dimensions: { width: 10.4, depth: 12, bayHalfWidth: 2.95 },
+  signText: "PAY N SPRAY",
+};
+
 const COMMERCIAL_SIGNS = ["MARKET", "DINER", "SURF", "SEAFOOD", "HARDWARE"];
 const BOATSHED_SIGNS = ["MARINA", "BOATS", "BAIT & DOCK", "CHARTERS"];
+
+// A named property has one canonical map object, independent of seed or
+// the base/detailed mesh variant. Generic coastal houses keep their recipe.
+PRESETS.jake_blue_stilt = {
+  ...PRESETS.coastal_stilt,
+  label: "Jake Blue Stilt",
+  palette: { ...PALETTES.jakeBlue, wall: "#5196b0", door: "#456c81", shutter: "#adc1bb" },
+  npcProperty: Object.freeze({
+    id: "vk-jake-blue-stilt",
+    regionId: "vice-key-1",
+    ownerIds: Object.freeze(["jake-duval", "luana-caminos"]),
+  }),
+};
+
+export function npcPropertyForAssetType(assetType) {
+  if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;
+  return PRESETS[assetType.slice(6).replace(/^detailed_/, "")]?.npcProperty ?? null;
+}
 
 /**
  * Generates a reproducible procedural Building Recipe from any seed,

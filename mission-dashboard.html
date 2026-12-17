@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Mission Workshop | Turbo Vice</title>
+  <link rel="stylesheet" href="/mission-dashboard.css">
+  <script type="module" src="/mission-dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow"><span class="brand">Turbo Vice</span> / Local dev</div>
+      <h1>Mission Workshop</h1>
+      <p>See the story order and tune missions without opening the map.</p>
+    </div>
+    <nav aria-label="Other tools">
+      <a href="/map-editor.html" target="_blank" rel="noopener">Map Editor</a>
+      <a href="/game.html" target="_blank" rel="noopener">Playtest</a>
+    </nav>
+  </header>
+  <main class="shell">
+    <section class="panel route-panel" id="missionRoute" aria-labelledby="routeHeading">
+      <div class="detail-head">
+        <h2 id="routeHeading">Mission route</h2>
+        <div class="route-switch" role="group" aria-label="Mission route view">
+          <button type="button" id="routePlanTab" aria-controls="routePlanView" aria-pressed="true">Approved plan</button>
+          <button type="button" id="routeLiveTab" aria-controls="routeLiveView" aria-pressed="false">Playable now</button>
+        </div>
+      </div>
+      <div id="routePlanView">
+        <div id="planIslands" class="route-switch route-islands" role="group" aria-label="Planned islands"></div>
+        <div id="storyRoute"></div>
+        <p class="subtle plan-source">Plan source: <code>mission-dashboard.js</code>. Location names here are a plan, not map edits.</p>
+      </div>
+      <div id="routeLiveView" hidden>
+        <p class="subtle">What the playtest runs today, including the earlier Wake Up Broke. Choose a card to edit its live mission data.</p>
+        <ol id="liveRoute" class="route-cards" aria-label="Playable story missions and their locations"></ol>
+        <details class="route-side">
+          <summary>Optional taxi jobs</summary>
+          <p class="subtle">These are separate menu contracts, not part of the story sequence.</p>
+          <ul id="sideRoute" class="route-cards" aria-label="Optional taxi missions and their locations"></ul>
+        </details>
+      </div>
+    </section>
+    <aside class="panel catalog" aria-labelledby="catalogHeading">
+      <div class="catalog-head">
+        <div>
+          <h2 id="catalogHeading">Mission catalog</h2>
+          <p id="count">Loading…</p>
+        </div>
+        <button type="button" id="newMission" disabled>+ Mission</button>
+      </div>
+      <label class="control"><span>Find a mission</span><input id="search" type="search" placeholder="Name, giver or ID"></label>
+      <label class="control"><span>Category</span><select id="categoryFilter"><option value="">All categories</option></select></label>
+      <ol id="missionList" class="mission-list" aria-label="Missions in story order"></ol>
+      <p class="catalog-note">Categories describe the job; ordered steps control play. Combat, boat and plane are categories only for now.</p>
+    </aside>
+    <section class="panel workspace" aria-label="Selected mission">
+      <div id="feedback" class="feedback" role="status" aria-live="polite">Loading the mission catalog…</div>
+      <p id="locationWarning" class="location-warning" role="status" hidden></p>
+      <div id="missionDetail"></div>
+    </section>
+  </main>
+  <footer class="footer">
+    <span>Locations are managed in Map Editor → Story Mode.</span>
+    <button id="reload" type="button" disabled>Reload data</button>
+    <button id="save" type="button" class="primary" disabled>Save changes</button>
+  </footer>
+  <dialog id="createDialog">
+    <form id="createForm">
+      <h2>New story mission</h2>
+      <p>Starts as a one-step job. Add or rearrange steps in the editor.</p>
+      <label class="control"><span>Title</span><input id="newTitle" required maxlength="80" autocomplete="off"></label>
+      <label class="control"><span>Mission ID</span><input id="newId" required maxlength="48" pattern="[a-z][a-z0-9_]{0,47}" placeholder="e.g. marina_errand" autocomplete="off"></label>
+      <p id="createError" class="inline-error" role="alert"></p>
+      <div class="actions">
+        <button id="cancelCreate" type="button">Cancel</button>
+        <button type="submit" class="primary">Create draft</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

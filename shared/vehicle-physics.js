@@ -282,7 +282,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   // Immobilized / exploded wrecks cannot drive, only decay any residual bump velocity
   const speedMult =
-    state.damage?.exploded
+    (state.engineLocked || state.damage?.exploded)
       ? 0
       : Number.isFinite(state.speedMultiplier)
         ? Math.max(0, state.speedMultiplier)

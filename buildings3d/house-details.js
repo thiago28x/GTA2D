@@ -5,6 +5,7 @@ import {generateRecipeFromSeed} from "./recipes.js";
 export const DETAILED_HOME_ARCHETYPES=new Set(["bungalow","porchCottage","stiltHouse","mobileHome","trailerHome","mansion"]);
 
 export function detailHouseRecipe(base,seed=1) {
+  if (base.npcProperty) return structuredClone(base); // Keep a named home recognizable.
   const generated=generateRecipeFromSeed(seed,base.archetype);
   const recipe=structuredClone(base);
   recipe.seed=seed;

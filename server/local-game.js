@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 import { createGameServer } from "./index.js";
+import { REGIONS } from "../shared/regions.js";
+import { DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { createLocalReload } from "./local-reload.js";
 
 const root = resolve(import.meta.dir, "..");
@@ -8,6 +10,16 @@ const branch = Bun.spawnSync(["git", "branch", "--show-current"], {
   cwd: root, stderr: "ignore",
 }).stdout.toString().trim() || "(detached checkout)";
 const reload = createLocalReload(root);
+const storyWorkshop = process.argv[3] === "--mission-workshop";
+const wakeUpBroke = storyWorkshop || process.argv[3] === "--wake-up-broke";
+const docksidePlaytest = wakeUpBroke || process.argv[3] === "--dockside-playtest";
+const extra = process.argv.slice(4);
+if (extra.length && (!wakeUpBroke || extra.length !== 2 || extra[0] !== "--map-source" || !extra[1])) {
+  throw new Error("Usage: bun server/local-game.js <port> --wake-up-broke|--mission-workshop [--map-source <Vice Key JSON file>]");
+}
+// Read exactly once, so the server simulation and client render always use
+// the same authored map. This preview never writes to the source file.
+const readOnlyMap = extra.length ? await Bun.file(resolve(extra[1])).json() : undefined;
 const game = await createGameServer({
   host: "127.0.0.1",
   port,
@@ -15,10 +27,16 @@ const game = await createGameServer({
   apiUrl: "",
   trustProxy: false,
   devMode: true,
-  localDev: { checkout: { root, branch }, reload },
+  localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke, readOnlyMap,
+    ...(storyWorkshop ? { storyWorkshopPath: resolve(root, "data/missions/story-workshop.json") } : {}),
+  },
+  ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",
+    adminEmails: [], enabledRegions: Object.fromEntries(REGIONS.map(({ id }) =>
+      [id, id === DOCKSIDE_REGION || (storyWorkshop && id === "mangrove-bay-2")])),
+    trafficCount: 0, maxPlayers: 1 } : {}),
 });
 console.log(`[dev] ${branch} · ${root} · ${game.store.mode}`);
-console.log(`[dev] Play at http://localhost:${game.port}/landing.html`);
+console.log(`[dev] Play at http://localhost:${game.port}/${docksidePlaytest ? "game.html" : "landing.html"}`);
 
 async function stop() {
   process.removeListener("SIGINT", stop);

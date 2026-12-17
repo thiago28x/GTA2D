@@ -32,6 +32,7 @@ import {
   buildIslandStaticLayout,
   getApproxBuildingSize,
   getAssetApproxSize,
+  getDriveThroughWallColliders,
   getRotatedAabbExtents,
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
@@ -708,7 +709,9 @@ export function populateIslandWorld(
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
           if (!sz.isFlat) {
-            colliders.push({
+            const walls = getDriveThroughWallColliders(sz, obj.position.x, obj.position.z, rotY);
+            if (walls) colliders.push(...walls);
+            else colliders.push({
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,

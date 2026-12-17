@@ -7,11 +7,12 @@ const DESTINATION = 0xf43f7f;
 
 // Curb spot inside the objective ring where the passenger waits / gets out.
 function curbSpot(objective) {
-  return { x: objective.x + 3.2, z: objective.z + 3.2 };
+  return objective.passengerCurb ?? { x: objective.x + 3.2, z: objective.z + 3.2 };
 }
 
 export class MissionMarker {
-  constructor(scene) {
+  constructor(scene, groundHeight = null) {
+    this.groundHeight = groundHeight;
     this.group = new THREE.Group();
     this.group.visible = false;
     this.ring = new THREE.Mesh(
@@ -71,10 +72,11 @@ export class MissionMarker {
   update(run) {
     const objective = run?.objective;
     this.objective = objective;
-    this.group.visible = Boolean(objective);
+    this.group.visible = Boolean(objective && !["intro", "talk", "take_car"].includes(objective.kind));
     if (objective) {
       this.color = objective.role === "dropoff" || run.stepIndex > 0 ? DESTINATION : PICKUP;
-      this.group.position.set(objective.x, 0.2, objective.z);
+      const ground = this.groundHeight?.(objective.x, objective.z) ?? 0;
+      this.group.position.set(objective.x, ground + 0.2, objective.z);
       this.ring.scale.set(objective.radius, objective.radius, 1);
       this.ring.material.color.setHex(this.color);
       this.beacon.material.color.setHex(this.color);
@@ -84,16 +86,18 @@ export class MissionMarker {
     if (passenger) {
       this._ensurePassenger(passenger);
       this.lastObjective = objective;
+      const passengerAboard = objective.role === "ride" || objective.role === "dropoff";
       if (objective.role === "pickup" && this.passengerState !== "waiting") {
         const spot = curbSpot(objective);
         this.passenger.built.group.position.set(spot.x, 0.04, spot.z);
         this._setPassengerState("waiting");
-      } else if (objective.role === "dropoff"
-        && (this.passengerState === "waiting" || this.passengerState === "none")) {
-        // Just picked up: walk from the curb to the cab door, then ride hidden.
+      } else if (passengerAboard && this.passengerState === "waiting") {
         const pos = this.passenger.built.group.position;
         this.from = { x: pos.x, z: pos.z };
         this._setPassengerState("boarding");
+      } else if (passengerAboard && this.passengerState === "none") {
+        // Reconnected after picking up: already aboard, never spawn at origin.
+        this._setPassengerState("riding");
       }
       return;
     }
@@ -130,7 +134,8 @@ export class MissionMarker {
       if (player) {
         group.rotation.y = Math.atan2(player.x - group.position.x, player.z - group.position.z);
       }
-      group.position.y = 0.04 + Math.abs(Math.sin(this.animTime * 3.2)) * 0.05;
+      group.position.y = (this.groundHeight?.(group.position.x, group.position.z) ?? 0)
+        + 0.04 + Math.abs(Math.sin(this.animTime * 3.2)) * 0.05;
       this.passenger.built.setPose("panic", this.animTime);
       return;
     }
@@ -143,7 +148,7 @@ export class MissionMarker {
       const t = Math.min(1, this.stateTime / duration);
       const x = this.from.x + (target.x - this.from.x) * t;
       const z = this.from.z + (target.z - this.from.z) * t;
-      group.position.set(x, 0.04, z);
+      group.position.set(x, (this.groundHeight?.(x, z) ?? 0) + .04, z);
       group.rotation.y = Math.atan2(target.x - this.from.x, target.z - this.from.z);
       this.passenger.built.setPose("walk", this.animTime * 1.6);
       if (t >= 1) {
@@ -178,5 +183,26 @@ export class MissionMarker {
     ctx.fillRect(-4, -4, 8, 8);
     ctx.strokeRect(-4, -4, 8, 8);
     ctx.restore();
+  }
+}
+
+/** Blue pickup cue follows the designated car as it moves or respawns. */
+export class DocksideCarMarker {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    const blue = new THREE.MeshBasicMaterial({ color: 0x27afff });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.47, 0.66, 6), blue);
+    tip.rotation.z = Math.PI;
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.59, 0.32), blue);
+    stem.position.y = 0.53;
+    this.group.add(tip, stem);
+    scene.add(this.group);
+  }
+  update(car, y, time) {
+    this.group.visible = Boolean(car);
+    if (!car) return;
+    this.group.position.set(car.x, y + 2.1 + Math.sin(time * 0.004) * 0.13, car.z);
+    this.group.rotation.y = time * 0.0018;
   }
 }

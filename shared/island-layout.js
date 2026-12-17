@@ -43,6 +43,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
     stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
     commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
+    travisMotorhome: "dimensions", payNSpray: "dimensions",
     tikiBar: "bar", neonBar: "bar", fishBar: "bar",
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
@@ -82,6 +83,12 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
 function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "travisMotorhome" || arch === "payNSpray") {
+    const { width, depth, bayHalfWidth } = recipe.dimensions;
+    const w = width * effectiveScale, d = depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2,
+      ...(bayHalfWidth ? { bayHalfWidth: bayHalfWidth * effectiveScale } : {}) };
+  }
   if (arch === "commercialHall") {
     const cfg = recipe.commercial || {};
     if (cfg.parking) {
@@ -168,6 +175,32 @@ export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
   };
 }
 
+/** Side walls for an open workshop bay, leaving its centerline open at any rotation. */
+export function getDriveThroughWallColliders(size, x, z, rotY = 0) {
+  const opening = size.bayHalfWidth;
+  if (!(opening > 0) || opening >= size.radiusX) return null;
+  const wallHalfW = (size.radiusX - opening) * .5;
+  const wallOffset = opening + wallHalfW;
+  // Short overlapping boxes keep the conservative world AABB from swallowing
+  // the open lane when the garage is placed at an angle.
+  const count = Math.max(1, Math.ceil(size.d / 2.10));
+  const run = size.d / count;
+  const halfD = run * .5 + .012;
+  const extents = getRotatedAabbExtents(wallHalfW, halfD, rotY);
+  const sin = Math.sin(rotY), cos = Math.cos(rotY);
+  const walls = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < count; i++) {
+      const u = side * wallOffset, v = -size.radiusZ + (i + .5) * run;
+      walls.push({
+        x: x + u * cos + v * sin, z: z - u * sin + v * cos,
+        ...extents, rotY, body: { halfW: wallHalfW, halfD, offsetZ: 0 },
+      });
+    }
+  }
+  return walls;
+}
+
 /** Returns false when an oriented car footprint overlaps a sampled road surface. */
 export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWidth, sampledRoads, clearance = 0.15) {
   const forwardX = Math.sin(heading);
@@ -222,6 +255,7 @@ export function recipeSignText(recipe) {
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||
+    recipe?.signText ||
     null
   );
 }
@@ -507,7 +541,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
+      const walls = getDriveThroughWallColliders(sz, x, z, rotY);
+      if (walls) colliders.push(...walls);
+      else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
       buildingAnchors.push({
         id: entry.id,
         presetKey: sz.presetKey ?? null,

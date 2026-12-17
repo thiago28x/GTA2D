@@ -406,9 +406,12 @@ export class NetClient {
     return true;
   }
 
-  sendMissionAction(action, missionId) {
+  sendMissionAction(action, missionId, choice = null) {
     if (!this.isOnline) return false;
-    this.ws.send(encodeMessage({ type: C2S.MISSION_ACTION, action, missionId }));
+    this.ws.send(encodeMessage({
+      type: C2S.MISSION_ACTION, action, missionId,
+      ...(choice && action === "choose" ? { stepId: choice.stepId, optionId: choice.optionId } : {}),
+    }));
     return true;
   }
 
