@@ -1468,6 +1468,10 @@ const GIZMO_AXIS_DIR = {
   z: new THREE.Vector3(0, 0, 1),
 };
 const gizmo = new THREE.Group();
+const gizmoBoundsTop = new THREE.Vector3();
+const gizmoUnitBox = new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
+const gizmoBox = new THREE.Box3();
+const gizmoGroupBounds = new THREE.Box3();
 gizmo.visible = false;
 const gizmoHandles = []; // { axis, hit, mats, color }
 {
@@ -1493,7 +1497,7 @@ const gizmoHandles = []; // { axis, hit, mats, color }
     const tip = addPart(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 12), mat));
     tip.quaternion.copy(quat);
     tip.position.copy(dir).multiplyScalar(1.1);
-    const hit = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.3, 8), hitMat));
+    const hit = addPart(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.3, 8), hitMat));
     hit.quaternion.copy(quat);
     hit.position.copy(dir).multiplyScalar(0.58);
     hit.userData.gizmoAxis = axis;
@@ -1502,7 +1506,7 @@ const gizmoHandles = []; // { axis, hit, mats, color }
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xf6c667, depthTest: false, transparent: true, opacity: 0.95 });
   const ring = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.038, 8, 72), ringMat));
   ring.rotation.x = Math.PI / 2;
-  const ringHit = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.15, 8, 48), hitMat));
+  const ringHit = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.11, 8, 48), hitMat));
   ringHit.rotation.x = Math.PI / 2;
   ringHit.userData.gizmoAxis = "rot";
   gizmoHandles.push({ axis: "rot", hit: ringHit, mats: [ringMat], color: 0xf6c667 });
@@ -1524,15 +1528,16 @@ function setGizmoHover(axis) {
   needsRender = true;
 }
 function updateGizmo() {
-  const center = (editorMode === "objects" || editorMode === "foliage") && !placing && !foliageBrushing && !beachPropBrushing
-    ? selectionCenter() : null;
-  gizmo.visible = Boolean(center);
-  if (!center) { setGizmoHover(null); return; }
-  gizmo.position.copy(center);
-  gizmo.scale.setScalar(THREE.MathUtils.clamp(cam.halfH * 0.16, 2.2, 12));
+  const anchor = (editorMode === "objects" || editorMode === "foliage") && !placing && !foliageBrushing && !beachPropBrushing
+    ? (helpers.length ? gizmoBoundsTop : selectionCenter()) : null;
+  gizmo.visible = Boolean(anchor);
+  if (!anchor) { setGizmoHover(null); return; }
+  gizmo.position.copy(anchor);
+  gizmo.scale.setScalar(THREE.MathUtils.clamp(cam.halfH * 0.085, 0.65, 5));
 }
 function pickGizmo(e) {
   if (!gizmo.visible) return null;
+  gizmo.updateMatrixWorld(true);
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const hits = raycaster.intersectObjects(gizmoHandles.map((h) => h.hit), false);
   if (!hits.length) return null;
@@ -1781,9 +1786,9 @@ function refreshSelectionUI() {
   document.querySelectorAll("#objectList .item").forEach((el) => {
     el.classList.toggle("selected", selection.has(el.dataset.id));
   });
-  updateGizmo();
 }
 function updateSelectionBounds() {
+  gizmoGroupBounds.makeEmpty();
   for (const { obj, box, localMatrix } of helpers) {
     obj.updateWorldMatrix(true, false);
     selectionBoundsMatrix.multiplyMatrices(obj.matrixWorld, localMatrix);
@@ -1791,7 +1796,18 @@ function updateSelectionBounds() {
       box.matrix.copy(selectionBoundsMatrix);
       box.matrixWorldNeedsUpdate = true;
     }
+    if (helpers.length === 1) {
+      // Local top center follows the oriented selection box, not the object origin.
+      gizmoBoundsTop.set(0, 1, 0).applyMatrix4(box.matrix);
+    } else {
+      gizmoGroupBounds.union(gizmoBox.copy(gizmoUnitBox).applyMatrix4(box.matrix));
+    }
   }
+  if (helpers.length > 1) {
+    gizmoGroupBounds.getCenter(gizmoBoundsTop);
+    gizmoBoundsTop.y = gizmoGroupBounds.max.y;
+  }
+  updateGizmo();
 }
 
 function syncTransformInputs(force = false) {
@@ -1813,7 +1829,6 @@ function refreshInspectorValues(force = false) {
   if (!recs.length) { updateGizmo(); return; }
   syncTransformInputs(force);
   updateSelectionBounds();
-  updateGizmo();
 }
 
 // ---------- object list ----------
@@ -3492,10 +3507,11 @@ canvas.addEventListener("pointerdown", (e) => {
   const gizmoAxis = pickGizmo(e);
   if (gizmoAxis) {
     const center = selectionCenter();
+    const anchor = gizmo.position.clone(); // sample the handle, retain the original rotation pivot
     drag = {
-      mode: "gizmo", axis: gizmoAxis, center, moved: false,
-      startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, center, GIZMO_AXIS_DIR[gizmoAxis]),
-      startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, center) : null,
+      mode: "gizmo", axis: gizmoAxis, center, anchor, moved: false,
+      startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, anchor, GIZMO_AXIS_DIR[gizmoAxis]),
+      startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, anchor) : null,
       starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
     };
     canvas.style.cursor = "grabbing";
@@ -3561,7 +3577,7 @@ canvas.addEventListener("pointermove", (e) => {
   e.stopPropagation();
   if (drag.mode === "gizmo") {
     if (drag.axis === "rot") {
-      const angle = gizmoRingAngle(e, drag.center);
+      const angle = gizmoRingAngle(e, drag.anchor);
       if (angle == null || drag.startAngle == null) return;
       let delta = angle - drag.startAngle;
       delta = Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -3576,7 +3592,7 @@ canvas.addEventListener("pointermove", (e) => {
       if (delta) drag.moved = true;
     } else {
       const dir = GIZMO_AXIS_DIR[drag.axis];
-      const t = gizmoAxisParam(e, drag.center, dir);
+      const t = gizmoAxisParam(e, drag.anchor, dir);
       if (t == null || drag.startT == null) return;
       let delta = t - drag.startT;
       const primaryStart = drag.starts[0]?.pos;
