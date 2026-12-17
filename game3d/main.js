@@ -655,7 +655,7 @@ const namedNpcBodies = namedNpcs()
 const namedNpcTags = new Map();
 let lastIntroAck = -Infinity;
 const wakeIntro = wakeLayout ? createWakeIntro({
-  renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, profileId: authUser?.id,
+  renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group, profileId: authUser?.id,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
   clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
@@ -3785,7 +3785,6 @@ function tick(now) {
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
-  if (wakeIntro?.playing) player.group.visible = false;
   if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE
       && !missionState.wakeUpBroke?.completed && now - lastIntroAck >= 1200
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;

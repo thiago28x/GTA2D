@@ -13,7 +13,7 @@ const EXIT_START = 3.12;
 const EXIT_END = 4.42;
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 
-export function createWakeIntro({ renderer, layout, map, actors, ground, profileId, impactSfx, clearInput }) {
+export function createWakeIntro({ renderer, layout, map, actors, playerGroup, ground, profileId, impactSfx, clearInput }) {
   const wrapper = document.createElement("section");
   wrapper.className = "wake-intro";
   wrapper.hidden = true;
@@ -83,7 +83,7 @@ export function createWakeIntro({ renderer, layout, map, actors, ground, profile
   const seenKey = "tv-wake-corsa-intro:" + WAKE_VERSION + ":" + profileId;
   let seen = false;
   try { seen = sessionStorage.getItem(seenKey) === "1"; } catch {}
-  let playing = false, startedAt = 0, lastCue = -2, didImpact = false, oldMode = null, hadHiddenHud = false;
+  let playing = false, startedAt = 0, lastCue = -2, didImpact = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function finish() {
@@ -92,6 +92,7 @@ export function createWakeIntro({ renderer, layout, map, actors, ground, profile
     seen = true;
     try { sessionStorage.setItem(seenKey, "1"); } catch {}
     wrapper.hidden = true;
+    if (playerGroup) playerGroup.visible = wasPlayerVisible;
     document.body.classList.remove("wake-cinematic");
     if (!hadHiddenHud) document.body.classList.remove("game-ui-hidden");
     if (oldMode && renderer.mode !== oldMode) renderer.setMode(oldMode);
@@ -117,6 +118,7 @@ export function createWakeIntro({ renderer, layout, map, actors, ground, profile
       playing = true;
       startedAt = now;
       rig.visible = true;
+      if (playerGroup) wasPlayerVisible = playerGroup.visible;
       wrapper.hidden = false;
       hadHiddenHud = document.body.classList.contains("game-ui-hidden");
       document.body.classList.add("game-ui-hidden", "wake-cinematic");
@@ -125,6 +127,7 @@ export function createWakeIntro({ renderer, layout, map, actors, ground, profile
       clearInput();
     }
     if (!playing) return;
+    if (playerGroup) playerGroup.visible = false;
     const t = (now - startedAt) / 1000;
     const hit = t >= IMPACT;
     const drive = stage.at(Math.min(1, (t / IMPACT) ** 1.1));
