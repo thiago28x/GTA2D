@@ -1850,16 +1850,21 @@
       border: 2px solid #282537; padding: 8px 12px; box-shadow: 0 3px #1b182a; font: 800 12px system-ui, sans-serif; }
     .wake-intro-title { left: 18px; letter-spacing: .09em; }
     .wake-intro button { right: 18px; cursor: pointer; }
-    .wake-intro-subtitle { position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
+    .wake-intro-subtitle {
+      --wake-portrait-size: clamp(68px, 18vw, 150px);
+      --wake-portrait-overhang: clamp(5px, 2vw, 25px);
+      position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
       transform: translateX(-50%); background: #fff3da; border: 3px solid #29243a;
       border-top: 5px solid #e8a833; box-shadow: 0 5px #201a337c;
-      box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr);
-      align-items: center; gap: clamp(8px, 2vw, 14px); padding: 12px clamp(9px, 2vw, 17px);
+      box-sizing: border-box; display: flex; align-items: center; min-height: 96px;
+      padding: 12px clamp(9px, 2vw, 17px);
+      padding-left: calc(var(--wake-portrait-size) - var(--wake-portrait-overhang) + 13px);
       font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
+    .wake-intro-portrait { position: absolute; left: calc(-1 * var(--wake-portrait-overhang)); bottom: -3px; }
     .wake-intro-portrait[hidden] { display: none; }
-    .wake-intro-portrait .npc-portrait { display: block; width: clamp(42px, 9vw, 64px); height: clamp(42px, 9vw, 64px);
-      border: 2px solid #29243a; border-radius: 5px; background: #eac88d; }
-    .wake-intro-portrait .npc-portrait-fallback { display: grid; }
+    body.th-game .wake-intro-portrait .npc-portrait { display: block; width: var(--wake-portrait-size);
+      height: var(--wake-portrait-size); border: 0; outline: 0; border-radius: 0; background: transparent; }
+    body.th-game .wake-intro-portrait .npc-portrait-fallback { display: grid; }
     .wake-intro-copy { min-width: 0; overflow-wrap: anywhere; }
     .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
   </style>
