@@ -13,6 +13,7 @@ import { attachVehicleAccessories } from "./accessories.js";
 import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 import { FAMOUS_CAR_IDS, FAMOUS_CAR_SPECS } from "./famous-cars.js";
 import { BRAZIL_CAR_IDS, BRAZIL_CAR_SPECS } from "./brazil-cars.js";
+import { PROFILES } from "./show-models/profiles.js";
 import {
   SPECIAL_VEHICLE_CATALOG,
   SPECIAL_VEHICLE_ORDER,
@@ -547,6 +548,160 @@ function buildOpeningDoors(bodyGroup, spec) {
     bodyGroup.add(hinge);
     doors.push({ group: hinge, doorway, side, open: 0, target: 0 });
   }
+  return doors;
+}
+
+function sampleProfileRows(rows, x) {
+  const i = rows.findIndex((r) => r[0] >= x);
+  if (i < 0) return rows[rows.length - 1];
+  if (i === 0) return rows[0];
+  const a = rows[i - 1];
+  const b = rows[i];
+  const t = (x - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return a.map((v, j) => v + (b[j] - v) * t);
+}
+
+/**
+ * Builds lightweight, zero-idle-cost opening doors directly on a high-poly
+ * show-model's bodyGroup using PROFILES[carId] (no LOD downgrade needed).
+ */
+export function buildShowModelOpeningDoors(bodyGroup, carId, colorOverride = null) {
+  const p = PROFILES[carId];
+  if (!bodyGroup || !p?.door) return [];
+
+  const [rearX, frontX] = p.door;
+  const hingeX = frontX;
+  const sRear = sampleProfileRows(p.stations, rearX);
+  const sFront = sampleProfileRows(p.stations, frontX);
+  const cRear = sampleProfileRows(p.cab, rearX);
+  const cFront = sampleProfileRows(p.cab, frontX);
+  const cMid = sampleProfileRows(p.cab, (rearX + frontX) * 0.5);
+
+  const yBottom = Math.max(0.16, p.lip ?? 0.14);
+  const beltY = Math.min(sRear[2], sFront[2]);
+  const roofRearY = Math.max(beltY + 0.14, cRear[1] - 0.02);
+  const roofMidY = Math.max(beltY + 0.16, cMid[1] - 0.02);
+  const roofFrontY = Math.max(beltY + 0.08, cFront[1] - 0.02);
+  const roofTopY = Math.max(roofRearY, roofMidY, roofFrontY);
+  const halfWBase = Math.max(sRear[1], sFront[1]);
+  const roofHalfW = Math.min(cRear[2], cMid[2]);
+
+  // Shape helper that conforms cleanly to show-model's halfBreadth -> roofHalfBreadth taper
+  const upperSpan = Math.max(0.08, roofTopY - beltY);
+  function showDoorMesh(points, depth, material, side, zBase, uvBounds = null) {
+    const shape = new THREE.Shape();
+    shape.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    shape.closePath();
+    let geo = depth > 0
+      ? new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+      : new THREE.ShapeGeometry(shape);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const uSpan = uvBounds ? Math.max(1e-5, uvBounds.xMax - uvBounds.xMin) : 1;
+    const vSpan = uvBounds ? Math.max(1e-5, uvBounds.yMax - uvBounds.yMin) : 1;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      if (uvBounds && uv) {
+        uv.setXY(
+          i,
+          Math.max(0, Math.min(1, (x - uvBounds.xMin) / uSpan)),
+          Math.max(0, Math.min(1, (y - uvBounds.yMin) / vSpan))
+        );
+      }
+      const st = sampleProfileRows(p.stations, x);
+      let hw = st[1];
+      if (y > beltY) {
+        const cabAtX = sampleProfileRows(p.cab, x);
+        const t = Math.min(1, (y - beltY) / upperSpan);
+        const s = t * t * (3 - 2 * t);
+        hw = hw + (Math.min(hw, cabAtX[2]) - hw) * s;
+      }
+      pos.setZ(i, side * (hw + zBase + pos.getZ(i)));
+    }
+    if (side < 0) {
+      const flat = geo.index ? geo.toNonIndexed() : geo;
+      for (const attr of Object.values(flat.attributes)) {
+        const item = attr.itemSize, arr = attr.array;
+        for (let i = 0; i < attr.count; i += 3) {
+          for (let k = 0; k < item; k++) {
+            const a = (i + 1) * item + k, b = (i + 2) * item + k;
+            [arr[a], arr[b]] = [arr[b], arr[a]];
+          }
+        }
+      }
+      geo = flat;
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  const lowerOutline = [
+    [rearX, yBottom], [hingeX, yBottom], [hingeX, beltY], [rearX, beltY],
+  ];
+  const upperOutline = [
+    [rearX, beltY], [hingeX, beltY],
+    [hingeX - 0.04, roofFrontY],
+    [(rearX + hingeX) * 0.5, roofMidY],
+    [rearX, roofRearY],
+  ];
+  const glassOutline = [
+    [rearX + 0.03, beltY + 0.02],
+    [hingeX - 0.04, beltY + 0.02],
+    [hingeX - 0.08, Math.max(beltY + 0.06, roofFrontY - 0.02)],
+    [(rearX + hingeX) * 0.5, Math.max(beltY + 0.08, roofMidY - 0.025)],
+    [rearX + 0.03, Math.max(beltY + 0.08, roofRearY - 0.025)],
+  ];
+
+  const bodyMat = getSharedDoorColorMat(colorOverride || p.paint);
+  const glassMat = getSharedDoorColorMat("#22303f");
+  const trimMat = getSharedDoorColorMat("#22252d");
+  const innerMat = getSharedDoorColorMat("#3d3a36", { side: THREE.DoubleSide });
+  const doorwayMat = getSharedDoorwayMaterial();
+  const doorwayUvBounds = {
+    xMin: rearX,
+    xMax: hingeX,
+    yMin: yBottom,
+    yMax: roofTopY,
+  };
+  const handleX = rearX + (hingeX - rearX) * 0.22;
+  const handleY = Math.max(yBottom + 0.14, beltY - 0.07);
+  const doors = [];
+
+  for (const side of [1, -1]) {
+    const doorway = new THREE.Group();
+    doorway.name = side > 0 ? "DoorwayRight" : "DoorwayLeft";
+    doorway.add(showDoorMesh(lowerOutline, 0.014, doorwayMat, side, 0.014, doorwayUvBounds));
+    doorway.add(showDoorMesh(upperOutline, 0.014, doorwayMat, side, 0.014, doorwayUvBounds));
+    doorway.visible = false;
+    bodyGroup.add(doorway);
+
+    const hinge = new THREE.Group();
+    hinge.name = side > 0 ? "DoorRight" : "DoorLeft";
+    hinge.position.set(hingeX, 0, side * sFront[1]);
+    hinge.visible = false;
+    const panel = new THREE.Group();
+    panel.position.set(-hingeX, 0, -side * sFront[1]);
+    hinge.add(panel);
+    panel.add(showDoorMesh(lowerOutline, 0.036, bodyMat, side, 0.026));
+    panel.add(showDoorMesh(upperOutline, 0.036, bodyMat, side, 0.026));
+    panel.add(showDoorMesh(glassOutline, 0.01, glassMat, side, 0.064));
+    panel.add(showDoorMesh(
+      [[handleX - 0.07, handleY - 0.018], [handleX + 0.07, handleY - 0.018],
+       [handleX + 0.07, handleY + 0.018], [handleX - 0.07, handleY + 0.018]],
+      0.018, trimMat, side, 0.064));
+    panel.add(showDoorMesh(lowerOutline, 0, innerMat, side, 0.024));
+    panel.add(showDoorMesh(upperOutline, 0, innerMat, side, 0.024));
+    bodyGroup.add(hinge);
+    doors.push({ group: hinge, doorway, side, open: 0, target: 0 });
+  }
+
+  void halfWBase;
+  void roofHalfW;
   return doors;
 }
 

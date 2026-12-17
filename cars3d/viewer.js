@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar } from "./builders.js";
+import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar, buildShowModelOpeningDoors } from "./builders.js";
 import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
@@ -216,15 +216,18 @@ const carEntries = [];
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
   const detailed = buildStockShowCar(carId);
+  let doors = built.doors;
   if (detailed) {
     detailed.group.rotation.y = -Math.PI / 2;
     built.group.children.forEach(child => { child.visible = false; });
     built.group.add(detailed.group);
+    doors = buildShowModelOpeningDoors(detailed.bodyGroup, carId);
   }
   const spec = getVehicleSpec(carId);
   const homeHeading = Math.PI * 0.5;
   const entryObj = {
     ...built,
+    doors,
     detailed,
     carId,
     spec,
@@ -1063,9 +1066,6 @@ function animateStudio(now) {
   activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
   if (detail) {
-    // The original rig still handles test driving, suspension and opening doors.
-    const showDetail = !(activeEntry.doors || []).some(door => door.open > 0 || door.target > 0);
-    for (const child of activeEntry.group.children) child.visible = child === detail.group ? showDetail : !showDetail;
     detail.bodyGroup.position.y = activeEntry.bodyGroup.position.y;
     detail.bodyGroup.rotation.copy(activeEntry.bodyGroup.rotation);
     for (const wheel of detail.wheels) {
