@@ -64,6 +64,86 @@ function records() {
     ...meta.legacy.map((mission) => ({ ...mission, kind: "legacy" })),
   ];
 }
+// Approved route plan (display only). Keep authoring locations in Map Editor,
+// and runnable mission data in data/missions/story-workshop.json.
+const APPROVED_STORY_ROUTE = [
+  {
+    id: "vice-key", name: "Vice Key",
+    note: "12 planned story beats. The current opening is different; its replacement is not playable yet.",
+    missions: [
+      { name: "Wake Up Broke", kind: "Opening", revision: true, stops: ["Travis’s trailer"], beat: "Broke after Miami, the Corsa crashes, and Travis needs a replacement." },
+      { name: "Get Travis a Car", kind: "Vehicle fetch", stops: ["Jake Blue Stilt", "Travis’s trailer"], beat: "Steal Jake’s yellow Caminbro and bring it back to Travis. No cargo, Redban, or Bob." },
+      { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"], beat: "A separate paid parcel job with 45 seconds to deliver." },
+      { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "$350 on time, $175 late. Marta mentions Raul buying trailers." },
+      { name: "Rosa’s Diner Run", kind: "Fetch", stops: ["Parkway Diner", "Hotel", "Parkway Diner"], beat: "Deliver food, then bring back the empty crates." },
+      { name: "Ray’s Beach Rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
+      { name: "Bob Fixes It", kind: "Tow / repair", stops: ["Marina", "Travis’s trailer", "Marina garage"], beat: "Bring Bob to the wrecked Corsa, tow or escort it back, then test-drive it." },
+      { name: "Jake’s Boat Run", kind: "Delivery / escape", stops: ["Marina", "Bait shop", "Surf shop", "Parkway Diner"], beat: "Run Jake’s crate, lose the heat, and use the back door. The first version is by car." },
+      { name: "Luana’s Getaway Test", kind: "Driving / escape", stops: ["Travis’s trailer", "Street checkpoints", "Marina"], beat: "Take Luana along and finish without a wanted level." },
+      { name: "Parole Check", kind: "Story / choice", stops: ["Travis’s trailer", "Parkway Diner"], beat: "Meet Stephanie, drive clean, and decide what to do with Raul’s flyer." },
+      { name: "Pay Redban", kind: "Delivery / choice", stops: ["Marina", "Bait shop or hotel", "Marina"], beat: "Deliver straight or skim and risk it. Settle the $2,500 debt and get your own trailer." },
+      { name: "Leave Vice Key", kind: "Finale", stops: ["Travis’s trailer", "Marina crossing"], beat: "Get the crew out. The story unlocks Mangrove Bay, with no XP gate." },
+    ],
+  },
+  {
+    id: "mangrove-bay", name: "Mangrove Bay",
+    note: "6 planned story beats. Stops are proposed, not authored map pins; Nico’s depot is a planning landmark only.",
+    missions: [
+      { name: "Nico’s Taxi License", kind: "Driving tutorial", stops: ["Depot front lobby", "Training cab in the big lot", "Practice pickup and drop-off", "Depot"], beat: "Earn a taxi license." },
+      { name: "First Fares", kind: "Repeatable passenger jobs", stops: ["Depot dispatch", "Pickup", "Destination"], beat: "Run a straightforward fare, such as Mrs. Alvarez’s market trip." },
+      { name: "Ramon’s Special Fare", kind: "Passenger / favor", stops: ["Depot", "Passenger pickup", "Bowling stop"], beat: "An ordinary trip turns into Ramon’s problem." },
+      { name: "Kai’s Fishing Run", kind: "Local favor / boat tutorial", stops: ["Fishing docks", "Nearby water route", "Fishing docks"], beat: "Learn boating on a short fishing run." },
+      { name: "Carl’s Radio Lead", kind: "Investigation", stops: ["Carl’s radio spot", "Evidence stops", "Carl’s radio spot"], beat: "Find a clue tying the Miami fall to the setup." },
+      { name: "Legit Fares or Quiet Cargo", kind: "Story choice", stops: ["Nico’s depot or Travis’s docks"], beat: "Drive fares or run cargo. Both routes advance the story and record your choice." },
+    ],
+  },
+];
+function renderApprovedRoute() {
+  const selectors = byId("planIslands");
+  const route = byId("storyRoute");
+  for (const [index, island] of APPROVED_STORY_ROUTE.entries()) {
+    const name = island.name + " (" + island.missions.length + ")";
+    const panel = el("section", "plan-island");
+    panel.id = "plan-" + island.id;
+    panel.hidden = index !== 0;
+    const heading = el("h3", "", island.name);
+    heading.id = panel.id + "-heading";
+    panel.setAttribute("aria-labelledby", heading.id);
+    const choose = button(name, () => {
+      for (const group of route.children) group.hidden = group !== panel;
+      for (const sibling of selectors.children) sibling.setAttribute("aria-pressed", String(sibling === choose));
+    });
+    choose.setAttribute("aria-pressed", String(index === 0));
+    choose.setAttribute("aria-controls", panel.id);
+    selectors.append(choose);
+    const cards = el("ol", "route-cards plan-cards");
+    for (const [step, mission] of island.missions.entries()) {
+      const card = el("li", "route-card");
+      const rank = String(step + 1).padStart(2, "0");
+      const title = el("h4", "plan-name", rank + " · " + mission.name);
+      const state = mission.liveId ? "Playable" : mission.revision ? "Planned revision" : "Planned";
+      const status = el("span", mission.liveId ? "badge plan-status is-playable" : "badge plan-status", state);
+      const places = el("p", "plan-stops", mission.stops.join(" → "));
+      card.append(title, status, el("p", "route-deps", mission.kind), places, el("p", "plan-beat", mission.beat));
+      cards.append(card);
+    }
+    panel.append(heading, el("p", "subtle", island.note), cards);
+    route.append(panel);
+  }
+}
+function initRouteViews() {
+  const planTab = byId("routePlanTab");
+  const liveTab = byId("routeLiveTab");
+  function showPlan(plan) {
+    byId("routePlanView").hidden = !plan;
+    byId("routeLiveView").hidden = plan;
+    planTab.setAttribute("aria-pressed", String(plan));
+    liveTab.setAttribute("aria-pressed", String(!plan));
+  }
+  planTab.addEventListener("click", () => showPlan(true));
+  liveTab.addEventListener("click", () => showPlan(false));
+  renderApprovedRoute();
+}
 // Display-only labels for the opening's code-owned beats and legacy contracts.
 const openingStops = {
   take: ["Jake Blue Stilt", "Take Jake's Caminbro"],
@@ -114,7 +194,7 @@ function renderRoute() {
   if (!catalog) return;
   const items = records();
   const titles = new Map(items.map(({ id, title }) => [id, title]));
-  const story = byId("storyRoute");
+  const story = byId("liveRoute");
   const side = byId("sideRoute");
   const mainCards = [], sideCards = [];
   for (const item of items) {
@@ -142,7 +222,7 @@ function renderRoute() {
   story.replaceChildren(...mainCards);
   side.replaceChildren(...sideCards);
   side.closest("details").hidden = !sideCards.length;
-  byId("missionRoute").hidden = false;
+
 }
 let routeQueued = false;
 function scheduleRoute() {
@@ -551,4 +631,5 @@ window.addEventListener("beforeunload", (event) => {
   event.preventDefault();
   event.returnValue = "";
 });
+initRouteViews();
 load();

@@ -21,15 +21,28 @@
     </nav>
   </header>
   <main class="shell">
-    <section class="panel route-panel" id="missionRoute" aria-labelledby="routeHeading" hidden>
-      <h2 id="routeHeading">Mission route</h2>
-      <p class="subtle">Story jobs in unlock order. Each card shows its stops from top to bottom.</p>
-      <ol id="storyRoute" class="route-cards" aria-label="Story missions and their locations"></ol>
-      <details class="route-side">
-        <summary>Optional taxi jobs</summary>
-        <p class="subtle">These are separate menu contracts, not part of the story sequence.</p>
-        <ul id="sideRoute" class="route-cards" aria-label="Optional taxi missions and their locations"></ul>
-      </details>
+    <section class="panel route-panel" id="missionRoute" aria-labelledby="routeHeading">
+      <div class="detail-head">
+        <h2 id="routeHeading">Mission route</h2>
+        <div class="route-switch" role="group" aria-label="Mission route view">
+          <button type="button" id="routePlanTab" aria-controls="routePlanView" aria-pressed="true">Approved plan</button>
+          <button type="button" id="routeLiveTab" aria-controls="routeLiveView" aria-pressed="false">Playable now</button>
+        </div>
+      </div>
+      <div id="routePlanView">
+        <div id="planIslands" class="route-switch route-islands" role="group" aria-label="Planned islands"></div>
+        <div id="storyRoute"></div>
+        <p class="subtle plan-source">Plan source: <code>mission-dashboard.js</code>. Location names here are a plan, not map edits.</p>
+      </div>
+      <div id="routeLiveView" hidden>
+        <p class="subtle">What the playtest runs today, including the earlier Wake Up Broke. Choose a card to edit its live mission data.</p>
+        <ol id="liveRoute" class="route-cards" aria-label="Playable story missions and their locations"></ol>
+        <details class="route-side">
+          <summary>Optional taxi jobs</summary>
+          <p class="subtle">These are separate menu contracts, not part of the story sequence.</p>
+          <ul id="sideRoute" class="route-cards" aria-label="Optional taxi missions and their locations"></ul>
+        </details>
+      </div>
     </section>
     <aside class="panel catalog" aria-labelledby="catalogHeading">
       <div class="catalog-head">
