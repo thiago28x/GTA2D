@@ -1,31 +1,13 @@
 import { getAssetApproxSize } from "../shared/island-layout.js";
-import { getRoadLayout } from "../shared/road-furniture.js";
+import { isOnLandOrBridge } from "../shared/island-math.js";
 import { WAKE_TRAILER_ID } from "../shared/wake-up-broke.js";
 
 const NOSE = 1.59; // Corsa Wind model, center to front bumper.
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-const APPROACH_SIDE_OFFSET = 11;
+export const WAKE_CRASH_AT = 1.60;
+export const WAKE_CRASH_SPEED = 34; // m/s; an abrupt, fast scripted run-in.
 
-function roadPoint(target, roads) {
-  let closest = null;
-  for (const road of roads) {
-    if (!road.spec.lanes || road.spec.hasMedian) continue;
-    const points = road.samples;
-    for (let i = 1; i < points.length; i++) {
-      const [ax, az] = points[i - 1];
-      const dx = points[i][0] - ax, dz = points[i][1] - az;
-      const length = Math.hypot(dx, dz);
-      if (!length) continue;
-      const t = clamp(((target.x - ax) * dx + (target.z - az) * dz) / (length * length), 0, 1);
-      const x = ax + dx * t, z = az + dz * t;
-      const distance = Math.hypot(x - target.x, z - target.z);
-      if (!closest || distance < closest.distance) closest = { x, z, distance, dx: dx / length, dz: dz / length };
-    }
-  }
-  return closest;
-}
-
-/** Real trailer placement; the story pin guides the approach, not the wall. */
+/** The trailer's saved transform owns the impact point, not a fake wall. */
 export function wakeCrashStage(map, approach) {
   const trailer = map.objects.find(({ id, deleted }) => id === WAKE_TRAILER_ID && !deleted);
   if (!trailer) throw new Error("Opening cutscene needs Travis's trailer.");
@@ -34,8 +16,8 @@ export function wakeCrashStage(map, approach) {
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const scale = trailer.scale || 1;
   const size = getAssetApproxSize(trailer.assetType, trailer.seed, scale);
-  // The double-wide shell sits 0.8m back on its decorative lot pad.
-  // Use its actual rear siding, not the noticeably larger lot bounds.
+  // Compatibility for pre-motorhome saves. The new motorhome's own collision
+  // dimensions match the long side of its body, not a decorative lot pad.
   const doubleWide = size.presetKey === "trailer_double_wide";
   const halfWidth = doubleWide ? 5.2 * scale : size.body?.halfW ?? size.radiusX;
   const rear = doubleWide ? -3.12 * scale : (size.body?.offsetZ ?? 0) - (size.body?.halfD ?? size.radiusZ);
@@ -43,7 +25,6 @@ export function wakeCrashStage(map, approach) {
     x: tx + cos * side + sin * fore, z: tz - sin * side + cos * fore,
   });
   const approachSide = (approach.x - tx) * cos - (approach.z - tz) * sin;
-  const approachFore = (approach.x - tx) * sin + (approach.z - tz) * cos;
   const impactSide = clamp(approachSide * .18, -halfWidth * .64, halfWidth * .64);
   const impact = trailerLocal(impactSide, rear);
   const stop = trailerLocal(impactSide, rear - NOSE);
@@ -51,24 +32,38 @@ export function wakeCrashStage(map, approach) {
     x: stop.x + sin * fore + cos * left, z: stop.z + cos * fore - sin * left,
   });
 
-  const side = Math.sign(approachSide) || -1;
-  const startTarget = trailerLocal(side * APPROACH_SIDE_OFFSET, Math.min(approachFore - 3.2, rear - 6));
-  const road = roadPoint(startTarget, getRoadLayout(map).sampledRoads);
-  const start = road && road.distance < 8 ? { x: road.x, z: road.z } : startTarget;
-  const direction = road ? Math.sign((road.dx * cos - road.dz * sin) * -side) || 1 : 1;
-  const startDx = road && road.distance < 8 ? road.dx * direction : -cos * side;
-  const startDz = road && road.distance < 8 ? road.dz * direction : sin * side;
-  const control1 = { x: start.x + startDx * 5.8, z: start.z + startDz * 5.8 };
-  const control2 = point(-3.7, 0);
-
-  return { heading, point, stop, impact, at(progress) {
-    const t = clamp(progress, 0, 1);
-    const s = 1 - t;
-    const coord = (key) => s ** 3 * start[key] + 3 * s * s * t * control1[key]
-      + 3 * s * t * t * control2[key] + t ** 3 * stop[key];
-    const velocity = (key) => s * s * (control1[key] - start[key])
-      + 2 * s * t * (control2[key] - control1[key]) + t * t * (stop[key] - control2[key]);
-    return { x: coord("x"), z: coord("z"), heading: Math.atan2(velocity("x"), velocity("z")) };
+  // Start on clear ground as far down this one line as the lot allows.
+  // The Corsa's conservative circular footprint keeps the invisible start
+  // from overlapping the neighboring home across the road.
+  const nearbyBodies = map.objects.flatMap((obj) => {
+    if (obj === trailer || obj.deleted || obj.category !== "building" ||
+        Math.hypot(obj.pos[0] - stop.x, obj.pos[2] - stop.z) > 23) return [];
+    const body = getAssetApproxSize(obj.assetType, obj.seed, obj.scale || 1).body;
+    return body ? [{ body, x: obj.pos[0], z: obj.pos[2],
+      sin: Math.sin(obj.rotY || 0), cos: Math.cos(obj.rotY || 0) }] : [];
+  });
+  const blocked = (x, z) => nearbyBodies.some((other) => {
+    const dx = x - other.x, dz = z - other.z;
+    const side = dx * other.cos - dz * other.sin;
+    const fore = dx * other.sin + dz * other.cos - other.body.offsetZ;
+    return Math.hypot(Math.max(0, Math.abs(side) - other.body.halfW),
+      Math.max(0, Math.abs(fore) - other.body.halfD)) < 1.78;
+  });
+  let runIn = 13;
+  for (let distance = .5; distance <= runIn; distance += .5) {
+    const { x, z } = point(-distance, 0);
+    if (!isOnLandOrBridge(x, z, .45, map) || blocked(x, z)) {
+      runIn = Math.max(.25, distance - .5);
+      break;
+    }
+  }
+  const at = (progress) => ({ ...point(-runIn * (1 - clamp(progress, 0, 1)), 0), heading });
+  return { heading, point, stop, impact, runIn, at, atTime(seconds) {
+    const progress = 1 + (seconds - WAKE_CRASH_AT) * WAKE_CRASH_SPEED / runIn;
+    return {
+      ...at(progress), distanceTravelled: clamp(progress, 0, 1) * runIn,
+      visible: progress >= 0, hit: seconds >= WAKE_CRASH_AT,
+    };
   } };
 }
 

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
+import { travisOpeningLocations, withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { createStoryWorkshop } from "./services/story-workshop.js";
 import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
@@ -207,6 +208,7 @@ export async function createGameServer(overrides = {}) {
     if (!result.ok) throw new Error("Invalid read-only Vice Key map: " + result.errors.join(" "));
     reviewMap = result.map;
   }
+  if (wakeUpBroke) reviewMap = withTravisOpeningAssets(reviewMap ?? loadRegionMap(DOCKSIDE_REGION));
   const readMap = (id) => id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
@@ -218,11 +220,13 @@ export async function createGameServer(overrides = {}) {
       : buildIslandStaticLayout({ map });
     if (!isDocksideMap) return layout;
     const locations = docksideLocations(map);
+    const wakeLayout = wakeUpBroke ? wakeUpBrokeLocations(map) : null;
+    const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
     return {
       ...layout,
       initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
       docksidePlaytest: {
-        ...locations, wakeUpBroke: wakeUpBroke ? wakeUpBrokeLocations(map) : null,
+        ...locations, wakeUpBroke: wakeLayout, travisOpening,
         ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: {
           ...martaLocations(map, { allowUnplaced: true }),
           ...viceKeyLocations(map),
@@ -434,6 +438,8 @@ export async function createGameServer(overrides = {}) {
           ...layout?.workshopAnchors,
           JAKE_BLUE_STILT: layout?.wakeUpBroke?.signatureCar,
           TRAVIS_TRAILER: layout?.wakeUpBroke?.returnCar,
+          PAY_N_SPRAY: layout?.travisOpening?.PAY_N_SPRAY,
+          TRAVIS_HANDOFF: layout?.travisOpening?.TRAVIS_HANDOFF,
         };
         const needed = new Set(storyWorkshop.snapshot().missions.flatMap(({ steps, reward }) => [
           ...(reward?.debtCash ? ["OWNED_TRAILER"] : []),

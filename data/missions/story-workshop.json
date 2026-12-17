@@ -7,7 +7,7 @@
   "missions": [
     {
       "id": "get_travis_a_car",
-      "version": 1,
+      "version": 2,
       "category": "fetch",
       "title": "Get Travis a Car",
       "giver": {
@@ -16,8 +16,8 @@
       "requires": [
         "wake_up_broke"
       ],
-      "preview": "A quick car fetch. Jake’s place, then back to Travis.",
-      "briefing": "The Corsa’s dead and I need a replacement. Take Jake’s yellow Caminbro from the stilt house and bring it straight back to my trailer.",
+      "preview": "Take Jake’s Caminbro, respray it blue, and hand it over to Travis.",
+      "briefing": "Jake's yellow Caminbro is at the blue stilt house. Take it to Pay 'n Spray, then bring the blue truck back here. I’ll take it from there.",
       "reward": {
         "cash": 0
       },
@@ -28,9 +28,25 @@
           "anchor": "JAKE_BLUE_STILT",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Get in Jake’s yellow Caminbro at the stilt house (F).",
           "vehicleModel": "elCamino",
-          "vehiclePaint": "#ffc52e"
+          "vehiclePaint": "#ffc52e",
+          "label": "Get in Jake's yellow Caminbro at the stilt house (F).",
+          "modifiers": {
+            "travisStage": "take"
+          }
+        },
+        {
+          "id": "spray",
+          "type": "reach_zone",
+          "anchor": "PAY_N_SPRAY",
+          "mode": "vehicle",
+          "vehicleKind": "roadCar",
+          "vehicleModel": "elCamino",
+          "vehiclePaint": "#ffc52e",
+          "label": "Drive the yellow Caminbro to Pay ’n Spray and stop on the garage approach.",
+          "modifiers": {
+            "travisStage": "spray"
+          }
         },
         {
           "id": "return",
@@ -38,9 +54,22 @@
           "anchor": "TRAVIS_TRAILER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Bring Jake’s yellow Caminbro back to Travis’s trailer.",
           "vehicleModel": "elCamino",
-          "vehiclePaint": "#ffc52e"
+          "vehiclePaint": "#2f78d2",
+          "label": "Bring the blue Caminbro back to Travis’s motorhome.",
+          "modifiers": {
+            "travisStage": "return"
+          }
+        },
+        {
+          "id": "handoff",
+          "type": "reach_zone",
+          "anchor": "TRAVIS_HANDOFF",
+          "mode": "foot",
+          "label": "Hand the blue Caminbro over to Travis.",
+          "modifiers": {
+            "travisStage": "handoff"
+          }
         }
       ]
     },

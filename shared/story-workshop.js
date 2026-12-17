@@ -11,7 +11,7 @@ export const MISSION_CATEGORIES = Object.freeze({
 export const WORKSHOP_ANCHORS = Object.freeze({
   MARINA: "Redban Marina • pickup", BAIT_SHOP: "Sundial Bait & Ice • delivery",
   MARTA_TRAILER: "Trailer Row • Bellflower Bend", MARTA_HOTEL: "Laurel Bay Art Deco Hotel",
-  JAKE_BLUE_STILT: "Jake Blue Stilt", TRAVIS_TRAILER: "Travis's trailer",
+  JAKE_BLUE_STILT: "Jake Blue Stilt", PAY_N_SPRAY: "Pay ’n Spray", TRAVIS_TRAILER: "Travis's motorhome", TRAVIS_HANDOFF: "Travis's motorhome • handoff",
   ROSA_DINER: "Seagrape Diner", RAY_SURF: "Sundial Surf Repair",
   BEACH_CHECKPOINT_1: "Beach circuit 1", BEACH_CHECKPOINT_2: "Beach circuit 2",
   BEACH_CHECKPOINT_3: "Beach circuit 3", BEACH_CHECKPOINT_4: "Beach circuit 4",
@@ -71,7 +71,7 @@ export function validateWorkshop(input) {
           || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
           || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
           || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))
-          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar"])
+          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage"])
             || step.modifiers.timeLimitSec > 7200))
           || placeholders(step.label).split(",").some((token) => token && !legalTokens.includes(token))) {
         fail(mission.id + ": invalid step " + (index + 1) + ".");

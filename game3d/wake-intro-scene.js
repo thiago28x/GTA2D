@@ -5,9 +5,8 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { portraitElement } from "./npc-ui.js";
 import { WAKE_INTRO_CUES, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
-import { WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "./wake-crash-stage.js";
+import { WAKE_CRASH_AT, WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "./wake-crash-stage.js";
 
-const IMPACT = 2.65;
 const END = 23.6;
 const EXIT_START = 3.12;
 const EXIT_END = 4.42;
@@ -129,11 +128,13 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
     if (!playing) return;
     if (playerGroup) playerGroup.visible = false;
     const t = (now - startedAt) / 1000;
-    const hit = t >= IMPACT;
-    const drive = stage.at(Math.min(1, (t / IMPACT) ** 1.1));
-    const jolt = hit ? Math.max(0, 1 - (t - IMPACT) / .55) : 0;
+    const drive = stage.atTime(t);
+    const hit = drive.hit;
+    const jolt = hit ? Math.max(0, 1 - (t - WAKE_CRASH_AT) / .38) : 0;
+    car.group.visible = drive.visible;
     position(car.group, drive, .05);
-    car.group.rotation.set(hit ? .025 + .10 * jolt : .012, drive.heading, .03 * jolt);
+    car.group.rotation.set(hit ? .025 + .07 * jolt : .012, drive.heading, 0);
+    for (const wheel of car.wheels) wheel.mesh.rotation.z = -drive.distanceTravelled / wheel.radius;
     const carPoint = (fore, left) => ({
       x: drive.x + Math.sin(drive.heading) * fore + Math.cos(drive.heading) * left,
       z: drive.z + Math.cos(drive.heading) * fore - Math.sin(drive.heading) * left,
@@ -144,7 +145,7 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
       position(puffs[i], carPoint(1.32 - f * distance, Math.sin(i * 5 + f * 3) * f * .85),
         .74 + f * (hit ? 2.8 : 1.6));
       puffs[i].scale.setScalar((.27 + f * 1.65) * (hit ? 1 : .8));
-      puffs[i].material.opacity = (1 - f) * .49;
+      puffs[i].material.opacity = drive.visible ? (1 - f) * .49 : 0;
     }
 
     if (hit && !didImpact) {
@@ -196,17 +197,18 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
     }
 
     const camera = renderer.camera;
-    const bump = reduced ? 0 : Math.max(0, 1 - Math.abs(t - IMPACT) * 5) * .15;
-    const take = ease((t - 2.8) / .9);
-    const follow = carPoint(-5.4, 5.8);
+    const bump = reduced ? 0 : Math.max(0, 1 - Math.abs(t - WAKE_CRASH_AT) * 5) * .15;
+    const take = ease((t - 2.65) / 1.0);
+    // The wide camera stays put as the Corsa cuts across it in one shot.
+    const approachCamera = stage.point(-6.6, 11.0);
     const wide = stage.point(-7.0, 7.5);
-    const focus = carPoint(.9, .03);
+    const approachFocus = stage.point(-3.2, -.15);
     const sceneCenter = stage.point(.10, -.42);
-    const cx = THREE.MathUtils.lerp(follow.x, wide.x, take);
-    const cz = THREE.MathUtils.lerp(follow.z, wide.z, take);
-    const tx = THREE.MathUtils.lerp(focus.x, sceneCenter.x, take);
-    const tz = THREE.MathUtils.lerp(focus.z, sceneCenter.z, take);
-    camera.position.set(cx + bump * Math.sin(t * 95), ground(cx, cz) + 2.65 + take * 1.05 + bump, cz);
+    const cx = THREE.MathUtils.lerp(approachCamera.x, wide.x, take);
+    const cz = THREE.MathUtils.lerp(approachCamera.z, wide.z, take);
+    const tx = THREE.MathUtils.lerp(approachFocus.x, sceneCenter.x, take);
+    const tz = THREE.MathUtils.lerp(approachFocus.z, sceneCenter.z, take);
+    camera.position.set(cx + bump * Math.sin(t * 95), ground(cx, cz) + 3.25 + take * .45 + bump, cz);
     camera.lookAt(tx, ground(tx, tz) + .7 + take * .42, tz);
     camera.updateMatrixWorld();
     if (t >= END) finish();

@@ -23,6 +23,8 @@ import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
+import { createTravisCarCinematics } from "./travis-car-cinematics.js";
+import { TRAVIS_BLUE_PAINT } from "../shared/travis-opening-layout.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
@@ -637,7 +639,7 @@ const npcUi = new NpcUI({
 });
 const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
-  canUse: () => !player.isInVehicle && settingsOverlay.hidden,
+  canUse: () => !player.isInVehicle && settingsOverlay.hidden && !missionState?.travisScene,
   profileId: authUser?.id,
   beforeReplay: async () => {
     net.disconnect();
@@ -667,11 +669,20 @@ const wakeIntro = wakeLayout ? createWakeIntro({
   impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
   clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
 }) : null;
+const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
+  renderer,
+  getVehicle: (id) => worldVehicles.get(id),
+  getTravis: () => namedNpcBodies.find((body) => body.npcId === "travis-philips"),
+  ground: (x, z) => surfaceHeight(x, z, regionMap),
+  clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
+}) : null;
+
 function syncNamedNpcs(now) {
   // Hide a named body while that NPC is the active mission passenger, so
   // Marta never stands at her trailer and rides in your cab at once.
   const passengerId = missionState?.run?.objective?.passenger?.npcId;
-  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId &&
+  const hidesTravis = travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
+  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && (!hidesTravis || b.npcId !== "travis-philips") &&
     (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   for (const body of bodies) body.animPhase = now / 1000;
   npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies], worldVehicles.list);
@@ -1215,6 +1226,7 @@ function getAllEnterableVehicles() {
       v &&
       !v.damage?.exploded &&
       !v.sinking &&
+      !v.storyUnavailable &&
       v.netState !== VEHICLE_STATE.SINKING &&
       (!v.driverNetId || v.driverNetId === net.netId)
   );
@@ -3516,7 +3528,7 @@ function tick(now) {
   }
 
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
-  const activeInput = (wakeIntro?.playing || player.isEnteringVehicle)
+  const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
       ? input
@@ -3630,7 +3642,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const playerState = player.update(movementDt, wakeIntro?.playing ? {} : input, {
+  const playerState = player.update(movementDt, (wakeIntro?.playing || missionState?.travisScene) ? {} : input, {
     azimuth: renderer.azimuth,
     colliders: interiorState ? interiorColliders(interiorState.type) : world.colliders,
     vehicles: interiorState ? [] : worldVehicles.list,
@@ -3706,12 +3718,12 @@ function tick(now) {
   docksidePhone?.refreshAvailability();
   if (docksideCarMarker) {
     const run = missionState?.run;
-    const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active";
-    const needCar = !player.isInVehicle && !wakeIntro?.playing && (stealCaminbro || missionState?.offer?.missionId === DOCKSIDE_MISSION ||
+    const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && run.stepIndex < 3;
+    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro || missionState?.offer?.missionId === DOCKSIDE_MISSION ||
       (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
     const car = needCar ? worldVehicles.list.find((v) =>
       v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
-      v.colorHex === (stealCaminbro ? WAKE_CAR_PAINT : DOCKSIDE_CAR_COLOR) &&
+      v.colorHex === (stealCaminbro ? (run.stepIndex === 2 ? TRAVIS_BLUE_PAINT : WAKE_CAR_PAINT) : DOCKSIDE_CAR_COLOR) &&
       [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
     ) : null;
     docksideCarMarker.update(car, car ? surfaceHeight(car.x, car.z, regionMap) : 0, now);
@@ -3811,6 +3823,7 @@ function tick(now) {
   if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE
       && !missionState.wakeUpBroke?.completed && now - lastIntroAck >= 1200
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
+  travisCinematics?.update(now, missionState);
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

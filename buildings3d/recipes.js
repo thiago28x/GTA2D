@@ -1473,6 +1473,28 @@ export const PRESETS = {
   },
 };
 
+PRESETS.travis_motorhome_70s = {
+  archetype: "travisMotorhome",
+  category: "trailer",
+  label: "Travis's 70s Motorhome",
+  seed: 6203,
+  palette: { wall: "#dbc69c", roof: "#d0c8ad" },
+  dimensions: { width: 10.2, depth: 4.0 },
+  npcProperty: Object.freeze({
+    id: "vk-lot-3", regionId: "vice-key-1", ownerIds: Object.freeze(["travis-philips"]),
+  }),
+};
+
+PRESETS.pay_n_spray = {
+  archetype: "payNSpray",
+  category: "commercial",
+  label: "Pay 'n Spray",
+  seed: 9208,
+  palette: { wall: "#eddfc8", roof: "#4e5c6f" },
+  dimensions: { width: 10.4, depth: 12, bayHalfWidth: 2.95 },
+  signText: "PAY N SPRAY",
+};
+
 const COMMERCIAL_SIGNS = ["MARKET", "DINER", "SURF", "SEAFOOD", "HARDWARE"];
 const BOATSHED_SIGNS = ["MARINA", "BOATS", "BAIT & DOCK", "CHARTERS"];
 

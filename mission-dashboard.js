@@ -70,11 +70,14 @@ function records() {
 const APPROVED_STORY_ROUTE = [
   {
     id: "vice-key", name: "Vice Key",
-    note: "12 approved story beats. Badges reflect what the current playtest has loaded.",
+    note: "The opening cutscene is separate from the 11 numbered missions. Badges reflect what the current playtest has loaded.",
     missions: [
       { name: "Wake Up Broke", kind: "Opening", liveId: "wake_up_broke", revision: true, stops: ["Travis’s trailer"], beat: "Broke after Miami, the Corsa crashes, and Travis needs a replacement." },
-      { name: "Get Travis a Car", kind: "Vehicle fetch", liveId: "get_travis_a_car", stops: ["Jake Blue Stilt", "Travis’s trailer"], beat: "Steal Jake’s yellow Caminbro and bring it back to Travis. No cargo, Redban, or Bob." },
-      { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"], beat: "A separate paid parcel job with 45 seconds to deliver." },
+      { name: "Get Travis a Car", kind: "Vehicle fetch / respray", liveId: "get_travis_a_car",
+        stops: ["Jake Blue Stilt", "Pay ’n Spray", "Travis’s trailer", "Travis’s handoff"],
+        beat: "Steal Jake’s yellow Caminbro. The garage door closes and the car comes out blue. Bring it back, step out, and let Travis drive off to deliver the stuff." },
+      { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"],
+        beat: "Redban texts after Travis leaves. This is a separate paid parcel job with 45 seconds to deliver." },
       { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "$350 on time, $175 late. Marta mentions Raul buying trailers." },
       { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch", stops: ["Seagrape Diner", "Hotel", "Seagrape Diner"], beat: "Deliver food, then bring back the empty crates." },
       { name: "Ray’s Beach Rescue", liveId: "rays_beach_rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
@@ -103,12 +106,27 @@ function revisedOpeningLoaded() {
   return meta?.wake?.id === "wake_up_broke" && meta.wake.version >= 3
     && !meta.wake.steps.some(({ id }) => ["take", "redban", "bob"].includes(id));
 }
+// These four IDs are part of the garage and departure scene contract.
+const TRAVIS_CAR_PHASES = [
+  { id: "take", anchor: "JAKE_BLUE_STILT", action: "Steal Jake’s yellow Chevre El Caminbro" },
+  { id: "spray", anchor: "PAY_N_SPRAY", action: "Garage door closes on yellow; the Caminbro comes out blue" },
+  { id: "return", anchor: "TRAVIS_TRAILER", action: "Bring the blue Caminbro back to Travis" },
+  { id: "handoff", anchor: "TRAVIS_HANDOFF", action: "Get out; Travis takes the blue Caminbro and drives off" },
+];
+const travisSceneMission = (mission) => mission.id === "get_travis_a_car" && mission.version >= 2;
+function hasTravisCarPhases(mission) {
+  return travisSceneMission(mission) && mission.steps.length === TRAVIS_CAR_PHASES.length
+    && TRAVIS_CAR_PHASES.every(({ id, anchor }, index) =>
+      mission.steps[index]?.id === id && mission.steps[index]?.anchor === anchor)
+    && mission.steps[0].vehiclePaint === "#ffc52e" && mission.steps[2].vehiclePaint === "#2f78d2";
+}
 function routeOnly(mission) {
   const steps = mission.steps;
   const any = (key) => steps.some((step) => step.modifiers?.[key]);
   const choice = steps.some((step) => step.type === "choice");
   const role = (value) => steps.some((step) => step.role === value);
   switch (mission.id) {
+    case "get_travis_a_car": return !hasTravisCarPhases(mission);
     case "rays_beach_rescue": return !role("pickup") || !role("dropoff");
     case "bob_fixes_it": return !any("escort") || !any("repairedEscortCar");
     case "jakes_boat_run": return !any("startWantedStars") || !any("requireWantedClear");
@@ -162,7 +180,8 @@ function renderApprovedRoute() {
     const cards = el("ol", "route-cards plan-cards");
     for (const [step, mission] of island.missions.entries()) {
       const card = el("li", "route-card");
-      const rank = String(step + 1).padStart(2, "0");
+      const rank = island.id !== "vice-key" ? String(step + 1).padStart(2, "0")
+        : step === 0 ? "Opening" : "Mission " + step;
       const title = el("h4", "plan-name", rank + " · " + mission.name);
       const state = mission.revision ? "Planned revision" : "Planned";
       const status = el("span", "badge plan-status", state);
@@ -226,12 +245,13 @@ function routeStops(item) {
       ? [{ place: "Redban Marina", action: "Take Redban's Gulf" }] : []),
     ...(item.steps ?? []).map((step) => ({
       place: (item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor]) ?? "Location not set",
-      action: step.type === "choice" ? "Make a choice"
+      action: (travisSceneMission(item) && TRAVIS_CAR_PHASES.find(({ id }) => id === step.id)?.action)
+        || (step.type === "choice" ? "Make a choice"
         : step.role === "ride" ? "Keep " + (person(step.passenger?.npcId) ?? "passenger") + " aboard"
         : step.modifiers?.escort ? "Escort the repair vehicle"
         : step.role === "pickup" ? "Pick up " + (person(step.passenger?.npcId) ?? "passenger")
         : step.role === "dropoff" ? "Drop off " + (person(step.passenger?.npcId) ?? "passenger")
-        : step.mode === "vehicle" ? "Drive to checkpoint" : "Reach checkpoint",
+        : step.mode === "vehicle" ? "Drive to checkpoint" : "Reach checkpoint"),
       unplaced: !(item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor])
         || (meta.unplacedAnchors ?? []).includes(step.anchor)
         || step.options?.some(({ route }) => route?.anchor && (meta.unplacedAnchors ?? []).includes(route.anchor)),
@@ -247,14 +267,16 @@ function renderRoute() {
   const mainCards = [], sideCards = [];
   for (const item of items) {
     const legacy = item.kind === "legacy";
-    const index = mainCards.length + 1;
+    const index = mainCards.length;
     const card = el("li", "route-card");
     card.dataset.routeMission = item.id;
-    const name = (legacy ? "" : String(index).padStart(2, "0") + " · ") + item.title;
+    const rank = item.kind === "opening" ? "Opening" : "Mission " + index;
+    const name = legacy ? item.title : rank + " · " + item.title;
     const heading = el("h3");
     heading.append(button(name, () => chooseMission(item.id, true), { classes: "route-title", title: "Open mission details" }));
     const after = item.requires?.map((id) => titles.get(id) ?? id).join(" + ");
-    const depText = legacy ? "Optional contract" : item.kind === "opening" ? "Story start" : after ? "After " + after : "No prerequisite";
+    const depText = legacy ? "Optional contract" : item.kind === "opening" ? "Story start"
+      : after ? "After " + after + (item.id === "dockside_drop" ? " and a brief wait for Redban’s text" : "") : "No prerequisite";
     const stops = el("ol", "route-stops", undefined);
     stops.setAttribute("aria-label", item.title + " stops");
     for (const { place, action, unplaced } of routeStops(item)) {
@@ -289,7 +311,7 @@ function renderList() {
   let storyIndex = 0;
   for (const item of items) {
     const isLegacy = item.kind === "legacy";
-    const rank = isLegacy ? "—" : String(++storyIndex).padStart(2, "0");
+    const rank = isLegacy ? "-" : item.kind === "opening" ? "00" : String(++storyIndex).padStart(2, "0");
     const from = item.giver ? item.giverName ?? person(item.giver.npcId) : "";
     if (filter.value && filter.value !== item.category) continue;
     if (query && ![item.title, from, item.id].join(" ").toLowerCase().includes(query)) continue;
@@ -306,7 +328,7 @@ function renderList() {
     row.append(select);
     list.append(row);
   }
-  byId("count").textContent = visible + " of " + items.length + " missions";
+  byId("count").textContent = visible + " of " + items.length + " entries";
   if (!visible) list.append(el("li", "subtle", "No missions match."));
 }
 function labeled(label, input, { hint, full } = {}) {
@@ -485,6 +507,7 @@ function toggleField(label, checked, set, { disabled = false, hint = "" } = {}) 
   return row;
 }
 function renderStory(mission) {
+  const sceneLocked = travisSceneMission(mission);
   detail.append(header(mission.title, "Editable mission", "Story mission · Phone offer"));
   const overview = el("div", "grid");
   const messageHint = 'Use ${cash} for reward' + (mission.id === "dockside_drop" ? ' and ${car} for the assigned car.' : '.');
@@ -501,7 +524,7 @@ function renderStory(mission) {
         hint: "Fixed story debt, separate from base payout. Settlement grants the authored trailer as your story home." }),
     ] : []),
     field("Mission ID", mission.id, null, { readOnly: true, hint: "Stable ID used by prerequisites and saved progress." }),
-    field("Version", mission.version, (value) => { mission.version = value; }, { type: "number", required: true, min: 1 }),
+    field("Version", mission.version, (value) => { mission.version = value; }, { type: "number", readOnly: sceneLocked, required: true, min: 1 }),
     prerequisites(mission),
     field("SMS preview", mission.preview, (value) => { mission.preview = value; },
       { full: true, required: true, maxLength: 200, spellcheck: true, hint: messageHint }),
@@ -509,17 +532,18 @@ function renderStory(mission) {
       { textarea: true, full: true, required: true, maxLength: 900, spellcheck: true }),
   );
   detail.append(overview);
+  if (sceneLocked) detail.append(el("p", "hint section", "The four scene beats stay in order for the garage and Travis’s departure. Edit the wording here and move the pins in Map Editor."));
   const steps = section("Ordered steps", "Reuse the same reach-location step for deliveries, drives and passenger jobs. Set the physical pin in Map Editor → Story Mode.");
   const rows = el("div", "step-list");
   for (const [index, step] of mission.steps.entries()) rows.append(stepEditor(mission, step, index));
   steps.append(rows);
   const actions = el("div", "actions");
   actions.style.marginTop = ".65rem";
-  actions.append(
+  if (!sceneLocked) actions.append(
     button("+ Step", () => addMissionStep(mission, "reach_zone"), { disabled: mission.steps.length >= 12 }),
     button("+ Choice", () => addMissionStep(mission, "choice"), { disabled: mission.steps.length >= 12 }),
   );
-  if (mission.id !== "dockside_drop") {
+  if (mission.id !== "dockside_drop" && !sceneLocked) {
     const dependents = catalog.missions.filter((item) => item.requires.includes(mission.id));
     actions.append(button("Remove mission", () => {
       if (!window.confirm('Remove "' + mission.title + '" from the draft catalog?')) return;
@@ -603,6 +627,7 @@ function choiceOptions(mission, step, index) {
 }
 function stepEditor(mission, step, index) {
   const isChoice = step.type === "choice";
+  const sceneLocked = travisSceneMission(mission);
   const node = el("div", "step");
   node.tabIndex = -1;
   const heading = el("div", "step-head");
@@ -617,14 +642,14 @@ function stepEditor(mission, step, index) {
     focusStep(to, label);
   }
   actions.append(
-    button("↑ Up", () => shift(-1, "↑ Up"), { disabled: index === 0, title: "Move step earlier" }),
-    button("↓ Down", () => shift(1, "↓ Down"), { disabled: index === mission.steps.length - 1, title: "Move step later" }),
+    button("↑ Up", () => shift(-1, "↑ Up"), { disabled: sceneLocked || index === 0, title: "Move step earlier" }),
+    button("↓ Down", () => shift(1, "↓ Down"), { disabled: sceneLocked || index === mission.steps.length - 1, title: "Move step later" }),
     button("Remove", () => {
       mission.steps.splice(index, 1);
       edit();
       renderDetail();
       focusStep(Math.min(index, mission.steps.length - 1));
-    }, { classes: "danger", disabled: mission.steps.length <= 1 }),
+    }, { classes: "danger", disabled: sceneLocked || mission.steps.length <= 1 }),
   );
   heading.append(el("h3", "", "Step " + (index + 1) + " · " + (isChoice ? "Player choice" : "Reach location")), actions);
   const fields = el("div", "grid");
@@ -632,8 +657,8 @@ function stepEditor(mission, step, index) {
     field("Objective text", step.label, (value) => { step.label = value; },
       { full: true, required: true, maxLength: 240, spellcheck: true }),
     field("Step ID", step.id, (value) => { step.id = value; },
-      { required: true, maxLength: 48, pattern: "[a-z][a-z0-9_]{0,47}" }),
-    choice("Location", step.anchor, Object.entries(meta.anchors), (value) => { step.anchor = value; }),
+      { required: true, readOnly: sceneLocked, maxLength: 48, pattern: "[a-z][a-z0-9_]{0,47}" }),
+    choice("Location", step.anchor, Object.entries(meta.anchors), (value) => { step.anchor = value; }, { disabled: sceneLocked }),
     choice("How to arrive", step.mode, isChoice
       ? [["", "Any"], ["foot", "On foot"]]
       : [["", "Any"], ["foot", "On foot"], ["vehicle", "In a vehicle"], ["swim", "Swimming"]], (value) => {
@@ -645,46 +670,46 @@ function stepEditor(mission, step, index) {
         modify(step, "repairedEscortCar", undefined);
       }
       optional(step, "mode", value);
-    }, { rerender: true }),
+    }, { disabled: sceneLocked, rerender: true }),
   );
   if (!isChoice) fields.append(
     choice("Vehicle class", step.vehicleKind, [["", "Any"], ["roadCar", "Road car"]], (value) => optional(step, "vehicleKind", value),
-      { disabled: step.mode !== "vehicle" }),
+      { disabled: sceneLocked || step.mode !== "vehicle" }),
     choice("Specific vehicle model", step.vehicleModel, [["", "Any"], ...meta.cars.map((id) => [id, id])],
       (value) => { optional(step, "vehicleModel", value); if (!value) delete step.vehiclePaint; },
-      { disabled: step.mode !== "vehicle", rerender: true }),
+      { disabled: sceneLocked || step.mode !== "vehicle", rerender: true }),
     field("Exact vehicle paint", step.vehiclePaint, (value) => optional(step, "vehiclePaint", value ? value.toLowerCase() : value),
-      { pattern: "#[a-f0-9A-F]{6}", disabled: !step.vehicleModel, hint: "Optional #RRGGBB." }),
+      { pattern: "#[a-f0-9A-F]{6}", disabled: sceneLocked || !step.vehicleModel, hint: "Optional #RRGGBB." }),
     choice("Passenger action", step.role, [["", "None"], ["pickup", "Pick up"], ["ride", "Keep aboard"], ["dropoff", "Drop off"]], (value) => {
       optional(step, "role", value);
       if (value) step.passenger ??= { npcId: mission.giver.npcId };
       else delete step.passenger;
-    }, { disabled: step.mode !== "vehicle", rerender: true }),
+    }, { disabled: sceneLocked || step.mode !== "vehicle", rerender: true }),
     choice("Passenger", step.passenger?.npcId, [["", "None"], ...npcOptions(),
       ...(meta.additionalPassengers ?? []).map(({ id, name }) => [id, name])], (value) => {
       if (value) step.passenger = { npcId: value };
       else delete step.passenger;
-    }, { disabled: !step.role }),
+    }, { disabled: sceneLocked || !step.role }),
     toggleField("Escort the mission vehicle to this checkpoint", !!step.modifiers?.escort,
       (value) => modify(step, "escort", value ? true : undefined),
-      { disabled: step.mode !== "vehicle", hint: "Uses the escort mechanic, not a physical tow." }),
+      { disabled: sceneLocked || step.mode !== "vehicle", hint: "Uses the escort mechanic, not a physical tow." }),
     ...(step.modifiers?.repairedEscortCar || mission.steps.some((item) => item.modifiers?.escort) ? [
       toggleField("Require the actual repaired escort car", !!step.modifiers?.repairedEscortCar,
         (value) => modify(step, "repairedEscortCar", value ? true : undefined),
-        { disabled: step.mode !== "vehicle", hint: "Use at a test-drive checkpoint after the escort." }),
+        { disabled: sceneLocked || step.mode !== "vehicle", hint: "Use at a test-drive checkpoint after the escort." }),
     ] : []),
   );
   fields.append(
     field("Time limit (seconds)", step.modifiers?.timeLimitSec, (value) => modify(step, "timeLimitSec", value),
-      { type: "number", min: 1, max: 7200, hint: "Leave blank for untimed." }),
+      { type: "number", disabled: sceneLocked, min: 1, max: 7200, hint: "Leave blank for untimed." }),
     field("Late payout (%)", step.modifiers?.latePayoutPercent, (value) => modify(step, "latePayoutPercent", value),
-      { type: "number", min: 0, max: 99, hint: "Timed final step only. Blank means timeout fails the job." }),
+      { type: "number", disabled: sceneLocked, min: 0, max: 99, hint: "Timed final step only. Blank means timeout fails the job." }),
     field("Raise wanted level to", step.modifiers?.startWantedStars, (value) => modify(step, "startWantedStars", value),
-      { type: "number", min: 1, max: 5, hint: "Leave blank for no scripted pursuit." }),
+      { type: "number", disabled: sceneLocked, min: 1, max: 5, hint: "Leave blank for no scripted pursuit." }),
     choice("Police condition", step.modifiers?.requireWantedClear ? "lose" : step.modifiers?.failIfWanted ? "clean" : "",
       [["", "None"], ["lose", "Lose wanted level before progressing"], ["clean", "Fail if wanted"]],
       (value) => { modify(step, "requireWantedClear", value === "lose" ? true : undefined);
-        modify(step, "failIfWanted", value === "clean" ? true : undefined); }),
+        modify(step, "failIfWanted", value === "clean" ? true : undefined); }, { disabled: sceneLocked }),
   );
   node.append(heading, fields);
   if (isChoice) node.append(choiceOptions(mission, step, index));

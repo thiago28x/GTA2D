@@ -36,6 +36,7 @@ export function validateMissionSteps(mission) {
     const clean = step?.modifiers?.failIfWanted;
     const escort = step?.modifiers?.escort;
     const repaired = step?.modifiers?.repairedEscortCar;
+    const travisStage = step?.modifiers?.travisStage;
     if (!step?.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
         || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
@@ -48,6 +49,8 @@ export function validateMissionSteps(mission) {
         || (clear !== undefined && clear !== true)
         || (clean !== undefined && (clean !== true || heat !== undefined))
         || (escort !== undefined && (escort !== true || step.type !== "reach_zone" || step.mode !== "vehicle"))
+        || (travisStage !== undefined && (mission.id !== "get_travis_a_car" || step.type !== "reach_zone"
+          || travisStage !== step.id || !["take", "spray", "return", "handoff"].includes(travisStage)))
         || (repaired !== undefined && (repaired !== true || step.type !== "reach_zone" || step.mode !== "vehicle"
           || !mission.steps.slice(0, index).some((earlier) => earlier.modifiers?.escort === true)))
         || (late !== undefined && (!Number.isInteger(late) || late < 0 || late >= 100
@@ -222,7 +225,7 @@ function passengerCanContinue(run, step, player, carStillUsable) {
   return false;
 }
 
-export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort } = {}) {
+export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis } = {}) {
   const run = runner.run;
   if (run?.status !== "active") return false;
   const step = effectiveStep(run);
@@ -230,6 +233,16 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
   const previousSecond = limit === undefined ? null : Math.ceil(limit - run.elapsed);
   const mods = step.modifiers ?? {};
   run.elapsed += dt;
+  if (mods.travisStage) {
+    const target = runner.anchors[step.anchor];
+    const outcome = stepTravis?.(player, run, mods.travisStage, !!target && objectives[step.type](step, target, player));
+    if (outcome?.failure) return failRun(run, outcome.failure);
+    if (outcome?.complete) {
+      nextStep(run, step);
+      return true;
+    }
+    return Boolean(outcome?.changed);
+  }
 
   // Police is authoritative. A pursuit already active on reconnect has a
   // new room player/law case; restore its heat before a clean gate can pass.

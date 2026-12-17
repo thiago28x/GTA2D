@@ -545,6 +545,7 @@ export class VehicleRegistry {
     // 2. Step coasting, sinking, and garbage-collect wrecked vehicles when far from players
     const toRemove = [];
     for (const v of this.vehicles.values()) {
+      if (v.storyScripted) continue;
       if (v.state === VEHICLE_STATE.WRECKED) {
         v.speed = 0;
         v.trafficData = null;
@@ -658,6 +659,8 @@ export class VehicleRegistry {
       model: v.modelId,
       color: v.colorHex,
       engineLocked: v.engineLocked || undefined,
+      storyUnavailable: v.storyLocked || undefined,
+      storyDriver: v.storyNpcDriver || undefined,
       x: round2(v.x),
       z: round2(v.z),
       h: round3(v.heading),
@@ -675,6 +678,7 @@ export class VehicleRegistry {
   serializeHot(v) {
     return {
       n: v.netId,
+      sm: v.storyScripted || undefined,
       x: round2(v.x),
       z: round2(v.z),
       h: round3(v.heading),

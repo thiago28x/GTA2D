@@ -14,6 +14,7 @@ import { buildWaterTower } from "./archetypes/waterTower.js";
 import { buildLandmark } from "./archetypes/landmarks.js";
 import { buildMansion } from "./archetypes/mansions.js";
 import { buildTrailerHome } from "./archetypes/trailers.js";
+import { buildTravisMotorhome, buildPayNSpray } from "./archetypes/storyLocations.js";
 import { buildAmmuNation } from "./archetypes/ammuNation.js";
 import { buildDonutShop } from "./archetypes/donutShop.js";
 import { buildTikiBar, buildNeonBar, buildFishBar } from "./archetypes/diveBars.js";
@@ -35,6 +36,8 @@ const ARCHETYPE_BUILDERS = {
   landmark: buildLandmark,
   mansion: buildMansion,
   trailerHome: buildTrailerHome,
+  travisMotorhome: buildTravisMotorhome,
+  payNSpray: buildPayNSpray,
   ammuNation: buildAmmuNation,
   donutShop: buildDonutShop,
   tikiBar: buildTikiBar,

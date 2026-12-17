@@ -32,12 +32,12 @@ function send(socket, message) {
   socket.send(JSON.stringify(message));
 }
 
-function receive(socket, match, name) {
+function receive(socket, match, name, ms = 4500) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.removeEventListener("message", read);
       reject(new Error("Timed out waiting for " + name));
-    }, 4500);
+    }, ms);
     function read({ data }) {
       const packet = JSON.parse(data);
       if (!match(packet)) return;
@@ -365,7 +365,7 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
       expect(cards[0].id).toBe("get_travis_a_car");
       expect(cards.every((card, i) => card.requires.includes(cards[i - 1]?.id ?? WAKE_UP_BROKE))).toBe(true);
       const action = (verb, missionId, options = {}) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId, ...options });
-      const next = (name, match) => receive(socket, (p) => p.type === S2C.MISSION_STATE && match(p), name);
+      const next = (name, match, ms) => receive(socket, (p) => p.type === S2C.MISSION_STATE && match(p), name, ms);
       const paidKeys = [];
       let activation = next("automatic first job", ({ run }) => run?.missionId === cards[0].id && run.status === "active");
       action("finish_intro", WAKE_UP_BROKE);
@@ -391,7 +391,14 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
           expect([x, z, radius].every(Number.isFinite)).toBe(true);
           const last = index === card.steps.length - 1;
           const advanced = next(card.id + "/" + step.id, (state) => state.run?.missionId === card.id &&
-            (last ? state.run.status === "succeeded" && state.offer?.missionId === cards[i + 1]?.id : state.run.stepIndex === index + 1));
+            (last ? state.run.status === "succeeded" && state.offer?.missionId === cards[i + 1]?.id : state.run.stepIndex === index + 1),
+          i === 0 ? 18000 : 4500);
+          if (i === 0 && step.id === "handoff") {
+            // The server owns the player dismount, Travis's driveoff and
+            // delayed Redban offer. No player action may skip these stages.
+            ({ run } = await advanced);
+            continue;
+          }
           if (step.type === "choice") {
             if (player.vehicleId) {
               const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, card.id + " exit to choose");
@@ -468,4 +475,4 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
       await server.stop();
     }
   });
-}, 20000);
+}, 36000);

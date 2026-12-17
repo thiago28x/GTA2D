@@ -8,9 +8,9 @@ import { npcPropertyForAssetType } from "../../buildings3d/recipes.js";
 import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { resolveMapGround } from "../../shared/ground-resolver.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
-import { DOCKSIDE_CAR_ID, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_REGION, docksideLocations } from "../../shared/dockside-playtest.js";
+import { DOCKSIDE_CAR_ID, DOCKSIDE_OFFER, DOCKSIDE_REGION, docksideLocations } from "../../shared/dockside-playtest.js";
 import {
-  WAKE_UP_BROKE, WAKE_DEBT, WAKE_STEPS, WAKE_TRAILER_ID, WAKE_HOME_ID, WAKE_HOME_ASSET, WAKE_HOME_ROAD_ID, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_VERSION, wakeUpBrokeLocations,
+  WAKE_UP_BROKE, WAKE_STEPS, WAKE_TRAILER_ID, WAKE_HOME_ID, WAKE_HOME_ASSET, WAKE_HOME_ROAD_ID, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_VERSION, wakeUpBrokeLocations,
 } from "../../shared/wake-up-broke.js";
 
 function receive(socket, predicate) {
@@ -122,7 +122,7 @@ test("read-only review serves its authored Vice Key to both the game and browser
   }
 });
 
-test("Wake intro leads to stealing and returning Jake's Caminbro, then independent Dockside", async () => {
+test("Standalone Wake intro and replay restore the real Jake theft without early Dockside", async () => {
   const theftId = "get_travis_a_car";
   const store = createStore();
   const server = await createGameServer({
@@ -189,7 +189,7 @@ test("Wake intro leads to stealing and returning Jake's Caminbro, then independe
     expect(theft.wakeUpBroke).toMatchObject({ index: 1, completed: true });
     expect(theft.offer).toBeNull();
     expect(theft.run.objective).toMatchObject({ x: story.signatureCar.x, z: story.signatureCar.z });
-    expect(theft.run.stepCount).toBe(2);
+    expect(theft.run.stepCount).toBe(4);
     expect(theft.run.objective.label).toMatch(/Caminbro/i);
 
     const car = server.room.vehicles.get(signature.n);
@@ -200,54 +200,24 @@ test("Wake intro leads to stealing and returning Jake's Caminbro, then independe
 
     got = missionState(socket, ({ run }) => run?.missionId === theftId && run.stepIndex === 1);
     await seat(socket, car);
-    const returnTrip = await got;
-    expect(returnTrip.run.objective).toMatchObject({ x: story.returnCar.x, z: story.returnCar.z });
-    expect(returnTrip.run.objective.label).toMatch(/Travis|trailer/i);
-    expect(returnTrip.run.objective.label).not.toMatch(/Redban|Bob|marina/i);
-    expect(returnTrip.offer).toBeNull();
+    const paintTrip = await got;
+    const spray = paintTrip.run.objective;
+    expect(spray.label).toMatch(/spray|garage/i);
+    expect(Math.hypot(spray.x - story.returnCar.x, spray.z - story.returnCar.z)).toBeGreaterThan(40);
+    expect(paintTrip.offer).toBeNull();
 
     await closeAndWait(socket);
     ({ socket, welcome } = await join());
     expect(welcome.missions).toMatchObject({ offer: null, run: {
-      missionId: theftId, status: "active", stepIndex: 1, objective: { x: story.returnCar.x, z: story.returnCar.z },
+      missionId: theftId, status: "active", stepIndex: 1, objective: { x: spray.x, z: spray.z },
     } });
     expect(welcome.vehicles.some((vehicle) => vehicle.model === DOCKSIDE_CAR_ID)).toBe(false);
-    const sameCar = server.room.vehicles.get(signature.n);
-    if (!me().vehicleId) await seat(socket, sameCar);
-    got = missionState(socket, ({ run, offer }) =>
-      run?.missionId === theftId && run.status === "succeeded" && offer?.id === DOCKSIDE_OFFER);
-    Object.assign(sameCar, { x: story.returnCar.x, z: story.returnCar.z });
-    const complete = await got;
-    expect(complete).toMatchObject({ money: 0, offer: { id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION } });
-    expect(store.ledger.size).toBe(0);
-    expect(await store.getMissionProgress(profile.user.id)).toEqual(expect.arrayContaining([
+    expect(await store.getMissionProgress(profile.user.id)).toEqual([
       { missionId: WAKE_UP_BROKE, status: "succeeded", progress: { version: WAKE_VERSION, stepIndex: WAKE_STEPS.length } },
-      expect.objectContaining({ missionId: theftId, status: "succeeded" }),
-    ]));
+    ]);
+    expect(store.ledger.size).toBe(0);
 
-    if (me().vehicleId) {
-      const out = receive(socket, (m) => m.type === S2C.SNAPSHOT && !m.self.vehicleId);
-      send(socket, { type: C2S.VEHICLE_EXIT });
-      await out;
-    }
-    const beforeOffer = { x: me().x, z: me().z };
-    got = missionState(socket, ({ run }) => run?.missionId === DOCKSIDE_MISSION && run.status === "active");
-    doAction(socket, "accept_offer", DOCKSIDE_OFFER);
-    expect((await got).run).toMatchObject({ status: "active", stepIndex: 0, remainingSec: null });
-    expect(Math.hypot(me().x - beforeOffer.x, me().z - beforeOffer.z)).toBeLessThan(2);
-    const gulf = server.room.vehicles.getAllMeta().find(({ model }) => model === DOCKSIDE_CAR_ID);
-    const deliveryCar = server.room.vehicles.get(gulf.n);
-    await seat(socket, deliveryCar);
-    got = missionState(socket, ({ run }) => run?.missionId === DOCKSIDE_MISSION && run.stepIndex === 1);
-    Object.assign(deliveryCar, server.room.docksidePlaytest.MARINA);
-    expect((await got).run.remainingSec).toBe(45);
-    got = missionState(socket, ({ run, money }) =>
-      run?.missionId === DOCKSIDE_MISSION && run.status === "succeeded" && money === 750);
-    Object.assign(deliveryCar, server.room.docksidePlaytest.BAIT_SHOP);
-    await got;
-    expect(store.ledger.size).toBe(1);
-
-    // A fresh playtest can't inherit Jake's car parked at Travis's trailer.
+    // A fresh playtest cannot inherit any other disposable profile's theft.
     await closeAndWait(socket);
     const fresh = await (await fetch(endpoint, { method: "POST" })).json();
     expect(fresh.user.id).not.toBe(profile.user.id);

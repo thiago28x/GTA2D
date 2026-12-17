@@ -24,6 +24,7 @@ export function missionFailureText(reason) {
     passenger_car_lost: "The passenger's car was lost. Start the job again.",
     escort_lost: "The Corsa was left behind. Restart the escort.",
     escort_blocked: "The Corsa couldn't get through. Restart the escort.",
+    story_truck_lost: "Jake’s truck was lost. Retry the job to get a fresh start.",
     timeout: "Time's up. Try again from Missions.",
   })[reason] ?? "Mission failed. Try again from Missions.";
 }
@@ -241,7 +242,7 @@ export class MissionHUD {
       } else if (mission.noPayout) {
         this.receiptBarLabel.textContent = "Delivered";
         this.receiptAmount.textContent = "Caminbro";
-        this.receiptThanks.textContent = "Travis has his replacement car.";
+        this.receiptThanks.textContent = "Travis took the blue Caminbro.";
       } else if (paid) {
         this.receiptBarLabel.textContent = "Paid";
         this.receiptAmount.textContent = dollars.format(mission.rewardCash);
@@ -279,7 +280,7 @@ export class MissionHUD {
         ?? (mission.story && run.status === "succeeded" ? wakeText("wake.done") : null)
         ?? (run.status === "failed" ? missionFailureText(run.failureReason) : outcomes[run.status]) ??
         (mission.debtPaid ? "Redban is paid. The Oyster Mill trailer is yours."
-          : mission.noPayout ? "The Caminbro is back at Travis's trailer."
+          : mission.noPayout ? "Travis took the Caminbro."
           : paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       if (this.objective.textContent !== line) this.objective.textContent = line;
       this.clock.hidden = run.remainingSec === null;

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { docksideLocations, soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../shared/dockside-playtest.js";
 import { STORY_MISSIONS, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
 import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
+import { travisOpeningLocations } from "../shared/travis-opening-layout.js";
 import { martaLocations } from "../shared/marta-locations.js";
 import { viceKeyLocations } from "../shared/vice-key-locations.js";
 
@@ -23,6 +24,7 @@ function pointsForMap(raw) {
   try { wake = wakeUpBrokeLocations(map, { allowUnplaced: true }); } catch {}
   try { dock = docksideLocations(map, { allowUnplaced: true }); } catch {}
   const marta = martaLocations(map, { allowUnplaced: true });
+  const travis = wake ? travisOpeningLocations(map, wake) : null;
   const points = {
     ...Object.fromEntries(Object.entries(viceKeyLocations(map)).map(([key, value]) => ["vicekey." + key.toLowerCase(), value])),
     "marta.pickup": marta.MARTA_TRAILER, "marta.hotel": marta.MARTA_HOTEL,
@@ -31,6 +33,7 @@ function pointsForMap(raw) {
     "wake.crash": wake?.crash,
     "wake.redban": dock?.meet, "wake.bob": wake?.positions["bob-mechanic"],
     "wake.car": wake?.signatureCar, "travis.return": wake?.returnCar,
+    "travis.spray": travis?.PAY_N_SPRAY, "travis.handoff": travis?.TRAVIS_HANDOFF,
     "dockside.car": dock?.car, "dockside.pickup": dock?.MARINA,
     "dockside.drop": dock?.BAIT_SHOP, "dockside.spawn": dock?.spawn,
   };

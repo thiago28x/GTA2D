@@ -44,7 +44,29 @@ export class WorldVehiclesManager {
   applyMetaList(metaList = []) {
     // Welcome describes the entire island. Build meshes lazily when the
     // first nearby snapshot arrives, including parked vehicles.
-    for (const m of metaList) if (m?.n) this.metadata.set(m.n, m);
+    for (const m of metaList) {
+      if (!m?.n) continue;
+      const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
+      if (vehicle && m.color !== undefined && vehicle.colorHex !== m.color) {
+        this.closeups.remove(vehicle);
+        const model = buildCar(vehicle.carId, { forwardAxis: "z", color: m.color });
+        batchVehicleBody(model);
+        const prior = vehicle.group;
+        const parent = prior.parent;
+        prior.removeFromParent();
+        vehicle.dispose();
+        Object.assign(vehicle, {
+          group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels,
+          rotors: model.rotors ?? [], kickstand: model.kickstand ?? null,
+          colorHex: m.color, _disposeModel: model.dispose,
+        });
+        vehicle.group.rotation.order = "YXZ";
+        if (parent) parent.add(vehicle.group);
+        vehicle.syncTransform();
+      }
+      if (vehicle) vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+      this.metadata.set(m.n, m);
+    }
   }
 
   updateInterest(snapshot = [], removed = []) {
@@ -98,6 +120,7 @@ export class WorldVehiclesManager {
         v.netId = m.n;
       }
       v.engineLocked = Boolean(m.engineLocked);
+      v.storyUnavailable = Boolean(m.storyUnavailable);
       this.group.add(v.group);
       this.byNetId.set(m.n, v);
       changed = true;
@@ -161,7 +184,11 @@ export class WorldVehiclesManager {
       if (sv.n === localDrivenNetId) driven = sv;
     }
     // Replay only after every nearby vehicle has its target for this tick.
-    if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
+    if (driven?.sm) {
+      const v = this.get(driven.n);
+      Object.assign(v, { x: driven.x, z: driven.z, heading: driven.h, speed: driven.s, bumpVx: 0, bumpVz: 0 });
+      v.syncTransform();
+    } else if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
   }
 
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
