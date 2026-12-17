@@ -37,6 +37,8 @@ import {
   interiorColliders,
 } from "../shared/interiors.js";
 import { MissionNav } from "./mission-nav.js";
+import { IslandMap } from "./island-map.js";
+import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
@@ -3038,7 +3040,6 @@ function setCameraMode(mode) {
   renderer.setMode(mode);
   if (btnThirdPerson) btnThirdPerson.classList.toggle("active", mode === "thirdPerson");
   if (btnFollow) btnFollow.classList.toggle("active", mode === "follow");
-  if (btnOverview) btnOverview.classList.toggle("active", mode === "overview");
 }
 
 if (btnMovementStats) btnMovementStats.addEventListener("click", () => {
@@ -3053,7 +3054,7 @@ if (btnMovementStats) btnMovementStats.addEventListener("click", () => {
 
 if (btnThirdPerson) btnThirdPerson.addEventListener("click", () => setCameraMode("thirdPerson"));
 if (btnFollow) btnFollow.addEventListener("click", () => setCameraMode("follow"));
-if (btnOverview) btnOverview.addEventListener("click", () => setCameraMode("overview"));
+if (btnOverview) btnOverview.addEventListener("click", () => islandMap.toggle());
 
 selPixel.addEventListener("change", () => {
   renderer.setPixelScale(Number(selPixel.value));
@@ -3077,6 +3078,10 @@ worldTimeSelect.addEventListener("change", () => {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
+    if (islandMap.open) {
+      islandMap.setOpen(false);
+      return;
+    }
     if (!debuggerOverlay.hidden) {
       debuggerOverlay.hidden = true;
       return;
@@ -3094,6 +3099,7 @@ window.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
   const k = e.key.toLowerCase();
+  if (islandMap.open && k !== "m") return;
   if (k === "c" && !e.repeat) {
     chat.toggle();
     return;
@@ -3129,7 +3135,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "t" && !e.repeat) net.sendDevSpawnCar(); // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
   if (k === "m" && !e.repeat) {
-    setCameraMode(renderer.mode === "overview" ? "thirdPerson" : "overview");
+    islandMap.toggle();
   }
   if (k === "h" && !e.repeat && player.isInVehicle) {
     sfxHornStart();
@@ -3261,6 +3267,44 @@ function drawStaticMinimap() {
 }
 
 drawStaticMinimap();
+
+// Fullscreen island map (M): drawn from the loaded map data, no traffic,
+// name plates for missions / named NPCs / enterable interiors. SFX pause
+// while it is open.
+const islandMap = new IslandMap({
+  regionMap,
+  footprints: world.footprints,
+  getMarkers() {
+    const runner = createMissionRunner(activeRegionId);
+    const missions = runner.catalog
+      .map((mission) => {
+        const anchor = runner.anchors[mission.steps[0].anchor];
+        return anchor && { x: anchor.x, z: anchor.z, name: mission.title };
+      })
+      .filter(Boolean);
+    const anchorById = new Map(buildingAnchors.map((a) => [a.id, a]));
+    const shops = interiorDoors.map((door) => {
+      const sign = anchorById.get(door.buildingId)?.signText;
+      const name = sign
+        ? sign.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+        : door.label;
+      return { x: door.x, z: door.z, name };
+    });
+    const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
+    return { missions, shops, npcs, player };
+  },
+  onToggle(open) {
+    if (btnOverview) btnOverview.classList.toggle("active", open);
+    if (open) {
+      input.up = input.down = input.left = input.right = false;
+      input.brake = input.sprint = false;
+      sfxHornStop();
+    }
+    if (sfxMaster && audioCtx) {
+      sfxMaster.gain.setTargetAtTime(open ? 0 : sfxVolume, audioCtx.currentTime, 0.05);
+    }
+  },
+});
 
 function drawMinimapOverlay() {
   if (interiorState) {
