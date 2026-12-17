@@ -728,11 +728,29 @@
       z-index: 2
     }
 
+    .final-actions {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 2
+    }
+
     footer {
       padding: 34px 0 44px;
       text-align: center;
       font-size: 13px;
       opacity: .75
+    }
+
+    .footer-feature-link {
+      display: inline-block;
+      margin: 14px 0 8px;
+      color: var(--yellow);
+      font-weight: 900;
+      text-decoration: underline;
+      text-underline-offset: 4px
     }
 
     /* login / signup modal — frontend placeholder only, no backend yet */
@@ -958,6 +976,113 @@
       display: none !important
     }
 
+    #navUser:not([hidden]) {
+      display: inline-flex;
+      align-items: center
+    }
+
+    .nav-avatar {
+      display: block;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      overflow: hidden;
+      border: 2px solid #fff;
+      border-radius: 50%;
+    }
+
+    #navAvatar[hidden] {
+      display: none
+    }
+
+    .nav-avatar-image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    .nav-avatar-fallback {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: 1px 1px 1px rgba(0, 0, 0, .55)
+    }
+
+    .nav-account {
+      position: relative;
+      display: inline-flex;
+      align-items: center
+    }
+
+    .nav-account-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      border: 0;
+      background: transparent;
+      color: #fff;
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer
+    }
+
+    .nav-account-trigger::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      margin: 0 4px 4px 2px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+      transition: transform .12s ease
+    }
+
+    .nav-account.open .nav-account-trigger::after {
+      transform: rotate(225deg) translate(-2px, -2px)
+    }
+
+    .nav-account-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 20;
+      min-width: 150px;
+      border: 3px solid #14102e;
+      background: #241b52;
+      box-shadow: 5px 5px 0 rgba(20, 16, 46, .75);
+      padding: 6px
+    }
+
+    .nav-account-menu[hidden] {
+      display: none
+    }
+
+    .nav-account-menu .nav-menu-item {
+      display: block;
+      width: 100%;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      color: #fff;
+      padding: 10px 12px;
+      text-align: left;
+      font: inherit;
+      font-weight: bold
+    }
+
+    .nav-account-menu .nav-menu-item:hover {
+      background: rgba(255, 255, 255, .12);
+      transform: none;
+      box-shadow: none;
+      text-decoration: none
+    }
+
     [data-open-auth][hidden] {
       display: none !important
     }
@@ -996,11 +1121,21 @@
           <!--  <a href="#features">Features</a>
         <a href="#cast">Cast</a>
         <a href="#faq">FAQ</a> -->
-          <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img
-              id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span
-              id="navName"></span><button type="button" id="navLogout" class="btn ghost small" data-i18n="navLogout">Log
-              out</button></span>
-          <a class="btn ghost small" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
+          <div id="navUser" hidden>
+            <div class="nav-account" id="navAccount">
+              <button type="button" class="nav-account-trigger" id="navAccountTrigger" aria-haspopup="menu"
+                aria-expanded="false" aria-controls="navAccountMenu">
+                <span id="navAvatar" class="nav-avatar" hidden aria-hidden="true"></span>
+                <span id="navName"></span>
+              </button>
+              <div class="nav-account-menu" id="navAccountMenu" role="menu" hidden>
+                <a id="navChangeCharacter" class="nav-menu-item" href="setup.html?return=landing"
+                  role="menuitem" data-i18n="navChangeCharacter">Change character</a>
+                <a class="nav-menu-item" href="features.html" role="menuitem" data-i18n="navFeatures">💡 Feature requests</a>
+                <button type="button" id="navLogout" class="nav-menu-item" role="menuitem" data-i18n="navLogout">Log out</button>
+              </div>
+            </div>
+          </div>
           <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
           <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
         </nav>
@@ -1297,13 +1432,18 @@
     <div class="palm r">🌴</div>
     <h2 class="display" data-i18n="finalTitle">Your car is waiting.</h2>
     <p data-i18n="finalSub">Free. Online. Fast. See you on the coast.</p>
-    <a class="btn play" href="lobby.html" data-i18n="finalPlay">▶ Play free now</a>
+    <div class="final-actions">
+      <a class="btn play" href="lobby.html" data-i18n="finalPlay">▶ Play free now</a>
+      <a class="btn ghost" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
+    </div>
   </div>
 
   <footer>
     <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or
       Take-Two Interactive.<br>
       Made fast, on purpose. 🌴</span>
+    <br>
+    <a class="footer-feature-link" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
     <div class="lang-switch" aria-label="Language">
       <button type="button" data-set-lang="en">EN</button> ·
       <button type="button" data-set-lang="pt">PT</button> ·
@@ -1443,12 +1583,101 @@
         var box = document.getElementById('navUser');
         currentUsername = u ? u.username : null;
         renderWanted();
-        if (!u) { box.hidden = true; setAuthBtnsHidden(false); return; }
+        if (!u) { navAvatarGeneration++; closeAccountMenu(); box.hidden = true; setAuthBtnsHidden(false); return; }
         box.hidden = false; setAuthBtnsHidden(true);
         document.getElementById('navName').textContent = u.username;
-        var av = document.getElementById('navAvatar');
-        if (u.avatar) { av.src = u.avatar; av.hidden = false; } else av.hidden = true;
+        renderNavAvatar(u);
       }
+      var navAvatarGeneration = 0;
+      var playerAvatarModules = null;
+      function loadPlayerAvatarModules() {
+        if (!playerAvatarModules) {
+          playerAvatarModules = Promise.all([
+            import('./shared/npc-registry.js'),
+            import('./npcs3d/presets.js')
+          ]).catch(function (error) {
+            console.error('Could not load player character portraits.', error);
+            return null;
+          });
+        }
+        return playerAvatarModules;
+      }
+      function setNavAvatarFallback(node, name, color) {
+        var shortName = String(name || '?').replace(/^\d+\.\s*/, '');
+        node.className = 'nav-avatar nav-avatar-fallback';
+        node.textContent = shortName.split(/[\s(]+/).filter(Boolean).map(function (part) {
+          return part[0];
+        }).slice(0, 2).join('').toUpperCase();
+        node.style.backgroundColor = color || '#2eb8a6';
+        node.hidden = false;
+      }
+      function renderNavAvatar(u) {
+        var node = document.getElementById('navAvatar');
+        var generation = ++navAvatarGeneration;
+        node.replaceChildren();
+        node.className = 'nav-avatar';
+        node.style.backgroundColor = '';
+        if (u.avatar) {
+          var image = document.createElement('img');
+          image.className = 'nav-avatar-image';
+          image.alt = '';
+          image.src = u.avatar;
+          node.appendChild(image);
+        }
+        node.hidden = !u.avatar && !u.playerMesh;
+        if (!u.playerMesh) return;
+        if (!u.avatar) setNavAvatarFallback(node, u.playerMesh.replaceAll('_', ' '), '#2eb8a6');
+        loadPlayerAvatarModules().then(function (modules) {
+          if (generation !== navAvatarGeneration) return;
+          if (!modules) {
+            setNavAvatarFallback(node, u.playerMesh.replaceAll('_', ' '), '#2eb8a6');
+            return;
+          }
+          var preset = modules[1].NPC_PRESETS_BY_ID[u.playerMesh];
+          if (!preset) return;
+          var card = modules[0].npcCardForBodyPreset(u.playerMesh);
+          if (!card || !card.portrait) {
+            setNavAvatarFallback(node, preset.name, preset.topColor);
+            return;
+          }
+          var portrait = document.createElement('img');
+          portrait.className = 'nav-avatar-image';
+          portrait.alt = '';
+          portrait.addEventListener('error', function () {
+            if (generation === navAvatarGeneration) {
+              setNavAvatarFallback(node, preset.name, preset.topColor);
+            }
+          }, { once: true });
+          portrait.src = card.portrait;
+          node.replaceChildren(portrait);
+          node.hidden = false;
+        });
+      }
+      var navAccount = document.getElementById('navAccount');
+      var navAccountTrigger = document.getElementById('navAccountTrigger');
+      var navAccountMenu = document.getElementById('navAccountMenu');
+      function closeAccountMenu() {
+        if (!navAccount) return;
+        navAccount.classList.remove('open');
+        navAccountMenu.hidden = true;
+        navAccountTrigger.setAttribute('aria-expanded', 'false');
+      }
+      navAccountTrigger.addEventListener('click', function () {
+        var willOpen = navAccountMenu.hidden;
+        navAccount.classList.toggle('open', willOpen);
+        navAccountMenu.hidden = !willOpen;
+        navAccountTrigger.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) document.getElementById('navChangeCharacter').focus();
+      });
+      document.addEventListener('click', function (e) {
+        if (!navAccount.contains(e.target)) closeAccountMenu();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !navAccountMenu.hidden) {
+          closeAccountMenu();
+          navAccountTrigger.focus();
+        }
+      });
       function api(path, opts) {
         return fetch(API + path, opts).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { b._status = r.status; return b; }); });
       }
@@ -1542,7 +1771,7 @@
         });
       }
       document.getElementById('navLogout').addEventListener('click', function () {
-        var tk = localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
+        var tk = localStorage.getItem(KEY); localStorage.removeItem(KEY); closeAccountMenu(); setUser(null);
         if (tk) api('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () { });
       });
       document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function (a) {

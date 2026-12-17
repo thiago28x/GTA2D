@@ -273,7 +273,7 @@ export function createAuthService({
       if (wantsName && !validUsername(cleanName)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
       }
-      const spawn = getRandomRoadsideSpawn();
+      const spawn = user.onboarded ? null : getRandomRoadsideSpawn();
       const res = await store.completeSetup(user.id, { playerMesh, username: cleanName, spawn });
       if (!res.ok) {
         if (res.error === "USERNAME_TAKEN") {

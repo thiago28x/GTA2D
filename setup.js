@@ -7,10 +7,7 @@ import { npcCardForBodyPreset } from "./shared/npc-registry.js";
 import { portraitElement } from "./game3d/npc-ui.js";
 
 const { token, user } = await requireAuth({ allowNotOnboarded: true });
-if (user.onboarded) {
-  location.replace("lobby.html");
-  await new Promise(() => {});
-}
+const returnToLanding = new URLSearchParams(location.search).get("return") === "landing";
 
 const presets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boolean);
 let selectedIdx = Math.max(0, presets.findIndex((p) => p.id === user.playerMesh));
@@ -22,6 +19,10 @@ const setupMsg = document.getElementById("setupMsg");
 const saveBtn = document.getElementById("saveBtn");
 const presetGrid = document.getElementById("presetGrid");
 usernameInput.value = user.username || "";
+if (user.onboarded) {
+  document.querySelector(".preview-col h1").textContent = "Change Your Character";
+  saveBtn.textContent = "Save Changes";
+}
 
 // Three.js 3D preview
 const canvas = document.getElementById("previewCanvas");
@@ -165,7 +166,7 @@ saveBtn.addEventListener("click", async () => {
       saveBtn.textContent = "Enter Game";
       return;
     }
-    location.replace("lobby.html");
+    location.replace(returnToLanding ? "landing.html" : "lobby.html");
   } catch {
     setupMsg.textContent = "Cannot reach the server.";
     saveBtn.disabled = false;
