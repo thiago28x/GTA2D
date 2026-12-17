@@ -1229,12 +1229,14 @@ function toggleVehicleInteraction() {
       nearby.carId === "sportBike" ||
       nearby.carId === "quadBike";
     lastUsedVehicle = nearby;
-    pendingVehicleActionUntil = performance.now() + 900;
+    pendingVehicleActionUntil = performance.now() + 1500;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
-    net.sendVehicleEnter(nearby.netId);
     player.enterVehicle(nearby, {
       animate: true,
       onComplete: () => {
+        // Trigger server/solo vehicle entry (and passenger-side NPC driver ejection)
+        // right after the player opens and closes the driver door.
+        net.sendVehicleEnter(nearby.netId);
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
         sfxEngineStart(getEngineProfile(nearby).kind);

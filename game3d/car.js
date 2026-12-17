@@ -1,4 +1,4 @@
-import { buildCar } from "../cars3d/builders.js";
+import { DOOR_SWING, buildCar } from "../cars3d/builders.js";
 import { surfaceHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
@@ -59,6 +59,7 @@ export class DrivableVehicle {
     this.group = model.group;
     this.bodyGroup = model.bodyGroup || model.group.userData?.bodyGroup || null;
     this.wheels = model.wheels || model.group.userData?.wheels || [];
+    this.doors = model.doors || model.group.userData?.doors || [];
     this.rotors = model.rotors || model.group.userData?.rotors || [];
     this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
     this._disposeModel = model.dispose;
@@ -120,6 +121,47 @@ export class DrivableVehicle {
     this.syncTransform();
   }
 
+  hasDriverDoor() {
+    const list = this.closeupModel?.doors?.length ? this.closeupModel.doors : this.doors;
+    return Boolean(list?.some((d) => d.side === -1));
+  }
+
+  /**
+   * Opens or closes only the driver-side door (side === -1 in local +X forward space).
+   * Passenger door (side === +1) stays closed.
+   */
+  setDriverDoorOpen(isOpen) {
+    const target = isOpen ? 1 : 0;
+    for (const d of this.doors || []) {
+      if (d.side === -1) d.target = target;
+    }
+    for (const d of this.closeupModel?.doors || []) {
+      if (d.side === -1) d.target = target;
+    }
+  }
+
+  updateDoors(dt) {
+    const step = Math.max(0, Number(dt) || 0) / 0.24;
+    const stepList = (list) => {
+      if (!list?.length) return;
+      for (let i = 0; i < list.length; i++) {
+        const door = list[i];
+        if (door.open !== door.target) {
+          door.open = door.target > door.open
+            ? Math.min(door.target, door.open + step)
+            : Math.max(door.target, door.open - step);
+          const eased = door.open * door.open * (3 - 2 * door.open);
+          door.group.rotation.y = door.side * eased * DOOR_SWING;
+        }
+        const isOpen = door.open > 0.005;
+        door.group.visible = isOpen;
+        if (door.doorway) door.doorway.visible = isOpen;
+      }
+    };
+    stepList(this.doors);
+    stepList(this.closeupModel?.doors);
+  }
+
   getCollider() {
     return computeOrientedAabb(this.x, this.z, this.heading, this.halfW * 0.9, this.halfD * 0.9);
   }
@@ -168,6 +210,7 @@ export class DrivableVehicle {
     }
     this.suspension.animateWheels(this.wheels, this.speed, dt);
     this.suspension.animateKickstand(this.kickstand, this.speed, dt);
+    this.updateDoors(dt);
     if (this.rotors.length > 0 && !this.damage?.exploded) {
       const spinScale = this.carId === "helicopter"
         ? Math.max(this.rotorSpool || 0, (this.altitude || 0) > 0.05 ? 1.0 : 0)

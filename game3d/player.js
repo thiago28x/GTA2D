@@ -497,6 +497,41 @@ export class UserPlayer {
       return;
     }
 
+    // Phase 2a: Driver door swings open while player stands at driver side.
+    if (ent.phase === "door_open") {
+      ent.doorT += dt;
+      v.updateDoors?.(dt);
+      const target = vehicleLocalToWorld(v, ent.doorLocal.lx, ent.doorLocal.lz);
+      this.x = target.x;
+      this.z = target.z;
+      this.group.visible = true;
+      this.group.position.set(this.x, this.y, this.z);
+      this.npc.setPose("idle", this.animPhase);
+      if (ent.doorT >= 0.24) {
+        // Player slides into driver seat and pulls driver door shut.
+        ent.phase = "door_close";
+        ent.doorT = 0;
+        this.group.visible = false;
+        v.setDriverDoorOpen?.(false);
+      }
+      return;
+    }
+
+    // Phase 2b: Driver door swings shut before finalizing entry (and ejecting NPC driver).
+    if (ent.phase === "door_close") {
+      ent.doorT += dt;
+      v.updateDoors?.(dt);
+      this.x = v.x;
+      this.z = v.z;
+      this.heading = v.heading;
+      this.group.visible = false;
+      if (ent.doorT >= 0.25) {
+        v.updateDoors?.(0.25); // ensure cleanly snapped closed
+        this._finalizeEnterVehicle();
+      }
+      return;
+    }
+
     // Phase 2: Hop/mount onto seat for bikes, open-top cars, and watercraft.
     ent.boardT += dt;
     const u = Math.min(1, ent.boardT / ent.boardDur);
@@ -537,8 +572,14 @@ export class UserPlayer {
   _beginBoardPhase() {
     const ent = this.entering;
     if (!ent) return;
-    // Enclosed cars hide immediately upon reaching the driver door.
+    // Enclosed cars: open driver door -> slide in -> close driver door -> finalize (eject NPC).
     if (ent.style === "car") {
+      if (this.vehicle?.hasDriverDoor?.()) {
+        ent.phase = "door_open";
+        ent.doorT = 0;
+        this.vehicle.setDriverDoorOpen?.(true);
+        return;
+      }
       this._finalizeEnterVehicle();
       return;
     }
@@ -659,6 +700,10 @@ export class UserPlayer {
     const wasEntering = Boolean(this.entering);
     this.entering = null;
     const prevVehicle = this.vehicle;
+    if (wasEntering && prevVehicle) {
+      prevVehicle.setDriverDoorOpen?.(false);
+      prevVehicle.updateDoors?.(1);
+    }
     const prevSpeed = prevVehicle.speed || 0;
     const preferWater = Boolean(
       !wasEntering &&
