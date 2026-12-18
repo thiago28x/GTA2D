@@ -483,12 +483,20 @@ describe("golden flamingos", () => {
     expect(a.length).toBe(6);
     expect(new Set(a.map((c) => c.id)).size).toBe(6);
     expect(a.map((c) => c.id).sort()).toEqual(b.map((c) => c.id).sort());
+    const all = [...derivePickups(layout.buildingAnchors), ...a];
+    for (const [i, item] of all.entries()) {
+      for (const other of all.slice(i + 1)) {
+        expect(item.anchorId).not.toBe(other.anchorId);
+        expect(Math.hypot(item.x - other.x, item.z - other.z)).toBeGreaterThanOrEqual(9);
+      }
+    }
   });
 
   test("claim pays $100 once, persists via player_flags, no double-claim", async () => {
     const anchors = [
       anchor({ id: "marina", presetKey: "redban", signText: "REDBAN", category: "marina", archetype: "redbanMarina", x: 0, z: 0 }),
     ];
+    anchors.push(anchor({ id: "tower", presetKey: "key_lento_water_tower", archetype: "waterTower", x: 30, z: 0 }));
     const { room, store } = await makeRoom(anchors);
     expect(room.collectibles.length).toBeGreaterThan(0);
     const item = room.collectibles[0];
