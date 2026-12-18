@@ -70,9 +70,20 @@ export function buildProceduralHouse(recipe) {
       antenna.scale.setScalar(.67);
       antenna.rotation.y=(recipe.seed%13)*.18;
       antenna.position.copy(hit.point);
+      antenna.userData.buildingProp = "roofAntenna";
       group.add(antenna);
     }
   }
+  // Offsets are relative to the original placement in the prop parent's frame.
+  // Apply before scaling or batching, both in the editor and in gameplay.
+  if (recipe.propOffsets) group.traverse(part => {
+    const id = part.userData.buildingProp;
+    const offset = id && recipe.propOffsets[id];
+    if (offset) {
+      part.position.x += offset[0];
+      part.position.z += offset[1];
+    }
+  });
   group.name = recipe.label || "ProceduralBuilding";
   group.scale.setScalar(modelScale);
   group.userData.modelScale = modelScale;

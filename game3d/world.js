@@ -1,3 +1,4 @@
+import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
@@ -192,6 +193,12 @@ export function populateIslandWorld(
     return getMainRoadZ(x, map) + 6.0;
   }
 
+  const lotOverrides = new Map();
+  if (applyMapObjects) {
+    for (const entry of map?.objects ?? []) {
+      if (entry.source === "default") lotOverrides.set(entry.id, entry);
+    }
+  }
   function placeIntegratedLot(lot) {
     const {
       id: lotId,
@@ -205,8 +212,7 @@ export function populateIslandWorld(
     } = lot;
 
     const childStartIdx = root.children.length;
-    const cleanRecipe = structuredClone(recipe);
-    if (cleanRecipe.features) cleanRecipe.features.yardBase = false;
+    const cleanRecipe = lotRecipe(recipe, lotOverrides.get(lotId));
 
     const { group } = buildProceduralHouse(cleanRecipe);
     group.position.set(x, 0, z);
@@ -680,7 +686,7 @@ export function populateIslandWorld(
             )) continue;
           }
         }
-        const created = createAssetObject(entry.assetType, entry.seed ?? 1);
+        const created = createAssetObject(entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets);
         if (!created) continue;
         const { obj, def } = created;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
@@ -745,13 +751,14 @@ export function populateIslandWorld(
             )) continue;
           }
         }
-        const obj = src.clone(true);
         const srcLot = lotEntriesById.get(src.userData?.stableId);
+        const recipe = srcLot && lotRecipe(srcLot.lot.recipe, entry);
+        const obj = recipe ? buildProceduralHouse(recipe).group : src.clone(true);
         obj.visible = true;
         obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
-        obj.scale.setScalar(scale * (srcLot?.recipe?.modelScale ?? 1));
+        obj.scale.setScalar(scale * (recipe?.modelScale ?? 1));
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         if (map?.terrain?.elevationZones?.length) {
@@ -762,7 +769,7 @@ export function populateIslandWorld(
         if (entry.category === "building") {
           cullables.push({ obj, x: obj.position.x, z: obj.position.z, tier: "building" });
           if (srcLot) {
-            const sz = getApproxBuildingSize(srcLot.recipe, scale);
+            const sz = getApproxBuildingSize(recipe, scale);
             const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
             colliders.push({
               x: obj.position.x,
@@ -777,7 +784,7 @@ export function populateIslandWorld(
               z: obj.position.z,
               w: rotExt.halfW * 1.8,
               d: rotExt.halfD * 1.8,
-              color: srcLot.footprintRef.color,
+              color: recipe.palette?.roof || "#318264",
             });
           }
         }

@@ -1,0 +1,326 @@
+import { Vector3 } from "three";
+import { landHeight } from "../shared/island-math.js";
+import { MAX_FENCE_LINES } from "../shared/island-map-schema.js";
+import { resolveStandaloneFences } from "../shared/ground-resolver.js";
+import { closestPointOnSegment2D } from "../shared/road-network.js";
+import { sampleWalkway, validWalkway, MAX_WALKWAYS, WALK_SURFACES, WALK_COLORS } from "../shared/island-walks.js";
+
+const length = ({a, b}) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const $ = id => document.getElementById(id);
+
+export function createFenceEditor({ canvas, camera, groundPoint, snapValue, records, readMap, readGround, commit, commitPaths }) {
+  const overlay = $("fenceOverlay"), ctx = overlay.getContext("2d");
+  const styles = $("fenceInspector").querySelectorAll("[data-fence]");
+  let active = false, drawing = false, kind = "picket";
+  let path = false, surface = "brick", color = "", handle = null;
+  let selected, hover, anchor, preview, press;
+  let ground, runs, hits = [];
+
+  // Palette fences are still normal objects until explicitly converted.
+  function loadRuns() {
+    ground = readGround() || resolveStandaloneFences(readMap());
+    runs = [...ground.fenceRuns];
+    const authored = new Map(ground.authoredFences.map(f => [f.id, f]));
+    for (const rec of records.values()) {
+      if (rec.deleted || !["fence", "hedge"].includes(rec.assetType)) continue;
+      const {position: {x,z}, rotation, scale} = rec.obj;
+      const half = (rec.assetType === "hedge" ? 1.5 : 1.6) * scale.x;
+      const dx = half * Math.cos(rotation.y), dz = -half * Math.sin(rotation.y);
+      const a = [x-dx,z-dz], b = [x+dx,z+dz];
+      runs.push({ a, b, objectId: rec.id, kind: rec.assetType === "hedge" ? "hedge" : "picket",
+        segments: authored.get(rec.id)?.segments ?? [{a,b}] });
+    }
+    for (const walk of readMap().terrain.walkways || []) runs.push(pathRun(walk));
+  }
+
+  function pathRun(walk) {
+    const samples = sampleWalkway(walk.points);
+    const segments = samples.slice(1).map((b,i) => ({a:samples[i], b}));
+    return {walk, a:walk.points[0], b:walk.points.at(-1), segments};
+  }
+
+  function curvedPoints(points) {
+    const a = points[0], b = points.at(-1);
+    const dx = b[0]-a[0], dz = b[1]-a[1], span = Math.hypot(dx,dz);
+    if (points.length > 2 && points.some(p => Math.abs(dx*(p[1]-a[1])-dz*(p[0]-a[0])) > .02*span)) return points;
+    const bend = Math.min(.19, 5 / (span || 1));
+    return [a, [(a[0]+b[0])/2-dz*bend, (a[1]+b[1])/2+dx*bend], b];
+  }
+
+  function update(message) {
+    const line = preview || selected;
+    const label = drawing ? selected ? "Redraw" : path ? "New path" : "New fence"
+      : selected?.walk?.name || (selected?.key ? "Automatic" : selected?.objectId ? "Placed object" : selected ? "Drawn line" : "Select a fence or path");
+    const meters = line?.walk ? line.segments.reduce((sum,s) => sum+length(s),0) : line && length(line);
+    $("fenceInfo").textContent = label + (line ? " · " + meters.toFixed(1) + " m" : "");
+    $("fenceHint").textContent = message || (drawing
+      ? (anchor ? "Click the end point." : "Drag or click two points.") + (path ? " Drag the middle handle afterward to adjust the curve." : "") + " Esc cancels."
+      : path ? "Drag a handle to reshape the path. Pattern and color apply immediately."
+      : selected ? "Drag an end to reshape, change the style, or redraw with two new points."
+      : "Click a path, fence, hedge or wall on the map.");
+    $("fenceSelect").classList.toggle("active", !drawing);
+    $("fenceDraw").classList.toggle("active", drawing && !selected && !path);
+    $("pathDraw").classList.toggle("active", drawing && !selected && path);
+    $("fenceRedraw").classList.toggle("active", drawing && !!selected);
+    $("fenceRedraw").disabled = $("fenceDelete").disabled = !selected;
+    $("pathStyles").hidden = !path;
+    $("fenceStyles").hidden = path;
+    for (const btn of styles) btn.classList.toggle("active", btn.dataset.fence === kind);
+    for (const btn of $("pathPatterns").children) btn.classList.toggle("active", btn.value === surface);
+    for (const btn of $("pathColors").children) btn.classList.toggle("active", btn.value === color);
+    canvas.classList.toggle("placing", drawing);
+  }
+
+  function select(run = null, draw = false, isPath = !!run?.walk) {
+    selected = run;
+    path = isPath;
+    if (run?.walk) {
+      surface = run.walk.surface;
+      color = run.walk.color || "";
+    } else if (run) kind = run.kind;
+    drawing = draw;
+    hover = anchor = preview = press = handle = null;
+    canvas.style.cursor = "";
+    update();
+  }
+
+  function reset() {
+    runs = ground = null;
+    hits = [];
+    if (active) select();
+  }
+
+  function setActive(on) {
+    if (active) select();
+    active = on;
+    $("fenceInspector").hidden = overlay.hidden = !on;
+    reset();
+  }
+
+  function savePath(line, keepDrawing) {
+    const walks = [...(readMap().terrain.walkways || [])];
+    const old = selected?.walk;
+    const index = old ? walks.findIndex(w => w.id === old.id) : walks.length;
+    if (!line) {
+      walks.splice(index,1);
+      commitPaths(walks);
+      loadRuns();
+      return select();
+    }
+    if (index >= MAX_WALKWAYS) return update("Path limit reached.");
+    const walk = {...(old || {id:"path-"+Date.now().toString(36), name:"Footpath", width:1.65}),
+      surface, points:line.walk.points.map(p => p.map(n => Math.round(n*1000)/1000))};
+    if (color) walk.color = color;
+    else delete walk.color;
+    if (!validWalkway(walk)) return update("Keep handles at least 0.4 m apart and inside the map.");
+    walks[index] = walk;
+    commitPaths(walks);
+    loadRuns();
+    select(keepDrawing ? null : runs.find(r => r.walk?.id === walk.id),keepDrawing,true);
+    if (keepDrawing) { anchor = walk.points.at(-1); update(); }
+  }
+
+  function save(line, continueDrawing = false) {
+    if (path) return savePath(line,continueDrawing);
+    const settings = readMap().ground;
+    const lines = [...(settings?.fenceLines || [])];
+    const hidden = [...(settings?.hiddenFences || [])];
+    const index = selected?.index ?? lines.length;
+    if (line) {
+      if (index >= MAX_FENCE_LINES) return update("Line limit reached. Delete a line before drawing another.");
+      if (length(line) < .5 || !line.segments.length) return update("Draw at least 0.5 m on open land.");
+      if ([...line.a, ...line.b].some(n => Math.abs(n) > 500)) return update("Keep both ends inside the map bounds.");
+      lines[index] = { a: line.a, b: line.b, kind };
+    } else if (selected?.index != null) lines.splice(index, 1);
+    if (selected?.key) hidden.push(selected.key);
+    commit({ ...settings, fenceLines: lines, hiddenFences: hidden }, selected?.objectId);
+    loadRuns();
+    select(!continueDrawing && line ? runs.find(r => r.index === index) : null, continueDrawing);
+    if (continueDrawing) {
+      anchor = line.b;
+      update();
+    }
+  }
+
+  function remove() { if (selected) save(null); }
+  function cancel() { select(drawing || press ? selected : null); }
+  $("fenceSelect").onclick = () => select();
+  $("fenceDraw").onclick = () => select(null, true);
+  $("pathDraw").onclick = () => select(null,true,true);
+  function addOption(group,value,label,tint) {
+    const btn = document.createElement("button");
+    btn.value = value;
+    btn.textContent = label;
+    if (tint) {
+      const swatch = document.createElement("span");
+      swatch.style.background = tint;
+      btn.prepend(swatch);
+    }
+    btn.onclick = () => {
+      if (btn.classList.contains("active")) return;
+      if (group === "pathColors") color = value;
+      else surface = value;
+      if (selected && !drawing) save(selected);
+      else update();
+    };
+    $(group).append(btn);
+  }
+  for (const name of WALK_SURFACES) addOption("pathPatterns",name,name[0].toUpperCase()+name.slice(1));
+  addOption("pathColors","","Natural");
+  for (const [name,tint] of Object.entries(WALK_COLORS)) addOption("pathColors",name,name,tint);
+  $("fenceRedraw").onclick = () => select(selected, true);
+  $("fenceDelete").onclick = remove;
+  for (const btn of styles) btn.onclick = () => {
+    if (kind === btn.dataset.fence) return;
+    kind = btn.dataset.fence;
+    if (selected && !drawing) save(selected);
+    else update();
+  };
+
+  const point = new Vector3();
+  function project([x,z], height = 0) {
+    point.set(x, landHeight(x,z,readMap()) + height, z).project(camera);
+    return [(1 + point.x) * canvas.clientWidth / 2, (1 - point.y) * canvas.clientHeight / 2];
+  }
+
+  function pick(e) {
+    if (selected) {
+      for (const [end,p] of handles(selected).entries()) {
+        const [x,y] = project(p);
+        if (Math.hypot(e.clientX-x, e.clientY-y) <= 10) return {run: selected, end};
+      }
+    }
+    let best = 8, run = null;
+    for (const hit of hits) {
+      const {dist} = closestPointOnSegment2D(e.clientX, e.clientY, ...hit.a, ...hit.b);
+      if (dist <= best) { best = dist; run = hit.run; }
+    }
+    if (!run) {
+      const p = groundPoint(e);
+      if (p) for (const candidate of runs) {
+        if (!candidate.walk) continue;
+        if (candidate.segments.some(s => closestPointOnSegment2D(p.x,p.z,...s.a,...s.b).dist <= candidate.walk.width/2+.36)) {
+          return {run:candidate};
+        }
+      }
+    }
+    return {run};
+  }
+
+  function handles(line) {
+    if (!line.walk) return [line.a,line.b];
+    if (line.walk.points.length > 2) return line.walk.points;
+    return [line.a, line.a.map((n,i) => (n+line.b[i])/2), line.b];
+  }
+
+  function snapped(e) {
+    const p = groundPoint(e);
+    return p && [snapValue(p.x), snapValue(p.z)];
+  }
+
+  function down(e) {
+    if (press) return;
+    if (!runs) render();
+    if (!drawing) {
+      const {run, end} = pick(e);
+      select(run);
+      if (end == null) return;
+      handle = end;
+      anchor = run[end === 0 ? "b" : "a"];
+    }
+    const first = !anchor;
+    anchor ??= snapped(e);
+    if (!anchor) return;
+    press = {id:e.pointerId, x:e.clientX, y:e.clientY, first};
+    update();
+  }
+
+  function move(e) {
+    if (!anchor) {
+      if (!drawing) {
+        const {run, end} = pick(e);
+        hover = run;
+        canvas.style.cursor = end != null ? "grab" : run ? "pointer" : "";
+      }
+      return;
+    }
+    const b = snapped(e);
+    if (!b || [...anchor, ...b].some(n => Math.abs(n) > 500)) {
+      preview = null;
+      return update("Keep both ends inside the map bounds.");
+    }
+    if (path) {
+      const points = drawing ? [anchor,b] : handles(selected).map((p,i) => i === handle ? b : p);
+      preview = pathRun({ ...selected?.walk, points:curvedPoints(points) });
+    } else preview = {a:anchor, b, segments:ground.clipFenceLine(anchor,b)};
+    update();
+  }
+
+  function up(e) {
+    if (press?.id !== e.pointerId) return;
+    const click = Math.hypot(e.clientX-press.x, e.clientY-press.y) < 4;
+    const first = press.first;
+    press = null;
+    if (click && first) return;
+    if (click && !drawing) return select(selected);
+    move(e);
+    const line = preview;
+    if (!drawing) anchor = preview = null;
+    if (line) save(line, drawing && e.shiftKey);
+  }
+  canvas.addEventListener("lostpointercapture", e => {
+    if (press?.id === e.pointerId) cancel();
+  });
+
+  function stroke(a, b, color, width) {
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+
+  function render() {
+    if (!runs) loadRuns();
+    camera.updateMatrixWorld();
+    if (overlay.width !== canvas.clientWidth) overlay.width = canvas.clientWidth;
+    if (overlay.height !== canvas.clientHeight) overlay.height = canvas.clientHeight;
+    ctx.clearRect(0,0,overlay.width,overlay.height);
+    ctx.lineCap = "round";
+    hits = [];
+    for (const run of runs) {
+      if (!run.segments.length) ctx.setLineDash([4,5]);
+      for (const segment of run.segments.length ? run.segments : [run]) {
+        const height = run.walk ? .041 : .5;
+        const a = project(segment.a,height), b = project(segment.b,height);
+        hits.push({run,a,b});
+        stroke(a,b,run === hover ? "#fff" : run.segments.length ? "#87eaff99" : "#ff856e", run === hover ? 4 : 2);
+      }
+      ctx.setLineDash([]);
+    }
+    const line = preview || selected;
+    if (line) {
+      if (!line.walk) {
+        ctx.setLineDash([4,5]);
+        stroke(project(line.a), project(line.b), "#ff856e", 3);
+        ctx.setLineDash([]);
+      }
+      for (const segment of line.segments) {
+        const a = project(segment.a), b = project(segment.b);
+        stroke(a,b,"#192531",6);
+        stroke(a,b,"#ffd15a",3);
+      }
+    }
+    for (const end of line ? handles(line) : anchor ? [anchor] : []) {
+      ctx.beginPath();
+      ctx.arc(...project(end),6,0,Math.PI*2);
+      ctx.fillStyle = "#ffd15a";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#192531";
+      ctx.stroke();
+    }
+  }
+  return {setActive, reset, down, move, up, cancel, remove, render};
+}

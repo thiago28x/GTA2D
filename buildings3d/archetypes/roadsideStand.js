@@ -110,6 +110,7 @@ export function buildRoadsideStand(recipe, textures) {
       trimMaterial: createPixelMaterial(pal.awningTrim || pal.awning),
     });
     awning.position.set(0, slabH + wallH - 0.32, d * 0.5 + 0.52);
+    awning.userData.buildingProp = "awning";
     root.add(awning);
     // Neon edge + bulb row under the awning front.
     addNeonStrip(root, neonMat, w + 0.62, 0.055, 0.055, 0, slabH + wallH - 0.5, d * 0.5 + 0.97);
@@ -157,17 +158,20 @@ export function buildRoadsideStand(recipe, textures) {
   });
   sideAwning.rotation.y = Math.PI / 2;
   sideAwning.position.set(w * 0.5 + 0.34, slabH + 1.38, 0.25);
+  sideAwning.userData.buildingProp = "sideAwning";
   root.add(sideAwning);
 
   // Stacked produce crates & barrels beside kiosk
   const crates = createCrateStack();
   crates.position.set(w * 0.5 + 0.38, 0, 0.15);
   crates.userData.groundY = crates.position.y;
+  crates.userData.buildingProp = "crates";
   root.add(crates);
 
   const barrel = createBarrel({ color: "#e6e4dc" });
   barrel.position.set(w * 0.5 + 0.38, 0, 0.95);
   barrel.userData.groundY = barrel.position.y;
+  barrel.userData.buildingProp = "barrel";
   root.add(barrel);
 
   // 2. PARKING LOT, PICNIC TABLE, LAWN CHAIR, TRASH CAN & STREETLIGHT
@@ -220,6 +224,7 @@ export function buildRoadsideStand(recipe, textures) {
     const picnic = createPicnicTable();
     picnic.position.set(0.3, 0, d * 0.5 + 2.35);
     picnic.rotation.y = 0.05;
+    picnic.userData.buildingProp = "picnic";
     yardGroup.add(picnic);
 
     // Lawn chair in parking lot
@@ -229,11 +234,13 @@ export function buildRoadsideStand(recipe, textures) {
     });
     chair.position.set(-1.8, 0, d * 0.5 + 1.9);
     chair.rotation.y = 0.6;
+    chair.userData.buildingProp = "chair";
     yardGroup.add(chair);
 
     // Trash can near street corner
     const trash = createTrashCan();
     trash.position.set(-5.3, 0, 5.4);
+    trash.userData.buildingProp = "trash";
     yardGroup.add(trash);
 
     // Picket fence or streetlight on right corner
@@ -241,11 +248,13 @@ export function buildRoadsideStand(recipe, textures) {
       const light = createStreetlight();
       light.position.set(3.4, 0, 5.8);
       light.rotation.y = Math.PI;
+      light.userData.buildingProp = "light";
       yardGroup.add(light);
     } else {
       const fence = createPicketFence(3.0);
       fence.position.set(3.2, 0, 4.6);
       fence.rotation.y = Math.PI / 2;
+      fence.userData.buildingProp = "fence";
       yardGroup.add(fence);
     }
 

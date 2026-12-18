@@ -1,3 +1,4 @@
+import { withBuildingProps } from "../buildings3d/building-options.js";
 import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
@@ -79,6 +80,10 @@ function varyPresetRecipe(base, seed) {
   return recipe;
 }
 
+function houseFactory(recipe) {
+  return { recipe, make: (seed, props, offsets) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets)).group };
+}
+
 function buildingPresetsForCategory(catId) {
   return Object.entries(PRESETS)
     .filter(([, p]) => p.category === catId)
@@ -88,7 +93,7 @@ function buildingPresetsForCategory(catId) {
       category: p.archetype === "parkingLot" ? "flat" : "building",
       defaultGarage: p.defaultGarage || null,
       defaultDealership: p.defaultDealership || null,
-      make: (seed) => buildProceduralHouse(varyPresetRecipe(p, seed)).group,
+      ...houseFactory(seed => varyPresetRecipe(p, seed)),
     }));
 }
 
@@ -98,7 +103,7 @@ export const ASSETS = [
     items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
       .map(([key,base])=>({
         type: "house:detailed_"+key, label: base.label+(base.npcProperty ? " · NPC property" : " (detailed)"), category: "building",
-        make: seed=>buildProceduralHouse(detailHouseRecipe(base,seed)).group,
+        ...houseFactory(seed => detailHouseRecipe(base,seed)),
       })),
   },
   {
@@ -124,35 +129,35 @@ export const ASSETS = [
         type: "house:random",
         label: "Random family home",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "bungalow")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "bungalow")),
       });
     } else if (cat.id === "stilt") {
       items.push({
         type: "house:randomStilt",
         label: "Random stilt home",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "stiltHouse")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "stiltHouse")),
       });
     } else if (cat.id === "trailer") {
       items.push({
         type: "house:randomTrailer",
         label: "Random mobile home",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "mobileHome")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "mobileHome")),
       });
     } else if (cat.id === "shops") {
       items.push({
         type: "house:randomShop",
         label: "Random shop",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "roadsideStand")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "roadsideStand")),
       });
     } else if (cat.id === "commercial") {
       items.push({
         type: "house:randomCommercial",
         label: "Random commercial",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "commercialHall")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "commercialHall")),
       });
     }
     return { section: cat.label, categoryId: cat.id, zone: cat.zone, tier: cat.tier, items };
@@ -265,11 +270,17 @@ export const ASSETS = [
 
 export const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
 
-export function createAssetObject(assetType, seed = 1) {
+// Replay Random Any without forcing a particular archetype.
+assetByType.set("house:randomAny", {
+  type: "house:randomAny", label: "Random building", category: "building",
+  ...houseFactory(seed => generateRecipeFromSeed(seed, null)),
+});
+
+export function createAssetObject(assetType, seed = 1, props, offsets) {
   const def = assetByType.get(assetType);
   if (!def) return null;
   return {
     def,
-    obj: def.make(seed ?? 1),
+    obj: def.make(seed ?? 1, props, offsets),
   };
 }

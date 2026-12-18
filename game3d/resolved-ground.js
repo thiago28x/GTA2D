@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
-import { resolveGround, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
+import { resolveGround, resolveStandaloneFences, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
 import { createGrassTexture } from "../buildings3d/textures.js";
@@ -111,12 +111,15 @@ export function disposeGroundLayer(layer) {
   layer.userData.foundationTexture?.dispose();
 }
 
-// On maps without automatic landscaping, only build the requested terraces.
+// Keep authored landscaping intact on maps without automatic lots.
 export function standaloneTerraces(map) {
-  if (!map?.objects?.some(o => !o.deleted && o.foundation === "flatten")) return null;
-  const ground = resolveGround(map);
+  const terraces = map?.objects?.some(o => !o.deleted && o.foundation === "flatten");
+  const lines = map?.ground?.fenceLines?.length;
+  if (!terraces && !lines) return null;
+  const ground = terraces ? resolveGround(map) : null;
   const layer = new THREE.Group();
-  return {layer, floorMeshes:addTerraces(layer,map,ground), getOwner:ground.getOwner};
+  if (lines) fenceBoxes(layer, resolveStandaloneFences(map).fences, map);
+  return {layer, floorMeshes:ground ? addTerraces(layer,map,ground) : [], getOwner:id => ground?.getOwner(id)};
 }
 
 function addTerraces(layer,map,ground) {

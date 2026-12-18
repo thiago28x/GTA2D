@@ -694,18 +694,34 @@ export function resolveMapGround(map) {
     ? resolveGround(map) : null;
 }
 
+// Use only the coastline and road reserve on islands without automatic lots.
+export function resolveStandaloneFences(map) {
+  return resolveGround({ ...map, objects: [] }, { autoFence: false });
+}
+
 export function resolveGround(map, options = {}) {
   if (!map) return emptyResolver();
   const extraSites = options.extraSites || [];
   const overrides = overridesFor(map, options);
-  const signature = computeSignature(map, extraSites, overrides, options);
-  const cached = cache.get(signature);
-  if (cached) {
-    cache.delete(signature);
-    cache.set(signature, cached);
-    return cached;
-  }
-  const result = computeGround(map, options, extraSites, overrides, signature);
+  const baseKey = computeSignature(map, extraSites, overrides, options);
+  // Line edits reuse the lot solution and opening mask, including during undo.
+  const base = cachedGround(baseKey, () => computeGround(map, options, extraSites, overrides, baseKey));
+  const { fenceLines = [], hiddenFences = [] } = map.ground || {};
+  if (!fenceLines.length && !hiddenFences.length) return base;
+  const signature = hashString(JSON.stringify([baseKey, fenceLines, hiddenFences]));
+  return cachedGround(signature, () => {
+    const hidden = new Set(hiddenFences);
+    const fenceRuns = base.fenceRuns.filter(run => !hidden.has(run.key));
+    for (const [index, line] of fenceLines.entries()) {
+      fenceRuns.push({ ...line, index, owners: [], segments: base.clipFenceLine(line.a, line.b) });
+    }
+    return { ...base, signature, fenceRuns, fences: splitFenceRuns(fenceRuns) };
+  });
+}
+
+function cachedGround(signature, build) {
+  const result = cache.get(signature) || build();
+  cache.delete(signature);
   cache.set(signature, result);
   while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
   return result;
@@ -733,7 +749,8 @@ function emptyResolver() {
     version: GROUND_RESOLVER_VERSION, signature: "empty",
     land: empty, roadReserve: empty, buildable: empty,
     owners: [], lots: [], surfaces: [], surfaceById: new Map(), patches: [],
-    driveways: [], carPads: [], fences: [], authoredFences: [], authoredFenceIds: new Set(),
+    driveways: [], carPads: [], fences: [], fenceRuns: [], clipFenceLine: () => [],
+    authoredFences: [], authoredFenceIds: new Set(),
     diagnostics: [], fenceMask: empty, parkingPolygons: [],
     carResults: new Map(), validCarEntries: [],
     getObjectMask: () => empty,
@@ -743,6 +760,25 @@ function emptyResolver() {
     validateCarAt: () => false,
     getOwner: () => null,
   };
+}
+
+// Keep one editable run even when rendering several short pieces on a slope.
+function splitFenceRuns(runs) {
+  const pieces = [];
+  for (const run of runs) {
+    for (const { a, b } of run.segments) {
+      const count = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7.5);
+      const at = t => [round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t)];
+      for (let i = 0; i < count; i++) {
+        pieces.push({
+          id: `fence:${pieces.length + 1}`, a: at(i / count), b: at((i + 1) / count),
+          kind: run.kind, height: run.kind === "wall" ? .9 : 1.05,
+          owners: run.owners, shared: !!run.key, seed: hashString(run.owners.join("|") + ":" + i),
+        });
+      }
+    }
+  }
+  return pieces;
 }
 
 function computeGround(map, options, extraSites, overrides, signature) {
@@ -1475,7 +1511,9 @@ function computeGround(map, options, extraSites, overrides, signature) {
       owners: [],
     });
   }
-  const generatedFences = [];
+  const fenceRuns = [];
+  const clipFenceLine = (a, b) => clipSegmentToMask(a, b, fenceMask, fenceEdgeGrid)
+    .map(([p, q]) => ({ a: p.map(round), b: q.map(round) }));
   if (options.autoFence !== false) {
     // Automatic dividers yield to drawn fences/hedges and building sides.
     // Do not change or hide a hand-placed fence in order to fit a generated one.
@@ -1569,23 +1607,15 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
     // Clip emitted segments to the buildable minus opening mask, splitting at
     // roads/water/driveways/walkways.
-    let fenceSeq = 0;
     for (const item of emitted.values()) {
       const clipped = clipSegmentToMask(item.a, item.b, autoFenceMask, autoFenceEdgeGrid);
       for (const [a, b] of clipped) {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (len < 0.55) continue;
-        const partsN = Math.max(1, Math.ceil(len / 7.5));
-        for (let i = 0; i < partsN; i++) {
-          const t0 = i / partsN, t1 = (i + 1) / partsN;
-          generatedFences.push({
-            id: `fence:${++fenceSeq}`,
-            a: [round(a[0] + (b[0] - a[0]) * t0), round(a[1] + (b[1] - a[1]) * t0)],
-            b: [round(a[0] + (b[0] - a[0]) * t1), round(a[1] + (b[1] - a[1]) * t1)],
-            kind: item.kind, height: item.height, owners: item.owners, shared: true,
-            seed: hashString(item.owners.join("|") + ":" + i),
-          });
-        }
+        // Sequence IDs shift when unrelated lots change. Identify just this
+        // continuous stretch, including which side of an opening it occupies.
+        const key = hashString(JSON.stringify([[...item.owners].sort(), segKey(a, b)]));
+        fenceRuns.push({ ...item, key, a: a.map(round), b: b.map(round), segments: [{ a, b }] });
       }
     }
   }
@@ -1689,7 +1719,9 @@ function computeGround(map, options, extraSites, overrides, signature) {
     driveways,
     carPads,
     displacedFoliage,
-    fences: generatedFences,
+    fences: splitFenceRuns(fenceRuns),
+    fenceRuns,
+    clipFenceLine,
     authoredFences,
     authoredFenceIds,
     diagnostics,

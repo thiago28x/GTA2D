@@ -273,18 +273,22 @@ export function buildStiltHouse(recipe, textures) {
     // Satellite dish by the stair head (signature detail in the refs)
     const dish = createSatelliteDish();
     dish.position.set(stairX - 1.05, floorY + 0.55, zMax - 0.35);
+    dish.userData.buildingProp = "dish";
     root.add(dish);
 
     // Front deck: one chair + cooler by the door
     const frontChair = createLawnChair({ seatColor: "#3ec2b8", frameColor: "#e8e4da" });
     frontChair.position.set(xMin + 1.1, floorY, zMax - 0.85);
     frontChair.rotation.y = 0.4;
+    frontChair.userData.buildingProp = "frontChair";
     root.add(frontChair);
     const cooler = createWorldBox(0.62, 0.42, 0.4, createPixelMaterial("#e03428"));
     cooler.position.set(xMax - 0.7, floorY + 0.21, zMax - 0.6);
+    cooler.userData.buildingProp = "cooler";
     root.add(cooler);
     const coolerLid = createWorldBox(0.66, 0.1, 0.44, createPixelMaterial("#f2f0e8"));
     coolerLid.position.set(xMax - 0.7, floorY + 0.47, zMax - 0.6);
+    coolerLid.userData.buildingProp = "cooler";
     root.add(coolerLid);
 
     // BACK DECK (the big one): patio table + umbrella, towel on the rail,
@@ -292,16 +296,19 @@ export function buildStiltHouse(recipe, textures) {
     const backZ = zMin + 1.35;
     const tableTop = createWorldBox(1.5, 0.08, 0.95, createPixelMaterial("#e8e4da"));
     tableTop.position.set(-1.9, floorY + 0.74, backZ);
+    tableTop.userData.buildingProp = "tableTop";
     root.add(tableTop);
     for (const tx of [-2.55, -1.25]) {
       for (const tz of [-0.36, 0.36]) {
         const leg = createWorldBox(0.07, 0.74, 0.07, createPixelMaterial("#9aa39b"));
         leg.position.set(tx, floorY + 0.37, backZ + tz);
+        leg.userData.buildingProp = "tableTop";
         root.add(leg);
       }
     }
     const umbPole = createWorldBox(0.06, 1.9, 0.06, createPixelMaterial("#e8e4da"));
     umbPole.position.set(-1.9, floorY + 0.95, backZ);
+    umbPole.userData.buildingProp = "tableTop";
     root.add(umbPole);
     const umbTop = new THREE.Mesh(
       new THREE.ConeGeometry(1.25, 0.48, 10),
@@ -309,24 +316,30 @@ export function buildStiltHouse(recipe, textures) {
     );
     umbTop.position.set(-1.9, floorY + 2.02, backZ);
     umbTop.castShadow = true;
+    umbTop.userData.buildingProp = "tableTop";
     root.add(umbTop);
     const umbBand = new THREE.Mesh(
       new THREE.ConeGeometry(0.82, 0.34, 10),
       createPixelMaterial("#f6f2e4")
     );
     umbBand.position.set(-1.9, floorY + 2.12, backZ);
+    umbBand.userData.buildingProp = "tableTop";
     root.add(umbBand);
+    let chairIndex = 0;
     for (const [cx, cz, ry] of [[-2.75, backZ + 0.15, 1.2], [-1.05, backZ - 0.1, -1.4], [-1.9, backZ + 0.95, 3.1]]) {
       const chair = createLawnChair({ seatColor: "#cfd6da", frameColor: "#9aa39b" });
       chair.position.set(cx, floorY, cz);
       chair.rotation.y = ry;
+      chair.userData.buildingProp = "chair:" + chairIndex++;
       root.add(chair);
     }
     const towel = createWorldBox(0.85, 0.72, 0.05, createPixelMaterial("#2ec8c0"));
     towel.position.set(0.4, floorY + 0.52, zMin - 0.05);
+    towel.userData.buildingProp = "towel";
     root.add(towel);
     const towelStripe = createWorldBox(0.85, 0.16, 0.06, createPixelMaterial("#f2e39a"));
     towelStripe.position.set(0.4, floorY + 0.62, zMin - 0.05);
+    towelStripe.userData.buildingProp = "towel";
     root.add(towelStripe);
 
     // Gym corner: squat rack with barbell, bench, dumbbell rack, mat
@@ -408,11 +421,13 @@ export function buildStiltHouse(recipe, textures) {
     // Basketball hoop mounted under the deck, right side
     const hoop = createBasketballHoop();
     hoop.position.set(xMax - 1.3, stiltH - 1.05, zMax - 0.5);
+    hoop.userData.buildingProp = "hoop";
     root.add(hoop);
 
     if (f.roofVent) {
       const vent = createRoofVent();
       vent.position.set(-1.4, floorY + wallH + roofH * 0.72, -0.4);
+      vent.userData.buildingProp = "vent";
       root.add(vent);
     }
   } else if (isBayou) {
@@ -498,21 +513,25 @@ export function buildStiltHouse(recipe, textures) {
     // Iconic basketball hoop mounted right on front deck railing (Ref #3!)
     const hoop = createBasketballHoop();
     hoop.position.set(0.2, floorY + 0.25, zMax + 0.08);
+    hoop.userData.buildingProp = "hoop";
     root.add(hoop);
 
     // Satellite dish on deck corner
     const dish = createSatelliteDish();
     dish.position.set(xMax - 0.15, floorY + 0.72, zMax - 0.12);
+    dish.userData.buildingProp = "dish";
     root.add(dish);
 
     // Cozy deck props on left wrap-around deck (patio chairs + potted plants)
     const chair = createLawnChair({ seatColor: "#c97b59", frameColor: "#8c5339" });
     chair.position.set(xMin + 0.55, floorY, -0.35);
     chair.rotation.y = 0.6;
+    chair.userData.buildingProp = "chair";
     root.add(chair);
 
     const shrub1 = createPottedShrub();
     shrub1.position.set(xMin + 0.42, floorY, zMax - 0.42);
+    shrub1.userData.buildingProp = "shrub1";
     root.add(shrub1);
 
     // Front wall windows & orange door
@@ -530,9 +549,11 @@ export function buildStiltHouse(recipe, textures) {
     if (f.roofVent) {
       const v1 = createRoofVent();
       v1.position.set(-0.6, floorY + wallH + roofH * 0.65, 0.55);
+      v1.userData.buildingProp = "v1";
       root.add(v1);
       const v2 = createRoofVent();
       v2.position.set(1.2, floorY + wallH + roofH * 0.85, -0.35);
+      v2.userData.buildingProp = "v2";
       root.add(v2);
     }
 
@@ -571,11 +592,13 @@ export function buildStiltHouse(recipe, textures) {
       const sky = createSkylight({ width: 0.66, depth: 0.88 });
       sky.position.set(0.1, skyY, skyZ);
       sky.rotation.x = slopeAng;
+      sky.userData.buildingProp = "sky";
       root.add(sky);
     }
     if (f.roofVent) {
       const vent = createRoofVent();
       vent.position.set(-0.6, floorY + wallH + roofH - 0.1, -0.3);
+      vent.userData.buildingProp = "vent";
       root.add(vent);
     }
 
@@ -669,14 +692,17 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   const barrelA = createBarrel({ color: "#e6e5de" });
   barrelA.position.set(xMin + 0.5, 0, zMax - 0.15);
+  barrelA.userData.buildingProp = "barrelA";
   root.add(barrelA);
 
   const barrelB = createBarrel({ color: "#1d6f6a" });
   barrelB.position.set(xMin + 1.15, 0, zMax - 0.1);
+  barrelB.userData.buildingProp = "barrelB";
   root.add(barrelB);
 
   const crates = createCrateStack();
   crates.position.set(0.2, 0, zMax - 0.45);
+  crates.userData.buildingProp = "crates";
   root.add(crates);
 
   // =========================================================
@@ -705,6 +731,7 @@ export function buildStiltHouse(recipe, textures) {
       const clothesline = createClothesline();
       clothesline.position.set(1.2, 0, zMax + 2.1);
       clothesline.rotation.y = 0.25;
+      clothesline.userData.buildingProp = "clothesline";
       yardGroup.add(clothesline);
     } else {
       // Driveway strip running past front of stilt house

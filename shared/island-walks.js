@@ -1,10 +1,14 @@
 export const WALK_SURFACES = new Set(["brick","gravel","concrete","boardwalk"]);
-export const MAX_WALKWAYS = 32;
+export const WALK_COLORS = Object.freeze({
+  Sand: "#e5c794", Clay: "#c47253", Slate: "#72829a", Moss: "#8d9d68", Ivory: "#e5e1d3",
+});
+export const MAX_WALKWAYS = 256;
 export function validWalkway(walk) {
   return walk && typeof walk.id === "string" && /^[a-z0-9-]{1,48}$/.test(walk.id) &&
     typeof walk.name === "string" && walk.name.trim().length > 0 && walk.name.length <= 52 &&
     Number.isFinite(walk.width) && walk.width >= 1.2 && walk.width <= 4.5 &&
     WALK_SURFACES.has(walk.surface) && Array.isArray(walk.points) &&
+    (walk.color === undefined || typeof walk.color === "string" && Object.hasOwn(WALK_COLORS,walk.color)) &&
     walk.points.length >= 2 && walk.points.length <= 48 &&
     walk.points.every((p,i) => Array.isArray(p) && p.length===2 &&
       p.every(v=>Number.isFinite(v)&&Math.abs(v)<=500) &&

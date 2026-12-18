@@ -1,3 +1,4 @@
+import { randomBuildingSeed } from "./building-options.js";
 import {
   PALETTES,
   PRESETS,
@@ -375,7 +376,7 @@ els.signTextInput.addEventListener("input", () => {
 });
 
 els.randomStyleBtn.addEventListener("click", () => {
-  const seed = Math.floor(1 + Math.random() * 99998);
+  const seed = randomBuildingSeed();
   const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
@@ -384,7 +385,7 @@ els.randomStyleBtn.addEventListener("click", () => {
 });
 
 els.randomAnyBtn.addEventListener("click", () => {
-  const seed = Math.floor(1 + Math.random() * 99998);
+  const seed = randomBuildingSeed();
   currentRecipe = generateRecipeFromSeed(seed, null);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();

@@ -2705,18 +2705,19 @@
         "name": "Pearl Ridge Footway",
         "width": 1.55,
         "surface": "gravel",
+        "color": "Sand",
         "points": [
           [
             182.477,
             -50.896
           ],
           [
-            186.362,
-            -43.186
+            185,
+            -43
           ],
           [
-            192.922,
-            -37.573
+            193,
+            -38.5
           ]
         ]
       },
@@ -2813,6 +2814,15 @@
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
         "points": [
           [
             -210.18,
@@ -3916,10 +3926,11 @@
         "median": "double_yellow",
         "crosswalks": false,
         "poles": false,
-        "smooth": true,
+        "smooth": false,
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
+        "cutEnd": true,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 1.25,
@@ -3935,20 +3946,109 @@
             -6.2
           ],
           [
+            96.03,
+            -6.24
+          ],
+          [
+            97.52,
+            -6.27
+          ],
+          [
+            99.01,
+            -6.3
+          ],
+          [
+            100.5,
+            -6.33
+          ],
+          [
+            101.99,
+            -6.37
+          ],
+          [
+            103.46,
+            -6.41
+          ],
+          [
+            104.91,
+            -6.45
+          ],
+          [
             106.33,
             -6.51
+          ],
+          [
+            110.84,
+            -6.41
+          ],
+          [
+            112.31,
+            -6.4
+          ],
+          [
+            113.72,
+            -6.47
+          ],
+          [
+            115.04,
+            -6.7
           ],
           [
             116.25,
             -7.13
           ],
           [
-            122.45,
-            -13.33
+            117.39,
+            -7.87
           ],
           [
-            129.58,
-            -20.46
+            118.37,
+            -8.84
+          ],
+          [
+            119.26,
+            -9.97
+          ],
+          [
+            119.76,
+            -10.66
+          ]
+        ]
+      },
+      {
+        "id": "blue-eastern-crescent-cut-1",
+        "name": "Laurel Terrace B",
+        "type": "lane",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": false,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "cutStart": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 1.25,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            135.87,
+            -23.3
+          ],
+          [
+            137.2,
+            -23.78
+          ],
+          [
+            138.51,
+            -24.28
           ],
           [
             139.81,
@@ -4355,8 +4455,8 @@
             -39.06
           ],
           [
-            196.85,
-            -49.29
+            197.5,
+            -49.5
           ],
           [
             198.71,
@@ -5291,6 +5391,147 @@
       "13,5": "civic"
     }
   },
+  "ground": {
+    "overrides": [
+      {
+        "objectId": "added-1-house-redban",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "vk-lot-87",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "vk-lot-90",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "vk-lot-91",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "vk-redban-drive",
+        "role": "driveway",
+        "material": "concrete",
+        "color": "#a39c8a",
+        "priority": 63
+      },
+      {
+        "objectId": "vk-redban-apron",
+        "role": "parking",
+        "material": "concrete",
+        "color": "#a39c8a",
+        "priority": 65
+      },
+      {
+        "objectId": "vk-redban-pier-walk",
+        "role": "walkway",
+        "material": "gravel",
+        "color": "#aaa083",
+        "priority": 59,
+        "parkable": false
+      },
+      {
+        "objectId": "vk-coastal-pass-marina-1-access",
+        "role": "driveway",
+        "material": "asphalt",
+        "color": "#53565b",
+        "priority": 52,
+        "parkable": true
+      },
+      {
+        "objectId": "vk-coastal-pass-visitor-1-access",
+        "role": "driveway",
+        "material": "asphalt",
+        "color": "#53565b",
+        "priority": 52,
+        "parkable": true
+      },
+      {
+        "objectId": "vk-coastal-pass-visitor-3-access",
+        "role": "driveway",
+        "material": "asphalt",
+        "color": "#53565b",
+        "priority": 52,
+        "parkable": true
+      },
+      {
+        "objectId": "vk-coastal-pass-visitor-4-access",
+        "role": "driveway",
+        "material": "asphalt",
+        "color": "#53565b",
+        "priority": 52,
+        "parkable": true
+      }
+    ],
+    "fenceLines": [
+      {
+        "a": [
+          25.5,
+          6.5
+        ],
+        "b": [
+          25,
+          -6
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          35.983,
+          7.248
+        ],
+        "b": [
+          34,
+          -6
+        ],
+        "kind": "wall"
+      },
+      {
+        "a": [
+          207,
+          -57.5
+        ],
+        "b": [
+          214.5,
+          -54
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          199.5,
+          -42.5
+        ],
+        "b": [
+          206.5,
+          -41.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          211.417,
+          -40.465
+        ],
+        "b": [
+          206.5,
+          -41.5
+        ],
+        "kind": "hedge"
+      }
+    ],
+    "hiddenFences": [
+      "143x89i17qnm82",
+      "5ddj78pww4xm",
+      "eksf6l11mbj3t",
+      "1v0eo9sqemyc8"
+    ]
+  },
   "objects": [
     {
       "id": "added-1-house-redban",
@@ -5319,13 +5560,18 @@
         0,
         -59.7
       ],
-      "rotY": 1.5707963267948966,
+      "rotY": 1.571,
       "scale": 1,
-      "assetType": "house:detailed_jake_blue_stilt",
-      "seed": 606,
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:detailed_jake_blue_stilt",
+      "seed": 606
     },
     {
       "id": "civic-vice-key-1-hospital",
@@ -5506,7 +5752,7 @@
         0,
         78
       ],
-      "rotY": 3.141592653589793,
+      "rotY": 3.142,
       "scale": 0.871,
       "pad": {
         "mode": "hidden",
@@ -6210,7 +6456,7 @@
         0,
         7.96
       ],
-      "rotY": 2.681592653589793,
+      "rotY": 2.682,
       "scale": 0.851,
       "pad": {
         "mode": "hidden",
@@ -7024,7 +7270,7 @@
       "pos": [
         -10.8,
         0,
-        -41.75
+        -43.5
       ],
       "rotY": 0.06,
       "scale": 0.8,
@@ -7039,8 +7285,8 @@
       "deleted": false,
       "pos": [
         -6.936,
-        0,
-        -33.709
+        0.016,
+        -36.5
       ],
       "rotY": -0.051,
       "scale": 0.97,
@@ -8952,22 +9198,6 @@
       "seed": 7467
     },
     {
-      "id": "vk-green-159",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -143.192,
-        0,
-        54.815
-      ],
-      "rotY": 5.594,
-      "scale": 1.128,
-      "assetType": "grass",
-      "seed": 7468
-    },
-    {
       "id": "vk-green-161",
       "source": "added",
       "name": "leafy",
@@ -9048,22 +9278,6 @@
       "seed": 7474
     },
     {
-      "id": "vk-green-196",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -109.718,
-        0,
-        57.347
-      ],
-      "rotY": 0.088,
-      "scale": 0.913,
-      "assetType": "bush",
-      "seed": 7475
-    },
-    {
       "id": "vk-green-198",
       "source": "added",
       "name": "poinciana",
@@ -9110,22 +9324,6 @@
       "scale": 0.977,
       "assetType": "grass",
       "seed": 7478
-    },
-    {
-      "id": "vk-green-264",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -87.499,
-        0,
-        75.466
-      ],
-      "rotY": 0.736,
-      "scale": 0.805,
-      "assetType": "palm",
-      "seed": 7480
     },
     {
       "id": "vk-green-274",
@@ -9336,22 +9534,6 @@
       "seed": 7493
     },
     {
-      "id": "vk-green-384",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -40.554,
-        0,
-        73.161
-      ],
-      "rotY": 6.15,
-      "scale": 0.891,
-      "assetType": "palm",
-      "seed": 7494
-    },
-    {
       "id": "vk-green-398",
       "source": "added",
       "name": "bush",
@@ -9448,22 +9630,6 @@
       "seed": 7500
     },
     {
-      "id": "vk-green-473",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -45.587,
-        0,
-        73.631
-      ],
-      "rotY": 0.245,
-      "scale": 0.833,
-      "assetType": "bush",
-      "seed": 7501
-    },
-    {
       "id": "vk-green-476",
       "source": "added",
       "name": "leafy",
@@ -9528,22 +9694,6 @@
       "seed": 7505
     },
     {
-      "id": "vk-green-505",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -84.71,
-        0,
-        74.064
-      ],
-      "rotY": 4.424,
-      "scale": 0.847,
-      "assetType": "grass",
-      "seed": 7506
-    },
-    {
       "id": "vk-green-508",
       "source": "added",
       "name": "grass",
@@ -9558,22 +9708,6 @@
       "scale": 0.769,
       "assetType": "grass",
       "seed": 7507
-    },
-    {
-      "id": "vk-green-513",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -119.823,
-        0,
-        59.746
-      ],
-      "rotY": 5.135,
-      "scale": 1.201,
-      "assetType": "grass",
-      "seed": 7508
     },
     {
       "id": "vk-green-523",
@@ -9622,22 +9756,6 @@
       "scale": 0.865,
       "assetType": "bush",
       "seed": 7511
-    },
-    {
-      "id": "vk-green-620",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -66.807,
-        0,
-        77.989
-      ],
-      "rotY": 4.05,
-      "scale": 1.022,
-      "assetType": "grass",
-      "seed": 7512
     },
     {
       "id": "vk-green-630",
@@ -9848,22 +9966,6 @@
       "seed": 7525
     },
     {
-      "id": "vk-green-731",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -211.978,
-        0,
-        -52.542
-      ],
-      "rotY": 2.563,
-      "scale": 0.998,
-      "assetType": "grass",
-      "seed": 7526
-    },
-    {
       "id": "vk-green-738",
       "source": "added",
       "name": "grass",
@@ -9928,22 +10030,6 @@
       "seed": 7531
     },
     {
-      "id": "vk-green-794",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -126.122,
-        0,
-        62.757
-      ],
-      "rotY": 0.769,
-      "scale": 0.941,
-      "assetType": "palm",
-      "seed": 7532
-    },
-    {
       "id": "vk-green-796",
       "source": "added",
       "name": "grass",
@@ -9990,22 +10076,6 @@
       "scale": 1.107,
       "assetType": "grass",
       "seed": 7535
-    },
-    {
-      "id": "vk-green-843",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -142.979,
-        0,
-        45.727
-      ],
-      "rotY": 1.096,
-      "scale": 0.871,
-      "assetType": "palm",
-      "seed": 7536
     },
     {
       "id": "vk-green-853",
@@ -10136,54 +10206,6 @@
       "seed": 7545
     },
     {
-      "id": "vk-green-896",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -69.075,
-        0,
-        69.844
-      ],
-      "rotY": 4.188,
-      "scale": 1.2,
-      "assetType": "grass",
-      "seed": 7546
-    },
-    {
-      "id": "vk-green-941",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -117.417,
-        0,
-        63.937
-      ],
-      "rotY": 5.585,
-      "scale": 1.107,
-      "assetType": "grass",
-      "seed": 7547
-    },
-    {
-      "id": "vk-green-943",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -146.647,
-        0,
-        51.594
-      ],
-      "rotY": 5.922,
-      "scale": 0.941,
-      "assetType": "bush",
-      "seed": 7548
-    },
-    {
       "id": "vk-green-946",
       "source": "added",
       "name": "grass",
@@ -10198,22 +10220,6 @@
       "scale": 0.696,
       "assetType": "grass",
       "seed": 7549
-    },
-    {
-      "id": "vk-green-948",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -137.85,
-        0,
-        58.315
-      ],
-      "rotY": 5.602,
-      "scale": 0.943,
-      "assetType": "bush",
-      "seed": 7550
     },
     {
       "id": "vk-green-954",
@@ -10262,22 +10268,6 @@
       "scale": 0.781,
       "assetType": "grass",
       "seed": 7553
-    },
-    {
-      "id": "vk-green-980",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -104.276,
-        0,
-        65.895
-      ],
-      "rotY": 1.48,
-      "scale": 1.101,
-      "assetType": "palm",
-      "seed": 7555
     },
     {
       "id": "vk-green-1003",
@@ -10360,38 +10350,6 @@
       "seed": 7560
     },
     {
-      "id": "vk-green-1039",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -104.819,
-        0,
-        61.417
-      ],
-      "rotY": 5.398,
-      "scale": 1.049,
-      "assetType": "grass",
-      "seed": 7561
-    },
-    {
-      "id": "vk-green-1047",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -37.625,
-        0,
-        79.221
-      ],
-      "rotY": 0.4,
-      "scale": 0.786,
-      "assetType": "bush",
-      "seed": 7562
-    },
-    {
       "id": "vk-green-1062",
       "source": "added",
       "name": "leafy",
@@ -10438,22 +10396,6 @@
       "scale": 1.223,
       "assetType": "poinciana",
       "seed": 7565
-    },
-    {
-      "id": "vk-green-1078",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -33.445,
-        0,
-        68.553
-      ],
-      "rotY": 6.168,
-      "scale": 0.696,
-      "assetType": "bush",
-      "seed": 7566
     },
     {
       "id": "vk-green-1082",
@@ -10744,38 +10686,6 @@
       "seed": 7585
     },
     {
-      "id": "vk-green-1280",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -93.594,
-        0,
-        67.725
-      ],
-      "rotY": 3.824,
-      "scale": 1.05,
-      "assetType": "bush",
-      "seed": 7586
-    },
-    {
-      "id": "vk-green-1283",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -74.959,
-        0,
-        69.233
-      ],
-      "rotY": 3.084,
-      "scale": 0.995,
-      "assetType": "grass",
-      "seed": 7587
-    },
-    {
       "id": "vk-green-1303",
       "source": "added",
       "name": "bush",
@@ -10806,22 +10716,6 @@
       "scale": 0.79,
       "assetType": "grass",
       "seed": 7589
-    },
-    {
-      "id": "vk-green-1345",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -160.028,
-        0,
-        42.515
-      ],
-      "rotY": 4.33,
-      "scale": 1.093,
-      "assetType": "bush",
-      "seed": 7590
     },
     {
       "id": "vk-green-1346",
@@ -10902,22 +10796,6 @@
       "scale": 1.074,
       "assetType": "grass",
       "seed": 7595
-    },
-    {
-      "id": "vk-green-1386",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -137.459,
-        0,
-        52.086
-      ],
-      "rotY": 0.045,
-      "scale": 1.213,
-      "assetType": "palm",
-      "seed": 7596
     },
     {
       "id": "vk-green-1392",
@@ -11096,22 +10974,6 @@
       "seed": 7607
     },
     {
-      "id": "vk-green-1525",
-      "source": "added",
-      "name": "leafy",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -33.101,
-        0,
-        78.196
-      ],
-      "rotY": 5.337,
-      "scale": 0.805,
-      "assetType": "leafy",
-      "seed": 7608
-    },
-    {
       "id": "vk-green-1526",
       "source": "added",
       "name": "bush",
@@ -11126,22 +10988,6 @@
       "scale": 0.982,
       "assetType": "bush",
       "seed": 7609
-    },
-    {
-      "id": "vk-green-1537",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -113.407,
-        0,
-        68.188
-      ],
-      "rotY": 4.434,
-      "scale": 0.98,
-      "assetType": "grass",
-      "seed": 7610
     },
     {
       "id": "vk-green-1541",
@@ -11222,22 +11068,6 @@
       "scale": 1.163,
       "assetType": "grass",
       "seed": 7615
-    },
-    {
-      "id": "vk-green-1625",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -43.395,
-        0,
-        72.868
-      ],
-      "rotY": 0.315,
-      "scale": 1.078,
-      "assetType": "grass",
-      "seed": 7616
     },
     {
       "id": "vk-green-1676",
@@ -12750,118 +12580,6 @@
       "scale": 1.252,
       "assetType": "rust-reed",
       "seed": 8607
-    },
-    {
-      "id": "vk-polish-district-greens-409",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -116.8,
-        0,
-        54.078
-      ],
-      "rotY": 0,
-      "scale": 0.874,
-      "assetType": "palm",
-      "seed": 8608
-    },
-    {
-      "id": "vk-polish-district-greens-410",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -128.656,
-        0,
-        55.715
-      ],
-      "rotY": 2.4,
-      "scale": 0.99,
-      "assetType": "rust-reed",
-      "seed": 8609
-    },
-    {
-      "id": "vk-polish-district-greens-411",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -114.44,
-        0,
-        58.856
-      ],
-      "rotY": 7.2,
-      "scale": 1.008,
-      "assetType": "rust-reed",
-      "seed": 8610
-    },
-    {
-      "id": "vk-polish-district-greens-412",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -126.178,
-        0,
-        48.207
-      ],
-      "rotY": 9.6,
-      "scale": 0.808,
-      "assetType": "palm",
-      "seed": 8611
-    },
-    {
-      "id": "vk-polish-district-greens-413",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -123.368,
-        0,
-        60.811
-      ],
-      "rotY": 12.566,
-      "scale": 0.832,
-      "assetType": "grass",
-      "seed": 8612
-    },
-    {
-      "id": "vk-polish-district-greens-414",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -125.432,
-        0,
-        47.068
-      ],
-      "rotY": 12.566,
-      "scale": 0.912,
-      "assetType": "rust-reed",
-      "seed": 8613
-    },
-    {
-      "id": "vk-polish-district-greens-415",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -130.706,
-        0,
-        57.207
-      ],
-      "rotY": 12.566,
-      "scale": 0.783,
-      "assetType": "rust-reed",
-      "seed": 8614
     },
     {
       "id": "vk-polish-district-greens-416",
@@ -15103,22 +14821,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11571
-    },
-    {
-      "id": "vk-street-road-green-573",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -40.837,
-        0,
-        -18.188
-      ],
-      "rotY": -2.629,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11572
     },
     {
       "id": "vk-street-road-green-574",
@@ -22278,22 +21980,6 @@
       "seed": 27101
     },
     {
-      "id": "vk-home-brush-1103",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -143.358,
-        0,
-        48.885
-      ],
-      "rotY": 1.169,
-      "scale": 0.805,
-      "assetType": "grass",
-      "seed": 27102
-    },
-    {
       "id": "vk-home-brush-1104",
       "source": "added",
       "name": "Island foliage brush",
@@ -22774,22 +22460,6 @@
       "seed": 27132
     },
     {
-      "id": "vk-home-brush-1134",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -35.52,
-        0,
-        71.023
-      ],
-      "rotY": 5.401,
-      "scale": 0.826,
-      "assetType": "grass",
-      "seed": 27133
-    },
-    {
       "id": "vk-home-brush-1135",
       "source": "added",
       "name": "Island foliage brush",
@@ -22950,22 +22620,6 @@
       "seed": 27143
     },
     {
-      "id": "vk-home-brush-1145",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -128.239,
-        0,
-        50.853
-      ],
-      "rotY": 0.931,
-      "scale": 1.11,
-      "assetType": "bush",
-      "seed": 27144
-    },
-    {
       "id": "vk-home-brush-1146",
       "source": "added",
       "name": "Island foliage brush",
@@ -23076,38 +22730,6 @@
       "scale": 0.85,
       "assetType": "bush",
       "seed": 27151
-    },
-    {
-      "id": "vk-home-brush-1153",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -133.47,
-        0,
-        55.91
-      ],
-      "rotY": 3.609,
-      "scale": 0.846,
-      "assetType": "grass",
-      "seed": 27152
-    },
-    {
-      "id": "vk-home-brush-1154",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -131.345,
-        0,
-        53.834
-      ],
-      "rotY": 4.193,
-      "scale": 1.024,
-      "assetType": "bush",
-      "seed": 27153
     },
     {
       "id": "vk-home-brush-1155",
@@ -23564,9 +23186,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        14.235,
+        13,
         0,
-        -31.37
+        -32.5
       ],
       "rotY": 5.967,
       "scale": 0.72,
@@ -23636,22 +23258,6 @@
       "scale": 0.972,
       "assetType": "bush",
       "seed": 27186
-    },
-    {
-      "id": "vk-home-brush-1188",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -120.91,
-        0,
-        62.889
-      ],
-      "rotY": 3.708,
-      "scale": 1.109,
-      "assetType": "grass",
-      "seed": 27187
     },
     {
       "id": "vk-home-brush-1189",
@@ -24038,38 +23644,6 @@
       "seed": 27211
     },
     {
-      "id": "vk-home-brush-1213",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -24.997,
-        0,
-        74.69
-      ],
-      "rotY": 4.255,
-      "scale": 1.119,
-      "assetType": "bush",
-      "seed": 27212
-    },
-    {
-      "id": "vk-home-brush-1214",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -24.027,
-        0,
-        78.551
-      ],
-      "rotY": 0.339,
-      "scale": 0.81,
-      "assetType": "bush",
-      "seed": 27213
-    },
-    {
       "id": "vk-home-brush-1215",
       "source": "added",
       "name": "Island foliage brush",
@@ -24422,46 +23996,14 @@
       "seed": 27235
     },
     {
-      "id": "vk-home-brush-1238",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -30.551,
-        0,
-        77.965
-      ],
-      "rotY": 4.208,
-      "scale": 0.788,
-      "assetType": "grass",
-      "seed": 27237
-    },
-    {
-      "id": "vk-home-brush-1239",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -32.214,
-        0,
-        74.991
-      ],
-      "rotY": 3.009,
-      "scale": 1.122,
-      "assetType": "bush",
-      "seed": 27238
-    },
-    {
       "id": "vk-home-brush-1240",
       "source": "added",
       "name": "Island foliage brush",
       "category": "foliage",
       "deleted": false,
       "pos": [
-        31.645,
-        0,
+        31.5,
+        -0.02,
         4.591
       ],
       "rotY": 1.365,
@@ -25174,22 +24716,6 @@
       "seed": 27284
     },
     {
-      "id": "vk-home-brush-1286",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -50.619,
-        0,
-        75.538
-      ],
-      "rotY": 0.943,
-      "scale": 0.909,
-      "assetType": "grass",
-      "seed": 27285
-    },
-    {
       "id": "vk-home-brush-1287",
       "source": "added",
       "name": "Island foliage brush",
@@ -25750,22 +25276,6 @@
       "seed": 27320
     },
     {
-      "id": "vk-home-brush-1322",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -42.789,
-        0,
-        88.871
-      ],
-      "rotY": 2.501,
-      "scale": 0.939,
-      "assetType": "grass",
-      "seed": 27321
-    },
-    {
       "id": "vk-home-brush-1323",
       "source": "added",
       "name": "Island foliage brush",
@@ -26086,22 +25596,6 @@
       "seed": 27341
     },
     {
-      "id": "vk-home-brush-1343",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -140.924,
-        0,
-        40.643
-      ],
-      "rotY": 4.842,
-      "scale": 0.982,
-      "assetType": "grass",
-      "seed": 27342
-    },
-    {
       "id": "vk-home-brush-1344",
       "source": "added",
       "name": "Island foliage brush",
@@ -26272,7 +25766,7 @@
       "pos": [
         -29.74,
         -0.91,
-        -48.93
+        -52
       ],
       "rotY": 1.571,
       "scale": 1,
@@ -26282,9 +25776,8 @@
     {
       "id": "vk-coastal-pass-beach-1",
       "source": "added",
-      "assetType": "beach:limestone",
-      "category": "beach",
       "name": "Tideworn limestone",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -144.916,
@@ -26293,14 +25786,14 @@
       ],
       "rotY": 3.924,
       "scale": 1.1,
+      "assetType": "beach:limestone",
       "seed": 20835
     },
     {
       "id": "vk-coastal-pass-beach-2",
       "source": "added",
-      "assetType": "beach:beachUmbrellaSet",
-      "category": "beach",
       "name": "Beach umbrella and chairs",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -136.046,
@@ -26309,14 +25802,14 @@
       ],
       "rotY": 4.7,
       "scale": 0.8,
+      "assetType": "beach:beachUmbrellaSet",
       "seed": 20836
     },
     {
       "id": "vk-coastal-pass-beach-3",
       "source": "added",
-      "assetType": "beach:limestone",
-      "category": "beach",
       "name": "Tideworn limestone",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -146.81,
@@ -26325,30 +25818,14 @@
       ],
       "rotY": 4.132,
       "scale": 0.83,
+      "assetType": "beach:limestone",
       "seed": 20837
-    },
-    {
-      "id": "vk-coastal-pass-beach-4",
-      "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
-      "name": "Beach palm",
-      "deleted": false,
-      "pos": [
-        -123.706,
-        0,
-        65.765
-      ],
-      "rotY": 3.927,
-      "scale": 0.9,
-      "seed": 20838
     },
     {
       "id": "vk-coastal-pass-beach-5",
       "source": "added",
-      "assetType": "beach:surfboardRack",
-      "category": "beach",
       "name": "Surf rack",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -150.982,
@@ -26357,30 +25834,14 @@
       ],
       "rotY": 3.362,
       "scale": 0.92,
+      "assetType": "beach:surfboardRack",
       "seed": 20839
-    },
-    {
-      "id": "vk-coastal-pass-beach-6",
-      "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
-      "name": "Salt-bent beach palm",
-      "deleted": false,
-      "pos": [
-        -162.616,
-        0,
-        37.36
-      ],
-      "rotY": 0.813,
-      "scale": 1.08,
-      "seed": 20840
     },
     {
       "id": "vk-coastal-pass-beach-7",
       "source": "added",
-      "assetType": "beach:beachUmbrellaSet",
-      "category": "beach",
       "name": "Beach umbrella and chairs",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -139.373,
@@ -26389,14 +25850,14 @@
       ],
       "rotY": 2.842,
       "scale": 0.8,
+      "assetType": "beach:beachUmbrellaSet",
       "seed": 20841
     },
     {
       "id": "vk-coastal-pass-beach-8",
       "source": "added",
-      "assetType": "beach:limestone",
-      "category": "beach",
       "name": "Tideworn limestone",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -131.608,
@@ -26405,14 +25866,14 @@
       ],
       "rotY": 0.78,
       "scale": 0.83,
+      "assetType": "beach:limestone",
       "seed": 20842
     },
     {
       "id": "vk-coastal-pass-beach-9",
       "source": "added",
-      "assetType": "beach:bbqGrill",
-      "category": "beach",
       "name": "Beach grill",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -131.405,
@@ -26421,14 +25882,14 @@
       ],
       "rotY": 1.182,
       "scale": 0.8,
+      "assetType": "beach:bbqGrill",
       "seed": 20843
     },
     {
       "id": "vk-coastal-pass-beach-10",
       "source": "added",
-      "assetType": "beach:limestone",
-      "category": "beach",
       "name": "Tideworn limestone",
+      "category": "beach",
       "deleted": false,
       "pos": [
         65.054,
@@ -26437,14 +25898,14 @@
       ],
       "rotY": 4.03,
       "scale": 1.1,
+      "assetType": "beach:limestone",
       "seed": 20844
     },
     {
       "id": "vk-coastal-pass-beach-11",
       "source": "added",
-      "assetType": "beach:surfboardRack",
-      "category": "beach",
       "name": "Surf rack",
+      "category": "beach",
       "deleted": false,
       "pos": [
         60.366,
@@ -26453,14 +25914,14 @@
       ],
       "rotY": 4.36,
       "scale": 0.92,
+      "assetType": "beach:surfboardRack",
       "seed": 20845
     },
     {
       "id": "vk-coastal-pass-beach-12",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Beach palm",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         64.724,
@@ -26469,14 +25930,14 @@
       ],
       "rotY": 2.864,
       "scale": 0.9,
+      "assetType": "palm",
       "seed": 20846
     },
     {
       "id": "vk-coastal-pass-beach-13",
       "source": "added",
-      "assetType": "beach:limestone",
-      "category": "beach",
       "name": "Tideworn limestone",
+      "category": "beach",
       "deleted": false,
       "pos": [
         71.32,
@@ -26485,14 +25946,14 @@
       ],
       "rotY": 4.126,
       "scale": 0.83,
+      "assetType": "beach:limestone",
       "seed": 20847
     },
     {
       "id": "vk-coastal-pass-beach-14",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Beach palm",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         59.461,
@@ -26501,14 +25962,14 @@
       ],
       "rotY": 1.818,
       "scale": 0.9,
+      "assetType": "palm",
       "seed": 20848
     },
     {
       "id": "vk-coastal-pass-beach-15",
       "source": "added",
-      "assetType": "beach:beachUmbrellaSet",
-      "category": "beach",
       "name": "Beach umbrella and chairs",
+      "category": "beach",
       "deleted": false,
       "pos": [
         140.263,
@@ -26517,14 +25978,14 @@
       ],
       "rotY": 3.011,
       "scale": 0.8,
+      "assetType": "beach:beachUmbrellaSet",
       "seed": 20849
     },
     {
       "id": "vk-coastal-pass-beach-16",
       "source": "added",
-      "assetType": "beach:surfboardRack",
-      "category": "beach",
       "name": "Surf rack",
+      "category": "beach",
       "deleted": false,
       "pos": [
         148.415,
@@ -26533,14 +25994,14 @@
       ],
       "rotY": 5.432,
       "scale": 0.92,
+      "assetType": "beach:surfboardRack",
       "seed": 20850
     },
     {
       "id": "vk-coastal-pass-beach-17",
       "source": "added",
-      "assetType": "beach:beachUmbrellaSet",
-      "category": "beach",
       "name": "Beach umbrella and chairs",
+      "category": "beach",
       "deleted": false,
       "pos": [
         147.798,
@@ -26549,14 +26010,14 @@
       ],
       "rotY": 2.671,
       "scale": 0.8,
+      "assetType": "beach:beachUmbrellaSet",
       "seed": 20851
     },
     {
       "id": "vk-coastal-pass-beach-18",
       "source": "added",
-      "assetType": "beach:bbqGrill",
-      "category": "beach",
       "name": "Beach grill",
+      "category": "beach",
       "deleted": false,
       "pos": [
         137.098,
@@ -26565,14 +26026,14 @@
       ],
       "rotY": 3.013,
       "scale": 0.8,
+      "assetType": "beach:bbqGrill",
       "seed": 20852
     },
     {
       "id": "vk-coastal-pass-beach-19",
       "source": "added",
-      "assetType": "beach:limestone",
-      "category": "beach",
       "name": "Tideworn limestone",
+      "category": "beach",
       "deleted": false,
       "pos": [
         144.357,
@@ -26581,14 +26042,14 @@
       ],
       "rotY": 5.647,
       "scale": 1.1,
+      "assetType": "beach:limestone",
       "seed": 20853
     },
     {
       "id": "vk-coastal-pass-pier-1",
       "source": "added",
-      "assetType": "pier:medium",
-      "category": "pier",
       "name": "Public fishing pier",
+      "category": "pier",
       "deleted": false,
       "pos": [
         -144.8,
@@ -26597,14 +26058,14 @@
       ],
       "rotY": 0,
       "scale": 1,
+      "assetType": "pier:medium",
       "seed": 20854
     },
     {
       "id": "vk-coastal-pass-beach-20",
       "source": "added",
-      "assetType": "beach:dockBuoyRope",
-      "category": "beach",
       "name": "Pier buoy and rope",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -142.4,
@@ -26613,14 +26074,14 @@
       ],
       "rotY": 0.2,
       "scale": 1,
+      "assetType": "beach:dockBuoyRope",
       "seed": 20855
     },
     {
       "id": "vk-coastal-pass-pier-2",
       "source": "added",
-      "assetType": "pier:medium",
-      "category": "pier",
       "name": "Public fishing pier",
+      "category": "pier",
       "deleted": false,
       "pos": [
         58.7,
@@ -26629,47 +26090,31 @@
       ],
       "rotY": 0,
       "scale": 1,
+      "assetType": "pier:medium",
       "seed": 20856
-    },
-    {
-      "id": "vk-coastal-pass-green-1",
-      "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
-      "name": "Coastal planting",
-      "deleted": false,
-      "pos": [
-        -53.475,
-        0,
-        80.01
-      ],
-      "rotY": 1.293,
-      "scale": 1.102,
-      "seed": 20857
     },
     {
       "id": "vk-coastal-pass-marina-1",
       "source": "added",
-      "assetType": "house:rh-guestpair",
-      "category": "flat",
       "name": "Redban customer parking",
+      "category": "flat",
       "deleted": false,
       "pos": [
-        -15.5,
+        -8,
         0,
         -31
       ],
       "rotY": 0,
       "scale": 0.86,
+      "assetType": "house:rh-guestpair",
       "seed": 20858,
       "parentId": "added-1-house-redban"
     },
     {
       "id": "vk-coastal-pass-marina-2",
       "source": "added",
-      "assetType": "beach:dockBuoyRope",
-      "category": "beach",
       "name": "Redban mooring gear",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -26.6,
@@ -26678,14 +26123,14 @@
       ],
       "rotY": 0.7,
       "scale": 1,
+      "assetType": "beach:dockBuoyRope",
       "seed": 20859
     },
     {
       "id": "vk-coastal-pass-marina-3",
       "source": "added",
-      "assetType": "beach:fishCleaningTable",
-      "category": "beach",
       "name": "Redban dockside cleaning bench",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -38.77,
@@ -26694,14 +26139,14 @@
       ],
       "rotY": -0.27,
       "scale": 0.9,
+      "assetType": "beach:fishCleaningTable",
       "seed": 20860
     },
     {
       "id": "vk-coastal-pass-visitor-1",
       "source": "added",
-      "assetType": "house:rh-guestpair",
-      "category": "flat",
       "name": "Seagrape Fish Packing Shed visitor bays",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -8.366,
@@ -26710,15 +26155,15 @@
       ],
       "rotY": -2.879,
       "scale": 1,
+      "assetType": "house:rh-guestpair",
       "seed": 1,
       "parentId": "vk-lot-154"
     },
     {
       "id": "vk-coastal-pass-visitor-2",
       "source": "added",
-      "assetType": "house:rh-guestpair",
-      "category": "flat",
       "name": "Juniper Ice & Cold Storage visitor bays",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -40.726,
@@ -26727,15 +26172,15 @@
       ],
       "rotY": 0.524,
       "scale": 1,
+      "assetType": "house:rh-guestpair",
       "seed": 1,
       "parentId": "vk-lot-87"
     },
     {
       "id": "vk-coastal-pass-visitor-3",
       "source": "added",
-      "assetType": "house:rh-guestpair",
-      "category": "flat",
       "name": "Seagrape Fish Counter visitor bays",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -97.662,
@@ -26744,15 +26189,15 @@
       ],
       "rotY": 2.772,
       "scale": 1,
+      "assetType": "house:rh-guestpair",
       "seed": 1,
       "parentId": "seagrape-fish"
     },
     {
       "id": "vk-coastal-pass-visitor-4",
       "source": "added",
-      "assetType": "house:rh-guestpair",
-      "category": "flat",
       "name": "Aster Tool & Supply visitor bays",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -30.209,
@@ -26761,15 +26206,15 @@
       ],
       "rotY": 0.291,
       "scale": 1,
+      "assetType": "house:rh-guestpair",
       "seed": 1,
       "parentId": "vk-lot-263"
     },
     {
       "id": "vk-coastal-pass-visitor-5",
       "source": "added",
-      "assetType": "house:rh-guestpair",
-      "category": "flat",
       "name": "Laurel Bay Outfitters visitor bays",
+      "category": "flat",
       "deleted": false,
       "pos": [
         43.258,
@@ -26778,15 +26223,15 @@
       ],
       "rotY": -0.15,
       "scale": 1,
+      "assetType": "house:rh-guestpair",
       "seed": 1,
       "parentId": "vk-lot-96"
     },
     {
       "id": "vk-coastal-pass-marina-1-access",
       "source": "added",
-      "assetType": "house:mb-ramp",
-      "category": "flat",
       "name": "Redban customer parking entrance",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -15.5,
@@ -26795,15 +26240,15 @@
       ],
       "rotY": 0,
       "scale": 0.76,
+      "assetType": "house:mb-ramp",
       "seed": 1,
       "parentId": "added-1-house-redban"
     },
     {
       "id": "vk-coastal-pass-visitor-1-access",
       "source": "added",
-      "assetType": "house:mb-ramp",
-      "category": "flat",
       "name": "Seagrape Fish Packing Shed visitor bays entrance",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -9.534,
@@ -26812,15 +26257,15 @@
       ],
       "rotY": -2.879,
       "scale": 0.76,
+      "assetType": "house:mb-ramp",
       "seed": 1,
       "parentId": "vk-lot-154"
     },
     {
       "id": "vk-coastal-pass-visitor-3-access",
       "source": "added",
-      "assetType": "house:mb-ramp",
-      "category": "flat",
       "name": "Seagrape Fish Counter visitor bays entrance",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -96.036,
@@ -26829,15 +26274,15 @@
       ],
       "rotY": 2.772,
       "scale": 0.76,
+      "assetType": "house:mb-ramp",
       "seed": 1,
       "parentId": "seagrape-fish"
     },
     {
       "id": "vk-coastal-pass-visitor-4-access",
       "source": "added",
-      "assetType": "house:mb-ramp",
-      "category": "flat",
       "name": "Aster Tool & Supply visitor bays entrance",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -28.918,
@@ -26846,15 +26291,15 @@
       ],
       "rotY": 0.291,
       "scale": 0.76,
+      "assetType": "house:mb-ramp",
       "seed": 1,
       "parentId": "vk-lot-263"
     },
     {
       "id": "vk-coastal-pass-infill-1",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         202.793,
@@ -26863,30 +26308,30 @@
       ],
       "rotY": 0.854,
       "scale": 0.984,
+      "assetType": "palm",
       "seed": 3001
     },
     {
       "id": "vk-coastal-pass-infill-2",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
-        -8.395,
+        -4,
         0,
-        -10.382
+        -17
       ],
       "rotY": 5.418,
       "scale": 0.85,
+      "assetType": "leafy",
       "seed": 3002
     },
     {
       "id": "vk-coastal-pass-infill-3",
       "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         81.935,
@@ -26895,14 +26340,14 @@
       ],
       "rotY": 5.071,
       "scale": 0.773,
+      "assetType": "poinciana",
       "seed": 3003
     },
     {
       "id": "vk-coastal-pass-infill-4",
       "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -111.087,
@@ -26911,14 +26356,14 @@
       ],
       "rotY": 2.541,
       "scale": 1,
+      "assetType": "bush",
       "seed": 3004
     },
     {
       "id": "vk-coastal-pass-infill-5",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         84.084,
@@ -26927,14 +26372,14 @@
       ],
       "rotY": 3.527,
       "scale": 0.799,
+      "assetType": "rust-scrub",
       "seed": 3005
     },
     {
       "id": "vk-coastal-pass-infill-6",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         99.176,
@@ -26943,14 +26388,14 @@
       ],
       "rotY": 4.944,
       "scale": 1.028,
+      "assetType": "palm",
       "seed": 3006
     },
     {
       "id": "vk-coastal-pass-infill-7",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -53.752,
@@ -26959,30 +26404,14 @@
       ],
       "rotY": 1.942,
       "scale": 0.977,
+      "assetType": "leafy",
       "seed": 3007
-    },
-    {
-      "id": "vk-coastal-pass-infill-8",
-      "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
-      "name": "Coastal verge planting",
-      "deleted": false,
-      "pos": [
-        -90.162,
-        0,
-        65.516
-      ],
-      "rotY": 0.714,
-      "scale": 0.935,
-      "seed": 3008
     },
     {
       "id": "vk-coastal-pass-infill-9",
       "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -108.647,
@@ -26991,14 +26420,14 @@
       ],
       "rotY": 4.475,
       "scale": 0.838,
+      "assetType": "bush",
       "seed": 3009
     },
     {
       "id": "vk-coastal-pass-infill-10",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         117.461,
@@ -27007,14 +26436,14 @@
       ],
       "rotY": 5.444,
       "scale": 0.864,
+      "assetType": "rust-scrub",
       "seed": 3010
     },
     {
       "id": "vk-coastal-pass-infill-11",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         61.279,
@@ -27023,14 +26452,14 @@
       ],
       "rotY": 4.777,
       "scale": 0.959,
+      "assetType": "palm",
       "seed": 3011
     },
     {
       "id": "vk-coastal-pass-infill-12",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -36.568,
@@ -27039,14 +26468,14 @@
       ],
       "rotY": 5.865,
       "scale": 1,
+      "assetType": "leafy",
       "seed": 3012
     },
     {
       "id": "vk-coastal-pass-infill-13",
       "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         0.906,
@@ -27055,14 +26484,14 @@
       ],
       "rotY": 0.379,
       "scale": 0.817,
+      "assetType": "poinciana",
       "seed": 3013
     },
     {
       "id": "vk-coastal-pass-infill-14",
       "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         215.043,
@@ -27071,14 +26500,14 @@
       ],
       "rotY": 4.91,
       "scale": 0.983,
+      "assetType": "bush",
       "seed": 3014
     },
     {
       "id": "vk-coastal-pass-infill-15",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         148.402,
@@ -27087,14 +26516,14 @@
       ],
       "rotY": 5.337,
       "scale": 0.874,
+      "assetType": "rust-scrub",
       "seed": 3015
     },
     {
       "id": "vk-coastal-pass-infill-16",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -98.287,
@@ -27103,14 +26532,14 @@
       ],
       "rotY": 1.932,
       "scale": 0.949,
+      "assetType": "palm",
       "seed": 3016
     },
     {
       "id": "vk-coastal-pass-infill-17",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         164.379,
@@ -27119,14 +26548,14 @@
       ],
       "rotY": 0.344,
       "scale": 0.817,
+      "assetType": "leafy",
       "seed": 3017
     },
     {
       "id": "vk-coastal-pass-infill-18",
       "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -30.275,
@@ -27135,14 +26564,14 @@
       ],
       "rotY": 2.898,
       "scale": 0.78,
+      "assetType": "poinciana",
       "seed": 3018
     },
     {
       "id": "vk-coastal-pass-infill-19",
       "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -159.003,
@@ -27151,14 +26580,14 @@
       ],
       "rotY": 3.536,
       "scale": 0.901,
+      "assetType": "bush",
       "seed": 3019
     },
     {
       "id": "vk-coastal-pass-infill-20",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         134.871,
@@ -27167,14 +26596,14 @@
       ],
       "rotY": 2.287,
       "scale": 0.801,
+      "assetType": "rust-scrub",
       "seed": 3020
     },
     {
       "id": "vk-coastal-pass-infill-21",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -81.533,
@@ -27183,14 +26612,14 @@
       ],
       "rotY": 4.231,
       "scale": 0.987,
+      "assetType": "palm",
       "seed": 3021
     },
     {
       "id": "vk-coastal-pass-infill-22",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -35.323,
@@ -27199,14 +26628,14 @@
       ],
       "rotY": 3.368,
       "scale": 1.026,
+      "assetType": "leafy",
       "seed": 3022
     },
     {
       "id": "vk-coastal-pass-infill-23",
       "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -16.987,
@@ -27215,30 +26644,14 @@
       ],
       "rotY": 2.333,
       "scale": 0.864,
+      "assetType": "poinciana",
       "seed": 3023
-    },
-    {
-      "id": "vk-coastal-pass-infill-24",
-      "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
-      "name": "Coastal verge planting",
-      "deleted": false,
-      "pos": [
-        -52.128,
-        0,
-        84.977
-      ],
-      "rotY": 1.511,
-      "scale": 0.984,
-      "seed": 3024
     },
     {
       "id": "vk-coastal-pass-infill-25",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         119.619,
@@ -27247,14 +26660,14 @@
       ],
       "rotY": 2.261,
       "scale": 0.839,
+      "assetType": "rust-scrub",
       "seed": 3025
     },
     {
       "id": "vk-coastal-pass-infill-26",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         138.792,
@@ -27263,14 +26676,14 @@
       ],
       "rotY": 3.812,
       "scale": 0.836,
+      "assetType": "palm",
       "seed": 3026
     },
     {
       "id": "vk-coastal-pass-infill-27",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -5.389,
@@ -27279,14 +26692,14 @@
       ],
       "rotY": 1.872,
       "scale": 0.891,
+      "assetType": "leafy",
       "seed": 3027
     },
     {
       "id": "vk-coastal-pass-infill-28",
       "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         141.757,
@@ -27295,14 +26708,14 @@
       ],
       "rotY": 6.09,
       "scale": 0.829,
+      "assetType": "poinciana",
       "seed": 3028
     },
     {
       "id": "vk-coastal-pass-infill-29",
       "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -35.826,
@@ -27311,14 +26724,14 @@
       ],
       "rotY": 1.471,
       "scale": 0.86,
+      "assetType": "bush",
       "seed": 3029
     },
     {
       "id": "vk-coastal-pass-infill-30",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         61.4,
@@ -27327,14 +26740,14 @@
       ],
       "rotY": 2.869,
       "scale": 0.992,
+      "assetType": "rust-scrub",
       "seed": 3030
     },
     {
       "id": "vk-coastal-pass-infill-31",
       "source": "added",
-      "assetType": "palm",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -101.778,
@@ -27343,14 +26756,14 @@
       ],
       "rotY": 0.191,
       "scale": 0.975,
+      "assetType": "palm",
       "seed": 3031
     },
     {
       "id": "vk-coastal-pass-infill-32",
       "source": "added",
-      "assetType": "leafy",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         -182.223,
@@ -27359,14 +26772,14 @@
       ],
       "rotY": 4.843,
       "scale": 0.961,
+      "assetType": "leafy",
       "seed": 3032
     },
     {
       "id": "vk-coastal-pass-infill-33",
       "source": "added",
-      "assetType": "poinciana",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         155.127,
@@ -27375,14 +26788,14 @@
       ],
       "rotY": 1.811,
       "scale": 0.818,
+      "assetType": "poinciana",
       "seed": 3033
     },
     {
       "id": "vk-coastal-pass-infill-34",
       "source": "added",
-      "assetType": "bush",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         199.812,
@@ -27391,14 +26804,14 @@
       ],
       "rotY": 6.043,
       "scale": 0.907,
+      "assetType": "bush",
       "seed": 3034
     },
     {
       "id": "vk-coastal-pass-infill-35",
       "source": "added",
-      "assetType": "rust-scrub",
-      "category": "foliage",
       "name": "Coastal verge planting",
+      "category": "foliage",
       "deleted": false,
       "pos": [
         37.133,
@@ -27407,14 +26820,14 @@
       ],
       "rotY": 3.117,
       "scale": 0.985,
+      "assetType": "rust-scrub",
       "seed": 3035
     },
     {
       "id": "vk-waterfront-dressing-sundial-counter",
       "source": "added",
-      "assetType": "beach:sundialSurfRental",
-      "category": "beach",
       "name": "Sundial surf rental counter",
+      "category": "beach",
       "deleted": false,
       "pos": [
         62.6,
@@ -27423,14 +26836,14 @@
       ],
       "rotY": -2.65,
       "scale": 1,
+      "assetType": "beach:sundialSurfRental",
       "seed": 22510
     },
     {
       "id": "vk-waterfront-dressing-sundial-longboards",
       "source": "added",
-      "assetType": "beach:surfboardRack",
-      "category": "beach",
       "name": "Sundial longboard rentals",
+      "category": "beach",
       "deleted": false,
       "pos": [
         65.05,
@@ -27439,14 +26852,14 @@
       ],
       "rotY": -2.9,
       "scale": 0.9,
+      "assetType": "beach:surfboardRack",
       "seed": 22511
     },
     {
       "id": "vk-waterfront-dressing-sundial-shade",
       "source": "added",
-      "assetType": "beach:beachUmbrellaSet",
-      "category": "beach",
       "name": "Sundial striped shade and towels",
+      "category": "beach",
       "deleted": false,
       "pos": [
         63.25,
@@ -27455,14 +26868,14 @@
       ],
       "rotY": 2.04,
       "scale": 0.82,
+      "assetType": "beach:beachUmbrellaSet",
       "seed": 22512
     },
     {
       "id": "vk-waterfront-dressing-sundial-bench",
       "source": "added",
-      "assetType": "picnic",
-      "category": "prop",
       "name": "Sundial surf school meetup",
+      "category": "prop",
       "deleted": false,
       "pos": [
         59.25,
@@ -27471,14 +26884,14 @@
       ],
       "rotY": 0.22,
       "scale": 0.8,
+      "assetType": "picnic",
       "seed": 22513
     },
     {
       "id": "vk-waterfront-dressing-sundial-bin",
       "source": "added",
-      "assetType": "trash",
-      "category": "prop",
       "name": "Sundial beach cleanup bin",
+      "category": "prop",
       "deleted": false,
       "pos": [
         64.33,
@@ -27487,14 +26900,14 @@
       ],
       "rotY": -0.18,
       "scale": 0.68,
+      "assetType": "trash",
       "seed": 22514
     },
     {
       "id": "vk-waterfront-dressing-seagrape-bait",
       "source": "added",
-      "assetType": "beach:seagrapeBaitCrates",
-      "category": "beach",
       "name": "Seagrape bait and ice crates",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -147,
@@ -27503,14 +26916,14 @@
       ],
       "rotY": 0.35,
       "scale": 1,
+      "assetType": "beach:seagrapeBaitCrates",
       "seed": 22515
     },
     {
       "id": "vk-waterfront-dressing-seagrape-cleaning",
       "source": "added",
-      "assetType": "beach:fishCleaningTable",
-      "category": "beach",
       "name": "Seagrape fish-cleaning station",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -141.85,
@@ -27519,14 +26932,14 @@
       ],
       "rotY": 2.2,
       "scale": 0.77,
+      "assetType": "beach:fishCleaningTable",
       "seed": 22516
     },
     {
       "id": "vk-waterfront-dressing-seagrape-rope",
       "source": "added",
-      "assetType": "beach:dockBuoyRope",
-      "category": "beach",
       "name": "Seagrape spare line and dock float",
+      "category": "beach",
       "deleted": false,
       "pos": [
         -147.9,
@@ -27535,14 +26948,14 @@
       ],
       "rotY": 0.68,
       "scale": 0.76,
+      "assetType": "beach:dockBuoyRope",
       "seed": 22517
     },
     {
       "id": "vk-arrival-redban-parking-chevron",
       "source": "added",
-      "assetType": "house:rh-arrival-chevron",
-      "category": "flat",
       "name": "Redban driveway lead-in",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -31.9,
@@ -27551,15 +26964,15 @@
       ],
       "rotY": 3.29,
       "scale": 0.8,
+      "assetType": "house:rh-arrival-chevron",
       "seed": 1,
       "parentId": "added-1-house-redban"
     },
     {
       "id": "vk-arrival-redban-bay-crossing",
       "source": "added",
-      "assetType": "house:rh-arrival-walk",
-      "category": "flat",
       "name": "Redban boatyard approach crossing",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -33.35,
@@ -27568,15 +26981,15 @@
       ],
       "rotY": 1.51,
       "scale": 0.9,
+      "assetType": "house:rh-arrival-walk",
       "seed": 1,
       "parentId": "added-1-house-redban"
     },
     {
       "id": "vk-arrival-redban-office-walk",
       "source": "added",
-      "assetType": "house:rh-arrival-walk",
-      "category": "flat",
       "name": "Redban office approach",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -29.63,
@@ -27585,15 +26998,15 @@
       ],
       "rotY": 2.49,
       "scale": 0.8,
+      "assetType": "house:rh-arrival-walk",
       "seed": 1,
       "parentId": "added-1-house-redban"
     },
     {
       "id": "vk-arrival-fish-parking-chevron",
       "source": "added",
-      "assetType": "house:rh-arrival-chevron",
-      "category": "flat",
       "name": "Fish Counter driveway lead-in",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -96.235,
@@ -27602,15 +27015,15 @@
       ],
       "rotY": 0.37,
       "scale": 0.81,
+      "assetType": "house:rh-arrival-chevron",
       "seed": 1,
       "parentId": "seagrape-fish"
     },
     {
       "id": "vk-arrival-fish-counter-walk",
       "source": "added",
-      "assetType": "house:rh-arrival-walk",
-      "category": "flat",
       "name": "Fish Counter parking-to-window walk",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -99.12,
@@ -27619,6 +27032,7 @@
       ],
       "rotY": -0.38,
       "scale": 0.85,
+      "assetType": "house:rh-arrival-walk",
       "seed": 1,
       "parentId": "seagrape-fish"
     },
@@ -27626,16 +27040,16 @@
       "id": "vk-redban-boat-launch",
       "source": "added",
       "name": "Redban concrete boat launch",
-      "assetType": "prop:boat-launch-ramp",
       "category": "prop",
       "deleted": false,
       "pos": [
-        -32.8,
+        -36,
         0,
-        -44.2
+        -41.5
       ],
       "rotY": -2.3,
       "scale": 1,
+      "assetType": "prop:boat-launch-ramp",
       "seed": 1,
       "parentId": "added-1-house-redban"
     },
@@ -27643,7 +27057,6 @@
       "id": "vk-redban-boat-launch-approach",
       "source": "added",
       "name": "Redban paved launch approach",
-      "assetType": "house:rh-arrival-apron",
       "category": "flat",
       "deleted": false,
       "pos": [
@@ -27653,23 +27066,22 @@
       ],
       "rotY": 2.54,
       "scale": 0.79,
+      "assetType": "house:rh-arrival-apron",
       "seed": 1,
       "parentId": "added-1-house-redban"
     },
     {
       "id": "story-pay-n-spray",
-      "category": "building",
       "source": "added",
-      "deleted": false,
       "name": "Pay ’n Spray",
-      "assetType": "house:pay_n_spray",
-      "seed": 88421,
+      "category": "building",
+      "deleted": false,
       "pos": [
-        151.12535,
+        151.5,
         0,
-        -43.17853
+        -43
       ],
-      "rotY": -0.83576662,
+      "rotY": -0.836,
       "scale": 1,
       "pad": {
         "mode": "hidden",
@@ -27678,74 +27090,76 @@
         "depth": 1,
         "x": 0,
         "z": 0
-      }
+      },
+      "assetType": "house:pay_n_spray",
+      "seed": 88421
     },
     {
       "id": "story-pay-n-spray-frontage-apron",
       "source": "added",
+      "name": "Garage approach apron",
       "category": "flat",
       "deleted": false,
-      "name": "Garage approach apron",
-      "seed": 1,
-      "assetType": "house:rh-arrival-apron",
-      "parentId": "story-pay-n-spray",
       "pos": [
-        143.2176465300282,
+        143.593,
         0,
-        -36.02983600522056
+        -35.851
       ],
-      "rotY": -0.83576662,
-      "scale": 1
+      "rotY": -0.836,
+      "scale": 1,
+      "assetType": "house:rh-arrival-apron",
+      "seed": 1,
+      "parentId": "story-pay-n-spray"
     },
     {
       "id": "story-pay-n-spray-frontage-hold",
       "source": "added",
+      "name": "Painted garage hold line",
       "category": "flat",
       "deleted": false,
-      "name": "Painted garage hold line",
-      "seed": 1,
-      "assetType": "house:rh-arrival-stop",
-      "parentId": "story-pay-n-spray",
       "pos": [
-        144.33036277814804,
+        144.705,
         0,
-        -37.03574979435463
+        -36.857
       ],
-      "rotY": -0.83576662,
-      "scale": 1
+      "rotY": -0.836,
+      "scale": 1,
+      "assetType": "house:rh-arrival-stop",
+      "seed": 1,
+      "parentId": "story-pay-n-spray"
     },
     {
       "id": "story-pay-n-spray-frontage-entry",
       "source": "added",
+      "name": "Painted garage entrance cue",
       "category": "flat",
       "deleted": false,
-      "name": "Painted garage entrance cue",
-      "seed": 1,
-      "assetType": "house:rh-arrival-chevron",
-      "parentId": "story-pay-n-spray",
       "pos": [
-        143.37342680476496,
+        143.748,
         0,
-        -36.17066393569933
+        -35.992
       ],
-      "rotY": -0.83576662,
-      "scale": 0.62
+      "rotY": -0.836,
+      "scale": 0.62,
+      "assetType": "house:rh-arrival-chevron",
+      "seed": 1,
+      "parentId": "story-pay-n-spray"
     },
     {
       "id": "vk-dealership-1",
       "source": "added",
       "name": "Vice Key Auto Sales",
       "category": "building",
-      "assetType": "house:autoDealership",
-      "seed": 6200,
       "deleted": false,
       "pos": [
         121.77,
         0,
         61.71
       ],
-      "rotY": -3.0257,
+      "rotY": -3.026,
       "scale": 1,
+      "assetType": "house:autoDealership",
+      "seed": 6200,
       "dealership": {
         "enabled": true,
         "label": "Vice Key Auto Sales",
@@ -27765,16 +27179,16 @@
       "source": "added",
       "name": "Vice Key Public Garage",
       "category": "building",
-      "assetType": "house:enclosedGaragePublic",
-      "seed": 6202,
       "deleted": false,
       "pos": [
         147.04,
         0,
         57.9
       ],
-      "rotY": -2.7892,
+      "rotY": -2.789,
       "scale": 1,
+      "assetType": "house:enclosedGaragePublic",
+      "seed": 6202,
       "garage": {
         "enabled": true,
         "buyable": false,
@@ -27794,84 +27208,790 @@
         ],
         "spawnHeadingOffset": 0
       }
+    },
+    {
+      "id": "added-35-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -160,
+        0,
+        40
+      ],
+      "rotY": 5.522,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 19256
+    },
+    {
+      "id": "added-20-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -128.5,
+        0,
+        50
+      ],
+      "rotY": 5.699,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 54823
+    },
+    {
+      "id": "added-21-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -140.5,
+        0,
+        52.5
+      ],
+      "rotY": 1.37,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 61857
+    },
+    {
+      "id": "added-22-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -131.5,
+        0,
+        57
+      ],
+      "rotY": 1.784,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 95032
+    },
+    {
+      "id": "added-23-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -122.5,
+        0,
+        60.5
+      ],
+      "rotY": 0.64,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 92380
+    },
+    {
+      "id": "added-24-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -128.5,
+        0,
+        64.5
+      ],
+      "rotY": 2.566,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 76137
+    },
+    {
+      "id": "added-25-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -119.5,
+        0,
+        64.5
+      ],
+      "rotY": 5.695,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 97653
+    },
+    {
+      "id": "added-27-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84,
+        0,
+        75.5
+      ],
+      "rotY": 2.937,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 20834
+    },
+    {
+      "id": "added-28-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -54.5,
+        0,
+        82.5
+      ],
+      "rotY": 3.215,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 45731
+    },
+    {
+      "id": "added-29-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -52,
+        0,
+        86
+      ],
+      "rotY": 0.539,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 2200
+    },
+    {
+      "id": "added-30-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -47.5,
+        0,
+        88
+      ],
+      "rotY": 5.265,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 18255
+    },
+    {
+      "id": "added-31-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -50.5,
+        0,
+        90
+      ],
+      "rotY": 5.559,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 3977
+    },
+    {
+      "id": "added-32-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -39,
+        0,
+        84.5
+      ],
+      "rotY": 3.324,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 49784
+    },
+    {
+      "id": "added-33-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -17,
+        0,
+        82.5
+      ],
+      "rotY": 5.326,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 43714
+    },
+    {
+      "id": "added-34-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        0,
+        0,
+        81.5
+      ],
+      "rotY": 3.421,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 87004
+    },
+    {
+      "id": "added-35-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        4,
+        0,
+        82.5
+      ],
+      "rotY": 3.18,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 50075
+    },
+    {
+      "id": "added-36-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        13,
+        0,
+        78
+      ],
+      "rotY": 4.479,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 66647
+    },
+    {
+      "id": "added-37-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        22,
+        0,
+        70
+      ],
+      "rotY": 3.381,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 17845
+    },
+    {
+      "id": "added-38-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        34.5,
+        0,
+        66.5
+      ],
+      "rotY": 5.729,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 18868
+    },
+    {
+      "id": "added-39-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        41.5,
+        0,
+        70
+      ],
+      "rotY": 6.254,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 2220
+    },
+    {
+      "id": "added-40-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        86.5,
+        0,
+        78
+      ],
+      "rotY": 3.785,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 57241
+    },
+    {
+      "id": "added-41-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        173,
+        0,
+        88.5
+      ],
+      "rotY": 5.664,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 26257
+    },
+    {
+      "id": "added-42-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        171.5,
+        0,
+        89
+      ],
+      "rotY": 1.972,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 71296
+    },
+    {
+      "id": "added-43-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        175,
+        0,
+        91
+      ],
+      "rotY": 1.364,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 16211
+    },
+    {
+      "id": "added-44-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        182.5,
+        0,
+        83
+      ],
+      "rotY": 5.231,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 98148
+    },
+    {
+      "id": "added-45-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        183,
+        0,
+        92
+      ],
+      "rotY": 4.776,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 98426
+    },
+    {
+      "id": "added-46-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        190,
+        0,
+        81.5
+      ],
+      "rotY": 5.845,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 81330
+    },
+    {
+      "id": "added-47-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        190.5,
+        0,
+        87.5
+      ],
+      "rotY": 5.267,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 42005
+    },
+    {
+      "id": "added-48-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        191,
+        0,
+        79.5
+      ],
+      "rotY": 0.301,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 92556
+    },
+    {
+      "id": "added-49-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        193.5,
+        0,
+        77
+      ],
+      "rotY": 2.101,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 97700
+    },
+    {
+      "id": "added-50-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        197.5,
+        0,
+        73.5
+      ],
+      "rotY": 2.672,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 7590
+    },
+    {
+      "id": "added-51-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        206.5,
+        0,
+        66
+      ],
+      "rotY": 1.013,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 92776
+    },
+    {
+      "id": "added-52-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        211,
+        0,
+        67.5
+      ],
+      "rotY": 4.498,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 41731
+    },
+    {
+      "id": "added-53-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        220,
+        0,
+        62.5
+      ],
+      "rotY": 4.175,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 28789
+    },
+    {
+      "id": "added-54-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        222,
+        0,
+        59.5
+      ],
+      "rotY": 3.96,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 51650
+    },
+    {
+      "id": "added-55-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        225.5,
+        0,
+        66.5
+      ],
+      "rotY": 5.079,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 1142
+    },
+    {
+      "id": "added-56-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        233,
+        0,
+        60.5
+      ],
+      "rotY": 1.87,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 2892
+    },
+    {
+      "id": "added-57-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        235,
+        0,
+        62
+      ],
+      "rotY": 3.015,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 91239
+    },
+    {
+      "id": "added-58-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        254.5,
+        0,
+        38
+      ],
+      "rotY": 5.047,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 56940
+    },
+    {
+      "id": "added-59-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        251.5,
+        0,
+        34
+      ],
+      "rotY": 3.679,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 6323
+    },
+    {
+      "id": "added-60-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        257.5,
+        0,
+        34.5
+      ],
+      "rotY": 3.172,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 35167
+    },
+    {
+      "id": "added-61-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        262.5,
+        0,
+        23.5
+      ],
+      "rotY": 1.834,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 69754
+    },
+    {
+      "id": "added-62-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        265.5,
+        0,
+        25
+      ],
+      "rotY": 2.668,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 95172
+    },
+    {
+      "id": "added-63-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        263,
+        0,
+        15.5
+      ],
+      "rotY": 5.304,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 97935
+    },
+    {
+      "id": "added-64-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        260,
+        0,
+        7.5
+      ],
+      "rotY": 1.543,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 49538
+    },
+    {
+      "id": "added-65-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        265.5,
+        0,
+        8.5
+      ],
+      "rotY": 4.981,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 56766
+    },
+    {
+      "id": "added-66-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        262.5,
+        0,
+        6.5
+      ],
+      "rotY": 5.683,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 20251
+    },
+    {
+      "id": "added-1-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -59.5,
+        0,
+        -13
+      ],
+      "rotY": 4.318,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 59972
+    },
+    {
+      "id": "added-2-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -93,
+        0,
+        -13.5
+      ],
+      "rotY": -0.265,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 26851
     }
-  ],
-  "ground": {
-    "overrides": [
-      {
-        "objectId": "added-1-house-redban",
-        "autoFence": false,
-        "driveway": false
-      },
-      {
-        "objectId": "vk-lot-87",
-        "autoFence": false,
-        "driveway": false
-      },
-      {
-        "objectId": "vk-lot-90",
-        "autoFence": false,
-        "driveway": false
-      },
-      {
-        "objectId": "vk-lot-91",
-        "autoFence": false,
-        "driveway": false
-      },
-      {
-        "objectId": "vk-redban-drive",
-        "role": "driveway",
-        "material": "concrete",
-        "color": "#a39c8a",
-        "priority": 63
-      },
-      {
-        "objectId": "vk-redban-apron",
-        "role": "parking",
-        "material": "concrete",
-        "color": "#a39c8a",
-        "priority": 65
-      },
-      {
-        "objectId": "vk-redban-pier-walk",
-        "role": "walkway",
-        "material": "gravel",
-        "color": "#aaa083",
-        "priority": 59,
-        "parkable": false
-      },
-      {
-        "objectId": "vk-coastal-pass-marina-1-access",
-        "role": "driveway",
-        "material": "asphalt",
-        "color": "#53565b",
-        "priority": 52,
-        "parkable": true
-      },
-      {
-        "objectId": "vk-coastal-pass-visitor-1-access",
-        "role": "driveway",
-        "material": "asphalt",
-        "color": "#53565b",
-        "priority": 52,
-        "parkable": true
-      },
-      {
-        "objectId": "vk-coastal-pass-visitor-3-access",
-        "role": "driveway",
-        "material": "asphalt",
-        "color": "#53565b",
-        "priority": 52,
-        "parkable": true
-      },
-      {
-        "objectId": "vk-coastal-pass-visitor-4-access",
-        "role": "driveway",
-        "material": "asphalt",
-        "color": "#53565b",
-        "priority": 52,
-        "parkable": true
-      }
-    ]
-  }
+  ]
 }

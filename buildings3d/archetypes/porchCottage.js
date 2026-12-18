@@ -191,14 +191,17 @@ export function buildPorchCottage(recipe, textures) {
       // Wide chimney base rising from ground up past roof
       const chimBase = createWorldBox(0.72, wallH + 0.4, 1.05, brickMat);
       chimBase.position.set(w * 0.5 + 0.28, (wallH + 0.4) * 0.5, 0.05);
+      chimBase.userData.buildingProp = "chimney";
       root.add(chimBase);
 
       const chimShaft = createWorldBox(0.56, roofH + 1.25, 0.68, brickMat);
       chimShaft.position.set(w * 0.5 + 0.2, wallH + (roofH + 1.25) * 0.5, 0.05);
+      chimShaft.userData.buildingProp = "chimney";
       root.add(chimShaft);
 
       const chimCap = createWorldBox(0.66, 0.14, 0.78, createPixelMaterial("#dcd8cc"));
       chimCap.position.set(w * 0.5 + 0.2, wallH + roofH + 1.28, 0.05);
+      chimCap.userData.buildingProp = "chimney";
       root.add(chimCap);
     }
 
@@ -206,6 +209,7 @@ export function buildPorchCottage(recipe, textures) {
     const crates = createCrateStack({ colorA: "#7c4c2c", colorB: "#5c351e" });
     crates.position.set(w * 0.5 + 0.45, 0, d * 0.5 + pDepth * 0.35);
     crates.userData.groundY = crates.position.y;
+    crates.userData.buildingProp = "crates";
     root.add(crates);
   } else {
     // Ref #1: Centered 4-pane window with AC unit on +X gable wall
@@ -231,6 +235,7 @@ export function buildPorchCottage(recipe, textures) {
       });
       awning.rotation.y = -Math.PI / 2;
       awning.position.set(-w * 0.5 - 0.42, slabH + 1.65, 0.1);
+      awning.userData.buildingProp = "awning";
       root.add(awning);
     }
   }
@@ -239,11 +244,13 @@ export function buildPorchCottage(recipe, textures) {
   if (f.roofVent) {
     const vent = createRoofVent();
     vent.position.set(w * 0.28, slabH + wallH + roofH * 0.55, 0.55);
+    vent.userData.buildingProp = "vent";
     root.add(vent);
   }
   if (f.tvAntenna || isFarmhouse) {
     const dish = createSatelliteDish();
     dish.position.set(-w * 0.15, slabH + wallH + roofH + 0.04, -0.15);
+    dish.userData.buildingProp = "dish";
     root.add(dish);
   }
 
@@ -333,44 +340,54 @@ export function buildPorchCottage(recipe, textures) {
     const jitter = ((recipe.seed * 37) % 10) / 10 - 0.5;
     const tree = createLeafyTree(1.05);
     tree.position.set(w * 0.5 + 2.7 + jitter * 0.7, 0, frontZ + 1.55 + jitter * 0.4);
+    tree.userData.buildingProp = "tree";
     yardGroup.add(tree);
     const backTree = createLeafyTree(0.85);
     backTree.position.set(w * 0.5 + 2.5 - jitter * 0.6, 0, -d * 0.5 - 2.0);
+    backTree.userData.buildingProp = "backTree";
     yardGroup.add(backTree);
 
     // Hedge along the front edge, right segment only (left is driveway).
     const hedge = createHedge(2.4 + Math.abs(jitter));
     hedge.position.set(w * 0.5 + 2.9, 0, frontZ + 2.65);
+    hedge.userData.buildingProp = "hedge";
     yardGroup.add(hedge);
 
     // Mailbox on the grass strip at the driveway mouth; bench + lawn chairs
     // spread across the front yard, clear of path, beds and hedge.
     const mailbox = createMailbox();
     mailbox.position.set(-w * 0.5 - 0.42, 0, frontZ + 2.7);
+    mailbox.userData.buildingProp = "mailbox";
     yardGroup.add(mailbox);
     const bench = createParkBench();
     bench.position.set(w * 0.5 + 0.95, 0, frontZ + 1.25);
     bench.rotation.y = jitter * 0.3;
+    bench.userData.buildingProp = "bench";
     yardGroup.add(bench);
     for (let i = 0; i < 2; i++) {
       const chair = createLawnChair({ seatColor: i ? "#e8e3d8" : (pal.awning || "#7fc4c9") });
       chair.position.set(0.55 + i * 0.9, 0, frontZ + 1.3);
       chair.rotation.y = -0.18 + i * 0.3 + jitter * 0.2;
+      chair.userData.buildingProp = "chair:" + i;
       yardGroup.add(chair);
     }
 
     // Side-yard clutter: bins, barrel, planter by the porch steps.
     const bin = createTrashCan(isFarmhouse ? "#4a5a48" : "#2e5c4e");
     bin.position.set(w * 0.5 + 0.72, 0, -d * 0.5 - 0.45);
+    bin.userData.buildingProp = "bin";
     yardGroup.add(bin);
     const barrel = createBarrel({ color: isFarmhouse ? "#7a4a2c" : "#2c7a73" });
     barrel.position.set(w * 0.5 + 1.45, 0, -d * 0.5 - 0.45);
+    barrel.userData.buildingProp = "barrel";
     yardGroup.add(barrel);
     const planter = createPlanterBox();
     planter.position.set(-w * 0.26 + 1.05, 0, frontZ + 0.42);
+    planter.userData.buildingProp = "planter";
     yardGroup.add(planter);
     const shrub = createPottedShrub();
     shrub.position.set(-w * 0.46, 0.18, frontZ - 0.35);
+    shrub.userData.buildingProp = "shrub";
     yardGroup.add(shrub);
 
     if (isFarmhouse) {
@@ -391,11 +408,13 @@ export function buildPorchCottage(recipe, textures) {
         }
       }
       garden.position.set(w * 0.5 + 2.35, 0, 0.15);
+      garden.userData.buildingProp = "garden";
       yardGroup.add(garden);
 
       const line = createClothesline();
       line.position.set(-0.9, 0, -d * 0.5 - 1.7);
       line.rotation.y = 0.15;
+      line.userData.buildingProp = "line";
       yardGroup.add(line);
 
       const logMat = createPixelMaterial("#7c4c2c");
@@ -405,6 +424,7 @@ export function buildPorchCottage(recipe, textures) {
           log.rotation.x = Math.PI / 2;
           log.position.set(w * 0.5 + 0.95, 0.14 + layer * 0.24, 1.15 + i * 0.28 + layer * 0.14);
           log.castShadow = true;
+          log.userData.buildingProp = "log";
           yardGroup.add(log);
         }
       }
@@ -413,9 +433,11 @@ export function buildPorchCottage(recipe, textures) {
       const bikes = createBikeRack();
       bikes.position.set(w * 0.5 + 0.85, 0, -d * 0.5 + 0.75);
       bikes.rotation.y = Math.PI / 2;
+      bikes.userData.buildingProp = "bikes";
       yardGroup.add(bikes);
       const crates = createCrateStack();
       crates.position.set(w * 0.5 + 0.68, 0, d * 0.5 - 0.4);
+      crates.userData.buildingProp = "crates";
       yardGroup.add(crates);
     }
 

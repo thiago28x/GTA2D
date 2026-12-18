@@ -108,11 +108,13 @@ export function buildBungalow(recipe, textures) {
     const shrubL = createPottedShrub();
     shrubL.position.set(doorX - 0.68, 0, mw.depth * 0.5 + 0.45);
     shrubL.userData.groundY = shrubL.position.y;
+    shrubL.userData.buildingProp = "shrubL";
     mainGroup.add(shrubL);
 
     const shrubR = createPottedShrub();
     shrubR.position.set(doorX + 0.72, 0, mw.depth * 0.5 + 0.45);
     shrubR.userData.groundY = shrubR.position.y;
+    shrubR.userData.buildingProp = "shrubR";
     mainGroup.add(shrubR);
   }
 
@@ -133,6 +135,7 @@ export function buildBungalow(recipe, textures) {
     const tank = createWaterTank();
     tank.position.set(mw.width * 0.5 + 0.36, 0, sideWinZ2 + 0.68);
     tank.userData.groundY = tank.position.y;
+    tank.userData.buildingProp = "tank";
     mainGroup.add(tank);
   }
 
@@ -147,6 +150,7 @@ export function buildBungalow(recipe, textures) {
     const ventY = slabH + mw.wallHeight + mw.roofHeight - Math.abs(ventX) * Math.tan(slopeAngle);
     const vent = createRoofVent();
     vent.position.set(ventX, ventY, -mw.depth * 0.14);
+    vent.userData.buildingProp = "vent";
     mainGroup.add(vent);
   }
 
@@ -154,6 +158,7 @@ export function buildBungalow(recipe, textures) {
     const antenna = createTVAntenna();
     antenna.position.set(0.15, slabH + mw.wallHeight + mw.roofHeight - 0.1, -mw.depth * 0.38);
     antenna.rotation.y = -0.35;
+    antenna.userData.buildingProp = "antenna";
     mainGroup.add(antenna);
   }
 
@@ -200,6 +205,7 @@ export function buildBungalow(recipe, textures) {
       const skylight = createSkylight({ width: 0.68, depth: 0.92 });
       skylight.position.set(sideCenterX - 0.15, skyY, sideCenterZ + skyZ);
       skylight.rotation.x = slopeAngle;
+      skylight.userData.buildingProp = "skylight";
       sideGroup.add(skylight);
     }
 
@@ -210,6 +216,7 @@ export function buildBungalow(recipe, textures) {
         slabH + sw.wallHeight + sw.roofHeight - 0.35,
         sideCenterZ - 0.32
       );
+      chimney.userData.buildingProp = "chimney";
       sideGroup.add(chimney);
     }
 
@@ -224,6 +231,7 @@ export function buildBungalow(recipe, textures) {
   } else if (f.chimney) {
     const chimney = createChimney({ bodyColor: pal.chimney });
     chimney.position.set(-mw.width * 0.25, slabH + mw.wallHeight + mw.roofHeight - 0.4, -0.6);
+    chimney.userData.buildingProp = "chimney";
     root.add(chimney);
   }
 
@@ -263,12 +271,14 @@ export function buildBungalow(recipe, textures) {
     const mowerBody = createWorldBox(0.55, 0.34, 0.68, createPixelMaterial("#cc3d2b"));
     mowerBody.position.set(cpCenterX + 0.2, 0.22, cpCenterZ + 0.1);
     mowerBody.userData.groundY = mowerBody.position.y;
+    mowerBody.userData.buildingProp = "mower";
     cpGroup.add(mowerBody);
 
     const mowerHandle = createWorldBox(0.42, 0.55, 0.06, createPixelMaterial("#2c3238"));
     mowerHandle.position.set(cpCenterX + 0.2, 0.55, cpCenterZ - 0.22);
     mowerHandle.rotation.x = -0.35;
     mowerHandle.userData.groundY = mowerHandle.position.y;
+    mowerHandle.userData.buildingProp = "mower";
     cpGroup.add(mowerHandle);
 
     root.add(cpGroup);
@@ -300,6 +310,7 @@ export function buildBungalow(recipe, textures) {
         const mailbox = createMailbox();
         mailbox.position.set(carportAttachX - driveLen + 0.9, 0, carportCenterZ + driveW * 0.5 + 0.45);
         mailbox.rotation.y = Math.PI / 2;
+        mailbox.userData.buildingProp = "mailbox";
         yardGroup.add(mailbox);
       }
     }

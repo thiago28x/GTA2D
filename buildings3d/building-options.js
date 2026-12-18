@@ -1,0 +1,80 @@
+import { generateRecipeFromSeed } from "./recipes.js";
+
+export function randomBuildingSeed() {
+  return Math.floor(1 + Math.random() * 99998);
+}
+
+export const PROP_NAMES = {
+  sideWing: "Side wing", carport: "Carport", doorAwning: "Awning", shutteredBay: "Shutters",
+  acUnit: "AC unit", skylight: "Skylight", chimney: "Chimney", tvAntenna: "Antenna",
+  roofVent: "Roof vent", waterTank: "Water tank", mailbox: "Mailbox", pottedShrubs: "Shrubs",
+  yardBase: "Yard base", awning: "Awning", dish: "Satellite dish", pool: "Pool & float",
+  dogHouse: "Doghouse", propaneTank: "Propane tank", lawnChair: "Lawn chairs", cooler: "Cooler",
+  clothesline: "Clothesline", stringLights: "String lights", tireStack: "Tires", shed: "Shed",
+  bbqGrill: "BBQ grill", wheelieBins: "Bins", trashBags: "Trash bags", flamingoOrnament: "Flamingos",
+};
+
+export function buildingOptions(recipe, trailerProps) {
+  if (!recipe) return {};
+  const options = { ...trailerProps };
+  const features = recipe.features || {};
+  const add = (...keys) => {
+    for (const key of keys) options[key] = !!features[key];
+  };
+  switch (recipe.archetype || "bungalow") {
+    case "bungalow":
+      for (const key of ["sideWing", "carport"]) {
+        if (recipe[key]) options[key] = !!recipe[key].enabled;
+      }
+      add("doorAwning", "shutteredBay", "acUnit", "chimney", "tvAntenna", "waterTank",
+          "roofVent", "pottedShrubs", "yardBase");
+      if (options.yardBase && options.carport) add("mailbox");
+      if (options.sideWing) add("skylight");
+      break;
+    case "porchCottage":
+      if (recipe.cottage.variant === "farmhouse") add("chimney");
+      else add("doorAwning", "acUnit", "tvAntenna");
+      add("roofVent", "yardBase");
+      break;
+    case "stiltHouse":
+      add("acUnit", "roofVent", "yardBase");
+      if (!["jakeBlue", "bayouCabin"].includes(recipe.stilt.variant)) add("skylight");
+      break;
+    case "mobileHome":
+      for (const key of ["acUnit", "roofVent", "waterTank", "mailbox"]) {
+        options[key] = recipe.props?.[key] !== false;
+      }
+      break;
+    case "roadsideStand": add("doorAwning", "yardBase"); break;
+    case "redbanMarina": options.yardBase = features.yardBase !== false; break;
+  }
+  if (recipe.details && "roofAntenna" in recipe.details) options.tvAntenna = recipe.details.roofAntenna;
+  return options;
+}
+
+// Keep overrides separate from the preset so neighboring instances stay independent.
+export function withBuildingProps(base, props, propOffsets) {
+  if (!props && !propOffsets) return base;
+  const recipe = structuredClone(base);
+  recipe.propOffsets = propOffsets;
+  if (!props) return recipe;
+  recipe.props = props;
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "sideWing" || key === "carport") {
+      if (recipe[key]) recipe[key].enabled = value;
+    } else if (key === "tvAntenna" && recipe.details && "roofAntenna" in recipe.details) {
+      recipe.details.roofAntenna = value;
+    } else {
+      (recipe.features ??= {})[key] = value;
+    }
+  }
+  return recipe;
+}
+
+export function lotRecipe(base, entry) {
+  const recipe = entry?.randomBuildingSeed
+    ? generateRecipeFromSeed(entry.randomBuildingSeed, null)
+    : structuredClone(base);
+  if (!entry?.randomBuildingSeed && recipe.features) recipe.features.yardBase = false;
+  return withBuildingProps(recipe, entry?.buildingProps, entry?.propOffsets);
+}

@@ -23,6 +23,10 @@ export class EditorMotionPreview {
     this.batches = new Map();
   }
 
+  invalidateBounds(object) {
+    this.cache.delete(object);
+  }
+
   bounds(object) {
     const cached = this.cache.get(object);
     if (cached) return cached;

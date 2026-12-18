@@ -498,7 +498,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const rotY = ov?.rotY !== undefined ? Number(ov.rotY) : (lot.rotY ?? 0);
     const scale = ov?.scale !== undefined ? Number(ov.scale) : (lot.scale ?? 1.0);
 
-    const { recipe, lotKind = "residential", parkCar = false } = lot;
+    const { lotKind = "residential", parkCar = false } = lot;
+    const recipe = ov?.randomBuildingSeed ? generateRecipeFromSeed(ov.randomBuildingSeed) : lot.recipe;
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
@@ -640,14 +641,15 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const z = Number(entry.pos?.[2]) || 0;
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
-      const sz = getApproxBuildingSize(srcLot.recipe, scale);
+      const recipe = entry.randomBuildingSeed ? generateRecipeFromSeed(entry.randomBuildingSeed) : srcLot.recipe;
+      const sz = getApproxBuildingSize(recipe, scale);
       const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push(
-        buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz, interior: entry.interior })
+        buildingAnchor({ id: entry.id, recipe, x, z, rotY, scale, sz, interior: entry.interior })
       );
-      if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
+      if (HOUSE_ARCHETYPES.has(recipe.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
     }

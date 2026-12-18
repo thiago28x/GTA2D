@@ -201,6 +201,7 @@ export function buildCommercialHall(recipe, textures) {
       for (const hx of [-w * 0.24, w * 0.22]) {
         const hvac = createWorldBox(1.15, 0.62, 1.05, createPixelMaterial("#cfd6dc"));
         hvac.position.set(hx, slabH + wallH + 0.62, -d * 0.12);
+        hvac.userData.buildingProp = hx < 0 ? "hvac:0" : "hvac:1";
         root.add(hvac);
       }
     } else {
@@ -230,6 +231,7 @@ export function buildCommercialHall(recipe, textures) {
       trimMaterial: createPixelMaterial(pal.awningTrim || pal.roofTrim || "#2c3240"),
     });
     awning.position.set(0, slabH + wallH * 0.68, d * 0.5 + 0.72);
+    awning.userData.buildingProp = "awning";
     root.add(awning);
     // Neon strip + warm bulb row along the awning front edge, and a
     // neon header line over the storefront windows/door.
@@ -270,10 +272,12 @@ export function buildCommercialHall(recipe, textures) {
     // Dumpster / crates & trash can at side corner
     const dumpster = createWorldBox(1.35, 0.95, 0.95, createPixelMaterial("#2c6655"));
     dumpster.position.set(-w * 0.5 - 0.78, 0.48, -d * 0.25);
+    dumpster.userData.buildingProp = "dumpster";
     root.add(dumpster);
 
     const trash = createTrashCan();
     trash.position.set(w * 0.5 + 0.45, 0, d * 0.42);
+    trash.userData.buildingProp = "trash";
     root.add(trash);
 
     if (cfg.theme === "barber") {
@@ -299,9 +303,11 @@ export function buildCommercialHall(recipe, textures) {
         const crate = createCrateStack();
         crate.scale.set(0.65, 0.65, 0.65);
         crate.position.set(w * 0.04 + i * 1.1, slabH, d * 0.5 + 0.58);
+        crate.userData.buildingProp = "crate:" + i;
         root.add(crate);
         const fruitTop = createWorldBox(0.45, 0.12, 0.45, createPixelMaterial(binColors[i]));
         fruitTop.position.set(w * 0.04 + i * 1.1, slabH + 0.52, d * 0.5 + 0.58);
+        fruitTop.userData.buildingProp = "crate:" + i;
         root.add(fruitTop);
       }
     }
@@ -350,6 +356,7 @@ export function buildCommercialHall(recipe, textures) {
   // Roof vents
   const vent = createRoofVent();
   vent.position.set(w * 0.28, roofPeakY - 0.15, -d * 0.22);
+  vent.userData.buildingProp = "vent";
   root.add(vent);
 
   // Opt-in integrated parking + exterior dressing (presets only; procedural

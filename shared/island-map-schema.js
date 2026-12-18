@@ -1,3 +1,4 @@
+import { PROP_NAMES } from "../buildings3d/building-options.js";
 import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
@@ -69,6 +70,8 @@ export const DEFAULT_ROADS = Object.freeze({
   crossStreetsX: [-82, -48, -14, 20, 54, 86],
 });
 
+export const MAX_FENCE_LINES = 2000;
+
 export function normalizeGround(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const overrides = [];
@@ -96,6 +99,21 @@ export function normalizeGround(raw) {
     }
   }
   const ground = { overrides };
+  const validPoint = p => Array.isArray(p) && p.length === 2 &&
+    p.every(n => Number.isFinite(n) && Math.abs(n) <= 500);
+  if (Array.isArray(raw.fenceLines)) {
+    const lines = [];
+    for (const line of raw.fenceLines.slice(0, MAX_FENCE_LINES)) {
+      if (!validPoint(line?.a) || !validPoint(line.b) || !["hedge", "picket", "wall"].includes(line.kind)) continue;
+      const a = line.a.map(round3), b = line.b.map(round3);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= .5) lines.push({ a, b, kind: line.kind });
+    }
+    if (lines.length) ground.fenceLines = lines;
+  }
+  if (Array.isArray(raw.hiddenFences)) {
+    const keys = raw.hiddenFences.filter(k => typeof k === "string" && /^[a-z0-9]{2,14}$/.test(k));
+    if (keys.length) ground.hiddenFences = [...new Set(keys)];
+  }
   if (raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache)) {
     const cache = {};
     if (Number.isFinite(Number(raw.cache.version))) cache.version = Math.floor(Number(raw.cache.version));
@@ -104,7 +122,7 @@ export function normalizeGround(raw) {
     if (Number.isFinite(Number(raw.cache.diagnosticCount))) cache.diagnosticCount = Math.max(0, Math.floor(Number(raw.cache.diagnosticCount)));
     if (Object.keys(cache).length) ground.cache = cache;
   }
-  if (!overrides.length && !ground.cache) return null;
+  if (!overrides.length && !ground.cache && !ground.fenceLines && !ground.hiddenFences) return null;
   return ground;
 }
 
@@ -214,7 +232,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
           if(!validWalkway(w)||seen.has(w.id))return false;
           seen.add(w.id);return true;
-        }).map(({id,name,width,surface,points})=>({id,name,width:round3(width),surface,points:points.map(p=>p.map(round3))}));
+        }).map(({id,name,width,surface,color,points})=>({id,name,width:round3(width),surface,
+          ...(color ? {color} : {}),points:points.map(p=>p.map(round3))}));
         if (walks.length) terrain.walkways=walks;
       }
       const widths = rawTerrain.beachWidths;
@@ -291,6 +310,20 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         scale,
         ...(entry.foundation === "flatten" ? { foundation: "flatten" } : {}),
       };
+      if (normalized.category === "building") {
+        const props = Object.entries(entry.buildingProps || {}).filter(([key, value]) =>
+          Object.hasOwn(PROP_NAMES, key) && typeof value === "boolean");
+        if (props.length) normalized.buildingProps = Object.fromEntries(props);
+        const offsets = Object.entries(entry.propOffsets || {}).filter(([id, pair]) =>
+          /^[a-zA-Z][a-zA-Z0-9]{0,39}(:[0-9]{1,3})?$/.test(id) &&
+          Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && Math.abs(n) <= 500)
+        ).slice(0, 128);
+        if (offsets.length) normalized.propOffsets = Object.fromEntries(offsets);
+        if (source !== "added" && Number.isInteger(entry.randomBuildingSeed) &&
+            entry.randomBuildingSeed > 0 && entry.randomBuildingSeed <= 99998) {
+          normalized.randomBuildingSeed = entry.randomBuildingSeed;
+        }
+      }
       if (entry.pad && typeof entry.pad === "object") {
         normalized.pad = normalizePad(entry.pad);
         if (normalized.pad.mode === "original" && Array.isArray(entry.pad.decks)) {

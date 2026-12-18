@@ -341,38 +341,6 @@
         ]
       },
       {
-        "id": "road-suburb-mxjul0mk-9",
-        "name": "Suburb 5",
-        "type": "suburb",
-        "sidewalk": "none",
-        "median": "double_yellow",
-        "crosswalks": true,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 3.2,
-        "homeSpacing": 3.5,
-        "commerceSetback": 1.8,
-        "commerceSpacing": 2,
-        "points": [
-          [
-            -123.5,
-            20.5
-          ],
-          [
-            -105.5,
-            25.5
-          ]
-        ]
-      },
-      {
         "id": "road-suburb-mxjvqrv2-1",
         "name": "Suburb 6",
         "type": "suburb",
@@ -437,6 +405,153 @@
           [
             138,
             -123
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxs80qv1-1",
+        "name": "Suburb 10",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "planter",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "cutEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 0,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -7.4,
+            -60.8
+          ],
+          [
+            -7.4,
+            -60.8
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxs80qv1-1-cut-3",
+        "name": "Suburb 10 B",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "planter",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": false,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "cutStart": true,
+        "cutEnd": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 0,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            -5.96,
+            -60.87
+          ],
+          [
+            -5.96,
+            -60.87
+          ]
+        ]
+      },
+      {
+        "id": "road-suburb-mxs8m7vq-4",
+        "name": "Suburb 10",
+        "type": "suburb",
+        "sidewalk": "standard",
+        "median": "planter",
+        "crosswalks": true,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 0,
+        "homeSpacing": 0,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            9.5,
+            -67.5
+          ],
+          [
+            50.5,
+            -73.5
+          ],
+          [
+            57,
+            -60.5
+          ],
+          [
+            48,
+            -51.5
+          ],
+          [
+            29,
+            -52.5
+          ],
+          [
+            9.5,
+            -67.5
+          ],
+          [
+            0,
+            -75
+          ],
+          [
+            -14,
+            -80
+          ],
+          [
+            -26.5,
+            -75
+          ],
+          [
+            -29,
+            -64.5
+          ],
+          [
+            -21,
+            -53
+          ],
+          [
+            -5,
+            -54
+          ],
+          [
+            4,
+            -60.5
+          ],
+          [
+            9.5,
+            -67.5
           ]
         ]
       }
@@ -7810,7 +7925,7 @@
     {
       "id": "parked-car-4",
       "source": "default",
-      "name": "Toyoda Corrala",
+      "name": "Fjord F-OneFiddy",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7824,7 +7939,7 @@
     {
       "id": "parked-car-5",
       "source": "default",
-      "name": "Meyers Minx Buggy",
+      "name": "Chevre Opala Diplomata",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7838,7 +7953,7 @@
     {
       "id": "parked-car-6",
       "source": "default",
-      "name": "Fjord F-OneFiddy",
+      "name": "Folkswagen Bug",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7852,7 +7967,7 @@
     {
       "id": "parked-car-7",
       "source": "default",
-      "name": "Chevre Monza",
+      "name": "Jeepers Dangler",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7866,7 +7981,7 @@
     {
       "id": "parked-car-8",
       "source": "default",
-      "name": "Chevre Monza",
+      "name": "Folkswagen Bug",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7880,7 +7995,7 @@
     {
       "id": "parked-car-9",
       "source": "default",
-      "name": "Fjord Mustbang Convertible",
+      "name": "Schwin Bicycle",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7894,7 +8009,7 @@
     {
       "id": "parked-car-10",
       "source": "default",
-      "name": "Chevre Impaled '64 Lowrider",
+      "name": "Jeepers Dangler",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7908,7 +8023,7 @@
     {
       "id": "parked-car-11",
       "source": "default",
-      "name": "Chevre Camero SS",
+      "name": "Folkswagen Gulf",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7922,7 +8037,7 @@
     {
       "id": "parked-car-12",
       "source": "default",
-      "name": "Chevre Impaled '64 Lowrider",
+      "name": "Volvlo 240 Brick",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7936,7 +8051,7 @@
     {
       "id": "parked-car-13",
       "source": "default",
-      "name": "Schwin Bicycle",
+      "name": "Merciless E350",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7950,7 +8065,7 @@
     {
       "id": "parked-car-14",
       "source": "default",
-      "name": "Fjord Exploder",
+      "name": "Meyers Minx Buggy",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7964,7 +8079,7 @@
     {
       "id": "parked-car-15",
       "source": "default",
-      "name": "Folkswagen Gulf",
+      "name": "Toyoda Corrala",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7978,7 +8093,7 @@
     {
       "id": "parked-car-16",
       "source": "default",
-      "name": "Merciless E350",
+      "name": "Handa CRF450 Dirt Bike",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7992,7 +8107,7 @@
     {
       "id": "parked-car-17",
       "source": "default",
-      "name": "Folkswagen Gulf",
+      "name": "Folkswagen Bug",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -8006,7 +8121,7 @@
     {
       "id": "parked-car-18",
       "source": "default",
-      "name": "Fjord Mustbang Convertible",
+      "name": "Fjord F-OneFiddy",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -8020,7 +8135,7 @@
     {
       "id": "parked-car-19",
       "source": "default",
-      "name": "Volvlo 240 Brick",
+      "name": "Chevre Opala Diplomata",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -8034,7 +8149,7 @@
     {
       "id": "parked-car-20",
       "source": "default",
-      "name": "Linguini Hurricane",
+      "name": "Chevre El Caminbro",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -8107,7 +8222,11 @@
       "rotY": 0.262,
       "scale": 1,
       "assetType": "house:ref5",
-      "seed": 21845
+      "seed": 21845,
+      "interior": {
+        "enabled": true,
+        "type": "grocery"
+      }
     },
     {
       "id": "added-106-house-ref1",
@@ -8460,22 +8579,6 @@
       },
       "assetType": "house:ocean_view_hotel",
       "seed": 51007
-    },
-    {
-      "id": "added-4-house-trailer-double-wide",
-      "source": "added",
-      "name": "Double-Wide Trailer",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        8.5,
-        0,
-        -39.5
-      ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "house:trailer_double_wide",
-      "seed": 73937
     }
   ]
 }

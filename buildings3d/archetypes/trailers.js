@@ -221,7 +221,7 @@ function place(g, obj, x, z, ry = 0, y = 0.1) {
 }
 
 // ---- variants -------------------------------------------------------------
-function singleWide(g, detail, metal) {
+function singleWide(g, detail, metal, prop) {
   lot(g, 13, 9, 11.5, 5.2);
   const siding=metal("#e8dfc6","#9e9c82",{repeat:2,rough:true});
   const cap=metal("#aeb0a0","#747c73",{repeat:4,vertical:true});
@@ -242,24 +242,25 @@ function singleWide(g, detail, metal) {
   box(g, 2.4, 0.16, 1.5, M("#9a7a54"), -2.6, 0.72, 1.85);
   for (const [lx, lz] of [[-3.7, 2.5], [-1.5, 2.5]]) cyl(g, 0.06, 0.06, 0.72, M("#6e5136"), lx, 0.36, lz, 6);
   steps(g, -2.6, 2.75, 0.72);
-  awning(g, detail, 1.6, 2.85, 0.95, 5.6, "#7a9e6a");
-  lawnChair(g, 0.6, 2.6, 0.3); lawnChair(g, 1.7, 2.7, -0.2, "#e88aa8");
-  cooler(detail, 2.6, 2.5, 0.4);
-  place(detail, createBbqGrill(), 4.1, 2.3, -0.4);
-  place(g, createPropaneTank(), 5.15, 0.6);
-  place(detail, createFlamingoOrnament(), -4.6, 3.1, 0.6);
-  place(detail, createFlamingoOrnament(), -4.05, 3.45, -0.4);
-  dish(detail, 3.9, 3.1, -0.9);
-  acUnit(g, -3.6, 3.1, -0.6);
-  clothesline(g, 3.4, 3.9, 2.8, 0.15);
-  tireStack(detail, -5.3, -0.4, 3);
-  dogHouse(detail, 5.2, 3.6, -0.5);
-  mailbox(detail, -5.6, 4.1);
-  place(detail, createTrashBags(), 5.6, -1.9);
-  stringLights(detail, V(-3.8, 2.7, 2.55), V(4.2, 2.55, 2.4));
+  prop("awning", () => awning(g, detail, 1.6, 2.85, 0.95, 5.6, "#7a9e6a"));
+  prop("lawnChair", () => lawnChair(g, 0.6, 2.6, 0.3));
+  prop("lawnChair", () => lawnChair(g, 1.7, 2.7, -0.2, "#e88aa8"));
+  prop("cooler", () => cooler(detail, 2.6, 2.5, 0.4));
+  prop("bbqGrill", () => place(detail, createBbqGrill(), 4.1, 2.3, -0.4));
+  prop("propaneTank", () => place(g, createPropaneTank(), 5.15, 0.6));
+  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -4.6, 3.1, 0.6));
+  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -4.05, 3.45, -0.4));
+  prop("dish", () => dish(detail, 3.9, 3.1, -0.9));
+  prop("acUnit", () => acUnit(g, -3.6, 3.1, -0.6));
+  prop("clothesline", () => clothesline(g, 3.4, 3.9, 2.8, 0.15));
+  prop("tireStack", () => tireStack(detail, -5.3, -0.4, 3));
+  prop("dogHouse", () => dogHouse(detail, 5.2, 3.6, -0.5));
+  prop("mailbox", () => mailbox(detail, -5.6, 4.1));
+  prop("trashBags", () => place(detail, createTrashBags(), 5.6, -1.9));
+  prop("stringLights", () => stringLights(detail, V(-3.8, 2.7, 2.55), V(4.2, 2.55, 2.4)));
 }
 
-function doubleWide(g, detail, metal) {
+function doubleWide(g, detail, metal, prop) {
   lot(g, 14, 10, 12, 6.4);
   const walls=metal("#ccd6d1","#8e9b91",{repeat:3});
   const roofMat=metal("#686c62","#463f35",{repeat:5,vertical:true,rough:true});
@@ -286,24 +287,27 @@ function doubleWide(g, detail, metal) {
   pr.rotation.x = 0.16;
   for (const px of [-2.2, 0.4, 3.0]) cyl(g, 0.07, 0.07, 2.15, M("#f2f2ee"), px, 1.9, 3.4, 8);
   steps(g, 0.4, 3.65, 0.78);
-  lawnChair(g, -1.5, 2.7, 0.2); lawnChair(g, 2.3, 2.7, -0.3, "#6ab8d8");
-  cooler(detail, 1.35, 2.85, 0.2, "#c22a3a");
+  prop("lawnChair", () => lawnChair(g, -1.5, 2.7, 0.2));
+  prop("lawnChair", () => lawnChair(g, 2.3, 2.7, -0.3, "#6ab8d8"));
+  prop("cooler", () => cooler(detail, 1.35, 2.85, 0.2, "#c22a3a"));
   // kiddie pool with inflatable flamingo
-  cyl(g, 1.05, 1.05, 0.32, M("#2c9ed8"), -4.4, 0.26, 3.2, 20);
-  cyl(g, 0.92, 0.92, 0.06, M("#9adcf2"), -4.4, 0.4, 3.2, 20);
-  place(g, createInflatableFlamingo(), -4.4, 3.2, 0.7, 0.42);
-  place(detail, createBbqGrill(), 4.6, 2.9, 0.3);
-  shed(g, 5.6, -2.2, -0.2);
-  place(g, createPropaneTank(), -5.7, -1.6);
-  dish(detail,-3.4,3.89,-.79);
-  acUnit(g, 4.9, 0.1, 0.9);
-  mailbox(detail, -6.1, 4.4);
-  place(detail, createWheelieBins(), 6.0, 1.8, 0.3);
-  dogHouse(detail, -5.9, 0.6, 0.9);
-  stringLights(detail, V(-2.2, 2.85, 3.45), V(3.0, 2.85, 3.45), 0.28);
+  prop("pool", () => {
+    cyl(g, 1.05, 1.05, 0.32, M("#2c9ed8"), -4.4, 0.26, 3.2, 20);
+    cyl(g, 0.92, 0.92, 0.06, M("#9adcf2"), -4.4, 0.4, 3.2, 20);
+    place(g, createInflatableFlamingo(), -4.4, 3.2, 0.7, 0.42);
+  });
+  prop("bbqGrill", () => place(detail, createBbqGrill(), 4.6, 2.9, 0.3));
+  prop("shed", () => shed(g, 5.6, -2.2, -0.2));
+  prop("propaneTank", () => place(g, createPropaneTank(), -5.7, -1.6));
+  prop("dish", () => dish(detail,-3.4,3.89,-.79));
+  prop("acUnit", () => acUnit(g, 4.9, 0.1, 0.9));
+  prop("mailbox", () => mailbox(detail, -6.1, 4.4));
+  prop("wheelieBins", () => place(detail, createWheelieBins(), 6.0, 1.8, 0.3));
+  prop("dogHouse", () => dogHouse(detail, -5.9, 0.6, 0.9));
+  prop("stringLights", () => stringLights(detail, V(-2.2, 2.85, 3.45), V(3.0, 2.85, 3.45), 0.28));
 }
 
-function gulfstream(g, detail, metal) {
+function gulfstream(g, detail, metal, prop) {
   lot(g, 12, 8.5, 10, 4.6);
   // Long low travel trailer with chamfered nose and a distinct blue/orange two-tone.
   const siding=metal("#e1ddcc","#a4a591",{repeat:2,rough:true});
@@ -337,20 +341,21 @@ function gulfstream(g, detail, metal) {
   cyl(g, 0.17, 0.17, 0.62, M("#e8e4da"), 4.15, 0.95, -0.42, 12);
   for (const bx of [-3.9, 2.9]) cyl(g, 0.09, 0.13, 0.65, M("#8a929c"), bx, 0.42, 0.35, 8); // stabilizers
   steps(g, 1.9, 0.95, 0.68);
-  awning(g, detail, -0.9, 2.78, 0.6, 6.4, "#2c6ea8", 1.9);
+  prop("awning", () => awning(g, detail, -0.9, 2.78, 0.6, 6.4, "#2c6ea8", 1.9));
   box(g, 4.6, 0.06, 2.2, M("#c25a7e"), -0.9, 0.16, 1.9); // outdoor rug
-  lawnChair(g, -2.2, 2.0, 0.5, "#e07a2e"); lawnChair(g, -1.1, 2.15, 0.1);
-  cooler(detail, 0.15, 1.9, -0.3);
-  place(detail, createBbqGrill(), 1.2, 2.2, 0.2);
-  place(detail, createFlamingoOrnament(), -4.4, 2.6, 0.4);
-  acUnit(g, -1.6, 3.02, -0.7);
-  dish(detail, 2.6, 2.95, -0.9);
-  tireStack(detail, -4.9, -1.8, 2);
-  mailbox(detail, -5.4, 3.7);
-  stringLights(detail, V(-3.9, 2.45, 2.35), V(2.1, 2.45, 2.35));
+  prop("lawnChair", () => lawnChair(g, -2.2, 2.0, 0.5, "#e07a2e"));
+  prop("lawnChair", () => lawnChair(g, -1.1, 2.15, 0.1));
+  prop("cooler", () => cooler(detail, 0.15, 1.9, -0.3));
+  prop("bbqGrill", () => place(detail, createBbqGrill(), 1.2, 2.2, 0.2));
+  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -4.4, 2.6, 0.4));
+  prop("acUnit", () => acUnit(g, -1.6, 3.02, -0.7));
+  prop("dish", () => dish(detail, 2.6, 2.95, -0.9));
+  prop("tireStack", () => tireStack(detail, -4.9, -1.8, 2));
+  prop("mailbox", () => mailbox(detail, -5.4, 3.7));
+  prop("stringLights", () => stringLights(detail, V(-3.9, 2.45, 2.35), V(2.1, 2.45, 2.35)));
 }
 
-function airstream(g, detail, metal) {
+function airstream(g, detail, metal, prop) {
   lot(g, 11.5, 8.5, 9.5, 4.4);
   // Riveted aluminum: one smooth travel silhouette with four tapered end rings,
   // not a grid of protruding circumferential toruses.
@@ -389,18 +394,19 @@ function airstream(g, detail, metal) {
   beam(g, V(3.6, 0.7, 0.0), V(5.0, 0.52, -0.7), 0.06, M("#3a3e46"));
   box(g, 0.55, 0.85, 0.95, M("#c8cdd2"), 4.35, 1.0, -0.7);
   steps(g, 1.6, 0.85, 0.7);
-  awning(g, detail, -1.0, 2.8, 0.5, 5.8, "#e88aa8", 1.9);
+  prop("awning", () => awning(g, detail, -1.0, 2.8, 0.5, 5.8, "#e88aa8", 1.9));
   box(g, 4.2, 0.06, 2.1, M("#2e8a94"), -1.0, 0.16, 1.85);
-  lawnChair(g, -2.0, 2.0, 0.4, "#f2e39a"); lawnChair(g, -0.9, 2.1, 0.0, "#e88aa8");
-  cooler(detail, 0.3, 1.85, 0.3, "#e88aa8");
-  place(detail, createFlamingoOrnament(), -4.2, 2.5, -0.5);
-  place(detail, createFlamingoOrnament(), 3.6, 2.3, 0.8);
-  acUnit(g, -0.8, 3.06, -0.7);
-  mailbox(detail, -5.1, 3.6);
-  stringLights(detail, V(-3.7, 2.5, 2.25), V(1.7, 2.5, 2.25));
+  prop("lawnChair", () => lawnChair(g, -2.0, 2.0, 0.4, "#f2e39a"));
+  prop("lawnChair", () => lawnChair(g, -0.9, 2.1, 0.0, "#e88aa8"));
+  prop("cooler", () => cooler(detail, 0.3, 1.85, 0.3, "#e88aa8"));
+  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -4.2, 2.5, -0.5));
+  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), 3.6, 2.3, 0.8));
+  prop("acUnit", () => acUnit(g, -0.8, 3.06, -0.7));
+  prop("mailbox", () => mailbox(detail, -5.1, 3.6));
+  prop("stringLights", () => stringLights(detail, V(-3.7, 2.5, 2.25), V(1.7, 2.5, 2.25)));
 }
 
-function classC(g, detail, metal) {
+function classC(g, detail, metal, prop) {
   lot(g, 12.5, 8.5, 10.5, 4.8);
   const shell=metal("#dfd9cc","#aeaa98",{repeat:2,rough:true});
   const roof=metal("#d1cab7","#9b9b87",{repeat:2});
@@ -445,19 +451,20 @@ function classC(g, detail, metal) {
   const spare = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.14, 5, 12), M("#23252b"));
   spare.position.set(-4.55, 1.15, 0.05); spare.rotation.y = Math.PI / 2; spare.castShadow = true; g.add(spare);
   steps(g, 0.9, 1.0, 0.72);
-  awning(g, detail, -1.5, 3.05, 0.65, 6.2, "#7a4a9e", 2.0);
+  prop("awning", () => awning(g, detail, -1.5, 3.05, 0.65, 6.2, "#7a4a9e", 2.0));
   box(g, 4.4, 0.06, 2.2, M("#5a626e"), -1.5, 0.16, 2.0);
-  lawnChair(g, -2.6, 2.1, 0.4); lawnChair(g, -1.5, 2.25, 0.0, "#7a4a9e");
-  cooler(detail, -0.3, 2.0, 0.2);
-  place(detail, createBbqGrill(), 0.7, 2.3, -0.3);
-  place(g, createPropaneTank(), -5.1, 0.9);
-  acUnit(g, -1.8, 3.22, -0.7);
-  dish(detail, 0.6, 3.22, -0.9);
-  mailbox(detail, -5.6, 3.7);
-  stringLights(detail, V(-4.4, 2.72, 2.5), V(1.4, 2.72, 2.5));
+  prop("lawnChair", () => lawnChair(g, -2.6, 2.1, 0.4));
+  prop("lawnChair", () => lawnChair(g, -1.5, 2.25, 0.0, "#7a4a9e"));
+  prop("cooler", () => cooler(detail, -0.3, 2.0, 0.2));
+  prop("bbqGrill", () => place(detail, createBbqGrill(), 0.7, 2.3, -0.3));
+  prop("propaneTank", () => place(g, createPropaneTank(), -5.1, 0.9));
+  prop("acUnit", () => acUnit(g, -1.8, 3.22, -0.7));
+  prop("dish", () => dish(detail, 0.6, 3.22, -0.9));
+  prop("mailbox", () => mailbox(detail, -5.6, 3.7));
+  prop("stringLights", () => stringLights(detail, V(-4.4, 2.72, 2.5), V(1.4, 2.72, 2.5)));
 }
 
-function containerHome(g, detail, metal) {
+function containerHome(g, detail, metal, prop) {
   lot(g, 12, 9, 10, 5.4);
   // corrugated shipping container on blocks, cut openings, deck
   const sheet=metal("#4b8073","#395e57",{repeat:7,vertical:true,rough:true});
@@ -491,23 +498,24 @@ function containerHome(g, detail, metal) {
   for (const px of [-4.1, -0.5, 3.1]) cyl(g, 0.07, 0.07, 2.5, M("#6e5136"), px, 1.95, 2.75, 8);
   for (let i = 0; i < 7; i++) box(g, 0.14, 0.09, 2.5, M("#8a6a44"), -4.1 + i * 1.2, 3.24, 1.7);
   steps(g, 2.2, 3.0, 0.62);
-  lawnChair(g, -2.4, 1.9, 0.3, "#e07a2e"); lawnChair(g, -1.3, 2.0, -0.1);
-  cooler(detail, -0.2, 1.85, 0.4, "#1f7a6e");
-  place(detail, createBbqGrill(), 1.0, 2.1, 0.2);
+  prop("lawnChair", () => lawnChair(g, -2.4, 1.9, 0.3, "#e07a2e"));
+  prop("lawnChair", () => lawnChair(g, -1.3, 2.0, -0.1));
+  prop("cooler", () => cooler(detail, -0.2, 1.85, 0.4, "#1f7a6e"));
+  prop("bbqGrill", () => place(detail, createBbqGrill(), 1.0, 2.1, 0.2));
   // planter boxes with green blobs
   for (const px of [-3.8, 3.3]) {
     box(g, 1.1, 0.42, 0.5, M("#a85a3a"), px, 0.32, 3.3);
     ball(g, 0.34, M("#4a8a3c"), px - 0.28, 0.72, 3.3);
     ball(g, 0.4, M("#5a9e46"), px + 0.25, 0.78, 3.3);
   }
-  place(g, createPropaneTank(), 4.3, 0.6);
-  acUnit(g, -3.4, 3.32, -0.9);
-  dish(detail, 2.9, 3.32, -1.1);
-  mailbox(detail, -5.3, 4.0);
-  stringLights(detail, V(-4.1, 3.05, 2.75), V(3.1, 3.05, 2.75), 0.4);
+  prop("propaneTank", () => place(g, createPropaneTank(), 4.3, 0.6));
+  prop("acUnit", () => acUnit(g, -3.4, 3.32, -0.9));
+  prop("dish", () => dish(detail, 2.9, 3.32, -1.1));
+  prop("mailbox", () => mailbox(detail, -5.3, 4.0));
+  prop("stringLights", () => stringLights(detail, V(-4.1, 3.05, 2.75), V(3.1, 3.05, 2.75), 0.4));
 }
 
-function teardropCamp(g, detail, metal) {
+function teardropCamp(g, detail, metal, prop) {
   lot(g, 10.5, 8.5, 6.5, 4.2);
   // A visibly tapered galley end, with aluminum roof and warm two-tone paint.
   const cream=metal("#d6caba","#aa9f86",{repeat:1,aluminum:true});
@@ -558,13 +566,14 @@ function teardropCamp(g, detail, metal) {
   flame.position.set(0.4, 0.68, 2.3); flame.castShadow = true; g.add(flame);
   const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 10), M("#ffd76a"));
   flame2.position.set(0.4, 0.72, 2.3); g.add(flame2);
-  lawnChair(g, -0.75, 2.5, 1.1, "#c25a3a"); lawnChair(g, 1.55, 2.9, -2.2, "#2e8a94");
-  cooler(detail, -0.5, 1.55, 0.5, "#c22a3a");
-  place(detail, createFlamingoOrnament(), -3.9, 1.7, 0.5);
-  clothesline(g, -3.4, -3.3, 2.2, 0.15);
-  tireStack(detail, 4.3, -1.9, 2);
-  mailbox(detail, -4.7, 3.7);
-  stringLights(detail, V(-2.85, 2.0, 0.09), V(-0.15, 1.95, 0.09), 0.13);
+  prop("lawnChair", () => lawnChair(g, -0.75, 2.5, 1.1, "#c25a3a"));
+  prop("lawnChair", () => lawnChair(g, 1.55, 2.9, -2.2, "#2e8a94"));
+  prop("cooler", () => cooler(detail, -0.5, 1.55, 0.5, "#c22a3a"));
+  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -3.9, 1.7, 0.5));
+  prop("clothesline", () => clothesline(g, -3.4, -3.3, 2.2, 0.15));
+  prop("tireStack", () => tireStack(detail, 4.3, -1.9, 2));
+  prop("mailbox", () => mailbox(detail, -4.7, 3.7));
+  prop("stringLights", () => stringLights(detail, V(-2.85, 2.0, 0.09), V(-0.15, 1.95, 0.09), 0.13));
 }
 
 const VARIANTS = { singleWide, doubleWide, gulfstream, airstream, classC, container: containerHome, teardrop: teardropCamp };
@@ -575,6 +584,21 @@ export function buildTrailerHome(recipe, textures) {
   let seed = recipe.seed || 1;
   const metal = (paint, seam, opts) => paintedTrailerMetal(paint,seam,textures,{seed:seed++,...opts});
   const variant = recipe.trailer?.variant || "singleWide";
-  (VARIANTS[variant] || singleWide)(group,detail,metal);
+  // Record even disabled props so the editor can offer them again.
+  const props = group.userData.trailerProps = {};
+  // Some props span both detail levels. All their pieces share one drag handle.
+  const counts = new Map();
+  function prop(key, build) {
+    props[key] = recipe.props?.[key] !== false;
+    if (!props[key]) return;
+    const index = counts.get(key) ?? 0;
+    counts.set(key, index + 1);
+    const id = key + ":" + index;
+    const start = group.children.length, detailStart = detail.children.length;
+    build();
+    for (const part of group.children.slice(start)) part.userData.buildingProp = id;
+    for (const part of detail.children.slice(detailStart)) part.userData.buildingProp = id;
+  }
+  (VARIANTS[variant] || singleWide)(group, detail, metal, prop);
   return group;
 }

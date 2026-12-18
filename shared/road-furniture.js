@@ -163,6 +163,7 @@ function pointOnRoadPavement(x, z, samples, margin) {
   for (const { points, roadHalf, medianHalf } of samples) {
     const max = roadHalf + margin, min = Math.max(0, medianHalf - margin);
     if (max < min) continue;
+    let nearest = Infinity;
     for (let i = 0; i + 1 < points.length; i++) {
       const a = points[i], b = points[i + 1];
       if (x < Math.min(a[0], b[0]) - max || x > Math.max(a[0], b[0]) + max ||
@@ -170,8 +171,13 @@ function pointOnRoadPavement(x, z, samples, margin) {
       const dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz;
       const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2)) : 0;
       const distance = Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
-      if (distance <= max && distance >= min) return true;
+      if (distance <= max && !min) return true;
+      // A neighbouring span's end can be several metres from a point
+      // on the median. Only the closest span determines its lateral offset.
+      nearest = Math.min(nearest, distance);
+      if (nearest < min) break;
     }
+    if (nearest <= max && nearest >= min) return true;
   }
   return false;
 }

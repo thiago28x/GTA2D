@@ -120,11 +120,12 @@ export function turnaroundShape(width, walk) {
   return {edge, center, trim: center - radius*0.35};
 }
 
-export function turnaroundMeshes(shape, station, start, spec, walk, walkTop, materials) {
+export function turnaroundMeshes(shape, station, start, spec, walk, walkTop, materials, footprints) {
   const [x,z,rx,rz,h] = station;
   const u = start ? -rx : rx, v = start ? -rz : rz;
   const edge = shape.edge.map(([a,b,c,d]) =>
     [x+u*a-v*b, z+v*a+u*b, u*c-v*d, v*c+u*d, h]);
+  footprints?.addPolygon(edge);
   const top = spec.yOffset;
   const vertices = [x-v*shape.center, top+h, z+u*shape.center];
   const indices = [];
