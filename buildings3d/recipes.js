@@ -1553,7 +1553,7 @@ export const PRESETS = {
       variant: "hospital",
       width: 10.6,
       depth: 6.8,
-      wallHeight: 3.8,
+      wallHeight: 6.4,
       signText: "HOSPITAL",
     },
     features: { yardBase: false },

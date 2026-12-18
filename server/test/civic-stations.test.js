@@ -32,7 +32,7 @@ test("seeded stations keep their colors and aprons stop at the near curb", () =>
   const previous = globalThis.document;
   globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
   try {
-    for (const key of ["policeStation","fireStation"]) {
+    for (const key of ["policeStation","fireStation","hospital"]) {
       const type = "house:" + key;
       expect(assetByType.get(type).recipe(9001).palette).toEqual(PRESETS[key].palette);
       const { obj } = createAssetObject(type,9001);
@@ -41,7 +41,12 @@ test("seeded stations keep their colors and aprons stop at the near curb", () =>
       const strip = (a,b) => [[[-20,a],[20,a],[20,b],[-20,b]]];
       updatePads(pads,[strip(-10,6),strip(8,15)],{ mode:"hidden" });
       const bounds = new THREE.Box3().setFromObject(pads[0]);
-      expect(bounds.min.z).toBeCloseTo(3);
+      expect(bounds.min.z).toBeCloseTo(PRESETS[key].civic.depth / 2);
+      if (key === "hospital") {
+        expect(obj.getObjectByName("Hospital heart")).toBeDefined();
+        expect(obj.getObjectByName("WorldSign:EMERGENCY")).toBeDefined();
+        expect(pads).toHaveLength(3);
+      }
       expect(bounds.max.z).toBeCloseTo(6);
       expect(new THREE.Box3().setFromObject(obj).max.y).toBeGreaterThan(6);
     }

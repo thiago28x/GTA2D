@@ -1,11 +1,11 @@
+import { addHospital } from "./hospital.js";
 import { addPrecinct } from "./policePrecinct.js";
 import * as THREE from "three";
-import { createBrickTexture, createConcreteTexture, createSidingTexture, createPixelMaterial } from "../textures.js";
-import { createWorldBox, createGroundPad, createLeanToRoof } from "../geometry.js";
+import { createBrickTexture, createConcreteTexture, createPixelMaterial } from "../textures.js";
+import { createWorldBox, createGroundPad } from "../geometry.js";
 import {
   createWindow,
   createFrontDoor,
-  createRooftopSign,
   createRoofVent,
   createTrashCan,
   createPottedShrub,
@@ -24,11 +24,10 @@ export function buildCivicStation(recipe, textures) {
   const w = cfg.width || (variant === "hospital" ? 10.6 : variant === "fire" ? 9.6 : 9.0);
   const d = cfg.depth || (variant === "hospital" ? 6.8 : 6.0);
   root.userData.supportSize = [w, d];
-  const wallH = cfg.wallHeight || (variant === "hospital" ? 3.8 : variant === "fire" ? 6.3 : 6.1);
+  const wallH = cfg.wallHeight || (variant === "hospital" ? 6.4 : variant === "fire" ? 6.3 : 6.1);
   const slabH = 0.18;
 
-  const wallTexture = variant === "fire" ? createBrickTexture
-    : variant === "police" ? createConcreteTexture : createSidingTexture;
+  const wallTexture = variant === "fire" ? createBrickTexture : createConcreteTexture;
   const wallTex = wallTexture(pal.wall, (recipe.seed || 900) + 13);
   textures.push(wallTex);
 
@@ -78,45 +77,7 @@ export function buildCivicStation(recipe, textures) {
   if (variant === "police") {
     addPrecinct(root, recipe, textures, roofTopY);
   } else if (variant === "hospital") {
-    // Center main entrance + side ambulance canopy
-    const door = createFrontDoor({
-      width: 1.5,
-      height: 2.0,
-      doorColor: pal.door || "#2b9c94",
-      hasAwning: false,
-    });
-    door.position.set(-w * 0.16, slabH, d * 0.5);
-    root.add(door);
-
-    const canopy = createLeanToRoof({
-      width: 4.4,
-      depth: 2.1,
-      slopeDrop: 0.18,
-      thickness: 0.14,
-      roofMaterial: createPixelMaterial("#eef2f5"),
-      trimMaterial: accentMat,
-    });
-    canopy.position.set(-w * 0.16, slabH + 2.45, d * 0.5 + 1.08);
-    root.add(canopy);
-
-    // Red Cross emblem on front parapet
-    const crossBg = createWorldBox(1.15, 1.15, 0.12, createPixelMaterial("#f7f9fb"));
-    crossBg.position.set(w * 0.24, slabH + wallH - 0.85, d * 0.5 + 0.06);
-    root.add(crossBg);
-    const crossMat = createPixelMaterial("#d93838");
-    const crossH = createWorldBox(0.78, 0.24, 0.15, crossMat);
-    crossH.position.set(w * 0.24, slabH + wallH - 0.85, d * 0.5 + 0.08);
-    root.add(crossH);
-    const crossV = createWorldBox(0.24, 0.78, 0.15, crossMat);
-    crossV.position.set(w * 0.24, slabH + wallH - 0.85, d * 0.5 + 0.08);
-    root.add(crossV);
-
-    // Front display windows
-    for (const wx of [w * 0.14, w * 0.36]) {
-      const win = createWindow({ width: 1.25, height: 1.1, hasAC: false });
-      win.position.set(wx, slabH + 1.35, d * 0.5);
-      root.add(win);
-    }
+    addHospital(root, recipe, textures, w, d, roofTopY);
   } else {
     // Fire Station: two large roll-up truck bays + side hose tower + fire hydrant
     const cream = createPixelMaterial("#ffe1ac");
@@ -212,21 +173,6 @@ export function buildCivicStation(recipe, textures) {
       sw.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
       root.add(sw);
     }
-  }
-
-  if (variant === "hospital") {
-    // Prominent rooftop sign
-    const sign = createRooftopSign({
-      text: cfg.signText || "HOSPITAL",
-      width: Math.min(w * 0.65, 4.6),
-      height: 1.15,
-      bgColor: pal.signBg || "#ffffff",
-      textColor: pal.signText || "#1d2d44",
-      borderColor: pal.signBorder || "#1d2d44",
-    });
-    // Bring the name to the public-facing roof edge, away from equipment behind it.
-    sign.group.position.set(0,roofTopY+.13,d*.5+.12);
-    root.add(sign.group);
   }
 
   // Perimeter shrubs & trash can

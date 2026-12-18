@@ -65,7 +65,7 @@ function varyPresetRecipe(base, seed) {
   if (!seed || seed === 1) return recipe;
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
-  if (!["fire", "police"].includes(base.civic?.variant) && PALETTE_LIST.length) {
+  if (base.archetype !== "civicStation" && PALETTE_LIST.length) {
     recipe.palette = structuredClone(PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)]);
   }
   if (recipe.features && typeof recipe.features === "object") {
