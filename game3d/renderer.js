@@ -347,7 +347,7 @@ export class PixelGameRenderer {
 
   orbitByAngles(deltaAzimuth, deltaElevation) {
     this.azimuth += deltaAzimuth;
-    const minElev = this.mode === "overview" ? 0.28 : 0.12;
+    const minElev = this.mode === "overview" ? 0.28 : -0.95;
     this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + deltaElevation));
   }
 
@@ -601,15 +601,21 @@ export class PixelGameRenderer {
       const rightX = cosA;
       const rightZ = -sinA;
 
+      const minCamY = Math.max(1.2, (targetY || 0) + 1.2);
+      const desiredCamY = this.target.y + camDist * Math.sin(this.elevation) + shakeY;
       const camX = this.target.x + camDist * cosE * sinA + rightX * shakeX;
-      const camY = Math.max(1.2, this.target.y + camDist * Math.sin(this.elevation) + shakeY);
+      const camY = Math.max(minCamY, desiredCamY);
       const camZ = this.target.z + camDist * cosE * cosA + rightZ * shakeX;
       this.perspectiveCamera.position.set(camX, camY, camZ);
 
       // Look ahead of the car and slightly above roof height so the car sits in the
       // lower third of the frame and the player has a full sightline to the horizon.
+      // When elevation goes negative and camY clamps at ground level, pitch the look
+      // target upward so the player can orbit up to see signs, rooftops, and sky.
       const lookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
-      const lookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
+      const baseLookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
+      const clampRise = camY - desiredCamY;
+      const lookY = baseLookY + clampRise;
       this.lookTarget.set(
         this.target.x - sinA * lookAhead + rightX * shakeX * 0.5,
         lookY + shakeY * 0.5,

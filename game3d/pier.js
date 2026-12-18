@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createGlowMaterial } from "../buildings3d/props.js";
 import { createSeagrapeBaitCrates } from "../buildings3d/street-props.js";
 import { createPixelMaterial } from "../buildings3d/textures.js";
-import { getPierDefs, landHeight } from "../shared/island-math.js";
+import { getPierDefs, hasTerrainGrade, landHeight } from "../shared/island-math.js";
 
 // Match the previous deck top and every existing pier footprint.
 const DECK_Y = -.06;
@@ -25,7 +25,7 @@ export function getPierLampSpots(map) {
     const entry = map.objects?.find?.(obj => obj.id === p.id);
     const scale = Number(entry?.scale) > 0 ? Number(entry.scale) : 1;
     const lift = Number(entry?.pos?.[1]) || 0;
-    const terrainY = entry && (map.terrain?.elevationZones?.length || map.terrain?.flattenZones?.length)
+    const terrainY = entry && hasTerrainGrade(map)
       ? landHeight(p.x, p.zCenter, map) : 0;
     const y = terrainY + lift + GLASS_HEIGHT * scale;
     return lampAnchors(p.length / scale, p.width / scale).map(([x, z], i) => ({

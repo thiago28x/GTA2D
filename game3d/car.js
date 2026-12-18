@@ -1,6 +1,6 @@
 import { DOOR_SWING, buildCar } from "../cars3d/builders.js";
 import { attachVehicleDeformation, isHoodDeformableCar } from "../cars3d/deformations.js";
-import { OCEAN_SURFACE_Y, surfaceHeight } from "../shared/island-math.js";
+import { OCEAN_SURFACE_Y, hasTerrainGrade, surfaceHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
@@ -318,7 +318,7 @@ export class DrivableVehicle {
       this.groundY = this.baseGroundY + surfaceHeight(this.x, this.z, this.map);
     }
     const fallAngle = this.fallAngle || 0;
-    const graded = (this.map?.terrain?.elevationZones?.length || this.map?.terrain?.flattenZones?.length) &&
+    const graded = hasTerrainGrade(this.map) &&
       !this.sinking && !isWaterCapableVehicle(this.spec) && (this.altitude || 0) < .10;
     let pitch = 0, roll = 0;
     if (graded) {
@@ -335,7 +335,7 @@ export class DrivableVehicle {
     );
     this.group.rotation.y = this.heading;
     if (!this.sinking) {
-      if (this.map?.terrain?.elevationZones?.length || this.map?.terrain?.flattenZones?.length) {
+      if (hasTerrainGrade(this.map)) {
         this.group.rotation.order = "YXZ";
         this.group.rotation.x = pitch;
       }

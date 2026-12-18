@@ -595,39 +595,137 @@ function gradeEase(v) {
   return t*t*(3-2*t);
 }
 
-/** Authored ground height; the shore and all navigable water stay at the old datum. */
-export function landHeight(x, z, map = null) {
-  const terrain = map?.terrain;
-  if (!terrain?.polygon) return 0;
+export const HEIGHT_EDIT_CELL = 2;
+const heightEditBoundsCache = new WeakMap();
+
+export function hasTerrainGrade(source) {
+  const terrain = source?.terrain ?? source;
+  if (!terrain) return false;
+  if (terrain.elevationZones?.length || terrain.flattenZones?.length) return true;
+  if (terrain.heightEdits) {
+    for (const _ in terrain.heightEdits) return true;
+  }
+  return false;
+}
+
+function heightEditBounds(edits) {
+  let bounds = heightEditBoundsCache.get(edits);
+  if (bounds) return bounds;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const key in edits) {
+    const comma = key.indexOf(",");
+    const ix = Number(key.slice(0, comma)), iz = Number(key.slice(comma + 1));
+    if (ix < minX) minX = ix;
+    if (ix > maxX) maxX = ix;
+    if (iz < minZ) minZ = iz;
+    if (iz > maxZ) maxZ = iz;
+  }
+  bounds = { minX, maxX, minZ, maxZ };
+  heightEditBoundsCache.set(edits, bounds);
+  return bounds;
+}
+
+function sampleHeightEdit(edits, x, z) {
+  if (!edits) return 0;
+  const gx = x / HEIGHT_EDIT_CELL, gz = z / HEIGHT_EDIT_CELL;
+  const ix = Math.floor(gx), iz = Math.floor(gz);
+  const b = heightEditBounds(edits);
+  if (ix + 1 < b.minX || ix > b.maxX || iz + 1 < b.minZ || iz > b.maxZ) return 0;
+  const v00 = edits[ix + "," + iz] ?? 0;
+  const v10 = edits[(ix + 1) + "," + iz] ?? 0;
+  const v01 = edits[ix + "," + (iz + 1)] ?? 0;
+  const v11 = edits[(ix + 1) + "," + (iz + 1)] ?? 0;
+  if (!v00 && !v10 && !v01 && !v11) return 0;
+  const fx = gx - ix, fz = gz - iz;
+  const near = v00 * (1 - fx) + v10 * fx;
+  const far = v01 * (1 - fx) + v11 * fx;
+  return near * (1 - fz) + far * fz;
+}
+
+function landRingsAt(x, z, terrain) {
+  const phase = [terrain.polygon, ...(terrain.holes ?? [])];
+  if (insidePart(x, z, 0, phase[0], phase.slice(1))) return phase;
+  return terrain.islets?.find(([outer, ...holes]) => insidePart(x, z, 0, outer, holes)) || null;
+}
+
+function computeBaseLandHeight(x, z, terrain, getShoreDistance) {
   let height = 0;
   for (const { bounds: [left, top, right, bottom], height: rise, feather } of terrain.elevationZones ?? []) {
-    const dx = Math.max(left-x, 0, x-right), dz = Math.max(top-z, 0, z-bottom);
+    const dx = Math.max(left - x, 0, x - right), dz = Math.max(top - z, 0, z - bottom);
     if (dx >= feather || dz >= feather) continue;
-    height = Math.max(height, rise * gradeEase(1 - Math.hypot(dx,dz) / feather));
+    height = Math.max(height, rise * gradeEase(1 - Math.hypot(dx, dz) / feather));
   }
-  const phase = [terrain.polygon, ...(terrain.holes ?? [])];
-  let rings = insidePart(x,z,0,phase[0],phase.slice(1)) ? phase : null;
-  if (!rings) rings = terrain.islets?.find(([outer,...holes]) => insidePart(x,z,0,outer,holes));
-  if (!rings) return 0;
   let groundHeight = 0;
   if (height) {
-    let shoreDistance = Infinity;
-    for (const ring of rings) shoreDistance = Math.min(shoreDistance,distanceToPolygonEdges2D(x,z,ring));
     // A 12 m level apron, then a gentle coastal transition. The cap, rather
     // than multiplying slopes together, keeps large inland grades driveable.
-    const coastalCap = gradeEase((shoreDistance-12)/145) * 18;
-    groundHeight = Math.min(coastalCap,height);
+    const coastalCap = gradeEase((getShoreDistance() - 12) / 145) * 18;
+    groundHeight = Math.min(coastalCap, height);
   }
   const flattenZones = terrain.flattenZones ?? [];
   for (let i = flattenZones.length - 1; i >= 0; i--) {
     const { bounds: [left, top, right, bottom], height: target, feather } = flattenZones[i];
-    const dx = Math.max(left-x, 0, x-right), dz = Math.max(top-z, 0, z-bottom);
+    const dx = Math.max(left - x, 0, x - right), dz = Math.max(top - z, 0, z - bottom);
     const distance = Math.hypot(dx, dz);
     if (distance === 0) return target;
     if (feather > 0 && distance < feather) {
       const blend = gradeEase(1 - distance / feather);
       return groundHeight + (target - groundHeight) * blend;
     }
+  }
+  return groundHeight;
+}
+
+/** Authored ground height without sculpted heightEdits (used by terrain sculpt brushes). */
+export function baseLandHeight(x, z, map = null) {
+  const terrain = map?.terrain ?? map;
+  if (!terrain?.polygon) return 0;
+  if (!terrain.elevationZones?.length && !terrain.flattenZones?.length) return 0;
+  const rings = landRingsAt(x, z, terrain);
+  if (!rings) return 0;
+  let shoreDistance = -1;
+  const getShoreDistance = () => {
+    if (shoreDistance >= 0) return shoreDistance;
+    shoreDistance = Infinity;
+    for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+    return shoreDistance;
+  };
+  return computeBaseLandHeight(x, z, terrain, getShoreDistance);
+}
+
+/** Max allowed sculpted ground height at (x, z), keeping the shoreline sealed at y = 0. */
+export function sculptHeightCap(x, z, terrain) {
+  if (!terrain?.polygon) return 0;
+  const rings = landRingsAt(x, z, terrain);
+  if (!rings) return 0;
+  let shoreDistance = Infinity;
+  for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+  return gradeEase((shoreDistance - 2) / 14) * 18;
+}
+
+/** Authored ground height; the shore and all navigable water stay at the old datum. */
+export function landHeight(x, z, map = null) {
+  const terrain = map?.terrain;
+  if (!terrain?.polygon || !hasTerrainGrade(terrain)) return 0;
+  const rings = landRingsAt(x, z, terrain);
+  if (!rings) return 0;
+  let shoreDistance = -1;
+  const getShoreDistance = () => {
+    if (shoreDistance >= 0) return shoreDistance;
+    shoreDistance = Infinity;
+    for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+    return shoreDistance;
+  };
+  let groundHeight = computeBaseLandHeight(x, z, terrain, getShoreDistance);
+  const delta = sampleHeightEdit(terrain.heightEdits, x, z);
+  if (delta) {
+    let edited = Math.max(0, Math.min(18, groundHeight + delta));
+    if (edited > groundHeight) {
+      // Keep the shoreline rim sealed at y = 0 so sculpted hills never split from shore walls.
+      const sculptCap = gradeEase((getShoreDistance() - 2) / 14) * 18;
+      edited = Math.min(edited, Math.max(groundHeight, sculptCap));
+    }
+    groundHeight = edited;
   }
   return groundHeight;
 }

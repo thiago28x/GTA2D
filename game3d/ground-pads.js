@@ -4,7 +4,7 @@ import { drapeMeshes } from "./terrain-grade.js";
 import { capsule } from "./land-brush.js";
 import { resolveStandaloneFences } from "../shared/ground-resolver.js";
 import { landParts, normalizePad } from "../shared/island-map-schema.js";
-import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, landHeight, isPointInPolygon2D } from "../shared/island-math.js";
+import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, hasTerrainGrade, landHeight, isPointInPolygon2D } from "../shared/island-math.js";
 
 // Match the vertices used by the rendered plateau (not the wider sand rim).
 export function plateauEdges(map) {
@@ -158,7 +158,7 @@ const propOrigins = new WeakMap();
 // with a lawn directly on the building root (e.g. mansions) rigid.
 function fitYard(yard, map, mode) {
   if (!yard?.parent?.userData.modelScale) return;
-  const graded = mode === "auto" && (map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length);
+  const graded = mode === "auto" && hasTerrainGrade(map);
   const center = yard.parent.getWorldPosition(new THREE.Vector3());
   const base = graded ? landHeight(center.x,center.z,map) : 0;
   const scale = yard.getWorldScale(new THREE.Vector3()).y;

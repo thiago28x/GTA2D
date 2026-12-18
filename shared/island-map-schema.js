@@ -23,6 +23,15 @@ function validGrassCuts(cuts) {
       Number.isFinite(height) && height >= -0.16 && height <= 18);
 }
 
+// Keys are 2-metre grid coordinates storing signed height deltas in [-18, 18].
+function validHeightEdits(edits) {
+  return edits && typeof edits === "object" && !Array.isArray(edits) &&
+    Object.entries(edits).every(([key, delta]) =>
+      /^-?\d{1,3},-?\d{1,3}$/.test(key) &&
+      key.split(",").every(n => Math.abs(Number(n)) <= 250 && String(Number(n)) === n) &&
+      Number.isFinite(delta) && delta >= -18 && delta <= 18);
+}
+
 function validFlattenZone(zone) {
   return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
     zone.bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 500) &&
@@ -253,6 +262,14 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (validGrassCuts(rawTerrain.grassCuts) && Object.keys(rawTerrain.grassCuts).length) {
         terrain.grassCuts = { ...rawTerrain.grassCuts };
       }
+      if (validHeightEdits(rawTerrain.heightEdits)) {
+        const edits = {};
+        for (const [key, delta] of Object.entries(rawTerrain.heightEdits)) {
+          const v = round3(delta);
+          if (Math.abs(v) >= 0.002) edits[key] = v;
+        }
+        if (Object.keys(edits).length) terrain.heightEdits = edits;
+      }
       if (Array.isArray(rawTerrain.walkways)) {
         const seen=new Set();
         const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
@@ -443,6 +460,10 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       if (raw.terrain.grassCuts !== undefined &&
           (!Array.isArray(raw.terrain.polygon) || !validGrassCuts(raw.terrain.grassCuts))) {
         errors.push("Flatten brush edits require a coastline and valid grass heights inside the map.");
+      }
+      if (raw.terrain.heightEdits !== undefined &&
+          (!Array.isArray(raw.terrain.polygon) || !validHeightEdits(raw.terrain.heightEdits))) {
+        errors.push("Terrain height sculpt edits require a coastline and valid height deltas inside the map.");
       }
       const widths = raw.terrain.beachWidths;
       if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {

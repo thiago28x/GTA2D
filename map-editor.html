@@ -353,12 +353,32 @@
       <button id="btnLand" title="Grass / land brush (L)">Land (L)</button>
       <button id="btnBrush" title="Sand / beach brush (B)">Beach (B)</button>
       <button id="btnWater" title="Water brush (W)">Water (W)</button>
-      <button id="btnFlatten" title="Lower grass beneath objects (V)">Flatten (V)</button>
+    </div>
+    <h2 style="margin-top:6px">HEIGHT SCULPT <span class="badge" id="sculptHeightReadout" hidden>0.00 m</span></h2>
+    <div class="row">
+      <button id="btnRaise" title="Raise terrain height (R). Hold Shift to lower.">Raise (R)</button>
+      <button id="btnLower" title="Lower terrain height (E). Hold Shift to raise.">Lower (E)</button>
+      <button id="btnFlatten" title="Flatten / level terrain height (V). Hold Shift to restore.">Flatten (V)</button>
+      <button id="btnSmooth" title="Smooth terrain slopes (M). Hold Shift to restore.">Smooth (M)</button>
+    </div>
+    <div class="row">
+      <button id="btnTrimGrass" title="Trim grass poking through objects or pads (G)">Trim Grass (G)</button>
+      <button id="btnClearHeightEdits" class="danger" title="Remove all sculpted terrain height edits on this island" hidden>Reset Sculpt</button>
     </div>
     <div id="brushControls" hidden>
       <h2><span id="brushLabel">Sand</span> <span class="badge" id="brushSize">12 m radius</span></h2>
       <input id="brushRadius" type="range" min="1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
-      <p class="note"><span id="paintHint">Drag over water to build land. Shift + drag removes sand only.</span><span id="flattenHint" hidden>Paint over objects to lower the grass just below them. Shift + drag restores the original grass height.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+      <div id="sculptControls" hidden>
+        <h2>Strength <span class="badge" id="sculptStrengthVal">50%</span></h2>
+        <input id="sculptStrength" type="range" min="10" max="100" value="50" style="width:100%" aria-label="Sculpt brush strength">
+        <div id="flattenTargetControls" hidden style="margin-top:6px">
+          <div class="row">
+            <button id="btnFlattenSample" class="active" type="button" title="Sample the terrain height where you start dragging">Sample Click</button>
+            <button id="btnFlattenZero" type="button" title="Always level terrain down to flat ground (0 m)">Level (0 m)</button>
+          </div>
+        </div>
+      </div>
+      <p class="note"><span id="brushHint">Drag over water to build land. Shift + drag removes sand only.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
     </div>
     <div id="coastControls">
     <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
@@ -848,7 +868,7 @@ import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { createFoliageClearance, EditorRoadFootprints } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 
-import { landHeight } from "./shared/island-math.js";
+import { hasTerrainGrade, landHeight } from "./shared/island-math.js";
 import * as THREE from "three";
 import { resolveMapGround } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
@@ -873,6 +893,7 @@ import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
 import { paintGrassCuts } from "./game3d/flatten-brush.js";
+import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
 import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
@@ -1491,6 +1512,7 @@ function applyState(state, changes = null) {
     terrainEditor.rebuildOverlay();
     refreshTerrainUI();
   }
+  refreshSculptResetButton();
   storyEditor.refresh();
   brushObjectsChanged = true;
   view.requestShadowUpdate();
@@ -1585,9 +1607,18 @@ function stepHistory(direction) {
   const { changes, terrainStroke } = history[Math.max(historyIndex, next)];
   const { json } = history[next];
   const state = JSON.parse(json);
-  if (terrainStroke === "flatten" && !terrainPreviewActive && !changes.ids.size) {
+  if (terrainStroke === "trimGrass" && !terrainPreviewActive && !changes.ids.size) {
     updateGrassCuts(state.terrain.grassCuts);
-  } else if (brushing && !flattenBrush && terrainStroke && !changes.ids.size) {
+  } else if (terrainStroke === "sculpt" && !terrainPreviewActive && !changes.ids.size) {
+    currentTerrain = state.terrain;
+    traffic.invalidate();
+    for (const { obj } of records.values()) obj._gradeTerrain = null;
+    rebuildTerrainLive();
+    rebuildRoadsLive();
+    rebuildGround(state);
+    refreshSculptResetButton();
+    needsRender = true;
+  } else if (brushing && !trimGrassBrush && !sculptMode && terrainStroke && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
     rebuildTerrainLive({ brushPreview: true });
@@ -2958,7 +2989,7 @@ function groundPoint(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const p = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
-  if (!currentTerrain.elevationZones?.length && !currentTerrain.flattenZones?.length) return p;
+  if (!hasTerrainGrade(currentTerrain)) return p;
   const map = { terrain: currentTerrain }, plane = terrainPickPlane;
   for (let i=0;i<4;i++) {
     plane.constant = -landHeight(p.x,p.z,map);
@@ -3444,7 +3475,8 @@ function bindRoadBuildingSlider(inputId, valId, field, mode, label, isDensity = 
   });
 }
 
-let brushing = false, grassBrush = false, waterBrush = false, flattenBrush = false;
+let brushing = false, grassBrush = false, waterBrush = false, trimGrassBrush = false, sculptMode = null;
+let flattenToZero = false;
 let stroke = null;
 const brushPreview = new THREE.Group();
 for (const [geometry, opacity] of [
@@ -3469,16 +3501,55 @@ function sizeBrush() {
 $("brushRadius").oninput = sizeBrush;
 sizeBrush();
 
+function syncSculptStrength() {
+  $("sculptStrengthVal").textContent = $("sculptStrength").valueAsNumber + "%";
+}
+$("sculptStrength").oninput = syncSculptStrength;
+syncSculptStrength();
+
+function refreshSculptResetButton() {
+  const hasEdits = Boolean(currentTerrain.heightEdits && Object.keys(currentTerrain.heightEdits).length);
+  $("btnClearHeightEdits").hidden = !hasEdits;
+}
+function refreshFlattenTargetUI() {
+  $("btnFlattenSample").classList.toggle("active", !flattenToZero);
+  $("btnFlattenZero").classList.toggle("active", flattenToZero);
+}
+$("btnFlattenSample").onclick = () => { flattenToZero = false; refreshFlattenTargetUI(); };
+$("btnFlattenZero").onclick = () => { flattenToZero = true; refreshFlattenTargetUI(); };
+$("btnClearHeightEdits").onclick = () => {
+  if (!currentTerrain.heightEdits || !Object.keys(currentTerrain.heightEdits).length) return;
+  delete currentTerrain.heightEdits;
+  for (const { obj } of records.values()) obj._gradeTerrain = null;
+  rebuildTerrainLive();
+  rebuildRoadsLive();
+  refreshSculptResetButton();
+  pushHistory({ refreshGround: true, terrainStroke: "sculpt" });
+  setStatus("Cleared sculpted terrain height edits. Ctrl + Z undoes.");
+};
+
 // The overlay only holds the cursor and the drag in progress.
 const terrainOverlay = $("terrainOverlay");
 const ink = terrainOverlay.getContext("2d");
 let brushCursor = null;
 let terrainPreviewActive = false;
 function brushColor(shift) {
-  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : flattenBrush ? "#c5a2ff" : grassBrush ? "#8df579" : "#ffdf88";
+  if (sculptMode) {
+    const eff = resolveSculptMode(sculptMode, shift);
+    if (eff === "raise") return "#56f0a5";
+    if (eff === "lower") return "#ff785a";
+    if (eff === "flatten") return "#66d9ff";
+    if (eff === "smooth") return "#ffd166";
+    return "#ff6378";
+  }
+  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : trimGrassBrush ? "#c5a2ff" : grassBrush ? "#8df579" : "#ffdf88";
 }
 function previewBrush(p, shift) {
-  brushCursor = { p, shift };
+  brushCursor = { p: p.clone(), shift };
+  if (sculptMode) {
+    const h = landHeight(p.x, p.z, { terrain: currentTerrain });
+    $("sculptHeightReadout").textContent = h.toFixed(2) + " m";
+  }
 }
 function drawTerrainOverlay() {
   const { width, height } = terrainOverlay;
@@ -3495,26 +3566,69 @@ function drawTerrainOverlay() {
     const v = p.clone().project(view.camera);
     return [v.x * view.camera.right, -v.y * cam.halfH / tilt];
   };
-  ink.globalAlpha = 0.65;
-  for (const { path, radius, shift } of stroke?.segments ?? []) {
-    ink.beginPath();
-    ink.moveTo(...screen(path[0]));
-    for (const p of path) ink.lineTo(...screen(p));
-    ink.lineWidth = radius * 2;
-    ink.strokeStyle = brushColor(shift);
-    ink.stroke();
+  if (!sculptMode) {
+    ink.globalAlpha = 0.65;
+    for (const { path, radius, shift } of stroke?.segments ?? []) {
+      ink.beginPath();
+      ink.moveTo(...screen(path[0]));
+      for (const p of path) ink.lineTo(...screen(p));
+      ink.lineWidth = radius * 2;
+      ink.strokeStyle = brushColor(shift);
+      ink.stroke();
+    }
   }
   if (brushCursor) {
+    const radius = $("brushRadius").valueAsNumber;
+    const [cx, cy] = screen(brushCursor.p);
+    const color = brushColor(brushCursor.shift);
     ink.beginPath();
-    ink.arc(...screen(brushCursor.p), $("brushRadius").valueAsNumber, 0, Math.PI * 2);
-    ink.strokeStyle = brushColor(brushCursor.shift);
+    ink.arc(cx, cy, radius, 0, Math.PI * 2);
+    ink.strokeStyle = color;
     ink.globalAlpha = 1;
     ink.lineWidth = 2 / scale;
     ink.stroke();
+    if (sculptMode === "flatten" && !brushCursor.shift) {
+      ink.save();
+      ink.setLineDash([4 / scale, 4 / scale]);
+      ink.beginPath();
+      ink.arc(cx, cy, radius * 0.45, 0, Math.PI * 2);
+      ink.strokeStyle = color;
+      ink.globalAlpha = 0.7;
+      ink.lineWidth = 1.5 / scale;
+      ink.stroke();
+      ink.restore();
+    }
+    if (sculptMode) {
+      const h = landHeight(brushCursor.p.x, brushCursor.p.z, { terrain: currentTerrain });
+      const eff = resolveSculptMode(sculptMode, brushCursor.shift);
+      const label = stroke?.sculpt && eff === "flatten"
+        ? `→ ${stroke.targetHeight.toFixed(2)} m`
+        : eff === "raise" ? `+ ${h.toFixed(2)} m`
+        : eff === "lower" ? `− ${h.toFixed(2)} m`
+        : eff === "restore" ? `↺ ${h.toFixed(2)} m`
+        : `${h.toFixed(2)} m`;
+      const v = brushCursor.p.clone().project(view.camera);
+      const px = (v.x * 0.5 + 0.5) * innerWidth + radius * scale + 10;
+      const py = (-v.y * 0.5 + 0.5) * innerHeight;
+      ink.resetTransform();
+      ink.font = "600 12px system-ui, -apple-system, sans-serif";
+      const tw = ink.measureText(label).width;
+      ink.fillStyle = "rgba(15, 23, 34, 0.84)";
+      ink.fillRect(px - 6, py - 11, tw + 12, 22);
+      ink.strokeStyle = color;
+      ink.lineWidth = 1.5;
+      ink.strokeRect(px - 6, py - 11, tw + 12, 22);
+      ink.fillStyle = "#f1f5f9";
+      ink.textBaseline = "middle";
+      ink.fillText(label, px, py);
+    }
   }
 }
 function updateBrushModifier(e) {
-  if (brushing && brushCursor && e.key === "Shift") brushCursor.shift = e.shiftKey;
+  if (brushing && brushCursor && e.key === "Shift") {
+    brushCursor.shift = e.shiftKey;
+    drawTerrainOverlay();
+  }
 }
 window.addEventListener("keydown", updateBrushModifier);
 window.addEventListener("keyup", updateBrushModifier);
@@ -3523,16 +3637,45 @@ function paintPoint(p, shift, final = false) {
   if (!stroke) return;
   const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100;
   const radius = $("brushRadius").valueAsNumber;
-  const maxX = flattenBrush ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
-  const maxZ = flattenBrush ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
+  const maxX = (trimGrassBrush || sculptMode) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
+  const maxZ = (trimGrassBrush || sculptMode) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
   if (Math.abs(x) + radius > maxX || Math.abs(z) + radius > maxZ) {
     stroke.segment = stroke.last = null;
     setStatus("Keep the brush inside the playable world or reduce its radius.");
     return;
   }
   const last = stroke.last;
-  const spacing = final ? 0.01 : Math.min(3, radius * 0.2);
+  const spacing = final ? 0.01 : sculptMode ? Math.max(1.2, radius * 0.25) : Math.min(3, radius * 0.2);
   if (last && Math.hypot(x - last.x, z - last.z) < spacing) return;
+  if (stroke.sculpt) {
+    stroke.last = new THREE.Vector3(x, p.y, z);
+    const strength = $("sculptStrength").valueAsNumber / 100;
+    const res = applyHeightBrushDab(currentTerrain, {
+      x, z, radius, strength, mode: sculptMode, shift, targetHeight: stroke.targetHeight,
+    });
+    if (res.changed) {
+      if (res.heightEdits) currentTerrain.heightEdits = res.heightEdits;
+      else delete currentTerrain.heightEdits;
+      if (res.grassCuts !== (currentTerrain.grassCuts ?? null)) {
+        if (res.grassCuts) currentTerrain.grassCuts = res.grassCuts;
+        else delete currentTerrain.grassCuts;
+      }
+      stroke.changed = true;
+      if (!stroke.bounds) stroke.bounds = { ...res.bounds };
+      else {
+        stroke.bounds.minX = Math.min(stroke.bounds.minX, res.bounds.minX);
+        stroke.bounds.maxX = Math.max(stroke.bounds.maxX, res.bounds.maxX);
+        stroke.bounds.minZ = Math.min(stroke.bounds.minZ, res.bounds.minZ);
+        stroke.bounds.maxZ = Math.max(stroke.bounds.maxZ, res.bounds.maxZ);
+      }
+      island.updateTerrainHeights({ regionId: activeMapId, terrain: currentTerrain, roads: currentRoads }, res.bounds);
+      const h = landHeight(x, z, { terrain: currentTerrain });
+      if (brushCursor) brushCursor.p.set(x, h, z);
+      $("sculptHeightReadout").textContent = h.toFixed(2) + " m";
+      needsRender = true;
+    }
+    return;
+  }
   if (!stroke.segment || stroke.segment.shift !== shift || stroke.segment.radius !== radius) {
     stroke.segment = { radius, shift, path: last ? [last] : [] };
     stroke.segments.push(stroke.segment);
@@ -3552,21 +3695,38 @@ function updateGrassCuts(cuts) {
 function finishStroke() {
   if (!stroke) return;
   flushBrushInput("terrain");
-  const { segments } = stroke;
+  const finished = stroke;
+  const { segments } = finished;
   stroke = null;
   needsRender = true;
-  if (flattenBrush) {
+  if (finished.sculpt) {
+    if (!finished.changed) {
+      setStatus("No terrain height changed here.");
+      return;
+    }
+    const nextMap = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+    if (currentTerrain.grassCuts) island.updateGrassCuts(nextMap);
+    island.rebuildWalkways({ terrain: currentTerrain });
+    padLand = padTerrain({ terrain: currentTerrain });
+    for (const { obj } of records.values()) obj._gradeTerrain = null;
+    rebuildRoadsLive();
+    refreshSculptResetButton();
+    pushHistory({ refreshGround: true, terrainStroke: "sculpt" });
+    setStatus("Terrain height updated. Ctrl + Z undoes this stroke. Click Save File to update the game map.");
+    return;
+  }
+  if (trimGrassBrush) {
     if (!segments.length) return;
     const cuts = paintGrassCuts(currentTerrain, segments, [
       editableRoot, island.roadGroup, island.walkways, derivedGround?.layer,
     ]);
     if (!cuts) {
-      setStatus("No grass to lower or restore here.");
+      setStatus("No grass to trim or restore here.");
       return;
     }
     updateGrassCuts(cuts);
-    pushHistory({ refreshGround: false, terrainStroke: "flatten" });
-    setStatus("Grass height updated. Ctrl + Z undoes this stroke.");
+    pushHistory({ refreshGround: false, terrainStroke: "trimGrass" });
+    setStatus("Grass trim updated. Ctrl + Z undoes this stroke.");
     return;
   }
   const dabs = [], sand = [], joins = [];
@@ -3723,7 +3883,7 @@ function rebuildZoneOverlay() {
       const [cx,cz]=key.split(",").map(Number);
       const margin=spec.mode==="reserved"?.22:.025;
       const x0=cx*cell+margin,z0=cz*cell+margin,x1=(cx+1)*cell-margin,z1=(cz+1)*cell-margin;
-      const steps=currentTerrain.elevationZones?.length || currentTerrain.flattenZones?.length
+      const steps=hasTerrainGrade(currentTerrain)
         ? Math.ceil(cell/2.4) : 1;
       for(let l=0;l<steps;l++)for(let m=0;m<steps;m++){
         const x=x0+(x1-x0)*l/steps,X=x0+(x1-x0)*(l+1)/steps;
@@ -3828,7 +3988,11 @@ function finishZoneStroke() {
 $("btnLand").onclick = () => setEditorMode("land");
 $("btnBrush").onclick = () => setEditorMode("beach");
 $("btnWater").onclick = () => setEditorMode("water");
+$("btnRaise").onclick = () => setEditorMode("raise");
+$("btnLower").onclick = () => setEditorMode("lower");
 $("btnFlatten").onclick = () => setEditorMode("flatten");
+$("btnSmooth").onclick = () => setEditorMode("smooth");
+$("btnTrimGrass").onclick = () => setEditorMode("trimGrass");
 $("btnCoast").onclick = () => setEditorMode("terrain");
 
 function setEditorMode(mode) {
@@ -3845,9 +4009,10 @@ function setEditorMode(mode) {
   $("btnBeachPropBrush").classList.remove("active");
   grassBrush = mode === "land";
   waterBrush = mode === "water";
-  flattenBrush = mode === "flatten";
-  brushing = grassBrush || waterBrush || flattenBrush || mode === "beach";
-  if (!brushing || flattenBrush) finishTerrainPreview();
+  trimGrassBrush = mode === "trimGrass";
+  sculptMode = ["raise", "lower", "flatten", "smooth"].includes(mode) ? mode : null;
+  brushing = grassBrush || waterBrush || trimGrassBrush || Boolean(sculptMode) || mode === "beach";
+  if (!brushing || trimGrassBrush || sculptMode) finishTerrainPreview();
   if (brushing) {
     terrainEditor.ensurePolygon();
     mode = "terrain";
@@ -3856,15 +4021,38 @@ function setEditorMode(mode) {
   brushCursor = null;
   terrainOverlay.hidden = !brushing;
   $("brushControls").hidden = !brushing;
+  $("sculptControls").hidden = !sculptMode;
+  $("flattenTargetControls").hidden = sculptMode !== "flatten";
+  $("sculptHeightReadout").hidden = !sculptMode;
   $("coastControls").hidden = brushing;
-  $("brushLabel").textContent = flattenBrush ? "Flatten" : waterBrush ? "Water" : grassBrush ? "Grass" : "Sand";
-  $("paintHint").hidden = flattenBrush;
-  $("flattenHint").hidden = !flattenBrush;
+  $("brushLabel").textContent = sculptMode === "raise" ? "Raise Terrain"
+    : sculptMode === "lower" ? "Lower Terrain"
+    : sculptMode === "flatten" ? "Flatten Terrain"
+    : sculptMode === "smooth" ? "Smooth Terrain"
+    : trimGrassBrush ? "Trim Grass"
+    : waterBrush ? "Water"
+    : grassBrush ? "Grass" : "Sand";
+  $("brushHint").textContent = sculptMode === "raise"
+    ? "Drag to raise terrain height. Shift + drag lowers."
+    : sculptMode === "lower"
+    ? "Drag to lower hills toward 0 m. Shift + drag raises."
+    : sculptMode === "flatten"
+    ? "Click to sample a height and drag to level terrain (or pick Level 0 m). Shift + drag restores original height."
+    : sculptMode === "smooth"
+    ? "Drag to soften steep hills and ridges. Shift + drag restores original height."
+    : trimGrassBrush
+    ? "Paint over objects or pads to trim poking grass beneath them. Shift + drag restores."
+    : "Drag over water to build land. Shift + drag removes sand only.";
   $("btnLand").classList.toggle("active", grassBrush);
-  $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !flattenBrush);
-  $("btnFlatten").classList.toggle("active", flattenBrush);
+  $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !trimGrassBrush && !sculptMode);
+  $("btnRaise").classList.toggle("active", sculptMode === "raise");
+  $("btnLower").classList.toggle("active", sculptMode === "lower");
+  $("btnFlatten").classList.toggle("active", sculptMode === "flatten");
+  $("btnSmooth").classList.toggle("active", sculptMode === "smooth");
+  $("btnTrimGrass").classList.toggle("active", trimGrassBrush);
   $("btnWater").classList.toggle("active", waterBrush);
   $("btnCoast").classList.toggle("active", !brushing);
+  refreshSculptResetButton();
   $("right").hidden = brushing;
   editorMode = ["roads", "terrain", "zones", "story", "foliage", "fences"].includes(mode) ? mode : "objects";
   const isFences = editorMode === "fences";
@@ -3909,8 +4097,16 @@ function setEditorMode(mode) {
   } else if (isRoads) {
     refreshRoadUI();
     setStatus("Road mode: click a road to edit, drag orange nodes to curve, Shift+click road to insert node, or click Draw Road.");
-  } else if (flattenBrush) {
-    setStatus("Paint over objects to lower grass. Shift restores grass. Ctrl + scroll resizes. Esc for coastline.");
+  } else if (sculptMode === "raise") {
+    setStatus("Raise terrain: drag to lift ground (Shift lowers). Roads & buildings refit on release. [ / ] resizes.");
+  } else if (sculptMode === "lower") {
+    setStatus("Lower terrain: drag to lower hills toward 0 m (Shift raises). Roads & buildings refit on release. [ / ] resizes.");
+  } else if (sculptMode === "flatten") {
+    setStatus("Flatten terrain: click to sample height and drag to level (or switch to Level 0 m). Shift restores. [ / ] resizes.");
+  } else if (sculptMode === "smooth") {
+    setStatus("Smooth terrain: drag to soften slopes (Shift restores original height). [ / ] resizes.");
+  } else if (trimGrassBrush) {
+    setStatus("Trim grass: paint over objects to trim poking grass beneath them. Shift restores. [ / ] resizes.");
   } else if (brushing) {
     setStatus("Drag to paint. Release to update the terrain. Ctrl + scroll to resize. Esc for coastline.");
   } else if (isTerrain) {
@@ -4223,7 +4419,10 @@ function flushBrushInput(onlyKind) {
       else paintZoneAt(p, sample.shiftKey);
     }
   }
-  if (kind === "terrain") return;
+  if (kind === "terrain") {
+    if (sculptMode && current) brushPreviewUntil = performance.now() + 145;
+    return;
+  }
   brushPreviewUntil = performance.now() + 145;
   needsRender = true;
 }
@@ -4298,7 +4497,12 @@ canvas.addEventListener("pointerdown", (e) => {
       if (brushing) {
         if (!p || stroke) return;
         terrainEditor.ensurePolygon();
-        stroke = { pointerId: e.pointerId, segments: [] };
+        const targetHeight = sculptMode === "flatten"
+          ? (flattenToZero ? 0 : landHeight(p.x, p.z, { terrain: currentTerrain }))
+          : 0;
+        stroke = sculptMode
+          ? { pointerId: e.pointerId, segments: [], sculpt: true, targetHeight, changed: false, bounds: null }
+          : { pointerId: e.pointerId, segments: [] };
         previewBrush(p, e.shiftKey);
         paintPoint(p, e.shiftKey);
         return;
@@ -5116,6 +5320,7 @@ $("btnFlattenGrass").addEventListener("click", () => {
   if (currentTerrain.flattenZones.length > MAX_FLATTEN_ZONES) currentTerrain.flattenZones.shift();
   for (const { obj } of records.values()) obj._gradeTerrain = null;
   rebuildTerrainLive();
+  rebuildRoadsLive();
   pushHistory();
   setStatus(`Flattened grass under ${rec.name}. Click Save File to update the game map.`);
 });
@@ -5363,7 +5568,11 @@ addEventListener("keydown", (e) => {
       if (key === "l") { setEditorMode("land"); return; }
       if (key === "b") { setEditorMode("beach"); return; }
       if (key === "w") { setEditorMode("water"); return; }
+      if (key === "r") { setEditorMode("raise"); return; }
+      if (key === "e") { setEditorMode("lower"); return; }
       if (key === "v") { setEditorMode("flatten"); return; }
+      if (key === "m") { setEditorMode("smooth"); return; }
+      if (key === "g") { setEditorMode("trimGrass"); return; }
     }
     if (brushing && (key === "[" || key === "]")) {
       e.preventDefault();
@@ -5702,19 +5911,20 @@ function frame(now) {
     if (camChanged) view.camera.updateMatrixWorld();
     drawTerrainOverlay();
   }
-  if (stroke && !camChanged) {
+  if (stroke && !stroke.sculpt && !camChanged) {
     needsRender = false;
     return;
   }
   const brushNow = performance.now();
   flushZoneBrushOverlay(brushNow);
   const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
+  const terrainIsGraded = hasTerrainGrade(currentTerrain);
   if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
-      (needsRender || camChanged || pendingPads.size) &&
-      (currentTerrain.elevationZones?.length || currentTerrain.flattenZones?.length)) {
+      (needsRender || camChanged || pendingPads.size)) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
+      if (!terrainIsGraded && !obj.userData.editorGrade) continue;
       if (rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
           obj.userData.gradeFoundation === rec.foundation &&
@@ -5726,9 +5936,11 @@ function frame(now) {
       obj.userData.gradeYaw = obj.rotation.y;
       obj.userData.gradeScale = obj.scale.x;
       obj.userData.gradeFoundation = rec.foundation;
-      obj.position.y += grade - (obj.userData.editorGrade ?? 0);
+      const prevGrade = obj.userData.editorGrade ?? 0;
+      obj.position.y += grade - prevGrade;
       obj.userData.editorGrade = grade;
       obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;
+      if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
     }
   }
   traffic.update(dt);

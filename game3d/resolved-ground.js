@@ -125,7 +125,7 @@ export function standaloneTerraces(map) {
 function addTerraces(layer,map,ground) {
   const floorMeshes = [];
   if (ground.flattenedLots?.length) {
-    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [] } };
+    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [], flattenZones: [], heightEdits: null } };
     const texture = createGrassTexture("#7dc243", 901);
     layer.userData.foundationTexture = texture;
     for (const lot of ground.flattenedLots) {

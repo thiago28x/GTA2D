@@ -9,6 +9,7 @@ import { buildIslandTerrain } from "./island.js";
 import {
   getBridgeExtent,
   getMainRoadZ,
+  hasTerrainGrade,
   surfaceHeight,
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
@@ -519,12 +520,16 @@ function showCapture(outcome) {
   canvas.classList.add("frozen");
   canvas.style.setProperty("--capture-duration", NET_DEFAULTS.RESPAWN_DELAY_SECONDS + "s");
   captureUntil = performance.now() + NET_DEFAULTS.RESPAWN_DELAY_SECONDS * 1000;
+  for (const track of musicPlayers) track.muted = true;
   captureSound.volume = sfxVolume;
   captureSound.currentTime = 0;
   captureSound.play().catch(() => {});
 }
 
 function hideCapture() {
+  if (captureUntil) {
+    for (const track of musicPlayers) track.muted = false;
+  }
   captureScreen.hidden = true;
   canvas.classList.remove("frozen");
   captureUntil = 0;
@@ -3071,7 +3076,7 @@ function applyCombatHits(hits) {
 
 function getPointerAimHeading() {
   if (!pointerAim.hasPointer) return player.heading;
-  const groundY = regionMap.terrain.elevationZones?.length || regionMap.terrain.flattenZones?.length
+  const groundY = hasTerrainGrade(regionMap)
     ? (player.vehicle?.group ?? player.group).position.y : 0;
   const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, groundY + 1.0);
   if (!aimWorld) return player.heading;
@@ -4277,7 +4282,7 @@ function tick(now) {
     worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
-  const targetY = regionMap.terrain.elevationZones?.length || regionMap.terrain.flattenZones?.length
+  const targetY = hasTerrainGrade(regionMap)
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);

@@ -3,7 +3,7 @@ import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
-import { landHeight } from "../shared/island-math.js";
+import { hasTerrainGrade, landHeight } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
@@ -696,7 +696,7 @@ export function populateIslandWorld(
         obj.scale.setScalar(scale * recipeScale);
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
-        if (map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length) {
+        if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
         root.add(obj);
@@ -763,7 +763,7 @@ export function populateIslandWorld(
         obj.scale.setScalar(scale * (recipe?.modelScale ?? 1));
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
-        if (map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length) {
+        if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
         root.add(obj);
@@ -823,7 +823,7 @@ export function populateIslandWorld(
       if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
       const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
       if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") &&
-          (map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length)) {
+          hasTerrainGrade(map)) {
         obj.position.y += foundationOwner?.entry.foundation === "flatten"
           ? foundationOwner.foundationHeight ?? fitHouseFoundation(obj, map)
           : fitHouseFoundation(obj, map);

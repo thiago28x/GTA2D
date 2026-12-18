@@ -1,0 +1,148 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "fs";
+import { resolve } from "path";
+import { applyHeightBrushDab, resolveSculptMode } from "../../game3d/height-brush.js";
+import { createDefaultIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
+import { baseLandHeight, hasTerrainGrade, landHeight, surfaceHeight } from "../../shared/island-math.js";
+
+function flatIslandFixture() {
+  const map = createDefaultIslandMap("vice-key-1");
+  map.terrain.polygon = [[-120, -120], [120, -120], [120, 120], [-120, 120]];
+  return map;
+}
+
+function hillIslandFixture() {
+  const map = flatIslandFixture();
+  map.terrain.elevationZones = [{ bounds: [-10, -10, 10, 10], height: 3.5, feather: 36 }];
+  return map;
+}
+
+test("raise and lower brushes modify landHeight smoothly and persist through schema validation", () => {
+  const map = flatIslandFixture();
+  expect(hasTerrainGrade(map)).toBe(false);
+  expect(landHeight(0, 0, map)).toBe(0);
+
+  for (let i = 0; i < 4; i++) {
+    const res = applyHeightBrushDab(map.terrain, { x: 0, z: 0, radius: 14, strength: 0.8, mode: "raise" });
+    expect(res.changed).toBe(true);
+    map.terrain.heightEdits = res.heightEdits;
+  }
+
+  expect(hasTerrainGrade(map)).toBe(true);
+  const peak = landHeight(0, 0, map);
+  const slope = landHeight(7, 0, map);
+  const outside = landHeight(20, 0, map);
+  expect(peak).toBeGreaterThan(2.0);
+  expect(slope).toBeGreaterThan(0.2);
+  expect(slope).toBeLessThan(peak);
+  expect(outside).toBe(0);
+
+  // Persist through JSON round-trip and schema validation.
+  const check = validateIslandMap(JSON.parse(JSON.stringify(map)), "vice-key-1");
+  expect(check.ok).toBe(true);
+  expect(landHeight(0, 0, check.map)).toBeCloseTo(peak, 3);
+  expect(surfaceHeight(0, 0, check.map)).toBeCloseTo(peak, 3);
+
+  // Lowering clamps cleanly at 0 without leaving stray negative deltas.
+  for (let i = 0; i < 12; i++) {
+    const res = applyHeightBrushDab(map.terrain, { x: 0, z: 0, radius: 16, strength: 1.0, mode: "lower" });
+    if (res.heightEdits) map.terrain.heightEdits = res.heightEdits;
+    else delete map.terrain.heightEdits;
+  }
+  expect(landHeight(0, 0, map)).toBe(0);
+  expect(hasTerrainGrade(map)).toBe(false);
+});
+
+test("flatten brush levels an existing elevationZone hill and Shift restores original terrain", () => {
+  const map = hillIslandFixture();
+  const originalPeak = landHeight(0, 0, map);
+  expect(originalPeak).toBeGreaterThan(3.0);
+
+  // Flatten directly down to 0 m across the hill center.
+  for (let i = 0; i < 4; i++) {
+    const res = applyHeightBrushDab(map.terrain, {
+      x: 0, z: 0, radius: 18, strength: 1.0, mode: "flatten", targetHeight: 0,
+    });
+    expect(res.changed).toBe(true);
+    map.terrain.heightEdits = res.heightEdits;
+  }
+  expect(landHeight(0, 0, map)).toBeCloseTo(0, 2);
+  expect(landHeight(4, 4, map)).toBeCloseTo(0, 2);
+  expect(baseLandHeight(0, 0, map)).toBeCloseTo(originalPeak, 3);
+
+  // Shift + Flatten restores back toward the original hill.
+  for (let i = 0; i < 6; i++) {
+    const res = applyHeightBrushDab(map.terrain, {
+      x: 0, z: 0, radius: 22, strength: 1.0, mode: "flatten", shift: true,
+    });
+    if (res.heightEdits) map.terrain.heightEdits = res.heightEdits;
+    else delete map.terrain.heightEdits;
+  }
+  expect(landHeight(0, 0, map)).toBeCloseTo(originalPeak, 2);
+});
+
+test("smooth brush softens sharp height spikes while preserving flat ground", () => {
+  const map = flatIslandFixture();
+  map.terrain.heightEdits = { "0,0": 5.0 };
+  const beforeCenter = landHeight(0, 0, map);
+  const beforeNeighbor = landHeight(2, 0, map);
+  expect(beforeCenter).toBeCloseTo(5.0, 2);
+  expect(beforeNeighbor).toBeCloseTo(0, 2);
+
+  const res = applyHeightBrushDab(map.terrain, { x: 0, z: 0, radius: 8, strength: 0.8, mode: "smooth" });
+  expect(res.changed).toBe(true);
+  map.terrain.heightEdits = res.heightEdits;
+
+  expect(landHeight(0, 0, map)).toBeLessThan(beforeCenter);
+  expect(landHeight(2, 0, map)).toBeGreaterThan(beforeNeighbor);
+});
+
+test("shoreline stays sealed at y = 0 when raising near the coast", () => {
+  const map = flatIslandFixture();
+  // Coastline edge is at x = 120. Paint right near the coast.
+  for (let i = 0; i < 5; i++) {
+    const res = applyHeightBrushDab(map.terrain, { x: 118, z: 0, radius: 10, strength: 1.0, mode: "raise" });
+    if (res.heightEdits) map.terrain.heightEdits = res.heightEdits;
+  }
+  // At shoreline (shoreDistance <= 2m), height must remain 0 so shore walls never split.
+  expect(landHeight(119.5, 0, map)).toBe(0);
+  expect(landHeight(118.5, 0, map)).toBe(0);
+  // Further inland, height rises smoothly.
+  expect(landHeight(112, 0, map)).toBeGreaterThan(0.1);
+});
+
+test("map #2 (mangrove-bay-2) hill beside Police Station can be leveled cleanly with Flatten/Lower", () => {
+  const mapPath = resolve(import.meta.dir, "..", "..", "data", "island-maps", "mangrove-bay-2.json");
+  const map = validateIslandMap(JSON.parse(readFileSync(mapPath, "utf8")), "mangrove-bay-2").map;
+  const police = map.objects.find(o => o.id === "zn-policeStation");
+  expect(police).toBeTruthy();
+  const [px, , pz] = police.pos;
+  const hillBefore = landHeight(-63, 0, map);
+  const stationBefore = landHeight(px, pz, map);
+  expect(hillBefore).toBeGreaterThan(1.4);
+  expect(stationBefore).toBeGreaterThan(0.5);
+
+  // Level across the hill & police station footprint to 0 m.
+  for (const [x, z] of [[-63, -10], [-63, 0], [px, pz]]) {
+    const res = applyHeightBrushDab(map.terrain, {
+      x, z, radius: 28, strength: 1.0, mode: "flatten", targetHeight: 0,
+    });
+    if (res.heightEdits) map.terrain.heightEdits = res.heightEdits;
+  }
+  expect(landHeight(-63, 0, map)).toBeCloseTo(0, 2);
+  expect(landHeight(px, pz, map)).toBeCloseTo(0, 2);
+
+  const check = validateIslandMap(map, "mangrove-bay-2");
+  expect(check.ok).toBe(true);
+});
+
+test("resolveSculptMode maps Shift modifiers properly", () => {
+  expect(resolveSculptMode("raise", false)).toBe("raise");
+  expect(resolveSculptMode("raise", true)).toBe("lower");
+  expect(resolveSculptMode("lower", false)).toBe("lower");
+  expect(resolveSculptMode("lower", true)).toBe("raise");
+  expect(resolveSculptMode("flatten", false)).toBe("flatten");
+  expect(resolveSculptMode("flatten", true)).toBe("restore");
+  expect(resolveSculptMode("smooth", false)).toBe("smooth");
+  expect(resolveSculptMode("smooth", true)).toBe("restore");
+});

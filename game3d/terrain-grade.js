@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { landHeight } from "../shared/island-math.js";
+import { hasTerrainGrade, landHeight } from "../shared/island-math.js";
 
 // The building root sits at the highest point under its rigid surfaces.
 // Stretch the existing supports down from their tops, keeping the yard at
@@ -261,10 +261,45 @@ export function chunkGradedCap(mesh, cell = 96) {
   return group;
 }
 
+// Update graded cap vertex heights and analytical normals in-place for live
+// sculpt preview without reallocating the terrain mesh.
+export function updateGradedCapHeights(geometry, map, bounds = null) {
+  const pos = geometry?.attributes?.position;
+  const norm = geometry?.attributes?.normal;
+  if (!pos) return false;
+  const minX = bounds ? bounds.minX - 4 : -Infinity;
+  const maxX = bounds ? bounds.maxX + 4 : Infinity;
+  const minZ = bounds ? bounds.minZ - 4 : -Infinity;
+  const maxZ = bounds ? bounds.maxZ + 4 : Infinity;
+  let changed = false;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+    const y = landHeight(x, z, map);
+    if (Math.abs(y - pos.getY(i)) > 1e-6 || bounds) {
+      pos.setY(i, y);
+      if (norm) {
+        const dx = (landHeight(x + 0.18, z, map) - landHeight(x - 0.18, z, map)) / 0.36;
+        const dz = (landHeight(x, z + 0.18, map) - landHeight(x, z - 0.18, map)) / 0.36;
+        const len = Math.hypot(dx, 1, dz);
+        norm.setXYZ(i, -dx / len, 1 / len, -dz / len);
+      }
+      changed = true;
+    }
+  }
+  if (changed) {
+    pos.needsUpdate = true;
+    if (norm) norm.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+  return changed;
+}
+
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
 export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {
-  if (!map?.terrain?.elevationZones?.length && !map?.terrain?.flattenZones?.length) return;
+  if (!hasTerrainGrade(map)) return;
   root.updateWorldMatrix(true,true);
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   root.traverse(mesh=>{
