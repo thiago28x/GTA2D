@@ -260,7 +260,7 @@
   <button id="editBuilding" title="Edit building" aria-label="Edit building" aria-expanded="false" aria-controls="buildingMenu">
     <svg viewBox="0 0 24 24"><path d="M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1zM15 5l4 4"/></svg>
   </button>
-  <button id="randomBuilding" title="Random Any" aria-label="Random Any">
+  <button id="randomBuilding" title="Randomize within category" aria-label="Randomize within category">
     <svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
@@ -2117,8 +2117,7 @@ function refreshBuildingTools(rec) {
   if (rec !== toolBuilding) showBuildingMenu(false);
   toolBuilding = rec;
   if (rec) {
-    $("randomBuilding").disabled = !!npcPropertyForAssetType(rec.assetType) ||
-      (rec.source !== "added" && !baseBuildingRecipes.has(rec.cloneFrom || rec.id));
+    $("randomBuilding").disabled = !randomBuildingGroup(rec);
     if (!buildingMenu.hidden) showBuildingMenu(true);
   }
   positionBuildingTools();
@@ -2165,10 +2164,43 @@ function positionBuildingTools() {
 }
 
 $("editBuilding").onclick = () => showBuildingMenu(buildingMenu.hidden);
+// Use the existing seed format: save/reload, undo, and gameplay already replay it.
+function randomRecipeGroup(recipe) {
+  if (!recipe || recipe.npcProperty) return null;
+  if (["family", "stilt", "trailer", "rich"].includes(recipe.category)) return "house";
+  if (recipe.archetype === "roadsideStand" || recipe.archetype === "donutShop") return "shop";
+  if (recipe.archetype === "commercialHall" &&
+      recipe.category !== "marina" && recipe.commercial?.variant !== "boatShed") return "shop";
+  if (!recipe.category && ["bungalow", "porchCottage", "stiltHouse", "mobileHome"].includes(recipe.archetype)) return "house";
+  return null;
+}
+
+function randomBuildingGroup(rec) {
+  if (!rec || npcPropertyForAssetType(rec.assetType) ||
+      baseBuildingRecipes.get(rec.cloneFrom || rec.id)?.npcProperty) return null;
+  return randomRecipeGroup(selectedRecipe(rec));
+}
+
 $("randomBuilding").onclick = () => {
   const rec = toolBuilding;
-  const seed = randomBuildingSeed();
-  const settings = rec.source === "added" ? { assetType: "house:randomAny", seed } : { randomBuildingSeed: seed };
+  const group = randomBuildingGroup(rec);
+  if (!group) return;
+  const previous = selectedRecipe(rec);
+  const currentSeed = rec.source === "added" ? rec.seed : rec.randomBuildingSeed;
+  const currentSign = recipeSignText(previous);
+  const randomAsset = assetByType.get("house:randomAny");
+  let seed = randomBuildingSeed();
+  let found = false;
+  for (let attempt = 0; attempt < 128; attempt++, seed = (seed - 1 + 7919) % 99998 + 1) {
+    if (seed === currentSeed) continue;
+    const candidate = randomAsset.recipe(seed);
+    if (randomRecipeGroup(candidate) !== group) continue;
+    if (group === "shop" && currentSign && recipeSignText(candidate) === currentSign) continue;
+    found = true;
+    break;
+  }
+  if (!found) return;
+  const settings = rec.source === "added" ? { assetType: randomAsset.type, seed } : { randomBuildingSeed: seed };
   const autoName = rec.name === assetByType.get(rec.assetType)?.label || rec.name === rec.obj.name;
   replaceBuilding(rec, settings);
   if (rec.source === "added" && autoName) rec.name = rec.obj.name;
