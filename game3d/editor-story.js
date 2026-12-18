@@ -11,10 +11,16 @@ import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-const buildingFilters = [
-  ["mission", "Mission buildings"], ["commercial", "Commercial"], ["residential", "Residential"],
-  ["civic", "Civic & landmarks"], ["tourism", "Hotels"], ["marina", "Marinas"], ["other", "Other"],
-];
+// Light backgrounds keep the small dark lettering legible against the map.
+const buildingFilters = new Map([
+  ["mission", { name: "Mission buildings", color: "#ffe09a", border: "#975600" }],
+  ["commercial", { name: "Commercial", color: "#ffc4ab", border: "#94452f" }],
+  ["residential", { name: "Residential", color: "#c0e6a5", border: "#4f7036" }],
+  ["civic", { name: "Civic & landmarks", color: "#b9d2ff", border: "#355b94" }],
+  ["tourism", { name: "Hotels", color: "#e7c9fa", border: "#7b4997" }],
+  ["marina", { name: "Marinas", color: "#a7e7e3", border: "#337579" }],
+  ["other", { name: "Other", color: "#e3e2de", border: "#66625d" }],
+]);
 const recipeZones = new Map(BUILDING_CATEGORIES.map(({ id, zone }) => [id, zone]));
 const archetypeZones = {
   bungalow: "residential", porchCottage: "residential", stiltHouse: "residential",
@@ -102,12 +108,18 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   const filterControls = element("div", "row");
   filterControls.setAttribute("role", "group");
   filterControls.setAttribute("aria-label", "Building label filters");
-  const filters = new Map(buildingFilters.map(([id, name]) => {
+  const filters = new Map([...buildingFilters].map(([id, { name, color, border }]) => {
     const label = element("label", "check", name);
     const checkbox = element("input");
     checkbox.type = "checkbox";
     checkbox.checked = true;
-    label.prepend(checkbox);
+    const swatch = element("span");
+    swatch.setAttribute("aria-hidden", "true");
+    Object.assign(swatch.style, {
+      width: "10px", height: "10px", borderRadius: "2px",
+      backgroundColor: color, border: "1px solid " + border, flexShrink: "0",
+    });
+    label.prepend(checkbox, swatch);
     filterControls.append(label);
     return [id, checkbox];
   }));
@@ -246,7 +258,10 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       const name = buildingName(rec);
       const filter = buildingFilter(rec, landmarkIds.has(rec.id));
       const label = element("span", "story-map-building" + (filter === "mission" ? " is-landmark" : ""), name);
-      label.title = name;
+      const { name: category, color, border } = buildingFilters.get(filter);
+      label.title = name + " | " + category;
+      label.style.backgroundColor = color;
+      label.style.borderColor = border;
       labels.append(label);
       buildingLabels.push({ rec, label, filter });
     }
