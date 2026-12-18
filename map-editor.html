@@ -67,6 +67,15 @@
   #topbar strong { color: #f6c667; font-size: 15px; font-weight: 800; letter-spacing: .05em; margin-right: 4px; white-space: nowrap; }
   #topbar .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); }
   #topbar button, #topbar select { font-size: 12px; padding: 4px 7px; }
+  #editorNotifications { position: relative; }
+  #editorNotifications summary { cursor: pointer; list-style: none; font-size: 16px; }
+  #editorNotifications summary::-webkit-details-marker { display: none; }
+  #editorNotificationCount { color: #ffae91; font-size: 12px; font-weight: 700; }
+  #editorNotificationList { position: absolute; right: 0; top: 100%; z-index: 2;
+    width: min(320px, 75vw); max-height: 45vh; overflow: auto; overflow-wrap: anywhere;
+    margin: 6px 0 0; padding: 10px 12px; list-style: none; border: 1px solid #495667;
+    border-radius: 8px; background: #171d26; color: #e8edf4; font-size: 12px; }
+  #editorNotificationList li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid #394657; }
   #selMap { max-width: 190px; }
   #topbar label.check { font-size: 12px; }
   @media (min-width: 1280px) {
@@ -328,6 +337,10 @@
       <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit (Objects mode: U)"><input type="checkbox" id="chkAutoSave" checked /> Auto-save (U)</label>
       <button id="btnSaveProject" class="primary" title="Save directly to the map file on the dev server (Ctrl+S)">Save File (Ctrl+S)</button>
     </span>
+    <details id="editorNotifications">
+      <summary aria-label="Notifications" title="Notifications">🔔 <span id="editorNotificationCount" aria-live="polite"></span></summary>
+      <ul id="editorNotificationList"><li>No errors.</li></ul>
+    </details>
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
   </div>
 </div>
@@ -740,6 +753,45 @@
   <span id="status">Loading…</span>
   <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
 </div>
+<script>
+const editorErrors = new Set();
+let serverEditorErrors = [];
+const editorNotifications = document.getElementById("editorNotifications");
+function renderEditorErrors() {
+  const messages = [...new Set([...serverEditorErrors, ...editorErrors])];
+  document.getElementById("editorNotificationCount").textContent = messages.length || "";
+  document.getElementById("editorNotificationList").replaceChildren(...(messages.length ? messages : ["No errors."]).map((message) => {
+    const item = document.createElement("li");
+    item.textContent = message;
+    return item;
+  }));
+}
+function reportEditorError(message) {
+  editorErrors.add(message);
+  renderEditorErrors();
+}
+async function refreshEditorErrors() {
+  try {
+    const response = await fetch("/__editor-errors");
+    if (!response.ok) return;
+    serverEditorErrors = await response.json();
+    renderEditorErrors();
+  } catch {
+    // The notifications endpoint is only available on the local game server.
+  }
+}
+window.addEventListener("error", (event) => {
+  const source = event.target.src || event.target.href;
+  if (event.message || source) reportEditorError(event.message || `Could not load ${source}`);
+}, true);
+window.addEventListener("unhandledrejection", (event) => {
+  reportEditorError(String(event.reason?.message ?? event.reason));
+});
+editorNotifications.addEventListener("toggle", () => {
+  if (editorNotifications.open) void refreshEditorErrors();
+});
+void refreshEditorErrors();
+</script>
 <script type="module">
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { createFoliageClearance, EditorRoadFootprints } from "./game3d/editor-foliage.js";
@@ -3418,7 +3470,7 @@ function finishStroke() {
   try {
     result = applyLandStroke(currentTerrain, dabs, waterBrush, joins);
   } catch (error) {
-    setStatus(error.message);
+    reportEditorError(error.message);
     return;
   }
   if (!result && !sand.length) return;
@@ -5063,8 +5115,9 @@ async function saveToServer({ auto = false } = {}) {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.ok) {
-      throw new Error(body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
+      throw new Error(body.message || body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
     }
+    void refreshEditorErrors();
     if (savedMapId !== activeMapId) return;
     clearStoredDraft(activeMapId);
     pendingDraft = null;
@@ -5074,7 +5127,7 @@ async function saveToServer({ auto = false } = {}) {
     else setDirty(false);
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
-    setStatus(`${auto ? "Auto-save" : "Save"} failed (${err.message}). Use Export JSON and save to data/island-maps/${activeMapId}.json.`);
+    reportEditorError(`${auto ? "Auto-save" : "Save"} failed for ${savedMapId}: ${err.message}. You can still use Export JSON.`);
   }
 }
 
@@ -5105,7 +5158,7 @@ $("fileImport").addEventListener("change", async (e) => {
     pushHistory();
     setStatus(`Imported layout: ${applied} object(s) applied${skipped ? `, ${skipped} skipped` : ""}.`);
   } catch (err) {
-    setStatus(`Import failed: ${err.message}`);
+    reportEditorError(`Import failed: ${err.message}`);
   }
   e.target.value = "";
 });

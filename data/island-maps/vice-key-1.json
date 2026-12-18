@@ -23,24 +23,12 @@
         -41.23
       ],
       [
-        -233.239,
-        -44.016
-      ],
-      [
-        -232.455,
-        -46.8
-      ],
-      [
         -231.616,
         -49.589
       ],
       [
         -230.64,
         -52.39
-      ],
-      [
-        -229.489,
-        -55.567
       ],
       [
         -228.252,
@@ -139,10 +127,6 @@
         -68.684
       ],
       [
-        -180.275,
-        -68.084
-      ],
-      [
         -179.565,
         -67.896
       ],
@@ -207,20 +191,8 @@
         -60.528
       ],
       [
-        -163.886,
-        -59.329
-      ],
-      [
         -163.197,
         -59.071
-      ],
-      [
-        -162.88,
-        -58.908
-      ],
-      [
-        -160.6,
-        -57.598
       ],
       [
         -158.17,
@@ -229,10 +201,6 @@
       [
         -154.68,
         -53.978
-      ],
-      [
-        -151.786,
-        -52.779
       ],
       [
         -151.695,
@@ -261,10 +229,6 @@
       [
         -148.376,
         -50.48
-      ],
-      [
-        -147.976,
-        -49.515
       ],
       [
         -147.961,
@@ -303,10 +267,6 @@
         -42.807
       ],
       [
-        -131.819,
-        -42.544
-      ],
-      [
         -128.566,
         -42.244
       ],
@@ -327,24 +287,12 @@
         -37.968
       ],
       [
-        -114.034,
-        -36.474
-      ],
-      [
         -108.5,
         -33.48
       ],
       [
         -105.975,
         -32.054
-      ],
-      [
-        -103.531,
-        -30.553
-      ],
-      [
-        -101.12,
-        -29.027
       ],
       [
         -98.696,
@@ -371,48 +319,188 @@
         -21.028
       ],
       [
-        -81.112,
-        -19.981
+        -83.649,
+        -20.826
       ],
       [
-        -78.187,
-        -19.15
+        -83.946,
+        -21.054
       ],
       [
-        -75.64,
-        -18.6
+        -84.74,
+        -22.09
       ],
       [
-        -72.128,
-        -18.171
+        -85.24,
+        -23.296
       ],
       [
-        -68.82,
-        -18.6
+        -85.248,
+        -23.358
       ],
       [
-        -66.637,
-        -19.528
+        -85.55,
+        -24.086
       ],
       [
-        -64.362,
-        -20.967
+        -85.72,
+        -25.38
       ],
       [
-        -61.97,
-        -22.654
+        -85.71,
+        -25.5
       ],
       [
-        -59.435,
-        -24.329
+        -85.733,
+        -25.83
       ],
       [
-        -56.73,
-        -25.73
+        -85.88,
+        -26.556
       ],
       [
-        -53.751,
-        -26.766
+        -86.05,
+        -27.85
+      ],
+      [
+        -85.88,
+        -29.144
+      ],
+      [
+        -85.71,
+        -30.284
+      ],
+      [
+        -85.21,
+        -31.49
+      ],
+      [
+        -84.416,
+        -32.526
+      ],
+      [
+        -83.38,
+        -33.32
+      ],
+      [
+        -82.46,
+        -33.74
+      ],
+      [
+        -81.254,
+        -34.24
+      ],
+      [
+        -79.96,
+        -34.41
+      ],
+      [
+        -78.46,
+        -34.57
+      ],
+      [
+        -76.8,
+        -34.68
+      ],
+      [
+        -75.506,
+        -34.51
+      ],
+      [
+        -74.3,
+        -34.01
+      ],
+      [
+        -73.264,
+        -33.216
+      ],
+      [
+        -73.143,
+        -33.058
+      ],
+      [
+        -72.584,
+        -32.508
+      ],
+      [
+        -71.664,
+        -32.032
+      ],
+      [
+        -70.673,
+        -31.914
+      ],
+      [
+        -69.609,
+        -32.154
+      ],
+      [
+        -68.893,
+        -32.531
+      ],
+      [
+        -68.736,
+        -32.736
+      ],
+      [
+        -67.7,
+        -33.53
+      ],
+      [
+        -66.494,
+        -34.03
+      ],
+      [
+        -65.2,
+        -34.2
+      ],
+      [
+        -63.906,
+        -34.03
+      ],
+      [
+        -62.7,
+        -33.53
+      ],
+      [
+        -61.664,
+        -32.736
+      ],
+      [
+        -60.87,
+        -31.7
+      ],
+      [
+        -60.37,
+        -30.494
+      ],
+      [
+        -60.2,
+        -29.2
+      ],
+      [
+        -60.327,
+        -28.23
+      ],
+      [
+        -59.71,
+        -27.172
+      ],
+      [
+        -58.92,
+        -26.428
+      ],
+      [
+        -57.96,
+        -26.002
+      ],
+      [
+        -56.829,
+        -25.894
+      ],
+      [
+        -55.711,
+        -26.075
       ],
       [
         -51.01,
@@ -527,16 +615,8 @@
         -41.308
       ],
       [
-        19.172,
-        -43.886
-      ],
-      [
         21.205,
         -46.414
-      ],
-      [
-        25.545,
-        -51.2
       ],
       [
         27.881,
@@ -603,10 +683,6 @@
         -48.783
       ],
       [
-        63.897,
-        -47.784
-      ],
-      [
         67.027,
         -46.759
       ],
@@ -659,10 +735,6 @@
         -42.431
       ],
       [
-        107.473,
-        -43.287
-      ],
-      [
         110.28,
         -44.103
       ],
@@ -677,10 +749,6 @@
       [
         119.703,
         -44.798
-      ],
-      [
-        123.06,
-        -44.673
       ],
       [
         126.293,
@@ -739,16 +807,8 @@
         -53.722
       ],
       [
-        141.12,
-        -53.79
-      ],
-      [
         141.213,
         -53.778
-      ],
-      [
-        141.512,
-        -53.902
       ],
       [
         149.829,
@@ -851,16 +911,8 @@
         -49.941
       ],
       [
-        162.44,
-        -46.5
-      ],
-      [
         161.995,
         -43.481
-      ],
-      [
-        161.477,
-        -40.461
       ],
       [
         160.4,
@@ -927,14 +979,6 @@
         -17.349
       ],
       [
-        171.389,
-        -21.388
-      ],
-      [
-        171.669,
-        -25.479
-      ],
-      [
         171.97,
         -29.383
       ],
@@ -949,10 +993,6 @@
       [
         173.623,
         -42.693
-      ],
-      [
-        174.745,
-        -52.432
       ],
       [
         175.15,
@@ -1111,10 +1151,6 @@
         -58.547
       ],
       [
-        248.405,
-        -55.583
-      ],
-      [
         250.17,
         -49.6
       ],
@@ -1127,10 +1163,6 @@
         -43.144
       ],
       [
-        254.356,
-        -33.196
-      ],
-      [
         255.187,
         -29.903
       ],
@@ -1139,16 +1171,8 @@
         -26.66
       ],
       [
-        256.962,
-        -23.543
-      ],
-      [
         257.906,
         -20.433
-      ],
-      [
-        260.795,
-        -11.229
       ],
       [
         261.711,
@@ -1263,14 +1287,6 @@
         67.89
       ],
       [
-        219.968,
-        68.831
-      ],
-      [
-        217.239,
-        69.771
-      ],
-      [
         214.514,
         70.767
       ],
@@ -1291,20 +1307,12 @@
         76.635
       ],
       [
-        203.408,
-        78.587
-      ],
-      [
         201.5,
         80.6
       ],
       [
         199.465,
         82.902
-      ],
-      [
-        197.479,
-        85.372
       ],
       [
         195.488,
@@ -1357,10 +1365,6 @@
       [
         171.051,
         93.62
-      ],
-      [
-        169.672,
-        92.721
       ],
       [
         169.41,
@@ -1435,20 +1439,12 @@
         94.389
       ],
       [
-        136.381,
-        91.852
-      ],
-      [
         133.92,
         89.394
       ],
       [
         131.447,
         87.247
-      ],
-      [
-        129.003,
-        85.496
       ],
       [
         128.754,
@@ -1503,10 +1499,6 @@
         85.98
       ],
       [
-        112.553,
-        85.244
-      ],
-      [
         111.047,
         84.465
       ],
@@ -1541,10 +1533,6 @@
       [
         102.979,
         82.5
-      ],
-      [
-        102.523,
-        82.605
       ],
       [
         100.86,
@@ -1593,10 +1581,6 @@
       [
         88.853,
         79.785
-      ],
-      [
-        87.401,
-        79.908
       ],
       [
         84.53,
@@ -1743,10 +1727,6 @@
         89.611
       ],
       [
-        -25.608,
-        90.823
-      ],
-      [
         -28.694,
         92.038
       ],
@@ -1787,10 +1767,6 @@
         90.585
       ],
       [
-        -55.853,
-        88.709
-      ],
-      [
         -58.456,
         86.809
       ],
@@ -1819,24 +1795,12 @@
         81.268
       ],
       [
-        -81.268,
-        80.635
-      ],
-      [
         -84.01,
         80.29
       ],
       [
-        -90.439,
-        79.411
-      ],
-      [
         -93.604,
         78.949
-      ],
-      [
-        -99.629,
-        77.933
       ],
       [
         -102.483,
@@ -1911,20 +1875,12 @@
         58.105
       ],
       [
-        -151.807,
-        55.091
-      ],
-      [
         -154.046,
         52.204
       ],
       [
         -156.24,
         49.586
-      ],
-      [
-        -158.34,
-        47.235
       ],
       [
         -162.329,
@@ -2843,6 +2799,478 @@
           -148.44,
           -50.56
         ]
+      },
+      {
+        "radius": 12,
+        "erase": true,
+        "points": [
+          -67,
+          13.07,
+          -66.93,
+          11.96
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -67.42,
+          -20.84,
+          -67.44,
+          -20.56,
+          -67.56,
+          -20.4,
+          -67.76,
+          -20.3,
+          -68.06,
+          -20.21,
+          -68.67,
+          -20.08,
+          -70.06,
+          -19.96,
+          -72.18,
+          -20.01,
+          -74.28,
+          -20.34,
+          -76.21,
+          -20.89,
+          -77.08,
+          -21.18,
+          -77.42,
+          -21.27,
+          -77.89,
+          -21.48,
+          -78.42,
+          -21.63,
+          -78.96,
+          -21.67,
+          -79.26,
+          -21.7,
+          -79.19,
+          -21.29,
+          -78.98,
+          -20.82,
+          -78.77,
+          -20.4,
+          -78.49,
+          -20.15,
+          -78.22,
+          -19.84,
+          -77.84,
+          -19.64,
+          -77.27,
+          -19.37,
+          -76.3,
+          -19.06,
+          -75.28,
+          -18.81,
+          -74.26,
+          -18.62,
+          -73.53,
+          -18.45,
+          -72.8,
+          -18.39,
+          -72.16,
+          -18.34,
+          -71.57,
+          -18.3,
+          -70.88,
+          -18.3,
+          -70.19,
+          -18.31,
+          -69.59,
+          -18.38,
+          -69.14,
+          -18.4,
+          -68.7,
+          -18.37,
+          -68.35,
+          -18.45,
+          -68.04,
+          -18.54,
+          -67.84,
+          -18.59,
+          -67.79,
+          -18.64
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -80.121,
+          -20.737,
+          -79.19,
+          -19.435,
+          -79.725,
+          -20.082
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -66.464,
+          -20.816,
+          -67.078,
+          -19.341,
+          -67.221,
+          -19.453
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -65.97,
+          -19.82,
+          -66.03,
+          -20.28,
+          -66.25,
+          -20.64,
+          -66.85,
+          -21.2,
+          -67.84,
+          -21.79,
+          -70.01,
+          -22.53,
+          -72.43,
+          -23.12,
+          -75.07,
+          -23.55,
+          -77.52,
+          -23.74,
+          -79.3,
+          -23.76,
+          -80.45,
+          -23.56,
+          -81.26,
+          -23.34,
+          -81.61,
+          -23.19,
+          -81.92,
+          -23.05,
+          -82.32,
+          -22.96,
+          -82.57,
+          -22.98,
+          -82.77,
+          -22.94,
+          -82.6,
+          -22.53,
+          -82.28,
+          -22.27,
+          -82.05,
+          -22.02,
+          -81.44,
+          -21.63,
+          -80.77,
+          -21.3,
+          -80.06,
+          -20.96,
+          -79.28,
+          -20.72,
+          -78.61,
+          -20.56,
+          -77.73,
+          -20.43,
+          -76.7,
+          -20.35,
+          -75.62,
+          -20.16,
+          -74.5,
+          -19.96,
+          -73.57,
+          -19.83,
+          -72.64,
+          -19.76,
+          -71.56,
+          -19.67,
+          -70.37,
+          -19.7,
+          -69.37,
+          -19.91,
+          -68.46,
+          -20.18,
+          -67.85,
+          -20.42,
+          -67.5,
+          -20.51,
+          -67.14,
+          -20.71,
+          -66.88,
+          -20.86,
+          -66.77,
+          -20.97
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -80.747,
+          -20.901,
+          -79.658,
+          -19.791,
+          -80.464,
+          -20.057
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -64.564,
+          -22.045,
+          -65.062,
+          -20.524,
+          -65.478,
+          -21.259
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -79.641,
+          -23.559,
+          -80.162,
+          -22.114,
+          -80.802,
+          -22.428
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -67.41,
+          -20.435,
+          -66.916,
+          -19.512,
+          -66.945,
+          -19.633
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          -66.675,
+          -18.615,
+          -66.945,
+          -19.633,
+          -66.916,
+          -19.512
+        ]
+      },
+      {
+        "radius": 5,
+        "erase": false,
+        "points": [
+          -72.8,
+          -24.52
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -83.983,
+          -25.002,
+          -77.771,
+          -24.743,
+          -75.891,
+          -28.394
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -63.586,
+          -22.488,
+          -68.093,
+          -22.93,
+          -68.48,
+          -27.03
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -79.89,
+          -24.005,
+          -77.236,
+          -22.275,
+          -77.425,
+          -22.733
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -80.658,
+          -20.834,
+          -77.425,
+          -22.733,
+          -77.236,
+          -22.275
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -69.188,
+          -22.667,
+          -69.227,
+          -21.032,
+          -69.12,
+          -21.172
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -69.408,
+          -19.58,
+          -69.12,
+          -21.172,
+          -69.227,
+          -21.032
+        ]
+      },
+      {
+        "radius": 5,
+        "erase": false,
+        "points": [
+          -65.2,
+          -29.2
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -76.057,
+          -29.944,
+          -70.138,
+          -28.726,
+          -68.822,
+          -32.62
+        ]
+      },
+      {
+        "radius": 5,
+        "erase": false,
+        "points": [
+          -65.29,
+          -26.59
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -60.823,
+          -33.768,
+          -60.441,
+          -27.736,
+          -61.256,
+          -23.707
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -63.467,
+          -22.423,
+          -65.201,
+          -21.602,
+          -61.498,
+          -23.392
+        ]
+      },
+      {
+        "radius": 5,
+        "erase": false,
+        "points": [
+          -64.77,
+          -23.17,
+          -64.69,
+          -23.64
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -59.603,
+          -32.333,
+          -60.352,
+          -26.12,
+          -59.753,
+          -24.119
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -54.701,
+          -28.096,
+          -59.753,
+          -24.119,
+          -60.329,
+          -28.233
+        ]
+      },
+      {
+        "radius": 5,
+        "erase": false,
+        "points": [
+          -76.8,
+          -29.68,
+          -78.46,
+          -29.57,
+          -79.96,
+          -29.41,
+          -80.88,
+          -28.99,
+          -81.05,
+          -27.85,
+          -80.78,
+          -26.52,
+          -80.71,
+          -25.5,
+          -80.72,
+          -25.38
+        ]
+      },
+      {
+        "radius": 1.6,
+        "erase": false,
+        "points": [
+          -68.344,
+          -34.89,
+          -71.816,
+          -29.556,
+          -73.431,
+          -33.342
+        ]
+      },
+      {
+        "radius": 5,
+        "erase": false,
+        "points": [
+          -80.41,
+          -24.59
+        ]
       }
     ],
     "elevationZones": [
@@ -2919,6 +3347,122 @@
         "feather": 5
       }
     ],
+    "grassCuts": {
+      "-120,44": 1.86,
+      "-119,43": 1.86,
+      "-119,44": 1.86,
+      "-118,43": 1.86,
+      "-118,44": 1.86,
+      "-117,42": 1.86,
+      "-117,43": 1.86,
+      "-116,40": 1.746,
+      "-116,41": 1.805,
+      "-116,42": 1.86,
+      "-116,43": 1.86,
+      "-115,40": 1.759,
+      "-115,41": 1.815,
+      "-115,42": 1.86,
+      "-114,40": 1.771,
+      "-114,41": 1.834,
+      "-113,40": 1.783,
+      "-113,41": 1.846,
+      "-112,40": 1.794,
+      "-110,25": 1.117,
+      "-110,26": 1.162,
+      "-110,27": 1.207,
+      "-110,28": 1.253,
+      "-110,29": 1.3,
+      "-110,30": 1.348,
+      "-110,31": 1.397,
+      "-110,32": 1.446,
+      "-110,33": 1.496,
+      "-110,34": 1.531,
+      "-110,35": 1.569,
+      "-110,36": 1.601,
+      "-110,37": 1.64,
+      "-109,20": 0.923,
+      "-109,21": 0.965,
+      "-109,22": 1.006,
+      "-109,23": 1.049,
+      "-109,24": 1.092,
+      "-109,25": 1.137,
+      "-109,26": 1.181,
+      "-109,27": 1.227,
+      "-109,28": 1.273,
+      "-109,29": 1.32,
+      "-109,30": 1.368,
+      "-109,31": 1.417,
+      "-109,32": 1.466,
+      "-109,33": 1.516,
+      "-109,34": 1.551,
+      "-109,35": 1.562,
+      "-109,36": 1.578,
+      "-108,17": 0.822,
+      "-108,18": 0.861,
+      "-108,19": 0.901,
+      "-108,20": 0.941,
+      "-108,21": 0.982,
+      "-108,22": 1.024,
+      "-108,23": 1.067,
+      "-108,24": 1.111,
+      "-108,32": 1.479,
+      "-108,33": 1.51,
+      "-107,14": 0.729,
+      "-107,15": 0.765,
+      "-107,16": 0.802,
+      "-107,17": 0.84,
+      "-107,18": 0.879,
+      "-107,19": 0.918,
+      "-107,20": 0.959,
+      "-106,15": 0.783,
+      "-106,16": 0.82,
+      "-105,26": 1.244,
+      "-146,50": 2.124,
+      "-145,50": 2.122,
+      "-144,51": 2.184,
+      "-119,45": 1.86,
+      "-119,46": 1.86,
+      "-119,47": 1.86,
+      "-118,45": 1.86,
+      "-118,46": 1.86,
+      "-118,47": 1.86,
+      "-117,44": 1.86,
+      "-117,45": 1.86,
+      "-117,46": 1.86,
+      "-116,44": 1.86,
+      "-116,45": 1.86,
+      "-115,43": 1.86,
+      "-115,44": 1.86,
+      "-114,42": 1.86,
+      "-114,43": 1.86,
+      "-113,42": 1.86,
+      "-112,41": 1.814,
+      "-133,-1": 0.094,
+      "-143,-1": 0.078,
+      "-142,-1": 0.079,
+      "-141,-1": 0.08,
+      "-140,-1": 0.082,
+      "-139,-2": 0.07,
+      "-139,-1": 0.083,
+      "-138,-2": 0.071,
+      "-138,-1": 0.085,
+      "-137,-2": 0.073,
+      "-137,-1": 0.087,
+      "-136,-2": 0.075,
+      "-136,-1": 0.089,
+      "-135,-2": 0.077,
+      "-135,-1": 0.091,
+      "-134,-2": 0.079,
+      "-134,-1": 0.093,
+      "-133,-2": 0.08,
+      "-132,-2": 0.082,
+      "-134,29": 0.985,
+      "-133,45": 1.841,
+      "-133,46": 1.896,
+      "-120,43": 1.86,
+      "-119,39": 1.613,
+      "-118,39": 1.623
+    },
     "walkways": [
       {
         "id": "drive-civic-vice-key-1-fire",
@@ -3205,26 +3749,6 @@
           [
             230.536,
             -49.628
-          ]
-        ]
-      },
-      {
-        "id": "vk-polish-crosscut-5",
-        "name": "Citrus Lane",
-        "width": 1.55,
-        "surface": "brick",
-        "points": [
-          [
-            -66.264,
-            27.278
-          ],
-          [
-            -65.031,
-            13.604
-          ],
-          [
-            -67.197,
-            0.047
           ]
         ]
       },
@@ -3607,7 +4131,8 @@
         "bridgeHeight": 1.25,
         "lampSpacing": 30,
         "treeSpacing": 30,
-        "homeSetback": 3.2,
+        "planterDensity": 68,
+        "homeSetback": 0,
         "homeSpacing": 3.5,
         "commerceSetback": 1.8,
         "commerceSpacing": 2,
@@ -6165,7 +6690,8 @@
       "ttaotdxqwr6z",
       "1ka7ytlflpx9x",
       "3y8xyajyqcqu",
-      "1o8wnn99iyms7"
+      "1o8wnn99iyms7",
+      "7bz76ga3sbfg"
     ]
   },
   "objects": [
@@ -6835,30 +7361,6 @@
       "seed": 6218
     },
     {
-      "id": "vk-lot-19",
-      "source": "added",
-      "name": "Seagrape Stilt House",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -81.669,
-        0,
-        19.244
-      ],
-      "rotY": -0.211,
-      "scale": 0.761,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_coastal_stilt",
-      "seed": 6219
-    },
-    {
       "id": "vk-lot-20",
       "source": "added",
       "name": "Aster 45 · Streetfront",
@@ -6881,30 +7383,6 @@
       },
       "assetType": "house:groceryStore",
       "seed": 6220
-    },
-    {
-      "id": "vk-lot-21",
-      "source": "added",
-      "name": "Citrus Clippers",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -73.43,
-        0,
-        19.66
-      ],
-      "rotY": -0.1,
-      "scale": 0.756,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:barberShop",
-      "seed": 6221
     },
     {
       "id": "vk-lot-22",
@@ -7801,54 +8279,6 @@
       },
       "assetType": "house:fishStand",
       "seed": 6282
-    },
-    {
-      "id": "vk-lot-83",
-      "source": "added",
-      "name": "Juniper 171 · Streetfront",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -86.32,
-        0,
-        -17.11
-      ],
-      "rotY": -0.23,
-      "scale": 0.83,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref1",
-      "seed": 6283
-    },
-    {
-      "id": "vk-lot-84",
-      "source": "added",
-      "name": "Myrtle Tacos",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -74.18,
-        0,
-        -14.36
-      ],
-      "rotY": -0.06,
-      "scale": 0.772,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:tacoStand",
-      "seed": 6284
     },
     {
       "id": "vk-lot-86",
@@ -8929,54 +9359,6 @@
       },
       "assetType": "house:detailed_trailer_double_wide",
       "seed": 6392
-    },
-    {
-      "id": "vk-lot-198",
-      "source": "added",
-      "name": "Sundial Bait & Ice",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -75.35,
-        0,
-        5.53
-      ],
-      "rotY": 3.08,
-      "scale": 0.775,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:baitShop",
-      "seed": 6398
-    },
-    {
-      "id": "vk-lot-202",
-      "source": "added",
-      "name": "Citrus Clippers",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -61.57,
-        0,
-        11.63
-      ],
-      "rotY": 1.4,
-      "scale": 0.76,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:barberShop",
-      "seed": 6402
     },
     {
       "id": "vk-lot-209",
@@ -10123,22 +10505,6 @@
       "seed": 7490
     },
     {
-      "id": "vk-green-373",
-      "source": "added",
-      "name": "leafy",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -69.554,
-        0,
-        5.274
-      ],
-      "rotY": 0.492,
-      "scale": 0.925,
-      "assetType": "leafy",
-      "seed": 7491
-    },
-    {
       "id": "vk-green-376",
       "source": "added",
       "name": "grass",
@@ -10683,22 +11049,6 @@
       "seed": 7533
     },
     {
-      "id": "vk-green-823",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -68.303,
-        0,
-        17.438
-      ],
-      "rotY": 4.677,
-      "scale": 0.835,
-      "assetType": "grass",
-      "seed": 7534
-    },
-    {
       "id": "vk-green-835",
       "source": "added",
       "name": "grass",
@@ -10953,22 +11303,6 @@
       "scale": 0.886,
       "assetType": "bush",
       "seed": 7558
-    },
-    {
-      "id": "vk-green-1021",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -71.024,
-        0,
-        10.76
-      ],
-      "rotY": 1.496,
-      "scale": 0.87,
-      "assetType": "bush",
-      "seed": 7559
     },
     {
       "id": "vk-green-1023",
@@ -12099,22 +12433,6 @@
       "seed": 8538
     },
     {
-      "id": "vk-polish-civic-litter-bin-340",
-      "source": "added",
-      "name": "civic litter bin",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -56.338,
-        0,
-        15.381
-      ],
-      "rotY": 0,
-      "scale": 0.9,
-      "assetType": "trash",
-      "seed": 8539
-    },
-    {
       "id": "vk-polish-civic-planter-341",
       "source": "added",
       "name": "civic planter",
@@ -12515,22 +12833,6 @@
       "seed": 8564
     },
     {
-      "id": "vk-polish-shop-service-corner-366",
-      "source": "added",
-      "name": "shop service corner",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -57.493,
-        0,
-        13.177
-      ],
-      "rotY": 1.7,
-      "scale": 0.84,
-      "assetType": "barrel",
-      "seed": 8565
-    },
-    {
       "id": "vk-polish-shop-service-corner-367",
       "source": "added",
       "name": "shop service corner",
@@ -12593,22 +12895,6 @@
       "scale": 0.78,
       "assetType": "fence",
       "seed": 8569
-    },
-    {
-      "id": "vk-polish-shop-service-corner-371",
-      "source": "added",
-      "name": "shop service corner",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -70.465,
-        0,
-        -13.235
-      ],
-      "rotY": -0.06,
-      "scale": 0.84,
-      "assetType": "crates",
-      "seed": 8570
     },
     {
       "id": "vk-polish-shop-service-corner-372",
@@ -12833,22 +13119,6 @@
       "scale": 0.84,
       "assetType": "hedge",
       "seed": 8584
-    },
-    {
-      "id": "vk-polish-shop-service-corner-386",
-      "source": "added",
-      "name": "shop service corner",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -59.814,
-        0,
-        6.741
-      ],
-      "rotY": 1.4,
-      "scale": 0.84,
-      "assetType": "crates",
-      "seed": 8585
     },
     {
       "id": "vk-polish-shop-service-corner-387",
@@ -13990,23 +14260,6 @@
       "assetType": "house:rh-guestpair",
       "seed": 11466,
       "parentId": "vk-lot-22"
-    },
-    {
-      "id": "vk-street-guest-468",
-      "source": "added",
-      "name": "Marked neighborhood parking",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -65.613,
-        0,
-        -11.884
-      ],
-      "rotY": 0.146,
-      "scale": 1,
-      "assetType": "house:rh-guestpair",
-      "seed": 11467,
-      "parentId": "vk-lot-84"
     },
     {
       "id": "vk-street-drive-469",
@@ -15412,22 +15665,6 @@
       "seed": 11569
     },
     {
-      "id": "vk-street-road-green-571",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -77.103,
-        0,
-        -9.435
-      ],
-      "rotY": 3.083,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11570
-    },
-    {
       "id": "vk-street-road-green-572",
       "source": "added",
       "name": "Roadside planter",
@@ -15634,38 +15871,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11584
-    },
-    {
-      "id": "vk-street-road-green-586",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -77.714,
-        0,
-        0.948
-      ],
-      "rotY": -0.059,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11585
-    },
-    {
-      "id": "vk-street-road-green-587",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -57.138,
-        0,
-        -0.624
-      ],
-      "rotY": 0.204,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11586
     },
     {
       "id": "vk-street-road-green-588",
@@ -16674,22 +16879,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11649
-    },
-    {
-      "id": "vk-street-road-green-651",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -51.819,
-        0,
-        1.465
-      ],
-      "rotY": -2.281,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11650
     },
     {
       "id": "vk-street-road-green-652",
@@ -18100,23 +18289,6 @@
       "parentId": "vk-lot-18"
     },
     {
-      "id": "vk-home-pad-739",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -81.962,
-        0,
-        19.181
-      ],
-      "rotY": -0.211,
-      "scale": 1.241,
-      "assetType": "house:rh-homepadsquare",
-      "seed": 26738,
-      "parentId": "vk-lot-19"
-    },
-    {
       "id": "vk-home-pad-743",
       "source": "added",
       "name": "Tan house foundation",
@@ -18574,23 +18746,6 @@
       "assetType": "house:rh-homepad",
       "seed": 26768,
       "parentId": "vk-lot-81"
-    },
-    {
-      "id": "vk-home-pad-770",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -86.32,
-        0,
-        -17.11
-      ],
-      "rotY": -0.23,
-      "scale": 0.905,
-      "assetType": "house:rh-homepad",
-      "seed": 26769,
-      "parentId": "vk-lot-83"
     },
     {
       "id": "vk-home-pad-781",
@@ -19902,40 +20057,6 @@
       "parentId": "vk-lot-18"
     },
     {
-      "id": "vk-home-yard-876",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -77.999,
-        0,
-        24.293
-      ],
-      "rotY": -0.358,
-      "scale": 0.974,
-      "assetType": "shrubPot",
-      "seed": 26875,
-      "parentId": "vk-lot-19"
-    },
-    {
-      "id": "vk-home-yard-877",
-      "source": "added",
-      "name": "crates",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -76.113,
-        0,
-        15.487
-      ],
-      "rotY": -0.391,
-      "scale": 1.111,
-      "assetType": "crates",
-      "seed": 26876,
-      "parentId": "vk-lot-19"
-    },
-    {
       "id": "vk-home-yard-886",
       "source": "added",
       "name": "Porch planter",
@@ -20988,40 +21109,6 @@
       "assetType": "shrubPot",
       "seed": 26946,
       "parentId": "vk-lot-81"
-    },
-    {
-      "id": "vk-home-yard-948",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -90.845,
-        0,
-        -16.745
-      ],
-      "rotY": -0.425,
-      "scale": 0.932,
-      "assetType": "shrubPot",
-      "seed": 26947,
-      "parentId": "vk-lot-83"
-    },
-    {
-      "id": "vk-home-yard-949",
-      "source": "added",
-      "name": "mailbox",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -91.122,
-        0,
-        -15.564
-      ],
-      "rotY": -0.324,
-      "scale": 0.946,
-      "assetType": "mailbox",
-      "seed": 26948,
-      "parentId": "vk-lot-83"
     },
     {
       "id": "vk-home-yard-972",
@@ -23385,22 +23472,6 @@
       "seed": 27155
     },
     {
-      "id": "vk-home-brush-1157",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -70.691,
-        0,
-        -8.882
-      ],
-      "rotY": 2.067,
-      "scale": 0.754,
-      "assetType": "grass",
-      "seed": 27156
-    },
-    {
       "id": "vk-home-brush-1158",
       "source": "added",
       "name": "Island foliage brush",
@@ -25209,22 +25280,6 @@
       "seed": 27275
     },
     {
-      "id": "vk-home-brush-1278",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -69.275,
-        0,
-        9.729
-      ],
-      "rotY": 5.696,
-      "scale": 0.82,
-      "assetType": "grass",
-      "seed": 27277
-    },
-    {
       "id": "vk-home-brush-1279",
       "source": "added",
       "name": "Island foliage brush",
@@ -25495,22 +25550,6 @@
       "scale": 0.913,
       "assetType": "bush",
       "seed": 27295
-    },
-    {
-      "id": "vk-home-brush-1297",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -64.405,
-        0,
-        -17.01
-      ],
-      "rotY": 3.771,
-      "scale": 0.74,
-      "assetType": "grass",
-      "seed": 27296
     },
     {
       "id": "vk-home-brush-1298",
@@ -25817,22 +25856,6 @@
       "seed": 27315
     },
     {
-      "id": "vk-home-brush-1317",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -56.427,
-        0,
-        3.314
-      ],
-      "rotY": 2.131,
-      "scale": 0.902,
-      "assetType": "bush",
-      "seed": 27316
-    },
-    {
       "id": "vk-home-brush-1318",
       "source": "added",
       "name": "Island foliage brush",
@@ -25895,54 +25918,6 @@
       "scale": 0.776,
       "assetType": "grass",
       "seed": 27320
-    },
-    {
-      "id": "vk-home-brush-1323",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -79.018,
-        0,
-        12.153
-      ],
-      "rotY": 4.121,
-      "scale": 1.077,
-      "assetType": "bush",
-      "seed": 27322
-    },
-    {
-      "id": "vk-home-brush-1324",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -57.866,
-        0,
-        7.701
-      ],
-      "rotY": 4.039,
-      "scale": 1.046,
-      "assetType": "grass",
-      "seed": 27323
-    },
-    {
-      "id": "vk-home-brush-1325",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -60.906,
-        0,
-        3.157
-      ],
-      "rotY": 0.493,
-      "scale": 0.963,
-      "assetType": "grass",
-      "seed": 27324
     },
     {
       "id": "vk-home-brush-1326",
@@ -27219,22 +27194,6 @@
       "scale": 0.801,
       "assetType": "rust-scrub",
       "seed": 3020
-    },
-    {
-      "id": "vk-coastal-pass-infill-21",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -81.533,
-        0,
-        -13.588
-      ],
-      "rotY": 4.231,
-      "scale": 0.987,
-      "assetType": "palm",
-      "seed": 3021
     },
     {
       "id": "vk-coastal-pass-infill-22",
@@ -28625,10 +28584,251 @@
         0,
         -24.603
       ],
-      "rotY": -2.81532,
+      "rotY": -2.815,
       "scale": 1,
       "assetType": "house:taxiDepot",
       "seed": 9104
+    },
+    {
+      "id": "added-2-house-tikiBar",
+      "source": "added",
+      "name": "Salty Parrot Tiki Bar",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -73.5,
+        0,
+        -20
+      ],
+      "rotY": 6.021,
+      "scale": 1,
+      "assetType": "house:tikiBar",
+      "seed": 899
+    },
+    {
+      "id": "added-42-house-trailer-single-wide",
+      "source": "added",
+      "name": "Single-Wide Trailer",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        118.091,
+        0,
+        -40.199
+      ],
+      "rotY": 0.316,
+      "scale": 1,
+      "assetType": "house:trailer_single_wide",
+      "seed": 60786,
+      "roadGen": "blue-north-long|residential"
+    },
+    {
+      "id": "added-96-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -57.5,
+        0,
+        7.5
+      ],
+      "rotY": 3.138,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 29437
+    },
+    {
+      "id": "added-97-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -59.5,
+        0,
+        15.5
+      ],
+      "rotY": 1.13,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 10743
+    },
+    {
+      "id": "added-98-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -82,
+        0,
+        12
+      ],
+      "rotY": 2.203,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 33135
+    },
+    {
+      "id": "added-99-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84,
+        0,
+        15.5
+      ],
+      "rotY": 4.214,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 32851
+    },
+    {
+      "id": "added-100-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -55,
+        0,
+        4
+      ],
+      "rotY": 2.163,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 9579
+    },
+    {
+      "id": "added-101-foliage-palm-paper-lagoon",
+      "source": "added",
+      "name": "Paper Lagoon",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -53,
+        0,
+        -0.5
+      ],
+      "rotY": 0.758,
+      "scale": 1,
+      "assetType": "foliage:palm-paper-lagoon",
+      "seed": 4067
+    },
+    {
+      "id": "added-102-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81.5,
+        0,
+        3.5
+      ],
+      "rotY": 5.168,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 91629
+    },
+    {
+      "id": "added-103-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -75,
+        0,
+        23
+      ],
+      "rotY": 4.728,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 18973
+    },
+    {
+      "id": "added-104-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -79.5,
+        0,
+        26
+      ],
+      "rotY": 1.394,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 14634
+    },
+    {
+      "id": "added-105-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -81,
+        0,
+        21
+      ],
+      "rotY": 4.511,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 28050
+    },
+    {
+      "id": "added-106-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -85.5,
+        0,
+        20
+      ],
+      "rotY": 4.319,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 56763
+    },
+    {
+      "id": "added-107-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -64,
+        0,
+        24.5
+      ],
+      "rotY": 3.162,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 67794
+    },
+    {
+      "id": "added-108-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -70,
+        0,
+        26.5
+      ],
+      "rotY": 1.509,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 12052
     }
   ]
 }

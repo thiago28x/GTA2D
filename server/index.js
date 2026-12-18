@@ -257,6 +257,7 @@ export async function createGameServer(overrides = {}) {
   };
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
+  let editorStoryError = null;
   const layoutFactory = (regionId) => {
     const map = readMap(regionId);
     const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
@@ -264,21 +265,29 @@ export async function createGameServer(overrides = {}) {
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
     if (!isDocksideMap) return layout;
-    const locations = docksideLocations(map);
-    const wakeLayout = (wakeUpBroke || liveViceKeyStory) ? wakeUpBrokeLocations(map) : null;
-    const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
-    return {
-      ...layout,
-      initialParkedVehicles: liveViceKeyStory ? layout.initialParkedVehicles : wakeUpBroke ? [] : [locations.car],
-      docksidePlaytest: {
-        ...locations, wakeUpBroke: wakeLayout, travisOpening,
-        ...(liveViceKeyStory ? { live: true } : {}),
-        ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
-          ...martaLocations(map, { allowUnplaced: true }),
-          ...viceKeyLocations(map),
-        } } : {}),
-      },
-    };
+    try {
+      const locations = docksideLocations(map);
+      const wakeLayout = (wakeUpBroke || liveViceKeyStory) ? wakeUpBrokeLocations(map) : null;
+      const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
+      const storyLayout = {
+        ...layout,
+        initialParkedVehicles: liveViceKeyStory ? layout.initialParkedVehicles : wakeUpBroke ? [] : [locations.car],
+        docksidePlaytest: {
+          ...locations, wakeUpBroke: wakeLayout, travisOpening,
+          ...(liveViceKeyStory ? { live: true } : {}),
+          ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
+            ...martaLocations(map, { allowUnplaced: true }),
+            ...viceKeyLocations(map),
+          } } : {}),
+        },
+      };
+      editorStoryError = null;
+      return storyLayout;
+    } catch (error) {
+      if (!localDev) throw error;
+      editorStoryError = `${map.name}: ${error.message}`;
+      return layout;
+    }
   };
 
   const regionStatusPath =
@@ -559,6 +568,7 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/__dockside-playtest") {
         if (!docksidePlaytest || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
         if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+        if (editorStoryError) return new Response(editorStoryError, { status: 503 });
         const token = bearer(req);
         const existing = token ? await auth.authenticate(token) : null;
         if (isStoryProfile(existing)) {
@@ -589,6 +599,9 @@ export async function createGameServer(overrides = {}) {
 
       if (localDev && req.method === "GET") {
         if (url.pathname === "/__dev") return Response.json(localDev.checkout);
+        if (url.pathname === "/__editor-errors" && isDirectLocalRequest(req, srv)) {
+          return Response.json(editorStoryError ? [editorStoryError] : [], { headers: { "Cache-Control": "no-store" } });
+        }
         if (url.pathname === "/__reload") {
           srv.timeout(req, 0);
           return localDev.reload.subscribe(req.signal);
@@ -621,8 +634,13 @@ export async function createGameServer(overrides = {}) {
           return Response.json({ ok: false, errors: check.errors }, { status: 400, headers: cors });
         }
         const targetPath = getRegionMapPath(regionId);
-        mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
-        writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+        try {
+          mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
+          writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+        } catch (error) {
+          if (!localDev) throw error;
+          return err(500, "map_write_failed", error.message, cors);
+        }
         clearMapCache(regionId);
         roomRegistry.refreshEmptyRoomsForRegion(regionId);
         return Response.json(
@@ -772,10 +790,10 @@ export async function createGameServer(overrides = {}) {
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
               ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
-              ...(liveViceKeyStory ? { liveViceKeyStory: true, storyArrivalRegion: STORY_ARRIVAL_REGION } : {}),
+              ...(liveViceKeyStory && !editorStoryError ? { liveViceKeyStory: true, storyArrivalRegion: STORY_ARRIVAL_REGION } : {}),
               ...(storyWorkshop && isDirectLocalRequest(req, srv)
                 ? { storyWorkshop: true, storyArrivalRegion: STORY_ARRIVAL_REGION, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
-              ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
+              ...(docksidePlaytest && !editorStoryError && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;

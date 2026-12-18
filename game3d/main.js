@@ -1603,6 +1603,11 @@ let audioCtx = null;
 // "SFX volume" slider injected into the settings modal below.
 // =====================================================================
 const MUSIC_TRACKS = {
+  saltyParrot: {
+    id: "salty-parrot-neon-tropicana",
+    title: "Neon Tropicana",
+    src: new URL("../assets/music/interior/saltyparrot/NeonTropicana.m4a", import.meta.url).href,
+  },
   morning: [{
     id: "morning",
     title: "Miami Sunrise Loop",
@@ -1780,7 +1785,9 @@ function updateMusicFade(now = performance.now()) {
 }
 
 function updateMusicTrack(time) {
-  const track = musicTrackForTime(time);
+  const track = interiorState?.type === "tikiBar"
+    ? MUSIC_TRACKS.saltyParrot
+    : musicTrackForTime(time);
   if (musicTrackLabel) musicTrackLabel.textContent = track.title;
   const changed = selectedMusicTrack?.id !== track.id;
   selectedMusicTrack = track;
