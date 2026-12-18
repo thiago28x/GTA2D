@@ -1,3 +1,5 @@
+import { BAR_LAYOUTS } from "./bar-layouts.js";
+
 // Private, client-simulated shop interiors (system #6).
 //
 // Performance contract (Thiago, 2026-12-14): interiors are solo. The client
@@ -21,6 +23,19 @@ export const INTERIOR_ROOM = Object.freeze({
   spawn: Object.freeze({ x: 0, z: 3.3, heading: Math.PI }),
   exit: Object.freeze({ x: 0, z: 3.9, radius: 1.5 }),
 });
+
+const barMenu = Object.freeze({
+  beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
+  rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
+});
+
+export function interiorRoom(type) {
+  return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
+}
+
+function venue(label, x, z) {
+  return Object.freeze({ label, counter: Object.freeze({x,z,radius:1.65}), transactions:barMenu });
+}
 
 // One entry per enterable shop type. #3 (Ammu-Nation) plugs in by adding a
 // type here plus its preset/sign mapping below; the enter/exit/transaction
@@ -83,11 +98,11 @@ export const INTERIOR_TYPES = Object.freeze({
   bar: Object.freeze({
     label: "Bar",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
-      rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
-    }),
+    transactions: barMenu,
   }),
+  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83),
+  neonBar: venue("Rusty Anchor", -1.7, -2.42),
+  fishBar: venue("Snapper Jack", -.58, -1.55),
   surf: Object.freeze({
     label: "Surf Shop",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
@@ -123,9 +138,9 @@ const PRESET_INTERIORS = Object.freeze({
   donutShop: "donut",
   barberShop: "barber",
   surfShop: "surf",
-  tikiBar: "bar",
-  neonBar: "bar",
-  fishBar: "bar",
+  tikiBar: "tikiBar",
+  neonBar: "neonBar",
+  fishBar: "fishBar",
 });
 
 // Building sign text (upper-case) -> interior type. Covers default lots and
@@ -140,9 +155,9 @@ const SIGN_INTERIORS = Object.freeze({
   DONUTS: "donut",
   BARBER: "barber",
   SURF: "surf",
-  "SALTY PARROT": "bar",
-  "RUSTY ANCHOR": "bar",
-  "SNAPPER JACK": "bar",
+  "SALTY PARROT": "tikiBar",
+  "RUSTY ANCHOR": "neonBar",
+  "SNAPPER JACK": "fishBar",
 });
 
 /**
@@ -158,6 +173,7 @@ export function interiorTypeForAnchor(anchor) {
   }
   const byPreset = PRESET_INTERIORS[anchor.presetKey];
   if (byPreset) return byPreset;
+  if (Object.hasOwn(BAR_LAYOUTS, anchor.archetype)) return anchor.archetype;
   const sign = String(anchor.signText || "").trim().toUpperCase();
   return SIGN_INTERIORS[sign] || null;
 }
@@ -171,6 +187,8 @@ function normalizeAngle(a) {
 // door sits at -w*0.22, left of center — the ring must sit on the door, not
 // the building centerline). Unknown archetypes default to centered.
 const DOOR_LATERAL_FRACTION = Object.freeze({
+  neonBar: -1.6 / 10.4,
+  fishBar: -1.9 / 9.8,
   commercialHall: -0.22,
   bungalow: -0.22,
   porchCottage: -0.24,
@@ -197,7 +215,12 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
       ? Math.max(0.5, (anchor.radiusZ || 3.4) - 0.4 * scale)
       : anchor.radiusZ || 2.8);
   const lateral = (DOOR_LATERAL_FRACTION[anchor.archetype] ?? 0) * halfW * 2;
-  const dist = (anchor.bodyOffsetZ || 0) + halfD + pad;
+  // The tiki counter and the fish shack's raised porch extend beyond the
+  // rectangular shell. Place the ring on the ground at the deck edge.
+  let front = halfD;
+  if (anchor.archetype === "tikiBar") front = halfD * (5.9 * Math.cos(Math.PI / 8) / 3);
+  if (anchor.archetype === "fishBar") front = halfD * (1 + 2.25 / 2.9);
+  const dist = (anchor.bodyOffsetZ || 0) + front + pad;
   return {
     x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
     z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
@@ -243,12 +266,13 @@ export function deriveDoors(buildingAnchors = []) {
 }
 
 /**
- * Wall + furniture AABB colliders in room-local coords. The front wall is
+ * Wall + furniture colliders in room-local coords. The front wall is
  * solid: leaving is the exit ring interact, never walking through geometry.
  * Furniture colliders match the themed room visuals in
  * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
+  if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
   const hw = width / 2;
   const hd = depth / 2;

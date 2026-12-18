@@ -1,3 +1,7 @@
+import { InteriorWorld } from "../game3d/interior-world.js";
+import { UserPlayer } from "../game3d/player.js";
+import { interiorRoom, INTERIOR_TYPES, interiorColliders } from "../shared/interiors.js";
+import { updateNameTags } from "../game3d/nametag.js";
 import { randomBuildingSeed } from "./building-options.js";
 import {
   PALETTES,
@@ -440,7 +444,14 @@ els.rngSun.addEventListener("input", () => {
 
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    renderer.snapIso(Number(btn.dataset.iso));
+    const quadrant = Number(btn.dataset.iso);
+    if (room.group.visible) {
+      renderer.azimuth = Math.PI / 4 + quadrant * Math.PI / 2;
+      renderer.elevation = Math.PI / 4;
+      if (!following) fitRoom();
+    } else {
+      renderer.snapIso(quadrant);
+    }
   });
 });
 
@@ -465,3 +476,212 @@ window.addEventListener("resize", () => {
 // Initial build
 syncUIFromRecipe(currentRecipe);
 rebuildHouse();
+
+// Reuse the game room and keep the current exterior intact while browsing.
+const room = new InteriorWorld(renderer.scene);
+const interiorList = document.getElementById("interiorMenuList");
+const buildingsTab = document.getElementById("buildingsTab");
+const interiorsTab = document.getElementById("interiorsTab");
+const heading = document.querySelector(".panel h1");
+const exteriorBackground = renderer.scene.background;
+const roomBackground = new THREE.Color("#242333");
+let lastInterior = "bar";
+let exteriorView;
+
+renderer.onAfterRender = updateNameTags;
+
+const followButton = document.getElementById("followPlayer");
+const held = new Set();
+const movementCodes = new Set([
+  "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight",
+  "ShiftLeft", "ShiftRight",
+]);
+let player;
+let obstacles;
+let frameId;
+let previousTime;
+let following = false;
+
+function setFollow(enabled) {
+  following = enabled;
+  followButton.setAttribute("aria-pressed", String(enabled));
+}
+
+function toggleFollow() {
+  if (following) return frameInterior();
+  setFollow(true);
+  renderer.setView(Math.max(1.5, renderer.zoom), 0.9, player.x, player.z);
+}
+
+function spawnPlayer() {
+  held.clear();
+  const { exit, spawn } = interiorRoom(room.type);
+  player.setPosition(exit.x, exit.z, spawn.heading);
+}
+
+function animateInterior(now) {
+  const dt = Math.min(0.08, Math.max(0, (now - previousTime) / 1000));
+  previousTime = now;
+  const input = {
+    up: held.has("KeyW") || held.has("ArrowUp"),
+    down: held.has("KeyS") || held.has("ArrowDown"),
+    left: held.has("KeyA") || held.has("ArrowLeft"),
+    right: held.has("KeyD") || held.has("ArrowRight"),
+    sprint: held.has("ShiftLeft") || held.has("ShiftRight"),
+  };
+  player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
+  room.tick(dt);
+  if (following) {
+    renderer.setView(renderer.zoom, 0.9, player.x, player.z);
+  } else {
+    renderer.render();
+  }
+  frameId = requestAnimationFrame(animateInterior);
+}
+
+function startWalk(type) {
+  if (!player) {
+    player = new UserPlayer({ npcConfig: "luana_caminos" });
+    player.interiorMode = true;
+    player.setHolstered(true);
+    renderer.scene.add(player.group);
+  }
+  spawnPlayer();
+  obstacles = interiorColliders(type);
+  cancelAnimationFrame(frameId);
+  previousTime = performance.now();
+  frameId = requestAnimationFrame(animateInterior);
+}
+
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  const isEditing = target instanceof HTMLElement
+    && (target.isContentEditable || target.matches("input, textarea, select"));
+  if (event.code === "KeyI" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditing) {
+    document.body.classList.toggle("ui-hidden");
+    if (room.group.visible && !following) fitRoom();
+    return;
+  }
+  if (!room.group.visible || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.matches("input, select, textarea") && event.code.startsWith("Arrow")) return;
+  if (movementCodes.has(event.code)) {
+    held.add(event.code);
+    if (event.code.startsWith("Arrow")) event.preventDefault();
+  } else if (!event.repeat) {
+    if (event.code === "KeyF") toggleFollow();
+    if (event.code === "KeyR") frameInterior();
+  }
+});
+window.addEventListener("keyup", event => held.delete(event.code));
+window.addEventListener("blur", () => held.clear());
+renderer.onPan = () => setFollow(false);
+followButton.onclick = toggleFollow;
+document.getElementById("roomView").onclick = frameInterior;
+document.getElementById("resetPlayer").onclick = () => {
+  spawnPlayer();
+  if (!following) frameInterior();
+};
+
+function frameInterior() {
+  setFollow(false);
+  renderer.azimuth = 0;
+  renderer.elevation = interiorRoom(room.type).outline ? .82 : Math.PI / 3;
+  fitRoom();
+}
+
+els.openBuildingMenu.addEventListener("click", () => {
+  if (room.group.visible) fitRoom();
+});
+els.closeBuildingMenu.addEventListener("click", () => {
+  if (room.group.visible) fitRoom();
+});
+
+function fitRoom() {
+  const { width, depth, wallHeight, centerX = 0, centerZ = 0 } = interiorRoom(room.type);
+  const sin = Math.abs(Math.sin(renderer.azimuth));
+  const cos = Math.abs(Math.cos(renderer.azimuth));
+  const projectedWidth = (width + .6) * cos + (depth + .6) * sin;
+  const projectedHeight = ((width + .6) * sin + (depth + .6) * cos) * Math.sin(renderer.elevation)
+    + wallHeight * Math.cos(renderer.elevation);
+  const uiHidden = document.body.classList.contains("ui-hidden");
+  const menuRight = uiHidden || els.buildingMenu.classList.contains("hidden")
+    ? 0
+    : els.buildingMenu.getBoundingClientRect().right;
+  const panelLeft = uiHidden
+    ? canvas.clientWidth
+    : document.querySelector(".panel").getBoundingClientRect().left;
+  const left = Math.max(0, menuRight);
+  const right = Math.max(left, panelLeft);
+  const available = Math.max(1, right - left - 24);
+  const zoom = 11.6 * Math.min(available / canvas.clientHeight / projectedWidth, .87 / projectedHeight);
+  const fittedZoom = Math.max(.25, zoom);
+  const screenOffset = (left + right) / 2 - canvas.clientWidth / 2;
+  const unitsPerPixel = 11.6 / (fittedZoom * canvas.clientHeight);
+  const cameraRightX = Math.cos(renderer.azimuth);
+  const cameraRightZ = -Math.sin(renderer.azimuth);
+  renderer.setView(
+    fittedZoom,
+    1,
+    centerX - cameraRightX * screenOffset * unitsPerPixel,
+    centerZ - cameraRightZ * screenOffset * unitsPerPixel
+  );
+}
+
+function selectCatalog() {
+  const type = location.hash.slice(1);
+  const inside = Object.hasOwn(INTERIOR_TYPES, type);
+  if (!inside && !room.group.visible) return;
+  document.body.classList.toggle("interior-mode", inside);
+  setVisible(els.buildingMenuList, !inside);
+  setVisible(interiorList, inside);
+  buildingsTab.setAttribute("aria-pressed", String(!inside));
+  interiorsTab.setAttribute("aria-pressed", String(inside));
+  els.openBuildingMenu.textContent = inside ? "Interiors" : "Buildings";
+  renderer.scene.background = inside ? roomBackground : exteriorBackground;
+  const exterior = currentProp || currentBuild.group;
+  exterior.visible = !inside;
+  scaleReferenceNpc.group.visible = !inside;
+
+  if (inside) {
+    if (!room.group.visible) {
+      const { azimuth, elevation, zoom, target } = renderer;
+      exteriorView = { azimuth, elevation, zoom, target: target.clone(), title: els.title.textContent };
+      setBuildingMenuOpen(false);
+    }
+    lastInterior = type;
+    room.show(type);
+    startWalk(type);
+    heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
+    for (const button of interiorList.children) {
+      button.setAttribute("aria-current", String(button.dataset.interior === type));
+    }
+    frameInterior();
+  } else {
+    cancelAnimationFrame(frameId);
+    held.clear();
+    player.group.visible = false;
+    setFollow(false);
+    room.hide();
+    heading.textContent = "3D Pixel Buildings";
+    els.title.textContent = exteriorView.title;
+    renderer.azimuth = exteriorView.azimuth;
+    renderer.elevation = exteriorView.elevation;
+    renderer.setView(exteriorView.zoom, exteriorView.target.y, exteriorView.target.x, exteriorView.target.z);
+  }
+}
+
+for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.interior = type;
+  button.textContent = type === "donut" ? "Donut Shop · " + label : label;
+  button.onclick = () => {
+    if (location.hash === "#" + type) frameInterior();
+    else location.hash = type;
+  };
+  interiorList.append(button);
+}
+buildingsTab.onclick = () => { location.hash = ""; };
+interiorsTab.onclick = () => { location.hash = lastInterior; };
+window.addEventListener("hashchange", selectCatalog);
+selectCatalog();

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { deriveDoors, interiorTypeForAnchor } from "../../shared/interiors.js";
+import { canPlayerMoveTo } from "../../shared/player-physics.js";
+import { deriveDoors, interiorTypeForAnchor, interiorRoom, interiorColliders, INTERIOR_TYPES } from "../../shared/interiors.js";
 import { GameRoom } from "../../shared/room.js";
 import { createStore } from "../db/store.js";
 
@@ -84,6 +85,20 @@ describe("interior doors", () => {
     const [east] = deriveDoors([anchor({ rotY: Math.PI / 2 })]);
     expect(east.x).toBeCloseTo(4.15);
     expect(east.z).toBeCloseTo(1.848);
+  });
+
+  test("the three bar presets put street markers beyond their own door or porch", () => {
+    const objects = ["tikiBar", "neonBar", "fishBar"].map((type, i) => ({
+      id: type, assetType: "house:" + type, source: "added", seed: 6107 + i,
+      pos: [30 * i, 0, 0], rotY: 0, scale: 1,
+    }));
+    const { buildingAnchors } = buildIslandStaticLayout({ map: { objects } });
+    const doors = deriveDoors(buildingAnchors);
+    const marker = (id) => doors.find(d => d.buildingId === id);
+    expect(marker("tikiBar").z).toBeGreaterThan(1.9);
+    expect(marker("neonBar").x).toBeCloseTo(30 - 1.6);
+    expect(marker("fishBar").x).toBeCloseTo(60 - 1.9);
+    expect(marker("fishBar").z).toBeCloseTo(1.8);
   });
 
   test("layout anchors respect deleted overrides and custom scale", () => {
@@ -272,6 +287,31 @@ describe("new shop interiors", () => {
     const { player, sent } = await addPlayer(room, id, { x: 0, z: 4.4 });
     room.handleInteriorEnter(id, "door:shop1");
     return { room, player, sent };
+  }
+
+  for (const [type, sign] of [
+    ["tikiBar", "SALTY PARROT"], ["neonBar", "RUSTY ANCHOR"], ["fishBar", "SNAPPER JACK"],
+  ]) {
+    test(type + " routes by preset and sign, has a walkable entrance and serves drinks", async () => {
+      expect(interiorTypeForAnchor(anchor({ presetKey: null, signText: sign }))).toBe(type);
+      const { room, player } = await enterShop(type, sign, type);
+      expect(player.interior.type).toBe(type);
+      const { exit, spawn, walls } = interiorRoom(type);
+      const obstacles = interiorColliders(type);
+      const free = (x, z) => canPlayerMoveTo(x, z, obstacles, [], undefined, undefined, { interior: true });
+      expect(free(exit.x, exit.z)).toBe(true);
+      expect(free(spawn.x, spawn.z)).toBe(true);
+      for (const wall of walls) expect(free(wall.x, wall.z)).toBe(false);
+      const { counter } = INTERIOR_TYPES[type];
+      let z = exit.z;
+      while (z > -8 && free(exit.x, z - .05)) z -= .05;
+      expect(Math.hypot(exit.x - counter.x, z - counter.z)).toBeLessThan(counter.radius);
+      player.law.hp = 40;
+      const result = await room.handleInteriorTransact(type, { action: "beer", txId: "drink" });
+      expect(result.ok).toBe(true);
+      expect(player.law.hp).toBe(55);
+      expect(room.handleInteriorExit(type).ok).toBe(true);
+    });
   }
 
   test("donut heals, surf kit heals more", async () => {

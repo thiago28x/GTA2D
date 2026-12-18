@@ -45,7 +45,7 @@ import { getPierDefs } from "../shared/island-math.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
   INTERIOR_ENTER_RADIUS,
-  INTERIOR_ROOM,
+  interiorRoom,
   INTERIOR_TYPES,
   deriveDoors,
   interiorColliders,
@@ -561,7 +561,8 @@ function enterInteriorLocal(msg) {
     interiorWorld.show(msg.interiorType);
     player.interiorMode = true;
     player.setHolstered(true);
-    player.setPosition(INTERIOR_ROOM.spawn.x, INTERIOR_ROOM.spawn.z, INTERIOR_ROOM.spawn.heading);
+    const { spawn } = interiorRoom(msg.interiorType);
+    player.setPosition(spawn.x, spawn.z, spawn.heading);
     renderer.interiorCamera = true;
     renderer.azimuth = 0; // behind player, looking toward the counter (-Z)
     renderer.elevation = 0.78;
@@ -600,8 +601,9 @@ function nearestDoor() {
 }
 function interiorPrompt() {
   if (!interiorState) return null;
-  const exitDist = Math.hypot(player.x - INTERIOR_ROOM.exit.x, player.z - INTERIOR_ROOM.exit.z);
-  if (exitDist <= INTERIOR_ROOM.exit.radius) return { kind: "exit", text: "Press E to leave" };
+  const { exit } = interiorRoom(interiorState.type);
+  const exitDist = Math.hypot(player.x - exit.x, player.z - exit.z);
+  if (exitDist <= exit.radius) return { kind: "exit", text: "Press E to leave" };
   const def = INTERIOR_TYPES[interiorState.type];
   const counterDist = Math.hypot(player.x - def.counter.x, player.z - def.counter.z);
   if (counterDist <= def.counter.radius) {
