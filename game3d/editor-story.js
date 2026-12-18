@@ -10,6 +10,8 @@ import { BUILDING_CATEGORIES } from "../buildings3d/recipes.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { canGarageStoreKind } from "../shared/vehicle-ownership.js";
+import { bridgeProfiles, isOnLandOrBridge, bridgeHeight } from "../shared/island-math.js";
+import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-route.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Light backgrounds keep the small dark lettering legible against the map.
@@ -96,11 +98,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   const svg = document.createElementNS(SVG, "svg");
   const route = document.createElementNS(SVG, "polyline");
   svg.setAttribute("aria-hidden", "true");
+  Object.assign(route.style, { stroke: "#c078ff", strokeWidth: "3.5px", strokeDasharray: "8 6",
+    strokeLinecap: "round", strokeLinejoin: "round", opacity: "1", filter: "drop-shadow(0 1px 1px #22113d)" });
   svg.append(route);
   overlay.append(svg, labels);
 
   const title = element("h2", null, "Story Mode");
-  const note = element("p", "note", "Follow the numbered beats. Drag a mission pin, or select a step and use Set on map. Save File writes changes to the game’s map.");
+  const note = element("p", "note", "Select a mission title for its route. Drag a mission pin, or select a step and use Set on map. Save File writes changes to the game’s map.");
   const visibility = element("label", "check", " Show all buildings");
   const show = element("input");
   show.type = "checkbox";
@@ -154,6 +158,8 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   let pinLabels = [], buildingLabels = [];
   let clickPlace = false, drag = null, draft = null;
   const sliders = new Map();
+  const missionButtons = new Map();
+  let selectedMission = null, roadGraph = null, worldRoute = [];
   const aim = new THREE.Vector3();
   const routePath = [];
   const keys = () => STORY_MISSIONS.flatMap((mission) => mission.points);
@@ -171,6 +177,12 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     const def = STORY_POINTS[selected], point = places[selected];
     fields.hidden = !def || !active;
     for (const [id, button] of sliders) button.classList.toggle("selected", id === selected);
+    for (const [id, button] of missionButtons) {
+      const pressed = selectedMission?.id === id;
+      button.setAttribute("aria-pressed", String(pressed));
+      button.classList.toggle("selected", pressed);
+      button.style.color = pressed ? "#dac2ff" : "#ffd15d";
+    }
     if (!def) return;
     detail.textContent = def.label;
     xInput.value = point ? point.x.toFixed(2) : "";
@@ -179,6 +191,44 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     hInput.required = !!def.heading;
     hLabel.hidden = !def.heading;
     reset.disabled = !Object.hasOwn(raw?.storyAnchors ?? {}, selected);
+  }
+
+  function rebuildMissionRoute() {
+    worldRoute = [];
+    if (!selectedMission || !raw) return;
+    const stops = [];
+    for (const def of selectedMission.points) {
+      const p = places[def.id];
+      if (def.auxiliary || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+      const previous = stops.at(-1);
+      if (!previous || Math.hypot(p.x - previous.x, p.z - previous.z) > 0.1) stops.push(p);
+    }
+    if (stops.length < 2) return;
+    if (!roadGraph) {
+      const bridges = [...(bridgeProfiles(raw)?.profiles.values() ?? [])];
+      roadGraph = buildMissionRoadGraph(bridges, {
+        deckHeights: (profile) => profile.heights,
+        roadPointIsClear: (x, z) => isOnLandOrBridge(x, z, 0, raw),
+      });
+    }
+    for (let i = 1; i < stops.length; i++) {
+      const from = stops[i - 1], to = stops[i];
+      // Non-road legs still show the authored order as a direct connector.
+      const leg = findMissionRoadRoute(roadGraph, from, to) ?? [[from.x, from.z], [to.x, to.z]];
+      for (const [x, z] of i > 1 ? leg.slice(1) : leg) {
+        worldRoute.push([x, Math.max(getGround(x, z), bridgeHeight(x, z, raw)) + .12, z]);
+      }
+    }
+  }
+
+  function chooseMission(mission) {
+    cancelPlacement();
+    selectedMission = selectedMission?.id === mission.id ? null : mission;
+    selected = null;
+    rebuildMissionRoute();
+    syncPanel();
+    if (selectedMission && !worldRoute.length) status(mission.name + " has fewer than two distinct route stops.");
+    requestDraw();
   }
 
   function choose(id, center = false) {
@@ -243,13 +293,16 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     labels.replaceChildren();
     list.replaceChildren();
     sliders.clear();
+    missionButtons.clear();
+    roadGraph = null;
     pinLabels = [];
     buildingLabels = [];
     const known = raw.regionId === STORY_REGION;
     if (!known) {
       list.append(element("p", "note", "No mission beats are authored for this island yet. Building names are still visible."));
       selected = null;
-    } else if (!selected) {
+      selectedMission = null;
+    } else if (!selected && !selectedMission) {
       selected = "wake.spawn";
     }
     const marinaId = soleDocksideMarina(raw)?.id;
@@ -272,7 +325,15 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
 
     if (known) for (const mission of STORY_MISSIONS) {
       const section = element("section", "story-mission-list");
-      section.append(element("h3", null, mission.name));
+      const heading = element("h3");
+      const missionButton = element("button", "item story-list-mission", mission.name);
+      missionButton.type = "button";
+      missionButton.title = "Show or hide the full mission route";
+      Object.assign(missionButton.style, { width: "100%", textAlign: "left", fontSize: "12px", padding: "5px 7px" });
+      missionButton.addEventListener("click", () => chooseMission(mission));
+      missionButtons.set(mission.id, missionButton);
+      heading.append(missionButton);
+      section.append(heading);
       let order = 0;
       for (const point of mission.points) {
         const number = point.auxiliary ? null : ++order;
@@ -297,6 +358,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       }
       list.append(section);
     }
+    rebuildMissionRoute();
     syncPanel();
     requestDraw();
   }
@@ -373,13 +435,9 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
         const pos = project(x, y + 2.25, z, camera, rect);
         positionLabel(label, pos, pos.visible);
       }
-      const mission = STORY_MISSIONS.find((entry) => entry.points.some(({ id }) => id === selected));
       routePath.length = 0;
-      if (mission) for (const def of mission.points) {
-        if (def.auxiliary) continue;
-        const p = pinPoint(def.id);
-        if (!p) continue;
-        const xy = project(p.x, getGround(p.x, p.z) + .12, p.z, camera, rect);
+      for (const [x, y, z] of worldRoute) {
+        const xy = project(x, y, z, camera, rect);
         routePath.push(Math.round(xy.x) + "," + Math.round(xy.y));
       }
       route.setAttribute("points", routePath.join(" "));
