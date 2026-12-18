@@ -426,7 +426,9 @@ function recipeFootprint(assetType, seed, scale) {
     const dd = ((recipe.parking?.depth || 6.8) + 0.5) * factor;
     return { w: ww, d: dd, halfW: ww / 2, halfD: dd / 2, offsetZ: 0, arch, recipe, flat: true };
   }
-  if (arch === "cherryPoppers") {
+  if (arch === "midnightBar") {
+    w = recipe.bar.lotWidth; d = recipe.bar.lotDepth;
+  } else if (arch === "cherryPoppers") {
     w = CHERRY_POPPERS.lotW; d = CHERRY_POPPERS.lotD;
   } else if (arch === "waveMall") {
     w = WAVE_MALL.width; d = WAVE_MALL.depth;

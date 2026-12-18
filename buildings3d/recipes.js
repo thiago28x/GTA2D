@@ -1491,6 +1491,24 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  midnightBar: {
+    archetype: "midnightBar",
+    category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
+    label: "Midnight Bar",
+    seed: 6113,
+    palette: {
+      ...PALETTES.policeCivic,
+      name: "Midnight Brick & Violet Neon",
+      wall: "#3c4053", roof: "#4d4d5c", roofTrim: "#252533",
+      door: "#714752", foundation: "#8b8381",
+      signBg: "#252134", signText: "#ffe9c6",
+    },
+    bar: { width: 10.8, depth: 6.5, wallHeight: 3.4, lotWidth: 14.8, lotDepth: 13.6, signText: "MIDNIGHT BAR" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   tikiBar: {
     archetype: "tikiBar",
     category: "commercial",
@@ -1708,7 +1726,9 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
-  if (archetype === "donutShop") return { ...structuredClone(PRESETS.donutShop), seed };
+  if (archetype === "donutShop" || archetype === "midnightBar") {
+    return { ...structuredClone(PRESETS[archetype]), seed };
+  }
   if (archetype === "waveMall") {
     const palette = structuredClone(pick(rng, Object.values(PALETTES)));
     return { ...structuredClone(PRESETS.tidal_wave_mall), seed, palette };

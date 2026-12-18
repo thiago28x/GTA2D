@@ -48,7 +48,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
     commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
     travisMotorhome: "dimensions", payNSpray: "dimensions",
-    tikiBar: "bar", neonBar: "bar", fishBar: "bar",
+    tikiBar: "bar", neonBar: "bar", fishBar: "bar", midnightBar: "bar",
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
@@ -57,7 +57,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
     [w,d,z] = [12,8,6.2-depth/2];
   }
-  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar"].includes(arch)) {
     // Body is the shop at the back of the parcel; the lot in front stays
     // drivable/parkable, so the collider must not cover the whole parcel.
     const lotDepth = cfg?.lotDepth || 14.8;
@@ -79,7 +79,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     offsetZ: z*factor,
   };
   // Parking pads and decorative shop frontage are never solid parcel-sized obstacles.
-  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar"].includes(arch)
       || arch === "roadsideStand" || (arch === "commercialHall" && cfg?.variant !== "boatShed")) {
     size.shopDriveShape = size.body;
     if (arch === "tikiBar") {
@@ -158,7 +158,7 @@ function lotSize(recipe, scale) {
       radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
     };
   }
-  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar"].includes(arch)) {
     const cfg = recipe.ammu || recipe.donut || recipe.bar || {};
     const lotW = cfg.lotWidth || 14.6;
     const lotD = cfg.lotDepth || 14.8;
