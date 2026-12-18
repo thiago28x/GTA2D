@@ -1,6 +1,11 @@
+import { soloEconomy } from "../game3d/solo-economy.js";
+import { InteriorMenu, interiorFeedback } from "../game3d/interior-menu.js";
+import { playerLoadout } from "../shared/weapons.js";
+import { createVisit, interactInside } from "../shared/interior-service.js";
+import { interactionAt } from "../shared/interior-life.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
-import { interiorRoom, INTERIOR_TYPES, interiorColliders } from "../shared/interiors.js";
+import { interiorRoom, INTERIOR_TYPES } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
 import { randomBuildingSeed } from "./building-options.js";
 import {
@@ -513,6 +518,64 @@ function toggleFollow() {
   renderer.setView(Math.max(1.5, renderer.zoom), 0.9, player.x, player.z);
 }
 
+// Exercise the same shop and dialogue logic with a disposable wallet.
+const previewStore = soloEconomy(6000);
+const preview = { id:"preview", money:6000, law:{hp:40}, armor:0, loadout:playerLoadout() };
+const visitPrompt = document.getElementById("visitPrompt");
+document.getElementById("playInterior").onclick = () => {
+  const url = new URL("../game.html",location.href);
+  url.search = new URLSearchParams({offline:"1",interior:room.type});
+  window.open(url,"_blank","noopener");
+};
+const menu = new InteriorMenu(sendPreviewAction);
+let previewTalk = null;
+
+function showPreviewLine(actor,line,remaining) {
+  previewTalk = {actor,remaining,until:performance.now()+(remaining.length ? 7000 : 3600)};
+  visitPrompt.textContent = actor.name + " · " + line + (remaining.length ? " · E Next" : " · E Close");
+  visitPrompt.hidden = false;
+}
+
+function sendPreviewAction(action,actorId) {
+  const visit = preview.interior;
+  interactInside(previewStore,preview,{actorId,action,visitId:visit.visitId,txId:crypto.randomUUID()}).then(result => {
+    if (preview.interior !== visit) return;
+    if (result.playerMesh) player._setAppearance(result.playerMesh);
+    if (result.actorId) room.people.respond(actorId,player);
+    if (action !== "talk") return menu.receive(result);
+    const actor = visit.cast.find(a => a.id === actorId);
+    showPreviewLine(actor,interiorFeedback(result),result.remaining ?? []);
+  });
+  return true;
+}
+
+function previewInteraction() {
+  if (previewTalk) {
+    const {actor,remaining:[line,...rest]} = previewTalk;
+    previewTalk = null;
+    if (line) showPreviewLine(actor,line,rest);
+    return;
+  }
+  const hit = interactionAt(room.type,room.people.cast,player);
+  if (!hit || hit.kind === "exit") return;
+  if (hit.kind === "talk") return sendPreviewAction("talk",hit.actor.id);
+  held.clear();
+  room.people.respond(hit.actor.id,player);
+  menu.show(room.type,hit.actor,preview,true);
+}
+visitPrompt.onclick = previewInteraction;
+
+function previewHint(now) {
+  const hit = interactionAt(room.type,room.people.cast,player);
+  if (previewTalk && now < previewTalk.until && hit?.actor === previewTalk.actor) return;
+  previewTalk = null;
+  visitPrompt.hidden = !hit || hit.kind === "exit" || menu.open;
+  if (!visitPrompt.hidden) {
+    const label = (hit.kind === "talk" ? "E · Talk to " : "E · Shop with ") + hit.actor.name;
+    if (visitPrompt.textContent !== label) visitPrompt.textContent = label;
+  }
+}
+
 function spawnPlayer() {
   held.clear();
   const { exit, spawn } = interiorRoom(room.type);
@@ -531,6 +594,7 @@ function animateInterior(now) {
   };
   player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
   room.tick(dt);
+  previewHint(now);
   if (following) {
     renderer.setView(renderer.zoom, 0.9, player.x, player.z);
   } else {
@@ -539,7 +603,7 @@ function animateInterior(now) {
   frameId = requestAnimationFrame(animateInterior);
 }
 
-function startWalk(type) {
+function startWalk() {
   if (!player) {
     player = new UserPlayer({ npcConfig: "luana_caminos" });
     player.interiorMode = true;
@@ -547,7 +611,10 @@ function startWalk(type) {
     renderer.scene.add(player.group);
   }
   spawnPlayer();
-  obstacles = interiorColliders(type);
+  preview.interior.position = player;
+  preview.law.hp = 40;
+  previewTalk = null;
+  obstacles = preview.interior.obstacles;
   cancelAnimationFrame(frameId);
   previousTime = performance.now();
   frameId = requestAnimationFrame(animateInterior);
@@ -568,6 +635,8 @@ window.addEventListener("keydown", (event) => {
     held.add(event.code);
     if (event.code.startsWith("Arrow")) event.preventDefault();
   } else if (!event.repeat) {
+    if (event.code === "Escape") previewTalk = null;
+    if (event.code === "KeyE" && !isEditing) previewInteraction();
     if (event.code === "KeyF") toggleFollow();
     if (event.code === "KeyR") frameInterior();
   }
@@ -631,6 +700,9 @@ function selectCatalog() {
   const type = location.hash.slice(1);
   const inside = Object.hasOwn(INTERIOR_TYPES, type);
   if (!inside && !room.group.visible) return;
+  menu.close();
+  visitPrompt.hidden = true;
+  preview.interior = null;
   document.body.classList.toggle("interior-mode", inside);
   setVisible(els.buildingMenuList, !inside);
   setVisible(interiorList, inside);
@@ -649,8 +721,9 @@ function selectCatalog() {
       setBuildingMenuOpen(false);
     }
     lastInterior = type;
-    room.show(type);
-    startWalk(type);
+    preview.interior = createVisit(type, "preview");
+    room.show(type, preview.interior.cast);
+    startWalk();
     heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
     for (const button of interiorList.children) {
       button.setAttribute("aria-current", String(button.dataset.interior === type));

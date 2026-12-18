@@ -99,6 +99,8 @@ class MemoryStore {
     deltaMoney = 0,
     itemId = null,
     deltaQty = 0,
+    maxQty = Infinity,
+    playerMesh = null,
     reason = "tx",
     meta = {},
   }) {
@@ -128,12 +130,14 @@ class MemoryStore {
     if (itemId) {
       const curQty = inv.get(itemId) || 0;
       nextQty = curQty + deltaQty;
+      if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
       if (nextQty < 0) {
         return { ok: false, error: "INSUFFICIENT_ITEMS" };
       }
     }
 
     player.money = nextMoney;
+    if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
       if (nextQty === 0) inv.delete(itemId);
       else inv.set(itemId, nextQty);
@@ -370,6 +374,8 @@ class PostgresStore {
     deltaMoney = 0,
     itemId = null,
     deltaQty = 0,
+    maxQty = Infinity,
+    playerMesh = null,
     reason = "tx",
     meta = {},
   }) {
@@ -413,6 +419,7 @@ class PostgresStore {
         `;
         const curQty = itemRows.length ? Number(itemRows[0].quantity) : 0;
         nextQty = curQty + deltaQty;
+        if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
         if (nextQty < 0) {
           return { ok: false, error: "INSUFFICIENT_ITEMS" };
         }
@@ -425,7 +432,8 @@ class PostgresStore {
       }
 
       await tx`
-        UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}
+        UPDATE players SET money = ${nextMoney}, player_mesh = COALESCE(${playerMesh}, player_mesh),
+          updated_at = NOW() WHERE id = ${playerId}
       `;
 
       await tx`

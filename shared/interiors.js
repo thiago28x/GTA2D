@@ -1,11 +1,9 @@
+import { WEAPONS_BY_ID } from "./weapons.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 
-// Private, client-simulated shop interiors (system #6).
+// Private shops. The client predicts movement and the server replays batched inputs.
 //
-// Performance contract (Thiago, 2026-12-14): interiors are solo. The client
-// owns movement/camera/NPCs inside; the server only tracks
-// player.interior { type, doorId, returnAnchor } and validates enter/exit
-// and transactions. No other player is ever simulated or rendered inside.
+// Only the visiting player receives the cast, dialogue and transaction results.
 //
 // Rooms live in local pocket coordinates around the origin. The outdoor
 // world is hidden client-side while inside, so local coords never collide
@@ -33,13 +31,12 @@ export function interiorRoom(type) {
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
-function venue(label, x, z) {
-  return Object.freeze({ label, counter: Object.freeze({x,z,radius:1.65}), transactions:barMenu });
+function venue(label, x, z, special) {
+  return Object.freeze({ label, counter: Object.freeze({x,z,radius:1.65}),
+    transactions: Object.freeze({special: Object.freeze({...special,alwaysServe:true}), ...barMenu}) });
 }
 
-// One entry per enterable shop type. #3 (Ammu-Nation) plugs in by adding a
-// type here plus its preset/sign mapping below; the enter/exit/transaction
-// plumbing is generic.
+// Each counter serves only its own catalog. Keep the cast in interior-life.js in sync.
 export const INTERIOR_TYPES = Object.freeze({
   grocery: Object.freeze({
     label: "Grocery",
@@ -59,6 +56,11 @@ export const INTERIOR_TYPES = Object.freeze({
     label: "Ammu-Nation",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: Object.freeze({
+      ...Object.fromEntries(Object.entries({
+        revolver: 180, smg: 350, shotgun: 425, rifle: 850, sniper: 1400, rpg: 2500,
+      }).map(([weaponId, price]) => [weaponId, Object.freeze({
+        label: WEAPONS_BY_ID[weaponId].name, price, weaponId,
+      })])),
       armor: Object.freeze({ label: "Body Armor", price: 250, armor: 100 }),
       ammo9mm: Object.freeze({
         label: "9mm Ammo", price: 40,
@@ -67,6 +69,8 @@ export const INTERIOR_TYPES = Object.freeze({
           Object.freeze({ weaponId: "smg", amount: 128 }),
         ]),
       }),
+      magnumAmmo: Object.freeze({label:"Magnum ammo", price:35, ammo:[{weaponId:"revolver",amount:18}]}),
+      rockets: Object.freeze({label:"Rockets", price:180, ammo:[{weaponId:"rpg",amount:3}]}),
       shells: Object.freeze({
         label: "Shotgun Shells", price: 60,
         ammo: Object.freeze([Object.freeze({ weaponId: "shotgun", amount: 24 })]),
@@ -100,9 +104,9 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: barMenu,
   }),
-  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83),
-  neonBar: venue("Rusty Anchor", -1.7, -2.42),
-  fishBar: venue("Snapper Jack", -.58, -1.55),
+  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83, {label:"Fresh lime cooler",price:9,heal:20}),
+  neonBar: venue("Rusty Anchor", -1.7, -2.42, {label:"House ginger ale",price:8,heal:18}),
+  fishBar: venue("Snapper Jack", -.58, -1.55, {label:"Catch of the day",price:22,heal:55}),
   surf: Object.freeze({
     label: "Surf Shop",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),

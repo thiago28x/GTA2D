@@ -1,0 +1,61 @@
+# Playing and extending shop interiors
+
+A shop is a private room for one player. Its type determines the floor plan, cast, interaction points and catalog. Multiple street doors can use the same type. Each entry starts a fresh visit.
+
+## Try a room
+
+Run `bun install` once and start the local server with `bun run dev`. On the origin printed in the terminal, open `/buildings3d/index.html`, select **Interiors**, choose a room, and click **Play in Game · Offline**. This opens `game.html` with the usual HUD, player, movement, inventory and a private $500 session. The cyan ring returns you to the outdoor spawn. Reload to start over. The model viewer has a separate preview wallet.
+
+To go straight to a room, append `/game.html?offline=1&interior=tikiBar` to the local server origin. Substitute any type below. This works even if the current map has no matching building.
+
+| Venue | Type |
+| --- | --- |
+| Salty Parrot, Rusty Anchor, Snapper Jack | `tikiBar`, `neonBar`, `fishBar` |
+| Ammu-Nation, barber, surf shop | `ammuNation`, `barber`, `surf` |
+| Grocery, diner, donut shop, generic bar | `grocery`, `diner`, `donut`, `bar` |
+
+### Quick checks
+
+- [Ammu-Nation](../game.html?offline=1&interior=ammuNation) — Walk around the armor rack, talk to Gus, and buy a Heavy Magnum. Check that the balance falls to $320 and the item reads **Owned**. Leave, press **5**, and check that you can equip it.
+- [Barber](../game.html?offline=1&interior=barber) — Talk to the seated customers. Walk past them to Vic for a $25 appearance change.
+- [Salty Parrot](../game.html?offline=1&interior=tikiBar), [Rusty Anchor](../game.html?offline=1&interior=neonBar), and [Snapper Jack](../game.html?offline=1&interior=fishBar) — Press **E** to talk, advance, or close the last line. **Esc** or walking away ends the conversation. Walk to the counter for the house special. At full health the special costs money and grants no extra HP.
+
+Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow keys and press **E** to buy. Click or tap an item to buy directly. **Esc** closes the menu.
+
+## How a visit works
+
+- The map's building anchors determine street access. `shared/interiors.js` resolves explicit interior overrides, preset keys and signs. The offline shortcut creates a temporary entrance at spawn. Online players must use a real door.
+- `shared/room.js` parks the outdoor player at that door. The visit has its own ID, movement state, collision geometry, actors and conversation counts. `game3d/net.js` batches inputs and flushes them before interactions. `shared/interior-service.js` replays them against the same geometry and movement rules used on the client.
+- `shared/interior-life.js` gives each local character a tier-0 crowd card, pose, position and dialogue. They share the street NPC rig and dialogue UI. Conversations are local to a visit and do not modify phone contacts or story relationships. The renderer animates each routine locally and turns the speaker toward the player.
+- Checkout validates the visit, actor, range and catalog entry. The store records the price and any weapon grant or appearance change in the same transaction. Online ownership uses inventory items named `weapon:<id>`. Each join supplies fresh ammo for owned weapons. Health, armor and ammo are session state.
+
+## Where to make changes
+
+| Task | Start here |
+| --- | --- |
+| Change a price, effect, or counter radius | [Shop definitions](../shared/interiors.js) and [checkout](../shared/interior-service.js) |
+| Move a customer or edit their lines | [Cast and interaction rules](../shared/interior-life.js) |
+| Adjust sitting, drinking, pouring or haircut animations | [Interior actors](../game3d/interior-people.js) and [NPC joints](../npcs3d/builders.js) |
+| Change dialogue or shop controls | [Game input](../game3d/main.js), [NPC dialogue](../game3d/npc-ui.js), [counter menu](../game3d/interior-menu.js) |
+| Debug a missing purchase after reconnect | [Room join](../shared/room.js), [loadout](../shared/weapons.js), [economy ledger](../server/db/store.js) |
+
+### Cast and dialogue
+
+The Salty Parrot shuffles four distinct bikini presets among the bartender and guests once per visit. Keep the cast supplied by the visit so the renderer and interaction logic agree. Names, seats and jobs stay fixed.
+
+The server sends one short exchange after checking distance. The client advances through its remaining lines without another request per keypress. The final line closes after 3.6 seconds. Check the speaker and the prompt together when debugging a conversation that closes unexpectedly. Another customer or the exit ring can take priority.
+
+### Weapons and HUD
+
+Players start with fists, knife, bat and pistol. Ammu-Nation sells the other firearms. The weapon wheel, fire and reload controls, weapon HUD and minimap are disabled indoors. Leaving restores the saved HUD preferences. Cashier robbery is still unimplemented. A future threat action should validate the indoor cashier and range on the server. Street combat uses outdoor coordinates.
+
+### Testing persistence
+
+Use a signed-in session and a real shop door to test account purchases. Rejoin with the same account and check the balance, owned weapons and appearance. The viewer and offline game each use [temporary storage](../game3d/solo-economy.js). Neither writes to the account.
+
+## Adding a venue
+
+1. Register the type, counter coordinates, catalog, and door mapping in `shared/interiors.js`. Add the exterior to the intended map in the map editor.
+2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
+3. Add a host and a resident list in `shared/interior-life.js`. Match seat heights to the furniture. Use an existing crowd preset and check the aisle near each occupied seat.
+4. Run `bun test server/test/interior-service.test.js server/test/interiors-pickups.test.js`. The reachability test walks a grid from each entrance using the actual prompt selection rules. The economy test uses a disposable local PostgreSQL instance.

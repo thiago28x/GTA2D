@@ -1,3 +1,4 @@
+import { grantWeapon } from "../../shared/weapons.js";
 import { unpackUnit } from "../../shared/police-wire.js";
 import { test, expect } from "bun:test";
 import { createStore } from "../db/store.js";
@@ -165,6 +166,7 @@ test("assaulting a patrol escalates, the officer responds and can be defeated", 
   expect(p.law.stars).toBe(2);
   expect(officer.dispatched).toBe(true);
   expect(room.police.units[0].hp).toBe(74);
+  grantWeapon(p.loadout, "sniper");
   room.handleAttack(p.id, { weaponId: "sniper", heading: p.heading });
   room.step(0.05);
   expect(officer.dead).toBe(true);

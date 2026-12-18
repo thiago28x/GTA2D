@@ -1075,8 +1075,10 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleNpcAction(playerId, msg);
         } else if (msg.type === C2S.INTERIOR_ENTER) {
           targetRoom.handleInteriorEnter(playerId, msg.doorId);
+        } else if (msg.type === C2S.INTERIOR_MOVE) {
+          targetRoom.handleInteriorMove(playerId, msg);
         } else if (msg.type === C2S.INTERIOR_EXIT) {
-          targetRoom.handleInteriorExit(playerId);
+          targetRoom.handleInteriorExit(playerId, msg.visitId);
         } else if (msg.type === C2S.INTERIOR_TRANSACT) {
           targetRoom.handleInteriorTransact(playerId, msg);
         } else if (msg.type === C2S.PICKUP_CLAIM) {

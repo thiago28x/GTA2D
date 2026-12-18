@@ -312,7 +312,7 @@ export const WEAPONS_BY_ID = Object.freeze(
 );
 export const WEAPON_IDS = Object.freeze(WEAPONS.map((weapon) => weapon.id));
 
-// Every weapon is granted on page load with balanced starting reserves.
+// Fresh session reserves for each owned weapon.
 export const STARTING_RESERVE = Object.freeze({
   fists: 0,
   knife: 0,
@@ -334,28 +334,32 @@ export function isMeleeWeapon(weaponId) {
   return WEAPONS_BY_ID[weaponId]?.category === "melee";
 }
 
-/**
- * Creates a fresh loadout containing every weapon with a limited reserve.
- */
-export function createLoadout({ seed = 0x5eed1234, selected = "pistol" } = {}) {
-  const weapons = {};
-  for (const weapon of WEAPONS) {
-    const reserve = weapon.infiniteAmmo
-      ? Infinity
-      : Math.min(weapon.reserveMax, STARTING_RESERVE[weapon.id] ?? weapon.reserveMax);
-    weapons[weapon.id] = {
-      id: weapon.id,
-      mag: weapon.magSize,
-      reserve,
-      lastFireMs: Number.NEGATIVE_INFINITY,
-      bloom: 0,
-    };
-  }
-  return {
-    weapons,
-    selected: WEAPONS_BY_ID[selected] ? selected : WEAPON_IDS[0],
-    rng: createRng(seed),
+export const STARTER_WEAPONS = Object.freeze(["fists","knife","bat","pistol"]);
+
+export function grantWeapon(loadout, id) {
+  if (!Object.hasOwn(WEAPONS_BY_ID, id) || loadout.weapons[id]) return false;
+  const weapon = WEAPONS_BY_ID[id];
+  loadout.weapons[id] = {
+    id, mag: weapon.magSize,
+    reserve: weapon.infiniteAmmo ? Infinity : Math.min(weapon.reserveMax, STARTING_RESERVE[id] ?? weapon.reserveMax),
+    lastFireMs: Number.NEGATIVE_INFINITY, bloom: 0,
   };
+  return true;
+}
+
+// Standalone simulations can exercise the whole catalog. Game sessions pass
+// the player's actual inventory and grant new weapons only after checkout.
+export function createLoadout({ seed = 0x5eed1234, selected = "pistol", owned = WEAPON_IDS } = {}) {
+  const loadout = { weapons: {}, selected, rng: createRng(seed) };
+  for (const id of owned) grantWeapon(loadout, id);
+  if (!Object.hasOwn(loadout.weapons, selected)) loadout.selected = Object.keys(loadout.weapons)[0];
+  return loadout;
+}
+
+export function playerLoadout(inventory = []) {
+  const owned = inventory.filter(i => i.quantity > 0 && i.itemId.startsWith("weapon:"))
+    .map(i => i.itemId.slice(7));
+  return createLoadout({owned: [...STARTER_WEAPONS, ...owned]});
 }
 
 export function selectWeapon(loadout, weaponId) {

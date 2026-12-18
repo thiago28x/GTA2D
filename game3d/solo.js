@@ -1,3 +1,4 @@
+import { soloEconomy } from "./solo-economy.js";
 import { GameRoom } from "../shared/room.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { C2S, S2C, decodeMessage } from "../shared/protocol.js";
@@ -7,8 +8,6 @@ import { NET_STATE } from "./net.js";
 // Loop back the same input stream and snapshots without a socket or account.
 export async function connectSolo(net, map, regionId) {
   const { colliders, buildingAnchors, initialParkedVehicles } = buildIslandStaticLayout({ map });
-  let money = 500;
-  const ledger = new Set();
   const flags = new Map();
   const room = new GameRoom({
     map,
@@ -19,16 +18,7 @@ export async function connectSolo(net, map, regionId) {
     maxPlayers: 1,
     npcs: new NpcService(null, regionId, map),
     store: {
-      loadOrCreatePlayer: async ({ id, username, spawn }) => ({ id, username, ...spawn, money }),
-      applyEconomyTx: async ({ idempotencyKey, deltaMoney = 0 }) => {
-        if (idempotencyKey && ledger.has(idempotencyKey)) {
-          return { ok: true, idempotentReplay: true, money };
-        }
-        if (money + deltaMoney < 0) return { ok: false, error: "INSUFFICIENT_FUNDS", money };
-        if (idempotencyKey) ledger.add(idempotencyKey);
-        money += deltaMoney;
-        return { ok: true, idempotentReplay: false, money };
-      },
+      ...soloEconomy(),
       getPlayerFlags: async (_playerId, prefix = "") =>
         [...flags.keys()].filter((k) => k.startsWith(prefix)),
       setPlayerFlag: async (_playerId, flagKey) => {
@@ -81,8 +71,10 @@ export async function connectSolo(net, map, regionId) {
           return room.handleNpcAction(id, msg);
         case C2S.INTERIOR_ENTER:
           return room.handleInteriorEnter(id, msg.doorId);
+        case C2S.INTERIOR_MOVE:
+          return room.handleInteriorMove(id, msg);
         case C2S.INTERIOR_EXIT:
-          return room.handleInteriorExit(id);
+          return room.handleInteriorExit(id, msg.visitId);
         case C2S.INTERIOR_TRANSACT:
           return room.handleInteriorTransact(id, msg);
         case C2S.RESPRAY_QUOTE:

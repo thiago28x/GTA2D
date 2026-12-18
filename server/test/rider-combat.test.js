@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createLoadout } from "../../shared/weapons.js";
 import { Combat } from "../../shared/combat.js";
 import { NpcManager } from "../../shared/npc-manager.js";
 
@@ -23,7 +24,7 @@ function setup(modelId = "sportBike") {
     awardCrime(p, kind) { this.crimes.push(kind); },
   };
   const combat = new Combat(room);
-  const player = { id: "p1", x: 0, z: -10, heading: 0, vehicleId: null, mode: "foot", kills: 0 };
+  const player = { id: "p1", loadout:createLoadout({owned:["sniper"]}), x: 0, z: -10, heading: 0, vehicleId: null, mode: "foot", kills: 0 };
   return { vehicle, room, combat, player };
 }
 

@@ -1,6 +1,6 @@
 import {
   WEAPONS_BY_ID,
-  createLoadout,
+  playerLoadout,
   fireWeapon,
   reloadWeapon,
   resolveExplosion,
@@ -80,8 +80,9 @@ export class Combat {
     const weapon = WEAPONS_BY_ID[weaponId];
     if (p.vehicleId && (!weapon.driveBy || !isSeatedOpenVehicle(this.room.vehicles.get(p.vehicleId))))
       return false;
-    const loadout = (p.loadout ??= createLoadout());
+    const loadout = (p.loadout ??= playerLoadout());
     const state = loadout.weapons[weaponId];
+    if (!state) return false;
     // A quiet interval long enough for a reload can refill a partial magazine too.
     if (!weapon.infiniteAmmo && this.time - state.lastFireMs >= weapon.reloadSec * 1000 - 25) {
       reloadWeapon(loadout, weaponId);

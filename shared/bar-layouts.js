@@ -47,7 +47,7 @@ export const BAR_LAYOUTS = Object.freeze({
       ["stool",s*4.25,.61,.64,.64],
       ["mask",s*3.85,-3.93,.72,.72,s*-.54],
     ]),
-  ], 0, ["beach_surfer",0,-2.9]),
+  ], 0, ["bikini_coral",0,-2.9]),
 
   neonBar: layout([
     [-7,-5.6],[7,-5.6],[7,5.6,"low"],[2.1,5.6,"low"],[2.1,1.45,"entry"],[-7,1.45],

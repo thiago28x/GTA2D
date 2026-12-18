@@ -122,6 +122,7 @@ function ensureStyles() {
       padding: 4px;
       transition: transform 0.1s ease, background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
     }
+    .weapon-wheel-slot:disabled { opacity:.5; cursor:not-allowed; }
     .weapon-wheel-slot:hover,
     .weapon-wheel-slot.hovered {
       background: #ffc61a;
@@ -188,7 +189,11 @@ export class WeaponWheelUI {
     onSelect = null,
     getAmmo = null,
     bindKeys = true,
+    owns = () => true,
+    enabled = () => true,
   } = {}) {
+    this.owns = owns;
+    this.enabled = enabled;
     this.weapons = Array.isArray(weapons) && weapons.length ? weapons : WEAPONS;
     this.selected = WEAPONS_BY_ID[selected] ? selected : this.weapons[0].id;
     this.hovered = null;
@@ -317,6 +322,7 @@ export class WeaponWheelUI {
 
   _bindKeyboard() {
     this._boundKeyDown = (e) => {
+      if (!this.enabled()) return;
       const tag = e.target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -362,6 +368,7 @@ export class WeaponWheelUI {
   }
 
   _formatAmmo(weapon) {
+    if (!this.owns(weapon.id)) return "LOCKED";
     if (weapon.infiniteAmmo) return "∞";
     if (!this.getAmmo) return `${weapon.magSize}/${weapon.reserveMax}`;
     const ammo = this.getAmmo(weapon.id);
@@ -390,6 +397,7 @@ export class WeaponWheelUI {
     for (const weapon of this.weapons) {
       const entry = this.slotEls.get(weapon.id);
       if (!entry) continue;
+      entry.slot.disabled = !this.owns(weapon.id);
       entry.ammoEl.textContent = this._formatAmmo(weapon);
       entry.slot.classList.toggle("selected", weapon.id === this.selected);
       entry.slot.classList.toggle("hovered", weapon.id === this.hovered);
@@ -397,13 +405,14 @@ export class WeaponWheelUI {
   }
 
   cycle(delta = 1) {
-    if (!this.weapons.length) return false;
-    const idx = this.weapons.findIndex((w) => w.id === this.selected);
-    const nextIdx = ((idx < 0 ? 0 : idx) + delta + this.weapons.length) % this.weapons.length;
-    return this.select(this.weapons[nextIdx].id);
+    const available = this.weapons.filter(w => this.owns(w.id));
+    if (!available.length) return false;
+    const idx = available.findIndex(w => w.id === this.selected);
+    return this.select(available[(idx + delta + available.length) % available.length].id);
   }
 
   open() {
+    if (!this.enabled()) return;
     this.isOpen = true;
     this.hovered = null;
     if (this.root) {
@@ -424,7 +433,7 @@ export class WeaponWheelUI {
   }
 
   select(weaponId) {
-    if (!WEAPONS_BY_ID[weaponId]) return false;
+    if (!this.enabled() || !this.owns(weaponId) || !WEAPONS_BY_ID[weaponId]) return false;
     const changed = this.selected !== weaponId;
     this.selected = weaponId;
     this.refresh();

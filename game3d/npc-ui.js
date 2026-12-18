@@ -89,17 +89,29 @@ export class NpcUI {
     this.nameEl.textContent = talk.card.name;
     const stage = STAGE_LABEL[talk.stage] ?? talk.stage;
     const gained = talk.counted ? " · +affection" : "";
-    this.metaEl.textContent =
-      `${prettyRole(talk.card.role)} · ${stage} · ${heartsText(talk.hearts)}${gained}`;
+    this.metaEl.textContent = talk.venue
+      ? prettyRole(talk.card.role) + " · " + talk.venue
+      : `${prettyRole(talk.card.role)} · ${stage} · ${heartsText(talk.hearts)}${gained}`;
     this.lineEl.textContent = `“${talk.line}”`;
     this.storyOpen = Boolean(talk.story);
+    this.conversation = this.storyOpen ? null : talk;
     this.box.hidden = false;
     clearTimeout(this.hideTimer);
-    this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : 7000);
+    this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : talk.remaining?.length ? 7000 : 3600);
+  }
+
+  advanceDialogue() {
+    const talk = this.conversation;
+    if (!talk) return false;
+    const [line, ...remaining] = talk.remaining ?? [];
+    if (line) this.showTalk({...talk,line,remaining});
+    else this.hideDialogue();
+    return true;
   }
 
   showRideLine({ speaker, line, startedAt, durationMs }) {
     if (!speaker || this.storyOpen) return;
+    this.conversation = null;
     this.portraitSlot.replaceChildren(portraitElement(speaker));
     this.nameEl.textContent = speaker.name;
     this.metaEl.textContent = "";
@@ -110,6 +122,7 @@ export class NpcUI {
   }
 
   hideDialogue() {
+    this.conversation = null;
     const storyWasOpen = this.storyOpen;
     this.storyOpen = false;
     this.box.hidden = true;

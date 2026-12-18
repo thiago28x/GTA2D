@@ -26,6 +26,7 @@ export const C2S = {
   RESPRAY_CONFIRM: "respray_confirm",
   NPC_ACTION: "npc_action",
   INTERIOR_ENTER: "interior_enter",
+  INTERIOR_MOVE: "interior_move",
   INTERIOR_EXIT: "interior_exit",
   INTERIOR_TRANSACT: "interior_transact",
   PICKUP_CLAIM: "pickup_claim",

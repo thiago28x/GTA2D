@@ -5,7 +5,8 @@ import { interiorFloor, shadeInteriorFloor } from "./interior-floor.js";
 import * as THREE from "three";
 import { INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
-import { buildNpc } from "../npcs3d/builders.js";
+import { InteriorPeople } from "./interior-people.js";
+import { interiorCast } from "../shared/interior-life.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -83,11 +84,11 @@ export class InteriorWorld {
     this.group.visible = false;
     scene.add(this.group);
     this.type = null;
-    this.shopkeeper = null;
+    this.people = null;
     this.time = 0;
   }
 
-  show(type) {
+  show(type, cast = interiorCast(type)) {
     this.type = type;
     this._build(type);
     this.group.traverse((node) => {
@@ -97,7 +98,12 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(0.38);
       }
     });
+    // Add people after finishing room materials. NPC materials are shared
+    // with outdoor characters and must never be tinted or disposed here.
+    this.time = 0;
+    this.people = new InteriorPeople(this.group, cast);
     this.group.visible = true;
+    this.tick(0);
   }
 
   hide() {
@@ -106,6 +112,7 @@ export class InteriorWorld {
   }
 
   _clear() {
+    this.people?.dispose();
     this.signTag?.userData.dispose?.();
     this.signTag = null;
     this.floorMap?.dispose();
@@ -121,8 +128,7 @@ export class InteriorWorld {
         if (node.material && !Array.isArray(node.material)) node.material.dispose?.();
       });
     }
-    this.shopkeeper?.built?.dispose?.();
-    this.shopkeeper = null;
+    this.people = null;
   }
 
   _build(type) {
@@ -131,7 +137,6 @@ export class InteriorWorld {
     if (plan) {
       this.bar = buildBar(type, plan, this.group);
       this.floorMap = this.bar.map;
-      this._addKeeper(...plan.keeper);
     } else {
       this._buildShop(type);
     }
@@ -208,21 +213,6 @@ export class InteriorWorld {
     shadeInteriorFloor(this.floorMap, this.group.children);
     this.finish.decorate(this.group);
     this.finish.build(this.group);
-
-    // Shopkeeper behind the counter, client-only idle animation.
-    const preset = {
-      diner: "diner_waitress", grocery: "pawn_clerk", donut: "barista_girl",
-      barber: "retro_rocker", surf: "beach_surfer", ammuNation: "mechanic_bob", bar: "biker_heavy",
-    }[type] || "mechanic_bob";
-    this._addKeeper(preset, 3.7, -3.55);
-  }
-
-  _addKeeper(preset, x, z) {
-    const built = buildNpc(preset, { scale: 0.95 });
-    built.group.position.set(x, 0.04, z);
-    built.group.rotation.y = 0; // faces +Z, toward the player
-    this.group.add(built.group);
-    this.shopkeeper = { built };
   }
 
   _buildCounter(skin, halfW) {
@@ -424,7 +414,7 @@ export class InteriorWorld {
     this.group.add(box(8.6, 1.15, 0.07, 0xbfe3ee, 0, 1.75, -4.42));
     for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
       this.group.add(this.finish.cushion(box(0.95, 0.18, 0.95, 0x7a2d3a, sx, 0.62, -0.6), 0x7a2d3a));
-      this.group.add(this.finish.cushion(box(0.95, 0.95, 0.16, 0x7a2d3a, sx, 1.15, -0.12), 0x7a2d3a));
+      this.group.add(this.finish.cushion(box(0.95, 0.66, 0.16, 0x7a2d3a, sx, 1.02, -0.12), 0x7a2d3a));
       this.group.add(box(0.16, 0.55, 0.16, 0x9aa3ad, sx, 0.28, -0.6));
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(0.42, 0.46, 0.08, 14),
@@ -591,8 +581,6 @@ export class InteriorWorld {
       const s = 1 + Math.sin(this.time * 3.2) * 0.06;
       this.exitRing.scale.set(s, s, 1);
     }
-    if (this.shopkeeper) {
-      this.shopkeeper.built.setPose("idle", this.time * 1.4);
-    }
+    this.people?.tick(this.time);
   }
 }

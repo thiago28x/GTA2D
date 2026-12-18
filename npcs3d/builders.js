@@ -217,6 +217,19 @@ export function buildNpc(configOrId = {}, options = {}) {
   const glamExtras = buildGlamExtras(config, arch.head, debugPlaceholder);
   if (glamExtras) headPivot.add(glamExtras);
 
+  // Optional joints keep the existing street/vehicle hierarchy intact.
+  function hinge(pivot, name, y, children) {
+    const joint = new THREE.Group();
+    joint.name = name;
+    joint.position.y = y;
+    for (const child of children) {
+      child.position.y -= y;
+      joint.add(child);
+    }
+    pivot.add(joint);
+    return joint;
+  }
+
   // 4) Arms (Left = +X, Right = -X; pivot at shoulder joint)
   const armPivotY = shoulderTopY - 0.06;
   const armOffsetX = arch.torso.w * 0.5 + arch.arm.w * 0.5 - 0.01 + arch.arm.gapX;
@@ -250,7 +263,9 @@ export function buildNpc(configOrId = {}, options = {}) {
     pivot.add(handMount);
 
     bodyPivot.add(pivot);
-    return { pivot, handMount };
+    const elbow = options.articulated
+      ? hinge(pivot, "Elbow", -arch.arm.upperH + .04, [lower,hand,handMount]) : null;
+    return { pivot, handMount, elbow };
   }
 
   const leftArm = buildArm(1);
@@ -285,6 +300,7 @@ export function buildNpc(configOrId = {}, options = {}) {
       pivot.add(upper);
     }
 
+    const firstCalf = pivot.children.length;
     // Lower leg (calf / pants / sock stripe slot)
     const lower = makeBox(arch.leg.w * 0.92, arch.leg.lowerH, arch.leg.d * 0.92, lowerLegMat);
     lower.position.set(0, -(arch.leg.upperH + arch.leg.lowerH * 0.5) + 0.01, 0);
@@ -311,6 +327,9 @@ export function buildNpc(configOrId = {}, options = {}) {
       pivot.add(shoe);
     }
 
+    if (options.articulated) {
+      hinge(pivot, "Knee", -arch.leg.upperH + .01, pivot.children.slice(firstCalf));
+    }
     bodyPivot.add(pivot);
     return pivot;
   }
@@ -328,6 +347,8 @@ export function buildNpc(configOrId = {}, options = {}) {
     leftLegPivot,
     rightLegPivot,
     hipY,
+    leftElbow:leftArm.elbow, rightElbow:rightArm.elbow,
+    leftKnee:leftLegPivot.getObjectByName("Knee"), rightKnee:rightLegPivot.getObjectByName("Knee"),
   };
 
   function clampVal(v, lo, hi) {

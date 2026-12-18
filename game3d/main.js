@@ -1,3 +1,5 @@
+import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
+import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
@@ -45,8 +47,8 @@ import { getPierDefs } from "../shared/island-math.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
   INTERIOR_ENTER_RADIUS,
-  interiorRoom,
   INTERIOR_TYPES,
+  interiorRoom,
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
@@ -72,6 +74,8 @@ import {
   WEAPONS,
   WEAPONS_BY_ID,
   createLoadout,
+  STARTER_WEAPONS,
+  grantWeapon,
   selectWeapon,
   getAmmo,
   getWeaponBloom,
@@ -312,13 +316,14 @@ if (drawDistanceInput) {
 }
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see updateVehicleHud.
+let interiorState = null;
 const hudSettings = { minimap: true, vehicle: true, weapons: true };
 try {
   Object.assign(hudSettings, JSON.parse(localStorage.getItem("viceKeyHudSettingsV1") || "{}"));
 } catch { /* keep defaults */ }
 function applyHudSettings() {
-  if (minimapHudEl) minimapHudEl.style.display = hudSettings.minimap ? "" : "none";
-  if (weaponHudEl) weaponHudEl.style.display = hudSettings.weapons ? "" : "none";
+  if (minimapHudEl) minimapHudEl.style.display = hudSettings.minimap && !interiorState ? "" : "none";
+  if (weaponHudEl) weaponHudEl.style.display = hudSettings.weapons && !interiorState ? "" : "none";
   for (const [key, input] of Object.entries(hudToggleInputs)) {
     if (input) input.checked = Boolean(hudSettings[key]);
   }
@@ -525,8 +530,7 @@ function updateArmorHud(armor) {
   if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
-let interiorState = null; // { type, doorId, label } while inside (private)
-let interiorShopIndex = 0; // selected counter item (Q cycles multi-item shops)
+const shopMenu = new InteriorMenu((action, actorId) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId));
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
 const interiorFade = document.createElement("div");
@@ -554,11 +558,25 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
-  interiorState = { type: msg.interiorType, doorId: msg.doorId, label: msg.label };
+  const visit = {
+    type:msg.interiorType, doorId:msg.doorId, label:msg.label, visitId:msg.visitId,
+    money:msg.money, law:{hp:msg.hp}, armor:msg.armor, loadout,
+  };
+  interiorState = visit;
+  applyHudSettings();
+  net.beginVisit(msg.visitId);
+  weaponWheel.close();
+  pointerAim.fireHeld = false;
+  reloadState = null;
+  player.setReloadProgress(0);
+  updateWeaponHud();
   pendingInteriorDoor = null;
   fadeInterior(() => {
+    if (interiorState !== visit) return;
     setOutdoorVisible(false);
-    interiorWorld.show(msg.interiorType);
+    interiorWorld.show(msg.interiorType,msg.cast);
+    visit.cast = interiorWorld.people.cast;
+    visit.obstacles = [...interiorColliders(visit.type), ...residentColliders(visit.cast)];
     player.interiorMode = true;
     player.setHolstered(true);
     const { spawn } = interiorRoom(msg.interiorType);
@@ -572,7 +590,11 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  npcUi.hideDialogue();
+  shopMenu.close();
+  net.beginVisit(null);
   interiorState = null;
+  applyHudSettings();
   pendingInteriorExit = false;
   fadeInterior(() => {
     interiorWorld.hide();
@@ -600,32 +622,33 @@ function nearestDoor() {
   return best ? { door: best, dist: bestDist } : null;
 }
 function interiorPrompt() {
-  if (!interiorState) return null;
-  const { exit } = interiorRoom(interiorState.type);
-  const exitDist = Math.hypot(player.x - exit.x, player.z - exit.z);
-  if (exitDist <= exit.radius) return { kind: "exit", text: "Press E to leave" };
-  const def = INTERIOR_TYPES[interiorState.type];
-  const counterDist = Math.hypot(player.x - def.counter.x, player.z - def.counter.z);
-  if (counterDist <= def.counter.radius) {
-    const items = Object.entries(def.transactions);
-    if (items.length) {
-      const tx = items[interiorShopIndex % items.length];
-      const cycle = items.length > 1 ? " · Q: next item" : "";
-      return { kind: "counter", action: tx[0], text: `Press E: ${tx[1].label} $${tx[1].price}${cycle}` };
-    }
-    return { kind: "counter", text: `${interiorState.label} — coming soon` };
+  if (!interiorState?.cast || shopMenu.open) return null;
+  const prompt = interactionAt(interiorState.type, interiorState.cast, player);
+  if (!prompt) return null;
+  const active = npcUi.conversation;
+  if (active && prompt.actor === active.card) {
+    const label = active.remaining?.length ? "Next" : "Close";
+    return {...prompt,text:isTouchDevice ? label : "E · " + label};
   }
-  return null;
+  const label = prompt.kind === "exit" ? "Leave" : prompt.kind === "talk"
+    ? "Talk to " + prompt.actor.name : "Shop with " + prompt.actor.name;
+  return { ...prompt, text:isTouchDevice ? label : "E · " + label };
 }
+
 function toggleInteriorInteraction() {
+  if (npcUi.advanceDialogue()) return true;
   if (interiorState) {
     const prompt = interiorPrompt();
     if (!prompt) return true;
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
-      net.sendInteriorExit();
-    } else if (prompt.kind === "counter" && prompt.action) {
-      net.sendInteriorTransact(prompt.action, crypto.randomUUID());
+      if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if (prompt.kind === "talk") {
+      net.sendInteriorTransact("talk",crypto.randomUUID(),prompt.actor.id);
+    } else if (prompt.kind === "counter") {
+      npcUi.hideDialogue();
+      interiorWorld.people.respond(prompt.actor.id,player);
+      shopMenu.show(interiorState.type,prompt.actor,interiorState);
     }
     return true;
   }
@@ -635,7 +658,7 @@ function toggleInteriorInteraction() {
   const vehicleDist = vehicle ? Math.hypot(player.x - vehicle.x, player.z - vehicle.z) : Infinity;
   if (vehicle && vehicleDist < near.dist) return false; // vehicle is closer
   pendingInteriorDoor = near.door;
-  net.sendInteriorEnter(near.door.doorId);
+  if (!net.sendInteriorEnter(near.door.doorId)) pendingInteriorDoor = null;
   return true;
 }
 const missionNav = new MissionNav();
@@ -943,6 +966,21 @@ const net = new NetClient({
     pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
   },
   onInteriorResult(msg) {
+    if (!interiorState || msg.visitId !== interiorState.visitId) return;
+    pendingInteriorExit = false;
+    if (msg.position) {
+      net.beginVisit(msg.visitId);
+      player.setPosition(msg.position.x,msg.position.z,msg.position.heading);
+      shopMenu.close();
+    }
+    interiorState.money = msg.money;
+    interiorState.law.hp = msg.hp;
+    interiorState.armor = msg.armor;
+    if (msg.weaponId) {
+      grantWeapon(loadout,msg.weaponId);
+      updateWeaponHud();
+    }
+    if (msg.actorId) interiorWorld.people?.respond(msg.actorId,player);
     if (Number.isFinite(msg.money)) {
       profileMoney = msg.money;
       updateProfilePanel();
@@ -961,19 +999,30 @@ const net = new NetClient({
     if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
       player._setAppearance(msg.playerMesh);
     }
-    if (msg.ok) {
-      sfxTone({ type: "triangle", f0: 660, f1: 990, dur: 0.12, vol: 0.05 });
-      const def = interiorState ? INTERIOR_TYPES[interiorState.type]?.transactions?.[msg.action] : null;
-      if (def) showPickupToast(def.label);
-    } else if (msg.code) {
-      showPickupToast({ FULL_HP: "Already full health", FULL_ARMOR: "Armor already full", FULL_AMMO: "Ammo already full", INSUFFICIENT_FUNDS: "Not enough money" }[msg.code] || "Can't buy that");
+    if (msg.ok && msg.action !== "talk") {
+      sfxTone({ type:"triangle", f0:660, f1:990, dur:.12, vol:.05 });
     }
+    if (msg.ok && msg.action === "talk") {
+      const actor = interiorState.cast?.find(a => a.id === msg.actorId);
+      if (actor && canTalk(interiorState.type,actor,player) && !shopMenu.open) {
+        npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label});
+      }
+    } else if (shopMenu.open && msg.action !== "talk") shopMenu.receive(msg);
+    else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    shopMenu.close();
+    net.beginVisit(null);
+    Object.assign(loadout,createLoadout({owned:msg.ownedWeapons ?? STARTER_WEAPONS}));
+    weaponWheel.selected = loadout.selected;
+    player.setEquippedWeapon(loadout.selected);
+    reloadState = null;
+    updateWeaponHud();
     if (inLocalStoryPlaytest) playtestJoinRetries = 0;
     else rememberDevRegion(authUser?.id, msg.regionId);
     if (interiorState) {
       interiorState = null;
+      applyHudSettings();
       interiorWorld.hide();
       player.interiorMode = false;
       player.setHolstered(false);
@@ -1335,7 +1384,7 @@ function updateControlsHud() {
   const isHelicopter = player.isInVehicle && player.vehicle?.carId === "helicopter";
   if (controlsHint) {
     controlsHint.textContent = interiorState
-      ? "WASD: Move • E: Counter / Leave • RMB Drag: Orbit"
+      ? "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit"
       : !player.isInVehicle
       ? FOOT_CONTROLS_HINT
       : isHelicopter
@@ -1350,8 +1399,8 @@ function updateControlsHud() {
     const inVehicle = player.isInVehicle;
     mobileActionButton.textContent = inVehicle ? "EXIT" : "ENTER";
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
-    mobileFireButton.hidden = inVehicle && !canShootInVeh;
-    mobileReloadButton.hidden = inVehicle && !canShootInVeh;
+    mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
+    mobileReloadButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileRunButton.hidden = inVehicle && !isHelicopter;
     mobileRunButton.textContent = isHelicopter ? "UP" : "RUN";
     mobileBrakeButton.hidden = !inVehicle;
@@ -1532,7 +1581,7 @@ function toggleVehicleInteraction() {
 updateControlsHud();
 
 // Weapons, loadout, radial wheel & shooting FX
-const loadout = createLoadout({ selected: "pistol" });
+const loadout = createLoadout({ owned:STARTER_WEAPONS });
 player.setEquippedWeapon(loadout.selected);
 const shootingFx = new ShootingFxManager(renderer.scene);
 const _muzzleVec = new THREE.Vector3();
@@ -2811,6 +2860,7 @@ function updateWeaponHud() {
     }
   }
   for (const [id, btn] of weaponSlotButtons.entries()) {
+    btn.disabled = !loadout.weapons[id];
     btn.classList.toggle("active", id === loadout.selected);
   }
   if (weaponReloadBarEl && weaponReloadFillEl) {
@@ -2846,6 +2896,8 @@ function updateWeaponHud() {
 
 const weaponWheel = new WeaponWheelUI({
   weapons: WEAPONS,
+  owns: id => !!loadout.weapons[id],
+  enabled: () => !interiorState,
   selected: loadout.selected,
   getAmmo: (id) => getAmmo(loadout, id),
   onSelect: (weaponId) => {
@@ -2862,6 +2914,7 @@ const weaponWheel = new WeaponWheelUI({
 updateWeaponHud();
 
 function startReload(weaponId = loadout.selected) {
+  if (interiorState) return false;
   const weapon = WEAPONS_BY_ID[weaponId];
   const ammo = getAmmo(loadout, weaponId);
   if (!weapon || !ammo || weapon.infiniteAmmo) return false;
@@ -3086,7 +3139,7 @@ window.addEventListener("pointermove", (e) => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0) return;
+  if (interiorState || e.button !== 0) return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
   pointerAim.hasPointer = true;
@@ -3179,7 +3232,7 @@ if (isTouchDevice) {
   }
 
   bindMobileHold(mobileFireButton, () => {
-    if (player.isInVehicle) return;
+    if (interiorState || player.isInVehicle) return;
     pointerAim.clientX = window.innerWidth * 0.5;
     pointerAim.clientY = window.innerHeight * 0.45;
     pointerAim.hasPointer = true;
@@ -3360,6 +3413,10 @@ window.addEventListener("keydown", (e) => {
   if (paintGarage?.active) return;
   if (e.key === "Escape") {
     e.preventDefault();
+    if (npcUi.conversation && settingsOverlay.hidden && !islandMap.open && !chat.isVisible) {
+      npcUi.hideDialogue();
+      return;
+    }
     if (garageUI.isOpen()) {
       garageUI.close();
       return;
@@ -3422,7 +3479,6 @@ window.addEventListener("keydown", (e) => {
     }
     updateWeaponHud();
   }
-  if (k === "q" && !e.repeat && interiorState) interiorShopIndex += 1;
   if (k === "t" && !e.repeat) {
     if (inLocalStoryPlaytest && gameConfig.wakeUpBroke) talkToNearestNpc();
     else if (!inLocalStoryPlaytest) net.sendDevSpawnCar();
@@ -3640,18 +3696,7 @@ const islandMap = new IslandMap({
 });
 
 function drawMinimapOverlay() {
-  if (interiorState) {
-    mmCtx.fillStyle = "#181c22";
-    mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-    mmCtx.fillStyle = "#ffd166";
-    mmCtx.font = "700 15px system-ui, sans-serif";
-    mmCtx.textAlign = "center";
-    mmCtx.fillText(interiorState.label, minimapCanvas.width / 2, minimapCanvas.height / 2 - 4);
-    mmCtx.fillStyle = "#cbd5e1";
-    mmCtx.font = "11px system-ui, sans-serif";
-    mmCtx.fillText("Private interior", minimapCanvas.width / 2, minimapCanvas.height / 2 + 14);
-    return;
-  }
+  if (interiorState || !hudSettings.minimap) return;
   const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
   mmCtx.fillStyle = "#2bb5b8";
   mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
@@ -3932,9 +3977,13 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const playerState = player.update(movementDt, (wakeIntro?.playing || missionState?.travisScene) ? {} : input, {
+  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : input;
+  if (interiorState?.cast && !pendingInteriorExit) {
+    net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
+  }
+  const playerState = player.update(movementDt, footInput, {
     azimuth: renderer.azimuth,
-    colliders: interiorState ? interiorColliders(interiorState.type) : world.colliders,
+    colliders: interiorState?.obstacles ?? world.colliders,
     vehicles: interiorState ? [] : worldVehicles.list,
     enterable: interiorState ? [] : allVehicles,
   });
@@ -3959,6 +4008,13 @@ function tick(now) {
       mobileOwnershipButton.setAttribute("aria-label", authoredSpot.spot.label);
     }
   }
+  const conversation = npcUi.conversation;
+  if (conversation) {
+    const nearby = conversation.venue
+      ? interiorState && interiorPrompt()?.actor === conversation.card
+      : !interiorState && nearestNamedNpc()?.npcId === conversation.npcId;
+    if (!nearby) npcUi.hideDialogue();
+  }
   if (interactPrompt) {
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
@@ -3974,7 +4030,8 @@ function tick(now) {
       text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray • F: Exit car";
     } else if (prompt) {
       text = prompt.text;
-      mobileLabel = prompt.kind === "exit" ? "LEAVE" : "BUY";
+      mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
+        : prompt.kind === "exit" ? "LEAVE" : prompt.kind === "talk" ? "TALK" : "SHOP";
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
       text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
         ? `E: ${authoredSpot.spot.label} • F: Exit car`
@@ -4171,6 +4228,15 @@ let soloRoom = null;
 if (urlParams.get("offline") === "1") {
   const { connectSolo } = await import("./solo.js");
   soloRoom = await connectSolo(net, regionMap, activeRegionId);
+  // The building viewer can start an isolated playtest even on a map that
+  // lacks this business. Leaving the room returns to the normal solo spawn.
+  const type = urlParams.get("interior");
+  if (Object.hasOwn(INTERIOR_TYPES,type)) {
+    const doorId = "playtest:" + type;
+    soloRoom.doorsById.set(doorId,{doorId,type,x:player.x,z:player.z,exitHeading:player.heading});
+    net.sendInteriorEnter(doorId);
+    soloRoom.doorsById.delete(doorId);
+  }
 } else {
   net.connect();
 }

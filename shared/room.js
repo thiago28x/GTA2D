@@ -1,3 +1,4 @@
+import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
 import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
@@ -26,7 +27,7 @@ import {
 } from "./protocol.js";
 import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
-import { createLoadout, WEAPONS_BY_ID } from "./weapons.js";
+import { playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import {
   COLLECTIBLE_MILESTONES,
   COLLECTIBLE_REWARD,
@@ -50,7 +51,7 @@ import {
   INTERIOR_ENTER_RADIUS,
   INTERIOR_ENTER_TOLERANCE,
   INTERIOR_TYPES,
-  BARBER_LOOKS,
+  interiorRoom,
   deriveDoors,
 } from "./interiors.js";
 
@@ -249,6 +250,7 @@ export class GameRoom {
       ? fallbackSpawn
       : saved;
 
+    const inventory = await this.store.getInventory?.(saved.id);
     const collectedFlags = this.store.getPlayerFlags
       ? await this.store.getPlayerFlags(saved.id, "collectible:")
       : [];
@@ -265,6 +267,7 @@ export class GameRoom {
       netId,
       username: saved.username,
       money: saved.money,
+      loadout: playerLoadout(inventory),
       level: levelFromPoints(crime.points),
       avatar: saved.avatar ?? profile.avatar ?? null,
       playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
@@ -367,6 +370,7 @@ export class GameRoom {
         avatar: player.avatar,
         playerMesh: player.playerMesh,
         money: player.money,
+        ownedWeapons: Object.keys(player.loadout.weapons),
         collectibles: [...player.collected],
         collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
@@ -406,8 +410,7 @@ export class GameRoom {
       return false;
     }
     player.lastReceivedSeq = input.seq;
-    // Inside a private interior the client simulates movement; the server
-    // parks the player at the door and ignores street inputs entirely.
+    // A visit uses its own input stream and leaves the street position at the door.
     if (player.interior || player.storyFreeze) return true;
     if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
       player.inputQueue.shift();
@@ -552,7 +555,8 @@ export class GameRoom {
 
   handleAttack(playerId, message) {
     const p = this.players.get(playerId);
-    // Weapons are holstered indoors; the client blocks firing too.
+    // TODO(cashier robbery): allow threats at eligible counters (e.g. grocery)
+    // through a validated robbery action. Never route indoor shots to street combat.
     return !!p && !p.interior && !p.storyFreeze && this.combat.attack(p, message);
   }
 
@@ -562,6 +566,8 @@ export class GameRoom {
         type: S2C.INTERIOR_STATE,
         inside: Boolean(player.interior),
         interiorType: player.interior?.type ?? null,
+        visitId: player.interior?.visitId,
+        cast: player.interior?.cast,
         doorId: player.interior?.doorId ?? null,
         label: player.interior ? INTERIOR_TYPES[player.interior.type].label : null,
         x: round2(player.x),
@@ -577,21 +583,23 @@ export class GameRoom {
   handleInteriorEnter(playerId, doorId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (player.interior) return { ok: false, code: "ALREADY_INSIDE" };
+    const reject = code => {
+      this._sendInteriorState(player);
+      return {ok:false,code};
+    };
+    if (player.interior) return reject("ALREADY_INSIDE");
     if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return { ok: false, code: "NOT_ON_FOOT" };
+      return reject("NOT_ON_FOOT");
     }
     const door = this.doorsById.get(String(doorId || ""));
-    if (!door) return { ok: false, code: "UNKNOWN_DOOR" };
+    if (!door) return reject("UNKNOWN_DOOR");
     const dist = Math.hypot(player.x - door.x, player.z - door.z);
     if (dist > INTERIOR_ENTER_RADIUS + INTERIOR_ENTER_TOLERANCE) {
-      return { ok: false, code: "TOO_FAR" };
+      return reject("TOO_FAR");
     }
     player.interior = {
-      type: door.type,
-      doorId: door.doorId,
+      ...createVisit(door.type,door.doorId),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading },
-      enteredAt: Date.now(),
     };
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
@@ -608,10 +616,21 @@ export class GameRoom {
     return { ok: true, type: door.type, doorId: door.doorId };
   }
 
-  handleInteriorExit(playerId) {
+  handleInteriorMove(playerId, msg) {
+    const player = this.players.get(playerId);
+    return moveInside(player?.interior, msg);
+  }
+
+  handleInteriorExit(playerId, visitId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (!player.interior) return { ok: false, code: "NOT_INSIDE" };
+    if (visitId !== player.interior.visitId) return {ok:false,code:"STALE_VISIT"};
+    const { position, type, busy } = player.interior;
+    const { exit } = interiorRoom(type);
+    if (busy || Math.hypot(position.x-exit.x,position.z-exit.z) > exit.radius+.05) {
+      return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
+    }
     const anchor = player.interior.returnAnchor;
     player.interior = null;
     player.x = anchor.x;
@@ -751,79 +770,26 @@ export class GameRoom {
     return res;
   }
 
-  /**
-   * Counter transaction inside a private interior. The catalog lives in
-   * INTERIOR_TYPES[type].transactions so #3 can fill Ammu-Nation without
-   * new plumbing. Money moves through applyEconomyTx with a client txId
-   * idempotency key; a replay never heals/charges twice.
-   */
+  _interiorResult(player, message, result) {
+    const visit = player.interior;
+    if (result.code === "TOO_FAR") {
+      visit.position.vx = visit.position.vz = visit.position.speed = 0;
+    }
+    try {
+      player.sendFn(encodeMessage({
+        ...result, type:S2C.INTERIOR_RESULT, action:message.action, visitId:visit?.visitId,
+        money:player.money, hp:player.law.hp, armor:player.armor,
+        ...(result.code === "TOO_FAR" ? {position:visit.position} : {}),
+      }));
+    } catch {}
+    return result;
+  }
+
   async handleInteriorTransact(playerId, message = {}) {
     const player = this.players.get(playerId);
-    const reply = (result) => {
-      try {
-        player?.sendFn(encodeMessage({
-          type: S2C.INTERIOR_RESULT,
-          ok: Boolean(result.ok),
-          code: result.code || null,
-          action: message.action || null,
-          money: player?.money,
-          hp: player?.law.hp,
-          armor: player?.armor,
-          reserves: result.reserves ?? null,
-          playerMesh: result.playerMesh ?? null,
-        }));
-      } catch {}
-      return result;
-    };
-    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!player.interior) return reply({ ok: false, code: "NOT_INSIDE" });
-    const def = INTERIOR_TYPES[player.interior.type]?.transactions?.[message.action];
-    if (!def) return reply({ ok: false, code: "UNKNOWN_TRANSACTION" });
-    const now = Date.now();
-    if (now - (player.lastTransactAt || 0) < 400) return reply({ ok: false, code: "RATE_LIMITED" });
-    player.lastTransactAt = now;
-    if (def.heal && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
-    if (def.armor && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
-    if (def.ammo) {
-      const loadout = (player.loadout ??= createLoadout());
-      const full = def.ammo.every(({ weaponId }) =>
-        (loadout.weapons[weaponId]?.reserve ?? 0) >= (WEAPONS_BY_ID[weaponId]?.reserveMax ?? Infinity));
-      if (full) return reply({ ok: false, code: "FULL_AMMO" });
-    }
-    const txId = String(message.txId || "").slice(0, 64) || crypto.randomUUID();
-    const result = await this.store.applyEconomyTx({
-      playerId: player.id,
-      idempotencyKey: `interior:${player.id}:${txId}`,
-      deltaMoney: -def.price,
-      reason: `interior_${player.interior.type}_${message.action}`,
-      meta: { doorId: player.interior.doorId },
-    });
-    if (!result.ok) return reply({ ok: false, code: result.error || "TX_FAILED" });
-    player.money = result.money;
-    let reserves = null;
-    let playerMesh = null;
-    if (!result.idempotentReplay) {
-      if (def.heal) {
-        player.law.hp = def.heal === "full" ? 100 : Math.min(100, player.law.hp + def.heal);
-      }
-      if (def.armor) player.armor = Math.min(100, player.armor + def.armor);
-      if (def.ammo) {
-        reserves = {};
-        for (const { weaponId, amount } of def.ammo) {
-          const state = player.loadout.weapons[weaponId];
-          if (!state) continue;
-          state.reserve = Math.min(WEAPONS_BY_ID[weaponId]?.reserveMax ?? Infinity, state.reserve + amount);
-          reserves[weaponId] = state.reserve;
-        }
-      }
-      if (def.look) {
-        const idx = BARBER_LOOKS.indexOf(player.playerMesh);
-        playerMesh = BARBER_LOOKS[(idx + 1) % BARBER_LOOKS.length];
-        player.playerMesh = playerMesh;
-        try { await this.store.setPlayerMesh?.(player.id, playerMesh); } catch {}
-      }
-    }
-    return reply({ ok: true, idempotentReplay: Boolean(result.idempotentReplay), reserves, playerMesh });
+    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
+    const result = await interactInside(this.store,player,message);
+    return this._interiorResult(player,message,result);
   }
 
   /**
@@ -876,10 +842,11 @@ export class GameRoom {
     if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
     if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
     if (pickup.type === "ammo") {
-      const loadout = (player.loadout ??= createLoadout());
+      const loadout = (player.loadout ??= playerLoadout());
       const weaponState = loadout.weapons[pickup.weaponId];
       const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
-      if (!weaponState || weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
+      if (!weaponState) return reply({ok:false,code:"NEED_WEAPON"});
+      if (weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
     }
 
     if (pickup.type === "money") {
