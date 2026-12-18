@@ -170,7 +170,8 @@ describe("relationship stages", () => {
 
 describe("mission npcId resolution", () => {
   test("contracts reference registry NPCs for giver and passenger", () => {
-    expect(resolveMissionNpc(MISSIONS.taxi_hotel_run.giver).name).toBe("Marta");
+    expect(resolveMissionNpc(MISSIONS.taxi_hotel_run.giver).name).toBe("Nico Belic");
+    expect(MISSIONS.taxi_hotel_run.steps.find(({ role }) => role === "pickup").passenger.npcId).toBe("marta");
     expect(resolveMissionNpc(MISSIONS.dockside_drop.giver).name).toBe("Redban");
     const runner = createMissionRunner("vice-key-1");
     expect(startMission(runner, "taxi_hotel_run", { vehicleModel: "yellowTaxiCab" })).toBe(true);
@@ -253,7 +254,10 @@ describe("npc websocket flow", () => {
     try {
       const res = await fetch(`${server.url}/auth/signup`, {
         method: "POST",
-        body: JSON.stringify({ email: "npcws@test.dev", password: "npc-pass-123" }),
+        body: JSON.stringify({
+          email: `npcws-${crypto.randomUUID()}@test.dev`,
+          password: crypto.randomUUID(),
+        }),
       });
       const { token } = await res.json();
       const socket = new WebSocket(`${server.wsUrl}?token=${token}`);

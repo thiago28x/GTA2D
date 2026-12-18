@@ -38,7 +38,7 @@ flowchart LR
     INTRO["MIAMI CORE intro (playable)<br/>glamour, supercars, one big score<br/>Raul betrays you, Catarina's money vanishes<br/>Stephanie raids, your face is everywhere"]
     FALL["THE FALL<br/>boat chase, crash, blackout<br/>wake on Vice Key: $0, ankle monitor<br/>Luana's Corsa hits a wall"]
     I1["1 VICE KEY Lv1<br/>poor, trailer homes<br/>JOB: courier + mechanic tutorial<br/>BEAT: survive, pay Redban"]
-    I2["2 MANGROVE BAY Lv3<br/>fishing map, swamp docks<br/>JOB: taxi (Nico)<br/>BEAT: Carl smells the setup"]
+    I2["2 MANGROVE BAY Lv3<br/>fishing map, swamp docks<br/>JOB: seaplane cargo drops (Redban)<br/>BEAT: Carl smells the setup"]
     I3["3 RUST HARBOR Lv6<br/>industrial port, nuclear plant, prison<br/>JOB: repo (Frank)<br/>BEAT: choose Law or Street"]
     I4["4 PELICAN STRIP Lv10<br/>neon motels, diners, beach tourism<br/>JOB: fame / promo / races<br/>BEAT: become somebody again"]
     I5["5 CORAL HEIGHTS Lv15<br/>pastel suburbs, property<br/>JOB: buy / flip / rent (Mike)<br/>BEAT: Raul is buying the islands"]
@@ -70,7 +70,7 @@ region taglines where they differ.
 | # | Island | Meaning / theme | Visual identity | Economy | Main job family (owner) | Secondary jobs | Story beat | Gate | You own when you leave |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | **Vice Key** | Really poor. Trailer homes, starting from scratch. The island that saved you. | Trailer lots, stilt houses, bait shacks, cheap sedans. Map still to be updated poorer. | Cash jobs, debt | **Courier / delivery tutorial** (Redban) | Mechanic intro (Bob), errands for locals | Survive. Pay Redban. Earn the right to leave. | Lv 1 | Trailer, first car, debt paid |
-| 2 | **Mangrove Bay** | Fishing map. Swamp, docks, people who work the water. | Muddy docks, boardwalk shacks, pickups, boats | Fares + fish + quiet cargo | **Taxi** (Nico) | Fishing runs, smuggling boat runs (Carl/Travis), seaplane later | Carl's conspiracy is partly true: someone set you up. | Lv 3 | Taxi license, a boat |
+| 2 | **Mangrove Bay** | Fishing map. Swamp, docks, people who work the water. | Muddy docks, boardwalk shacks, pickups, boats | Fish + quiet cargo | **Seaplane cargo drops** (Redban, visiting) | Fishing runs and boat work | Carl's conspiracy is partly true: someone set you up. | Story crossing | A boat; seaplane cargo work |
 | 3 | **Rust Harbor** | Big industrial port. Nuclear plants and a prison. Heavy, grey, dangerous. | Container yards, dry docks, cranes, cooling towers, prison walls, muscle cars | Industrial money, financed cars, bounties | **Repo** (Frank) | Tow truck, prison transport (Stephanie), getaway driving (Claudio), armored-truck event | Pick a side: Law (Stephanie) or Street (Frank/Lester). First big heist. | Lv 6 | Repo license, garage |
 | 4 | **Pelican Strip** | Beach tourism and neon. Motels, diners, nightlife, being seen. | Neon motels, midnight diners, coupes, clubs | Fame converts to cash | **Fame: promo stunts, livestreams, races** (Bobby Ice / Dre) | Club security (Lancelot), checkpoint races, getaway for influencers (Roxie) | You are somebody again. Fame also makes you a target. | Lv 10 | Followers, a coupe, club share |
 | 5 | **Coral Heights** | Pastel suburbs. Property, families, quiet money with dirty roots. | Bungalows, palm boulevards, SUVs, HOA signs | Property: buy, flip, rent | **Property empire** (Mike) | Legal cleanups (Ken), neighborhood defense (Carlos), contested courier (Catarina) | Raul is buying up the islands. Vice Key is on the list. | Lv 15 | House, rental property, a business |
@@ -89,7 +89,7 @@ Every NPC has **one home island** and one big role. Thiago's examples are the
 template: all taxi missions belong to one NPC on island 2, all repo missions
 to one NPC on island 3.
 
-### Island 1 — Vice Key (7): the heart. Survival, tutorial, home.
+### Island 1 — Vice Key (8): the heart. Survival, tutorial, home.
 
 | NPC | Big role | Why here |
 |---|---|---|
@@ -97,23 +97,24 @@ to one NPC on island 3.
 | Luana Caminos | Crew: getaway mentor, dom boss of Jake | Hot, sharp, runs the comeback plan and runs Jake like a dog. Orders him around, controls his money, humiliates him in public. He loves it. Openly with Travis. |
 | Redban | Job boss: courier/boat tutorial | He fished you out. Debt + first jobs + `dockside_drop`. |
 | Bob the mechanic | Local heart, Trade unlock | Fixes your car, teaches mechanic work. |
-| Marta | Local heart | Trailer-row neighbor. First friendly face. |
+| Marta | Local heart, optional date | Adult Trailer Row neighbor who babysits Junior and works the hotel night shift. She flirts with the player, asks about them, and hints at a beach date. |
+| Nico Belic | **Vice Key Taxi Depot boss** | Reserves a yellow cab for the first fare: take Marta to her night shift. |
 | Rosa | Local heart | Diner. Gossip hub, dating pool later. |
 | Ray | Local heart | Lifeguard. Beach errands, island color. |
 
 Antagonist pressure on Vice Key is off-island: Redban's debt, Stephanie's
 parole checks (story visits only), Raul's shadow.
 
-### Island 2 — Mangrove Bay (6): taxi + fishing + smuggling
+### Island 2 — Mangrove Bay: fishing + seaplane smuggling
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Nico Belic | **Job boss: ALL taxi missions** | Taxi is his whole deal. License, fares, dispatch. |
-| Ramon Belic | Faction/side: Belic Cousins | Taxi family chaos, bowling, debt disasters. |
+| Redban | Visiting cargo contact (Vice Key remains home) | Dispatches planned seaplane cargo drops over the grass-lined Mangrove Bay rivers and channels. The cargo is cocaine; dialogue can call it “the stuff.” |
+| Ramon Belic | Faction/side: Belic Cousins | Bowling, debt disasters and cousin chaos. No Mangrove taxi chapter. |
 | Carl Hampton | Story lead | Conspiracy radio over a fishing dock. He connects your fall to the bigger plot. |
 | Travis Philips | Crew chaos + antagonist pressure | Deranged but lovable maniac. Smuggling, chaos deliveries, illegal money. Lives with Luana in his messy Vice Key trailer and runs jobs out of Mangrove Bay. |
 | Kai | Local heart | Fisher. Fishing runs, water tutorial. |
-| Mrs. Alvarez | Local heart | Regular fare, neighborhood memory. |
+| Mrs. Alvarez | Local heart | Neighborhood memory and market errands; may be a passenger in a Vice Key fare. |
 
 ### Island 3 — Rust Harbor (6): repo + prison + industrial heist
 
@@ -229,7 +230,7 @@ These rules are the fix, for every future addition:
 2. **Nameplates are proximity-faded.** Full name near, dot/icon mid-range,
    nothing far. Never 32 names on screen again.
 3. **One job family = one owning NPC + one home island.** Taxi is Nico on
-   Mangrove. Repo is Frank on Rust. No second taxi boss anywhere.
+   Vice Key. Repo is Frank on Rust. No second taxi boss anywhere.
 4. **Job variants, not copies.** Another island may reuse a mechanic (a fare,
    a tow) only as a variant owned by that island's boss, rethemed to the
    island. The family name and license stay with the home island.
@@ -259,7 +260,7 @@ flowchart LR
     end
     subgraph TRADE["TRADE"]
         MEC["Mechanic<br/>Bob, Vice Key"]
-        TAX["Taxi<br/>Nico, Mangrove"]
+        TAX["Taxi<br/>Nico, Vice Key"]
         PROP["Property / club owner<br/>Mike, Coral"]
     end
     subgraph FAME["FAME"]
@@ -296,10 +297,7 @@ law**. NPCs read them. Endings read them.
   (meet Junior, watch Jake pay for everything), courier tutorial for
   Redban, Bob fixes the car, first parole check from Stephanie (visit),
   pay the debt, buy the trailer. Flag: how you paid (greed vs loyalty).
-- **Ch.2 Mangrove Bay — "Fares and Fish".** Nico's taxi license, Ramon's
-  chaos, Carl's radio starts naming names from your fall, Travis (home
-  island, finally) offers smuggling money and brags about Luana. Jake
-  drives over to bring her lunch. Flag: legit fares or quiet cargo.
+- **Ch.2 Mangrove Bay — "Low Water, High Cargo".** Planned: Redban calls in cocaine cargo drops by seaplane over the grass-lined mangrove rivers. Carl’s radio starts naming names from the Miami setup, while Kai’s fishing jobs still teach the water. No taxi license or fares gate this chapter.
 - **Ch.3 Rust Harbor — "Pick a Side".** Frank's repo license, Stephanie
   offers the Law path from inside the prison system, Lester plans a port
   heist, Big Vape squeezes the docks. Flag: Law, Street, or double life.
@@ -338,11 +336,11 @@ Debt to Redban: $2,500. Finish = debt paid + trailer yours + Mangrove open.
 | VK-00 | The Fall (Miami Core intro) | Jake + Luana | S | New mechanic, intro last |
 | VK-01 | Wake Up Broke | Luana + Travis + Jake + Redban | S | Playtest: Corsa crash → steal the yellow Caminbro → marina handoff |
 | VK-02 | Dockside Drop | Redban | S/R | Exists |
-| VK-03 | Marta's Check-In | Marta | F | Data only |
+| VK-03 | Marta’s Check-In | Nico dispatches; Marta rides | F | Reserved depot cab, hotel night shift and optional-date setup |
 | VK-04 | Rosa's Diner Run | Rosa | F | Data only |
-| VK-05 | Ray's Beach Rescue | Ray | F | Data only |
+| VK-05 | Ray’s Beach Pickup | Ray | F | Data only |
 | VK-06 | Bob Fixes It | Bob | F/S | New mechanic: tow hook |
-| VK-07 | Jake's Boat Run | Jake | S | Data only |
+| VK-07 | Jake’s Marina Run | Jake | S | Data only |
 | VK-08 | Luana's Getaway Test | Luana | S | Data only |
 | VK-09 | Parole Check | Stephanie (visit) | S | New mechanic: choice dialogue |
 | VK-10 | Pay Redban | Redban | S | New mechanic: choice |
@@ -374,9 +372,7 @@ Gap list, in implementation order (later, each its own task):
 1. **Registry island field:** add `homeIsland` to every NPC card per
    section 3, validate it, move spawn anchors to that island's map.
 2. **Nameplate proximity fade** + home-island-only spawning. Kills the soup.
-3. **Move taxi home:** retheme the 3 taxi contracts to Nico on Mangrove Bay
-   (Marta/Kai/Mrs. Alvarez become passengers/locals, not owners). Vice Key
-   keeps courier tutorial + mechanic only.
+3. **Vice Key taxi home:** Nico runs the Vice Key depot; his first dispatched fare is Marta. Mangrove Bay is planned around Redban’s seaplane cargo, not taxi onboarding.
 4. **Repo owner:** wire repo job family to Frank on Rust Harbor, license
    via friendship. Tow as variant.
 5. **Job bosses per island:** Bobby/Dre fame jobs on Pelican, Mike property

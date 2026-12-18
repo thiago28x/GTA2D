@@ -755,7 +755,7 @@
         "debt"
       ],
       "perk": "taxi_fares",
-      "missions": [],
+      "missions": ["taxi_hotel_run"],
       "dating": {
         "dateable": false,
         "favoriteDate": null
@@ -1342,7 +1342,7 @@
       "id": "marta",
       "name": "Marta",
       "tier": 1,
-      "role": "Resort regular",
+      "role": "Hotel night-shift worker",
       "portrait": null,
       "bodyPreset": "resort_sunhat",
       "voice": "marta_sunny",
@@ -1369,25 +1369,23 @@
         "rain"
       ],
       "perk": "hotel_tips",
-      "missions": [
-        "taxi_hotel_run"
-      ],
+      "missions": [],
       "dating": {
         "dateable": true,
         "favoriteDate": "beach"
       },
       "dialogue": {
         "stranger": [
-          "Oh! Are you my taxi? No? Then you're blocking my sun, sweetie. I'm Marta.",
-          "Trailer Row's finest resident, that's me. The hotel knows my name."
+          "I'm Marta, from Trailer Row. I watch Junior when Luana's out. And you are?",
+          "I work nights at the hotel, sweetie. What do you get up to after dark?"
         ],
         "talking": [
-          "Check-in waits for no one, darling. Neither do I.",
-          "You drive that taxi like you mean it and there's a tip with your name on it."
+          "Tell me something about you I can't learn by asking Luana.",
+          "Are you free after my shift, or do I need to book another ride?"
         ],
         "friend": [
-          "Sweetie, you get the good gossip now. The concierge is dating the lifeguard.",
-          "Breakfast at the hotel, my treat. I know which muffins are fresh."
+          "I know all the hotel gossip. But right now I'm more interested in you.",
+          "Breakfast after my shift? I'll show you which muffins didn't come out of a box."
         ]
       }
     },

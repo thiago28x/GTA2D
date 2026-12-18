@@ -372,7 +372,7 @@
       <div class="exit">
         <div class="arr">➜</div>
         <b>2 Mangrove Bay · Lv 3</b>
-        <span>ALL taxi = Nico</span>
+        <span>Planned: Redban’s seaplane cargo drops</span>
       </div>
     </div>
   </section>
@@ -416,22 +416,24 @@ var ISLANDS = [
         "Courier deliveries + boat rental"],
       ["Bob","local","Mechanic",null,"F",
         "Mechanic tutorial, repair/tow errands, unlocks mechanic role"],
-      ["Marta","local","Trailer-row neighbor",null,"F",
-        "Trailer/hotel errands, passenger"],
+      ["Marta","local","Trailer Row · hotel night shift · dateable",null,"F",
+        "Babysits Junior; Nico’s first fare. She flirts with the player and hints at a beach date."],
+      ["Nico Belic","boss","Vice Key Taxi Depot","nico-belic","R",
+        "Reserves a cab and dispatches Marta’s first fare."],
       ["Rosa","local","Diner gossip hub",null,"F",
         "Diner errands + gossip intel"],
       ["Ray","local","Lifeguard",null,"F",
         "Beach rescue / lifeguard errands"]
     ]},
   { n:2, lv:"Lv 3", name:"Mangrove Bay", theme:"Fishing map · swamp docks", color:"#1d9e75",
-    job:"ALL taxi missions", owner:"Nico Belic",
+    job:"Planned seaplane cargo drops", owner:"Redban (visiting from Vice Key)",
     npcs:[
       ["Carl Hampton","lead","Conspiracy radio host","carl-hampton","S",
         "Conspiracy investigation"],
-      ["Nico Belic","boss","Job boss: ALL taxi","nico-belic","R",
-        "ALL taxi + taxi license story"],
-      ["Ramon Belic","side","Taxi dispatch / cousin chaos","ramon-belic","S/F",
-        "Special fares, debt disasters, bowling (Nico owns taxi)"],
+      ["Redban","boss","Visiting seaplane cargo contact","redban","X",
+        "Planned cocaine cargo drops over grass-lined mangrove rivers; based on Vice Key."],
+      ["Ramon Belic","side","Cousin chaos","ramon-belic","S/F",
+        "Debt disasters and bowling; no Mangrove taxi chapter"],
       ["Travis Philips","antag","Deranged but fun chaos","travis-philips","X",
         "Smuggling + chaos deliveries · has a messy Vice Key trailer with Luana"],
       ["Kai","local","Fisher",null,"F",
@@ -617,15 +619,15 @@ var MISSIONS = [
     "Repeatable Redban courier variants (R): $300–600, random anchor pairs.",
     ""],
   ["VK-03", "Marta's Check-In", "F",
-    [["Marta", null]],
-    "$350", "data", "DATA ONLY · any car",
-    "Talk Marta at <code>TRAILER_HOUSE</code>. Reuse taxi_hotel_run, remove taxi-only.",
-    ["Pick up Marta as passenger.",
-     "Drive her to <code>VICE_KEY_HOTEL</code> in 120s.",
-     "Drop off. She tips + gossip: Raul flyer buying trailers."],
+    [["Nico Belic", "nico-belic"], ["Marta", null]],
+    "$350", "data", "RESERVED TAXI · STORY FARE",
+    "Nico dispatches the fare from the Vice Key Taxi Depot.",
+    ["Take the reserved yellow cab.",
+     "Pick up Marta at Bellflower Bend. She introduces herself and flirts during the ride.",
+     "Drop her at the Laurel Bay Art Deco Hotel for her night shift (120s from pickup)."],
     "Late = half pay, still completes.",
     "$350 (half if late).",
-    "Marta hearts, hotel intel.",
+    "Marta is dateable; romance stays optional.",
     ""],
   ["VK-04", "Rosa's Diner Run", "F",
     [["Rosa", null]],
@@ -714,7 +716,7 @@ var MISSIONS = [
      "Board boat / bridge gate. Ankle monitor range expands."],
     "Busted = retry.",
     "$1,000.",
-    "MANGROVE BAY unlocked, Nico taxi. Trailer stays home base. Chapter 1 DONE receipt.",
+    "MANGROVE BAY unlocked; Redban’s seaplane cargo chapter is planned. Trailer stays home base. Chapter 1 DONE receipt.",
     "finale"]
 ];
 

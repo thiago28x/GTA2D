@@ -19,6 +19,13 @@ import { REDBAN_HANDOFF_DELAY_MS, TRAVIS_REACTION } from "../../shared/travis-op
 const docksideRunsByStore = new WeakMap();
 const LIVE_CHECKPOINT = "vice_key_story_checkpoint";
 const LIVE_CHECKPOINT_MS = 5000;
+const MARTA_FARES = new Set(['martas_check_in', 'taxi_hotel_run']);
+const MARTA_RIDE_LINES = [
+  "Hey, cutie. I’m Marta. Luana said you were trouble. What do I call you when I’m not paying by the mile?",
+  "Are you always this quiet, or am I making you nervous? What brought you to Vice Key, anyway?",
+  "I’d better clock in. Are you free after my shift? The beach is nicer when nobody’s running the meter."
+];
+
 
 export class MissionService {
   constructor(store, regionId, docksidePlaytest = null, map = undefined) {
@@ -206,7 +213,9 @@ export class MissionService {
       ...(runner.run?.travis?.respraySms || player.missions.respraySms ? {
         respraySms: runner.run?.travis?.respraySms ?? player.missions.respraySms,
       } : {}),
-      ...(player.missions.docksideAfter && Date.now() < player.missions.docksideAfter - 250 ? {
+      ...(player.missions.martaReaction?.run === runner.run && player.missions.martaReaction?.caption
+        ? { storyReaction: player.missions.martaReaction.caption } :
+      player.missions.docksideAfter && Date.now() < player.missions.docksideAfter - 250 ? {
         storyReaction: {
           id: TRAVIS_REACTION.id, line: TRAVIS_REACTION.text,
           speaker: resolveMissionNpc({ npcId: TRAVIS_REACTION.npcId }),
@@ -376,9 +385,28 @@ export class MissionService {
     return { ok: true };
   }
 
+  martaRideLine(player, phase) {
+    const session = player.missions;
+    const run = session.runner.run;
+    const startedAt = Date.now();
+    session.martaReaction = { run, phase, caption: {
+      id: 'marta:' + phase + ':' + startedAt,
+      line: MARTA_RIDE_LINES[phase],
+      speaker: resolveMissionNpc({ npcId: 'marta' }),
+      startedAt, durationMs: 6200,
+    } };
+  }
+
   handleTransition(player) {
     const session = player.missions;
     const { mission, status, choices } = session.runner.run;
+    if (MARTA_FARES.has(mission.id)) {
+      const step = mission.steps[session.runner.run.stepIndex];
+      if (status === "active" && step?.role === "dropoff" && session.martaReaction?.run !== session.runner.run) {
+        this.martaRideLine(player, 0);
+      }
+      if (status === "succeeded") this.martaRideLine(player, 2);
+    }
     if (session.runner.run.settlementShortfall > 0) session.overtimeSuggested = true;
     if (status === "failed" || status === "succeeded") this.stepsAuthority?.cleanupDepotCab?.(player, session.runner.run);
     if (status === "failed") {
@@ -433,6 +461,13 @@ export class MissionService {
   step(player, dt) {
     const session = player.missions;
     if (stepMission(session.runner, player, dt, this.stepsAuthority)) this.handleTransition(player);
+    const run = session.runner.run;
+    if (run?.status === "active" && MARTA_FARES.has(run.mission.id) &&
+        run.mission.steps[run.stepIndex]?.role === "dropoff" && run.elapsed >= 12 &&
+        (session.martaReaction?.run !== run || session.martaReaction.phase < 1)) {
+      this.martaRideLine(player, 1);
+      this.publish(player);
+    }
     if (this.live && !session.detached && session.ready && !session.checkpoint &&
         Date.now() >= session.nextCheckpointAt && session.runner.run &&
         (session.runner.run.status === "active" || session.lastCheckpointWasActive)) {

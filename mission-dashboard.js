@@ -78,7 +78,7 @@ const APPROVED_STORY_ROUTE = [
         beat: "Steal Jake’s yellow Caminbro. The garage door closes and the car comes out blue. Bring it back, step out, and let Travis drive off to deliver the stuff." },
       { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"],
         beat: "Redban texts after Travis leaves. This is a separate paid parcel job with 45 seconds to deliver." },
-      { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "$350 on time, $175 late. Marta mentions Raul buying trailers." },
+      { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Vice Key Taxi Depot", "Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "Nico dispatches the fare. Take his reserved cab, pick up Marta and get her to work. $350 on time, $175 late." },
       { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch", stops: ["Seagrape Diner", "Hotel", "Seagrape Diner"], beat: "Deliver food, then bring back the empty crates." },
       { name: "Ray’s Beach Rescue", liveId: "rays_beach_rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
       { name: "Bob Fixes It", liveId: "bob_fixes_it", kind: "Tow / repair", stops: ["Marina", "Travis’s trailer", "Marina garage"], beat: "Bring Bob to the wrecked Corsa, tow or escort it back, then test-drive it." },
@@ -91,14 +91,11 @@ const APPROVED_STORY_ROUTE = [
   },
   {
     id: "mangrove-bay", name: "Mangrove Bay",
-    note: "6 planned story beats. Stops are proposed, not authored map pins; Nico’s depot is a planning landmark only.",
+    note: "Planned story beats, not playable. Taxi starts at the existing Vice Key depot; Mangrove Bay is about water and seaplane cargo.",
     missions: [
-      { name: "Nico’s Taxi License", kind: "Driving tutorial", stops: ["Depot front lobby", "Training cab in the big lot", "Practice pickup and drop-off", "Depot"], beat: "Earn a taxi license." },
-      { name: "First Fares", kind: "Repeatable passenger jobs", stops: ["Depot dispatch", "Pickup", "Destination"], beat: "Run a straightforward fare, such as Mrs. Alvarez’s market trip." },
-      { name: "Ramon’s Special Fare", kind: "Passenger / favor", stops: ["Depot", "Passenger pickup", "Bowling stop"], beat: "An ordinary trip turns into Ramon’s problem." },
+      { name: "Redban’s Seaplane Drops", kind: "Cargo / flight", stops: ["Water takeoff (proposed)", "Grass-lined mangrove rivers (proposed)", "Water landing (proposed)"], beat: "Take Redban’s cargo across the mangrove channels and make the drops." },
       { name: "Kai’s Fishing Run", kind: "Local favor / boat tutorial", stops: ["Fishing docks", "Nearby water route", "Fishing docks"], beat: "Learn boating on a short fishing run." },
       { name: "Carl’s Radio Lead", kind: "Investigation", stops: ["Carl’s radio spot", "Evidence stops", "Carl’s radio spot"], beat: "Find a clue tying the Miami fall to the setup." },
-      { name: "Legit Fares or Quiet Cargo", kind: "Story choice", stops: ["Nico’s depot or Travis’s docks"], beat: "Drive fares or run cargo. Both routes advance the story and record your choice." },
     ],
   },
 ];

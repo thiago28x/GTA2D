@@ -37,9 +37,9 @@
     "id": "taxi_hotel_run",
     "version": 2,
     "title": "Taxi: Hotel Run",
-    "briefing": "Marta is waiting at her Trailer Row house. Get her to the Vice Key Hotel before her check-in closes.",
+    "briefing": "Nico here. Take the yellow cab I set aside at the depot. Pick up Marta near Trailer Row and get her to her night shift at the Vice Key Hotel.",
     "giver": {
-      "npcId": "marta"
+      "npcId": "nico-belic"
     },
     "trigger": {
       "type": "menu"
@@ -54,7 +54,7 @@
         "anchor": "TAXI_DEPOT",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
-        "label": "Steal a yellow cab from the Vice Key Taxi Depot.",
+        "label": "Take the yellow cab Nico set aside at the Vice Key Taxi Depot.",
         "modifiers": {
           "depotCab": true
         }

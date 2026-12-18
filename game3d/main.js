@@ -785,6 +785,12 @@ function applyMissionState(state, notify = false) {
   }
   const paid = notify && currentId && state.run.status === "succeeded"
     && missionState?.run?.status === "reward_pending";
+  const rideLine = state?.storyReaction;
+  if (!travisCinematics && rideLine?.id?.startsWith("marta:") &&
+      rideLine.id !== missionState?.storyReaction?.id &&
+      Date.now() - rideLine.startedAt < rideLine.durationMs) {
+    npcUi.showRideLine(rideLine);
+  }
   missionState = state;
   if (storyCrossing) storyCrossing.hidden = state?.chapter?.debtDue !== 0 ||
     !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);

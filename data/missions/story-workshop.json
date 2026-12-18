@@ -114,13 +114,13 @@
       "category": "passenger",
       "title": "Marta's Check-In",
       "giver": {
-        "npcId": "marta"
+        "npcId": "nico-belic"
       },
       "requires": [
         "dockside_drop"
       ],
-      "briefing": "Sweetie, I'm at Trailer Row. Pick me up in a car and run me to the Laurel Bay hotel. ${cash} if you get me there in two minutes. Half if we're late. I hear Raul's buying trailers; I'll tell you at the hotel.",
-      "preview": "Marta needs a ride to Laurel Bay.",
+      "briefing": "Nico here, from the Vice Key Taxi Depot. Take the yellow cab I’ve set aside. Marta lives by Travis, watches Junior, and needs a lift to her night shift at Laurel Bay. ${cash} if you get her there within two minutes of pickup; half if you’re late.",
+      "preview": "Nico’s first fare: give Marta a lift to her night shift.",
       "reward": {
         "cash": 350
       },
@@ -131,7 +131,7 @@
           "anchor": "TAXI_DEPOT",
           "mode": "vehicle",
           "vehicleModel": "yellowTaxiCab",
-          "label": "Steal a yellow cab from the Vice Key Taxi Depot.",
+          "label": "Take the yellow cab Nico set aside at the Vice Key Taxi Depot.",
           "modifiers": {
             "depotCab": true
           }
@@ -145,7 +145,7 @@
           "passenger": {
             "npcId": "marta"
           },
-          "label": "Pick up Marta on Bellflower Bend in a road car.",
+          "label": "Pick up Marta on Bellflower Bend in Nico’s cab.",
           "vehicleModel": "yellowTaxiCab"
         },
         {

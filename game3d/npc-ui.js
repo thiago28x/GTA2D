@@ -98,6 +98,17 @@ export class NpcUI {
     this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : 7000);
   }
 
+  showRideLine({ speaker, line, startedAt, durationMs }) {
+    if (!speaker || this.storyOpen) return;
+    this.portraitSlot.replaceChildren(portraitElement(speaker));
+    this.nameEl.textContent = speaker.name;
+    this.metaEl.textContent = "";
+    this.lineEl.textContent = "“" + line + "”";
+    this.box.hidden = false;
+    clearTimeout(this.hideTimer);
+    this.hideTimer = setTimeout(() => this.hideDialogue(), Math.max(0, durationMs - (Date.now() - startedAt)));
+  }
+
   hideDialogue() {
     const storyWasOpen = this.storyOpen;
     this.storyOpen = false;
