@@ -799,6 +799,7 @@ function applyMissionState(state, notify = false) {
   missionHud.update(state, { paid });
   syncDocksidePhone(state);
   if (state?.respraySms) docksidePhone?.receiveText(state.respraySms);
+  if (state?.taxiSms) docksidePhone?.receiveText(state.taxiSms);
   if (inWakeUpBroke) {
     const unlocked = Boolean(state?.wakeUpBroke?.completed);
     const button = document.getElementById("contactsButton");

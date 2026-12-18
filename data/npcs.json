@@ -733,7 +733,7 @@
       "bodyPreset": "nico_belic",
       "voice": "nico_dry",
       "home": "NORTH_LOOP_HOUSE",
-      "work": "PARKWAY_DINER",
+      "work": "TAXI_DEPOT",
       "spawn": "PARKWAY_DINER",
       "spawnOffset": [
         0.56,
@@ -755,7 +755,7 @@
         "debt"
       ],
       "perk": "taxi_fares",
-      "missions": ["taxi_hotel_run"],
+      "missions": ["taxi_diner_shift"],
       "dating": {
         "dateable": false,
         "favoriteDate": null
@@ -1473,9 +1473,7 @@
         "cold_coffee"
       ],
       "perk": "free_diner_meals",
-      "missions": [
-        "taxi_diner_shift"
-      ],
+      "missions": [],
       "dating": {
         "dateable": false,
         "favoriteDate": null

@@ -147,9 +147,9 @@
     "id": "taxi_diner_shift",
     "version": 2,
     "title": "Taxi: Diner Shift",
-    "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house and get her to the Parkway Diner, fast.",
+    "briefing": "Nico dispatch here. Take your assigned cab, pick up Mrs. Alvarez at Fig Tree Lane, and get her to Seagrape Diner for her shift.",
     "giver": {
-      "npcId": "mrs-alvarez"
+      "npcId": "nico-belic"
     },
     "trigger": {
       "type": "menu"
@@ -164,7 +164,7 @@
         "anchor": "TAXI_DEPOT",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
-        "label": "Steal a yellow cab from the Vice Key Taxi Depot.",
+        "label": "Take your assigned yellow cab from Nico’s depot.",
         "modifiers": {
           "depotCab": true
         }
@@ -179,12 +179,12 @@
         "passenger": {
           "npcId": "mrs-alvarez"
         },
-        "label": "Pick up Mrs. Alvarez at her South Loop house"
+        "label": "Pick up Mrs. Alvarez at the Fig Tree Lane curb."
       },
       {
         "id": "dropoff",
         "type": "reach_zone",
-        "anchor": "PARKWAY_DINER",
+        "anchor": "TAXI_ALVAREZ_DINER",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
         "role": "dropoff",
@@ -194,7 +194,7 @@
         "modifiers": {
           "timeLimitSec": 120
         },
-        "label": "Drop Mrs. Alvarez at the Parkway Diner"
+        "label": "Drop Mrs. Alvarez at the Seagrape Diner"
       }
     ]
   }

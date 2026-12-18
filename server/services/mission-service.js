@@ -19,6 +19,11 @@ import { REDBAN_HANDOFF_DELAY_MS, TRAVIS_REACTION } from "../../shared/travis-op
 const docksideRunsByStore = new WeakMap();
 const LIVE_CHECKPOINT = "vice_key_story_checkpoint";
 const LIVE_CHECKPOINT_MS = 5000;
+const MARTA_TRIAL = "martas_check_in";
+const ALVAREZ_FARE = "taxi_diner_shift";
+const TAXI_NOTICE = "Marta made her shift. You're on the list. Open Phone → Taxi Jobs when you want another fare.";
+const taxiUnlocked = (session) => session.completed.has(MARTA_TRIAL);
+const repeatableFare = (session, mission) => !!session.story && mission?.id === ALVAREZ_FARE;
 const MARTA_FARES = new Set(['martas_check_in', 'taxi_hotel_run']);
 const MARTA_RIDE_LINES = [
   "Hey, cutie. I’m Marta. Luana said you were trouble. What do I call you when I’m not paying by the mile?",
@@ -44,7 +49,7 @@ export class MissionService {
   makeRunner() {
     const runner = createMissionRunner(this.regionId);
     const story = this.docksidePlaytest?.workshop?.snapshot() ?? null;
-    const standalone = this.live ? runner.catalog.filter((m) => m.trigger.type === "menu" && m.id !== DOCKSIDE_MISSION) : [];
+    const standalone = this.live ? runner.catalog.filter((m) => m.trigger.type === "menu" && m.id === ALVAREZ_FARE) : [];
     const wakeLayout = this.docksidePlaytest?.wakeUpBroke;
     if (story || wakeLayout) {
       runner.anchors = {
@@ -58,6 +63,9 @@ export class MissionService {
           TRAVIS_HANDOFF: this.docksidePlaytest.travisOpening?.TRAVIS_HANDOFF,
         } : {}),
       };
+      if (this.live && runner.anchors.ROSA_DINER) {
+        runner.anchors.TAXI_ALVAREZ_DINER = { ...runner.anchors.ROSA_DINER };
+      }
       runner.catalog = materializeWorkshop(story ?? baseWorkshop);
       if (story) runner.catalog = addCourierOvertime(runner.catalog);
       if (standalone.length) runner.catalog.push(...standalone);
@@ -112,6 +120,8 @@ export class MissionService {
       retryAt: 0,
       detached: false,
       checkpoint: null,
+      taxiShift: null,
+      paidTaxiAttempt: null,
       nextCheckpointAt: Date.now() + LIVE_CHECKPOINT_MS,
     };
     if (!player.missions.ready) await this.flush(player, false);
@@ -121,7 +131,14 @@ export class MissionService {
         ? runner.catalog.find(({ id, version }) => id === saved?.missionId && version === saved?.version)
         : saved?.mission;
       const step = mission?.steps[saved?.stepIndex];
-      if (step && (!player.missions.completed.has(mission.id) || (this.live && mission.trigger.type === "menu"))) {
+      const session = player.missions;
+      const resumedFare = this.live && repeatableFare(session, mission);
+      if (this.live && saved?.taxiShift && taxiUnlocked(session)) {
+        session.taxiShift = { depotCabPose: saved.taxiShiftPose ?? null };
+      }
+      if (step && (resumedFare
+        ? taxiUnlocked(session) && (!saved.attemptId || saved.attemptId !== session.paidTaxiAttempt)
+        : !session.completed.has(mission.id))) {
         const limit = step.modifiers?.timeLimitSec;
         const elapsed = saved.elapsed + (limit ? Math.max(0, Date.now() - saved.leftAt) / 1000 : 0);
         const expired = limit !== undefined && elapsed >= limit;
@@ -136,6 +153,7 @@ export class MissionService {
           ...(saved.escort ? { escort: saved.escort } : {}),
           ...(saved.travis ? { travis: saved.travis } : {}),
           ...(saved.depotCabPose ? { depotCabPose: saved.depotCabPose } : {}),
+          ...(resumedFare ? { attemptId: saved.attemptId ?? crypto.randomUUID() } : {}),
         };
         if (status === "active") {
           player.docksideCarPose = saved.carPose;
@@ -207,6 +225,11 @@ export class MissionService {
         index: wake.index, completed: !waking,
       } } : {}),
       ...(this.docksidePlaytest ? { offer: this.offerFor(player) } : {}),
+      ...(this.live && story && taxiUnlocked(player.missions) ? {
+        taxiJobs: { onShift: !!player.missions.taxiShift },
+        taxiSms: { id: "nico-taxi-jobs-unlocked", sender: "Nico Belic",
+          portrait: resolveMissionNpc({ npcId: "nico-belic" }).portrait, text: TAXI_NOTICE, app: "taxi" },
+      } : {}),
       ...(runner.run?.travis?.scene ? { travisScene: runner.run.travis.scene } : {}),
       ...(runner.run?.travis?.vehicleId ? { storyVehicleId: runner.run.travis.vehicleId } : {}),
       ...(runner.run?.travis?.selectedPaint ? { storyPaint: runner.run.travis.selectedPaint } : {}),
@@ -233,6 +256,7 @@ export class MissionService {
         ...(runner.uiCard ? [runner.uiCard] : []),
       ])
         .filter((mission) => {
+          if (this.live && repeatableFare(player.missions, mission) && !taxiUnlocked(player.missions)) return false;
           if (run?.missionId === mission.id) return true;
           if ((story || wake) && !this.unlocked(player, mission) && !completed.has(mission.id)) return false;
           const required = requiredVehicleModel(mission);
@@ -244,11 +268,12 @@ export class MissionService {
           return {
             id, title, briefing,
             ...(category ? { category } : {}),
+            ...(this.live && repeatableFare(player.missions, mission) ? { taxiJob: true } : {}),
             ...(missingAnchor ? { blocked: "Set the " + missingAnchor + " pin in Map Editor → Story Mode." } : {}),
             ...((story || wake) && (!this.live || mission.trigger.type === "sms") ? { preview, firstClearOnly: true } : {}),
             ...(reward.debtCash ? { debtCash: reward.debtCash, debtPaid: completed.has(id) && !!player.missions.storyHome } : {}),
             ...(id === TRAVIS_CAR_MISSION ? { noPayout: true } : {}),
-            rewardCash: paidCash.get(id) ?? pending.get(id)?.progress.cash ?? reward.cash,
+            rewardCash: pending.get(id)?.progress.cash ?? paidCash.get(id) ?? reward.cash,
             giver: resolveMissionNpc(giver),
             completed: completed.has(id),
             rewardPending: pending.has(id),
@@ -303,6 +328,15 @@ export class MissionService {
       return;
     }
     if (this.wakeUpBrokeInProgress(player)) return;
+    const session = player.missions;
+    if (this.live && session.story && message.action === "end_shift") {
+      if (!session.taxiShift || runner.run?.status === "active" || pending.size) return;
+      this.stepsAuthority?.cleanupDepotCab?.(player, session.taxiShift);
+      session.taxiShift = null;
+      session.nextCheckpointAt = 0;
+      this.publish(player);
+      return;
+    }
     if (message.action === "choose") {
       if (player.missions.story && chooseMissionOption(runner, player, message)) this.handleTransition(player);
       return;
@@ -312,7 +346,15 @@ export class MissionService {
       const standalone = this.live && message.action === "start" &&
         runner.catalog.find(({ id, trigger }) => id === message.missionId && trigger.type === "menu");
       if (standalone) {
-        if (!pending.size && startMission(runner, standalone.id, player)) this.publish(player);
+        if (!taxiUnlocked(session) || this.missingAnchor(player, standalone) || pending.size ||
+            !startMission(runner, standalone.id, player)) return;
+        const shift = session.taxiShift ?? {};
+        runner.uiCard = null;
+        Object.assign(runner.run, shift, { attemptId: crypto.randomUUID() });
+        // The shift owns the cab between fares; a fresh attempt owns the payout.
+        session.taxiShift = shift;
+        session.nextCheckpointAt = 0;
+        this.publish(player);
         return;
       }
       const offer = this.offerFor(player);
@@ -344,7 +386,9 @@ export class MissionService {
       const mission = runner.catalog.find(({ id }) => id === message.missionId);
       if (mission && !this.missingAnchor(player, mission) && startMission(runner, mission.id, player)) this.publish(player);
     } else if (message.action === "abandon" && abandonMission(runner)) {
-      this.stepsAuthority?.cleanupDepotCab?.(player, runner.run);
+      if (this.live && repeatableFare(session, runner.run.mission)) {
+        this.retainTaxiCab(player, runner.run);
+      } else this.stepsAuthority?.cleanupDepotCab?.(player, runner.run);
       this.stepsAuthority?.cleanupEscort?.(player, runner.run);
       if (runner.run.mission.id === TRAVIS_CAR_MISSION) this.stepsAuthority?.cleanupTravis?.(player, runner.run);
       this.publish(player);
@@ -397,6 +441,17 @@ export class MissionService {
     } };
   }
 
+  retainTaxiCab(player, run) {
+    const session = player.missions;
+    const pose = this.stepsAuthority?.depotCabPose?.(player, run);
+    if (pose) {
+      session.taxiShift = { depotCabId: run.depotCabId, depotCabPose: pose };
+    } else {
+      this.stepsAuthority?.cleanupDepotCab?.(player, run);
+      session.taxiShift = null;
+    }
+  }
+
   handleTransition(player) {
     const session = player.missions;
     const { mission, status, choices } = session.runner.run;
@@ -408,7 +463,11 @@ export class MissionService {
       if (status === "succeeded") this.martaRideLine(player, 2);
     }
     if (session.runner.run.settlementShortfall > 0) session.overtimeSuggested = true;
-    if (status === "failed" || status === "succeeded") this.stepsAuthority?.cleanupDepotCab?.(player, session.runner.run);
+    const repeatable = this.live && repeatableFare(session, mission) && session.runner.run !== session.playtestRun;
+    if (status === "failed" || status === "succeeded") {
+      if (repeatable) this.retainTaxiCab(player, session.runner.run);
+      else this.stepsAuthority?.cleanupDepotCab?.(player, session.runner.run);
+    }
     if (status === "failed") {
       this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);
       if (mission.id === TRAVIS_CAR_MISSION) this.stepsAuthority?.cleanupTravis?.(player, session.runner.run);
@@ -436,14 +495,14 @@ export class MissionService {
         })
         .catch((e) => console.warn("[analytics] mission event failed:", e.message));
     }
-    // Crime points pay on every completion (fares are repeatable);
-    // cash below stays first-clear only.
+    // Story receipts are first-clear only; regular fares pay once per attempt.
     if (status === "succeeded") this.onComplete?.(player, mission);
     if (this.live) session.nextCheckpointAt = 0;
-    if (status === "succeeded" && !session.completed.has(mission.id)) {
+    if (status === "succeeded" && (repeatable || !session.completed.has(mission.id))) {
       session.pending.set(mission.id, {
         progress: {
           version: mission.version, cash: session.runner.run.awardCash ?? mission.reward.cash,
+          ...(repeatable ? { attemptId: session.runner.run.attemptId ??= crypto.randomUUID() } : {}),
           ...(choices ? { choices: { ...choices } } : {}),
           ...(mission.id === TRAVIS_CAR_MISSION && session.runner.run.travis?.departed
             ? { docksideAfter: Date.now() + REDBAN_HANDOFF_DELAY_MS, respraySms: session.runner.run.travis.respraySms } : {}),
@@ -468,9 +527,22 @@ export class MissionService {
       this.martaRideLine(player, 1);
       this.publish(player);
     }
+    const activeFare = run?.status === "active" && repeatableFare(session, run.mission);
+    if (this.live && session.taxiShift && !activeFare && run !== session.playtestRun) {
+      const { stepDepotCab, depotCabPose, cleanupDepotCab } = this.stepsAuthority ?? {};
+      const shift = session.taxiShift;
+      if (shift.depotCabId != null && !depotCabPose?.(player, shift)) {
+        cleanupDepotCab?.(player, shift);
+        session.taxiShift = null;
+        session.nextCheckpointAt = 0;
+        this.publish(player);
+      } else if (!shift.depotCabId) {
+        stepDepotCab?.(player, shift);
+      }
+    }
     if (this.live && !session.detached && session.ready && !session.checkpoint &&
         Date.now() >= session.nextCheckpointAt && session.runner.run &&
-        (session.runner.run.status === "active" || session.lastCheckpointWasActive)) {
+        (session.runner.run.status === "active" || session.taxiShift || session.lastCheckpointWasActive)) {
       void this.saveLiveCheckpoint(player);
     }
     if (session.docksideAfter && !session.notifiedDocksideAfter && Date.now() >= session.docksideAfter) {
@@ -514,6 +586,10 @@ export class MissionService {
         }
         if (!session.runner.catalog.some((mission) => mission.id === missionId)) continue;
         if (status === "succeeded") {
+          if (this.live && missionId === ALVAREZ_FARE && session.story) {
+            session.paidTaxiAttempt = progress?.attemptId ?? null;
+            continue;
+          }
           session.completed.add(missionId);
           if (Number.isSafeInteger(progress?.cash)) session.paidCash.set(missionId, progress.cash);
           if (missionId === TRAVIS_CAR_MISSION) {
@@ -544,7 +620,9 @@ export class MissionService {
       if (deltaMoney !== 0) {
         const result = await this.store.applyEconomyTx({
           playerId: player.id,
-          idempotencyKey: `mission:${missionId}:${player.id}`,
+          idempotencyKey: pending.progress.attemptId
+            ? "taxi-fare:" + player.id + ":" + pending.progress.attemptId
+            : "mission:" + missionId + ":" + player.id,
           deltaMoney,
           reason: debt ? "mission_debt_settlement" : "mission_reward",
           meta: debt ? { missionId, debt, gross } : { missionId },
@@ -564,8 +642,12 @@ export class MissionService {
         player.money = result.money;
       }
       await this.store.saveMissionProgress(player.id, missionId, "succeeded", pending.progress);
-      session.completed.add(missionId);
-      session.paidCash.set(missionId, pending.progress.cash);
+      if (this.live && missionId === ALVAREZ_FARE && pending.progress.attemptId) {
+        session.paidTaxiAttempt = pending.progress.attemptId;
+      } else {
+        session.completed.add(missionId);
+        session.paidCash.set(missionId, pending.progress.cash);
+      }
       if (missionId === TRAVIS_CAR_MISSION && Number.isFinite(pending.progress.docksideAfter)) session.docksideAfter = pending.progress.docksideAfter;
       if (debt) this.rememberTrailer(player, pending.progress);
       session.pending.delete(missionId);
@@ -585,12 +667,18 @@ export class MissionService {
     session.nextCheckpointAt = Date.now() + LIVE_CHECKPOINT_MS;
     const run = session.runner.run;
     const active = run?.status === "active" && run !== session.playtestRun;
-    session.lastCheckpointWasActive = active;
+    const shift = session.taxiShift;
+    session.lastCheckpointWasActive = active || !!shift;
+    const shiftState = shift ? {
+      taxiShift: true,
+      taxiShiftPose: this.stepsAuthority?.depotCabPose?.(player, shift) ?? shift.depotCabPose ?? null,
+    } : {};
     // Save only references to the current canonical script, never a workshop
     // definition or a dev-only run. Keep receipts on their own keys.
     const progress = active ? structuredClone({
       missionId: run.mission.id, version: run.mission.version,
       stepIndex: run.stepIndex, elapsed: run.elapsed, leftAt: Date.now(),
+      attemptId: run.attemptId, ...shiftState,
       carPose: player.docksideCarPose ?? null, travisCarPose: player.travisCarPose ?? null,
       depotCabPose: this.stepsAuthority?.depotCabPose?.(player, run) ?? run.depotCabPose ?? null,
       pursuit: run.pursuit ? { ...run.pursuit, escaped: !player.law?.stars && run.pursuit.escaped,
@@ -600,9 +688,9 @@ export class MissionService {
         ? { ...run.travis, pausedMs: Date.now() - run.travis.scene.startedAt }
         : run.travis,
       choices: run.choices, choiceRoute: run.choiceRoute, rewardBonus: run.rewardBonus,
-    }) : {};
+    }) : shiftState;
     session.checkpoint = Promise.resolve(this.store.saveMissionProgress(
-      player.id, LIVE_CHECKPOINT, active ? "active" : "abandoned", progress
+      player.id, LIVE_CHECKPOINT, active || shift ? "active" : "abandoned", progress
     )).catch((error) => console.warn("[missions] Could not save story checkpoint:", error.message))
       .finally(() => { session.checkpoint = null; });
     return session.checkpoint;

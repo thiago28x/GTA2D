@@ -87,5 +87,6 @@ export function localizeViceKeyMissionState(state, locale = language) {
     ...(state.travisScene ? { travisScene: translateFields(state.travisScene, ["line"]) } : {}),
     ...(state.storyReaction ? { storyReaction: translateFields(state.storyReaction, ["line"]) } : {}),
     ...(state.respraySms ? { respraySms: translateFields(state.respraySms, ["text"]) } : {}),
+    ...(state.taxiSms ? { taxiSms: translateFields(state.taxiSms, ["text"]) } : {}),
   };
 }

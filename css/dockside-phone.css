@@ -110,3 +110,6 @@ body.th-game .dockside-actions button:disabled { opacity:.6; }
   body.th-game .dockside-sms-pill { bottom:50px; right:100px; }
   body.th-game .dockside-replay-pill { bottom:87px; }
 }
+
+.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dockside-tabs > button[hidden] { display: none; }

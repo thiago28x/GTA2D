@@ -45,6 +45,11 @@
       "z": 20,
       "radius": 6
     },
+    "TAXI_ALVAREZ_DINER": {
+      "x": -157.38,
+      "z": 6.63,
+      "radius": 4.5
+    },
     "TAXI_ALVAREZ_PICKUP": {
       "x": 79.27,
       "z": 7.95,

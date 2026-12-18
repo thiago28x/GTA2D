@@ -98,7 +98,7 @@ to one NPC on island 3.
 | Redban | Job boss: courier/boat tutorial | He fished you out. Debt + first jobs + `dockside_drop`. |
 | Bob the mechanic | Local heart, Trade unlock | Fixes your car, teaches mechanic work. |
 | Marta | Local heart, optional date | Adult Trailer Row neighbor who babysits Junior and works the hotel night shift. She flirts with the player, asks about them, and hints at a beach date. |
-| Nico Belic | **Vice Key Taxi Depot boss** | Reserves a yellow cab for the first fare: take Marta to her night shift. |
+| Nico Belic | **Vice Key Taxi Depot boss** | Reserves a yellow cab for Marta’s one-time night-shift trial. Her saved first clear unlocks **Phone → Taxi Jobs** via Nico’s SMS. Mrs. Alvarez’s diner run is the only repeatable fare at launch. Keep the assigned cab during the shift, earn a payout per completed fare, then end the shift to return it. |
 | Rosa | Local heart | Diner. Gossip hub, dating pool later. |
 | Ray | Local heart | Lifeguard. Beach errands, island color. |
 

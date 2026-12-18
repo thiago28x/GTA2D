@@ -33,7 +33,10 @@ export function createRoomTaxiDepot(room) {
   function step(player, run) {
     let car = reserved(player, run);
     if (run.depotCabId != null && !usable(car)) return { failure: "depot_cab_lost" };
-    if (car) return { driving: player.vehicleId === car.netId && car.driverId === player.id };
+    if (car) {
+      if (run.stepIndex === 0) run.depotCabObjective = { x: car.x, z: car.z, radius: 4 };
+      return { driving: player.vehicleId === car.netId && car.driverId === player.id };
+    }
     if ((run.depotCabRetryAt ?? 0) > room.tickCount) return null;
     run.depotCabRetryAt = room.tickCount + 30;
 
@@ -59,7 +62,12 @@ export function createRoomTaxiDepot(room) {
   }
 
   function pause(player, run) {
-    if (run?.status === "active") run.depotCabPose = pose(player, run);
+    if (run?.status === "active") run.depotCabPose = pose(player, run) ?? run.depotCabPose ?? null;
+    const shift = player.missions?.taxiShift;
+    if (shift) {
+      const activeFarePose = run?.attemptId && run.status === "active" ? run.depotCabPose : null;
+      shift.depotCabPose = activeFarePose ?? pose(player, shift) ?? shift.depotCabPose ?? null;
+    }
     for (const car of room.vehicles.vehicles.values()) {
       if (car.depotCabOwner === player.id && car.driverId == null) room.vehicles.removeVehicle(car.netId);
     }

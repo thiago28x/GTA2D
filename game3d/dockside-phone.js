@@ -20,6 +20,13 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
   "Phone": ["Celular", "Teléfono"], "Close phone": ["Fechar celular", "Cerrar teléfono"],
+  "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi"],
+  "TAXI DISPATCH": ["CENTRAL DE TÁXI", "CENTRAL DE TAXIS"],
+  "On shift": ["Em serviço", "De turno"],
+  "Off shift": ["Fora de serviço", "Fuera de turno"],
+  "End shift": ["Encerrar turno", "Terminar turno"],
+  "Start fare": ["Iniciar corrida", "Empezar viaje"],
+  "Your assigned cab stays with you between fares. End your shift to return it.": ["Seu táxi fica com você entre as corridas. Encerre o turno para devolvê-lo.", "Tu taxi se queda contigo entre viajes. Termina el turno para devolverlo."],
   "Phone apps": ["Apps do celular", "Apps del teléfono"], "Messages": ["Mensagens", "Mensajes"], "Missions": ["Missões", "Misiones"],
   "In progress": ["Em andamento", "En curso"], "Saving payout": ["Salvando pagamento", "Guardando pago"],
   "Completed": ["Concluída", "Completada"], "Locked": ["Bloqueada", "Bloqueada"],
@@ -98,7 +105,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   tabs.setAttribute("aria-label", ui("Phone apps"));
   const inboxTab = button("", ui("Messages")), missionsTab = button("", ui("Missions"));
   inboxTab.prepend(icon("inbox")); missionsTab.prepend(icon("missions"));
-  tabs.append(inboxTab, missionsTab);
+  const taxiTab = button("", ui("Taxi Jobs"));
+  taxiTab.hidden = true;
+  tabs.append(inboxTab, missionsTab, taxiTab);
   document.body.append(pill, replay, panel);
 
   let state = null, stage = "closed", tab = "inbox", selected = null, incoming = null;
@@ -218,7 +227,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     const message = messages.get(stage === "incoming" ? incoming : selected?.messageId);
     const entry = card(stage === "incoming" ? message?.missionId : selected?.missionId) || message?.entry;
     const run = state?.run;
-    const signature = JSON.stringify([stage, tab, selected, incoming, entry, offer, run?.missionId, run?.status, run?.failureReason,
+    const signature = JSON.stringify([stage, tab, state?.taxiJobs, selected, incoming, entry, offer, run?.missionId, run?.status, run?.failureReason,
       run?.objective?.label, lastError, submitting, catalog(), [...messages.keys()], [...seen]]);
     if (key === signature) return;
     key = signature;
@@ -226,6 +235,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     tabs.hidden = stage !== "menu";
     inboxTab.setAttribute("aria-pressed", String(tab === "inbox"));
     missionsTab.setAttribute("aria-pressed", String(tab === "missions"));
+    taxiTab.setAttribute("aria-pressed", String(tab === "taxi"));
+    taxiTab.hidden = !state?.taxiJobs;
+    tabs.classList.toggle("has-taxi-jobs", !!state?.taxiJobs);
     if (stage === "incoming" || stage === "detail") {
       const from = message?.sender || entry?.giver?.name || "Vice Mobile";
       const name = message?.text ? from : entry?.title || from;
@@ -259,12 +271,16 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       }[status(entry)])) || (submitting === entry?.id ? ui("Starting mission…") : ""));
       note.setAttribute("role", "status");
       body.append(note);
-      const back = button("", ui(tab === "inbox" ? "Messages" : "Missions"));
+      const back = button("", ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions"));
       back.prepend(icon("back"));
       back.onclick = () => goHome(tab, true);
       const offered = entry && offer?.missionId === entry.id;
-      if (entry && !entry.story && !entry.blocked && ["available", "failed", "abandoned"].includes(status(entry))) {
-        const play = button("is-primary", ui(status(entry) === "available" ? "Start mission" : "Try again"));
+      if (message?.app === "taxi" && state?.taxiJobs) {
+        const openJobs = button("is-primary", ui("Taxi Jobs"));
+        openJobs.onclick = () => goHome("taxi", true);
+        addActions(openJobs, back);
+      } else if (entry && !entry.story && !entry.blocked && ["available", "failed", "abandoned"].includes(status(entry))) {
+        const play = button("is-primary", ui(status(entry) === "available" ? (entry.taxiJob ? "Start fare" : "Start mission") : "Try again"));
         play.disabled = submitting === entry.id;
         play.onclick = () => {
           if (offered) accept(offer);
@@ -279,17 +295,27 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       return;
     }
     kicker.textContent = "VICE MOBILE";
-    title.textContent = ui(tab === "inbox" ? "Messages" : "Missions");
-    const items = tab === "inbox" ? [...messages.values()].reverse() : catalog();
-    const caption = el("p", "dockside-list-caption", ui(tab === "inbox" ? "INBOX" : "MISSION LOG"));
+    title.textContent = ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions");
+    const items = tab === "inbox" ? [...messages.values()].reverse() : catalog().filter((item) => !!item.taxiJob === (tab === "taxi"));
+    const caption = el("p", "dockside-list-caption", ui(tab === "inbox" ? "INBOX" : tab === "taxi" ? "TAXI DISPATCH" : "MISSION LOG"));
     body.append(caption);
+    if (tab === "taxi" && state?.taxiJobs) {
+      body.append(el("div", "dockside-thread", ui(state.taxiJobs.onShift ? "On shift" : "Off shift")));
+      if (state.taxiJobs.onShift) {
+        body.append(el("p", "dockside-list-caption", ui("Your assigned cab stays with you between fares. End your shift to return it.")));
+        const endShift = button("", ui("End shift"));
+        endShift.disabled = ["active", "reward_pending"].includes(run?.status);
+        endShift.onclick = () => canUse() && missionAction("end_shift", "");
+        addActions(endShift);
+      }
+    }
     if (!items.length) {
       body.append(el("div", "dockside-empty", ui(tab === "inbox" ? "No messages yet." : "No missions available right now.")));
       return;
     }
     const list = el("div", "dockside-list");
     for (const item of items) {
-      if (tab === "missions") {
+      if (tab !== "inbox") {
         list.append(row(item.title, item.giver?.name || "Vice Key", ui(statusLabels[status(item)]),
           item.giver?.portrait, () => openDetail(item)));
       } else {
@@ -323,7 +349,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     receiptTimer = setTimeout(() => { receipt.hidden = true; }, 7800);
   }
   function receiveText(message) {
-    if (!message?.id || !message.text || message.id === latestReceiptId) return;
+    if (!message?.id || !message.text || message.id === latestReceiptId || messages.has(message.id)) return;
     latestReceiptId = message.id;
     const sender = message.sender || "Travis";
     messages.set(message.id, { ...message, sender });
@@ -367,6 +393,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   pill.onclick = () => stage === "closed" ? show() : close();
   exit.onclick = close;
   replay.onclick = replayPlaytest;
+  taxiTab.onclick = () => goHome("taxi");
   inboxTab.onclick = () => goHome("inbox", true);
   missionsTab.onclick = () => goHome("missions", true);
   const heldPhoneKeys = new Set();
@@ -421,6 +448,10 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       const previous = state;
       state = next;
       if (!state?.ready && previous?.ready) close();
+      if (tab === "taxi" && !state?.taxiJobs) {
+        if (stage === "closed") tab = "missions";
+        else goHome("missions");
+      }
       for (const entry of catalog()) {
         // Rehydrate seen offers after reconnect from the live localized catalog.
         for (const id of seen) {
