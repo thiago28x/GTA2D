@@ -83,9 +83,10 @@
     .tb-row { justify-content: flex-start; }
   }
   @media (max-width: 1750px) { .tb-label { display: none; } }
-  button, select, input[type="text"], input[type="number"] {
+  button, select, input[type="text"], input[type="number"], input[type="search"] {
     background: #273242; color: #eef2f6; border: 1px solid rgba(255,255,255,.22);
     border-radius: 5px; padding: 6px 9px; font-family: inherit; font-size: 13px; line-height: 1.35; }
+  #assetSearch { width: 100%; margin: 8px 0 4px; }
   button { cursor: pointer; white-space: nowrap; font-weight: 600; }
   input[type="checkbox"] { width: 17px; height: 17px; flex: none; accent-color: #e07a35; cursor: pointer; }
   input[type="range"] { accent-color: #e07a35; height: 24px; cursor: pointer; }
@@ -478,6 +479,8 @@
       <input id="beachPropBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
       <p class="note">Drag on beach only. Ctrl+scroll = radius.</p>
     </div>
+    <input type="search" id="assetSearch" placeholder="Search models… (e.g. salty parrot)" aria-label="Search models" autocomplete="off" />
+    <p class="note" id="paletteNoResults" hidden>No models match.</p>
     <div id="paletteBody"></div>
     <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
@@ -754,21 +757,59 @@
   <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
 </div>
 <script>
-const editorErrors = new Set();
+const editorErrors = new Map();
 let serverEditorErrors = [];
 const editorNotifications = document.getElementById("editorNotifications");
-function renderEditorErrors() {
-  const messages = [...new Set([...serverEditorErrors, ...editorErrors])];
-  document.getElementById("editorNotificationCount").textContent = messages.length || "";
-  document.getElementById("editorNotificationList").replaceChildren(...(messages.length ? messages : ["No errors."]).map((message) => {
-    const item = document.createElement("li");
-    item.textContent = message;
-    return item;
-  }));
+function formatErrorLocation(source, line, col) {
+  if (!source) return "";
+  const short = String(source).replace(location.origin + "/", "");
+  return line ? `${short}:${line}${col ? ":" + col : ""}` : short;
 }
-function reportEditorError(message) {
-  editorErrors.add(message);
-  renderEditorErrors();
+function renderEditorErrors() {
+  const entries = [
+    ...serverEditorErrors.map((msg) => ({ key: msg, message: msg, detail: "" })),
+    ...editorErrors.values(),
+  ];
+  document.getElementById("editorNotificationCount").textContent = entries.length || "";
+  document.getElementById("editorNotificationList").replaceChildren(
+    ...(entries.length ? entries : [{ message: "No errors.", detail: "" }]).map((entry) => {
+      const item = document.createElement("li");
+      if (entry.detail) {
+        const title = document.createElement("div");
+        title.textContent = entry.message;
+        const pre = document.createElement("pre");
+        pre.textContent = entry.detail;
+        pre.style.cssText = "margin:4px 0 0;font-size:10px;color:#9db0c4;white-space:pre-wrap;overflow-wrap:anywhere;";
+        item.append(title, pre);
+      } else {
+        item.textContent = entry.message;
+      }
+      return item;
+    })
+  );
+}
+function reportEditorError(message, { source = "", line = 0, col = 0, stack = "" } = {}) {
+  const loc = formatErrorLocation(source, line, col);
+  const fullMessage = loc ? `${message} (${loc})` : message;
+  const key = `${fullMessage}|${stack.slice(0, 200)}`;
+  const detail = stack
+    ? stack.split("\n").slice(0, 6).map((l) => l.trim().replaceAll(location.origin + "/", "")).join("\n")
+    : "";
+  if (!editorErrors.has(key)) {
+    editorErrors.set(key, { message: fullMessage, detail });
+    renderEditorErrors();
+    fetch("/__editor-errors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        source: loc,
+        stack: stack ? stack.slice(0, 4000) : "",
+        time: new Date().toISOString(),
+        url: location.pathname,
+      }),
+    }).catch(() => {});
+  }
 }
 async function refreshEditorErrors() {
   try {
@@ -781,11 +822,21 @@ async function refreshEditorErrors() {
   }
 }
 window.addEventListener("error", (event) => {
-  const source = event.target.src || event.target.href;
-  if (event.message || source) reportEditorError(event.message || `Could not load ${source}`);
+  const source = event.filename || event.target?.src || event.target?.href || "";
+  const message = event.message || (source ? `Could not load ${source}` : "");
+  if (!message) return;
+  reportEditorError(message, {
+    source,
+    line: event.lineno || 0,
+    col: event.colno || 0,
+    stack: event.error?.stack || "",
+  });
 }, true);
 window.addEventListener("unhandledrejection", (event) => {
-  reportEditorError(String(event.reason?.message ?? event.reason));
+  const reason = event.reason;
+  reportEditorError(String(reason?.message ?? reason), {
+    stack: reason?.stack || "",
+  });
 });
 editorNotifications.addEventListener("toggle", () => {
   if (editorNotifications.open) void refreshEditorErrors();
@@ -1180,6 +1231,15 @@ function insertAssetObject({ def, obj }, seed, transform, nameOverride, roadGen,
   records.set(id, rec);
   registerPads(rec);
   batchRecord(rec);
+  // Mark auto-fence/hedge off by default for newly placed buildings only.
+  // Skip if loaded from existing map data (savedId is non-null).
+  if (!savedId && (rec.category === "building" || rec.category === "flat")) {
+    const overrides = [...(groundSettings?.overrides ?? [])];
+    if (!overrides.some(o => o.objectId === id)) {
+      overrides.push({ objectId: id, autoFence: false });
+    }
+    groundSettings = { ...groundSettings, overrides };
+  }
   return rec;
 }
 
@@ -1210,6 +1270,16 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
   };
   records.set(id, rec);
   registerPads(rec);
+  // Mark auto-fence/hedge off by default for newly placed buildings only.
+  // Skip if loaded from existing map data (savedId is non-null).
+  const cat = rec.category || records.get(resolvedCloneFrom)?.category;
+  if (!savedId && (cat === "building" || cat === "flat")) {
+    const overrides = [...(groundSettings?.overrides ?? [])];
+    if (!overrides.some(o => o.objectId === id)) {
+      overrides.push({ objectId: id, autoFence: false });
+    }
+    groundSettings = { ...groundSettings, overrides };
+  }
   return rec;
 }
 
@@ -1413,11 +1483,7 @@ function applyState(state, changes = null) {
   if (!changes) clearRoadFoliage();
   if (!changes || changes.list) refreshList();
   if ((!changes || shapeChanged) && typeof roadEditor !== "undefined" && roadEditor) {
-    if (roadEditor.selectedRoadId && !currentRoads.paths?.some((r) => r.id === roadEditor.selectedRoadId)) {
-      roadEditor.selectedRoadId = null;
-      roadEditor.selectedNodeIndex = -1;
-      roadEditor.selectedSectionIndex = -1;
-    }
+    roadEditor.pruneSelection();
     roadEditor.rebuildOverlay();
     refreshRoadUI();
   }
@@ -1674,6 +1740,24 @@ function selectObjectsInScreenRect(rect, additive = true) {
     }
   }
   refreshSelectionUI();
+}
+function selectRoadVerticesInScreenRect(rect, additive = true) {
+  const bounds = canvas.getBoundingClientRect();
+  const q = new THREE.Vector3();
+  const hits = [];
+  for (const road of currentRoads.paths || []) {
+    const pts = road.points || [];
+    for (let i = 0; i < pts.length; i++) {
+      q.set(pts[i][0], 0.48, pts[i][1]).project(view.camera);
+      if (q.z < -1 || q.z > 1) continue;
+      const sx = (q.x + 1) * 0.5 * canvas.clientWidth + bounds.left;
+      const sy = (1 - q.y) * 0.5 * canvas.clientHeight + bounds.top;
+      if (sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+        hits.push({ roadId: road.id, nodeIndex: i });
+      }
+    }
+  }
+  roadEditor.selectNodes(hits, { additive });
 }
 // Selecting a building implicitly selects its child cars (home -> parking spot
 // -> car), so moving / rotating / scaling / deleting a home takes them along.
@@ -3989,20 +4073,29 @@ function refreshRoadUI() {
   canvas.classList.toggle("placing", editorMode === "roads" && (isDraw || isCut));
 
   const road = roadEditor.getSelectedRoad();
-  if (!road) {
+  const selNodeCount = roadEditor.getSelectedNodeCount();
+  const selRoadCount = roadEditor.getSelectedRoadCount();
+  if (!road && selNodeCount === 0) {
     $("roadSelName").textContent = "No road selected";
     $("roadSelMeta").textContent = isDraw
       ? `Drawing: ${roadEditor.drawingPoints.length} point(s) placed.`
-      : "Click a road on the map or pick one below.";
+      : "Click a road on the map, Shift+drag to select vertices, or pick one below.";
     $("roadInspectorControls").hidden = true;
   } else {
     const spec = getRoadTypeSpec(road.type);
-    $("roadSelName").textContent = road.name;
+    const multiRoadVerts = selRoadCount > 1;
+    $("roadSelName").textContent = multiRoadVerts
+      ? `${selNodeCount} vertices (${selRoadCount} roads)`
+      : road.name;
     const section = roadEditor.getSelectedSection();
-    const nodeInfo = roadEditor.selectedNodeIndex >= 0
-      ? ` · Node #${roadEditor.selectedNodeIndex + 1} (${road.points[roadEditor.selectedNodeIndex][0]}, ${road.points[roadEditor.selectedNodeIndex][1]})`
-      : "";
-    $("roadSelMeta").textContent = `${spec.label} (${spec.width}m) · ${road.points.length} nodes${nodeInfo}`;
+    const nodeInfo = selNodeCount > 1
+      ? ` · ${selNodeCount} vertices selected`
+      : roadEditor.selectedNodeIndex >= 0
+        ? ` · Node #${roadEditor.selectedNodeIndex + 1} (${road.points[roadEditor.selectedNodeIndex][0]}, ${road.points[roadEditor.selectedNodeIndex][1]})`
+        : "";
+    $("roadSelMeta").textContent = multiRoadVerts
+      ? "Press Delete or Backspace to remove all selected vertices."
+      : `${spec.label} (${spec.width}m) · ${road.points.length} nodes${nodeInfo}`;
     if (section) $("roadSelMeta").textContent += " | Section: vertices " + (section.from + 1) + " to " + (section.to + 1);
     $("btnDeleteSection").disabled = !section || roadEditor.tool !== "select";
     $("roadInspectorControls").hidden = false;
@@ -4035,12 +4128,16 @@ function refreshRoadUI() {
     $("chkRoadPoles").checked = Boolean(road.poles);
     $("chkRoadBridgeSkip").checked = Boolean(road.skipSidewalkAtBridge);
     const node = roadEditor.selectedNodeIndex;
-    const atStart = node === 0;
-    const atEnd = node === road.points.length-1;
+    const singleNode = selNodeCount <= 1 && node >= 0;
+    const atStart = singleNode && node === 0;
+    const atEnd = singleNode && node === road.points.length-1;
     $("btnRoadCulDeSac").disabled = !(atStart || atEnd) || !["boulevard","parkway","avenue","suburb","residential"].includes(road.type);
     $("btnRoadCulDeSac").textContent = atStart && road.culDeSacStart || atEnd && road.culDeSacEnd ? "Remove cul-de-sac at selected endpoint" : "Add cul-de-sac at selected endpoint";
-    $("btnSplitRoad").disabled = !(roadEditor.selectedNodeIndex > 0 && roadEditor.selectedNodeIndex < road.points.length - 1);
-    $("btnDeleteNode").disabled = roadEditor.selectedNodeIndex < 0 || road.points.length <= 2;
+    $("btnSplitRoad").disabled = !(singleNode && node > 0 && node < road.points.length - 1);
+    $("btnDeleteNode").disabled = selNodeCount === 0 || roadEditor.tool !== "select";
+    $("btnDeleteNode").textContent = selNodeCount > 1
+      ? `Del ${selNodeCount} Vertices (Del)`
+      : "Del Vertex (Backspace)";
     document.querySelectorAll("#roadTypeButtons button").forEach((b) => {
       b.classList.toggle("active", b.dataset.roadType === road.type);
     });
@@ -4056,7 +4153,7 @@ function refreshRoadUI() {
   for (const r of roads) {
     const spec = getRoadTypeSpec(r.type);
     const btn = document.createElement("button");
-    btn.className = "item" + (r.id === roadEditor.selectedRoadId ? " selected" : "");
+    btn.className = "item" + (r.id === roadEditor.selectedRoadId || roadEditor.selectedNodes.has(r.id) ? " selected" : "");
     btn.innerHTML = `<span></span><span class="badge">${spec.shortLabel}</span>`;
     btn.firstChild.textContent = r.name;
     btn.addEventListener("click", () => {
@@ -4506,17 +4603,13 @@ canvas.addEventListener("pointerup", (e) => {
     const rect = { left: Math.min(drag.startX, e.clientX), right: Math.max(drag.startX, e.clientX), top: Math.min(drag.startY, e.clientY), bottom: Math.max(drag.startY, e.clientY) };
     $("selectionRect").style.display = "none";
     if (drag.moved && drag.active === "objects" && (editorMode === "objects" || editorMode === "foliage")) selectObjectsInScreenRect(rect, drag.additive);
-    if (drag.moved && drag.active === "roads" && editorMode === "roads") {
-      let selected = roadEditor.selectedRoadId;
-      for (const road of currentRoads.paths || []) {
-        const pts = road.points.map(([x, z]) => {
-          const q = new THREE.Vector3(x, 0, z).project(view.camera);
-          return [(q.x + 1) * 0.5 * canvas.clientWidth + canvas.getBoundingClientRect().left,
-            (1 - q.y) * 0.5 * canvas.clientHeight + canvas.getBoundingClientRect().top];
-        });
-        if (pts.some(([x, y]) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) selected = road.id;
+    if (drag.active === "roads" && editorMode === "roads") {
+      if (drag.moved) {
+        selectRoadVerticesInScreenRect(rect, drag.additive);
+      } else {
+        const p = groundPoint(e);
+        roadEditor.handleShiftClick(p, { cameraHalfH: cam.halfH });
       }
-      roadEditor.selectRoad(selected, -1);
     }
     drag = null;
     return;
@@ -4671,6 +4764,7 @@ $("btnBeachPropBrush").addEventListener("click", () => setBeachPropBrush(!beachP
 $("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
 sizeBeachPropBrush();
+const assetPaletteGroups = [];
 function addAssetPaletteGroup(body, name, items, open = false) {
   if (!items.length) return;
   const details = document.createElement("details");
@@ -4679,15 +4773,19 @@ function addAssetPaletteGroup(body, name, items, open = false) {
   summary.textContent = name;
   const grid = document.createElement("div");
   grid.className = "grid";
+  const buttons = [];
   for (const item of items) {
     const btn = document.createElement("button");
     btn.textContent = item.label;
     btn.title = `Place: ${item.label}`;
+    btn.dataset.search = `${item.label} ${item.type} ${name}`.toLowerCase();
     btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
     grid.appendChild(btn);
+    buttons.push(btn);
   }
   details.append(summary, grid);
   body.appendChild(details);
+  if (body.id === "paletteBody") assetPaletteGroups.push({ details, buttons, defaultOpen: open });
 }
 const allFoliageAssets = ASSETS.flatMap(({ items }) => items).filter(isFoliagePaletteAsset);
 addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
@@ -4698,6 +4796,31 @@ for (const section of ASSETS) {
   addAssetPaletteGroup($("paletteBody"), section.section,
     section.items.filter((item) => !isFoliagePaletteAsset(item)), section.categoryId === "family");
 }
+function filterAssetPalette() {
+  const terms = $("assetSearch").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
+  let matches = 0;
+  for (const { details, buttons, defaultOpen } of assetPaletteGroups) {
+    let groupMatches = 0;
+    for (const btn of buttons) {
+      const match = !searching || terms.every((term) => btn.dataset.search.includes(term));
+      btn.hidden = !match;
+      if (match) groupMatches++;
+    }
+    details.hidden = groupMatches === 0;
+    details.open = searching ? groupMatches > 0 : defaultOpen;
+    matches += groupMatches;
+  }
+  $("paletteNoResults").hidden = !searching || matches > 0;
+}
+$("assetSearch").addEventListener("input", filterAssetPalette);
+$("assetSearch").addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && e.currentTarget.value) {
+    e.currentTarget.value = "";
+    filterAssetPalette();
+    e.stopPropagation();
+  }
+});
 
 // ---------- toolbar / terrain / inspector wiring ----------
 function setStatus(msg) { $("status").textContent = msg; }

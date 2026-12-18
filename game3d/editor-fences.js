@@ -102,6 +102,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     const old = selected?.walk;
     const index = old ? walks.findIndex(w => w.id === old.id) : walks.length;
     if (!line) {
+      if (index < 0) return select();
       walks.splice(index,1);
       commitPaths(walks);
       loadRuns();
@@ -184,6 +185,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
   }
 
   function pick(e) {
+    if (!runs) return { run: null };
     if (selected) {
       for (const [end,p] of handles(selected).entries()) {
         const [x,y] = project(p);

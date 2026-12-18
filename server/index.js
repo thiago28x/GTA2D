@@ -1,5 +1,5 @@
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
-import { mkdirSync, writeFileSync } from "fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
@@ -595,6 +595,26 @@ export async function createGameServer(overrides = {}) {
         return Response.json({ token: account.token, user: setup.user, wakeUpBroke,
           ...(storyWorkshop ? { crossingRegionId: null } : {}),
         }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      if (localDev && req.method === "POST" && url.pathname === "/__editor-errors" && isDirectLocalRequest(req, srv)) {
+        try {
+          const body = await req.json();
+          const time = typeof body?.time === "string" ? body.time : new Date().toISOString();
+          const message = String(body?.message ?? "").slice(0, 1000);
+          const source = String(body?.source ?? "").slice(0, 400);
+          const stack = String(body?.stack ?? "").slice(0, 4000);
+          if (message) {
+            const logsDir = resolve(ROOT, "logs");
+            mkdirSync(logsDir, { recursive: true });
+            const lines = [`[${time}] ${message}${source ? ` (${source})` : ""}`];
+            if (stack) lines.push(stack);
+            appendFileSync(resolve(logsDir, "editor-errors.log"), lines.join("\n") + "\n\n", "utf8");
+          }
+          return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+        } catch {
+          return new Response(null, { status: 400 });
+        }
       }
 
       if (localDev && req.method === "GET") {

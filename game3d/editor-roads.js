@@ -21,6 +21,12 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+function hasDistinctRoadPoints(points) {
+  if (!Array.isArray(points) || points.length < 2) return false;
+  const [x0, z0] = points[0];
+  return points.some(([x, z], i) => i > 0 && Math.hypot(x - x0, z - z0) > 0.05);
+}
+
 function traceRoad(road, maxStep = 3.5) {
   const spans = [];
   const points = sampleRoadCurve(road.points, road.smooth, maxStep, spans);
@@ -101,6 +107,7 @@ export class RoadEditorController {
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
     this.selectedSectionIndex = -1;
+    this.selectedNodes = new Map(); // roadId -> Set<nodeIndex>
     this.drawingPoints = [];
     this.drawingRoadId = null;
     this.hoverPoint = null;
@@ -234,8 +241,148 @@ export class RoadEditorController {
     return this.getRoads().find((r) => r.id === this.selectedRoadId) || null;
   }
 
+  getSelectedNodeCount() {
+    let total = 0;
+    for (const set of this.selectedNodes.values()) total += set.size;
+    return total;
+  }
+
+  getSelectedRoadCount() {
+    let count = 0;
+    for (const set of this.selectedNodes.values()) {
+      if (set.size > 0) count++;
+    }
+    return count;
+  }
+
+  isNodeSelected(roadId, nodeIndex) {
+    return Boolean(this.selectedNodes.get(roadId)?.has(nodeIndex));
+  }
+
+  pruneSelection() {
+    const roadsById = new Map(this.getRoads().map((r) => [r.id, r]));
+    for (const [roadId, set] of [...this.selectedNodes.entries()]) {
+      const road = roadsById.get(roadId);
+      if (!road) {
+        this.selectedNodes.delete(roadId);
+        continue;
+      }
+      for (const idx of [...set]) {
+        if (idx < 0 || idx >= road.points.length) set.delete(idx);
+      }
+      if (set.size === 0) this.selectedNodes.delete(roadId);
+    }
+    if (this.selectedRoadId && !roadsById.has(this.selectedRoadId)) {
+      this.selectedRoadId = null;
+      this.selectedNodeIndex = -1;
+      this.selectedSectionIndex = -1;
+    }
+    if (!this.selectedRoadId && this.selectedNodes.size > 0) {
+      this.selectedRoadId = this.selectedNodes.keys().next().value;
+    }
+    const road = this.selectedRoadId ? roadsById.get(this.selectedRoadId) : null;
+    if (!road || this.selectedNodeIndex >= road.points.length) {
+      this.selectedNodeIndex = -1;
+    }
+    if (this.selectedNodes.size === 1) {
+      const [onlyRoadId, onlySet] = this.selectedNodes.entries().next().value;
+      this.selectedRoadId = onlyRoadId;
+      this.selectedNodeIndex = onlySet.size === 1 ? onlySet.values().next().value : -1;
+    } else if (this.selectedNodes.size > 1) {
+      this.selectedNodeIndex = -1;
+    }
+  }
+
+  selectNodes(entries, { additive = false } = {}) {
+    if (!additive) this.selectedNodes.clear();
+    const roadsById = new Map(this.getRoads().map((r) => [r.id, r]));
+    for (const entry of entries || []) {
+      if (!entry) continue;
+      const road = roadsById.get(entry.roadId);
+      if (!road || entry.nodeIndex < 0 || entry.nodeIndex >= road.points.length) continue;
+      let set = this.selectedNodes.get(road.id);
+      if (!set) {
+        set = new Set();
+        this.selectedNodes.set(road.id, set);
+      }
+      set.add(entry.nodeIndex);
+    }
+    this.selectedSectionIndex = -1;
+    if (this.selectedNodes.size > 0) {
+      if (!this.selectedRoadId || !this.selectedNodes.has(this.selectedRoadId)) {
+        this.selectedRoadId = this.selectedNodes.keys().next().value;
+      }
+    } else if (!additive) {
+      this.selectedRoadId = null;
+    }
+    this.pruneSelection();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+
+    const count = this.getSelectedNodeCount();
+    const roadCount = this.getSelectedRoadCount();
+    if (count > 0) {
+      const roadLabel = roadCount === 1 ? "1 road" : `${roadCount} roads`;
+      this.onStatus?.(
+        count === 1
+          ? "Selected 1 road vertex. Press Delete or Backspace to remove."
+          : `Selected ${count} road vertices (${roadLabel}). Press Delete or Backspace to remove.`
+      );
+    } else {
+      this.onStatus?.("No road vertices in selection box.");
+    }
+  }
+
+  toggleNodeSelection(roadId, nodeIndex) {
+    const road = this.getRoads().find((r) => r.id === roadId);
+    if (!road || nodeIndex < 0 || nodeIndex >= road.points.length) return false;
+    let set = this.selectedNodes.get(road.id);
+    if (set?.has(nodeIndex)) {
+      set.delete(nodeIndex);
+      if (set.size === 0) this.selectedNodes.delete(road.id);
+    } else {
+      if (!set) {
+        set = new Set();
+        this.selectedNodes.set(road.id, set);
+      }
+      set.add(nodeIndex);
+      this.selectedRoadId = road.id;
+    }
+    this.selectedSectionIndex = -1;
+    this.pruneSelection();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    const count = this.getSelectedNodeCount();
+    if (count > 0) {
+      this.onStatus?.(`${count} road ${count === 1 ? "vertex" : "vertices"} selected. Press Delete or Backspace to remove.`);
+    }
+    return true;
+  }
+
+  handleShiftClick(groundPt, { cameraHalfH = 50 } = {}) {
+    if (!this.active || this.tool !== "select" || !groundPt) return false;
+    const hit = this.pickAtGround(groundPt.x, groundPt.z, cameraHalfH);
+    if (hit?.kind === "node") {
+      return this.toggleNodeSelection(hit.road.id, hit.nodeIndex);
+    }
+    if (hit && hit.kind !== "node" && hit.road.id === this.selectedRoadId) {
+      const insertAt = this.findInsertIndex(hit.road, hit.proj.x, hit.proj.z);
+      hit.road.points.splice(insertAt, 0, [round2(hit.proj.x), round2(hit.proj.z)]);
+      this.selectedNodeIndex = insertAt;
+      this.selectedSectionIndex = -1;
+      this.selectedNodes.clear();
+      this.selectedNodes.set(hit.road.id, new Set([insertAt]));
+      this.onRoadsLiveChange?.();
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
+      this.onRoadsCommit?.(`Inserted control node #${insertAt + 1} on ${hit.road.name}.`);
+      return true;
+    }
+    return false;
+  }
+
   getSelectedSection() {
-    if (this.selectedNodeIndex >= 0 || this.selectedSectionIndex < 0) return null;
+    if (this.selectedNodeIndex >= 0 || this.getSelectedNodeCount() > 0 || this.selectedSectionIndex < 0) return null;
     return this.sectionPaths.get(this.selectedRoadId)?.spans.find(s => s.from === this.selectedSectionIndex) || null;
   }
 
@@ -245,6 +392,10 @@ export class RoadEditorController {
     this.selectedNodeIndex =
       road && nodeIndex >= 0 && nodeIndex < road.points.length ? nodeIndex : -1;
     this.selectedSectionIndex = road && this.selectedNodeIndex < 0 ? sectionIndex : -1;
+    this.selectedNodes.clear();
+    if (road && this.selectedNodeIndex >= 0) {
+      this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
+    }
     this.rebuildOverlay();
     this.onSelectionChange?.();
   }
@@ -253,6 +404,7 @@ export class RoadEditorController {
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
     this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
     this.rebuildOverlay();
     this.onSelectionChange?.();
   }
@@ -320,10 +472,14 @@ export class RoadEditorController {
     };
     if (selected) for (let i = 0; i < selected.points.length; i++) check(selected, i, range);
     if (best) return best;
-    for (const { road } of this.sectionPaths.values()) {
-      if (road === selected) continue;
-      check(road, 0, range * 0.72);
-      check(road, road.points.length - 1, range * 0.72);
+    for (const road of this.getRoads()) {
+      if (road === selected || !road.points?.length) continue;
+      if (this.selectedNodes.has(road.id)) {
+        for (let i = 0; i < road.points.length; i++) check(road, i, range);
+      } else {
+        check(road, 0, range * 0.72);
+        if (road.points.length > 1) check(road, road.points.length - 1, range * 0.72);
+      }
     }
     return best;
   }
@@ -571,6 +727,9 @@ export class RoadEditorController {
     if (index < 0 || (!left.length && !right.length)) return false;
     left = simplifyCutFragment(left, pinned);
     right = simplifyCutFragment(right, pinned);
+    if (!hasDistinctRoadPoints(left)) left = [];
+    if (!hasDistinctRoadPoints(right)) right = [];
+    if (!left.length && !right.length) return this.deleteSelectedRoad();
     const smooth = pinned ? false : road.smooth;
     const start = left.length ? {
       ...road, points: left, smooth, culDeSac: false, culDeSacStart: road.culDeSacStart ?? road.culDeSac,
@@ -589,6 +748,8 @@ export class RoadEditorController {
     this.tool = "select";
     this.selectedSectionIndex = -1;
     this.selectedNodeIndex = start ? left.length - 1 : 0;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
@@ -598,11 +759,15 @@ export class RoadEditorController {
 
   deleteSelectedPart() {
     if (this.tool !== "select" || this.draggingNode) return false;
+    if (this.getSelectedNodeCount() > 0) return this.deleteSelectedNode();
     const section = this.getSelectedSection();
-    if (!section) return this.deleteSelectedNode();
+    if (!section) {
+      if (this.getSelectedRoad()) return this.deleteSelectedRoad();
+      return false;
+    }
     const road = this.getSelectedRoad();
     const trace = this.sectionPaths.get(road.id);
-    if (trace.spans.length === 1) return this.deleteSelectedRoad();
+    if (!trace || trace.spans.length <= 1) return this.deleteSelectedRoad();
     const baked = road.smooth && road.points.length > 2;
     const dense = baked ? traceRoadForCut(road) : trace;
     const span = dense.spans.find(s => s.from === section.from);
@@ -656,6 +821,8 @@ export class RoadEditorController {
       hit.road.points.splice(insertAt, 0, [round2(hit.proj.x), round2(hit.proj.z)]);
       this.selectedNodeIndex = insertAt;
       this.selectedSectionIndex = -1;
+      this.selectedNodes.clear();
+      this.selectedNodes.set(hit.road.id, new Set([insertAt]));
       this.onRoadsLiveChange?.();
       this.rebuildOverlay();
       this.onSelectionChange?.();
@@ -667,6 +834,8 @@ export class RoadEditorController {
       this.selectedRoadId = hit.road.id;
       this.selectedNodeIndex = hit.nodeIndex;
       this.selectedSectionIndex = -1;
+      this.selectedNodes.clear();
+      this.selectedNodes.set(hit.road.id, new Set([hit.nodeIndex]));
       this.draggingNode = {
         roadId: hit.road.id,
         nodeIndex: hit.nodeIndex,
@@ -826,6 +995,8 @@ export class RoadEditorController {
     this.selectedRoadId = newRoad.id;
     this.selectedNodeIndex = newRoad.points.length - 1;
     this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(newRoad.id, new Set([this.selectedNodeIndex]));
     this.tool = "select";
     this.syncDrawOptionsFromRoad(newRoad);
 
@@ -970,6 +1141,8 @@ export class RoadEditorController {
     road.points.splice(segIdx + 1, 0, point);
     this.selectedNodeIndex = segIdx + 1;
     this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
@@ -1005,6 +1178,8 @@ export class RoadEditorController {
     this.selectedRoadId = copy.id;
     this.selectedNodeIndex = 0;
     this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(copy.id, new Set([0]));
 
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
@@ -1015,24 +1190,84 @@ export class RoadEditorController {
 
   deleteSelectedNode() {
     if (this.tool !== "select" || this.draggingNode) return false;
-    const road = this.getSelectedRoad();
-    const index = this.selectedNodeIndex;
-    if (!road || index < 0 || index >= road.points.length) {
-      this.onStatus?.("Select a road vertex to remove it.");
+    this.pruneSelection();
+
+    // Ensure a single selectedNodeIndex is included even if set externally.
+    if (this.getSelectedNodeCount() === 0 && this.selectedRoadId && this.selectedNodeIndex >= 0) {
+      const road = this.getSelectedRoad();
+      if (road && this.selectedNodeIndex < road.points.length) {
+        this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
+      }
+    }
+
+    if (this.getSelectedNodeCount() === 0) {
+      const road = this.getSelectedRoad();
+      if (road && road.points.length <= 2) return this.deleteSelectedRoad();
+      this.onStatus?.("Select one or more road vertices to remove (Shift+drag to box-select).");
       return false;
     }
-    const first = road.points[index === 0 ? 1 : 0];
-    if (road.points.length <= 2 || !road.points.some(([x, z], i) =>
-      i !== index && Math.hypot(x - first[0], z - first[1]) > 0.05)) {
-      this.onStatus?.("A road needs at least two distinct vertices. Use Delete Road to remove it.");
-      return false;
+
+    const roads = this.getRoads();
+    let removedVertices = 0;
+    let removedRoads = 0;
+    let modifiedRoads = 0;
+    let lastKeptRoadId = null;
+    let lastKeptNodeIndex = -1;
+
+    for (let rIdx = roads.length - 1; rIdx >= 0; rIdx--) {
+      const road = roads[rIdx];
+      const indices = this.selectedNodes.get(road.id);
+      if (!indices || indices.size === 0) continue;
+
+      let count = 0;
+      const remaining = [];
+      for (let i = 0; i < road.points.length; i++) {
+        if (indices.has(i)) count++;
+        else remaining.push(road.points[i]);
+      }
+      if (count === 0) continue;
+      removedVertices += count;
+
+      // No minimum road length / vertex requirement: if fewer than 2 distinct
+      // vertices remain, delete the road immediately instead of blocking.
+      if (!hasDistinctRoadPoints(remaining)) {
+        roads.splice(rIdx, 1);
+        removedRoads++;
+      } else {
+        road.points = remaining;
+        modifiedRoads++;
+        lastKeptRoadId = road.id;
+        const minDeleted = Math.min(...indices);
+        lastKeptNodeIndex = Math.max(0, Math.min(remaining.length - 1, minDeleted - 1));
+      }
     }
-    road.points.splice(index, 1);
-    this.selectedNodeIndex = Math.max(0, index - 1);
+
+    if (removedVertices === 0) return false;
+
+    this.selectedNodes.clear();
+    this.selectedSectionIndex = -1;
+    if (modifiedRoads === 1 && removedRoads === 0 && lastKeptRoadId) {
+      this.selectedRoadId = lastKeptRoadId;
+      this.selectedNodeIndex = lastKeptNodeIndex;
+      this.selectedNodes.set(lastKeptRoadId, new Set([lastKeptNodeIndex]));
+    } else {
+      this.selectedRoadId = null;
+      this.selectedNodeIndex = -1;
+    }
+
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
-    this.onRoadsCommit?.(`Removed one vertex from ${road.name}.`);
+
+    let message;
+    if (removedRoads > 0 && modifiedRoads === 0) {
+      message = removedRoads === 1 ? "Deleted road." : `Deleted ${removedRoads} roads.`;
+    } else if (removedRoads > 0) {
+      message = `Removed ${removedVertices} vertices and deleted ${removedRoads} road(s).`;
+    } else {
+      message = removedVertices === 1 ? "Removed 1 road vertex." : `Removed ${removedVertices} road vertices.`;
+    }
+    this.onRoadsCommit?.(message);
     return true;
   }
 
@@ -1047,6 +1282,7 @@ export class RoadEditorController {
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
     this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
@@ -1077,7 +1313,9 @@ export class RoadEditorController {
 
     const roads = this.getRoads();
     for (const road of roads) {
-      const isSel = road.id === this.selectedRoadId;
+      const roadSelNodes = this.selectedNodes.get(road.id);
+      const hasSelNodes = Boolean(roadSelNodes && roadSelNodes.size > 0);
+      const isSel = road.id === this.selectedRoadId || hasSelNodes;
       const trace = traceRoad(road);
       const samples = trace.points;
       if (samples.length >= 2) {
@@ -1096,13 +1334,13 @@ export class RoadEditorController {
 
       if (isSel) {
         road.points.forEach(([x, z], idx) => {
-          const isActiveNode = idx === this.selectedNodeIndex;
+          const isActiveNode = Boolean(roadSelNodes?.has(idx)) || (road.id === this.selectedRoadId && idx === this.selectedNodeIndex);
           const m = new THREE.Mesh(
             this.geoNodeBig,
             isActiveNode ? this.matNodeActive : this.matNodeSelectedRoad
           );
-          m.position.set(x, NODE_Y, z);
-          m.renderOrder = 1001;
+          m.position.set(x, NODE_Y + (isActiveNode ? 0.02 : 0), z);
+          m.renderOrder = isActiveNode ? 1002 : 1001;
           this.overlayGroup.add(m);
           this.nodeHandles.push({ mesh: m, roadId: road.id, nodeIndex: idx });
         });

@@ -1,0 +1,139 @@
+import { describe, expect, mock, test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
+mock.module("three", () => THREE);
+
+import { createRoadPath } from "../../shared/road-network.js";
+const { RoadEditorController } = await import("../../game3d/editor-roads.js");
+
+function makeController(initialRoads) {
+  const roads = initialRoads;
+  const commits = [];
+  const statuses = [];
+  const scene = new THREE.Scene();
+  const ctrl = new RoadEditorController({
+    scene,
+    getCamera: () => null,
+    getRoads: () => roads,
+    setRoads: () => {},
+    onRoadsLiveChange: () => {},
+    onRoadsCommit: (msg) => commits.push(msg),
+    onSelectionChange: () => {},
+    onStatus: (msg) => statuses.push(msg),
+  });
+  ctrl.setActive(true);
+  return { ctrl, roads, commits, statuses };
+}
+
+describe("RoadEditorController multi-vertex selection & fast deletion", () => {
+  test("selects multiple vertices across multiple roads and deletes them in one commit", () => {
+    const roadA = createRoadPath({
+      id: "road-a",
+      name: "Road A",
+      type: "suburb",
+      points: [[0, 0], [10, 0], [20, 0], [30, 0], [40, 0]],
+    });
+    const roadB = createRoadPath({
+      id: "road-b",
+      name: "Road B",
+      type: "suburb",
+      points: [[0, 20], [10, 20], [20, 20]],
+    });
+    const { ctrl, roads, commits } = makeController([roadA, roadB]);
+
+    ctrl.selectNodes([
+      { roadId: "road-a", nodeIndex: 1 },
+      { roadId: "road-a", nodeIndex: 2 },
+      { roadId: "road-b", nodeIndex: 0 },
+      { roadId: "road-b", nodeIndex: 1 },
+    ]);
+
+    expect(ctrl.getSelectedNodeCount()).toBe(4);
+    expect(ctrl.getSelectedRoadCount()).toBe(2);
+    expect(ctrl.isNodeSelected("road-a", 1)).toBe(true);
+    expect(ctrl.isNodeSelected("road-b", 1)).toBe(true);
+
+    // Overlay should highlight all 4 selected vertices with matNodeActive.
+    const activeMeshes = ctrl.nodeHandles.filter((h) => h.mesh.material === ctrl.matNodeActive);
+    expect(activeMeshes.length).toBe(4);
+
+    // Delete via deleteSelectedPart (Delete key) removes both middle vertices on A
+    // and deletes B completely because only 1 vertex remains on B.
+    expect(ctrl.deleteSelectedPart()).toBe(true);
+    expect(roads.length).toBe(1);
+    expect(roads[0].id).toBe("road-a");
+    expect(roads[0].points).toEqual([[0, 0], [30, 0], [40, 0]]);
+    expect(ctrl.getSelectedNodeCount()).toBe(0);
+    expect(commits.length).toBe(1);
+  });
+
+  test("deletes tiny 2-vertex stub roads immediately without minimum length blocking", () => {
+    const stub = createRoadPath({
+      id: "road-stub",
+      name: "Stub",
+      type: "suburb",
+      points: [[5, 5], [5.4, 5.2]],
+    });
+    const { ctrl, roads } = makeController([stub]);
+
+    // Selecting just 1 vertex of a 2-vertex stub and pressing delete removes the road.
+    ctrl.selectRoad("road-stub", 0);
+    expect(ctrl.deleteSelectedNode()).toBe(true);
+    expect(roads.length).toBe(0);
+    expect(ctrl.selectedRoadId).toBeNull();
+  });
+
+  test("nibbling vertices one by one deletes the road once fewer than 2 vertices remain", () => {
+    const road = createRoadPath({
+      id: "road-nibble",
+      name: "Nibble",
+      type: "suburb",
+      points: [[0, 0], [10, 0], [20, 0], [30, 0]],
+    });
+    const { ctrl, roads } = makeController([road]);
+
+    ctrl.selectRoad("road-nibble", 3);
+    expect(ctrl.deleteSelectedNode()).toBe(true); // 4 -> 3, node 2 selected
+    expect(roads[0].points.length).toBe(3);
+    expect(ctrl.selectedNodeIndex).toBe(2);
+
+    expect(ctrl.deleteSelectedNode()).toBe(true); // 3 -> 2, node 1 selected
+    expect(roads[0].points.length).toBe(2);
+    expect(ctrl.selectedNodeIndex).toBe(1);
+
+    expect(ctrl.deleteSelectedNode()).toBe(true); // 2 -> road deleted!
+    expect(roads.length).toBe(0);
+  });
+
+  test("additive selectNodes and toggleNodeSelection work cleanly", () => {
+    const roadA = createRoadPath({
+      id: "road-a",
+      name: "Road A",
+      type: "suburb",
+      points: [[0, 0], [10, 0], [20, 0]],
+    });
+    const { ctrl } = makeController([roadA]);
+
+    ctrl.selectNodes([{ roadId: "road-a", nodeIndex: 0 }], { additive: true });
+    ctrl.selectNodes([{ roadId: "road-a", nodeIndex: 2 }], { additive: true });
+    expect(ctrl.getSelectedNodeCount()).toBe(2);
+
+    ctrl.toggleNodeSelection("road-a", 0);
+    expect(ctrl.getSelectedNodeCount()).toBe(1);
+    expect(ctrl.isNodeSelected("road-a", 2)).toBe(true);
+    expect(ctrl.selectedNodeIndex).toBe(2);
+  });
+
+  test("deleting a road with only coincident remaining vertices removes the road", () => {
+    const road = createRoadPath({
+      id: "road-collapsed",
+      name: "Collapsed",
+      type: "suburb",
+      points: [[10, 10], [10.01, 10.01], [30, 10]],
+    });
+    const { ctrl, roads } = makeController([road]);
+
+    ctrl.selectRoad("road-collapsed", 2);
+    expect(ctrl.deleteSelectedNode()).toBe(true);
+    expect(roads.length).toBe(0);
+  });
+});
