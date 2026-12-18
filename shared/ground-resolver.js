@@ -7,6 +7,7 @@ import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { WAVE_MALL } from "./wave-mall.js";
 
 export const GROUND_RESOLVER_VERSION = 5;
 export const GROUND_SURFACE_KINDS = new Set([
@@ -424,7 +425,9 @@ function recipeFootprint(assetType, seed, scale) {
     const dd = ((recipe.parking?.depth || 6.8) + 0.5) * factor;
     return { w: ww, d: dd, halfW: ww / 2, halfD: dd / 2, offsetZ: 0, arch, recipe, flat: true };
   }
-  if (arch === "commercialHall") {
+  if (arch === "waveMall") {
+    w = WAVE_MALL.width; d = WAVE_MALL.depth;
+  } else if (arch === "commercialHall") {
     w = (cfg?.width || 8.4) + 1.8; d = (cfg?.depth || 6.0) + 1.2;
   } else if (arch === "mobileHome") {
     w = cfg?.width || 6.6; d = (cfg?.depth || 2.85) + 1.1;

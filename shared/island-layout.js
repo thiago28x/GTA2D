@@ -18,6 +18,7 @@ import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { buildStiltPlatform } from "./stilt-house-layout.js";
 import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
+import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -94,6 +95,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
       ] };
     }
   }
+  if (arch === "waveMall") size.bodyParts = waveMallBodyParts(factor);
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
@@ -103,6 +105,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
 function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "waveMall") {
+    const w = WAVE_MALL.width * effectiveScale, d = WAVE_MALL.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
   if (arch === "travisMotorhome" || arch === "payNSpray") {
     const { width, depth, bayHalfWidth } = recipe.dimensions;
     const w = width * effectiveScale, d = depth * effectiveScale;
@@ -233,8 +239,20 @@ export function getBuildingColliderExtents(size, rotY) {
   return getRotatedAabbExtents(radiusX, radiusZ, rotY);
 }
 
-/** Side walls for an open workshop bay, leaving its centerline open at any rotation. */
-export function getDriveThroughWallColliders(size, x, z, rotY = 0) {
+/** Solid parts of a building with an intentionally open court or bay. */
+export function getBuildingPartColliders(size, x, z, rotY = 0) {
+  if (size.bodyParts) {
+    const sin = Math.sin(rotY), cos = Math.cos(rotY);
+    return size.bodyParts.map(({ x: u, z: v, heading, halfW, halfD }) => {
+      const rotation = rotY + heading;
+      const part = { halfW, halfD, offsetZ: 0 };
+      return {
+        x: x + u * cos + v * sin, z: z - u * sin + v * cos,
+        ...getRotatedAabbExtents(halfW, halfD, rotation),
+        rotY: rotation, body: part, drivingFootprint: part,
+      };
+    });
+  }
   const opening = size.bayHalfWidth;
   if (!(opening > 0) || opening >= size.radiusX) return null;
   const wallHalfW = (size.radiusX - opening) * .5;
@@ -603,7 +621,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getBuildingColliderExtents(sz, rotY);
-      const walls = getDriveThroughWallColliders(sz, x, z, rotY);
+      const walls = getBuildingPartColliders(sz, x, z, rotY);
       if (walls) colliders.push(...walls);
       else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });

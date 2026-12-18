@@ -205,7 +205,7 @@ function fitViewToBounds(bounds) {
   const center = bounds.getCenter(new THREE.Vector3());
   const radius = bounds.getSize(new THREE.Vector3()).length() / 2 + 0.6;
   const aspect = renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
-  const zoom = Math.max(0.55, Math.min(2.4, (5.8 * Math.min(1, aspect)) / radius));
+  const zoom = Math.max(0.05, Math.min(2.4, (5.8 * Math.min(1, aspect)) / radius));
   renderer.setView(zoom, center.y, center.x, center.z);
 }
 
@@ -455,7 +455,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
       renderer.elevation = Math.PI / 4;
       if (!following) fitRoom();
     } else {
-      renderer.snapIso(quadrant);
+      renderer.snapIso(quadrant, currentRecipe.archetype === "waveMall" ? renderer.zoom : 1);
     }
   });
 });

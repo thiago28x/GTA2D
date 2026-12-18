@@ -838,6 +838,17 @@ export const PRESETS = {
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
 
+  tidal_wave_mall: {
+    archetype: "waveMall",
+    category: "landmarks",
+    label: "Tidal Wave Mall",
+    signText: "TIDAL WAVE",
+    seed: 912,
+    palette: { ...PALETTES.colonyDeco, wall: "#f4dec0", roof: "#76d1c9", door: "#ee796c" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   sahara_arena: {
     archetype: "landmark",
     category: "landmarks",
@@ -1681,6 +1692,10 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
+  if (archetype === "waveMall") {
+    const palette = structuredClone(pick(rng, Object.values(PALETTES)));
+    return { ...structuredClone(PRESETS.tidal_wave_mall), seed, palette };
+  }
   const allArchetypes = [
     "bungalow",
     "porchCottage",

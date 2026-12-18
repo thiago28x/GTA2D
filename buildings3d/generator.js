@@ -19,6 +19,7 @@ import { buildAmmuNation } from "./archetypes/ammuNation.js";
 import { buildDonutShop } from "./archetypes/donutShop.js";
 import { buildTikiBar, buildNeonBar, buildFishBar } from "./archetypes/diveBars.js";
 import { buildEnclosedGarage } from "./archetypes/enclosedGarage.js";
+import { buildWaveMall } from "./archetypes/waveMall.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -45,6 +46,7 @@ const ARCHETYPE_BUILDERS = {
   neonBar: buildNeonBar,
   fishBar: buildFishBar,
   enclosedGarage: buildEnclosedGarage,
+  waveMall: buildWaveMall,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder

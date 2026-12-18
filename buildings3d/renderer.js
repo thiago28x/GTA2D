@@ -228,7 +228,7 @@ export class PixelBuildingRenderer {
         e.preventDefault();
         const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1);
         const factor = Math.exp(-Math.max(-200, Math.min(200, delta)) * (e.ctrlKey ? 0.01 : 0.0015));
-        this.zoom = Math.max(0.25, Math.min(3.5, this.zoom * factor));
+        this.zoom = Math.max(.05, Math.min(3.5, this.zoom * factor));
         this._updateCamera();
         this.render();
       },
@@ -256,10 +256,10 @@ export class PixelBuildingRenderer {
     this.render();
   }
 
-  snapIso(quadrant = 0) {
+  snapIso(quadrant = 0, zoom = 1) {
     this.azimuth = Math.PI * 0.25 + quadrant * (Math.PI * 0.5);
     this.elevation = Math.atan(Math.sin(Math.PI / 4));
-    this.zoom = 1.0;
+    this.zoom = zoom;
     this._updateCamera();
     this.render();
   }
@@ -280,12 +280,14 @@ export class PixelBuildingRenderer {
     this.camera.right = frustumHalfH * aspect;
     this.camera.top = frustumHalfH;
     this.camera.bottom = -frustumHalfH;
+    const distance = Math.max(this.distance, frustumHalfH * 1.2);
+    this.camera.far = Math.max(80, distance + frustumHalfH * 1.4);
     this.camera.updateProjectionMatrix();
 
     const cosE = Math.cos(this.elevation);
-    const x = this.target.x + this.distance * cosE * Math.sin(this.azimuth);
-    const y = this.target.y + this.distance * Math.sin(this.elevation);
-    const z = this.target.z + this.distance * cosE * Math.cos(this.azimuth);
+    const x = this.target.x + distance * cosE * Math.sin(this.azimuth);
+    const y = this.target.y + distance * Math.sin(this.elevation);
+    const z = this.target.z + distance * cosE * Math.cos(this.azimuth);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(this.target);
   }
