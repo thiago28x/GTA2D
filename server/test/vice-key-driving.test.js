@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { loadRegionMap } from "../world/map-loader.js";
-import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { resolveMapGround } from "../../shared/ground-resolver.js";
+import { PRESETS } from "../../buildings3d/recipes.js";
+import { buildIslandStaticLayout, buildingDrivingFootprint, getApproxBuildingSize, getBuildingColliderExtents } from "../../shared/island-layout.js";
 import { getRoadLayout, roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo, DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
@@ -37,5 +39,58 @@ test("Citrus Market keeps its real walls without blocking Garden Terrace", () =>
       if (Math.hypot(tx - car.x, tz - car.z) < 0.58) next++;
     }
     expect(next).toBe(points.length);
+  }
+});
+
+const localPoint = (a, x, z) => [
+  a.x + x * Math.cos(a.rotY) + z * Math.sin(a.rotY),
+  a.z - x * Math.sin(a.rotY) + z * Math.cos(a.rotY),
+];
+function sampleSegment(from, to, step = 0.2) {
+  const n = Math.max(1, Math.ceil(Math.hypot(from[0] - to[0], from[1] - to[1]) / step));
+  return Array.from({ length: n + 1 }, (_, i) =>
+    from.map((v, axis) => v + (to[axis] - v) * i / n));
+}
+
+test("Salty Parrot's real driveway, approach and every stall are clear, but its deck is solid", () => {
+  const map = loadRegionMap("vice-key-1");
+  const { buildingAnchors, colliders: buildings } = buildIslandStaticLayout({ map });
+  const a = buildingAnchors.find(({ presetKey }) => presetKey === "tikiBar");
+  expect(a).toBeDefined();
+  const collider = buildings.find(({ x, z }) => x === a.x && z === a.z);
+  const all = buildings.concat(roadFurnitureColliders(map));
+  const driveway = resolveMapGround(map).getOwner(a.id).driveway;
+  const { lotDepth, stalls } = PRESETS.tikiBar.bar;
+  const paths = [
+    sampleSegment(driveway.target, driveway.port),
+    ...Array.from({ length: stalls }, (_, i) =>
+      sampleSegment(driveway.port, localPoint(a, (i - (stalls - 1) / 2) * 2.6 * a.scale, (lotDepth / 2 - 2.4) * a.scale))),
+  ];
+  const radius = getVehicleSpec("elCamino").radius;
+  expect(paths.flat().every(([x, z]) => canMoveTo(x, z, all, radius, 0.1, map))).toBeTrue();
+  const [x, z] = localPoint(a, 0, (collider.body.offsetZ + collider.body.halfD + 0.35));
+  expect(canMoveTo(x, z, [collider], radius, 0, map, { allowWater: true })).toBeFalse();
+});
+
+test("Shop bodies and bar wings stay solid without absorbing their parking pads at any rotation", () => {
+  for (const key of ["tikiBar", "neonBar", "fishBar", "ammuNation", "donutShop", "groceryStore", "diner", "surfShop", "barberShop"]) {
+    const recipe = PRESETS[key];
+    const cfg = recipe[recipe.archetype === "commercialHall" ? "commercial" : ({
+      tikiBar: "bar", neonBar: "bar", fishBar: "bar", ammuNation: "ammu", donutShop: "donut",
+    })[recipe.archetype]];
+    const size = getApproxBuildingSize(recipe);
+    const parking = cfg.parking;
+    const rowZ = parking ? cfg.depth / 2 - parking.depth / 2 + 3.35 : cfg.lotDepth / 2 - 2.4;
+    const rotY = 0.67;
+    const collider = {
+      x: 20, z: -10, rotY, ...getBuildingColliderExtents(size, rotY),
+      drivingFootprint: buildingDrivingFootprint({ regionId: "mangrove-bay-2" }, "new-shop", size),
+    };
+    const clear = (x, z) => canMoveTo(...localPoint(collider, x, z), [collider], 1.44, 0, null, { allowWater: true });
+    expect(clear(0, rowZ)).toBeTrue();
+    expect(clear(0, size.body.offsetZ)).toBeFalse();
+    for (const wing of collider.drivingFootprint.wings ?? []) {
+      expect(clear(wing.offsetX, wing.offsetZ)).toBeFalse();
+    }
   }
 });

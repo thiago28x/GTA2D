@@ -113,9 +113,16 @@ function computeVehicleStaticOverlap(x, z, radius, c) {
   if (Math.abs(dx) > c.halfW + radius || Math.abs(dz) > c.halfD + radius) return null;
   const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
   const localX = dx*cos - dz*sin, localZ = dx*sin + dz*cos;
-  const hit = computeCircleAabbOverlap(localX, localZ, radius, {
-    x: 0, z: shape.offsetZ, halfW: shape.halfW, halfD: shape.halfD,
+  const overlap = (part) => computeCircleAabbOverlap(localX, localZ, radius, {
+    x: part.offsetX ?? 0, z: part.offsetZ, halfW: part.halfW, halfD: part.halfD,
   });
+  let hit = overlap(shape);
+  if (shape.wings) {
+    for (const wing of shape.wings) {
+      const wingHit = overlap(wing);
+      if (wingHit && (!hit || wingHit.depth > hit.depth)) hit = wingHit;
+    }
+  }
   return hit && {
     nx: hit.nx*cos + hit.nz*sin, nz: -hit.nx*sin + hit.nz*cos, depth: hit.depth,
   };

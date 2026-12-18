@@ -57,8 +57,11 @@ function blocksLane(c, p) {
   const shape = c.drivingFootprint;
   if (!shape && (!c.rotY || c.radiusX == null || c.radiusZ == null)) return true;
   const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
-  return Math.abs(x * cos - z * sin) < (shape?.halfW ?? c.radiusX) + 1 &&
-    Math.abs(x * sin + z * cos - (shape?.offsetZ ?? 0)) < (shape?.halfD ?? c.radiusZ) + 1;
+  const localX = x * cos - z * sin, localZ = x * sin + z * cos;
+  if (!shape) return Math.abs(localX) < c.radiusX + 1 && Math.abs(localZ) < c.radiusZ + 1;
+  const overlaps = (part) => Math.abs(localX - (part.offsetX ?? 0)) < part.halfW + 1 &&
+    Math.abs(localZ - part.offsetZ) < part.halfD + 1;
+  return overlaps(shape) || Boolean(shape.wings?.some(overlaps));
 }
 
 function sampleLane(center, offset, map, onUnsupported) {
