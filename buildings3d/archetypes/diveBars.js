@@ -72,7 +72,7 @@ function lifeRing(parent, x, y, z) {
 }
 
 /** Parcel: lot pad + stall lines + sidewalk + palms + string lights. */
-function buildParcel(root, cfg, { lotColor, sand = false }) {
+function buildParcel(root, cfg, { lotColor, sand = false, withCurb = true }) {
   const lotW = cfg.lotWidth;
   const lotD = cfg.lotDepth;
   const lotMat = createPixelMaterial(createDrivewayTexture(lotColor, cfg.seed || 7));
@@ -80,10 +80,12 @@ function buildParcel(root, cfg, { lotColor, sand = false }) {
   lot.position.y = 0.05;
   lot.userData.parking = true;
   root.add(lot);
-  const curb = createGroundPad(lotW + 0.5, 0.07, lotD + 0.5, createPixelMaterial(createConcreteTexture("#c9bfa8", 3)), 2.4);
-  curb.position.y = 0.035;
-  curb.userData.parking = true;
-  root.add(curb);
+  if (withCurb) {
+    const curb = createGroundPad(lotW + 0.5, 0.07, lotD + 0.5, createPixelMaterial(createConcreteTexture("#c9bfa8", 3)), 2.4);
+    curb.position.y = 0.035;
+    curb.userData.parking = true;
+    root.add(curb);
+  }
 
   // Nose-in stalls along the street edge (front), entry gap in the middle.
   const stalls = cfg.stalls || 5;
@@ -144,7 +146,7 @@ function shopZFor(cfg) {
 export function buildTikiBar(recipe) {
   const cfg = { seed: recipe.seed, ...recipe.bar };
   const root = new THREE.Group();
-  buildParcel(root, cfg, { lotColor: "#e3d3a8", sand: true });
+  buildParcel(root, cfg, { lotColor: "#e3d3a8", sand: true, withCurb: false });
   const w = cfg.width, d = cfg.depth, shopZ = shopZFor(cfg);
   const hut = new THREE.Group();
   hut.position.z = shopZ;
