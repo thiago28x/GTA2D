@@ -9,7 +9,7 @@ import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
 
 describe("Water vehicles: pier spawning & driving physics", () => {
-  it("spawns random watercraft next to ~30% of piers in water", () => {
+  it("spawns random watercraft next to about half of piers in water", () => {
     const watercraftIds = new Set(["jetSki", "speedboat", "sailboat"]);
     let totalWatercraft = 0;
     const seeds = [101, 202, 303, 404, 505];
@@ -23,9 +23,38 @@ describe("Water vehicles: pier spawning & driving physics", () => {
       }
     }
 
-    // 22 piers * 5 seeds = 110 pier rolls; 30% ~= 33 (allow wide statistical margin)
-    expect(totalWatercraft).toBeGreaterThan(10);
-    expect(totalWatercraft).toBeLessThan(65);
+    // 22 piers * 5 seeds = 110 pier rolls; 50% ~= 55 (allow wide statistical margin)
+    expect(totalWatercraft).toBeGreaterThan(30);
+    expect(totalWatercraft).toBeLessThan(85);
+  });
+
+  it("keeps road parking disabled while rolling for rotated, authored pier boats", () => {
+    const map = {
+      terrain: { authoredOnly: true, noParkedVehicles: true, polygon: [[-10,-10],[10,-10],[10,10],[-10,10]] },
+      roads: { paths: [] },
+      objects: [
+        { id: "berth", source: "added", category: "pier", assetType: "pier:wide", pos: [15,0,0], rotY: Math.PI / 2 },
+        { id: "deleted", source: "added", category: "pier", assetType: "pier:short", pos: [0,0,15], rotY: 0, deleted: true },
+      ],
+    };
+    let placed = 0;
+    const models = new Set();
+    for (let seed = 1; seed <= 80; seed++) {
+      const vehicles = buildIslandStaticLayout({ map, seed: seed * 7919 }).initialParkedVehicles;
+      expect(vehicles.length).toBeLessThanOrEqual(1);
+      for (const boat of vehicles) {
+        placed++;
+        models.add(boat.modelId);
+        expect(getVehicleSpec(boat.modelId).category).toBe("watercraft");
+        expect(boat.x).toBeGreaterThan(15);
+        expect(Math.abs(boat.z)).toBeGreaterThan(1.8);
+        expect(Math.abs(boat.heading - Math.PI / 2)).toBeLessThan(0.08);
+        expect(isOnLandOrBridge(boat.x, boat.z, 0, map)).toBe(false);
+      }
+    }
+    expect(placed).toBeGreaterThan(25);
+    expect(placed).toBeLessThan(55);
+    expect(models.size).toBeGreaterThan(1);
   });
 
   it("jetSki and speedboat feel noticeably quicker to accelerate and turn than sailboat", () => {

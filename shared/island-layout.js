@@ -695,7 +695,11 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     return arr;
   }
 
-  if (map?.terrain?.noParkedVehicles) return { colliders, buildingAnchors, initialParkedVehicles: [], map };
+  if (map?.terrain?.noParkedVehicles) {
+    const initialParkedVehicles = [];
+    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng);
+    return { colliders, buildingAnchors, initialParkedVehicles, map };
+  }
 
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
@@ -832,8 +836,6 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  // Water vehicles moored next to piers (30% chance per pier)
-  const pierDefs = getPierDefs(map);
   const seaplaneSpawn = findMarinaPierSeaplaneSpawn(map);
 
   if (seaplaneSpawn) {
@@ -847,33 +849,43 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  for (const pier of pierDefs) {
-    if (rng() >= 0.3) continue;
-    let picked = pickWeightedVehicle(rng, { pool: "water" });
-    let spec = getVehicleSpec(picked.modelId);
-    for (let tries = 0; tries < 8 && spec.category !== "watercraft"; tries++) {
-      picked = pickWeightedVehicle(rng, { pool: "water" });
-      spec = getVehicleSpec(picked.modelId);
-    }
+  addMooredPierBoats(initialParkedVehicles, map, rng);
+  return { colliders, buildingAnchors, initialParkedVehicles, map };
+}
+
+// Ambient road parking can be disabled without suppressing pier moorings.
+function addMooredPierBoats(vehicles, map, rng) {
+  const moorings = vehicles.filter(({ modelId }) =>
+    modelId === "seaplane" || getVehicleSpec(modelId).category === "watercraft");
+  for (const pier of getPierDefs(map)) {
+    if (rng() >= 0.5) continue;
+    const { modelId, colorHex, spec } = pickWeightedVehicle(rng, { pool: "water", category: "watercraft" });
     if (spec.category !== "watercraft") continue;
 
-    let side = rng() < 0.5 ? -1 : 1;
-    if (seaplaneSpawn && pier.id === seaplaneSpawn.pierId && side === seaplaneSpawn.side) {
-      side = -seaplaneSpawn.side;
+    const radius = spec.radius || 1.3;
+    const c = Math.cos(pier.rotY), s = Math.sin(pier.rotY);
+    const side = rng() < 0.5 ? -1 : 1;
+    const heading = pier.rotY + (rng() - 0.5) * 0.14;
+    // Respect edited rotation and prefer the original berth along the pier.
+    let spot;
+    for (const along of [pier.length * 0.15 + 1, pier.length * 0.42]) {
+      for (const berth of [side, -side]) {
+        const lateral = berth * (pier.width * 0.5 + radius * 0.85 + 0.35);
+        const x = Math.round((pier.x + c * lateral + s * along) * 100) / 100;
+        const z = Math.round((pier.zCenter - s * lateral + c * along) * 100) / 100;
+        if (isOnLandOrBridge(x, z, 0, map)) continue;
+        if (moorings.some(other => Math.hypot(other.x - x, other.z - z) <
+          radius + (other.modelId === "seaplane" ? 3.2 : getVehicleSpec(other.modelId).radius) + 0.3)) continue;
+        spot = { modelId, colorHex: colorHex ?? null, x, z, heading: Math.round(heading * 1000) / 1000 };
+        break;
+      }
+      if (spot) break;
     }
-    const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) * 0.85 + 0.35);
-    const vz = pier.shoreZ + pier.dirZ * (pier.length * 0.65);
-    const heading = (pier.dirZ > 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.14;
-    initialParkedVehicles.push({
-      modelId: picked.modelId,
-      colorHex: picked.colorHex ?? null,
-      x: Math.round(vx * 100) / 100,
-      z: Math.round(vz * 100) / 100,
-      heading: Math.round(heading * 1000) / 1000,
-    });
+    if (spot) {
+      moorings.push(spot);
+      vehicles.push(spot);
+    }
   }
-
-  return { colliders, buildingAnchors, initialParkedVehicles, map };
 }
 
 /**
