@@ -3,6 +3,7 @@ import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
+import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
@@ -156,7 +157,20 @@ export class GameRoom {
         stepEscort: escort.step,
         cleanupEscort: escort.cleanup,
         restoreEscort: escort.restore,
-        raiseWanted: (player, stars) => this.police.raiseTo(player, stars),
+        raiseWanted: (player, stars) => {
+          const run = player.missions.runner.run;
+          const clean = !player.law.points;
+          const raised = this.police.raiseTo(player, stars);
+          if (raised && clean && run) run.missionHeat = { points: player.law.points, respawns: player.law.respawns };
+          return raised;
+        },
+        cleanupPlaytestHeat: (player, run) => {
+          const heat = run?.missionHeat;
+          if (heat && player.law.stars && player.law.points <= heat.points && player.law.respawns === heat.respawns) {
+            this.police.remove(player);
+            player.law = { ...newCase(), hp: player.law.hp, respawns: player.law.respawns };
+          }
+        },
         carStillUsable: (id) => {
           const car = this.vehicles.get(id);
           return !!car && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(car.state);
@@ -193,7 +207,7 @@ export class GameRoom {
     return mod / this.dayCycleSeconds;
   }
 
-  async addPlayer({ id, username, profile = {}, sendFn, closeFn }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId }) {
     if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -313,6 +327,7 @@ export class GameRoom {
       }
       this.docksideProfileId = player.id;
     }
+    const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
     const allVehicles = this.vehicles.getAllMeta();
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
@@ -326,6 +341,7 @@ export class GameRoom {
     return {
       ok: true,
       player,
+      playtestMissionStarted,
       welcomePayload: {
         type: S2C.WELCOME,
         protocol: PROTOCOL_VERSION,
@@ -961,6 +977,19 @@ export class GameRoom {
     if (result && original && this.players.get(playerId) === original) {
       try { original.sendFn(encodeMessage({ type: S2C.RESPRAY_RESULT, ...result })); } catch {}
     }
+    return result;
+  }
+
+  jumpMissionForPlaytest(player, missionId, publish = true) {
+    const oldRun = player?.missions?.runner.run;
+    const cleaningTravis = oldRun?.status === "active" && oldRun.mission.id === TRAVIS_CAR_MISSION;
+    const result = this.missions.jumpForPlaytest(player, missionId);
+    if (!result.ok) return result;
+    if (this.docksidePlaytest && missionId === DOCKSIDE_MISSION) {
+      this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
+    }
+    if (missionId === TRAVIS_CAR_MISSION && !cleaningTravis) this.travisCar?.fresh();
+    if (publish) this.missions.publish(player);
     return result;
   }
 

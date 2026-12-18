@@ -422,9 +422,41 @@ export async function createGameServer(overrides = {}) {
   };
 
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
+  // Only the direct local launcher exposes this; DEV_MODE alone is not sufficient.
+  const missionJumps = localDev && config.devMode && !config.trustProxy && isLoopbackIp(config.host) ? new Map() : null;
+  function missionRoom(id) {
+    const connection = sockets.get(id) ?? pendingJoins.get(id);
+    return (connection && roomRegistry.getRoom(connection.roomId)) || room;
+  }
+  function missionChoices(id) {
+    const targetRoom = missionRoom(id);
+    return {
+      regionId: targetRoom.regionId,
+      regionName: getRegion(targetRoom.regionId)?.name ?? targetRoom.regionId,
+      missions: targetRoom.missions.playtestChoices(),
+    };
+  }
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    missionPlaytest: missionJumps && {
+      choices: missionChoices,
+      jump(id, regionId, missionId) {
+        const choices = missionChoices(id);
+        if (regionId !== choices.regionId || !choices.missions.some((mission) => mission.id === missionId)) {
+          return { ok: false, message: "That mission is not available in the player's region. Reopen the picker." };
+        }
+        const targetRoom = missionRoom(id);
+        const player = sockets.has(id) ? targetRoom.players.get(id) : null;
+        if (player) {
+          const result = targetRoom.jumpMissionForPlaytest(player, missionId);
+          if (result.ok) missionJumps.delete(id);
+          return result;
+        }
+        missionJumps.set(id, { regionId, missionId });
+        return { ok: true, queued: true };
+      },
+    },
     getSettings: () => ({
       roomId: room.roomId,
       maxPlayers: room.maxPlayers,
@@ -955,10 +987,12 @@ export async function createGameServer(overrides = {}) {
             return;
           }
 
+          const jump = missionJumps?.get(user.id);
           const res = await targetRoom.addPlayer({
             id: user.id,
             username: user.username,
             profile: user,
+            playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
             sendFn: (payload) => ws.send(payload),
             closeFn: (code, reason) => ws.close(code, reason),
           });
@@ -979,6 +1013,7 @@ export async function createGameServer(overrides = {}) {
             return;
           }
 
+          if (res.playtestMissionStarted && missionJumps?.get(user.id) === jump) missionJumps.delete(user.id);
           ws.data.state = SOCKET_STATE.ACTIVE;
           ws.data.playerId = res.player.id;
           ws.data.regionId = targetRoom.regionId;

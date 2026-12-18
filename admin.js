@@ -48,7 +48,46 @@
     } });
   }
 
-  function renderRow(u) {
+  function missionPicker(u) {
+    var details = el("details", {}, [el("summary", { textContent: "Jump to mission" })]);
+    var select = el("select", { ariaLabel: "Mission for " + u.username, disabled: true });
+    var status = el("small", { textContent: "" });
+    var path = "/admin/users/" + encodeURIComponent(u.id) + "/playtest-mission", choices;
+    var button = el("button", { type: "button", textContent: "Start fresh", disabled: true });
+    details.append(select, button, status);
+    details.ontoggle = function () {
+      if (!details.open) return;
+      select.disabled = button.disabled = true;
+      status.textContent = "Loading...";
+      api("GET", path).then(function (data) {
+        choices = data;
+        select.replaceChildren(el("option", { value: "", textContent: "Select a mission" }));
+        data.missions.forEach(function (m) {
+          select.appendChild(el("option", { value: m.id, textContent: m.title }));
+        });
+        status.textContent = data.missions.length ? data.regionName : "No playable missions here.";
+        select.disabled = !data.missions.length;
+      }).catch(function (e) { status.textContent = e.message; });
+    };
+    select.onchange = function () {
+      var mission = choices.missions.find(function (m) { return m.id === select.value; });
+      button.disabled = !mission;
+      status.textContent = mission && mission.vehicleModel ? "A matching vehicle is still required." : choices.regionName;
+    };
+    button.onclick = function () {
+      var missionId = select.value;
+      var mission = choices.missions.find(function (m) { return m.id === missionId; });
+      if (!mission || !confirm("Clear the current mission and start " + mission.title + " for " + u.username + "? This playtest won't award permanent rewards.")) return;
+      select.disabled = button.disabled = true;
+      api("POST", path, { missionId: missionId, regionId: choices.regionId }).then(function (b) {
+        say(b.queued ? mission.title + " will start when " + u.username + " joins " + choices.regionName + "."
+          : "Started " + mission.title + " for " + u.username + ".", true);
+      }).catch(function (e) { say(e.message); }).finally(function () { select.disabled = button.disabled = false; });
+    };
+    return details;
+  }
+
+  function renderRow(u, canJumpMissions) {
     var name = field(u.username, "name"), level = field(u.level, "num"), avatar = field(u.avatar, "mono"),
         mesh = field(u.playerMesh, "mono"), money = field(u.money, "num");
     var role = el("select", {}, [el("option", { value: "player", textContent: "player" }), el("option", { value: "admin", textContent: "admin" })]);
@@ -91,6 +130,7 @@
     }, "btn-danger"));
     actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
     actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
+    if (canJumpMissions) actions.appendChild(missionPicker(u));
     tr.appendChild(actions);
     return tr;
   }
@@ -164,7 +204,7 @@
     return api("GET", "/admin/users?limit=200&q=" + q).then(function (b) {
       window.__adminOk = true;
       rowsEl.textContent = "";
-      (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u)); });
+      (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u, b.missionPlaytest === true)); });
       document.getElementById("total").textContent = "Total: " + (b.total != null ? b.total : (b.users || []).length);
     }).then(function () {
       return api("GET", "/admin/regions").then(function (regData) {

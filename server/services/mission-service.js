@@ -48,7 +48,7 @@ export class MissionService {
     }
   }
 
-  async attach(player) {
+  makeRunner() {
     const runner = createMissionRunner(this.regionId);
     const story = this.docksidePlaytest?.workshop?.snapshot() ?? null;
     const wakeLayout = this.docksidePlaytest?.wakeUpBroke;
@@ -81,6 +81,19 @@ export class MissionService {
         })),
       }));
     }
+    return { runner, story, wakeLayout };
+  }
+
+  playtestChoices() {
+    const { runner } = this.makeRunner();
+    return runner.catalog.filter((mission) => ["menu", "sms"].includes(mission.trigger.type) &&
+      !this.missingAnchor({ missions: { runner } }, mission)).map((mission) => ({
+      id: mission.id, title: mission.title, vehicleModel: requiredVehicleModel(mission),
+    }));
+  }
+
+  async attach(player) {
+    const { runner, story, wakeLayout } = this.makeRunner();
     player.missions = {
       runner,
       story,
@@ -180,6 +193,7 @@ export class MissionService {
     } : null;
     return {
       ready,
+      ...(player.missions.playtestJump ? { playtestJump: player.missions.playtestJump } : {}),
       ...(wake ? { wakeUpBroke: {
         index: wake.index, completed: !waking,
       } } : {}),
@@ -318,6 +332,39 @@ export class MissionService {
     }
   }
 
+  jumpForPlaytest(player, missionId) {
+    const session = player?.missions;
+    if (!session?.ready || session.pending.size || session.wake?.saving) {
+      return { ok: false, message: "Mission state is still loading or saving. Try again in a moment." };
+    }
+    if (player.interior) return { ok: false, message: "Have the player exit the building before switching missions." };
+    const { runner } = session;
+    const mission = runner.catalog.find(({ id }) => id === missionId);
+    if (!mission || !["menu", "sms"].includes(mission.trigger.type) || this.missingAnchor(player, mission)) {
+      return { ok: false, message: "That mission is not playable in this room." };
+    }
+    const oldRun = runner.run;
+    this.stepsAuthority?.cleanupEscort?.(player, oldRun);
+    if (oldRun?.status === "active" && oldRun.mission.id === TRAVIS_CAR_MISSION) {
+      this.stepsAuthority?.cleanupTravis?.(player, oldRun);
+    }
+    this.stepsAuthority?.cleanupPlaytestHeat?.(player, oldRun);
+    this.docksideRuns?.delete(player.id);
+    player.docksideCarPose = null;
+    player.travisCarPose = null;
+    runner.run = null;
+    runner.uiCard = null;
+    session.docksideAfter = 0;
+    session.notifiedDocksideAfter = false;
+    session.respraySms = null;
+    session.overtimeSuggested = false;
+    if (session.wake) session.wake.index = WAKE_STEPS.length;
+    startMission(runner, missionId, player, { allowVehicleSetup: true });
+    session.playtestRun = runner.run;
+    session.playtestJump = crypto.randomUUID();
+    return { ok: true };
+  }
+
   handleTransition(player) {
     const session = player.missions;
     const { mission, status, choices } = session.runner.run;
@@ -325,6 +372,10 @@ export class MissionService {
     if (status === "failed") {
       this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);
       if (mission.id === TRAVIS_CAR_MISSION) this.stepsAuthority?.cleanupTravis?.(player, session.runner.run);
+    }
+    if (session.playtestRun === session.runner.run) {
+      this.publish(player);
+      return;
     }
     if (status === "succeeded" || status === "failed") {
       player.analyticsPending = Promise.resolve(player.analyticsPending)
@@ -473,7 +524,7 @@ export class MissionService {
     session.detached = true;
     if (this.docksideRuns) {
       const run = session.runner.run;
-      if (run?.status === "active") {
+      if (run?.status === "active" && run !== session.playtestRun) {
         this.docksideRuns.set(player.id, {
           mission: run.mission,
           stepIndex: run.stepIndex,

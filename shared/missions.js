@@ -114,12 +114,12 @@ export function requiredVehicleModel(mission) {
     ? mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null : null;
 }
 
-export function startMission(runner, missionId, player = null) {
+export function startMission(runner, missionId, player = null, { allowVehicleSetup = false } = {}) {
   if (runner.run?.status === "active") return false;
   const mission = runner.catalog.find((entry) => entry.id === missionId);
   if (!mission || !["menu", "sms"].includes(mission.trigger.type)) return false;
   const required = requiredVehicleModel(mission);
-  if (required && player?.vehicleModel !== required) return false;
+  if (required && player?.vehicleModel !== required && !allowVehicleSetup) return false;
   runner.run = { mission, status: "active", stepIndex: 0, elapsed: 0 };
   return true;
 }

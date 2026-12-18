@@ -85,11 +85,11 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
   let playing = false, startedAt = 0, lastCue = -2, didImpact = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function finish() {
+  function finish(remember = true) {
     if (!playing) return;
     playing = false;
     seen = true;
-    try { sessionStorage.setItem(seenKey, "1"); } catch {}
+    if (remember) try { sessionStorage.setItem(seenKey, "1"); } catch {}
     wrapper.hidden = true;
     if (playerGroup) playerGroup.visible = wasPlayerVisible;
     document.body.classList.remove("wake-cinematic");
@@ -214,5 +214,5 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
     if (t >= END) finish();
   }
 
-  return { update, get playing() { return playing; }, get finished() { return seen; } };
+  return { update, cancel: () => finish(false), get playing() { return playing; }, get finished() { return seen; } };
 }

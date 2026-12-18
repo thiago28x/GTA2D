@@ -258,6 +258,13 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
     show,
     receiveText,
     refreshAvailability,
+    resetPlaytest() {
+      setStage("closed");
+      acceptedRequest = false;
+      clearTimeout(receiptTimer);
+      receipt.hidden = receiptPill.hidden = true;
+      latestReceiptId = null;
+    },
     update(next) {
       state = next;
       const previousMission = mission?.id;

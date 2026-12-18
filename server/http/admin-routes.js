@@ -47,6 +47,7 @@ export function createAdminRoutes({
   updateSettings,
   getRegions,
   setRegionEnabled,
+  missionPlaytest,
 }) {
   return async function handle(req, url, cors, isLocalRequest = false) {
     if (!url.pathname.startsWith("/admin/")) return null;
@@ -102,7 +103,9 @@ export function createAdminRoutes({
       const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
       const q = String(url.searchParams.get("q") || "").slice(0, 60);
       const { users, total } = await store.listUsers({ q, limit, offset });
-      return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total }, 200, cors);
+      return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total,
+        ...(missionPlaytest ? { missionPlaytest: true } : {}),
+      }, 200, cors);
     }
 
     if (parts.length === 3 && parts[2] === "test-user" && req.method === "POST") {
@@ -136,6 +139,19 @@ export function createAdminRoutes({
           : err(404, "not_found", "User not found.", cors);
       }
       return json({ user: { ...res.user, online: online.has(id) } }, 200, cors);
+    }
+
+    if (action === "playtest-mission" && parts.length === 4) {
+      if (!missionPlaytest) return err(404, "not_found", "Not found.", cors);
+      if (req.method === "GET") return json(missionPlaytest.choices(id), 200, cors);
+      if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const body = await readJson(req);
+      if (body.bad || typeof body.value?.missionId !== "string" || typeof body.value?.regionId !== "string") {
+        return err(400, "invalid_field", "Select a valid mission.", cors);
+      }
+      const result = missionPlaytest.jump(id, body.value.regionId, body.value.missionId);
+      if (!result.ok) return err(409, "mission_not_available", result.message, cors);
+      return json(result, 200, cors);
     }
 
     if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);

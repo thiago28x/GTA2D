@@ -766,6 +766,12 @@ storyCrossing?.addEventListener("click", () => {
 });
 
 function applyMissionState(state, notify = false) {
+  if (state?.playtestJump && state.playtestJump !== missionState?.playtestJump) {
+    wakeIntro?.cancel();
+    if (npcUi.storyOpen) npcUi.hideDialogue();
+    docksidePhone?.resetPlaytest();
+    missionMarker.update(null);
+  }
   const currentId = state?.run?.missionId;
   if (notify && state?.run?.status === "succeeded" && window.TurboAttribution) {
     window.TurboAttribution.trackMetaOnce("vk_meta_activated", "Activated", {}, true);
