@@ -24,6 +24,11 @@
     image-rendering: pixelated; cursor: grab; touch-action: none; }
   #editorCanvas.placing { cursor: crosshair; }
   #terrainOverlay, #fenceOverlay { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+  #zoneLabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  body.ui-hidden #zoneLabels { display: none; }
+  .zone-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    padding: 3px 7px; border: 1px solid; border-radius: 4px; background: #18242aee;
+    color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 1px 4px #0008; }
   #fenceInfo { color: #f6c667; margin: 12px 0 6px; }
   #pathColors, #pathPatterns { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
   #pathColors button { display:flex; align-items:center; gap:7px; }
@@ -240,6 +245,7 @@
 <canvas id="fenceOverlay" hidden aria-hidden="true"></canvas>
 <div id="flowWarnings" hidden></div>
 <div id="storyOverlay" hidden></div>
+<div id="zoneLabels" hidden aria-hidden="true"></div>
 <div id="selectionRect" aria-hidden="true"></div>
 <div id="loading">Loading island map…</div>
 
@@ -3398,6 +3404,70 @@ let zoneStroke = null;
 const zoneOverlay = new THREE.Group();
 zoneOverlay.name = "ZoneOverlay";
 view.scene.add(zoneOverlay);
+const zoneLabelLayer = $("zoneLabels");
+const zoneLabelAim = new THREE.Vector3();
+let zoneLabelsDirty = true;
+let zoneLabels = [];
+
+function zoneLabelAnchors(zones) {
+  const cell = zones.cell || 8;
+  const pending = new Map(Object.entries({...zones.cells, ...zones.protected}));
+  const anchors = [];
+  for (const [key, id] of pending) {
+    pending.delete(key);
+    const spec = ZONE_BY_ID[id];
+    if (!spec) continue;
+    // Cardinal neighbors form a single district; touching corners do not.
+    const region = [key.split(",").map(Number)];
+    let sumX = 0, sumZ = 0;
+    for (let i = 0; i < region.length; i++) {
+      const [x, z] = region[i];
+      sumX += x; sumZ += z;
+      for (const [nx, nz] of [[x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]]) {
+        const next = nx + "," + nz;
+        if (pending.get(next) !== id) continue;
+        pending.delete(next);
+        region.push([nx, nz]);
+      }
+    }
+    const centerX = sumX / region.length, centerZ = sumZ / region.length;
+    let best = region[0], distance = Infinity;
+    for (const point of region) {
+      const d = (point[0] - centerX) ** 2 + (point[1] - centerZ) ** 2;
+      if (d < distance) { best = point; distance = d; }
+    }
+    // A centroid can sit outside a concave district; anchor on a real cell.
+    anchors.push({ x: (best[0] + .5) * cell, z: (best[1] + .5) * cell, spec });
+  }
+  return anchors;
+}
+
+function updateZoneLabels() {
+  if (zoneLabelLayer.hidden) return;
+  if (zoneLabelsDirty && !zoneStroke) {
+    zoneLabelsDirty = false;
+    const map = { terrain: currentTerrain };
+    zoneLabels = zoneLabelAnchors(currentZones).map(({x, z, spec}) => {
+      const el = document.createElement("div");
+      el.className = "zone-label";
+      el.style.borderColor = spec.color;
+      el.textContent = spec.label;
+      return {el, x, y: landHeight(x, z, map) + .5, z};
+    });
+    zoneLabelLayer.replaceChildren(...zoneLabels.map(({el}) => el));
+  }
+  if (!zoneLabels.length) return;
+  const rect = canvas.getBoundingClientRect();
+  for (const {el, x, y, z} of zoneLabels) {
+    zoneLabelAim.set(x, y, z).project(view.camera);
+    const {x: px, y: py, z: pz} = zoneLabelAim;
+    el.hidden = Math.abs(px) > 1 || Math.abs(py) > 1 || Math.abs(pz) > 1;
+    if (!el.hidden) {
+      el.style.left = rect.left + (px / 2 + .5) * rect.width + "px";
+      el.style.top = rect.top + (.5 - py / 2) * rect.height + "px";
+    }
+  }
+}
 
 function rebuildZoneOverlay() {
   while (zoneOverlay.children.length) {
@@ -3432,6 +3502,9 @@ function rebuildZoneOverlay() {
     mesh.renderOrder=900;zoneOverlay.add(mesh);
   }
   zoneOverlay.visible=editorMode === "zones" && $("chkZoneOverlay")?.checked!==false;
+  zoneLabelLayer.hidden = !zoneOverlay.visible;
+  zoneLabelsDirty = true;
+  needsRender = true;
   const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
   $("zoneCellCount").textContent=`${shown} district cells · ${protectedCount} protected`;
   const counts=Object.values(currentZones.cells??{}).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
@@ -3507,6 +3580,7 @@ function finishZoneStroke() {
   flushZoneBrushOverlay(performance.now(), true);
   const changed = zoneStroke.changed;
   zoneStroke = null;
+  if (changed) needsRender = true;
   brushPreviewUntil = 0;
   if (changed) {
     pushHistory({ refreshGround: false });
@@ -5355,6 +5429,7 @@ function frame(now) {
   const qualityChanged = usePreview !== showingMotionPreview;
   if (camChanged || needsRender || traffic.running || qualityChanged) {
     storyEditor.update(view.camera);
+    updateZoneLabels();
     if (editorMode === "fences") fenceEditor.render();
     updateSelectionBounds(); // foundation grading can move the building after input
     const drawStart = performance.now();
