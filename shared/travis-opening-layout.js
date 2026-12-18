@@ -37,6 +37,7 @@ export function withTravisOpeningAssets(map) {
 const point = (x,z) => ({x,z});
 
 function handoffEscape(map, handoff) {
+  if (!handoff) return [];
   const road = map.roads?.paths?.find((path) => path.id === "blue-spine");
   if (!road?.points?.length) return [];
   const curve = sampleRoadCurve(road.points, road.smooth, 2);
@@ -65,7 +66,7 @@ export function travisOpeningLocations(map, wake = wakeUpBrokeLocations(map)) {
   const handoff = storyPoint(map, "travis.handoff", wake.returnCar);
   return {
     PAY_N_SPRAY: { ...approach, radius: PAY_N_SPRAY_APPROACH_RADIUS },
-    TRAVIS_HANDOFF: { ...handoff, radius: 8 },
+    TRAVIS_HANDOFF: handoff && { ...handoff, radius: 8 },
     garage,
     escape: handoffEscape(map, handoff),
   };

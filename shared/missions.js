@@ -130,7 +130,7 @@ export function abandonMission(runner) {
   return true;
 }
 
-function effectiveStep(run) {
+export function effectiveStep(run) {
   const step = run.mission.steps[run.stepIndex];
   const route = run.choiceRoute;
   if (!step || route?.stepIndex !== run.stepIndex) return step;

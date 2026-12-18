@@ -1,8 +1,7 @@
 
 export const STORY_REGION = "vice-key-1";
 
-// Stable wire/editor/saved-map keys. Order in each mission is the display
-// sequence; auxiliary vehicle/staging markers do not draw extra route legs.
+// Stable saved-map keys, grouped by origin. Workshop steps determine route order.
 export const STORY_MISSIONS = Object.freeze([
   {
     id: "wake_up_broke", name: "Wake Up Broke", points: [

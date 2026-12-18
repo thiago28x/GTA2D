@@ -21,6 +21,14 @@ This is the implementation and rollout guide for the complete local Vice Key cha
 
 The **category is for browsing**, not a switch that changes gameplay. Gameplay comes from the ordered steps and their parameters. A fetch job and a passenger job both use the same zone check; the passenger job adds a matching pickup/drop-off pair and a late-pay rule. Combat, boat and plane are available as categories; those labels do not implement new objectives or claim that a vehicle has been tested.
 
+## Preview and edit a route
+
+Open Vice Key in [Map Editor](../map-editor.html), enter **Story Mode** and select a mission title. The purple dashes follow the game’s road navigator between ordered objectives. A shared marker such as **3/4** means both steps happen at that location. Return trips count toward the total distance even when they retrace the same street. A single-location scene gets one marker. A separate on-foot handoff uses a direct line.
+
+Select a choice to preview its effect on the next step. For **Pay Redban**, compare the bait shop and hotel routes. The safehouse is a reward and adds no driving leg. An **!** flags a missing location, including destinations on alternate branches. When a step is missing or roads are disconnected, the line stops at the gap.
+
+Select a step to inspect or move its pin. Check the other missions listed before changing a shared pin. **Fit route** returns to the full route, and **All editable pins** includes scene, vehicle and NPC positions. Save map changes with **Save File**. Reload the editor after saving mission definitions in the Workshop.
+
 ## Author a mission
 
 1. Open [Mission Workshop](http://127.0.0.1:5206/mission-dashboard.html) on the development machine. Use it for mission data, not for moving buildings or placing markers.

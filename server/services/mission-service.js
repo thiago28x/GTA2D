@@ -10,31 +10,12 @@ import {
 } from "../../shared/wake-up-broke.js";
 import { resolveMissionNpc } from "../../shared/npc-registry.js";
 import { DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, docksideText } from "../../shared/dockside-playtest.js";
-import { materializeWorkshop, missionOfferId } from "../../shared/story-workshop.js";
+import { addCourierOvertime, materializeWorkshop, missionOfferId } from "../../shared/story-workshop.js";
 import { REDBAN_HANDOFF_DELAY_MS, TRAVIS_REACTION } from "../../shared/travis-opening-layout.js";
 
 // The loopback playtest uses an isolated memory store. Preserve an active
 // attempt across a page reload without writing to production mission rows.
 const docksideRunsByStore = new WeakMap();
-
-function addCourierOvertime(catalog) {
-  const dockside = catalog.find(({ id }) => id === DOCKSIDE_MISSION);
-  const settlement = catalog.find(({ id }) => id === "pay_redban");
-  if (!dockside || !settlement?.reward.debtCash) return catalog;
-  const cash = Math.ceil(Math.max(0, settlement.reward.debtCash - settlement.reward.cash) / 2);
-  if (!cash) return catalog;
-  return [...catalog, ...[1, 2].map((number) => ({
-    ...dockside, id: "redban_overtime_" + number, overtime: true, requires: ["parole_check"],
-    title: "Redban's Courier Overtime " + number,
-    preview: "An optional paid run if you're short of Redban's settlement.",
-    briefing: "If you're short, take an extra parcel from the marina to Sundial Bait & Ice. Pays $" + cash + ".",
-    reward: { cash },
-    steps: [
-      { id: "pickup", type: "reach_zone", anchor: "MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Pick up Redban's extra parcel at the marina." },
-      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Deliver the extra parcel to Sundial Bait & Ice.", modifiers: { timeLimitSec: 50 } },
-    ],
-  }))];
-}
 
 export class MissionService {
   constructor(store, regionId, docksidePlaytest = null) {

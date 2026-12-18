@@ -119,6 +119,25 @@ export function materializeWorkshop(snapshot) {
   });
 }
 
+export function addCourierOvertime(catalog) {
+  const dockside = catalog.find(({ id }) => id === DOCKSIDE_MISSION);
+  const settlement = catalog.find(({ id }) => id === "pay_redban");
+  if (!dockside || !settlement?.reward.debtCash) return catalog;
+  const cash = Math.ceil(Math.max(0, settlement.reward.debtCash - settlement.reward.cash) / 2);
+  if (!cash) return catalog;
+  return [...catalog, ...[1, 2].map((number) => ({
+    ...dockside, id: "redban_overtime_" + number, overtime: true, requires: ["parole_check"],
+    title: "Redban's Courier Overtime " + number,
+    preview: "An optional paid run if you're short of Redban's settlement.",
+    briefing: "If you're short, take an extra parcel from the marina to Sundial Bait & Ice. Pays $" + cash + ".",
+    reward: { cash },
+    steps: [
+      { id: "pickup", type: "reach_zone", anchor: "MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Pick up Redban's extra parcel at the marina." },
+      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Deliver the extra parcel to Sundial Bait & Ice.", modifiers: { timeLimitSec: 50 } },
+    ],
+  }))];
+}
+
 export function workshopMeta() {
   return {
     categories: MISSION_CATEGORIES, anchors: WORKSHOP_ANCHORS,
