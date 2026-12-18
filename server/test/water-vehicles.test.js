@@ -33,7 +33,7 @@ describe("Water vehicles: pier spawning & driving physics", () => {
       terrain: { authoredOnly: true, noParkedVehicles: true, polygon: [[-10,-10],[10,-10],[10,10],[-10,10]] },
       roads: { paths: [] },
       objects: [
-        { id: "berth", source: "added", category: "pier", assetType: "pier:wide", pos: [15,0,0], rotY: Math.PI / 2 },
+        { id: "berth", source: "added", category: "pier", assetType: "pier:wide", pos: [15,0,0], rotY: -Math.PI / 2 },
         { id: "deleted", source: "added", category: "pier", assetType: "pier:short", pos: [0,0,15], rotY: 0, deleted: true },
       ],
     };

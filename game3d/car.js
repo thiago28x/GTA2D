@@ -1,6 +1,6 @@
 import { DOOR_SWING, buildCar } from "../cars3d/builders.js";
 import { attachVehicleDeformation, isHoodDeformableCar } from "../cars3d/deformations.js";
-import { surfaceHeight } from "../shared/island-math.js";
+import { OCEAN_SURFACE_Y, surfaceHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
@@ -16,6 +16,9 @@ import {
   getDamageSpeedMultiplier,
 } from "../shared/vehicle-damage.js";
 import { VehicleSuspension } from "./suspension.js";
+
+// Waterlines in each model's local Y: between the keel and the deck.
+const BOAT_WATERLINES = { jetSki: 0.30, speedboat: 0.43, sailboat: 0.49, airboat: 0.24 };
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));
@@ -79,8 +82,12 @@ export class DrivableVehicle {
     this.rotorSpool = 0;
     this._heliPitch = 0;
     this._heliRoll = 0;
-    this.groundY = groundY;
-    this.baseGroundY = groundY;
+    // Boats stay on the ocean plane at rest and underway, regardless of
+    // pier height or the ground clearance supplied for road vehicles.
+    this.baseGroundY = catalogSpec.category === "watercraft"
+      ? OCEAN_SURFACE_Y - (BOAT_WATERLINES[carId] ?? 0.32)
+      : groundY;
+    this.groundY = this.baseGroundY;
     this.map = map;
     this.sinking = false;
     this.sinkTimer = 0;
@@ -295,7 +302,7 @@ export class DrivableVehicle {
     this.sinkTimer += Math.max(0, dt || 0);
     const plungeT = Math.min(1, this.sinkTimer / 0.25);
     const sinkT = Math.min(1, Math.max(0, (this.sinkTimer - 0.15) / Math.max(0.1, VEHICLE_SINK_DURATION - 0.15)));
-    const waterSurfaceY = -0.74;
+    const waterSurfaceY = OCEAN_SURFACE_Y;
     if (this.sinkTimer < 0.25) {
       this.groundY = this.baseGroundY + (waterSurfaceY - this.baseGroundY) * plungeT;
     } else {

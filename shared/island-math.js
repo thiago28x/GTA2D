@@ -3,6 +3,7 @@ import { RUST_HARBOR_ID } from "./rust-harbor.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
 import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
 
+export const OCEAN_SURFACE_Y = -0.74;
 export const ISLAND_HALF_LEN = DEFAULT_TERRAIN.halfLen; // X: -124 .. +124 (248m long)
 export const BRIDGE_EXTENT = DEFAULT_TERRAIN.bridgeExtent; // Bridges extend out to +/-175
 

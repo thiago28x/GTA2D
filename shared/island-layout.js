@@ -865,14 +865,22 @@ function addMooredPierBoats(vehicles, map, rng) {
     const radius = spec.radius || 1.3;
     const c = Math.cos(pier.rotY), s = Math.sin(pier.rotY);
     const side = rng() < 0.5 ? -1 : 1;
-    const heading = pier.rotY + (rng() - 0.5) * 0.14;
-    // Respect edited rotation and prefer the original berth along the pier.
+    // An authored pier can be rotated end-for-end. Probe beyond both deck
+    // ends (where the deck itself cannot count as land) for its shore end.
+    const shoreHits = sign => [1, 3, 5, 8, 11].reduce((hits, beyond) => {
+      const d = (pier.length / 2 + beyond) * sign;
+      return hits + Number(isOnLandOrBridge(pier.x + s * d, pier.zCenter + c * d, 0, map));
+    }, 0);
+    const out = shoreHits(1) > shoreHits(-1) ? -1 : 1;
+    const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + (rng() - 0.5) * 0.14;
+    const heading = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    // Put the berth toward the open-water end, parallel to the pier.
     let spot;
     for (const along of [pier.length * 0.15 + 1, pier.length * 0.42]) {
       for (const berth of [side, -side]) {
         const lateral = berth * (pier.width * 0.5 + radius * 0.85 + 0.35);
-        const x = Math.round((pier.x + c * lateral + s * along) * 100) / 100;
-        const z = Math.round((pier.zCenter - s * lateral + c * along) * 100) / 100;
+        const x = Math.round((pier.x + c * lateral + s * along * out) * 100) / 100;
+        const z = Math.round((pier.zCenter - s * lateral + c * along * out) * 100) / 100;
         if (isOnLandOrBridge(x, z, 0, map)) continue;
         if (moorings.some(other => Math.hypot(other.x - x, other.z - z) <
           radius + (other.modelId === "seaplane" ? 3.2 : getVehicleSpec(other.modelId).radius) + 0.3)) continue;

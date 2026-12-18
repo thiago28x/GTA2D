@@ -20,6 +20,7 @@ import { createPalmTree, createLeafyTree } from "./foliage.js";
 import { WaterSystem } from "./water.js";
 
 import {
+  OCEAN_SURFACE_Y,
   ISLAND_HALF_LEN,
   BRIDGE_EXTENT,
   CROSS_STREETS_X,
@@ -803,7 +804,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   // =========================================================
   const ocean = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), oceanMat);
   ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = -0.74;
+  ocean.position.y = OCEAN_SURFACE_Y;
   ocean.receiveShadow = true;
   root.add(ocean);
 
