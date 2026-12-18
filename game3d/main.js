@@ -3622,8 +3622,8 @@ function drawStaticMinimap() {
 drawStaticMinimap();
 
 // Fullscreen island map (M): literal top-down render of the actual island
-// (orthographic overview camera), traffic/NPCs/vehicles hidden, low-LOD
-// pixel scale, name plates for missions / named NPCs / enterable
+// (orthographic overview camera), traffic/NPCs/vehicles hidden,
+// full-resolution rendering, name plates for missions / named NPCs / enterable
 // interiors. SFX pause while it is open.
 let mapPrevPixelScale = null;
 const islandMap = new IslandMap({
@@ -3669,7 +3669,7 @@ const islandMap = new IslandMap({
       input.brake = input.sprint = false;
       sfxHornStop();
       mapPrevPixelScale = renderer.pixelScale;
-      renderer.setPixelScale(4); // low LOD while mapping
+      renderer.setPixelScale(1); // no pixel downsampling on the full-screen map
       setCameraMode("overview");
       worldVehicles.group.visible = false; // no traffic
       npcRenderer.group.visible = false;
