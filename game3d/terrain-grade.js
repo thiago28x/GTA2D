@@ -146,6 +146,41 @@ export function buildGradedCap(shapes, map, material) {
   return mesh;
 }
 
+// Share the cap attributes so no coastline edges, grade, or shading change.
+// Only the triangle indices are partitioned; culling uses tight patch bounds.
+export function chunkGradedCap(mesh, cell = 96) {
+  const group = new THREE.Group();
+  group.name = "Editor terrain chunks";
+  const { index, attributes } = mesh.geometry;
+  const { position } = attributes;
+  const buckets = new Map();
+  const point = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    const x = Math.floor((position.getX(a) + position.getX(b) + position.getX(c)) / (3 * cell));
+    const z = Math.floor((position.getZ(a) + position.getZ(b) + position.getZ(c)) / (3 * cell));
+    const key = x + "," + z;
+    let bucket = buckets.get(key);
+    if (!bucket) buckets.set(key, bucket = { indices: [], bounds: new THREE.Box3() });
+    bucket.indices.push(a, b, c);
+    bucket.bounds.expandByPoint(point.fromBufferAttribute(position, a));
+    bucket.bounds.expandByPoint(point.fromBufferAttribute(position, b));
+    bucket.bounds.expandByPoint(point.fromBufferAttribute(position, c));
+  }
+  for (const { indices, bounds } of buckets.values()) {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+    geometry.setIndex(indices);
+    geometry.boundingBox = bounds;
+    geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const chunk = new THREE.Mesh(geometry, mesh.material);
+    chunk.receiveShadow = mesh.receiveShadow;
+    chunk.matrixAutoUpdate = false;
+    group.add(chunk);
+  }
+  return group;
+}
+
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
 export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {

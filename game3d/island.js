@@ -1,7 +1,7 @@
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
-import { buildGradedCap, drapeMeshes } from "./terrain-grade.js";
+import { buildGradedCap, chunkGradedCap, drapeMeshes } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
@@ -738,7 +738,7 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullable
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
-export function buildIslandTerrain(map = null, roadFootprints = null) {
+export function buildIslandTerrain(map = null, roadFootprints = null, { editorTerrainChunks = false } = {}) {
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -863,11 +863,13 @@ export function buildIslandTerrain(map = null, roadFootprints = null) {
 
   let northPts = [];
   let southPts = [];
+  let gradedCap, gradedChunks;
   let landGroup = new THREE.Group();
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
   function buildLandMeshes(activeMap) {
+    gradedCap = gradedChunks = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
     const activeHalfLen = getIslandHalfLen(activeMap);
@@ -971,7 +973,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null) {
         .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
       islandGeo.clearGroups();
       islandGeo.setIndex(walls);
-      grp.add(buildGradedCap(islands,activeMap,surface));
+      gradedCap = buildGradedCap(islands,activeMap,surface);
+      grp.add(gradedCap);
     }
     const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
     islandMesh.position.y = 0.0;
@@ -1127,6 +1130,15 @@ export function buildIslandTerrain(map = null, roadFootprints = null) {
     get poleGroup() { return poleGroup; },
     rebuildRoads,
     rebuildTerrain,
+    setTerrainChunksVisible(visible) {
+      if (!editorTerrainChunks || !gradedCap) return;
+      if (visible && !gradedChunks) {
+        gradedChunks = chunkGradedCap(gradedCap);
+        landGroup.add(gradedChunks);
+      }
+      gradedCap.visible = !visible;
+      if (gradedChunks) gradedChunks.visible = visible;
+    },
     rebuildWalkways,
     setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },

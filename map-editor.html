@@ -935,7 +935,7 @@ function rebuildBaseWorld(mapConfig) {
     for (const obj of defaultObjects.values()) disposeRecordBatch(obj);
   }
 
-  island = buildIslandTerrain(normalized, roadFootprints);
+  island = buildIslandTerrain(normalized, roadFootprints, { editorTerrainChunks: true });
   island.group.name = "LockedTerrain";
   view.scene.add(island.group);
 
@@ -5314,9 +5314,15 @@ function frame(now) {
     // redrawing full-detail objects and post effects around every new dab.
     view.outlineStrength = usePreview || cam.halfH > 45 ? 0 : 0.78;
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
+    const closeView = view.camera.right < 120 && cam.halfH < 65;
+    // Avoid repartitioning each temporary cap while a terrain stroke is rebuilding it.
+    island.setTerrainChunksVisible(closeView && !stroke);
     if (usePreview) {
-      motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }),
-        { reuse: brushInMotion && !qualityChanged && !brushObjectsChanged && !camChanged });
+      const cameraOnly = camChanged && !needsRender && !brushInMotion;
+      motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }), {
+        spatial: closeView,
+        reuse: !qualityChanged && !brushObjectsChanged && (cameraOnly || brushInMotion && !camChanged),
+      });
     } else {
       updateEditorShadows();
       if (qualityChanged) view.requestShadowUpdate();

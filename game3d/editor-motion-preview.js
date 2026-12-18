@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+const CHUNK_SIZE = 72;
 const COLORS = {
   building: 0xaea08b, pier: 0x9b8063, car: 0xa58f7c, foliage: 0x68864e,
   flat: 0x9c9789, fence: 0x797163, prop: 0x8e8271, beach: 0xc2aa82,
@@ -64,8 +65,8 @@ export class EditorMotionPreview {
     return result;
   }
 
-  batch(geometry, capacity) {
-    let entry = this.batches.get(geometry);
+  batch(key, geometry, capacity) {
+    let entry = this.batches.get(key);
     if (entry && entry.instanceMatrix.count >= capacity) return entry;
     if (entry) {
       this.group.remove(entry);
@@ -73,44 +74,58 @@ export class EditorMotionPreview {
     }
     entry = new THREE.InstancedMesh(geometry, this.material, Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, capacity)))));
     entry.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    entry.frustumCulled = false;
     this.group.add(entry);
-    this.batches.set(geometry, entry);
+    this.batches.set(key, entry);
     return entry;
   }
 
-  update(root, records) {
+  update(root, records, spatial = false) {
     if (root.matrixAutoUpdate) root.updateMatrix();
     this.group.matrix.copy(root.matrix);
     this.group.matrixWorldNeedsUpdate = true;
-    const boxes = this.batch(this.box, records.size);
-    const trees = this.batch(this.canopy, records.size);
-    boxes.count = trees.count = 0;
+    const buckets = new Map();
     for (const { obj, category, deleted } of records.values()) {
       if (deleted || !obj.visible || obj.parent !== root) continue;
-      const { size, center, paint, empty } = this.bounds(obj);
-      if (empty) continue;
-      if (obj.matrixAutoUpdate) obj.updateMatrix();
-      const leafy = category === "foliage";
-      const mesh = leafy ? trees : boxes;
-      this.offset.makeScale(Math.max(.05, size.x), Math.max(.035, size.y), Math.max(.05, size.z));
-      this.offset.setPosition(center);
-      this.matrix.multiplyMatrices(obj.matrix, this.offset);
-      this.color.setHex(COLORS[category] ?? COLORS.prop);
-      if (paint && !leafy) this.color.lerp(paint, .54);
-      mesh.setMatrixAt(mesh.count, this.matrix);
-      mesh.setColorAt(mesh.count++, this.color);
+      const bounds = this.bounds(obj);
+      if (bounds.empty) continue;
+      const geometry = category === "foliage" ? this.canopy : this.box;
+      const key = spatial ? geometry.id + ":" + Math.floor(obj.position.x / CHUNK_SIZE) + ":" + Math.floor(obj.position.z / CHUNK_SIZE) : geometry;
+      let bucket = buckets.get(key);
+      if (!bucket) buckets.set(key, bucket = { geometry, entries: [] });
+      bucket.entries.push({ obj, category, bounds });
     }
-    for (const mesh of [boxes, trees]) {
+    for (const [key, mesh] of this.batches) {
+      if (buckets.has(key)) continue;
+      mesh.removeFromParent();
+      mesh.dispose();
+      this.batches.delete(key);
+    }
+    for (const [key, { geometry, entries }] of buckets) {
+      const mesh = this.batch(key, geometry, entries.length);
+      mesh.count = 0;
+      mesh.frustumCulled = spatial;
+      for (const { obj, category, bounds: { size, center, paint } } of entries) {
+        if (obj.matrixAutoUpdate) obj.updateMatrix();
+        this.offset.makeScale(Math.max(.05, size.x), Math.max(.035, size.y), Math.max(.05, size.z));
+        this.offset.setPosition(center);
+        this.matrix.multiplyMatrices(obj.matrix, this.offset);
+        this.color.setHex(COLORS[category] ?? COLORS.prop);
+        if (paint && category !== "foliage") this.color.lerp(paint, .54);
+        mesh.setMatrixAt(mesh.count, this.matrix);
+        mesh.setColorAt(mesh.count++, this.color);
+      }
+      // Bounds change only with preview data, not as the camera pans.
+      if (spatial) mesh.computeBoundingSphere();
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
-  render(root, records, draw, { reuse = false } = {}) {
-    if (!reuse || this.lastRoot !== root) {
-      this.update(root, records);
+  render(root, records, draw, { reuse = false, spatial = false } = {}) {
+    if (!reuse || this.lastRoot !== root || this.lastSpatial !== spatial) {
+      this.update(root, records, spatial);
       this.lastRoot = root;
+      this.lastSpatial = spatial;
     }
     const wasVisible = root.visible;
     root.visible = false;
