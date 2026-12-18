@@ -23,7 +23,7 @@ export const PICKUP_TYPES = Object.freeze({
 
 // Caps keep dense maps from flooding the world; selection is deterministic
 // (sorted by anchor id), so client and server always agree.
-const PICKUP_CAPS = Object.freeze({ health: 6, armor: 4, ammo: 8, money: 12 });
+const PICKUP_CAPS = Object.freeze({ health: 2, armor: 1, ammo: 2, money: 4 });
 
 const AMMO_WEAPONS = Object.freeze([
   Object.freeze({ weaponId: "pistol", amount: 36 }),
@@ -119,12 +119,12 @@ export function derivePickups(buildingAnchors = []) {
 }
 
 // ---------------------------------------------------------------------------
-// Golden flamingo collectibles: 20 hidden spots, $100 each, milestone
+// Golden flamingo collectibles: up to 6 hidden spots per region, $100 each, milestone
 // bonuses, per-player persistence (player_flags). Same event-driven claim
 // path as pickups; never respawn for a player who collected one.
 // ---------------------------------------------------------------------------
 
-export const COLLECTIBLE_COUNT = 20;
+export const COLLECTIBLE_COUNT = 6;
 export const COLLECTIBLE_REWARD = 100;
 export const COLLECTIBLE_MILESTONES = Object.freeze({ 5: 250, 10: 500, 15: 750, 20: 1000 });
 
@@ -139,8 +139,8 @@ function isTrailer(anchor) {
  * Derive up to COLLECTIBLE_COUNT flamingo spots from building anchors and
  * pier defs. Candidate spots are anchor-relative (backs, corners, pier
  * ends, water-tower base); selection is deterministic with a minimum
- * separation that relaxes only if the map is too sparse to reach 20.
- * Returns [{ id, anchorId, x, z }] — fewer than 20 only when the map has
+ * separation that relaxes only if the map is too sparse to hit the cap.
+ * Returns [{ id, anchorId, x, z }] — fewer than the cap when the map has
  * almost no buildings/piers to hide behind.
  */
 export function deriveCollectibles(buildingAnchors = [], pierDefs = []) {

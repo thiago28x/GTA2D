@@ -476,12 +476,12 @@ import { deriveCollectibles } from "../../shared/pickups.js";
 import { getPierDefs } from "../../shared/island-math.js";
 
 describe("golden flamingos", () => {
-  test("derives 20 distinct spots from a built-up map, deterministic", () => {
+  test("derives six distinct spots from a built-up map, deterministic", () => {
     const layout = buildIslandStaticLayout({ map: null });
     const a = deriveCollectibles(layout.buildingAnchors, getPierDefs(null));
     const b = deriveCollectibles([...layout.buildingAnchors].reverse(), getPierDefs(null));
-    expect(a.length).toBe(20);
-    expect(new Set(a.map((c) => c.id)).size).toBe(20);
+    expect(a.length).toBe(6);
+    expect(new Set(a.map((c) => c.id)).size).toBe(6);
     expect(a.map((c) => c.id).sort()).toEqual(b.map((c) => c.id).sort());
   });
 

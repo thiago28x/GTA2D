@@ -560,7 +560,7 @@ function updateFlamingoHud() {
   const el = document.getElementById("hudFlamingos");
   if (!el) return;
   el.hidden = worldCollectibles.length === 0;
-  el.textContent = `🦩 ${collectedFlamingos.size}/${worldCollectibles.length}`;
+  el.textContent = `🦩 ${worldCollectibles.filter(({ id }) => collectedFlamingos.has(id)).length}/${worldCollectibles.length}`;
 }
 pickupWorld.addCollectibles(worldCollectibles, collectedFlamingos);
 updateFlamingoHud();
