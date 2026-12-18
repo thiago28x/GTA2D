@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { paintCherryPoppersSide, paintCherryPoppersWindshield } from "./cherry-poppers-truck.js";
 
 function hexToRgb(hex) {
   const n = typeof hex === "number" ? hex : parseInt(String(hex).replace("#", ""), 16);
@@ -118,7 +119,7 @@ export function createCarWrapTexture(spec) {
   const h = WRAP_TEX_H;
   const { palette, features = {} } = spec;
   // Only the Corsa fascia needs half-pixel curves. Keep the same UV layout.
-  const scale = features.livery === "corsa" ? 2 : 1;
+  const scale = features.livery === "corsa" || features.iceCreamLivery ? 2 : 1;
   const canvas = document.createElement("canvas");
   canvas.width = w * scale;
   canvas.height = h * scale;
@@ -372,6 +373,11 @@ export function createCarWrapTexture(spec) {
     ctx.fillRect(14, y0 + (features.busLivery ? 6 : 3), 4, 1);
   }
 
+  if (features.iceCreamLivery) {
+    const {y0,y1}=WRAP_BANDS.windshield;
+    paintCherryPoppersWindshield(ctx,w,y0,y1,palette);
+  }
+
   // 5. Roof (t=0 front at y1-1 -> t=1 back at y0)
   {
     const { y0, y1 } = WRAP_BANDS.roof;
@@ -612,8 +618,9 @@ export function createCarSideTexture(spec) {
   const spanY = bounds.yMax - bounds.yMin;
 
   // ~18 texels per world unit for crisp windows, pillars, seams, and liveries
-  const texW = Math.max(48, Math.round(spanX * 18));
-  const texH = Math.max(18, Math.round(spanY * 18));
+  const density = features.iceCreamLivery ? 36 : 18;
+  const texW = Math.max(48, Math.round(spanX * density));
+  const texH = Math.max(18, Math.round(spanY * density));
 
   const canvas = document.createElement("canvas");
   canvas.width = texW;
@@ -746,28 +753,7 @@ export function createCarSideTexture(spec) {
     ctx.fillRect(0, stripeY, texW, 2);
   }
 
-  if (features.iceCreamLivery) {
-    // Pink roof band, pink/white striped serving awning & dark counter window
-    const topBandH = Math.round(texH * 0.24);
-    ctx.fillStyle = palette.roof || "#f48fb1";
-    ctx.fillRect(0, 0, texW, topBandH);
-
-    const winX = Math.round(toPxX(-1.1));
-    const winW = Math.max(12, Math.round((1.35 / spanX) * texW));
-    const winY = Math.round(toPxY(bounds.yMax - 0.38));
-    const winH = Math.max(6, Math.round((0.52 / spanY) * texH));
-    ctx.fillStyle = "#1c1f28";
-    ctx.fillRect(winX, winY, winW, winH);
-    // Pink & white striped awning above serving window
-    for (let ax = winX - 1; ax < winX + winW + 1; ax += 2) {
-      ctx.fillStyle = ((ax - winX) >> 1) % 2 === 0 ? "#f06292" : "#fff8f0";
-      ctx.fillRect(ax, winY - 2, 2, 3);
-    }
-    // Pink lower pastel stripe
-    const lowStripeY = Math.round(toPxY(bounds.yMin + 0.32));
-    ctx.fillStyle = "#f48fb1";
-    ctx.fillRect(0, lowStripeY, texW, 2);
-  }
+  if (features.iceCreamLivery) paintCherryPoppersSide(ctx,texW,texH,toPxX,toPxY,palette);
 
   if (features.busLivery) {
     // Teal lower transit stripe & top trim stripe
