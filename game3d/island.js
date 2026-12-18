@@ -868,7 +868,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
-  function buildLandMeshes(activeMap) {
+  function buildLandMeshes(activeMap, brushPreview = false) {
     gradedCap = gradedChunks = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
@@ -973,7 +973,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
         .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
       islandGeo.clearGroups();
       islandGeo.setIndex(walls);
-      gradedCap = buildGradedCap(islands,activeMap,surface);
+      gradedCap = buildGradedCap(islands,activeMap,surface,brushPreview);
       grp.add(gradedCap);
     }
     const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
@@ -1114,12 +1114,12 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   }
 
   // Piers are now spawned as editable world objects in game3d/world.js
-  function rebuildTerrain(nextMap) {
+  function rebuildTerrain(nextMap, { brushPreview = false } = {}) {
     root.remove(landGroup);
     disposeGroupGeometries(landGroup);
-    landGroup = buildLandMeshes(nextMap);
+    landGroup = buildLandMeshes(nextMap, brushPreview);
     root.add(landGroup);
-    rebuildWalkways(nextMap);
+    if (!brushPreview) rebuildWalkways(nextMap);
 
     water.updateTerrain(nextMap);
   }
@@ -1142,8 +1142,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     rebuildWalkways,
     setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },
-    paintBeachSegment(stroke) {
-      beachSurface.drawSegment(stroke, stroke.points.length - 2);
+    paintBeachStroke(stroke) {
+      for (let i = 0; i < stroke.points.length; i += 2) beachSurface.drawSegment(stroke, i);
     },
     get northPts() { return northPts; },
     get southPts() { return southPts; },

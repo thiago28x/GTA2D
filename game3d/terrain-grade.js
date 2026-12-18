@@ -59,7 +59,7 @@ function patchNoise(x,z) {
 
 // Split ground faces along long edges before sampling the height field. This
 // preserves every original coastline/hole edge without a rectangular mask.
-export function buildGradedCap(shapes, map, material) {
+export function buildGradedCap(shapes, map, material, brushPreview = false) {
   const flat = new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2);
   const attr = flat.attributes.position, index = flat.index;
   const pos = [], uv = [], colors=[], normals = [], indices = [], verts = new Map();
@@ -86,6 +86,7 @@ export function buildGradedCap(shapes, map, material) {
       tint.setRGB(light*(.98-lush*.24),light*(.86+lush*.29),light*(.76-lush*.23));
       colors.push(tint.r,tint.g,tint.b);
     }
+    if (brushPreview) return i;
     const dx = (landHeight(x+.18,z,map)-landHeight(x-.18,z,map))/.36;
     const dz = (landHeight(x,z+.18,map)-landHeight(x,z-.18,map))/.36;
     const len = Math.hypot(dx,1,dz);
@@ -93,7 +94,9 @@ export function buildGradedCap(shapes, map, material) {
     return i;
   }
   const distance = (a,b) => (a[0]-b[0])**2+(a[1]-b[1])**2;
-  const fineGrade = map?.regionId === "vice-key-1";
+  // Keep the exact shoreline when painting. Only reduce inland slope sampling.
+  const maxEdgeSq = (brushPreview ? 16 : 3.3) ** 2;
+  const fineGrade = !brushPreview && map?.regionId === "vice-key-1";
   const mids = new Map();
   function gradeY(x,z) {
     const key = x.toFixed(5)+","+z.toFixed(5);
@@ -115,7 +118,7 @@ export function buildGradedCap(shapes, map, material) {
     // short, bounded second pass. Coastline points and the height field stay fixed.
     let edge;
     if (depth < 20) {
-      if (largest > 3.3**2) edge = largest === ab ? [a,b,c] : largest === bc ? [b,c,a] : [c,a,b];
+      if (largest > maxEdgeSq) edge = largest === ab ? [a,b,c] : largest === bc ? [b,c,a] : [c,a,b];
       else if (fineGrade) edge = [
         gradeEdge(a,b,ab) && [a,b,c,ab], gradeEdge(b,c,bc) && [b,c,a,bc],
         gradeEdge(c,a,ca) && [c,a,b,ca],
@@ -138,8 +141,9 @@ export function buildGradedCap(shapes, map, material) {
   geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
   if(colors.length)geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  geo.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));
   geo.setIndex(indices);
+  if (brushPreview) geo.computeVertexNormals();
+  else geo.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));
   const mesh = new THREE.Mesh(geo,material);
   mesh.receiveShadow=true;
   mesh.name="Graded ground";
