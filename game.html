@@ -50,6 +50,34 @@
       cursor: crosshair;
     }
 
+    #gameCanvas.frozen {
+      filter: grayscale(1) brightness(.78) contrast(1.15);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #gameCanvas.frozen {
+        animation: captureZoom var(--capture-duration) ease-out forwards;
+      }
+    }
+    @keyframes captureZoom {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+    #captureScreen:not([hidden]) {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      display: grid;
+      place-items: center;
+      background: rgb(0 0 0 / 9%);
+      cursor: default;
+      touch-action: none;
+    }
+    #captureScreen canvas {
+      width: min(78vw, 63vh);
+      image-rendering: pixelated;
+      transform: translateY(14%);
+    }
+
     /* Full-screen boot cover: hides the default spawn -> saved-checkpoint jump. */
     #loadingScreen {
       position: fixed;
@@ -1888,6 +1916,7 @@
   </div>
 
   <canvas id="gameCanvas" tabindex="-1"></canvas>
+  <div id="captureScreen" role="alert" hidden><canvas></canvas></div>
 
   <div id="mobileControls" class="mobile-controls" hidden aria-label="Touch controls">
     <div class="mobile-aim-zone" aria-hidden="true"><span class="mobile-aim-reticle"></span></div>

@@ -478,6 +478,56 @@ const npcManager = new NpcManager({
 });
 const policeView = new PoliceView(renderer.scene, regionMap);
 let respawns = 0;
+const captureScreen = document.getElementById("captureScreen");
+const captureSound = new Audio(new URL("../assets/music/sfx/erro.mp3", import.meta.url).href);
+let captureUntil = 0;
+let waitingForSpawn = false;
+
+// Draw the two titles on a low-resolution grid for crisp, stepped edges.
+const titleGlyphs = {
+  W: "M0 0H11V14H13V0H24V14H26V0H37L33 29H21L19 21L17 29H4Z",
+  A: "M0 29V2L2 0H20L22 2V29H12V19H10V29ZM10 8V12H12V8Z",
+  S: "M22 9H12V7H10V11H20L22 13V27L20 29H2L0 27V20H10V22H12V18H2L0 16V2L2 0H20L22 2Z",
+  T: "M0 0H23V10H16V22H18V12H23V27L21 29H7L5 27V10H0Z",
+  E: "M0 0H18V8H10V11H16V19H10V21H18V29H0Z",
+  D: "M0 0H20L22 2V27L20 29H0ZM10 8V21H12V8Z",
+  B: "M0 0H20L22 2V12L20 14L22 16V27L20 29H0ZM10 7V11H13V7ZM10 18V22H13V18Z",
+  U: "M0 0H10V21H12V0H22V27L20 29H2L0 27Z",
+};
+
+function showCapture(outcome) {
+  const title = captureScreen.querySelector("canvas");
+  const ctx = title.getContext("2d");
+  const glyphs = [...outcome].map(letter => new Path2D(titleGlyphs[letter]));
+  title.width = outcome === "WASTED" ? 153 : 138;
+  title.height = 34;
+  ctx.translate(2, 2);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "#1b080e";
+  ctx.fillStyle = "#ac292b";
+  glyphs.forEach((glyph, i) => {
+    ctx.stroke(glyph);
+    ctx.fill(glyph, "evenodd");
+    const letter = outcome[i];
+    ctx.translate(({ W: 38, T: 24, E: 19 })[letter] ?? 23, 0);
+  });
+  captureScreen.setAttribute("aria-label", outcome);
+  captureScreen.hidden = false;
+  canvas.classList.add("frozen");
+  canvas.style.setProperty("--capture-duration", NET_DEFAULTS.RESPAWN_DELAY_SECONDS + "s");
+  captureUntil = performance.now() + NET_DEFAULTS.RESPAWN_DELAY_SECONDS * 1000;
+  captureSound.volume = sfxVolume;
+  captureSound.currentTime = 0;
+  captureSound.play().catch(() => {});
+}
+
+function hideCapture() {
+  captureScreen.hidden = true;
+  canvas.classList.remove("frozen");
+  captureUntil = 0;
+  waitingForSpawn = false;
+}
 let confirmedKills = 0;
 const npcRenderer = new NpcRenderer(renderer.scene, regionMap);
 const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap);
@@ -878,6 +928,7 @@ const net = new NetClient({
     // No server means there is no saved checkpoint to restore: the default
     // spawn is already the final one, so loading can complete.
     if (status === "offline") {
+      hideCapture();
       policeView.sync({ units: [], people: [], stars: 0, hp: 100 }, () => {});
       markSpawnSettled("offline");
       if (missionState) applyMissionState(null);
@@ -1032,6 +1083,7 @@ const net = new NetClient({
     pendingInteriorDoor = null;
     pendingInteriorExit = false;
     respawns = 0;
+    hideCapture();
     confirmedKills = 0;
     if (Number.isFinite(msg.money)) {
       profileMoney = msg.money;
@@ -1081,6 +1133,10 @@ const net = new NetClient({
     // Private interior: street snapshots must not reconcile the local room.
     if (interiorState || pendingInteriorDoor) return;
     if (msg.police) {
+      if (waitingForSpawn && !msg.police.respawning) {
+        player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
+      }
+      waitingForSpawn = !!msg.police.respawning;
       if (msg.police.kills > confirmedKills) {
         confirmedKills = msg.police.kills;
         shootingFx.triggerHitMarker(true);
@@ -1094,6 +1150,7 @@ const net = new NetClient({
       });
       if (respawns !== msg.police.respawns) {
         respawns = msg.police.respawns;
+        if (["BUSTED", "WASTED"].includes(msg.police.outcome)) showCapture(msg.police.outcome);
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
         pointerAim.fireHeld = false;
@@ -1533,6 +1590,7 @@ function getVehiclePriceLabel(vehicle) {
 }
 
 function toggleVehicleInteraction() {
+  if (captureUntil) return;
   if (player.isInVehicle) {
     const wasEntering = player.isEnteringVehicle;
     lastUsedVehicle = player.vehicle;
@@ -3016,6 +3074,7 @@ function getPointerAimHeading() {
 }
 
 function attemptFire(usePointerAim = true) {
+  if (captureUntil) return;
   if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen || paintGarage?.active) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
@@ -3857,6 +3916,10 @@ function tick(now) {
   const movementDt = Math.max(0, Math.min(NET_DEFAULTS.MAX_CATCHUP_SECONDS, (now - lastTime) / 1000));
   const dt = Math.min(0.1, movementDt);
   lastTime = now;
+  if (captureUntil) {
+    if (waitingForSpawn || now < captureUntil) return;
+    hideCapture();
+  }
   fpsFrameCount++;
   const fpsElapsed = now - fpsLastUpdatedAt;
   if (fpsElapsed >= 500) {
@@ -4177,6 +4240,16 @@ function tick(now) {
   renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
   const timeState = dayNight.update(dt);
+  const roomAtmos = interiorState ? interiorWorld.atmosphere : null;
+  if (roomAtmos) {
+    renderer.scene.background = roomAtmos.background;
+    renderer.sunLight.color.setHex(roomAtmos.sunColor);
+    renderer.sunLight.intensity = roomAtmos.sunIntensity;
+    if (renderer.sunLight.shadow && "intensity" in renderer.sunLight.shadow) {
+      renderer.sunLight.shadow.intensity = 0.45;
+    }
+    renderer.hemiLight.intensity = roomAtmos.hemiIntensity;
+  }
   updateMusicTrack(timeState.worldTime);
   updateMusicFade();
   worldVehicles.updateCloseups(dt, player, player.isInVehicle ? player.vehicle : null, renderer.mode === "overview");

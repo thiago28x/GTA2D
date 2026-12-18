@@ -24,6 +24,10 @@ class Workshop {
     this.frame = new THREE.Matrix4().makeRotationY(angle).setPosition(x,0,z);
   }
 
+  worldPos(x,y,z) {
+    return new THREE.Vector3(x,y,z).applyMatrix4(this.frame);
+  }
+
   part(shape, x,y,z, w,h,d, color, ry=0, rz=0, rx=0) {
     if (!this.batches.has(shape)) this.batches.set(shape, []);
     const matrix = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz,"YXZ"));
@@ -36,9 +40,9 @@ class Workshop {
   finish() {
     const animated = [];
     for (const [shape, parts] of this.batches) {
-      const geometry = shape === "round" ? new THREE.CylinderGeometry(.5,.5,1,12)
+      const geometry = shape === "round" || shape === "litRound" ? new THREE.CylinderGeometry(.5,.5,1,12)
         : shape === "ball" || shape === "fish" ? new THREE.SphereGeometry(.5,10,7) : new THREE.BoxGeometry();
-      const lit = shape === "lit" || shape === "meter";
+      const lit = shape === "lit" || shape === "litRound" || shape === "meter";
       const material = lit ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial();
       const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
       parts.forEach(({matrix,color},i) => {
@@ -75,13 +79,36 @@ class Workshop {
   }
 }
 
+function createGlowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createRadialGradient(16, 16, 1, 16, 16, 16);
+  grad.addColorStop(0.0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.32, "rgba(255,245,220,0.55)");
+  grad.addColorStop(0.68, "rgba(255,200,130,0.16)");
+  grad.addColorStop(1.0, "rgba(255,160,80,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 32, 32);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
 export function buildBar(type, plan, group) {
   const map = barFloor(type,plan,group);
   const emblems = [];
+  const flickers = [];
   const style = styles[type];
   const tiki = type === "tikiBar", neon = type === "neonBar";
+  const glowTex = tiki ? createGlowTexture() : null;
+  if (glowTex) emblems.push(glowTex);
   // Gentle fill keeps dark hair and dark clothes legible under the cutaway.
-  group.add(new THREE.HemisphereLight(0xffe8ce, 0x875a93, neon ? .42 : .55));
+  group.add(tiki
+    ? new THREE.HemisphereLight(0xb382c4, 0x45264c, .56)
+    : new THREE.HemisphereLight(0xffe8ce, 0x875a93, neon ? .42 : .55));
   const shop = new Workshop(group);
   const box = shop.part.bind(shop,"box");
   const glow = shop.part.bind(shop,"lit");
@@ -89,10 +116,30 @@ export function buildBar(type, plan, group) {
   const disc = (x,y,z,d,h,c) => shop.part("round",x,y,z,d,h,d,c);
   const sides = [-1,1];
 
-  function light(x,y,z,color,power,reach) {
+  function light(x,y,z,color,power,reach,flicker = 0) {
     const lamp = new THREE.PointLight(color,power,reach,1.65);
-    lamp.position.set(x,y,z);
+    lamp.position.copy(shop.worldPos(x,y,z));
     group.add(lamp);
+    if (flicker) flickers.push({ lamp, base: power, amp: flicker, phase: flickers.length * 2.1 });
+    return lamp;
+  }
+  function halo(x,y,z,color,size,opacity = .42,flicker = 0) {
+    if (!glowTex) return null;
+    const mat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.copy(shop.worldPos(x,y,z));
+    sprite.scale.set(size, size, 1);
+    sprite.layers.set(1);
+    group.add(sprite);
+    if (flicker) flickers.push({ sprite, base: size, amp: flicker, phase: flickers.length * 1.7 });
+    return sprite;
   }
   function lettering(text,x,y,z,w,h,color) {
     const label = createSignLettering(text,w,h,{color,depth:0});
@@ -127,7 +174,19 @@ export function buildBar(type, plan, group) {
       const gap = x-plan.exit.x;
       section(-length/2,gap-1.2);
       section(gap+1.2,length/2);
-      for (const side of sides) box(gap+side*1.26,.4,-.1,.16,.8,.34,brass);
+      for (const side of sides) {
+        const px = gap+side*1.26;
+        box(px,.4,-.1,.16,.8,.34,brass);
+        if (tiki) {
+          // Petite brass post lantern flanking the entrance rug.
+          box(px,.83,-.1,.21,.05,.21,ink);
+          glow(px,.95,-.1,.15,.19,.15,0xffcb6b);
+          box(px,1.07,-.1,.23,.05,.23,ink);
+          box(px,1.12,-.1,.12,.05,.12,brass);
+          halo(px,.95,-.06,0xffa648,.76,.40);
+          light(px,1.15,.36,0xff9a42,2.8,5.0);
+        }
+      }
     } else section(-length/2,length/2);
     if (neon) {
       glow(0,height+.076,-.12,length,.035,.065,kind ? 0xe44078 : 0x229bbf);
@@ -139,11 +198,17 @@ export function buildBar(type, plan, group) {
         for (const y of [.24,high-.14]) disc(u,y,-.12,.28,.1,brass);
       }
       if (!kind) {
+        const bulbPalette = [0xfff0c4, 0xff9e3b, 0xff7548, 0x7df2c8];
         for (let i=0; i<13; i++) {
           const t = (i+.5)/13, u = (t-.5)*length;
           const y = 2.92-.32*Math.sin(2*Math.PI*t)**2;
+          const bulbColor = bulbPalette[i%bulbPalette.length];
           box(u,y,0,length/13+.025,.036,.046,ink,0,-.28*Math.sin(4*Math.PI*t));
-          glow(u,y-.086,0,.115,.165,.116,[ivory,0xff9945,0x78efbe][i%3]);
+          glow(u,y-.086,0,.115,.165,.116,bulbColor);
+          halo(u,y-.086,.04,bulbColor,.58,.38);
+        }
+        if (angle !== 0) {
+          light(0,2.46,.65,0xff9a40,4.2,6.4);
         }
       }
     }
@@ -168,8 +233,14 @@ export function buildBar(type, plan, group) {
     box(x,y+.43,z,.04,.83,.04,ink);
     disc(x,y+.16,z,.28,.15,brass);
     disc(x,y,z,.68,.24,c);
+    if (tiki) shop.part("litRound",x,y,z,.695,.085,.695,0xffb14c);
     disc(x,y-.142,z,.72,.07,ink);
-    glow(x,y-.19,z,.46,.1,.46,0xffdb8e);
+    if (tiki) {
+      shop.part("litRound",x,y-.19,z,.46,.1,.46,0xffe8a8);
+      halo(x,y-.21,z,0xffb14c,1.35,.50);
+    } else {
+      glow(x,y-.19,z,.46,.1,.46,0xffdb8e);
+    }
   }
 
   for (const [kind,x,z,w,d,angle] of plan.fixtures) {
@@ -225,7 +296,16 @@ export function buildBar(type, plan, group) {
         disc(0,.88,0,w,.16,timber);
         disc(0,.971,0,w-.14,.042,tiki?0xe9974b:0xc68551);
         for (const side of sides) drink(side*.32,1,side*.13,side+1);
-        if (!tiki) plate(0,1,-.26);
+        if (tiki) {
+          // Warm hurricane votive candle in the center of each barrel table.
+          disc(0,1.005,-.05,.22,.03,brass);
+          shop.part("litRound",0,1.09,-.05,.16,.15,.16,0xe87a2c);
+          glow(0,1.16,-.05,.07,.10,.07,0xfff0b0);
+          halo(0,1.16,-.05,0xff9a3c,.84,.48,.05);
+          light(0,1.34,-.05,0xff8830,2.8,4.0,.06);
+        } else {
+          plate(0,1,-.26);
+        }
         break;
       case "palm":
         disc(0,.29,0,.69,.57,0xa64230);
@@ -236,6 +316,13 @@ export function buildBar(type, plan, group) {
           const a=i*2.4;
           box(.34*Math.cos(a),1.39+i%3*.14,-.34*Math.sin(a),1.04,.12,.32,
             [0x136d4f,0x39964c,0x91bb42][i%3],a,(i%3-1)*.48);
+        }
+        if (tiki) {
+          // Small emerald-green garden uplight nestled in the planter pot.
+          disc(.22,.67,.16,.14,.08,ink);
+          shop.part("litRound",.22,.72,.16,.10,.04,.10,0x76ffa8);
+          halo(.22,.76,.16,0x48e88d,.68,.38);
+          light(0,1.08,0,0x3ce688,2.6,4.2);
         }
         break;
       case "mask":
@@ -248,6 +335,15 @@ export function buildBar(type, plan, group) {
         box(0,1.36,.38,.16,.32,.2,brass);
         box(0,1.01,.34,.5,.26,.08,ink);
         for (const i of [-1,0,1]) box(.14*i,1.04,.41,.095,.16,.07,ivory);
+        if (tiki) {
+          // Brazier fire-bowl perched atop each tiki totem.
+          disc(0,2.52,0,.44,.14,ink);
+          disc(0,2.58,0,.48,.06,brass);
+          glow(0,2.66,0,.24,.18,.24,0xff7b2e);
+          glow(0,2.75,0,.13,.14,.13,0xffe07d);
+          halo(0,2.72,0,0xff7e30,1.15,.48,.07);
+          light(0,2.82,.32,0xff762b,3.2,4.6,.08);
+        }
         break;
       case "booth": {
         const velvet = neon?0x922353:jade;
@@ -362,9 +458,17 @@ export function buildBar(type, plan, group) {
     box(0,2.54,-5.26,5.3,.92,.15,0x114841);
     lettering("SALTY PARROT",0,2.54,-5.17,4.54,.84,0xffdf70);
     emblem(parrot(),-2.97,2.55,-5.12,.72);
+    // Brass gooseneck down-lamps illuminating the sign & liquor backbar.
+    for (const s of sides) {
+      box(1.45*s,3.06,-5.14,.10,.08,.36,brass);
+      disc(1.45*s,2.98,-4.96,.28,.12,brass);
+      glow(1.45*s,2.91,-4.96,.14,.06,.14,0xffe8a6);
+      halo(1.45*s,2.90,-4.94,0xffc062,.76,.42);
+    }
+    light(0,2.38,-4.65,0xffad52,4.4,6.4);
     for (const s of sides) {
       pendant(1.66*s,2.5,-1.87,0xcb5e26);
-      light(1.66*s,2.05,-1.65,0xff9637,3.4,4.2);
+      light(1.66*s,2.02,-1.65,0xff9436,7.2,7.0);
     }
   } else if (neon) {
     box(-1.7,2.57,-5.01,6.48,.96,.15,ink);
@@ -416,5 +520,16 @@ export function buildBar(type, plan, group) {
       disc(x,y,-2.45,.298,.094,ivory);
     }
   }
-  return {map, animate:shop.finish(), dispose:() => emblems.forEach(texture => texture.dispose())};
+  const animateMesh = shop.finish();
+  const animate = animateMesh || flickers.length
+    ? (time) => {
+      animateMesh?.(time);
+      for (const f of flickers) {
+        const wave = 1 + f.amp * (0.65 * Math.sin(time * 5.2 + f.phase) + 0.35 * Math.cos(time * 8.7 + f.phase * 1.4));
+        if (f.lamp) f.lamp.intensity = f.base * wave;
+        else if (f.sprite) f.sprite.scale.set(f.base * wave, f.base * wave, 1);
+      }
+    }
+    : null;
+  return {map, animate, dispose:() => emblems.forEach(texture => texture.dispose())};
 }

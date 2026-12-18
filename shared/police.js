@@ -5,6 +5,9 @@ import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { intersectRayBox } from "./weapons.js";
 import { getRandomRoadsideSpawn } from "./island-math.js";
+import { authoredResprayGarage, resprayGarage } from "./pay-n-spray-location.js";
+import { RESPRAY_RADIUS } from "./respray-checkout.js";
+import { extractGaragesFromMap } from "./vehicle-ownership.js";
 
 export const RESPONSE = [
   // points, units, cruiser speed, seconds unseen
@@ -103,6 +106,26 @@ function roadAlignedHeading(spawn, target) {
     : spawn.heading + Math.PI;
 }
 
+function garageArrestProtection(map) {
+  const garages = extractGaragesFromMap(map);
+  const respray = resprayGarage(map);
+  const building = authoredResprayGarage(map);
+  return (p) => {
+    if (garages.some((garage) => distance(p, garage) <= garage.radius)) return true;
+    if (!respray) return false;
+    if (distance(p, respray.apron) <= RESPRAY_RADIUS ||
+        distance(p, respray.approach) <= RESPRAY_RADIUS) return true;
+
+    // The open service bay is part of the map, so it has no interior flag.
+    const [x, , z] = building.pos;
+    const { x: sin, z: cos } = respray.facing;
+    const dx = p.x - x;
+    const dz = p.z - z;
+    return Math.abs(dx * cos - dz * sin) <= 2.96 * building.scale &&
+      Math.abs(dx * sin + dz * cos) <= 6 * building.scale;
+  };
+}
+
 export function newCase() {
   return {
     points: 0,
@@ -124,6 +147,7 @@ export function newCase() {
 export class Police {
   constructor(room) {
     this.room = room;
+    this.isInGarageArrestZone = garageArrestProtection(room.map);
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
     this.units = [];
@@ -169,6 +193,7 @@ export class Police {
   }
 
   report(p, points, noise = false) {
+    if (p.pendingRespawn) return;
     const c = p.law;
     if (noise && c.noise > 0) {
       c.last = point(p);
@@ -692,10 +717,13 @@ export class Police {
     for (const p of players.values()) {
       // Wanted is frozen inside a private interior: no decay, no dispatch,
       // no arrest/shots. Units wait outside until the player exits.
-      if (p.interior) continue;
+      if (p.interior || p.pendingRespawn) continue;
       const c = p.law;
       for (const k of ["noise", "dispatch", "notice", "grace", "hitDelay"]) c[k] = Math.max(0, c[k] - dt);
-      if (!c.stars) continue;
+      if (!c.stars) {
+        if (c.hp <= 0) this.clear(p, "WASTED");
+        continue;
+      }
       const squad = this.units.filter((u) => u.owner === p.netId && u.hp > 0);
       const [, count, , escape] = RESPONSE[c.stars - 1];
       let spotted = false;
@@ -715,7 +743,7 @@ export class Police {
         this.clear(p, "WASTED");
         continue;
       }
-      c.arrest = c.near ? c.arrest + dt : 0;
+      c.arrest = c.near && !this.isInGarageArrestZone(p) ? c.arrest + dt : 0;
       if (c.arrest >= 1.5) {
         this.clear(p, "BUSTED");
         continue;
@@ -760,6 +788,7 @@ export class Police {
       hp: c.hp,
       fine: c.fine,
       outcome: c.notice > 0 ? c.outcome : "",
+      respawning: !!p.pendingRespawn,
       respawns: c.respawns,
       arrest: round(c.arrest / 1.5),
       search: c.stars && c.unseen > 1 ? round(RESPONSE[c.stars - 1][3] - c.unseen) : 0,

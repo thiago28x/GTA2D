@@ -1,5 +1,6 @@
 import { grantWeapon } from "../../shared/weapons.js";
 import { unpackUnit } from "../../shared/police-wire.js";
+import { RESPONSE } from "../../shared/police.js";
 import { test, expect } from "bun:test";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
@@ -7,6 +8,9 @@ import { getMainRoadZ } from "../../shared/island-math.js";
 import { NetClient } from "../../game3d/net.js";
 import { connectSolo } from "../../game3d/solo.js";
 import { VEHICLE_STATE } from "../../shared/protocol.js";
+import { resprayGarage } from "../../shared/pay-n-spray-location.js";
+import { extractGaragesFromMap } from "../../shared/vehicle-ownership.js";
+import { loadRegionMap } from "../world/map-loader.js";
 
 const start = { x: 0, z: getMainRoadZ(0), heading: Math.PI / 2 };
 async function setup(options = {}) {
@@ -96,6 +100,55 @@ test("one star closes on a stationary suspect, arrests once and charges the ledg
   expect(store.ledger.size).toBe(1);
   expect(room.police.units.length).toBe(0);
 });
+
+test("the Pay 'n Spray bay, paint apron, and Afterhours service area reset arrest progress", async () => {
+  const map = loadRegionMap("vice-key-1");
+  const { room, p } = await setup({ map });
+  const respray = resprayGarage(map);
+  const afterhours = extractGaragesFromMap(map).find(({ id }) => id === "vk-public-garage-1");
+
+  room.police.report(p, RESPONSE[0][0]);
+  advance(room, 1);
+  // Simulate an officer already in arrest range regardless of collision geometry.
+  room.police.stepUnit = () => { p.law.near = true; };
+  for (const location of [respray.bay, respray.apron, afterhours]) {
+    Object.assign(p, { x: location.x, z: location.z });
+    Object.assign(room.police.units[0], { x: p.x, z: p.z });
+    p.law.arrest = 1.49;
+    advance(room, 1);
+    expect(p.law.arrest).toBe(0);
+    expect(p.law.outcome).toBe("");
+  }
+
+  Object.assign(p, start);
+  Object.assign(room.police.units[0], start);
+  advance(room, 1);
+  expect(p.law.arrest).toBeGreaterThan(0);
+});
+
+for (const outcome of ["WASTED", "BUSTED"]) {
+  test(`${outcome} holds the scene for three seconds before respawning once`, async () => {
+    const { room, p } = await setup();
+    if (outcome === "WASTED") {
+      p.law.hp = 0;
+    } else {
+      room.police.report(p, RESPONSE[0][0]);
+      advance(room, 1);
+      room.police.stepUnit = () => { p.law.near = true; };
+      p.law.arrest = 1.49;
+    }
+    advance(room, 1);
+    const snapshot = () => room.buildSnapshotFor(p.id).snapshot.police;
+    expect(snapshot()).toMatchObject({ outcome, respawns: 1, respawning: true });
+    const destination = p.pendingRespawn.spawn;
+    advance(room, 59);
+    expect(p).toMatchObject({ x: start.x, z: start.z });
+    expect(snapshot().respawning).toBe(true);
+    advance(room, 1);
+    expect(p).toMatchObject({ x: destination.x, z: destination.z });
+    expect(snapshot()).toMatchObject({ respawns: 1, respawning: false, hp: 100 });
+  });
+}
 
 test("five stars are escapable, reacquisition restarts search and escape costs nothing", async () => {
   const { room, p } = await setup();

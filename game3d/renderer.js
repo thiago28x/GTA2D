@@ -32,6 +32,7 @@ const POST_FRAG = /* glsl */ `
   uniform float uSunVisibility;
   uniform vec2 uSunScreenPosition;
   uniform float uAspect;
+  uniform float uInteriorMode;
 
   varying vec2 vUv;
 
@@ -61,39 +62,44 @@ const POST_FRAG = /* glsl */ `
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    // Keep the existing sky grade; don't grade streets and characters like the sky.
-    vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
-    skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
-    vec3 nightGrade = skyGrade * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
-    skyGrade = mix(skyGrade, nightGrade, uNightAmount * 0.58);
-    vec3 sunsetGrade = skyGrade * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
-    skyGrade = mix(skyGrade, sunsetGrade, uTwilight * 0.30);
+    if (uInteriorMode < 0.5) {
+      // Keep the existing sky grade; don't grade streets and characters like the sky.
+      vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
+      skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+      vec3 nightGrade = skyGrade * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
+      skyGrade = mix(skyGrade, nightGrade, uNightAmount * 0.58);
+      vec3 sunsetGrade = skyGrade * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
+      skyGrade = mix(skyGrade, sunsetGrade, uTwilight * 0.30);
 
-    // A little coolness in the darks, without tinting lamps or windows.
-    float coolShadows = uNightAmount * (1.0 - smoothstep(0.22, 0.68, luminance));
-    vec3 streetGrade = base * mix(vec3(1.0), vec3(0.92, 0.98, 1.035), coolShadows);
-    streetGrade += coolShadows * (vec3(0.050, 0.059, 0.068) + base * 0.14);
-    base = mix(streetGrade, skyGrade, skyMask);
+      // A little coolness in the darks, without tinting lamps or windows.
+      float coolShadows = uNightAmount * (1.0 - smoothstep(0.22, 0.68, luminance));
+      vec3 streetGrade = base * mix(vec3(1.0), vec3(0.92, 0.98, 1.035), coolShadows);
+      streetGrade += coolShadows * (vec3(0.050, 0.059, 0.068) + base * 0.14);
+      base = mix(streetGrade, skyGrade, skyMask);
+    }
 
     vec2 blurStep = uTexelSize * 2.0;
     vec3 bloom = vec3(0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(0.78), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(0.78), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(0.78), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(0.78), 0.0);
-    base += bloom * (0.10 + uTwilight * 0.24);
+    float bloomThresh = mix(0.78, 0.68, uInteriorMode);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
+    base += bloom * mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode);
 
-    vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
-    float sunDistance = length(sunDelta);
-    float sunHalo = exp(-sunDistance * sunDistance * 60.0);
-    vec3 warmGlow = vec3(1.0, 0.42, 0.22) * (sunHalo * 0.10);
-    base += warmGlow * skyMask * uSunVisibility;
+    if (uInteriorMode < 0.5) {
+      vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
+      float sunDistance = length(sunDelta);
+      float sunHalo = exp(-sunDistance * sunDistance * 60.0);
+      vec3 warmGlow = vec3(1.0, 0.42, 0.22) * (sunHalo * 0.10);
+      base += warmGlow * skyMask * uSunVisibility;
+    }
 
     vec3 horizonSRGB = linearToSRGB(uHorizonColor);
     float viewDist = dC * uCameraFar;
 
     if (uOutlineStrength <= 0.001) {
-      if (uIsPerspective > 0.5) {
+      if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
         float hazeNoOut = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
         base = mix(base, horizonSRGB, hazeNoOut * 0.34);
       }
@@ -144,7 +150,7 @@ const POST_FRAG = /* glsl */ `
     vec3 outCol = mix(base, inkColor, edge);
 
     // Subtle atmospheric horizon haze in perspective mode to separate depth & mask draw-distance culling
-    if (uIsPerspective > 0.5) {
+    if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
       float hazeT = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
       outCol = mix(outCol, horizonSRGB, hazeT * 0.34);
     }
@@ -252,6 +258,7 @@ export class PixelGameRenderer {
       uSunVisibility: { value: 0 },
       uSunScreenPosition: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 },
+      uInteriorMode: { value: 0 },
     };
 
     const postMat = new THREE.ShaderMaterial({
@@ -642,6 +649,7 @@ export class PixelGameRenderer {
   }
 
   render({ skipShadowUpdate = false } = {}) {
+    this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     // Color and outline passes share the same geometry and sunlight.

@@ -411,7 +411,7 @@ export class GameRoom {
     }
     player.lastReceivedSeq = input.seq;
     // A visit uses its own input stream and leaves the street position at the door.
-    if (player.interior || player.storyFreeze) return true;
+    if (player.interior || player.storyFreeze || player.pendingRespawn) return true;
     if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
       player.inputQueue.shift();
     }
@@ -424,7 +424,7 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.interior) return { ok: false, code: "IN_INTERIOR" };
     const target = this.vehicles.get(Number(vehicleNetId));
-    if (player.storyFreeze || target?.missionEscortLocked || target?.storyLocked ||
+    if (player.pendingRespawn || player.storyFreeze || target?.missionEscortLocked || target?.storyLocked ||
         (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
         (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
@@ -557,7 +557,7 @@ export class GameRoom {
     const p = this.players.get(playerId);
     // TODO(cashier robbery): allow threats at eligible counters (e.g. grocery)
     // through a validated robbery action. Never route indoor shots to street combat.
-    return !!p && !p.interior && !p.storyFreeze && this.combat.attack(p, message);
+    return !!p && !p.interior && !p.storyFreeze && !p.pendingRespawn && this.combat.attack(p, message);
   }
 
   _sendInteriorState(player) {
@@ -588,6 +588,7 @@ export class GameRoom {
       return {ok:false,code};
     };
     if (player.interior) return reject("ALREADY_INSIDE");
+    if (player.pendingRespawn) return reject("SCENE_ACTIVE");
     if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
       return reject("NOT_ON_FOOT");
     }
@@ -747,6 +748,13 @@ export class GameRoom {
 
   respawn(p, spawn) {
     if (p.vehicleId != null) this.handleVehicleExit(p.id);
+    resetMovement(p);
+    p.pendingRespawn = { spawn, remaining: NET_DEFAULTS.RESPAWN_DELAY_SECONDS };
+  }
+
+  finishRespawn(p) {
+    const { spawn } = p.pendingRespawn;
+    p.pendingRespawn = null;
     resetMovement(p);
     Object.assign(p, spawn, {
       mode: PLAYER_MODE.ON_FOOT, vehicleId: null, elevY: 0, speed: 0, vx: 0, vz: 0,
@@ -1014,6 +1022,7 @@ export class GameRoom {
   async removePlayer(playerId) {
     const player = this.players.get(playerId);
     if (!player) return false;
+    if (player.pendingRespawn) this.finishRespawn(player);
     this.travisCar?.pause(player, player.missions?.runner.run);
 
     if (player.mode === PLAYER_MODE.IN_VEHICLE) {
@@ -1067,6 +1076,11 @@ export class GameRoom {
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
+      if (player.pendingRespawn) {
+        player.pendingRespawn.remaining -= clampedDt;
+        if (player.pendingRespawn.remaining <= 1e-8) this.finishRespawn(player);
+        continue;
+      }
       if (player.interior || player.storyFreeze) continue;
       if (player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
@@ -1336,7 +1350,7 @@ export class GameRoom {
       const dirty = [];
       for (const player of this.players.values()) {
         if (!player.dirtyCheckpoint) continue;
-        const at = player.interior ? player.interior.returnAnchor : player;
+        const at = player.pendingRespawn?.spawn ?? player.interior?.returnAnchor ?? player;
         dirty.push({
           regionId: this.regionId,
           playerId: player.id,

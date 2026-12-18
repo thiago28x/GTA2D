@@ -489,6 +489,11 @@ const buildingsTab = document.getElementById("buildingsTab");
 const interiorsTab = document.getElementById("interiorsTab");
 const heading = document.querySelector(".panel h1");
 const exteriorBackground = renderer.scene.background;
+const exteriorLightState = {
+  hemiIntensity: renderer.hemiLight.intensity,
+  sunIntensity: renderer.sunLight.intensity,
+  sunColor: renderer.sunLight.color.clone(),
+};
 const roomBackground = new THREE.Color("#242333");
 let lastInterior = "bar";
 let exteriorView;
@@ -723,6 +728,12 @@ function selectCatalog() {
     lastInterior = type;
     preview.interior = createVisit(type, "preview");
     room.show(type, preview.interior.cast);
+    const atmos = room.atmosphere;
+    renderer.scene.background = atmos?.background ?? roomBackground;
+    renderer.hemiLight.intensity = atmos ? atmos.hemiIntensity : exteriorLightState.hemiIntensity;
+    renderer.sunLight.intensity = atmos ? atmos.sunIntensity : exteriorLightState.sunIntensity;
+    if (atmos) renderer.sunLight.color.setHex(atmos.sunColor);
+    else renderer.sunLight.color.copy(exteriorLightState.sunColor);
     startWalk();
     heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
     for (const button of interiorList.children) {
@@ -735,6 +746,9 @@ function selectCatalog() {
     player.group.visible = false;
     setFollow(false);
     room.hide();
+    renderer.hemiLight.intensity = exteriorLightState.hemiIntensity;
+    renderer.sunLight.intensity = exteriorLightState.sunIntensity;
+    renderer.sunLight.color.copy(exteriorLightState.sunColor);
     heading.textContent = "3D Pixel Buildings";
     els.title.textContent = exteriorView.title;
     renderer.azimuth = exteriorView.azimuth;

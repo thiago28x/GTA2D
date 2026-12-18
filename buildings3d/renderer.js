@@ -330,15 +330,18 @@ export class PixelBuildingRenderer {
 
   render() {
     // 1. Render main shaded color + depth at low pixel resolution
+    this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
     // 2. Render normals at low pixel resolution for crisp crease outlines
+    this.camera.layers.disable(1);
     this.scene.overrideMaterial = this.normalMaterial;
     this.renderer.setRenderTarget(this.normalTarget);
     this.renderer.render(this.scene, this.camera);
     this.scene.overrideMaterial = null;
+    this.camera.layers.enable(1);
 
     // 3. Composite pixel-art image + outlines onto full canvas
     this.renderer.setRenderTarget(null);

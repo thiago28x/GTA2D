@@ -14,6 +14,26 @@ import { interiorCast } from "../shared/interior-life.js";
 
 const DOOR_COLOR = 0xffd166;
 
+/** Simple, calm deep-purple vertical gradient backdrop for moody interiors. */
+export function createDeepPurpleBackdrop() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 4;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0.0, "#130a20");
+  grad.addColorStop(0.55, "#1e1032");
+  grad.addColorStop(1.0, "#2b1642");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
 function box(w, h, d, color, x = 0, y = 0, z = 0) {
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
@@ -86,18 +106,34 @@ export class InteriorWorld {
     this.type = null;
     this.people = null;
     this.time = 0;
+    this.atmosphere = null;
+    this._purpleBackdrop = null;
+  }
+
+  _getPurpleBackdrop() {
+    if (!this._purpleBackdrop) this._purpleBackdrop = createDeepPurpleBackdrop();
+    return this._purpleBackdrop;
   }
 
   show(type, cast = interiorCast(type)) {
     this.type = type;
     this._build(type);
+    const emissiveLift = type === "tikiBar" ? 0.13 : 0.38;
     this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
       if (m?.isMeshLambertMaterial && m.color && !node.isInstancedMesh) {
-        m.emissive.copy(m.color).multiplyScalar(0.38);
+        m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
+    this.atmosphere = type === "tikiBar"
+      ? {
+        background: this._getPurpleBackdrop(),
+        sunIntensity: 0.36,
+        sunColor: 0xb090cf,
+        hemiIntensity: 0.0,
+      }
+      : null;
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
@@ -109,6 +145,7 @@ export class InteriorWorld {
   hide() {
     this.group.visible = false;
     this.type = null;
+    this.atmosphere = null;
   }
 
   _clear() {
