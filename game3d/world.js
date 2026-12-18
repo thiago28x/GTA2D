@@ -1,3 +1,4 @@
+import { impoundColliders } from "../shared/impound-yard.js";
 import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
@@ -715,6 +716,7 @@ export function populateIslandWorld(
         }
 
         if (entry.assetType?.startsWith("house:")) {
+          colliders.push(...impoundColliders(entry));
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getBuildingColliderExtents(sz, rotY);
           if (!sz.isFlat) {

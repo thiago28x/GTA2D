@@ -1903,7 +1903,7 @@ function refreshPads(rec) {
   const options = rec.pad ?? owner?.pad;
   rec.trimmed = siteGround
     ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options, {terrain: currentTerrain})
-    : updatePads(rec.pads, padLand, options, {terrain: currentTerrain});
+    : updatePads(rec.pads, padLand, options, {terrain: currentTerrain, roads: currentRoads});
 }
 
 function rebuildGround(state) {

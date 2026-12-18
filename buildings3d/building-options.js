@@ -5,6 +5,7 @@ export function randomBuildingSeed() {
 }
 
 export const PROP_NAMES = {
+  impoundYard: "Impound yard",
   sideWing: "Side wing", carport: "Carport", doorAwning: "Awning", shutteredBay: "Shutters",
   acUnit: "AC unit", skylight: "Skylight", chimney: "Chimney", tvAntenna: "Antenna",
   roofVent: "Roof vent", waterTank: "Water tank", mailbox: "Mailbox", pottedShrubs: "Shrubs",
@@ -22,6 +23,9 @@ export function buildingOptions(recipe, trailerProps) {
     for (const key of keys) options[key] = !!features[key];
   };
   switch (recipe.archetype || "bungalow") {
+    case "civicStation":
+      if (recipe.civic?.variant === "police") add("impoundYard");
+      break;
     case "bungalow":
       for (const key of ["sideWing", "carport"]) {
         if (recipe[key]) options[key] = !!recipe[key].enabled;

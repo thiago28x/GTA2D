@@ -8,7 +8,7 @@ import { createGrassTexture } from "../buildings3d/textures.js";
 export function fitSitePads(pads, ground, id, lotId, options, map) {
   const owner = ground.getOwner(id);
 
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map);
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true);
   if (owner?.type === "building") {
     const automatic = options?.mode !== "original";
     const yard = pads.find(pad => pad.userData.lawn)?.parent;

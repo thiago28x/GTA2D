@@ -1,3 +1,4 @@
+import { impoundColliders } from "./impound-yard.js";
 import { resolveMapGround } from "./ground-resolver.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -598,6 +599,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const z = Number(entry.pos?.[2]) || 0;
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
+      colliders.push(...impoundColliders(entry));
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       if (sz.isFlat) continue;
       const rotExt = getBuildingColliderExtents(sz, rotY);

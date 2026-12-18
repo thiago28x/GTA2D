@@ -2,6 +2,7 @@ import * as THREE from "three";
 import clip from "./vendor/polygon-clipping.js";
 import { drapeMeshes } from "./terrain-grade.js";
 import { capsule } from "./land-brush.js";
+import { resolveStandaloneFences } from "../shared/ground-resolver.js";
 import { landParts, normalizePad } from "../shared/island-map-schema.js";
 import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, landHeight, isPointInPolygon2D } from "../shared/island-math.js";
 
@@ -91,6 +92,11 @@ function trim(mesh, land, settings, grade) {
   let parts = inside ? [[rect]] : [];
   if (edges.length) {
     parts = clip.intersection([rect], land);
+    if (mesh.userData.civicApron) {
+      // Discard disconnected pieces across a narrow street.
+      const start = new THREE.Vector3(0, 0, -d / 2 + 0.02).applyMatrix4(mesh.matrixWorld);
+      parts = parts.filter(part => onLand([start.x, start.z], [part]));
+    }
     if (parts.length && setback) {
       parts = clip.difference(parts, ...edges.map(([a,b]) => [capsule(a,b,setback)]));
     }
@@ -175,7 +181,7 @@ function fitYard(yard, map, mode) {
   if (graded) return {base, map};
 }
 
-export function updatePads(pads, land, options, map) {
+export function updatePads(pads, land, options, map, lotMask = false) {
   const settings = normalizePad(options);
   const yard = pads.find(p => p.userData.lawn)?.parent;
   const grade = fitYard(yard, map, settings.mode);
@@ -185,6 +191,18 @@ export function updatePads(pads, land, options, map) {
     // Explicit original pads can still provide a deck over water.
     if (mesh.userData.lawn && settings.mode !== "original") {
       mesh.visible = false;
+      continue;
+    }
+    if (mesh.userData.civicApron) {
+      // Extend the preview slab from the threshold, then cut it at the lot or sidewalk.
+      const pad = mesh.userData.groundPad;
+      const depth = mesh.userData.civicApron;
+      mesh.position.z += (depth - pad.depth) / 2;
+      pad.depth = depth;
+      mesh.updateWorldMatrix(true, false);
+      const mask = lotMask || !map?.roads ? land : resolveStandaloneFences(map).buildable;
+      const surface = map?.terrain ? { map, base: mesh.matrixWorld.elements[13] } : undefined;
+      if (trim(mesh, mask, { ...normalizePad(), mode: "auto", setback: 0 }, surface)) trimmed = true;
       continue;
     }
     mesh.updateWorldMatrix(true,false);

@@ -1,3 +1,4 @@
+import { buildImpoundYard } from "./impoundYard.js";
 import * as THREE from "three";
 import { createDrivewayTexture, createPixelMaterial } from "../textures.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
@@ -8,6 +9,7 @@ import { createStreetlight, createTrashCan, createPottedShrub, createRooftopSign
  * Local origin: ground center (0, 0, 0), front entrance facing +Z (toward the road).
  */
 export function buildParkingLot(recipe, textures) {
+  if (recipe.parking?.size === "impound") return buildImpoundYard(recipe, textures);
   const root = new THREE.Group();
   const cfg = recipe.parking || {};
   const size = cfg.size || "small";
