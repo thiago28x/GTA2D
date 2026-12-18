@@ -5634,11 +5634,13 @@ function frame(now) {
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
     const closeView = view.camera.right < 120 && cam.halfH < 65;
     island.setTerrainChunksVisible(closeView && !terrainPreviewActive);
+    island.water.setMotionPreview(usePreview);
     if (usePreview) {
       const cameraOnly = camChanged && !needsRender && !brushInMotion;
       motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }), {
+        selected: selection,
         spatial: closeView,
-        reuse: !qualityChanged && !brushObjectsChanged && (cameraOnly || brushInMotion && !camChanged),
+        reuse: !qualityChanged && !needsRender && !brushObjectsChanged && (cameraOnly || brushInMotion && !camChanged),
       });
     } else {
       updateEditorShadows();

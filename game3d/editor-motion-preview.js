@@ -16,12 +16,12 @@ export class EditorMotionPreview {
     scene.add(this.group);
     this.cache = new WeakMap();
     this.material = new THREE.MeshLambertMaterial();
-    this.box = new THREE.BoxGeometry();
     this.canopy = new THREE.IcosahedronGeometry(.5, 0);
     this.color = new THREE.Color();
     this.matrix = new THREE.Matrix4();
     this.offset = new THREE.Matrix4();
     this.batches = new Map();
+    this.previewed = [];
   }
 
   invalidateBounds(object) {
@@ -79,16 +79,19 @@ export class EditorMotionPreview {
     return entry;
   }
 
-  update(root, records, spatial = false) {
+  update(root, records, selected, spatial) {
     if (root.matrixAutoUpdate) root.updateMatrix();
     this.group.matrix.copy(root.matrix);
     this.group.matrixWorldNeedsUpdate = true;
     const buckets = new Map();
-    for (const { obj, category, deleted } of records.values()) {
-      if (deleted || !obj.visible || obj.parent !== root) continue;
+    this.previewed.length = 0;
+    // Restrict temporary substitutes to foliage. Buildings and selections stay real.
+    for (const { id, obj, category, deleted } of records.values()) {
+      if (category !== "foliage" || selected?.has(id) || deleted || !obj.visible || obj.parent !== root) continue;
       const bounds = this.bounds(obj);
       if (bounds.empty) continue;
-      const geometry = category === "foliage" ? this.canopy : this.box;
+      const geometry = this.canopy;
+      this.previewed.push(obj);
       const key = spatial ? geometry.id + ":" + Math.floor(obj.position.x / CHUNK_SIZE) + ":" + Math.floor(obj.position.z / CHUNK_SIZE) : geometry;
       let bucket = buckets.get(key);
       if (!bucket) buckets.set(key, bucket = { geometry, entries: [] });
@@ -121,19 +124,19 @@ export class EditorMotionPreview {
     }
   }
 
-  render(root, records, draw, { reuse = false, spatial = false } = {}) {
+  render(root, records, draw, { selected, reuse = false, spatial = false } = {}) {
+    if (!root.visible) return draw();
     if (!reuse || this.lastRoot !== root || this.lastSpatial !== spatial) {
-      this.update(root, records, spatial);
+      this.update(root, records, selected, spatial);
       this.lastRoot = root;
       this.lastSpatial = spatial;
     }
-    const wasVisible = root.visible;
-    root.visible = false;
-    this.group.visible = wasVisible;
+    for (const obj of this.previewed) obj.visible = false;
+    this.group.visible = true;
     try {
       draw();
     } finally {
-      root.visible = wasVisible;
+      for (const obj of this.previewed) obj.visible = true;
       this.group.visible = false;
     }
   }
