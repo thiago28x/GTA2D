@@ -19,6 +19,7 @@ import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { buildStiltPlatform } from "./stilt-house-layout.js";
 import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
 import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
+import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -96,6 +97,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     }
   }
   if (arch === "waveMall") size.bodyParts = waveMallBodyParts(factor);
+  if (arch === "cherryPoppers") size.bodyParts = cherryPoppersBodyParts(factor);
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
@@ -105,6 +107,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
 function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "cherryPoppers") {
+    const w = CHERRY_POPPERS.lotW * effectiveScale, d = CHERRY_POPPERS.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
   if (arch === "waveMall") {
     const w = WAVE_MALL.width * effectiveScale, d = WAVE_MALL.depth * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };

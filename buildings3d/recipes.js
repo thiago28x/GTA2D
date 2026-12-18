@@ -838,6 +838,17 @@ export const PRESETS = {
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
 
+  cherry_poppers: {
+    archetype: "cherryPoppers",
+    category: "landmarks",
+    label: "Cherry Poppers",
+    signText: "CHERRY POPPERS",
+    seed: 913,
+    palette: { ...PALETTES.colonyDeco, wall: "#525758", roof: "#5b6160" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   tidal_wave_mall: {
     archetype: "waveMall",
     category: "landmarks",

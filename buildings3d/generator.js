@@ -20,6 +20,7 @@ import { buildDonutShop } from "./archetypes/donutShop.js";
 import { buildTikiBar, buildNeonBar, buildFishBar } from "./archetypes/diveBars.js";
 import { buildEnclosedGarage } from "./archetypes/enclosedGarage.js";
 import { buildWaveMall } from "./archetypes/waveMall.js";
+import { buildCherryPoppers } from "./archetypes/cherryPoppers.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -47,6 +48,7 @@ const ARCHETYPE_BUILDERS = {
   fishBar: buildFishBar,
   enclosedGarage: buildEnclosedGarage,
   waveMall: buildWaveMall,
+  cherryPoppers: buildCherryPoppers,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder

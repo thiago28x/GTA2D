@@ -387,6 +387,12 @@ els.signTextInput.addEventListener("input", () => {
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
   const modelScale = currentRecipe.modelScale ?? 1;
+  if (currentRecipe.archetype === "cherryPoppers") {
+    currentRecipe.seed = seed;
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+    return;
+  }
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
@@ -455,7 +461,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
       renderer.elevation = Math.PI / 4;
       if (!following) fitRoom();
     } else {
-      renderer.snapIso(quadrant, currentRecipe.archetype === "waveMall" ? renderer.zoom : 1);
+      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
     }
   });
 });
