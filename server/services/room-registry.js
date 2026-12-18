@@ -482,6 +482,7 @@ export class RoomRegistry {
     playerId,
     username = "Driver",
     level = 1,
+    storyArrivalAccess,
     regionId = DEFAULT_REGION_ID,
     preferredRoomId = null,
     notifyFn = null,
@@ -499,13 +500,14 @@ export class RoomRegistry {
         message: `${region.name} is currently disabled.`,
       };
     }
-    if (!isRegionUnlocked(targetRegionId, level)) {
+    const storyGate = targetRegionId === "mangrove-bay-2" && storyArrivalAccess !== undefined;
+    if (storyGate ? !storyArrivalAccess : !isRegionUnlocked(targetRegionId, level)) {
       return {
         ok: false,
         status: 403,
         code: "LEVEL_LOCKED",
-        requiredLevel: region.minLevel,
-        message: `${region.name} unlocks at Level ${region.minLevel}.`,
+        ...(storyGate ? {} : { requiredLevel: region.minLevel }),
+        message: storyGate ? "Complete the Vice Key story to unlock Mangrove Bay." : `${region.name} unlocks at Level ${region.minLevel}.`,
       };
     }
 
@@ -714,7 +716,7 @@ export class RoomRegistry {
     return list;
   }
 
-  getLobbyState(playerLevel = 1) {
+  getLobbyState(playerLevel = 1, storyArrivalAccess) {
     const lvl = Math.max(1, Math.floor(Number(playerLevel) || 1));
     const roomStats = this.getAllRoomStats();
     const vps = this.systemMonitor.getMetrics(this.rooms.size);
@@ -737,7 +739,8 @@ export class RoomRegistry {
       return {
         ...reg,
         enabled: true,
-        unlocked: lvl >= reg.minLevel,
+        ...(reg.id === "mangrove-bay-2" && storyArrivalAccess !== undefined
+          ? { unlocked: storyArrivalAccess, storyGate: true } : { unlocked: lvl >= reg.minLevel }),
         activeRooms: rRooms.length,
         playerCount,
         occupiedCount,

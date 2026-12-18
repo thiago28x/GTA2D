@@ -11,9 +11,9 @@ This is the implementation and rollout guide for the complete local Vice Key cha
 | 3 | Dockside Drop | Fetch / delivery | Separate SMS; marina pickup begins a 45-second delivery. |
 | 4 | Marta's Check-In | Passenger | 120-second fare to Laurel Bay; $350 on time or $175 late. |
 | 5 | Rosa's Diner Run | Fetch | Timed food delivery and empty crate return. |
-| 6 | Ray's Beach Rescue | Rescue | Four beach checkpoints, pick up the swimmer, then return them to the surf shop. |
+| 6 | Ray's Beach Pickup | Passenger | Drive through four beach checkpoints, pick up the swimmer on shore, then return them to the surf shop. |
 | 7 | Bob Fixes It | Escort / repair | Take Bob to the wreck; physically escort the Corsa to the garage. Drive that repaired Corsa on the test loop. Not a towing simulation. |
-| 8 | Jake's Boat Run | Delivery / escape | Car-based first version. Checkpoint delivery with actual one-star heat and a clean handoff. |
+| 8 | Jake's Marina Run | Delivery / escape | Pick up a crate at the marina by car, then lose one-star heat before the diner handoff. |
 | 9 | Luana's Getaway Test | Passenger / escape | Luana rides in the same car through five checkpoints and an actual two-star escape. |
 | 10 | Parole Check | Story choice | Tell Stephanie your side, drive without drawing police, and keep or tear Raul's flyer. |
 | 11 | Pay Redban | Branch / debt | Clean $1,500 delivery or $2,000 skim with heat. Pay $2,500 via one ledger settlement and unlock the Oyster Mill safehouse. Two optional courier runs can supply a shortfall. |

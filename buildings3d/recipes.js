@@ -1596,6 +1596,16 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  taxiDepot: {
+    archetype: "parkingLot",
+    category: "parking",
+    label: "Vice Key Taxi Depot",
+    seed: 9104,
+    palette: PALETTES.policeCivic,
+    parking: { size: "medium", width: 9.8, depth: 9.6, stalls: 3, doubleRow: false, taxiSign: true },
+    features: { yardBase: false },
+  },
+
   parkingBig: {
     archetype: "parkingLot",
     category: "parking",

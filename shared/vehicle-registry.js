@@ -298,7 +298,9 @@ export class VehicleRegistry {
     if ((driver.altitude || 0) > 3.5) return;
     for (const id of this.grid.queryRadius(driver.x, driver.z, 8)) {
       const other = this.get(id);
-      if (!other || other === driver) continue;
+      if (!other || other === driver ||
+          (other.storyVehicleOwner && other.storyVehicleOwner !== driver.driverId) ||
+          (driver.storyVehicleOwner && other.driverId && driver.storyVehicleOwner !== other.driverId)) continue;
       if ((other.altitude || 0) > 3.5) continue;
       const traffic = other.trafficData;
       if (traffic) {
@@ -747,10 +749,10 @@ export class VehicleRegistry {
     };
   }
 
-  getAllMeta() {
+  getAllMeta(playerId) {
     const out = [];
     for (const v of this.vehicles.values()) {
-      out.push(this.serializeMeta(v));
+      if (playerId === undefined || !v.storyVehicleOwner || v.storyVehicleOwner === playerId) out.push(this.serializeMeta(v));
     }
     return out;
   }

@@ -28613,6 +28613,22 @@
       "scale": 1,
       "assetType": "foliage:palm-windward-surf",
       "seed": 26851
+    },
+    {
+      "id": "vk-taxi-depot",
+      "source": "added",
+      "name": "Vice Key Taxi Depot",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        125.392,
+        0,
+        -24.603
+      ],
+      "rotY": -2.81532,
+      "scale": 1,
+      "assetType": "house:taxiDepot",
+      "seed": 9104
     }
   ]
 }

@@ -106,7 +106,7 @@ test("the paid story finale opens a real Mangrove room for only that isolated pr
       type: S2C.ERROR, code: "REGION_DISABLED",
     });
 
-    ordinary = await createGameServer(options);
+    ordinary = await createGameServer({ ...options, liveViceKeyStory: false });
     expect((await enter(ordinary, first.token)).result).toMatchObject({
       type: S2C.ERROR, code: "LEVEL_LOCKED", message: "Mangrove Bay unlocks at Level 3.",
     });

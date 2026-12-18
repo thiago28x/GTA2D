@@ -25,6 +25,7 @@ export function loadConfig(env = process.env) {
     databaseUrl: String(env.DATABASE_URL || "").trim(),
     gameVersion: String(env.GAME_VERSION || "0.1.0").trim() || "0.1.0",
     apiUrl: String(env.API_URL || "").trim().replace(/\/+$/, ""),
+    liveViceKeyStory: String(env.VICE_KEY_STORY ?? "true").toLowerCase() === "true",
     devMode: String(env.DEV_MODE || "true").toLowerCase() === "true",
     googleClientId: String(env.GOOGLE_CLIENT_ID || "").trim(),
     metaPixelId: String(env.META_PIXEL_ID || "").trim(),

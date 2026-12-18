@@ -1,3 +1,4 @@
+import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
@@ -217,11 +218,12 @@ export async function createGameServer(overrides = {}) {
   if (localDev?.storyWorkshopPath && (!wakeUpBroke || !config.devMode || config.trustProxy)) {
     throw new Error("The mission workshop requires the isolated, direct local story playtest.");
   }
+  const liveViceKeyStory = !docksidePlaytest && config.liveViceKeyStory;
   const storyWorkshop = localDev?.storyWorkshopPath ? createStoryWorkshop(localDev.storyWorkshopPath) : null;
   const isWorkshopArrival = (regionId) => !!storyWorkshop && regionId === STORY_ARRIVAL_REGION;
   const isStoryProfile = (user) => !!user?.isTest && user.username?.startsWith("Dockside_");
   async function hasWorkshopCrossing(user, req, srv) {
-    if (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)) return false;
+    if (!user || (liveViceKeyStory && isStoryProfile(user)) || (!liveViceKeyStory && (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)))) return false;
     const homeId = room.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER?.buildingId;
     if (!homeId) return false;
     const records = await store.getMissionProgress(user.id);
@@ -232,6 +234,15 @@ export async function createGameServer(overrides = {}) {
       missionId === STORY_DEPARTURE_MISSION && status === "succeeded");
   }
 
+  async function getArrivalAccess(user) {
+    if (!liveViceKeyStory) return undefined;
+    if (!user?.onboarded || isStoryProfile(user)) return false;
+    if (await hasWorkshopCrossing(user)) return true;
+    const enrolled = (await store.getPlayerFlags(user.id, "story:vice-key-v1")).includes("story:vice-key-v1");
+    // Do not revoke a legacy account's former level-based access.
+    return !enrolled && isRegionUnlocked(STORY_ARRIVAL_REGION, user.level);
+  }
+  const liveStory = Object.freeze({ snapshot: () => baseWorkshop });
   let reviewMap = null;
   if (localDev?.readOnlyMap !== undefined) {
     if (!wakeUpBroke) throw new Error("Read-only map source is only supported for the local Wake Up Broke review.");
@@ -240,25 +251,29 @@ export async function createGameServer(overrides = {}) {
     reviewMap = result.map;
   }
   if (wakeUpBroke) reviewMap = withTravisOpeningAssets(reviewMap ?? loadRegionMap(DOCKSIDE_REGION));
-  const readMap = (id) => id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
+  const readMap = (id) => {
+    const map = id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
+    return liveViceKeyStory && id === DOCKSIDE_REGION ? withTravisOpeningAssets(map) : map;
+  };
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
   const layoutFactory = (regionId) => {
     const map = readMap(regionId);
-    const isDocksideMap = docksidePlaytest && regionId === DOCKSIDE_REGION;
+    const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
     if (!isDocksideMap) return layout;
     const locations = docksideLocations(map);
-    const wakeLayout = wakeUpBroke ? wakeUpBrokeLocations(map) : null;
+    const wakeLayout = (wakeUpBroke || liveViceKeyStory) ? wakeUpBrokeLocations(map) : null;
     const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
     return {
       ...layout,
-      initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
+      initialParkedVehicles: liveViceKeyStory ? layout.initialParkedVehicles : wakeUpBroke ? [] : [locations.car],
       docksidePlaytest: {
         ...locations, wakeUpBroke: wakeLayout, travisOpening,
-        ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: {
+        ...(liveViceKeyStory ? { live: true } : {}),
+        ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
           ...martaLocations(map, { allowUnplaced: true }),
           ...viceKeyLocations(map),
         } } : {}),
@@ -296,7 +311,7 @@ export async function createGameServer(overrides = {}) {
         lws.send(
           encodeMessage({
             type: "lobby_state",
-            ...roomRegistry.getLobbyState(lws.data.user.level),
+            ...roomRegistry.getLobbyState(lws.data.user.level, lws.data.storyArrivalAccess),
           })
         );
       } catch {}
@@ -343,6 +358,7 @@ export async function createGameServer(overrides = {}) {
     adminEmails: config.adminEmails,
     devMode: config.devMode,
     googleClientId: config.googleClientId,
+    ...(liveViceKeyStory ? { viceKeyStorySpawn: () => wakeUpBrokeLocations(readMap(DOCKSIDE_REGION)).spawn } : {}),
   });
 
   function notifyLobbyPlayer(playerId, payload) {
@@ -477,7 +493,7 @@ export async function createGameServer(overrides = {}) {
     getRegions: () => roomRegistry.getRegionListForAdmin(),
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
-  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
+  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess });
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
@@ -683,6 +699,7 @@ export async function createGameServer(overrides = {}) {
             state: SOCKET_STATE.ACTIVE,
             user,
             lobbyTimer: null,
+            storyArrivalAccess: await getArrivalAccess(user),
             win: { t: 0, n: 0 },
           },
         });
@@ -694,7 +711,8 @@ export async function createGameServer(overrides = {}) {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
-        const workshopCrossing = await hasWorkshopCrossing(user, req, srv);
+        const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
+        const storyArrivalAccess = await getArrivalAccess(user);
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "game",
@@ -706,6 +724,7 @@ export async function createGameServer(overrides = {}) {
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
             workshopCrossing,
+            storyArrivalAccess,
             handshakeTimer: null,
             win: { t: 0, n: 0 },
           },
@@ -752,7 +771,8 @@ export async function createGameServer(overrides = {}) {
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
-              ...(reviewMap ? { readOnlyMap: true } : {}),
+              ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
+              ...(liveViceKeyStory ? { liveViceKeyStory: true, storyArrivalRegion: STORY_ARRIVAL_REGION } : {}),
               ...(storyWorkshop && isDirectLocalRequest(req, srv)
                 ? { storyWorkshop: true, storyArrivalRegion: STORY_ARRIVAL_REGION, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
               ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
@@ -791,12 +811,12 @@ export async function createGameServer(overrides = {}) {
           lobbySockets.set(user.id, ws);
           roomRegistry.attachQueueNotifier(user.id, (p) => notifyLobbyPlayer(user.id, p));
           try {
-            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
           } catch {}
           ws.data.lobbyTimer = setInterval(() => {
             if (ws.data.state !== SOCKET_STATE.ACTIVE) return;
             try {
-              ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+              ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
             } catch {}
           }, 3000);
           ws.data.lobbyTimer.unref?.();
@@ -838,6 +858,7 @@ export async function createGameServer(overrides = {}) {
               playerId: user.id,
               username: user.username,
               level: user.level,
+              storyArrivalAccess: ws.data.storyArrivalAccess,
               regionId: msg.regionId || DEFAULT_REGION_ID,
               preferredRoomId: msg.roomId || null,
               notifyFn: (payload) => notifyLobbyPlayer(user.id, payload),
@@ -870,7 +891,7 @@ export async function createGameServer(overrides = {}) {
             roomRegistry.cancelQueue(user.id);
             ws.send(encodeMessage({ type: "lobby_queue_left" }));
           } else if (msg.type === "lobby_refresh") {
-            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
           } else if (msg.type === C2S.PING) {
             ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
           }
@@ -902,7 +923,8 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
               return;
             }
-            if (isWorkshopArrival(targetRoom.regionId) && !ws.data.workshopCrossing) {
+            if ((isWorkshopArrival(targetRoom.regionId) && !ws.data.workshopCrossing) ||
+                (liveViceKeyStory && targetRoom.regionId === STORY_ARRIVAL_REGION && !ws.data.storyArrivalAccess)) {
               sendWsErrorAndClose(ws, "LEVEL_LOCKED", STORY_CROSSING_GUIDANCE, 4003);
               return;
             }
@@ -918,8 +940,8 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "REGION_DISABLED", `${region.name} is currently disabled.`, 4003);
               return;
             }
-            const storyArrival = isWorkshopArrival(targetRegionId);
-            if (storyArrival ? !ws.data.workshopCrossing : !isRegionUnlocked(targetRegionId, user.level)) {
+            const storyArrival = isWorkshopArrival(targetRegionId) || (liveViceKeyStory && targetRegionId === STORY_ARRIVAL_REGION);
+            if (storyArrival ? !(liveViceKeyStory ? ws.data.storyArrivalAccess : ws.data.workshopCrossing) : !isRegionUnlocked(targetRegionId, user.level)) {
               sendWsErrorAndClose(ws, "LEVEL_LOCKED",
                 storyArrival ? STORY_CROSSING_GUIDANCE : `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
               return;

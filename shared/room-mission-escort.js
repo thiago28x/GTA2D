@@ -64,6 +64,7 @@ export function createRoomMissionEscort(room) {
       state: VEHICLE_STATE.PARKED,
     });
     car.missionEscortOwner = player.id;
+    if (room.docksidePlaytest?.live) car.storyVehicleOwner = player.id;
     car.missionEscortLocked = !entry.repaired;
     if (!entry.repaired) {
       car.damage.hp = Math.ceil(car.damage.maxHp * .44);

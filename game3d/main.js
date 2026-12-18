@@ -1,3 +1,4 @@
+import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
@@ -93,6 +94,7 @@ import {
   stepDamageAndExplosions,
 } from "../shared/vehicle-damage.js";
 import { setLoadProgress, nextFrame, showLoadError } from "./loading.js";
+import { localizeViceKeyMissionState, viceKeyText } from "./vice-key-mission-i18n.js";
 
 const canvas = document.getElementById("gameCanvas");
 const debuggerOverlay = document.getElementById("debugger");
@@ -346,12 +348,13 @@ const inLocalStoryPlaytest = gameConfig.docksidePlaytest === true && urlParams.g
 const activeRegion = getRegion(window.__GAME_ACTIVE_REGION_ID__ ?? (inLocalStoryPlaytest ? DOCKSIDE_REGION : requestedRegionId))
   || getRegion(DEFAULT_REGION_ID);
 const activeRegionId = activeRegion.id;
-const inDocksidePlaytest = inLocalStoryPlaytest && activeRegionId === DOCKSIDE_REGION;
-const inWakeUpBroke = inDocksidePlaytest && gameConfig.wakeUpBroke === true;
+const inLiveViceKeyStory = gameConfig.liveViceKeyStory === true && activeRegionId === DOCKSIDE_REGION && urlParams.get("offline") !== "1";
+const inDocksidePlaytest = (inLocalStoryPlaytest || inLiveViceKeyStory) && activeRegionId === DOCKSIDE_REGION;
+const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || inLiveViceKeyStory);
 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
-const regionMap = baseRegionMap;
+const regionMap = inLiveViceKeyStory ? withTravisOpeningAssets(baseRegionMap) : baseRegionMap;
 const garageLocation = resprayGarage(regionMap);
 const authoredGarages = extractGaragesFromMap(regionMap);
 const authoredDealerships = extractDealershipsFromMap(regionMap);
@@ -642,7 +645,7 @@ const missionHud = new MissionHUD({
   },
 });
 
-const missionChoiceUI = inDocksidePlaytest && gameConfig.storyWorkshop ? createMissionChoiceUI({
+const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiveViceKeyStory) ? createMissionChoiceUI({
   send: ({ missionId, stepId, optionId }) => net.sendMissionAction("choose", missionId, { stepId, optionId }),
 }) : null;
 
@@ -651,23 +654,25 @@ const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
   onStoryClosed: () => syncDocksidePhone(missionState),
 });
-const docksidePhone = inDocksidePlaytest ? createDocksidePhone({
+const docksidePhone = createDocksidePhone({
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
-  canUse: () => !player.isInVehicle && settingsOverlay.hidden && !missionState?.travisScene && !paintGarage?.active,
+  missionAction: (action, missionId) => net.sendMissionAction(action, missionId),
+  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !missionState?.travisScene && !paintGarage?.active,
+  canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
-  beforeReplay: async () => {
+  beforeReplay: inLocalStoryPlaytest ? async () => {
     net.disconnect();
     await new Promise((resolve) => setTimeout(resolve, 350));
-  },
-}) : null;
+  } : null,
+});
 // Named NPCs stand at their registry spawn anchors (same positions the
 // server validates talk proximity against). Bodies reuse NpcRenderer;
 // nameplates attach once per NPC.
 const namedNpcBodies = namedNpcs()
-  .filter((card) => !inDocksidePlaytest || (wakeLayout ? wakeLayout.positions[card.id] : card.id === DOCKSIDE_NPC))
+  .filter((card) => inLiveViceKeyStory || !inDocksidePlaytest || (wakeLayout ? wakeLayout.positions[card.id] : card.id === DOCKSIDE_NPC))
   .map((card) => {
-    const pos = wakeLayout ? wakeLayout.positions[card.id]
-      : inDocksidePlaytest ? docksideLocations(regionMap).meet : npcSpawnPosition(card, activeRegionId, regionMap);
+    const pos = wakeLayout && (!inLiveViceKeyStory || Object.hasOwn(wakeLayout.positions, card.id)) ? wakeLayout.positions[card.id]
+      : inDocksidePlaytest && !inLiveViceKeyStory ? docksideLocations(regionMap).meet : npcSpawnPosition(card, activeRegionId, regionMap);
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,
@@ -727,7 +732,7 @@ function nearestNamedNpc(maxDist = 4) {
 function talkToNearestNpc() {
   const npc = nearestNamedNpc();
   if (!npc) return false;
-  if (docksidePhone && npc.npcId === DOCKSIDE_NPC
+  if (inDocksidePlaytest && npc.npcId === DOCKSIDE_NPC
       && (!inWakeUpBroke || missionState?.wakeUpBroke?.completed)) {
     docksidePhone.show();
     return true;
@@ -756,7 +761,7 @@ function setWakeContacts(contacts) {
   npcUi.updateContacts(!inWakeUpBroke || missionState?.wakeUpBroke?.completed ? contacts : []);
 }
 
-const storyCrossing = inDocksidePlaytest && gameConfig.storyWorkshop && gameConfig.storyArrivalRegion
+const storyCrossing = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiveViceKeyStory) && gameConfig.storyArrivalRegion
   ? document.getElementById("storyCrossing") : null;
 storyCrossing?.addEventListener("click", () => {
   if (storyCrossing.hidden || !net.isOnline) return;
@@ -766,6 +771,7 @@ storyCrossing?.addEventListener("click", () => {
 });
 
 function applyMissionState(state, notify = false) {
+  state = localizeViceKeyMissionState(state);
   if (state?.playtestJump && state.playtestJump !== missionState?.playtestJump) {
     wakeIntro?.cancel();
     if (npcUi.storyOpen) npcUi.hideDialogue();
@@ -3952,7 +3958,7 @@ function tick(now) {
     let text = null;
     let mobileLabel = null;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
-      text = wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead");
+      text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
     } else if (garageVehicle) {
       text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray • F: Exit car";
@@ -3971,7 +3977,7 @@ function tick(now) {
       mobileLabel = "ENTER";
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
-        ? wakeText("wake.talk", { name: npc.name }) : `F to talk: ${npc.name}`;
+        ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `F to talk: ${npc.name}`;
       mobileLabel = "TALK";
     }
     if (text) {

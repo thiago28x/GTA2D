@@ -31,6 +31,7 @@ export function createAuthService({
   devMode = true,
   googleClientId = "",
   verifyGoogleToken = verifyGoogleIdToken,
+  viceKeyStorySpawn = null,
 }) {
   const admins = new Set(adminEmails.map(normalizeEmail));
 
@@ -273,7 +274,8 @@ export function createAuthService({
       if (wantsName && !validUsername(cleanName)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
       }
-      const spawn = user.onboarded ? null : getRandomRoadsideSpawn();
+      const spawn = user.onboarded ? null : viceKeyStorySpawn?.() ?? getRandomRoadsideSpawn();
+      if (!user.onboarded && viceKeyStorySpawn) await store.setPlayerFlag(user.id, "story:vice-key-v1");
       const res = await store.completeSetup(user.id, { playerMesh, username: cleanName, spawn });
       if (!res.ok) {
         if (res.error === "USERNAME_TAKEN") {

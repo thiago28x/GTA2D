@@ -17,7 +17,7 @@ import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 
 const MARTA = "martas_check_in";
-const OFFER = "marta:martas_check_in:1";
+const OFFER = missionOfferId(materializeWorkshop(catalogSeed).find(({ id }) => id === MARTA));
 const findMarta = (catalog) => catalog.missions.find(({ id }) => id === MARTA);
 const copy = () => structuredClone(catalogSeed);
 const localDev = (storyWorkshopPath) => ({
@@ -99,7 +99,7 @@ test("mission catalog composes and validates reusable steps separately from cate
     "composite", "fetch", "passenger", "drive_car", "drive_boat", "drive_plane", "combat",
   ]));
   expect(card.steps.map(({ type, role }) => [type, role])).toEqual([
-    ["reach_zone", "pickup"], ["reach_zone", "dropoff"],
+    ["reach_zone", undefined], ["reach_zone", "pickup"], ["reach_zone", "dropoff"],
   ]);
 
   card.category = "composite";
@@ -120,7 +120,7 @@ test("mission catalog composes and validates reusable steps separately from cate
     (draft) => { findMarta(draft).steps[0].type = "shoot_enemies"; },
     (draft) => { findMarta(draft).steps[1].id = findMarta(draft).steps[0].id; },
     (draft) => { findMarta(draft).steps.reverse(); },
-    (draft) => { findMarta(draft).steps[1].modifiers.latePayoutPercent = 101; },
+    (draft) => { findMarta(draft).steps[2].modifiers.latePayoutPercent = 101; },
     (draft) => { findMarta(draft).briefing = "A fake token: ${unavailable}"; },
     (draft) => { draft.wake.copy["wake.nonexistent"] = "Ghost text"; },
   ];
@@ -162,7 +162,7 @@ test("only the local workshop can save; revisions reject stale and invalid edits
       expect(await readFile(path, "utf8")).toBe(diskBefore);
 
       findMarta(catalog).reward.cash = 412;
-      findMarta(catalog).steps[1].modifiers.timeLimitSec = 135;
+      findMarta(catalog).steps[2].modifiers.timeLimitSec = 135;
       catalog.wake.copy["wake.title"] = "My edited opening title";
       const response = await putWorkshop(preview, revision, catalog);
       expect(response.status).toBe(200);
@@ -203,7 +203,7 @@ async function runMarta({ late }) {
       const authored = findMarta(catalog);
       authored.briefing = "My dashboard changed this. Pays ${cash}.";
       authored.reward.cash = 412;
-      authored.steps[1].label = "Take Marta to the edited hotel objective.";
+      authored.steps[2].label = "Take Marta to the edited hotel objective.";
       const saved = await putWorkshop(server, revision, catalog);
       expect(saved.status).toBe(200);
 
@@ -269,20 +269,23 @@ async function runMarta({ late }) {
       const left = receive(socket, (packet) => packet.type === S2C.SNAPSHOT && !packet.self.vehicleId, "leaving the Gulf");
       send(socket, { type: C2S.VEHICLE_EXIT });
       await left;
-      got = next(socket, "Marta pickup objective", ({ run }) => run?.missionId === MARTA && run.status === "active" && run.stepIndex === 0);
+      got = next(socket, "Marta depot objective", ({ run }) => run?.missionId === MARTA && run.status === "active" && run.stepIndex === 0);
       accept(socket, OFFER);
+      const depot = (await got).run;
+      expect(depot.objective).toMatchObject({ vehicleModel: "yellowTaxiCab" });
+      const depotCab = () => [...server.room.vehicles.vehicles.values()].find(v => v.depotCabOwner === profile.user.id);
+      await waitUntil(depotCab, "reserved taxi");
+      let cab = depotCab();
+      got = next(socket, "Marta pickup objective", ({ run }) => run?.missionId === MARTA && run.stepIndex === 1);
+      await seat(socket, cab);
       const pickup = (await got).run;
       expect(pickup.objective).toMatchObject({ role: "pickup", passenger: { npcId: "marta" } });
-      Object.assign(getPlayer(), { x: pickup.objective.x, z: pickup.objective.z });
-      await Bun.sleep(100);
-      expect(getPlayer().missions.runner.run.stepIndex).toBe(0);
 
-      await seat(socket, gulf);
-      got = next(socket, "Marta aboard", ({ run }) => run?.missionId === MARTA && run.stepIndex === 1);
-      Object.assign(gulf, { x: pickup.objective.x, z: pickup.objective.z });
+      got = next(socket, "Marta aboard", ({ run }) => run?.missionId === MARTA && run.stepIndex === 2);
+      Object.assign(cab, { x: pickup.objective.x, z: pickup.objective.z });
       const drop = (await got).run;
       expect(drop.objective).toMatchObject({
-        role: "dropoff", passenger: { npcId: "marta" }, label: authored.steps[1].label,
+        role: "dropoff", passenger: { npcId: "marta" }, label: authored.steps[2].label,
       });
       expect(drop.remainingSec).toBe(120);
       if (!late) {
@@ -290,20 +293,21 @@ async function runMarta({ late }) {
         // accepted a specific route and payout, even across a page refresh.
         const newer = await (await readWorkshop(server)).json();
         findMarta(newer.catalog).reward.cash = 999;
-        findMarta(newer.catalog).steps[1].label = "A future trip's objective.";
+        findMarta(newer.catalog).steps[2].label = "A future trip's objective.";
         expect((await putWorkshop(server, newer.revision, newer.catalog)).status).toBe(200);
       }
       await Bun.sleep(1100);
       ({ socket, welcome } = await restart(socket));
       const resumed = welcome.missions.run;
-      expect(resumed).toMatchObject({ missionId: MARTA, status: "active", stepIndex: 1 });
+      expect(resumed).toMatchObject({ missionId: MARTA, status: "active", stepIndex: 2 });
       expect(resumed.remainingSec).toBeLessThan(120);
-      expect(resumed.objective.label).toBe(authored.steps[1].label);
+      expect(resumed.objective.label).toBe(authored.steps[2].label);
       expect(welcome.missions.catalog.find(({ id }) => id === MARTA)?.rewardCash).toBe(412);
       expect(welcome.missions.offer).toBeNull();
 
-      gulf = server.room.vehicles.get(gulfInfo.n);
-      if (!getPlayer().vehicleId) await seat(socket, gulf);
+      await waitUntil(depotCab, "restored reserved taxi");
+      cab = depotCab();
+      if (!getPlayer().vehicleId) await seat(socket, cab);
       if (late) {
         getPlayer().missions.runner.run.elapsed = 121;
         await Bun.sleep(100);
@@ -312,7 +316,7 @@ async function runMarta({ late }) {
 
       const expectedCash = late ? 206 : 412;
       got = next(socket, "Marta payout", ({ run, money }) => run?.missionId === MARTA && run.status === "succeeded" && money === 750 + expectedCash);
-      Object.assign(gulf, { x: drop.objective.x, z: drop.objective.z });
+      Object.assign(cab, { x: drop.objective.x, z: drop.objective.z });
       await got;
       expect(store.ledger.get("mission:" + MARTA + ":" + profile.user.id)).toMatchObject({ deltaMoney: expectedCash });
 
@@ -412,7 +416,10 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
             continue;
           }
           const repairedCar = step.modifiers?.repairedEscortCar && server.room.vehicles.get(player.missions.runner.run.escort?.netId);
-          const vehicle = repairedCar ? { n: repairedCar.netId } : server.room.vehicles.getAllMeta().find(({ model }) => model === leadModel);
+          const depotCab = () => [...server.room.vehicles.vehicles.values()].find(v => v.depotCabOwner === player.id);
+          if (card.steps[0].modifiers?.depotCab) await waitUntil(depotCab, "chapter tour taxi");
+          const missionCar = repairedCar || (card.steps[0].modifiers?.depotCab && depotCab());
+          const vehicle = missionCar ? { n: missionCar.netId } : server.room.vehicles.getAllMeta().find(({ model }) => model === leadModel);
           expect(vehicle).toBeTruthy();
           const car = server.room.vehicles.get(vehicle.n);
           if (player.vehicleId !== vehicle.n) {

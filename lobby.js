@@ -129,7 +129,8 @@ async function initLobby() {
   }
 
   function isRegionUnlockedForUser(region) {
-    return Boolean(region) && userLevel() >= region.minLevel;
+    const live = region && state.regionStatsById.get(region.id);
+    return !!region && (live?.storyGate ? live.unlocked : userLevel() >= region.minLevel);
   }
 
   function getSelectedVisibleRegion() {
@@ -189,12 +190,11 @@ async function initLobby() {
       return;
     }
 
-    const lvl = userLevel();
     const lastPlayedRegionId = getLastPlayedRegionId();
     let unlockedCount = 0;
     const cards = regions.map((baseRegion) => {
       const live = state.regionStatsById.get(baseRegion.id) || baseRegion;
-      const unlocked = lvl >= baseRegion.minLevel;
+      const unlocked = isRegionUnlockedForUser(baseRegion);
       if (unlocked) unlockedCount += 1;
 
       const selected = state.selectedRegionId === baseRegion.id;
@@ -217,7 +217,7 @@ async function initLobby() {
       if (baseRegion.id === lastPlayedRegionId) {
         nameWrap.append(el("span", "last-played-pill", "Last played"));
       }
-      const badge = el("span", "lv-badge", `Lv ${baseRegion.minLevel}+`);
+      const badge = el("span", "lv-badge", live.storyGate ? "Story" : `Lv ${baseRegion.minLevel}+`);
       top.append(nameWrap, badge);
 
       const footer = el("div", "island-footer");
@@ -231,7 +231,7 @@ async function initLobby() {
         playBtn.setAttribute("aria-hidden", "true");
         footer.append(playBtn);
       } else {
-        footer.append(el("span", "island-state-tag", `Locked · Lv ${baseRegion.minLevel}`));
+        footer.append(el("span", "island-state-tag", live.storyGate ? "Finish Vice Key" : `Locked · Lv ${baseRegion.minLevel}`));
       }
 
       card.append(top, footer);

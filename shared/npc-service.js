@@ -16,15 +16,17 @@ import { encodeMessage, S2C } from "./protocol.js";
  * then lives in memory for the session.
  */
 export class NpcService {
-  constructor(store, regionId = "vice-key-1", map = null, positions = null) {
+  constructor(store, regionId = "vice-key-1", map = null, positions = null, fallbackPositions = false) {
     this.store = store;
     this.regionId = regionId;
     this.map = map;
     this.positions = positions;
+    this.fallbackPositions = fallbackPositions;
   }
 
   position(card) {
-    return this.positions ? this.positions[card.id] : npcSpawnPosition(card, this.regionId, this.map);
+    if (this.positions && (!this.fallbackPositions || Object.hasOwn(this.positions, card.id))) return this.positions[card.id];
+    return npcSpawnPosition(card, this.regionId, this.map);
   }
 
   async attach(player) {
@@ -51,7 +53,7 @@ export class NpcService {
 
   /** Contacts view: met NPCs first (by affection), then unmet locals/cast. */
   view(player) {
-    const contacts = namedNpcs().filter((card) => !this.positions || this.positions[card.id]).map((card) => {
+    const contacts = namedNpcs().filter((card) => !this.positions || this.positions[card.id] || (this.fallbackPositions && !Object.hasOwn(this.positions, card.id))).map((card) => {
       const state = this.stateFor(player, card.id);
       const pos = this.position(card);
       return {

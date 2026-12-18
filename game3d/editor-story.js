@@ -131,14 +131,14 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   const [xInput] = input("X", "0.01");
   const [zInput] = input("Map Y (world Z)", "0.01");
   const [hInput, hLabel] = input("Heading °", "1");
-  const row = element("div", "row");
+  const rowControls = element("div", "row");
   const set = element("button", null, "Set on map");
   const reset = element("button", null, "Reset point");
   const submit = element("button", "primary", "Apply");
   set.type = reset.type = "button";
   submit.type = "submit";
-  row.append(set, submit, reset);
-  fields.append(detail, shared, grid, row);
+  rowControls.append(set, submit, reset);
+  fields.append(detail, shared, grid, rowControls);
   settings.append(element("summary", null, "Building labels"), routeToggle, visibility, filterControls);
   panel.append(title, note, settings, list, fields);
 
@@ -185,6 +185,9 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     const others = (pinUsers.get(selected) ?? []).filter(m => m !== selectedMission);
     shared.hidden = !others.length;
     shared.textContent = (selectedMission ? "Also used in " : "Used in ") + others.map(m => m.title).join(", ");
+    const siteBound = Boolean(def.siteBound);
+    grid.hidden = rowControls.hidden = siteBound;
+    if (siteBound) detail.textContent += " · Move the lot in Objects to change this stop.";
     xInput.value = point ? point.x.toFixed(2) : "";
     zInput.value = point ? point.z.toFixed(2) : "";
     hInput.value = point ? Math.round(THREE.MathUtils.radToDeg(point.heading || 0)) : 0;
@@ -246,6 +249,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       if (event.button !== 0) return;
       event.stopPropagation();
       choose(marker.id);
+      if (STORY_POINTS[marker.id]?.siteBound) return;
       label.setPointerCapture(event.pointerId);
       drag = { id: marker.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     });

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createDrivewayTexture, createPixelMaterial } from "../textures.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
-import { createStreetlight, createTrashCan, createPottedShrub } from "../props.js";
+import { createStreetlight, createTrashCan, createPottedShrub, createRooftopSign } from "../props.js";
 
 /**
  * Archetype: Paved Parking Lot (Small, Medium, Big)
@@ -72,6 +72,25 @@ export function buildParkingLot(recipe, textures) {
   } else {
     // Single row along the back (-Z), open driving apron in front (+Z)
     addStallRow(-d * 0.5 + stallD * 0.5 + 0.55, -1);
+  }
+
+  if (cfg.taxiSign) {
+    // Short central apron reaches the road-facing verge between curb and lot.
+    const apron = createGroundPad(4.8, 0.09, 2.5, asphaltMat);
+    apron.position.set(0, 0.055, d * 0.5 + 1.12);
+    root.add(apron);
+    const { group: sign } = createRooftopSign({
+      text: "TAXI DEPOT", width: 4.1, height: 0.86,
+      bgColor: "#ffcb37", textColor: "#191d26", postColor: "#252833",
+    });
+    sign.position.set(-2.2, 2.2, -d * 0.5 + 0.45);
+    root.add(sign);
+    const postMat = createPixelMaterial("#252833");
+    for (const x of [-3.9, -0.5]) {
+      const post = createWorldBox(0.14, 2.2, 0.14, postMat);
+      post.position.set(x, 1.1, -d * 0.5 + 0.45);
+      root.add(post);
+    }
   }
 
   // Streetlights & perimeter props

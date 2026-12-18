@@ -174,6 +174,7 @@ describe("mission npcId resolution", () => {
     expect(resolveMissionNpc(MISSIONS.dockside_drop.giver).name).toBe("Redban");
     const runner = createMissionRunner("vice-key-1");
     expect(startMission(runner, "taxi_hotel_run", { vehicleModel: "yellowTaxiCab" })).toBe(true);
+    runner.run.stepIndex = 1; // The passenger objective follows the depot cab theft.
     const passenger = getMissionState(runner).objective.passenger;
     expect(passenger).toMatchObject({ npcId: "marta", name: "Marta", presetId: "resort_sunhat" });
   });

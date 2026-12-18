@@ -1,6 +1,7 @@
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
 import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
+import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
@@ -177,6 +178,13 @@ export class GameRoom {
         },
       };
     }
+    this.taxiDepot = createRoomTaxiDepot(this);
+    if (this.missions && this.taxiDepot) this.missions.stepsAuthority = {
+      ...this.missions.stepsAuthority,
+      stepDepotCab: this.taxiDepot.step,
+      cleanupDepotCab: this.taxiDepot.cleanup,
+      depotCabPose: this.taxiDepot.pose,
+    };
     this.combat = new Combat(this);
     this.tickCount = 0;
     this.travisCar = createTravisCarRuntime(this);
@@ -294,7 +302,8 @@ export class GameRoom {
     if (this.missions && !this.missions.onComplete) {
       this.missions.onComplete = (p, mission) => {
         if (mission.id === TRAVIS_CAR_MISSION && this.docksidePlaytest?.wakeUpBroke) {
-          this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
+          if (this.docksidePlaytest.live) this.spawnStoryLoaner(p);
+          else this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
           return;
         }
         this.awardJob(p, mission.steps?.some((step) => step.vehicleModel === "yellowTaxiCab"));
@@ -303,7 +312,10 @@ export class GameRoom {
     await this.missions?.attach(player);
     await this.npcs?.attach(player);
 
-    if (this.docksidePlaytest && this.players.size === 0) {
+    if (this.docksidePlaytest?.live) {
+      if (!player.missions?.completed.has(TRAVIS_CAR_MISSION)) this.travisCar?.recover(player, player.missions?.runner.run);
+      else if (!player.missions?.completed.has(DOCKSIDE_MISSION)) this.spawnStoryLoaner(player, player.docksideCarPose);
+    } else if (this.docksidePlaytest && this.players.size === 0) {
       const attemptActive = player.missions?.runner.run?.status === "active";
       const spec = this.docksidePlaytest.car;
       if (this.docksidePlaytest.wakeUpBroke && !player.missions?.completed.has(TRAVIS_CAR_MISSION)) {
@@ -328,7 +340,7 @@ export class GameRoom {
       this.docksideProfileId = player.id;
     }
     const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
-    const allVehicles = this.vehicles.getAllMeta();
+    const allVehicles = this.vehicles.getAllMeta(id);
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
     }
@@ -409,7 +421,9 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.interior) return { ok: false, code: "IN_INTERIOR" };
     const target = this.vehicles.get(Number(vehicleNetId));
-    if (player.storyFreeze || target?.missionEscortLocked || target?.storyLocked) return { ok: false, code: "VEHICLE_OCCUPIED" };
+    if (player.storyFreeze || target?.missionEscortLocked || target?.storyLocked ||
+        (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
+        (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
     const approach = { x: player.x, z: player.z };
     const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
@@ -427,7 +441,7 @@ export class GameRoom {
   // random one, keeping position, heading and speed.
   handleDevSpawnCar(playerId) {
     const player = this.players.get(playerId);
-    if (this.docksidePlaytest || !player || player.interior) return { ok: false, code: "UNAVAILABLE" };
+    if ((this.docksidePlaytest && !this.docksidePlaytest.live) || !player || player.interior) return { ok: false, code: "UNAVAILABLE" };
     const { x, z, heading } = player;
     const speed = player.vehicleId != null ? (player.speed || 0) : 0;
     const last = player.devCarNetId != null ? this.vehicles.get(player.devCarNetId) : null;
@@ -726,8 +740,10 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.storyFreeze) return { ok: false, code: "SCENE_ACTIVE" };
+    const car = this.vehicles.get(player.vehicleId);
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
+      if (car?.retireDepotCab) this.vehicles.removeVehicle(car.netId);
       player.elevY = 0;
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
@@ -980,22 +996,44 @@ export class GameRoom {
     return result;
   }
 
+  spawnStoryLoaner(player, resumePose) {
+    const spec = this.docksidePlaytest?.car;
+    if (!spec) return null;
+    const existing = [...this.vehicles.vehicles.values()].find(v => v.storyVehicleOwner === player.id && v.storyLoaner);
+    if (existing?.driverId || (existing && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(existing.state))) {
+      return existing;
+    }
+    if (existing) this.vehicles.removeVehicle(existing.netId);
+    const car = this.vehicles.spawnVehicle({ ...spec, ...resumePose,
+      respawnDelay: 0, state: VEHICLE_STATE.PARKED, tick: this.tickCount });
+    car.storyVehicleOwner = player.id;
+    car.storyLoaner = true;
+    return car;
+  }
+
   jumpMissionForPlaytest(player, missionId, publish = true) {
     const oldRun = player?.missions?.runner.run;
     const cleaningTravis = oldRun?.status === "active" && oldRun.mission.id === TRAVIS_CAR_MISSION;
     const result = this.missions.jumpForPlaytest(player, missionId);
     if (!result.ok) return result;
-    if (this.docksidePlaytest && missionId === DOCKSIDE_MISSION) {
+    if (this.docksidePlaytest?.live && missionId === DOCKSIDE_MISSION) this.spawnStoryLoaner(player);
+    else if (this.docksidePlaytest && missionId === DOCKSIDE_MISSION) {
       this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
     }
-    if (missionId === TRAVIS_CAR_MISSION && !cleaningTravis) this.travisCar?.fresh();
+    if (missionId === TRAVIS_CAR_MISSION && !cleaningTravis) this.travisCar?.fresh(player);
     if (publish) this.missions.publish(player);
     return result;
   }
 
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
-    if (player && !player.interior) this.missions?.action(player, message);
+    if (!player || player.interior) return;
+    const before = player.missions?.runner.run;
+    this.missions?.action(player, message);
+    const after = player.missions?.runner.run;
+    if (this.docksidePlaytest?.live && after !== before && after?.status === "active" && after.mission.id === DOCKSIDE_MISSION) {
+      this.spawnStoryLoaner(player);
+    }
   }
 
   handleNpcAction(playerId, message) {
@@ -1015,12 +1053,20 @@ export class GameRoom {
       this.vehicles.exitVehicle(player, this.tickCount);
     }
 
+    this.taxiDepot?.pause(player, player.missions?.runner.run);
+
     if (this.docksidePlaytest && player.missions?.runner.run?.status === "active") {
       const spec = this.docksidePlaytest.car;
       const car = [...this.vehicles.vehicles.values()].find((v) =>
-        v.modelId === spec.modelId && v.colorHex === spec.colorHex
+        (this.docksidePlaytest.live ? v.storyLoaner && v.storyVehicleOwner === playerId
+          : v.modelId === spec.modelId && v.colorHex === spec.colorHex)
         && v.state !== VEHICLE_STATE.WRECKED && v.state !== VEHICLE_STATE.SINKING);
       if (car) player.docksideCarPose = { x: car.x, z: car.z, heading: car.heading };
+    }
+    if (this.docksidePlaytest?.live) {
+      for (const car of this.vehicles.vehicles.values()) {
+        if (car.storyVehicleOwner === playerId) this.vehicles.removeVehicle(car.netId);
+      }
     }
     this.police.remove(player);
     this.players.delete(playerId);
@@ -1178,7 +1224,11 @@ export class GameRoom {
       });
     }
 
-    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius);
+    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius)
+      .filter((id) => {
+        const owner = this.vehicles.get(id)?.storyVehicleOwner;
+        return !owner || owner === self.id;
+      });
     // A sleeping car missing from the hot list is still present. Explicitly
     // retire only vehicles that actually left this player's interest area.
     const nearby = new Set(nearbyVehIds);

@@ -33,6 +33,7 @@ export const STORY_MISSIONS = Object.freeze([
   },
   {
     id: "martas_check_in", name: "Marta's Check-In", points: [
+      { id: "vicekey.taxi_depot", label: "Steal a cab at the Taxi Depot", role: "Vehicle", buildingId: "vk-taxi-depot", siteBound: true },
       { id: "marta.pickup", label: "Pick up Marta on Bellflower Bend", role: "Pickup", buildingId: "vk-lot-116" },
       { id: "marta.hotel", label: "Drop Marta at Laurel Bay Art Deco Hotel", role: "Delivery", buildingId: "laurel-inn" },
     ],
@@ -64,7 +65,7 @@ export const STORY_POINTS = Object.freeze(Object.fromEntries(
 
 export function validStoryOverride(regionId, id, value) {
   const point = Object.hasOwn(STORY_POINTS, id) ? STORY_POINTS[id] : null;
-  return regionId === STORY_REGION && !!point && !!value && !Array.isArray(value) &&
+  return regionId === STORY_REGION && !!point && !point.siteBound && !!value && !Array.isArray(value) &&
     typeof value === "object" && Number.isFinite(value.x) && Math.abs(value.x) <= 4000 &&
     Number.isFinite(value.z) && Math.abs(value.z) <= 4000 &&
     (value.heading === undefined || (point.heading === true && Number.isFinite(value.heading) && Math.abs(value.heading) <= Math.PI * 2));

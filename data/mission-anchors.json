@@ -10,6 +10,16 @@
       "z": -25,
       "radius": 6
     },
+    "TAXI_DEPOT": {
+      "x": 125.392,
+      "z": -24.603,
+      "radius": 6
+    },
+    "TAXI_MARTA_PICKUP": {
+      "x": -39.67,
+      "z": 24.49,
+      "radius": 4.5
+    },
     "TRAILER_HOUSE": {
       "x": -50,
       "z": 24,
@@ -20,6 +30,11 @@
       "z": -4,
       "radius": 7
     },
+    "TAXI_KAI_PICKUP": {
+      "x": -34.69,
+      "z": -18.12,
+      "radius": 4.5
+    },
     "NORTH_LOOP_HOUSE": {
       "x": -44,
       "z": -26,
@@ -29,6 +44,11 @@
       "x": 34,
       "z": 20,
       "radius": 6
+    },
+    "TAXI_ALVAREZ_PICKUP": {
+      "x": 79.27,
+      "z": 7.95,
+      "radius": 4.5
     },
     "SOUTH_LOOP_HOUSE": {
       "x": 78,

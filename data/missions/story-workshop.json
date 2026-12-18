@@ -110,7 +110,7 @@
     },
     {
       "id": "martas_check_in",
-      "version": 1,
+      "version": 2,
       "category": "passenger",
       "title": "Marta's Check-In",
       "giver": {
@@ -126,23 +126,33 @@
       },
       "steps": [
         {
+          "id": "take_depot_cab",
+          "type": "reach_zone",
+          "anchor": "TAXI_DEPOT",
+          "mode": "vehicle",
+          "vehicleModel": "yellowTaxiCab",
+          "label": "Steal a yellow cab from the Vice Key Taxi Depot.",
+          "modifiers": {
+            "depotCab": true
+          }
+        },
+        {
           "id": "pickup",
           "type": "reach_zone",
           "anchor": "MARTA_TRAILER",
           "mode": "vehicle",
-          "vehicleKind": "roadCar",
           "role": "pickup",
           "passenger": {
             "npcId": "marta"
           },
-          "label": "Pick up Marta on Bellflower Bend in a road car."
+          "label": "Pick up Marta on Bellflower Bend in a road car.",
+          "vehicleModel": "yellowTaxiCab"
         },
         {
           "id": "dropoff",
           "type": "reach_zone",
           "anchor": "MARTA_HOTEL",
           "mode": "vehicle",
-          "vehicleKind": "roadCar",
           "role": "dropoff",
           "passenger": {
             "npcId": "marta"
@@ -151,7 +161,8 @@
           "modifiers": {
             "timeLimitSec": 120,
             "latePayoutPercent": 50
-          }
+          },
+          "vehicleModel": "yellowTaxiCab"
         }
       ]
     },
@@ -205,15 +216,15 @@
       "id": "rays_beach_rescue",
       "version": 2,
       "category": "drive_car",
-      "title": "Ray’s Beach Rescue",
+      "title": "Ray’s Beach Pickup",
       "giver": {
         "npcId": "ray-lifeguard"
       },
       "requires": [
         "rosas_diner_run"
       ],
-      "preview": "Ray needs help getting a stranded swimmer back safely.",
-      "briefing": "Meet me at Sundial Surf Repair. Follow the four beach checkpoints, pick up the stranded swimmer at the last one, and bring them back to the shop. Pays ${cash}.",
+      "preview": "Ray needs a driver to pick up a stranded swimmer on the beach.",
+      "briefing": "Bring a car to Sundial Surf Repair. Drive through the four beach checkpoints, pick up the swimmer on shore at the last one, and bring them back to the shop. Pays ${cash}.",
       "reward": {
         "cash": 300
       },
@@ -256,7 +267,7 @@
           "anchor": "BEACH_CHECKPOINT_4",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Pick up the stranded swimmer at the fourth beach checkpoint.",
+          "label": "Pick up the swimmer on shore at the fourth beach checkpoint.",
           "role": "pickup",
           "passenger": {
             "npcId": "archetype-swimmer_max"
@@ -348,7 +359,7 @@
       "id": "jakes_boat_run",
       "version": 2,
       "category": "fetch",
-      "title": "Jake’s Boat Run",
+      "title": "Jake’s Marina Run",
       "giver": {
         "npcId": "jake-duval"
       },

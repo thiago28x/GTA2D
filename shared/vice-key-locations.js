@@ -99,6 +99,22 @@ function curbAt(spot, site, map) {
 // pin takes precedence. Building defaults read authored positions by ID or, for
 // the marina, from the sole placed prefab; a missing anchor never points at an
 // unrelated building. This module does not write anything to the map.
+export function taxiDepotLocation(map) {
+  const lot = map?.regionId === "vice-key-1" && map.objects?.find(
+    (site) => site.id === "vk-taxi-depot" && !site.deleted && site.assetType === "house:taxiDepot");
+  if (!lot) return null;
+  const [x, , z] = lot.pos;
+  const heading = lot.rotY ?? 0;
+  const scale = lot.scale ?? 1;
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  const stalls = [0, -2.6, 2.6].map((side) => ({
+    x: x + scale * (side * cos - 2.05 * sin),
+    z: z + scale * (-side * sin - 2.05 * cos),
+    heading,
+  }));
+  return { x, z, radius: 6 * scale, buildingId: lot.id, stalls };
+}
+
 export function viceKeyLocations(map) {
   if (map?.regionId !== "vice-key-1") return {};
   const roads = sampleDriveableRoads(map);
@@ -130,7 +146,8 @@ export function viceKeyLocations(map) {
     const direction = line.length - along >= offset ? 1 : -1;
     return atDistance(line, along + direction * offset);
   };
-  const locations = {};
+  const depot = taxiDepotLocation(map);
+  const locations = depot ? { TAXI_DEPOT: depot } : {};
   function set(key, fallback, radius, site = null) {
     const resolved = storyPoint(map, "vicekey." + key.toLowerCase(), null);
     if (!resolved && (!fallback || !isOnLandOrBridge(fallback.x, fallback.z, 0, map))) return;

@@ -8,6 +8,7 @@
  */
 import { portraitElement, prettyRole } from "./npc-ui.js";
 import { wakeText } from "../shared/wake-up-broke.js";
+import { viceKeyText } from "./vice-key-mission-i18n.js";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
@@ -18,15 +19,16 @@ const categoryLabels = {
   combat: "Combat", drive_boat: "Boating", drive_plane: "Flight",
 };
 export function missionFailureText(reason) {
-  return ({
+  return viceKeyText(({
     caught: "You were caught. Try again from Missions.",
     wanted: "Stephanie saw the wanted level. Try the drive again.",
     passenger_car_lost: "The passenger's car was lost. Start the job again.",
     escort_lost: "The Corsa was left behind. Restart the escort.",
     escort_blocked: "The Corsa couldn't get through. Restart the escort.",
+    depot_cab_lost: "The depot cab was lost. Restart the fare to take another one.",
     story_truck_lost: "Jake’s truck was lost. Retry the job to get a fresh start.",
     timeout: "Time's up. Try again from Missions.",
-  })[reason] ?? "Mission failed. Try again from Missions.";
+  })[reason] ?? "Mission failed. Try again from Missions.");
 }
 
 const outcomes = {
@@ -49,7 +51,7 @@ export const MISSION_STATUS = {
 };
 
 export function missionKind(entry) {
-  return /^taxi:/i.test(entry?.title ?? "") ? "taxi" : "contract";
+  return (entry?.id?.startsWith("taxi_") || /^taxi:/i.test(entry?.title ?? "")) ? "taxi" : "contract";
 }
 
 export function missionStatusChip(status, label = MISSION_STATUS[status] ?? status) {
@@ -63,7 +65,7 @@ export function missionKindChip(entry) {
   const kind = missionKind(entry);
   const chip = document.createElement("span");
   chip.className = `mission-chip is-kind-${kind}`;
-  chip.textContent = categoryLabels[entry?.category] || (entry?.story ? wakeText("wake.story") : kind === "taxi" ? "Taxi" : "Contract");
+  chip.textContent = categoryLabels[entry?.category] || (entry?.story ? viceKeyText(wakeText("wake.story")) : kind === "taxi" ? "Taxi" : "Contract");
   return chip;
 }
 
@@ -132,7 +134,7 @@ export function missionCard(entry, run, onAction) {
   action.type = "button";
   action.className = "mission-action" + (active && isCurrent ? " is-abandon" : "");
   action.dataset.missionId = entry.id;
-  action.textContent = entry.story ? wakeText("wake.inSequence") : active && isCurrent ? "Abandon run"
+  action.textContent = entry.story ? viceKeyText(wakeText("wake.inSequence")) : active && isCurrent ? "Abandon run"
     : entry.completed ? (entry.firstClearOnly ? "Completed" : "Replay")
       : entry.blocked ? "Awaiting map pin" : isCurrent ? "Try again" : "Start contract";
   if (entry.story) foot.append(action);
@@ -238,11 +240,11 @@ export class MissionHUD {
       if (mission.debtPaid) {
         this.receiptBarLabel.textContent = "Debt paid";
         this.receiptAmount.textContent = dollars.format(mission.debtCash);
-        this.receiptThanks.textContent = "Your Oyster Mill trailer is now your safehouse.";
+        this.receiptThanks.textContent = viceKeyText("Your Oyster Mill trailer is now your safehouse.");
       } else if (mission.noPayout) {
         this.receiptBarLabel.textContent = "Delivered";
         this.receiptAmount.textContent = "Caminbro";
-        this.receiptThanks.textContent = "Travis took the repainted Caminbro.";
+        this.receiptThanks.textContent = viceKeyText("Travis took the repainted Caminbro.");
       } else if (paid) {
         this.receiptBarLabel.textContent = "Paid";
         this.receiptAmount.textContent = dollars.format(mission.rewardCash);
@@ -276,13 +278,14 @@ export class MissionHUD {
     if (mission) {
       this.title.textContent = mission.title;
       const line = (run.settlementShortfall > 0 ? "You still need " + dollars.format(run.settlementShortfall) + ". You can leave this attempt and take Redban's extra courier work." : null)
-        ?? (run.late && run.objective ? "Late fare: reduced pay. " + run.objective.label : run.objective?.label)
-        ?? (mission.story && run.status === "succeeded" ? wakeText("wake.done") : null)
+        ?? (run.late && run.objective ? viceKeyText("Late fare: reduced pay. ") + run.objective.label : run.objective?.label)
+        ?? (mission.story && run.status === "succeeded" ? viceKeyText(wakeText("wake.done")) : null)
         ?? (run.status === "failed" ? missionFailureText(run.failureReason) : outcomes[run.status]) ??
         (mission.debtPaid ? "Redban is paid. The Oyster Mill trailer is yours."
           : mission.noPayout ? "Travis took the Caminbro."
           : paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
-      if (this.objective.textContent !== line) this.objective.textContent = line;
+      const localizedLine = viceKeyText(line);
+      if (this.objective.textContent !== localizedLine) this.objective.textContent = localizedLine;
       this.clock.hidden = run.remainingSec === null;
       this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;
       this.banner.classList.toggle("urgent", run.remainingSec !== null && run.remainingSec <= 10);

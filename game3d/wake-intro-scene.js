@@ -5,6 +5,7 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { portraitElement } from "./npc-ui.js";
 import { WAKE_INTRO_CUES, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
+import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { WAKE_CRASH_AT, WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "./wake-crash-stage.js";
 
 const END = 23.6;
@@ -45,7 +46,7 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
   const line = document.createElement("span");
   const skip = document.createElement("button");
   skip.type = "button";
-  skip.textContent = wakeText("wake.intro.skip");
+  skip.textContent = viceKeyText(wakeText("wake.intro.skip"));
   copy.append(speaker, line);
   subtitle.append(copy);
   wrapper.append(top, skip, subtitle);
@@ -192,7 +193,7 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
           nextPortrait.hidden = false;
         }
         speaker.textContent = (getNpc(id)?.name ?? id).split(" ")[0].toUpperCase();
-        line.textContent = wakeText(key);
+        line.textContent = viceKeyText(wakeText(key));
       }
     }
 
