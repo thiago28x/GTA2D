@@ -3633,6 +3633,8 @@ drawStaticMinimap();
 // full-resolution rendering, name plates for missions / named NPCs / enterable
 // interiors. SFX pause while it is open.
 let mapPrevPixelScale = null;
+let mapWaypoint = null;
+const mapProjectedPoint = new THREE.Vector3();
 const islandMap = new IslandMap({
   title: regionMap?.name || "Island Map",
   getMarkers() {
@@ -3654,8 +3656,13 @@ const islandMap = new IslandMap({
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
     return { missions, shops, npcs, player };
   },
+  getNavigation: () => ({
+    waypoint: mapWaypoint,
+    route: missionNav.route(player, mapWaypoint ?? missionState?.run?.objective),
+  }),
+  onWaypoint: (waypoint) => { mapWaypoint = waypoint; },
   project(wx, wz) {
-    const v = new THREE.Vector3(wx, 0, wz).project(renderer.camera);
+    const v = mapProjectedPoint.set(wx, 0, wz).project(renderer.camera);
     return [(v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight];
   },
   getZoom: () => renderer.zoom,
@@ -3768,7 +3775,7 @@ function drawMinimapOverlay() {
     mmCtx.stroke();
   }
 
-  missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective);
+  missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective, mapWaypoint);
   missionMarker.drawMinimap(mmCtx, worldToMap);
   const [px, py] = worldToMap(player.x, player.z);
 

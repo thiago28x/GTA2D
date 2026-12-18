@@ -7,6 +7,12 @@
  * frame, plus drag-pan / scroll-zoom input forwarded to the camera.
  */
 
+import { drawRoadRoute, drawWaypointPin, WAYPOINT_COLOR } from "./mission-nav.js";
+
+const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops" };
+const CLICK_SLOP = 6;
+const PIN_HIT_RADIUS = 11;
+
 const PLATE_STYLES = {
   mission: { dot: "#f43f7f", bg: "rgba(67,10,32,0.92)", fg: "#ffd7e6", border: "#f43f7f" },
   npc: { dot: "#ffd166", bg: "rgba(46,36,8,0.92)", fg: "#ffe9b0", border: "#ffd166" },
@@ -23,14 +29,20 @@ export class IslandMap {
    * @param {(dx:number, dy:number) => void} opts.onPan drag delta in px
    * @param {(factor:number) => void} opts.onZoom wheel zoom factor
    * @param {(open:boolean)=>void} opts.onToggle
+   * @param {() => {waypoint:object|null, route:Array|null}} opts.getNavigation
+   * @param {(pin:object|null)=>void} opts.onWaypoint
    */
-  constructor({ title, getMarkers, project, getZoom, onPan, onZoom, onToggle }) {
+  constructor({ title, getMarkers, project, getZoom, onPan, onZoom, onToggle, getNavigation, onWaypoint }) {
     this.getMarkers = getMarkers;
     this.project = project;
     this.getZoom = getZoom;
     this.onPan = onPan;
     this.onZoom = onZoom;
     this.onToggle = onToggle || (() => {});
+    this.getNavigation = getNavigation;
+    this.onWaypoint = onWaypoint;
+    this.filters = new Set(Object.keys(FILTER_LABELS));
+    this._hits = [];
     this.open = false;
     this._drag = null;
     this._raf = 0;
@@ -56,12 +68,46 @@ export class IslandMap {
     hint.style.cssText =
       "position:absolute;bottom:14px;left:16px;color:#fff;font-size:13px;font-weight:600;" +
       "text-shadow:0 1px 6px rgba(0,0,0,.7)";
-    hint.innerHTML =
-      '<span style="color:#f43f7f">●</span> Missions &nbsp;' +
-      '<span style="color:#ffd166">●</span> NPCs &nbsp;' +
-      '<span style="color:#4ade80">●</span> Shops &nbsp;' +
-      '<span style="color:#3b82f6">▲</span> You &nbsp;·&nbsp; Drag to pan · Scroll to zoom · M / Esc to close';
+    hint.textContent = "Pick a pin to route / Drag to pan / Scroll to zoom / M or Esc to close";
     root.appendChild(hint);
+
+    const controls = document.createElement("div");
+    controls.style.cssText =
+      "position:absolute;top:51px;left:16px;right:14px;display:flex;gap:6px;flex-wrap:wrap;" +
+      "align-items:center;pointer-events:none";
+    const makeButton = (label, color = "#fff") => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.style.cssText =
+        "padding:6px 9px;border-radius:7px;border:1px solid;background:rgba(10,18,28,.84);" +
+        "cursor:pointer;pointer-events:auto;font-weight:700;color:" + color;
+      controls.appendChild(button);
+      return button;
+    };
+    for (const [kind, label] of Object.entries(FILTER_LABELS)) {
+      const filter = makeButton(label, PLATE_STYLES[kind].dot);
+      filter.setAttribute("aria-pressed", "true");
+      filter.addEventListener("click", () => {
+        const enabled = !this.filters.has(kind);
+        if (enabled) this.filters.add(kind);
+        else this.filters.delete(kind);
+        filter.setAttribute("aria-pressed", String(enabled));
+        filter.style.opacity = enabled ? "" : "0.55";
+        this.draw();
+      });
+    }
+
+    this.clearRoute = makeButton("Clear route", "#ddd6fe");
+    this.clearRoute.hidden = true;
+    this.clearRoute.addEventListener("click", () => this.selectWaypoint(null));
+    this.routeStatus = document.createElement("div");
+    this.routeStatus.setAttribute("role", "status");
+    this.routeStatus.style.cssText =
+      "color:#fff;background:rgba(10,18,28,.84);padding:6px 9px;border-radius:7px;font-size:13px";
+    this.routeStatus.hidden = true;
+    controls.appendChild(this.routeStatus);
+    root.appendChild(controls);
 
     const close = document.createElement("button");
     close.type = "button";
@@ -84,22 +130,62 @@ export class IslandMap {
     this.ctx = canvas.getContext("2d");
 
     canvas.addEventListener("pointerdown", (e) => {
-      this._drag = { x: e.clientX, y: e.clientY };
+      if (e.button !== 0 || this._drag) return;
+      this._drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY, moved: false };
       canvas.setPointerCapture(e.pointerId);
-      canvas.style.cursor = "grabbing";
     });
     canvas.addEventListener("pointermove", (e) => {
-      if (!this._drag) return;
-      this.onPan(e.clientX - this._drag.x, e.clientY - this._drag.y);
-      this._drag = { x: e.clientX, y: e.clientY };
+      const drag = this._drag;
+      const { clientX: x, clientY: y } = e;
+      if (!drag) {
+        canvas.style.cursor = this.hitPin(x, y) ? "pointer" : "grab";
+        return;
+      }
+      if (drag.id !== e.pointerId) return;
+      if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < CLICK_SLOP) return;
+      drag.moved = true;
+      canvas.style.cursor = "grabbing";
+      this.onPan(x - drag.x, y - drag.y);
+      drag.x = x;
+      drag.y = y;
     });
-    const endDrag = () => { this._drag = null; canvas.style.cursor = "grab"; };
-    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointerup", (e) => {
+      const drag = this._drag;
+      if (drag?.id !== e.pointerId) return;
+      const pin = this.hitPin(e.clientX, e.clientY);
+      this._drag = null;
+      canvas.style.cursor = pin ? "pointer" : "grab";
+      if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < CLICK_SLOP && pin) {
+        this.selectWaypoint(pin);
+      }
+    });
+    const endDrag = (e) => {
+      if (this._drag?.id !== e.pointerId) return;
+      this._drag = null;
+      canvas.style.cursor = "grab";
+    };
     canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("lostpointercapture", endDrag);
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       this.onZoom(Math.exp(-e.deltaY * 0.0012));
     }, { passive: false });
+  }
+
+  selectWaypoint(pin) {
+    this.onWaypoint(pin && { x: pin.x, z: pin.z, name: pin.name });
+    this.draw();
+  }
+
+  hitPin(x, y) {
+    let nearest = null, distance = PIN_HIT_RADIUS;
+    for (let i = this._hits.length - 1; i >= 0; i--) {
+      const { pin, sx, sy, label } = this._hits[i];
+      if (label && x >= label.x && x <= label.x + label.w && y >= label.y && y <= label.y + label.h) return pin;
+      const d = Math.hypot(x - sx, y - sy);
+      if (d < distance) { nearest = pin; distance = d; }
+    }
+    return nearest;
   }
 
   toggle() { this.setOpen(!this.open); }
@@ -118,6 +204,8 @@ export class IslandMap {
       loop();
     } else {
       cancelAnimationFrame(this._raf);
+      this._drag = null;
+      this.canvas.style.cursor = "grab";
     }
     this.onToggle(open);
   }
@@ -135,6 +223,14 @@ export class IslandMap {
 
     const { missions = [], npcs = [], shops = [], player } = this.getMarkers();
     const zoom = this.getZoom();
+    const { waypoint, route } = this.getNavigation();
+    drawRoadRoute(ctx, this.project, route, waypoint ? WAYPOINT_COLOR : undefined);
+    this.clearRoute.hidden = this.routeStatus.hidden = !waypoint;
+    if (waypoint) {
+      const status = route ? "Route to " + waypoint.name : "No drivable route to " + waypoint.name;
+      if (this.routeStatus.textContent !== status) this.routeStatus.textContent = status;
+    }
+    this._hits.length = 0;
 
     if (player) {
       const [px, py] = this.project(player.x, player.z);
@@ -165,6 +261,7 @@ export class IslandMap {
     ctx.textBaseline = "middle";
     const placed = [];
     for (const plate of plates) {
+      if (!this.filters.has(plate.kind)) continue;
       const [sx, sy] = this.project(plate.x, plate.z);
       if (sx < -80 || sy < -40 || sx > W + 80 || sy > H + 40) continue;
       const style = PLATE_STYLES[plate.kind];
@@ -175,6 +272,8 @@ export class IslandMap {
       ctx.arc(sx, sy, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      const hit = { pin: plate, sx, sy, label: null };
+      this._hits.push(hit);
       if (plate.plate === false) continue;
       const textW = ctx.measureText(plate.name).width + 14;
       const textH = 20;
@@ -185,13 +284,14 @@ export class IslandMap {
           box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y);
         if (!hit) { placed.push(box); break; }
         py -= textH + 3;
-        if (tries === 6) placed.push(box);
+        if (tries === 6) placed.push({ ...box, y: py - textH / 2 });
       }
       ctx.fillStyle = style.bg;
       ctx.strokeStyle = style.border;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(sx - textW / 2, py - textH / 2, textW, textH, 6);
+      hit.label = { x: sx - textW / 2, y: py - textH / 2, w: textW, h: textH };
+      ctx.roundRect(hit.label.x, hit.label.y, textW, textH, 6);
       ctx.fill();
       ctx.stroke();
       if (py < sy - 26) {
@@ -205,5 +305,6 @@ export class IslandMap {
       ctx.fillStyle = style.fg;
       ctx.fillText(plate.name, sx, py + 0.5);
     }
+    if (waypoint) drawWaypointPin(ctx, this.project, waypoint);
   }
 }
