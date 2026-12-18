@@ -15,6 +15,7 @@ const OVERLAY_Y = 0.34;
 const NODE_Y = 0.48;
 const SNAP_RADIUS = 4.2;
 const CUT_MIN_LENGTH = 0.75;
+const CUT_CURVE_TOLERANCE = 0.12;
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -25,6 +26,48 @@ function traceRoad(road, maxStep = 3.5) {
   const points = sampleRoadCurve(road.points, road.smooth, maxStep, spans);
   for (let i = 0; i < spans.length; i++) spans[i].end = spans[i + 1]?.start ?? points.length - 1;
   return { road, points, spans };
+}
+
+function traceRoadForCut(road) {
+  if (!road.smooth || road.points.length < 3) return { points: road.points, pinned: null };
+  const { points, spans } = traceRoad(road, 1.5);
+  const pinned = new Set();
+  // Preserve authored waypoints exactly, independently of the curve samples.
+  for (const span of spans) {
+    points[span.start] = road.points[span.from];
+    pinned.add(points[span.start]);
+  }
+  return { points, spans, pinned };
+}
+
+function simplifyCutFragment(points, pinned) {
+  if (!pinned || points.length < 3) return points;
+  // Error-bounded polyline simplification between authored handles. A straight
+  // run adds no editable vertices just for being long; bends keep the samples
+  // that matter. First/last (including cut points) are always retained.
+  const keep = new Set([0, points.length - 1]);
+  const ranges = [];
+  let a = 0;
+  for (let b = 1; b < points.length; b++) {
+    if (b !== points.length - 1 && !pinned.has(points[b])) continue;
+    keep.add(b);
+    ranges.push([a, b]);
+    a = b;
+  }
+  while (ranges.length) {
+    const [a, b] = ranges.pop();
+    let furthest = -1, maxError = CUT_CURVE_TOLERANCE;
+    for (let i = a + 1; i < b; i++) {
+      const { dist } = closestPointOnSegment2D(...points[i], ...points[a], ...points[b]);
+      if (dist <= maxError) continue;
+      maxError = dist;
+      furthest = i;
+    }
+    if (furthest < 0) continue;
+    keep.add(furthest);
+    ranges.push([a, furthest], [furthest, b]);
+  }
+  return points.filter((_, i) => keep.has(i));
 }
 
 export class RoadEditorController {
@@ -174,15 +217,13 @@ export class RoadEditorController {
     }
     this.rebuildOverlay();
     if (road) {
-      // Freeze a gently sampled centerline on a curved road. Splitting the
-      // control points directly would change the splines on both sides.
-      const baked = road.smooth && road.points.length > 2;
-      const points = baked ? sampleRoadCurve(road.points, true, 1.5) : road.points;
+      // Trace the original spline for aiming the cut, not for storing handles.
+      const { points, pinned } = traceRoadForCut(road);
       const arc = [0];
       for (let i = 1; i < points.length; i++) {
         arc.push(arc[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
       }
-      this.cut = { road, points, arc, baked, first: null, hover: null };
+      this.cut = { road, points, arc, pinned, first: null, hover: null };
       this.onStatus?.("Cut Section: click the first cut on the selected road. Esc or right-click cancels.");
     }
     this.onSelectionChange?.();
@@ -505,22 +546,32 @@ export class RoadEditorController {
       this.onStatus?.("Move the second cut farther along the road to leave a gap.");
       return true;
     }
-    const { road, points, baked } = cut;
+    const { road, points, pinned } = cut;
     const left = points.slice(0, a.i);
     const right = points.slice(b.i);
-    if (Math.hypot(left.at(-1)[0] - a.x, left.at(-1)[1] - a.z) < 0.06) left.pop();
-    if (Math.hypot(right[0][0] - b.x, right[0][1] - b.z) < 0.06) right.shift();
-    left.push([a.x, a.z]);
-    right.unshift([b.x, b.z]);
+    const leftEdge = left.at(-1), rightEdge = right[0];
+    const closeLeft = Math.hypot(leftEdge[0] - a.x, leftEdge[1] - a.z) < 0.06;
+    const closeRight = Math.hypot(rightEdge[0] - b.x, rightEdge[1] - b.z) < 0.06;
+    // A cut within a few centimeters of an authored handle reuses it.
+    if (!closeLeft || (pinned && !pinned.has(leftEdge))) {
+      if (closeLeft) left.pop();
+      left.push([a.x, a.z]);
+    }
+    if (!closeRight || (pinned && !pinned.has(rightEdge))) {
+      if (closeRight) right.shift();
+      right.unshift([b.x, b.z]);
+    }
     if (left.length < 2 || right.length < 2) return true;
-    return this.removeRoadSpan(road, left, right, baked);
+    return this.removeRoadSpan(road, left, right, pinned);
   }
 
-  removeRoadSpan(road, left, right, baked) {
+  removeRoadSpan(road, left, right, pinned) {
     const roads = this.getRoads();
     const index = roads.indexOf(road);
     if (index < 0 || (!left.length && !right.length)) return false;
-    const smooth = baked ? false : road.smooth;
+    left = simplifyCutFragment(left, pinned);
+    right = simplifyCutFragment(right, pinned);
+    const smooth = pinned ? false : road.smooth;
     const start = left.length ? {
       ...road, points: left, smooth, culDeSac: false, culDeSacStart: road.culDeSacStart ?? road.culDeSac,
       culDeSacEnd: false, cutEnd: true,
@@ -553,12 +604,12 @@ export class RoadEditorController {
     const trace = this.sectionPaths.get(road.id);
     if (trace.spans.length === 1) return this.deleteSelectedRoad();
     const baked = road.smooth && road.points.length > 2;
-    const dense = baked ? traceRoad(road, 1.5) : trace;
+    const dense = baked ? traceRoadForCut(road) : trace;
     const span = dense.spans.find(s => s.from === section.from);
     if (!span) return false;
     const left = span.start > 0 ? (baked ? dense.points.slice(0, span.start + 1) : road.points.slice(0, span.from + 1)) : [];
     const right = span.end < dense.points.length - 1 ? (baked ? dense.points.slice(span.end) : road.points.slice(span.to)) : [];
-    return this.removeRoadSpan(road, left, right, baked);
+    return this.removeRoadSpan(road, left, right, dense.pinned);
   }
 
   // ---------- pointer handlers ----------
