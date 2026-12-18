@@ -65,6 +65,8 @@ function varyPresetRecipe(base, seed) {
   if (!seed || seed === 1) return recipe;
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
+  // The Glazed storefront keeps its branded colors on every placement.
+  if (base.archetype === "donutShop") return recipe;
   if (base.archetype !== "civicStation" && PALETTE_LIST.length) {
     recipe.palette = structuredClone(PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)]);
   }

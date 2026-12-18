@@ -1460,7 +1460,7 @@ export const PRESETS = {
   donutShop: {
     archetype: "donutShop",
     category: "commercial",
-    label: "Donut Shop",
+    label: "Glazed Donut Shop",
     seed: 6106,
     palette: {
       ...PALETTES.policeCivic,
@@ -1703,6 +1703,7 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
+  if (archetype === "donutShop") return { ...structuredClone(PRESETS.donutShop), seed };
   if (archetype === "waveMall") {
     const palette = structuredClone(pick(rng, Object.values(PALETTES)));
     return { ...structuredClone(PRESETS.tidal_wave_mall), seed, palette };

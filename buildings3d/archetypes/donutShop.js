@@ -7,6 +7,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGroundPad, createLeanToRoof } from "../geometry.js";
+import { createSignPanel } from "../world-sign.js";
 import {
   createWindow,
   createFrontDoor,
@@ -16,81 +17,10 @@ import {
   createPottedShrub,
   createPicnicTable,
   createNeonMaterial,
-  createGlowMaterial,
   createBulbMaterial,
   addNeonStrip,
   addBulbRow,
 } from "../props.js";
-
-/**
- * Soft cozy sign face: lowercase rounded lettering on pink, cream inset
- * border, little heart dots. Canvas-drawn (no bundled font in the repo),
- * with a black/neon twin as emissive map so it glows after dusk.
- */
-function createCozySignTextures(text, { bg, ink, border }) {
-  const make = (faceBg, faceInk, faceBorder) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 228;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = faceBorder;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = faceBg;
-    const r = 34;
-    ctx.beginPath();
-    ctx.roundRect(10, 10, canvas.width - 20, canvas.height - 20, r);
-    ctx.fill();
-    ctx.strokeStyle = faceInk;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(30, 30, canvas.width - 60, canvas.height - 60, r - 12);
-    ctx.stroke();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const font = (size) =>
-      `800 ${size}px "Baloo 2", "Fredoka", "Arial Rounded MT Bold", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif`;
-    let size = 150;
-    ctx.font = font(size);
-    while (ctx.measureText(text).width > canvas.width - 260 && size > 40) {
-      size -= 6;
-      ctx.font = font(size);
-    }
-    // Soft darker outline under the cream fill, like piped icing.
-    // Slight italic skew keeps it friendly instead of corporate.
-    ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2 + 6);
-    ctx.transform(1, 0, -0.07, 1, 0, 0);
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = faceBorder;
-    ctx.lineWidth = 18;
-    ctx.strokeText(text, 0, 0);
-    ctx.fillStyle = faceInk;
-    ctx.fillText(text, 0, 0);
-    ctx.restore();
-    // Heart dots flanking the word.
-    ctx.fillStyle = faceInk;
-    for (const hx of [92, canvas.width - 92]) {
-      ctx.beginPath();
-      ctx.arc(hx - 13, canvas.height / 2 - 8, 15, 0, Math.PI * 2);
-      ctx.arc(hx + 13, canvas.height / 2 - 8, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(hx - 26, canvas.height / 2);
-      ctx.lineTo(hx + 26, canvas.height / 2);
-      ctx.lineTo(hx, canvas.height / 2 + 34);
-      ctx.closePath();
-      ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  };
-  return {
-    map: make(bg, ink, border),
-    emissiveMap: make("#000000", "#ff5fa8", "#ff5fa8"),
-  };
-}
 
 /**
  * Archetype: Donut shop with integrated parking and a giant donut on a pole
@@ -181,28 +111,29 @@ export function buildDonutShop(recipe, textures) {
   root.add(vent);
 
   // Rooftop board sign (the pole donut is the real landmark).
-  const signW = 5.4;
-  const signH = 1.2;
-  const signTex = createCozySignTextures(cfg.signText || "glazed", {
-    bg: pal.signBg || "#e86a9a",
-    ink: pal.signText || "#fff7ee",
-    border: pal.signBorder || "#7a2e4a",
-  });
-  textures.push(signTex.map, signTex.emissiveMap);
-  const signFaceMat = createGlowMaterial("#ffffff", {
-    map: signTex.map,
-    emissiveMap: signTex.emissiveMap,
-    emissive: "#ffffff",
-    intensity: 1.4,
-  });
+  const signW = 6.35;
+  const signH = 1.26;
   const signFrameMat = createPixelMaterial(pal.signBorder || "#7a2e4a");
-  const signBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(signW, signH, 0.16),
-    [signFrameMat, signFrameMat, signFrameMat, signFrameMat, signFaceMat, signFaceMat]
-  );
-  signBoard.position.set(0, roofY + signH * 0.5 + 0.14, frontZ + 0.14);
-  signBoard.castShadow = true;
+  const signBoard = createSignPanel(cfg.signText || "GLAZED", signW - .27, signH - .2, {
+    bgColor: pal.signBorder || "#7a2e4a",
+    textColor: pal.signText || "#fff7ee",
+    depth: .2,
+    twoSided: true,
+  });
+  // Keep the pink-and-cream identity, but use opaque lettering that survives
+  // the full-resolution world sign pass instead of a glowing canvas decal.
+  const signY = roofY + signH * .5 + .14;
+  signBoard.position.set(0, signY, frontZ + .14);
   root.add(signBoard);
+  const edge = createPixelMaterial(pal.signBg || "#e86a9a");
+  for (const side of [-1, 1]) {
+    const rail = createWorldBox(signW, .105, .26, edge);
+    rail.position.set(0, signY + side * (signH - .105) / 2, frontZ + .14);
+    root.add(rail);
+    const end = createWorldBox(.135, signH, .26, edge);
+    end.position.set(side * (signW - .135) / 2, signY, frontZ + .14);
+    root.add(end);
+  }
   for (const sx of [-signW * 0.34, signW * 0.34]) {
     const strut = createWorldBox(0.1, 0.34, 0.1, signFrameMat);
     strut.position.set(sx, roofY + 0.08, frontZ + 0.14);
