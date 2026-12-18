@@ -680,7 +680,7 @@ export class RoadEditorController {
 
     if (hit?.kind === "section") {
       this.selectRoad(hit.road.id, -1, hit.span.from);
-      this.onStatus?.("Road section selected. Press Delete to remove just this section.");
+      this.onStatus?.("Road section selected. N adds a node nearest your cursor; Delete removes the section.");
       return true;
     }
 
@@ -938,17 +938,36 @@ export class RoadEditorController {
     );
   }
 
-  insertNodeOnSelected() {
+  insertNodeOnSelected(groundPt = null) {
     const road = this.getSelectedRoad();
     if (!road || road.points.length < 2) return false;
-    const segIdx =
+    const section = this.getSelectedSection();
+    if (section && this.tool !== "select") return false;
+    const segIdx = section?.from ?? (
       this.selectedNodeIndex >= 0 && this.selectedNodeIndex < road.points.length - 1
         ? this.selectedNodeIndex
-        : Math.max(0, Math.floor((road.points.length - 1) / 2));
+        : Math.max(0, Math.floor((road.points.length - 1) / 2))
+    );
     const a = road.points[segIdx];
-    const b = road.points[segIdx + 1];
-    const mid = [round2((a[0] + b[0]) * 0.5), round2((a[1] + b[1]) * 0.5)];
-    road.points.splice(segIdx + 1, 0, mid);
+    const b = road.points[section?.to ?? segIdx + 1];
+    let point = [round2((a[0] + b[0]) * 0.5), round2((a[1] + b[1]) * 0.5)];
+    if (section) {
+      // Project only onto the highlighted span, including any curve in it.
+      const { points } = this.sectionPaths.get(road.id);
+      const x = groundPt?.x ?? point[0], z = groundPt?.z ?? point[1];
+      let nearest = null;
+      for (let i = section.start; i < section.end; i++) {
+        const proj = closestPointOnSegment2D(x, z, ...points[i], ...points[i + 1]);
+        if (!nearest || proj.dist < nearest.dist) nearest = proj;
+      }
+      if (!nearest) return false;
+      point = [round2(nearest.x), round2(nearest.z)];
+      if ([a, b].some(([x, z]) => Math.hypot(x - point[0], z - point[1]) <= 0.05)) {
+        this.onStatus?.("Aim a little farther from the existing road node.");
+        return false;
+      }
+    }
+    road.points.splice(segIdx + 1, 0, point);
     this.selectedNodeIndex = segIdx + 1;
     this.selectedSectionIndex = -1;
     this.onRoadsLiveChange?.();

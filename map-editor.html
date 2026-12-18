@@ -600,7 +600,7 @@
       </div>
       <div class="section-title">Nodes</div>
       <div class="row">
-        <button id="btnInsertNode" title="Insert a new bend point (N)">+ Node (N)</button>
+        <button id="btnInsertNode" title="Insert a new bend point. Press N over the map to aim on the selected section.">+ Node (N)</button>
         <button id="btnSplitRoad" title="Split road into two at selected middle node (P)">Split (P)</button>
       </div>
       <div class="section-title">Generate buildings along this road</div>
@@ -2285,6 +2285,7 @@ function pointerNDC(e) {
     -((e.clientY - rect.top) / rect.height) * 2 + 1
   );
 }
+let roadPointer = null;
 function groundPoint(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const p = new THREE.Vector3();
@@ -3443,6 +3444,7 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 
   if (editorMode === "roads") {
+    roadPointer = { clientX: e.clientX, clientY: e.clientY };
     if (roadEditor.updatePickHover(null)) needsRender = true;
     if (e.button === 1) {
       e.preventDefault();
@@ -3554,6 +3556,7 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (editorMode === "roads") roadPointer = { clientX: e.clientX, clientY: e.clientY };
   if (!drag && editorMode === "foliage" && foliageBrushing) { queueBrushInput("foliage", e); return; }
   if (!drag && editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) { queueBrushInput("beach-prop", e); return; }
   if (!drag && editorMode === "zones") { queueBrushInput("zones", e); return; }
@@ -3674,6 +3677,7 @@ canvas.addEventListener("pointermove", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointerleave", () => {
+  roadPointer = null;
   if (placingPreview) placingPreview.visible = false;
   if (editorMode === "roads") { roadEditor.updatePickHover(null); roadEditor.showCutPreview(null); }
   if (!drag) setGizmoHover(null);
@@ -4514,7 +4518,12 @@ addEventListener("keydown", (e) => {
       case "l": if (!e.repeat) (isDraw ? $("chkDrawPoles") : hasRoad ? $("chkRoadPoles") : null)?.click(); return;
       case "k": if (!e.repeat && hasRoad) $("chkRoadBridgeSkip").click(); return;
       case "m": if (!e.repeat && hasRoad) $("chkSyncDefaults").click(); return;
-      case "n": if (!e.repeat && hasRoad) $("btnInsertNode").click(); return;
+      case "n":
+        if (!e.repeat && hasRoad) {
+          const aim = roadEditor.getSelectedSection() && roadPointer ? groundPoint(roadPointer) : null;
+          roadEditor.insertNodeOnSelected(aim);
+        }
+        return;
       case "p": if (!e.repeat && hasRoad) $("btnSplitRoad").click(); return;
       case "c": if (!e.repeat && hasRoad) $("btnAddCommerce").click(); return;
       case "h": if (!e.repeat && hasRoad) $("btnAddResidential").click(); return;
