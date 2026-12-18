@@ -6,8 +6,43 @@ import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { travisOpeningLocations } from "../shared/travis-opening-layout.js";
 import { martaLocations } from "../shared/marta-locations.js";
 import { viceKeyLocations } from "../shared/vice-key-locations.js";
+import { BUILDING_CATEGORIES } from "../buildings3d/recipes.js";
+import { getMangroveAsset } from "../shared/mangrove-assets.js";
+import { getHarborAsset } from "../shared/rust-harbor.js";
 
 const SVG = "http://www.w3.org/2000/svg";
+const buildingFilters = [
+  ["mission", "Mission buildings"], ["commercial", "Commercial"], ["residential", "Residential"],
+  ["civic", "Civic & landmarks"], ["tourism", "Hotels"], ["marina", "Marinas"], ["other", "Other"],
+];
+const recipeZones = new Map(BUILDING_CATEGORIES.map(({ id, zone }) => [id, zone]));
+const archetypeZones = {
+  bungalow: "residential", porchCottage: "residential", stiltHouse: "residential",
+  mobileHome: "residential", mansion: "residential", trailerHome: "residential", travisMotorhome: "residential",
+  roadsideStand: "commercial", commercialHall: "commercial", payNSpray: "commercial",
+  redbanMarina: "marina", miamiHotel: "tourism", civicStation: "civic", landmark: "civic", waterTower: "civic",
+};
+
+function buildingFilter(rec, mission) {
+  // A mission shop/home belongs only to Mission buildings, so that checkbox
+  // can hide it even while its ordinary category is enabled.
+  if (mission) return "mission";
+  const { buildingCategory, buildingArchetype } = rec.obj.userData;
+  const recipeZone = recipeZones.get(buildingCategory) ?? archetypeZones[buildingArchetype];
+  if (recipeZone) return recipeZone;
+  const mangrove = getMangroveAsset(rec.assetType);
+  if (mangrove?.kind === "bayhome") return "residential";
+  if (mangrove?.kind === "fishshop" || mangrove?.kind === "netshed") return "commercial";
+  const harbor = getHarborAsset(rec.assetType);
+  if (harbor) {
+    const id = rec.assetType.slice(9);
+    if (["loft", "tenement", "duplex", "panel", "highrise"].includes(id)) return "residential";
+    if (["customs", "gate"].includes(id) || harbor.kind === "prison") return "civic";
+    if (id === "drydock") return "marina";
+    if (["shop", "fuel", "shed"].includes(harbor.kind) || id === "bond") return "commercial";
+  }
+  return "other";
+}
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -62,7 +97,20 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   const show = element("input");
   show.type = "checkbox";
   show.checked = true;
+  show.title = "Turn all categories on, or return to mission buildings only";
   visibility.prepend(show);
+  const filterControls = element("div", "row");
+  filterControls.setAttribute("role", "group");
+  filterControls.setAttribute("aria-label", "Building label filters");
+  const filters = new Map(buildingFilters.map(([id, name]) => {
+    const label = element("label", "check", name);
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = true;
+    label.prepend(checkbox);
+    filterControls.append(label);
+    return [id, checkbox];
+  }));
   const list = element("div", "story-step-list");
   const fields = element("form", "story-point-fields");
   const detail = element("strong", "story-point-title");
@@ -86,7 +134,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   submit.type = "submit";
   row.append(set, submit, reset);
   fields.append(detail, grid, row);
-  panel.append(title, note, visibility, list, fields);
+  panel.append(title, note, visibility, filterControls, list, fields);
 
   let active = false, selected = null, places = {}, raw = null;
   let pinLabels = [], buildingLabels = [];
@@ -196,10 +244,11 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     ) : []);
     for (const rec of readBuildings()) {
       const name = buildingName(rec);
-      const label = element("span", "story-map-building" + (landmarkIds.has(rec.id) ? " is-landmark" : ""), name);
+      const filter = buildingFilter(rec, landmarkIds.has(rec.id));
+      const label = element("span", "story-map-building" + (filter === "mission" ? " is-landmark" : ""), name);
       label.title = name;
       labels.append(label);
-      buildingLabels.push({ rec, label, special: landmarkIds.has(rec.id) });
+      buildingLabels.push({ rec, label, filter });
     }
 
     if (known) for (const mission of STORY_MISSIONS) {
@@ -253,7 +302,17 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     commit(selected, { x: xInput.valueAsNumber, z: zInput.valueAsNumber },
       STORY_POINTS[selected].heading ? THREE.MathUtils.degToRad(hInput.valueAsNumber) : undefined);
   });
-  show.addEventListener("change", requestDraw);
+  function updateFilters() {
+    const enabled = [...filters.values()].filter(({ checked }) => checked).length;
+    show.checked = enabled === filters.size;
+    show.indeterminate = enabled !== 0 && enabled !== filters.size;
+    requestDraw();
+  }
+  show.addEventListener("change", () => {
+    for (const [id, checkbox] of filters) checkbox.checked = show.checked || id === "mission";
+    updateFilters();
+  });
+  for (const checkbox of filters.values()) checkbox.addEventListener("change", updateFilters);
 
   function project(x, y, z, camera, rect) {
     aim.set(x, y, z).project(camera);
@@ -286,10 +345,14 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     update(camera) {
       if (!active) return;
       const rect = canvas.getBoundingClientRect();
-      for (const { rec, label, special } of buildingLabels) {
+      for (const { rec, label, filter } of buildingLabels) {
+        if (!filters.get(filter).checked || rec.deleted) {
+          label.hidden = true;
+          continue;
+        }
         const { x, y, z } = rec.obj.position;
         const pos = project(x, y + 2.25, z, camera, rect);
-        positionLabel(label, pos, pos.visible && (show.checked || special) && !rec.deleted);
+        positionLabel(label, pos, pos.visible);
       }
       const mission = STORY_MISSIONS.find((entry) => entry.points.some(({ id }) => id === selected));
       routePath.length = 0;

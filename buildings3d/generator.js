@@ -87,6 +87,8 @@ export function buildProceduralHouse(recipe) {
   group.name = recipe.label || "ProceduralBuilding";
   group.scale.setScalar(modelScale);
   group.userData.modelScale = modelScale;
+  group.userData.buildingCategory = recipe.category ?? null;
+  group.userData.buildingArchetype = archetype;
 
   return {
     group,
