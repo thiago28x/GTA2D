@@ -16,16 +16,20 @@ import { encodeMessage, S2C } from "./protocol.js";
  * then lives in memory for the session.
  */
 export class NpcService {
-  constructor(store, regionId = "vice-key-1", map = null, positions = null, fallbackPositions = false) {
+  // positions, when given, is the mission-placed cast for this room: only
+  // those NPCs have a world body, a contact entry and a talk target. No
+  // fallback to registry spawn anchors, that piled every named NPC onto
+  // shared street anchors. Rooms without placed positions keep the anchor
+  // positions for contacts/talk only, no bodies are rendered from them.
+  constructor(store, regionId = "vice-key-1", map = null, positions = null) {
     this.store = store;
     this.regionId = regionId;
     this.map = map;
     this.positions = positions;
-    this.fallbackPositions = fallbackPositions;
   }
 
   position(card) {
-    if (this.positions && (!this.fallbackPositions || Object.hasOwn(this.positions, card.id))) return this.positions[card.id];
+    if (this.positions) return this.positions[card.id] ?? null;
     return npcSpawnPosition(card, this.regionId, this.map);
   }
 
@@ -53,7 +57,7 @@ export class NpcService {
 
   /** Contacts view: met NPCs first (by affection), then unmet locals/cast. */
   view(player) {
-    const contacts = namedNpcs().filter((card) => !this.positions || this.positions[card.id] || (this.fallbackPositions && !Object.hasOwn(this.positions, card.id))).map((card) => {
+    const contacts = namedNpcs().filter((card) => !this.positions || this.positions[card.id]).map((card) => {
       const state = this.stateFor(player, card.id);
       const pos = this.position(card);
       return {

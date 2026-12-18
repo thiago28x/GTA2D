@@ -214,6 +214,22 @@ describe("npc service", () => {
     expect(contact).toMatchObject({ met: true, stage: "talking", talkCount: 1 });
     expect(svc.view(player2).contacts[0].id).toBe("luana-caminos");
   });
+
+  test("mission-placed positions are the only contacts and talk targets", async () => {
+    // Regression: live story fell back to registry spawn anchors for every
+    // named NPC not placed by a mission, piling all 32 onto shared street
+    // anchors. Placed positions must be the whole cast, no fallback.
+    const placed = { "luana-caminos": { x: 10, z: 20 } };
+    const svc = new NpcService(createStore({ databaseUrl: "" }), "vice-key-1", null, placed);
+    const sent = [];
+    const player = { id: "p-placed", x: 10, z: 20, sendFn: (raw) => sent.push(JSON.parse(raw)) };
+    await svc.attach(player);
+    expect(svc.view(player).contacts.map((c) => c.id)).toEqual(["luana-caminos"]);
+    svc.action(player, { action: "talk", npcId: "dj-groove" });
+    expect(sent).toHaveLength(0);
+    svc.action(player, { action: "talk", npcId: "luana-caminos" });
+    expect(sent.at(-1).talk.ok).toBe(true);
+  });
 });
 
 describe("npc websocket flow", () => {
@@ -245,10 +261,12 @@ describe("npc websocket flow", () => {
       const welcomeP = waitFor(socket, (p) => p.type === S2C.WELCOME);
       socket.send(JSON.stringify({ type: C2S.JOIN, protocol: PROTOCOL_VERSION }));
       const welcome = await welcomeP;
-      expect(welcome.npcs.contacts).toHaveLength(namedNpcs().length);
-      expect(welcome.missions.catalog.find((m) => m.id === "dockside_drop").giver.name).toBe("Redban");
+      // Live story: only the mission-placed Wake Up Broke cast is present,
+      // not all 32 named NPCs at their registry street anchors.
+      expect(welcome.npcs.contacts.map((c) => c.id).sort()).toEqual(
+        ["bob-mechanic", "jake-duval", "luana-caminos", "redban", "travis-philips"]);
 
-      const pos = npcSpawnPosition(getNpc("luana-caminos"));
+      const pos = welcome.npcs.contacts.find((c) => c.id === "luana-caminos");
       Object.assign(server.room.players.get(welcome.playerId), { x: pos.x, z: pos.z });
       const stateP = waitFor(socket, (p) => p.type === S2C.NPC_STATE && p.talk);
       socket.send(JSON.stringify({ type: C2S.NPC_ACTION, action: "talk", npcId: "luana-caminos" }));

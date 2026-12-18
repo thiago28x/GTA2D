@@ -34,7 +34,7 @@ import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
 } from "../shared/dockside-playtest.js";
 import { NpcUI } from "./npc-ui.js";
-import { namedNpcs, npcSpawnPosition } from "../shared/npc-registry.js";
+import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
@@ -665,14 +665,15 @@ const docksidePhone = createDocksidePhone({
     await new Promise((resolve) => setTimeout(resolve, 350));
   } : null,
 });
-// Named NPCs stand at their registry spawn anchors (same positions the
-// server validates talk proximity against). Bodies reuse NpcRenderer;
+// Only mission-placed named NPCs get a world body: the Wake Up Broke cast
+// at their story positions, or Redban at the dockside meet point. A
+// registry card alone never spawns a standing body, that piled all 32
+// named NPCs onto shared street anchors. Bodies reuse NpcRenderer;
 // nameplates attach once per NPC.
 const namedNpcBodies = namedNpcs()
-  .filter((card) => inLiveViceKeyStory || !inDocksidePlaytest || (wakeLayout ? wakeLayout.positions[card.id] : card.id === DOCKSIDE_NPC))
   .map((card) => {
-    const pos = wakeLayout && (!inLiveViceKeyStory || Object.hasOwn(wakeLayout.positions, card.id)) ? wakeLayout.positions[card.id]
-      : inDocksidePlaytest && !inLiveViceKeyStory ? docksideLocations(regionMap).meet : npcSpawnPosition(card, activeRegionId, regionMap);
+    const pos = wakeLayout ? wakeLayout.positions[card.id]
+      : inDocksidePlaytest && card.id === DOCKSIDE_NPC ? docksideLocations(regionMap).meet : null;
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,
