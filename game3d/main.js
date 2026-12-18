@@ -480,6 +480,8 @@ const policeView = new PoliceView(renderer.scene, regionMap);
 let respawns = 0;
 const captureScreen = document.getElementById("captureScreen");
 const captureSound = new Audio(new URL("../assets/music/sfx/erro.mp3", import.meta.url).href);
+const missionMessageSound = new Audio(new URL("../assets/music/sfx/applepay.mp3", import.meta.url).href);
+missionMessageSound.preload = "auto";
 let captureUntil = 0;
 let waitingForSpawn = false;
 
@@ -730,6 +732,12 @@ const npcUi = new NpcUI({
   onStoryClosed: () => syncDocksidePhone(missionState),
 });
 const docksidePhone = createDocksidePhone({
+  onNewMessage: () => {
+    if (sfxVolume <= 0) return;
+    missionMessageSound.volume = sfxVolume;
+    missionMessageSound.currentTime = 0;
+    missionMessageSound.play().catch(() => {});
+  },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   missionAction: (action, missionId) => net.sendMissionAction(action, missionId),
   canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !missionState?.travisScene && !paintGarage?.active,

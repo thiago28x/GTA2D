@@ -51,7 +51,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId }) {
+export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage }) {
   const locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -355,7 +355,10 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     messages.set(message.id, { ...message, sender });
     receiptName.textContent = sender;
     receiptCopy.textContent = message.text;
-    if (!seen.has(message.id) && stage === "closed") showReceipt();
+    if (!seen.has(message.id)) {
+      onNewMessage?.();
+      if (stage === "closed") showReceipt();
+    }
     if (stage === "detail" && selected?.messageId === message.id) writeSeen(message.id);
     updatePill();
     render();
@@ -460,7 +463,11 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       }
       const offer = currentOffer();
       const entry = card(offer?.missionId);
-      if (offer && entry) messages.set(offer.id, { ...offer, entry });
+      if (offer && entry) {
+        const isNew = !seen.has(offer.id) && !messages.has(offer.id);
+        messages.set(offer.id, { ...offer, entry });
+        if (isNew) onNewMessage?.();
+      }
       if (submitting && (state?.run?.missionId === submitting || previous?.offer?.id !== offer?.id)) submitting = null;
       if (stage === "incoming" && incoming !== offer?.id) close();
       const terminal = card(state?.run?.missionId);
