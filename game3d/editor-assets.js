@@ -4,6 +4,7 @@ import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/hous
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { BAR_CATALOG_CATEGORY } from "../buildings3d/recipes.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -95,9 +96,12 @@ function buildingPresetsForCategory(catId) {
       category: p.archetype === "parkingLot" ? "flat" : "building",
       defaultGarage: p.defaultGarage || null,
       defaultDealership: p.defaultDealership || null,
+      catalogCategory: p.catalogCategory,
       ...houseFactory(seed => varyPresetRecipe(p, seed)),
     }));
 }
+
+const HARBOR_BAR_IDS = new Set(["club", "taproom"]);
 
 export const ASSETS = [
   {
@@ -114,6 +118,7 @@ export const ASSETS = [
       type: `house:rh-${id}`,
       label: spec.name,
       category: spec.tier ?? (spec.flat ? "flat" : "building"),
+      catalogCategory: HARBOR_BAR_IDS.has(id) ? BAR_CATALOG_CATEGORY.id : undefined,
       make: (seed) => buildHarborAsset(spec, seed),
     })),
   },
@@ -269,6 +274,17 @@ export const ASSETS = [
     })],
   },
 ];
+
+// Only the placement palette moves these entries. Road generation still
+// reads ASSETS in its original order and uses the established zoning pools.
+const barItems = ASSETS.flatMap(section => section.items)
+  .filter(item => item.catalogCategory === BAR_CATALOG_CATEGORY.id);
+
+export const ASSET_PALETTE = ASSETS.flatMap(section => {
+  const visible = { ...section, items: section.items.filter(item => !item.catalogCategory) };
+  if (section.categoryId !== "commercial") return [visible];
+  return [visible, { section: BAR_CATALOG_CATEGORY.label, categoryId: BAR_CATALOG_CATEGORY.id, items: barItems }];
+});
 
 export const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
 

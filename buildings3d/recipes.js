@@ -507,6 +507,8 @@ export const BUILDING_CATEGORIES = [
   { id: "parking", label: "Parking Lots", zone: "commercial", tier: "poor" },
 ];
 
+export const BAR_CATALOG_CATEGORY = Object.freeze({ id: "bars", label: "Bars" });
+
 /**
  * Building Presets grouped by zoning subgroup (see BUILDING_CATEGORIES).
  */
@@ -1492,6 +1494,7 @@ export const PRESETS = {
   tikiBar: {
     archetype: "tikiBar",
     category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
     label: "Salty Parrot Tiki Bar",
     seed: 6107,
     palette: {
@@ -1508,6 +1511,7 @@ export const PRESETS = {
   neonBar: {
     archetype: "neonBar",
     category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
     label: "Rusty Anchor Dive Bar",
     seed: 6108,
     palette: {
@@ -1524,6 +1528,7 @@ export const PRESETS = {
   fishBar: {
     archetype: "fishBar",
     category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
     label: "Snapper Jack Fish Shack Bar",
     seed: 6109,
     palette: {

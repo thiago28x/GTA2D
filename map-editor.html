@@ -879,7 +879,7 @@ import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { buildingOptions, lotRecipe, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
-import { ASSETS, assetByType, createAssetObject } from "./game3d/editor-assets.js";
+import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge } from "./shared/island-math.js";
@@ -4996,7 +4996,7 @@ addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
   allFoliageAssets.filter(({ type }) => palmBrushTypes.includes(type)), true);
 addAssetPaletteGroup($("foliagePaletteBody"), "Other trees, plants and hedges",
   allFoliageAssets.filter(({ type }) => !isPalmAsset(type)), true);
-for (const section of ASSETS) {
+for (const section of ASSET_PALETTE) {
   addAssetPaletteGroup($("paletteBody"), section.section,
     section.items.filter((item) => !isFoliagePaletteAsset(item)), section.categoryId === "family");
 }
