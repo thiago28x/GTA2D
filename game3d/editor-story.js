@@ -100,8 +100,16 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   svg.setAttribute("aria-hidden", "true");
   Object.assign(route.style, { stroke: "#c078ff", strokeWidth: "3.5px", strokeDasharray: "8 6",
     strokeLinecap: "round", strokeLinejoin: "round", opacity: "1", filter: "drop-shadow(0 1px 1px #22113d)" });
+  const stopHalo = document.createElementNS(SVG, "circle");
+  stopHalo.setAttribute("r", "19");
+  Object.assign(stopHalo.style, { fill: "#a855f733", stroke: "#c078ff", strokeWidth: "3.5px",
+    strokeDasharray: "5 4", filter: "drop-shadow(0 1px 1px #22113d)", display: "none" });
+  const haloLayer = document.createElementNS(SVG, "svg");
+  haloLayer.setAttribute("aria-hidden", "true");
+  haloLayer.style.zIndex = "5";
+  haloLayer.append(stopHalo);
   svg.append(route);
-  overlay.append(svg, labels);
+  overlay.append(svg, labels, haloLayer);
 
   const title = element("h2", null, "Story Mode");
   const note = element("p", "note", "Select a mission title for its route. Drag a mission pin, or select a step and use Set on map. Save File writes changes to the game’s map.");
@@ -203,7 +211,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       const previous = stops.at(-1);
       if (!previous || Math.hypot(p.x - previous.x, p.z - previous.z) > 0.1) stops.push(p);
     }
-    if (stops.length < 2) return;
+    if (stops.length < 2) {
+      if (stops.length) {
+        const { x, z } = stops[0];
+        worldRoute.push([x, getGround(x, z) + .15, z]);
+      }
+      return;
+    }
     if (!roadGraph) {
       const bridges = [...(bridgeProfiles(raw)?.profiles.values() ?? [])];
       roadGraph = buildMissionRoadGraph(bridges, {
@@ -227,7 +241,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     selected = null;
     rebuildMissionRoute();
     syncPanel();
-    if (selectedMission && !worldRoute.length) status(mission.name + " has fewer than two distinct route stops.");
+    if (worldRoute.length) {
+      const xs = worldRoute.map(([x]) => x), zs = worldRoute.map(([, , z]) => z);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+      focus({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 }, Math.hypot(maxX - minX, maxZ - minZ));
+    }
+    if (selectedMission && worldRoute.length === 1) status(mission.name + " takes place at one location, marked in purple.");
+    else if (selectedMission && !worldRoute.length) status(mission.name + " has no placed route stops.");
     requestDraw();
   }
 
@@ -440,7 +460,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
         const xy = project(x, y, z, camera, rect);
         routePath.push(Math.round(xy.x) + "," + Math.round(xy.y));
       }
-      route.setAttribute("points", routePath.join(" "));
+      route.setAttribute("points", routePath.length > 1 ? routePath.join(" ") : "");
+      stopHalo.style.display = routePath.length === 1 ? "" : "none";
+      if (routePath.length === 1) {
+        const [x, y] = routePath[0].split(",");
+        stopHalo.setAttribute("cx", x);
+        stopHalo.setAttribute("cy", y);
+      }
       for (const { point, label } of pinLabels) {
         const p = pinPoint(point.id);
         const xy = project(p.x, getGround(p.x, p.z) + .15, p.z, camera, rect);

@@ -2830,7 +2830,13 @@ const storyEditor = createStoryEditor({
   readMap: storyMap, readBuildings: storyBuildings, pointAt: groundPoint,
   getGround: (x, z) => landHeight(x, z, { terrain: currentTerrain }),
   isDry: (x, z) => isOnLandOrBridge(x, z, .5, { terrain: currentTerrain, roads: currentRoads }),
-  focus: ({ x, z }) => { cam.target.set(x, 0, z); cam.halfH = Math.min(cam.halfH, 24); needsRender = true; },
+  focus: ({ x, z }, routeDiameter = 0) => {
+    cam.target.set(x, 0, z);
+    cam.halfH = routeDiameter > 0
+      ? THREE.MathUtils.clamp(routeDiameter * .7 / Math.min(1, canvas.clientWidth / canvas.clientHeight), 24, CAMERA_MAX_HALF_H)
+      : Math.min(cam.halfH, 24);
+    needsRender = true;
+  },
   write(id, point) {
     if (point) currentStoryAnchors = { ...currentStoryAnchors, [id]: point };
     else { currentStoryAnchors = { ...currentStoryAnchors }; delete currentStoryAnchors[id]; }
