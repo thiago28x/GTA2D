@@ -9,11 +9,13 @@ import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { BUILDING_CATEGORIES } from "../buildings3d/recipes.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
+import { canGarageStoreKind } from "../shared/vehicle-ownership.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Light backgrounds keep the small dark lettering legible against the map.
 const buildingFilters = new Map([
   ["mission", { name: "Mission buildings", color: "#ffe09a", border: "#975600" }],
+  ["garages", { name: "Car storage garages", color: "#f6bbd6", border: "#87385e" }],
   ["commercial", { name: "Commercial", color: "#ffc4ab", border: "#94452f" }],
   ["residential", { name: "Residential", color: "#c0e6a5", border: "#4f7036" }],
   ["civic", { name: "Civic & landmarks", color: "#b9d2ff", border: "#355b94" }],
@@ -255,9 +257,11 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       point.buildingId === DOCKSIDE_MARINA_ID ? marinaId : point.buildingId,
     ) : []);
     for (const rec of readBuildings()) {
-      const name = buildingName(rec);
-      const filter = buildingFilter(rec, landmarkIds.has(rec.id));
-      const label = element("span", "story-map-building" + (filter === "mission" ? " is-landmark" : ""), name);
+      const mission = landmarkIds.has(rec.id);
+      const garage = canGarageStoreKind(rec.garage, "car");
+      const name = (garage && rec.garage.label?.trim()) || buildingName(rec);
+      const filter = garage ? "garages" : buildingFilter(rec, mission);
+      const label = element("span", "story-map-building" + (mission ? " is-landmark" : ""), name);
       const { name: category, color, border } = buildingFilters.get(filter);
       label.title = name + " | " + category;
       label.style.backgroundColor = color;
