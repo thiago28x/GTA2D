@@ -1,7 +1,7 @@
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
-import { buildGradedCap, chunkGradedCap, drapeMeshes } from "./terrain-grade.js";
+import { buildGradedCap, chunkGradedCap, drapeMeshes, cutGrassGeometry } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
@@ -527,7 +527,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   }
 
   const bridges = bridgeProfiles(map);
-  const graded = Boolean(map?.terrain?.elevationZones?.length);
+  const graded = Boolean(map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length);
   const viceKeyGrade = graded && map?.regionId === "vice-key-1";
   const layouts = joinedRoadSections(sampledRoads, bridges);
   const pavement = [];
@@ -556,7 +556,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     addBridgeJoint(roadGroup, joint, mats);
     footprints?.addPolygon(joint.pavement);
   }
-  if (map?.terrain?.elevationZones?.length) {
+  if (map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length) {
     // Pole/tree groups remain upright; do not shear trunks or lamp posts.
     const furnishings = [];
     roadGroup.traverse(o => { if (o.userData.gradeUpright) furnishings.push(o); });
@@ -863,13 +863,13 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   let northPts = [];
   let southPts = [];
-  let gradedCap, gradedChunks;
+  let gradedCap, gradedChunks, originalGrass;
   let landGroup = new THREE.Group();
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
   function buildLandMeshes(activeMap, brushPreview = false) {
-    gradedCap = gradedChunks = null;
+    gradedCap = gradedChunks = originalGrass = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
     const activeHalfLen = getIslandHalfLen(activeMap);
@@ -963,17 +963,24 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     let surface = grassMat;
     const strokes = activeMap?.terrain?.beachStrokes;
     if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
-      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4,
+      beachSurface ??= createBeachSurface(grassMat, sandTex,
+        activeMap?.terrain?.elevationZones?.length || activeMap?.terrain?.flattenZones?.length ? 7 : 4,
         activeMap?.regionId === "vice-key-1");
       surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
     }
-    const graded = Boolean(activeMap?.terrain?.elevationZones?.length);
+    const grassCuts = activeMap?.terrain?.grassCuts;
+    const graded = Boolean(activeMap?.terrain?.elevationZones?.length || activeMap?.terrain?.flattenZones?.length || grassCuts);
     if (graded) {
       const walls = islandGeo.groups.filter(g => g.materialIndex===1)
         .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
       islandGeo.clearGroups();
       islandGeo.setIndex(walls);
       gradedCap = buildGradedCap(islands,activeMap,surface,brushPreview);
+      originalGrass = gradedCap.geometry;
+      if (grassCuts && !brushPreview) {
+        gradedCap.geometry = cutGrassGeometry(originalGrass, grassCuts);
+        if (!editorTerrainChunks) originalGrass = null;
+      }
       grp.add(gradedCap);
     }
     const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
@@ -1124,12 +1131,32 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     water.updateTerrain(nextMap);
   }
 
+  // Brush edits affect only the grass surface. Reuse the unpainted terrain
+  // so restoring a stroke also restores its original triangles exactly.
+  function updateGrassCuts(nextMap) {
+    const { grassCuts, elevationZones, flattenZones } = nextMap.terrain;
+    if (!originalGrass || (!grassCuts && !elevationZones?.length && !flattenZones?.length)) {
+      rebuildTerrain(nextMap);
+      return;
+    }
+    if (gradedChunks) {
+      landGroup.remove(gradedChunks);
+      disposeGroupGeometries(gradedChunks);
+      gradedChunks = null;
+    }
+    gradedCap.geometry.dispose();
+    gradedCap.geometry = grassCuts ? cutGrassGeometry(originalGrass, grassCuts) : originalGrass;
+    gradedCap.visible = true;
+  }
+
   return {
     group: root,
     get roadGroup() { return roadGroup; },
+    get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },
     rebuildRoads,
     rebuildTerrain,
+    updateGrassCuts,
     setTerrainChunksVisible(visible) {
       if (!editorTerrainChunks || !gradedCap) return;
       if (visible && !gradedChunks) {

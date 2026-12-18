@@ -152,7 +152,7 @@ const propOrigins = new WeakMap();
 // with a lawn directly on the building root (e.g. mansions) rigid.
 function fitYard(yard, map, mode) {
   if (!yard?.parent?.userData.modelScale) return;
-  const graded = mode === "auto" && map?.terrain?.elevationZones?.length;
+  const graded = mode === "auto" && (map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length);
   const center = yard.parent.getWorldPosition(new THREE.Vector3());
   const base = graded ? landHeight(center.x,center.z,map) : 0;
   const scale = yard.getWorldScale(new THREE.Vector3()).y;

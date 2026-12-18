@@ -2929,7 +2929,7 @@ function applyCombatHits(hits) {
 
 function getPointerAimHeading() {
   if (!pointerAim.hasPointer) return player.heading;
-  const groundY = regionMap.terrain.elevationZones?.length
+  const groundY = regionMap.terrain.elevationZones?.length || regionMap.terrain.flattenZones?.length
     ? (player.vehicle?.group ?? player.group).position.y : 0;
   const aimWorld = renderer.screenToWorld(pointerAim.clientX, pointerAim.clientY, groundY + 1.0);
   if (!aimWorld) return player.heading;
@@ -4109,7 +4109,7 @@ function tick(now) {
     worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
-  const targetY = regionMap.terrain.elevationZones?.length
+  const targetY = regionMap.terrain.elevationZones?.length || regionMap.terrain.flattenZones?.length
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);

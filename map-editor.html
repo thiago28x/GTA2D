@@ -339,11 +339,12 @@
       <button id="btnLand" title="Grass / land brush (L)">Land (L)</button>
       <button id="btnBrush" title="Sand / beach brush (B)">Beach (B)</button>
       <button id="btnWater" title="Water brush (W)">Water (W)</button>
+      <button id="btnFlatten" title="Lower grass beneath objects (V)">Flatten (V)</button>
     </div>
     <div id="brushControls" hidden>
       <h2><span id="brushLabel">Sand</span> <span class="badge" id="brushSize">12 m radius</span></h2>
       <input id="brushRadius" type="range" min="1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
-      <p class="note">Drag over water to build land. Shift + drag removes sand only. [ / ] changes radius; Ctrl + scroll also changes it. Ctrl + Z undoes a stroke.</p>
+      <p class="note"><span id="paintHint">Drag over water to build land. Shift + drag removes sand only.</span><span id="flattenHint" hidden>Paint over objects to lower the grass just below them. Shift + drag restores the original grass height.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
     </div>
     <div id="coastControls">
     <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
@@ -542,6 +543,8 @@
         <button id="btnFoundationRaise" type="button">Raise house level</button>
         <button id="btnFoundationFlatten" type="button">Flatten plot</button>
       </div>
+      <button id="btnFlattenGrass" type="button" style="width:100%;margin:0 0 10px"
+        title="Level the terrain under this building’s footprint">Flatten grass under building</button>
     </div>
     <div id="buildingInteriorControls" hidden>
       <div class="section-title">Building Interior</div>
@@ -766,6 +769,7 @@ import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
+import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
@@ -795,6 +799,7 @@ import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./shared/vehicle-zone
 import {
   DEFAULT_TERRAIN,
   DEFAULT_ROADS,
+  MAX_FLATTEN_ZONES,
   createDefaultIslandMap,
   fetchRegionMap,
   normalizePad, normalizeIslandMap,
@@ -1462,7 +1467,9 @@ function stepHistory(direction) {
   const { changes, terrainStroke } = history[Math.max(historyIndex, next)];
   const { json } = history[next];
   const state = JSON.parse(json);
-  if (brushing && terrainStroke && !changes.ids.size) {
+  if (terrainStroke === "flatten" && !terrainPreviewActive && !changes.ids.size) {
+    updateGrassCuts(state.terrain.grassCuts);
+  } else if (brushing && !flattenBrush && terrainStroke && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
     rebuildTerrainLive({ brushPreview: true });
@@ -2783,7 +2790,7 @@ function groundPoint(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   const p = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
-  if (!currentTerrain.elevationZones?.length) return p;
+  if (!currentTerrain.elevationZones?.length && !currentTerrain.flattenZones?.length) return p;
   const map = { terrain: currentTerrain }, plane = terrainPickPlane;
   for (let i=0;i<4;i++) {
     plane.constant = -landHeight(p.x,p.z,map);
@@ -3269,7 +3276,7 @@ function bindRoadBuildingSlider(inputId, valId, field, mode, label, isDensity = 
   });
 }
 
-let brushing = false, grassBrush = false, waterBrush = false;
+let brushing = false, grassBrush = false, waterBrush = false, flattenBrush = false;
 let stroke = null;
 const brushPreview = new THREE.Group();
 for (const [geometry, opacity] of [
@@ -3300,7 +3307,7 @@ const ink = terrainOverlay.getContext("2d");
 let brushCursor = null;
 let terrainPreviewActive = false;
 function brushColor(shift) {
-  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : grassBrush ? "#8df579" : "#ffdf88";
+  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : flattenBrush ? "#c5a2ff" : grassBrush ? "#8df579" : "#ffdf88";
 }
 function previewBrush(p, shift) {
   brushCursor = { p, shift };
@@ -3348,8 +3355,8 @@ function paintPoint(p, shift, final = false) {
   if (!stroke) return;
   const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100;
   const radius = $("brushRadius").valueAsNumber;
-  const maxX = Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
-  const maxZ = Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
+  const maxX = flattenBrush ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
+  const maxZ = flattenBrush ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
   if (Math.abs(x) + radius > maxX || Math.abs(z) + radius > maxZ) {
     stroke.segment = stroke.last = null;
     setStatus("Keep the brush inside the playable world or reduce its radius.");
@@ -3366,12 +3373,34 @@ function paintPoint(p, shift, final = false) {
   stroke.segment.path.push(stroke.last);
 }
 
+function updateGrassCuts(cuts) {
+  if (cuts && Object.keys(cuts).length) currentTerrain.grassCuts = cuts;
+  else delete currentTerrain.grassCuts;
+  island.updateGrassCuts({ regionId: activeMapId, terrain: currentTerrain, roads: currentRoads });
+  view.requestShadowUpdate();
+  needsRender = true;
+}
+
 function finishStroke() {
   if (!stroke) return;
   flushBrushInput("terrain");
   const { segments } = stroke;
   stroke = null;
   needsRender = true;
+  if (flattenBrush) {
+    if (!segments.length) return;
+    const cuts = paintGrassCuts(currentTerrain, segments, [
+      editableRoot, island.roadGroup, island.walkways, derivedGround?.layer,
+    ]);
+    if (!cuts) {
+      setStatus("No grass to lower or restore here.");
+      return;
+    }
+    updateGrassCuts(cuts);
+    pushHistory({ refreshGround: false, terrainStroke: "flatten" });
+    setStatus("Grass height updated. Ctrl + Z undoes this stroke.");
+    return;
+  }
   const dabs = [], sand = [], joins = [];
   for (const { path, radius, shift } of segments) {
     const points = path.map(p => [p.x, p.z]);
@@ -3526,7 +3555,8 @@ function rebuildZoneOverlay() {
       const [cx,cz]=key.split(",").map(Number);
       const margin=spec.mode==="reserved"?.22:.025;
       const x0=cx*cell+margin,z0=cz*cell+margin,x1=(cx+1)*cell-margin,z1=(cz+1)*cell-margin;
-      const steps=currentTerrain.elevationZones?.length?Math.ceil(cell/2.4):1;
+      const steps=currentTerrain.elevationZones?.length || currentTerrain.flattenZones?.length
+        ? Math.ceil(cell/2.4) : 1;
       for(let l=0;l<steps;l++)for(let m=0;m<steps;m++){
         const x=x0+(x1-x0)*l/steps,X=x0+(x1-x0)*(l+1)/steps;
         const z=z0+(z1-z0)*m/steps,Z=z0+(z1-z0)*(m+1)/steps;
@@ -3630,6 +3660,7 @@ function finishZoneStroke() {
 $("btnLand").onclick = () => setEditorMode("land");
 $("btnBrush").onclick = () => setEditorMode("beach");
 $("btnWater").onclick = () => setEditorMode("water");
+$("btnFlatten").onclick = () => setEditorMode("flatten");
 $("btnCoast").onclick = () => setEditorMode("terrain");
 
 function setEditorMode(mode) {
@@ -3646,8 +3677,9 @@ function setEditorMode(mode) {
   $("btnBeachPropBrush").classList.remove("active");
   grassBrush = mode === "land";
   waterBrush = mode === "water";
-  brushing = grassBrush || waterBrush || mode === "beach";
-  if (!brushing) finishTerrainPreview();
+  flattenBrush = mode === "flatten";
+  brushing = grassBrush || waterBrush || flattenBrush || mode === "beach";
+  if (!brushing || flattenBrush) finishTerrainPreview();
   if (brushing) {
     terrainEditor.ensurePolygon();
     mode = "terrain";
@@ -3657,9 +3689,12 @@ function setEditorMode(mode) {
   terrainOverlay.hidden = !brushing;
   $("brushControls").hidden = !brushing;
   $("coastControls").hidden = brushing;
-  $("brushLabel").textContent = waterBrush ? "Water" : grassBrush ? "Grass" : "Sand";
+  $("brushLabel").textContent = flattenBrush ? "Flatten" : waterBrush ? "Water" : grassBrush ? "Grass" : "Sand";
+  $("paintHint").hidden = flattenBrush;
+  $("flattenHint").hidden = !flattenBrush;
   $("btnLand").classList.toggle("active", grassBrush);
-  $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush);
+  $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !flattenBrush);
+  $("btnFlatten").classList.toggle("active", flattenBrush);
   $("btnWater").classList.toggle("active", waterBrush);
   $("btnCoast").classList.toggle("active", !brushing);
   $("right").hidden = brushing;
@@ -3706,6 +3741,8 @@ function setEditorMode(mode) {
   } else if (isRoads) {
     refreshRoadUI();
     setStatus("Road mode: click a road to edit, drag orange nodes to curve, Shift+click road to insert node, or click Draw Road.");
+  } else if (flattenBrush) {
+    setStatus("Paint over objects to lower grass. Shift restores grass. Ctrl + scroll resizes. Esc for coastline.");
   } else if (brushing) {
     setStatus("Drag to paint. Release to update the terrain. Ctrl + scroll to resize. Esc for coastline.");
   } else if (isTerrain) {
@@ -4848,6 +4885,33 @@ function setSelectedFoundation(mode) {
 }
 $("btnFoundationRaise").addEventListener("click", () => setSelectedFoundation("raise"));
 $("btnFoundationFlatten").addEventListener("click", () => setSelectedFoundation("flatten"));
+$("btnFlattenGrass").addEventListener("click", () => {
+  const recs = selectedRecords();
+  if (recs.length !== 1 || !(recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale)) return;
+  if (!currentTerrain.polygon) {
+    setStatus("Grass flattening requires a custom terrain coastline.");
+    return;
+  }
+  const rec = recs[0];
+  rec.obj.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(rec.obj);
+  if (bounds.isEmpty()) return;
+  const centerX = (bounds.min.x + bounds.max.x) / 2;
+  const centerZ = (bounds.min.z + bounds.max.z) / 2;
+  const footprint = [bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z];
+  currentTerrain.flattenZones = (currentTerrain.flattenZones ?? []).filter(zone =>
+    zone.bounds.some((value, i) => Math.abs(value - footprint[i]) > 0.05));
+  currentTerrain.flattenZones.push({
+    bounds: footprint,
+    height: landHeight(centerX, centerZ, { terrain: currentTerrain }),
+    feather: 5,
+  });
+  if (currentTerrain.flattenZones.length > MAX_FLATTEN_ZONES) currentTerrain.flattenZones.shift();
+  for (const { obj } of records.values()) obj._gradeTerrain = null;
+  rebuildTerrainLive();
+  pushHistory();
+  setStatus(`Flattened grass under ${rec.name}. Click Save File to update the game map.`);
+});
 
 function updateSelectedInteriorFromUI() {
   const rec = selectedInteriorBuilding();
@@ -5091,6 +5155,7 @@ addEventListener("keydown", (e) => {
       if (key === "l") { setEditorMode("land"); return; }
       if (key === "b") { setEditorMode("beach"); return; }
       if (key === "w") { setEditorMode("water"); return; }
+      if (key === "v") { setEditorMode("flatten"); return; }
     }
     if (brushing && (key === "[" || key === "]")) {
       e.preventDefault();
@@ -5437,7 +5502,8 @@ function frame(now) {
   flushZoneBrushOverlay(brushNow);
   const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
   if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
-      (needsRender || camChanged || pendingPads.size) && currentTerrain.elevationZones?.length) {
+      (needsRender || camChanged || pendingPads.size) &&
+      (currentTerrain.elevationZones?.length || currentTerrain.flattenZones?.length)) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;

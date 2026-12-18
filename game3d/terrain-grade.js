@@ -150,6 +150,82 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   return mesh;
 }
 
+// Refine only near the painted samples. Work from the rendered surface so
+// neither the objects' ground anchors nor the surrounding slopes can move.
+export function cutGrassGeometry(base, cuts) {
+  const tiles = new Set();
+  const tile = (x,z) => Math.floor(x/4)*1024 + Math.floor(z/4);
+  for (const key of Object.keys(cuts)) {
+    const [x,z] = key.split(",").map(n => Number(n)/2);
+    // A 3.3 m terrain edge can span a sample with both ends outside it.
+    for (const dx of [-2,2]) for (const dz of [-2,2]) tiles.add(tile(x+dx,z+dz));
+  }
+  const attributes = Object.entries(base.attributes).map(([name, attr]) => ({
+    name, size: attr.itemSize, values: Array.from(attr.array),
+  }));
+  const pos = attributes.find(a => a.name === "position").values;
+  const indices = [], mids = new Map();
+  function midpoint(a,b) {
+    const key = Math.min(a,b) + "," + Math.max(a,b);
+    if (mids.has(key)) return mids.get(key);
+    const id = pos.length / 3;
+    for (const {size,values} of attributes) {
+      for (let i=0; i<size; i++) values.push((values[a*size+i]+values[b*size+i])/2);
+    }
+    mids.set(key,id);
+    return id;
+  }
+  function lengthSq(a,b) {
+    const x = pos[a*3], z = pos[a*3+2], u = pos[b*3], v = pos[b*3+2];
+    return (x-u)**2 + (z-v)**2;
+  }
+  function needsSplit(a,b,distanceSq) {
+    return distanceSq > 0.5**2 &&
+      tiles.has(tile((pos[a*3]+pos[b*3])/2,(pos[a*3+2]+pos[b*3+2])/2));
+  }
+  function triangle(a,b,c) {
+    const ab = lengthSq(a,b), bc = lengthSq(b,c), ca = lengthSq(c,a);
+    if (!needsSplit(a,b,ab) && !needsSplit(b,c,bc) && !needsSplit(c,a,ca)) {
+      indices.push(a,b,c);
+      return;
+    }
+    // Always bisect the longest edge, including on the border of a tile.
+    const longest = Math.max(ab,bc,ca);
+    if (longest === bc) [a,b,c] = [b,c,a];
+    else if (longest === ca) [a,b,c] = [c,a,b];
+    const m = midpoint(a,b);
+    triangle(a,m,c);
+    triangle(m,b,c);
+  }
+  const source = base.index.array;
+  for (let i=0; i<source.length; i+=3) triangle(source[i],source[i+1],source[i+2]);
+
+  // Interpolate back to the original surface at the edge of the brush.
+  const lowered = [];
+  for (let i=0; i<pos.length; i+=3) {
+    const x = pos[i], z = pos[i+2], y = pos[i+1];
+    if (!tiles.has(tile(x,z))) continue;
+    const u = Math.floor(x*2), v = Math.floor(z*2);
+    const fx = x*2-u, fz = z*2-v;
+    const height = (a,b) => Math.min(y, cuts[a + "," + b] ?? y);
+    const near = height(u,v)*(1-fx) + height(u+1,v)*fx;
+    const far = height(u,v+1)*(1-fx) + height(u+1,v+1)*fx;
+    pos[i+1] = near*(1-fz) + far*fz;
+    if (pos[i+1] < y - 1e-6) lowered.push(i);
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const {name,size,values} of attributes) geo.setAttribute(name,new THREE.Float32BufferAttribute(values,size));
+  geo.setIndex(indices);
+  // Preserve the smooth authored normals everywhere outside the cut.
+  const normals = geo.attributes.normal;
+  geo.deleteAttribute("normal");
+  geo.computeVertexNormals();
+  const adjusted = geo.attributes.normal.array;
+  for (const i of lowered) normals.array.set(adjusted.subarray(i,i+3),i);
+  geo.setAttribute("normal",normals);
+  return geo;
+}
+
 // Share the cap attributes so no coastline edges, grade, or shading change.
 // Only the triangle indices are partitioned; culling uses tight patch bounds.
 export function chunkGradedCap(mesh, cell = 96) {
@@ -188,7 +264,7 @@ export function chunkGradedCap(mesh, cell = 96) {
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
 export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {
-  if (!map?.terrain?.elevationZones?.length) return;
+  if (!map?.terrain?.elevationZones?.length && !map?.terrain?.flattenZones?.length) return;
   root.updateWorldMatrix(true,true);
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   root.traverse(mesh=>{

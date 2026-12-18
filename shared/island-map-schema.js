@@ -12,6 +12,24 @@ export const MAP_SCHEMA_VERSION = 2;
 export const MAX_TERRAIN_POLYGON_VERTS = 512;
 export const MAX_COAST_EDGES = 1024;
 export const MAX_ELEVATION_ZONES = 24;
+export const MAX_FLATTEN_ZONES = 128;
+
+// Keys are half-metre grid coordinates within the editable world.
+function validGrassCuts(cuts) {
+  return cuts && typeof cuts === "object" && !Array.isArray(cuts) &&
+    Object.entries(cuts).every(([key, height]) =>
+      /^-?\d{1,4},-?\d{1,4}$/.test(key) &&
+      key.split(",").every(n => Math.abs(Number(n)) <= 1000 && String(Number(n)) === n) &&
+      Number.isFinite(height) && height >= -0.16 && height <= 18);
+}
+
+function validFlattenZone(zone) {
+  return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
+    zone.bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 500) &&
+    zone.bounds[0] < zone.bounds[2] && zone.bounds[1] < zone.bounds[3] &&
+    Number.isFinite(zone.height) && zone.height >= 0 && zone.height <= 18 &&
+    Number.isFinite(zone.feather) && zone.feather >= 0 && zone.feather <= 60;
+}
 
 function validElevationZone(zone) {
   return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
@@ -227,6 +245,14 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
           .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
         if (zones.length) terrain.elevationZones = zones;
       }
+      if (Array.isArray(rawTerrain.flattenZones)) {
+        const zones = rawTerrain.flattenZones.slice(-MAX_FLATTEN_ZONES).filter(validFlattenZone)
+          .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
+        if (zones.length) terrain.flattenZones = zones;
+      }
+      if (validGrassCuts(rawTerrain.grassCuts) && Object.keys(rawTerrain.grassCuts).length) {
+        terrain.grassCuts = { ...rawTerrain.grassCuts };
+      }
       if (Array.isArray(rawTerrain.walkways)) {
         const seen=new Set();
         const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
@@ -408,6 +434,15 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       if (elevation !== undefined && (!Array.isArray(elevation) ||
           !Array.isArray(raw.terrain.polygon) || elevation.length > MAX_ELEVATION_ZONES || !elevation.every(validElevationZone))) {
         errors.push("Elevation zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a gradual feather.");
+      }
+      const flatten = raw.terrain.flattenZones;
+      if (flatten !== undefined && (!Array.isArray(flatten) ||
+          !Array.isArray(raw.terrain.polygon) || flatten.length > MAX_FLATTEN_ZONES || !flatten.every(validFlattenZone))) {
+        errors.push("Flatten zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a feather from 0 to 60 m.");
+      }
+      if (raw.terrain.grassCuts !== undefined &&
+          (!Array.isArray(raw.terrain.polygon) || !validGrassCuts(raw.terrain.grassCuts))) {
+        errors.push("Flatten brush edits require a coastline and valid grass heights inside the map.");
       }
       const widths = raw.terrain.beachWidths;
       if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {

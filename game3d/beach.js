@@ -7,6 +7,8 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false) {
   const mask = new THREE.CanvasTexture(canvas);
   mask.flipY = false;
   mask.generateMipmaps = false;
+  // Keep painted edges crisp in the mask. The shader applies a small color
+  // transition using the mask's neighboring samples.
   mask.minFilter = mask.magFilter = THREE.NearestFilter;
   const tide = wetShore ? document.createElement("canvas") : null;
   const tideTexture = tide ? new THREE.CanvasTexture(tide) : mask;
@@ -29,10 +31,16 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false) {
       vec2 ground = vMapUv * ${uvMeters.toFixed(3)};
       vec2 maskUv = (ground - beachBounds.xy) / beachBounds.zw;
       float sandAmount = texture2D(beachMask, maskUv).a;
+      vec2 maskStep = 1.0 / vec2(textureSize(beachMask, 0));
+      float nearbySand = 0.0;
+      for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+        nearbySand = max(nearbySand, texture2D(beachMask, maskUv + vec2(float(x), float(y)) * maskStep).a);
+      }
+      float sandBlend = max(sandAmount, nearbySand * 0.18);
       vec4 wetSand = texture2D(beachSand, ground / 3.0);
       ${wetShore ? `float tide = texture2D(beachTide, maskUv).a;
       wetSand.rgb *= mix(vec3(1.0), vec3(0.71, 0.65, 0.56), tide);` : ""}
-      diffuseColor = mix(diffuseColor * texture2D(map, vMapUv), ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandAmount);
+      diffuseColor = mix(diffuseColor * texture2D(map, vMapUv), ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandBlend);
     `);
     if(uvMeters!==4) shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>", `
       #if defined( USE_COLOR_ALPHA )
