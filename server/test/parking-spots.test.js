@@ -1,0 +1,193 @@
+import { describe, expect, test } from "bun:test";
+import fs from "node:fs";
+import {
+  GENERIC_PARKING_SPAWN_CHANCE,
+  SPECIAL_PARKING_SPAWN_CHANCE,
+  getAllowedVehicleIdsForSpot,
+  getDefaultParkingSpotsForAssetType,
+  getEffectiveParkingSpots,
+  localOffsetToWorldSpot,
+  normalizeParkingSpots,
+  pickVehicleForParkingSpot,
+} from "../../shared/parking-spots.js";
+import { normalizeIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
+import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { taxiDepotLocation } from "../../shared/vice-key-locations.js";
+import { VehicleRegistry } from "../../shared/vehicle-registry.js";
+import { VEHICLE_STATE } from "../../shared/protocol.js";
+
+function seededRng(seed = 1234) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+describe("Parking spots system", () => {
+  test("categories resolve exact expected vehicles", () => {
+    expect(new Set(getAllowedVehicleIdsForSpot({ allowedCategories: ["police"], allowedModels: [] })))
+      .toEqual(new Set(["policeCruiser", "policeSUV", "swatVan"]));
+    expect(getAllowedVehicleIdsForSpot({ allowedCategories: ["medical"], allowedModels: [] }))
+      .toEqual(["ambulance"]);
+    expect(getAllowedVehicleIdsForSpot({ allowedCategories: ["fire"], allowedModels: [] }))
+      .toEqual(["fireTruck"]);
+    expect(getAllowedVehicleIdsForSpot({ allowedCategories: ["taxi"], allowedModels: [] }))
+      .toEqual(["yellowTaxiCab"]);
+    expect(getAllowedVehicleIdsForSpot({ allowedCategories: [], allowedModels: ["iceCreamTruck"] }))
+      .toEqual(["iceCreamTruck"]);
+    // Union of category + explicit model deduplicates cleanly
+    expect(new Set(getAllowedVehicleIdsForSpot({ allowedCategories: ["taxi"], allowedModels: ["yellowTaxiCab", "iceCreamTruck"] })))
+      .toEqual(new Set(["yellowTaxiCab", "iceCreamTruck"]));
+  });
+
+  test("special building recipe defaults match 1-bay / 80% utility rules (3 marked stalls for taxi depot)", () => {
+    for (const key of ["policeStation", "hospital", "fireStation", "cherry_poppers", "impoundYard"]) {
+      const defaults = getDefaultParkingSpotsForAssetType(`house:${key}`);
+      expect(defaults).toBeArrayOfSize(1);
+      expect(defaults[0].spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
+    }
+    const taxi = getDefaultParkingSpotsForAssetType("house:taxiDepot");
+    expect(taxi).toBeArrayOfSize(3);
+    for (const s of taxi) {
+      expect(s.allowedCategories).toEqual(["taxi"]);
+      expect(s.spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
+    }
+    expect(GENERIC_PARKING_SPAWN_CHANCE).toBe(0.35);
+  });
+
+  test("schema preserves omitted (null/inherit), explicit empty array (cleared), and custom spots", () => {
+    const base = {
+      regionId: "vice-key-1",
+      objects: [
+        { id: "b-inherit", source: "added", assetType: "house:policeStation", pos: [0, 0, 0], rotY: 0, scale: 1 },
+        { id: "b-cleared", source: "added", assetType: "house:policeStation", pos: [20, 0, 0], rotY: 0, scale: 1, parkingSpots: [] },
+        {
+          id: "b-custom", source: "added", assetType: "house:cherry_poppers", pos: [40, 0, 0], rotY: 0, scale: 1,
+          parkingSpots: [{ id: "my-bay", offset: [1, 4], headingOffset: 0, allowedCategories: [], allowedModels: ["iceCreamTruck"], spawnChance: 0.8, respawnDelay: 60 }],
+        },
+      ],
+    };
+    const check = validateIslandMap(base, "vice-key-1");
+    expect(check.ok).toBe(true);
+    const norm = normalizeIslandMap(base, "vice-key-1");
+    const [bInherit, bCleared, bCustom] = norm.objects;
+    expect(bInherit.parkingSpots).toBeUndefined();
+    expect(getEffectiveParkingSpots(bInherit)).toHaveLength(1);
+    expect(bCleared.parkingSpots).toEqual([]);
+    expect(getEffectiveParkingSpots(bCleared)).toEqual([]);
+    expect(bCustom.parkingSpots).toHaveLength(1);
+    expect(bCustom.parkingSpots[0].allowedModels).toEqual(["iceCreamTruck"]);
+    expect(normalizeParkingSpots(undefined)).toBeNull();
+  });
+
+  test("special building spots ignore district zoning and spawn at ~80% chance", () => {
+    const map = {
+      regionId: "vice-key-1",
+      terrain: { authoredOnly: true, noParkedVehicles: true, polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] },
+      roads: { paths: [] },
+      zones: { cellSize: 8, cells: { "0,0": "farm" }, protected: {} },
+      objects: [
+        { id: "pd-1", source: "added", assetType: "house:policeStation", pos: [0, 0, 0], rotY: 0, scale: 1 },
+        { id: "cp-1", source: "added", assetType: "house:cherry_poppers", pos: [35, 0, 0], rotY: 0, scale: 1 },
+        { id: "tx-1", source: "added", assetType: "house:taxiDepot", pos: [-30, 0, 0], rotY: 0, scale: 1 },
+      ],
+    };
+    const counts = { police: 0, iceCream: 0, taxi: 0 };
+    const seenPolice = new Set();
+    for (let i = 1; i <= 100; i++) {
+      const { initialParkedVehicles } = buildIslandStaticLayout({ seed: i * 977, map });
+      for (const v of initialParkedVehicles) {
+        if (["policeCruiser", "policeSUV", "swatVan"].includes(v.modelId)) {
+          counts.police++;
+          seenPolice.add(v.modelId);
+        } else if (v.modelId === "iceCreamTruck") {
+          counts.iceCream++;
+        } else if (v.modelId === "yellowTaxiCab") {
+          counts.taxi++;
+        }
+      }
+    }
+    expect(counts.police).toBeGreaterThan(60);
+    expect(counts.police).toBeLessThan(98);
+    expect(seenPolice.size).toBeGreaterThanOrEqual(2);
+    expect(counts.iceCream).toBeGreaterThan(60);
+    expect(counts.iceCream).toBeLessThan(98);
+    expect(counts.taxi).toBeGreaterThan(190); // 3 stalls * 100 * 0.8 = 240
+    expect(counts.taxi).toBeLessThan(285);
+  });
+
+  test("explicitly cleared parkingSpots: [] suppresses spawning for that instance", () => {
+    const map = {
+      regionId: "vice-key-1",
+      terrain: { authoredOnly: true, noParkedVehicles: true, polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] },
+      roads: { paths: [] },
+      objects: [
+        { id: "pd-empty", source: "added", assetType: "house:policeStation", pos: [0, 0, 0], rotY: 0, scale: 1, parkingSpots: [] },
+      ],
+    };
+    for (let i = 1; i <= 20; i++) {
+      const { initialParkedVehicles } = buildIslandStaticLayout({ seed: i * 313, map });
+      expect(initialParkedVehicles).toHaveLength(0);
+    }
+  });
+
+  test("taxiDepotLocation reads stalls directly from authored parkingSpots", () => {
+    const customSpot = { id: "s1", offset: [1.5, -3.0], headingOffset: Math.PI, allowedCategories: ["taxi"], allowedModels: [], spawnChance: 1, respawnDelay: 60 };
+    const map = {
+      regionId: "vice-key-1",
+      objects: [
+        { id: "vk-taxi-depot", source: "added", assetType: "house:taxiDepot", pos: [10, 0, 20], rotY: 0.5, scale: 1.2, parkingSpots: [customSpot] },
+      ],
+    };
+    const loc = taxiDepotLocation(map);
+    expect(loc.stalls).toHaveLength(1);
+    const expected = localOffsetToWorldSpot(map.objects[0], customSpot);
+    expect(loc.stalls[0].x).toBeCloseTo(expected.x, 5);
+    expect(loc.stalls[0].z).toBeCloseTo(expected.z, 5);
+    expect(loc.stalls[0].heading).toBeCloseTo(expected.heading, 5);
+  });
+
+  test("pickVehicleForParkingSpot respects allowed list and ignores empty spots", () => {
+    expect(pickVehicleForParkingSpot(seededRng(1), { allowedCategories: [], allowedModels: [] })).toBeNull();
+    const picked = pickVehicleForParkingSpot(seededRng(42), { allowedCategories: [], allowedModels: ["iceCreamTruck"] });
+    expect(picked?.modelId).toBe("iceCreamTruck");
+  });
+
+  test("respawn waits when bay is blocked by another vehicle", () => {
+    const registry = new VehicleRegistry({
+      colliderGrid: { all: [], query: () => [] },
+      parkedVehicles: [{ modelId: "policeCruiser", x: 0, z: 0, heading: 0, respawnDelay: 5 }],
+      trafficCount: 0,
+      map: null,
+    });
+    const cruiser = [...registry.vehicles.values()][0];
+    registry.destroyVehicle(cruiser, 1);
+    // Park a blocking car on top of the bay
+    registry.spawnVehicle({ modelId: "redHatchback", x: 0.5, z: 0.5, heading: 0, state: VEHICLE_STATE.PARKED });
+    registry.step(6, 20);
+    expect(registry.pendingRespawns).toHaveLength(1);
+    expect(registry.pendingRespawns[0].timer).toBeGreaterThan(0);
+    // Remove blocker and finish timer
+    const blocker = [...registry.vehicles.values()].find((v) => v.modelId === "redHatchback");
+    registry.removeVehicle(blocker.netId);
+    registry.step(3, 30);
+    expect(registry.pendingRespawns).toHaveLength(0);
+    const fresh = [...registry.vehicles.values()].find((v) => v.modelId === "policeCruiser");
+    expect(fresh).toBeDefined();
+    expect(fresh.damage.exploded).toBe(false);
+  });
+
+  test("real vice-key-1.json spawns special service vehicles cleanly without road conflicts", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const seen = new Set();
+    for (let s = 1; s <= 25; s++) {
+      const { initialParkedVehicles } = buildIslandStaticLayout({ seed: s * 1009, map });
+      for (const v of initialParkedVehicles) seen.add(v.modelId);
+    }
+    expect(seen.has("ambulance")).toBe(true);
+    expect(seen.has("fireTruck")).toBe(true);
+    expect(seen.has("yellowTaxiCab")).toBe(true);
+    expect(seen.has("policeCruiser") || seen.has("policeSUV") || seen.has("swatVan")).toBe(true);
+  });
+});

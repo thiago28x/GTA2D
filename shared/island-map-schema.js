@@ -7,6 +7,7 @@ import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
 import { normalizeInteriorConfig } from "./interiors.js";
 import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-ownership.js";
+import { normalizeParkingSpots, validateParkingSpots } from "./parking-spots.js";
 
 export const MAP_SCHEMA_VERSION = 2;
 export const MAX_TERRAIN_POLYGON_VERTS = 512;
@@ -407,6 +408,9 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (garageCfg) normalized.garage = garageCfg;
       const dealershipCfg = normalizeDealershipConfig(entry.dealership);
       if (dealershipCfg) normalized.dealership = dealershipCfg;
+      // Authored parking spots (undefined/null = inherit recipe defaults; [] = explicitly cleared).
+      const parkingSpots = normalizeParkingSpots(entry.parkingSpots);
+      if (parkingSpots !== null) normalized.parkingSpots = parkingSpots;
       objects.push(normalized);
     }
   }
@@ -603,6 +607,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   } else if (Array.isArray(raw.objects)) {
     const properties = new Set();
     for (const object of raw.objects) {
+      if (object?.parkingSpots !== undefined) {
+        errors.push(...validateParkingSpots(object.parkingSpots));
+      }
       if (object?.deleted) continue;
       const property = npcPropertyForAssetType(object?.assetType);
       if (!property) continue;

@@ -12,6 +12,11 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import {
+  getEffectiveParkingSpots,
+  localOffsetToWorldSpot,
+  pickVehicleForParkingSpot,
+} from "./parking-spots.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
@@ -22,6 +27,7 @@ import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
 import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
+import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
 import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 function makeRng(seed) {
@@ -121,6 +127,13 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const {w,d,z}=MELONS.body;
     size.body={halfW:w*factor/2,halfD:d*factor/2,offsetZ:z*factor};
   }
+  if (arch === "tacoTantrum") {
+    size.bodyParts=tacoTantrumBodyParts(factor);
+    const {body,entry,kitchen}=TACO_TANTRUM;
+    const back=body.z-body.d/2, front=entry.z+entry.d/2;
+    const halfW=Math.max(-body.x+body.w/2,kitchen.x+kitchen.w/2);
+    size.body={halfW:halfW*factor,halfD:(front-back)*factor/2,offsetZ:(front+back)*factor/2};
+  }
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
@@ -141,6 +154,10 @@ function lotSize(recipe, scale) {
   }
   if (arch === "melons") {
     const w=MELONS.lotW*effectiveScale, d=MELONS.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "tacoTantrum") {
+    const w=TACO_TANTRUM.lotW*effectiveScale, d=TACO_TANTRUM.lotD*effectiveScale;
     return {w,d,radiusX:w/2,radiusZ:d/2};
   }
   if (arch === "waveMall") {
@@ -368,6 +385,7 @@ export function recipeSignText(recipe) {
     recipe?.bar?.signText ||
     recipe?.burger?.signText ||
     recipe?.melons?.signText ||
+    recipe?.tacos?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||
@@ -575,6 +593,16 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const parkingLotSpots = [];
   const drivewaySpots = [];
   const backyardSpots = [];
+  const authoredParkingSpots = [];
+
+  function queueAuthoredSpots(entry, explicitSpots = null) {
+    const spots = Array.isArray(explicitSpots) ? explicitSpots : getEffectiveParkingSpots(entry);
+    if (!spots.length) return false;
+    for (const spot of spots) {
+      authoredParkingSpots.push({ entry, spot });
+    }
+    return true;
+  }
 
   function addHouseBackyardSpot(x, z, rotY, sz) {
     backyardSpots.push({ x, z, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
@@ -595,8 +623,14 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const sz = getApproxBuildingSize(recipe, scale);
     const rotExt = getBuildingColliderExtents(sz, rotY);
     colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      ownerId: lot.id,
       drivingFootprint: buildingDrivingFootprint(map, lot.id, sz) });
     buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz, interior: ov?.interior }));
+
+    if (Array.isArray(ov?.parkingSpots)) {
+      queueAuthoredSpots({ pos: [x, 0, z], rotY, scale, id: lot.id }, ov.parkingSpots);
+      continue;
+    }
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -657,13 +691,16 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const z = Number(entry.pos?.[2]) || 0;
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
-      colliders.push(...impoundColliders(entry));
+      colliders.push(...impoundColliders(entry).map((c) => ({ ...c, ownerId: entry.id })));
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
+      const hasAuthoredSpots = Array.isArray(entry.parkingSpots);
+      const queuedSpots = queueAuthoredSpots(entry);
       if (sz.isFlat) continue;
       const rotExt = getBuildingColliderExtents(sz, rotY);
       const walls = getBuildingPartColliders(sz, x, z, rotY);
-      if (walls) colliders.push(...walls);
+      if (walls) colliders.push(...walls.map((w) => ({ ...w, ownerId: entry.id })));
       else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      ownerId: entry.id,
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push({
         id: entry.id,
@@ -682,6 +719,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
         bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
         bodyOffsetZ: sz.body?.offsetZ ?? 0,
       });
+
+      // Buildings with authored (or explicitly cleared) parkingSpots suppress
+      // legacy auto-generated driveway spots so cars never double-spawn.
+      if (hasAuthoredSpots || queuedSpots) continue;
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot). Curated district frontage stays car-free unless
@@ -737,11 +778,14 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const sz = getApproxBuildingSize(recipe, scale);
       const rotExt = getBuildingColliderExtents(sz, rotY);
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
+      ownerId: entry.id,
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push(
         buildingAnchor({ id: entry.id, recipe, x, z, rotY, scale, sz, interior: entry.interior })
       );
-      if (HOUSE_ARCHETYPES.has(recipe.archetype)) {
+      if (Array.isArray(entry.parkingSpots)) {
+        queueAuthoredSpots(entry, entry.parkingSpots);
+      } else if (HOUSE_ARCHETYPES.has(recipe.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
     }
@@ -755,25 +799,61 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     return arr;
   }
 
-  if (map?.terrain?.noParkedVehicles) {
-    const initialParkedVehicles = [];
-    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng);
-    return { colliders, buildingAnchors, initialParkedVehicles, map };
-  }
-
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
 
-  function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15 } = {}) {
+  function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15, ignoreOwnerId = null } = {}) {
     if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
     if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads, roadClearance)) return false;
     for (const c of colliders) {
+      if (ignoreOwnerId && c.ownerId === ignoreOwnerId) continue;
       if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     for (const c of parkedCarBounds) {
       if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     return true;
+  }
+
+  // Spawn authored / recipe-default parking spots first so they always claim their bays,
+  // even on maps where ambient roadside parking is disabled (`noParkedVehicles: true`).
+  for (const { entry, spot } of authoredParkingSpots) {
+    const chance = Number.isFinite(spot.spawnChance) ? spot.spawnChance : 0.35;
+    if (chance <= 0 || rng() >= chance) continue;
+    const picked = pickVehicleForParkingSpot(rng, spot);
+    if (!picked) continue;
+    const spec = getVehicleSpec(picked.modelId);
+    const pose = localOffsetToWorldSpot(entry, spot);
+    const heading = Math.round(pose.heading * 1000) / 1000;
+    const estLen = (spec.radius || 1.44) * 3.0;
+    const estWid = (spec.radius || 1.44) * 1.4;
+    const halfLength = estLen * 0.46;
+    const halfWidth = estWid * 0.48;
+    const rotExt = getRotatedAabbExtents(halfWidth, halfLength, heading);
+    const isWater = spec.category === "watercraft";
+    if (isWater) {
+      if (isOnLandOrBridge(pose.x, pose.z, 0, map)) continue;
+    } else if (!canPlace(pose.x, pose.z, heading, halfLength, halfWidth, {
+      colliderPad: 0.6,
+      roadClearance: 0.05,
+      ignoreOwnerId: entry.id,
+    })) {
+      continue;
+    }
+    parkedCarBounds.push({ x: pose.x, z: pose.z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+    initialParkedVehicles.push({
+      modelId: picked.modelId,
+      colorHex: picked.colorHex ?? null,
+      x: Math.round(pose.x * 100) / 100,
+      z: Math.round(pose.z * 100) / 100,
+      heading,
+      ...(spot.respawnDelay > 0 ? { respawnDelay: spot.respawnDelay } : {}),
+    });
+  }
+
+  if (map?.terrain?.noParkedVehicles) {
+    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng);
+    return { colliders, buildingAnchors, initialParkedVehicles, map };
   }
 
   const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);

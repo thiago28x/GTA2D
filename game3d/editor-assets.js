@@ -64,7 +64,7 @@ function varyPresetRecipe(base, seed) {
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
   // These storefronts & civic landmarks keep their branded colors on every placement.
-  if (["donutShop", "midnightBar", "gatorGals", "melons", "floridaSuburban", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
+  if (["donutShop", "midnightBar", "gatorGals", "melons", "tacoTantrum", "floridaSuburban", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
     || base.commercial?.variant === "sevenEleven") {
     return recipe;
   }
@@ -97,6 +97,7 @@ function buildingPresetsForCategory(catId) {
       category: p.archetype === "parkingLot" ? "flat" : "building",
       defaultGarage: p.defaultGarage || null,
       defaultDealership: p.defaultDealership || null,
+      defaultParkingSpots: p.defaultParkingSpots || null,
       catalogCategory: buildingCatalogCategory(p) !== catId ? buildingCatalogCategory(p) : undefined,
       ...houseFactory(seed => varyPresetRecipe(p, seed)),
     }));

@@ -2,6 +2,7 @@ import { soleDocksideMarina } from "./dockside-playtest.js";
 import { closestPointOnSegment2D, getRoadTypeSpec, sampleRoadCurve } from "./road-network.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { storyPoint } from "./story-anchors.js";
+import { getEffectiveParkingSpots, localOffsetToWorldSpot } from "./parking-spots.js";
 
 export const VICE_KEY_ANCHORS = Object.freeze({
   ROSA_DINER: "Seagrape Diner",
@@ -107,11 +108,14 @@ export function taxiDepotLocation(map) {
   const heading = lot.rotY ?? 0;
   const scale = lot.scale ?? 1;
   const sin = Math.sin(heading), cos = Math.cos(heading);
-  const stalls = [0, -2.6, 2.6].map((side) => ({
-    x: x + scale * (side * cos - 2.05 * sin),
-    z: z + scale * (-side * sin - 2.05 * cos),
-    heading,
-  }));
+  const authoredSpots = getEffectiveParkingSpots(lot);
+  const stalls = authoredSpots.length > 0
+    ? authoredSpots.map((spot) => localOffsetToWorldSpot(lot, spot))
+    : [0, -2.6, 2.6].map((side) => ({
+        x: x + scale * (side * cos - 2.05 * sin),
+        z: z + scale * (-side * sin - 2.05 * cos),
+        heading,
+      }));
   return { x, z, radius: 6 * scale, buildingId: lot.id, stalls };
 }
 

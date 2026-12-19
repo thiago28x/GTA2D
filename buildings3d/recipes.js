@@ -890,6 +890,9 @@ export const PRESETS = {
     palette: { ...PALETTES.colonyDeco, wall: "#525758", roof: "#5b6160" },
     roofStyle: "flat",
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "dispatch-bay", offset: [-2.61, 5.2], headingOffset: 0, label: "Dispatch Bay", allowedCategories: [], allowedModels: ["iceCreamTruck"], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   tidal_wave_mall: {
@@ -1689,6 +1692,9 @@ export const PRESETS = {
       signText: "POLICE",
     },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "patrol-bay", offset: [-1.92, 6.69], headingOffset: 0, label: "Patrol Bay", allowedCategories: ["police"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   hospital: {
@@ -1705,6 +1711,9 @@ export const PRESETS = {
       signText: "HOSPITAL",
     },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "emergency-bay", offset: [2.7, 5.4], headingOffset: 0, label: "Emergency Bay", allowedCategories: ["medical"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   fireStation: {
@@ -1720,6 +1729,9 @@ export const PRESETS = {
       wallHeight: 6.3,
     },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "fire-bay", offset: [-2.304, 6.1], headingOffset: 0, label: "Fire Bay", allowedCategories: ["fire"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   impoundYard: {
@@ -1730,6 +1742,9 @@ export const PRESETS = {
     palette: PALETTES.policeCivic,
     parking: { size: "impound", width: 14, depth: 10, stalls: 4 },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "impound-tow-bay", offset: [-3.2, -1.5], headingOffset: 0, label: "Tow Bay", allowedCategories: ["tow"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   parkingSmall: {
@@ -1772,6 +1787,11 @@ export const PRESETS = {
     palette: PALETTES.policeCivic,
     parking: { size: "medium", width: 9.8, depth: 9.6, stalls: 3, doubleRow: false, taxiSign: true },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "taxi-stall-1", offset: [0, -2.05], headingOffset: 0, label: "Taxi Stall 1", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+      { id: "taxi-stall-2", offset: [-2.6, -2.05], headingOffset: 0, label: "Taxi Stall 2", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+      { id: "taxi-stall-3", offset: [2.6, -2.05], headingOffset: 0, label: "Taxi Stall 3", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   parkingBig: {

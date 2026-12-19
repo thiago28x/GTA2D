@@ -686,6 +686,13 @@ export class VehicleRegistry {
         const entry = this.pendingRespawns[i];
         entry.timer -= dt;
         if (entry.timer <= 0) {
+          // Wait rather than spawning on top of another vehicle occupying the bay.
+          const blocked = this.getNearbyObstacles(entry.x, entry.z, 3.2, entry.replaceNetId || 0)
+            .some((obs) => Math.hypot(obs.x - entry.x, obs.z - entry.z) < 3.0);
+          if (blocked) {
+            entry.timer = 2;
+            continue;
+          }
           this.pendingRespawns.splice(i, 1);
           if (entry.replaceNetId) {
             this.removeVehicle(entry.replaceNetId);
