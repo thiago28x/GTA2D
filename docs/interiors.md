@@ -39,6 +39,10 @@ Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow key
 | Change dialogue or shop controls | [Game input](../game3d/main.js), [NPC dialogue](../game3d/npc-ui.js), [counter menu](../game3d/interior-menu.js) |
 | Debug a missing purchase after reconnect | [Room join](../shared/room.js), [loadout](../shared/weapons.js), [economy ledger](../server/db/store.js) |
 
+### Grocery tile colors
+
+Each placed grocery picks its wall tiles from `GROCERY_TILE_COLORS` in [building variations](../buildings3d/variations.js). The editor seed and placement ID determine the choice. Moving a store keeps its color. Clones can differ even with the same seed. Reload `/buildings3d/index.html#grocery` to cycle through the palette in the viewer. This preview only affects the current tab.
+
 ### Cast and dialogue
 
 The Salty Parrot shuffles four distinct bikini presets among the bartender and guests once per visit. Keep the cast supplied by the visit so the renderer and interaction logic agree. Names, seats and jobs stay fixed.

@@ -310,6 +310,7 @@ export async function createGameServer(overrides = {}) {
   });
 
   const sockets = new Map(); // playerId -> { ws, roomId }
+  const wsInbound = { messages: 0, bytes: 0 }; // cumulative, for admin load dashboard rates
   const pendingJoins = new Map(); // playerId -> { ws, roomId }
   const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
   const lobbySockets = new Map(); // playerId -> ws
@@ -697,6 +698,12 @@ export async function createGameServer(overrides = {}) {
             defaultRoomPlayers: defaultStats.players,
             totalPlayers,
             queueLength: roomRegistry.queue.length,
+            connections: {
+              inGame: sockets.size,
+              lobby: lobbySockets.size,
+              pendingJoins: pendingJoins.size,
+            },
+            wsInbound: { ...wsInbound },
             vps: systemMonitor.getMetrics(roomRegistry.rooms.size),
             rooms: roomRegistry.getAllRoomStats(),
           },
@@ -870,6 +877,8 @@ export async function createGameServer(overrides = {}) {
         }, NET_DEFAULTS.HANDSHAKE_TIMEOUT_MS);
       },
       async message(ws, raw) {
+        wsInbound.messages += 1;
+        wsInbound.bytes += typeof raw === "string" ? raw.length : (raw?.byteLength ?? raw?.length ?? 0);
         if (ws.data.state === SOCKET_STATE.CLOSING || ws.data.state === SOCKET_STATE.CLOSED || ws.data.state === SOCKET_STATE.ABORTED) {
           return;
         }

@@ -24,9 +24,9 @@ export class InteriorPeople {
   constructor(parent, cast) {
     this.cast = cast;
     this.actors = cast.map(actor => {
-      const built = buildNpc(actor.presetId,{articulated:true});
+      const built = buildNpc(actor.presetId,{articulated:true, scale:actor.vendor ? .86 : undefined});
       built.group.name = actor.id;
-      built.group.position.set(actor.x,actor.seat || (actor.vendor ? .21 : .04),actor.z);
+      built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
       built.group.rotation.y = actor.heading;
       parent.add(built.group);
       return {actor,built,prop:handProp(built,actor.routine),speakingUntil:0};

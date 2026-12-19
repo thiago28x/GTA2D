@@ -301,6 +301,48 @@
     .badge-off { background: rgba(152, 162, 189, .1); border: 1px solid rgba(152, 162, 189, .35); color: var(--muted); }
     .ban-reason { display: block; margin-top: 4px; max-width: 190px; color: var(--muted); font-size: 12.5px; }
 
+    /* ---------- server load ---------- */
+    .load-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+    .load-head h2 { margin: 0; }
+    #load-status { text-transform: capitalize; }
+    .badge-healthy { background: rgba(52, 211, 153, .1); border: 1px solid rgba(52, 211, 153, .35); color: var(--green); }
+    .badge-elevated { background: rgba(251, 191, 36, .12); border: 1px solid rgba(251, 191, 36, .45); color: #fbbf24; }
+    .badge-saturated { background: rgba(251, 146, 60, .12); border: 1px solid rgba(251, 146, 60, .5); color: #fb923c; }
+    .badge-critical { background: rgba(248, 113, 113, .15); border: 1px solid rgba(248, 113, 113, .5); color: var(--red); }
+    #load-updated, #load-admission { color: var(--muted); font: 600 12.5px ui-monospace, "SF Mono", Consolas, monospace; }
+    #load-admission .bad { color: var(--red); }
+    .load-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .load-card {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel-2);
+    }
+    .load-card .label { color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .load-card .value { font: 800 26px/1.2 ui-monospace, "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .load-card .value small { font-size: 14px; color: var(--muted); font-weight: 600; }
+    .load-card .sub { color: var(--muted); font-size: 12.5px; min-height: 18px; }
+    .load-card .peak { color: var(--muted); font: 600 11.5px ui-monospace, "SF Mono", Consolas, monospace; }
+    .load-bar { height: 6px; margin: 8px 0 6px; border-radius: 3px; background: var(--inset); overflow: hidden; }
+    .load-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--green); transition: width .4s; }
+    .load-bar i.warn { background: #fbbf24; }
+    .load-bar i.bad { background: var(--red); }
+    .load-card svg { display: block; width: 100%; height: 28px; margin-top: 6px; }
+    .load-card polyline { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+    .load-card.warn { border-color: rgba(251, 191, 36, .55); }
+    .load-card.bad { border-color: rgba(248, 113, 113, .65); }
+    .load-card.bad .value { color: var(--red); }
+    #load-rooms-table { min-width: 980px; }
+    #load-rooms-wrap { max-height: none; min-height: 0; margin-bottom: 8px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .load-guide { color: var(--muted); font-size: 13px; max-width: 110ch; }
+    .load-guide b { color: var(--text); }
+
     /* ---------- server settings ---------- */
     .settings-grid {
       display: grid;
@@ -448,7 +490,36 @@
     </div>
   </section>
   <section class="panel" id="server-panel" role="tabpanel" aria-labelledby="server-tab" hidden>
-    <h2>Server variables</h2>
+    <div class="load-head">
+      <h2>Server load</h2>
+      <span id="load-status" class="badge badge-off">…</span>
+      <span id="load-admission"></span>
+      <span id="load-updated"></span>
+    </div>
+    <p class="panel-desc">Live MMO load, refreshed every 2 seconds. Sparklines and peaks cover
+      the last ~5 minutes / since this page opened. The game loop is single-threaded, so
+      <b>Game CPU</b> (100% = one full core) and <b>tick p95</b> are the numbers that saturate
+      first as players join — whole-box CPU can look calm while the game core is pegged.</p>
+    <div class="load-cards" id="load-cards"></div>
+    <div class="table-wrap" id="load-rooms-wrap">
+      <table id="load-rooms-table">
+        <thead>
+          <tr>
+            <th>Room</th><th>Region</th><th class="num">Players</th><th class="num">Reserved</th>
+            <th class="num">Tick avg</th><th class="num">Tick p95</th><th class="num">Tick max</th>
+            <th class="num">Snapshot build</th><th class="num">Out</th>
+            <th class="num">Vehicles (traffic/driven/total)</th>
+          </tr>
+        </thead>
+        <tbody id="load-room-rows"></tbody>
+      </table>
+    </div>
+    <p class="load-guide"><b>When to act:</b> Game CPU sustained above ~70%, tick p95 above the
+      soft cap, or event-loop lag above its soft cap means new rooms stop spinning up; at the
+      hard caps the server stops admitting players (watch the admission line above). That is the
+      point to raise room caps only with headroom to spare, split rooms across processes, or move
+      the game to a faster single core — more vCPUs alone do not help the tick.</p>
+    <h2 style="margin-top:26px">Server variables</h2>
     <div class="settings-grid">
       <label class="setting">Room<input id="setting-room" placeholder="vice-key-1" readonly><small>Current room
           identifier</small></label>

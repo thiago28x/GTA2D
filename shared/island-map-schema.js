@@ -1,3 +1,4 @@
+import { pedestrianSettings } from "./pedestrian-settings.js";
 import { PROP_NAMES } from "../buildings3d/building-options.js";
 import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
@@ -429,6 +430,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     // Derived ground overrides/cache; generated ground is compiled at runtime.
     ...(ground ? { ground } : {}),
     objects,
+    ...(raw.pedestrians ? { pedestrians: pedestrianSettings(raw.pedestrians, roads.paths) } : {}),
     ...(normalizeFurniture(raw.furniture) ? { furniture: normalizeFurniture(raw.furniture) } : {}),
     ...(raw.storyAnchors && Object.keys(raw.storyAnchors).length ? { storyAnchors: normalizeStoryOverrides(base.regionId, raw.storyAnchors) } : {}),
   };

@@ -33,7 +33,8 @@ export const WATERCRAFT_HANDLING = {
 };
 
 export function getWatercraftHandling(spec) {
-  return WATERCRAFT_HANDLING[spec?.id] || WATERCRAFT_HANDLING.speedboat;
+  const id = spec?.id === "wakeComplaint" ? "jetSki" : spec?.id;
+  return WATERCRAFT_HANDLING[id] || WATERCRAFT_HANDLING.speedboat;
 }
 
 /**

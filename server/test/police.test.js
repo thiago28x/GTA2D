@@ -70,6 +70,36 @@ test("police entry adds two stars and only occupied cars eject an officer", asyn
   expect(["police_officer", "police_sgt"]).toContain(driver.presetId);
 });
 
+test("ambient traffic leaves the starting Vice Key population unharmed", async () => {
+  const room = new GameRoom({ store: createStore(), map: loadRegionMap("vice-key-1"), trafficCount: 32 });
+  await room.addPlayer({ id: "p", username: "Observer" });
+  const people = [...room.police.people.npcs];
+  expect(people.length).toBeGreaterThan(0);
+  advance(room, 400);
+  for (const npc of people) {
+    expect(npc.dead).toBeFalsy();
+    expect(npc.hp ?? 100).toBe(100);
+  }
+});
+
+test("a traffic car only damages pedestrians once a player takes control", async () => {
+  const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "redHatchback" }] });
+  const car = room.vehicles.get(1);
+  car.state = VEHICLE_STATE.TRAFFIC;
+  car.speed = 9;
+  const npc = room.police.people.spawnNpc({ ...start });
+  room.police.step(0.05);
+  expect(npc.dead).toBeFalsy();
+  expect(npc.hp ?? 100).toBe(100);
+
+  car.speed = 0;
+  expect(room.handleVehicleEnter(p.id, 1).ok).toBe(true);
+  car.speed = 9;
+  room.police.step(0.05);
+  expect(npc.dead).toBe(true);
+  expect(p.kills).toBe(1);
+});
+
 test("parked cars are free, traffic theft counts once, driver owns impacts", async () => {
   const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "redHatchback" }] });
   const car = room.vehicles.get(1);

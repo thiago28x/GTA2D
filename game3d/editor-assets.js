@@ -38,7 +38,10 @@ import { createPierObject } from "./pier.js";
 import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
 import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
+import { FENDER_BENDER_ASSET } from "../shared/fender-bender-billboard.js";
 import { streetPropById } from "../buildings3d/street-props.js";
+import { MANATEE_MAILBOX_ASSET } from "../shared/manatee-mailbox.js";
+import { BEACH_SHOWER_ASSET } from "../shared/beach-shower.js";
 import { createVariationRng, varyPaletteAccents } from "../buildings3d/variations.js";
 
 export function rngFromSeed(seed) {
@@ -64,7 +67,7 @@ function varyPresetRecipe(base, seed) {
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
   // These storefronts & civic landmarks keep their branded colors on every placement.
-  if (["donutShop", "midnightBar", "gatorGals", "melons", "tacoTantrum", "floridaSuburban", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
+  if (["donutShop", "midnightBar", "gatorGals", "melons", "tacoTantrum", "cluckTilDawn", "floridaSuburban", "noQuestionsStorage", "humanToast", "suddenFoam", "beigeCompliance", "sofaKingTired", "almostNewAuto", "refundPelican", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
     || base.commercial?.variant === "sevenEleven") {
     return recipe;
   }
@@ -134,7 +137,7 @@ export const ASSETS = [
       make: seed => buildMangroveAsset(spec, seed),
     })),
   },
-  ...BUILDING_CATEGORIES.map((cat) => {
+  ...BUILDING_CATEGORIES.filter(cat => cat.id !== "props").map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
     if (cat.id === "family") {
       items.push({
@@ -215,12 +218,20 @@ export const ASSETS = [
   },
   {
     section: "Props",
+    categoryId: "props",
     items: [
+      ...buildingPresetsForCategory("props"),
       { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
       { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
       { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
+      { type: FENDER_BENDER_ASSET, label: streetPropById.get("fenderBenderBillboard").label,
+        category: "prop", make: streetPropById.get("fenderBenderBillboard").make },
       { type: "streetlight", label: "Streetlight", category: "prop", make: () => createStreetlight() },
       { type: "mailbox", label: "Mailbox", category: "prop", make: () => createMailbox() },
+      { type: MANATEE_MAILBOX_ASSET, label: streetPropById.get("manateeMailbox").label,
+        category: "prop", make: streetPropById.get("manateeMailbox").make },
+      { type: BEACH_SHOWER_ASSET, label: streetPropById.get("beachShower").label,
+        category: "prop", make: streetPropById.get("beachShower").make },
       { type: "barrel", label: "Barrel", category: "prop", make: () => createBarrel() },
       { type: "crates", label: "Crates", category: "prop", make: () => createCrateStack() },
       { type: "lawnChair", label: "Lawn chair", category: "prop", make: () => createLawnChair() },
@@ -239,6 +250,9 @@ export const ASSETS = [
       })),
       {
         type: BOAT_RAMP_ASSET, label: "Concrete Boat Launch", category: "prop", make: createBoatRamp,
+      },
+      {
+        ...streetPropById.get("canalGolfCart"), type: "prop:canal-golf-cart", category: "prop",
       },
       {
         type: "prop:moored-skiff", label: "Moored Fishing Skiff (decorative)", category: "prop",

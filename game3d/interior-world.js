@@ -1,9 +1,12 @@
+import { groceryTileColor } from "../buildings3d/variations.js";
+import { buildStockroom } from "./grocery-stockroom.js";
+import { stockGrocery } from "./grocery-interior.js";
 import { buildBar } from "./bar-interiors.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 import { interiorFloor, shadeInteriorFloor } from "./interior-floor.js";
 import * as THREE from "three";
-import { INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
@@ -115,9 +118,9 @@ export class InteriorWorld {
     return this._purpleBackdrop;
   }
 
-  show(type, cast = interiorCast(type)) {
+  show(type, cast = interiorCast(type), placement = {}) {
     this.type = type;
-    this._build(type);
+    this._build(type, placement);
     const emissiveLift = type === "tikiBar" ? 0.13 : 0.38;
     this.group.traverse((node) => {
       const m = node.material;
@@ -149,6 +152,7 @@ export class InteriorWorld {
   }
 
   _clear() {
+    this.partition = null;
     this.people?.dispose();
     this.signTag?.userData.dispose?.();
     this.signTag = null;
@@ -168,14 +172,14 @@ export class InteriorWorld {
     this.people = null;
   }
 
-  _build(type) {
+  _build(type, placement) {
     this._clear();
     const plan = BAR_LAYOUTS[type];
     if (plan) {
       this.bar = buildBar(type, plan, this.group);
       this.floorMap = this.bar.map;
     } else {
-      this._buildShop(type);
+      this._buildShop(type, placement);
     }
     const { exit } = plan ?? INTERIOR_ROOM;
     this.exitRing = ring(1.05, 0x5bf4ed);
@@ -183,7 +187,7 @@ export class InteriorWorld {
     this.group.add(this.exitRing);
   }
 
-  _buildShop(type) {
+  _buildShop(type, placement) {
     const { width, depth, wallHeight } = INTERIOR_ROOM;
     const hw = width / 2;
     const hd = depth / 2;
@@ -197,6 +201,7 @@ export class InteriorWorld {
       bar: { floor: 0x6b4a34, wall: 0x4a3a30, trim: 0xffb02a },
     }[type] || { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e };
 
+    if (type === "grocery") skin.tileColor = placement.previewTileColor ?? groceryTileColor(placement.id, placement.seed);
     this.finish = new InteriorFinishes(type, skin);
     const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, 0);
     floor.castShadow = false;
@@ -213,11 +218,11 @@ export class InteriorWorld {
 
     const t = 0.3;
     const walls = [
-      box(width + t * 2, wallHeight, t, skin.wall, 0, wallHeight / 2, -hd - t / 2),
+      type === "grocery" ? null : box(width + t * 2, wallHeight, t, skin.wall, 0, wallHeight / 2, -hd - t / 2),
       box(depth, wallHeight, t, skin.wall, -hw - t / 2, wallHeight / 2, 0),
       box(depth, wallHeight, t, skin.wall, hw + t / 2, wallHeight / 2, 0),
     ];
-    walls.forEach((wall, i) => this.group.add(this.finish.wall(wall, i > 0)));
+    walls.forEach((wall, i) => wall && this.group.add(this.finish.wall(wall, i > 0)));
     // Leave room for the exit ring at its widest pulse.
     const exitRadius = 1.05;
     const halfOpening = exitRadius + 0.15;
@@ -230,12 +235,19 @@ export class InteriorWorld {
       this.finish.part(span, 0.05, t + 0.02, 0x272239, x, 0.875, z);
     }
     // Trim band + back-wall sign panel with the shop name.
-    this.group.add(box(width, 0.32, 0.06, skin.trim, 0, wallHeight - 0.35, -hd + 0.04));
-    const sign = box(4.6, 0.85, 0.08, skin.trim, 0, wallHeight - 0.95, -hd + 0.06);
-    this.group.add(sign);
+    const rear = type === "grocery" ? new THREE.Group() : this.group;
+    if (type === "grocery") {
+      this.partition = rear;
+      this.group.add(rear);
+      buildStockroom(this.group, rear, this.finish, box);
+    }
+    const wallAccent = skin.tileColor ?? skin.trim;
+    rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, -hd + 0.04));
+    const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, -hd + 0.06);
+    rear.add(sign);
     const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
-    tag.position.set(0, wallHeight - 0.95, -hd + 0.25);
-    this.group.add(tag);
+    tag.position.set(0, wallHeight - 0.73, -hd + 0.25);
+    rear.add(tag);
     this.signTag = tag;
 
     if (type === "grocery") this._buildGrocery(skin);
@@ -245,81 +257,44 @@ export class InteriorWorld {
     else if (type === "surf") this._buildSurf(skin);
     else if (type === "ammuNation") this._buildAmmu(skin);
     else if (type === "bar") this._buildBar(skin);
-    else this._buildCounter(skin, 3.2);
+    else this._buildCounter(skin);
 
     shadeInteriorFloor(this.floorMap, this.group.children);
     this.finish.decorate(this.group);
     this.finish.build(this.group);
   }
 
-  _buildCounter(skin, halfW) {
-    this.group.add(this.finish.counter(box(halfW * 2, 1.05, 0.9, 0x8a5a3b, 0, 0.53, -3.4)));
-    this.finish.part(halfW * 2 + .16, .05, 1.06, skin.trim, 0, 1.04, -3.4);
-    this.finish.part(.32, .04, .22, 0x29253c, halfW - .6, 1.17, -3.2);
-    this.finish.part(.22, .02, .12, 0x52ddd2, halfW - .6, 1.2, -3.2);
-    this.group.add(box(halfW * 2 + 0.15, 0.09, 1.05, this.type === "bar" ? 0x714044 : 0xf2e8ce, 0, 1.1, -3.4));
-    // Register + counter props.
-    this.group.add(box(0.55, 0.45, 0.45, 0x2f3542, -halfW + 0.7, 1.37, -3.45));
-    this.group.add(box(0.4, 0.28, 0.06, 0x9fe8ff, -halfW + 0.7, 1.68, -3.3));
+  _buildCounter(skin) {
+    const {z, depth, height, halfWidths} = SHOP_COUNTER;
+    const halfW = halfWidths[this.type] ?? 3.2;
+    const base = height - .09;
+    this.group.add(this.finish.counter(box(halfW*2, base, depth, 0x8a5a3b, 0, base/2, z)));
+    this.finish.part(halfW*2+.16, .05, depth+.16, skin.trim, 0, base-.02, z);
+    this.group.add(box(halfW*2+.15, .09, depth+.15, this.type === "bar" ? 0x714044 : 0xf2e8ce, 0, height-.045, z));
+    // Register and card reader sit on the finished top.
+    this.group.add(box(.55, .45, .45, 0x2f3542, -halfW+.7, height+.225, z-.05));
+    this.group.add(box(.4, .28, .06, 0x9fe8ff, -halfW+.7, height+.535, z+.1));
+    this.finish.part(.32, .04, .22, 0x29253c, halfW-.6, height+.02, z+.2);
+    this.finish.part(.22, .02, .12, 0x52ddd2, halfW-.6, height+.05, z+.2);
   }
 
   _buildGrocery(skin) {
-    this._buildCounter(skin, 2.6);
-    // Fridge/freezer banks flanking the counter.
-    for (const sx of [-4.9, 4.9]) {
-      this.group.add(box(1.8, 2.0, 0.9, 0xdfe9ec, sx, 1.0, -3.4));
-      this.group.add(box(1.6, 1.5, 0.06, 0x9fd4e8, sx, 1.1, -2.93));
-    }
-    // Shelf rows with colorful product boxes.
-    const productColors = [0xe85d52, 0xf2c144, 0x54a852, 0x4688d9, 0xe66ca4, 0xf28b50, 0x2eb8a6, 0x8e63c9];
-    let seed = 7;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
-    };
-    for (const sx of [-4.4, -2.2, 2.2, 4.4]) {
-      this.group.add(box(0.16, 1.7, 4.4, 0xb08954, sx, 0.85, 0.4));
-      this.group.add(box(1.1, 0.45, 4.4, 0x714038, sx, 0.225, 0.4));
-      for (const level of [0.45, 0.95, 1.45]) {
-        this.group.add(box(1.2, 0.07, 4.5, 0x8a5a3b, sx, level, 0.4));
-        for (let i = 0; i < 7; i++) {
-          if (rand() < 0.18) continue;
-          const color = productColors[Math.floor(rand() * productColors.length)];
-          const pz = -1.45 + i * 0.62;
-          for (const dx of [-0.3, 0.3]) {
-            const tint = dx < 0 ? color : productColors[Math.floor(rand() * productColors.length)];
-            this.group.add(this.finish.package(box(0.42, 0.38, 0.42, tint, sx + dx, level + 0.23, pz), tint));
-          }
-        }
-      }
-    }
-    // Produce crates near the door.
-    for (const [cx, color] of [[-3.4, 0xf28b50], [3.4, 0x54a852]]) {
-      this.group.add(box(1.1, 0.55, 0.9, 0xa9743f, cx, 0.28, 3.3));
-      for (let i = 0; i < 4; i++) {
-        const fruit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.17, 10, 8),
-          new THREE.MeshLambertMaterial({ color }),
-        );
-        fruit.position.set(cx - 0.3 + (i % 2) * 0.6, 0.68, 3.15 + Math.floor(i / 2) * 0.35);
-        fruit.castShadow = true;
-        this.group.add(fruit);
-      }
-    }
+    this._buildCounter(skin);
+    stockGrocery(this.group, this.finish, box);
   }
 
   _buildDiner(skin) {
-    this._buildCounter(skin, 3.2);
+    this._buildCounter(skin);
     // Counter stools.
     for (const sx of [-2.4, -1.2, 0, 1.2, 2.4]) {
       const seat = new THREE.Mesh(
         new THREE.CylinderGeometry(0.34, 0.34, 0.12, 14),
         new THREE.MeshLambertMaterial({ color: 0xc22e3e }),
       );
-      seat.position.set(sx, 0.78, -2.55);
+      seat.position.set(sx, 0.78, SHOP_COUNTER.stoolZ);
       seat.castShadow = true;
       this.group.add(seat);
-      this.group.add(box(0.12, 0.72, 0.12, 0x9aa3ad, sx, 0.36, -2.55));
+      this.group.add(box(0.12, 0.72, 0.12, 0x9aa3ad, sx, 0.36, SHOP_COUNTER.stoolZ));
     }
     // Booths along both walls: bench pair + table.
     for (const sx of [-4.9, 4.9]) {
@@ -388,7 +363,7 @@ export class InteriorWorld {
   }
 
   _buildDonut(skin) {
-    this._buildCounter(skin, 3.2);
+    this._buildCounter(skin);
     // Glass display cases with rows of frosted donuts flanking the counter.
     const frosting = [0xef7fae, 0x8a5a34, 0xffffff, 0xf2c144, 0x7ee65a, 0xe85d52];
     for (const sx of [-4.9, 4.9]) {
@@ -435,7 +410,7 @@ export class InteriorWorld {
   }
 
   _buildBarber(skin) {
-    this._buildCounter(skin, 2.2);
+    this._buildCounter(skin);
     // Barber pole by the counter.
     const poleColors = [0xc22e3e, 0xffffff, 0x2e5a8a, 0xffffff];
     for (let i = 0; i < 8; i++) {
@@ -472,7 +447,7 @@ export class InteriorWorld {
   }
 
   _buildSurf(skin) {
-    this._buildCounter(skin, 2.6);
+    this._buildCounter(skin);
     // Surfboard racks along both side walls.
     const boardColors = [0x2ec8c0, 0xf2c230, 0xf064a8, 0xe85d52, 0x4688d9, 0x54a852];
     for (const sx of [-4.9, 4.9]) {
@@ -508,7 +483,7 @@ export class InteriorWorld {
   }
 
   _buildAmmu(skin) {
-    this._buildCounter(skin, 3.2);
+    this._buildCounter(skin);
     // Gun wall behind the counter: pegboard + rifle silhouettes.
     this.group.add(box(7.6, 1.5, 0.08, 0x4a4238, 0, 1.8, -4.42));
     for (let i = 0; i < 6; i++) {
@@ -542,7 +517,7 @@ export class InteriorWorld {
   }
 
   _buildBar(skin) {
-    this._buildCounter(skin, 3.6);
+    this._buildCounter(skin);
     // Bottle shelves + neon-ish sign strip on the back wall.
     const bottleColors = [0x2e8a5a, 0xc22e3e, 0xf2c144, 0x4688d9, 0xe86a9a, 0x7ee65a];
     for (const sy of [1.75, 2.2]) {
@@ -564,9 +539,9 @@ export class InteriorWorld {
         new THREE.CylinderGeometry(0.32, 0.32, 0.12, 12),
         new THREE.MeshLambertMaterial({ color: 0x7a2d3a }),
       );
-      seat.position.set(sx, 0.8, -2.5);
+      seat.position.set(sx, 0.8, SHOP_COUNTER.stoolZ);
       this.group.add(seat);
-      this.group.add(box(0.12, 0.76, 0.12, 0x2f3542, sx, 0.38, -2.5));
+      this.group.add(box(0.12, 0.76, 0.12, 0x2f3542, sx, 0.38, SHOP_COUNTER.stoolZ));
     }
     // Pool table mid-room with balls.
     this.group.add(box(3.0, 0.22, 1.7, 0x1f6a4a, 0, 0.82, 0.9));
@@ -610,8 +585,12 @@ export class InteriorWorld {
     }
   }
 
-  tick(dt) {
+  tick(dt, player) {
     if (!this.group.visible) return;
+    if (this.partition && player) {
+      const inside = player.z < STOCKROOM.partitionZ;
+      this.partition.visible = !inside;
+    }
     this.time += dt;
     this.bar?.animate?.(this.time);
     if (this.exitRing) {

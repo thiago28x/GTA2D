@@ -397,7 +397,7 @@ const world = populateIslandWorld(island.poleColliders, {
   spawnLocalParkedCars: false,
   map: regionMap,
 });
-batchStaticCity(island, world);
+batchStaticCity(island, world, { optimizeViceKey: activeRegionId === DOCKSIDE_REGION });
 renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
@@ -631,7 +631,12 @@ function enterInteriorLocal(msg) {
   fadeInterior(() => {
     if (interiorState !== visit) return;
     setOutdoorVisible(false);
-    interiorWorld.show(msg.interiorType,msg.cast);
+    const door = interiorDoors.find(d => d.doorId === msg.doorId);
+    const placement = door?.type === "grocery"
+      ? regionMap?.objects?.find(obj => obj.id === door.buildingId) : null;
+    interiorWorld.show(msg.interiorType, msg.cast, {
+      id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
+    });
     visit.cast = interiorWorld.people.cast;
     visit.obstacles = [...interiorColliders(visit.type), ...residentColliders(visit.cast)];
     player.interiorMode = true;
@@ -2089,7 +2094,8 @@ const ENGINE_PROFILES = {
 };
 
 function getEngineProfile(vehicle) {
-  const id = vehicle?.carId || vehicle?.spec?.id || "";
+  const model = vehicle?.carId || vehicle?.spec?.id || "";
+  const id = model === "wakeComplaint" ? "jetSki" : model;
   if (ENGINE_PROFILES[id]) return ENGINE_PROFILES[id];
   const category = vehicle?.spec?.category || vehicle?.category;
   if (category === "bicycle") return ENGINE_PROFILES.bicycle;
@@ -4104,7 +4110,7 @@ function tick(now) {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
-  interiorWorld.tick(dt);
+  interiorWorld.tick(dt, player);
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   if (mobilePaintButton) mobilePaintButton.hidden = !garageVehicle;

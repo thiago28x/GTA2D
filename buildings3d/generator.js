@@ -7,6 +7,7 @@ import { buildRoadsideStand } from "./archetypes/roadsideStand.js";
 import { buildCommercialHall } from "./archetypes/commercialHall.js";
 import { buildMobileHome } from "./archetypes/mobileHome.js";
 import { buildRedbanMarina } from "./archetypes/redbanMarina.js";
+import { buildWhisperQuietAirboats } from "./archetypes/whisperQuietAirboats.js";
 import { buildParkingLot } from "./archetypes/parkingLot.js";
 import { buildCivicStation } from "./archetypes/civicStation.js";
 import { buildMiamiHotel } from "./archetypes/miamiHotel.js";
@@ -19,13 +20,51 @@ import { buildAmmuNation } from "./archetypes/ammuNation.js";
 import { buildDonutShop } from "./archetypes/donutShop.js";
 import { buildTikiBar, buildNeonBar, buildFishBar } from "./archetypes/diveBars.js";
 import { buildEnclosedGarage } from "./archetypes/enclosedGarage.js";
+import { buildFishermansTrophyWall } from "./archetypes/fishermansTrophyWall.js";
 import { buildWaveMall } from "./archetypes/waveMall.js";
+import { buildGatorEncounter } from "./archetypes/gatorEncounter.js";
+import { buildWrongTrailerRamp } from "./archetypes/wrongTrailerRamp.js";
+import { buildFutureLuxuryCondos } from "./archetypes/futureLuxuryCondos.js";
+import { buildWalkItOff } from "./archetypes/walkItOff.js";
+import { buildDefinitelyYours } from "./archetypes/definitelyYours.js";
 import { buildCherryPoppers } from "./archetypes/cherryPoppers.js";
+import { buildSlipAndSue } from "./archetypes/slipAndSue.js";
+import { buildSunshineStuntLot } from "./archetypes/sunshineStuntLot.js";
+import { buildPondHopperAir } from "./archetypes/pondHopperAir.js";
+import { buildHurricanePrep } from "./archetypes/hurricanePrep.js";
+import { buildFlamingoTurf } from "./archetypes/flamingoTurf.js";
 import { buildMidnightBar } from "./archetypes/midnightBar.js";
+import { buildParWars } from "./archetypes/parWars.js";
+import { buildPeelStop } from "./archetypes/peelStop.js";
+import { buildGatorCrossing } from "./archetypes/gatorCrossing.js";
 import { buildFloridaSuburban } from "./archetypes/floridaSuburban.js";
 import { buildGatorGals } from "./archetypes/gatorGals.js";
 import { buildMelons } from "./archetypes/melons.js";
 import { buildTacoTantrum } from "./archetypes/tacoTantrum.js";
+import { buildThreeSips } from "./archetypes/threeSips.js";
+
+import { buildCluckTilDawn } from "./archetypes/cluckTilDawn.js";
+
+import { buildCrustIssues } from "./archetypes/crustIssues.js";
+import { buildBrainFreezeBureau } from "./archetypes/brainFreezeBureau.js";
+import { buildLastStop } from "./archetypes/lastStop.js";
+import { buildSunburnDepot } from "./archetypes/sunburnDepot.js";
+import { buildLegalCatch } from "./archetypes/legalCatch.js";
+import { buildBadDecisionsDeli } from "./archetypes/badDecisionsDeli.js";
+
+import { buildPartialOceanView } from "./archetypes/partialOceanView.js";
+
+import { buildVacancyIssues } from "./archetypes/vacancyIssues.js";
+
+import { buildKnotYourYacht } from "./archetypes/knotYourYacht.js";
+import { buildPalmPending } from "./archetypes/palmPending.js";
+import { buildNoQuestionsStorage } from "./archetypes/noQuestionsStorage.js";
+import { buildHumanToast } from "./archetypes/humanToast.js";
+import { buildRefundPelican } from "./archetypes/refundPelican.js";
+import { buildAlmostNewAuto } from "./archetypes/almostNewAuto.js";
+import { buildSofaKingTired } from "./archetypes/sofaKingTired.js";
+import { buildBeigeCompliance } from "./archetypes/beigeCompliance.js";
+import { buildSuddenFoam } from "./archetypes/suddenFoam.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -35,8 +74,11 @@ const ARCHETYPE_BUILDERS = {
   stiltHouse: buildStiltHouse,
   roadsideStand: buildRoadsideStand,
   commercialHall: buildCommercialHall,
+  palmPending: buildPalmPending,
   mobileHome: buildMobileHome,
+  knotYourYacht: buildKnotYourYacht,
   redbanMarina: buildRedbanMarina,
+  whisperQuietAirboats: buildWhisperQuietAirboats,
   parkingLot: buildParkingLot,
   civicStation: buildCivicStation,
   miamiHotel: buildMiamiHotel,
@@ -52,13 +94,44 @@ const ARCHETYPE_BUILDERS = {
   neonBar: buildNeonBar,
   fishBar: buildFishBar,
   enclosedGarage: buildEnclosedGarage,
+  fishermansTrophyWall: buildFishermansTrophyWall,
   waveMall: buildWaveMall,
+  wrongTrailerRamp: buildWrongTrailerRamp,
+  futureLuxuryCondos: buildFutureLuxuryCondos,
+  walkItOff: buildWalkItOff,
+  definitelyYours: buildDefinitelyYours,
   cherryPoppers: buildCherryPoppers,
+  partialOceanView: buildPartialOceanView,
+  gatorEncounter: buildGatorEncounter,
+  pondHopperAir: buildPondHopperAir,
+  hurricanePrep: buildHurricanePrep,
+  flamingoTurf: buildFlamingoTurf,
   midnightBar: buildMidnightBar,
+  vacancyIssues: buildVacancyIssues,
+  slipAndSue: buildSlipAndSue,
+  sunshineStuntLot: buildSunshineStuntLot,
+  peelStop: buildPeelStop,
+  gatorCrossing: buildGatorCrossing,
   floridaSuburban: buildFloridaSuburban,
   gatorGals: buildGatorGals,
   melons: buildMelons,
   tacoTantrum: buildTacoTantrum,
+  cluckTilDawn: buildCluckTilDawn,
+  crustIssues: buildCrustIssues,
+  threeSips: buildThreeSips,
+  brainFreezeBureau: buildBrainFreezeBureau,
+  lastStop: buildLastStop,
+  sunburnDepot: buildSunburnDepot,
+  legalCatch: buildLegalCatch,
+  badDecisionsDeli: buildBadDecisionsDeli,
+  parWars: buildParWars,
+  noQuestionsStorage: buildNoQuestionsStorage,
+  humanToast: buildHumanToast,
+  refundPelican: buildRefundPelican,
+  almostNewAuto: buildAlmostNewAuto,
+  sofaKingTired: buildSofaKingTired,
+  beigeCompliance: buildBeigeCompliance,
+  suddenFoam: buildSuddenFoam,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder

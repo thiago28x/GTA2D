@@ -28570,5 +28570,10 @@
         "roadwardZ": -1
       }
     ]
+  },
+  "pedestrians": {
+    "spacing": 12,
+    "limit": 156,
+    "roads": {}
   }
 }

@@ -18,7 +18,7 @@ import {
 import { VehicleSuspension } from "./suspension.js";
 
 // Waterlines in each model's local Y: between the keel and the deck.
-const BOAT_WATERLINES = { jetSki: 0.30, speedboat: 0.43, sailboat: 0.49, airboat: 0.24 };
+const BOAT_WATERLINES = { jetSki: 0.30, wakeComplaint: 0.30, speedboat: 0.43, sailboat: 0.49, airboat: 0.24 };
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));

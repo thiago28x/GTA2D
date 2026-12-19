@@ -14,6 +14,17 @@ export const INTERIOR_ENTER_RADIUS = 2.4;
 // Server tolerance on top of the client prompt radius (latency + prediction).
 export const INTERIOR_ENTER_TOLERANCE = 0.8;
 
+// Leave a full staff aisle behind the counter. The donut cases need side access.
+export const SHOP_COUNTER = Object.freeze({
+  z: -3.07, depth: .76, height: .88, stoolZ: -2.31,
+  cashier: Object.freeze({x:1, z:-3.94, halfW:.25, halfD:.21}),
+  halfWidths: Object.freeze({grocery:2.6, diner:2.95, ammuNation:3.2, donut:2.74, barber:2.2, bar:3.6, surf:2.6}),
+});
+
+export const GROCERY_LAYOUT = Object.freeze({
+  bins: Object.freeze([-4.8,4.8]), rackZ:.64, rackDepth:3.92,
+});
+
 export const INTERIOR_ROOM = Object.freeze({
   width: 12,
   depth: 9,
@@ -22,12 +33,33 @@ export const INTERIOR_ROOM = Object.freeze({
   exit: Object.freeze({ x: 0, z: 3.9, radius: 1.5 }),
 });
 
+// Stockroom shares the shop coordinate system. The partition is the old back wall.
+const partitionZ = -INTERIOR_ROOM.depth / 2;
+const doorX = -3.32, opening = 1.4;
+const backZ = partitionZ - 4.5;
+const halfWidth = INTERIOR_ROOM.width / 2;
+const partition = [[-halfWidth,doorX-opening/2],[doorX+opening/2,halfWidth]]
+  .map(([a,b]) => ({x:(a+b)/2,z:partitionZ-.15,halfW:(b-a)/2,halfD:.15}));
+const walls = [
+  {x:0,z:backZ-.15,halfW:halfWidth+.3,halfD:.15},
+  ...[-1,1].map(side => ({x:side*(halfWidth+.15),z:(backZ+partitionZ)/2,halfW:.15,halfD:(partitionZ-backZ)/2})),
+];
+// Each pallet footprint includes all the cartons stacked on it.
+const pallets = [
+  [-5.2,-8.24,3],[-3.85,-8.24,2],[-2.5,-8.24,3],[-1.15,-8.24,2],
+  [1.95,-8.24,2],[3.3,-8.24,3],[4.65,-8.24,2],
+  [-5.2,-5.6,1],[-1.35,-5.55,1],[.05,-5.55,1],[3.8,-5.55,1],[5.15,-5.55,1],
+].map(([x,z,tiers]) => ({x,z,tiers,halfW:.64,halfD:.59}));
+export const STOCKROOM = {partitionZ,backZ,doorX,opening,partition,walls,pallets};
+const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+partitionZ-backZ,centerZ:(backZ-partitionZ)/2});
+
 const barMenu = Object.freeze({
   beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
   rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
 });
 
 export function interiorRoom(type) {
+  if (type === "grocery") return groceryRoom;
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
@@ -43,6 +75,9 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: Object.freeze({
       snack: Object.freeze({ label: "Snack", price: 10, heal: 30 }),
+      citrus: Object.freeze({ label: "Island orange", price: 4, heal: 12 }),
+      soda: Object.freeze({ label: "Chilled guava soda", price: 7, heal: 20 }),
+      loaf: Object.freeze({ label: "Fresh baked loaf", price: 16, heal: 50 }),
     }),
   }),
   diner: Object.freeze({
@@ -337,22 +372,24 @@ export function interiorColliders(type) {
   const hd = depth / 2;
   const t = 0.3;
   const colliders = [
-    { x: 0, z: -hd - t / 2, halfW: hw + t, halfD: t / 2 }, // back
+    ...(type === "grocery" ? [...partition,...walls,...pallets] :
+      [{ x: 0, z: -hd - t / 2, halfW: hw + t, halfD: t / 2 }]), // back
     { x: 0, z: hd + t / 2, halfW: hw + t, halfD: t / 2 }, // front (door wall)
     { x: -hw - t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // left
     { x: hw + t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // right
   ];
+  const {z,depth:counterDepth,halfWidths} = SHOP_COUNTER;
+  if (halfWidths[type]) colliders.push({x:0,z,halfW:halfWidths[type],halfD:counterDepth/2}, SHOP_COUNTER.cashier);
   if (type === "grocery") {
-    // Counter across the back, shelf rows either side of a center aisle.
-    colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });
+    // Entrance bins, coolers and four long aisles.
+    for (const x of GROCERY_LAYOUT.bins) colliders.push({x,z:3.3,halfW:.56,halfD:.46});
     for (const sx of [-4.4, -2.2, 2.2, 4.4]) {
-      colliders.push({ x: sx, z: 0.4, halfW: 0.55, halfD: 2.2 });
+      colliders.push({ x: sx, z: GROCERY_LAYOUT.rackZ, halfW: 0.55, halfD: GROCERY_LAYOUT.rackDepth/2 });
     }
     colliders.push({ x: -4.9, z: -3.4, halfW: 0.9, halfD: 0.45 });
     colliders.push({ x: 4.9, z: -3.4, halfW: 0.9, halfD: 0.45 });
   } else if (type === "diner") {
     // Counter across the back, booths along both side walls, cafe tables.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
     for (const sx of [-4.9, 4.9]) {
       for (const sz of [-1.2, 1.4]) {
         colliders.push({ x: sx, z: sz, halfW: 0.95, halfD: 1.05 });
@@ -363,14 +400,12 @@ export function interiorColliders(type) {
     }
   } else if (type === "ammuNation") {
     // Counter + glass display cases either side, armor rack mid-room.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
     for (const sx of [-4.4, 4.4]) {
       colliders.push({ x: sx, z: 0.2, halfW: 0.7, halfD: 1.8 });
     }
     colliders.push({ x: 0, z: 1.6, halfW: 0.8, halfD: 0.5 });
   } else if (type === "donut") {
     // Counter, display cases flanking it, cafe tables mid-room.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
     for (const sx of [-4.9, 4.9]) {
       colliders.push({ x: sx, z: -3.4, halfW: 0.9, halfD: 0.45 });
     }
@@ -379,21 +414,18 @@ export function interiorColliders(type) {
     }
   } else if (type === "barber") {
     // Reception counter, row of barber chairs, waiting bench.
-    colliders.push({ x: 0, z: -3.4, halfW: 2.2, halfD: 0.45 });
     for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
       colliders.push({ x: sx, z: -0.6, halfW: 0.6, halfD: 0.6 });
     }
     colliders.push({ x: 0, z: 2.2, halfW: 1.4, halfD: 0.4 });
   } else if (type === "bar") {
     // Long counter, pool table mid-room, booths on the side walls.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.6, halfD: 0.45 });
     colliders.push({ x: 0, z: 0.9, halfW: 1.5, halfD: 0.85 });
     for (const sx of [-4.9, 4.9]) {
       colliders.push({ x: sx, z: 0.9, halfW: 0.8, halfD: 1.6 });
     }
   } else if (type === "surf") {
     // Counter, surfboard racks on side walls, clothing racks mid-room.
-    colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });
     for (const sx of [-4.9, 4.9]) {
       colliders.push({ x: sx, z: 0.2, halfW: 0.6, halfD: 2.0 });
     }

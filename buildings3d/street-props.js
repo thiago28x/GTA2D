@@ -1,6 +1,10 @@
 import * as THREE from "three";
+import { createBeachShower } from "./beach-shower.js";
 import { createWorldBox } from "./geometry.js";
+import { createManateeMailbox } from "./manatee-mailbox.js";
+import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
 import { createPixelMaterial, createSignTexture } from "./textures.js";
+import { createCanalGolfCart } from "./archetypes/canalGolfCart.js";
 
 /**
  * Road, sidewalk and coastal street props.
@@ -1255,6 +1259,7 @@ export const STREET_PROP_ROSTER = [
       { id: "trafficLight", label: "Traffic light", make: createTrafficLight },
       { id: "stopSign", label: "Stop sign", make: createStopSign },
       { id: "yieldSign", label: "Yield sign", make: createYieldSign },
+      { id: "fenderBenderBillboard", label: "Fender & Bender billboard", make: createFenderBenderBillboard },
       { id: "streetNameSign", label: "Street name sign", make: createStreetNameSign },
       { id: "speedLimitSign", label: "Speed limit sign", make: createSpeedLimitSign },
       { id: "oneWaySign", label: "One-way sign", make: createOneWaySign },
@@ -1295,16 +1300,19 @@ export const STREET_PROP_ROSTER = [
     items: [
       { id: "lifeguardStand", label: "Lifeguard stand", make: createLifeguardStand },
       { id: "beachUmbrellaSet", label: "Beach umbrella set", make: createBeachUmbrellaSet },
+      { id: "beachShower", label: "Beach Shower from Hell", make: createBeachShower },
       { id: "surfboardRack", label: "Surfboard rack", make: createSurfboardRack },
       { id: "sundialSurfRental", label: "Sundial surf rental", make: createSundialSurfRental },
       { id: "seagrapeBaitCrates", label: "Seagrape bait crates", make: createSeagrapeBaitCrates },
       { id: "tikiTorches", label: "Tiki torches", make: createTikiTorches },
       { id: "flamingoOrnament", label: "Flamingo ornament", make: createFlamingoOrnament },
+      { id: "manateeMailbox", label: "Driveway manatee mailbox", make: createManateeMailbox },
       { id: "inflatableFlamingo", label: "Inflatable flamingo", make: createInflatableFlamingo },
       { id: "bbqGrill", label: "BBQ grill", make: createBbqGrill },
       { id: "hammock", label: "Hammock", make: createHammock },
       { id: "propaneTank", label: "Propane tank", make: createPropaneTank },
       { id: "dockBuoyRope", label: "Dock buoy + rope coil", make: createDockBuoyRope },
+      { id: "canalGolfCart", label: "Half-submerged Golf Cart", surface: "water", make: createCanalGolfCart },
       { id: "fishCleaningTable", label: "Fish-cleaning table", make: createFishCleaningTable },
     ],
   },
