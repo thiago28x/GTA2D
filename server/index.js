@@ -111,6 +111,7 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/dyno.js",
   "/auto-shop/garage.js",
   "/auto-shop/el-camino-shop.js",
+  "/auto-shop/neon-preview.js",
 ]);
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
