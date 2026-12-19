@@ -1587,6 +1587,24 @@ export const PRESETS = {
     features:{ yardBase:false },
   },
 
+  melons: {
+    archetype:"melons",
+    category:"commercial",
+    catalogCategory:BAR_CATALOG_CATEGORY.id,
+    label:"Melons Wings & Sports Bar",
+    seed:6134,
+    palette:{
+      ...PALETTES.policeCivic,
+      name:"Melons Watermelon & Garden Green",
+      wall:"#d49996", roof:"#465f57", roofTrim:"#8a4759",
+      awning:"#db7896", door:"#315d4e", foundation:"#ad9f9d",
+      signBg:"#294638", signText:"#ff9fba",
+    },
+    melons:{ signText:"MELONS" },
+    roofStyle:"hip",
+    features:{ yardBase:false },
+  },
+
   midnightBar: {
     archetype: "midnightBar",
     category: "commercial",
@@ -1822,7 +1840,7 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
-  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals") {
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals" || archetype === "melons") {
     return { ...structuredClone(PRESETS[archetype]), seed };
   }
   if (archetype === "waveMall") {

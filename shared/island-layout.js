@@ -21,6 +21,7 @@ import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
 import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
 import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
+import { MELONS, melonsBodyParts } from "./melons.js";
 import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 function makeRng(seed) {
@@ -115,6 +116,11 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const {w,d,z} = layout.body;
     size.body = { halfW:w*factor/2, halfD:d*factor/2, offsetZ:z*factor };
   }
+  if (arch === "melons") {
+    size.bodyParts=melonsBodyParts(factor);
+    const {w,d,z}=MELONS.body;
+    size.body={halfW:w*factor/2,halfD:d*factor/2,offsetZ:z*factor};
+  }
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
@@ -132,6 +138,10 @@ function lotSize(recipe, scale) {
     const parcel = arch === "gatorGals" ? gatorGalsLayout(recipe) : CHERRY_POPPERS;
     const w = parcel.lotW * effectiveScale, d = parcel.lotD * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "melons") {
+    const w=MELONS.lotW*effectiveScale, d=MELONS.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
   }
   if (arch === "waveMall") {
     const w = WAVE_MALL.width * effectiveScale, d = WAVE_MALL.depth * effectiveScale;
@@ -357,6 +367,7 @@ export function recipeSignText(recipe) {
     recipe?.donut?.signText ||
     recipe?.bar?.signText ||
     recipe?.burger?.signText ||
+    recipe?.melons?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||

@@ -463,7 +463,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
       renderer.elevation = Math.PI / 4;
       if (!following) fitRoom();
     } else {
-      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers", "gatorGals"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
+      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers", "gatorGals", "melons"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
     }
   });
 });

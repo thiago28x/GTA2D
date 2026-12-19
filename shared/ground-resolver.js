@@ -10,6 +10,7 @@ import { getVehicleSpec } from "./vehicle-catalog.js";
 import { WAVE_MALL } from "./wave-mall.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
+import { MELONS, melonsBodyParts } from "./melons.js";
 import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 export const GROUND_RESOLVER_VERSION = 5;
@@ -448,6 +449,10 @@ function recipeFootprint(assetType, seed, scale) {
   if (arch === "gatorGals") {
     const layout=gatorGalsLayout(recipe), w=layout.lotW*factor, d=layout.lotD*factor;
     return { w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:gatorGalsBodyParts(factor,layout) };
+  }
+  if (arch === "melons") {
+    const w=MELONS.lotW*factor, d=MELONS.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:melonsBodyParts(factor)};
   }
   if (arch === "midnightBar") {
     w = recipe.bar.lotWidth; d = recipe.bar.lotDepth;
