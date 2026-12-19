@@ -305,6 +305,12 @@ export class Garage {
     this.neonFrame=0;
     this.neonLastDraw=0;
     this.neonTick=now=>{
+      this.neonFrame=0;
+      // A frame already queued when the OS preference flips must not reschedule itself.
+      if(!this.canAnimateNeon()){
+        if(this.animatedNeon&&this.reducedMotion.matches)this.draw(false);
+        return;
+      }
       this.neonFrame=requestAnimationFrame(this.neonTick);
       if(now-this.neonLastDraw<32)return;
       this.neonLastDraw=now;
@@ -371,8 +377,11 @@ export class Garage {
     },{passive:false});
     new ResizeObserver(()=>this.draw()).observe(canvas);
   }
+  canAnimateNeon(){
+    return this.animatedNeon&&this.glowVisible&&!document.hidden&&!this.reducedMotion.matches;
+  }
   updateNeonMotion(){
-    if(this.animatedNeon&&this.glowVisible&&!document.hidden&&!this.reducedMotion.matches){
+    if(this.canAnimateNeon()){
       if(!this.neonFrame)this.neonFrame=requestAnimationFrame(this.neonTick);
     }else{
       cancelAnimationFrame(this.neonFrame);
