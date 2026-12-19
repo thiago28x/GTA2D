@@ -2,6 +2,14 @@ import * as THREE from "three";
 import { buildRocketProjectileMesh } from "./weapon-models.js";
 
 const HIT_MARKER_STYLE_ID = "turbo-hit-marker-styles";
+const TRACER_LIFE = 0.12;
+const MAX_TRACERS = 20;
+const TRACER_PARTS = 5;
+const MAX_IMPACT_SPARKS = 40;
+const TRACER_AXIS = new THREE.Vector3(0, 0, 1);
+const WARM_TRACER = new THREE.Color("#ffbf38");
+const HOT_TRACER = new THREE.Color("#fff2ac");
+const COLOR_ONLY_LAYER = 1; // PixelGameRenderer omits this layer from the black outline pass.
 
 function ensureHitMarkerStyles() {
   if (typeof document === "undefined") return;
@@ -148,6 +156,25 @@ export class ShootingFxManager {
 
     this.flashes = [];
     this.tracers = [];
+    this._tracerStamp = new THREE.Object3D();
+    this._tracerColor = new THREE.Color();
+    this._tracerMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.92,
+        blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, toneMapped: false,
+      }),
+      MAX_TRACERS * TRACER_PARTS,
+    );
+    this._tracerMesh.name = "Warm tracer streaks";
+    this._tracerMesh.layers.set(COLOR_ONLY_LAYER);
+    this._tracerMesh.frustumCulled = false;
+    this._tracerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this._tracerMesh.setColorAt(0, this._tracerColor);
+    this._tracerMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this._tracerMesh.count = 0;
+    this._tracerMesh.visible = false;
+    this.group.add(this._tracerMesh);
     this.sparks = [];
     this.smoke = [];
     this.casings = [];
@@ -446,35 +473,22 @@ export class ShootingFxManager {
       });
     }
 
-    // 2. Tracer line
-    if (showTracer && start.distanceToSquared(end) > 0.04) {
-      const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
-      const mat = new THREE.LineBasicMaterial({
-        color: new THREE.Color(tracerColor),
-        transparent: true,
-        opacity: 0.92,
-      });
-      const line = new THREE.Line(geo, mat);
-      this.group.add(line);
-      this.tracers.push({
-        line,
-        geo,
-        mat,
-        age: 0,
-        life: 0.085,
-      });
-    }
+    // 2. A short warm streak breaks into a handful of pixel-sized embers.
+    if (showTracer) this._spawnTracer(start, end, tracerColor);
 
     // 3. Impact spark at endPoint when hitting a target or blocker
     if (hasHit || options.impact) {
-      const sparkCount = hasHit ? 4 : 2;
+      const sparkCount = Math.min(hasHit ? 4 : 2, MAX_IMPACT_SPARKS - this.sparks.length);
       for (let i = 0; i < sparkCount; i++) {
         const mat = new THREE.MeshBasicMaterial({
-          color: hasHit ? 0xff6b57 : 0xffdf9e,
+          color: hasHit ? 0xff8058 : 0xffdf9e,
           transparent: true,
           opacity: 0.95,
+          depthWrite: false,
+          toneMapped: false,
         });
         const mesh = new THREE.Mesh(this._sparkGeo, mat);
+        mesh.layers.set(COLOR_ONLY_LAYER);
         mesh.position.copy(end);
         const angle = Math.random() * Math.PI * 2;
         const speed = 2.2 + Math.random() * 3.2;
@@ -498,6 +512,75 @@ export class ShootingFxManager {
 
     // 5. Screen shake impulse
     this.addCameraShake(shakeStrength);
+  }
+
+  _spawnTracer(start, end, color) {
+    const direction = end.clone().sub(start);
+    const length = direction.length();
+    if (!Number.isFinite(length) || length <= 0.2) return;
+    direction.divideScalar(length);
+    if (this.tracers.length === MAX_TRACERS) this.tracers.shift();
+    this.tracers.push({
+      start, direction, age: null,
+      // The tracer is clipped to the hit result. Never draw a full-range laser.
+      length: length - 0.035,
+      side: new THREE.Vector3(-direction.z, 0, direction.x).normalize(),
+      rotation: new THREE.Quaternion().setFromUnitVectors(TRACER_AXIS, direction),
+      tint: new THREE.Color(color).lerp(WARM_TRACER, 0.28),
+    });
+  }
+
+  _updateTracers(step) {
+    const mesh = this._tracerMesh;
+    if (!mesh.count && !this.tracers.length) return;
+    let instance = 0;
+    const stamp = this._tracerStamp;
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const tr = this.tracers[i];
+      // Guarantee one readable frame even when a shot lands between slow frames.
+      tr.age = tr.age == null ? 0 : tr.age + step;
+      const t = tr.age / TRACER_LIFE;
+      if (t >= 1) {
+        this.tracers.splice(i, 1);
+        continue;
+      }
+      const span = Math.min(3.8, tr.length * 0.72);
+      const head = Math.min(tr.length, 0.25 + span + t * Math.min(tr.length * 0.38, 4.2));
+      const tail = head - Math.min(head, span * (1 - 0.58 * t));
+      const width = 0.063 * (1 - 0.48 * t);
+      const fade = (1 - t) * (1 - t * 0.44);
+      stamp.quaternion.copy(tr.rotation);
+
+      const join = tail + (head - tail) * 0.44;
+      const writeStreak = (from, to, thickness, tint, strength) => {
+        stamp.position.copy(tr.start).addScaledVector(tr.direction, (from + to) * 0.5);
+        stamp.scale.set(thickness, thickness, to - from);
+        this._writeTracerPart(instance++, tint, strength);
+      };
+      writeStreak(tail, join, width * 0.62, tr.tint, fade * 0.67);
+      writeStreak(join, head, width, HOT_TRACER, fade);
+
+      stamp.quaternion.identity();
+      for (let j = 0; j < 3; j++) {
+        const distance = Math.max(0, tail + (j - 1) * span * 0.19);
+        const offset = (j % 2 ? -1 : 1) * (0.10 + 0.22 * t);
+        stamp.position.copy(tr.start).addScaledVector(tr.direction, distance)
+          .addScaledVector(tr.side, offset);
+        stamp.position.y += (j === 1 ? 0.07 : -0.04) * (1 + t);
+        stamp.scale.setScalar((0.052 + 0.007 * j) * (1 - 0.6 * t));
+        this._writeTracerPart(instance++, j === 1 ? HOT_TRACER : tr.tint, fade * 0.82);
+      }
+    }
+    mesh.count = instance;
+    mesh.visible = instance > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+  }
+
+  _writeTracerPart(index, tint, strength) {
+    this._tracerStamp.updateMatrix();
+    this._tracerMesh.setMatrixAt(index, this._tracerStamp.matrix);
+    this._tracerMesh.setColorAt(index, this._tracerColor.copy(tint).multiplyScalar(strength));
   }
 
   _checkRocketCollision(prevPos, nextPos, targets = []) {
@@ -543,20 +626,7 @@ export class ShootingFxManager {
       }
     }
 
-    // Update tracer lines
-    for (let i = this.tracers.length - 1; i >= 0; i--) {
-      const tr = this.tracers[i];
-      tr.age += step;
-      const t = tr.age / tr.life;
-      if (t >= 1) {
-        this.group.remove(tr.line);
-        tr.geo.dispose();
-        tr.mat.dispose();
-        this.tracers.splice(i, 1);
-      } else {
-        tr.mat.opacity = (1 - t) * 0.9;
-      }
-    }
+    this._updateTracers(step);
 
     // Update impact sparks
     for (let i = this.sparks.length - 1; i >= 0; i--) {
@@ -730,11 +800,10 @@ export class ShootingFxManager {
       f.mat.dispose();
       if (f.light) this.group.remove(f.light);
     }
-    for (const tr of this.tracers) {
-      this.group.remove(tr.line);
-      tr.geo.dispose();
-      tr.mat.dispose();
-    }
+    this.group.remove(this._tracerMesh);
+    this._tracerMesh.geometry.dispose();
+    this._tracerMesh.material.dispose();
+    this._tracerMesh.dispose();
     for (const sp of this.sparks) {
       this.group.remove(sp.mesh);
       sp.mat.dispose();
