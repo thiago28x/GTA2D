@@ -41,26 +41,29 @@ test("solo loopback sends the same attacks and snapshots without an account", as
 test("gunfire is rate limited and the room determines all hits", async () => {
   const { room, p } = await setup();
   const n = room.police.people.spawnNpc({ x: 3, z: start.z, routineId: "stroll" });
+  p.law.points = RESPONSE[0][0] - 3;
   const shot = { weaponId: "pistol", heading: p.heading, stars: 5, damage: 5000 };
   expect(room.handleAttack(p.id, { ...shot, heading: NaN })).toBe(false);
   expect(room.handleAttack(p.id, shot)).toBe(true);
   expect(room.handleAttack(p.id, shot)).toBe(false);
-  expect(n.hp).toBeLessThan(100);
-  expect(n.hp).toBeGreaterThan(0);
+  expect(n.hp).toBe(0);
+  expect(n.dead).toBe(true);
+  expect(p.kills).toBe(1);
   expect(p.law.stars).toBe(1);
   room.step(0.05);
   expect(room.police.units.length).toBe(1);
   expect(room.police.units[0].car).toBe(true);
 });
 
-test("pedestrian snapshots distinguish fatal gunfire from wounds, melee and explosions", async () => {
-  for (const [weaponId, fatal, red] of [
-    ["pistol", false, false], ["pistol", true, true], ["fists", true, false], ["rpg", true, false],
+test("civilian gunshots are fatal while officer wounds, melee and explosions keep their behavior", async () => {
+  for (const [weaponId, routineId, hp, fatal, red] of [
+    ["pistol", "stroll", 100, true, true], ["pistol", "police_patrol", 100, false, false],
+    ["fists", "stroll", 100, false, false], ["fists", "stroll", 1, true, false], ["rpg", "stroll", 1, true, false],
   ]) {
     const { room, p } = await setup();
     grantWeapon(p.loadout, weaponId);
-    const n = room.police.people.spawnNpc({ x: 1.7, z: p.z });
-    n.hp = fatal ? 1 : 100;
+    const n = room.police.people.spawnNpc({ x: 1.7, z: p.z, routineId });
+    n.hp = hp;
     expect(room.handleAttack(p.id, { weaponId, heading: p.heading })).toBe(true);
     if (weaponId === "rpg") room.combat.step(0.2);
     const row = room.buildSnapshotFor(p.id).snapshot.police.people.find(([id]) => id === n.id);

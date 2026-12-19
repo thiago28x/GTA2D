@@ -177,7 +177,7 @@ export class Combat {
       const officer = targetType === "police" || ref.routineId === "police_patrol";
       if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
       damaged.add(ref);
-      ref.hp = Math.max(0, (ref.hp ?? 100) - damage);
+      ref.hp = gunshot && !officer ? 0 : Math.max(0, (ref.hp ?? 100) - damage);
       if (ref.hp === 0) {
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
