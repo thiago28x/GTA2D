@@ -8,6 +8,7 @@ import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { canGarageStoreKind } from "../shared/vehicle-ownership.js";
 import { surfaceHeight } from "../shared/island-math.js";
+import { storyBuildingIssue } from "./editor-story-issues.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Light backgrounds keep the small dark lettering legible against the map.
@@ -76,12 +77,14 @@ function stepContext(step, distance) {
   ].filter(Boolean).join(" · ");
 }
 
-export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, pointAt, isDry, focus, write, status, requestDraw }) {
+export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, readBuilding, pointAt, isDry, focus, write, status, requestDraw, modelName, actOnBuildingIssue }) {
   const labels = element("div", "story-map-labels");
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
   const pins = element("div", "story-map-labels");
-  overlay.append(labels, svg, pins);
+  const lotMarker = element("div", "story-lot-marker");
+  lotMarker.hidden = true;
+  overlay.append(labels, svg, pins, lotMarker);
 
   const title = element("h2", null, "Story Mode");
   const note = element("p", "note", "Select a mission for its route. Drag a pin or select a step to edit it. Shared pins move in every mission.");
@@ -138,11 +141,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   set.type = reset.type = "button";
   submit.type = "submit";
   rowControls.append(set, submit, reset);
-  fields.append(detail, shared, grid, rowControls);
+  const issuePanel = element("div", "story-site-warning");
+  issuePanel.hidden = true;
+  fields.append(detail, shared, issuePanel, grid, rowControls);
   settings.append(element("summary", null, "Building labels"), routeToggle, visibility, filterControls);
   panel.append(title, note, settings, list, fields);
 
-  let active = false, selected = null, places = {}, raw = null;
+  let active = false, selected = null, places = {}, raw = null, shownLot = null;
   let pinLabels = [], buildingLabels = [];
   let clickPlace = false, drag = null, draft = null;
   const catalog = storyCatalog();
@@ -166,6 +171,22 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     return pending;
   }
 
+  const getIssue = id => storyBuildingIssue(raw, id, modelName);
+  function locateLot(issue) {
+    if (!Array.isArray(issue.lot?.pos)) return;
+    const [x, y, z] = issue.lot.pos;
+    shownLot = { id: issue.lot.id, x, y, z };
+    lotMarker.textContent = issue.name;
+    focus(shownLot);
+    requestDraw();
+  }
+  function issueButton(text, handler) {
+    const button = element("button", null, text);
+    button.type = "button";
+    button.addEventListener("click", handler);
+    return button;
+  }
+
   function syncPanel() {
     const def = STORY_POINTS[selected], point = places[selected];
     fields.hidden = !def || !active;
@@ -186,7 +207,23 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     shared.hidden = !others.length;
     shared.textContent = (selectedMission ? "Also used in " : "Used in ") + others.map(m => m.title).join(", ");
     const siteBound = Boolean(def.siteBound);
-    grid.hidden = rowControls.hidden = siteBound;
+    const issue = getIssue(selected);
+    issuePanel.replaceChildren();
+    issuePanel.hidden = !issue;
+    if (issue) {
+      issuePanel.append(element("p", "story-warning", issue.message));
+      const actions = element("div", "row");
+      if (issue.lot) actions.append(issueButton("Show lot", () => locateLot(issue)));
+      if (issue.kind === "wrong-building") {
+        actions.append(issueButton("Restore " + issue.model, () => {
+          if (actOnBuildingIssue(issue)) { refresh(); locateLot(issue); }
+        }));
+      } else if (issue.kind === "missing-building") {
+        actions.append(issueButton("Place " + issue.model, () => actOnBuildingIssue(issue)));
+      }
+      issuePanel.append(actions);
+    }
+    grid.hidden = rowControls.hidden = siteBound || Boolean(issue?.blocking && !issue.allowsPin);
     if (siteBound) detail.textContent += " · Move the lot in Objects to change this stop.";
     xInput.value = point ? point.x.toFixed(2) : "";
     zInput.value = point ? point.z.toFixed(2) : "";
@@ -205,6 +242,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   function choose(id, center = false) {
     if (!STORY_POINTS[id]) return;
     cancelPlacement();
+    if (selected !== id) shownLot = null;
     selected = id;
     if (route) {
       const group = route.markers.find(m => m.stops.some(s => s.pin === id));
@@ -222,7 +260,11 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       if (places[id] && !pinLabels.some(m => m.id === id)) addPin(id, STORY_POINTS[id].label);
     }
     syncPanel();
-    if (center && places[id]) focus(places[id]);
+    if (center) {
+      const issue = getIssue(id);
+      if (issue?.lot) locateLot(issue);
+      else if (places[id]) focus(places[id]);
+    }
     fields.scrollIntoView({ block: "nearest" });
     requestDraw();
   }
@@ -329,7 +371,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     if (step.label) content.append(element("small", null, step.label));
     const context = stepContext(step, route?.distances.get(number));
     if (context) content.append(element("small", "story-context", context));
-    if (!point) content.append(element("small", "story-warning", pin ? "! Unplaced · Set on map" : "! Unknown location"));
+    const issue = getIssue(pin);
+    if (issue) {
+      const label = issue.kind === "wrong-building" ? "! Wrong building · Show lot"
+        : issue.kind === "missing-building" ? (issue.blocking ? "! Building missing" : "Building missing · Saved pin in use")
+        : "! Pin away from lot · Show lot";
+      content.append(element("small", "story-warning", label));
+    } else if (!point) content.append(element("small", "story-warning", pin ? "! No usable pin · Set on map" : "! Unknown location"));
     button.append(element("span", "story-list-number", number ? String(number) : "·"), content);
     button.addEventListener("click", () => choose(pin, true));
     section.append(button);
@@ -351,6 +399,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   function showMission(mission) {
     cancelPlacement();
     selected = null;
+    shownLot = null;
     selectedMission = mission;
     renderMissions();
     fitRoute();
@@ -377,7 +426,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
         button.dataset.storyMission = mission.id;
         button.setAttribute("aria-expanded", String(expanded));
         button.setAttribute("aria-pressed", String(expanded));
-        button.title = missing.length ? "Missing locations: " + missing.join(", ") : mission.preview;
+        button.title = missing.length ? "Story issues: " + missing.join(", ") : mission.preview;
         button.append(element("span", "story-index", mission.overtime ? "+" : String(i + 1).padStart(2, "0")),
           element("span", null, mission.title), element("span", missing.length ? "story-warning" : "story-count",
             missing.length ? "!" : expanded ? "−" : String(stops.length)));
@@ -394,7 +443,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
         summary.append(element("span", null, stops.length + (stops.length === 1 ? " step" : " steps") +
           (route.distance ? " · " + Math.round(route.distance) + " m" : "")), fit);
         section.append(summary, element("p", "story-preview", mission.preview));
-        if (missing.length) section.append(element("p", "story-warning", "! Missing location · " + missing.join(", ")));
+        if (missing.length) section.append(element("p", "story-warning", "! Needs attention · " + missing.join(", ")));
         if (route.gaps.length) section.append(element("p", "story-warning", "! No road connection · " + route.gaps.join(", ")));
         for (const step of stops) addStep(section, step);
         for (const id of extras) addStep(section, { pin: id, name: STORY_POINTS[id].label, point: places[id], label: "Unlocked after settlement" });
@@ -494,11 +543,20 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   return {
     setActive(enabled) {
       active = enabled;
+      shownLot = null;
       cancelPlacement();
       overlay.hidden = panel.hidden = !enabled;
       if (active) refresh();
     },
     refresh,
+    showWarning(id, startPlacement = false) {
+      if (!active) return;
+      selectedMission = (pinUsers.get(id) ?? [])[0] ?? null;
+      renderMissions();
+      choose(id, true);
+      const issue = getIssue(id);
+      if (startPlacement && issue?.kind === "missing-building") actOnBuildingIssue(issue);
+    },
     cancelPlacement,
     placeOnCanvas(event) {
       if (!active || !clickPlace) return;
@@ -517,6 +575,13 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
         positionLabel(label, pos, pos.visible);
       }
       drawRoute(camera, rect);
+      const lot = shownLot;
+      const rec = lot && readBuilding(lot.id);
+      const pos = rec?.obj.position;
+      if (lot) {
+        const xy = project(pos?.x ?? lot.x, (pos?.y ?? lot.y) + 1.3, pos?.z ?? lot.z, camera, rect);
+        positionLabel(lotMarker, xy, xy.visible);
+      } else lotMarker.hidden = true;
     },
   };
 }

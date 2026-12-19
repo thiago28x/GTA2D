@@ -90,6 +90,7 @@
     width: min(320px, 75vw); max-height: 45vh; overflow: auto; overflow-wrap: anywhere;
     margin: 6px 0 0; padding: 10px 12px; list-style: none; border: 1px solid #495667;
     border-radius: 8px; background: #171d26; color: #e8edf4; font-size: 12px; }
+  #editorNotificationList button{display:block;margin-top:6px;white-space:normal;color:#ffdd8f}
   #editorNotificationList li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid #394657; }
   #selMap { max-width: 190px; }
   #topbar label.check { font-size: 12px; }
@@ -274,6 +275,13 @@
   .story-list-mission .story-warning{background:#613e18;border-radius:50%;width:18px;text-align:center;margin:0}
   .story-point-fields{margin:6px 0;padding:6px 0;border-bottom:1px solid #ffffff33}
   .story-point-title{display:block;color:#f7d587;margin-bottom:.5rem}
+  .story-site-warning{margin:0 0 9px;padding:7px 9px;border:1px solid #ac7545;border-radius:6px;background:#433025}
+  .story-site-warning p{margin:0 0 6px}
+  .story-lot-marker{position:absolute;left:0;top:0;z-index:5;pointer-events:none;white-space:nowrap;
+    translate:-50% calc(-100% - 20px);padding:5px 8px;border:1px solid #ffcc70;border-radius:5px;
+    background:#302019;color:#ffe2a3;font:800 12px system-ui,sans-serif;box-shadow:0 1px 5px #000}
+  .story-lot-marker::after{content:"";position:absolute;left:50%;top:calc(100% + 11px);translate:-50% -50%;
+    width:24px;height:24px;border:3px solid #ffd074;border-radius:50%;box-shadow:0 0 0 2px #302019}
   #right .story-point-fields button{padding:5px 7px;font-size:11px;margin-bottom:4px}
 
   #buildingTools { display:flex; gap:3px; padding:3px; border-color:#edbd61; z-index:9; }
@@ -954,7 +962,7 @@
 </div>
 <script>
 const editorErrors = new Map();
-let serverEditorErrors = [];
+let serverEditorErrors = [], storyEditorErrors = [];
 const editorNotifications = document.getElementById("editorNotifications");
 function formatErrorLocation(source, line, col) {
   if (!source) return "";
@@ -963,7 +971,15 @@ function formatErrorLocation(source, line, col) {
 }
 function renderEditorErrors() {
   const entries = [
-    ...serverEditorErrors.map((msg) => ({ key: msg, message: msg, detail: "" })),
+    ...storyEditorErrors,
+    ...serverEditorErrors.flatMap((msg) => {
+      if (!msg.includes("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice")) {
+        return [{ message: msg }];
+      }
+      const issue = storyEditorErrors.find(item => item.id === "dockside.drop");
+      if (issue?.blocking) return []; // Current map diagnosis above replaces the duplicate.
+      return [{ message: "Last playtest: " + msg, detail: "If you saved a delivery pin, reload the local game to recheck it." }];
+    }),
     ...editorErrors.values(),
   ];
   document.getElementById("editorNotificationCount").textContent = entries.length || "";
@@ -979,6 +995,16 @@ function renderEditorErrors() {
         item.append(title, pre);
       } else {
         item.textContent = entry.message;
+      }
+      if (entry.action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = entry.actionLabel;
+        button.onclick = () => {
+          editorNotifications.open = false;
+          entry.action();
+        };
+        item.append(button);
       }
       return item;
     })
@@ -1059,6 +1085,7 @@ import { buildingOptions, lotRecipe, PROP_NAMES, randomBuildingSeed, withBuildin
 import { buildProceduralHouse } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
+import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge } from "./shared/island-math.js";
 import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
@@ -1742,6 +1769,7 @@ function applyState(state, changes = null) {
   }
   refreshSculptResetButton();
   storyEditor.refresh();
+  updateStoryNotifications(normalized);
   if (typeof refreshParkingOverlay === "function") refreshParkingOverlay();
   brushObjectsChanged = true;
   view.requestShadowUpdate();
@@ -1812,6 +1840,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   view.requestShadowUpdate();
   pedPreview.invalidate();
   const state = serializeState();
+  updateStoryNotifications(state);
   const changes = historyIndex < 0 ? null : historyChanges(JSON.parse(history[historyIndex].json), state);
   if (!changes || changes.ground) {
     traffic.invalidate();
@@ -3587,10 +3616,53 @@ const fenceEditor = createFenceEditor({
   },
 });
 const storyBuildings = () => [...records.values()].filter((rec) => rec.category === "building" && !rec.deleted);
+const storyAssetLabel = (type) => assetByType.get(type)?.label;
+function updateStoryNotifications(map) {
+  storyEditorErrors = storyBuildingIssues(map, storyAssetLabel).map(issue => ({
+    id: issue.id, blocking: issue.blocking,
+    message: issue.title + ": " + issue.message,
+    actionLabel: issue.lot ? "Show lot" : "Place " + issue.model,
+    action: () => {
+      if (editorMode !== "story") setEditorMode("story");
+      storyEditor.showWarning(issue.id, issue.kind === "missing-building");
+    },
+  }));
+  renderEditorErrors();
+}
+function actOnStoryBuildingIssue(issue) {
+  if (readOnlyMapPreview) { setStatus("Read-only preview. Edit the original map instead."); return false; }
+  const def = assetByType.get(issue.assetType);
+  if (!def) { setStatus("This building isn't available in the palette."); return false; }
+  const lot = records.get(issue.buildingId);
+  if (issue.kind === "wrong-building") {
+    if (!lot || lot.deleted || lot.source !== "added" || lot.category !== "building"
+        || lot.assetType !== issue.lot.assetType) {
+      setStatus("The original story lot changed. Reopen this warning.");
+      return false;
+    }
+    if (!selectedRecipe(lot, { assetType: def.type, seed: issue.seed })) return false;
+    replaceBuilding(lot, { assetType: def.type, seed: issue.seed });
+    lot.name = issue.name;
+    refreshList();
+    pushHistory();
+    setStatus(issue.name + " restored at the existing lot. Undo (8) to revert.");
+    return true;
+  }
+  if (lot && (!lot.deleted || lot.source !== "added")) {
+    setStatus("The original story lot is already occupied. No building was placed.");
+    return false;
+  }
+  setEditorMode("objects");
+  setPlacing({ ...def, storySite: issue });
+  setStatus("Placing " + issue.name + ". Click a clear lot on land, or Esc to cancel.");
+  return false;
+}
 const storyEditor = createStoryEditor({
   canvas, panel: $("storyInspector"), overlay: $("storyOverlay"),
   // Use saved transforms (including model-relative scale) and the full collision layout.
   readMap: serializeState, readBuildings: storyBuildings, pointAt: groundPoint,
+  readBuilding: (id) => records.get(id),
+  modelName: storyAssetLabel, actOnBuildingIssue: actOnStoryBuildingIssue,
   isDry: (x, z) => isOnLandOrBridge(x, z, .5, { terrain: currentTerrain, roads: currentRoads }),
   focus: (point, path) => {
     if (!path) {
@@ -5732,15 +5804,41 @@ canvas.addEventListener("pointerdown", (e) => {
         }
       }
       // Reuse the ghost's seed/rotation so the placed asset matches what was previewed.
-      const rec = addAssetObject(placing.type, placingPreviewSeed, null);
+      const site = placing.storySite;
+      let rec;
+      if (site) {
+        if (!isOnLandOrBridge(x, z, .5, map)) {
+          setStatus("Place this story building on land.");
+          return;
+        }
+        const existing = records.get(site.buildingId);
+        if (existing && (!existing.deleted || existing.source !== "added")) {
+          setStatus("This story building's lot is already in use.");
+          setPlacing(null);
+          return;
+        }
+        // A deleted record may still exist in this editor session. Restore
+        // that record so the game continues to recognize the original ID.
+        if (existing) {
+          if (!selectedRecipe(existing, { assetType: placing.type, seed: site.seed })) return;
+          replaceBuilding(existing, { assetType: placing.type, seed: site.seed });
+          existing.deleted = false;
+          existing.obj.visible = true;
+          existing.name = site.name;
+          rec = existing;
+        } else {
+          rec = addAssetObject(placing.type, site.seed, null, site.name, null, site.buildingId);
+        }
+      } else rec = addAssetObject(placing.type, placingPreviewSeed, null);
+      if (!rec) return;
       rec.obj.position.set(x, rec.obj.position.y, z);
       rec.obj.rotation.y = placingPreviewRotY;
       rec.original = snapshotTransform(rec.obj);
       selection.clear(); selection.add(rec.id);
       refreshList(); refreshSelectionUI(); pushHistory();
       setStatus(`Placed ${rec.name} at ${rec.obj.position.x.toFixed(1)}, ${rec.obj.position.z.toFixed(1)}.` +
-        (e.shiftKey || rec.category === "foliage" ? " Keep clicking to place more (Esc to stop)." : ""));
-      if (!e.shiftKey && rec.category !== "foliage") setPlacing(null);
+        (!site && (e.shiftKey || rec.category === "foliage") ? " Keep clicking to place more (Esc to stop)." : ""));
+      if (site || !e.shiftKey && rec.category !== "foliage") setPlacing(null);
       else refreshPlacingPreview({ x: rec.obj.position.x, z: rec.obj.position.z }); // fresh ghost for the next click
     }
     return;
@@ -6118,7 +6216,7 @@ function refreshPlacingPreview(at) {
   const prevPos = placingPreview ? placingPreview.position.clone() : null;
   clearPlacingPreview();
   if (!placing) return;
-  placingPreviewSeed = Math.floor(Math.random() * 100000) + 1;
+  placingPreviewSeed = placing.storySite?.seed ?? (Math.floor(Math.random() * 100000) + 1);
   const created = createAssetObject(placing.type, placingPreviewSeed);
   if (!created) return;
   placingPreview = created.obj;
