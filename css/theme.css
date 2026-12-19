@@ -1780,8 +1780,21 @@ body.th-game .mobile-stick.is-sprinting .mobile-stick-knob {
     padding-top: max(18px, env(safe-area-inset-top));
     padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
+  body.th-game.touch-device .settings-modal:has(#missionsPanel:not([hidden])) .settings-heading > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   body.th-game.touch-device .settings-modal:has(#missionsPanel:not([hidden])) .settings-heading h2 {
-    font-size: 24px;
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  body.th-game.touch-device #missionsPanel:has(.mission-current:not([hidden])) #missionsHeading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
   }
   body.th-game.touch-device .settings-modal:has(#missionsPanel:not([hidden])) .settings-tabs {
     margin: 10px 0 7px;
