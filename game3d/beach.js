@@ -1,14 +1,17 @@
 import * as THREE from "three";
 
-// Paint a mask on the existing plateau. The land triangles clip it to the coast.
-export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false) {
+// Paint a multi-surface mask on the existing plateau (R=sand, G=concrete, B=asphalt).
+// The land triangles clip it to the coast with zero extra geometry or z-fighting.
+export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extras={}) {
+  const concrete = extras.concrete || sand;
+  const asphalt = extras.asphalt || sand;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const mask = new THREE.CanvasTexture(canvas);
   mask.flipY = false;
   mask.generateMipmaps = false;
   // Keep painted edges crisp in the mask. The shader applies a small color
-  // transition using the mask's neighboring samples.
+  // transition using the mask's neighboring samples for sand.
   mask.minFilter = mask.magFilter = THREE.NearestFilter;
   const tide = wetShore ? document.createElement("canvas") : null;
   const tideTexture = tide ? new THREE.CanvasTexture(tide) : mask;
@@ -18,42 +21,77 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false) {
   if (!wetShore) mask.minFilter = mask.magFilter = THREE.NearestFilter;
   const bounds = new THREE.Vector4();
   const material = grass.clone();
-  material.customProgramCacheKey = () => "beach-surface:"+uvMeters+":"+wetShore;
+  material.customProgramCacheKey = () => "terrain-surface-v2:"+uvMeters+":"+wetShore;
   material.onBeforeCompile = shader => {
     shader.uniforms.beachMask = { value: mask };
     shader.uniforms.beachTide = { value: tideTexture };
     shader.uniforms.beachBounds = { value: bounds };
     shader.uniforms.beachSand = { value: sand };
+    shader.uniforms.surfaceConcrete = { value: concrete };
+    shader.uniforms.surfaceAsphalt = { value: asphalt };
     shader.fragmentShader = `
-      uniform sampler2D beachMask, beachSand, beachTide;
+      uniform sampler2D beachMask, beachSand, beachTide, surfaceConcrete, surfaceAsphalt;
       uniform vec4 beachBounds;
     ` + shader.fragmentShader.replace("#include <map_fragment>", `
       vec2 ground = vMapUv * ${uvMeters.toFixed(3)};
       vec2 maskUv = (ground - beachBounds.xy) / beachBounds.zw;
-      float sandAmount = texture2D(beachMask, maskUv).a;
+      vec4 surfMask = texture2D(beachMask, maskUv);
+      float sandAmount = surfMask.r;
+      float concreteAmount = surfMask.g;
+      float asphaltAmount = surfMask.b;
+      float urbanAmount = clamp(concreteAmount + asphaltAmount, 0.0, 1.0);
       vec2 maskStep = 1.0 / vec2(textureSize(beachMask, 0));
       float nearbySand = 0.0;
       for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
-        nearbySand = max(nearbySand, texture2D(beachMask, maskUv + vec2(float(x), float(y)) * maskStep).a);
+        nearbySand = max(nearbySand, texture2D(beachMask, maskUv + vec2(float(x), float(y)) * maskStep).r);
       }
-      float sandBlend = max(sandAmount, nearbySand * 0.18);
+      float sandBlend = max(sandAmount, nearbySand * 0.18) * (1.0 - urbanAmount);
       vec4 wetSand = texture2D(beachSand, ground / 3.0);
       ${wetShore ? `float tide = texture2D(beachTide, maskUv).a;
       wetSand.rgb *= mix(vec3(1.0), vec3(0.71, 0.65, 0.56), tide);` : ""}
-      diffuseColor = mix(diffuseColor * texture2D(map, vMapUv), ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandBlend);
+      vec4 concreteCol = texture2D(surfaceConcrete, ground / 3.2);
+      vec4 asphaltCol = texture2D(surfaceAsphalt, ground / 3.5);
+      vec4 baseGrass = diffuseColor * texture2D(map, vMapUv);
+      vec4 surfaceCol = mix(baseGrass, ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandBlend);
+      surfaceCol = mix(surfaceCol, concreteCol, concreteAmount);
+      surfaceCol = mix(surfaceCol, asphaltCol, asphaltAmount);
+      diffuseColor = surfaceCol;
     `);
     if(uvMeters!==4) shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>", `
+      float paintedSurface = clamp(surfMask.r + surfMask.g + surfMask.b, 0.0, 1.0);
       #if defined( USE_COLOR_ALPHA )
-        diffuseColor *= mix(vColor, vec4(1.0), sandAmount);
+        diffuseColor *= mix(vColor, vec4(1.0), paintedSurface);
       #elif defined( USE_COLOR )
-        diffuseColor.rgb *= mix(vColor, vec3(1.0), sandAmount);
+        diffuseColor.rgb *= mix(vColor, vec3(1.0), paintedSurface);
       #endif
     `);
   };
 
-  // Round caps cover clicks and join consecutive samples even across fast drags.
-  function drawSegment({ radius, erase, points }, i) {
+  function surfaceColor(surface) {
+    if (surface === "concrete") return "#00ff00";
+    if (surface === "asphalt") return "#0000ff";
+    return "#ff0000";
+  }
+
+  function drawPolygon({ erase, surface, points }) {
+    if (!points || points.length < 6) return;
+    const color = surfaceColor(surface);
     ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    ctx.closePath();
+    ctx.fill();
+    mask.needsUpdate = true;
+  }
+
+  // Round caps cover clicks and join consecutive samples even across fast drags.
+  function drawSegment({ radius, erase, surface, points }, i) {
+    const color = surfaceColor(surface);
+    ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
     ctx.beginPath();
     if (i === 0) {
       ctx.arc(points[0], points[1], radius, 0, Math.PI * 2);
@@ -109,7 +147,8 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false) {
     }
     if (widths) paintCoast(poly, widths);
     for (const stroke of strokes) {
-      for (let i = 0; i < stroke.points.length; i += 2) drawSegment(stroke, i);
+      if (stroke.shape === "polygon") drawPolygon(stroke);
+      else for (let i = 0; i < stroke.points.length; i += 2) drawSegment(stroke, i);
     }
     mask.needsUpdate = true;
     return material;
@@ -139,7 +178,8 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false) {
         ctx.closePath();
       }
     });
+    ctx.fillStyle = "#ff0000";
     ctx.fill();
   }
-  return { rebuild, drawSegment };
+  return { rebuild, drawSegment, drawPolygon };
 }

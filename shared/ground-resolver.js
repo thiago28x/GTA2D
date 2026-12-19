@@ -62,6 +62,8 @@ const RESIDENTIAL_CATEGORIES = new Set(["family", "trailer", "stilt", "rich"]);
 
 function allowsAutoFence(map, entry, footprint, override) {
   if (typeof override?.autoFence === "boolean") return override.autoFence;
+  // Commercial storefronts with integrated parking lots never get auto-generated fences/hedges.
+  if (footprint.recipe?.commercial?.parking) return false;
   if (footprint.arch === "floridaSuburban") {
     return suburbanHasFence(entry.seed && entry.seed !== 1 ? entry.seed : footprint.recipe.seed);
   }
@@ -1562,12 +1564,31 @@ function computeGround(map, options, extraSites, overrides, signature) {
   const clipFenceLine = (a, b) => clipSegmentToMask(a, b, fenceMask, fenceEdgeGrid)
     .map(([p, q]) => ({ a: p.map(round), b: q.map(round) }));
   if (options.autoFence !== false) {
-    // Automatic dividers yield to drawn fences/hedges and building sides.
-    // Do not change or hide a hand-placed fence in order to fit a generated one.
-    const autoFenceMask = map.regionId === "vice-key-1" ? differenceParts(fenceMask, [
+    // Automatic dividers yield to drawn fences/hedges, parking surfaces,
+    // building bodies, and integrated commercial parking lots so a neighbor's
+    // fence/hedge can never slice diagonally across a store's lot or doorway.
+    const integratedParkingMask = [];
+    for (const o of buildingOwners) {
+      const comm = o.fp?.recipe?.commercial;
+      const pkg = comm?.parking;
+      if (!pkg || comm?.variant === "boatShed") continue;
+      const factor = (o.scale || 1) * (o.fp.recipe?.modelScale ?? 1);
+      const lotDepth = (pkg.depth || 9.4) * factor;
+      const baseW = o.w / (factor || 1);
+      const lotW = (pkg.lotWidth || Math.max(baseW + 3, (pkg.stalls || 5) * 2.6 + 1.6)) * factor;
+      // Mirror commercialHall.js: parking fills [+d/2 - lotDepth/2, +d/2 + lotDepth/2],
+      // while the shop body shifts back to -lotDepth/2.
+      integratedParkingMask.push(
+        orientedRectPart(o.x, o.z, lotW * 0.5 + 0.35, lotDepth * 0.5 + 0.35, o.rotY, o.halfD),
+        orientedRectPart(o.x, o.z, o.halfW + 0.25, o.halfD + 0.25, o.rotY, -lotDepth * 0.5),
+      );
+    }
+    const autoFenceMask = differenceParts(fenceMask, [
       ...fences.map(f => orientedRectPart(f.x, f.z, f.fp.halfW + .25, f.fp.halfD + .25, f.rotY)),
       ...buildingOwners.map(o => orientedRectPart(o.x, o.z, o.halfW + .25, o.halfD + .25, o.rotY, o.offsetZ)),
-    ]) : fenceMask;
+      ...parkingPolygons,
+      ...integratedParkingMask,
+    ]);
     const autoFenceEdgeGrid = autoFenceMask === fenceMask ? fenceEdgeGrid : buildEdgeGrid(autoFenceMask);
     const edgeEntries = [];
     for (const owner of owners) {

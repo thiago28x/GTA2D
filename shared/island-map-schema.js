@@ -70,9 +70,13 @@ function validMarshTint(p) {
 }
 
 function validBeachStroke(s) {
-  return Number.isFinite(s?.radius) && s.radius >= 1 && s.radius <= 60 &&
-    typeof s.erase === "boolean" && Array.isArray(s.points) &&
-    s.points.length >= 2 && s.points.length % 2 === 0 && s.points.every(Number.isFinite);
+  if (!s || typeof s.erase !== "boolean") return false;
+  if (s.surface !== undefined && s.surface !== "sand" && s.surface !== "concrete" && s.surface !== "asphalt") return false;
+  if (!Array.isArray(s.points) || s.points.length % 2 !== 0 || !s.points.every(Number.isFinite)) return false;
+  if (s.shape === "polygon") {
+    return s.points.length >= 6 && s.points.length <= 2048 && s.points.every(v => Math.abs(v) <= 500);
+  }
+  return s.shape === undefined && Number.isFinite(s.radius) && s.radius >= 1 && s.radius <= 60 && s.points.length >= 2;
 }
 
 export const DEFAULT_TERRAIN = Object.freeze({
@@ -247,7 +251,12 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
-          .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
+          .map(({ radius, erase, surface, shape, points }) => ({
+            ...(shape === "polygon" ? { shape: "polygon" } : { radius }),
+            erase,
+            ...(surface === "concrete" || surface === "asphalt" ? { surface } : {}),
+            points: points.slice(),
+          }));
       }
       if (Array.isArray(rawTerrain.elevationZones)) {
         const zones = rawTerrain.elevationZones.slice(0, MAX_ELEVATION_ZONES).filter(validElevationZone)

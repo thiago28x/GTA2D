@@ -148,9 +148,23 @@ const PRESET_INTERIORS = Object.freeze({
   fishBar: "fishBar",
 });
 
+export const GROCERY_SIGN_NAMES = Object.freeze([
+  "GROCERY",
+  "K-MART",
+  "LAWSON",
+  "7 ELEVEN",
+  "FAMILY MART",
+  "CORNER MART",
+  "SUNNY MART",
+  "QUICK STOP",
+  "PALM MARKET",
+  "BAY MARKET",
+]);
+
 // Building sign text (upper-case) -> interior type. Covers default lots and
 // procedural commercial halls whose recipe carries a sign but no preset key.
 const SIGN_INTERIORS = Object.freeze({
+  ...Object.fromEntries(GROCERY_SIGN_NAMES.map((name) => [name, "grocery"])),
   MARKET: "grocery",
   GROCERY: "grocery",
   DINER: "diner",
@@ -165,6 +179,12 @@ const SIGN_INTERIORS = Object.freeze({
   "RUSTY ANCHOR": "neonBar",
   "SNAPPER JACK": "fishBar",
 });
+
+/** True when a rooftop/gable sign word maps to an enterable interior. */
+export function hasEnterableSign(signText) {
+  const sign = String(signText || "").trim().toUpperCase();
+  return Boolean(sign && Object.hasOwn(SIGN_INTERIORS, sign));
+}
 
 /**
  * Which interior (if any) a building anchor opens. An authored override

@@ -83,10 +83,15 @@ export function createGroundLayer(map, ground) {
   for (const patch of patches) if (patch.source === "surface") replaced.add(patch.objectId);
   for (const group of groupPatchesByMaterialAndChunk(patches)) {
     const first = group.patches[0];
-    const material = new THREE.MeshLambertMaterial({color: first.color || "#aaa598"});
+    const material = new THREE.MeshLambertMaterial({
+      color: first.color || "#aaa598",
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const shapes = group.patches.flatMap(p => p.parts.map(polygonShape));
     const mesh = buildGradedCap(shapes,map,material);
-    mesh.position.y = first.height;
+    mesh.position.y = first.height + 0.025;
     layer.add(mesh);
   }
   const floorMeshes = addTerraces(layer,map,ground);

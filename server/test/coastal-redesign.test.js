@@ -52,12 +52,17 @@ for (const id of ["vice-key-1", "mangrove-bay-2"]) {
   });
 }
 
-test("all islands have gentle inland relief without raising their coastline", () => {
+test("graded islands have gentle inland relief without raising their coastline", () => {
+  const flatIslands = new Set(["vice-key-1", "mangrove-bay-2"]);
   for (const {id} of REGIONS) {
     const map=loadRegionMap(id);
     const t=map.terrain;
-    expect(t.elevationZones?.length,id).toBeGreaterThan(0);
     expect(t.polygon.every(p=>landHeight(...p,map)===0),id).toBe(true);
+    if (flatIslands.has(id)) {
+      expect(t.elevationZones?.length ?? 0, id).toBe(0);
+      continue;
+    }
+    expect(t.elevationZones?.length,id).toBeGreaterThan(0);
     expect(t.elevationZones.some(({bounds:[l,t,r,b]})=>landHeight((l+r)*.5,(t+b)*.5,map)>1),id).toBe(true);
   }
 });

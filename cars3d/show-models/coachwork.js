@@ -101,6 +101,13 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
     return new THREE.MeshPhysicalMaterial({map,side:THREE.DoubleSide,...finish});
   }
   const decal=afterhoursDecalCanvas(o.decal);
+  const [tail]=p.stations[0], [nose]=p.stations.at(-1), width=nose-tail, length=.71-p.lip;
+  const sideU=x=>100*(x-tail)/width;
+  const shoulder=Math.min(.71,...[-.31,0,.31].map(x=>sample(p.stations,x)[2]))-.025;
+  const rocker=p.lip+.071;
+  const sidePanel={name:"side",width,length,
+    badge:{x:50,y:50*(.71-(shoulder+rocker)/2)/length,r:Math.min(.158,(shoulder-rocker)*.43)},
+    run:[sideU(p.axles[0][0]+p.axles[0][1]+.095),sideU(p.axles[1][0]-p.axles[1][1]-.095)]};
   const along=texture(768,192,c=>{
     if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
     if(p.family==="endurance"){c.fillStyle=accent;c.fillRect(0,41,100,10);}
@@ -112,15 +119,17 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
     if(o.vinyl==="stock"&&p.family==="tofu"){
       c.fillStyle="#191e28";c.font="bold 3.4px monospace";c.scale(1,2.35);c.fillText("TOFU EXPRESS",40.25,8.2);
     }
-    drawGraphic(c,o.vinyl,accent,number);
+    drawGraphic(c,o.vinyl,accent,number,sidePanel);
     if(decal){
-      const length=p.stations.at(-1)[0]-p.stations[0][0];
-      const height=.32, range=.71-p.lip;
-      paintAfterhoursDecal(c,o.decal,50,50*(1-.22/range),
-        100*height*decal.width/decal.height/length,50*height/range);
+      const height=.32;
+      paintAfterhoursDecal(c,o.decal,50,50*(1-.22/length),
+        100*height*decal.width/decal.height/width,50*height/length);
     }
   },Boolean(decal));
-  function deckPaint(panel){
+  function deckPaint(panel,a,b){
+    const deckWidth=sample(p.stations,(a+b)/2)[1]*2, deckLength=b-a;
+    const panelFit={name:panel,width:deckWidth,length:deckLength,
+      badge:panel==="hood"?{x:50,y:19,r:Math.min(deckWidth*.14,deckLength*.19)}:null};
     return texture(512,320,c=>{
       if(panel==="hood"&&o.hood==="carbon"){
         c.fillStyle="#20262d";c.fillRect(0,0,100,50);
@@ -138,10 +147,12 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
         if(p.family==="chirp"){c.fillStyle="#dadbe5";c.fillRect(49.7,0,.6,50);}
       }
       if(panel==="hood"){c.translate(100,50);c.rotate(Math.PI);}
-      drawGraphic(c,o.vinyl,accent,number,true);
+      drawGraphic(c,o.vinyl,accent,number,panelFit);
     });
   }
-  return {side:along,hood:deckPaint("hood"),deck:deckPaint("deck"),roof:deckPaint("roof")};
+  return {side:along,hood:deckPaint("hood",p.cab.at(-1)[0],nose),
+    deck:deckPaint("deck",tail,p.cab[0][0]),
+    roof:deckPaint("roof",p.cab[p.roof[0]][0],p.cab[p.roof[1]][0])};
 }
 
 function makeBody(shape,p,o,materials){

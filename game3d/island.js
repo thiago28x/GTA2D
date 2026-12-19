@@ -755,6 +755,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
   const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
+  const plazaConcreteTex = createConcreteTexture(harbor ? "#989489" : "#c4c9ce", 905);
+  const lotAsphaltTex = createDrivewayTexture(harbor ? "#62625e" : "#515762", 908);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
   const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
@@ -968,7 +970,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
       beachSurface ??= createBeachSurface(grassMat, sandTex,
         hasTerrainGrade(activeMap) ? 7 : 4,
-        activeMap?.regionId === "vice-key-1");
+        activeMap?.regionId === "vice-key-1",
+        { concrete: plazaConcreteTex, asphalt: lotAsphaltTex });
       surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
     }
     const grassCuts = activeMap?.terrain?.grassCuts;
@@ -1202,7 +1205,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },
     paintBeachStroke(stroke) {
-      for (let i = 0; i < stroke.points.length; i += 2) beachSurface.drawSegment(stroke, i);
+      if (stroke.shape === "polygon") beachSurface.drawPolygon(stroke);
+      else for (let i = 0; i < stroke.points.length; i += 2) beachSurface.drawSegment(stroke, i);
     },
     get northPts() { return northPts; },
     get southPts() { return southPts; },

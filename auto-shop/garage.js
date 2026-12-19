@@ -15,7 +15,10 @@ const basic=(color,extra={})=>new THREE.MeshBasicMaterial({color,...extra});
 function shade(hex, amount){return "#"+new THREE.Color(hex).multiplyScalar(amount).getHexString();}
 function partColor(slot,id,fallback){return getOption(slot,id)?.color??fallback;}
 
-function drawGraphic(ctx, kind, color, number, top=false) {
+function drawGraphic(ctx, kind, color, number, panel) {
+  const { name, width, length, badge, run=[0,100], reverseText=false }=panel;
+  const top=name!=="side";
+  const ux=100/width, uy=50/length;
   if(kind==="stock")return;
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
@@ -23,10 +26,30 @@ function drawGraphic(ctx, kind, color, number, top=false) {
   function poly(points, fill=color){
     ctx.fillStyle=fill;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
   }
-  function numeral(x,y,r){
-    ctx.fillStyle="#f6efe2";ctx.beginPath();ctx.ellipse(x,y,r,r,0,0,Math.PI*2);ctx.fill();
-    ctx.font="900 "+(r*1.13)+"px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.fillStyle="#1a2127";ctx.fillText(String(number).padStart(2,"0"),x,y+.5);
+  // Scale symbols back into world units before drawing: the side atlas
+  // spans a whole car, but a race roundel is a circle on the actual door.
+  function symbol(x,y,r,fill,drawLabel=false){
+    ctx.save();
+    ctx.translate(x,y);ctx.scale(ux,uy);
+    ctx.fillStyle=fill;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+    if(drawLabel){
+      if(reverseText)ctx.scale(-1,1);
+      // Canvas fonts use pixel sizing; draw in a 100-unit space within the motif.
+      ctx.scale(r/48,r/48);
+      ctx.font="900 54px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillStyle="#1a2127";ctx.fillText(String(number).padStart(2,"0"),0,2);
+    }
+    ctx.restore();
+  }
+  function checkerboard(){
+    const tile=top?.072:.078, dx=tile*ux,dy=tile*uy;
+    const y=top?50-2*dy-2:50-2*dy-7;
+    const [a,b]=top?[9,91]:run;
+    const count=Math.floor((b-a)/dx), start=(a+b-count*dx)/2;
+    for(let row=0;row<2;row++)for(let col=0;col<count;col++){
+      ctx.fillStyle=(row+col)%2?"#17232b":color;
+      ctx.fillRect(start+col*dx,y+row*dy,dx+.035,dy+.035);
+    }
   }
   if(kind==="twin"){
     if(top){ctx.fillRect(41,0,6,50);ctx.fillRect(53,0,6,50);}
@@ -35,20 +58,22 @@ function drawGraphic(ctx, kind, color, number, top=false) {
     if(top){for(let i=0;i<4;i++){poly([[6+i*10,50],[19+i*10,50],[78+i*8,0],[65+i*8,0]],["#f8588c",color,"#f9b361","#f3ddd0"][i]);} }
     else{
       for(let i=0;i<4;i++)poly([[i*7,44],[i*7+5,44],[i*7+33,12],[i*7+27,12]],["#f8588c",color,"#f9b361","#f3ddd0"][i]);
-      numeral(51,30,9);
+      symbol(badge.x,badge.y,badge.r,"#f6efe2",true);
     }
   }else if(kind==="storm"){
     if(!top)poly([[0,42],[100,33],[100,50],[0,50]],"#142533");
     poly([[0,26],[50,12],[44,23],[100,13],[58,33],[62,24],[14,39],[27,28]]);
   }else if(kind==="sunset"){
     const hot=["#fde48d",color,"#f78368","#ef526f","#a655a9"];
-    if(!top){ctx.fillStyle=hot[0];ctx.beginPath();ctx.ellipse(37,25,12,12,0,0,Math.PI*2);ctx.fill();}
-    for(let i=0;i<5;i++){ctx.fillStyle=hot[i];ctx.fillRect(top?14:0,(top?7:26)+i*3.8,top?72:100,2.25);}
-  }else if(kind==="checker"){
-    for(let row=0;row<2;row++)for(let col=0;col<19;col++){
-      ctx.fillStyle=(row+col)%2?"#17232b":color;ctx.fillRect(col*5.3,top?row*5.3+37:row*4+34,5.3,top?5.3:4);
+    if(!top)symbol(badge.x,badge.y-2,badge.r*1.02,hot[0]);
+    const startY=top?7:badge.y+badge.r*uy*.56;
+    for(let i=0;i<5;i++){
+      ctx.fillStyle=hot[i];
+      ctx.fillRect(top?14:0,startY+i*(top?3.8:2.4),top?72:100,top?2.25:1.45);
     }
-    numeral(top?50:48,top?20:23,top?11:8);
+  }else if(kind==="checker"){
+    checkerboard();
+    if(badge)symbol(badge.x,badge.y,badge.r,"#f6efe2",true);
   }else if(kind==="ghost"){
     for(let i=0;i<3;i++){
       ctx.fillStyle=[shade(color,.57),color,"#ffdc9f"][i];
@@ -111,6 +136,7 @@ const ORBIT_VIEWS = {
   front: { az: 0, el: .24, distance: 6.6 },
   side: { az: Math.PI / 2, el: .19, distance: 9.7 },
   rear: { az: Math.PI, el: .24, distance: 6.6 },
+  wrap: { az: 1.2, el: .43, distance: 8.0 },
   glow: { az: 1.12, el: .37, distance: 9.4 },
 };
 

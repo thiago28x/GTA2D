@@ -1,4 +1,5 @@
 import { buildImpoundYard } from "./impoundYard.js";
+import { createFlaredApron } from "../shop-exterior.js";
 import * as THREE from "three";
 import { createDrivewayTexture, createPixelMaterial } from "../textures.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
@@ -19,16 +20,15 @@ export function buildParkingLot(recipe, textures) {
   const stallCount = cfg.stalls || (size === "big" ? 6 : size === "medium" ? 4 : 3);
   const doubleRow = cfg.doubleRow ?? (size === "big");
 
-  const asphaltTex = createDrivewayTexture("#464d56", (recipe.seed || 100) + 19);
-  textures.push(asphaltTex);
-  const asphaltMat = createPixelMaterial(asphaltTex);
+  // Match game3d/island.js road asphalt (#4d535e) so lot, apron, and street match seamlessly.
+  const asphaltMat = createPixelMaterial("#4d535e");
   const curbMat = createPixelMaterial("#b9b4a8");
   const lineMat = createPixelMaterial(size === "big" ? "#f2c84b" : "#eef1f5");
   const stopMat = createPixelMaterial("#cfd4da");
 
-  // Concrete perimeter pad / curb
-  const curb = createGroundPad(w + 0.5, 0.08, d + 0.5, curbMat);
-  curb.position.y = 0.04;
+  // Concrete perimeter pad / curb (kept below and behind the front +Z opening)
+  const curb = createGroundPad(w + 0.5, 0.06, Math.max(1, d - 0.25), curbMat);
+  curb.position.set(0, 0.03, -0.25);
   curb.castShadow = false;
   root.add(curb);
 
@@ -37,6 +37,17 @@ export function buildParkingLot(recipe, textures) {
   lot.position.y = 0.05;
   lot.castShadow = false;
   root.add(lot);
+
+  // Smooth flared curb-cut entrance apron tapering toward the road.
+  const apron = createFlaredApron({
+    openingWidth: Math.min(w * 0.72, Math.max(4.4, w * 0.44)),
+    flare: 1.4,
+    depth: cfg.taxiSign ? 2.3 : 1.75,
+    thickness: 0.1,
+    material: asphaltMat,
+  });
+  apron.position.set(0, 0, d * 0.5);
+  root.add(apron);
 
   const stallW = 2.6;
   const stallD = 4.4;
@@ -77,10 +88,6 @@ export function buildParkingLot(recipe, textures) {
   }
 
   if (cfg.taxiSign) {
-    // Short central apron reaches the road-facing verge between curb and lot.
-    const apron = createGroundPad(4.8, 0.09, 2.5, asphaltMat);
-    apron.position.set(0, 0.055, d * 0.5 + 1.12);
-    root.add(apron);
     const { group: sign } = createRooftopSign({
       text: "TAXI DEPOT", width: 4.1, height: 0.86,
       bgColor: "#ffcb37", textColor: "#191d26", postColor: "#252833",
@@ -143,5 +150,6 @@ export function buildParkingLot(recipe, textures) {
     root.add(arm);
   }
 
+  root.traverse((m) => { if (m.userData.groundPad) m.userData.parkingPart = true; });
   return root;
 }

@@ -1630,14 +1630,11 @@ function toggleVehicleInteraction() {
     lastUsedVehicle = nearby;
     pendingVehicleActionUntil = performance.now() + 1500;
     expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
+    net.sendVehicleEnter(nearby.netId);
     player.enterVehicle(nearby, {
       animate: true,
       onComplete: () => {
-        // Trigger server/solo vehicle entry (and passenger-side NPC driver ejection)
-        // right after the player opens and closes the driver door.
-        pendingVehicleActionUntil = performance.now() + 1500;
-        expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
-        net.sendVehicleEnter(nearby.netId);
+        if (!player.isInVehicle || player.vehicle !== nearby) return;
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic) sfxAlarmChirp();
         if (!nearby.engineLocked) sfxEngineStart(getEngineProfile(nearby).kind);

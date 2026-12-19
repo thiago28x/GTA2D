@@ -317,6 +317,8 @@
       </label>
       <label class="check" title="Selecting a house also selects its pad, driveway, fences and yard props (Objects mode: T)">
         <input type="checkbox" id="chkLot" checked /> Whole lot (T)</label>
+      <label class="check" title="Automatically rotate dragged buildings parallel to the nearest road (hold Alt to temporarily bypass)">
+        <input type="checkbox" id="chkAlignRoad" checked /> Align to road</label>
     </span>
     <span class="tb-group"><span class="tb-label">Clear</span>
       <button id="btnClearObjects" class="danger" title="Delete all objects — keeps terrain &amp; roads (Objects mode: Z)">Objects (Z)</button>
@@ -353,6 +355,28 @@
       <button id="btnLand" title="Grass / land brush (L)">Land (L)</button>
       <button id="btnBrush" title="Sand / beach brush (B)">Beach (B)</button>
       <button id="btnWater" title="Water brush (W)">Water (W)</button>
+    </div>
+    <h2 style="margin-top:6px">GROUND PAVING</h2>
+    <div class="row">
+      <button id="btnConcrete" title="Paint urban concrete / sidewalk plaza brush (K). Shift erases back to grass.">Concrete (K)</button>
+      <button id="btnAsphalt" title="Paint dark asphalt lot brush (P). Shift erases back to grass.">Asphalt (P)</button>
+    </div>
+    <div class="row">
+      <button id="btnFillBlock" title="Click inside any city block to pave it cleanly right up to the curved sidewalks (F). Shift + click erases back to grass.">Fill Block (F)</button>
+      <button id="btnPolyPave" title="Click corners to draw a straight-edged plaza or parking lot (Y). Enter or double-click fills.">Poly Pave (Y)</button>
+      <button id="btnPaveCommercial" type="button" title="Automatically pave inland commercial, civic, and industrial districts onto the terrain surface">Pave Shops</button>
+    </div>
+    <div id="paveMaterialControls" hidden style="margin-top:6px">
+      <div class="row">
+        <button id="btnPaveMatConcrete" class="active" type="button">Concrete</button>
+        <button id="btnPaveMatAsphalt" type="button">Asphalt</button>
+        <button id="btnPaveMatSand" type="button">Sand</button>
+      </div>
+      <div id="polyPaveActions" class="row" hidden style="margin-top:4px">
+        <button id="btnPolyPaveFinish" class="primary" type="button" title="Fill polygon (Enter)">Fill Shape (Enter)</button>
+        <button id="btnPolyPaveCancel" type="button" title="Cancel polygon (Esc)">Cancel (Esc)</button>
+      </div>
+      <p class="note" id="paveToolHint" style="margin-top:4px"></p>
     </div>
     <h2 style="margin-top:6px">HEIGHT SCULPT <span class="badge" id="sculptHeightReadout" hidden>0.00 m</span></h2>
     <div class="row">
@@ -740,9 +764,16 @@
       </div>
       <div class="section-title">Generate buildings along this road</div>
       <div class="row">
-        <button id="btnAddCommerce" title="Plop random buildings from all categories except houses along the selected road. Press again to clear this road's generated buildings and re-randomize. (C)">Add Commerce (C)</button>
-        <button id="btnAddResidential" title="Plop random houses along the selected road. Press again to clear this road's generated buildings and re-randomize. (H)">Add Residential (H)</button>
+        <button id="btnAddCommerce" title="Fill empty spaces along this road with commercial buildings (never removes manual buildings). (C)">Add Commerce (C)</button>
+        <button id="btnAddResidential" title="Fill empty spaces along this road with residential houses (never removes manual buildings). (H)">Add Residential (H)</button>
       </div>
+      <div class="road-checks inspector-options" style="margin-top:6px">
+        <label class="check" title="Preview road-aligned empty building plots along the selected road"><input type="checkbox" id="chkRoadPlotPreview" /> Preview plots</label>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <button id="btnPopulatePlots" class="primary" title="Fill only the empty preview plots along this road using each plot's painted zone (leaves manual buildings untouched)">Populate Plots (by Zone)</button>
+      </div>
+      <div id="roadPlotSummary" class="field-hint" style="margin-top:4px" hidden></div>
       <div class="row danger-row">
         <button id="btnDeleteNode" class="danger" title="Remove only the selected vertex (Backspace)">Del Vertex (Backspace)</button>
         <button id="btnDeleteSection" class="danger" title="Remove the selected span between vertices (Delete)" disabled>Del Section (Del)</button>
@@ -894,6 +925,7 @@ import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
 import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
+import { findBlockAt } from "./game3d/block-fill.js";
 import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
 import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
@@ -918,6 +950,7 @@ import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
+import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./shared/vehicle-catalog.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./shared/vehicle-zones.js";
 import {
@@ -1609,6 +1642,10 @@ function stepHistory(direction) {
   const state = JSON.parse(json);
   if (terrainStroke === "trimGrass" && !terrainPreviewActive && !changes.ids.size) {
     updateGrassCuts(state.terrain.grassCuts);
+  } else if (terrainStroke === "surface" && !terrainPreviewActive && !changes.ids.size) {
+    currentTerrain = state.terrain;
+    rebuildTerrainLive();
+    needsRender = true;
   } else if (terrainStroke === "sculpt" && !terrainPreviewActive && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
@@ -1618,7 +1655,7 @@ function stepHistory(direction) {
     rebuildGround(state);
     refreshSculptResetButton();
     needsRender = true;
-  } else if (brushing && !trimGrassBrush && !sculptMode && terrainStroke && !changes.ids.size) {
+  } else if (brushing && !trimGrassBrush && !sculptMode && !surfaceBrush && terrainStroke && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
     rebuildTerrainLive({ brushPreview: true });
@@ -1949,6 +1986,7 @@ function rebuildGround(state) {
     if (derivedGround) view.scene.add(derivedGround.layer);
     $("groundIssues").hidden = true;
     refreshAllPads();
+    rebuildDrivewayExtensions();
     return;
   }
   if (!reuse) {
@@ -1956,6 +1994,7 @@ function rebuildGround(state) {
     view.scene.add(derivedGround.layer);
   }
   refreshAllPads();
+  rebuildDrivewayExtensions();
   for (const rec of records.values()) {
     if (!rec.deleted && rec.source !== "default") rec.obj.visible = !derivedGround.replaced.has(rec.id);
   }
@@ -2794,12 +2833,20 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   let zonedPlaced = 0;
   let carsPlaced = 0;
   let skipped = 0;
+  const skipReasons = { building: 0, road: 0, coastline: 0, zone: 0, reserved: 0 };
   const carChance = mode === "commerce" ? 0.7 : 0.8;
   const carPoolName = mode === "commerce" ? "commercial" : "residential";
+  const discardTrialRecord = (rec) => {
+    if (!rec) return;
+    editableRoot.remove(rec.obj);
+    records.delete(rec.id);
+    if (groundSettings?.overrides?.some((o) => o.objectId === rec.id)) {
+      groundSettings = { ...groundSettings, overrides: groundSettings.overrides.filter((o) => o.objectId !== rec.id) };
+    }
+  };
   const dropRecord = (c) => {
     if (!c) return;
-    editableRoot.remove(c.rec.obj);
-    records.delete(c.rec.id);
+    discardTrialRecord(c.rec);
   };
   // Creates a (not yet positioned) car that fits a curbside spot in front of
   // a facade `facadeW` wide. Returns null when no suitable model fits.
@@ -2815,8 +2862,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
       if (cfp.w <= 2.5 && cfp.d >= 3 && cfp.d <= 6.5 && cfp.d + 0.6 <= facadeW) {
         return { rec, modelId: picked.modelId, fp: { w: cfp.w, d: cfp.d } };
       }
-      editableRoot.remove(rec.obj);
-      records.delete(rec.id);
+      discardTrialRecord(rec);
     }
     return null;
   };
@@ -2880,18 +2926,27 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
       return Math.hypot(x - b.x, z - b.z) < r + b.r + pad;
     });
     const onLand = containsLot(x, z, Math.min(radius, 2));
-    const atLot=zoneAt(currentZones,x,z);
-    const yaw=rec.obj.rotation.y, c=Math.cos(yaw), sn=Math.sin(yaw);
-    const pullsAcross=[-1,1].some(i=>[-1,1].some(j=>{
-      const a=i*fp.w*.46,b=j*fp.d*.46;
-      const edge=zoneAt(currentZones,x+c*a+sn*b,z-sn*a+c*b);
-      return edge&&(ZONE_BY_ID[edge]?.mode==="reserved"||!!atLot&&edge!==atLot);
+    const atLot = zoneAt(currentZones, x, z);
+    const atLotSpec = atLot ? ZONE_BY_ID[atLot] : null;
+    const yaw = rec.obj.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw);
+    // Only reject corner overhang into explicitly reserved (protected) sites,
+    // not normal neighboring district cells on the 8m grid.
+    const hitsReserved = [-1, 1].some((i) => [-1, 1].some((j) => {
+      const a = i * fp.w * 0.46, b = j * fp.d * 0.46;
+      const edge = zoneAt(currentZones, x + c * a + sn * b, z - sn * a + c * b);
+      return edge && ZONE_BY_ID[edge]?.mode === "reserved";
     }));
-    if (blocked || !onLand || nearOtherRoad(x, z, radius) || (atLot!==lotZone && !!(atLot||lotZone)) || pullsAcross) {
-      editableRoot.remove(rec.obj);
-      records.delete(rec.id);
+    const wrongZone = Boolean(atLotSpec && atLotSpec.mode !== mode);
+    const hitRoad = nearOtherRoad(x, z, radius);
+    if (blocked || !onLand || hitRoad || wrongZone || hitsReserved) {
+      discardTrialRecord(rec);
       dropRecord(carRec);
       skipped++;
+      if (blocked) skipReasons.building++;
+      else if (!onLand) skipReasons.coastline++;
+      else if (hitRoad) skipReasons.road++;
+      else if (hitsReserved) skipReasons.reserved++;
+      else skipReasons.zone++;
       cursor += Math.max(2, lotW * 0.35);
       continue;
     }
@@ -2925,8 +2980,12 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   }
   }
 
+  const skipDetail = Object.entries(skipReasons)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ");
   if (!placed && !cleared.length) {
-    setStatus(`No suitable lots along ${road.name} for ${cfg.label} buildings (blocked by existing buildings, other roads, or the coastline).`);
+    setStatus(`No suitable lots along ${road.name} for ${cfg.label} buildings${skipDetail ? ` (skipped: ${skipDetail})` : ""}.`);
     return;
   }
 
@@ -2934,14 +2993,286 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   // that no longer have any building nearby (their lot was deleted/replaced).
   const orphanCars = removeOrphanCars(14, cleared.filter(r => r.category === "building").map(r => r.obj.position));
 
-  clearSelection(); refreshList(); if (commit) pushHistory();
+  clearSelection(); refreshList(); rebuildRoadPlotOverlay(); rebuildDrivewayExtensions(); if (commit) pushHistory();
   setStatus(
     `${cleared.length ? `Cleared ${cleared.length} previous object(s) along ${road.name} and re-randomized. ` : ``}` +
-    `Placed ${placed} ${cfg.label} building(s) along ${road.name}${zonedPlaced ? ` (${zonedPlaced} following painted zones)` : ``}${skipped ? ` (${skipped} lot(s) skipped)` : ``}. ` +
+    `Placed ${placed} ${cfg.label} building(s) along ${road.name}${zonedPlaced ? ` (${zonedPlaced} following painted zones)` : ``}${skipped ? ` (${skipped} skipped${skipDetail ? `: ${skipDetail}` : ""})` : ``}. ` +
     `${carsPlaced ? `Parked ${carsPlaced} car(s) in lot parking spots. ` : ``}` +
     `${orphanCars ? `Removed ${orphanCars} orphan car(s) not belonging to any building. ` : ``}` +
-    `Press ${mode === "commerce" ? "Add Commerce" : "Add Residential"} again to re-randomize this road. Click Save File to save.`
+    `Click Save File to save.`
   );
+}
+
+const roadPlotOverlay = new THREE.Group();
+roadPlotOverlay.name = "RoadPlotOverlay";
+view.scene.add(roadPlotOverlay);
+
+const drivewayExtensionLayer = new THREE.Group();
+drivewayExtensionLayer.name = "DrivewayExtensionLayer";
+view.scene.add(drivewayExtensionLayer);
+
+const padColorCache = new WeakMap();
+function samplePadColorHex(mat) {
+  if (!mat) return "#b8b3a5";
+  if (padColorCache.has(mat)) return padColorCache.get(mat);
+  let hex = mat.color ? `#${mat.color.getHexString()}` : "#b8b3a5";
+  const img = mat.map?.image;
+  if (img && hex === "#ffffff" && typeof img.getContext === "function") {
+    try {
+      const [r, g, b] = img.getContext("2d").getImageData(0, 0, 1, 1).data;
+      hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    } catch { hex = "#b8b3a5"; }
+  } else if (img && hex === "#ffffff") {
+    hex = "#b8b3a5";
+  }
+  padColorCache.set(mat, hex);
+  return hex;
+}
+
+function rebuildDrivewayExtensions() {
+  while (drivewayExtensionLayer.children.length) {
+    const child = drivewayExtensionLayer.children[0];
+    child.geometry.dispose();
+    child.material.dispose();
+    drivewayExtensionLayer.remove(child);
+  }
+  const roads = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
+  if (!roads.length) { needsRender = true; return; }
+  const map = { terrain: currentTerrain };
+  const tmp = new THREE.Vector3();
+  const byColor = new Map();
+  const pushQuad = (hex, quad, topY) => {
+    if (!byColor.has(hex)) byColor.set(hex, []);
+    const arr = byColor.get(hex);
+    const pts = quad.map(([x, z]) => [x, Math.max(topY, landHeight(x, z, map) + 0.025), z]);
+    const [a, b, c, d] = pts;
+    arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  };
+  for (const rec of records.values()) {
+    if (rec.deleted || rec.category !== "building" || !rec.obj.visible) continue;
+    rec.obj.updateMatrixWorld(true);
+    rec.obj.traverse((m) => {
+      if (!m.isMesh || !m.visible) return;
+      const isDrive = Boolean(m.userData?.isDriveway);
+      if (!isDrive) return;
+      const gp = m.userData?.groundPad;
+      if (!gp && !m.geometry?.boundingBox) m.geometry?.computeBoundingBox();
+      const bb = m.geometry?.boundingBox;
+      const w = gp?.width ?? (bb ? bb.max.x - bb.min.x : 0);
+      const d = gp?.depth ?? (bb ? bb.max.z - bb.min.z : 0);
+      if (w < 1.2 || d < 1.2) return;
+      const cx0 = gp ? 0 : (bb.min.x + bb.max.x) * 0.5;
+      const cz0 = gp ? 0 : (bb.min.z + bb.max.z) * 0.5;
+      const hw = w * 0.5, hd = d * 0.5;
+      const yLocal = gp ? gp.height * 0.5 : (bb ? bb.max.y : 0.02);
+      const corners = [
+        [cx0 - hw, cz0 - hd],
+        [cx0 + hw, cz0 - hd],
+        [cx0 + hw, cz0 + hd],
+        [cx0 - hw, cz0 + hd],
+      ].map(([lx, lz]) => {
+        tmp.set(lx, yLocal, lz).applyMatrix4(m.matrixWorld);
+        return [tmp.x, tmp.z, tmp.y];
+      });
+      const colorHex = samplePadColorHex(m.material);
+      // Check each edge of the slab; extend any edge facing a nearby road.
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i];
+        const b = corners[(i + 1) % 4];
+        const ex = b[0] - a[0], ez = b[1] - a[1];
+        const edgeLen = Math.hypot(ex, ez);
+        if (edgeLen < 1.2 || edgeLen > 36) continue;
+        // Outward normal for clockwise corners in XZ (local +Y up).
+        const midX = (a[0] + b[0]) * 0.5, midZ = (a[1] + b[1]) * 0.5;
+        const cX = (corners[0][0] + corners[2][0]) * 0.5, cZ = (corners[0][1] + corners[2][1]) * 0.5;
+        let nx = ez / edgeLen, nz = -ex / edgeLen;
+        if ((midX - cX) * nx + (midZ - cZ) * nz < 0) { nx = -nx; nz = -nz; }
+        // Quick range gate before running ray intersections.
+        const frame = findNearestRoadFrame(midX, midZ, roads, { maxDist: 10 });
+        if (!frame) continue;
+        // Only extend edges that actually face toward the road.
+        if (nx * (-frame.px) + nz * (-frame.pz) < 0.45) continue;
+        const quad = computeDrivewayExtension([a[0], a[1]], [b[0], b[1]], nx, nz, roads, {
+          maxGap: isDrive ? 12 : 8,
+          overlap: 0.45,
+        });
+        if (!quad) continue;
+        pushQuad(colorHex, quad, (a[2] + b[2]) * 0.5);
+      }
+    });
+  }
+  for (const [hex, verts] of byColor) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      color: hex,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    }));
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 2;
+    drivewayExtensionLayer.add(mesh);
+  }
+  needsRender = true;
+}
+
+function computeSelectedRoadPlots(road = roadEditor.getSelectedRoad()) {
+  if (!road) return { plots: [], counts: { free: 0, blocked: 0, skipped: 0, byReason: {} } };
+  const islandPoly = getIslandPolygon({ terrain: currentTerrain, roads: currentRoads });
+  const containsPoint = (x, z, margin = 0) => currentTerrain.polygon
+    ? onCustomLand(x, z, margin, currentTerrain)
+    : isPointInPolygon2D(x, z, islandPoly) && distanceToPolygonEdges2D(x, z, islandPoly) > margin;
+  const blockers = [];
+  for (const rec of records.values()) {
+    if (rec.deleted || rec.category !== "building") continue;
+    const fp = footprintOf(rec.obj);
+    blockers.push({ x: rec.obj.position.x, z: rec.obj.position.z, r: Math.hypot(fp.w, fp.d) * 0.375 });
+  }
+  const setback = road.homeSetback ?? ROAD_BUILDING_DEFAULTS.homeSetback;
+  const gap = Math.max(0.5, Math.min(8, road.homeSpacing ?? ROAD_BUILDING_DEFAULTS.homeSpacing));
+  return computeRoadPlots(road, {
+    otherRoads: Array.isArray(currentRoads.paths) ? currentRoads.paths : [],
+    blockers,
+    containsPoint,
+    zoneAt: (x, z) => zoneAt(currentZones, x, z),
+    setback,
+    gap,
+    lotWidth: 13,
+    lotDepth: 12,
+  });
+}
+
+function rebuildRoadPlotOverlay() {
+  while (roadPlotOverlay.children.length) {
+    const child = roadPlotOverlay.children[0];
+    child.geometry.dispose();
+    child.material.dispose();
+    roadPlotOverlay.remove(child);
+  }
+  const road = roadEditor.getSelectedRoad();
+  const show = Boolean($("chkRoadPlotPreview")?.checked) && editorMode === "roads" && Boolean(road);
+  const summaryEl = $("roadPlotSummary");
+  if (!show || !road) {
+    roadPlotOverlay.visible = false;
+    if (summaryEl) summaryEl.hidden = true;
+    needsRender = true;
+    return;
+  }
+  const { plots, counts } = computeSelectedRoadPlots(road);
+  const map = { terrain: currentTerrain };
+  const fillGroups = new Map();
+  const lineGroups = new Map();
+  const push = (m, color, v) => {
+    if (!m.has(color)) m.set(color, []);
+    m.get(color).push(...v);
+  };
+  for (const plot of plots) {
+    const color = plot.status === "free"
+      ? (plot.zoneId && ZONE_BY_ID[plot.zoneId]?.color ? ZONE_BY_ID[plot.zoneId].color : "#52e58c")
+      : "#ef5b5b";
+    const corners = plotCorners(plot, 0.25).map(([cx, cz]) => [cx, landHeight(cx, cz, map) + 0.22, cz]);
+    const [a, b, c, d] = corners;
+    if (plot.status === "free") {
+      push(fillGroups, color, [...a, ...b, ...c, ...a, ...c, ...d]);
+    }
+    push(lineGroups, color, [...a, ...b, ...b, ...c, ...c, ...d, ...d, ...a]);
+  }
+  for (const [color, verts] of fillGroups) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false,
+    }));
+    mesh.renderOrder = 950;
+    roadPlotOverlay.add(mesh);
+  }
+  for (const [color, verts] of lineGroups) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
+      color, transparent: true, opacity: 0.9, depthTest: false,
+    }));
+    lines.renderOrder = 960;
+    roadPlotOverlay.add(lines);
+  }
+  roadPlotOverlay.visible = true;
+  if (summaryEl) {
+    const reasons = Object.entries(counts.byReason || {})
+      .filter(([, n]) => n > 0)
+      .map(([k, n]) => `${n} ${k}`)
+      .join(", ");
+    summaryEl.textContent = `${counts.free} empty plot(s) · ${counts.blocked} blocked${reasons ? ` (${reasons})` : ""}`;
+    summaryEl.hidden = false;
+  }
+  needsRender = true;
+}
+
+function populateRoadPlots() {
+  const road = roadEditor.getSelectedRoad();
+  if (!road) {
+    setStatus("Select a road first, then click Populate Plots (by Zone).");
+    return;
+  }
+  if (!editableRoot) return;
+  const { plots, counts } = computeSelectedRoadPlots(road);
+  const freePlots = plots.filter((p) => p.status === "free");
+  if (!freePlots.length) {
+    setStatus(`No empty plots available along ${road.name} (${counts.blocked} blocked).`);
+    rebuildRoadPlotOverlay();
+    return;
+  }
+  const discardTrialRecord = (rec) => {
+    if (!rec) return;
+    editableRoot.remove(rec.obj);
+    records.delete(rec.id);
+    if (groundSettings?.overrides?.some((o) => o.objectId === rec.id)) {
+      groundSettings = { ...groundSettings, overrides: groundSettings.overrides.filter((o) => o.objectId !== rec.id) };
+    }
+  };
+  let placed = 0;
+  let skipped = 0;
+  let lastType = null;
+  for (const plot of freePlots) {
+    const zoneSpec = plot.zoneId ? ZONE_BY_ID[plot.zoneId] : null;
+    const mode = zoneSpec?.mode === "commerce" ? "commerce" : "residential";
+    const pool = roadBuildingPool(mode, plot.zoneId || null);
+    if (!pool.length) { skipped++; continue; }
+    const roadGen = `${road.id}|${mode}`;
+    const choices = pool.length > 1 && lastType ? pool.filter((a) => a.type !== lastType) : pool;
+    let placedRec = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const asset = choices[Math.floor(Math.random() * choices.length)];
+      const seed = Math.floor(Math.random() * 100000) + 1;
+      const rec = addAssetObject(asset.type, seed, null, null, roadGen);
+      if (!rec) continue;
+      const fp = footprintOf(rec.obj);
+      const drives = drivewaysOf(rec.obj);
+      const mainDrive = drives.reduce((best, d) => (!best || d.sx * d.sz > best.sx * best.sz ? d : best), null);
+      const rotExtra = mainDrive && mainDrive.sx > mainDrive.sz ? Math.PI / 2 : 0;
+      const lotW = rotExtra ? fp.d : fp.w;
+      const lotD = rotExtra ? fp.w : fp.d;
+      if (lotW <= plot.width * 1.18 && lotD <= plot.depth * 1.25 || attempt === 3) {
+        rec.obj.position.set(plot.x, rec.obj.position.y, plot.z);
+        rec.obj.rotation.y = plot.yaw + rotExtra;
+        rec.original = snapshotTransform(rec.obj);
+        placedRec = rec;
+        lastType = asset.type;
+        break;
+      }
+      discardTrialRecord(rec);
+    }
+    if (placedRec) placed++;
+    else skipped++;
+  }
+  clearSelection();
+  refreshList();
+  rebuildRoadPlotOverlay();
+  rebuildDrivewayExtensions();
+  if (placed) pushHistory();
+  setStatus(`Populated ${placed} empty plot(s) along ${road.name}${skipped ? ` (${skipped} skipped)` : ""}. Manual buildings untouched.`);
 }
 function duplicateSelection() {
   const recs = selectedRecords();
@@ -3164,10 +3495,13 @@ function isBeachPoint(x, z) {
   if (terrain.beachStrokes?.length) {
     const radiusAt = (px, pz, stroke) => {
       const points = stroke.points || [];
-      if (!points.length) return Infinity;
+      if (!points.length) return false;
+      const flat = typeof points[0] === "number";
+      const count = flat ? Math.floor(points.length / 2) : points.length;
+      const getPt = (idx) => flat ? [points[idx * 2], points[idx * 2 + 1]] : points[idx];
       let distance = Infinity;
-      for (let i = 0; i < points.length; i++) {
-        const a = points[i], b = points[Math.min(i + 1, points.length - 1)];
+      for (let i = 0; i < count; i++) {
+        const a = getPt(i), b = getPt(Math.min(i + 1, count - 1));
         const dx = b[0] - a[0], dz = b[1] - a[1];
         const len2 = dx * dx + dz * dz;
         const t = len2 ? THREE.MathUtils.clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / len2, 0, 1) : 0;
@@ -3177,8 +3511,19 @@ function isBeachPoint(x, z) {
     };
     let beach = false;
     for (const stroke of terrain.beachStrokes) {
-      if (!radiusAt(x, z, stroke)) continue;
-      beach = stroke.erase ? false : true;
+      let inside = false;
+      if (stroke.shape === "polygon") {
+        const pts = stroke.points || [];
+        if (pts.length >= 6) {
+          const ring = [];
+          for (let i = 0; i < pts.length; i += 2) ring.push([pts[i], pts[i + 1]]);
+          inside = isPointInPolygon2D(x, z, ring);
+        }
+      } else {
+        inside = radiusAt(x, z, stroke);
+      }
+      if (!inside) continue;
+      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand");
     }
     if (beach) return true;
   }
@@ -3475,7 +3820,10 @@ function bindRoadBuildingSlider(inputId, valId, field, mode, label, isDensity = 
   });
 }
 
-let brushing = false, grassBrush = false, waterBrush = false, trimGrassBrush = false, sculptMode = null;
+let brushing = false, grassBrush = false, waterBrush = false, trimGrassBrush = false, sculptMode = null, surfaceBrush = null, paveTool = null;
+let paveMaterial = "concrete";
+let hoveredBlock = null;
+let polyPavePoints = [];
 let flattenToZero = false;
 let stroke = null;
 const brushPreview = new THREE.Group();
@@ -3533,7 +3881,14 @@ const terrainOverlay = $("terrainOverlay");
 const ink = terrainOverlay.getContext("2d");
 let brushCursor = null;
 let terrainPreviewActive = false;
+function paveColor(shift) {
+  if (shift) return "#ff6378";
+  if (paveMaterial === "concrete") return "#d6dce2";
+  if (paveMaterial === "asphalt") return "#7c8594";
+  return "#ffdf88";
+}
 function brushColor(shift) {
+  if (paveTool) return paveColor(shift);
   if (sculptMode) {
     const eff = resolveSculptMode(sculptMode, shift);
     if (eff === "raise") return "#56f0a5";
@@ -3542,10 +3897,14 @@ function brushColor(shift) {
     if (eff === "smooth") return "#ffd166";
     return "#ff6378";
   }
+  if (surfaceBrush) return shift ? "#ff6378" : surfaceBrush === "concrete" ? "#d6dce2" : "#7c8594";
   return waterBrush ? "#54c9ff" : shift ? "#ff6378" : trimGrassBrush ? "#c5a2ff" : grassBrush ? "#8df579" : "#ffdf88";
 }
 function previewBrush(p, shift) {
   brushCursor = { p: p.clone(), shift };
+  if (paveTool === "block") {
+    hoveredBlock = findBlockAt(p.x, p.z, { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads });
+  }
   if (sculptMode) {
     const h = landHeight(p.x, p.z, { terrain: currentTerrain });
     $("sculptHeightReadout").textContent = h.toFixed(2) + " m";
@@ -3566,6 +3925,73 @@ function drawTerrainOverlay() {
     const v = p.clone().project(view.camera);
     return [v.x * view.camera.right, -v.y * cam.halfH / tilt];
   };
+  const screenXZ = (x, z) => screen(new THREE.Vector3(x, landHeight(x, z, { terrain: currentTerrain }), z));
+
+  if (paveTool === "block") {
+    const color = paveColor(brushCursor?.shift);
+    if (hoveredBlock?.length >= 3) {
+      ink.beginPath();
+      const [x0, y0] = screenXZ(hoveredBlock[0][0], hoveredBlock[0][1]);
+      ink.moveTo(x0, y0);
+      for (let i = 1; i < hoveredBlock.length; i++) {
+        const [sx, sy] = screenXZ(hoveredBlock[i][0], hoveredBlock[i][1]);
+        ink.lineTo(sx, sy);
+      }
+      ink.closePath();
+      ink.fillStyle = color;
+      ink.globalAlpha = 0.34;
+      ink.fill();
+      ink.strokeStyle = color;
+      ink.globalAlpha = 0.95;
+      ink.lineWidth = 2.2 / scale;
+      ink.stroke();
+    }
+    return;
+  }
+
+  if (paveTool === "polygon") {
+    const color = paveColor(brushCursor?.shift);
+    const previewPts = polyPavePoints.slice();
+    if (brushCursor) previewPts.push([snapValue(brushCursor.p.x), snapValue(brushCursor.p.z)]);
+    if (previewPts.length >= 2) {
+      ink.beginPath();
+      const [x0, y0] = screenXZ(previewPts[0][0], previewPts[0][1]);
+      ink.moveTo(x0, y0);
+      for (let i = 1; i < previewPts.length; i++) {
+        const [sx, sy] = screenXZ(previewPts[i][0], previewPts[i][1]);
+        ink.lineTo(sx, sy);
+      }
+      if (previewPts.length >= 3) {
+        ink.closePath();
+        ink.fillStyle = color;
+        ink.globalAlpha = 0.28;
+        ink.fill();
+      }
+      ink.strokeStyle = color;
+      ink.globalAlpha = 0.95;
+      ink.lineWidth = 2 / scale;
+      ink.stroke();
+    }
+    for (let i = 0; i < polyPavePoints.length; i++) {
+      const [sx, sy] = screenXZ(polyPavePoints[i][0], polyPavePoints[i][1]);
+      ink.beginPath();
+      ink.arc(sx, sy, (i === 0 && polyPavePoints.length >= 3 ? 6 : 4) / scale, 0, Math.PI * 2);
+      ink.fillStyle = i === 0 && polyPavePoints.length >= 3 ? "#56f0a5" : color;
+      ink.globalAlpha = 1;
+      ink.fill();
+    }
+    if (brushCursor) {
+      const [sx, sy] = screenXZ(snapValue(brushCursor.p.x), snapValue(brushCursor.p.z));
+      ink.beginPath();
+      ink.arc(sx, sy, 4 / scale, 0, Math.PI * 2);
+      ink.strokeStyle = color;
+      ink.globalAlpha = 1;
+      ink.lineWidth = 2 / scale;
+      ink.stroke();
+    }
+    return;
+  }
+
   if (!sculptMode) {
     ink.globalAlpha = 0.65;
     for (const { path, radius, shift } of stroke?.segments ?? []) {
@@ -3637,8 +4063,8 @@ function paintPoint(p, shift, final = false) {
   if (!stroke) return;
   const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100;
   const radius = $("brushRadius").valueAsNumber;
-  const maxX = (trimGrassBrush || sculptMode) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
-  const maxZ = (trimGrassBrush || sculptMode) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
+  const maxX = (trimGrassBrush || sculptMode || surfaceBrush) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
+  const maxZ = (trimGrassBrush || sculptMode || surfaceBrush) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
   if (Math.abs(x) + radius > maxX || Math.abs(z) + radius > maxZ) {
     stroke.segment = stroke.last = null;
     setStatus("Keep the brush inside the playable world or reduce its radius.");
@@ -3713,6 +4139,25 @@ function finishStroke() {
     refreshSculptResetButton();
     pushHistory({ refreshGround: true, terrainStroke: "sculpt" });
     setStatus("Terrain height updated. Ctrl + Z undoes this stroke. Click Save File to update the game map.");
+    return;
+  }
+  if (surfaceBrush) {
+    if (!segments.length) return;
+    const strokes = segments.map(({ path, radius, shift }) => ({
+      radius,
+      erase: Boolean(shift),
+      surface: surfaceBrush,
+      points: path.flatMap(p => [p.x, p.z]),
+    }));
+    const hasBeachMask = Boolean(currentTerrain.beachStrokes?.length || currentTerrain.beachWidths);
+    (currentTerrain.beachStrokes ??= []).push(...strokes);
+    if (!hasBeachMask) {
+      rebuildTerrainLive();
+    } else {
+      for (const segment of strokes) island.paintBeachStroke(segment);
+    }
+    pushHistory({ refreshGround: false, terrainStroke: "surface" });
+    setStatus(`Painted ${surfaceBrush} surface. Shift + drag restores grass. Ctrl + Z undoes.`);
     return;
   }
   if (trimGrassBrush) {
@@ -3988,12 +4433,140 @@ function finishZoneStroke() {
 $("btnLand").onclick = () => setEditorMode("land");
 $("btnBrush").onclick = () => setEditorMode("beach");
 $("btnWater").onclick = () => setEditorMode("water");
+$("btnConcrete").onclick = () => setEditorMode("concrete");
+$("btnAsphalt").onclick = () => setEditorMode("asphalt");
+$("btnFillBlock").onclick = () => setEditorMode("fillBlock");
+$("btnPolyPave").onclick = () => setEditorMode("polyPave");
+$("btnPaveCommercial").onclick = () => paveCommercialDistricts();
 $("btnRaise").onclick = () => setEditorMode("raise");
 $("btnLower").onclick = () => setEditorMode("lower");
 $("btnFlatten").onclick = () => setEditorMode("flatten");
 $("btnSmooth").onclick = () => setEditorMode("smooth");
 $("btnTrimGrass").onclick = () => setEditorMode("trimGrass");
 $("btnCoast").onclick = () => setEditorMode("terrain");
+
+function setPaveMaterial(mat) {
+  paveMaterial = mat;
+  $("btnPaveMatConcrete").classList.toggle("active", mat === "concrete");
+  $("btnPaveMatAsphalt").classList.toggle("active", mat === "asphalt");
+  $("btnPaveMatSand").classList.toggle("active", mat === "sand");
+  if (paveTool) drawTerrainOverlay();
+}
+$("btnPaveMatConcrete").onclick = () => setPaveMaterial("concrete");
+$("btnPaveMatAsphalt").onclick = () => setPaveMaterial("asphalt");
+$("btnPaveMatSand").onclick = () => setPaveMaterial("sand");
+
+function applySurfacePolygon(ring, { erase = false, surface = paveMaterial } = {}) {
+  if (!ring || ring.length < 3) return false;
+  terrainEditor.ensurePolygon();
+  const strokeObj = {
+    shape: "polygon",
+    erase: Boolean(erase),
+    ...(surface === "concrete" || surface === "asphalt" ? { surface } : {}),
+    points: ring.flatMap(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]),
+  };
+  const hasBeachMask = Boolean(currentTerrain.beachStrokes?.length || currentTerrain.beachWidths);
+  (currentTerrain.beachStrokes ??= []).push(strokeObj);
+  if (!hasBeachMask) {
+    rebuildTerrainLive();
+  } else {
+    island.paintBeachStroke(strokeObj);
+  }
+  pushHistory({ refreshGround: false, terrainStroke: "surface" });
+  setStatus(erase
+    ? "Erased paved shape back to grass. Ctrl + Z undoes."
+    : `Paved ${surface} shape (${ring.length} corners). Shift + click erases back to grass. Ctrl + Z undoes.`);
+  return true;
+}
+
+function finishPolyPave(erase = false) {
+  const pts = polyPavePoints.slice();
+  // Drop accidental duplicate last vertex from double-click.
+  while (pts.length >= 2 && Math.hypot(pts.at(-1)[0] - pts.at(-2)[0], pts.at(-1)[1] - pts.at(-2)[1]) < 0.35) {
+    pts.pop();
+  }
+  polyPavePoints = [];
+  drawTerrainOverlay();
+  if (pts.length < 3) {
+    setStatus("Poly Pave needs at least 3 corners.");
+    return false;
+  }
+  return applySurfacePolygon(pts, { erase, surface: paveMaterial });
+}
+$("btnPolyPaveFinish").onclick = () => finishPolyPave(false);
+$("btnPolyPaveCancel").onclick = () => {
+  polyPavePoints = [];
+  drawTerrainOverlay();
+  setStatus("Polygon paving cancelled.");
+};
+
+function paveCommercialDistricts() {
+  finishStroke();
+  terrainEditor.ensurePolygon();
+  const cell = currentZones?.cell || 8;
+  const radius = Math.max(1, Math.min(60, Math.round(cell * 0.56 * 100) / 100));
+  const shoreMargin = radius + 4;
+  const touchesBeach = (px, pz) =>
+    isBeachPoint(px, pz) ||
+    isBeachPoint(px + radius, pz) || isBeachPoint(px - radius, pz) ||
+    isBeachPoint(px, pz + radius) || isBeachPoint(px, pz - radius);
+  const rows = new Map();
+  const entries = [
+    ...Object.entries(currentZones?.cells ?? {}),
+    ...Object.entries(currentZones?.protected ?? {}),
+  ];
+  for (const [key, zoneId] of entries) {
+    const surface = zoneId === "commercial-budget" || zoneId === "commercial-premium" || zoneId === "civic"
+      ? "concrete"
+      : zoneId === "industry" || zoneId === "industrial"
+        ? "asphalt"
+        : null;
+    if (!surface) continue;
+    const [cx, cz] = key.split(",").map(Number);
+    if (!Number.isFinite(cx) || !Number.isFinite(cz)) continue;
+    const wx = (cx + 0.5) * cell, wz = (cz + 0.5) * cell;
+    // Leave coastal shorelines, mangrove edges, and beaches unpaved.
+    if (!onCustomLand(wx, wz, shoreMargin, currentTerrain) || touchesBeach(wx, wz)) continue;
+    const rowKey = `${surface}:${cz}`;
+    if (!rows.has(rowKey)) rows.set(rowKey, { surface, cz, cols: [] });
+    rows.get(rowKey).cols.push(cx);
+  }
+  if (!rows.size) {
+    setStatus("No inland commercial, civic, or industrial zones to pave here. Use Concrete (K) or Asphalt (P) to paint manually.");
+    return;
+  }
+  const strokes = [];
+  for (const { surface, cz, cols } of rows.values()) {
+    cols.sort((a, b) => a - b);
+    const z = Math.round((cz + 0.5) * cell * 100) / 100;
+    let start = cols[0], prev = cols[0];
+    const flush = () => {
+      const x0 = Math.round((start + 0.5) * cell * 100) / 100;
+      const x1 = Math.round((prev + 0.5) * cell * 100) / 100;
+      strokes.push({
+        radius,
+        erase: false,
+        surface,
+        points: x0 === x1 ? [x0, z] : [x0, z, x1, z],
+      });
+    };
+    for (let i = 1; i < cols.length; i++) {
+      if (cols[i] <= prev + 1) { prev = cols[i]; continue; }
+      flush();
+      start = prev = cols[i];
+    }
+    flush();
+  }
+  const hasBeachMask = Boolean(currentTerrain.beachStrokes?.length || currentTerrain.beachWidths);
+  (currentTerrain.beachStrokes ??= []).push(...strokes);
+  if (!hasBeachMask) {
+    rebuildTerrainLive();
+  } else {
+    for (const seg of strokes) island.paintBeachStroke(seg);
+  }
+  pushHistory({ refreshGround: false, terrainStroke: "surface" });
+  setStatus(`Paved commercial/civic/industrial districts (${strokes.length} surface strips). Use Concrete/Asphalt or Shift+drag to touch up. Ctrl + Z undoes.`);
+}
 
 function setEditorMode(mode) {
   finishStroke();
@@ -4010,9 +4583,13 @@ function setEditorMode(mode) {
   grassBrush = mode === "land";
   waterBrush = mode === "water";
   trimGrassBrush = mode === "trimGrass";
+  surfaceBrush = (mode === "concrete" || mode === "asphalt") ? mode : null;
+  paveTool = mode === "fillBlock" ? "block" : mode === "polyPave" ? "polygon" : null;
+  hoveredBlock = null;
+  polyPavePoints = [];
   sculptMode = ["raise", "lower", "flatten", "smooth"].includes(mode) ? mode : null;
-  brushing = grassBrush || waterBrush || trimGrassBrush || Boolean(sculptMode) || mode === "beach";
-  if (!brushing || trimGrassBrush || sculptMode) finishTerrainPreview();
+  brushing = grassBrush || waterBrush || trimGrassBrush || Boolean(sculptMode) || Boolean(surfaceBrush) || Boolean(paveTool) || mode === "beach";
+  if (!brushing || trimGrassBrush || sculptMode || surfaceBrush || paveTool) finishTerrainPreview();
   if (brushing) {
     terrainEditor.ensurePolygon();
     mode = "terrain";
@@ -4020,7 +4597,12 @@ function setEditorMode(mode) {
   brushPreview.visible = false;
   brushCursor = null;
   terrainOverlay.hidden = !brushing;
-  $("brushControls").hidden = !brushing;
+  $("brushControls").hidden = !brushing || Boolean(paveTool);
+  $("paveMaterialControls").hidden = !paveTool;
+  $("polyPaveActions").hidden = paveTool !== "polygon";
+  $("paveToolHint").textContent = paveTool === "block"
+    ? "Hover any road-bounded city block and click to pave right up to the curved curbs. Shift + click erases block back to grass."
+    : "Click 3+ corners for a crisp plaza or parking lot. Double-click, Enter, or click the green start dot to fill. Backspace undoes a corner.";
   $("sculptControls").hidden = !sculptMode;
   $("flattenTargetControls").hidden = sculptMode !== "flatten";
   $("sculptHeightReadout").hidden = !sculptMode;
@@ -4029,6 +4611,8 @@ function setEditorMode(mode) {
     : sculptMode === "lower" ? "Lower Terrain"
     : sculptMode === "flatten" ? "Flatten Terrain"
     : sculptMode === "smooth" ? "Smooth Terrain"
+    : surfaceBrush === "concrete" ? "Concrete Plaza"
+    : surfaceBrush === "asphalt" ? "Asphalt Lot"
     : trimGrassBrush ? "Trim Grass"
     : waterBrush ? "Water"
     : grassBrush ? "Grass" : "Sand";
@@ -4040,11 +4624,17 @@ function setEditorMode(mode) {
     ? "Click to sample a height and drag to level terrain (or pick Level 0 m). Shift + drag restores original height."
     : sculptMode === "smooth"
     ? "Drag to soften steep hills and ridges. Shift + drag restores original height."
+    : surfaceBrush
+    ? `Drag over land to paint ${surfaceBrush} directly onto the terrain (zero grass clipping on hills). Shift + drag restores grass.`
     : trimGrassBrush
     ? "Paint over objects or pads to trim poking grass beneath them. Shift + drag restores."
     : "Drag over water to build land. Shift + drag removes sand only.";
   $("btnLand").classList.toggle("active", grassBrush);
-  $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !trimGrassBrush && !sculptMode);
+  $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !trimGrassBrush && !sculptMode && !surfaceBrush && !paveTool);
+  $("btnConcrete").classList.toggle("active", surfaceBrush === "concrete");
+  $("btnAsphalt").classList.toggle("active", surfaceBrush === "asphalt");
+  $("btnFillBlock").classList.toggle("active", paveTool === "block");
+  $("btnPolyPave").classList.toggle("active", paveTool === "polygon");
   $("btnRaise").classList.toggle("active", sculptMode === "raise");
   $("btnLower").classList.toggle("active", sculptMode === "lower");
   $("btnFlatten").classList.toggle("active", sculptMode === "flatten");
@@ -4105,6 +4695,12 @@ function setEditorMode(mode) {
     setStatus("Flatten terrain: click to sample height and drag to level (or switch to Level 0 m). Shift restores. [ / ] resizes.");
   } else if (sculptMode === "smooth") {
     setStatus("Smooth terrain: drag to soften slopes (Shift restores original height). [ / ] resizes.");
+  } else if (paveTool === "block") {
+    setStatus("Fill Block: click inside any road-bounded city block to pave up to the curbs. Shift + click erases back to grass.");
+  } else if (paveTool === "polygon") {
+    setStatus("Poly Pave: click 3+ corners to draw a plaza or lot. Double-click or press Enter to fill. Esc cancels.");
+  } else if (surfaceBrush) {
+    setStatus(`Paint ${surfaceBrush}: drag over land to pave directly onto the terrain (Shift restores grass). [ / ] resizes.`);
   } else if (trimGrassBrush) {
     setStatus("Trim grass: paint over objects to trim poking grass beneath them. Shift restores. [ / ] resizes.");
   } else if (brushing) {
@@ -4341,6 +4937,7 @@ function refreshRoadUI() {
 
   const list = $("roadList");
   const roads = Array.isArray(currentRoads.paths) ? currentRoads.paths : [];
+  rebuildRoadPlotOverlay();
   list.innerHTML = "";
   if (!roads.length) {
     list.innerHTML = `<div style="font-size:13px;color:#a9bacd;padding:8px">No roads. Click Draw Road or Re-seed.</div>`;
@@ -4428,6 +5025,12 @@ function flushBrushInput(onlyKind) {
 }
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("dblclick", (e) => {
+  if (editorMode === "terrain" && paveTool === "polygon" && polyPavePoints.length >= 3) {
+    e.preventDefault();
+    finishPolyPave(e.shiftKey);
+  }
+});
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   brushInput = null;
@@ -4489,11 +5092,42 @@ canvas.addEventListener("pointerdown", (e) => {
       return;
     }
     if (e.button === 2) {
+      if (paveTool === "polygon" && polyPavePoints.length) {
+        polyPavePoints = [];
+        drawTerrainOverlay();
+        setStatus("Polygon paving cancelled.");
+        return;
+      }
       drag = { mode: "orbit", x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
       const p = groundPoint(e);
+      if (paveTool === "block") {
+        if (!p) return;
+        const block = hoveredBlock || findBlockAt(p.x, p.z, { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads });
+        if (!block) {
+          setStatus("Click inside a land block bounded by roads to fill it.");
+          return;
+        }
+        applySurfacePolygon(block, { erase: e.shiftKey, surface: paveMaterial });
+        return;
+      }
+      if (paveTool === "polygon") {
+        if (!p) return;
+        const px = snapValue(p.x), pz = snapValue(p.z);
+        if (polyPavePoints.length >= 3) {
+          const closeDist = Math.max(1.2, cam.halfH * 0.03);
+          if (Math.hypot(px - polyPavePoints[0][0], pz - polyPavePoints[0][1]) <= closeDist) {
+            finishPolyPave(e.shiftKey);
+            return;
+          }
+        }
+        polyPavePoints.push([px, pz]);
+        drawTerrainOverlay();
+        setStatus(`Poly Pave: ${polyPavePoints.length} corner(s). ${polyPavePoints.length >= 3 ? "Click start dot, double-click, or press Enter to fill." : "Click more corners."}`);
+        return;
+      }
       if (brushing) {
         if (!p || stroke) return;
         terrainEditor.ensurePolygon();
@@ -4619,7 +5253,7 @@ canvas.addEventListener("pointerdown", (e) => {
     drag = {
       mode: "move", x: e.clientX, y: e.clientY, moved: false,
       startGround: p, primaryId: rec.id,
-      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone() })),
+      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
     };
   } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
@@ -4740,14 +5374,45 @@ canvas.addEventListener("pointermove", (e) => {
     if (!p) return;
     let deltaX = p.x - drag.startGround.x;
     let deltaZ = p.z - drag.startGround.z;
-    const primaryStart = drag.starts.find((s) => s.rec.id === drag.primaryId)?.pos;
+    const primaryEntry = drag.starts.find((s) => s.rec.id === drag.primaryId);
+    const primaryStart = primaryEntry?.pos;
     if (primaryStart && parseFloat($("selSnap").value) > 0) {
       deltaX = snapValue(primaryStart.x + deltaX) - primaryStart.x;
       deltaZ = snapValue(primaryStart.z + deltaZ) - primaryStart.z;
     }
+    let rotDelta = 0;
+    const alignRoad = Boolean($("chkAlignRoad")?.checked) && !e.altKey
+      && primaryEntry?.rec.category === "building"
+      && Array.isArray(currentRoads?.paths) && currentRoads.paths.length > 0;
+    if (alignRoad && primaryStart) {
+      const targetX = primaryStart.x + deltaX;
+      const targetZ = primaryStart.z + deltaZ;
+      const frame = findNearestRoadFrame(targetX, targetZ, currentRoads.paths, { maxDist: 26 });
+      if (frame) {
+        const quarter = Math.PI / 2;
+        const diff = Math.atan2(Math.sin(primaryEntry.rotY - frame.yaw), Math.cos(primaryEntry.rotY - frame.yaw));
+        const snappedYaw = frame.yaw + Math.round(diff / quarter) * quarter;
+        rotDelta = snappedYaw - primaryEntry.rotY;
+      }
+    }
+    const pivotX = primaryStart ? primaryStart.x + deltaX : 0;
+    const pivotZ = primaryStart ? primaryStart.z + deltaZ : 0;
+    const cosR = Math.cos(rotDelta);
+    const sinR = Math.sin(rotDelta);
     for (const s of drag.starts) {
-      s.rec.obj.position.x = s.pos.x + deltaX;
-      s.rec.obj.position.z = s.pos.z + deltaZ;
+      const nx = s.pos.x + deltaX;
+      const nz = s.pos.z + deltaZ;
+      if (rotDelta && primaryStart) {
+        const rx = nx - pivotX;
+        const rz = nz - pivotZ;
+        s.rec.obj.position.x = pivotX + rx * cosR + rz * sinR;
+        s.rec.obj.position.z = pivotZ - rx * sinR + rz * cosR;
+        s.rec.obj.rotation.y = s.rotY + rotDelta;
+      } else {
+        s.rec.obj.position.x = nx;
+        s.rec.obj.position.z = nz;
+        if (alignRoad) s.rec.obj.rotation.y = s.rotY;
+      }
     }
     refreshInspectorValues();
   }
@@ -4820,6 +5485,7 @@ canvas.addEventListener("pointerup", (e) => {
   }
   if (drag.mode === "move" && drag.moved) {
     clearRoadFoliage();
+    rebuildDrivewayExtensions();
     pushHistory();
     const p = selectedRecords()[0];
     if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
@@ -4828,6 +5494,7 @@ canvas.addEventListener("pointerup", (e) => {
     canvas.style.cursor = "";
     if (drag.moved) {
       clearRoadFoliage();
+      rebuildDrivewayExtensions();
       pushHistory();
       const p = selectedRecords()[0];
       if (p) setStatus(drag.axis === "rot"
@@ -5266,6 +5933,8 @@ $("btnDeleteSection").addEventListener("click", () => roadEditor.deleteSelectedP
 $("btnDeleteRoad").addEventListener("click", () => roadEditor.deleteSelectedRoad());
 $("btnAddCommerce").addEventListener("click", () => generateRoadBuildings("commerce", { append: true }));
 $("btnAddResidential").addEventListener("click", () => generateRoadBuildings("residential", { append: true }));
+$("chkRoadPlotPreview").addEventListener("change", () => rebuildRoadPlotOverlay());
+$("btnPopulatePlots").addEventListener("click", () => populateRoadPlots());
 
 $("btnOverview").addEventListener("click", () => setView("overview"));
 $("btnIso").addEventListener("click", () => setView("iso"));
@@ -5568,11 +6237,22 @@ addEventListener("keydown", (e) => {
       if (key === "l") { setEditorMode("land"); return; }
       if (key === "b") { setEditorMode("beach"); return; }
       if (key === "w") { setEditorMode("water"); return; }
+      if (key === "k") { setEditorMode("concrete"); return; }
+      if (key === "p") { setEditorMode("asphalt"); return; }
+      if (key === "f") { setEditorMode("fillBlock"); return; }
+      if (key === "y") { setEditorMode("polyPave"); return; }
       if (key === "r") { setEditorMode("raise"); return; }
       if (key === "e") { setEditorMode("lower"); return; }
       if (key === "v") { setEditorMode("flatten"); return; }
       if (key === "m") { setEditorMode("smooth"); return; }
       if (key === "g") { setEditorMode("trimGrass"); return; }
+      if (paveTool === "polygon" && key === "enter") { e.preventDefault(); finishPolyPave(e.shiftKey); return; }
+      if (paveTool === "polygon" && key === "backspace" && polyPavePoints.length) {
+        e.preventDefault();
+        polyPavePoints.pop();
+        drawTerrainOverlay();
+        return;
+      }
     }
     if (brushing && (key === "[" || key === "]")) {
       e.preventDefault();
@@ -5629,7 +6309,15 @@ addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && key === "s") { e.preventDefault(); saveToServer(); return; }
 
   if (brushing) {
-    if (key === "escape") setEditorMode("terrain");
+    if (key === "escape") {
+      if (paveTool === "polygon" && polyPavePoints.length) {
+        polyPavePoints = [];
+        drawTerrainOverlay();
+        setStatus("Polygon paving cancelled.");
+        return;
+      }
+      setEditorMode("terrain");
+    }
     else keysDown.add(key);
     return;
   }

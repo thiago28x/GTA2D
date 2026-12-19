@@ -8,6 +8,8 @@ import {
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import { buildShopParking } from "../shop-exterior.js";
+import { hasEnterableSign, GROCERY_SIGN_NAMES } from "../../shared/interiors.js";
+import { createVariationRng } from "../variations.js";
 import { createBoatHull } from "./redbanMarina.js";
 import {
   createWindow,
@@ -64,8 +66,12 @@ export function buildCommercialHall(recipe, textures) {
   const trimMat = createPixelMaterial(pal.roofTrim || "#2c3240");
   const foundationMat = createPixelMaterial(pal.foundation || "#8a857e");
   const bayDoorMat = createPixelMaterial(pal.bayDoor || "#485468");
-  const signWord = cfg.signText || (isBoatShed ? "MARINA" : "MARKET");
-  const neonColor = cfg.neon || SHOP_NEON[signWord] || "#ffd34d";
+  let signWord = cfg.signText || (isBoatShed ? "MARINA" : "MARKET");
+  if (cfg.theme === "grocery" && signWord === "GROCERY" && (recipe.seed || 1) > 1) {
+    const nameRng = createVariationRng((recipe.seed || 1) + 313);
+    signWord = GROCERY_SIGN_NAMES[Math.floor(nameRng() * GROCERY_SIGN_NAMES.length)];
+  }
+  const neonColor = cfg.neon || SHOP_NEON[signWord] || (cfg.theme === "grocery" ? "#2ee66b" : "#ffd34d");
   const neonMat = createNeonMaterial(neonColor);
   const bulbMat = createBulbMaterial("#ffd9a0");
 
@@ -313,8 +319,9 @@ export function buildCommercialHall(recipe, textures) {
     }
   }
 
-  // Prominent commercial / marina rooftop billboard sign (neon at night;
-  // the diner sign flickers like a proper roadside diner)
+  // Prominent rooftop/gable signs are reserved for enterable venues so
+  // repeated decorative shops don't spam duplicate labels on the same block.
+  const showSign = Boolean(cfg.forceSign) || hasEnterableSign(signWord);
   const isHarborLabel = isBoatShed && ["NET & LINE", "FISH PACKING", "ICE STORAGE"].includes(signWord);
   // Dark-backed boards keep the letter silhouettes at gameplay scale;
   // a bright board and bright neon blend into a white stripe in the pixel pass.
@@ -322,7 +329,7 @@ export function buildCommercialHall(recipe, textures) {
   const labelInk = isHarborLabel ? "#ffefcb" : pal.signText || "#241d29";
   const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
-  if (!isHarborLabel) {
+  if (showSign && !isHarborLabel) {
     const sign = createRooftopSign({
       text: signWord,
       width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
@@ -340,8 +347,8 @@ export function buildCommercialHall(recipe, textures) {
     root.add(sign.group);
   }
 
-  // These decorative waterfront sheds only need the readable gable board.
-  if (isHarborLabel) {
+  // Decorative waterfront sheds only show a gable board when enterable or explicitly forced.
+  if (showSign && isHarborLabel) {
     const gableSign = createRooftopSign({
       text: signWord,
       width: Math.min(d * .89, 5.4), height: 1.02, mounted: true,
@@ -353,11 +360,15 @@ export function buildCommercialHall(recipe, textures) {
     root.add(gableSign.group);
   }
 
-  // Roof vents
-  const vent = createRoofVent();
-  vent.position.set(w * 0.28, roofPeakY - 0.15, -d * 0.22);
-  vent.userData.buildingProp = "vent";
-  root.add(vent);
+  // Roof vents (lightly varied position/count by seed)
+  const propRng = createVariationRng((recipe.seed || 1) + 773);
+  if ((recipe.seed || 1) <= 1 || propRng() < 0.82) {
+    const vent = createRoofVent();
+    const ventSide = (recipe.seed || 1) <= 1 || propRng() < 0.5 ? 1 : -1;
+    vent.position.set(ventSide * w * 0.28, roofPeakY - 0.15, -d * 0.22);
+    vent.userData.buildingProp = "vent";
+    root.add(vent);
+  }
 
   // Opt-in integrated parking + exterior dressing (presets only; procedural
   // halls keep the bare footprint). Shop shifts to the back of the parcel,

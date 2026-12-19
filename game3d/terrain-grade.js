@@ -17,6 +17,16 @@ export function fitHouseFoundation(root, map) {
   root.traverse(part => {
     if (part.userData.groundY !== undefined) props.push(part);
     if (!part.userData.footing) return;
+    if (part.material) {
+      const mats = Array.isArray(part.material) ? part.material : [part.material];
+      for (const m of mats) {
+        if (m && !m.polygonOffset) {
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -1;
+          m.polygonOffsetUnits = -1;
+        }
+      }
+    }
     const {width,depth,height} = part.geometry.parameters;
     const nx = Math.ceil(width*scale/1.5), nz = Math.ceil(depth*scale/1.5);
     let low = Infinity;
@@ -30,8 +40,8 @@ export function fitHouseFoundation(root, map) {
     supports.push({part,height,low});
   });
 
-  // Small clearance for the triangulated terrain between height samples.
-  if (high > center || supports.some(s => s.low < center)) high += 0.03;
+  // Clearance for the triangulated terrain between height samples.
+  if (high > center || supports.some(s => s.low < center)) high += 0.06;
   for (const {part,height,low} of supports) {
     // The triangular grass mesh can sit slightly below the sampled height
     // even on a plateau near a slope. Bury the bottom edge, never the top.

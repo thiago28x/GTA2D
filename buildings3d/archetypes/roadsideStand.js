@@ -8,6 +8,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createGroundPad, createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { hasEnterableSign } from "../../shared/interiors.js";
 import {
   createWindow,
   createRooftopSign,
@@ -129,18 +130,21 @@ export function buildRoadsideStand(recipe, textures) {
     Math.max(5, Math.round(w / 0.45)), { r: 0.045 }
   );
 
-  // Iconic pixel-art rooftop billboard sign ("HONEY", "FRUIT", or custom text!)
-  const sign = createRooftopSign({
-    text: cfg.signText || "HONEY",
-    width: Math.min(w * 0.86, 2.95),
-    height: 0.94,
-    bgColor: pal.signBg,
-    textColor: pal.signText,
-    borderColor: pal.signBorder,
-    neonColor,
-  });
-  sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
-  root.add(sign.group);
+  // Only enterable stands (or forced signs) get a rooftop billboard so repeated
+  // filler kiosks don't plaster duplicate labels across the same neighborhood.
+  if (cfg.forceSign || hasEnterableSign(cfg.signText)) {
+    const sign = createRooftopSign({
+      text: cfg.signText || "HONEY",
+      width: Math.min(w * 0.86, 2.95),
+      height: 0.94,
+      bgColor: pal.signBg,
+      textColor: pal.signText,
+      borderColor: pal.signBorder,
+      neonColor,
+    });
+    sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
+    root.add(sign.group);
+  }
 
   // Side window + wooden crate awning on +X side
   const sideWin = createWindow({ width: 0.72, height: 0.72, hasAC: false });

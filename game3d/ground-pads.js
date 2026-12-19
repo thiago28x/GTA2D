@@ -141,7 +141,17 @@ function trim(mesh, land, settings, grade) {
   if (previous) mesh.geometry.dispose();
   mesh.geometry = geo;
   mesh.visible = !!parts.length;
-  if (grade && mesh.visible) drapeMeshes(mesh, grade.map, grade.base);
+  if (mesh.material) {
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (m && !m.polygonOffset) {
+        m.polygonOffset = true;
+        m.polygonOffsetFactor = -1;
+        m.polygonOffsetUnits = -1;
+      }
+    }
+  }
+  if (grade && mesh.visible) drapeMeshes(mesh, grade.map, grade.base, grade.clearance || 0);
   cache.set(mesh, {key, trimmed, visible: mesh.visible, terrain: grade?.map.terrain});
   return trimmed;
 }
@@ -186,6 +196,7 @@ export function updatePads(pads, land, options, map, lotMask = false) {
   const yard = pads.find(p => p.userData.lawn)?.parent;
   const grade = fitYard(yard, map, settings.mode);
   let trimmed = false;
+  let coastLand = null;
   for (const mesh of pads) {
     // Use the island's continuous grass in the editor, previews and game.
     // Explicit original pads can still provide a deck over water.
@@ -201,14 +212,23 @@ export function updatePads(pads, land, options, map, lotMask = false) {
       pad.depth = depth;
       mesh.updateWorldMatrix(true, false);
       const mask = lotMask || !map?.roads ? land : resolveStandaloneFences(map).buildable;
-      const surface = map?.terrain ? { map, base: mesh.matrixWorld.elements[13] } : undefined;
+      const surface = map?.terrain ? { map, base: mesh.matrixWorld.elements[13], clearance: 0.035 } : undefined;
       if (trim(mesh, mask, { ...normalizePad(), mode: "auto", setback: 0 }, surface)) trimmed = true;
       continue;
     }
     mesh.updateWorldMatrix(true,false);
-    // Integrated parking lots (and keepPad surfaces) are part of the
-    // building, not the yard pad that "hidden" mode suppresses.
-    const meshSettings = settings.mode === "hidden" && (mesh.userData.parking || mesh.userData.keepPad)
+    // Integrated parking lots (and their stripes, curbs, aprons & arrows) are
+    // part of the building: clip them only against the coastline so a neighbor's
+    // Voronoi bisector can never slice a parking lot diagonally, and the road
+    // reserve can never pull the lot back from its entrance apron.
+    const isParkingPiece = Boolean(mesh.userData.parking || mesh.userData.parkingPart);
+    if (isParkingPiece) {
+      if (!coastLand) coastLand = map?.terrain ? padTerrain(map) : land;
+      const parkSettings = { ...settings, mode: "auto", setback: 0 };
+      if (trim(mesh, coastLand, parkSettings, undefined)) trimmed = true;
+      continue;
+    }
+    const meshSettings = settings.mode === "hidden" && mesh.userData.keepPad
       ? { ...settings, mode: "auto" } : settings;
     if (trim(mesh,land,meshSettings,mesh.parent === yard ? grade : undefined)) trimmed = true;
   }

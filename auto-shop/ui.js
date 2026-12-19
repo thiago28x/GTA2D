@@ -211,6 +211,7 @@ $("slots").addEventListener("click",e=>{
   const s=department.slots.find(x=>x.id===e.target.closest("[data-slot]")?.dataset.slot);
   if(s){
     slot=s;updateSlots();showParts(true);
+    if(slot.id==="vinyl") document.querySelector('[data-view="wrap"]')?.click();
     if(slot.id==="decal") document.querySelector('[data-view="side"]')?.click();
     if(slot.id==="neon") document.querySelector('[data-view="glow"]')?.click();
   }

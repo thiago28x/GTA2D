@@ -39,13 +39,10 @@ import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
 import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { streetPropById } from "../buildings3d/street-props.js";
+import { createVariationRng, varyPaletteAccents } from "../buildings3d/variations.js";
 
 export function rngFromSeed(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
+  return createVariationRng(seed);
 }
 
 const PALETTE_LIST = Object.values(PALETTES);
@@ -66,10 +63,13 @@ function varyPresetRecipe(base, seed) {
   if (!seed || seed === 1) return recipe;
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
-  // These storefronts keep their branded colors on every placement.
-  if (["donutShop", "midnightBar", "floridaSuburban"].includes(base.archetype)) return recipe;
-  if (base.archetype !== "civicStation" && PALETTE_LIST.length) {
-    recipe.palette = structuredClone(PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)]);
+  // These storefronts & civic landmarks keep their branded colors on every placement.
+  if (["donutShop", "midnightBar", "floridaSuburban", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)) {
+    return recipe;
+  }
+  if (PALETTE_LIST.length) {
+    const picked = PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)];
+    recipe.palette = varyPaletteAccents(picked, seed);
   }
   if (recipe.features && typeof recipe.features === "object") {
     for (const k of Object.keys(recipe.features)) {
@@ -78,7 +78,7 @@ function varyPresetRecipe(base, seed) {
     }
   }
   if (recipe.roofStyle === "shingles" || recipe.roofStyle === "corrugated") {
-    if (rng() < 0.25) recipe.roofStyle = recipe.roofStyle === "shingles" ? "corrugated" : "shingles";
+    if (rng() < 0.45) recipe.roofStyle = recipe.roofStyle === "shingles" ? "corrugated" : "shingles";
   }
   return recipe;
 }
