@@ -5,8 +5,11 @@ import { REGIONS_BY_ID } from "../shared/regions.js";
 import { roadFurnitureColliders } from "../shared/road-furniture.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { buildRoadLaneGraph, samplePathAt, spawnTrafficFleet, stepTraffic } from "../shared/traffic-ai.js";
+import { trafficPopulation, trafficSettings } from "../shared/traffic-settings.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { TrafficRenderer } from "./traffic-renderer.js";
+
+const el = id => document.getElementById(id);
 
 const turnColors = { straight: 0x54fa78, left: 0xffdf42, right: 0xff4848, uturn: 0xff4848 };
 
@@ -59,15 +62,113 @@ function buildFlow(graph, map) {
 }
 
 export class EditorTraffic {
-  constructor(scene, readMap, onCount, status) {
+  constructor(scene, readMap, onCount, status, save = null, onRedraw = null) {
     this.scene = scene;
     this.readMap = readMap;
     this.onCount = onCount;
     this.status = status;
+    this.save = save;
+    this.onRedraw = onRedraw;
     this.renderer = new TrafficRenderer(scene, { castShadow: false, animateDetails: false });
     this.running = false;
     this.showFlow = false;
     this.diagnostics = [];
+    this.bindPanel();
+  }
+
+  bindPanel() {
+    const panel = el("trafficPanel");
+    if (!panel) return;
+    const road = el("trafficRoad");
+    const routes = el("trafficLines");
+    const restart = el("trafficRestart");
+    const close = el("trafficClose");
+    if (close) close.onclick = () => el("btnTraffic")?.click();
+    if (road) road.onchange = () => this.updateHint();
+    if (routes) routes.onchange = () => {
+      this.showFlow = routes.checked;
+      const btnFlow = el("btnFlow");
+      if (btnFlow) {
+        btnFlow.classList.toggle("active", this.showFlow);
+        btnFlow.setAttribute("aria-pressed", String(this.showFlow));
+      }
+      this.onRedraw?.();
+    };
+    if (restart) restart.onclick = () => {
+      if (this.fleet) this.stopFleet();
+      this.invalidate();
+      this.onRedraw?.();
+    };
+    for (const id of ["trafficSpacing", "trafficLimit", "trafficWeight"]) {
+      const input = el(id);
+      if (!input) continue;
+      const apply = () => {
+        if (!this.map || !this.save) return;
+        const val = input.valueAsNumber;
+        if (!Number.isFinite(val)) return;
+        const paths = this.map.roads?.paths ?? [];
+        const settings = trafficSettings(this.map.traffic, paths);
+        if (id === "trafficWeight") settings.roads[el("trafficRoad").value] = val;
+        else settings[id === "trafficSpacing" ? "spacing" : "limit"] = val;
+        this.save(trafficSettings(settings, paths));
+        if (this.fleet) this.stopFleet();
+        this.invalidate();
+        this.onRedraw?.();
+      };
+      input.oninput = apply;
+      input.onchange = apply;
+    }
+  }
+
+  syncPanel() {
+    const panel = el("trafficPanel");
+    if (!panel) return;
+    panel.hidden = !this.running;
+    const routes = el("trafficLines");
+    if (routes) routes.checked = this.showFlow;
+  }
+
+  updatePanelStats() {
+    if (!el("trafficPanel") || !this.graph || !this.map) return;
+    const paths = this.map.roads?.paths ?? [];
+    const { settings, totalLength, population } = trafficPopulation(
+      this.graph.lanes,
+      this.map.traffic,
+      paths,
+      REGIONS_BY_ID[this.map.regionId].trafficCount
+    );
+    if (document.activeElement !== el("trafficSpacing")) el("trafficSpacing").value = settings.spacing;
+    if (document.activeElement !== el("trafficLimit")) el("trafficLimit").value = settings.limit;
+    const road = el("trafficRoad");
+    const previous = road.value;
+    road.replaceChildren(new Option("All roads", ""));
+    for (const r of paths) {
+      road.add(new Option((r.name || r.id) + (settings.roads[r.id] != null ? " · " + settings.roads[r.id] + "×" : ""), r.id));
+    }
+    if (paths.some(r => r.id === previous)) road.value = previous;
+    const spawned = this.fleet?.length ?? 0;
+    const km = (totalLength / 1000).toFixed(1);
+    el("trafficStats").textContent = spawned + " vehicles · " + km + " km" +
+      (population === settings.limit ? " · At limit" : "");
+    this.updateHint();
+  }
+
+  updateHint() {
+    if (!el("trafficPanel") || !this.graph || !this.map) return;
+    const id = el("trafficRoad").value;
+    const paths = this.map.roads?.paths ?? [];
+    const settings = trafficSettings(this.map.traffic, paths);
+    const roadLanes = this.graph.lanes.filter(l => (l.roadId ?? l.corridor) === id);
+    const available = roadLanes.length > 0;
+    const laneIds = new Set(roadLanes.map(l => l.id));
+    const localCount = (this.fleet ?? []).filter(v => laneIds.has(v.laneId ?? v.pathId)).length;
+    el("trafficWeight").disabled = !id || !available;
+    if (document.activeElement !== el("trafficWeight")) el("trafficWeight").value = settings.roads[id] ?? 1;
+    el("trafficHint").textContent = !id
+      ? "Select a road to adjust its share of vehicles."
+      : !available
+        ? "No drivable lanes on this road."
+        : localCount + " vehicle spawns on this road. Set density to 0 to disable.";
   }
 
   clearFlow() {
@@ -101,7 +202,10 @@ export class EditorTraffic {
       this.grid = new StaticColliderGrid(layout.colliders.concat(roadFurnitureColliders(map)), 24);
       this.graph = buildRoadLaneGraph(map, this.grid.all, this.diagnostics);
       this.parked = layout.initialParkedVehicles.filter(car => !isWaterCapableVehicle(getVehicleSpec(car.modelId)));
-      this.count = REGIONS_BY_ID[map.regionId].trafficCount;
+      const fallbackCount = REGIONS_BY_ID[map.regionId].trafficCount;
+      const target = trafficPopulation(this.graph.lanes, map.traffic, map.roads?.paths, fallbackCount);
+      this.count = target.population;
+      this.trafficSettings = map.traffic ? target.settings : null;
       if (!this.graph.lanes.length) this.status("No drivable lanes on this map.");
     }
     if (this.showFlow && !this.flow) {
@@ -113,14 +217,19 @@ export class EditorTraffic {
 
     if (this.running) {
       if (!this.fleet) {
-        this.fleet = spawnTrafficFleet(this.count, this.graph, Math.random, this.parked);
+        this.fleet = spawnTrafficFleet(this.count, this.graph, Math.random, this.parked, this.trafficSettings);
         this.onCount(this.fleet.length, this.count);
+        this.updatePanelStats();
         if (!this.fleet.length && this.graph.lanes.length) this.status("No free lanes for traffic.");
       }
-      stepTraffic(this.fleet, this.graph, dt, this.parked, Math.random, this.grid);
-      this.renderer.sync(this.fleet, dt, (x, z) => surfaceHeight(x, z, this.map));
+      const speed = Number(el("trafficSpeed")?.value ?? 1);
+      for (let i = 0; i < speed; i++) {
+        stepTraffic(this.fleet, this.graph, dt, this.parked, Math.random, this.grid);
+      }
+      this.renderer.sync(this.fleet, dt * speed, (x, z) => surfaceHeight(x, z, this.map));
     } else if (this.fleet) {
       this.stopFleet();
     }
+    this.syncPanel();
   }
 }

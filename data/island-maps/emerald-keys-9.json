@@ -193,10 +193,10 @@
     ],
     "paths": [
       {
-        "id": "road-suburb-mxmdry9n-1",
+        "id": "road-suburb-mxulwqn4-1",
         "name": "Suburb 1",
-        "type": "boulevard",
-        "sidewalk": "wide",
+        "type": "suburb",
+        "sidewalk": "standard",
         "median": "planter",
         "crosswalks": true,
         "poles": true,
@@ -209,178 +209,18 @@
         "bridgeHeight": 0.85,
         "lampSpacing": 30,
         "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 13.3,
-        "commerceSetback": 2,
-        "commerceSpacing": 0.4,
+        "homeSetback": 3.2,
+        "homeSpacing": 0,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
         "points": [
           [
-            75.5,
-            10
+            96.5,
+            10.5
           ],
           [
-            -68,
-            -0.5
-          ]
-        ]
-      },
-      {
-        "id": "road-dirt-mxmdskcl-3",
-        "name": "Dirt 2",
-        "type": "dirt",
-        "sidewalk": "none",
-        "median": "double_yellow",
-        "crosswalks": false,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 13.3,
-        "commerceSetback": 2,
-        "commerceSpacing": 0.4,
-        "points": [
-          [
-            55.5,
-            51
-          ],
-          [
-            58,
-            31.5
-          ]
-        ]
-      },
-      {
-        "id": "road-dirt-mxmdsmfu-4",
-        "name": "Dirt 3",
-        "type": "dirt",
-        "sidewalk": "none",
-        "median": "double_yellow",
-        "crosswalks": false,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 13.3,
-        "commerceSetback": 2,
-        "commerceSpacing": 0.4,
-        "points": [
-          [
-            58,
-            31.5
-          ],
-          [
-            60.18,
-            8.88
-          ]
-        ]
-      },
-      {
-        "id": "road-dirt-mxmdt1zz-6",
-        "name": "Dirt 4",
-        "type": "dirt",
-        "sidewalk": "none",
-        "median": "double_yellow",
-        "crosswalks": false,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 13.3,
-        "commerceSetback": 2,
-        "commerceSpacing": 0.4,
-        "points": [
-          [
-            2,
-            38
-          ],
-          [
-            -41.5,
-            35
-          ]
-        ]
-      },
-      {
-        "id": "road-residential-mxmdu3gg-7",
-        "name": "Residential 5",
-        "type": "parkway",
-        "sidewalk": "wide",
-        "median": "grass_wide",
-        "crosswalks": true,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 13.3,
-        "commerceSetback": 2,
-        "commerceSpacing": 0.4,
-        "points": [
-          [
-            6.12,
-            4.92
-          ],
-          [
-            2,
-            38
-          ]
-        ]
-      },
-      {
-        "id": "road-residential-mxmdujgz-10",
-        "name": "Residential 6",
-        "type": "residential",
-        "sidewalk": "standard",
-        "median": "double_yellow",
-        "crosswalks": false,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 13.3,
-        "commerceSetback": 2,
-        "commerceSpacing": 0.4,
-        "points": [
-          [
-            57.02,
-            39.15
-          ],
-          [
-            29,
-            38
+            -79,
+            1
           ]
         ]
       }
@@ -779,6 +619,62 @@
       "5,3": "civic",
       "6,3": "civic"
     }
+  },
+  "ground": {
+    "overrides": [
+      {
+        "objectId": "added-17-house-trailer-container",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-19-house-trailer-airstream",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-20-house-trailer-gulfstream",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-32-house-ref3",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-33-house-trailer-container",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-37-house-trailer-gulfstream",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-40-house-trailer-airstream",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-41-house-detailed-ref2",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-43-house-detailed-ref3",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-44-house-mb-stilt",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-45-house-ref3",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-46-house-coastal-stilt",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-47-house-randomStilt",
+        "autoFence": false
+      }
+    ]
   },
   "objects": [
     {
@@ -1540,7 +1436,7 @@
     {
       "id": "lot-07-market-6101",
       "source": "default",
-      "name": "Boat Shed #6101",
+      "name": "Commercial #6101",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -1708,7 +1604,7 @@
     {
       "id": "lot-08-bait-3102",
       "source": "default",
-      "name": "Roadside \"BOATS\" #3102",
+      "name": "Roadside \"FRUIT\" #3102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2086,7 +1982,7 @@
     {
       "id": "lot-11-tacos-3110",
       "source": "default",
-      "name": "Roadside \"BAIT\" #3110",
+      "name": "Roadside \"FISH\" #3110",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2660,7 +2556,7 @@
     {
       "id": "lot-16-diner-6102",
       "source": "default",
-      "name": "Boat Shed #6102",
+      "name": "Commercial #6102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2828,7 +2724,7 @@
     {
       "id": "lot-17-surf-6103",
       "source": "default",
-      "name": "Boat Shed #6103",
+      "name": "Commercial #6103",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2996,7 +2892,7 @@
     {
       "id": "lot-18-juice-4109",
       "source": "default",
-      "name": "Roadside \"CAFE\" #4109",
+      "name": "Roadside \"BOATS\" #4109",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -3654,7 +3550,7 @@
     {
       "id": "lot-23-cottage-2104",
       "source": "default",
-      "name": "Porch Cottage #2104",
+      "name": "Farmhouse #2104",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4004,7 +3900,7 @@
     {
       "id": "lot-27-stilt-2106",
       "source": "default",
-      "name": "Coastal Stilt #2106",
+      "name": "Bayou Cabin #2106",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4088,7 +3984,7 @@
     {
       "id": "lot-28-boats-6202",
       "source": "default",
-      "name": "Boat Shed #6202",
+      "name": "Commercial #6202",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4438,7 +4334,7 @@
     {
       "id": "lot-31-stilt-5102",
       "source": "default",
-      "name": "Coastal Stilt #5102",
+      "name": "Bayou Cabin #5102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4522,7 +4418,7 @@
     {
       "id": "lot-32-cottage-5103",
       "source": "default",
-      "name": "Porch Cottage #5103",
+      "name": "Farmhouse #5103",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4620,7 +4516,7 @@
     {
       "id": "lot-33-stilt-5104",
       "source": "default",
-      "name": "Coastal Stilt #5104",
+      "name": "Bayou Cabin #5104",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4704,7 +4600,7 @@
     {
       "id": "lot-34-fish-5202",
       "source": "default",
-      "name": "Roadside \"HONEY\" #5202",
+      "name": "Roadside \"JUICE\" #5202",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8328,6 +8224,62 @@
       "scale": 1
     },
     {
+      "id": "foliage-tuft-247",
+      "source": "default",
+      "name": "Foliage 252",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -75.596,
+        0,
+        -15.354
+      ],
+      "rotY": 0.689,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-248",
+      "source": "default",
+      "name": "Foliage 253",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        46.063,
+        0,
+        -7.508
+      ],
+      "rotY": 3.9,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-249",
+      "source": "default",
+      "name": "Foliage 254",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -99.14,
+        0,
+        -42.052
+      ],
+      "rotY": 4.821,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-250",
+      "source": "default",
+      "name": "Foliage 255",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -42.294,
+        0,
+        9.102
+      ],
+      "rotY": 4.27,
+      "scale": 1
+    },
+    {
       "id": "pier-south-1",
       "source": "default",
       "name": "South Pier 1",
@@ -8636,396 +8588,286 @@
       "scale": 1
     },
     {
-      "id": "parked-car-1",
-      "source": "default",
-      "name": "Jeepers Dangler",
-      "category": "car",
-      "deleted": true,
+      "id": "added-17-house-trailer-container",
+      "source": "added",
+      "name": "Container Home",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        42.65,
-        0.06,
-        31.4
+        -4.29,
+        0,
+        16.381
       ],
-      "rotY": 1.559,
-      "scale": 1
+      "rotY": 3.088,
+      "scale": 1,
+      "assetType": "house:trailer_container",
+      "seed": 30028,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-2",
-      "source": "default",
-      "name": "Chevre Camero SS",
-      "category": "car",
-      "deleted": true,
+      "id": "added-19-house-trailer-airstream",
+      "source": "added",
+      "name": "Airstream Trailer",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        31.75,
-        0.06,
-        22.88
+        -20.35,
+        0,
+        14.91
       ],
-      "rotY": 3.154,
-      "scale": 1
+      "rotY": 3.088,
+      "scale": 1,
+      "assetType": "house:trailer_airstream",
+      "seed": 28056,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-3",
-      "source": "default",
-      "name": "Fiasco Uno Mille",
-      "category": "car",
-      "deleted": true,
+      "id": "added-20-house-trailer-gulfstream",
+      "source": "added",
+      "name": "Gulfstream Travel Trailer",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        17.85,
-        0.06,
-        13.91
+        -30.987,
+        0,
+        14.59
       ],
-      "rotY": 1.574,
-      "scale": 1
+      "rotY": 3.088,
+      "scale": 1,
+      "assetType": "house:trailer_gulfstream",
+      "seed": 81462,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-4",
-      "source": "default",
-      "name": "Flame Sabre Turbo",
+      "id": "added-23-car-chevette",
+      "source": "added",
+      "name": "Chevre Chevette",
       "category": "car",
-      "deleted": true,
+      "deleted": false,
       "pos": [
-        -43.27,
+        -27.983,
         0.06,
-        17.41
+        12.75
       ],
-      "rotY": 3.138,
-      "scale": 1
+      "rotY": 6.229,
+      "scale": 1,
+      "assetType": "car:chevette",
+      "seed": 1,
+      "roadGen": "road-suburb-mxulwqn4-1|residential",
+      "parentId": "added-20-house-trailer-gulfstream"
     },
     {
-      "id": "parked-car-5",
-      "source": "default",
-      "name": "Meyers Minx Buggy",
-      "category": "car",
-      "deleted": true,
+      "id": "added-32-house-ref3",
+      "source": "added",
+      "name": "Bayou Stilt Cabin",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        45.17,
-        0.06,
-        46.97
+        -25.872,
+        0,
+        -11.346
       ],
-      "rotY": 3.149,
-      "scale": 1
+      "rotY": -0.054,
+      "scale": 1,
+      "assetType": "house:ref3",
+      "seed": 37184,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-6",
-      "source": "default",
-      "name": "Chevre Monza",
-      "category": "car",
-      "deleted": true,
+      "id": "added-33-house-trailer-container",
+      "source": "added",
+      "name": "Container Home",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        -4.5,
-        0.06,
-        31.15
+        -42.056,
+        0,
+        -8.567
       ],
-      "rotY": 3.137,
-      "scale": 1
+      "rotY": -0.054,
+      "scale": 1,
+      "assetType": "house:trailer_container",
+      "seed": 27640,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-7",
-      "source": "default",
-      "name": "Fjord Mustbang Convertible",
-      "category": "car",
-      "deleted": true,
+      "id": "added-37-house-trailer-gulfstream",
+      "source": "added",
+      "name": "Gulfstream Travel Trailer",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        15.3,
-        0.06,
-        37.3
+        -55.514,
+        0,
+        -8.56
       ],
-      "rotY": 3.141,
-      "scale": 1
+      "rotY": -0.054,
+      "scale": 1,
+      "assetType": "house:trailer_gulfstream",
+      "seed": 94989,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-8",
-      "source": "default",
-      "name": "Chevre Camero SS",
+      "id": "added-38-car-tanCompactSedan",
+      "source": "added",
+      "name": "Toyoda Corrala",
       "category": "car",
-      "deleted": true,
+      "deleted": false,
       "pos": [
-        65.18,
+        -58.518,
         0.06,
-        -9.76
+        -6.719
       ],
-      "rotY": 1.566,
-      "scale": 1
+      "rotY": 3.088,
+      "scale": 1,
+      "assetType": "car:tanCompactSedan",
+      "seed": 1,
+      "roadGen": "road-suburb-mxulwqn4-1|residential",
+      "parentId": "added-37-house-trailer-gulfstream"
     },
     {
-      "id": "parked-car-9",
-      "source": "default",
-      "name": "Chevre Impaled '64 Lowrider",
-      "category": "car",
-      "deleted": true,
+      "id": "added-40-house-trailer-airstream",
+      "source": "added",
+      "name": "Airstream Trailer",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        79.54,
-        0.06,
-        23
+        -70.837,
+        0,
+        -9.439
       ],
-      "rotY": 3.132,
-      "scale": 1
+      "rotY": -0.054,
+      "scale": 1,
+      "assetType": "house:trailer_airstream",
+      "seed": 41750,
+      "roadGen": "road-suburb-mxulwqn4-1|residential"
     },
     {
-      "id": "parked-car-10",
-      "source": "default",
-      "name": "Chevre Impaled '64 Lowrider",
-      "category": "car",
-      "deleted": true,
+      "id": "added-41-house-detailed-ref2",
+      "source": "added",
+      "name": "Ref #2 — Coastal Stilt House (detailed)",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        73.52,
-        0.06,
-        28.87
+        15.5,
+        0,
+        14.5
       ],
-      "rotY": 1.574,
-      "scale": 1
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:detailed_ref2",
+      "seed": 63066
     },
     {
-      "id": "parked-car-11",
-      "source": "default",
-      "name": "Schwin Bicycle",
-      "category": "car",
-      "deleted": true,
+      "id": "added-43-house-detailed-ref3",
+      "source": "added",
+      "name": "Ref #3 — Bayou Stilt Cabin (detailed)",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        73.52,
-        0.06,
-        17.13
+        31,
+        0,
+        15
       ],
-      "rotY": 1.581,
-      "scale": 1
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:detailed_ref3",
+      "seed": 30563
     },
     {
-      "id": "parked-car-12",
-      "source": "default",
-      "name": "Folkswagen Gulf",
-      "category": "car",
-      "deleted": true,
+      "id": "added-44-house-mb-stilt",
+      "source": "added",
+      "name": "Lowbank Raised Cottage",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        39.66,
-        0.06,
-        52.07
+        50,
+        0,
+        19
       ],
-      "rotY": 1.583,
-      "scale": 1
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:mb-stilt",
+      "seed": 72021
     },
     {
-      "id": "parked-car-13",
-      "source": "default",
-      "name": "Merciless E350",
-      "category": "car",
-      "deleted": true,
+      "id": "added-45-house-ref3",
+      "source": "added",
+      "name": "Bayou Stilt Cabin",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        -20.98,
-        0.06,
-        -10.71
+        68,
+        0,
+        19
       ],
-      "rotY": 3.13,
-      "scale": 1
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:ref3",
+      "seed": 37526
     },
     {
-      "id": "parked-car-14",
-      "source": "default",
-      "name": "Folkswagen Gulf",
-      "category": "car",
-      "deleted": true,
+      "id": "added-46-house-coastal-stilt",
+      "source": "added",
+      "name": "Coastal Stilt House",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        -64.43,
-        0.06,
-        17.41
+        86,
+        0,
+        22.5
       ],
-      "rotY": 3.126,
-      "scale": 1
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:coastal_stilt",
+      "seed": 99853,
+      "garage": {
+        "enabled": true,
+        "buyable": true,
+        "price": 2500,
+        "capacity": 4,
+        "allowedKinds": [
+          "car"
+        ],
+        "label": "Coastal Stilt House",
+        "doorOffset": [
+          0,
+          6.5
+        ],
+        "spawnOffset": [
+          0,
+          10.5
+        ],
+        "spawnHeadingOffset": 0
+      }
     },
     {
-      "id": "parked-car-15",
-      "source": "default",
-      "name": "Volvlo 240 Brick",
-      "category": "car",
-      "deleted": true,
+      "id": "added-47-house-randomStilt",
+      "source": "added",
+      "name": "Random stilt home",
+      "category": "building",
+      "deleted": false,
       "pos": [
-        71.19,
-        0.06,
-        -3.9
+        76.5,
+        0,
+        -1.5
       ],
-      "rotY": 3.146,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-16",
-      "source": "default",
-      "name": "Chevre Opala Diplomata",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -16.74,
-        0.06,
-        23.64
-      ],
-      "rotY": 1.558,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-17",
-      "source": "default",
-      "name": "Fjord F-OneFiddy",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        59.17,
-        0.06,
-        -3.9
-      ],
-      "rotY": 3.138,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-18",
-      "source": "default",
-      "name": "Fjord F-OneFiddy",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -53.85,
-        0.06,
-        26.08
-      ],
-      "rotY": 1.572,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-19",
-      "source": "default",
-      "name": "Linguini Hurricane",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -27.06,
-        0.06,
-        -16.63
-      ],
-      "rotY": 1.58,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-20",
-      "source": "default",
-      "name": "Phony Kart Go-Kart",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -59.79,
-        0.06,
-        -12.66
-      ],
-      "rotY": 3.141,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-21",
-      "source": "default",
-      "name": "Fjord Deuce Hot Rod",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -16.74,
-        0.06,
-        10.66
-      ],
-      "rotY": 1.566,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-22",
-      "source": "default",
-      "name": "Polar-Ice RZR Buggy",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        65.3,
-        0.06,
-        16.51
-      ],
-      "rotY": 1.583,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-23",
-      "source": "default",
-      "name": "Chevre Monza",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -24.68,
-        0.06,
-        17.15
-      ],
-      "rotY": 3.155,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-24",
-      "source": "default",
-      "name": "Folkswagen Gol Quadrado",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        65.3,
-        0.06,
-        28.67
-      ],
-      "rotY": 1.558,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-25",
-      "source": "default",
-      "name": "Fjord Exploder",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        34.15,
-        0.06,
-        46.97
-      ],
-      "rotY": 3.156,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-26",
-      "source": "default",
-      "name": "Fiasco Palio",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -31.04,
-        0.06,
-        15.01
-      ],
-      "rotY": 3.139,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-27",
-      "source": "default",
-      "name": "Wespa Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        25.57,
-        0.06,
-        37.42
-      ],
-      "rotY": 0.153,
-      "scale": 1
-    },
-    {
-      "id": "parked-car-28",
-      "source": "default",
-      "name": "Wespa Scooter",
-      "category": "car",
-      "deleted": true,
-      "pos": [
-        -14.74,
-        0.06,
-        30.17
-      ],
-      "rotY": 2.748,
-      "scale": 1
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:randomStilt",
+      "seed": 86101
     }
-  ]
+  ],
+  "traffic": {
+    "spacing": 24,
+    "limit": 47,
+    "roads": {}
+  },
+  "furniture": {
+    "hiddenLamps": [
+      "90_-14.5",
+      "90.3_-10",
+      "90_-2.3"
+    ]
+  }
 }

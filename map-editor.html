@@ -116,15 +116,16 @@
   button.danger:hover { background: #7a2d2d; }
   label.check { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600;
     color: #e3eaf2; cursor: pointer; line-height: 1.4; }
-  #pedPanel { left: 246px; bottom: 48px; width: 286px; max-height: 65vh; overflow: auto;
+  #pedPanel, #trafficPanel { left: 246px; bottom: 48px; width: 286px; max-height: 65vh; overflow: auto;
     display: grid; gap: 9px; padding: 13px; font-size: 12px; }
-  #pedPanel label, #pedPanel header, #pedPanel footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  #pedPanel strong { color: #f6c667; font-size: 14px; }
-  #pedPanel input[type=number] { width: 80px; }
-  #pedPanel select { max-width: 100%; min-width: 0; }
-  #pedPanel .note { margin: 0; }
-  #pedStats { color: #68e8d0; line-height: 1.5; }
-  @media(max-width: 960px) { #pedPanel { left: 8px; } }
+  #pedPanel label, #pedPanel header, #pedPanel footer,
+  #trafficPanel label, #trafficPanel header, #trafficPanel footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #pedPanel strong, #trafficPanel strong { color: #f6c667; font-size: 14px; }
+  #pedPanel input[type=number], #trafficPanel input[type=number] { width: 80px; }
+  #pedPanel select, #trafficPanel select { max-width: 100%; min-width: 0; }
+  #pedPanel .note, #trafficPanel .note { margin: 0; }
+  #pedStats, #trafficStats { color: #68e8d0; line-height: 1.5; }
+  @media(max-width: 960px) { #pedPanel, #trafficPanel { left: 8px; } }
   #palette { top: 0; left: 0; width: 236px; height: 100vh; height: 100dvh;
     overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px; font-size: 13px;
     border-radius: 0; border-left: 0; border-top: 0; border-bottom: 0; }
@@ -394,6 +395,22 @@
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
   </div>
 </div>
+
+<section id="trafficPanel" class="panel" hidden aria-label="Traffic simulation">
+  <header><strong>Vehicle traffic</strong><button id="trafficClose" aria-label="Close traffic simulation">×</button></header>
+  <output id="trafficStats"></output>
+  <label>Spacing (m per vehicle) <input type="number" id="trafficSpacing" min="12" max="200" /></label>
+  <label>Vehicle limit <input type="number" id="trafficLimit" min="0" max="120" /></label>
+  <select id="trafficRoad" aria-label="Road to adjust"></select>
+  <label>Road density (×) <input type="number" id="trafficWeight" min="0" max="4" step="0.25" disabled /></label>
+  <p class="note" id="trafficHint"></p>
+  <p class="note">Density edits save with the map. Toggle Routes to view lane flow.</p>
+  <footer>
+    <label><input type="checkbox" id="trafficLines" /> Routes</label>
+    <select id="trafficSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <button id="trafficRestart">Restart</button>
+  </footer>
+</section>
 
 <section id="pedPanel" class="panel" hidden aria-label="Pedestrian simulation">
   <header><strong>Pedestrian traffic</strong><button id="pedClose" aria-label="Close pedestrian simulation">×</button></header>
@@ -1173,13 +1190,17 @@ view.scene.add(grid);
 const flowWarnings = new EditorFlowWarnings($("flowWarnings"));
 const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
   $("btnTraffic").textContent = count == null ? "Traffic (;)" : `Stop (${count}/${target}) (;)`;
-}, setStatus);
+}, setStatus, settings => {
+  currentTraffic = settings;
+  pushHistory({ refreshGround: false });
+}, () => { needsRender = true; });
 for (const [id, option] of [["btnTraffic", "running"], ["btnFlow", "showFlow"]]) {
   const button = $(id);
   button.addEventListener("click", () => {
     traffic[option] = !traffic[option];
     button.classList.toggle("active", traffic[option]);
     button.setAttribute("aria-pressed", String(traffic[option]));
+    traffic.syncPanel();
   });
 }
 
@@ -1195,6 +1216,7 @@ let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStr
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
+let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
@@ -1567,6 +1589,7 @@ function serializeState() {
       zones: currentZones,
       storyAnchors: currentStoryAnchors,
       pedestrians: currentPedestrians,
+      traffic: currentTraffic,
       ...(currentFurniture ? { furniture: currentFurniture } : {}),
       ground: groundSettings,
       objects,
@@ -1592,7 +1615,9 @@ function applyState(state, changes = null) {
   groundSettings = normalized.ground;
   currentStoryAnchors = normalized.storyAnchors || {};
   currentPedestrians = normalized.pedestrians;
+  currentTraffic = normalized.traffic;
   pedPreview.invalidate();
+  traffic.invalidate();
   const furnitureChanged = JSON.stringify(normalized.furniture || null) !== JSON.stringify(currentFurniture || null);
   currentFurniture = normalized.furniture ? structuredClone(normalized.furniture) : null;
   const shapeChanged = changes ? changes.terrain || changes.roads : terrainPreviewActive ||

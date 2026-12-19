@@ -27,13 +27,20 @@ export class EditorPedestrians {
     el("pedLines").onchange = () => { if (this.lines) this.lines.visible = el("pedLines").checked; };
     el("pedRestart").onclick = () => this.invalidate();
     for (const id of ["pedSpacing", "pedLimit", "pedWeight"]) {
-      el(id).onchange = () => {
+      const input = el(id);
+      const apply = () => {
         if (!this.manager) return;
+        const val = input.valueAsNumber;
+        if (!Number.isFinite(val)) return;
         const settings = pedestrianSettings(this.map.pedestrians, this.map.roads.paths);
-        if (id === "pedWeight") settings.roads[el("pedRoad").value] = el(id).valueAsNumber;
-        else settings[id === "pedSpacing" ? "spacing" : "limit"] = el(id).valueAsNumber;
+        if (id === "pedWeight") settings.roads[el("pedRoad").value] = val;
+        else settings[id === "pedSpacing" ? "spacing" : "limit"] = val;
         save(pedestrianSettings(settings, this.map.roads.paths));
+        this.invalidate();
+        redraw();
       };
+      input.oninput = apply;
+      input.onchange = apply;
     }
   }
 
@@ -54,8 +61,8 @@ export class EditorPedestrians {
     const people = manager.spawnDefaultPopulation({ drivers: 0 });
     const { nodes, sidewalkLength, population } = manager.network;
     const settings = pedestrianSettings(map.pedestrians, map.roads.paths);
-    el("pedSpacing").value = settings.spacing;
-    el("pedLimit").value = settings.limit;
+    if (document.activeElement !== el("pedSpacing")) el("pedSpacing").value = settings.spacing;
+    if (document.activeElement !== el("pedLimit")) el("pedLimit").value = settings.limit;
     const road = el("pedRoad");
     const previous = road.value;
     road.replaceChildren(new Option("All roads", ""));
@@ -107,7 +114,7 @@ export class EditorPedestrians {
     const localCount = this.manager.npcs.filter(n => n.routineId === "stroll" &&
       this.manager.network.nodes[n.routineState.currentNodeId]?.roadId === id).length;
     el("pedWeight").disabled = !id || !available;
-    el("pedWeight").value = settings.roads[id] ?? 1;
+    if (document.activeElement !== el("pedWeight")) el("pedWeight").value = settings.roads[id] ?? 1;
     el("pedHint").textContent = !id ? "Select a road to adjust its share of civilians." :
       !available ? "No usable sidewalk here. Check curb style and obstacles." :
       localCount + " civilian spawns on this road (orange). Set density to 0 to disable.";

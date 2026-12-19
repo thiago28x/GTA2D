@@ -217,8 +217,8 @@ export function createRoadPavementTest(map) {
 }
 
 export function getLampSpots(map, utilityPoles) {
-  if (map?.regionId === "rust-harbor-3" || map?.terrain?.roadsideLights) {
-    // Light its authored streets from existing poles rather than the legacy grid.
+  if (map?.regionId === "rust-harbor-3" || map?.terrain?.roadsideLights || Array.isArray(map?.roads?.paths)) {
+    // Light authored streets from existing poles rather than the legacy grid.
     return (utilityPoles ?? getRoadLayout(map).poles).map(pole => ({
       x: pole.x, z: pole.z, dirX: pole.roadwardX, dirZ: pole.roadwardZ,
       onUtilityPole: true,

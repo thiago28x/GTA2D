@@ -322,15 +322,7 @@ export class PixelGameRenderer {
       "wheel",
       (e) => {
         e.preventDefault();
-        if (e.deltaMode === 0 && !e.ctrlKey) {
-          this.isOrbiting = true;
-          this.orbitBy(e.deltaX, e.deltaY);
-          clearTimeout(orbitReleaseTimer);
-          orbitReleaseTimer = window.setTimeout(() => {
-            this.isOrbiting = false;
-            orbitReleaseTimer = null;
-          }, 600);
-        } else if (e.deltaY !== 0) {
+        if (e.deltaY !== 0) {
           const factor = e.deltaY > 0 ? 0.9 : 1.1;
           const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
           const maxZoom = this.mode === "overview" ? 6 : 1.8;

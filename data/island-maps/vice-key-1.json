@@ -4907,22 +4907,6 @@
             -4.031
           ]
         ]
-      },
-      {
-        "id": "drive-vk-lot-45",
-        "name": "Private approach",
-        "width": 1.65,
-        "surface": "concrete",
-        "points": [
-          [
-            112.665,
-            22.659
-          ],
-          [
-            113.163,
-            27.064
-          ]
-        ]
       }
     ]
   },
@@ -6639,6 +6623,38 @@
             -5.89
           ]
         ]
+      },
+      {
+        "id": "road-lane-mxut04zy-1",
+        "name": "Lane 27",
+        "type": "lane",
+        "sidewalk": "none",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": true,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 0.85,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 0,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            110.05,
+            20.77
+          ],
+          [
+            111.7,
+            47.55
+          ]
+        ]
       }
     ]
   },
@@ -7723,7 +7739,8 @@
       "3y8xyajyqcqu",
       "1o8wnn99iyms7",
       "7bz76ga3sbfg",
-      "13he1tw1sp7kdy"
+      "13he1tw1sp7kdy",
+      "1gfvm71py7zpn"
     ]
   },
   "objects": [
@@ -10299,30 +10316,6 @@
       "seed": 6440
     },
     {
-      "id": "vk-lot-243",
-      "source": "added",
-      "name": "Fig 491",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        131.65,
-        0,
-        18.64
-      ],
-      "rotY": -2.15,
-      "scale": 0.989,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref3",
-      "seed": 6443
-    },
-    {
       "id": "vk-lot-248",
       "source": "added",
       "name": "Fig 501",
@@ -12299,22 +12292,6 @@
       "seed": 7582
     },
     {
-      "id": "vk-green-1203",
-      "source": "added",
-      "name": "leafy",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -61.546,
-        0,
-        -18.339
-      ],
-      "rotY": 0.01,
-      "scale": 0.98,
-      "assetType": "leafy",
-      "seed": 7583
-    },
-    {
       "id": "vk-green-1206",
       "source": "added",
       "name": "grass",
@@ -12361,22 +12338,6 @@
       "scale": 0.864,
       "assetType": "bush",
       "seed": 7588
-    },
-    {
-      "id": "vk-green-1316",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        122.305,
-        0,
-        29.426
-      ],
-      "rotY": 4.094,
-      "scale": 0.79,
-      "assetType": "grass",
-      "seed": 7589
     },
     {
       "id": "vk-green-1346",
@@ -12881,9 +12842,9 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        116,
+        115.5,
         0,
-        90.5
+        90
       ],
       "rotY": -0.122,
       "scale": 0.85,
@@ -12897,11 +12858,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        193.13,
+        195,
         0,
-        93.1
+        93.5
       ],
-      "rotY": 0,
+      "rotY": 0.759,
       "scale": 0.94,
       "assetType": "pier:short",
       "seed": 1
@@ -12913,11 +12874,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        225,
+        224,
         0,
-        72
+        71
       ],
-      "rotY": -8.639,
+      "rotY": -9.006,
       "scale": 0.83,
       "assetType": "pier:short",
       "seed": 1
@@ -13811,22 +13772,6 @@
       "seed": 8586
     },
     {
-      "id": "vk-polish-ridge-lot-edge-389",
-      "source": "added",
-      "name": "ridge lot edge",
-      "category": "fence",
-      "deleted": false,
-      "pos": [
-        126.162,
-        0,
-        25.753
-      ],
-      "rotY": -2.15,
-      "scale": 0.84,
-      "assetType": "hedge",
-      "seed": 8588
-    },
-    {
       "id": "vk-polish-shop-service-corner-390",
       "source": "added",
       "name": "shop service corner",
@@ -14369,70 +14314,6 @@
       "scale": 1.136,
       "assetType": "bush",
       "seed": 8641
-    },
-    {
-      "id": "vk-polish-district-greens-443",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        114.46,
-        0,
-        38.817
-      ],
-      "rotY": 7.2,
-      "scale": 0.918,
-      "assetType": "bush",
-      "seed": 8642
-    },
-    {
-      "id": "vk-polish-district-greens-444",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        119.148,
-        0,
-        29.601
-      ],
-      "rotY": 12,
-      "scale": 1.24,
-      "assetType": "bush",
-      "seed": 8643
-    },
-    {
-      "id": "vk-polish-district-greens-445",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        110.749,
-        0,
-        40.011
-      ],
-      "rotY": 12.566,
-      "scale": 1.01,
-      "assetType": "bush",
-      "seed": 8644
-    },
-    {
-      "id": "vk-polish-district-greens-446",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        108.768,
-        0,
-        27.932
-      ],
-      "rotY": 12.566,
-      "scale": 1.022,
-      "assetType": "bush",
-      "seed": 8645
     },
     {
       "id": "vk-polish-district-greens-447",
@@ -16196,9 +16077,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        122.876,
+        126.5,
         0,
-        -40.963
+        -41
       ],
       "rotY": -2.817,
       "scale": 1,
@@ -19586,23 +19467,6 @@
       "parentId": "vk-lot-192"
     },
     {
-      "id": "vk-home-pad-826",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        131.65,
-        0,
-        18.64
-      ],
-      "rotY": -2.15,
-      "scale": 0.913,
-      "assetType": "house:rh-homepadsquare",
-      "seed": 26825,
-      "parentId": "vk-lot-243"
-    },
-    {
       "id": "vk-home-pad-827",
       "source": "added",
       "name": "Tan house foundation",
@@ -22340,40 +22204,6 @@
       "parentId": "vk-lot-192"
     },
     {
-      "id": "vk-home-yard-1067",
-      "source": "added",
-      "name": "barrel",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        133.4,
-        0,
-        13.384
-      ],
-      "rotY": -2.032,
-      "scale": 0.954,
-      "assetType": "barrel",
-      "seed": 27066,
-      "parentId": "vk-lot-243"
-    },
-    {
-      "id": "vk-home-yard-1068",
-      "source": "added",
-      "name": "lawnChair",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        132.226,
-        0,
-        12.616
-      ],
-      "rotY": -2.198,
-      "scale": 1.081,
-      "assetType": "lawnChair",
-      "seed": 27067,
-      "parentId": "vk-lot-243"
-    },
-    {
       "id": "vk-home-yard-1069",
       "source": "added",
       "name": "mailbox",
@@ -23502,22 +23332,6 @@
       "seed": 27147
     },
     {
-      "id": "vk-home-brush-1149",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        120.66,
-        0,
-        35.292
-      ],
-      "rotY": 0.804,
-      "scale": 0.993,
-      "assetType": "grass",
-      "seed": 27148
-    },
-    {
       "id": "vk-home-brush-1150",
       "source": "added",
       "name": "Island foliage brush",
@@ -23916,22 +23730,6 @@
       "scale": 1.129,
       "assetType": "leafy",
       "seed": 27177
-    },
-    {
-      "id": "vk-home-brush-1179",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        123.228,
-        0,
-        35.926
-      ],
-      "rotY": 2.6,
-      "scale": 0.94,
-      "assetType": "palm",
-      "seed": 27178
     },
     {
       "id": "vk-home-brush-1180",
@@ -25374,22 +25172,6 @@
       "seed": 27288
     },
     {
-      "id": "vk-home-brush-1290",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        110.293,
-        0,
-        34.724
-      ],
-      "rotY": 5.178,
-      "scale": 1.101,
-      "assetType": "bush",
-      "seed": 27289
-    },
-    {
       "id": "vk-home-brush-1291",
       "source": "added",
       "name": "Island foliage brush",
@@ -26566,11 +26348,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        58.7,
+        42.5,
         0,
-        87.719
+        77.5
       ],
-      "rotY": 0,
+      "rotY": -0.27,
       "scale": 1,
       "assetType": "pier:medium",
       "seed": 20856
@@ -27516,46 +27298,17 @@
       "parentId": "story-pay-n-spray"
     },
     {
-      "id": "vk-dealership-1",
-      "source": "added",
-      "name": "Vice Key Auto Sales",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        121.77,
-        0,
-        61.71
-      ],
-      "rotY": -3.026,
-      "scale": 1,
-      "assetType": "house:autoDealership",
-      "seed": 6200,
-      "dealership": {
-        "enabled": true,
-        "label": "Vice Key Auto Sales",
-        "doorOffset": [
-          0,
-          5.5
-        ],
-        "spawnOffset": [
-          0,
-          8.8
-        ],
-        "spawnHeadingOffset": 0
-      }
-    },
-    {
       "id": "vk-public-garage-1",
       "source": "added",
       "name": "Vice Key Public Garage",
       "category": "building",
       "deleted": false,
       "pos": [
-        118,
+        121.5,
         0,
-        32.5
+        33
       ],
-      "rotY": -2.789,
+      "rotY": -1.509,
       "scale": 1,
       "assetType": "house:enclosedGaragePublic",
       "seed": 6202,
@@ -27890,7 +27643,7 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        41.5,
+        39.5,
         0,
         70
       ],
@@ -28386,11 +28139,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -74,
+        -71,
         0,
-        -20.5
+        -21
       ],
-      "rotY": 6.021,
+      "rotY": 0.029,
       "scale": 1,
       "assetType": "house:tikiBar",
       "seed": 899
@@ -28435,11 +28188,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -79,
+        -78.5,
         0,
         14.5
       ],
-      "rotY": -0.325,
+      "rotY": -0.063,
       "scale": 1,
       "assetType": "house:policeStation",
       "seed": 96331
@@ -28451,16 +28204,74 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -65.5,
+        -64.5,
         0,
-        20
+        19
       ],
-      "rotY": 0,
+      "rotY": -0.024,
       "scale": 1,
       "assetType": "house:donutShop",
       "seed": 33874
+    },
+    {
+      "id": "added-1-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        271.5,
+        0,
+        19
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 98235
+    },
+    {
+      "id": "added-2-pier-medium",
+      "source": "added",
+      "name": "Medium Pier (12m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        268,
+        0,
+        -6.5
+      ],
+      "rotY": 1.833,
+      "scale": 1,
+      "assetType": "pier:medium",
+      "seed": 8198
+    },
+    {
+      "id": "added-3-pier-long",
+      "source": "added",
+      "name": "Long Pier (16m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        208.5,
+        0,
+        -90
+      ],
+      "rotY": 0.57,
+      "scale": 1,
+      "assetType": "pier:long",
+      "seed": 44526
     }
   ],
+  "pedestrians": {
+    "spacing": 12,
+    "limit": 156,
+    "roads": {}
+  },
+  "traffic": {
+    "spacing": 60,
+    "limit": 58,
+    "roads": {}
+  },
   "furniture": {
     "movedPoles": {
       "80.7_10.6": [
@@ -28570,10 +28381,5 @@
         "roadwardZ": -1
       }
     ]
-  },
-  "pedestrians": {
-    "spacing": 12,
-    "limit": 156,
-    "roads": {}
   }
 }

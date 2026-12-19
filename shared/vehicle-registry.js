@@ -1,4 +1,5 @@
 import { SpatialGrid } from "./spatial-grid.js";
+import { trafficPopulation } from "./traffic-settings.js";
 import {
   canMoveTo,
   isTwoWheeler,
@@ -92,7 +93,11 @@ export class VehicleRegistry {
     }
 
     if (trafficCount > 0 && this.trafficGraph) {
-      const fleet = spawnTrafficFleet(trafficCount, this.trafficGraph, this.rng, parkedVehicles);
+      const target = map?.traffic
+        ? trafficPopulation(this.trafficGraph.lanes, map.traffic, map.roads?.paths, trafficCount)
+        : null;
+      const fleetCount = target ? target.population : trafficCount;
+      const fleet = spawnTrafficFleet(fleetCount, this.trafficGraph, this.rng, parkedVehicles, target?.settings);
       for (let i = 0; i < fleet.length; i++) {
         const tv = fleet[i];
         this.spawnVehicle({
@@ -287,6 +292,7 @@ export class VehicleRegistry {
       if (id === excludeNetId) continue;
       const v = this.vehicles.get(id);
       if (!v) continue;
+      if (v.state === VEHICLE_STATE.TRAFFIC && v.trafficData?.collisionBypassTimer > 0) continue;
       out.push(vehicleObstacle(v));
     }
     return out;
@@ -304,6 +310,7 @@ export class VehicleRegistry {
       if ((other.altitude || 0) > 3.5) continue;
       const traffic = other.trafficData;
       if (traffic) {
+        if (traffic.collisionBypassTimer > 0) continue;
         other.knockbackVx = traffic.knockbackVx;
         other.knockbackVz = traffic.knockbackVz;
       }
