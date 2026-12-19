@@ -20,7 +20,7 @@ export function fitSitePads(pads, ground, id, lotId, options, map) {
     }
     if (!automatic) return trimmed;
     for (const pad of pads) {
-      if (pad.userData.lawn || pad.userData.isDriveway) pad.visible = false;
+      if (pad.userData.lawn || (pad.userData.isDriveway && !pad.userData.keepPad)) pad.visible = false;
     }
   }
   return trimmed;

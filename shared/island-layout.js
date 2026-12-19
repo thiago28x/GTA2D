@@ -20,6 +20,7 @@ import { buildStiltPlatform } from "./stilt-house-layout.js";
 import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
 import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
 import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
+import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -96,6 +97,15 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
       ] };
     }
   }
+  if (arch === "floridaSuburban") {
+    const layout = suburbanLayout(recipe);
+    size.bodyParts = suburbanPartBoxes(layout, factor);
+    const { minX, maxX, minZ, maxZ } = suburbanBodyBounds(layout);
+    size.body = {
+      halfW: Math.max(-minX, maxX) * factor, halfD: (maxZ-minZ) * factor / 2,
+      offsetZ: (minZ+maxZ) * factor / 2,
+    };
+  }
   if (arch === "waveMall") size.bodyParts = waveMallBodyParts(factor);
   if (arch === "cherryPoppers") size.bodyParts = cherryPoppersBodyParts(factor);
   if (arch === "stiltHouse") {
@@ -107,6 +117,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
 function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "floridaSuburban") {
+    const [w, d] = suburbanLayout(recipe).lot.map(n => n * effectiveScale);
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
   if (arch === "cherryPoppers") {
     const w = CHERRY_POPPERS.lotW * effectiveScale, d = CHERRY_POPPERS.lotD * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
@@ -323,7 +337,7 @@ export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWi
   return true;
 }
 
-const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse"]);
+const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse", "floridaSuburban"]);
 
 // Reverse lookup so default lots built from a PRESETS entry report their key.
 const PRESET_KEY_BY_RECIPE = new Map(Object.entries(PRESETS).map(([key, recipe]) => [recipe, key]));

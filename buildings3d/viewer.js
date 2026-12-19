@@ -390,7 +390,7 @@ els.signTextInput.addEventListener("input", () => {
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
   const modelScale = currentRecipe.modelScale ?? 1;
-  if (currentRecipe.archetype === "cherryPoppers") {
+  if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban") {
     currentRecipe.seed = seed;
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();

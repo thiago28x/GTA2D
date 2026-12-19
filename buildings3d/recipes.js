@@ -1,3 +1,5 @@
+import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
+
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
   return () => {
@@ -543,7 +545,21 @@ export const HOTEL_PALETTES = HOTEL_SCHEMES.map((scheme) => ({
   signBorder: scheme.sign,
 }));
 
+function floridaFamilyHome(suburban, label, seed) {
+  const colors = FLORIDA_HOME_LAYOUTS[suburban].palette;
+  return {
+    archetype: "floridaSuburban", category: "family", label, suburban, seed,
+    palette: { ...colors, name: label, roofTrim: colors.trim, foundation: "#c0b5a2" },
+    roofStyle: "shingles", features: { yardBase: true },
+  };
+}
+
 export const PRESETS = {
+  biscayne_l_wing: floridaFamilyHome("biscayne", "Biscayne L-Wing Ranch", 7601),
+  coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
+  suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
+  palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend Garage House", 7604),
+
   ref6: {
     archetype: "bungalow",
     category: "family",

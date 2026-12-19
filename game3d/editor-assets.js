@@ -67,7 +67,7 @@ function varyPresetRecipe(base, seed) {
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
   // These storefronts keep their branded colors on every placement.
-  if (base.archetype === "donutShop" || base.archetype === "midnightBar") return recipe;
+  if (["donutShop", "midnightBar", "floridaSuburban"].includes(base.archetype)) return recipe;
   if (base.archetype !== "civicStation" && PALETTE_LIST.length) {
     recipe.palette = structuredClone(PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)]);
   }

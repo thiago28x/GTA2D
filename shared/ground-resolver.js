@@ -9,6 +9,7 @@ import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { WAVE_MALL } from "./wave-mall.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
+import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 export const GROUND_RESOLVER_VERSION = 5;
 export const GROUND_SURFACE_KINDS = new Set([
@@ -61,6 +62,9 @@ const RESIDENTIAL_CATEGORIES = new Set(["family", "trailer", "stilt", "rich"]);
 
 function allowsAutoFence(map, entry, footprint, override) {
   if (typeof override?.autoFence === "boolean") return override.autoFence;
+  if (footprint.arch === "floridaSuburban") {
+    return suburbanHasFence(entry.seed && entry.seed !== 1 ? entry.seed : footprint.recipe.seed);
+  }
   if (map.regionId !== "vice-key-1" || !RESIDENTIAL_CATEGORIES.has(footprint.recipe?.category)) return true;
   // Keep roughly half of residential plots open. Use the stable ID, not lot
   // position or iteration order, so moving/editing other lots never rerolls it.
@@ -425,6 +429,18 @@ function recipeFootprint(assetType, seed, scale) {
     const ww = ((recipe.parking?.width || 8.6) + 0.5) * factor;
     const dd = ((recipe.parking?.depth || 6.8) + 0.5) * factor;
     return { w: ww, d: dd, halfW: ww / 2, halfD: dd / 2, offsetZ: 0, arch, recipe, flat: true };
+  }
+  if (arch === "floridaSuburban") {
+    const layout = suburbanLayout(recipe);
+    const { minX, maxX, minZ, maxZ } = suburbanBodyBounds(layout);
+    const d = (maxZ-minZ) * factor;
+    const w = Math.max(-minX, maxX) * 2 * factor;
+    const drive = suburbanDrive(layout);
+    return { w, d, halfW: w/2, halfD: d/2, offsetZ: (minZ+maxZ)*factor/2, arch, recipe, flat: false,
+      parts: suburbanPartBoxes(layout, factor),
+      garageDrive: { x: drive.x*factor, z: drive.z*factor, halfW: drive.halfW*factor,
+        halfD: drive.halfD*factor, heading: drive.heading },
+    };
   }
   if (arch === "midnightBar") {
     w = recipe.bar.lotWidth; d = recipe.bar.lotDepth;
@@ -1172,6 +1188,14 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
     return out;
   };
+  const footprintParts = (owner) => {
+    if (!owner.fp?.parts) return orientedRectPart(owner.x, owner.z, owner.halfW, owner.halfD,
+      owner.rotY, owner.offsetZ || 0);
+    return owner.fp.parts.flatMap(part => {
+      const [x,z] = localToWorld(owner.x, owner.z, owner.rotY, part.x, part.z);
+      return orientedRectPart(x, z, part.halfW, part.halfD, owner.rotY + part.heading);
+    });
+  };
   const checkDriveway = (owner, port, width) => {
     const candidates = [];
     for (const info of roadInfo) {
@@ -1202,8 +1226,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const cbox = partsBBox(clipped);
       const blockers = [];
       for (const b of nearbyBuildings(cbox.minX, cbox.minZ, cbox.maxX, cbox.maxZ)) {
-        const bRect = orientedRectPart(b.x, b.z, b.halfW, b.halfD, b.rotY, b.offsetZ || 0);
-        blockers.push(bRect);
+        blockers.push(footprintParts(b));
       }
       if (blockers.length) clipped = differenceParts(clipped, blockers);
       if (!clipped.length) continue;
@@ -1243,13 +1266,24 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const portCandidates = [];
       const frontZ = owner.halfD + 0.05;
       const sideX = owner.halfW + 0.05;
-      portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, 0, frontZ));
-      if (owner.halfW > 2) {
-        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, owner.halfW * 0.45, frontZ));
-        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -owner.halfW * 0.45, frontZ));
+      const garage = owner.fp.garageDrive;
+      if (garage) {
+        // Join the actual garage apron to the nearest permissible road. If the
+        // lot is tight, start from the middle of the same apron, never the front door.
+        for (const t of [.96,.68,.30,0,-.40]) {
+          const dist=t*garage.halfD;
+          portCandidates.push(localToWorld(owner.x,owner.z,owner.rotY,
+            garage.x+Math.sin(garage.heading)*dist, garage.z+Math.cos(garage.heading)*dist));
+        }
+      } else {
+        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, 0, frontZ));
+        if (owner.halfW > 2) {
+          portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, owner.halfW * 0.45, frontZ));
+          portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -owner.halfW * 0.45, frontZ));
+        }
+        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, sideX, 0));
+        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -sideX, 0));
       }
-      portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, sideX, 0));
-      portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -sideX, 0));
       let found = null;
       for (const port of portCandidates) {
         if (!pointInParts(port[0], port[1], owner.lot)) continue;
@@ -1296,6 +1330,12 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
   }
   for (const d of driveways) openingPolygons.push(d.parts);
+  for (const owner of owners) {
+    const drive = owner.fp.garageDrive;
+    if (!drive) continue;
+    const [x,z] = localToWorld(owner.x,owner.z,owner.rotY,drive.x,drive.z);
+    openingPolygons.push(orientedRectPart(x,z,drive.halfW,drive.halfD,owner.rotY+drive.heading));
+  }
   let fenceMask = buildable;
   if (buildable.length && openingPolygons.length) {
     fenceMask = differenceParts(buildable, openingPolygons);
@@ -1349,8 +1389,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
       minZ: fp.center[1] - radius * 2, maxZ: fp.center[1] + radius * 2 };
     let insideBuilding = false;
     for (const b of nearbyBuildings(cbox.minX, cbox.minZ, cbox.maxX, cbox.maxZ)) {
-      const bRect = orientedRectPart(b.x, b.z, b.halfW, b.halfD, b.rotY, b.offsetZ || 0);
-      if (pointInParts(fp.center[0], fp.center[1], bRect)) { insideBuilding = true; break; }
+      if (pointInParts(fp.center[0], fp.center[1], footprintParts(b))) { insideBuilding = true; break; }
     }
     if (insideBuilding) {
       carResults.set(car.entry.id, { valid: false, reason: "inside-building" });
@@ -1413,7 +1452,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const padBox = partsBBox(padParts);
       const blockers = [];
       for (const b of nearbyBuildings(padBox.minX, padBox.minZ, padBox.maxX, padBox.maxZ)) {
-        blockers.push(orientedRectPart(b.x, b.z, b.halfW, b.halfD, b.rotY, b.offsetZ || 0));
+        blockers.push(footprintParts(b));
       }
       // Never re-paint over existing ground surfaces, driveways or car pads.
       for (const s of surfaces) {
