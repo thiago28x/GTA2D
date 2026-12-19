@@ -540,6 +540,9 @@
     </div>
     <p class="note" id="poleStatsNote" style="margin:6px 0"></p>
     <p class="note" style="margin:4px 0 8px">Amber rings = utility poles · Cyan rings = streetlights. Drag any ring to reposition it, or press Delete while selected.</p>
+    <div class="btn-row" style="margin-bottom:6px">
+      <button id="btnPoleAutoClear" style="width:100%" title="Check every utility pole against buildings, parking lots, driveways, planters & trees; slide blocked poles along the sidewalk, remove unplaceable ones, and fill large gaps">Auto-Clear Poles</button>
+    </div>
     <div class="btn-row">
       <button id="btnPoleDeleteSelected" class="danger" disabled>Delete Selected</button>
       <button id="btnPoleResetEdits" title="Restore all deleted/moved poles and remove manually added ones">Reset Edits</button>
@@ -913,6 +916,7 @@ void refreshEditorErrors();
 <script type="module">
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
+import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 
@@ -4794,6 +4798,54 @@ const poleEditor = (() => {
     setStatus("Reset all manual pole & streetlight edits.");
   }
 
+  function autoClear() {
+    const buildingBoxes = [];
+    const propBoxes = [];
+    const trunks = [];
+    for (const rec of records.values()) {
+      if (rec.deleted || !rec.obj) continue;
+      const box = motionPreview.bounds(rec.obj);
+      if (!box || box.empty) continue;
+      if (rec.category === "building") {
+        const isFlatLot = /parking|drive|apron|lot|patio/i.test(rec.name ?? "") ||
+          box.size.y * Math.abs(rec.obj.scale.y) < 1.0;
+        buildingBoxes.push(footprint(rec.obj, box, isFlatLot ? 1.5 : 0.9));
+      } else if (rec.category === "foliage") {
+        const h = box.size.y * Math.abs(rec.obj.scale.y);
+        if (h >= 2.0) {
+          trunks.push({ x: rec.obj.position.x, z: rec.obj.position.z, r: 0.95 });
+        } else {
+          propBoxes.push(footprint(rec.obj, box, 0.45));
+        }
+      } else if (rec.category === "prop") {
+        propBoxes.push(footprint(rec.obj, box, 0.45));
+      }
+    }
+    if (roadFootprints?.trees) {
+      for (const tree of roadFootprints.trees) {
+        trunks.push({ x: tree.position.x, z: tree.position.z, r: 0.95 });
+      }
+    }
+    const driveways = (currentTerrain.walkways ?? []).filter(
+      (w) => w && (String(w.id || "").startsWith("drive-") || /drive|approach|apron/i.test(w.name ?? ""))
+    );
+    const result = autoClearPoles(readMapState(), {
+      buildingBoxes,
+      propBoxes,
+      trunks,
+      driveways,
+    });
+    const { checked, kept, moved, removed, added } = result.stats;
+    if (!moved && !removed && !added) {
+      setStatus(`Auto-Clear: all ${checked} poles are already clear of buildings, driveways, and props.`);
+      return;
+    }
+    currentFurniture = result.furniture;
+    selected = null;
+    commitRebuild();
+    setStatus(`Auto-Clear: ${moved} moved, ${removed} removed, ${added} added (${kept} already clear). Undo with Ctrl+Z.`);
+  }
+
   function down(e) {
     if (tool === "addPole" || tool === "addLamp") {
       const pt = groundPoint(e);
@@ -4852,7 +4904,7 @@ const poleEditor = (() => {
     setStatus(`Moved ${m.kind === "pole" ? "utility pole" : "streetlight"} to (${m.x.toFixed(1)}, ${m.z.toFixed(1)}).`);
   }
 
-  return { setActive, setTool, rebuild, down, move, up, remove, resetEdits };
+  return { setActive, setTool, rebuild, down, move, up, remove, resetEdits, autoClear };
 })();
 
 function setEditorMode(mode) {
@@ -6062,6 +6114,7 @@ $("btnPoleAddPole").addEventListener("click", () => poleEditor.setTool("addPole"
 $("btnPoleAddLamp").addEventListener("click", () => poleEditor.setTool("addLamp"));
 $("btnPoleDelete").addEventListener("click", () => poleEditor.setTool("delete"));
 $("btnPoleDeleteSelected").addEventListener("click", () => poleEditor.remove());
+$("btnPoleAutoClear").addEventListener("click", () => poleEditor.autoClear());
 $("btnPoleResetEdits").addEventListener("click", () => poleEditor.resetEdits());
 
 $("selTerrainPullRadius").addEventListener("change", (e) => {
