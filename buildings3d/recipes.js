@@ -1556,6 +1556,23 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  gatorGals: {
+    archetype:"gatorGals",
+    category:"commercial",
+    label:"Gator Gal’s Drive-Thru",
+    seed:6128,
+    palette:{
+      ...PALETTES.policeCivic,
+      name:"Gator Gal’s Cream, Bayou Green & Coral",
+      wall:"#e9d8b2", roof:"#338663", roofTrim:"#255349",
+      awning:"#df7954", door:"#2b6553", foundation:"#a7a398",
+      signBg:"#174239", signText:"#fff1cc",
+    },
+    burger:{ signText:"GATOR GAL'S" },
+    roofStyle:"flat",
+    features:{ yardBase:false },
+  },
+
   midnightBar: {
     archetype: "midnightBar",
     category: "commercial",
@@ -1791,7 +1808,7 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
-  if (archetype === "donutShop" || archetype === "midnightBar") {
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals") {
     return { ...structuredClone(PRESETS[archetype]), seed };
   }
   if (archetype === "waveMall") {

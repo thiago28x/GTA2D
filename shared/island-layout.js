@@ -20,6 +20,7 @@ import { buildStiltPlatform } from "./stilt-house-layout.js";
 import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
 import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
 import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
+import { GATOR_GALS, gatorGalsBodyParts } from "./gator-gals.js";
 import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 function makeRng(seed) {
@@ -108,6 +109,11 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   }
   if (arch === "waveMall") size.bodyParts = waveMallBodyParts(factor);
   if (arch === "cherryPoppers") size.bodyParts = cherryPoppersBodyParts(factor);
+  if (arch === "gatorGals") {
+    size.bodyParts = gatorGalsBodyParts(factor);
+    const {w,d,z} = GATOR_GALS.body;
+    size.body = { halfW:w*factor/2, halfD:d*factor/2, offsetZ:z*factor };
+  }
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
@@ -121,8 +127,9 @@ function lotSize(recipe, scale) {
     const [w, d] = suburbanLayout(recipe).lot.map(n => n * effectiveScale);
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
   }
-  if (arch === "cherryPoppers") {
-    const w = CHERRY_POPPERS.lotW * effectiveScale, d = CHERRY_POPPERS.lotD * effectiveScale;
+  if (arch === "cherryPoppers" || arch === "gatorGals") {
+    const parcel = arch === "gatorGals" ? GATOR_GALS : CHERRY_POPPERS;
+    const w = parcel.lotW * effectiveScale, d = parcel.lotD * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
   }
   if (arch === "waveMall") {
@@ -348,6 +355,7 @@ export function recipeSignText(recipe) {
     recipe?.ammu?.signText ||
     recipe?.donut?.signText ||
     recipe?.bar?.signText ||
+    recipe?.burger?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||
