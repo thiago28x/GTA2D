@@ -72,10 +72,19 @@ export class NpcRenderer {
     this.group.name = "NPCs";
     this.scene.add(this.group);
     this.entries = new Map();
+    this._seenIds = new Set();
+    this._vehiclesById = new Map();
   }
 
   sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
-    const seen = new Set();
+    const seen = this._seenIds;
+    seen.clear();
+    const vehiclesById = this._vehiclesById;
+    vehiclesById.clear();
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      if (v) vehiclesById.set(v.id, v);
+    }
 
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
@@ -101,7 +110,7 @@ export class NpcRenderer {
       }
 
       if (entry.fall && !npc.dead) clearNpcFall(entry);
-      const vehicle = npc.inVehicle ? vehicles.find((v) => v.id === npc.vehicleId) : null;
+      const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
       const seated = vehicle && isSeatedOpenVehicle(vehicle)
         ? computeSeatedRiderWorldTransform(vehicle)
         : null;

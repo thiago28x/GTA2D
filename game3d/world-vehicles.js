@@ -4,7 +4,7 @@ import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
 import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
-import { canMoveTo } from "../shared/vehicle-physics.js";
+import { canMoveTo, isTwoWheeler } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { createDamageState } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
@@ -141,7 +141,7 @@ export class WorldVehiclesManager {
       changed = true;
     }
     // Avoid rebuilding cars that briefly cross the visibility boundary.
-    while (this.inactive.size > 12) {
+    while (this.inactive.size > 40) {
       const id = this.inactive.keys().next().value;
       this.inactive.get(id).dispose();
       this.inactive.delete(id);
@@ -169,6 +169,7 @@ export class WorldVehiclesManager {
       v.targetBumpZ = sv.bz ?? 0;
       v.targetFallAngle = sv.fa ?? 0;
       v.targetBounceY = sv.by ?? 0;
+      v._extrapDt = 0;
       v.contactTarget = null;
       if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
         if (v.startSinking()) {
@@ -231,21 +232,43 @@ export class WorldVehiclesManager {
       v.speed += (sim.speed - v.speed) * blend;
       v.altitude += ((sim.altitude ?? 0) - (v.altitude ?? 0)) * blend;
     }
+    if (isTwoWheeler(v)) {
+      v.bounceY = 0;
+      v.bounceVy = 0;
+      v.fallAngle = 0;
+      v.fallTarget = 0;
+      v.spinVel = 0;
+    }
     v.syncTransform();
   }
 
   updateRemote(dt, localDrivenNetId = 0) {
-    const alpha = Math.min(1, dt * 12);
+    const alpha = 1 - Math.exp(-14 * dt);
     for (let i = 0; i < this.list.length; i++) {
       const v = this.list[i];
       if (v.netId === localDrivenNetId) continue;
 
       const target = localDrivenNetId ? v.contactTarget : null;
-      const tx = target?.x ?? v.targetX;
-      const tz = target?.z ?? v.targetZ;
       const speed = target?.speed ?? v.targetSpeed;
       v.bumpVx = target?.bumpVx ?? v.targetBumpX ?? 0;
       v.bumpVz = target?.bumpVz ?? v.targetBumpZ ?? 0;
+      if (
+        !target &&
+        (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) &&
+        !v.damage?.exploded &&
+        !v.sinking &&
+        (v.altitude || 0) < 0.1 &&
+        Math.abs(speed) > 0.2 &&
+        Math.hypot(v.bumpVx, v.bumpVz) < 0.5 &&
+        (v._extrapDt || 0) < 0.1
+      ) {
+        const stepDt = Math.min(dt, 0.1 - (v._extrapDt || 0));
+        v._extrapDt = (v._extrapDt || 0) + stepDt;
+        v.targetX += Math.sin(v.targetHeading || 0) * speed * stepDt;
+        v.targetZ += Math.cos(v.targetHeading || 0) * speed * stepDt;
+      }
+      const tx = target?.x ?? v.targetX;
+      const tz = target?.z ?? v.targetZ;
       const prevX = v.x;
       const prevZ = v.z;
       const prevAlt = v.altitude || 0;

@@ -93,7 +93,7 @@ import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { DamageVfxManager } from "./vfx-damage.js";
 import { NightLighting } from "./night-lights.js";
-import { isTwoWheeler, resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
+import { isNpcDrivenVehicle, isPlayerDrivenVehicle, isTwoWheeler, resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
 import {
   applyDirectDamage,
   applyImpactDamage,
@@ -3978,52 +3978,68 @@ function drawMinimapOverlay() {
 }
 
 function predictVehicleContacts(activeVehicle, simVehicles, input) {
-  for (let j = 0; j < simVehicles.length; j++) {
-    const b = simVehicles[j];
-    if (!b || b === activeVehicle) continue;
-    const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap, world.colliders, input);
-    if (!pair.collided) continue;
+  const prevPlayerDriven = activeVehicle.isPlayerDriven;
+  activeVehicle.isPlayerDriven = true;
+  try {
+    for (let j = 0; j < simVehicles.length; j++) {
+      const b = simVehicles[j];
+      if (!b || b === activeVehicle) continue;
+      const npcDrivenB = Boolean(npcManager?.isVehicleControlledByNpc?.(b.id));
+      const prevNpcDrivenB = b.npcDriven;
+      if (npcDrivenB) b.npcDriven = true;
+      const bIsPlayerBike = isTwoWheeler(b) && isPlayerDrivenVehicle(b);
+      const bIsNpcBike = isTwoWheeler(b) && isNpcDrivenVehicle(b);
+      const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap, world.colliders, input);
+      b.npcDriven = prevNpcDrivenB;
+      if (!pair.collided) continue;
 
-    activeVehicle.syncTransform();
-    b.syncTransform?.();
+      activeVehicle.syncTransform();
+      b.syncTransform?.();
 
-    if (isTwoWheeler(b) && pair.impactSpeed > 1.8) {
-      npcManager?.ejectRiderFromCrash?.(b.id, pair.nx, pair.nz, pair.impactSpeed);
-    }
-
-    if (pair.impactSpeed > 3.2) {
-      const massA = activeVehicle.spec?.mass ?? 1.2;
-      const massB = b.spec?.mass ?? 1.2;
-      applyImpactDamage(activeVehicle, pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA)));
-      applyImpactDamage(b, pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25));
-
-      const midX = (activeVehicle.x + b.x) * 0.5;
-      const midZ = (activeVehicle.z + b.z) * 0.5;
-      const fxScale = Math.min(2.0, pair.impactSpeed / 10);
-      damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
-      activeVehicle.suspension?.triggerImpact?.(fxScale * 0.85);
-      b.suspension?.triggerImpact?.(fxScale * 1.05);
-      if (pair.impactSpeed >= 5.0) {
-        // pair.nx/nz points from activeVehicle -> b; compute frontal alignment for each car
-        const afx = Math.sin(activeVehicle.heading || 0);
-        const afz = Math.cos(activeVehicle.heading || 0);
-        const frontA = afx * pair.nx + afz * pair.nz;
-        activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
-          nx: -pair.nx,
-          nz: -pair.nz,
-          frontFactor: frontA,
-        });
-        const bfx = Math.sin(b.heading || 0);
-        const bfz = Math.cos(b.heading || 0);
-        const frontB = -(bfx * pair.nx + bfz * pair.nz);
-        b.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
-          nx: pair.nx,
-          nz: pair.nz,
-          frontFactor: frontB,
-        });
+      if (isTwoWheeler(b) && !bIsPlayerBike && pair.impactSpeed > 1.8) {
+        npcManager?.ejectRiderFromCrash?.(b.id, pair.nx, pair.nz, pair.impactSpeed);
       }
-      playVehicleSound("bump", fxScale);
+
+      if (pair.impactSpeed > 3.2) {
+        const massA = activeVehicle.spec?.mass ?? 1.2;
+        const massB = b.spec?.mass ?? 1.2;
+        applyImpactDamage(activeVehicle, pair.impactSpeed * Math.min(1.35, massB / Math.max(0.5, massA)));
+        applyImpactDamage(b, pair.impactSpeed * Math.min(1.85, (massA / Math.max(0.5, massB)) * 1.25));
+
+        const midX = (activeVehicle.x + b.x) * 0.5;
+        const midZ = (activeVehicle.z + b.z) * 0.5;
+        const fxScale = Math.min(2.0, pair.impactSpeed / 10);
+        damageVfx.triggerCollisionSparks(midX, midZ, fxScale);
+        if (!isTwoWheeler(activeVehicle)) {
+          activeVehicle.suspension?.triggerImpact?.(fxScale * 0.85);
+        }
+        if (!bIsPlayerBike) {
+          b.suspension?.triggerImpact?.(fxScale * 1.05 * (isTwoWheeler(b) ? 0.1 : 1));
+        }
+        if (pair.impactSpeed >= 5.0) {
+          // pair.nx/nz points from activeVehicle -> b; compute frontal alignment for each car
+          const afx = Math.sin(activeVehicle.heading || 0);
+          const afz = Math.cos(activeVehicle.heading || 0);
+          const frontA = afx * pair.nx + afz * pair.nz;
+          activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+            nx: -pair.nx,
+            nz: -pair.nz,
+            frontFactor: frontA,
+          });
+          const bfx = Math.sin(b.heading || 0);
+          const bfz = Math.cos(b.heading || 0);
+          const frontB = -(bfx * pair.nx + bfz * pair.nz);
+          b.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+            nx: pair.nx,
+            nz: pair.nz,
+            frontFactor: frontB,
+          });
+        }
+        playVehicleSound("bump", fxScale);
+      }
     }
+  } finally {
+    activeVehicle.isPlayerDriven = prevPlayerDriven;
   }
 }
 
@@ -4076,20 +4092,26 @@ function tick(now) {
   const simVehicles = getAllSimulatedVehicles();
   worldVehicles.updateRemote(dt, activeNetId);
   if (activeVehicle) {
+    const prevActivePlayerDriven = activeVehicle.isPlayerDriven;
+    activeVehicle.isPlayerDriven = true;
     let res;
     const step = 1 / NET_DEFAULTS.TICK_RATE;
-    for (let left = movementDt; left > 1e-9; left -= step) {
-      const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
-      predictVehicleContacts(activeVehicle, simVehicles, activeInput);
-      if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
-      if (result.crashed) {
-        res = { ...res, crashed: true };
-        break;
+    try {
+      for (let left = movementDt; left > 1e-9; left -= step) {
+        const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
+        predictVehicleContacts(activeVehicle, simVehicles, activeInput);
+        if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
+        if (result.crashed) {
+          res = { ...res, crashed: true };
+          break;
+        }
+        if (result.inWater && !isWaterCapableVehicle(activeVehicle.spec)) {
+          res = { ...res, inWater: true };
+          break;
+        }
       }
-      if (result.inWater && !isWaterCapableVehicle(activeVehicle.spec)) {
-        res = { ...res, inWater: true };
-        break;
-      }
+    } finally {
+      activeVehicle.isPlayerDriven = prevActivePlayerDriven;
     }
     if (res?.crashed && !activeVehicle.damage?.exploded) {
       activeVehicle.damage.hp = 0;
