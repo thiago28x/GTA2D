@@ -1712,6 +1712,16 @@ const MUSIC_TRACKS = {
       title: "Foggy Boulevard",
       src: new URL("../assets/music/night/night-Foggy Boulevard.m4a", import.meta.url).href,
     },
+    {
+      id: "night-midnight-highway",
+      title: "Midnight Highway",
+      src: new URL("../assets/music/night/Midnight Highway.m4a", import.meta.url).href,
+    },
+    {
+      id: "night-blade-driver",
+      title: "Blade Driver",
+      src: new URL("../assets/music/night/night-blade-driver.m4a", import.meta.url).href,
+    },
   ],
 };
 const musicTrackIndexes = { morning: 0, day: 0, night: 0 };
