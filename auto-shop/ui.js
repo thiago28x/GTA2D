@@ -14,6 +14,17 @@ const el=(tag,cls,text)=>{
 function button(cls,text){
   const node=el("button",cls,text);node.type="button";return node;
 }
+function optionCrown(){
+  const ns="http://www.w3.org/2000/svg";
+  const icon=document.createElementNS(ns,"svg"), mark=document.createElementNS(ns,"path");
+  icon.setAttribute("class","premium-crown");
+  icon.setAttribute("viewBox","0 0 20 16");
+  icon.setAttribute("aria-hidden","true");
+  mark.setAttribute("fill","currentColor");
+  mark.setAttribute("d","M1 4l5 3 4-6 4 6 5-3-2 8H3zm2 9h14v2H3z");
+  icon.append(mark);
+  return icon;
+}
 const copy=setup=>structuredClone(setup);
 let save=loadSave({ getItem: key => window.localStorage.getItem(key) });
 let drafts=new Map();
@@ -77,11 +88,12 @@ function showParts(resetScroll=false){
     const compatible=allowed(car,slot.id,o.id), owned=save.cars[car.id].owned[slot.id].includes(o.id), isInstalled=installed().options[slot.id]===o.id;
     b.disabled=!compatible;b.setAttribute("aria-pressed",String(s.options[slot.id]===o.id));
     const name=el("span","part-title");
-    if(o.color){const sw=el("i");sw.style.background=o.color;name.append(sw);}
+    if(o.color){const sw=el("i",o.swatch?"effect-swatch":"");sw.style.background=o.swatch??o.color;name.append(sw);}
     if(o.sprite) name.append(afterhoursDecalThumb(o.sprite,"pixel-decal-thumb"));
     name.append(document.createTextNode(o.label));
-    const price=el("span","price"+(isInstalled?" installed":"")+(!compatible?" locked":""),
+    const price=el("span","price"+(o.premium?" premium":"")+(isInstalled?" installed":"")+(!compatible?" locked":""),
       !compatible?"LOWRIDER ONLY":o.previewOnly?"PREMIUM PREVIEW":isInstalled?"INSTALLED":owned?"OWNED":o.price?money(o.price):"FREE");
+    if(o.premium)price.prepend(optionCrown());
     b.append(name,price,el("span","part-desc",o.desc));return b;
   });
   target.replaceChildren(title,...parts);
@@ -200,6 +212,7 @@ $("slots").addEventListener("click",e=>{
   if(s){
     slot=s;updateSlots();showParts(true);
     if(slot.id==="decal") document.querySelector('[data-view="side"]')?.click();
+    if(slot.id==="neon") document.querySelector('[data-view="glow"]')?.click();
   }
 });
 $("chooser").addEventListener("click",e=>{

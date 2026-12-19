@@ -3,6 +3,7 @@ import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { buildShowCar } from "../cars3d/show-models/coachwork.js";
 import { getOption } from "./catalog.js";
 import { buildCaminbroShopCar } from "./el-camino-shop.js";
+import { animatedNeonMaterial } from "./neon-preview.js";
 
 const makeCanvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.55,...extra});
@@ -110,6 +111,7 @@ const ORBIT_VIEWS = {
   front: { az: 0, el: .24, distance: 6.6 },
   side: { az: Math.PI / 2, el: .19, distance: 9.7 },
   rear: { az: Math.PI, el: .24, distance: 6.6 },
+  glow: { az: 1.12, el: .37, distance: 9.4 },
 };
 
 export class Garage {
@@ -128,6 +130,23 @@ export class Garage {
     this.bayWalls = [];
     this.lit=true;this.night=false;
     this.glow=glowTexture();
+    this.reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.glowVisible=true;
+    this.neonFrame=0;
+    this.neonLastDraw=0;
+    this.neonTick=now=>{
+      this.neonFrame=requestAnimationFrame(this.neonTick);
+      if(now-this.neonLastDraw<32)return;
+      this.neonLastDraw=now;
+      this.draw(false);
+    };
+    const updateMotion=()=>{this.updateNeonMotion();this.draw();};
+    this.reducedMotion.addEventListener("change",updateMotion);
+    document.addEventListener("visibilitychange",updateMotion);
+    new IntersectionObserver(([entry])=>{
+      this.glowVisible=entry.isIntersecting;
+      this.updateNeonMotion();
+    }).observe(canvas);
     this.ambient=new THREE.HemisphereLight("#d5deff","#71607d",2.0);this.scene.add(this.ambient);
     this.key=new THREE.DirectionalLight("#fff0d9",2.4);this.key.position.set(2.5,6,4);this.key.castShadow=true;
     this.key.shadow.mapSize.set(1024,1024);Object.assign(this.key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.2,far:20});
@@ -182,7 +201,15 @@ export class Garage {
     },{passive:false});
     new ResizeObserver(()=>this.draw()).observe(canvas);
   }
-  draw(){
+  updateNeonMotion(){
+    if(this.animatedNeon&&this.glowVisible&&!document.hidden&&!this.reducedMotion.matches){
+      if(!this.neonFrame)this.neonFrame=requestAnimationFrame(this.neonTick);
+    }else{
+      cancelAnimationFrame(this.neonFrame);
+      this.neonFrame=0;
+    }
+  }
+  draw(refreshShadows=true){
     const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
     if(width<1||height<1)return;
     if(width!==this.width||height!==this.height){this.width=width;this.height=height;this.renderer.setSize(width,height,false);this.camera.aspect=width/height;this.camera.updateProjectionMatrix();}
@@ -195,6 +222,8 @@ export class Garage {
     for(const {group,axis,side,innerFace} of this.bayWalls){
       group.visible=this.camera.position[axis]*side<innerFace;
     }
+    if(this.animatedNeon)this.pool.material.uniforms.elapsed.value=this.reducedMotion.matches?0:(performance.now()-this.neonStart)*.001;
+    this.renderer.shadowMap.autoUpdate=refreshShadows;
     this.renderer.render(this.scene,this.camera);
   }
   angle(name){
@@ -208,7 +237,8 @@ export class Garage {
     this.built.lights(this.lit);
     this.headGlow.visible=this.lit;
     this.neonLamp.intensity=this.hasNeon?(this.night?16:6):0;
-    this.pool.material.opacity=this.hasNeon?(this.night?.85:.64):0;
+    if(this.animatedNeon)this.pool.material.uniforms.strength.value=this.night?.91:.67;
+    else this.pool.material.opacity=this.hasNeon?(this.night?.85:.64):0;
   }
   setCar(car,setup){
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
@@ -232,15 +262,19 @@ export class Garage {
     const ride={stock:0,sport:-.025,track:-.044,slam:-.075,lift:.105}[o.suspension];
     this.bodyY=ride;built.bodyGroup.position.y=ride;
     this.scene.add(built.group);this.built=built;
-    const neon=partColor("neon",o.neon,"#ff43a5");
+    const neon=getOption("neon",o.neon), neonColor=neon?.color??"#ff43a5";
     this.hasNeon=o.neon!=="stock";
-    this.neonLamp.color.set(neon);
-    this.pool=mesh(this.fx,new THREE.PlaneGeometry(spec.length*1.27,spec.width*2.16),basic(neon,{map:this.glow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),0,.024,0);
+    this.animatedNeon=Boolean(neon?.effect);
+    this.neonStart=performance.now();
+    this.neonLamp.color.set(neonColor);
+    const poolMaterial=this.animatedNeon?animatedNeonMaterial(neon.effect)
+      :basic(neonColor,{map:this.glow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+    this.pool=mesh(this.fx,new THREE.PlaneGeometry(spec.length*1.27,spec.width*2.16),poolMaterial,0,.024,0);
     this.pool.rotation.x=-Math.PI/2;
-    if(this.hasNeon)for(const side of [-1,1])box(built.bodyGroup,basic(neon),spec.length*.56,.023,.024,this.parts.cx,.145,side*(spec.width*.4));
+    if(this.hasNeon)for(const side of [-1,1])box(built.bodyGroup,basic(neonColor),spec.length*.56,.023,.024,this.parts.cx,.145,side*(spec.width*.4));
     this.headGlow=mesh(this.fx,new THREE.PlaneGeometry(2.75,2.15),basic(this.parts.lensColor,{map:this.glow,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending}),spec.length*.60+.58,.026,0);
     this.headGlow.rotation.x=-Math.PI/2;
-    this.updateLights();this.draw();
+    this.updateLights();this.updateNeonMotion();this.draw();
   }
   bounce(){
     if(!this.built)return;

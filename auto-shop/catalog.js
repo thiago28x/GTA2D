@@ -1,7 +1,7 @@
 import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
-import { AFTERHOURS_DECALS, getAfterhoursDecal, NO_AFTERHOURS_DECAL } from "../shared/afterhours-decals.js";
+import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "../shared/afterhours-decals.js";
 
 export const CARS = [
   ["r34Skyline", "Skyline R34", "AWD tuner", "#35a4ef", 94, 155, 0.91],
@@ -23,6 +23,9 @@ export const START_CASH = 260000;
 export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const items = rows => rows.map(([id, label, price, desc, color]) => ({ id, label, price, desc, color }));
+const premiumNeon = (id, label, desc, color, swatch, effect) => ({
+  id, label, price:0, desc, color, swatch, effect, premium:true, previewOnly:true,
+});
 const tiers = (name, rows) => items([["stock", "Factory " + name, 0, "Original equipment. Free to reinstall."], ...rows]);
 export const DEPARTMENTS = [
   { id:"power", badge:"01", name:"Performance", detail:"Build a faster car, not just a bigger number.", slots:[
@@ -49,7 +52,7 @@ export const DEPARTMENTS = [
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,
       ...AFTERHOURS_DECALS.map(item=>({id:item.id,label:item.label,price:0,desc:item.description,
-        previewOnly:item.premium, sprite:item.id})),
+        premium:item.premium, previewOnly:item.premium, sprite:item.id})),
     ]},
   ]},
   { id:"style", badge:"03", name:"Body & lights", detail:"Change the silhouette. Then kill the bay lights.", slots:[
@@ -69,8 +72,12 @@ export const DEPARTMENTS = [
       ["stock","Factory glass",0,"Standard cool glass."],["smoke","Smoke",650,"Dark gray glass."],["night","Limo black",1300,"Nearly black glass."],["rose","Rose mirror",1650,"Warm reflective magenta."],["ice","Glacier mirror",1650,"Icy cyan reflective glass."]])},
     {id:"headlights", name:"Headlights", options:items([
       ["stock","Factory bulbs",0,"Warm factory lamps."],["xenon","Ice xenon",1700,"Cold white-blue beams.","#b9e8ff"],["amber","Amber rally",1900,"Warm yellow lenses.","#ffbe55"],["pink","Rose LED",2600,"Hot-pink show lights.","#ff75bf"],["mint","Mint LED",2600,"Green-tinted show lights.","#8bffca"]])},
-    {id:"neon", name:"Underglow", options:items([
-      ["stock","Off",0,"No underglow."],["violet","Ultraviolet",2100,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",2100,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",2100,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",2100,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",2100,"Amber shop-floor spill.","#ffab45"]])},
+    {id:"neon", name:"Underglow", options:[
+      ...items([["stock","Off",0,"No underglow."],["violet","Ultraviolet",2100,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",2100,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",2100,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",2100,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",2100,"Amber shop-floor spill.","#ffab45"]]),
+      premiumNeon("prism-pulse","Prism Pulse","A rainbow gradient that slowly breathes under the car.","#c468ff","linear-gradient(100deg,#ff6158,#ffe262,#41e6ac,#5d8dff,#e166ff)",1),
+      premiumNeon("cherry-wave","Cherry Wave","Candy-red and warm-white stripes ripple along the floor.","#f0474b","repeating-linear-gradient(125deg,#f0474b 0 5px,#fff0d1 5px 9px)",2),
+      premiumNeon("lagoon-drift","Lagoon Drift","Teal and deep blue drift past one another like shallow surf.","#40d4c8","linear-gradient(115deg,#397bff,#45f4ce,#397bff)",3),
+    ]},
     {id:"horn", name:"Horn", options:items([
       ["stock","Factory beep",0,"Short two-tone horn."],["euro","Euro double",800,"Bright double beep."],["freight","Freight blast",1200,"Low paired air notes."],["arcade","Coin drop",1450,"An original arcade arpeggio."],["synth","Nightcall",1680,"A rising retro synth chord."]])},
     {id:"plate", name:"Plate", options:items([
@@ -159,12 +166,14 @@ export function loadSave(storage) {
   const cars={};
   for(const car of CARS) {
     const source=raw?.cars?.[car.id], installed=sanitize(car,source?.installed);
-    if(getAfterhoursDecal(installed.options.decal)?.premium) installed.options.decal="stock";
     const owned={};
-    for(const s of SLOTS) owned[s.id]=[...new Set(
-      ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
-        .filter(id=>allowed(car,s.id,id)&&!getOption(s.id,id)?.previewOnly)
-    )];
+    for(const s of SLOTS) {
+      if(getOption(s.id,installed.options[s.id])?.previewOnly) installed.options[s.id]="stock";
+      owned[s.id]=[...new Set(
+        ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
+          .filter(id=>allowed(car,s.id,id)&&!getOption(s.id,id)?.previewOnly)
+      )];
+    }
     cars[car.id]={installed,owned};
   }
   return {cash,cars,selected:CARS.some(c=>c.id===raw?.selected)?raw.selected:CARS[0].id};
@@ -181,11 +190,11 @@ export function quote(car, record, setup) {
     if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
   }
   return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0),
-    previewOnly:Boolean(getAfterhoursDecal(copy.options.decal)?.premium)};
+    previewOnly:SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};
 }
 export function install(save, car, draft) {
   const record=save.cars[car.id], order=quote(car,record,draft);
-  if(order.previewOnly) return {ok:false,reason:"Premium decals are preview only."};
+  if(order.previewOnly) return {ok:false,reason:"Premium parts are preview only."};
   if(!order.changes.length) return {ok:false,reason:"Nothing to install."};
   if(order.total>save.cash) return {ok:false,reason:"Not enough shop credits."};
   save.cash-=order.total;
