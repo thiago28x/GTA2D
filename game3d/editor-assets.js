@@ -4,7 +4,7 @@ import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/hous
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
-import { BAR_CATALOG_CATEGORY } from "../buildings3d/recipes.js";
+import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -96,7 +96,7 @@ function buildingPresetsForCategory(catId) {
       category: p.archetype === "parkingLot" ? "flat" : "building",
       defaultGarage: p.defaultGarage || null,
       defaultDealership: p.defaultDealership || null,
-      catalogCategory: p.catalogCategory,
+      catalogCategory: buildingCatalogCategory(p) !== catId ? buildingCatalogCategory(p) : undefined,
       ...houseFactory(seed => varyPresetRecipe(p, seed)),
     }));
 }
@@ -109,6 +109,7 @@ export const ASSETS = [
     items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
       .map(([key,base])=>({
         type: "house:detailed_"+key, label: base.label+(base.npcProperty ? " · NPC property" : " (detailed)"), category: "building",
+        catalogCategory: ["family", "stilt", "trailer"].includes(base.category) ? buildingCatalogCategory(base) : undefined,
         ...houseFactory(seed => detailHouseRecipe(base,seed)),
       })),
   },
@@ -118,7 +119,8 @@ export const ASSETS = [
       type: `house:rh-${id}`,
       label: spec.name,
       category: spec.tier ?? (spec.flat ? "flat" : "building"),
-      catalogCategory: HARBOR_BAR_IDS.has(id) ? BAR_CATALOG_CATEGORY.id : undefined,
+      catalogCategory: spec.kind === "trailerhome" ? POORS_CATALOG_CATEGORY.id
+        : HARBOR_BAR_IDS.has(id) ? BAR_CATALOG_CATEGORY.id : undefined,
       make: (seed) => buildHarborAsset(spec, seed),
     })),
   },
@@ -126,6 +128,7 @@ export const ASSETS = [
     section: "Mangrove Bay",
     items: Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({
       type: `house:mb-${id}`, label: spec.name, category: spec.flat ? "flat" : "building",
+      catalogCategory: spec.kind === "bayhome" ? POORS_CATALOG_CATEGORY.id : undefined,
       make: seed => buildMangroveAsset(spec, seed),
     })),
   },
@@ -143,6 +146,7 @@ export const ASSETS = [
         type: "house:randomStilt",
         label: "Random stilt home",
         category: "building",
+        catalogCategory: POORS_CATALOG_CATEGORY.id,
         ...houseFactory(seed => generateRecipeFromSeed(seed, "stiltHouse")),
       });
     } else if (cat.id === "trailer") {
@@ -150,6 +154,7 @@ export const ASSETS = [
         type: "house:randomTrailer",
         label: "Random mobile home",
         category: "building",
+        catalogCategory: POORS_CATALOG_CATEGORY.id,
         ...houseFactory(seed => generateRecipeFromSeed(seed, "mobileHome")),
       });
     } else if (cat.id === "shops") {
@@ -275,15 +280,28 @@ export const ASSETS = [
   },
 ];
 
-// Only the placement palette moves these entries. Road generation still
-// reads ASSETS in its original order and uses the established zoning pools.
-const barItems = ASSETS.flatMap(section => section.items)
-  .filter(item => item.catalogCategory === BAR_CATALOG_CATEGORY.id);
+// Keep the palette separate from the road-populate categories. Regional and
+// detailed variants can move in the UI without entering unrelated pools.
+const catalogItems = new Map();
+for (const section of ASSETS) for (const item of section.items) {
+  if (!item.catalogCategory) continue;
+  if (!catalogItems.has(item.catalogCategory)) catalogItems.set(item.catalogCategory, []);
+  catalogItems.get(item.catalogCategory).push(item);
+}
+const visibleGroup = category => ({
+  section: category.label, categoryId: category.id, items: catalogItems.get(category.id) ?? [],
+});
 
 export const ASSET_PALETTE = ASSETS.flatMap(section => {
-  const visible = { ...section, items: section.items.filter(item => !item.catalogCategory) };
-  if (section.categoryId !== "commercial") return [visible];
-  return [visible, { section: BAR_CATALOG_CATEGORY.label, categoryId: BAR_CATALOG_CATEGORY.id, items: barItems }];
+  const visible = {
+    ...section, items: [
+      ...section.items.filter(item => !item.catalogCategory),
+      ...(catalogItems.get(section.categoryId) ?? []),
+    ],
+  };
+  if (section.categoryId === "family") return [visibleGroup(POORS_CATALOG_CATEGORY), visible];
+  if (section.categoryId === "commercial") return [visible, visibleGroup(BAR_CATALOG_CATEGORY)];
+  return visible.items.length ? [visible] : [];
 });
 
 export const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));

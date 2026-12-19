@@ -3,6 +3,7 @@ import { ZONE_TYPES, zoneAt } from "./island-zones.js";
 const budgetShops = "commercial-budget";
 const highEnd = "commercial-premium";
 const affordable = "housing-budget";
+const middleClass = "housing-middle";
 const rich = "housing-rich";
 const industrial = "industry";
 const farm = "farm";
@@ -48,6 +49,8 @@ const overrides = {
 /** The zone rules qualify existing ambient pavement pools, not special spawns. */
 export function canVehicleSpawnInZone(spec, zoneId) {
   if (!zoneId) return true; // Unpainted streets keep their original vehicle mix.
+  // Keep existing non-upscale residential traffic when housing palettes split.
+  if (zoneId === middleClass) zoneId = affordable;
   if (!spec?.pools?.some(pool => ROAD_POOLS.includes(pool))) return false;
   if (spec.category === "emergency") return ALL.includes(zoneId);
   if (PREMIUM_CATEGORIES.has(spec.category)) return PREMIUM.includes(zoneId);

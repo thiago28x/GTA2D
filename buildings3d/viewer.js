@@ -11,7 +11,6 @@ import { randomBuildingSeed } from "./building-options.js";
 import {
   PALETTES,
   PRESETS,
-  BUILDING_CATEGORIES,
   generateRecipeFromSeed,
   buildProceduralHouse,
 } from "./generator.js";
@@ -19,7 +18,7 @@ import { PixelBuildingRenderer } from "./renderer.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
-import { BAR_CATALOG_CATEGORY } from "./recipes.js";
+import { BUILDING_CATALOG_CATEGORIES, buildingCatalogCategory } from "./recipes.js";
 import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
@@ -72,10 +71,8 @@ const els = {
   copyJsonBtn: document.getElementById("copyJsonBtn"),
 };
 
-// Populate preset dropdown grouped by BUILDING_CATEGORIES (defaulting to Ref #6)
-const categories = BUILDING_CATEGORIES.flatMap(cat =>
-  cat.id === "commercial" ? [cat, BAR_CATALOG_CATEGORY] : [cat]);
-for (const cat of categories) {
+// Populate the placement groups without changing the original zoning IDs.
+for (const cat of BUILDING_CATALOG_CATEGORIES) {
   const groupEl = document.createElement("optgroup");
   groupEl.label = cat.label;
   const categoryEl = document.createElement("section");
@@ -87,7 +84,7 @@ for (const cat of categories) {
   categoryEl.append(headingEl, listEl);
 
   for (const [key, preset] of Object.entries(PRESETS)) {
-    if ((preset.catalogCategory ?? preset.category) !== cat.id) continue;
+    if (buildingCatalogCategory(preset) !== cat.id) continue;
     const opt = document.createElement("option");
     opt.value = key;
     opt.textContent = preset.label;

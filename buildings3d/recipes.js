@@ -494,8 +494,8 @@ const STAND_WORDS = ["HONEY", "FRUIT", "BAIT", "TACOS", "JUICE", "BOATS", "FISH"
 
 export const BUILDING_CATEGORIES = [
   // Residential zoning, split by class/lifestyle so districts read at a glance.
-  { id: "family", label: "Family Homes — White Picket Fence", zone: "residential", tier: "middle" },
-  { id: "stilt", label: "Stilt & Waterfront Homes", zone: "residential", tier: "middle" },
+  { id: "family", label: "Middle Class", zone: "residential", tier: "middle" },
+  { id: "stilt", label: "Stilt & Waterfront Homes", zone: "residential", tier: "poor" },
   { id: "trailer", label: "White Trash Trailer Park", zone: "residential", tier: "poor" },
   { id: "rich", label: "Rich Condos & Mansions", zone: "residential", tier: "rich" },
   // Tourism is its own economy: hotels cluster on the beach strip.
@@ -510,6 +510,20 @@ export const BUILDING_CATEGORIES = [
 ];
 
 export const BAR_CATALOG_CATEGORY = Object.freeze({ id: "bars", label: "Bars" });
+export const POORS_CATALOG_CATEGORY = Object.freeze({ id: "poors", label: "Poors" });
+
+export function buildingCatalogCategory(preset) {
+  if (preset.catalogCategory) return preset.catalogCategory;
+  if (preset.category === "trailer" || preset.category === "stilt") return POORS_CATALOG_CATEGORY.id;
+  return preset.category;
+}
+
+export const BUILDING_CATALOG_CATEGORIES = BUILDING_CATEGORIES.flatMap(category => {
+  if (category.id === "family") return [POORS_CATALOG_CATEGORY, category];
+  if (category.id === "stilt" || category.id === "trailer") return [];
+  if (category.id === "commercial") return [category, BAR_CATALOG_CATEGORY];
+  return [category];
+});
 
 /**
  * Building Presets grouped by zoning subgroup (see BUILDING_CATEGORIES).
