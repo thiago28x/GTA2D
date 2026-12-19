@@ -67,6 +67,7 @@ import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { PoliceView } from "./police-view.js";
+import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -80,6 +81,7 @@ import {
   selectWeapon,
   getAmmo,
   getWeaponBloom,
+  chooseArcadeAim,
   fireWeapon,
   reloadWeapon,
   isDriveByWeapon,
@@ -3037,10 +3039,12 @@ function startReload(weaponId = loadout.selected) {
   return true;
 }
 
-function buildCombatTargets(excludeVehicleId = null) {
-  const targets = policeView.units.map(responderTarget);
+function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
+  const nearby = (x, z, margin = 0) =>
+    Math.abs(x - player.x) <= range + margin && Math.abs(z - player.z) <= range + margin;
+  const targets = policeView.units.filter((u) => !u.dead && nearby(u.x, u.z, 3)).map(responderTarget);
   for (const n of policeView.people) {
-    if (!n.dead && !n.armed) targets.push({id:n.id,type:"npc",x:n.x,z:n.z,radius:0.65,ref:n});
+    if (!n.dead && !n.armed && nearby(n.x, n.z, 1)) targets.push({id:n.id,type:"npc",x:n.x,z:n.z,radius:0.65,ref:n});
   }
 
   const allVehicles = getAllEnterableVehicles();
@@ -3048,6 +3052,7 @@ function buildCombatTargets(excludeVehicleId = null) {
     const v = allVehicles[i];
     if (!v) continue;
     if (excludeVehicleId != null && v.id === excludeVehicleId) continue;
+    if (!nearby(v.x, v.z, Math.hypot(v.halfW ?? 0.9, v.halfD ?? 1.85))) continue;
     targets.push({
       id: v.id || `vehicle_${i}`,
       type: "vehicle",
@@ -3056,6 +3061,7 @@ function buildCombatTargets(excludeVehicleId = null) {
       halfW: v.halfW ?? 0.9,
       halfD: v.halfD ?? 1.85,
       heading: v.heading || 0,
+      assist: !isWaterCapableVehicle(v.spec) && v.carId !== "seaplane" && v.carId !== "helicopter",
       ref: v,
     });
   }
@@ -3063,6 +3069,7 @@ function buildCombatTargets(excludeVehicleId = null) {
   for (let i = 0; i < world.colliders.length; i++) {
     const c = world.colliders[i];
     if (!c) continue;
+    if (!nearby(c.x, c.z, Math.hypot(c.halfW ?? 0, c.halfD ?? 0))) continue;
     // Ignore tiny street poles so shots don't get caught on thin posts
     if ((c.halfW ?? 0) < 0.35 && (c.halfD ?? 0) < 0.35) continue;
     targets.push({
@@ -3101,6 +3108,67 @@ function applyCombatHits(hits) {
   if (anyHit) shootingFx.triggerHitMarker(false);
 }
 
+const aimProjection = new THREE.Vector3();
+const aimAssist = { preview: null, refreshAt: 0, mobileLock: null, steering: null, lastTurn: null };
+
+// Camera projection is only for picking/highlighting a silhouette. Both
+// touch and desktop still send a single horizontal heading for the shot.
+function projectCombatTarget(target, rect) {
+  const vehicle = target.halfW != null;
+  const ground = (target.type === "vehicle" ? target.ref?.group?.position.y : null)
+    ?? surfaceHeight(target.x, target.z, regionMap);
+  const low = vehicle ? 0.10 : 0.06;
+  const high = vehicle ? 1.62 : 1.66;
+  const heading = target.heading || 0;
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  const width = vehicle ? target.halfW : 0.34;
+  const length = vehicle ? target.halfD : 0.24;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const side of [-width, width]) {
+    for (const along of [-length, length]) {
+      const x = target.x + side * cos + along * sin;
+      const z = target.z - side * sin + along * cos;
+      for (const height of [low, high]) {
+        aimProjection.set(x, ground + height, z).project(renderer.camera);
+        if (aimProjection.z < -1 || aimProjection.z > 1) return null;
+        const px = rect.left + (aimProjection.x + 1) * rect.width / 2;
+        const py = rect.top + (1 - aimProjection.y) * rect.height / 2;
+        left = Math.min(left, px); right = Math.max(right, px);
+        top = Math.min(top, py); bottom = Math.max(bottom, py);
+      }
+    }
+  }
+  const x = (left + right) / 2, y = (top + bottom) / 2;
+  if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
+  return { x, y, halfW: (right - left) / 2, halfH: (bottom - top) / 2 };
+}
+
+function previewArcadeAim(weapon, targets = null) {
+  if (!weapon || weapon.category === "melee" || (!isTouchDevice && !pointerAim.hasPointer)) return null;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const result = chooseArcadeAim({
+    source: player,
+    heading: isTouchDevice ? (aimAssist.steering ?? player.heading) : player.heading,
+    range: weapon.range,
+    targets: targets ?? buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null, weapon.range + 6),
+    project: (target) => projectCombatTarget(target, rect),
+    pointer: isTouchDevice ? null : { x: pointerAim.clientX, y: pointerAim.clientY },
+    lockedId: isTouchDevice ? aimAssist.mobileLock : null,
+  });
+  if (isTouchDevice) aimAssist.mobileLock = result?.target.id ?? null;
+  return result;
+}
+
+function turnToShot(heading, sync = true) {
+  if (!player.isInVehicle) {
+    player.heading = heading;
+    if (isTouchDevice) aimAssist.lastTurn = heading;
+    if (sync) player.syncTransform();
+  }
+  player.setAimState({ worldHeading: heading, active: true });
+}
+
 function getPointerAimHeading() {
   if (!pointerAim.hasPointer) return player.heading;
   const groundY = hasTerrainGrade(regionMap)
@@ -3113,7 +3181,7 @@ function getPointerAimHeading() {
   return Math.atan2(dx, dz);
 }
 
-function attemptFire(usePointerAim = true) {
+function attemptFire() {
   if (captureUntil) return;
   if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen || paintGarage?.active) return false;
@@ -3123,24 +3191,20 @@ function attemptFire(usePointerAim = true) {
   const weaponId = loadout.selected;
   const weapon = WEAPONS_BY_ID[weaponId];
   if (!weapon) return false;
+  const now = performance.now();
+  const lastFireMs = loadout.weapons[weaponId]?.lastFireMs;
+  if (now - lastFireMs < 1000 / weapon.fireRate - 0.001) return false;
 
   const inDriveBy = player.isInVehicle;
   if (inDriveBy && !player.canDriveBy(weaponId)) return false;
 
-  let aimHeading = player.heading;
-  if (usePointerAim && pointerAim.hasPointer) {
-    aimHeading = getPointerAimHeading();
-    if (!inDriveBy) {
-      player.heading = aimHeading;
-      player.syncTransform();
-    } else {
-      player.setAimState({ worldHeading: aimHeading, active: true });
-    }
-  } else if (inDriveBy) {
-    player.setAimState({ worldHeading: aimHeading, active: true });
-  }
-
   const excludeVehId = inDriveBy ? player.vehicle?.id : null;
+  const targets = buildCombatTargets(excludeVehId, weapon.range + 6);
+  const assisted = previewArcadeAim(weapon, targets);
+  const aimHeading = assisted?.heading ?? (isTouchDevice
+    ? (aimAssist.steering ?? player.heading) : getPointerAimHeading());
+  turnToShot(aimHeading);
+
   const muzzleOffset = weapon.category === "melee" ? 0.35 : 0.65;
   const origin = {
     x: player.x + Math.sin(aimHeading) * muzzleOffset,
@@ -3152,8 +3216,8 @@ function attemptFire(usePointerAim = true) {
     weaponId,
     origin,
     aimHeading,
-    buildCombatTargets(excludeVehId),
-    performance.now(),
+    targets,
+    now,
     loadout.rng
   );
 
@@ -3166,6 +3230,8 @@ function attemptFire(usePointerAim = true) {
     return false;
   }
 
+  aimAssist.preview = assisted;
+  shootingFx.setHitMarkerPosition(assisted?.screen.x ?? pointerAim.clientX, assisted?.screen.y ?? pointerAim.clientY);
   net.sendAttack(weaponId, aimHeading);
   player.triggerWeaponAttack(weapon);
   playWeaponSound(weaponId, "shot");
@@ -3238,6 +3304,7 @@ function attemptFire(usePointerAim = true) {
 }
 
 window.addEventListener("pointermove", (e) => {
+  if (isTouchDevice || e.pointerType === "touch") return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
   pointerAim.hasPointer = true;
@@ -3245,17 +3312,17 @@ window.addEventListener("pointermove", (e) => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (interiorState || e.button !== 0) return;
+  if (interiorState || isTouchDevice || e.pointerType === "touch" || e.button !== 0) return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
   pointerAim.hasPointer = true;
   shootingFx.setReticlePosition(e.clientX, e.clientY);
   pointerAim.fireHeld = true;
-  attemptFire(true);
+  attemptFire();
 });
 
 window.addEventListener("pointerup", (e) => {
-  if (e.button === 0) pointerAim.fireHeld = false;
+  if (!isTouchDevice && e.button === 0) pointerAim.fireHeld = false;
 });
 
 const mobileAimZone = document.querySelector(".mobile-aim-zone");
@@ -3338,12 +3405,12 @@ if (isTouchDevice) {
   }
 
   bindMobileHold(mobileFireButton, () => {
-    if (interiorState || player.isInVehicle) return;
-    pointerAim.clientX = window.innerWidth * 0.5;
-    pointerAim.clientY = window.innerHeight * 0.45;
-    pointerAim.hasPointer = true;
+    if (interiorState || (player.isInVehicle && !player.canDriveBy())) return;
+    const move = getCameraRelativeMoveDir(input, renderer.azimuth);
+    if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
+    else if (aimAssist.lastTurn !== player.heading) aimAssist.steering = player.heading;
     pointerAim.fireHeld = true;
-    attemptFire(true);
+    attemptFire();
   }, () => { pointerAim.fireHeld = false; });
   bindMobileHold(mobileRunButton, () => { input.sprint = true; }, () => { input.sprint = false; });
   bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
@@ -4216,32 +4283,39 @@ function tick(now) {
 
   remotePlayers.update(dt, (vid) => worldVehicles.get(vid));
 
-  // Smooth aim tracking & automatic weapon fire (on foot and bike/ATV drive-by)
+  // Keep touch movement direction separate from the last assisted turn,
+  // so snapping the gun cannot recursively widen the target cone.
+  if (isTouchDevice) {
+    const move = getCameraRelativeMoveDir(footInput, renderer.azimuth);
+    if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
+    else if (aimAssist.lastTurn !== player.heading || player.isInVehicle) aimAssist.steering = player.heading;
+  }
+  const equipped = WEAPONS_BY_ID[loadout.selected];
   const canFireNow =
-    !interiorState &&
-    !weaponWheel.isOpen &&
-    settingsOverlay.hidden &&
-    renderer.mode !== "overview" &&
-    !player.isSwimming &&
+    !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
+    !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
     (!player.isInVehicle || player.canDriveBy());
 
-  if (canFireNow && pointerAim.hasPointer) {
-    const aimHeading = getPointerAimHeading();
-    if (player.isInVehicle) {
-      player.setAimState({ worldHeading: aimHeading, active: pointerAim.fireHeld });
-    } else if (pointerAim.fireHeld) {
-      player.heading = aimHeading;
-      player.setAimState({ worldHeading: aimHeading, active: true });
-    } else {
-      player.setAimState({ active: false });
-    }
+  if (!canFireNow || equipped?.category === "melee") {
+    aimAssist.preview = null;
+    aimAssist.mobileLock = null;
+    aimAssist.refreshAt = 0;
+  } else if (now >= aimAssist.refreshAt) {
+    // Recheck on the actual shot as well, so this UI cadence never decides hits.
+    aimAssist.preview = previewArcadeAim(equipped);
+    aimAssist.refreshAt = now + 55;
+  }
+  if (canFireNow && pointerAim.fireHeld && (isTouchDevice || pointerAim.hasPointer)) {
+    const heading = aimAssist.preview?.heading ?? (isTouchDevice
+      ? (aimAssist.steering ?? player.heading) : getPointerAimHeading());
+    turnToShot(heading, false);
   } else {
     player.setAimState({ active: false });
   }
 
-  const equipped = WEAPONS_BY_ID[loadout.selected];
-  if (pointerAim.fireHeld && canFireNow && equipped && equipped.auto) {
-    attemptFire(true);
+  if (canFireNow && pointerAim.fireHeld && equipped
+    && (equipped.auto || (isTouchDevice && equipped.category !== "melee" && !equipped.explosive))) {
+    attemptFire();
   }
 
   // Timed reload progress & character reload animation
@@ -4256,6 +4330,13 @@ function tick(now) {
     }
     updateWeaponHud();
   }
+
+  const lock = aimAssist.preview?.target;
+  const lockScreen = lock && !lock.ref?.dead && projectCombatTarget(
+    { ...lock, x: lock.ref?.x ?? lock.x, z: lock.ref?.z ?? lock.z, heading: lock.ref?.heading ?? lock.heading },
+    canvas.getBoundingClientRect(),
+  );
+  shootingFx.setAimLock(lockScreen);
 
   // Dynamic crosshair reticle
   const activeBloom = equipped ? getWeaponBloom(loadout, equipped.id, performance.now()) : 0;

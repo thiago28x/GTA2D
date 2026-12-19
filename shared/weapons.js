@@ -449,6 +449,68 @@ function isBlocker(target) {
     || target.type === "building";
 }
 
+
+// Only a heading is assisted: the shot, blockers, damage, spread and server
+// validation still run through ordinary combat. The client supplies screen
+// bounds; they're an input affordance, not a new 3D damage hitbox.
+export function chooseArcadeAim({
+  source, heading, range, targets, project, pointer = null, lockedId = null,
+}) {
+  const ranked = [];
+  for (const target of targets) {
+    if (!target || (target.type !== "npc" && target.type !== "police" && target.type !== "vehicle")
+      || target.dead || target.inactive || target.ref?.dead || target.assist === false) continue;
+    const dx = target.x - source.x;
+    const dz = target.z - source.z;
+    const distance = Math.hypot(dx, dz);
+    const extent = target.radius ?? Math.hypot(target.halfW ?? 0, target.halfD ?? 0);
+    if (distance < 0.08 || distance - extent > range + 0.65) continue;
+
+    const targetHeading = Math.atan2(dx, dz);
+    let score;
+    if (!pointer) {
+      const held = lockedId === target.id;
+      const error = Math.abs(normalizeAngle(targetHeading - heading));
+      // Start narrow for bystanders; more forgiveness for officers and cars.
+      const acquire = target.type === "npc" ? 0.36 : 0.94;
+      if (error > acquire + (held ? 0.21 : 0)) continue;
+      score = error + 0.46 * distance / range
+        + (target.type === "npc" ? 0.40 : target.type === "vehicle" ? 0.14 : 0)
+        - (held ? 1.5 : 0);
+    }
+    const screen = project(target);
+    if (!screen) continue;
+    if (pointer) {
+      const x = (pointer.x - screen.x) / (screen.halfW + 11);
+      const y = (pointer.y - screen.y) / (screen.halfH + 11);
+      if (Math.abs(x) > 1 || Math.abs(y) > 1) continue;
+      // Keep the cursor in charge: changing which silhouette it points at
+      // changes the target immediately. A small depth bias resolves overlaps.
+      score = x * x + y * y + (distance / range) * 0.10;
+    }
+    ranked.push({ target, heading: targetHeading, score, screen });
+  }
+
+  ranked.sort((a, b) => a.score - b.score);
+  // Bound the work in crowds. If the best options are covered, leaving the
+  // raw heading alone is preferable to reaching past a crowd to a stray car.
+  for (const candidate of ranked.slice(0, 10)) {
+    const dir = { x: Math.sin(candidate.heading), z: Math.cos(candidate.heading) };
+    const origin = { x: source.x + dir.x * 0.65, z: source.z + dir.z * 0.65 };
+    const hit = intersectTarget(origin, dir, candidate.target);
+    if (hit == null || hit > range) continue;
+    let blocked = false;
+    for (const other of targets) {
+      if (!other || other === candidate.target || other.dead || other.inactive || other.ref?.dead) continue;
+      const front = intersectTarget(origin, dir, other);
+      // Never assist through cover or through the car/person in front.
+      if (front != null && front <= hit) { blocked = true; break; }
+    }
+    if (!blocked) return candidate;
+  }
+  return null;
+}
+
 function distanceToTargetCenter(origin, target) {
   const dx = target.x - origin.x;
   const dz = target.z - origin.z;

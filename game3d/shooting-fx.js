@@ -75,6 +75,19 @@ function ensureHitMarkerStyles() {
       background: rgba(246, 198, 103, 0.85);
       border: 1.5px solid rgba(255, 255, 255, 0.9);
     }
+    .shooting-aim-lock {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 21px;
+      height: 21px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(137, 255, 230, 0.9);
+      border-radius: 5px;
+      box-shadow: 0 0 0 1px rgba(9, 18, 26, 0.8), inset 0 0 0 1px rgba(9, 18, 26, 0.55);
+      pointer-events: none;
+      z-index: 23;
+    }
     .shooting-hit-marker {
       position: fixed;
       left: 50%;
@@ -189,9 +202,17 @@ export class ShootingFxManager {
     this.hitMarkerTimer = 0;
     this.hitMarkerEl = null;
     this.reticleEl = null;
+    this.aimLockEl = null;
 
     if (typeof document !== "undefined" && parent) {
       ensureHitMarkerStyles();
+
+      const lock = document.createElement("div");
+      lock.className = "shooting-aim-lock";
+      lock.hidden = true;
+      lock.setAttribute("aria-hidden", "true");
+      parent.appendChild(lock);
+      this.aimLockEl = lock;
 
       const reticle = document.createElement("div");
       reticle.className = "shooting-reticle";
@@ -213,17 +234,25 @@ export class ShootingFxManager {
     }
   }
 
+  setAimLock(point) {
+    if (!this.aimLockEl) return;
+    this.aimLockEl.hidden = !point;
+    if (point) {
+      this.aimLockEl.style.left = point.x + "px";
+      this.aimLockEl.style.top = point.y + "px";
+    }
+  }
+
+  setHitMarkerPosition(clientX, clientY) {
+    if (!this.hitMarkerEl) return;
+    this.hitMarkerEl.style.left = Number.isFinite(clientX) ? clientX + "px" : "50%";
+    this.hitMarkerEl.style.top = Number.isFinite(clientY) ? clientY + "px" : "50%";
+  }
+
   setReticlePosition(clientX, clientY) {
-    const left = Number.isFinite(clientX) ? `${clientX}px` : "50%";
-    const top = Number.isFinite(clientY) ? `${clientY}px` : "50%";
-    if (this.hitMarkerEl) {
-      this.hitMarkerEl.style.left = left;
-      this.hitMarkerEl.style.top = top;
-    }
-    if (this.reticleEl) {
-      this.reticleEl.style.left = left;
-      this.reticleEl.style.top = top;
-    }
+    if (!this.reticleEl) return;
+    this.reticleEl.style.left = Number.isFinite(clientX) ? clientX + "px" : "50%";
+    this.reticleEl.style.top = Number.isFinite(clientY) ? clientY + "px" : "50%";
   }
 
   setReticleState({ visible = false, spread = 2, isMelee = false } = {}) {
@@ -856,6 +885,8 @@ export class ShootingFxManager {
     if (this.reticleEl && this.reticleEl.parentNode) {
       this.reticleEl.parentNode.removeChild(this.reticleEl);
     }
+    this.aimLockEl?.remove();
+    this.aimLockEl = null;
     this.hitMarkerEl = null;
     this.reticleEl = null;
   }
