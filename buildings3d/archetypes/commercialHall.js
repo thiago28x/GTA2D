@@ -466,8 +466,11 @@ export function buildCommercialHall(recipe, textures) {
   const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
   if (showSign && !isHarborLabel) {
+    // Keep all venue, lighting and panel-size rules tied to the original sign.
+    const text = recipe.shopSignText ?? signWord;
+    root.userData.shopSign = { text, defaultText: signWord };
     const sign = createRooftopSign({
-      text: signWord,
+      text,
       width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
       height: 1.12,
       bgColor: labelBackground,

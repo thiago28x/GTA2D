@@ -296,7 +296,12 @@
   #buildingTools #resetProp { display:block; width:100%; height:auto; padding:5px; font-size:12px; margin-top:9px; }
   #buildingMenu strong { display:block; color:#f6c667; font-size:12px; margin-bottom:9px; }
   #buildingMenu label { display:flex; gap:6px; align-items:center; cursor:pointer; }
-  #buildingMenu input { width:14px; height:14px; accent-color:#f6c667; }
+  #buildingMenu input[type=checkbox] { width:14px; height:14px; accent-color:#f6c667; }
+  #shopSignControls { border-top:1px solid #ffffff26; margin-top:11px; padding-top:9px; }
+  #shopSignControls button { display:inline-block; width:auto; height:auto; padding:5px 8px; font-size:12px; }
+  #shopSignForm label { display:block; cursor:default; }
+  #shopSignText { width:100%; margin:6px 0 8px; text-transform:uppercase; }
+  #shopSignForm small { display:block; color:#bacee2; margin-top:7px; }
   #buildingMenu select { width:100%; margin-top:8px; }
   #buildingOptions:not(:empty) { display:grid; grid-template-columns:1fr 1fr; gap:9px 5px;
     margin-bottom:11px; padding-bottom:11px; border-bottom:1px solid #ffffff26; }
@@ -319,6 +324,17 @@
     <label><input type="checkbox" id="quickInterior"> Enable interior</label>
     <select id="quickInteriorType" aria-label="Interior type"></select>
     <button id="resetProp" hidden>Reset selected prop</button>
+    <div id="shopSignControls" hidden>
+      <button id="editShopSign" type="button" aria-controls="shopSignForm" aria-expanded="false">Edit sign</button>
+      <form id="shopSignForm" hidden>
+        <label for="shopSignText">Storefront lettering</label>
+        <input id="shopSignText" type="text" required autocomplete="off" spellcheck="false" aria-describedby="shopSignHint">
+        <button type="submit">Apply</button>
+        <button id="resetShopSign" type="button">Reset sign</button>
+        <button id="cancelShopSign" type="button">Cancel</button>
+        <small id="shopSignHint">Uppercase letters, numbers, and &amp; ' ! -</small>
+      </form>
+    </div>
   </div>
 </div>
 <canvas id="fenceOverlay" hidden aria-hidden="true"></canvas>
@@ -1081,7 +1097,7 @@ import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } fro
 import { buildIslandTerrain } from "./game3d/island.js";
 import { populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
-import { buildingOptions, lotRecipe, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
+import { buildingOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
@@ -1546,7 +1562,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
 
 // ---------- state: serialize / apply / history / autosave ----------
 function isChanged(rec) {
-  if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.foundation === "flatten" || rec.interior) return true;
+  if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.foundation === "flatten" || rec.interior) return true;
   if (rec.garage?.enabled || rec.dealership?.enabled) return true;
   if (Array.isArray(rec.parkingSpots)) return true;
   if (rec.deleted || rec.pad) return true;
@@ -1580,6 +1596,7 @@ function serializeState() {
         deleted: rec.deleted, ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
         ...(rec.propOffsets ? { propOffsets: rec.propOffsets } : {}),
         ...(rec.buildingProps ? { buildingProps: rec.buildingProps } : {}),
+        ...(rec.shopSignText ? { shopSignText: rec.shopSignText } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
@@ -1596,6 +1613,7 @@ function serializeState() {
         ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
         ...(rec.propOffsets ? { propOffsets: rec.propOffsets } : {}),
         ...(rec.buildingProps ? { buildingProps: rec.buildingProps } : {}),
+        ...(rec.shopSignText ? { shopSignText: rec.shopSignText } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
@@ -1685,7 +1703,7 @@ function applyState(state, changes = null) {
         disposeRecordBatch(rec.obj);
         records.delete(rec.id);
       } else {
-        if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed) replaceBuilding(rec, {});
+        if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText) replaceBuilding(rec, {});
         rec.pad = undefined;
         rec.interior = null;
         rec.garage = rec.dealership = null;
@@ -1725,7 +1743,8 @@ function applyState(state, changes = null) {
       rec.name = entry.name || rec.name;
       rec.parentId = entry.parentId;
     }
-    if (entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed) {
+    if (entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText ||
+        rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText) {
       replaceBuilding(rec, entry);
     }
     rec.pad = entry.pad;
@@ -2453,6 +2472,59 @@ function syncQuickInterior() {
   type.value = $("selBuildingInterior").value;
   type.hidden = !$("quickInterior").checked;
 }
+function showShopSignForm(open) {
+  $("shopSignForm").hidden = !open;
+  $("editShopSign").hidden = open;
+  $("editShopSign").setAttribute("aria-expanded", String(open));
+  $("shopSignText").setCustomValidity("");
+  positionBuildingTools();
+}
+function syncShopSignControls(rec) {
+  const sign = rec.obj.userData.shopSign;
+  $("shopSignControls").hidden = !sign;
+  if (!sign) showShopSignForm(false);
+  $("resetShopSign").disabled = !rec.shopSignText;
+}
+$("shopSignText").maxLength = MAX_SHOP_SIGN_LENGTH;
+$("shopSignText").oninput = () => $("shopSignText").setCustomValidity("");
+$("editShopSign").onclick = () => {
+  const sign = toolBuilding?.obj.userData.shopSign;
+  if (!sign) return;
+  const input = $("shopSignText");
+  input.value = sign.text;
+  showShopSignForm(true);
+  input.focus();
+  input.select();
+};
+$("cancelShopSign").onclick = () => {
+  showShopSignForm(false);
+  $("editShopSign").focus();
+};
+function applyShopSign(value) {
+  const rec = toolBuilding, sign = rec?.obj.userData.shopSign;
+  if (!sign) return;
+  const shopSignText = value !== sign.defaultText ? value : undefined;
+  if (shopSignText !== rec.shopSignText) {
+    replaceBuilding(rec, { ...rec, shopSignText });
+    pushHistory({ refreshGround: false });
+    refreshSelectionUI();
+    setStatus(shopSignText ? "Updated the storefront sign." : "Restored the default storefront sign.");
+  }
+  showShopSignForm(false);
+  $("editShopSign").focus();
+}
+$("shopSignForm").onsubmit = event => {
+  event.preventDefault();
+  const input = $("shopSignText");
+  const value = normalizeShopSignText(input.value);
+  if (value) applyShopSign(value);
+  else {
+    input.setCustomValidity("Enter lettering this sign can display.");
+    input.reportValidity();
+  }
+};
+$("resetShopSign").onclick = () => applyShopSign(undefined);
+
 function showBuildingMenu(open) {
   const opening = open && buildingMenu.hidden;
   if (!open && buildingMenu.hidden) return;
@@ -2461,6 +2533,7 @@ function showBuildingMenu(open) {
   clearPropSelection();
   const rec = toolBuilding;
   if (!open) {
+    showShopSignForm(false);
     if (rec?.obj.parent && !editableBatches.has(rec.obj) && selectedRecipe(rec)) batchRecord(rec);
     needsRender = true;
     return;
@@ -2494,6 +2567,7 @@ function showBuildingMenu(open) {
     return label;
   }));
   syncQuickInterior();
+  syncShopSignControls(rec);
   positionBuildingTools();
 }
 function refreshBuildingTools(rec) {
@@ -2612,7 +2686,7 @@ window.addEventListener("keydown", e => {
 function selectedRecipe(rec, settings = rec) {
   if (rec.source === "added") {
     const base = assetByType.get(settings.assetType ?? rec.assetType)?.recipe?.(settings.seed ?? rec.seed ?? 1);
-    return base && withBuildingProps(base, settings.buildingProps, settings.propOffsets);
+    return base && withBuildingProps(base, settings.buildingProps, settings.propOffsets, settings.shopSignText);
   }
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
   return base && lotRecipe(base, settings);
@@ -2643,6 +2717,7 @@ function replaceBuilding(rec, settings) {
   rec.obj = group;
   rec.buildingProps = settings.buildingProps;
   rec.propOffsets = settings.propOffsets;
+  rec.shopSignText = settings.shopSignText;
   rec.randomBuildingSeed = settings.randomBuildingSeed;
   if (rec.source === "added") {
     rec.assetType = settings.assetType ?? rec.assetType;
@@ -3542,7 +3617,7 @@ function duplicateSelection() {
       : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
     if (copy) {
       copy.pad = r.pad ?? records.get(r.lotId)?.pad;
-      if (r.buildingProps || r.propOffsets || r.randomBuildingSeed) replaceBuilding(copy, r);
+      if (r.buildingProps || r.propOffsets || r.randomBuildingSeed || r.shopSignText) replaceBuilding(copy, r);
       if (r.interior) copy.interior = { ...r.interior };
       newIds.push(copy.id);
     }

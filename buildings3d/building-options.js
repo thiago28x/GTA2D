@@ -1,5 +1,16 @@
 import { generateRecipeFromSeed } from "./recipes.js";
 
+export const MAX_SHOP_SIGN_LENGTH = 24;
+
+// Match the pixel alphabet used by storefront roof panels; never store raw markup.
+export function normalizeShopSignText(value) {
+  if (typeof value !== "string") return undefined;
+  const text = value.slice(0, 256).normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/[‘’]/g, "'").toUpperCase().replace(/[^A-Z0-9 &'!-]+/g, " ")
+    .replace(/\s+/g, " ").trim().slice(0, MAX_SHOP_SIGN_LENGTH).trimEnd();
+  return text || undefined;
+}
+
 export function randomBuildingSeed() {
   return Math.floor(1 + Math.random() * 99998);
 }
@@ -57,9 +68,11 @@ export function buildingOptions(recipe, trailerProps) {
 }
 
 // Keep overrides separate from the preset so neighboring instances stay independent.
-export function withBuildingProps(base, props, propOffsets) {
-  if (!props && !propOffsets) return base;
+export function withBuildingProps(base, props, propOffsets, shopSignText) {
+  const signText = normalizeShopSignText(shopSignText);
+  if (!props && !propOffsets && !signText) return base;
   const recipe = structuredClone(base);
+  if (signText) recipe.shopSignText = signText;
   recipe.propOffsets = propOffsets;
   if (!props) return recipe;
   recipe.props = props;
@@ -80,5 +93,5 @@ export function lotRecipe(base, entry) {
     ? generateRecipeFromSeed(entry.randomBuildingSeed, null)
     : structuredClone(base);
   if (!entry?.randomBuildingSeed && recipe.features) recipe.features.yardBase = false;
-  return withBuildingProps(recipe, entry?.buildingProps, entry?.propOffsets);
+  return withBuildingProps(recipe, entry?.buildingProps, entry?.propOffsets, entry?.shopSignText);
 }

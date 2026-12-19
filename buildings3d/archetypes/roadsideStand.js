@@ -133,8 +133,11 @@ export function buildRoadsideStand(recipe, textures) {
   // Only enterable stands (or forced signs) get a rooftop billboard so repeated
   // filler kiosks don't plaster duplicate labels across the same neighborhood.
   if (cfg.forceSign || hasEnterableSign(cfg.signText)) {
+    const defaultText = cfg.signText || "HONEY";
+    const text = recipe.shopSignText ?? defaultText;
+    root.userData.shopSign = { text, defaultText };
     const sign = createRooftopSign({
-      text: cfg.signText || "HONEY",
+      text,
       width: Math.min(w * 0.86, 2.95),
       height: 0.94,
       bgColor: pal.signBg,

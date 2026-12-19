@@ -690,7 +690,7 @@ export function populateIslandWorld(
             )) continue;
           }
         }
-        const created = createAssetObject(entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets);
+        const created = createAssetObject(entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText);
         if (!created) continue;
         const { obj, def } = created;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
