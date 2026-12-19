@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GATOR_GALS, gatorGalsLanePath } from "../../shared/gator-gals.js";
+import { GATOR_GALS, gatorGalsLayout, gatorGalsLanePath } from "../../shared/gator-gals.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createConcreteTexture, createDrivewayTexture, createPixelMaterial } from "../textures.js";
 import { createBulbMaterial, createFrontDoor } from "../props.js";
@@ -75,8 +75,87 @@ function gatorMascot() {
   return mascot;
 }
 
+/** Pedestrian branch of the same chain. No rear drive-thru or parking controls. */
+function buildGatorGalsExpress(recipe,textures,{lotW,lotD,body}) {
+  const g=new THREE.Group(), p=recipe.palette;
+  const front=body.z+body.d/2, w=body.w, h=2.67;
+  g.userData.supportSize=[w,body.d,body.x,body.z];
+  g.userData.fitFoundation=true;
+  const tex=(c,seed)=>{
+    const t=createConcreteTexture(c,recipe.seed+seed);textures.push(t);return createPixelMaterial(t);
+  };
+  const stucco=tex(p.wall,22), path=tex(p.foundation,29), apron=tex("#bfb29a",30);
+  const [forest,palm,coral,cream,metal,chalk]=
+    [p.roofTrim,p.roof,p.awning,"#fff0cd","#4f6259","#b98650"].map(c=>createPixelMaterial(c));
+  const glass=createPixelMaterial("#4d7161",{emissive:"#24382d",emissiveIntensity:.37});
+  const bulb=createBulbMaterial("#ffcd77");
+  const box=(w,h,d,x,y,z,m,name)=>{
+    const part=createWorldBox(w,h,d,m);
+    part.position.set(x,y,z);
+    if(name)part.name=name;
+    g.add(part);return part;
+  };
+  const pad=(w,h,d,x,y,z,m)=>{
+    const part=createGroundPad(w,h,d,m);
+    part.position.set(x,y,z);g.add(part);return part;
+  };
+  const sign=(text,w,h,x,y,z,bg=p.signBg,ink=p.signText)=>{
+    const s=createSignPanel(text,w,h,{bgColor:bg,textColor:ink,depth:.12});
+    s.position.set(x,y,z);g.add(s);return s;
+  };
+
+  pad(lotW,.058,lotD,0,0,0,apron);
+  // Small pedestrian forecourt, with a slightly raised apron under the canopy.
+  pad(w+.4,.098,1.59,0,.028,front+.69,path);
+  for(const x of [-3.47,3.47])pad(.15,.009,2.45,x,.039,front+2.10,cream);
+  box(w+.11,.12,body.d+.12,0,.06,body.z,path);
+  box(w,h,body.d,0,.12+h/2,body.z,stucco,"Express storefront body");
+  box(w+.25,.22,body.d+.23,0,2.79,body.z,forest);
+  box(w+.22,.10,body.d+.19,0,2.95,body.z,palm);
+  box(5.83,.36,.36,.44,3.04,front-.017,palm);
+  box(5.93,.11,.41,.44,3.25,front+.01,forest);
+  box(.94,.19,.65,2.73,3.10,body.z-.56,metal);
+
+  box(w+.12,.145,1.16,0,2.25,front+.52,palm);
+  box(w+.15,.121,.11,0,2.23,front+1.09,coral);
+  for(const x of [-3.03,-.88,1.24,3.16])box(.16,.048,.16,x,2.146,front+.84,bulb);
+
+  const door=createFrontDoor({width:1.17,height:1.98,doorColor:p.door,hasAwning:false});
+  door.name="Express walk-in door";
+  door.position.set(-2.81,.1,front+.033);
+  g.add(door);
+  const counter=1.03, counterW=4.46;
+  box(counterW,1.30,.125,counter,1.412,front+.058,forest);
+  for(const x of [-.44,1.03,2.50]){
+    box(1.36,1.10,.04,x,1.44,front+.131,glass);
+    box(.57,.067,.035,x+.15,1.86,front+.166,cream);
+    box(.63,.047,.026,x-.14,1.31,front+.163,chalk);
+  }
+  box(counterW+.28,.121,.34,counter,.855,front+.154,chalk,"Front walk-up counter");
+  for(let j=0;j<13;j++){
+    box(.317,.105,.055,counter+(j-6)*.336,.632,front+.073,j%2?coral:cream);
+  }
+  sign("WALK UP",3.80,.38,counter,1.14,front+.267,"#cb6248","#fff1cc");
+  sign(recipe.burger.signText,5.25,.69,.64,2.78,front+.226);
+  for(const s of [-1,1]){
+    const x=s*(w/2+.035);
+    box(.092,.10,4.36,x,2.09,body.z+.14,coral);
+    box(.14,1.10,1.45,x,1.31,body.z+.58,forest);
+    box(.041,.93,1.26,x+s*.089,1.34,body.z+.58,glass);
+  }
+  const gal=gatorMascot();
+  gal.scale.setScalar(1.12);
+  gal.position.set(-2.18,4.28,front+.29);
+  gal.rotation.y=.02;
+  g.add(gal);
+  box(.28,1.02,.27,-2.25,3.46,front+.10,forest,null);
+  return g;
+}
+
 export function buildGatorGals(recipe,textures) {
-  const {lotW,lotD,body,window,signFoot,orderFoot,lane}=GATOR_GALS;
+  const layout=gatorGalsLayout(recipe);
+  if(layout!==GATOR_GALS)return buildGatorGalsExpress(recipe,textures,layout);
+  const {lotW,lotD,body,window,signFoot,orderFoot,lane}=layout;
   const group=new THREE.Group(), p=recipe.palette;
   const front=body.z+body.d/2, rear=body.z-body.d/2, h=3.10;
   group.userData.supportSize=[body.w,body.d,body.x,body.z];

@@ -387,7 +387,8 @@ els.signTextInput.addEventListener("input", () => {
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
   const modelScale = currentRecipe.modelScale ?? 1;
-  if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban") {
+  if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban" ||
+      currentRecipe.burger?.format === "express") {
     currentRecipe.seed = seed;
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();
@@ -409,7 +410,8 @@ els.randomAnyBtn.addEventListener("click", () => {
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
   const modelScale = currentRecipe.modelScale ?? 1;
-  currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
+  currentRecipe = currentRecipe.burger?.format === "express"
+    ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();

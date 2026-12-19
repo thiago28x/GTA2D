@@ -9,9 +9,19 @@ export const GATOR_GALS = Object.freeze({
   lane: Object.freeze({ x:9.35, rearZ:-8.35, turn:3.60, width:4.24 }),
 });
 
-export function gatorGalsBodyParts(scale=1) {
-  const {body,window,signFoot,orderFoot}=GATOR_GALS;
-  return [body,window,signFoot,orderFoot].map(({x,z,w,d})=>({
+const EXPRESS = Object.freeze({
+  lotW:12.6,
+  lotD:10.8,
+  body:Object.freeze({ x:0,z:-2.20,w:8.35,d:5.35 }),
+});
+
+export function gatorGalsLayout(recipe) {
+  return recipe.burger?.format==="express"?EXPRESS:GATOR_GALS;
+}
+
+export function gatorGalsBodyParts(scale=1,layout=GATOR_GALS) {
+  const {body,window,signFoot,orderFoot}=layout;
+  return [body,window,signFoot,orderFoot].filter(Boolean).map(({x,z,w,d})=>({
     x:x*scale,z:z*scale,heading:0,halfW:w*scale/2,halfD:d*scale/2,
   }));
 }

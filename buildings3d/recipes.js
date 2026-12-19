@@ -570,6 +570,15 @@ function floridaFamilyHome(suburban, label, seed) {
   };
 }
 
+
+const GATOR_GALS_PALETTE = {
+  ...PALETTES.policeCivic,
+  name:"Gator Gal’s Cream, Bayou Green & Coral",
+  wall:"#e9d8b2", roof:"#338663", roofTrim:"#255349",
+  awning:"#df7954", door:"#2b6553", foundation:"#a7a398",
+  signBg:"#174239", signText:"#fff1cc",
+};
+
 export const PRESETS = {
   biscayne_l_wing: floridaFamilyHome("biscayne", "Biscayne L-Wing Ranch", 7601),
   coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
@@ -1561,14 +1570,19 @@ export const PRESETS = {
     category:"commercial",
     label:"Gator Gal’s Drive-Thru",
     seed:6128,
-    palette:{
-      ...PALETTES.policeCivic,
-      name:"Gator Gal’s Cream, Bayou Green & Coral",
-      wall:"#e9d8b2", roof:"#338663", roofTrim:"#255349",
-      awning:"#df7954", door:"#2b6553", foundation:"#a7a398",
-      signBg:"#174239", signText:"#fff1cc",
-    },
+    palette:{ ...GATOR_GALS_PALETTE },
     burger:{ signText:"GATOR GAL'S" },
+    roofStyle:"flat",
+    features:{ yardBase:false },
+  },
+
+  gatorGalsExpress: {
+    archetype:"gatorGals",
+    category:"commercial",
+    label:"Gator Gal’s Express",
+    seed:6129,
+    palette:{ ...GATOR_GALS_PALETTE },
+    burger:{ signText:"GATOR GAL'S", format:"express" },
     roofStyle:"flat",
     features:{ yardBase:false },
   },
