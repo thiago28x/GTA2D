@@ -105,31 +105,45 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
   const sideU=x=>100*(x-tail)/width;
   const shoulder=Math.min(.71,...[-.31,0,.31].map(x=>sample(p.stations,x)[2]))-.025;
   const rocker=p.lip+.071;
+  // Intakes are actual raised parts on these three cars, not texture lines.
+  // Place the small markings on clean paint ahead of them on both flanks.
+  const offsetBadge={
+    rosa:[.579,.432,.106], countash:[.320,.427,.132], comet:[.444,.455,.105],
+  }[p.family];
+  const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl);
+  const [badgeX,badgeY,badgeRadius]=offsetBadge??[0,(shoulder+rocker)/2,Math.min(.158,(shoulder-rocker)*.43)];
   const sidePanel={name:"side",width,length,
-    badge:{x:50,y:50*(.71-(shoulder+rocker)/2)/length,r:Math.min(.158,(shoulder-rocker)*.43)},
+    badge:{x:sideU(badgeX),y:50*(.71-badgeY)/length,r:badgeRadius},
     run:[sideU(p.axles[0][0]+p.axles[0][1]+.095),sideU(p.axles[1][0]-p.axles[1][1]-.095)]};
-  const along=texture(768,192,c=>{
-    if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
-    if(p.family==="endurance"){c.fillStyle=accent;c.fillRect(0,41,100,10);}
-    if(p.family==="impaled"){c.fillStyle="#dbc6b9";c.fillRect(0,11,100,1.4);}
-    if(o.vinyl==="stock"&&p.family==="endurance"){
-      c.fillStyle="#fffde8";c.beginPath();c.ellipse(50,28.3,5.54,15.54,0,0,Math.PI*2);c.fill();
-      c.fillStyle="#162332";c.font="900 8.6px monospace";c.scale(1,2.55);c.fillText("9",47.45,14.2);
-    }
-    if(o.vinyl==="stock"&&p.family==="tofu"){
-      c.fillStyle="#191e28";c.font="bold 3.4px monospace";c.scale(1,2.35);c.fillText("TOFU EXPRESS",40.25,8.2);
-    }
-    drawGraphic(c,o.vinyl,accent,number,sidePanel);
-    if(decal){
-      const height=.32;
-      paintAfterhoursDecal(c,o.decal,50,50*(1-.22/length),
-        100*height*decal.width/decal.height/width,50*height/length);
-    }
-  },Boolean(decal));
+  function sidePaint(reverseText){
+    return texture(768,192,c=>{
+      if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
+      if(p.family==="endurance"){c.fillStyle=accent;c.fillRect(0,41,100,10);}
+      if(p.family==="impaled"){c.fillStyle="#dbc6b9";c.fillRect(0,11,100,1.4);}
+      if(o.vinyl==="stock"&&p.family==="endurance"){
+        c.fillStyle="#fffde8";c.beginPath();c.ellipse(50,28.3,5.54,15.54,0,0,Math.PI*2);c.fill();
+        c.fillStyle="#162332";c.font="900 8.6px monospace";c.scale(1,2.55);c.fillText("9",47.45,14.2);
+      }
+      if(o.vinyl==="stock"&&p.family==="tofu"){
+        c.fillStyle="#191e28";c.font="bold 3.4px monospace";c.scale(1,2.35);c.fillText("TOFU EXPRESS",40.25,8.2);
+      }
+      drawGraphic(c,o.vinyl,accent,number,{...sidePanel,reverseText});
+      if(decal){
+        const height=.32;
+        c.save();
+        if(reverseText){c.translate(100,0);c.scale(-1,1);}
+        paintAfterhoursDecal(c,o.decal,50,50*(1-.22/length),
+          100*height*decal.width/decal.height/width,50*height/length);
+        c.restore();
+      }
+    },Boolean(decal));
+  }
   function deckPaint(panel,a,b){
     const deckWidth=sample(p.stations,(a+b)/2)[1]*2, deckLength=b-a;
+    const badgeY=p.family==="muscle"||o.hood==="vents"?30:20;
+    const badgeX=o.hood==="scoop"?72:50;
     const panelFit={name:panel,width:deckWidth,length:deckLength,
-      badge:panel==="hood"?{x:50,y:19,r:Math.min(deckWidth*.14,deckLength*.19)}:null};
+      badge:panel==="hood"?{x:badgeX,y:badgeY,r:Math.min(deckWidth*.14,deckLength*.165)}:null};
     return texture(512,320,c=>{
       if(panel==="hood"&&o.hood==="carbon"){
         c.fillStyle="#20262d";c.fillRect(0,0,100,50);
@@ -150,7 +164,7 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
       drawGraphic(c,o.vinyl,accent,number,panelFit);
     });
   }
-  return {side:along,hood:deckPaint("hood",p.cab.at(-1)[0],nose),
+  return {side:sidePaint(false),farSide:pairedSides?sidePaint(true):null,hood:deckPaint("hood",p.cab.at(-1)[0],nose),
     deck:deckPaint("deck",tail,p.cab[0][0]),
     roof:deckPaint("roof",p.cab[p.roof[0]][0],p.cab[p.roof[1]][0])};
 }
@@ -193,12 +207,13 @@ function makeBody(shape,p,o,materials){
     w.x-w.r-.001,w.x+w.r+.001,...steps(0,Math.PI,24).map(a=>w.x+w.r*Math.cos(a)),
   ]),cab[0][0],cab.at(-1)[0]]);
   for(const s of [-1,1]){
-    surface(body,materials.side,xs,[0,.08,.41,.84,1],(x,t)=>{
+    const farSide=s===-1&&materials.farSide;
+    surface(body,farSide||materials.side,xs,[0,.08,.41,.84,1],(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1];
       return side(x,lerp(y0,top,t),s);
     },(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1], y=lerp(y0,top,t);
-      const u=(x-tail)/length;return [s===1?u:1-u,(y-p.lip)/(.71-p.lip)];
+      const u=(x-tail)/length;return [s===1||farSide?u:1-u,(y-p.lip)/(.71-p.lip)];
     });
     // A dark return around each cut-out makes the opening read as a recess, not a decal.
     for(const w of arches){

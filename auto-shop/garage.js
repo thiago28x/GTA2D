@@ -32,6 +32,8 @@ function drawGraphic(ctx, kind, color, number, panel) {
     ctx.save();
     ctx.translate(x,y);ctx.scale(ux,uy);
     ctx.fillStyle=fill;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=drawLabel?"#344051":"#cc8149";
+    ctx.lineWidth=r*(drawLabel?.088:.043);ctx.stroke();
     if(drawLabel){
       if(reverseText)ctx.scale(-1,1);
       // Canvas fonts use pixel sizing; draw in a 100-unit space within the motif.
