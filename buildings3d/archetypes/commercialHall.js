@@ -8,7 +8,7 @@ import {
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import { buildShopParking } from "../shop-exterior.js";
-import { hasEnterableSign, GROCERY_SIGN_NAMES } from "../../shared/interiors.js";
+import { hasEnterableSign, GROCERY_SIGN_NAMES, DINER_SIGN_NAMES, BARBER_SIGN_NAMES, SURF_SIGN_NAMES } from "../../shared/interiors.js";
 import { createVariationRng } from "../variations.js";
 import { createBoatHull } from "./redbanMarina.js";
 import {
@@ -44,6 +44,7 @@ export function buildCommercialHall(recipe, textures) {
   const pal = recipe.palette;
   const cfg = recipe.commercial || {};
   const isBoatShed = cfg.variant === "boatShed";
+  const isSevenEleven = cfg.variant === "sevenEleven";
 
   const w = cfg.width || (isBoatShed ? 8.6 : 8.2);
   const d = cfg.depth || (isBoatShed ? 6.2 : 5.6);
@@ -51,6 +52,134 @@ export function buildCommercialHall(recipe, textures) {
   const wallH = cfg.wallHeight || (isBoatShed ? 3.2 : 2.95);
   const roofH = cfg.roofHeight || (isBoatShed ? 1.75 : 1.35);
   const slabH = 0.16;
+
+  if (isSevenEleven) {
+    const wallMat = createPixelMaterial(pal.wall || "#e8edf0");
+    const roofMat = createPixelMaterial(pal.roof || "#8f98a2");
+    const trimMat = createPixelMaterial(pal.roofTrim || "#5b6470");
+    const slabMat = createPixelMaterial(pal.foundation || "#b8bdc2");
+    const frameMat = createPixelMaterial("#9aa3ad");
+    const glassMat = createGlowMaterial("#d8e6f0", { emissive: "#ffe4b5", intensity: 0.95 });
+
+    // Base plinth + main convenience store shell
+    const slab = createWorldBox(w + 0.3, slabH, d + 0.3, slabMat);
+    slab.position.y = slabH * 0.5;
+    root.userData.fitFoundation = true;
+    slab.userData.footing = "slab";
+    root.add(slab);
+
+    const body = createWorldBox(w, wallH, d, wallMat);
+    body.position.y = slabH + wallH * 0.5;
+    root.add(body);
+
+    const roofCap = createWorldBox(w + 0.16, 0.22, d + 0.16, roofMat);
+    roofCap.position.y = slabH + wallH + 0.11;
+    root.add(roofCap);
+
+    // Rooftop HVAC units
+    for (const hx of [-w * 0.28, w * 0.28]) {
+      const hvac = createWorldBox(1.1, 0.55, 0.95, createPixelMaterial("#cfd6dc"));
+      hvac.position.set(hx, slabH + wallH + 0.49, -d * 0.16);
+      root.add(hvac);
+    }
+
+    // Overhanging modern canopy fascia with signature horizontal tri-stripes
+    const canopyD = 1.45;
+    const canopyY = slabH + wallH - 0.1;
+    const canopyZ = d * 0.5 + canopyD * 0.5 - 0.08;
+    const canopy = createWorldBox(w + 0.6, 0.96, canopyD, trimMat);
+    canopy.position.set(0, canopyY, canopyZ);
+    root.add(canopy);
+
+    const fasciaZ = d * 0.5 + canopyD - 0.06;
+    const stripeW = w + 0.56;
+    const stripes = [
+      { dy: 0.34, h: 0.14, color: "#1c5da6" }, // top blue border
+      { dy: 0.14, h: 0.22, color: "#0b8a47" }, // signature green
+      { dy: -0.07, h: 0.18, color: "#f5f7f9" }, // crisp white separator
+      { dy: -0.22, h: 0.16, color: "#ec6d18" }, // signature orange
+      { dy: -0.37, h: 0.12, color: "#cf2d24" }, // bottom red
+    ];
+    for (const s of stripes) {
+      const band = createWorldBox(stripeW, s.h, 0.06, createPixelMaterial(s.color));
+      band.position.set(0, canopyY + s.dy, fasciaZ);
+      root.add(band);
+    }
+    // Vertical silver panel dividers along the fascia
+    for (const dx of [-w * 0.36, -w * 0.18, w * 0.18, w * 0.36]) {
+      const rib = createWorldBox(0.06, 0.98, 0.08, frameMat);
+      rib.position.set(dx, canopyY, fasciaZ + 0.01);
+      root.add(rib);
+    }
+
+    // Glowing centered white lightbox sign reading "7 ELEVEN"
+    const lightbox = createWorldBox(2.9, 1.38, 0.36, trimMat);
+    lightbox.position.set(0, canopyY + 0.38, fasciaZ - 0.08);
+    root.add(lightbox);
+    const sign = createRooftopSign({
+      text: "7 ELEVEN",
+      width: 2.6,
+      height: 1.05,
+      bgColor: "#f7f9fb",
+      textColor: "#0b7a3f",
+      borderColor: "#c8d0d8",
+      neonColor: "#3ee88b",
+      mounted: true,
+    });
+    sign.group.position.set(0, canopyY + 0.38, fasciaZ + 0.12);
+    root.add(sign.group);
+
+    // Wide warm-lit glass storefront with double aluminum sliding doors
+    const winH = wallH * 0.72;
+    const winY = slabH + winH * 0.5 + 0.04;
+    const glass = createWorldBox(w - 0.9, winH, 0.08, glassMat);
+    glass.position.set(0, winY, d * 0.5 + 0.03);
+    root.add(glass);
+
+    // Vertical aluminum mullions + center double sliding doors
+    for (const mx of [-w * 0.46, -w * 0.16, 0, w * 0.16, w * 0.46]) {
+      const mullion = createWorldBox(0.08, winH + 0.06, 0.12, frameMat);
+      mullion.position.set(mx, winY, d * 0.5 + 0.05);
+      root.add(mullion);
+    }
+    const header = createWorldBox(w - 0.8, 0.12, 0.12, frameMat);
+    header.position.set(0, slabH + winH + 0.05, d * 0.5 + 0.05);
+    root.add(header);
+
+    // Sidewalk strip under the canopy + vending machines / display racks flanking entry
+    const vendingColors = ["#e07a2e", "#d94f3d", "#2c6ea8"];
+    for (let i = 0; i < 2; i++) {
+      const vm = createWorldBox(0.68, 1.32, 0.52, createPixelMaterial(vendingColors[i]));
+      vm.position.set(w * 0.3 + i * 0.76, slabH + 0.66, d * 0.5 + 0.45);
+      root.add(vm);
+    }
+    const rack = createWorldBox(0.75, 0.95, 0.45, createPixelMaterial("#e29c3a"));
+    rack.position.set(-w * 0.35, slabH + 0.48, d * 0.5 + 0.42);
+    root.add(rack);
+
+    if (cfg.parking) {
+      const lotDepth = cfg.parking.depth || 10.4;
+      const lotW = cfg.parking.lotWidth || Math.max(w + 4, (cfg.parking.stalls || 6) * 2.6 + 1.6);
+      const shopGroup = new THREE.Group();
+      shopGroup.position.z = -lotDepth / 2;
+      for (const child of [...root.children]) shopGroup.add(child);
+      root.add(shopGroup);
+      const parking = buildShopParking({
+        lotW,
+        lotDepth,
+        stalls: cfg.parking.stalls || 6,
+        doubleRow: cfg.parking.doubleRow || false,
+        theme: "grocery",
+        seed: recipe.seed || 1,
+        textures,
+      });
+      parking.position.z = d / 2 - lotDepth / 2;
+      root.add(parking);
+      root.userData.supportSize = [w, d, 0, -lotDepth / 2];
+    }
+
+    return root;
+  }
 
   const wallTex = isBoatShed
     ? createCorrugatedTexture(pal.wall, recipe.seed + 11)
@@ -66,12 +195,19 @@ export function buildCommercialHall(recipe, textures) {
   const trimMat = createPixelMaterial(pal.roofTrim || "#2c3240");
   const foundationMat = createPixelMaterial(pal.foundation || "#8a857e");
   const bayDoorMat = createPixelMaterial(pal.bayDoor || "#485468");
+  const signPools = {
+    grocery: { base: "GROCERY", names: GROCERY_SIGN_NAMES, neon: "#2ee66b", salt: 313 },
+    diner: { base: "DINER", names: DINER_SIGN_NAMES, neon: "#ff2e88", salt: 419 },
+    barber: { base: "BARBER", names: BARBER_SIGN_NAMES, neon: "#ff3355", salt: 521 },
+    surf: { base: "SURF", names: SURF_SIGN_NAMES, neon: "#22d3ee", salt: 617 },
+  };
   let signWord = cfg.signText || (isBoatShed ? "MARINA" : "MARKET");
-  if (cfg.theme === "grocery" && signWord === "GROCERY" && (recipe.seed || 1) > 1) {
-    const nameRng = createVariationRng((recipe.seed || 1) + 313);
-    signWord = GROCERY_SIGN_NAMES[Math.floor(nameRng() * GROCERY_SIGN_NAMES.length)];
+  const pool = signPools[cfg.theme];
+  if (pool && signWord === pool.base && (recipe.seed || 1) > 1) {
+    const nameRng = createVariationRng((recipe.seed || 1) + pool.salt);
+    signWord = pool.names[Math.floor(nameRng() * pool.names.length)];
   }
-  const neonColor = cfg.neon || SHOP_NEON[signWord] || (cfg.theme === "grocery" ? "#2ee66b" : "#ffd34d");
+  const neonColor = cfg.neon || SHOP_NEON[signWord] || pool?.neon || "#ffd34d";
   const neonMat = createNeonMaterial(neonColor);
   const bulbMat = createBulbMaterial("#ffd9a0");
 

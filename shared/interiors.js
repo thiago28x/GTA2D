@@ -137,6 +137,7 @@ export const BARBER_LOOKS = Object.freeze([
 // Building preset key -> interior type.
 const PRESET_INTERIORS = Object.freeze({
   groceryStore: "grocery",
+  sevenEleven: "grocery",
   diner: "diner",
   ammuNation: "ammuNation",
   donutShop: "donut",
@@ -161,10 +162,42 @@ export const GROCERY_SIGN_NAMES = Object.freeze([
   "BAY MARKET",
 ]);
 
+export const DINER_SIGN_NAMES = Object.freeze([
+  "DINER",
+  "STARLIGHT",
+  "MEL'S DINER",
+  "BLUE MOON",
+  "SUNNY SIDE",
+  "PALM DINER",
+  "HIGHWAY 95",
+  "COASTAL BITE",
+]);
+
+export const BARBER_SIGN_NAMES = Object.freeze([
+  "BARBER",
+  "FRESH CUTS",
+  "KING'S FADE",
+  "RAZOR CLUB",
+  "PALM CUTS",
+  "CLIP & SHAVE",
+]);
+
+export const SURF_SIGN_NAMES = Object.freeze([
+  "SURF",
+  "WAVE CO.",
+  "REEF SHOP",
+  "SALT & SAND",
+  "TIDE LINE",
+  "BOARD HOUSE",
+]);
+
 // Building sign text (upper-case) -> interior type. Covers default lots and
 // procedural commercial halls whose recipe carries a sign but no preset key.
 const SIGN_INTERIORS = Object.freeze({
   ...Object.fromEntries(GROCERY_SIGN_NAMES.map((name) => [name, "grocery"])),
+  ...Object.fromEntries(DINER_SIGN_NAMES.map((name) => [name, "diner"])),
+  ...Object.fromEntries(BARBER_SIGN_NAMES.map((name) => [name, "barber"])),
+  ...Object.fromEntries(SURF_SIGN_NAMES.map((name) => [name, "surf"])),
   MARKET: "grocery",
   GROCERY: "grocery",
   DINER: "diner",
