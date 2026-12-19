@@ -1,5 +1,6 @@
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
 import { AFTERHOURS_STREET_PARTS } from "./afterhours-street-parts.js";
+import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "./afterhours-decals.js";
 
 export const VEHICLE_KINDS = Object.freeze([
   "car",
@@ -174,7 +175,7 @@ const AFTERHOURS_LIVE_SPECS = [
 ];
 
 export const AFTERHOURS_LIVE_UPGRADES = Object.freeze(
-  AFTERHOURS_LIVE_SPECS.map(({ slot, tier, perf }) => {
+  [...AFTERHOURS_LIVE_SPECS.map(({ slot, tier, perf }) => {
     const [, label, price, description] = AFTERHOURS_STREET_PARTS[slot];
     return Object.freeze({
       id: `${slot}:${tier}`,
@@ -185,7 +186,14 @@ export const AFTERHOURS_LIVE_UPGRADES = Object.freeze(
       description,
       perf,
     });
-  })
+  }),
+  ...AFTERHOURS_DECALS.filter(({premium}) => !premium).map(item=>Object.freeze({
+    id:`decal:${item.id}`,slot:"decal",tier:item.id,label:item.label,price:0,
+    description:item.description,sprite:item.id,
+  })),
+  Object.freeze({id:"decal:stock",slot:"decal",tier:"stock",label:NO_AFTERHOURS_DECAL.label,price:0,
+    description:NO_AFTERHOURS_DECAL.desc}),
+  ]
 );
 
 export const AFTERHOURS_UPGRADE_BY_ID = Object.freeze(

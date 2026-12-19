@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { afterhoursDecalCanvas, paintAfterhoursDecal } from "./afterhours-decal-painter.js";
 import { paintCherryPoppersSide, paintCherryPoppersWindshield } from "./cherry-poppers-truck.js";
 
 function hexToRgb(hex) {
@@ -612,7 +613,7 @@ export function createCarWrapTexture(spec) {
  * Generates the side-profile pixel-art texture mapped directly onto the extruded
  * 2D side silhouette caps (xMin..xMax, yMin..yMax).
  */
-export function createCarSideTexture(spec) {
+export function createCarSideTexture(spec, decalId = null) {
   const { bounds, palette, sideWindows, wheels, features = {} } = spec;
   const spanX = bounds.xMax - bounds.xMin;
   const spanY = bounds.yMax - bounds.yMin;
@@ -1130,6 +1131,25 @@ export function createCarSideTexture(spec) {
     ctx.fillRect(Math.round(wx - r - 1), Math.round(wy - r - 1), Math.round(r * 2 + 2), Math.round(r + 2));
   }
 
+  const decal=afterhoursDecalCanvas(decalId);
+  if(decal){
+    // Preserve the factory paint pixels and add the smaller sprite pixels at
+    // higher resolution, without rescaling any of the stock drawing rules.
+    const up=3, decorated=document.createElement("canvas");
+    decorated.width=texW*up; decorated.height=texH*up;
+    const ink=decorated.getContext("2d");
+    ink.imageSmoothingEnabled=false;
+    ink.drawImage(canvas,0,0,decorated.width,decorated.height);
+    const low=spec.yBottom+.105, high=(spec.beltlineY ?? .66)-.055;
+    const height=Math.min(.34,high-low);
+    const width=Math.min(.74,height*decal.width/decal.height);
+    const center=(wheels[0].x+wheels[1].x)/2;
+    paintAfterhoursDecal(ink,decalId,toPxX(center)*up,toPxY((low+high)/2)*up,
+      width*up*texW/spanX,height*up*texH/spanY);
+    const map=finalizePixelTexture(decorated,false);
+    map.name="Afterhours decal: "+decalId;
+    return map;
+  }
   return finalizePixelTexture(canvas, false);
 }
 

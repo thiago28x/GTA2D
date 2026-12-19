@@ -1,6 +1,7 @@
 import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
+import { AFTERHOURS_DECALS, getAfterhoursDecal, NO_AFTERHOURS_DECAL } from "../shared/afterhours-decals.js";
 
 export const CARS = [
   ["r34Skyline", "Skyline R34", "AWD tuner", "#35a4ef", 94, 155, 0.91],
@@ -45,6 +46,11 @@ export const DEPARTMENTS = [
       ["stock","Factory trim",0,"Original secondary paint and trim."],["ice","Ice blue",500,"Cold blue trim and vinyl.","#6de4fd"],["gold","Champagne",600,"Warm gold trim and vinyl.","#ffcb6d"],["pink","Hot pink",600,"Bright pink trim and vinyl.","#ff319d"],["bone","Off-white",500,"Classic racing contrast.","#fff0d3"],["lime","Acid lime",700,"High-visibility signal green.","#bff240"],["custom","Custom accent",950,"Choose any trim and vinyl color."]])},
     {id:"vinyl", name:"Livery", options:items([
       ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]])},
+    {id:"decal", name:"Pixel decals", options:[
+      NO_AFTERHOURS_DECAL,
+      ...AFTERHOURS_DECALS.map(item=>({id:item.id,label:item.label,price:0,desc:item.description,
+        previewOnly:item.premium, sprite:item.id})),
+    ]},
   ]},
   { id:"style", badge:"03", name:"Body & lights", detail:"Change the silhouette. Then kill the bay lights.", slots:[
     {id:"kit", name:"Aero kit", options:items([
@@ -153,10 +159,11 @@ export function loadSave(storage) {
   const cars={};
   for(const car of CARS) {
     const source=raw?.cars?.[car.id], installed=sanitize(car,source?.installed);
+    if(getAfterhoursDecal(installed.options.decal)?.premium) installed.options.decal="stock";
     const owned={};
     for(const s of SLOTS) owned[s.id]=[...new Set(
       ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
-        .filter(id=>allowed(car,s.id,id))
+        .filter(id=>allowed(car,s.id,id)&&!getOption(s.id,id)?.previewOnly)
     )];
     cars[car.id]={installed,owned};
   }
@@ -173,10 +180,12 @@ export function quote(car, record, setup) {
   for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor",car.id === "elCamino" ? "Custom stripe color" : "Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
     if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
   }
-  return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0)};
+  return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0),
+    previewOnly:Boolean(getAfterhoursDecal(copy.options.decal)?.premium)};
 }
 export function install(save, car, draft) {
   const record=save.cars[car.id], order=quote(car,record,draft);
+  if(order.previewOnly) return {ok:false,reason:"Premium decals are preview only."};
   if(!order.changes.length) return {ok:false,reason:"Nothing to install."};
   if(order.total>save.cash) return {ok:false,reason:"Not enough shop credits."};
   save.cash-=order.total;

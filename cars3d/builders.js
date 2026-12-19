@@ -746,9 +746,9 @@ export function buildCarFromSpec(rawSpec, options = {}) {
 
   // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
   if (isCaminbro) {
-    bodyGroup.add(createElCaminoBody(spec, textures));
+    bodyGroup.add(createElCaminoBody(spec, textures, undefined, options.decal));
   } else {
-    const sideTex = createCarSideTexture(spec);
+    const sideTex = createCarSideTexture(spec, options.decal);
     const wrapTex = createCarWrapTexture(spec);
     textures.push(sideTex, wrapTex);
     bodyGroup.add(createExtrudedCarBody(

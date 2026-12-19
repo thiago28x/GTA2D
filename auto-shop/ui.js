@@ -2,6 +2,7 @@ import { createPaintPicker } from "../game3d/respray-paint-menu.js";
 import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, slotName, stock, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
 import { Garage } from "./garage.js";
+import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{
@@ -77,9 +78,10 @@ function showParts(resetScroll=false){
     b.disabled=!compatible;b.setAttribute("aria-pressed",String(s.options[slot.id]===o.id));
     const name=el("span","part-title");
     if(o.color){const sw=el("i");sw.style.background=o.color;name.append(sw);}
+    if(o.sprite) name.append(afterhoursDecalThumb(o.sprite,"pixel-decal-thumb"));
     name.append(document.createTextNode(o.label));
     const price=el("span","price"+(isInstalled?" installed":"")+(!compatible?" locked":""),
-      !compatible?"LOWRIDER ONLY":isInstalled?"INSTALLED":owned?"OWNED":o.price?money(o.price):"FREE");
+      !compatible?"LOWRIDER ONLY":o.previewOnly?"PREMIUM PREVIEW":isInstalled?"INSTALLED":owned?"OWNED":o.price?money(o.price):"FREE");
     b.append(name,price,el("span","part-desc",o.desc));return b;
   });
   target.replaceChildren(title,...parts);
@@ -139,8 +141,8 @@ function updateAll(){
   $("cartCount").textContent=q.changes.length?q.changes.length+" PENDING "+(q.changes.length===1?"CHANGE":"CHANGES"):"NO CHANGES";
   $("total").textContent=money(q.total);
   $("discard").disabled=!q.changes.length;
-  $("checkout").disabled=!q.changes.length||q.total>save.cash;
-  $("checkout").firstChild.textContent=q.total>save.cash?"Not enough shop credits ":"Install build ";
+  $("checkout").disabled=q.previewOnly||!q.changes.length||q.total>save.cash;
+  $("checkout").firstChild.textContent=q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":"Install build ";
   $("previewState").textContent=showingInstalled||!q.changes.length?"INSTALLED BUILD":"UNINSTALLED PREVIEW";
   if(car.id==="elCamino"){
     const shown=JSON.stringify(viewed());
@@ -195,7 +197,10 @@ $("departments").addEventListener("click",e=>{
 });
 $("slots").addEventListener("click",e=>{
   const s=department.slots.find(x=>x.id===e.target.closest("[data-slot]")?.dataset.slot);
-  if(s){slot=s;updateSlots();showParts(true);}
+  if(s){
+    slot=s;updateSlots();showParts(true);
+    if(slot.id==="decal") document.querySelector('[data-view="side"]')?.click();
+  }
 });
 $("chooser").addEventListener("click",e=>{
   const id=e.target.closest("[data-option]")?.dataset.option;
@@ -215,7 +220,7 @@ $("discard").addEventListener("click",()=>{
 });
 $("checkout").addEventListener("click",()=>{
   const order=currentOrder();
-  if(!order.changes.length || order.total>save.cash)return;
+  if(order.previewOnly || !order.changes.length || order.total>save.cash)return;
   $("order").replaceChildren(...order.changes.map(c=>{
     const r=el("div","order-row"), left=el("div");
     left.append(el("small","",c.name),el("strong","",c.label));

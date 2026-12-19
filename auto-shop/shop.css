@@ -19,3 +19,5 @@
 #recipeButtons i{display:inline-block;vertical-align:-1px;width:10px;height:10px;border:1px solid #ffffff65;border-radius:2px;margin-right:5px}
 @media(max-width:880px){#recipes{top:100px}}
 @media(max-width:620px){#recipes{left:10px;top:70px;padding:4px 5px}#recipeButtons button{font-size:8px;padding:4px 5px}#recipes .section-label{margin-bottom:3px}}
+
+.pixel-decal-thumb{width:34px;height:26px;object-fit:contain;image-rendering:pixelated;margin-right:4px;flex-shrink:0}

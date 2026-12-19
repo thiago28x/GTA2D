@@ -7,6 +7,8 @@
  */
 
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { supportsLiveAfterhoursDecal } from "../shared/afterhours-decals.js";
+import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
 const vehicleName = (modelId) => VEHICLE_SPECS[modelId]?.name || modelId;
 
@@ -270,7 +272,8 @@ export function createGarageUI({
       const swatch = el("span", "vk-garage-swatch");
       swatch.style.backgroundColor = v.paint || "#888888";
       meta.appendChild(swatch);
-      const upgradeNames = Object.values(v.upgrades || {});
+      const upgradeNames = Object.values(v.upgrades || {}).filter(id=>id!=="decal:stock")
+        .map(id=>state.upgrades?.find(u=>u.id===id)?.label || id);
       meta.appendChild(el("span", null, `Upgrades: ${upgradeNames.length ? upgradeNames.join(", ") : "Stock"}`));
       info.append(title, meta);
 
@@ -316,14 +319,19 @@ export function createGarageUI({
     }
 
     const selected = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
-    const upgrades = state?.upgrades || [];
+    const upgrades = (state?.upgrades || []).filter(u=>u.slot!=="decal" || supportsLiveAfterhoursDecal(selected?.modelId));
     if (selected && upgrades.length) {
       body.appendChild(el("div", "vk-garage-section-title", `Afterhours Upgrades — ${vehicleName(selected.modelId)}`));
+      let decalHeading = false;
       for (const u of upgrades) {
-        const installed = selected.upgrades?.[u.slot] === u.id;
+        if (u.slot === "decal" && !decalHeading) {
+          body.appendChild(el("div", "vk-garage-section-title", "Afterhours Pixel Decals"));
+          decalHeading = true;
+        }
+        const installed = selected.upgrades?.[u.slot] === u.id || (u.id==="decal:stock" && !selected.upgrades?.decal);
         const uCard = el("div", "vk-garage-card");
         const uInfo = el("div", "vk-garage-card-info");
-        uInfo.appendChild(el("div", "vk-garage-card-title", `${u.label} — $${u.price.toLocaleString()}`));
+        uInfo.appendChild(el("div", "vk-garage-card-title", u.id==="decal:stock" ? "Remove pixel decal" : u.slot==="decal" ? u.label : `${u.label} — $${u.price.toLocaleString()}`));
         uInfo.appendChild(el("div", "vk-garage-card-meta", u.description));
         const uBtn = el("button", `vk-garage-btn${installed ? "" : " is-primary"}`, installed ? "Installed" : "Install");
         uBtn.type = "button";
@@ -341,10 +349,11 @@ export function createGarageUI({
               }),
             });
             statusIsError = false;
-            statusText = `Installed ${u.label} on ${vehicleName(selected.modelId)}!`;
+            statusText = u.id==="decal:stock" ? "Pixel decal removed." : `Installed ${u.label} on ${vehicleName(selected.modelId)}!`;
             return res;
           });
         });
+        if (u.sprite) uCard.append(afterhoursDecalThumb(u.sprite,"vk-garage-decal-thumb"));
         uCard.append(uInfo, uBtn);
         body.appendChild(uCard);
       }

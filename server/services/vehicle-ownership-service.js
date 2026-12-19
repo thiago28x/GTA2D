@@ -10,6 +10,7 @@ import {
   isV1LiveVehicleKind,
 } from "../../shared/vehicle-ownership.js";
 import { VEHICLE_STATE } from "../../shared/protocol.js";
+import { supportsLiveAfterhoursDecal } from "../../shared/afterhours-decals.js";
 
 const VALID_CLIENT_KEY = /^[A-Za-z0-9:_-]{4,120}$/;
 
@@ -197,8 +198,8 @@ export function createVehicleOwnershipService({
         return { ok: false, error: "TOO_FAR" };
       }
 
+      if (!Object.hasOwn(AFTERHOURS_UPGRADE_BY_ID, upgradeId)) return { ok: false, error: "INVALID_UPGRADE" };
       const upgrade = AFTERHOURS_UPGRADE_BY_ID[upgradeId];
-      if (!upgrade) return { ok: false, error: "INVALID_UPGRADE" };
 
       const requestFingerprint = JSON.stringify({
         vehicleId,
@@ -209,6 +210,9 @@ export function createVehicleOwnershipService({
       return withLock(`player:${playerId}`, async () => {
         const vehicle = await store.getOwnedVehicle(vehicleId);
         if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+        if (upgrade.slot === "decal" && !supportsLiveAfterhoursDecal(vehicle.modelId)) {
+          return { ok: false, error: "UNSUPPORTED_DECAL_VEHICLE" };
+        }
         if (vehicle.status === "spawned") {
           const entity = ctx.room.getOwnedVehicleEntity(vehicleId);
           if (!entity) return { ok: false, error: "VEHICLE_NOT_ACTIVE_HERE" };

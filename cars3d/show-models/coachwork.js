@@ -1,6 +1,7 @@
 // The workshop gets a close-up mesh; traffic keeps its inexpensive native builder.
 // Each family uses its own sections, glass rails, wheels, fascias and light units.
 import * as THREE from "three";
+import { afterhoursDecalCanvas, paintAfterhoursDecal } from "../afterhours-decal-painter.js";
 import { PROFILES } from "./profiles.js";
 import { addSignature } from "./signatures.js";
 
@@ -86,14 +87,20 @@ function batch(group){
 
 function makeSurfaces(p,o,styles,drawGraphic,number){
   const {paint,accent,finish}=styles;
-  function texture(width,height,render){
+  function texture(width,height,render,crisp=false){
     const c=document.createElement("canvas");c.width=width;c.height=height;
     const ctx=c.getContext("2d");
     ctx.fillStyle=paint;ctx.fillRect(0,0,width,height);ctx.scale(width/100,height/50);
     render(ctx);
     const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+    if(crisp){
+      map.magFilter=map.minFilter=THREE.NearestFilter;
+      map.generateMipmaps=false;
+      map.name="Afterhours decal: "+o.decal;
+    }
     return new THREE.MeshPhysicalMaterial({map,side:THREE.DoubleSide,...finish});
   }
+  const decal=afterhoursDecalCanvas(o.decal);
   const along=texture(768,192,c=>{
     if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
     if(p.family==="endurance"){c.fillStyle=accent;c.fillRect(0,41,100,10);}
@@ -106,7 +113,13 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
       c.fillStyle="#191e28";c.font="bold 3.4px monospace";c.scale(1,2.35);c.fillText("TOFU EXPRESS",40.25,8.2);
     }
     drawGraphic(c,o.vinyl,accent,number);
-  });
+    if(decal){
+      const length=p.stations.at(-1)[0]-p.stations[0][0];
+      const height=.32, range=.71-p.lip;
+      paintAfterhoursDecal(c,o.decal,50,50*(1-.22/range),
+        100*height*decal.width/decal.height/length,50*height/range);
+    }
+  },Boolean(decal));
   function deckPaint(panel){
     return texture(512,320,c=>{
       if(panel==="hood"&&o.hood==="carbon"){
@@ -426,7 +439,7 @@ const STOCK_SHOW_SETUP = Object.freeze({ options: Object.freeze({
 }), number:"9" });
 
 // The Cars Viewer renders the same coachwork as a factory build in the shop.
-export function buildStockShowCar(id, { color = null, lights = true } = {}) {
+export function buildStockShowCar(id, { color = null, lights = true, decal = null } = {}) {
   if (!Object.hasOwn(PROFILES, id)) return null;
   const p = PROFILES[id];
   const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 48;
@@ -435,7 +448,8 @@ export function buildStockShowCar(id, { color = null, lights = true } = {}) {
   ctx.fillStyle = "#253338"; ctx.font = "bold 22px monospace"; ctx.textAlign = "center";
   ctx.fillText("VICE", 64, 32);
   const plate = new THREE.CanvasTexture(canvas); plate.colorSpace = THREE.SRGBColorSpace;
-  const car = buildShowCar(id, STOCK_SHOW_SETUP, {
+  const setup=decal ? { ...STOCK_SHOW_SETUP, options:{...STOCK_SHOW_SETUP.options,decal} } : STOCK_SHOW_SETUP;
+  const car = buildShowCar(id, setup, {
     paint:typeof color === "string" && color ? color : p.paint,
     accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",
     finish:{metalness:.25,roughness:.43,clearcoat:.48,clearcoatRoughness:.30},

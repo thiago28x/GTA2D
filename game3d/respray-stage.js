@@ -170,7 +170,7 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   let built, frame = 0, preview = 0, complete = null, dead = false;
   function replaceCar(value) {
     const next = vehicle?.carId || modelId
-      ? buildCar(vehicle?.carId || modelId, {forwardAxis: "z", color: value})
+      ? buildCar(vehicle?.carId || modelId, {forwardAxis: "z", color: value, decal: vehicle?.appearanceDecal})
       : vehicle?.spec
         ? buildCarFromSpec(vehicle.spec, {forwardAxis: "z", color: value})
         : buildCar("redHatchback", {forwardAxis: "z", color: value});

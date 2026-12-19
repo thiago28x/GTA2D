@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { afterhoursDecalCanvas, paintAfterhoursDecal } from "./afterhours-decal-painter.js";
 import { createPixelMaterial, finalizePixelTexture, shadeHex } from "./textures.js";
 
 // One atlas and one static mesh for all the coachwork, including the lamps.
@@ -124,7 +125,7 @@ function tile(x,y,w,h) {
   return [[x+.5,y+h-.5],[x+w-.5,y+h-.5],[x+w-.5,y+.5],[x+.5,y+.5]];
 }
 
-function atlas(c, p, style) {
+function atlas(c, p, style, decal) {
   const rect = (color,x,y,w,h) => { c.fillStyle = color; c.fillRect(x,y,w,h); };
   const path = (color, pts, stroke = false) => {
     c.beginPath();
@@ -155,6 +156,8 @@ function atlas(c, p, style) {
     path(red,[[157,19],[166,0],[180,0],[170,29],[160,29]]);
     path(wine,[[170,29],[180,0]],true);
   }
+  const sprite=afterhoursDecalCanvas(decal);
+  if(sprite) paintAfterhoursDecal(c,decal,132,17,17*sprite.width/sprite.height,22);
   rect(CHROME,0,31,248,1);
   rect(seam,0,33,248,2);
   path(seam,[[101,0],[101,26],[104,29],[165,29],[166,26],[166,0]],true);
@@ -445,19 +448,25 @@ function fascia({face,box},p) {
   panel(-1.918,.27,0,.273,.111,tile(120,168,44,17));
 }
 
-export function createElCaminoBody(spec, textures, style) {
+export function createElCaminoBody(spec, textures, style, decal = null) {
   const c=sheet(style ? 512 : 256);
   if (style) c.scale(2,2);
   const {palette}=spec;
   const batch=coachwork(c,style,palette);
-  atlas(c,palette,style);
+  atlas(c,palette,style,decal);
   bodySides(batch,spec);
   cabin(batch,palette,style);
   cargoBed(batch,palette,style);
   hood(batch,palette,style);
   fascia(batch,palette);
   const mesh=batch.finish();
-  textures.push((style ? mesh.material[0] : mesh.material).map);
+  const map=(style ? mesh.material[0] : mesh.material).map;
+  if(afterhoursDecalCanvas(decal)){
+    map.name="Afterhours decal: "+decal;
+    map.magFilter=map.minFilter=THREE.NearestFilter;
+    map.generateMipmaps=false;
+  }
+  textures.push(map);
   return mesh;
 }
 
