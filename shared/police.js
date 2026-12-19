@@ -154,7 +154,7 @@ export class Police {
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.units = [];
-    this.fallenResponders = []; // Render-only; never part of the police or pedestrian simulations.
+    this.fallenResponders = []; // Display bodies and any cruisers left parked after dismount.
     this.random = Math.random;
     this.sequence = 0;
     this.budget = Math.max(10, room.maxPlayers * 2);
@@ -256,6 +256,7 @@ export class Police {
         id: u.id, ...point(u), heading: u.heading, dead: true,
         presetId: u.heavy ? "police_sgt" : "police_officer",
         routineId: "police_patrol", pose: "idle", animPhase: 0,
+        parked: u.parked, heavy: u.heavy,
         remaining: RESPONDER_BODY_SECONDS,
       });
     }
@@ -301,6 +302,7 @@ export class Police {
       if (s >= score || distance(r, c.last) < 22 || distance(r, c.last) > 52) continue;
       if (
         this.units.some((u) => distance(u, r) < 8 || (u.parked && distance(u.parked, r) < 8)) ||
+        this.fallenResponders.some((n) => n.parked && distance(n.parked, r) < 8) ||
         !this.valid(r, 1.55)
       )
         continue;
@@ -394,6 +396,9 @@ export class Police {
       if (v.car && carOverlap(pose, u.heavy, v, v.heavy, pad)) return true;
       if (v.parked && carOverlap(pose, u.heavy, v.parked, v.heavy, pad)) return true;
     }
+    for (const n of this.fallenResponders) {
+      if (n.parked && carOverlap(pose, u.heavy, n.parked, n.heavy, pad)) return true;
+    }
     const nearVehIds = this.room.vehicles.grid.queryRadius(pose.x, pose.z, 5);
     for (const id of nearVehIds) {
       if (id === ignoreVehicleId) continue;
@@ -426,6 +431,9 @@ export class Police {
       if (v === u) continue;
       if (v.car) check(v.x, v.z, Math.max(0, v.speed));
       else if (v.parked) check(v.parked.x, v.parked.z, 0);
+    }
+    for (const n of this.fallenResponders) {
+      if (n.parked) check(n.parked.x, n.parked.z, 0);
     }
     for (const id of this.room.vehicles.grid.queryRadius(u.x + fx * 3.5, u.z + fz * 3.5, 5)) {
       if (id === ignoreVehicleId) continue;
@@ -550,6 +558,9 @@ export class Police {
     for (const u of this.units) {
       if (u.car) cars.push({ unit: u, pose: u, heavy: u.heavy, movable: !u.block });
       else if (u.parked) cars.push({ unit: u, pose: u.parked, heavy: u.heavy, movable: false });
+    }
+    for (const n of this.fallenResponders) {
+      if (n.parked) cars.push({ pose: n.parked, heavy: n.heavy, movable: false });
     }
     const tryMove = (pose, heavy, dx, dz) => {
       const nx = pose.x + dx;
@@ -819,7 +830,7 @@ export class Police {
       units: send ? units.map(packUnit) : undefined,
       people: send
         ? this.people.npcs.concat(this.fallenResponders)
-            .filter((n) => !n.dispatched && nearby(n))
+            .filter((n) => !n.dispatched && (nearby(n) || (n.parked && nearby(n.parked))))
             .map(packPedestrian)
         : undefined,
     };

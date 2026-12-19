@@ -97,10 +97,51 @@ test("killed foot responders keep one render-only police body, including borrowe
   }
 });
 
+test("killed dismounted officers leave their original parked cruiser until normal cleanup", async () => {
+  for (const heavy of [false, true]) {
+    const { room, p } = await setup();
+    const police = room.police;
+    const unit = {
+      id: "dispatch_1", owner: p.netId, x: 2, z: p.z, heading: 0, hp: 200,
+      car: true, heavy, speed: 0, stuck: 0, age: 0, cooldown: 9, phase: 0, shot: 0,
+    };
+    police.units.push(unit);
+    Object.assign(p.law, { stars: 2, points: RESPONSE[1][0], dispatch: 20, last: { x: p.x, z: p.z } });
+    police.stepUnit(unit, p, 0, true);
+    expect(unit.car).toBe(false);
+    const live = room.buildSnapshotFor(p.id).snapshot.police.units.map(unpackUnit)[0];
+    expect(live.parked).toBeDefined();
+    const probe = { heavy: false, heading: 0 };
+    expect(police.carBlockedAt(probe, live.parked)).toBe(true);
+
+    unit.hp = 1;
+    p.heading = Math.atan2(unit.x - p.x, unit.z - p.z);
+    expect(room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading })).toBe(true);
+    expect(unit.hp).toBe(0);
+    room.step(0.05);
+    p.nextPoliceTick = null;
+    const after = room.buildSnapshotFor(p.id).snapshot.police;
+    const body = after.people.map(unpackPedestrian).find(n => n.id === unit.id);
+    expect(body).toMatchObject({ dead: true, routineId: "police_patrol", heavy, parked: live.parked });
+    expect(after.units.map(unpackUnit).some(u => u.id === unit.id)).toBe(false);
+    expect(room.combat.targets(p).some(t => t.id === unit.id)).toBe(false);
+    expect(police.carBlockedAt(probe, live.parked)).toBe(true);
+
+    police.step(13);
+    p.nextPoliceTick = null;
+    expect(room.buildSnapshotFor(p.id).snapshot.police.people.map(unpackPedestrian)
+      .some(n => n.id === unit.id)).toBe(false);
+    expect(police.carBlockedAt(probe, live.parked)).toBe(false);
+  }
+});
+
 test("alive retirement and closed cruisers produce no blue body, and render-only falls expire", async () => {
   const { room, p } = await setup();
   const base = { id: "dispatch_1", owner: p.netId, x: 2, z: p.z, heading: 0, hp: 0 };
-  for (const unit of [base, { ...base, id: "dispatch_2", killed: true, car: true }]) {
+  for (const unit of [
+    { ...base, hp: 80, parked: { x: 1, z: p.z, heading: 0 } },
+    { ...base, id: "dispatch_2", killed: true, car: true },
+  ]) {
     room.police.units.push(unit);
     room.police.retireWhere(() => true);
   }
