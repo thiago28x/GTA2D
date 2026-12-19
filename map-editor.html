@@ -67,6 +67,20 @@
   #topbar strong { color: #f6c667; font-size: 15px; font-weight: 800; letter-spacing: .05em; margin-right: 4px; white-space: nowrap; }
   #topbar .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); }
   #topbar button, #topbar select { font-size: 12px; padding: 4px 7px; }
+  #editorMisc { position: relative; z-index: 3; }
+  #editorMisc summary { list-style: none; cursor: pointer; white-space: nowrap; font-size: 12px; font-weight: 600;
+    line-height: 1.35; padding: 4px 7px; border-radius: 5px; background: #273242; border: 1px solid rgba(255,255,255,.22); }
+  #editorMisc summary::-webkit-details-marker { display: none; }
+  #editorMisc summary::after { content: "▾"; margin-left: 6px; color: #aab8c8; }
+  #editorMisc[open] summary, #editorMisc summary:hover { background: #35445a; }
+  .misc-popover { position: absolute; right: 0; top: calc(100% + 6px); width: max-content;
+    max-width: min(310px, 75vw); padding: 8px; border: 1px solid #495667; border-radius: 8px;
+    background: #171d26; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+  .misc-section { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .misc-section + .misc-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid #394657; }
+  .misc-heading { flex: 0 0 100%; color: #8fa0b3; font-size: 10px; font-weight: 800;
+    letter-spacing: .12em; text-transform: uppercase; }
+  .misc-section button.danger { background: #3d2b2e; border-color: rgba(255,120,100,.4); color: #ffb9a8; }
   #editorNotifications { position: relative; }
   #editorNotifications summary { cursor: pointer; list-style: none; font-size: 16px; }
   #editorNotifications summary::-webkit-details-marker { display: none; }
@@ -313,19 +327,13 @@
       <button id="btnModeTerrain" title="Terrain mode (3)">Terrain (3)</button>
       <button id="btnModeZones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
       <button id="btnModeFoliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
-      <button id="btnModeFences" title="Edit pedestrian paths, fences, hedges and walls">Fences &amp; Paths</button>
-      <button id="btnModePoles" title="Add, move or delete utility poles and streetlights">Lamps &amp; Poles</button>
-      <button id="btnModeStory" title="Edit mission points and see building names">Story Mode</button>
+      <button id="btnModeFences" title="Edit pedestrian paths, fences, hedges and walls">Paths</button>
+      <button id="btnModePoles" title="Add, move or delete utility poles and streetlights">Poles</button>
+      <button id="btnModeStory" title="Edit mission points and see building names">Story</button>
     </div>
     <label class="check">Map
       <select id="selMap"></select>
     </label>
-    <span class="tb-group"><span class="tb-label">View</span>
-      <button id="btnOverview" title="Whole island (Objects mode: 4)">Overview (4)</button>
-      <button id="btnIso" title="Isometric close-up (Objects mode: 5)">Iso (5)</button>
-      <button id="btnTop" title="Top-down (Objects mode: 6)">Top (6)</button>
-      <button id="btnGrid" title="Toggle grid (Objects mode: 7)">Grid (7)</button>
-    </span>
   </div>
   <div class="tb-row">
     <span class="tb-group"><span class="tb-label">Edit</span>
@@ -349,14 +357,25 @@
       <button id="btnClearObjects" class="danger" title="Delete all objects — keeps terrain &amp; roads (Objects mode: Z)">Objects (Z)</button>
       <button id="btnClearCars" class="danger" title="Delete all cars — keeps buildings, terrain &amp; roads (Objects mode: C)">Cars (C)</button>
     </span>
-    <span class="tb-group"><span class="tb-label">File</span>
-      <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
-      <button id="btnExport" title="Export JSON (Objects mode: X)">Export (X)</button>
-      <button id="btnImport" title="Import JSON (Objects mode: O)">Import (O)</button>
-      <input type="file" id="fileImport" accept="application/json,.json" hidden />
-      <button id="btnReloadFile" title="Discard local draft and reload the saved map file (Objects mode: L)">Reload (L)</button>
-      <button id="btnReset" class="danger" title="Reset this island back to the Vice Key base template (Objects mode: 0)">Reset Base (0)</button>
-    </span>
+    <details id="editorMisc">
+      <summary title="View and file tools">Misc</summary>
+      <div class="misc-popover">
+        <div class="misc-section"><span class="misc-heading">View</span>
+          <button id="btnOverview" title="Whole island (Objects mode: 4)">Overview (4)</button>
+          <button id="btnIso" title="Isometric close-up (Objects mode: 5)">Iso (5)</button>
+          <button id="btnTop" title="Top-down (Objects mode: 6)">Top (6)</button>
+          <button id="btnGrid" title="Toggle grid (Objects mode: 7)">Grid (7)</button>
+        </div>
+        <div class="misc-section"><span class="misc-heading">File</span>
+          <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
+          <button id="btnExport" title="Export JSON (Objects mode: X)">Export (X)</button>
+          <button id="btnImport" title="Import JSON (Objects mode: O)">Import (O)</button>
+          <input type="file" id="fileImport" accept="application/json,.json" hidden />
+          <button id="btnReloadFile" title="Discard local draft and reload the saved map file (Objects mode: L)">Reload (L)</button>
+          <button id="btnReset" class="danger" title="Reset this island back to the Vice Key base template (Objects mode: 0)">Reset Base (0)</button>
+        </div>
+      </div>
+    </details>
     <span class="tb-group"><span class="tb-label">Sim</span>
       <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
       <button id="btnPeds" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
@@ -572,7 +591,7 @@
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
   </div>
   <div id="poleToolPanel" class="road-section" hidden>
-    <h2 style="margin-top:10px">LAMPS &amp; POLES</h2>
+    <h2 style="margin-top:10px">POLES</h2>
     <div class="btn-row" style="margin-bottom:6px;flex-wrap:wrap">
       <button id="btnPoleMove" class="active" title="Select and drag poles or streetlights">Move / Select</button>
       <button id="btnPoleAddPole" title="Click ground to place a utility pole">Add Pole</button>
@@ -611,7 +630,7 @@
 <aside id="right" class="panel">
   <div id="storyInspector" hidden></div>
   <div id="fenceInspector" hidden>
-    <h2>Fences &amp; paths</h2>
+    <h2>Paths</h2>
     <div class="row">
       <button id="fenceSelect">Select</button>
       <button id="fenceDraw">Draw fence</button>
@@ -6439,6 +6458,23 @@ $("btnAddResidential").addEventListener("click", () => generateRoadBuildings("re
 $("chkRoadPlotPreview").addEventListener("change", () => rebuildRoadPlotOverlay());
 $("btnPopulatePlots").addEventListener("click", () => populateRoadPlots());
 
+const editorMisc = $("editorMisc");
+const editorMiscTrigger = editorMisc.querySelector("summary");
+editorMisc.addEventListener("click", (e) => {
+  if (!e.target.closest("button") || !editorMisc.open) return;
+  editorMisc.open = false;
+  editorMiscTrigger.focus();
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!editorMisc.contains(e.target)) editorMisc.open = false;
+});
+document.addEventListener("keydown", (e) => {
+  if (!editorMisc.open || e.key !== "Escape") return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  editorMisc.open = false;
+  editorMiscTrigger.focus();
+}, { capture: true });
 $("btnOverview").addEventListener("click", () => setView("overview"));
 $("btnIso").addEventListener("click", () => setView("iso"));
 $("btnTop").addEventListener("click", () => setView("top"));
