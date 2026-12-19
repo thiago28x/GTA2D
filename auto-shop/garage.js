@@ -75,12 +75,93 @@ function paintArcFlash(ctx,{name,width,length,boltBand}) {
   ctx.restore();
 }
 
+// These paint jobs share the fitted panel atlas. Small details are sized in
+// car units, while the larger blocks deliberately follow the panel's outline.
+function paintWorkshopPattern(ctx,kind,{name,width,length}) {
+  const side=name==="side", toX=100/width, toY=50/length;
+  const cut=(points,ink)=>{
+    ctx.fillStyle=ink;ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();ctx.fill();
+  };
+  const trace=(points,size,ink,pad)=>{
+    ctx.save();ctx.scale(toX,toY);
+    ctx.lineCap="square";ctx.lineJoin="bevel";ctx.strokeStyle=ink;ctx.lineWidth=size;ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x/toX,y/toY):ctx.moveTo(x/toX,y/toY));
+    ctx.stroke();
+    if(pad){
+      const [x,y]=points.at(-1);
+      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(x/toX,y/toY,pad,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  };
+  ctx.save();
+  if(kind==="circuit-breaker"){
+    cut(side?[[0,44],[22,44],[36,30],[55,30],[63,23],[84,23],[91,16],[100,16],[100,50],[0,50]]
+      :[[13,0],[74,0],[74,9],[86,19],[86,50],[29,50],[29,37],[13,25]],"#18262c");
+    const board=side?[
+      [[0,47],[23,47],[34,36],[57,36],[67,27],[86,27],[94,20],[100,20]],
+      [[23,49],[34,42],[47,42],[56,46],[66,46],[72,39],[84,39]],
+      [[47,32],[54,32],[62,25],[72,25]],
+      [[70,48],[77,43],[88,43],[94,38]],
+    ]:[
+      [[19,0],[19,13],[41,24],[41,41],[50,46]],
+      [[30,0],[30,11],[50,20],[50,29],[60,34],[60,50]],
+      [[53,0],[53,13],[65,18],[65,28],[80,38],[80,48]],
+      [[70,4],[70,14],[79,20],[79,29]],
+    ];
+    board.forEach((path,i)=>trace(path,i===0?.028:.016,i%2?"#64dfae":"#aeffe3",i===0?0:.026));
+  }else if(kind==="rip-current"){
+    if(side){
+      cut([[0,18],[13,18],[24,10],[37,13],[32,21],[50,15],[46,25],[67,18],[60,30],[77,26],[74,33],[91,31],[100,38],[100,50],[0,50]],"#10333d");
+      cut([[0,24],[13,24],[25,14],[33,14],[28,24],[46,20],[42,29],[58,23],[52,35],[67,30],[62,39],[82,34],[100,42],[100,50],[0,50]],"#108c89");
+      cut([[8,50],[24,33],[35,33],[30,38],[47,32],[45,37],[59,33],[70,37],[48,50]],"#fb7140");
+      cut([[20,50],[32,43],[50,42],[54,39],[65,39],[61,43],[50,47],[50,50]],"#f9ba71");
+      trace([[3,43],[16,43],[24,38],[30,38]],.025,"#fff0d5");
+    }else{
+      cut([[0,0],[76,0],[67,9],[73,12],[57,20],[61,24],[44,31],[49,35],[27,44],[34,50],[0,50]],"#123f4d");
+      cut([[0,9],[59,1],[54,8],[61,9],[36,22],[43,24],[25,33],[31,36],[10,47],[16,50],[0,50]],"#10998e");
+      cut([[18,50],[47,36],[43,34],[69,22],[65,19],[82,12],[94,11],[84,18],[97,17],[78,26],[80,30],[55,42],[60,44],[47,50]],"#f47242");
+      cut([[42,50],[76,33],[72,33],[92,25],[96,26],[91,30],[94,31],[62,46],[65,50]],"#fac583");
+    }
+  }else{
+    // Square-screened ink breaks into hand-placed pixels at the edge of the gradient.
+    const bloom=[
+      "...b.....p......",
+      "....bb..pp..p...",
+      "..b..bbppvpp.p..",
+      "....bbbvvvpp....",
+      ".b.bbbvvvppcp...",
+      "....bbvvppcc.p..",
+      "...bbvvppcpc....",
+      "..bbvvppppc.c...",
+      ".bbvvpp.c.p.....",
+      "bbvvpp.p........",
+    ];
+    const ink={b:"#3a246b",v:"#7147cf",p:"#f057aa",c:"#ffc691"};
+    const size=Math.min(side?.065:.082,length*(side?.074:.081),width*.065), dx=size*toX,dy=size*toY;
+    cut(side?[[0,37],[27,37],[41,22],[53,22],[55,29],[45,50],[0,50]]
+      :[[0,0],[46,0],[53,11],[42,20],[61,32],[32,50],[0,50]],"#282044");
+    cut(side?[[0,39],[28,39],[41,26],[48,26],[45,30],[32,42],[0,42]]
+      :[[6,0],[18,0],[44,18],[23,34],[38,50],[25,50],[13,35],[34,18]],"#7847cb");
+    bloom.forEach((row,j)=>[...row].forEach((pixel,i)=>{
+      if(!ink[pixel])return;
+      ctx.fillStyle=ink[pixel];
+      ctx.fillRect((side?48:54)+(i-6)*dx,(side?25:24)+(j-5)*dy,dx+.045,dy+.045);
+    }));
+  }
+  ctx.restore();
+}
+
 function drawGraphic(ctx, kind, color, number, panel) {
   const { name, width, length, badge, run=[0,100], reverseText=false }=panel;
   const top=name!=="side";
   const ux=100/width, uy=50/length;
   if(kind==="stock")return;
   if(kind==="arc-flash"){paintArcFlash(ctx,panel);return;}
+  if(["circuit-breaker","rip-current","pixel-bloom"].includes(kind)){
+    paintWorkshopPattern(ctx,kind,panel);return;
+  }
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
   ctx.lineWidth=1.65;

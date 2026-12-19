@@ -23,6 +23,9 @@ export const START_CASH = 260000;
 export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const items = rows => rows.map(([id, label, price, desc, color]) => ({ id, label, price, desc, color }));
+const premiumVinyl = (id, label, desc, color, swatch) => ({
+  id, label, price:0, desc, color, swatch, premium:true, previewOnly:true,
+});
 const premiumNeon = (id, label, desc, color, swatch, effect) => ({
   id, label, price:0, desc, color, swatch, effect, premium:true, previewOnly:true,
 });
@@ -53,6 +56,9 @@ export const DEPARTMENTS = [
         desc:"Electric-violet forks over the front fenders, doors and hood. Try it on silver paint.",
         color:"#7657d8", swatch:"linear-gradient(115deg,#221049,#6f41e7,#e9deff,#6f41e7,#221049)",
         premium:true, previewOnly:true},
+      premiumVinyl("circuit-breaker","Circuit Breaker","Mint circuit traces and solder pads on a dark panel.","#74ffd2","linear-gradient(140deg,#18262c 42%,#74ffd2 43% 54%,#18262c 55%)"),
+      premiumVinyl("rip-current","Rip Current","Torn teal and hot-coral racing panels with a cream pinline.","#108c89","linear-gradient(120deg,#10333d 18%,#108c89 19% 52%,#fb7140 53% 76%,#ffca88 77%)"),
+      premiumVinyl("pixel-bloom","Pixel Bloom","Violet and pink square ink dissolves into peach pixels.","#f057aa","repeating-linear-gradient(135deg,#3a246b 0 5px,#7147cf 5px 9px,#f057aa 9px 13px,#ffc691 13px 15px)"),
     ]},
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,
@@ -82,6 +88,9 @@ export const DEPARTMENTS = [
       premiumNeon("prism-pulse","Prism Pulse","A rainbow gradient that slowly breathes under the car.","#c468ff","linear-gradient(100deg,#ff6158,#ffe262,#41e6ac,#5d8dff,#e166ff)",1),
       premiumNeon("cherry-wave","Cherry Wave","Candy-red and warm-white stripes ripple along the floor.","#f0474b","repeating-linear-gradient(125deg,#f0474b 0 5px,#fff0d1 5px 9px)",2),
       premiumNeon("lagoon-drift","Lagoon Drift","Teal and deep blue drift past one another like shallow surf.","#40d4c8","linear-gradient(115deg,#397bff,#45f4ce,#397bff)",3),
+      premiumNeon("vice-split","Vice Split","Cyan and magenta sweep across each other in a slow diagonal.","#d052e8","linear-gradient(122deg,#29e6ff 35%,#ac66ff 51%,#ff439b 65%)",4),
+      premiumNeon("grid-runner","Grid Runner","A row of staggered mint pixels travels over a deep-blue pool.","#4494fb","repeating-linear-gradient(90deg,#3171f9 0 4px,#81ffd4 4px 8px)",5),
+      premiumNeon("solar-rings","Solar Rings","Two broad amber and fuchsia rings slowly expand and overlap.","#f8798d","radial-gradient(ellipse,#ffce79 24%,#f155a7 46%,#74265f 61%)",6),
     ]},
     {id:"horn", name:"Horn", options:items([
       ["stock","Factory beep",0,"Short two-tone horn."],["euro","Euro double",800,"Bright double beep."],["freight","Freight blast",1200,"Low paired air notes."],["arcade","Coin drop",1450,"An original arcade arpeggio."],["synth","Nightcall",1680,"A rising retro synth chord."]])},
