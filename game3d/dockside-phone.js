@@ -364,7 +364,10 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     render();
   }
   function updatePill() {
-    pill.hidden = !state?.ready;
+    // Pill stays hidden (Thiago, 2026-12-19): it overlapped the weapon HUD
+    // and isn't needed — the phone opens with P, and incoming texts still
+    // pop up on their own. Element kept so aria/focus wiring stays intact.
+    pill.hidden = true;
     pill.classList.toggle("has-sms", [...messages.keys()].some((id) => !seen.has(id)));
   }
   async function replayPlaytest() {
