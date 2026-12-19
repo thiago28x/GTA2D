@@ -110,13 +110,15 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
   const offsetBadge={
     rosa:[.579,.432,.106], countash:[.320,.427,.132], comet:[.444,.455,.105],
   }[p.family];
-  const forwardBolt=o.vinyl==="arc-flash";
+  // Directional vinyls keep canvas-right at the nose on both flanks, so
+  // bolts and the itasha racer face forward instead of mirroring to the tail.
+  const forwardBolt=o.vinyl==="arc-flash"||o.vinyl==="itasha-ember";
   const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl)||forwardBolt&&Boolean(decal);
   const [badgeX,badgeY,badgeRadius]=offsetBadge??[0,(shoulder+rocker)/2,Math.min(.158,(shoulder-rocker)*.43)];
   const sidePanel={name:"side",width,length,
     badge:{x:sideU(badgeX),y:50*(.71-badgeY)/length,r:badgeRadius},
     run:[sideU(p.axles[0][0]+p.axles[0][1]+.095),sideU(p.axles[1][0]-p.axles[1][1]-.095)]};
-  if(forwardBolt){
+  if(o.vinyl==="arc-flash"){
     sidePanel.boltBand=(u,v)=>{
       const x=tail+u*width/100;
       let bottom=p.lip+.018;

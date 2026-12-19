@@ -53,6 +53,10 @@ export const DEPARTMENTS = [
         desc:"Electric-violet forks over the front fenders, doors and hood. Try it on silver paint.",
         color:"#7657d8", swatch:"linear-gradient(115deg,#221049,#6f41e7,#e9deff,#6f41e7,#221049)",
         premium:true, previewOnly:true},
+      {id:"itasha-ember", label:"Itasha Ember", price:0,
+        desc:"Blue-haired anime racer punching through orange tribal flames. Try it on silver paint.",
+        color:"#f06423", swatch:"linear-gradient(115deg,#2b3a9e,#f06423,#fff3e0,#f06423)",
+        premium:true, previewOnly:true},
     ]},
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,

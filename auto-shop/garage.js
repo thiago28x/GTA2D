@@ -75,12 +75,35 @@ function paintArcFlash(ctx,{name,width,length,boltBand}) {
   ctx.restore();
 }
 
+// Transparent itasha artwork, authored facing the nose (canvas right).
+// Preloaded once; a car previewed before it lands is rebuilt on arrival.
+const itashaImage=new Image();
+const itashaWaiters=new Set();
+let itashaReady=false;
+itashaImage.onload=()=>{itashaReady=true;for(const fn of itashaWaiters)fn();itashaWaiters.clear();};
+itashaImage.src=new URL("./itasha-ember-vinyl.webp",import.meta.url).href;
+function paintItashaEmber(ctx,{name}) {
+  if(name==="hood"){
+    // Flame slashes only on the hood; the racer herself stays on the doors.
+    ctx.save();
+    for(const [x,y,w,ink] of [[8,34,72,"#d63c14"],[14,27,66,"#f06423"],[22,20,54,"#ff8a3d"],[34,13,38,"#fff3e0"]]){
+      ctx.fillStyle=ink;ctx.beginPath();
+      ctx.moveTo(x,y);ctx.lineTo(x+w,y-7);ctx.lineTo(x+w-9,y-2);ctx.lineTo(x+7,y+4);ctx.closePath();ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  if(name!=="side"||!itashaReady)return;
+  ctx.drawImage(itashaImage,5,-3,90,56);
+}
+
 function drawGraphic(ctx, kind, color, number, panel) {
   const { name, width, length, badge, run=[0,100], reverseText=false }=panel;
   const top=name!=="side";
   const ux=100/width, uy=50/length;
   if(kind==="stock")return;
   if(kind==="arc-flash"){paintArcFlash(ctx,panel);return;}
+  if(kind==="itasha-ember"){paintItashaEmber(ctx,panel);return;}
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
   ctx.lineWidth=1.65;
@@ -206,6 +229,9 @@ const ORBIT_VIEWS = {
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
+    if(!itashaReady)itashaWaiters.add(()=>{
+      if(this.current?.setup.options.vinyl==="itasha-ember")this.setCar(this.current.car,this.current.setup);
+    });
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.19;
@@ -330,6 +356,7 @@ export class Garage {
     else this.pool.material.opacity=this.hasNeon?(this.night?.85:.64):0;
   }
   setCar(car,setup){
+    this.current={car,setup};
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}
