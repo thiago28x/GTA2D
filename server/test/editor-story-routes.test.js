@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createStoryRouter, routeLines, storyCatalog, storyScene, storySteps } from "../../game3d/editor-story-routes.js";
 import { WORKSHOP_ANCHORS } from "../../shared/story-workshop.js";
+import { STORY_POINTS } from "../../shared/story-anchors.js";
 import { PAY_N_SPRAY_ID, travisOpeningLocations } from "../../shared/travis-opening-layout.js";
 import { WAKE_HOME_ID, wakeUpBrokeLocations } from "../../shared/wake-up-broke.js";
 import { loadRegionMap } from "../world/map-loader.js";
@@ -54,6 +55,28 @@ test("a deleted stilt house flags the theft but preserves the garage and trailer
   expect(preview.missing).toEqual([WORKSHOP_ANCHORS.JAKE_BLUE_STILT]);
   expect(preview.stops[1].point).toEqual(places["travis.spray"]);
   expect(partial.places["wake.spawn"]).toEqual(places["wake.spawn"]);
+});
+
+test("the authored bait-shop pin stays visible and shared car routes enter its delivery zone", () => {
+  const saved = base.storyAnchors["dockside.drop"];
+  expect(places["dockside.drop"]).toMatchObject(saved);
+  for (const id of ["dockside_drop", "jakes_boat_run", "pay_redban"]) {
+    const preview = steps(id), index = preview.findIndex(stop => stop.pin === "dockside.drop");
+    const { legs } = route(preview.slice(index - 1, index + 1));
+    const [x, , z] = legs[0].at(-1);
+    expect(Math.hypot(x - saved.x, z - saved.z)).toBeLessThan(places["dockside.drop"].radius);
+  }
+});
+
+test("Ray and Jake share the current SUNDIAL storefront, not the old deleted shop", () => {
+  const ray = base.objects.find(o => o.id === STORY_POINTS["vicekey.ray_surf"].buildingId);
+  expect(ray).toMatchObject({ assetType: "house:surfShop", shopSignText: "SUNDIAL" });
+  const rayRoute = steps("rays_beach_rescue");
+  const jakeStop = steps("jakes_boat_run").find(stop => stop.pin === "vicekey.ray_surf");
+  expect(rayRoute[0].name).toBe("Sundial Surf Repair");
+  expect(rayRoute[0].label).toContain(rayRoute[0].name);
+  expect(rayRoute[0].point).toEqual(jakeStop.point);
+  expect(rayRoute.at(-1).point).toEqual(jakeStop.point);
 });
 
 test("Pay Redban previews the selected buyer and reports missing alternatives and reward locations", () => {

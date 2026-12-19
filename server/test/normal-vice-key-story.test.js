@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { C2S, PROTOCOL_VERSION, S2C } from "../../shared/protocol.js";
-import { WAKE_UP_BROKE } from "../../shared/wake-up-broke.js";
+import { WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION } from "../../shared/wake-up-broke.js";
 import { createStore } from "../db/store.js";
 import { createGameServer } from "../index.js";
 
@@ -126,3 +126,47 @@ test("story gate requires both receipts, without revoking legacy access or grant
     await server.stop();
   }
 }, 15000);
+
+test("two normal accounts can reserve and board separate Marta cabs while ambient traffic runs", async () => {
+  const store = createStore();
+  const server = await createGameServer({ ...options, trafficCount: 1, store, databaseUrl: "", liveViceKeyStory: true });
+  const sessions = [];
+  try {
+    expect([...server.room.vehicles.vehicles.values()].some(v => v.trafficData)).toBe(true);
+    const players = await Promise.all(["marta_alice", "marta_bob"].map(async username => {
+      const profile = await signup(server, username);
+      await store.saveMissionProgress(profile.id, WAKE_UP_BROKE, "succeeded", { version: WAKE_VERSION, stepIndex: WAKE_STEPS.length });
+      await store.saveMissionProgress(profile.id, "get_travis_a_car", "succeeded", { version: 1, cash: 0 });
+      await store.saveMissionProgress(profile.id, "dockside_drop", "succeeded", { version: 1, cash: 750 });
+      const session = await enter(server, profile);
+      sessions.push(session.socket);
+      expect(session.welcome.missions.offer?.missionId).toBe("martas_check_in");
+      return { ...session, id: profile.id, player: server.room.players.get(profile.id) };
+    }));
+    await Promise.all(players.map(async ({ socket, welcome }) => {
+      const active = receive(socket, x => x.type === S2C.MISSION_STATE && x.run?.missionId === "martas_check_in" && x.run?.status === "active");
+      send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: welcome.missions.offer.id });
+      return active;
+    }));
+    const reserved = ({ id }) => [...server.room.vehicles.vehicles.values()].find(car => car.depotCabOwner === id);
+    for (let i = 0; i < 100 && !players.every(reserved); i++) await Bun.sleep(25);
+    const [alice, bob] = players;
+    const [aCab, bCab] = players.map(reserved);
+    expect(aCab?.modelId).toBe("yellowTaxiCab");
+    expect(bCab?.modelId).toBe("yellowTaxiCab");
+    expect(aCab.netId).not.toBe(bCab.netId);
+    expect(Math.hypot(aCab.x - bCab.x, aCab.z - bCab.z)).toBeGreaterThanOrEqual(2.45);
+    Object.assign(bob.player, { x: aCab.x, z: aCab.z + 1 });
+    expect(server.room.handleVehicleEnter(bob.id, aCab.netId)).toMatchObject({ ok: false, code: "VEHICLE_OCCUPIED" });
+    await Promise.all([[alice, aCab], [bob, bCab]].map(async ([{ player, socket }, car]) => {
+      Object.assign(player, { x: car.x, z: car.z + 1 });
+      const pickedUp = receive(socket, x => x.type === S2C.MISSION_STATE && x.run?.stepIndex === 1);
+      send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: car.netId });
+      const goal = await pickedUp;
+      expect(goal.run.objective).toMatchObject({ role: "pickup", passenger: { npcId: "marta" } });
+    }));
+  } finally {
+    for (const socket of sessions) socket.close();
+    await server.stop();
+  }
+}, 20000);

@@ -150,9 +150,9 @@ describe("GameRoom & live WebSocket server", () => {
     expect(r3.code).toBe("ROOM_FULL");
 
     // Move p2 200m away (outside 60m interest radius)
-    r2.player.x = 160;
-    r2.player.z = 0;
-    room.grid.upsert("p2", 160, 0);
+    r2.player.x = r1.player.x + 200;
+    r2.player.z = r1.player.z;
+    room.grid.upsert("p2", r2.player.x, r2.player.z);
 
     const snapFar = room.buildSnapshotFor("p1");
     expect(snapFar.snapshot.players).toEqual([]);
@@ -187,12 +187,16 @@ describe("GameRoom & live WebSocket server", () => {
     const parkedVehicles = [
       { modelId: "ambulance", colorHex: null, x: -4.5, z: 5.0, heading: Math.PI * 0.5 },
     ];
+    const store = createStore();
     const srv = await createGameServer({
       port: 0,
       databaseUrl: "",
+      store,
       maxPlayers: 30,
       tickRate: 40,
       snapshotRate: 30,
+      // This is a generic, single-vehicle network fixture, not Story Mode.
+      liveViceKeyStory: false,
       colliders: [],
       parkedVehicles,
       trafficCount: 0,
@@ -211,6 +215,13 @@ describe("GameRoom & live WebSocket server", () => {
         (await (await fetch(`${srv.url}/auth/signup`, { method: "POST", body: JSON.stringify({ email, password: "password123" }) })).json());
       const a1 = await signup("p1@test.dev");
       const a2 = await signup("p2@test.dev");
+      // New accounts now get random roadside spawns. Keep this isolated
+      // shared-car fixture near both clients so interest filtering is real.
+      for (const [profile, x] of [[a1, -7], [a2, -8.5]]) {
+        const spawn = { x, z: 7.5, heading: Math.PI * 0.5 };
+        await store.loadOrCreatePlayer({ id: profile.user.id, username: profile.user.username, spawn });
+        await store.savePlayerCheckpoint(profile.user.id, spawn);
+      }
       ws1 = new WebSocket(`${srv.wsUrl}?token=${a1.token}`);
       ws2 = new WebSocket(`${srv.wsUrl}?token=${a2.token}`);
 
@@ -222,6 +233,9 @@ describe("GameRoom & live WebSocket server", () => {
       const p1WelcomeP = waitForMessage(ws1, (m) => m.type === S2C.WELCOME);
       const p2WelcomeP = waitForMessage(ws2, (m) => m.type === S2C.WELCOME);
       const p2MetaP = waitForMessage(ws2, (m) => m.type === S2C.PLAYER_META && m.players.some((p) => p.id === a1.user.id));
+      // If an earlier assertion fails, don't attribute this outstanding
+      // timer's rejection to the next test. The original promise is awaited below.
+      void p2MetaP.catch(() => {});
 
       ws1.send(encodeMessage({ type: C2S.JOIN, protocol: 2, playerId: "spoofed" }));
       ws2.send(encodeMessage({ type: C2S.JOIN, protocol: 2, playerId: "spoofed" }));

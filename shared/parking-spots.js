@@ -5,12 +5,20 @@
  */
 
 import { VEHICLE_IDS, VEHICLE_SPECS } from "./vehicle-catalog.js";
+import { STORY_REGION, STORY_TAXI_DEPOT_ID } from "./story-anchors.js";
 import { PRESETS } from "../buildings3d/recipes.js";
 
 export const SPECIAL_PARKING_SPAWN_CHANCE = 0.8;
 export const GENERIC_PARKING_SPAWN_CHANCE = 0.35;
 export const SPECIAL_PARKING_RESPAWN_DELAY = 60;
 export const MAX_PARKING_SPOTS_PER_OBJECT = 32;
+
+// Only the canonical Vice Key depot is mission-managed. Other instances of
+// the same recipe can still spawn ambient taxis as their authored spots allow.
+export function isStoryTaxiDepot(map, entry) {
+  return map?.regionId === STORY_REGION && entry?.id === STORY_TAXI_DEPOT_ID &&
+    !entry.deleted && entry.assetType === "house:taxiDepot";
+}
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 const clampNum = (v, fallback, min, max) => {

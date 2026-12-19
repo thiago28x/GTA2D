@@ -87,6 +87,16 @@ describe("mission minimap routes", () => {
     expect(findMissionRoadRoute(blocked, start, end, { connectDestination: true })).toEqual([[1, 0], [13, 0]]);
   });
 
+  test("a vehicle route can reach an edge of a trigger without moving the pin", () => {
+    const road = street([0, 0], [16, 0]);
+    const start = at(1, 0), pin = { ...at(13, 8), radius: 3.5 };
+    const graph = buildMissionRoadGraph([road], { arrivalPointIsClear: (_x, z) => z <= 5.3 });
+    expect(findMissionRoadRoute(graph, start, pin)).toEqual([[1, 0], [13, 0]]);
+    expect(findMissionRoadRoute(graph, start, pin, { connectDestination: true })).toEqual([[1, 0], [13, 0], [13, 4.75]]);
+    expect(findMissionRoadRoute(graph, start, { ...pin, radius: 2 }, { connectDestination: true })).toEqual([[1, 0], [13, 0]]);
+    expect(pin).toEqual({ x: 13, z: 8, radius: 3.5 });
+  });
+
   test("replans on real movement or a changed target/map, not every minimap draw", () => {
     const nav = new MissionNav();
     const map = { terrain: { polygon: [[-30, -30], [30, -30], [30, 30], [-30, 30]] } };

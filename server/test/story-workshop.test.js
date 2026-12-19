@@ -12,7 +12,8 @@ import { createStore } from "../db/store.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { martaLocations } from "../../shared/marta-locations.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { getRoadLayout, roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { MissionNav } from "../../game3d/mission-nav.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 
@@ -342,13 +343,27 @@ test("late Marta completion is still playable and awards only half once", () => 
 
 // This integration sweep uses real WebSocket offers, vehicle joins, objectives,
 // and settlement. Test-controlled vehicle positions avoid eleven manual drives.
-test("Vice Key chapter unlocks every authored mission in order and settles each exactly once", async () => {
+async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
   await withCatalog(async (path) => {
     const store = createStore();
-    const server = await boot({ store, localDev: localDev(path) });
+    const server = await boot(live ? { store, devMode: false, databaseUrl: "", liveViceKeyStory: true,
+      regionStatusPath: null, enabledRegions: { "vice-key-1": true, "mangrove-bay-2": true } }
+      : { store, localDev: localDev(path) });
     let socket;
     try {
-      const profile = await (await fetch(server.url + "/__dockside-playtest", { method: "POST" })).json();
+      const profile = live ? await (async () => {
+        const signup = await fetch(server.url + "/auth/signup", { method: "POST",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            email: "story-release@example.test", username: "StoryRelease", password: "disposable123",
+          }) });
+        expect(signup.status).toBe(200);
+        const result = await signup.json();
+        const setup = await fetch(server.url + "/me/setup", { method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + result.token },
+          body: JSON.stringify({ playerMesh: result.user.playerMesh }) });
+        expect(setup.status).toBe(200);
+        return result;
+      })() : await (await fetch(server.url + "/__dockside-playtest", { method: "POST" })).json();
       socket = new WebSocket(server.wsUrl + "?token=" + profile.token);
       await new Promise((resolve, reject) => {
         socket.addEventListener("open", resolve, { once: true });
@@ -371,6 +386,15 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
       const action = (verb, missionId, options = {}) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId, ...options });
       const next = (name, match, ms) => receive(socket, (p) => p.type === S2C.MISSION_STATE && match(p), name, ms);
       const paidKeys = [];
+      // The normal room loads real ambient parking, unlike the Workshop.
+      const nav = new MissionNav();
+      nav.setMap(server.room.map, getRoadLayout(server.room.map).sampledRoads, server.room.colliders);
+      if (live) {
+        const depot = server.room.missions.taxiDepot;
+        expect(depot.stalls).toHaveLength(3);
+        expect([...server.room.vehicles.vehicles.values()].some(v =>
+          depot.stalls.some(stall => Math.hypot(v.x - stall.x, v.z - stall.z) < 3.2))).toBe(false);
+      }
       let activation = next("automatic first job", ({ run }) => run?.missionId === cards[0].id && run.status === "active");
       action("finish_intro", WAKE_UP_BROKE);
 
@@ -410,7 +434,7 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
               await exited;
             }
             Object.assign(player, { x, z });
-            const optionId = step.id === "delivery_choice" ? "skim" : step.options[0].id;
+            const optionId = step.id === "delivery_choice" ? deliveryOption : step.options[0].id;
             action("choose", card.id, { stepId: step.id, optionId });
             ({ run } = await advanced);
             continue;
@@ -419,7 +443,10 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
           const depotCab = () => [...server.room.vehicles.vehicles.values()].find(v => v.depotCabOwner === player.id);
           if (card.steps[0].modifiers?.depotCab) await waitUntil(depotCab, "chapter tour taxi");
           const missionCar = repairedCar || (card.steps[0].modifiers?.depotCab && depotCab());
-          const vehicle = missionCar ? { n: missionCar.netId } : server.room.vehicles.getAllMeta().find(({ model }) => model === leadModel);
+          const ownedLead = live && [...server.room.vehicles.vehicles.values()].find(v =>
+            v.storyVehicleOwner === player.id && v.modelId === leadModel && (v.storyLoaner || v.travisOpeningCar));
+          const chosen = missionCar || ownedLead;
+          const vehicle = chosen ? { n: chosen.netId } : server.room.vehicles.getAllMeta().find(({ model }) => model === leadModel);
           expect(vehicle).toBeTruthy();
           const car = server.room.vehicles.get(vehicle.n);
           if (player.vehicleId !== vehicle.n) {
@@ -447,7 +474,14 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
             server.room.vehicles.grid.upsert(follower.netId, x, z);
             Object.assign(escort.state, { x, z, traveled: 10, trail: [], sampledLeader: { x, z } });
           }
-          Object.assign(car, { x, z, speed: 0 });
+          if (live && step.anchor === "BAIT_SHOP" && (card.id !== "pay_redban" || deliveryOption === "clean")) {
+            const path = nav.route(car, run.objective, { connectDestination: true });
+            const [reachableX, reachableZ] = path.at(-1);
+            expect(Math.hypot(reachableX - x, reachableZ - z)).toBeLessThan(radius);
+            expect(canMoveTo(reachableX, reachableZ, server.room.colliders, getVehicleSpec(car.modelId).radius,
+              0.15, server.room.map)).toBe(true);
+            Object.assign(car, { x: reachableX, z: reachableZ, speed: 0 });
+          } else Object.assign(car, { x, z, speed: 0 });
           if (i === 0 && step.id === "spray") {
             const quote = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "quote", "story respray quote");
             send(socket, { type: C2S.RESPRAY_QUOTE });
@@ -456,7 +490,7 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
             send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, color: "#30895d" });
             expect(await confirm).toMatchObject({ ok: true, story: true, price: 0 });
           }
-          const expectedHeat = step.modifiers?.startWantedStars ?? (card.id === "pay_redban" && step.id === "delivery" ? 2 : 0);
+          const expectedHeat = step.modifiers?.startWantedStars ?? (card.id === "pay_redban" && step.id === "delivery" && deliveryOption === "skim" ? 2 : 0);
           if (expectedHeat) {
             for (let attempt = 0; attempt < 30 && player.law.stars < expectedHeat; attempt++) {
               await Bun.sleep(15);
@@ -469,10 +503,10 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
         }
 
         const progress = (await store.getMissionProgress(profile.user.id)).find(({ missionId }) => missionId === card.id);
-        const grossCash = card.reward.cash + (card.id === "pay_redban" ? 500 : 0);
+        const grossCash = card.reward.cash + (card.id === "pay_redban" && deliveryOption === "skim" ? 500 : 0);
         expect(progress).toMatchObject({ status: "succeeded", progress: { cash: grossCash } });
         if (card.id === "pay_redban") {
-          expect(progress.progress).toMatchObject({ debtCash: 2500, homeId: "vk-lot-15", choices: { delivery_choice: "skim" } });
+          expect(progress.progress).toMatchObject({ debtCash: 2500, homeId: "vk-lot-15", choices: { delivery_choice: deliveryOption } });
           expect(server.room.missions.view(player).chapter).toMatchObject({ debtDue: 0, trailer: { id: "vk-lot-15" } });
         }
         const key = "mission:" + card.id + ":" + profile.user.id;
@@ -484,10 +518,20 @@ test("Vice Key chapter unlocks every authored mission in order and settles each 
         }
       }
       expect(server.room.missions.offerFor(player)).toBeNull();
+      if (live) {
+        const admission = await fetch(server.url + "/lobby/join", { method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + profile.token },
+          body: JSON.stringify({ regionId: "mangrove-bay-2" }) });
+        expect(admission.status).toBe(200);
+      }
       expect([...store.ledger.keys()].filter((key) => key.startsWith("mission:"))).toEqual(paidKeys);
     } finally {
       socket?.close();
       await server.stop();
     }
   });
-}, 36000);
+}
+
+test("Vice Key chapter unlocks every authored mission in order and settles each exactly once", () => sweepChapter(), 40000);
+test("a fresh normal account completes Vice Key with ambient parking and crosses to Mangrove Bay",
+  () => sweepChapter({ live: true, deliveryOption: "clean" }), 45000);

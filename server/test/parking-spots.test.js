@@ -132,6 +132,19 @@ describe("Parking spots system", () => {
     }
   });
 
+  test("authored mission taxi bays stay empty without disabling another depot", () => {
+    const spot = { id: "active", offset: [0, -2.05], headingOffset: 0, allowedCategories: ["taxi"],
+      allowedModels: [], spawnChance: 1, respawnDelay: 60 };
+    const at = (id, x) => ({ id, source: "added", assetType: "house:taxiDepot", pos: [x, 0, 0],
+      rotY: 0, scale: 1, parkingSpots: [spot] });
+    const map = { regionId: "vice-key-1", terrain: { authoredOnly: true, noParkedVehicles: true,
+      polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] }, roads: { paths: [] },
+      objects: [at("vk-taxi-depot", -30), at("public-depot", 30)] };
+    expect(taxiDepotLocation(map).stalls[0]).toMatchObject({ x: -30, z: -2.05 });
+    expect(buildIslandStaticLayout({ map }).initialParkedVehicles.filter(v => v.modelId === "yellowTaxiCab"))
+      .toEqual([expect.objectContaining({ x: 30, z: -2.05 })]);
+  });
+
   test("taxiDepotLocation reads stalls directly from authored parkingSpots", () => {
     const customSpot = { id: "s1", offset: [1.5, -3.0], headingOffset: Math.PI, allowedCategories: ["taxi"], allowedModels: [], spawnChance: 1, respawnDelay: 60 };
     const map = {
@@ -187,7 +200,8 @@ describe("Parking spots system", () => {
     }
     expect(seen.has("ambulance")).toBe(true);
     expect(seen.has("fireTruck")).toBe(true);
-    expect(seen.has("yellowTaxiCab")).toBe(true);
+    // The actual story depot reserves its bays; other taxi depots still spawn
+    // ambient cabs, covered by the special-building fixture above.
     expect(seen.has("policeCruiser") || seen.has("policeSUV") || seen.has("swatVan")).toBe(true);
   });
 });

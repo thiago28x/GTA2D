@@ -176,10 +176,11 @@ export function buildMissionRoadGraph(roads, {
   // the driven route. A storefront or fence can block a straight-line car
   // approach without making the street on this side of the water unusable.
   let cachedArrival;
-  function snapDestination(position, start, connectDestination) {
+  function snapDestination(position, start, connectDestination, arrivalRadius) {
     const [x, z] = position, id = component[start.edge.a];
     if (cachedArrival?.x === x && cachedArrival.z === z && cachedArrival.id === id &&
-        cachedArrival.connectDestination === connectDestination) return cachedArrival.result;
+        cachedArrival.connectDestination === connectDestination &&
+        cachedArrival.arrivalRadius === arrivalRadius) return cachedArrival.result;
     let result;
     if (destinationPointIsDry(x, z)) {
       // A pin actually on a disconnected road isn't an off-road pin.
@@ -206,16 +207,32 @@ export function buildMissionRoadGraph(roads, {
           }
         }
         candidates.sort((a, b) => a.dist - b.dist);
-        result = candidates.find(candidate =>
-          arrivalPointIsClear(...candidate.position) &&
-          clearSegment(position, candidate.position, destinationPointIsDry));
-        if (result && connectDestination && result.dist <= SOURCE_APPROACH_LIMIT &&
-            clearSegment(position, result.position, arrivalPointIsClear)) {
-          result = { ...result, driveway: position };
+        const sameBank = (candidate) => arrivalPointIsClear(...candidate.position) &&
+          clearSegment(position, candidate.position, destinationPointIsDry);
+        result = candidates.find(sameBank);
+        if (result && connectDestination) {
+          // A mission accepts any safe pose inside its trigger, not only the
+          // exact center. The visible destination remains the original pin.
+          if (result.dist <= SOURCE_APPROACH_LIMIT &&
+              clearSegment(result.position, position, arrivalPointIsClear)) {
+            result = { ...result, driveway: position };
+          } else if (result.dist > arrivalRadius && arrivalRadius > 0) {
+            const inside = arrivalRadius - Math.min(0.25, arrivalRadius * 0.25);
+            for (const candidate of candidates) {
+              if (candidate.dist - inside > SOURCE_APPROACH_LIMIT) break;
+              if (!sameBank(candidate)) continue;
+              if (candidate.dist <= inside) { result = candidate; break; }
+              const t = 1 - inside / candidate.dist;
+              const arrival = candidate.position.map((start, i) => start + (position[i] - start) * t);
+              if (!clearSegment(candidate.position, arrival, arrivalPointIsClear)) continue;
+              result = { ...candidate, driveway: arrival };
+              break;
+            }
+          }
         }
       }
     }
-    cachedArrival = { x, z, id, connectDestination, result };
+    cachedArrival = { x, z, id, connectDestination, arrivalRadius, result };
     return result;
   }
 
@@ -226,7 +243,8 @@ export function findMissionRoadRoute(graph, origin, objective, { connectDestinat
   if (![origin?.x, origin?.z, objective?.x, objective?.z].every(Number.isFinite)) return null;
   const from = point(origin), to = point(objective);
   const start = graph.snapSource(from);
-  const finish = start && graph.snapDestination(to, start, connectDestination);
+  const radius = connectDestination && Number.isFinite(objective.radius) ? Math.max(0, objective.radius) : 0;
+  const finish = start && graph.snapDestination(to, start, connectDestination, radius);
   if (!finish) return null;
   const end = finish.driveway ? [finish.position, finish.driveway] : [finish.position];
   if (start.edge === finish.edge) return joinPoints([from, start.position, ...end]);

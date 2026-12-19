@@ -1,5 +1,7 @@
 
 export const STORY_REGION = "vice-key-1";
+export const STORY_TAXI_DEPOT_ID = "vk-taxi-depot";
+export const RAY_SURF_BUILDING_ID = "vk-lot-225";
 
 // Stable saved-map keys, grouped by origin. Workshop steps determine route order.
 export const STORY_MISSIONS = Object.freeze([
@@ -33,7 +35,7 @@ export const STORY_MISSIONS = Object.freeze([
   },
   {
     id: "martas_check_in", name: "Marta's Check-In", points: [
-      { id: "vicekey.taxi_depot", label: "Steal a cab at the Taxi Depot", role: "Vehicle", buildingId: "vk-taxi-depot", siteBound: true },
+      { id: "vicekey.taxi_depot", label: "Steal a cab at the Taxi Depot", role: "Vehicle", buildingId: STORY_TAXI_DEPOT_ID, siteBound: true },
       { id: "marta.pickup", label: "Pick up Marta on Bellflower Bend", role: "Pickup", buildingId: "vk-lot-116" },
       { id: "marta.hotel", label: "Drop Marta at Laurel Bay Art Deco Hotel", role: "Delivery", buildingId: "laurel-inn" },
     ],
@@ -41,7 +43,7 @@ export const STORY_MISSIONS = Object.freeze([
   {
     id: "vice_key_workshop", name: "Vice Key follow-up pins", points: [
       { id: "vicekey.rosa_diner", label: "Rosa's diner", role: "Pickup", buildingId: "shoreline-diner" },
-      { id: "vicekey.ray_surf", label: "Ray's surf shop", role: "Checkpoint", buildingId: "vk-polish-sundial-surf-333" },
+      { id: "vicekey.ray_surf", label: "Ray's surf shop (Sundial)", role: "Checkpoint", buildingId: RAY_SURF_BUILDING_ID },
       ...Array.from({ length: 4 }, (_, i) => ({
         id: "vicekey.beach_checkpoint_" + (i + 1), label: "Beach checkpoint " + (i + 1), role: "Checkpoint",
       })),

@@ -14,6 +14,7 @@ import {
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
+  isStoryTaxiDepot,
   localOffsetToWorldSpot,
   pickVehicleForParkingSpot,
 } from "./parking-spots.js";
@@ -809,6 +810,9 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const authoredParkingSpots = [];
 
   function queueAuthoredSpots(entry, explicitSpots = null) {
+    // The mission controller reserves these same authored stalls per driver.
+    // Treat them as handled so no generic driveway spawns replace them either.
+    if (isStoryTaxiDepot(map, entry)) return true;
     const spots = Array.isArray(explicitSpots) ? explicitSpots : getEffectiveParkingSpots(entry);
     if (!spots.length) return false;
     for (const spot of spots) {

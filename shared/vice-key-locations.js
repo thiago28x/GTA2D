@@ -1,8 +1,8 @@
 import { soleDocksideMarina } from "./dockside-playtest.js";
 import { closestPointOnSegment2D, getRoadTypeSpec, sampleRoadCurve } from "./road-network.js";
 import { isOnLandOrBridge } from "./island-math.js";
-import { storyPoint } from "./story-anchors.js";
-import { getEffectiveParkingSpots, localOffsetToWorldSpot } from "./parking-spots.js";
+import { RAY_SURF_BUILDING_ID, storyPoint } from "./story-anchors.js";
+import { getEffectiveParkingSpots, isStoryTaxiDepot, localOffsetToWorldSpot } from "./parking-spots.js";
 
 export const VICE_KEY_ANCHORS = Object.freeze({
   ROSA_DINER: "Seagrape Diner",
@@ -26,7 +26,6 @@ export const VICE_KEY_ANCHORS = Object.freeze({
 });
 
 const DINER = "shoreline-diner";
-const SURF = "vk-polish-sundial-surf-333";
 const TRAILER = "vk-lot-3";
 const DEED_TRAILER = "vk-lot-15";
 
@@ -101,8 +100,7 @@ function curbAt(spot, site, map) {
 // the marina, from the sole placed prefab; a missing anchor never points at an
 // unrelated building. This module does not write anything to the map.
 export function taxiDepotLocation(map) {
-  const lot = map?.regionId === "vice-key-1" && map.objects?.find(
-    (site) => site.id === "vk-taxi-depot" && !site.deleted && site.assetType === "house:taxiDepot");
+  const lot = map?.objects?.find((site) => isStoryTaxiDepot(map, site));
   if (!lot) return null;
   const [x, , z] = lot.pos;
   const heading = lot.rotY ?? 0;
@@ -123,7 +121,7 @@ export function viceKeyLocations(map) {
   if (map?.regionId !== "vice-key-1") return {};
   const roads = sampleDriveableRoads(map);
   const object = (id) => map.objects?.find((site) => site.id === id && !site.deleted);
-  const diner = object(DINER), surf = object(SURF), trailer = object(TRAILER), marina = soleDocksideMarina(map);
+  const diner = object(DINER), surf = object(RAY_SURF_BUILDING_ID), trailer = object(TRAILER), marina = soleDocksideMarina(map);
   const roadBy = (site, id) => (roads.has(id) ? nearestRoad(site, [roads.get(id)]) : null)
     ?? nearestRoad(site, roads.values());
   const dinerRoad = roadBy(diner, "blue-west-inner");

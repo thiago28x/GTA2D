@@ -76,7 +76,8 @@ export class MissionNav {
     }
     const { x, z } = player;
     const last = this.cached;
-    if (last && last.connectDestination === connectDestination && Math.hypot(last.x - x, last.z - z) < 2.5 &&
+    if (last && last.connectDestination === connectDestination && last.radius === objective.radius &&
+        Math.hypot(last.x - x, last.z - z) < 2.5 &&
         Math.hypot(last.tx - objective.x, last.tz - objective.z) < 0.5) return last.route;
 
     if (!this.graph) {
@@ -93,7 +94,7 @@ export class MissionNav {
       });
     }
     const route = findMissionRoadRoute(this.graph, player, objective, { connectDestination });
-    this.cached = { x, z, tx: objective.x, tz: objective.z, connectDestination, route };
+    this.cached = { x, z, tx: objective.x, tz: objective.z, radius: objective.radius, connectDestination, route };
     return route;
   }
 
