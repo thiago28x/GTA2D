@@ -47,8 +47,13 @@ export const DEPARTMENTS = [
       ["stock","Factory gloss",0,"Clean factory reflections."],["matte","Matte",1100,"Soft, low-sheen paint."],["metallic","Metalflake",2200,"Sharp panel reflections and metallic depth."],["pearl","Iridescent pearl",5200,"Paint shifts toward your accent under angled light."],["chrome","Show chrome",9500,"Mirror finish, tinted by the base color."]])},
     {id:"accent", name:"Second color", options:items([
       ["stock","Factory trim",0,"Original secondary paint and trim."],["ice","Ice blue",500,"Cold blue trim and vinyl.","#6de4fd"],["gold","Champagne",600,"Warm gold trim and vinyl.","#ffcb6d"],["pink","Hot pink",600,"Bright pink trim and vinyl.","#ff319d"],["bone","Off-white",500,"Classic racing contrast.","#fff0d3"],["lime","Acid lime",700,"High-visibility signal green.","#bff240"],["custom","Custom accent",950,"Choose any trim and vinyl color."]])},
-    {id:"vinyl", name:"Vinyls", options:items([
-      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across the hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]])},
+    {id:"vinyl", name:"Vinyls", options:[...items([
+      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across the hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]]),
+      {id:"arc-flash", label:"Arc Flash", price:0,
+        desc:"Electric-violet forks over the front fenders, doors and hood. Try it on silver paint.",
+        color:"#7657d8", swatch:"linear-gradient(115deg,#221049,#6f41e7,#e9deff,#6f41e7,#221049)",
+        premium:true, previewOnly:true},
+    ]},
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,
       ...AFTERHOURS_DECALS.map(item=>({id:item.id,label:item.label,price:0,desc:item.description,

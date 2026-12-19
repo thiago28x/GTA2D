@@ -15,11 +15,72 @@ const basic=(color,extra={})=>new THREE.MeshBasicMaterial({color,...extra});
 function shade(hex, amount){return "#"+new THREE.Color(hex).multiplyScalar(amount).getHexString();}
 function partColor(slot,id,fallback){return getOption(slot,id)?.color??fallback;}
 
+// Layered bolts, drawn in car units so the pinstripes stay the same width
+// on a tall door, a shallow fender, and a wide hood.
+function paintArcFlash(ctx,{name,width,length,boltBand}) {
+  if(name==="deck")return;
+  const side=name==="side";
+  const branches=side?[
+    [.115,[[98,.31],[94,.21],[92,.34],[88,.15],[85,.26],[82,.21],[80,.35],[77,.21],[74,.28],[72,.15],[70,.39],[68,.38],[66,.19],[63,.33],[59,.27],[57,.43],[54,.22],[51,.30],[48,.27],[46,.47],[42,.41],[39,.63],[37,.52],[34,.76],[32,.71],[30,.94]]],
+    [.082,[[68,.38],[66,.49],[63,.46],[60,.60],[57,.56],[54,.72],[51,.67],[48,.88],[46,.84],[43,.99]]],
+    [.047,[[46,.47],[44,.27],[43,.32],[41,.13],[40,.28],[37,.35],[37,.52]]],
+    [.059,[[89,.18],[88,.40],[86,.44],[85,.62],[82,.56],[80,.72],[78,.65],[75,.89]]],
+    [.032,[[58,.56],[57,.46],[55,.43],[54,.31],[52,.33]]],
+    [.025,[[73,.30],[72,.14],[70,.17],[69,.05],[67,.10]]],
+    [.030,[[34,.76],[34,.50],[32,.61],[30,.47],[27,.57]]],
+  ]:name==="hood"?[
+    [.117,[[84,.97],[78,.83],[81,.76],[72,.63],[74,.53],[63,.49],[66,.39],[57,.32],[60,.23],[50,.18],[46,.07],[37,.04]]],
+    [.070,[[72,.63],[64,.73],[58,.66],[51,.76],[45,.69],[41,.83],[33,.81],[28,.96]]],
+    [.067,[[63,.49],[54,.50],[47,.41],[42,.48],[37,.37],[31,.42],[26,.31],[21,.35],[12,.28]]],
+    [.034,[[47,.41],[48,.30],[44,.29],[43,.17],[37,.13]]],
+    [.028,[[78,.83],[85,.73],[84,.61],[91,.50]]],
+    [.035,[[37,.37],[36,.27],[29,.20],[25,.12],[22,.14]]],
+  ]:[
+    [.063,[[66,.94],[61,.73],[66,.64],[59,.51],[61,.36],[53,.28],[55,.17],[45,.09]]],
+    [.035,[[59,.51],[52,.57],[49,.45],[44,.49],[36,.39]]],
+  ];
+  const project=([u,v])=>{
+    const q=side&&boltBand?boltBand(u,v):v;
+    return [u*width/100,q*length];
+  };
+  const strokes=branches.map(([size,path])=>{
+    const points=path.map(project);
+    return points.map(([x,y],i)=>{
+      const [ax,ay]=points[Math.max(0,i-1)], [bx,by]=points[Math.min(i+1,points.length-1)];
+      const dx=bx-ax,dy=by-ay;
+      // Taper tips and alternate thickness along the branch, avoiding a tube-shaped edge.
+      const weight=i===0?.44:i===points.length-1?.11:[.98,.71,1.06,.85][i%4];
+      const radius=weight*size/(2*Math.max(.001,Math.hypot(dx,dy)));
+      return [x,y,-dy*radius,dx*radius];
+    });
+  });
+  ctx.save();
+  ctx.scale(100/width,50/length);
+  const layers=[[1.0,"#1b0b45"],[.82,"#43219d"],[.62,"#663be2"],[.36,"#a092ff"],[.15,"#eee8ff"]];
+  for(const [scale,ink] of layers){
+    ctx.fillStyle=ink;
+    for(const points of strokes){
+      ctx.beginPath();
+      for(const [i,[x,y,dx,dy]] of points.entries()){
+        const px=x+dx*scale,py=y+dy*scale;
+        if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+      }
+      for(let i=points.length-1;i>=0;i--){
+        const [x,y,dx,dy]=points[i];
+        ctx.lineTo(x-dx*scale,y-dy*scale);
+      }
+      ctx.closePath();ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawGraphic(ctx, kind, color, number, panel) {
   const { name, width, length, badge, run=[0,100], reverseText=false }=panel;
   const top=name!=="side";
   const ux=100/width, uy=50/length;
   if(kind==="stock")return;
+  if(kind==="arc-flash"){paintArcFlash(ctx,panel);return;}
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
   ctx.lineWidth=1.65;

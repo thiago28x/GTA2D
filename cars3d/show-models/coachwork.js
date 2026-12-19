@@ -110,11 +110,24 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
   const offsetBadge={
     rosa:[.579,.432,.106], countash:[.320,.427,.132], comet:[.444,.455,.105],
   }[p.family];
-  const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl);
+  const forwardBolt=o.vinyl==="arc-flash";
+  const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl)||forwardBolt&&Boolean(decal);
   const [badgeX,badgeY,badgeRadius]=offsetBadge??[0,(shoulder+rocker)/2,Math.min(.158,(shoulder-rocker)*.43)];
   const sidePanel={name:"side",width,length,
     badge:{x:sideU(badgeX),y:50*(.71-badgeY)/length,r:badgeRadius},
     run:[sideU(p.axles[0][0]+p.axles[0][1]+.095),sideU(p.axles[1][0]-p.axles[1][1]-.095)]};
+  if(forwardBolt){
+    sidePanel.boltBand=(u,v)=>{
+      const x=tail+u*width/100;
+      let bottom=p.lip+.018;
+      for(const [axle,radius] of p.axles){
+        const r=radius+.035, dx=x-axle;
+        if(Math.abs(dx)<r)bottom=Math.max(bottom,radius+Math.sqrt(r*r-dx*dx));
+      }
+      const top=Math.min(.71,Math.max(sample(p.stations,x)[2]-.021,bottom+.022));
+      return (.71-lerp(top,bottom,v))/length;
+    };
+  }
   function sidePaint(reverseText){
     return texture(768,192,c=>{
       if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
@@ -164,7 +177,7 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
       drawGraphic(c,o.vinyl,accent,number,panelFit);
     });
   }
-  return {side:sidePaint(false),farSide:pairedSides?sidePaint(true):null,hood:deckPaint("hood",p.cab.at(-1)[0],nose),
+  return {side:sidePaint(false),farSide:pairedSides?sidePaint(true):null,forwardBolt,hood:deckPaint("hood",p.cab.at(-1)[0],nose),
     deck:deckPaint("deck",tail,p.cab[0][0]),
     roof:deckPaint("roof",p.cab[p.roof[0]][0],p.cab[p.roof[1]][0])};
 }
@@ -213,7 +226,7 @@ function makeBody(shape,p,o,materials){
       return side(x,lerp(y0,top,t),s);
     },(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1], y=lerp(y0,top,t);
-      const u=(x-tail)/length;return [s===1||farSide?u:1-u,(y-p.lip)/(.71-p.lip)];
+      const u=(x-tail)/length;return [s===1||farSide||materials.forwardBolt?u:1-u,(y-p.lip)/(.71-p.lip)];
     });
     // A dark return around each cut-out makes the opening read as a recess, not a decal.
     for(const w of arches){
