@@ -1086,6 +1086,7 @@ import { buildProceduralHouse } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
+import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-mission-deletion.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge } from "./shared/island-math.js";
 import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
@@ -2865,9 +2866,28 @@ function nudgeSelection(dx, dz, dy = 0) {
   }
   refreshInspectorValues();
 }
+function missionImpactsFor(recs) {
+  if (!recs.length) return [];
+  return storyDeletionImpacts({
+    regionId: activeMapId, objects: [...records.values()], storyAnchors: currentStoryAnchors,
+  }, recs);
+}
+
+function confirmMissionDeletion(recs, action) {
+  const message = storyDeletionPrompt(missionImpactsFor(recs), action);
+  return !message || window.confirm(message);
+}
+
+function buildingsRemovedBy(nextMap) {
+  const incoming = new Map(nextMap.objects.map(o => [o.id, o]));
+  return [...records.values()].filter(rec => !rec.deleted && (
+    incoming.get(rec.id)?.deleted || (rec.source !== "default" && !incoming.has(rec.id))
+  ));
+}
+
 function deleteSelection() {
   const recs = selectedRecords();
-  if (!recs.length) return;
+  if (!recs.length || !confirmMissionDeletion(recs, "Delete the selected objects")) return;
   for (const r of recs) { r.deleted = true; r.obj.visible = false; }
   clearSelection(); refreshList(); pushHistory();
   setStatus(`Deleted ${recs.length} object(s). Undo brings them back.`);
@@ -2879,6 +2899,7 @@ function clearAllObjects() {
     setStatus("No objects to clear — terrain and roads are unchanged.");
     return;
   }
+  if (!confirmMissionDeletion(recs, "Clear all objects")) return;
   for (const r of recs) { r.deleted = true; r.obj.visible = false; }
   if (lineCount) groundSettings = {...groundSettings, fenceLines: []};
   clearSelection(); refreshList(); pushHistory();
@@ -2995,8 +3016,12 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   );
   // A district boundary can share a road. Re-rolling shops must not erase
   // houses on the other side of it, and filling gaps must not erase either.
-  const cleared = append ? [] : previous.filter(r=>r.roadGen.split("|")[1]===mode &&
+  const replaceable = append ? [] : previous.filter(r=>r.roadGen.split("|")[1]===mode &&
     ZONE_BY_ID[zoneAt(currentZones,r.obj.position.x,r.obj.position.z)]?.mode !== "reserved");
+  // Slider-driven regeneration runs mid-gesture. Fixed story sites aren't
+  // disposable preview lots; leave them alone without interrupting the drag.
+  const protectedIds = new Set(missionImpactsFor(replaceable).map(({ building }) => building.id));
+  const cleared = replaceable.filter(r => !protectedIds.has(r.id));
   for (const r of cleared) { r.deleted = true; r.obj.visible = false; }
 
   const spec = getRoadTypeSpec(road.type);
@@ -7341,6 +7366,10 @@ $("fileImport").addEventListener("change", async (e) => {
       if (!check.ok) throw new Error(check.errors.join("; "));
     }
     const normalized = normalizeIslandMap(raw, activeMapId);
+    if (!confirmMissionDeletion(buildingsRemovedBy(normalized), "Replace this map with the imported layout")) {
+      e.target.value = "";
+      return;
+    }
     const { applied, skipped } = applyState(normalized);
     pushHistory();
     setStatus(`Imported layout: ${applied} object(s) applied${skipped ? `, ${skipped} skipped` : ""}.`);
@@ -7362,7 +7391,9 @@ $("btnReloadFile").addEventListener("click", async () => {
 
 $("btnReset").addEventListener("click", () => {
   const map = REGIONS_BY_ID[activeMapId];
-  applyState(createDefaultIslandMap(activeMapId));
+  const base = createDefaultIslandMap(activeMapId);
+  if (!confirmMissionDeletion(buildingsRemovedBy(base), "Reset this map to its base layout")) return;
+  applyState(base);
   clearStoredDraft(activeMapId);
   pendingDraft = null;
   $("btnRestoreDraft").hidden = true;

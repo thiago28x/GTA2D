@@ -19,7 +19,7 @@ const pinIds = {
   JAKE_BLUE_STILT: "wake.car", PAY_N_SPRAY: "travis.spray",
   TRAVIS_TRAILER: "travis.return", TRAVIS_HANDOFF: "travis.handoff",
 };
-function pinId(anchor) {
+export function storyPinForAnchor(anchor) {
   const id = pinIds[anchor] ?? "vicekey." + anchor?.toLowerCase();
   return Object.hasOwn(STORY_POINTS, id) ? id : null;
 }
@@ -61,7 +61,7 @@ export function storyScene(raw) {
     "wake.redban": dock.meet, "dockside.car": dock.car, "dockside.spawn": dock.spawn,
   };
   for (const [anchor, position] of Object.entries(anchors)) {
-    const id = pinId(anchor);
+    const id = storyPinForAnchor(anchor);
     if (id) places[id] = position;
   }
   for (const [id, point] of Object.entries(places)) if (!finite(point)) delete places[id];
@@ -71,7 +71,7 @@ export function storyScene(raw) {
 export function storySteps(mission, places, choices = {}) {
   const stops = [], missing = new Set(), extras = [], pins = new Set();
   const add = step => {
-    const id = step.pin ?? pinId(step.anchor);
+    const id = step.pin ?? storyPinForAnchor(step.anchor);
     if (id) pins.add(id);
     const name = WORKSHOP_ANCHORS[step.anchor]?.split(" • ")[0] ?? STORY_POINTS[id]?.label ?? step.anchor ?? "No location";
     const point = finite(places[id]) ? places[id] : undefined;
@@ -86,7 +86,7 @@ export function storySteps(mission, places, choices = {}) {
     // The runner checks all possible destinations before offering a job.
     for (const anchor of [original.anchor, ...(step.options ?? []).map(o => o.route?.anchor)]) {
       if (!anchor) continue;
-      const id = pinId(anchor);
+      const id = storyPinForAnchor(anchor);
       if (id) pins.add(id);
       if (!finite(places[id])) missing.add(WORKSHOP_ANCHORS[anchor] ?? anchor);
     }
