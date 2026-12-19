@@ -1098,6 +1098,14 @@ export async function createGameServer(overrides = {}) {
             return null;
           });
           ws.send(encodeMessage(res.welcomePayload));
+          // Replay recent global chat history (not gated on the first frame).
+          store.listChatMessages(50)
+            .then((messages) => {
+              if (ws.data.state === SOCKET_STATE.ACTIVE && messages.length > 0) {
+                ws.send(encodeMessage({ type: S2C.CHAT_HISTORY, messages }));
+              }
+            })
+            .catch((e) => console.warn("[chat] history failed:", e.message));
           return;
         }
 
@@ -1135,7 +1143,27 @@ export async function createGameServer(overrides = {}) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
           if (!chatLimiter.check(playerId)) return;
-          targetRoom.broadcastGlobalChat(playerId, msg.text);
+          const text = String(msg.text ?? "")
+            .replace(/[\r\n\t]+/g, " ")
+            .trim()
+            .slice(0, 140);
+          if (!text) return;
+          const username =
+            targetRoom.players.get(playerId)?.username || ws.data.user?.username || "Player";
+          // Global chat: one channel for every room and island, persisted
+          // so history survives reconnects/travel/restarts. A DB hiccup
+          // must not eat the message — broadcast with a fallback id/time.
+          let message;
+          try {
+            message = await store.appendChatMessage({ playerId, username, text });
+          } catch (e) {
+            console.warn("[chat] persist failed:", e.message);
+            message = { id: crypto.randomUUID(), fromId: playerId, username, text, time: Date.now() };
+          }
+          const payload = encodeMessage({ type: S2C.CHAT, ...message });
+          for (const entry of sockets.values()) {
+            try { entry.ws.send(payload); } catch {}
+          }
         }
       },
       async close(ws, code, reason) {

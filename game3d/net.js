@@ -82,6 +82,7 @@ export class NetClient {
     onPickupResult,
     onPickupTaken,
     onChat,
+    onChatHistory,
     onStatusChange,
     onAuthClosed,
     onLobbyRedirect,
@@ -102,6 +103,7 @@ export class NetClient {
     this.onPickupResult = onPickupResult || (() => {});
     this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
+    this.onChatHistory = onChatHistory || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
     this.state = NET_STATE.DISCONNECTED;
@@ -269,6 +271,8 @@ export class NetClient {
         this._transition(NET_STATE.ONLINE);
       } else if (msg.type === S2C.CHAT) {
         this.onChat(msg);
+      } else if (msg.type === S2C.CHAT_HISTORY) {
+        this.onChatHistory(msg.messages || []);
       }
     });
 

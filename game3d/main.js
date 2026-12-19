@@ -975,6 +975,9 @@ const net = new NetClient({
   onChat(msg) {
     chat.addMessage(msg);
   },
+  onChatHistory(messages) {
+    chat.addHistory(messages);
+  },
   onMissionState(msg) {
     applyMissionState(msg, true);
   },

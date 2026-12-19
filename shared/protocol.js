@@ -50,6 +50,7 @@ export const S2C = {
   PONG: "pong",
   ERROR: "error",
   CHAT: "chat",
+  CHAT_HISTORY: "chat_history",
 };
 
 export const PLAYER_MODE = {
