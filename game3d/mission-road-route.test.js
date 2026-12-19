@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MissionNav } from "./mission-nav.js";
+import { hasRoadApproach, MissionNav } from "./mission-nav.js";
 import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-route.js";
 
 const street = (...samples) => ({ width: 6, samples });
@@ -9,7 +9,7 @@ const route = (roads, start, end, options) => findMissionRoadRoute(buildMissionR
 describe("mission minimap routes", () => {
   test("follows the rendered elbow instead of the diagonal shortcut", () => {
     expect(route([street([0, 0], [15, 0], [15, 14], [30, 14])], at(1, 1), at(29, 15)))
-      .toEqual([[1, 1], [1, 0], [15, 0], [15, 14], [29, 14], [29, 15]]);
+      .toEqual([[1, 1], [1, 0], [15, 0], [15, 14], [29, 14]]);
   });
 
   test("splits a crossing between samples and attaches a narrow dirt T to the pavement", () => {
@@ -34,12 +34,57 @@ describe("mission minimap routes", () => {
     })).toBeNull();
   });
 
-  test("rejects blocked or long off-road connectors", () => {
+  test("off-road pins are kept in place; a wall at the pin does not block driving guidance", () => {
     const roads = [street([0, 0], [8, 0], [16, 0])];
-    expect(route(roads, at(1, 0), at(13, 8), {
+    const pin = at(13, 8);
+    const path = route(roads, at(1, 0), pin, {
+      approachPointIsClear: (_x, z) => z < 3 || z > 5,
+    });
+    expect(path).toEqual([[1, 0], [8, 0], [13, 0]]);
+    expect(hasRoadApproach(path, pin)).toBe(true);
+    expect(pin).toEqual(at(13, 8));
+    expect(route(roads, at(1, 0), at(13, 27))).toEqual(path);
+    expect(route(roads, at(1, 8), pin, {
       approachPointIsClear: (_x, z) => z < 3 || z > 5,
     })).toBeNull();
-    expect(route(roads, at(1, 0), at(13, 26))).toBeNull();
+  });
+
+  test("picks the nearest reachable street instead of the isolated one by the pin", () => {
+    const roads = [street([0, 4], [30, 4]), street([0, 12], [30, 12])];
+    expect(route(roads, at(4, 4), at(18, 13))).toEqual([[4, 4], [18, 4]]);
+  });
+
+  test("uses the destination's shore even if a road across the canal is closer", () => {
+    // The two sides are connected at the north end, where a bridge crosses.
+    const roads = [
+      street([0, 0], [30, 0]), street([0, 8], [30, 8]),
+      street([0, 0], [0, 8]), street([0, 8], [0, 17]), street([0, 17], [30, 17]),
+    ];
+    const dry = (x, z) => x < 0.5 || z <= 8.5 || z >= 13;
+    const path = route(roads, at(7, 0), at(22, 13.5), {
+      roadPointIsClear: dry, destinationPointIsDry: dry,
+    });
+    expect(path.at(-1)).toEqual([22, 17]);
+    expect(path).toContainEqual([0, 17]);
+    expect(route(roads, at(7, 0), at(22, 11), { roadPointIsClear: dry, destinationPointIsDry: dry })).toBeNull();
+  });
+
+  test("can stop at a nearby clear road point when the closest projection is blocked", () => {
+    const roads = [street([0, 0], [8, 0], [16, 0])];
+    const path = route(roads, at(1, 0), at(13, 8), {
+      arrivalPointIsClear: (x) => x < 12 || x > 14,
+    });
+    expect(path.at(-1)).toEqual([16, 0]);
+  });
+
+  test("a mission can draw a genuinely drivable driveway, never a blocked connector", () => {
+    const roads = [street([0, 0], [16, 0])];
+    const clear = buildMissionRoadGraph(roads);
+    const start = at(1, 0), end = at(13, 5);
+    expect(findMissionRoadRoute(clear, start, end)).toEqual([[1, 0], [13, 0]]);
+    expect(findMissionRoadRoute(clear, start, end, { connectDestination: true })).toEqual([[1, 0], [13, 0], [13, 5]]);
+    const blocked = buildMissionRoadGraph(roads, { arrivalPointIsClear: (_x, z) => z < 2 });
+    expect(findMissionRoadRoute(blocked, start, end, { connectDestination: true })).toEqual([[1, 0], [13, 0]]);
   });
 
   test("replans on real movement or a changed target/map, not every minimap draw", () => {

@@ -3840,7 +3840,8 @@ const islandMap = new IslandMap({
   },
   getNavigation: () => ({
     waypoint: mapWaypoint,
-    route: missionNav.route(player, mapWaypoint ?? missionState?.run?.objective),
+    objective: missionState?.run?.objective,
+    route: missionNav.route(player, mapWaypoint ?? missionState?.run?.objective, { connectDestination: !mapWaypoint }),
   }),
   onWaypoint: (waypoint) => { mapWaypoint = waypoint; },
   project(wx, wz) {

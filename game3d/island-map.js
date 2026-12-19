@@ -7,7 +7,7 @@
  * frame, plus drag-pan / scroll-zoom input forwarded to the camera.
  */
 
-import { drawRoadRoute, drawWaypointPin, WAYPOINT_COLOR } from "./mission-nav.js";
+import { drawRoadApproach, drawRoadRoute, drawWaypointPin, hasRoadApproach, WAYPOINT_COLOR } from "./mission-nav.js";
 
 const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops" };
 const CLICK_SLOP = 6;
@@ -223,11 +223,15 @@ export class IslandMap {
 
     const { missions = [], npcs = [], shops = [], player } = this.getMarkers();
     const zoom = this.getZoom();
-    const { waypoint, route } = this.getNavigation();
-    drawRoadRoute(ctx, this.project, route, waypoint ? WAYPOINT_COLOR : undefined);
+    const { waypoint, objective, route } = this.getNavigation();
+    const color = waypoint ? WAYPOINT_COLOR : undefined;
+    drawRoadRoute(ctx, this.project, route, color);
+    drawRoadApproach(ctx, this.project, route, waypoint ?? objective, color);
     this.clearRoute.hidden = this.routeStatus.hidden = !waypoint;
     if (waypoint) {
-      const status = route ? "Route to " + waypoint.name : "No drivable route to " + waypoint.name;
+      const status = !route ? "No drivable route to " + waypoint.name
+        : hasRoadApproach(route, waypoint) ? "Drive near " + waypoint.name + " · Continue on foot"
+        : "Route to " + waypoint.name;
       if (this.routeStatus.textContent !== status) this.routeStatus.textContent = status;
     }
     this._hits.length = 0;
@@ -306,5 +310,6 @@ export class IslandMap {
       ctx.fillText(plate.name, sx, py + 0.5);
     }
     if (waypoint) drawWaypointPin(ctx, this.project, waypoint);
+    else if (hasRoadApproach(route, objective)) drawWaypointPin(ctx, this.project, objective, 6, "#f43f7f");
   }
 }

@@ -1,7 +1,8 @@
 import { closestPointOnSegment2D } from "../shared/road-network.js";
 
 const CELL = 16;
-const APPROACH_LIMIT = 24;
+const SOURCE_APPROACH_LIMIT = 24;
+const CENTERLINE_EPSILON = 0.05;
 const GRADE_TOLERANCE = 0.65;
 const point = ({ x, z }) => [x, z];
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -41,6 +42,8 @@ export function buildMissionRoadGraph(roads, {
   roadPointIsClear = () => true,
   approachPointIsClear = roadPointIsClear,
   junctionPointIsClear = approachPointIsClear,
+  destinationPointIsDry = roadPointIsClear,
+  arrivalPointIsClear = approachPointIsClear,
 } = {}) {
   const nodes = [], segments = [], cells = new Map();
   const node = (position) => (nodes.push({ position, links: [] }), nodes.length - 1);
@@ -128,28 +131,105 @@ export function buildMissionRoadGraph(roads, {
     }
   }
 
-  function snap(position) {
-    const [x, z] = position;
+  // Label connected road components once. Picking the closest street first
+  // would make an isolated service road wrongly kill an otherwise valid route.
+  const component = new Int32Array(nodes.length).fill(-1), edgesByComponent = new Map();
+  for (let start = 0; start < nodes.length; start++) {
+    if (component[start] !== -1) continue;
+    const queue = [start];
+    component[start] = start;
+    for (let i = 0; i < queue.length; i++) {
+      for (const { to } of nodes[queue[i]].links) {
+        if (component[to] !== -1) continue;
+        component[to] = start;
+        queue.push(to);
+      }
+    }
+  }
+  for (const { edges } of segments) {
+    for (const edge of edges) {
+      const id = component[edge.a];
+      if (!edgesByComponent.has(id)) edgesByComponent.set(id, []);
+      edgesByComponent.get(id).push(edge);
+    }
+  }
+
+  function project([x, z], edge) {
+    const at = closestPointOnSegment2D(x, z, ...nodes[edge.a].position, ...nodes[edge.b].position);
+    return { edge, dist: at.dist, position: [at.x, at.z] };
+  }
+
+  function snapSource(position) {
+    const [x, z] = position, r = SOURCE_APPROACH_LIMIT;
     const candidates = [];
-    for (const segment of nearby(x - APPROACH_LIMIT, z - APPROACH_LIMIT, x + APPROACH_LIMIT, z + APPROACH_LIMIT)) {
+    for (const segment of nearby(x - r, z - r, x + r, z + r)) {
       for (const edge of segment.edges) {
-        const at = closestPointOnSegment2D(x, z, ...nodes[edge.a].position, ...nodes[edge.b].position);
-        if (at.dist <= APPROACH_LIMIT) candidates.push({ ...at, edge, position: [at.x, at.z] });
+        const at = project(position, edge);
+        if (at.dist <= r) candidates.push(at);
       }
     }
     candidates.sort((a, b) => a.dist - b.dist);
     return candidates.find((candidate) => clearSegment(position, candidate.position, approachPointIsClear));
   }
 
-  return { nodes, snap };
+  // This destination connector is only a test for dry ground, not part of
+  // the driven route. A storefront or fence can block a straight-line car
+  // approach without making the street on this side of the water unusable.
+  let cachedArrival;
+  function snapDestination(position, start, connectDestination) {
+    const [x, z] = position, id = component[start.edge.a];
+    if (cachedArrival?.x === x && cachedArrival.z === z && cachedArrival.id === id &&
+        cachedArrival.connectDestination === connectDestination) return cachedArrival.result;
+    let result;
+    if (destinationPointIsDry(x, z)) {
+      // A pin actually on a disconnected road isn't an off-road pin.
+      // Don't suggest a different roadway below an overpass for that case.
+      const touching = new Set();
+      const eps = CENTERLINE_EPSILON;
+      for (const segment of nearby(x - eps, z - eps, x + eps, z + eps)) {
+        for (const edge of segment.edges) {
+          if (project(position, edge).dist <= eps) touching.add(component[edge.a]);
+        }
+      }
+      if (!touching.size || touching.has(id)) {
+        const candidates = [];
+        for (const edge of edgesByComponent.get(id) ?? []) {
+          const at = project(position, edge);
+          candidates.push(at);
+          // If the orthogonal projection is blocked or across a corner of
+          // the shore, adjacent sampled road nodes can have a safe approach.
+          for (const index of [edge.a, edge.b]) {
+            const endpoint = nodes[index].position;
+            if (distance(at.position, endpoint) > 1e-5) {
+              candidates.push({ edge, position: endpoint, dist: distance(position, endpoint) });
+            }
+          }
+        }
+        candidates.sort((a, b) => a.dist - b.dist);
+        result = candidates.find(candidate =>
+          arrivalPointIsClear(...candidate.position) &&
+          clearSegment(position, candidate.position, destinationPointIsDry));
+        if (result && connectDestination && result.dist <= SOURCE_APPROACH_LIMIT &&
+            clearSegment(position, result.position, arrivalPointIsClear)) {
+          result = { ...result, driveway: position };
+        }
+      }
+    }
+    cachedArrival = { x, z, id, connectDestination, result };
+    return result;
+  }
+
+  return { nodes, snapSource, snapDestination };
 }
 
-export function findMissionRoadRoute(graph, origin, objective) {
+export function findMissionRoadRoute(graph, origin, objective, { connectDestination = false } = {}) {
   if (![origin?.x, origin?.z, objective?.x, objective?.z].every(Number.isFinite)) return null;
   const from = point(origin), to = point(objective);
-  const start = graph.snap(from), finish = graph.snap(to);
-  if (!start || !finish) return null;
-  if (start.edge === finish.edge) return joinPoints([from, start.position, finish.position, to]);
+  const start = graph.snapSource(from);
+  const finish = start && graph.snapDestination(to, start, connectDestination);
+  if (!finish) return null;
+  const end = finish.driveway ? [finish.position, finish.driveway] : [finish.position];
+  if (start.edge === finish.edge) return joinPoints([from, start.position, ...end]);
 
   const { nodes } = graph;
   const cost = new Float64Array(nodes.length).fill(Infinity);
@@ -187,7 +267,7 @@ export function findMissionRoadRoute(graph, origin, objective) {
   if (best === -1) return null;
   const centerline = [];
   for (let id = best; id !== -1; id = previous[id]) centerline.unshift(nodes[id].position);
-  return joinPoints([from, start.position, ...centerline, finish.position, to]);
+  return joinPoints([from, start.position, ...centerline, ...end]);
 }
 
 function joinPoints(points) {

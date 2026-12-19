@@ -124,7 +124,7 @@ export function createStoryRouter(map) {
         // drive across water, or connect the neighbors of a missing stop.
         const path = stop.mode === "foot"
           ? [[previous.point.x, previous.point.z], [point.x, point.z]]
-          : nav.route(previous.point, point);
+          : nav.route(previous.point, point, { connectDestination: true });
         const leg = path?.map(world);
         if (leg?.length > 1 && leg.every(p => p.every(Number.isFinite))) {
           legs.push(leg);
