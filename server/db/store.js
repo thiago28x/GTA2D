@@ -6,6 +6,7 @@ import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
+import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 
 class MemoryStore {
   constructor() {
@@ -21,6 +22,7 @@ class MemoryStore {
     this._initAnalytics();
     this._initFeatureRequests();
     this._initVehicles();
+    this._initChat();
   }
 
   async init() {}
@@ -542,8 +544,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

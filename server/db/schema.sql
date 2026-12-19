@@ -384,3 +384,14 @@ CREATE TABLE IF NOT EXISTS feature_request_comment_upvotes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (comment_id, player_id)
 );
+
+-- Global chat (migration 011; kept here for fresh installs).
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  player_id TEXT,
+  username TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS chat_messages_created_idx
+  ON chat_messages (created_at DESC);
