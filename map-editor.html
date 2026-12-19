@@ -335,6 +335,7 @@
     <label class="check">Map
       <select id="selMap"></select>
     </label>
+    <button id="btnPlayMap" type="button" class="primary" hidden title="Open the saved map in a new tab as the active Admin Login as player">Play</button>
   </div>
   <div class="tb-row">
     <span class="tb-group"><span class="tb-label">Edit</span>
@@ -7096,6 +7097,54 @@ bindTransformInput("inScale", (v, recs) => {
 });
 
 const readOnlyMapPreview = window.__GAME_CONFIG__?.readOnlyMap === true;
+const playMapButton = $("btnPlayMap");
+const editorGameConfig = window.__GAME_CONFIG__;
+playMapButton.hidden = readOnlyMapPreview || editorGameConfig?.localDev !== true ||
+  editorGameConfig?.devMode !== true || editorGameConfig?.docksidePlaytest === true ||
+  !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+playMapButton.addEventListener("click", async () => {
+  if (playMapButton.hidden || playMapButton.disabled) return;
+  const region = REGIONS_BY_ID[activeMapId];
+  if (!region) return;
+  const useAdminPlayer = "In Admin, use Login as... to choose your playtest player, then try Play again.";
+  const readPlayerSession = () => {
+    try { return localStorage.getItem("vk_token"); } catch { return null; }
+  };
+  const token = readPlayerSession();
+  if (!token) { setStatus(useAdminPlayer); return; }
+  // Keep the browser gesture for opening a tab while we validate the existing player.
+  const gameTab = window.open("about:blank", "_blank");
+  if (!gameTab) { setStatus("Allow pop-ups for this editor to open Play in a new tab."); return; }
+  gameTab.opener = null;
+  let launchingMap = false;
+  playMapButton.disabled = true;
+  setStatus("Checking the active admin playtest player…");
+  try {
+    const response = await fetch("/me", {
+      cache: "no-store", headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(8000),
+    });
+    if (response.status === 401 || response.status === 403) { setStatus(useAdminPlayer); return; }
+    if (!response.ok) throw new Error("Could not verify the active playtest player.");
+    const { user } = await response.json();
+    if (readPlayerSession() !== token || user?.isImpersonation !== true) { setStatus(useAdminPlayer); return; }
+    if (!user.onboarded) { setStatus("Finish player setup from Admin Login as... before playing this map."); return; }
+    if (gameTab.closed) { setStatus("The Play tab was closed."); return; }
+    const gameUrl = new URL("./game.html", location.href);
+    gameUrl.searchParams.set("regionId", region.id);
+    gameTab.location.replace(gameUrl.href);
+    launchingMap = true;
+    setStatus("Opened " + region.name + " as " + user.username + ". Play loads the saved map only.");
+    return;
+  } catch {
+    setStatus("Could not open Play. Check that the local dev server is running, then try again.");
+  } finally {
+    playMapButton.disabled = false;
+    if (!gameTab.closed) {
+      // On failure, remove our blank tab; leave a successfully navigating tab open.
+      if (!launchingMap) gameTab.close();
+    }
+  }
+});
 $("btnSaveProject").addEventListener("click", () => saveToServer());
 $("chkAutoSave").checked = !readOnlyMapPreview && localStorage.getItem("turboHeatMapEditor.autoSave") !== "0";
 if (readOnlyMapPreview) {
