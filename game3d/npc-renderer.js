@@ -116,7 +116,7 @@ export class NpcRenderer {
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
           entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
         } else if (npc.dead) {
-          renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map));
+          renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map), this.map);
         } else if (npc.ejection) {
           renderEjection(entry.built.group, entry.built, npc.ejection, npc.x, floor + 0.04, npc.z);
           if (npc.ejection.variant === "bike_crash") {

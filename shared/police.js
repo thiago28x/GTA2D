@@ -1,5 +1,5 @@
 import { isPoliceVehicle } from "./vehicle-catalog.js";
-import { packUnit } from "./police-wire.js";
+import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
@@ -797,18 +797,7 @@ export class Police {
       people: send
         ? this.people.npcs
             .filter((n) => !n.dispatched && nearby(n))
-            .map((n) => [
-              n.id,
-              round(n.x),
-              round(n.z),
-              round(n.heading),
-              n.presetId,
-              n.pose,
-              round(n.animPhase),
-              n.routineId === "police_patrol" ? 1 : 0,
-              n.dead ? 1 : 0,
-              ...(n.ejection ? [n.ejection] : []),
-            ])
+            .map(packPedestrian)
         : undefined,
     };
   }

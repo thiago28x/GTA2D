@@ -1,5 +1,5 @@
 import { grantWeapon } from "../../shared/weapons.js";
-import { unpackUnit } from "../../shared/police-wire.js";
+import { unpackPedestrian, unpackUnit } from "../../shared/police-wire.js";
 import { RESPONSE } from "../../shared/police.js";
 import { test, expect } from "bun:test";
 import { createStore } from "../db/store.js";
@@ -53,6 +53,25 @@ test("gunfire is rate limited and the room determines all hits", async () => {
   expect(room.police.units[0].car).toBe(true);
 });
 
+test("pedestrian snapshots distinguish fatal gunfire from wounds, melee and explosions", async () => {
+  for (const [weaponId, fatal, red] of [
+    ["pistol", false, false], ["pistol", true, true], ["fists", true, false], ["rpg", true, false],
+  ]) {
+    const { room, p } = await setup();
+    grantWeapon(p.loadout, weaponId);
+    const n = room.police.people.spawnNpc({ x: 1.7, z: p.z });
+    n.hp = fatal ? 1 : 100;
+    expect(room.handleAttack(p.id, { weaponId, heading: p.heading })).toBe(true);
+    if (weaponId === "rpg") room.combat.step(0.2);
+    const row = room.buildSnapshotFor(p.id).snapshot.police.people.find(([id]) => id === n.id);
+    expect(row).toHaveLength(9);
+    const actor = unpackPedestrian(JSON.parse(JSON.stringify(row)));
+    expect(actor.dead).toBe(fatal);
+    expect(actor.shotDown).toBe(red);
+    expect(row[8]).toBe(red ? 2 : fatal ? 1 : 0);
+  }
+});
+
 test("police entry adds two stars and only occupied cars eject an officer", async () => {
   const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "policeCruiser" }] });
   for (const stars of [2, 4, 5]) {
@@ -97,6 +116,8 @@ test("a traffic car only damages pedestrians once a player takes control", async
   car.speed = 9;
   room.police.step(0.05);
   expect(npc.dead).toBe(true);
+  const body = room.buildSnapshotFor(p.id).snapshot.police.people.find(([id]) => id === npc.id);
+  expect(unpackPedestrian(body)).toMatchObject({ dead: true, shotDown: false });
   expect(p.kills).toBe(1);
 });
 

@@ -106,14 +106,14 @@ export class Combat {
       }
     }
     if (result.projectile) this.rockets.push({ ...result.projectile, p, ...origin });
-    this.apply(p, result.hits);
+    this.apply(p, result.hits, !melee && !weapon.explosive);
     return true;
   }
 
   // Shot-down exposed rider falls off; the vehicle loses its driver and
   // coasts to a stop (bikes tip over). The body is a normal dead NPC with
   // the ejection fall animation, so every client sees the same fall.
-  fallOffRider(p, v) {
+  fallOffRider(p, v, shotDown) {
     v.riderDead = true;
     v.trafficData = null;
     v.state = Math.abs(v.speed || 0) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
@@ -135,6 +135,7 @@ export class Combat {
     body.heading = v.heading;
     body.hp = 0;
     body.dead = true;
+    body.shotDown = shotDown;
     body.deadTimer = 0;
     body.respawnTimer = 15;
     body.reaction = null;
@@ -143,7 +144,7 @@ export class Combat {
     return body;
   }
 
-  apply(p, hits) {
+  apply(p, hits, gunshot = false) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
       if (targetType === "rider") {
@@ -155,7 +156,7 @@ export class Combat {
         if (ref.riderHp === 0) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
-          this.fallOffRider(p, ref);
+          this.fallOffRider(p, ref, gunshot);
         }
         continue;
       }
@@ -184,6 +185,7 @@ export class Combat {
       if (targetType === "npc") {
         const d = Math.hypot(ref.x - p.x, ref.z - p.z) || 1;
         ref.dead = !ref.hp;
+        if (ref.dead) ref.shotDown = gunshot;
         ref.respawnTimer = 15;
         ref.reaction = ref.dead
           ? null

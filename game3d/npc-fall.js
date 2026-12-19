@@ -1,19 +1,34 @@
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
+import { createRoadPavementTest } from "../shared/road-furniture.js";
 
 const FALL_TIME = 0.34;
 const SPREAD_TIME = 1.25;
+const SPLASH_GROUND_BIAS = 0.088;
+// Graded asphalt and marks sit higher than grass and standard sidewalks.
+const SPLASH_PAVEMENT_BIAS = 0.125;
 const DROPS = 12;
 const stamp = new THREE.Object3D();
+const roadTests = new WeakMap();
+
+function splashBias(map, x, z) {
+  if (!map) return SPLASH_GROUND_BIAS;
+  let onPavement = roadTests.get(map);
+  if (!onPavement) {
+    onPavement = createRoadPavementTest(map);
+    roadTests.set(map, onPavement);
+  }
+  return onPavement(x, z, 0.25) ? SPLASH_PAVEMENT_BIAS : SPLASH_GROUND_BIAS;
+}
 
 // One draw call for the spreading pool and the droplets that flatten around it.
-function createSplash() {
+function createSplash(shotDown) {
   const mesh = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(1, 1, 1, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffda16, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ color: shotDown ? 0xa81722 : 0xffda16, toneMapped: false }),
     4 + DROPS,
   );
-  mesh.name = "Yellow landing splash";
+  mesh.name = shotDown ? "Blood landing splash" : "Yellow landing splash";
   return mesh;
 }
 
@@ -44,7 +59,7 @@ function updateSplash(mesh, t) {
   mesh.boundingSphere = null;
 }
 
-export function renderNpcFall(entry, npc, floor, now, newlySeen, onLand) {
+export function renderNpcFall(entry, npc, floor, now, newlySeen, onLand, map = null) {
   const { built } = entry;
   const e = npc.ejection;
   if (!entry.fall) {
@@ -78,12 +93,14 @@ export function renderNpcFall(entry, npc, floor, now, newlySeen, onLand) {
   built.group.rotation.set(Math.PI / 2 * p - bounce * 0.7, heading, bounce * 0.5, "YXZ");
   built.setPose("idle", 0);
   if (t < 0 || !onLand) return;
+  const x = npc.x + Math.sin(heading) * 0.82;
+  const z = npc.z + Math.cos(heading) * 0.82;
   if (!fall.splash) {
-    fall.splash = createSplash();
+    fall.splashBias = splashBias(map, x, z);
+    fall.splash = createSplash(npc.shotDown);
     built.group.parent.add(fall.splash);
   }
-  fall.splash.position.set(npc.x + Math.sin(heading) * 0.82, floor + 0.088,
-    npc.z + Math.cos(heading) * 0.82);
+  fall.splash.position.set(x, floor + fall.splashBias, z);
   fall.splash.rotation.y = heading;
   if (!fall.settled) {
     updateSplash(fall.splash, t);

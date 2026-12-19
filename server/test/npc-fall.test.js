@@ -5,6 +5,7 @@ import { getMainRoadZ } from "../../shared/island-math.js";
 
 mock.module("three", () => THREE);
 const { NpcRenderer } = await import("../../game3d/npc-renderer.js");
+const { renderNpcFall } = await import("../../game3d/npc-fall.js");
 
 function setup() {
   const renderer = new NpcRenderer(new THREE.Scene());
@@ -50,6 +51,52 @@ test("a fallen pedestrian bounces twice and leaves a spreading yellow splash unt
   expect(matrix.elements[13]).toBe(0);
   renderer.sync([]);
   expect(renderer.group.children.length).toBe(0);
+});
+
+test("a shot-down pedestrian uses the same animated splash in red instead of yellow", () => {
+  const normal = setup();
+  const shot = setup();
+  shot.npc.shotDown = true;
+  for (const actor of [normal, shot]) {
+    actor.frame(0);
+    actor.npc.dead = true;
+    actor.frame(0.1);
+    actor.frame(0.3);
+  }
+  const blood = () => shot.renderer.group.getObjectByName("Blood landing splash");
+  expect(blood()).toBeUndefined();
+  const matrix = new THREE.Matrix4();
+  const reference = new THREE.Matrix4();
+  for (const time of [0.45, 0.6, 0.85, 2]) {
+    shot.frame(time);
+    normal.frame(time);
+    const red = blood();
+    const yellow = normal.splash();
+    expect(red.material.color.getHex()).toBe(0xa81722);
+    expect(shot.splash()).toBeUndefined();
+    expect(red.count).toBe(yellow.count);
+    for (let i = 0; i < red.count; i++) {
+      red.getMatrixAt(i, matrix);
+      yellow.getMatrixAt(i, reference);
+      expect(matrix.elements).toEqual(reference.elements);
+    }
+  }
+  shot.renderer.sync([]);
+  expect(blood()).toBeUndefined();
+  expect(shot.renderer.group.children.length).toBe(0);
+});
+
+test("pools clear the graded asphalt without lifting the grass effect", () => {
+  const map = { roads: { paths: [{ id: "street", type: "local", points: [[-30, 0], [30, 0]] }] } };
+  const heightAt = (z) => {
+    const group = new THREE.Group();
+    new THREE.Group().add(group);
+    const entry = { built: { group, setPose() {} } };
+    renderNpcFall(entry, { x: 0, z, heading: 0, shotDown: true }, 0, 2, true, true, map);
+    return entry.fall.splash.position.y;
+  };
+  expect(heightAt(0)).toBeGreaterThan(0.116);
+  expect(heightAt(20)).toBeCloseTo(0.088);
 });
 
 test("a rider lands flat without getting up or replaying the splash", () => {

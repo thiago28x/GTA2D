@@ -1,5 +1,5 @@
 import { surfaceHeight } from "../shared/island-math.js";
-import { unpackUnit } from "../shared/police-wire.js";
+import { unpackPedestrian, unpackUnit } from "../shared/police-wire.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
@@ -45,20 +45,7 @@ export class PoliceView {
     this.units = [];
     this.people = [];
     const seen = new Set();
-    const people = state.people.map(
-      ([id, x, z, heading, presetId, pose, animPhase, patrol, dead, ejection]) => ({
-        id: "town_" + id,
-        x,
-        z,
-        heading,
-        presetId,
-        pose,
-        animPhase,
-        ejection,
-        dead: !!dead,
-        routineId: patrol ? "police_patrol" : "stroll",
-      }),
-    );
+    const people = state.people.map(unpackPedestrian);
     for (const target of [...state.units.map(unpackUnit), ...people]) {
       seen.add(target.id);
       let entry = this.entries.get(target.id);
