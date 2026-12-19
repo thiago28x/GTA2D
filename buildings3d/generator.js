@@ -25,6 +25,7 @@ import { buildMidnightBar } from "./archetypes/midnightBar.js";
 import { buildFloridaSuburban } from "./archetypes/floridaSuburban.js";
 import { buildGatorGals } from "./archetypes/gatorGals.js";
 import { buildMelons } from "./archetypes/melons.js";
+import { buildTacoTantrum } from "./archetypes/tacoTantrum.js";
 
 export { PALETTES, PRESETS, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed } from "./recipes.js";
 
@@ -57,6 +58,7 @@ const ARCHETYPE_BUILDERS = {
   floridaSuburban: buildFloridaSuburban,
   gatorGals: buildGatorGals,
   melons: buildMelons,
+  tacoTantrum: buildTacoTantrum,
 };
 /**
  * Unified entry point: dispatches to the recipe's isolated archetype builder

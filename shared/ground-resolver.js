@@ -11,6 +11,7 @@ import { WAVE_MALL } from "./wave-mall.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
+import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
 import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 export const GROUND_RESOLVER_VERSION = 5;
@@ -453,6 +454,10 @@ function recipeFootprint(assetType, seed, scale) {
   if (arch === "melons") {
     const w=MELONS.lotW*factor, d=MELONS.lotD*factor;
     return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:melonsBodyParts(factor)};
+  }
+  if (arch === "tacoTantrum") {
+    const w=TACO_TANTRUM.lotW*factor, d=TACO_TANTRUM.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:tacoTantrumBodyParts(factor)};
   }
   if (arch === "midnightBar") {
     w = recipe.bar.lotWidth; d = recipe.bar.lotDepth;

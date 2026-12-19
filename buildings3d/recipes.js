@@ -1590,6 +1590,22 @@ export const PRESETS = {
     features:{ yardBase:false },
   },
 
+  tacoTantrum: {
+    archetype:"tacoTantrum",
+    category:"commercial",
+    label:"Taco Tantrum",
+    seed:6141,
+    palette:{
+      ...PALETTES.policeCivic,
+      name:"Taco Tantrum Violet & Lime",
+      wall:"#84529f", roof:"#504261", roofTrim:"#45295e",
+      awning:"#b6ee76", foundation:"#baa7a5",
+    },
+    tacos:{ signText:"TACO TANTRUM" },
+    roofStyle:"flat",
+    features:{ yardBase:false },
+  },
+
   melons: {
     archetype:"melons",
     category:"commercial",
@@ -1860,7 +1876,7 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
-  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals" || archetype === "melons") {
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals" || archetype === "melons" || archetype === "tacoTantrum") {
     return { ...structuredClone(PRESETS[archetype]), seed };
   }
   if (archetype === "waveMall") {
