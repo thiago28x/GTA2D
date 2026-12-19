@@ -7,6 +7,7 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createWorldBox, createGroundPad, createLeanToRoof } from "../geometry.js";
+import { createFlaredApron } from "../shop-exterior.js";
 import { createSignPanel } from "../world-sign.js";
 import {
   createWindow,
@@ -47,9 +48,8 @@ export function buildDonutShop(recipe, textures) {
 
   const wallTex = createSidingTexture(pal.wall, recipe.seed + 11);
   const roofTex = createCorrugatedTexture(pal.roof, recipe.seed + 22);
-  const asphaltTex = createDrivewayTexture("#4a5058", recipe.seed + 33);
   const concreteTex = createConcreteTexture("#d8cfc0", recipe.seed + 44);
-  textures.push(wallTex, roofTex, asphaltTex, concreteTex);
+  textures.push(wallTex, roofTex, concreteTex);
 
   const wallMat = createPixelMaterial(wallTex);
   const roofMat = createPixelMaterial(roofTex);
@@ -57,16 +57,18 @@ export function buildDonutShop(recipe, textures) {
   const accentMat = createPixelMaterial(pal.awning || "#e86a9a");
   const creamMat = createPixelMaterial("#fff3e2");
   const foundationMat = createPixelMaterial(pal.foundation || "#a89a8c");
-  const asphaltMat = createPixelMaterial(asphaltTex);
+  // Match game3d/island.js road asphalt (#4d535e) so lot, apron, and street match seamlessly.
+  const asphaltMat = createPixelMaterial("#4d535e");
   const concreteMat = createPixelMaterial(concreteTex);
   const lineMat = createPixelMaterial("#eef1f5");
   const neonMat = createNeonMaterial("#ff5fa8");
   const bulbMat = createBulbMaterial("#ffe3b0");
 
-  // --- Parcel: curb, asphalt, sidewalk ---
-  const curb = createGroundPad(lotW + 0.5, 0.08, lotD + 0.5, createPixelMaterial("#c4bcb0"));
-  curb.position.y = 0.04;
+  // --- Parcel: curb (kept below/behind front opening), asphalt, flared apron, sidewalk ---
+  const curb = createGroundPad(lotW + 0.5, 0.06, Math.max(1, lotD - 0.25), createPixelMaterial("#c4bcb0"));
+  curb.position.set(0, 0.03, -0.25);
   curb.castShadow = false;
+  curb.userData.parkingPart = true;
   root.add(curb);
 
   const lot = createGroundPad(lotW, 0.1, lotD, asphaltMat, Math.max(lotW, lotD) / 4);
@@ -74,6 +76,11 @@ export function buildDonutShop(recipe, textures) {
   lot.castShadow = false;
   lot.userData.parking = true;
   root.add(lot);
+
+  const openingWidth = Math.max(4.6, lotW * 0.42);
+  const apron = createFlaredApron({ openingWidth, flare: 1.5, depth: 1.75, thickness: 0.1, material: asphaltMat });
+  apron.position.set(0, 0, lotD * 0.5);
+  root.add(apron);
 
   const sidewalk = createGroundPad(w + 1.6, 0.14, 1.15, concreteMat);
   sidewalk.position.set(0, 0.07, frontZ + 0.58);
