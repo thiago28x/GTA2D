@@ -39,6 +39,9 @@ export function animatedNeonMaterial(effect) {
           color = spectrum(deckUv.x * .9 + elapsed * .12);
           glow *= .73 + .19 * sin(elapsed * 1.57);
         } else if (effect == 2) {
+          // Feather the stripes into an oval in car-local space.
+          float ovalRadius = length(p / vec2(.99, .90));
+          glow = strength * spill * (1.0 - smoothstep(.43, 1.0, ovalRadius));
           float wave = sin(6.2831853 * (deckUv.x * 5.2 + .18 * sin(p.y * 6.0 - elapsed * 1.2) - elapsed * .58));
           color = mix(vec3(1.0, .018, .034), vec3(1.0, .87, .66), smoothstep(.18, .54, wave));
         } else {
