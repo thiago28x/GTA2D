@@ -41,6 +41,10 @@ describe("weapons catalogue & shooting simulation", () => {
       expect(typeof weapon.pellets).toBe("number");
       expect(typeof weapon.magSize).toBe("number");
       expect(typeof weapon.reloadSec).toBe("number");
+      const source = jsonData.weapons.find((entry) => entry.id === weapon.id);
+      for (const key of ["fireRate", "reloadSec", "magSize", "reserveMax"]) {
+        expect(weapon[key]).toBe(source[key]);
+      }
       expect(typeof weapon.holdStyle).toBe("string");
       expect(typeof weapon.driveBy).toBe("boolean");
     }
