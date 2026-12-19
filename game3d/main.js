@@ -733,6 +733,8 @@ const missionNav = new MissionNav();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
+  current: document.getElementById("currentMission"),
+  shortcut: document.getElementById("missionShortcut"),
   onAction(action, missionId) {
     if (net.sendMissionAction(action, missionId) && action === "start") setSettingsOpen(false);
   },
@@ -1430,6 +1432,19 @@ function activateSettingsTab(tab, focus = false) {
   }
   if (focus) tab.focus();
 }
+
+const missionsTab = document.getElementById("missionsTab");
+missionsTab.textContent = viceKeyText("Missions");
+document.getElementById("missionsHeading").textContent = missionsTab.textContent;
+
+function openCurrentMission() {
+  if (wakeIntro?.playing || npcUi.storyOpen || missionState?.travisScene || paintGarage?.active) return;
+  setSettingsOpen(true);
+  activateSettingsTab(missionsTab, true);
+  settingsOverlay.querySelector(".settings-content").scrollTop = 0;
+}
+
+document.getElementById("missionShortcut").addEventListener("click", openCurrentMission);
 
 for (const tab of settingsTabs) {
   tab.addEventListener("click", () => activateSettingsTab(tab));
@@ -3705,6 +3720,10 @@ window.addEventListener("keydown", (e) => {
     else if (!inLocalStoryPlaytest) net.sendDevSpawnCar();
   } // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
+  if (k === "j" && !e.repeat) {
+    e.preventDefault();
+    openCurrentMission();
+  }
   if (k === "m" && !e.repeat) {
     islandMap.toggle();
   }

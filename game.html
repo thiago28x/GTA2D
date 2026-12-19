@@ -1152,6 +1152,8 @@
     body.mobile-portrait-blocked .chat-window,
     body.mobile-portrait-blocked .vehicle-hud,
     body.mobile-portrait-blocked .interact-prompt,
+    body.mobile-portrait-blocked #missionHud,
+    body.mobile-portrait-blocked #missionShortcut,
     body.mobile-portrait-blocked .settings-overlay {
       visibility: hidden;
     }
@@ -1887,6 +1889,8 @@
     .wake-intro-subtitle[hidden],
     body.wake-cinematic #nametag-overlay,
     body.wake-cinematic #missionHud,
+    body.wake-cinematic #missionShortcut,
+    body.game-ui-hidden #missionShortcut,
     #storyCrossing[hidden] {
       display: none !important;
     }
@@ -2144,11 +2148,15 @@
   </div>
 
   <button id="storyCrossing" type="button" hidden>Cross to Mangrove Bay</button>
-  <aside id="missionHud" class="mission-hud" aria-label="Current contract" hidden>
-    <strong></strong>
-    <span role="status"></span>
+  <aside id="missionHud" class="mission-hud" aria-label="Current mission" hidden>
+    <div class="mission-tracker-main">
+      <strong></strong>
+      <span role="status"></span>
+    </div>
     <time hidden></time>
   </aside>
+  <button id="missionShortcut" class="mission-hud-shortcut" type="button" aria-haspopup="dialog"
+    aria-keyshortcuts="J" hidden><span>Current mission</span><time hidden></time><kbd>J</kbd></button>
 
   <div id="settingsOverlay" class="settings-overlay" hidden>
     <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -2201,7 +2209,13 @@
           </div>
         </section>
         <section id="missionsPanel" class="settings-panel" role="tabpanel" aria-labelledby="missionsTab" hidden>
-          <h3>Missions</h3>
+          <h3 id="missionsHeading">Missions</h3>
+          <section id="currentMission" class="mission-current" aria-labelledby="currentMissionHeading" hidden>
+            <h4 id="currentMissionHeading">Current mission</h4>
+            <strong></strong>
+            <p></p>
+            <time hidden></time>
+          </section>
           <div id="missionList" class="mission-list"></div>
         </section>
         <section id="peoplePanel" class="settings-panel" role="tabpanel" aria-labelledby="peopleTab" hidden>
