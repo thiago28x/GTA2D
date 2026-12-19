@@ -12,7 +12,14 @@ const script = await Bun.build({
   }],
 });
 if (!script.success) throw new Error(script.logs.join("\n"));
-const inline = (await script.outputs[0].text()).replace(/<\/script/gi, "<\\/script");
+// The itasha vinyl is the shop's one image asset; inline it so the
+// portable single file keeps working offline with no sidecar files.
+const vinyl = Buffer.from(await Bun.file(url("./itasha-ember-vinyl.webp")).arrayBuffer()).toString("base64");
+const inline = (await script.outputs[0].text())
+  .replace(/new URL\("\.\/itasha-ember-vinyl\.webp",\s*import\.meta\.url\)\.href/,
+    () => JSON.stringify("data:image/webp;base64," + vinyl))
+  .replace(/<\/script/gi, "<\\/script");
+if (!inline.includes("data:image/webp;base64,")) throw new Error("itasha vinyl was not inlined");
 const css = await Bun.file(url("./shop.css")).text();
 const license = (await Bun.file(url("../game3d/vendor/three-LICENSE.txt")).text()).replaceAll("--", "—");
 const html = (await Bun.file(url("./index.html")).text())

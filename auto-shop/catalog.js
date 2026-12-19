@@ -59,6 +59,10 @@ export const DEPARTMENTS = [
       premiumVinyl("circuit-breaker","Circuit Breaker","Mint circuit traces and solder pads on a dark panel.","#74ffd2","linear-gradient(140deg,#18262c 42%,#74ffd2 43% 54%,#18262c 55%)"),
       premiumVinyl("rip-current","Rip Current","Torn teal and hot-coral racing panels with a cream pinline.","#108c89","linear-gradient(120deg,#10333d 18%,#108c89 19% 52%,#fb7140 53% 76%,#ffca88 77%)"),
       premiumVinyl("pixel-bloom","Pixel Bloom","Violet and pink square ink dissolves into peach pixels.","#f057aa","repeating-linear-gradient(135deg,#3a246b 0 5px,#7147cf 5px 9px,#f057aa 9px 13px,#ffc691 13px 15px)"),
+      {id:"itasha-ember", label:"Itasha Ember", price:0,
+        desc:"Blue-haired anime racer punching through orange tribal flames. Try it on silver paint.",
+        color:"#f06423", swatch:"linear-gradient(115deg,#2b3a9e,#f06423,#fff3e0,#f06423)",
+        premium:true, previewOnly:true},
     ]},
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,
