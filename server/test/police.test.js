@@ -56,8 +56,9 @@ test("gunfire is rate limited and the room determines all hits", async () => {
 });
 
 test("civilian gunshots are fatal while officer wounds, melee and explosions keep their behavior", async () => {
-  for (const [weaponId, routineId, hp, fatal, red] of [
+  for (const [weaponId, routineId, hp, fatal, shotDown] of [
     ["pistol", "stroll", 100, true, true], ["pistol", "police_patrol", 100, false, false],
+    ["pistol", "police_patrol", 1, true, true], ["fists", "police_patrol", 1, true, false],
     ["fists", "stroll", 100, false, false], ["fists", "stroll", 1, true, false], ["rpg", "stroll", 1, true, false],
   ]) {
     const { room, p } = await setup();
@@ -70,9 +71,45 @@ test("civilian gunshots are fatal while officer wounds, melee and explosions kee
     expect(row).toHaveLength(9);
     const actor = unpackPedestrian(JSON.parse(JSON.stringify(row)));
     expect(actor.dead).toBe(fatal);
-    expect(actor.shotDown).toBe(red);
-    expect(row[8]).toBe(red ? 2 : fatal ? 1 : 0);
+    expect(actor.shotDown).toBe(shotDown);
+    expect(row[8]).toBe(shotDown ? 2 : fatal ? 1 : 0);
   }
+});
+
+test("killed foot responders keep one render-only police body, including borrowed patrols", async () => {
+  for (const borrowed of [false, true]) {
+    const { room, p } = await setup();
+    const position = { x: 2, z: p.z };
+    const patrol = borrowed ? room.police.people.spawnNpc({ ...position, routineId: "police_patrol" }) : null;
+    if (patrol) patrol.dispatched = true;
+    const unit = { id: "dispatch_1", owner: p.netId, ...position, heading: 0, hp: 1, car: false, patrol };
+    room.police.units.push(unit);
+    expect(room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading })).toBe(true);
+    expect(unit.hp).toBe(0);
+    room.police.retireWhere(u => u.hp <= 0);
+    const snapshot = room.buildSnapshotFor(p.id).snapshot.police;
+    const bodies = snapshot.people.map(unpackPedestrian).filter(n => n.dead);
+    expect(snapshot.units).toEqual([]);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ id: unit.id, routineId: "police_patrol" });
+    expect(room.police.people.npcs).toHaveLength(borrowed ? 1 : 0);
+    expect(room.combat.targets(p).some(t => t.type === "police" || t.type === "npc")).toBe(false);
+  }
+});
+
+test("alive retirement and closed cruisers produce no blue body, and render-only falls expire", async () => {
+  const { room, p } = await setup();
+  const base = { id: "dispatch_1", owner: p.netId, x: 2, z: p.z, heading: 0, hp: 0 };
+  for (const unit of [base, { ...base, id: "dispatch_2", killed: true, car: true }]) {
+    room.police.units.push(unit);
+    room.police.retireWhere(() => true);
+  }
+  expect(room.police.fallenResponders).toHaveLength(0);
+  room.police.units.push({ ...base, killed: true, car: false });
+  room.police.retireWhere(() => true);
+  expect(room.police.fallenResponders).toHaveLength(1);
+  room.police.step(13);
+  expect(room.police.fallenResponders).toHaveLength(0);
 });
 
 test("police entry adds two stars and only occupied cars eject an officer", async () => {

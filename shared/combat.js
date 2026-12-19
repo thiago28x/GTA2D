@@ -113,7 +113,7 @@ export class Combat {
   // Shot-down exposed rider falls off; the vehicle loses its driver and
   // coasts to a stop (bikes tip over). The body is a normal dead NPC with
   // the ejection fall animation, so every client sees the same fall.
-  fallOffRider(p, v, shotDown) {
+  fallOffRider(p, v, shotDown, officer) {
     v.riderDead = true;
     v.trafficData = null;
     v.state = Math.abs(v.speed || 0) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
@@ -130,6 +130,7 @@ export class Combat {
     const body = this.room.police.people.spawnNpc({
       x: v.x + rx * side * ((v.spec.width || 1.8) / 2 + 1.1) + fx * carry,
       z: v.z + rz * side * ((v.spec.width || 1.8) / 2 + 1.1) + fz * carry,
+      ...(officer ? { routineId: "police_patrol", presetId: "police_officer" } : {}),
       allowWater: true, // boat riders fall in the water beside the boat
     });
     body.heading = v.heading;
@@ -156,7 +157,7 @@ export class Combat {
         if (ref.riderHp === 0) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
-          this.fallOffRider(p, ref, gunshot);
+          this.fallOffRider(p, ref, gunshot, officer);
         }
         continue;
       }
@@ -179,6 +180,7 @@ export class Combat {
       damaged.add(ref);
       ref.hp = gunshot && !officer ? 0 : Math.max(0, (ref.hp ?? 100) - damage);
       if (ref.hp === 0) {
+        if (targetType === "police") ref.killed = true;
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
       }

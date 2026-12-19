@@ -9,6 +9,9 @@ import { authoredResprayGarage, resprayGarage } from "./pay-n-spray-location.js"
 import { RESPRAY_RADIUS } from "./respray-checkout.js";
 import { extractGaragesFromMap } from "./vehicle-ownership.js";
 
+const RESPONDER_BODY_SECONDS = 12;
+const MAX_RESPONDER_BODIES = 24;
+
 export const RESPONSE = [
   // points, units, cruiser speed, seconds unseen
   [4, 1, 12.5, 5],
@@ -151,6 +154,7 @@ export class Police {
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.units = [];
+    this.fallenResponders = []; // Render-only; never part of the police or pedestrian simulations.
     this.random = Math.random;
     this.sequence = 0;
     this.budget = Math.max(10, room.maxPlayers * 2);
@@ -231,6 +235,7 @@ export class Police {
   }
 
   release(u) {
+    const killedOnFoot = u.killed && u.hp <= 0 && !u.car;
     if (u.patrol) {
       Object.assign(u.patrol, point(u), {
         dispatched: false,
@@ -238,6 +243,20 @@ export class Police {
         dead: u.hp <= 0,
         respawnTimer: 15,
         reaction: null,
+      });
+      if (killedOnFoot) {
+        u.patrol.fallenUnitId = u.id;
+        u.patrol.heading = u.heading;
+      }
+    } else if (killedOnFoot) {
+      // Fresh foot responders have no ambient pedestrian to hand back.
+      // Keep their visual identity for the same landing animation, not a live unit.
+      if (this.fallenResponders.length >= MAX_RESPONDER_BODIES) this.fallenResponders.shift();
+      this.fallenResponders.push({
+        id: u.id, ...point(u), heading: u.heading, dead: true,
+        presetId: u.heavy ? "police_sgt" : "police_officer",
+        routineId: "police_patrol", pose: "idle", animPhase: 0,
+        remaining: RESPONDER_BODY_SECONDS,
       });
     }
   }
@@ -640,6 +659,7 @@ export class Police {
       u.nextContact = u.age + 1;
       if (!u.car) {
         u.hp = 0;
+        u.killed = true;
         this.report(p, 6);
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, "killPolice");
@@ -690,6 +710,9 @@ export class Police {
 
   step(dt) {
     const { players, vehicles } = this.room;
+    if (this.fallenResponders.length) {
+      this.fallenResponders = this.fallenResponders.filter((n) => (n.remaining -= dt) > 0);
+    }
     this.people.update(dt, {
       players: [...players.values()],
       trafficVehicles: [...vehicles.vehicles.values()],
@@ -795,7 +818,7 @@ export class Police {
       last: c.unseen > 1 ? c.last : null,
       units: send ? units.map(packUnit) : undefined,
       people: send
-        ? this.people.npcs
+        ? this.people.npcs.concat(this.fallenResponders)
             .filter((n) => !n.dispatched && nearby(n))
             .map(packPedestrian)
         : undefined,

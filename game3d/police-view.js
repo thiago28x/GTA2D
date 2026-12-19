@@ -56,6 +56,7 @@ export class PoliceView {
       const a = entry.actor;
       entry.target = target;
       entry.sinceSync = 0;
+      if (target.dead && entry.model) this.dispose(entry);
       if ((target.car || target.parked) && !entry.model) entry.model = cruiser(this.scene, target.heavy);
 
       if (target.shot && a.shot !== target.shot) onShot(target);
@@ -83,6 +84,7 @@ export class PoliceView {
     if (!entry.model) return;
     this.scene.remove(entry.model.group);
     entry.model.dispose();
+    entry.model = null;
   }
 
   update(dt, now) {

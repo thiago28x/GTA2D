@@ -7,7 +7,7 @@ const SHOT_DOWN = 2;
 
 export function packPedestrian(n) {
   return [
-    n.id, round(n.x), round(n.z), round(n.heading), n.presetId,
+    n.fallenUnitId ?? n.id, round(n.x), round(n.z), round(n.heading), n.presetId,
     n.pose, round(n.animPhase), n.routineId === "police_patrol" ? 1 : 0,
     n.dead ? (n.shotDown ? SHOT_DOWN : 1) : 0,
     ...(n.ejection ? [n.ejection] : []),
@@ -16,7 +16,8 @@ export function packPedestrian(n) {
 
 export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, patrol, dead, ejection]) {
   return {
-    id: "town_" + id,
+    // Retain the visible unit across the snapshot from pursuit to falling body.
+    id: typeof id === "string" && id.startsWith("dispatch_") ? id : "town_" + id,
     x, z, heading, presetId, pose, animPhase, ejection,
     dead: !!dead,
     shotDown: dead === SHOT_DOWN,

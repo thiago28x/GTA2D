@@ -86,6 +86,29 @@ test("a shot-down pedestrian uses the same animated splash in red instead of yel
   expect(shot.renderer.group.children.length).toBe(0);
 });
 
+test("officer deaths use blue for a shot or any other fall", () => {
+  for (const shotDown of [true, false]) {
+    const { renderer, npc, frame, splash } = setup();
+    npc.routineId = "police_patrol";
+    frame(0);
+    npc.dead = true;
+    npc.shotDown = shotDown;
+    frame(0.10);
+    const bluePool = () => renderer.group.getObjectByName("Blue landing splash");
+    expect(bluePool()).toBeUndefined();
+    frame(0.50);
+    const blue = bluePool();
+    expect(blue.material.color.getHex()).toBe(0x3079e6);
+    expect(blue.count).toBe(16);
+    expect(renderer.group.getObjectByName("Blood landing splash")).toBeUndefined();
+    expect(splash()).toBeUndefined();
+    frame(2);
+    expect(bluePool()).toBe(blue);
+    renderer.clear();
+    expect(bluePool()).toBeUndefined();
+  }
+});
+
 test("pools clear the graded asphalt without lifting the grass effect", () => {
   const map = { roads: { paths: [{ id: "street", type: "local", points: [[-30, 0], [30, 0]] }] } };
   const heightAt = (z) => {

@@ -22,13 +22,15 @@ function splashBias(map, x, z) {
 }
 
 // One draw call for the spreading pool and the droplets that flatten around it.
-function createSplash(shotDown) {
+function createSplash({ routineId, shotDown }) {
+  const isOfficer = routineId === "police_patrol";
+  const color = isOfficer ? 0x3079e6 : shotDown ? 0xa81722 : 0xffda16;
   const mesh = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(1, 1, 1, 8),
-    new THREE.MeshBasicMaterial({ color: shotDown ? 0xa81722 : 0xffda16, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ color, toneMapped: false }),
     4 + DROPS,
   );
-  mesh.name = shotDown ? "Blood landing splash" : "Yellow landing splash";
+  mesh.name = isOfficer ? "Blue landing splash" : shotDown ? "Blood landing splash" : "Yellow landing splash";
   return mesh;
 }
 
@@ -97,7 +99,7 @@ export function renderNpcFall(entry, npc, floor, now, newlySeen, onLand, map = n
   const z = npc.z + Math.cos(heading) * 0.82;
   if (!fall.splash) {
     fall.splashBias = splashBias(map, x, z);
-    fall.splash = createSplash(npc.shotDown);
+    fall.splash = createSplash(npc);
     built.group.parent.add(fall.splash);
   }
   fall.splash.position.set(x, floor + fall.splashBias, z);
