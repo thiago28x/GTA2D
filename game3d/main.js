@@ -3143,6 +3143,22 @@ function projectCombatTarget(target, rect) {
   return { x, y, halfW: (right - left) / 2, halfH: (bottom - top) / 2 };
 }
 
+function projectAimLock(target, rect) {
+  if (target.halfW == null) {
+    const npc = npcRenderer.entries.get(target.id)?.built;
+    const head = npc?.parts.headPivot;
+    if (!head || !npc.group.visible) return null;
+    head.getWorldPosition(aimProjection).project(renderer.camera);
+    if (Math.abs(aimProjection.x) > 1 || Math.abs(aimProjection.y) > 1
+      || Math.abs(aimProjection.z) > 1) return null;
+    return {
+      x: rect.left + (aimProjection.x + 1) * rect.width / 2,
+      y: rect.top + (1 - aimProjection.y) * rect.height / 2,
+    };
+  }
+  return projectCombatTarget(target, rect);
+}
+
 function previewArcadeAim(weapon, targets = null) {
   if (!weapon || weapon.category === "melee" || (!isTouchDevice && !pointerAim.hasPointer)) return null;
   const rect = canvas.getBoundingClientRect();
@@ -4332,7 +4348,7 @@ function tick(now) {
   }
 
   const lock = aimAssist.preview?.target;
-  const lockScreen = lock && !lock.ref?.dead && projectCombatTarget(
+  const lockScreen = lock && !lock.ref?.dead && projectAimLock(
     { ...lock, x: lock.ref?.x ?? lock.x, z: lock.ref?.z ?? lock.z, heading: lock.ref?.heading ?? lock.heading },
     canvas.getBoundingClientRect(),
   );
@@ -4341,7 +4357,7 @@ function tick(now) {
   // Dynamic crosshair reticle
   const activeBloom = equipped ? getWeaponBloom(loadout, equipped.id, performance.now()) : 0;
   shootingFx.setReticleState({
-    visible: Boolean(canFireNow && pointerAim.hasPointer && !isTouchDevice),
+    visible: Boolean(canFireNow && pointerAim.hasPointer && !isTouchDevice && !lockScreen),
     spread: (equipped?.spread || 0) + activeBloom,
     isMelee: isMeleeWeapon(loadout.selected),
   });

@@ -79,14 +79,27 @@ function ensureHitMarkerStyles() {
       position: fixed;
       left: 0;
       top: 0;
-      width: 21px;
-      height: 21px;
+      width: 19px;
+      height: 19px;
       transform: translate(-50%, -50%);
-      border: 2px solid rgba(137, 255, 230, 0.9);
-      border-radius: 5px;
-      box-shadow: 0 0 0 1px rgba(9, 18, 26, 0.8), inset 0 0 0 1px rgba(9, 18, 26, 0.55);
+      color: #ff414d;
       pointer-events: none;
       z-index: 23;
+    }
+    .shooting-aim-lock::before,
+    .shooting-aim-lock::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 19px;
+      height: 2px;
+      background: currentColor;
+      box-shadow: 0 0 0 1px rgba(25, 0, 5, 0.85);
+      transform: translate(-50%, -50%);
+    }
+    .shooting-aim-lock::after {
+      transform: translate(-50%, -50%) rotate(90deg);
     }
     .shooting-hit-marker {
       position: fixed;
