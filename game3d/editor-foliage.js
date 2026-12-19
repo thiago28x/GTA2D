@@ -1,6 +1,6 @@
 // Keep the local bounds' offset: a leaning palm's crown can sit several
 // metres to one side of its trunk. The editor rotates models about Y.
-function footprint(obj, { center, size }, padding = 0) {
+export function footprint(obj, { center, size }, padding = 0) {
   const c = Math.cos(obj.rotation.y), s = Math.sin(obj.rotation.y);
   const x = center.x * obj.scale.x, z = center.z * obj.scale.z;
   const halfX = size.x * Math.abs(obj.scale.x) / 2 + padding;
@@ -39,7 +39,7 @@ function separated(a, b) {
   return false;
 }
 
-function overlaps(a, b) {
+export function overlaps(a, b) {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minZ <= b.maxZ && a.maxZ >= b.minZ &&
     !separated(a.points,b.points) && !separated(b.points,a.points);
 }

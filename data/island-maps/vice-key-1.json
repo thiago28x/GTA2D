@@ -4242,6 +4242,271 @@
           60,
           -44
         ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -204,
+          -36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -28,
+          -36,
+          -12,
+          -36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          28,
+          -36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          52,
+          -36,
+          84,
+          -36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          116,
+          -36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -172,
+          4
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -92,
+          4,
+          108,
+          4
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -100,
+          68,
+          12,
+          68
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -84,
+          -12,
+          116,
+          -12
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -84,
+          -4,
+          108,
+          -4
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -76,
+          12,
+          108,
+          12
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -76,
+          20,
+          100,
+          20
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -76,
+          28,
+          108,
+          28
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -76,
+          36,
+          36,
+          36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          68,
+          36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          92,
+          36,
+          108,
+          36
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -76,
+          44,
+          36,
+          44
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          92,
+          44,
+          108,
+          44
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -68,
+          52,
+          36,
+          52
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -68,
+          60,
+          44,
+          60
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -60,
+          76,
+          -4,
+          76
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -44,
+          -20,
+          116,
+          -20
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -44,
+          84,
+          -36,
+          84
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          -28,
+          -28,
+          -4,
+          -28
+        ]
+      },
+      {
+        "radius": 4.48,
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          20,
+          -28,
+          116,
+          -28
+        ]
       }
     ],
     "walkways": [
@@ -4290,22 +4555,6 @@
           [
             -168.574,
             0.922
-          ]
-        ]
-      },
-      {
-        "id": "drive-garden-grocery",
-        "name": "Private approach",
-        "width": 1.65,
-        "surface": "concrete",
-        "points": [
-          [
-            80.536,
-            3.81
-          ],
-          [
-            81.803,
-            1.614
           ]
         ]
       },
@@ -7332,6 +7581,10 @@
         "color": "#53565b",
         "priority": 52,
         "parkable": true
+      },
+      {
+        "objectId": "added-1-house-ammuNation",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -7679,54 +7932,6 @@
       },
       "assetType": "house:colony_deco_street",
       "seed": 73604
-    },
-    {
-      "id": "salt-coffee",
-      "source": "added",
-      "name": "Salt Coffee",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        51.639,
-        0,
-        -20.926
-      ],
-      "rotY": 3.015,
-      "scale": 0.79,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:diner",
-      "seed": 73605
-    },
-    {
-      "id": "garden-grocery",
-      "source": "added",
-      "name": "Hibiscus Corner",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        83.6,
-        0,
-        -1.5
-      ],
-      "rotY": -0.52,
-      "scale": 0.85,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:groceryStore",
-      "seed": 73606
     },
     {
       "id": "west-supplies",
@@ -8161,30 +8366,6 @@
       "seed": 6222
     },
     {
-      "id": "vk-lot-23",
-      "source": "added",
-      "name": "Myrtle Tacos",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -59.605,
-        0,
-        21.63
-      ],
-      "rotY": 1.699,
-      "scale": 0.936,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:tacoStand",
-      "seed": 6223
-    },
-    {
       "id": "vk-lot-25",
       "source": "added",
       "name": "Citrus Dayboat Fish Market",
@@ -8295,11 +8476,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        68.21,
+        67.5,
         0,
-        7.96
+        10.5
       ],
-      "rotY": 2.682,
+      "rotY": -3.615,
       "scale": 0.851,
       "pad": {
         "mode": "hidden",
@@ -9106,11 +9287,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        35.14,
+        44,
         0,
-        -19.69
+        -24.5
       ],
-      "rotY": 0.39,
+      "rotY": 1.382,
       "scale": 0.83,
       "pad": {
         "mode": "hidden",
@@ -9194,7 +9375,7 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        80.91,
+        82.91,
         0,
         -16.08
       ],
@@ -10186,30 +10367,6 @@
       "scale": 0.89,
       "assetType": "house:viceLaurelBoutique",
       "seed": 6427
-    },
-    {
-      "id": "vk-lot-239",
-      "source": "added",
-      "name": "Fig 483 · Streetfront",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        79.549,
-        0,
-        16.091
-      ],
-      "rotY": 1.035,
-      "scale": 0.841,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:groceryStore",
-      "seed": 6439
     },
     {
       "id": "vk-lot-240",
@@ -23116,22 +23273,6 @@
       "seed": 27101
     },
     {
-      "id": "vk-home-brush-1104",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        56.94,
-        0,
-        -20.975
-      ],
-      "rotY": 5.361,
-      "scale": 1.085,
-      "assetType": "grass",
-      "seed": 27103
-    },
-    {
       "id": "vk-home-brush-1105",
       "source": "added",
       "name": "Island foliage brush",
@@ -23770,22 +23911,6 @@
       "scale": 0.959,
       "assetType": "grass",
       "seed": 27145
-    },
-    {
-      "id": "vk-home-brush-1147",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        45.863,
-        0,
-        -24.354
-      ],
-      "rotY": 0.326,
-      "scale": 0.76,
-      "assetType": "poinciana",
-      "seed": 27146
     },
     {
       "id": "vk-home-brush-1148",
@@ -24522,22 +24647,6 @@
       "scale": 0.828,
       "assetType": "bush",
       "seed": 27198
-    },
-    {
-      "id": "vk-home-brush-1200",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        74.98,
-        0,
-        13.387
-      ],
-      "rotY": 4.966,
-      "scale": 0.771,
-      "assetType": "rust-tuft",
-      "seed": 27199
     },
     {
       "id": "vk-home-brush-1201",
@@ -26140,22 +26249,6 @@
       "seed": 27312
     },
     {
-      "id": "vk-home-brush-1314",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        74.304,
-        0,
-        8.431
-      ],
-      "rotY": 1.829,
-      "scale": 1.041,
-      "assetType": "grass",
-      "seed": 27313
-    },
-    {
       "id": "vk-home-brush-1315",
       "source": "added",
       "name": "Island foliage brush",
@@ -26250,22 +26343,6 @@
       "scale": 0.776,
       "assetType": "grass",
       "seed": 27320
-    },
-    {
-      "id": "vk-home-brush-1326",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        46.183,
-        0,
-        -20.301
-      ],
-      "rotY": 3.19,
-      "scale": 1.128,
-      "assetType": "bush",
-      "seed": 27325
     },
     {
       "id": "vk-home-brush-1327",
@@ -27240,22 +27317,6 @@
       "seed": 3002
     },
     {
-      "id": "vk-coastal-pass-infill-3",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        81.935,
-        0,
-        12.656
-      ],
-      "rotY": 5.071,
-      "scale": 0.773,
-      "assetType": "poinciana",
-      "seed": 3003
-    },
-    {
       "id": "vk-coastal-pass-infill-4",
       "source": "added",
       "name": "Coastal verge planting",
@@ -27350,22 +27411,6 @@
       "scale": 0.864,
       "assetType": "rust-scrub",
       "seed": 3010
-    },
-    {
-      "id": "vk-coastal-pass-infill-11",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        61.279,
-        0,
-        7.406
-      ],
-      "rotY": 4.777,
-      "scale": 0.959,
-      "assetType": "palm",
-      "seed": 3011
     },
     {
       "id": "vk-coastal-pass-infill-12",
@@ -27957,12 +28002,12 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        151.5,
+        78.5,
         0,
-        -43
+        15.5
       ],
-      "rotY": -0.836,
-      "scale": 1,
+      "rotY": -0.507,
+      "scale": 0.78,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -27981,12 +28026,12 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        143.593,
+        74.465,
         0,
-        -35.851
+        22.77
       ],
-      "rotY": -0.836,
-      "scale": 1,
+      "rotY": -0.507,
+      "scale": 0.78,
       "assetType": "house:rh-arrival-apron",
       "seed": 1,
       "parentId": "story-pay-n-spray"
@@ -27998,12 +28043,12 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        144.705,
+        75.033,
         0,
-        -36.857
+        21.748
       ],
-      "rotY": -0.836,
-      "scale": 1,
+      "rotY": -0.507,
+      "scale": 0.78,
       "assetType": "house:rh-arrival-stop",
       "seed": 1,
       "parentId": "story-pay-n-spray"
@@ -28015,12 +28060,12 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        143.748,
+        74.545,
         0,
-        -35.992
+        22.627
       ],
-      "rotY": -0.836,
-      "scale": 0.62,
+      "rotY": -0.507,
+      "scale": 0.484,
       "assetType": "house:rh-arrival-chevron",
       "seed": 1,
       "parentId": "story-pay-n-spray"
@@ -28921,6 +28966,22 @@
       "assetType": "house:trailer_single_wide",
       "seed": 60786,
       "roadGen": "blue-north-long|residential"
+    },
+    {
+      "id": "added-1-house-ammuNation",
+      "source": "added",
+      "name": "Ammu-Nation Gun Shop",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        82.5,
+        0,
+        0
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:ammuNation",
+      "seed": 56648
     }
   ]
 }
