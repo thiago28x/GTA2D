@@ -1,9 +1,10 @@
+import { groceryTileColor } from "../../buildings3d/variations.js";
 import { expect, test } from "bun:test";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../../shared/room.js";
 import { getNpc, NPC_TIER } from "../../shared/npc-registry.js";
 import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
-import { INTERIOR_TYPES, interiorRoom } from "../../shared/interiors.js";
+import { INTERIOR_TYPES, interiorRoom, SHOP_COUNTER, STOCKROOM } from "../../shared/interiors.js";
 import { interactionAt, routinePose } from "../../shared/interior-life.js";
 import { createVisit } from "../../shared/interior-service.js";
 import { canPlayerMoveTo } from "../../shared/player-physics.js";
@@ -210,4 +211,40 @@ test("Salty Parrot uses four distinct bikini presets including the bartender", (
       body:"glam", topStyle:"bikiniTop", bottomStyle:"bikiniBottom",
     });
   }
+});
+
+test("shop staff have a clear aisle and a way around the counter", () => {
+  for (const [type,halfW] of Object.entries(SHOP_COUNTER.halfWidths)) {
+    const {cast:[cashier], obstacles} = createVisit(type,"shop");
+    const fixtures = obstacles.filter(c => c !== SHOP_COUNTER.cashier);
+    const free = (x,z) => canPlayerMoveTo(x,z,fixtures,[],undefined,undefined,{interior:true});
+    expect(free(cashier.x,cashier.z)).toBe(true);
+    expect(free(cashier.x,cashier.z+.8)).toBe(false);
+    for (let x=cashier.x; x<halfW+.55; x+=.1) expect(free(x,cashier.z)).toBe(true);
+    for (let z=cashier.z; z<-2.25; z+=.1) expect(free(halfW+.55,z)).toBe(true);
+  }
+});
+
+test("grocery stockroom has one walkable entrance, a clear aisle and solid stacks", () => {
+  const {cast,obstacles} = createVisit("grocery","market");
+  const {doorX,partitionZ,pallets} = STOCKROOM;
+  const free = (x,z) => canPlayerMoveTo(x,z,obstacles,[],undefined,undefined,{interior:true});
+  for (let x=0;x>doorX;x-=.1) expect(free(x,-2)).toBe(true);
+  for (let z=-2;z>=-6.75;z-=.1) expect(free(doorX,z)).toBe(true);
+  for (let x=-5.4;x<5.4;x+=.1) expect(free(x,-6.8)).toBe(true);
+  for (const {x,z} of pallets) expect(free(x,z)).toBe(false);
+  expect(free(0,partitionZ)).toBe(false);
+  expect(interactionAt("grocery",cast,{x:0,z:partitionZ-.15})).toBeNull();
+  const diner = createVisit("diner","other");
+  expect(canPlayerMoveTo(doorX,partitionZ,diner.obstacles,[],undefined,undefined,{interior:true})).toBe(false);
+});
+
+test("grocery wall accents stay stable and vary across seeds and cloned placements", () => {
+  const original = groceryTileColor("market", 501);
+  const colors = Array.from({length:32}, (_,i) => groceryTileColor("market",501+i));
+  const clones = Array.from({length:32}, (_,i) => groceryTileColor("clone-"+i,501));
+  expect(new Set(colors).size).toBeGreaterThan(1);
+  expect(new Set(clones).size).toBeGreaterThan(1);
+  expect(groceryTileColor("market",501)).toBe(original);
+  expect(groceryTileColor()).toBe(0x3f7a4e);
 });

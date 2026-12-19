@@ -1,3 +1,4 @@
+import { SHOP_COUNTER } from "../shared/interiors.js";
 import * as THREE from "three";
 
 // Paint at the same density as the floors. Small objects get a few extra
@@ -48,7 +49,7 @@ export class InteriorFinishes {
   }
 
   wall(mesh, side = false) {
-    const { wall, trim } = this.skin;
+    const { wall, tileColor = this.skin.trim } = this.skin;
     const brick = this.type === "bar" || this.type === "ammuNation";
     // Sample the edge color on the thin top and end faces, avoiding
     // a compressed copy of the entire wall pattern on the cutaway.
@@ -67,7 +68,7 @@ export class InteriorFinishes {
           if ((x + y) % 7 === 0) r("#34234218", x + 1, y + 1, 7, step - 1);
         }
       }
-      r(css(trim), 0, h - 15, w, 15);
+      r(css(tileColor), 0, h - 15, w, 15);
       r("#261a3b88", 0, h - 13, w, 13);
       for (let x = 0; x < w; x += 7) {
         r("#21163088", x, h - 12, 1, 10);
@@ -75,10 +76,10 @@ export class InteriorFinishes {
       }
       r(ink, 0, h - 2, w, 2);
       r(ink, 0, 0, w, 2);
-      r(css(trim), 0, 2, w, 3);
+      r(css(tileColor), 0, 2, w, 3);
       r(cream, 0, 3, w, 1);
       // The exposed cutaway edge should read as a single coping strip.
-      r(css(trim), 0, 0, w, 1);
+      r(css(tileColor), 0, 0, w, 1);
     });
   }
 
@@ -221,17 +222,17 @@ export class InteriorFinishes {
     for (const s of [-1,1]) {
       part(.34, .065, 9.6, dark, s*6.15, 2.63, 0);
       part(.08, .16, 9, dark, s*5.97, .08, 0);
-      part(.08, .065, 9, this.skin.trim, s*5.97, .96, 0);
+      part(.08, .065, 9, this.skin.tileColor ?? this.skin.trim, s*5.97, .96, 0);
       if (this.type !== "grocery" && !(this.type === "donut" && s < 0)) this.poster(group, s*5.1, s);
     }
-    part(12, .065, .34, dark, 0, 2.63, -4.65);
+    if (this.type !== "grocery") part(12, .065, .34, dark, 0, 2.63, -4.65);
     if (this.type === "bar") {
       for (const s of [-1,1]) {
         const neon = new THREE.Mesh(
           new THREE.BoxGeometry(3.57, .09, .095),
           new THREE.MeshBasicMaterial({color: s < 0 ? 0xff538e : 0x67dfff}),
         );
-        neon.position.set(s*1.8, 1.11, -2.845);
+        neon.position.set(s*1.8, SHOP_COUNTER.height-.04, SHOP_COUNTER.z+SHOP_COUNTER.depth/2+.09);
         group.add(neon);
         const light = new THREE.PointLight(s < 0 ? 0xff347c : 0x4354ff, 6, 4, 1.4);
         light.position.set(s*2.25, 1.8, -3.18);
@@ -252,17 +253,6 @@ export class InteriorFinishes {
         part(.5,.22,.18,0x522035,x,1.71,-.12);
         part(.62,.06,.25,metal,x,.22,-1.18);
         part(.09,.08,.45,dark,x,.2,-.95);
-      }
-    }
-    if (this.type === "grocery") {
-      for (const x of [-4.9,4.9]) {
-        part(.07,1.6,.05,dark,x,1.1,-2.88);
-        for (const dx of [-.1,.1]) part(.05,.44,.08,metal,x+dx,1,-2.83);
-        for (const y of [.6,1.1,1.6]) part(1.6,.055,.04,paper,x,y,-2.89);
-      }
-      for (const x of [-3.4,3.4]) {
-        for (const y of [.13,.42]) part(1.12,.055,.92,0x6d3c36,x,y,3.3);
-        part(.4,.21,.03,paper,x,.35,3.78);
       }
     }
     if (this.type === "surf") {

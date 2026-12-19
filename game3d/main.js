@@ -631,7 +631,12 @@ function enterInteriorLocal(msg) {
   fadeInterior(() => {
     if (interiorState !== visit) return;
     setOutdoorVisible(false);
-    interiorWorld.show(msg.interiorType,msg.cast);
+    const door = interiorDoors.find(d => d.doorId === msg.doorId);
+    const placement = door?.type === "grocery"
+      ? regionMap?.objects?.find(obj => obj.id === door.buildingId) : null;
+    interiorWorld.show(msg.interiorType, msg.cast, {
+      id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
+    });
     visit.cast = interiorWorld.people.cast;
     visit.obstacles = [...interiorColliders(visit.type), ...residentColliders(visit.cast)];
     player.interiorMode = true;
@@ -4105,7 +4110,7 @@ function tick(now) {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
-  interiorWorld.tick(dt);
+  interiorWorld.tick(dt, player);
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   if (mobilePaintButton) mobilePaintButton.hidden = !garageVehicle;

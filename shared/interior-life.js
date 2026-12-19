@@ -1,6 +1,6 @@
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
-import { INTERIOR_TYPES, interiorRoom } from "./interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
 // The same model may also belong to a named contact with a separate story.
@@ -42,8 +42,8 @@ const residents = {
     ["Otis","heavy_tourist","sip",2.69,1.48,-Math.PI/2,.89,"The compass on this floor points to lunch.","I was meant to leave two days ago."],
   ],
   bar: [
-    ["Pat","trailer_jim","sip",-2.6,-2.5,Math.PI,.89,"You play pool?","Lou keeps the good cues behind the bar."],
-    ["Jo","night_clubber","sip",2.6,-2.5,Math.PI,.89,"Same seat every Friday.","Next round's on the winner."],
+    ["Pat","trailer_jim","sip",-2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"You play pool?","Lou keeps the good cues behind the bar."],
+    ["Jo","night_clubber","sip",2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"Same seat every Friday.","Next round's on the winner."],
   ],
   diner: [
     ["Kit","jogger_woman","eat",-2.4,1.75,Math.PI,.51,"Breakfast all day. That's the deal.","Nell knows how I like my eggs."],
@@ -53,7 +53,10 @@ const residents = {
     ["Al","postman_al","sip",2.4,1.75,Math.PI,.51,"First stop on my route.","Coffee keeps the mail moving."],
     ["Mae","grandma_hat","eat",-2.4,.05,0,.51,"See that pink one? That's mine.","I get a box for the grandkids."],
   ],
-  grocery: [["Mel","beach_aunt","browse",3.3,1.25,Math.PI/2,0,"They restock on Thursdays.","Check the fruit by the door."]],
+  grocery: [
+    ["Nico","postman_al","browse",-3.3,-.45,-Math.PI/2,0,"I can smell that bread from two blocks away.","Rosa saves the end pieces for me."],
+    ["Mel","beach_aunt","browse",3.3,1.25,Math.PI/2,0,"They restock on Thursdays.","Check the fruit by the door."],
+  ],
   surf: [["Sol","jason_coastal","browse",-3.52,.22,-Math.PI/2,0,"Short board or long board?","I like the yellow one."]],
   ammuNation: [["Lee","hiker_sam","browse",3.04,.51,Math.PI/2,0,"Gus sells armor at the register.","Your new gear shows up in the wheel outside."]],
 };
@@ -66,7 +69,7 @@ function character(presetId) {
 
 export function interiorCast(type) {
   const [name,presetId,role,greeting] = hosts[type];
-  const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId,1,-4.01];
+  const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, SHOP_COUNTER.cashier.x, SHOP_COUNTER.cashier.z];
   // Deal the four looks once per visit, keeping names, seats and jobs fixed.
   const looks = [model, ...residents[type].map(row => row[1])];
   if (type === "tikiBar") {
@@ -89,6 +92,7 @@ export function guestLines(type, actor, count) {
 }
 
 export function canTalk(type, actor, pos) {
+  if (type === "grocery" && pos.z < STOCKROOM.partitionZ) return false;
   const counter = INTERIOR_TYPES[type].counter;
   const point = actor.vendor ? counter : actor;
   return Math.hypot(pos.x-point.x,pos.z-point.z) <= (point.radius ?? 1.62);

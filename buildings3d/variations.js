@@ -12,6 +12,20 @@ export function createVariationRng(seed = 1) {
   };
 }
 
+// Match the value range of the original green under the dark tile glaze.
+export const GROCERY_TILE_COLORS = Object.freeze([
+  0x3f7a4e, 0x9e3946, 0xa84d69, 0x41699a,
+  0x79548d, 0x9a7135, 0xb55b37, 0x258b86,
+]);
+
+export function groceryTileColor(id, seed = 1) {
+  if (!id) return GROCERY_TILE_COLORS[0];
+  // Cloned placements can share a seed. Moving a building keeps its ID.
+  let key = seed;
+  for (const c of id) key = Math.imul(key, 31) + c.charCodeAt(0);
+  return pick(createVariationRng(key), GROCERY_TILE_COLORS);
+}
+
 export const COMMERCIAL_ROOF_COLORS = [
   "#4c5c64", "#5b7868", "#627b83", "#8c5a44", "#3d515e", "#686c62", "#7a584e", "#2e6b6e",
 ];

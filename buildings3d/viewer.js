@@ -1,3 +1,4 @@
+import { GROCERY_TILE_COLORS } from "./variations.js";
 import { soloEconomy } from "../game3d/solo-economy.js";
 import { InteriorMenu, interiorFeedback } from "../game3d/interior-menu.js";
 import { playerLoadout } from "../shared/weapons.js";
@@ -559,6 +560,22 @@ function toggleFollow() {
 }
 
 // Exercise the same shop and dialogue logic with a disposable wallet.
+// Cycle once per page load, keeping the same swatch while browsing rooms.
+let previewTileColor;
+function groceryPreviewColor() {
+  if (previewTileColor !== undefined) return previewTileColor;
+  const key = "buildings3d.groceryTileIndex";
+  const count = GROCERY_TILE_COLORS.length;
+  try {
+    const index = (Number(sessionStorage.getItem(key)) + 1) % count;
+    sessionStorage.setItem(key, String(index));
+    previewTileColor = GROCERY_TILE_COLORS[index];
+  } catch {
+    previewTileColor = GROCERY_TILE_COLORS[Math.floor(Math.random() * count)];
+  }
+  return previewTileColor;
+}
+
 const previewStore = soloEconomy(6000);
 const preview = { id:"preview", money:6000, law:{hp:40}, armor:0, loadout:playerLoadout() };
 const visitPrompt = document.getElementById("visitPrompt");
@@ -633,7 +650,7 @@ function animateInterior(now) {
     sprint: held.has("ShiftLeft") || held.has("ShiftRight"),
   };
   player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
-  room.tick(dt);
+  room.tick(dt, player);
   previewHint(now);
   if (following) {
     renderer.setView(renderer.zoom, 0.9, player.x, player.z);
@@ -762,7 +779,7 @@ function selectCatalog() {
     }
     lastInterior = type;
     preview.interior = createVisit(type, "preview");
-    room.show(type, preview.interior.cast);
+    room.show(type, preview.interior.cast, type === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
     const atmos = room.atmosphere;
     renderer.scene.background = atmos?.background ?? roomBackground;
     renderer.hemiLight.intensity = atmos ? atmos.hemiIntensity : exteriorLightState.hemiIntensity;
