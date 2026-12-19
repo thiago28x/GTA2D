@@ -28983,5 +28983,10 @@
       "assetType": "house:ammuNation",
       "seed": 56648
     }
-  ]
+  ],
+  "pedestrians": {
+    "spacing": 12,
+    "limit": 156,
+    "roads": {}
+  }
 }

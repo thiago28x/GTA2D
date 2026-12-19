@@ -101,6 +101,15 @@
   button.danger:hover { background: #7a2d2d; }
   label.check { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600;
     color: #e3eaf2; cursor: pointer; line-height: 1.4; }
+  #pedPanel { left: 246px; bottom: 48px; width: 286px; max-height: 65vh; overflow: auto;
+    display: grid; gap: 9px; padding: 13px; font-size: 12px; }
+  #pedPanel label, #pedPanel header, #pedPanel footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #pedPanel strong { color: #f6c667; font-size: 14px; }
+  #pedPanel input[type=number] { width: 80px; }
+  #pedPanel select { max-width: 100%; min-width: 0; }
+  #pedPanel .note { margin: 0; }
+  #pedStats { color: #68e8d0; line-height: 1.5; }
+  @media(max-width: 960px) { #pedPanel { left: 8px; } }
   #palette { top: 0; left: 0; width: 236px; height: 100vh; height: 100dvh;
     overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px; font-size: 13px;
     border-radius: 0; border-left: 0; border-top: 0; border-bottom: 0; }
@@ -335,6 +344,7 @@
     </span>
     <span class="tb-group"><span class="tb-label">Sim</span>
       <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnPeds" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
       <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
     <span class="tb-group">
@@ -348,6 +358,22 @@
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
   </div>
 </div>
+
+<section id="pedPanel" class="panel" hidden aria-label="Pedestrian simulation">
+  <header><strong>Pedestrian traffic</strong><button id="pedClose" aria-label="Close pedestrian simulation">×</button></header>
+  <output id="pedStats"></output>
+  <label>Spacing (m per civilian) <input type="number" id="pedSpacing" min="12" max="150" /></label>
+  <label>Civilian limit <input type="number" id="pedLimit" min="0" max="500" /></label>
+  <select id="pedRoad" aria-label="Road to adjust"></select>
+  <label>Road density (×) <input type="number" id="pedWeight" min="0" max="4" step="0.25" disabled /></label>
+  <p class="note" id="pedHint"></p>
+  <p class="note">Density edits save with the map. Yellow dots show walkers. Cyan lines show usable sidewalks.</p>
+  <footer>
+    <label><input type="checkbox" id="pedLines" checked /> Routes</label>
+    <select id="pedSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <button id="pedRestart">Restart</button>
+  </footer>
+</section>
 
 <aside id="palette" class="panel">
   <div id="terrainToolPanel" class="road-section" hidden>
@@ -939,6 +965,7 @@ import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
 import { getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
 import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
+import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
@@ -1072,6 +1099,11 @@ let currentTerrain = { ...DEFAULT_TERRAIN };
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
+let currentPedestrians;
+const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
+  currentPedestrians = settings;
+  pushHistory({ refreshGround: false });
+}, () => { needsRender = true; });
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
@@ -1435,6 +1467,7 @@ function serializeState() {
       roads: currentRoads,
       zones: currentZones,
       storyAnchors: currentStoryAnchors,
+      pedestrians: currentPedestrians,
       ...(currentFurniture ? { furniture: currentFurniture } : {}),
       ground: groundSettings,
       objects,
@@ -1459,6 +1492,8 @@ function applyState(state, changes = null) {
   if (!changes || changes.ground) traffic.invalidate();
   groundSettings = normalized.ground;
   currentStoryAnchors = normalized.storyAnchors || {};
+  currentPedestrians = normalized.pedestrians;
+  pedPreview.invalidate();
   const furnitureChanged = JSON.stringify(normalized.furniture || null) !== JSON.stringify(currentFurniture || null);
   currentFurniture = normalized.furniture ? structuredClone(normalized.furniture) : null;
   const shapeChanged = changes ? changes.terrain || changes.roads : terrainPreviewActive ||
@@ -1647,6 +1682,7 @@ let historyIndex = -1;
 function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false } = {}) {
   needsRender = true;
   view.requestShadowUpdate();
+  pedPreview.invalidate();
   const state = serializeState();
   const changes = historyIndex < 0 ? null : historyChanges(JSON.parse(history[historyIndex].json), state);
   if (!changes || changes.ground) {
@@ -7014,6 +7050,7 @@ function frame(now) {
     }
   }
   traffic.update(dt);
+  pedPreview.update(dt, traffic.fleet);
   flowWarnings.update(traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
@@ -7023,7 +7060,7 @@ function frame(now) {
   const usePreview = Boolean(editableRoot && (brushInMotion || keysDown.size > 0 ||
     (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
   const qualityChanged = usePreview !== showingMotionPreview;
-  if (camChanged || needsRender || traffic.running || qualityChanged) {
+  if (camChanged || needsRender || traffic.running || pedPreview.active || qualityChanged) {
     if (editorMode === "story") {
       view.camera.updateMatrixWorld();
       storyEditor.update(view.camera);

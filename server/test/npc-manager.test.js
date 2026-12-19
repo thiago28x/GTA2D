@@ -123,25 +123,60 @@ describe("NPC Manager & Phase 1 Routines", () => {
     expect(Math.hypot(shopper.x - storePoi.doorX, shopper.z - storePoi.doorZ)).toBeLessThan(2.0);
   });
 
-  test("on-foot NPC dodges a fast approaching vehicle", () => {
-    const fastCar = {
-      id: "player_coupe",
-      x: -10,
-      z: getMainRoadZ(-10) + 5.3,
-      heading: Math.PI * 0.5, // Moving East (+X)
-      speed: 12,
-    };
-    const manager = new NpcManager({ drivableVehicles: [fastCar], seed: 505 });
-    const npc = manager.spawnNpc({
-      presetId: "skater_kid",
-      routineId: "stroll",
-      x: -5,
-      z: getMainRoadZ(-5) + 5.3,
-    });
+  function approach(roll, speed = 3) {
+    const z = getMainRoadZ(0);
+    const car = { id: "player_car", x: -6, z, heading: Math.PI / 2, speed };
+    const manager = new NpcManager({ drivableVehicles: [car] });
+    const npc = manager.spawnNpc({ x: 0, z, routineId: "idle" });
+    manager.rng = () => roll;
+    return { manager, car, npc };
+  }
 
+  test("a pedestrian only dodges after a close approach and reaction delay", () => {
+    const { manager, car, npc } = approach(0.1);
+    for (let i = 0; i < 10; i++) manager.update(0.05);
+    expect(npc.reaction).toBeNull();
+    car.x = -4.9;
+    for (let i = 0; i < 6; i++) {
+      manager.update(0.05);
+      car.x += car.speed * 0.05;
+      expect(npc.reaction).toBeNull();
+    }
     manager.update(0.05);
-    expect(npc.reaction?.type).toBe("dodge");
     expect(npc.pose).toBe("dodge");
+  });
+
+  test("a missed dodge roll stays missed until the next approach", () => {
+    const { manager, car, npc } = approach(0.9);
+    car.x = -4;
+    manager.update(0.05);
+    manager.rng = () => 0;
+    for (let i = 0; i < 12; i++) manager.update(0.05);
+    expect(npc.reaction).toBeNull();
+    car.x = -7;
+    manager.update(0.05);
+    car.x = -4;
+    for (let i = 0; i < 8; i++) manager.update(0.05);
+    expect(npc.pose).toBe("dodge");
+  });
+
+  test("a fast car reaches a pedestrian before even a successful dodge can start", () => {
+    const { manager, car, npc } = approach(0, 12);
+    for (let i = 0; i < 12 && !npc.dead; i++) {
+      manager.update(0.05);
+      car.x += car.speed * 0.05;
+    }
+    expect(npc.dead).toBe(true);
+    expect(npc.x).toBeGreaterThan(0);
+  });
+
+  test("a low-speed player impact still damages and pushes a pedestrian", () => {
+    const { manager, car, npc } = approach(0, 4);
+    car.x = -1;
+    manager.update(0.05);
+    expect(npc.hp).toBe(55);
+    expect(npc.x).toBeGreaterThan(0);
+    expect(npc.reaction?.type).toBe("panic");
   });
 
   test("stealing an NPC car ejects the owner into panic and falls back to stroll", () => {

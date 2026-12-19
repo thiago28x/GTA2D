@@ -149,7 +149,7 @@ export class Police {
     this.room = room;
     this.isInGarageArrestZone = garageArrestProtection(room.map);
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
-    this.people.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
+    this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.units = [];
     this.random = Math.random;
     this.sequence = 0;
