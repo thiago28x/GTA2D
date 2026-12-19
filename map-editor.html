@@ -1770,6 +1770,8 @@ function clearStoredDraft(mapId) {
 async function loadMapForRegion(mapId) {
   const fileMap = await fetchRegionMap(mapId);
   const { applied } = applyState(fileMap);
+  const mapName = REGIONS_BY_ID[mapId]?.name;
+  document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
   const fileJson = JSON.stringify(serializeState());
   const draft = readStoredDraft(mapId);
   pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
