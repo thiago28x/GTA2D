@@ -60,6 +60,8 @@ function fenceBoxes(layer, fences, map) {
     mesh.setMatrixAt(i,matrix);
     mesh.setColorAt(i,new THREE.Color(color));
   });
+  mesh.name = "Property fence boxes";
+  mesh.userData.staticWorldFrustumBatch = true;
   mesh.castShadow = mesh.receiveShadow = true;
   layer.add(mesh);
 }

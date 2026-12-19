@@ -81,6 +81,7 @@ export function buildRoadPlanters(placements) {
     if (!spots.length) return;
     const mesh = new THREE.InstancedMesh(getPlanterGeometry(style), material, spots.length);
     mesh.name = style;
+    mesh.userData.staticWorldFrustumBatch = true;
     spots.forEach(({ x, y, z, angle }, index) => {
       pose.position.set(x, y, z);
       pose.rotation.y = angle;

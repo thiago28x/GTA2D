@@ -397,7 +397,7 @@ const world = populateIslandWorld(island.poleColliders, {
   spawnLocalParkedCars: false,
   map: regionMap,
 });
-batchStaticCity(island, world);
+batchStaticCity(island, world, { optimizeViceKey: activeRegionId === DOCKSIDE_REGION });
 renderer.scene.add(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
