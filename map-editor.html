@@ -290,6 +290,7 @@
       <button id="btnModeZones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
       <button id="btnModeFoliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
       <button id="btnModeFences" title="Edit pedestrian paths, fences, hedges and walls">Fences &amp; Paths</button>
+      <button id="btnModePoles" title="Add, move or delete utility poles and streetlights">Lamps &amp; Poles</button>
       <button id="btnModeStory" title="Edit mission points and see building names">Story Mode</button>
     </div>
     <label class="check">Map
@@ -528,6 +529,21 @@
     <div id="paletteBody"></div>
     <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
+  </div>
+  <div id="poleToolPanel" class="road-section" hidden>
+    <h2 style="margin-top:10px">LAMPS &amp; POLES</h2>
+    <div class="btn-row" style="margin-bottom:6px;flex-wrap:wrap">
+      <button id="btnPoleMove" class="active" title="Select and drag poles or streetlights">Move / Select</button>
+      <button id="btnPoleAddPole" title="Click ground to place a utility pole">Add Pole</button>
+      <button id="btnPoleAddLamp" title="Click ground to place a streetlight">Add Lamp</button>
+      <button id="btnPoleDelete" class="danger" title="Click a pole or streetlight to delete it">Delete</button>
+    </div>
+    <p class="note" id="poleStatsNote" style="margin:6px 0"></p>
+    <p class="note" style="margin:4px 0 8px">Amber rings = utility poles · Cyan rings = streetlights. Drag any ring to reposition it, or press Delete while selected.</p>
+    <div class="btn-row">
+      <button id="btnPoleDeleteSelected" class="danger" disabled>Delete Selected</button>
+      <button id="btnPoleResetEdits" title="Restore all deleted/moved poles and remove manually added ones">Reset Edits</button>
+    </div>
   </div>
   <div id="foliageToolPanel" hidden>
     <h2 style="margin-top:10px">FOLIAGE</h2>
@@ -896,7 +912,8 @@ void refreshEditorErrors();
 </script>
 <script type="module">
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
-import { createFoliageClearance, EditorRoadFootprints } from "./game3d/editor-foliage.js";
+import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
+import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 
 import { hasTerrainGrade, landHeight } from "./shared/island-math.js";
@@ -3658,6 +3675,33 @@ function rebuildRoadsLive() {
   });
 }
 
+function clearBuildingFoliage(recs = selectedRecords()) {
+  const buildingPrints = [];
+  for (const rec of recs) {
+    if (rec.deleted || rec.category !== "building") continue;
+    const box = motionPreview.bounds(rec.obj);
+    if (!box.empty) buildingPrints.push(footprint(rec.obj, box));
+  }
+  if (!buildingPrints.length) return 0;
+  let cleared = 0;
+  for (const rec of records.values()) {
+    if (rec.deleted || rec.category !== "foliage") continue;
+    const box = motionPreview.bounds(rec.obj);
+    if (box.empty) continue;
+    const foliagePrint = footprint(rec.obj, box);
+    if (!buildingPrints.some(b => overlaps(foliagePrint, b))) continue;
+    rec.deleted = true;
+    rec.obj.visible = false;
+    selection.delete(rec.id);
+    cleared++;
+  }
+  if (cleared) {
+    refreshList();
+    refreshSelectionUI();
+  }
+  return cleared;
+}
+
 function clearRoadFoliage() {
   let cleared = 0;
   const onPavement = createRoadPavementTest({ terrain: currentTerrain, roads: currentRoads });
@@ -4644,8 +4688,235 @@ function setEditorMode(mode) {
   $("btnCoast").classList.toggle("active", !brushing);
   refreshSculptResetButton();
   $("right").hidden = brushing;
-  editorMode = ["roads", "terrain", "zones", "story", "foliage", "fences"].includes(mode) ? mode : "objects";
+  editorMode = ["roads", "terrain", "zones", "story", "foliage", "fences", "poles"].includes(mode) ? mode : "objects";
+const poleEditor = (() => {
+  const group = new THREE.Group();
+  group.name = "PoleEditorMarkers";
+  group.visible = false;
+  scene.add(group);
+
+  const ringGeo = new THREE.RingGeometry(0.65, 1.05, 18);
+  ringGeo.rotateX(-Math.PI / 2);
+  const hitGeo = new THREE.CylinderGeometry(1.15, 1.15, 4.5, 10);
+  hitGeo.translate(0, 2.25, 0);
+  const poleMat = new THREE.MeshBasicMaterial({ color: "#f59e0b", side: THREE.DoubleSide, depthTest: false });
+  const lampMat = new THREE.MeshBasicMaterial({ color: "#22d3ee", side: THREE.DoubleSide, depthTest: false });
+  const selMat = new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide, depthTest: false });
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+  let active = false;
+  let tool = "move"; // "move" | "addPole" | "addLamp" | "delete"
+  let markers = [];
+  let selected = null;
+  let dragging = null;
+
+  function ensureFurniture() {
+    if (!currentState.furniture || typeof currentState.furniture !== "object") {
+      currentState.furniture = {};
+    }
+    const f = currentState.furniture;
+    if (!Array.isArray(f.hiddenPoles)) f.hiddenPoles = [];
+    if (!f.movedPoles || typeof f.movedPoles !== "object") f.movedPoles = {};
+    if (!Array.isArray(f.addedPoles)) f.addedPoles = [];
+    if (!Array.isArray(f.hiddenLamps)) f.hiddenLamps = [];
+    if (!f.movedLamps || typeof f.movedLamps !== "object") f.movedLamps = {};
+    if (!Array.isArray(f.addedLamps)) f.addedLamps = [];
+    return f;
+  }
+
+  function pruneFurniture() {
+    const f = currentState.furniture;
+    if (!f) return;
+    if (!f.hiddenPoles?.length && !Object.keys(f.movedPoles ?? {}).length && !f.addedPoles?.length &&
+        !f.hiddenLamps?.length && !Object.keys(f.movedLamps ?? {}).length && !f.addedLamps?.length) {
+      delete currentState.furniture;
+    }
+  }
+
+  function updateUI() {
+    const f = currentState.furniture ?? {};
+    const poleCount = markers.filter(m => m.kind === "pole").length;
+    const lampCount = markers.filter(m => m.kind === "lamp").length;
+    const edits = (f.hiddenPoles?.length ?? 0) + Object.keys(f.movedPoles ?? {}).length + (f.addedPoles?.length ?? 0) +
+      (f.hiddenLamps?.length ?? 0) + Object.keys(f.movedLamps ?? {}).length + (f.addedLamps?.length ?? 0);
+    const note = $("poleStatsNote");
+    if (note) note.textContent = `${poleCount} poles · ${lampCount} streetlights (${edits} manual edit${edits === 1 ? "" : "s"})`;
+    const btnDelSel = $("btnPoleDeleteSelected");
+    if (btnDelSel) btnDelSel.disabled = !selected;
+    $("btnPoleMove")?.classList.toggle("active", tool === "move");
+    $("btnPoleAddPole")?.classList.toggle("active", tool === "addPole");
+    $("btnPoleAddLamp")?.classList.toggle("active", tool === "addLamp");
+    $("btnPoleDelete")?.classList.toggle("active", tool === "delete");
+  }
+
+  function clearMarkers() {
+    while (group.children.length) group.remove(group.children[0]);
+    markers = [];
+  }
+
+  function rebuild() {
+    clearMarkers();
+    if (!active) { updateUI(); return; }
+    const layout = getRoadLayout(currentState);
+    const poles = layout.poles ?? [];
+    const lamps = (getLampSpots(currentState, poles) ?? []).filter(s => !s.onUtilityPole);
+    const addMarker = (kind, item) => {
+      const mGroup = new THREE.Group();
+      const y = (typeof sampleGroundHeight === "function" ? sampleGroundHeight(item.x, item.z) : 0) + 0.18;
+      mGroup.position.set(item.x, y, item.z);
+      const isSel = selected && selected.kind === kind && selected.key === item.key;
+      const ring = new THREE.Mesh(ringGeo, isSel ? selMat : (kind === "pole" ? poleMat : lampMat));
+      ring.renderOrder = 999;
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      const data = { kind, key: item.key, source: item.source || "auto", x: item.x, z: item.z, group: mGroup, ring, hit };
+      hit.userData.poleMarker = data;
+      mGroup.add(ring, hit);
+      group.add(mGroup);
+      markers.push(data);
+    };
+    for (const p of poles) addMarker("pole", p);
+    for (const l of lamps) addMarker("lamp", l);
+    updateUI();
+  }
+
+  function setActive(on) {
+    active = !!on;
+    group.visible = active;
+    if (!active) { selected = null; dragging = null; clearMarkers(); }
+    else rebuild();
+  }
+
+  function setTool(next) {
+    tool = next;
+    canvas.classList.toggle("placing", active && (tool === "addPole" || tool === "addLamp"));
+    updateUI();
+  }
+
+  function pickMarker(e) {
+    const r = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(markers.map(m => m.hit), false);
+    return hits.length ? hits[0].object.userData.poleMarker : null;
+  }
+
+  function commitRebuild() {
+    pruneFurniture();
+    applyState(currentState);
+    pushHistory();
+    rebuild();
+  }
+
+  function deleteMarker(m) {
+    if (!m) return;
+    const f = ensureFurniture();
+    if (m.kind === "pole") {
+      if (m.source === "added") f.addedPoles = f.addedPoles.filter(p => p.id !== m.key);
+      else {
+        if (!f.hiddenPoles.includes(m.key)) f.hiddenPoles.push(m.key);
+        delete f.movedPoles[m.key];
+      }
+    } else {
+      if (m.source === "added") f.addedLamps = f.addedLamps.filter(l => l.id !== m.key);
+      else {
+        if (!f.hiddenLamps.includes(m.key)) f.hiddenLamps.push(m.key);
+        delete f.movedLamps[m.key];
+      }
+    }
+    selected = null;
+    commitRebuild();
+    setStatus(`Deleted ${m.kind === "pole" ? "utility pole" : "streetlight"}.`);
+  }
+
+  function remove() {
+    if (selected) deleteMarker(selected);
+  }
+
+  function addAt(kind, pt) {
+    const f = ensureFurniture();
+    const x = Math.round(pt.x * 100) / 100;
+    const z = Math.round(pt.z * 100) / 100;
+    const id = `${kind}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
+    if (kind === "pole") {
+      f.addedPoles.push({ id, x, z, armRotY: 0, roadwardX: 1, roadwardZ: 0 });
+    } else {
+      f.addedLamps.push({ id, x, z, dirX: 1, dirZ: 0 });
+    }
+    selected = { kind, key: id, source: "added" };
+    commitRebuild();
+    setStatus(`Added ${kind === "pole" ? "utility pole" : "streetlight"} at (${x.toFixed(1)}, ${z.toFixed(1)}).`);
+  }
+
+  function resetEdits() {
+    delete currentState.furniture;
+    selected = null;
+    commitRebuild();
+    setStatus("Reset all manual pole & streetlight edits.");
+  }
+
+  function down(e) {
+    if (tool === "addPole" || tool === "addLamp") {
+      const pt = groundPoint(e);
+      if (pt) addAt(tool === "addPole" ? "pole" : "lamp", pt);
+      return;
+    }
+    const m = pickMarker(e);
+    if (tool === "delete") {
+      if (m) deleteMarker(m);
+      return;
+    }
+    if (m) {
+      selected = { kind: m.kind, key: m.key, source: m.source };
+      dragging = m;
+      canvas.setPointerCapture?.(e.pointerId);
+      rebuild();
+      setStatus(`Selected ${m.kind === "pole" ? "utility pole" : "streetlight"} — drag to move or press Delete.`);
+    } else {
+      selected = null;
+      rebuild();
+    }
+  }
+
+  function move(e) {
+    if (!dragging) return;
+    const pt = groundPoint(e);
+    if (!pt) return;
+    const x = Math.round(pt.x * 100) / 100;
+    const z = Math.round(pt.z * 100) / 100;
+    dragging.x = x;
+    dragging.z = z;
+    dragging.group.position.set(x, (typeof sampleGroundHeight === "function" ? sampleGroundHeight(x, z) : 0) + 0.18, z);
+  }
+
+  function up(e) {
+    if (!dragging) return;
+    const m = dragging;
+    dragging = null;
+    const f = ensureFurniture();
+    if (m.kind === "pole") {
+      if (m.source === "added") {
+        const p = f.addedPoles.find(item => item.id === m.key);
+        if (p) { p.x = m.x; p.z = m.z; }
+      } else {
+        f.movedPoles[m.key] = [m.x, m.z];
+      }
+    } else {
+      if (m.source === "added") {
+        const l = f.addedLamps.find(item => item.id === m.key);
+        if (l) { l.x = m.x; l.z = m.z; }
+      } else {
+        f.movedLamps[m.key] = [m.x, m.z];
+      }
+    }
+    commitRebuild();
+    setStatus(`Moved ${m.kind === "pole" ? "utility pole" : "streetlight"} to (${m.x.toFixed(1)}, ${m.z.toFixed(1)}).`);
+  }
+
+  return { setActive, setTool, rebuild, down, move, up, remove, resetEdits };
+})();
+
   const isFences = editorMode === "fences";
+  const isPoles = editorMode === "poles";
   const isStory = editorMode === "story";
   const isObjects = editorMode === "objects";
   const isFoliage = editorMode === "foliage";
@@ -4659,8 +4930,11 @@ function setEditorMode(mode) {
   $("btnModeObjects").classList.toggle("active", isObjects);
   $("btnModeFoliage").classList.toggle("active", isFoliage);
   $("btnModeFences").classList.toggle("active", isFences);
-  $("btnDuplicate").disabled = isFences;
+  $("btnModePoles").classList.toggle("active", isPoles);
+  $("btnDuplicate").disabled = isFences || isPoles;
   $("palette").hidden = isFences;
+  $("poleToolPanel").hidden = !isPoles;
+  poleEditor.setActive(isPoles);
   $("btnModeRoads").classList.toggle("active", isRoads);
   $("btnModeTerrain").classList.toggle("active", isTerrain);
   $("btnModeZones").classList.toggle("active", isZones);
@@ -5043,6 +5317,7 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 
   if (editorMode === "fences" && e.button === 0) { fenceEditor.down(e); return; }
+  if (editorMode === "poles" && e.button === 0) { poleEditor.down(e); return; }
   if (editorMode === "foliage" && foliageBrushing && e.button === 0) {
     const p = groundPoint(e);
     if (!p || foliageStroke) return;
@@ -5268,6 +5543,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
   if (editorMode === "roads") roadPointer = { clientX: e.clientX, clientY: e.clientY };
   if (editorMode === "fences" && !drag) { fenceEditor.move(e); return; }
+  if (editorMode === "poles" && !drag) { poleEditor.move(e); return; }
   if (!drag && editorMode === "foliage" && foliageBrushing) { queueBrushInput("foliage", e); return; }
   if (!drag && editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) { queueBrushInput("beach-prop", e); return; }
   if (!drag && editorMode === "zones") { queueBrushInput("zones", e); return; }
@@ -5433,6 +5709,7 @@ canvas.addEventListener("pointerup", (e) => {
     return;
   }
   if (editorMode === "fences" && e.button === 0) { fenceEditor.up(e); return; }
+  if (editorMode === "poles" && e.button === 0) { poleEditor.up(e); return; }
   if (beachPropStroke?.pointerId === e.pointerId) {
     flushBrushInput("beach-prop");
     const p = groundPoint(e);
@@ -5485,21 +5762,24 @@ canvas.addEventListener("pointerup", (e) => {
   }
   if (drag.mode === "move" && drag.moved) {
     clearRoadFoliage();
+    const removedFoliage = clearBuildingFoliage();
     rebuildDrivewayExtensions();
     pushHistory();
     const p = selectedRecords()[0];
-    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
+    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}${removedFoliage ? ` (deleted ${removedFoliage} foliage)` : ""}. Click Save File to update the game map.`);
   }
   if (drag.mode === "gizmo") {
     canvas.style.cursor = "";
     if (drag.moved) {
       clearRoadFoliage();
+      const removedFoliage = clearBuildingFoliage();
       rebuildDrivewayExtensions();
       pushHistory();
       const p = selectedRecords()[0];
+      const suffix = removedFoliage ? ` (deleted ${removedFoliage} foliage)` : "";
       if (p) setStatus(drag.axis === "rot"
-        ? `Rotated to ${$("inRot").value}°. Click Save File to update the game map.`
-        : `Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.y.toFixed(1)}, ${p.obj.position.z.toFixed(1)}. Click Save File to update the game map.`);
+        ? `Rotated to ${$("inRot").value}°${suffix}. Click Save File to update the game map.`
+        : `Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.y.toFixed(1)}, ${p.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`);
     }
   }
   drag = null;
@@ -5759,6 +6039,13 @@ $("btnModeZones").addEventListener("click", () => setEditorMode("zones"));
 $("btnModeStory").addEventListener("click", () => setEditorMode("story"));
 $("btnModeFoliage").addEventListener("click", () => setEditorMode("foliage"));
 $("btnModeFences").addEventListener("click", () => setEditorMode("fences"));
+$("btnModePoles").addEventListener("click", () => setEditorMode("poles"));
+$("btnPoleMove").addEventListener("click", () => poleEditor.setTool("move"));
+$("btnPoleAddPole").addEventListener("click", () => poleEditor.setTool("addPole"));
+$("btnPoleAddLamp").addEventListener("click", () => poleEditor.setTool("addLamp"));
+$("btnPoleDelete").addEventListener("click", () => poleEditor.setTool("delete"));
+$("btnPoleDeleteSelected").addEventListener("click", () => poleEditor.remove());
+$("btnPoleResetEdits").addEventListener("click", () => poleEditor.resetEdits());
 
 $("selTerrainPullRadius").addEventListener("change", (e) => {
   terrainEditor.setPullRadius(Number(e.currentTarget.value));
@@ -5948,6 +6235,7 @@ $("btnRedo").addEventListener("click", redo);
 $("btnDelete").addEventListener("click", () => {
   if (editorMode === "roads") roadEditor.deleteSelectedPart();
   else if (editorMode === "fences") fenceEditor.remove();
+  else if (editorMode === "poles") poleEditor.remove();
   else deleteSelection();
 });
 $("btnClearObjects").addEventListener("click", clearAllObjects);

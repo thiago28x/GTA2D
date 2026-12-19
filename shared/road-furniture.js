@@ -19,6 +19,10 @@ import {
   closestPointOnSegment2D,
 } from "./road-network.js";
 
+export function furnitureKey(x, z) {
+  return `${Math.round(x * 10) / 10}_${Math.round(z * 10) / 10}`;
+}
+
 /**
  * Checks whether (x, z) is inside any intersection exclusion zone.
  */
@@ -81,6 +85,9 @@ export function getRoadLayout(map) {
     }
     return false;
   });
+  const furniture = map?.furniture;
+  const hiddenPoles = new Set(furniture?.hiddenPoles ?? []);
+  const movedPoles = furniture?.movedPoles ?? {};
   const poleSpacing = map?.terrain?.roadsideLights ? 25 : 32;
   for (const entry of sampledRoads) {
     const { road, spec, samples } = entry;
@@ -135,7 +142,12 @@ export function getRoadLayout(map) {
             }
           }
           if (tooClose) continue;
-          const pole = { x: ox, z: oz, armRotY: angle, roadwardX: -nx * s, roadwardZ: -nz * s };
+          const key = furnitureKey(ox, oz);
+          if (hiddenPoles.has(key)) continue;
+          const moved = movedPoles[key];
+          const pxFinal = Array.isArray(moved) ? moved[0] : ox;
+          const pzFinal = Array.isArray(moved) ? moved[1] : oz;
+          const pole = { x: pxFinal, z: pzFinal, key, source: "auto", armRotY: angle, roadwardX: -nx * s, roadwardZ: -nz * s };
           poles.push(pole);
           poleLines[s].push(pole);
         }
@@ -144,6 +156,17 @@ export function getRoadLayout(map) {
     }
 
     for (const side of sides) lines.push(poleLines[side]);
+  }
+  for (const ap of furniture?.addedPoles ?? []) {
+    poles.push({
+      x: ap.x,
+      z: ap.z,
+      key: ap.id,
+      source: "added",
+      armRotY: ap.armRotY ?? 0,
+      roadwardX: ap.roadwardX ?? 1,
+      roadwardZ: ap.roadwardZ ?? 0,
+    });
   }
   return { sampledRoads, junctions, lines, poles };
 }
@@ -237,7 +260,24 @@ export function getLampSpots(map, utilityPoles) {
     }
   }
   // Bridges.
-  if (Array.isArray(map?.roads?.paths)) return spots.filter(p => !bridgeHeight(p.x, p.z, map));
+  const applyLampFurniture = (list) => {
+    const f = map?.furniture;
+    if (!f) return list.map(s => ({ ...s, key: furnitureKey(s.x, s.z), source: "auto" }));
+    const hidden = new Set(f.hiddenLamps ?? []);
+    const moved = f.movedLamps ?? {};
+    const out = [];
+    for (const s of list) {
+      const key = furnitureKey(s.x, s.z);
+      if (hidden.has(key)) continue;
+      const m = moved[key];
+      out.push({ ...s, x: Array.isArray(m) ? m[0] : s.x, z: Array.isArray(m) ? m[1] : s.z, key, source: "auto" });
+    }
+    for (const al of f.addedLamps ?? []) {
+      out.push({ x: al.x, z: al.z, dirX: al.dirX ?? 1, dirZ: al.dirZ ?? 0, key: al.id, source: "added" });
+    }
+    return out;
+  };
+  if (Array.isArray(map?.roads?.paths)) return applyLampFurniture(spots.filter(p => !bridgeHeight(p.x, p.z, map)));
   for (const sign of [-1, 1]) {
     for (let x = halfLen + 6; x <= bridgeExtent - 8; x += 16) {
       const bx = sign * x;
@@ -246,7 +286,7 @@ export function getLampSpots(map, utilityPoles) {
       spots.push({ x: bx + sign * 8, z: bz - 5.1, dirX: 0, dirZ: 1 });
     }
   }
-  return spots;
+  return applyLampFurniture(spots);
 }
 
 export function roadFurnitureColliders(map) {

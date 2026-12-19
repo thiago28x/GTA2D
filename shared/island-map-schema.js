@@ -425,8 +425,71 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     // Derived ground overrides/cache; generated ground is compiled at runtime.
     ...(ground ? { ground } : {}),
     objects,
+    ...(normalizeFurniture(raw.furniture) ? { furniture: normalizeFurniture(raw.furniture) } : {}),
     ...(raw.storyAnchors && Object.keys(raw.storyAnchors).length ? { storyAnchors: normalizeStoryOverrides(base.regionId, raw.storyAnchors) } : {}),
   };
+}
+
+function normalizeFurniture(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const hiddenPoles = Array.isArray(raw.hiddenPoles)
+    ? [...new Set(raw.hiddenPoles.filter(k => typeof k === "string" && k.length > 0 && k.length <= 32))]
+    : [];
+  const hiddenLamps = Array.isArray(raw.hiddenLamps)
+    ? [...new Set(raw.hiddenLamps.filter(k => typeof k === "string" && k.length > 0 && k.length <= 32))]
+    : [];
+  const movedPoles = {};
+  if (raw.movedPoles && typeof raw.movedPoles === "object" && !Array.isArray(raw.movedPoles)) {
+    for (const [k, v] of Object.entries(raw.movedPoles)) {
+      if (typeof k === "string" && Array.isArray(v) && v.length === 2 && Number.isFinite(Number(v[0])) && Number.isFinite(Number(v[1]))) {
+        movedPoles[k] = [round3(Number(v[0])), round3(Number(v[1]))];
+      }
+    }
+  }
+  const movedLamps = {};
+  if (raw.movedLamps && typeof raw.movedLamps === "object" && !Array.isArray(raw.movedLamps)) {
+    for (const [k, v] of Object.entries(raw.movedLamps)) {
+      if (typeof k === "string" && Array.isArray(v) && v.length === 2 && Number.isFinite(Number(v[0])) && Number.isFinite(Number(v[1]))) {
+        movedLamps[k] = [round3(Number(v[0])), round3(Number(v[1]))];
+      }
+    }
+  }
+  const addedPoles = Array.isArray(raw.addedPoles)
+    ? raw.addedPoles
+        .filter(p => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)))
+        .map((p, i) => ({
+          id: typeof p.id === "string" && p.id ? p.id : `pole-${i + 1}`,
+          x: round3(Number(p.x)),
+          z: round3(Number(p.z)),
+          armRotY: Number.isFinite(Number(p.armRotY)) ? round3(Number(p.armRotY)) : 0,
+          roadwardX: Number.isFinite(Number(p.roadwardX)) ? round3(Number(p.roadwardX)) : 1,
+          roadwardZ: Number.isFinite(Number(p.roadwardZ)) ? round3(Number(p.roadwardZ)) : 0,
+        }))
+    : [];
+  const addedLamps = Array.isArray(raw.addedLamps)
+    ? raw.addedLamps
+        .filter(l => l && Number.isFinite(Number(l.x)) && Number.isFinite(Number(l.z)))
+        .map((l, i) => ({
+          id: typeof l.id === "string" && l.id ? l.id : `lamp-${i + 1}`,
+          x: round3(Number(l.x)),
+          z: round3(Number(l.z)),
+          dirX: Number.isFinite(Number(l.dirX)) ? round3(Number(l.dirX)) : 1,
+          dirZ: Number.isFinite(Number(l.dirZ)) ? round3(Number(l.dirZ)) : 0,
+        }))
+    : [];
+  if (!hiddenPoles.length && !hiddenLamps.length &&
+      !Object.keys(movedPoles).length && !Object.keys(movedLamps).length &&
+      !addedPoles.length && !addedLamps.length) {
+    return null;
+  }
+  const out = {};
+  if (hiddenPoles.length) out.hiddenPoles = hiddenPoles;
+  if (Object.keys(movedPoles).length) out.movedPoles = movedPoles;
+  if (addedPoles.length) out.addedPoles = addedPoles;
+  if (hiddenLamps.length) out.hiddenLamps = hiddenLamps;
+  if (Object.keys(movedLamps).length) out.movedLamps = movedLamps;
+  if (addedLamps.length) out.addedLamps = addedLamps;
+  return out;
 }
 
 export function validateIslandMap(raw, expectedRegionId = null) {
