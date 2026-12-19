@@ -409,6 +409,6 @@ export function createGroundPad(width, height, depth, material, tile = 2) {
   const mesh = createWorldBox(width, height, depth, material, tile);
   mesh.userData.groundPad = { width, height, depth, tile };
   mesh.castShadow = false;
-  mesh.receiveShadow = false;
+  mesh.receiveShadow = true;
   return mesh;
 }

@@ -189,7 +189,7 @@ export class PixelGameRenderer {
     this.distance = 140;
     this.isOrbiting = false;
     this.interiorCamera = false;
-    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
+    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -419,6 +419,7 @@ export class PixelGameRenderer {
     if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 6, 20);
     if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
     if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
+    if (Number.isFinite(settings.walkingTilt)) this.cameraSettings.walkingTilt = THREE.MathUtils.clamp(settings.walkingTilt, 8, 45);
   }
 
   setHorizonColor(color) {
@@ -549,11 +550,9 @@ export class PixelGameRenderer {
       }
 
       if (!this.isOrbiting) {
-        const targetElevation = this.interiorCamera
-          ? 0.78
-          : isWalking
-            ? 0.36
-            : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        const targetElevation = isWalking || this.interiorCamera
+          ? THREE.MathUtils.degToRad(this.cameraSettings.walkingTilt)
+          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
         this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
       }
 
@@ -575,11 +574,9 @@ export class PixelGameRenderer {
       const posLerp = 1 - Math.exp(-(isWalking ? 12 : 16) * dt);
       this.target.lerp(this.desiredTarget, posLerp);
 
-      const baseDist = this.interiorCamera
-        ? 8.6
-        : isWalking
-          ? this.cameraSettings.walkingViewHeight
-          : this.cameraSettings.drivingViewHeight;
+      const baseDist = isWalking || this.interiorCamera
+        ? this.cameraSettings.walkingViewHeight
+        : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
       const camDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
 

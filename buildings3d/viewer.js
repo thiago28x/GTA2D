@@ -32,6 +32,7 @@ const els = {
   buildingMenuList: document.getElementById("buildingMenuList"),
   openBuildingMenu: document.getElementById("openBuildingMenu"),
   closeBuildingMenu: document.getElementById("closeBuildingMenu"),
+  buildingMenuSearch: document.getElementById("buildingMenuSearch"),
   paletteSelect: document.getElementById("paletteSelect"),
   propSelect: document.getElementById("propSelect"),
   seedInput: document.getElementById("seedInput"),
@@ -125,10 +126,35 @@ function syncBuildingMenuSelection(key) {
   });
 }
 
+// Filter building catalog buttons by model/preset name. Hides categories
+// that have no visible buttons and restores everything when the query clears.
+function filterBuildingMenu(query = "") {
+  const term = query.trim().toLowerCase();
+  els.buildingMenuList.querySelectorAll(".building-menu-category").forEach((category) => {
+    let anyVisible = false;
+    category.querySelectorAll(".building-menu-list button[data-building]").forEach((button) => {
+      const match = term === "" || button.textContent.toLowerCase().includes(term);
+      button.classList.toggle("hidden", !match);
+      if (match) anyVisible = true;
+    });
+    category.classList.toggle("hidden", !anyVisible);
+  });
+}
+
 els.openBuildingMenu.addEventListener("click", () => setBuildingMenuOpen(true));
 els.closeBuildingMenu.addEventListener("click", () => setBuildingMenuOpen(false));
 setBuildingMenuOpen(true);
 syncBuildingMenuSelection(els.presetSelect.value);
+
+// Filter building catalog as user types in the search box
+els.buildingMenuSearch.addEventListener("input", (e) => {
+  filterBuildingMenu(e.target.value);
+});
+
+// Re-filter when preset selection changes, so the search resets
+els.presetSelect.addEventListener("change", () => {
+  filterBuildingMenu("");
+});
 
 for (const [key, pal] of Object.entries(PALETTES)) {
   const opt = document.createElement("option");

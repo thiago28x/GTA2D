@@ -7740,7 +7740,8 @@
       "1o8wnn99iyms7",
       "7bz76ga3sbfg",
       "13he1tw1sp7kdy",
-      "1gfvm71py7zpn"
+      "1gfvm71py7zpn",
+      "1p3m0mak7o2mq"
     ]
   },
   "objects": [
@@ -8165,8 +8166,8 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:randomAny",
-      "seed": 55940
+      "assetType": "house:detailed_trailer_gulfstream",
+      "seed": 6215
     },
     {
       "id": "vk-lot-16",
@@ -9244,22 +9245,6 @@
       "seed": 6296
     },
     {
-      "id": "vk-lot-97",
-      "source": "added",
-      "name": "Pearl Bakery & Coffee",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        68.05,
-        0,
-        -39.34
-      ],
-      "rotY": -0.048,
-      "scale": 0.91,
-      "assetType": "house:vicePearlBakery",
-      "seed": 6297
-    },
-    {
       "id": "vk-lot-98",
       "source": "added",
       "name": "Pearl Bakery & Coffee",
@@ -9842,30 +9827,14 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        19.84,
+        15,
         0,
-        60.01
+        59.5
       ],
-      "rotY": -3.082,
+      "rotY": -3.132,
       "scale": 0.92,
       "assetType": "house:viceNetLoft",
       "seed": 6358
-    },
-    {
-      "id": "vk-lot-160",
-      "source": "added",
-      "name": "Sundial Net and Gear Shed",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        31.87,
-        0,
-        61.64
-      ],
-      "rotY": 3.097,
-      "scale": 0.92,
-      "assetType": "house:viceNetLoft",
-      "seed": 6360
     },
     {
       "id": "vk-lot-162",
@@ -10258,12 +10227,13 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        70.94,
+        67,
         0,
-        -6.7
+        -39
       ],
-      "rotY": -0.26,
+      "rotY": -0.064,
       "scale": 0.91,
+      "shopSignText": "SUNDIAL",
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -10834,22 +10804,6 @@
       "scale": 1.079,
       "assetType": "bush",
       "seed": 7462
-    },
-    {
-      "id": "vk-green-122",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        65.57,
-        0,
-        -44.033
-      ],
-      "rotY": 3.429,
-      "scale": 1.213,
-      "assetType": "bush",
-      "seed": 7463
     },
     {
       "id": "vk-green-125",
@@ -11828,22 +11782,6 @@
       "seed": 7542
     },
     {
-      "id": "vk-green-885",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        71.313,
-        0,
-        -37.283
-      ],
-      "rotY": 0.226,
-      "scale": 1.012,
-      "assetType": "grass",
-      "seed": 7543
-    },
-    {
       "id": "vk-green-886",
       "source": "added",
       "name": "poinciana",
@@ -12746,11 +12684,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        82.15,
+        74,
         0,
-        -48.46
+        -49
       ],
-      "rotY": 3.142,
+      "rotY": 3.076,
       "scale": 0.87,
       "assetType": "pier:short",
       "seed": 1
@@ -12945,30 +12883,6 @@
         "z": 0
       },
       "assetType": "house:hardwareStore",
-      "seed": 8632
-    },
-    {
-      "id": "vk-polish-sundial-surf-333",
-      "source": "added",
-      "name": "Sundial Surf Repair",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        4.13,
-        0,
-        59.37
-      ],
-      "rotY": -2.99,
-      "scale": 0.82,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:surfShop",
       "seed": 8632
     },
     {
@@ -14250,22 +14164,6 @@
       "scale": 0.994,
       "assetType": "bush",
       "seed": 8633
-    },
-    {
-      "id": "vk-polish-district-greens-438",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        70.868,
-        0,
-        -33.132
-      ],
-      "rotY": 12.566,
-      "scale": 1.077,
-      "assetType": "bush",
-      "seed": 8637
     },
     {
       "id": "vk-polish-district-greens-440",
@@ -23924,22 +23822,6 @@
       "seed": 27196
     },
     {
-      "id": "vk-home-brush-1198",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        31.961,
-        0,
-        56.592
-      ],
-      "rotY": 5.652,
-      "scale": 0.98,
-      "assetType": "bush",
-      "seed": 27197
-    },
-    {
       "id": "vk-home-brush-1199",
       "source": "added",
       "name": "Island foliage brush",
@@ -24082,22 +23964,6 @@
       "scale": 0.892,
       "assetType": "bush",
       "seed": 27207
-    },
-    {
-      "id": "vk-home-brush-1209",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        63.978,
-        0,
-        -44.855
-      ],
-      "rotY": 2.709,
-      "scale": 0.74,
-      "assetType": "rust-tuft",
-      "seed": 27208
     },
     {
       "id": "vk-home-brush-1210",
@@ -24418,22 +24284,6 @@
       "scale": 1.028,
       "assetType": "grass",
       "seed": 27231
-    },
-    {
-      "id": "vk-home-brush-1233",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        15.016,
-        0,
-        55.868
-      ],
-      "rotY": 5.206,
-      "scale": 0.743,
-      "assetType": "palm",
-      "seed": 27232
     },
     {
       "id": "vk-home-brush-1234",
@@ -25170,38 +25020,6 @@
       "scale": 1.048,
       "assetType": "grass",
       "seed": 27288
-    },
-    {
-      "id": "vk-home-brush-1291",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        8.223,
-        0,
-        63.272
-      ],
-      "rotY": 4.35,
-      "scale": 0.794,
-      "assetType": "leafy",
-      "seed": 27290
-    },
-    {
-      "id": "vk-home-brush-1292",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        13.368,
-        0,
-        58.759
-      ],
-      "rotY": 6.27,
-      "scale": 0.864,
-      "assetType": "bush",
-      "seed": 27291
     },
     {
       "id": "vk-home-brush-1293",
@@ -26896,22 +26714,6 @@
       "seed": 3029
     },
     {
-      "id": "vk-coastal-pass-infill-30",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        61.4,
-        0,
-        -36.977
-      ],
-      "rotY": 2.869,
-      "scale": 0.992,
-      "assetType": "rust-scrub",
-      "seed": 3030
-    },
-    {
       "id": "vk-coastal-pass-infill-31",
       "source": "added",
       "name": "Coastal verge planting",
@@ -27621,22 +27423,6 @@
       "seed": 17845
     },
     {
-      "id": "added-38-foliage-palm-vk-coconut",
-      "source": "added",
-      "name": "Vice Key Coconut",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        34.5,
-        0,
-        66.5
-      ],
-      "rotY": 5.729,
-      "scale": 1,
-      "assetType": "foliage:palm-vk-coconut",
-      "seed": 18868
-    },
-    {
       "id": "added-39-foliage-palm-windward-arc",
       "source": "added",
       "name": "Windward • Breakwater Arc",
@@ -28195,7 +27981,11 @@
       "rotY": -0.063,
       "scale": 1,
       "assetType": "house:policeStation",
-      "seed": 96331
+      "seed": 96331,
+      "interior": {
+        "enabled": false,
+        "type": "grocery"
+      }
     },
     {
       "id": "added-5-house-donutShop",
@@ -28260,6 +28050,22 @@
       "scale": 1,
       "assetType": "pier:long",
       "seed": 44526
+    },
+    {
+      "id": "vk-lot-198",
+      "source": "added",
+      "name": "Sundial Bait & Ice",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        29.5,
+        0,
+        61
+      ],
+      "rotY": 2.921,
+      "scale": 1,
+      "assetType": "house:baitShop",
+      "seed": 6398
     }
   ],
   "pedestrians": {
@@ -28381,5 +28187,19 @@
         "roadwardZ": -1
       }
     ]
+  },
+  "storyAnchors": {
+    "dockside.drop": {
+      "x": 20,
+      "z": 56.31
+    },
+    "vicekey.owned_trailer": {
+      "x": -109.6,
+      "z": 5.16
+    },
+    "vicekey.ray_surf": {
+      "x": 65.72,
+      "z": -37.96
+    }
   }
 }

@@ -178,12 +178,14 @@ const cameraSettingsInputs = {
   drivingViewHeight: document.getElementById("drivingCameraPosition"),
   drivingTilt: document.getElementById("drivingCameraTilt"),
   walkingViewHeight: document.getElementById("walkingCameraPosition"),
+  walkingTilt: document.getElementById("walkingCameraTilt"),
 };
 const cameraSettingsOutputs = {
   followSpeed: document.getElementById("cameraSpeedValue"),
   drivingViewHeight: document.getElementById("drivingCameraPositionValue"),
   drivingTilt: document.getElementById("drivingCameraTiltValue"),
   walkingViewHeight: document.getElementById("walkingCameraPositionValue"),
+  walkingTilt: document.getElementById("walkingCameraTiltValue"),
 };
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
@@ -270,7 +272,7 @@ function markSpawnSettled(source = "offline") {
 setLoadProgress(30, "Starting renderer...");
 await nextFrame();
 const renderer = new PixelGameRenderer(canvas);
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
@@ -282,14 +284,14 @@ for (const [key, control] of Object.entries(cameraSettingsInputs)) {
   control.value = cameraSettings[key];
   cameraSettingsOutputs[key].value = key === "followSpeed"
     ? `${Number(cameraSettings[key]).toFixed(1)}x`
-    : key === "drivingTilt"
+    : key === "drivingTilt" || key === "walkingTilt"
       ? `${Number(cameraSettings[key]).toFixed(0)}°`
       : `${Number(cameraSettings[key]).toFixed(1)} m`;
   control.addEventListener("input", () => {
     cameraSettings[key] = Number(control.value);
     cameraSettingsOutputs[key].value = key === "followSpeed"
       ? `${cameraSettings[key].toFixed(1)}x`
-      : key === "drivingTilt"
+      : key === "drivingTilt" || key === "walkingTilt"
         ? `${cameraSettings[key].toFixed(0)}°`
         : `${cameraSettings[key].toFixed(1)} m`;
     renderer.setCameraSettings(cameraSettings);
