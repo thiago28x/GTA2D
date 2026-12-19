@@ -2089,7 +2089,8 @@ const ENGINE_PROFILES = {
 };
 
 function getEngineProfile(vehicle) {
-  const id = vehicle?.carId || vehicle?.spec?.id || "";
+  const model = vehicle?.carId || vehicle?.spec?.id || "";
+  const id = model === "wakeComplaint" ? "jetSki" : model;
   if (ENGINE_PROFILES[id]) return ENGINE_PROFILES[id];
   const category = vehicle?.spec?.category || vehicle?.category;
   if (category === "bicycle") return ENGINE_PROFILES.bicycle;

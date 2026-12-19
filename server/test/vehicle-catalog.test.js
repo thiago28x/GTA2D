@@ -51,8 +51,14 @@ describe("Vehicle catalog & rarity", () => {
     expect(formatVehiclePrice(undefined)).toBe("");
   });
 
-  test("defines all 95 vehicles with valid physics, mass, HP, and suspension fields", () => {
-    expect(VEHICLE_IDS.length).toBe(95);
+  test("defines all 103 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(103);
+    const editorOnlyRides = [
+      "barge3500", "pityCruiser", "astroNah", "virtueSignal",
+      "screaminChicken", "townBarge", "hoaEnforcer", "wakeComplaint",
+    ];
+    expect(VEHICLE_IDS).toEqual(expect.arrayContaining(editorOnlyRides));
+    for (const id of editorOnlyRides) expect(getVehicleSpec(id).pools).toEqual([]);
     for (const id of VEHICLE_IDS) {
       const spec = getVehicleSpec(id);
       expect(spec.id).toBe(id);
@@ -65,7 +71,8 @@ describe("Vehicle catalog & rarity", () => {
       expect(spec.maxHp).toBeGreaterThanOrEqual(180);
       expect(spec.npcMaxHp).toBeLessThan(spec.maxHp);
       expect(spec.trafficCruiseSpeed).toBeLessThan(spec.maxSpeed);
-      expect(spec.rarityWeight).toBeGreaterThan(0);
+      if (spec.pools.length) expect(spec.rarityWeight).toBeGreaterThan(0);
+      else expect(spec.rarityWeight).toBeGreaterThanOrEqual(0);
       expect(spec.suspension).toBeDefined();
 
       // Verify full compatibility with stepVehicle. The helicopter is the
@@ -95,7 +102,7 @@ describe("Vehicle catalog & rarity", () => {
       const rng = seededRng(777);
       for (let i = 0; i < 4000; i++) {
         const picked = pickWeightedVehicle(rng, { pool });
-        expect(["tank", "monsterTruck", "jetSki", "speedboat", "sailboat", "helicopter", ...famousIconCars]).not.toContain(picked.modelId);
+        expect(["tank", "monsterTruck", "barge3500", "jetSki", "speedboat", "sailboat", "helicopter", ...famousIconCars, "astroNah", "virtueSignal", "screaminChicken"]).not.toContain(picked.modelId);
       }
     }
     const rng = seededRng(99);

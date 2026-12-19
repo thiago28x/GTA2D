@@ -51,9 +51,9 @@ export function signInk(background, preferred) {
 
 /** Opaque in-world lettering. No atlas, texture sampling, lighting mask or bloom. */
 export function createSignLettering(text, width, height, {
-  color = "#fff5dc", depth = .09, twoSided = false,
+  color = "#fff5dc", depth = .09, twoSided = false, compact = false,
 } = {}) {
-  const { label, verts } = signTrianglePositions(text, width, height, depth, twoSided);
+  const { label, verts } = signTrianglePositions(text, width, height, depth, twoSided, compact);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, toneMapped: false }));
@@ -64,13 +64,13 @@ export function createSignLettering(text, width, height, {
 }
 
 export function createSignPanel(text, width, height, {
-  bgColor = "#252231", textColor = "#fff5dc", depth = .1, twoSided = false,
+  bgColor = "#252231", textColor = "#fff5dc", depth = .1, twoSided = false, compact = false,
 } = {}) {
   const panel = new THREE.Group();
   const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth),
     new THREE.MeshBasicMaterial({ color: bgColor, toneMapped: false }));
   panel.add(backing, createSignLettering(text, width, height, {
-    color: signInk(bgColor, textColor), depth: depth / 2 + .004, twoSided,
+    color: signInk(bgColor, textColor), depth: depth / 2 + .004, twoSided, compact,
   }));
   return panel;
 }

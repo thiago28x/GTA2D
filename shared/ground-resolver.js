@@ -1,4 +1,11 @@
+import { NO_QUESTIONS_STORAGE } from "./no-questions-storage.js";
+import { HUMAN_TOAST } from "./human-toast.js";
+import { REFUND_PELICAN } from "./refund-pelican.js";
+import { ALMOST_NEW_AUTO } from "./almost-new-auto.js";
+import { SOFA_KING_TIRED } from "./sofa-king-tired.js";
+import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
+import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts } from "./island-map-schema.js";
 import { landHeight, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
@@ -7,8 +14,22 @@ import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { PARTIAL_OCEAN_VIEW, partialOceanViewBodyParts } from "./partial-ocean-view.js";
+import { VACANCY_ISSUES, vacancyIssuesBodyParts } from "./vacancy-issues.js";
+import { PALM_PENDING, palmPendingBodyParts } from "./palm-pending.js";
+import { FUTURE_LUXURY_CONDOS } from "./future-luxury-condos.js";
+import { FISHERMANS_TROPHY_WALL } from "./fishermans-trophy-wall.js";
 import { WAVE_MALL } from "./wave-mall.js";
+import { LEGAL_CATCH, legalCatchBodyParts } from "./legal-catch.js";
+import { KNOT_YOUR_YACHT, knotYourYachtBodyParts } from "./knot-your-yacht.js";
+import { WHISPER_QUIET_AIRBOATS, whisperQuietAirboatsBodyParts } from "./whisper-quiet-airboats.js";
+import { WRONG_TRAILER_RAMP } from "./wrong-trailer-ramp.js";
+import { WALK_IT_OFF } from "./walk-it-off.js";
+import { DEFINITELY_YOURS } from "./definitely-yours.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
+import { LAST_STOP, lastStopBodyParts } from "./last-stop.js";
+import { SUNBURN_DEPOT, sunburnDepotBodyParts } from "./sunburn-depot.js";
+import { BAD_DECISIONS_DELI, badDecisionsDeliBodyParts } from "./bad-decisions-deli.js";
 import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 export const GROUND_RESOLVER_VERSION = 5;
@@ -444,10 +465,78 @@ function recipeFootprint(assetType, seed, scale) {
         halfD: drive.halfD*factor, heading: drive.heading },
     };
   }
-  if (arch === "midnightBar") {
+  if (arch === "palmPending") {
+    const w = PALM_PENDING.lotW * factor, d = PALM_PENDING.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:palmPendingBodyParts(factor) };
+  }
+  if (arch === "whisperQuietAirboats") {
+    const w = WHISPER_QUIET_AIRBOATS.lotW * factor, d = WHISPER_QUIET_AIRBOATS.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:whisperQuietAirboatsBodyParts(factor) };
+  }
+  if (arch === "knotYourYacht") {
+    const w = KNOT_YOUR_YACHT.lotW * factor, d = KNOT_YOUR_YACHT.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:knotYourYachtBodyParts(factor) };
+  }
+  if (arch === "vacancyIssues") {
+    const w = VACANCY_ISSUES.lotW * factor, d = VACANCY_ISSUES.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:vacancyIssuesBodyParts(factor) };
+  }
+  if (arch === "partialOceanView") {
+    const w = PARTIAL_OCEAN_VIEW.lotW * factor, d = PARTIAL_OCEAN_VIEW.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:partialOceanViewBodyParts(factor) };
+  }
+  if (arch === "badDecisionsDeli") {
+    const w = BAD_DECISIONS_DELI.lotW * factor, d = BAD_DECISIONS_DELI.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:badDecisionsDeliBodyParts(factor) };
+  }
+  if (arch === "legalCatch") {
+    const w = LEGAL_CATCH.lotW * factor, d = LEGAL_CATCH.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:legalCatchBodyParts(factor) };
+  }
+  if (arch === "sunburnDepot") {
+    const w = SUNBURN_DEPOT.lotW * factor, d = SUNBURN_DEPOT.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:sunburnDepotBodyParts(factor) };
+  }
+  if (arch === "lastStop") {
+    const w = LAST_STOP.lotW * factor, d = LAST_STOP.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:lastStopBodyParts(factor) };
+  }
+  if (arch === "brainFreezeBureau") {
+    w = recipe.sherbetKiosk.lotWidth; d = recipe.sherbetKiosk.lotDepth;
+  } else if (arch === "threeSips") {
+    w = recipe.coffeeWindow.lotWidth; d = recipe.coffeeWindow.lotDepth;
+  } else if (arch === "crustIssues") {
+    w = recipe.commercial.parking.lotWidth; d = recipe.commercial.parking.depth;
+  } else if (arch === "noQuestionsStorage") {
+    w = NO_QUESTIONS_STORAGE.lotW; d = NO_QUESTIONS_STORAGE.lotD;
+  } else if (arch === "humanToast") {
+    w = HUMAN_TOAST.lotW; d = HUMAN_TOAST.lotD;
+  } else if (arch === "refundPelican") {
+    w = REFUND_PELICAN.lotW; d = REFUND_PELICAN.lotD;
+  } else if (arch === "almostNewAuto") {
+    w = ALMOST_NEW_AUTO.lotW; d = ALMOST_NEW_AUTO.lotD;
+  } else if (arch === "sofaKingTired") {
+    w = SOFA_KING_TIRED.lotW; d = SOFA_KING_TIRED.lotD;
+  } else if (arch === "beigeCompliance") {
+    w = BEIGE_COMPLIANCE.lotW; d = BEIGE_COMPLIANCE.lotD;
+  } else if (arch === "suddenFoam") {
+    w = SUDDEN_FOAM.lotW; d = SUDDEN_FOAM.lotD;
+  } else if (arch === "midnightBar") {
     w = recipe.bar.lotWidth; d = recipe.bar.lotDepth;
+  } else if (arch === "cluckTilDawn") {
+    w = recipe.cluck.lotWidth; d = recipe.cluck.lotDepth;
+  } else if (arch === "wrongTrailerRamp") {
+    w = WRONG_TRAILER_RAMP.lotW; d = WRONG_TRAILER_RAMP.lotD;
+  } else if (arch === "futureLuxuryCondos") {
+    w = FUTURE_LUXURY_CONDOS.lotW; d = FUTURE_LUXURY_CONDOS.lotD;
+  } else if (arch === "walkItOff") {
+    w = WALK_IT_OFF.lotW; d = WALK_IT_OFF.lotD;
+  } else if (arch === "definitelyYours") {
+    w = DEFINITELY_YOURS.lotW; d = DEFINITELY_YOURS.lotD;
   } else if (arch === "cherryPoppers") {
     w = CHERRY_POPPERS.lotW; d = CHERRY_POPPERS.lotD;
+  } else if (arch === "fishermansTrophyWall") {
+    w = FISHERMANS_TROPHY_WALL.lotW; d = FISHERMANS_TROPHY_WALL.lotD;
   } else if (arch === "waveMall") {
     w = WAVE_MALL.width; d = WAVE_MALL.depth;
   } else if (arch === "commercialHall") {

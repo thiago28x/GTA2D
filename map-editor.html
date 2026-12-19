@@ -920,7 +920,7 @@ import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 
-import { hasTerrainGrade, landHeight } from "./shared/island-math.js";
+import { hasTerrainGrade, landHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
 import { resolveMapGround } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
@@ -1267,6 +1267,12 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
   return insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
 }
 
+function applyAssetWaterline(obj, assetType) {
+  if (assetByType.get(assetType)?.surface !== "water") return;
+  obj.position.y += OCEAN_SURFACE_Y - (obj.userData.editorGrade ?? 0);
+  obj.userData.editorGrade = OCEAN_SURFACE_Y;
+}
+
 function insertAssetObject({ def, obj }, seed, transform, nameOverride, roadGen, savedId) {
   const assetType = def.type;
   const id = claimObjectId(savedId, 'added', assetType.replace(/[^a-z0-9]+/gi, '-'));
@@ -1278,6 +1284,7 @@ function insertAssetObject({ def, obj }, seed, transform, nameOverride, roadGen,
     obj.rotation.y = transform.rotY;
     obj.scale.setScalar(transform.scale * getObjectModelScale(obj));
   }
+  applyAssetWaterline(obj, assetType);
   editableRoot.add(obj);
   const rec = {
     id, obj, name: nameOverride || def.label, category: def.category, source: "added",
@@ -1518,6 +1525,7 @@ function applyState(state, changes = null) {
       rec.deleted = !!entry.deleted;
       rec.obj.visible = !rec.deleted;
       rec.obj.position.fromArray(t.pos);
+      applyAssetWaterline(rec.obj, rec.assetType);
       rec.obj.rotation.y = t.rotY;
       rec.obj.scale.setScalar(t.scale * getObjectModelScale(rec.obj));
     } else if (entry.source === "added") {
@@ -3335,6 +3343,7 @@ function focusSelection() {
 const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const terrainPickPlane = groundPlane.clone();
+const waterPlacementPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -OCEAN_SURFACE_Y);
 function pointerNDC(e) {
   const rect = canvas.getBoundingClientRect();
   return new THREE.Vector2(
@@ -3354,6 +3363,11 @@ function groundPoint(e) {
     if (!raycaster.ray.intersectPlane(plane,p)) return null;
   }
   return p;
+}
+function placementPoint(e) {
+  if (placing?.surface !== "water") return groundPoint(e);
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
 }
 function pickRecord(e) {
   if (!editableRoot) return null;
@@ -5520,10 +5534,14 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 
   if (placing && e.button === 0) {
-    const p = groundPoint(e);
+    const p = placementPoint(e);
     if (p) {
       const x = snapValue(p.x), z = snapValue(p.z);
       const map = { terrain: currentTerrain, roads: currentRoads };
+      if (placing.surface === "water" && isOnLandOrBridge(x, z, 0, map)) {
+        setStatus("Water props can only be placed in open water.");
+        return;
+      }
       if (placing.category === "beach" && !canPlaceBeachProp(x, z)) {
         setStatus("Beach props can only be placed on beach terrain.");
         return;
@@ -5628,12 +5646,14 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (placing && placingPreview) {
-    const p = groundPoint(e);
+    const p = placementPoint(e);
     if (p) {
       placingPreview.position.x = snapValue(p.x);
       placingPreview.position.z = snapValue(p.z);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
-      const blocked = placing.category === "beach"
+      const blocked = placing.surface === "water"
+        ? isOnLandOrBridge(previewX, previewZ, 0, { terrain: currentTerrain, roads: currentRoads })
+        : placing.category === "beach"
         ? !canPlaceBeachProp(previewX, previewZ)
         : placing.category === "foliage" && (
           !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
@@ -5931,6 +5951,7 @@ function refreshPlacingPreview(at) {
   const created = createAssetObject(placing.type, placingPreviewSeed);
   if (!created) return;
   placingPreview = created.obj;
+  applyAssetWaterline(placingPreview, placing.type);
   previewPads = padMeshes(placingPreview);
   placingPreviewRotY = ["foliage", "beach"].includes(placing.category) && !isPalmAsset(placing.type) ? Math.random() * Math.PI * 2 : 0;
   placingPreview.rotation.y = placingPreviewRotY;
@@ -5970,7 +5991,9 @@ function setPlacing(def, btn) {
   updateGizmo();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
   document.querySelectorAll("#paletteBody button, #foliagePaletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
-  if (def) setStatus(def.category === "beach"
+  if (def) setStatus(def.surface === "water"
+    ? `Placing: ${def.label}. Click open water. Shift+click = more, Esc = cancel.`
+    : def.category === "beach"
     ? `Placing: ${def.label}. Beach terrain only. Shift+click = more, Esc = cancel.`
     : `Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
 }
@@ -6970,6 +6993,7 @@ function frame(now) {
     const map = { terrain: currentTerrain };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
+      if (assetByType.get(rec.assetType)?.surface === "water") continue;
       if (!terrainIsGraded && !obj.userData.editorGrade) continue;
       if (rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&

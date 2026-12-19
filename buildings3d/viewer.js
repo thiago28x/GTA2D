@@ -209,8 +209,21 @@ function fitViewToBounds(bounds) {
   renderer.setView(zoom, center.y, center.x, center.z);
 }
 
+let exteriorMotionTimer;
+function syncExteriorMotion() {
+  clearInterval(exteriorMotionTimer);
+  const group = currentBuild?.group;
+  if (!group?.userData.previewMotion || !group.parent) return;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  // The Studio is otherwise demand-rendered. Only the animated asset needs a timer.
+  exteriorMotionTimer = setInterval(() => {
+    if (!document.hidden && group.visible && group.parent && !reducedMotion.matches) renderer.render();
+  }, group.userData.previewMotionInterval ?? 50);
+}
+
 function showHouseView() {
   renderer.scene.add(currentBuild.group, scaleReferenceNpc.group);
+  syncExteriorMotion();
   setVisible(els.scaleSection, true);
   const bounds = new THREE.Box3().setFromObject(currentBuild.group);
   placeScaleReference(bounds);
@@ -284,10 +297,26 @@ function showProp(id) {
   if (!def) return;
   clearProp();
   if (currentBuild) renderer.scene.remove(currentBuild.group);
+  syncExteriorMotion();
   setVisible(els.scaleSection, false);
 
-  // Sidewalk slab so the prop reads at street scale
   const display = new THREE.Group();
+  if (def.surface === "water") {
+    scaleReferenceNpc.group.removeFromParent();
+    const model = def.make();
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 8),
+      new THREE.MeshLambertMaterial({ color: "#3a919c" }));
+    water.rotation.x = -Math.PI / 2;
+    water.receiveShadow = true;
+    display.add(model, water);
+    currentProp = display;
+    renderer.scene.add(display);
+    fitViewToBounds(new THREE.Box3().setFromObject(model).expandByVector(new THREE.Vector3(0.35, 0.05, 0.35)));
+    els.title.textContent = `${def.label} — ${def.category}`;
+    return;
+  }
+
+  // Sidewalk slab so the prop reads at street scale
   const slab = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.14, 3.4),
     new THREE.MeshLambertMaterial({ color: "#c9ced4" })
@@ -329,7 +358,7 @@ function rebuildHouse() {
     renderer.scene.remove(currentBuild.group);
     currentBuild.dispose();
   }
-  currentBuild = buildProceduralHouse(currentRecipe);
+  currentBuild = buildProceduralHouse({ ...currentRecipe, studioPreview: true });
   showHouseView();
 }
 
@@ -461,7 +490,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
       renderer.elevation = Math.PI / 4;
       if (!following) fitRoom();
     } else {
-      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
+      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers", "partialOceanView", "vacancyIssues", "pondHopperAir", "noQuestionsStorage", "suddenFoam", "sofaKingTired", "almostNewAuto"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
     }
   });
 });

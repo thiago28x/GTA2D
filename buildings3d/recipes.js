@@ -507,6 +507,7 @@ export const BUILDING_CATEGORIES = [
   { id: "shops", label: "Roadside Stands & Small Shops", zone: "commercial", tier: "poor" },
   { id: "commercial", label: "Commercial Zoning", zone: "commercial", tier: "middle" },
   { id: "landmarks", label: "Landmarks", zone: "civic", tier: "rich" },
+  { id: "props", label: "Props", zone: "civic", tier: "middle" },
   { id: "civic", label: "Civic & Emergency", zone: "civic", tier: "middle" },
   { id: "parking", label: "Parking Lots", zone: "commercial", tier: "poor" },
 ];
@@ -571,6 +572,32 @@ function floridaFamilyHome(suburban, label, seed) {
 }
 
 export const PRESETS = {
+  bad_decisions_deli: {
+    archetype: "badDecisionsDeli",
+    category: "commercial",
+    label: "Bad Decisions Deli",
+    signText: "BAD DECISIONS DELI",
+    seed: 7131,
+    palette: { ...PALETTES.colonyDeco, wall: "#d9c6a7", roof: "#203a42", door: "#126c69" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+  gatorCrossing: {
+    archetype: "gatorCrossing", category: "landmarks", catalogCategory: "props",
+    label: "Gator Crossing — Bubble Bay Laundry",
+    seed: 1928, palette: PALETTES.colonyDeco, roofStyle: "flat",
+    features: { yardBase: false },
+  },
+  hurricanePrep: {
+    archetype: "hurricanePrep", category: "landmarks", catalogCategory: "props",
+    label: "Hurricane Prep Porch", seed: 1930, palette: PALETTES.colonyDeco,
+    roofStyle: "gable", features: { yardBase: false },
+  },
+  flamingoTurf: {
+    archetype: "flamingoTurf", category: "landmarks", catalogCategory: "props",
+    label: "Yard Flamingo Turf War", seed: 1931, palette: PALETTES.colonyDeco,
+    roofStyle: "gable", features: { yardBase: false },
+  },
   biscayne_l_wing: floridaFamilyHome("biscayne", "Biscayne L-Wing Ranch", 7601),
   coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
   suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
@@ -872,6 +899,230 @@ export const PRESETS = {
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
 
+  crust_issues: {
+    archetype: "crustIssues", category: "commercial", label: "Crust Issues",
+    signText: "CRUST ISSUES", seed: 5910, palette: PALETTES.colonyDeco,
+    commercial: { width: 11.8, depth: 6.4, wallHeight: 3.62,
+      parking: { lotWidth: 16.4, depth: 16.4, stalls: 4 } },
+    roofStyle: "flat", features: { yardBase: false },
+  },
+
+  last_stop: {
+    archetype: "lastStop",
+    category: "commercial",
+    label: "Last Stop (Probably)",
+    signText: "LAST STOP (PROBABLY)",
+    seed: 7123,
+    palette: { ...PALETTES.colonyDeco, wall: "#c2b798", roof: "#242b47", door: "#136e6c" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sunburn_depot: {
+    archetype: "sunburnDepot",
+    category: "commercial",
+    label: "Sunburn Depot",
+    signText: "SUNBURN DEPOT",
+    seed: 7140,
+    palette: { ...PALETTES.colonyDeco, wall: "#fac692", roof: "#d45e51", door: "#173b50" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  legal_catch: {
+    archetype: "legalCatch",
+    category: "commercial",
+    label: "The Legal Catch",
+    signText: "THE LEGAL CATCH",
+    seed: 7150,
+    palette: { ...PALETTES.colonyDeco, wall: "#efd1ab", roof: "#224a62", door: "#153245" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  parWars: {
+    archetype: "parWars",
+    category: "landmarks",
+    label: "Par Wars Mini Golf",
+    signText: "PAR WARS",
+    seed: 1922,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  slipAndSue: {
+    archetype: "slipAndSue",
+    category: "landmarks",
+    label: "Slip & Sue Waterpark",
+    signText: "SLIP & SUE",
+    seed: 1923,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  gatorEncounter: {
+    archetype: "gatorEncounter",
+    category: "landmarks",
+    label: "Gator Encounter (Probably)",
+    signText: "GATOR ENCOUNTER",
+    seed: 1924,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sunshineStuntLot: {
+    archetype: "sunshineStuntLot",
+    category: "landmarks",
+    label: "Sunshine Stunt Lot",
+    signText: "SUNSHINE STUNT LOT",
+    seed: 1925,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  pondHopperAir: {
+    archetype: "pondHopperAir",
+    category: "marina",
+    label: "Pond Hopper Air",
+    signText: "POND HOPPER AIR",
+    seed: 1926,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "corrugated",
+    features: { yardBase: false },
+  },
+
+  peelStop: {
+    archetype: "peelStop",
+    category: "landmarks",
+    label: "Peel Stop Orange Stand",
+    signText: "PEEL STOP",
+    seed: 1927,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  wrongTrailerRamp: {
+    archetype: "wrongTrailerRamp",
+    category: "props",
+    label: "Wrong Trailer — Public Boat Ramp",
+    seed: 92032,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  futureLuxuryCondos: {
+    archetype: "futureLuxuryCondos",
+    category: "props",
+    label: "Future Luxury Condos",
+    seed: 92035,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  fishermansTrophyWall: {
+    archetype: "fishermansTrophyWall",
+    category: "props",
+    label: "Fisherman's Trophy Wall — Last Cast Bait",
+    seed: 92036,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  walkItOff: {
+    archetype: "walkItOff",
+    category: "commercial",
+    label: "Walk It Off — Urgent Care",
+    seed: 92038,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  definitelyYours: {
+    archetype: "definitelyYours",
+    category: "commercial",
+    label: "Definitely Yours — Pawn & Trade",
+    seed: 92039,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  no_questions_storage: {
+    archetype: "noQuestionsStorage",
+    category: "commercial",
+    label: "No Questions Storage",
+    signText: "NO QUESTIONS STORAGE",
+    seed: 5940,
+    palette: { ...PALETTES.colonyDeco, wall: "#cec3a8", roof: "#6d7471" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  the_human_toast: {
+    archetype: "humanToast",
+    category: "commercial",
+    label: "The Human Toast",
+    signText: "THE HUMAN TOAST",
+    seed: 6119,
+    palette: { ...PALETTES.colonyDeco, wall: "#776195", roof: "#583063" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  refund_pelican: {
+    archetype: "refundPelican",
+    category: "commercial",
+    label: "Refund Pelican",
+    signText: "REFUND PELICAN",
+    seed: 6142,
+    palette: { ...PALETTES.colonyDeco, wall: "#f2bf90", roof: "#135a61" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  almost_new_auto: {
+    archetype: "almostNewAuto",
+    category: "commercial",
+    label: "Almost New Auto",
+    signText: "ALMOST NEW AUTO",
+    seed: 6150,
+    palette: { ...PALETTES.colonyDeco, wall: "#d9c8a4", roof: "#296d71" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sofa_king_tired: {
+    archetype: "sofaKingTired",
+    category: "commercial",
+    label: "Sofa King Tired",
+    signText: "SOFA KING TIRED",
+    seed: 6151,
+    palette: { ...PALETTES.colonyDeco, wall: "#c0a18c", roof: "#625650" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  beige_compliance: {
+    archetype: "beigeCompliance",
+    category: "commercial",
+    label: "Beige Compliance Center",
+    signText: "BEIGE COMPLIANCE CENTER",
+    seed: 6152,
+    palette: { ...PALETTES.colonyDeco, wall: "#e3b57d", roof: "#776b69" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sudden_foam: {
+    archetype: "suddenFoam",
+    category: "commercial",
+    label: "Sudden Foam",
+    signText: "SUDDEN FOAM",
+    seed: 5946,
+    palette: { ...PALETTES.colonyDeco, wall: "#f2c354", roof: "#daa13d" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   cherry_poppers: {
     archetype: "cherryPoppers",
     category: "landmarks",
@@ -903,6 +1154,28 @@ export const PRESETS = {
     landmark: { variant: "arena" },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
+  },
+
+  partial_ocean_view: {
+    archetype: "partialOceanView",
+    category: "hotels",
+    label: "The Partial Ocean View",
+    signText: "THE PARTIAL OCEAN VIEW",
+    seed: 7172,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  vacancy_issues: {
+    archetype: "vacancyIssues",
+    category: "hotels",
+    label: "Vacancy Issues",
+    signText: "VACANCY ISSUES",
+    seed: 7178,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
   },
 
   ocean_view_hotel: {
@@ -1109,6 +1382,38 @@ export const PRESETS = {
     },
   },
 
+  knot_your_yacht: {
+    archetype: "knotYourYacht",
+    category: "marina",
+    label: "Knot Your Yacht",
+    signText: "KNOT YOUR YACHT",
+    seed: 7190,
+    palette: PALETTES.redbanMarina,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  whisper_quiet_airboats: {
+    archetype: "whisperQuietAirboats",
+    category: "marina",
+    label: "Whisper Quiet Airboats",
+    signText: "WHISPER QUIET",
+    seed: 7200,
+    palette: PALETTES.redbanMarina,
+    features: { yardBase: false },
+  },
+
+  palm_pending: {
+    archetype: "palmPending",
+    category: "landmarks",
+    label: "Palm Pending",
+    signText: "PALM PENDING",
+    seed: 7211,
+    palette: PALETTES.redbanMarina,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   redban: {
     archetype: "redbanMarina",
     category: "marina",
@@ -1178,6 +1483,20 @@ export const PRESETS = {
     },
     roofStyle: "corrugated",
     features: { doorAwning: true, yardBase: true },
+  },
+
+  three_sips: {
+    archetype: "threeSips", category: "shops", label: "Three Sips",
+    signText: "THREE SIPS", seed: 5911, palette: PALETTES.colonyDeco,
+    coffeeWindow: { width: 6.58, depth: 4.12, wallHeight: 3.32, lotWidth: 7.72, lotDepth: 8.52 },
+    roofStyle: "flat", features: { yardBase: false },
+  },
+
+  brain_freeze_bureau: {
+    archetype: "brainFreezeBureau", category: "shops", label: "Brain Freeze Bureau",
+    signText: "BRAIN FREEZE BUREAU", seed: 5931, palette: PALETTES.colonyDeco,
+    sherbetKiosk: { width: 5.46, depth: 3.82, wallHeight: 2.96, lotWidth: 6.58, lotDepth: 7.92 },
+    roofStyle: "flat", features: { yardBase: false },
   },
 
   tacoStand: {
@@ -1742,6 +2061,16 @@ export const PRESETS = {
   },
 };
 
+PRESETS.cluckTilDawn = {
+  archetype: "cluckTilDawn",
+  category: "commercial",
+  label: "Cluck ’Til Dawn",
+  seed: 8399,
+  palette: { ...PALETTES.policeCivic, wall: "#eab496", roof: "#252948" },
+  cluck: { width: 10.8, depth: 6, lotWidth: 15.6, lotDepth: 15.0 },
+  features: { yardBase: false },
+};
+
 PRESETS.travis_motorhome_70s = {
   archetype: "travisMotorhome",
   category: "trailer",
@@ -1791,8 +2120,29 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
-  if (archetype === "donutShop" || archetype === "midnightBar") {
+  if (archetype === "brainFreezeBureau") return { ...structuredClone(PRESETS.brain_freeze_bureau), seed };
+  if (archetype === "threeSips") return { ...structuredClone(PRESETS.three_sips), seed };
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "cluckTilDawn") {
     return { ...structuredClone(PRESETS[archetype]), seed };
+  }
+  if (archetype === "crustIssues") return { ...structuredClone(PRESETS.crust_issues), seed };
+  if (archetype === "partialOceanView") {
+    return { ...structuredClone(PRESETS.partial_ocean_view), seed };
+  }
+  if (archetype === "vacancyIssues") {
+    return { ...structuredClone(PRESETS.vacancy_issues), seed };
+  }
+  if (archetype === "refundPelican") {
+    return { ...structuredClone(PRESETS.refund_pelican), seed };
+  }
+  if (archetype === "almostNewAuto") {
+    return { ...structuredClone(PRESETS.almost_new_auto), seed };
+  }
+  if (archetype === "sofaKingTired") {
+    return { ...structuredClone(PRESETS.sofa_king_tired), seed };
+  }
+  if (archetype === "beigeCompliance") {
+    return { ...structuredClone(PRESETS.beige_compliance), seed };
   }
   if (archetype === "waveMall") {
     const palette = structuredClone(pick(rng, Object.values(PALETTES)));

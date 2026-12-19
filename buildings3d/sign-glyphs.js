@@ -43,7 +43,38 @@ export const PIXEL_FONT_5X7 = {
   " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
 };
 
-export function signStrokeLayout(text, width, height) {
+// Join equal runs on adjacent rows, using integer grid boundaries so the
+// compact mesh covers exactly the same painted cell area. Some glyphs
+// tessellate better as vertical runs; cache the smaller exact cover.
+function compactRuns(lines) {
+  const runs = [];
+  let open = new Map();
+  for (let row = 0; row < lines.length; row++) {
+    const current = new Map();
+    const line = lines[row];
+    for (let x = 0; x < line.length;) {
+      if (line[x] !== "1") { x++; continue; }
+      const left = x++;
+      while (line[x] === "1") x++;
+      const key = left * (line.length + 1) + x;
+      const rectangle = open.get(key) || [left, row, x, row];
+      if (!open.has(key)) runs.push(rectangle);
+      rectangle[3] = row + 1;
+      current.set(key, rectangle);
+    }
+    open = current;
+  }
+  return runs;
+}
+
+const COMPACT_GLYPHS = new Map(Object.values(PIXEL_FONT_5X7).map(rows => {
+  const horizontal = compactRuns(rows);
+  const vertical = compactRuns(Array.from({ length: 5 }, (_, x) =>
+    rows.map(row => row[x]).join(""))).map(([y0, x0, y1, x1]) => [x0, y0, x1, y1]);
+  return [rows, horizontal.length <= vertical.length ? horizontal : vertical];
+}));
+
+export function signStrokeLayout(text, width, height, compact = false) {
   const label = String(text || "SHOP").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toUpperCase().replace(/[‘’]/g, "'").replace(/[–—]/g, "-")
     .replace(/\s+/g, " ").trim().slice(0, 24) || "SHOP";
@@ -61,6 +92,14 @@ export function signStrokeLayout(text, width, height) {
   const rects = [];
   let cursor = -span * sx / 2;
   for (const { rows, start, width: columns } of glyphs) {
+    if (compact) {
+      for (const [x0, y0, x1, y1] of COMPACT_GLYPHS.get(rows)) {
+        rects.push([cursor + (x0 - start) * sx, (3.5 - y1) * sy,
+          cursor + (x1 - start) * sx, (3.5 - y0) * sy]);
+      }
+      cursor += (columns + gap) * sx;
+      continue;
+    }
     for (let row = 0; row < 7; row++) {
       for (let col = 0; col < columns;) {
         if (rows[row][start + col] !== "1") { col++; continue; }
@@ -74,8 +113,8 @@ export function signStrokeLayout(text, width, height) {
   return { label, rects };
 }
 
-export function signTrianglePositions(text, width, height, depth, twoSided) {
-  const { label, rects } = signStrokeLayout(text, width, height);
+export function signTrianglePositions(text, width, height, depth, twoSided, compact = false) {
+  const { label, rects } = signStrokeLayout(text, width, height, compact);
   const verts = [];
   for (const [x0, y0, x1, y1] of rects) {
     verts.push(x0,y0,depth, x1,y0,depth, x1,y1,depth, x0,y0,depth, x1,y1,depth, x0,y1,depth);

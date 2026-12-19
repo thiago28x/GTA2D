@@ -141,7 +141,8 @@ export function isHiddenRiderVehicle(vehicle) {
 
 export function getSeatedVehicleConfig(vehicle, { allowFallback = false } = {}) {
   if (!vehicle || isHiddenRiderVehicle(vehicle)) return null;
-  const carId = vehicle.carId || vehicle.spec?.id || null;
+  const model = vehicle.carId || vehicle.spec?.id || null;
+  const carId = model === "wakeComplaint" ? "jetSki" : model;
   if (carId && SEATED_VEHICLE_CONFIGS[carId]) {
     return SEATED_VEHICLE_CONFIGS[carId];
   }
