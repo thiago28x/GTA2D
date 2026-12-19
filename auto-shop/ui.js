@@ -1,5 +1,5 @@
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
-import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, slotName, stock, visibleSlot } from "./catalog.js";
+import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
 import { Garage } from "./garage.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
@@ -27,7 +27,7 @@ function optionCrown(){
 }
 const copy=setup=>structuredClone(setup);
 let save=loadSave({ getItem: key => window.localStorage.getItem(key) });
-let drafts=new Map();
+let previewDraft=null;
 let car=CARS.find(c=>c.id===save.selected);
 let department=DEPARTMENTS[0];
 let slot=department.slots[0];
@@ -35,10 +35,29 @@ let garage=null, toastId=0, audio=null, animation=0;
 let showingInstalled=false, night=false, lights=true, rendered="";
 const resultsCache=new Map();
 const installed=()=>save.cars[car.id].installed;
-const draft=()=>{
-  if(!drafts.has(car.id))drafts.set(car.id,copy(installed()));
-  return drafts.get(car.id);
-};
+// The working build follows the browser session, not the installed-car record.
+function startPreview(setup=installed()){
+  const intent=copy(setup);
+  // A model that doesn't have this slot must not ask another car to remove it.
+  for(const {id,options} of SLOTS){
+    if(!options.some(o=>o.id!=="stock"&&allowed(car,id,o.id)))delete intent.options[id];
+  }
+  if(intent.plateText===stock(car).plateText)delete intent.plateText;
+  return intent;
+}
+const editDraft=()=>previewDraft??=startPreview();
+function draft(){
+  const original=installed();
+  if(!previewDraft)return original;
+  const options={...original.options,...previewDraft.options};
+  return sanitize(car,{
+    ...previewDraft,options,
+    // Stock colors and untouched plates still belong to the target car.
+    baseColor:options.paint==="custom"?previewDraft.baseColor:original.baseColor,
+    accentColor:options.accent==="custom"?previewDraft.accentColor:original.accentColor,
+    plateText:previewDraft.plateText??original.plateText,
+  });
+}
 const viewed=()=>showingInstalled?installed():draft();
 const currentOrder=()=>quote(car,save.cars[car.id],draft());
 
@@ -71,9 +90,9 @@ function browse(){
   updateSlots();
 }
 function updateSlots(){
-  const selected=document.activeElement?.dataset.slot;
+  const selected=document.activeElement?.dataset.slot, setup=draft(), original=installed();
   $("slots").replaceChildren(...department.slots.filter(s=>visibleSlot(car,s.id)).map(s=>{
-    const b=button("slot"+(s===slot?" active":"")+(draft().options[s.id]!==installed().options[s.id]?" pending":""),slotName(car,s.id));
+    const b=button("slot"+(s===slot?" active":"")+(setup.options[s.id]!==original.options[s.id]?" pending":""),slotName(car,s.id));
     b.dataset.slot=s.id;b.setAttribute("aria-pressed",String(s===slot));return b;
   }));
   if(selected)$("slots").querySelector('[data-slot="'+selected+'"]')?.focus();
@@ -110,8 +129,9 @@ function addField(label,type,key,value){
   if(type==="number"){input.min=0;input.max=99;input.step=1;}
   if(type==="text"){input.maxLength=8;input.autocomplete="off";}
   input.addEventListener("input",()=>{
-    draft()[key]=type==="number"?Math.max(0,Math.min(99,input.valueAsNumber||0)):type==="text"?cleanPlate(input.value):input.value;
-    if(type==="text")input.value=draft()[key];
+    const intent=editDraft();
+    intent[key]=type==="number"?Math.max(0,Math.min(99,input.valueAsNumber||0)):type==="text"?cleanPlate(input.value):input.value;
+    if(type==="text")input.value=intent[key];
     showingInstalled=false;queuePreview();
   });
   l.append(input);form.append(l);$("chooser").append(form);
@@ -152,7 +172,7 @@ function updateAll(){
   $("cash").textContent=money(save.cash);
   $("cartCount").textContent=q.changes.length?q.changes.length+" PENDING "+(q.changes.length===1?"CHANGE":"CHANGES"):"NO CHANGES";
   $("total").textContent=money(q.total);
-  $("discard").disabled=!q.changes.length;
+  $("discard").disabled=!previewDraft;
   $("checkout").disabled=q.previewOnly||!q.changes.length||q.total>save.cash;
   $("checkout").firstChild.textContent=q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":"Install build ";
   $("previewState").textContent=showingInstalled||!q.changes.length?"INSTALLED BUILD":"UNINSTALLED PREVIEW";
@@ -190,7 +210,7 @@ function showRecipes() {
 $("recipeButtons").addEventListener("click",e=>{
   const setup=caminbroRecipe(car,e.target.closest("[data-recipe]")?.dataset.recipe);
   if(!setup)return;
-  drafts.set(car.id,setup);
+  previewDraft=startPreview(setup);
   showingInstalled=false;
   showParts();updateSlots();queuePreview();
 });
@@ -219,7 +239,7 @@ $("slots").addEventListener("click",e=>{
 $("chooser").addEventListener("click",e=>{
   const id=e.target.closest("[data-option]")?.dataset.option;
   if(!allowed(car,slot.id,id))return;
-  draft().options[slot.id]=id;showingInstalled=false;
+  editDraft().options[slot.id]=id;showingInstalled=false;
   updateSlots();showParts();queuePreview();
 });
 $("compare").addEventListener("click",()=>{showingInstalled=!showingInstalled;queuePreview();});
@@ -230,7 +250,7 @@ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",(
   document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));garage?.angle(b.dataset.view);
 }));
 $("discard").addEventListener("click",()=>{
-  drafts.delete(car.id);showingInstalled=false;showParts();updateSlots();queuePreview();alertStatus("Preview discarded. Installed parts kept.");
+  previewDraft=null;showingInstalled=false;showParts();updateSlots();queuePreview();alertStatus("Preview discarded. Installed parts kept.");
 });
 $("checkout").addEventListener("click",()=>{
   const order=currentOrder();
@@ -246,7 +266,7 @@ $("checkout").addEventListener("click",()=>{
 $("install").addEventListener("click",()=>{
   const result=install(save,car,draft());
   if(!result.ok){alertStatus(result.reason);return;}
-  drafts.delete(car.id);showingInstalled=false;persist();
+  showingInstalled=false;persist();
   $("installDialog").close();showParts();updateSlots();queuePreview();
   alertStatus("Build installed"+(result.total?" · "+money(result.total):" · no charge"));
 });
@@ -257,7 +277,7 @@ $("confirmReset").addEventListener("change",()=>{$("resetGarage").disabled=!$("c
 $("resetGarage").addEventListener("click",()=>{
   if(!$("confirmReset").checked)return;
   try {localStorage.removeItem(STORAGE_KEY);}catch{}
-  save=loadSave({getItem:()=>null});drafts.clear();
+  save=loadSave({getItem:()=>null});previewDraft=null;
   $("settingsDialog").close();selectCar(CARS[0]);alertStatus("Garage reset to factory.");
 });
 const horns={
