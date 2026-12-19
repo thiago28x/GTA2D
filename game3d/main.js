@@ -1679,6 +1679,11 @@ const MUSIC_TRACKS = {
     title: "Neon Tropicana",
     src: new URL("../assets/music/interior/saltyparrot/NeonTropicana.m4a", import.meta.url).href,
   },
+  rustyAnchor: {
+    id: "rusty-anchor",
+    title: "Rusty Anchor",
+    src: new URL("../assets/music/interior/rusty-anchor/Rusty Anchor.m4a", import.meta.url).href,
+  },
   morning: [{
     id: "morning",
     title: "Miami Sunrise Loop",
@@ -1829,16 +1834,21 @@ function startMusicTrack(track) {
   incoming.pause();
   incoming.src = track.src;
   incoming.dataset.track = track.id;
-  const shouldCrossfade = Boolean(outgoing && !outgoing.paused);
+  // Rusty Anchor music is exclusive to the room: no overlap on entry or exit.
+  const rustyAnchorId = MUSIC_TRACKS.rustyAnchor.id;
+  const shouldCrossfade = Boolean(outgoing && !outgoing.paused
+    && outgoing.dataset.track !== rustyAnchorId && track.id !== rustyAnchorId);
+  if (!shouldCrossfade && outgoing) {
+    outgoing.pause();
+    outgoing.volume = 0;
+  }
   incoming.volume = shouldCrossfade ? 0 : musicVolume;
   activeMusicPlayer = incoming;
   playMusic(incoming);
 
   if (shouldCrossfade) {
     musicFade = { from: outgoing, to: incoming, startedAt: performance.now() };
-  } else if (outgoing) {
-    outgoing.pause();
-    outgoing.volume = 0;
+
   }
 }
 
@@ -1856,8 +1866,9 @@ function updateMusicFade(now = performance.now()) {
 }
 
 function updateMusicTrack(time) {
-  const track = interiorState?.type === "tikiBar"
-    ? MUSIC_TRACKS.saltyParrot
+  const interiorType = interiorState?.type;
+  const track = interiorType === "neonBar" ? MUSIC_TRACKS.rustyAnchor
+    : interiorType === "tikiBar" ? MUSIC_TRACKS.saltyParrot
     : musicTrackForTime(time);
   if (musicTrackLabel) musicTrackLabel.textContent = track.title;
   const changed = selectedMusicTrack?.id !== track.id;
