@@ -105,7 +105,7 @@ export class PixelBuildingRenderer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#68a33e");
+    this.scene.background = new THREE.Color("#303030");
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 80);
     this.camera.layers.enable(WORLD_SIGN_LAYER);
