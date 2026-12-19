@@ -963,13 +963,6 @@
       gap: 6px;
     }
 
-    .mobile-tool-row>span {
-      align-self: center;
-      color: #d6deea;
-      font-size: 9px;
-      text-shadow: 0 1px 3px #000;
-    }
-
     .mobile-tool-row .mobile-control-button {
       min-width: 46px;
       min-height: 38px;
@@ -1069,16 +1062,6 @@
         display: none;
       }
 
-      body.touch-device .hud-bottom-left {
-        top: 40px;
-        bottom: auto;
-        left: max(8px, env(safe-area-inset-left));
-        padding: 3px;
-        gap: 2px;
-        transform: scale(0.65);
-        transform-origin: top left;
-      }
-
       body.touch-device .hud-right-stack {
         right: max(8px, env(safe-area-inset-right));
         /* Above the mobile button cluster (bottom-right), never center. */
@@ -1134,15 +1117,27 @@
       display: block;
     }
 
-    @media (orientation: landscape) and (pointer: coarse) {
-      body.touch-device .hud-bottom-left {
-        top: 44px;
-        bottom: auto;
-        left: max(8px, env(safe-area-inset-left));
-        transform: scale(0.72);
-        transform-origin: top left;
-      }
+    #mobileCameraSettings[hidden] {
+      display: none;
+    }
 
+    .mobile-camera-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mobile-camera-buttons button {
+      min-height: 44px;
+    }
+
+    #mobileGyroStatus {
+      display: block;
+      margin-top: 6px;
+      min-height: 1em;
+    }
+
+    @media (orientation: landscape) and (pointer: coarse) {
       body.touch-device .hud-right-stack {
         right: max(8px, env(safe-area-inset-right));
         bottom: calc(162px + env(safe-area-inset-bottom));
@@ -2027,11 +2022,6 @@
     <div class="mobile-tool-row">
       <button id="mobileChat" class="mobile-control-button" type="button" aria-label="Open chat">CHAT</button>
       <button id="mobileMenu" class="mobile-control-button" type="button" aria-label="Open player menu">MENU</button>
-      <button id="mobileGyro" class="mobile-control-button" type="button" aria-pressed="false"
-        aria-label="Enable gyro camera">GYRO OFF</button>
-      <button id="mobileGyroCalibrate" class="mobile-control-button" type="button"
-        aria-label="Calibrate gyro camera">CAL</button>
-      <span id="mobileGyroStatus" role="status" aria-live="polite"></span>
     </div>
     <div class="mobile-button-cluster">
       <button id="mobileFire" class="mobile-control-button" type="button" aria-label="Fire weapon">FIRE</button>
@@ -2238,6 +2228,14 @@
         <section id="settingsPanel" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab" hidden>
           <h3>Settings</h3>
           <p>Adjust camera, graphics, and audio preferences.</p>
+          <div id="mobileCameraSettings" class="settings-control" hidden>
+            <div class="mobile-camera-buttons">
+              <button id="mobileGyro" type="button" aria-pressed="false"
+                aria-label="Enable gyro camera">Gyro off</button>
+              <button id="mobileGyroCalibrate" type="button" disabled>Calibrate gyro</button>
+            </div>
+            <span id="mobileGyroStatus" role="status" aria-live="polite"></span>
+          </div>
           <div class="settings-control">
             <label for="cameraSpeed">Camera follow speed <output id="cameraSpeedValue"></output></label>
             <input id="cameraSpeed" type="range" min="0.2" max="5" step="0.1" value="2.2" />

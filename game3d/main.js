@@ -198,6 +198,7 @@ const hudToggleInputs = {
 if (isTouchDevice) {
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
+  document.getElementById("mobileCameraSettings").hidden = false;
 }
 
 function updateMobileOrientation() {
@@ -3477,13 +3478,19 @@ if (isTouchDevice) {
   document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
   document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
 
-  function setGyroStatus(message) {
-    if (mobileGyroStatus) mobileGyroStatus.textContent = message;
-    mobileGyroButton.title = message;
-  }
-
+  // Orientation events are ignored while the menu is open. Rebase on the
+  // first event after it closes so moving the phone in menus can't jump the camera.
   function handleGyroOrientation(event) {
     if (!Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
+    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) {
+      lastGyroOrientation = null;
+      if (gyroAvailabilityTimer !== null) {
+        clearTimeout(gyroAvailabilityTimer);
+        gyroAvailabilityTimer = null;
+        setGyroStatus("Gyro ready");
+      }
+      return;
+    }
     if (gyroAvailabilityTimer !== null) {
       clearTimeout(gyroAvailabilityTimer);
       gyroAvailabilityTimer = null;
@@ -3497,11 +3504,15 @@ if (isTouchDevice) {
     const deltaAlpha = ((current.alpha - lastGyroOrientation.alpha + 540) % 360) - 180;
     const deltaBeta = ((current.beta - lastGyroOrientation.beta + 540) % 360) - 180;
     lastGyroOrientation = current;
-    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) return;
     renderer.orbitByAngles(
       -deltaAlpha * Math.PI / 180 * 0.75,
       deltaBeta * Math.PI / 180 * 0.6
     );
+  }
+
+  function setGyroStatus(message) {
+    if (mobileGyroStatus) mobileGyroStatus.textContent = message;
+    mobileGyroButton.title = message;
   }
 
   mobileGyroButton.addEventListener("click", async () => {
@@ -3514,7 +3525,8 @@ if (isTouchDevice) {
         clearTimeout(gyroAvailabilityTimer);
         gyroAvailabilityTimer = null;
       }
-      mobileGyroButton.textContent = "GYRO OFF";
+      mobileGyroButton.textContent = "Gyro off";
+      mobileGyroCalibrateButton.disabled = true;
       mobileGyroButton.setAttribute("aria-pressed", "false");
       mobileGyroButton.setAttribute("aria-label", "Enable gyro camera");
       setGyroStatus("Gyro camera off");
@@ -3543,7 +3555,8 @@ if (isTouchDevice) {
     renderer.isOrbiting = true;
     lastGyroOrientation = null;
     window.addEventListener("deviceorientation", handleGyroOrientation);
-    mobileGyroButton.textContent = "GYRO ON";
+    mobileGyroButton.textContent = "Gyro on";
+    mobileGyroCalibrateButton.disabled = false;
     mobileGyroButton.setAttribute("aria-pressed", "true");
     mobileGyroButton.setAttribute("aria-label", "Disable gyro camera");
     setGyroStatus("Waiting for motion sensor...");
@@ -3718,28 +3731,35 @@ missionNav.setMap(regionMap, minimapRoads, world.colliders);
 
 // Pre-render static island minimap base onto offscreen canvas for fast per-frame blit
 const mmBase = document.createElement("canvas");
-mmBase.width = minimapCanvas.width;
-mmBase.height = minimapCanvas.height;
-const bCtx = mmBase.getContext("2d");
-
 const mmOutline = renderer.overviewOutline;
 const mmCenterX = mmOutline?.x ?? 0, mmCenterZ = mmOutline?.z ?? 0;
 const mmHalfSpanX = mmOutline ? mmOutline.spanX / 2 + 32 : Math.max(165, getBridgeExtent(regionMap) + 12);
 const mmHalfSpanZ = mmOutline ? mmOutline.spanZ / 2 + 32 : Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
 
-const mmScaleX = mmBase.width / (mmHalfSpanX * 2);
-const mmScaleZ = mmBase.height / (mmHalfSpanZ * 2);
+// Rasterize the touch map at its closer zoom, not by enlarging the tiny desktop
+// overview. The device keeps a local, square-scale view; the one cached base
+// stays bounded even for larger regions.
+const mmTouchScale = Math.min(
+  minimapCanvas.width / Math.min(mmHalfSpanX * 0.84, 210),
+  2048 / (2 * Math.max(mmHalfSpanX, mmHalfSpanZ))
+);
+mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : minimapCanvas.width;
+mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : minimapCanvas.height;
+const bCtx = mmBase.getContext("2d");
+const mmScaleX = isTouchDevice ? mmTouchScale : mmBase.width / (mmHalfSpanX * 2);
+const mmScaleZ = isTouchDevice ? mmTouchScale : mmBase.height / (mmHalfSpanZ * 2);
 
 function worldToBaseMap(wx, wz) {
-  const mx = ((wx - mmCenterX + mmHalfSpanX) / (mmHalfSpanX * 2)) * mmBase.width;
-  const my = ((wz - mmCenterZ + mmHalfSpanZ) / (mmHalfSpanZ * 2)) * mmBase.height;
-  return [mx, my];
+  return [
+    mmBase.width * 0.5 + (wx - mmCenterX) * mmScaleX,
+    mmBase.height * 0.5 + (wz - mmCenterZ) * mmScaleZ,
+  ];
 }
 
 function worldToMap(wx, wz) {
   return [
-    mmBase.width * 0.5 + (wx - player.x) * mmScaleX,
-    mmBase.height * 0.5 + (wz - player.z) * mmScaleZ,
+    minimapCanvas.width * 0.5 + (wx - player.x) * mmScaleX,
+    minimapCanvas.height * 0.5 + (wz - player.z) * mmScaleZ,
   ];
 }
 
@@ -3804,8 +3824,8 @@ function drawStaticMinimap() {
   for (const fp of world.footprints) {
     const [mx, my] = worldToBaseMap(fp.x, fp.z);
     bCtx.fillStyle = fp.color;
-    const width = isRustHarbor ? Math.max(1, fp.w * mmScaleX) : 5;
-    const depth = isRustHarbor ? Math.max(1, fp.d * mmScaleZ) : 5;
+    const width = isRustHarbor || isTouchDevice ? Math.max(1, fp.w * mmScaleX) : 5;
+    const depth = isRustHarbor || isTouchDevice ? Math.max(1, fp.d * mmScaleZ) : 5;
     bCtx.fillRect(mx - width / 2, my - depth / 2, width, depth);
   }
 }
@@ -3899,7 +3919,7 @@ function drawMinimapOverlay() {
   const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
   mmCtx.fillStyle = "#2bb5b8";
   mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-  mmCtx.drawImage(mmBase, mmBase.width * 0.5 - playerBaseX, mmBase.height * 0.5 - playerBaseY);
+  mmCtx.drawImage(mmBase, minimapCanvas.width * 0.5 - playerBaseX, minimapCanvas.height * 0.5 - playerBaseY);
 
   mmCtx.fillStyle = "#ffd166";
   for (const tv of worldVehicles.list) {
@@ -4465,9 +4485,11 @@ function tick(now) {
   }
   if (!skipDraw) updateNameTags(renderer.camera);
 
-  const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
-  speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
-  if (speedUnit) speedUnit.textContent = "MPH";
+  if (!isTouchDevice) {
+    const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
+    speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
+    if (speedUnit) speedUnit.textContent = "MPH";
+  }
   updateVehicleHud(player.isInVehicle ? player.vehicle : null);
   if (!skipDraw) drawMinimapOverlay();
 }

@@ -1693,6 +1693,62 @@ body.th-game .mission-hud[data-status="failed"] { box-shadow: 4px 4px 0 var(--th
 body.th-game .mission-hud[data-status="succeeded"],
 body.th-game .mission-hud[data-status="reward_pending"] { box-shadow: 4px 4px 0 var(--th-green); }
 
+/* Touch HUD: fit the local map and mission tracker in non-overlapping columns. */
+@media (orientation: landscape) and (pointer: coarse) {
+  body.th-game.touch-device {
+    --touch-map-width: clamp(168px, 26vw, 216px);
+  }
+  body.th-game.touch-device .hud-bottom-left {
+    top: env(safe-area-inset-top, 0px);
+    left: env(safe-area-inset-left, 0px);
+    bottom: auto;
+    padding: 0;
+  }
+  body.th-game.touch-device .hud-bottom-left::before,
+  body.th-game.touch-device .minimap-bar {
+    display: none;
+  }
+  body.th-game.touch-device .minimap-compass {
+    top: 3px;
+    left: 3px;
+    transform: none;
+    padding: 1px 4px;
+    border-width: 2px;
+  }
+  body.th-game.touch-device #minimap {
+    width: var(--touch-map-width);
+    height: auto;
+  }
+  body.th-game.touch-device .mission-hud {
+    top: max(8px, env(safe-area-inset-top));
+    left: calc(env(safe-area-inset-left, 0px) + var(--touch-map-width) + 16px);
+    right: calc(env(safe-area-inset-right, 0px) + 190px);
+    transform: none;
+    width: auto;
+    padding: 11px 7px 5px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  body.th-game.touch-device .mission-tracker-portrait .npc-portrait {
+    width: 34px;
+    height: 34px;
+  }
+  body.th-game.touch-device .mission-tracker-meta {
+    flex-wrap: wrap;
+    gap: 4px 7px;
+    margin-top: 4px;
+  }
+  body.th-game.touch-device .mission-tracker-meta .mission-chip {
+    padding: 1px 6px;
+    font-size: 9px;
+  }
+}
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 640px) {
+  body.th-game.touch-device .mission-tracker-portrait {
+    display: none;
+  }
+}
+
 /* receipt variants + real zigzag bottom edge */
 .mission-receipt::after {
   left: -3px;
