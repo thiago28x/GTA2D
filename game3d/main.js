@@ -68,6 +68,7 @@ import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
+import { sampleTouchStick } from "./touch-joystick.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -142,7 +143,7 @@ const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
 const mobileActionButton = document.getElementById("mobileAction");
 const mobileReloadButton = document.getElementById("mobileReload");
-const mobileRunButton = document.getElementById("mobileRun");
+const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
 const mobileGyroButton = document.getElementById("mobileGyro");
@@ -1298,6 +1299,8 @@ const input = {
   brake: false,
   sprint: false,
 };
+let touchStickSprinting = false;
+let touchHelicopterAscending = false;
 
 function getGarageVehicle() {
   const car = player.isInVehicle ? player.vehicle : null;
@@ -1398,6 +1401,7 @@ function setSettingsOpen(open) {
   sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
     updatePeoplePanel();
+    if (isTouchDevice) clearTouchMovement();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
     settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.focus();
   } else {
@@ -1484,8 +1488,12 @@ function updateControlsHud() {
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileReloadButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
-    mobileRunButton.hidden = inVehicle && !isHelicopter;
-    mobileRunButton.textContent = isHelicopter ? "UP" : "RUN";
+    mobileAscendButton.hidden = !isHelicopter;
+    if (!isHelicopter) touchHelicopterAscending = false;
+    if (inVehicle) {
+      touchStickSprinting = false;
+      mobileStick.classList.remove("is-sprinting");
+    }
     mobileBrakeButton.hidden = !inVehicle;
     mobileBrakeButton.textContent = isHelicopter ? "DOWN" : "BRAKE";
     mobileHornButton.hidden = !inVehicle;
@@ -3355,31 +3363,39 @@ let gyroAvailabilityTimer = null;
 
 function setTouchJoystick(clientX, clientY) {
   const rect = mobileStick.getBoundingClientRect();
-  const maxRadius = Math.max(1, rect.width * 0.34);
-  let dx = clientX - (rect.left + rect.width * 0.5);
-  let dy = clientY - (rect.top + rect.height * 0.5);
-  const distance = Math.hypot(dx, dy);
-  if (distance > maxRadius) {
-    dx *= maxRadius / distance;
-    dy *= maxRadius / distance;
-  }
+  const stick = sampleTouchStick(
+    clientX - (rect.left + rect.width * 0.5),
+    clientY - (rect.top + rect.height * 0.5),
+    Math.max(1, rect.width * 0.34),
+    touchStickSprinting,
+  );
   mobileStickKnob.style.transform =
-    `translate(-50%, -50%) translate(${dx}px, ${dy}px)`;
-  const x = dx / maxRadius;
-  const y = dy / maxRadius;
-  input.left = x < -0.22;
-  input.right = x > 0.22;
-  input.up = y < -0.22;
-  input.down = y > 0.22;
+    `translate(-50%, -50%) translate(${stick.dx}px, ${stick.dy}px)`;
+  touchStickSprinting = !player.isInVehicle && stick.sprint;
+  mobileStick.classList.toggle("is-sprinting", touchStickSprinting);
+  input.left = stick.left;
+  input.right = stick.right;
+  input.up = stick.up;
+  input.down = stick.down;
 }
 
 function resetTouchJoystick() {
   activeStickPointer = null;
+  touchStickSprinting = false;
   input.up = input.down = input.left = input.right = false;
+  mobileStick.classList.remove("is-sprinting");
   mobileStickKnob.style.transform = "translate(-50%, -50%)";
 }
 
+function clearTouchMovement() {
+  resetTouchJoystick();
+  for (const release of mobileReleaseHandlers) release();
+}
+
 if (isTouchDevice) {
+  window.addEventListener("resize", () => {
+    if (document.body.classList.contains("mobile-portrait-blocked")) clearTouchMovement();
+  });
   mobileStick.addEventListener("pointerdown", (event) => {
     if (!settingsOverlay.hidden || activeStickPointer !== null) return;
     event.preventDefault();
@@ -3431,7 +3447,9 @@ if (isTouchDevice) {
     pointerAim.fireHeld = true;
     attemptFire();
   }, () => { pointerAim.fireHeld = false; });
-  bindMobileHold(mobileRunButton, () => { input.sprint = true; }, () => { input.sprint = false; });
+  bindMobileHold(mobileAscendButton, () => {
+    touchHelicopterAscending = player.isInVehicle && player.vehicle?.carId === "helicopter";
+  }, () => { touchHelicopterAscending = false; });
   bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) sfxHornStart();
@@ -3472,9 +3490,8 @@ if (isTouchDevice) {
         && talkToNearestNpc()) return;
     toggleVehicleInteraction();
   });
-  mobileReloadButton.addEventListener("click", () => {
-    if (!player.isInVehicle) startReload();
-  });
+  // The shared reload gate also permits supported drive-by weapons.
+  mobileReloadButton.addEventListener("click", () => startReload());
   document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
   document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
 
@@ -3709,8 +3726,7 @@ window.addEventListener("keyup", (e) => {
 });
 
 window.addEventListener("blur", () => {
-  for (const release of mobileReleaseHandlers) release();
-  if (isTouchDevice) resetTouchJoystick();
+  if (isTouchDevice) clearTouchMovement();
   activeAimPointer = null;
   if (gyroEnabled) lastGyroOrientation = null;
   renderer.isOrbiting = gyroEnabled;
@@ -3884,6 +3900,7 @@ const islandMap = new IslandMap({
   onToggle(open) {
     if (btnOverview) btnOverview.classList.toggle("active", open);
     if (open) {
+      if (isTouchDevice) clearTouchMovement();
       input.up = input.down = input.left = input.right = false;
       input.brake = input.sprint = false;
       sfxHornStop();
@@ -4102,11 +4119,15 @@ function tick(now) {
       run.status === "active" && run.stepIndex === 1 && activeVehicle?.netId === missionState?.storyVehicleId &&
       !islandMap.open && !chat.isVisible,
   });
+  const footControls = !activeVehicle && touchStickSprinting ? { ...input, sprint: true } : input;
+  const vehicleControls = activeVehicle?.carId === "helicopter" && touchHelicopterAscending
+    ? { ...input, sprint: true }
+    : input;
   const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
-      ? (paintGarage?.active ? { brake: true } : input)
-      : { ...input, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
+      ? (paintGarage?.active ? { brake: true } : vehicleControls)
+      : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
@@ -4222,7 +4243,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : input;
+  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : footControls;
   if (interiorState?.cast && !pendingInteriorExit) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }

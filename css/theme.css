@@ -1693,6 +1693,10 @@ body.th-game .mission-hud[data-status="failed"] { box-shadow: 4px 4px 0 var(--th
 body.th-game .mission-hud[data-status="succeeded"],
 body.th-game .mission-hud[data-status="reward_pending"] { box-shadow: 4px 4px 0 var(--th-green); }
 
+body.th-game .mobile-stick.is-sprinting .mobile-stick-knob {
+  background: var(--th-teal);
+}
+
 /* Touch HUD: fit the local map and mission tracker in non-overlapping columns. */
 @media (orientation: landscape) and (pointer: coarse) {
   body.th-game.touch-device {
