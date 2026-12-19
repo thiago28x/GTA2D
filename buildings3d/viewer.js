@@ -1,7 +1,17 @@
+import { GROCERY_TILE_COLORS } from "./variations.js";
+import { soloEconomy } from "../game3d/solo-economy.js";
+import { InteriorMenu, interiorFeedback } from "../game3d/interior-menu.js";
+import { playerLoadout } from "../shared/weapons.js";
+import { createVisit, interactInside } from "../shared/interior-service.js";
+import { interactionAt } from "../shared/interior-life.js";
+import { InteriorWorld } from "../game3d/interior-world.js";
+import { UserPlayer } from "../game3d/player.js";
+import { interiorRoom, INTERIOR_TYPES } from "../shared/interiors.js";
+import { updateNameTags } from "../game3d/nametag.js";
+import { randomBuildingSeed } from "./building-options.js";
 import {
   PALETTES,
   PRESETS,
-  BUILDING_CATEGORIES,
   generateRecipeFromSeed,
   buildProceduralHouse,
 } from "./generator.js";
@@ -9,6 +19,7 @@ import { PixelBuildingRenderer } from "./renderer.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
+import { BUILDING_CATALOG_CATEGORIES, buildingCatalogCategory } from "./recipes.js";
 import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
@@ -21,6 +32,7 @@ const els = {
   buildingMenuList: document.getElementById("buildingMenuList"),
   openBuildingMenu: document.getElementById("openBuildingMenu"),
   closeBuildingMenu: document.getElementById("closeBuildingMenu"),
+  buildingMenuSearch: document.getElementById("buildingMenuSearch"),
   paletteSelect: document.getElementById("paletteSelect"),
   propSelect: document.getElementById("propSelect"),
   seedInput: document.getElementById("seedInput"),
@@ -61,8 +73,8 @@ const els = {
   copyJsonBtn: document.getElementById("copyJsonBtn"),
 };
 
-// Populate preset dropdown grouped by BUILDING_CATEGORIES (defaulting to Ref #6)
-for (const cat of BUILDING_CATEGORIES) {
+// Populate the placement groups without changing the original zoning IDs.
+for (const cat of BUILDING_CATALOG_CATEGORIES) {
   const groupEl = document.createElement("optgroup");
   groupEl.label = cat.label;
   const categoryEl = document.createElement("section");
@@ -74,7 +86,7 @@ for (const cat of BUILDING_CATEGORIES) {
   categoryEl.append(headingEl, listEl);
 
   for (const [key, preset] of Object.entries(PRESETS)) {
-    if (preset.category !== cat.id) continue;
+    if (buildingCatalogCategory(preset) !== cat.id) continue;
     const opt = document.createElement("option");
     opt.value = key;
     opt.textContent = preset.label;
@@ -114,10 +126,35 @@ function syncBuildingMenuSelection(key) {
   });
 }
 
+// Filter building catalog buttons by model/preset name. Hides categories
+// that have no visible buttons and restores everything when the query clears.
+function filterBuildingMenu(query = "") {
+  const term = query.trim().toLowerCase();
+  els.buildingMenuList.querySelectorAll(".building-menu-category").forEach((category) => {
+    let anyVisible = false;
+    category.querySelectorAll(".building-menu-list button[data-building]").forEach((button) => {
+      const match = term === "" || button.textContent.toLowerCase().includes(term);
+      button.classList.toggle("hidden", !match);
+      if (match) anyVisible = true;
+    });
+    category.classList.toggle("hidden", !anyVisible);
+  });
+}
+
 els.openBuildingMenu.addEventListener("click", () => setBuildingMenuOpen(true));
 els.closeBuildingMenu.addEventListener("click", () => setBuildingMenuOpen(false));
 setBuildingMenuOpen(true);
 syncBuildingMenuSelection(els.presetSelect.value);
+
+// Filter building catalog as user types in the search box
+els.buildingMenuSearch.addEventListener("input", (e) => {
+  filterBuildingMenu(e.target.value);
+});
+
+// Re-filter when preset selection changes, so the search resets
+els.presetSelect.addEventListener("change", () => {
+  filterBuildingMenu("");
+});
 
 for (const [key, pal] of Object.entries(PALETTES)) {
   const opt = document.createElement("option");
@@ -195,12 +232,25 @@ function fitViewToBounds(bounds) {
   const center = bounds.getCenter(new THREE.Vector3());
   const radius = bounds.getSize(new THREE.Vector3()).length() / 2 + 0.6;
   const aspect = renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
-  const zoom = Math.max(0.55, Math.min(2.4, (5.8 * Math.min(1, aspect)) / radius));
+  const zoom = Math.max(0.05, Math.min(2.4, (5.8 * Math.min(1, aspect)) / radius));
   renderer.setView(zoom, center.y, center.x, center.z);
+}
+
+let exteriorMotionTimer;
+function syncExteriorMotion() {
+  clearInterval(exteriorMotionTimer);
+  const group = currentBuild?.group;
+  if (!group?.userData.previewMotion || !group.parent) return;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  // The Studio is otherwise demand-rendered. Only the animated asset needs a timer.
+  exteriorMotionTimer = setInterval(() => {
+    if (!document.hidden && group.visible && group.parent && !reducedMotion.matches) renderer.render();
+  }, group.userData.previewMotionInterval ?? 50);
 }
 
 function showHouseView() {
   renderer.scene.add(currentBuild.group, scaleReferenceNpc.group);
+  syncExteriorMotion();
   setVisible(els.scaleSection, true);
   const bounds = new THREE.Box3().setFromObject(currentBuild.group);
   placeScaleReference(bounds);
@@ -274,10 +324,26 @@ function showProp(id) {
   if (!def) return;
   clearProp();
   if (currentBuild) renderer.scene.remove(currentBuild.group);
+  syncExteriorMotion();
   setVisible(els.scaleSection, false);
 
-  // Sidewalk slab so the prop reads at street scale
   const display = new THREE.Group();
+  if (def.surface === "water") {
+    scaleReferenceNpc.group.removeFromParent();
+    const model = def.make();
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 8),
+      new THREE.MeshLambertMaterial({ color: "#3a919c" }));
+    water.rotation.x = -Math.PI / 2;
+    water.receiveShadow = true;
+    display.add(model, water);
+    currentProp = display;
+    renderer.scene.add(display);
+    fitViewToBounds(new THREE.Box3().setFromObject(model).expandByVector(new THREE.Vector3(0.35, 0.05, 0.35)));
+    els.title.textContent = `${def.label} — ${def.category}`;
+    return;
+  }
+
+  // Sidewalk slab so the prop reads at street scale
   const slab = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.14, 3.4),
     new THREE.MeshLambertMaterial({ color: "#c9ced4" })
@@ -319,7 +385,7 @@ function rebuildHouse() {
     renderer.scene.remove(currentBuild.group);
     currentBuild.dispose();
   }
-  currentBuild = buildProceduralHouse(currentRecipe);
+  currentBuild = buildProceduralHouse({ ...currentRecipe, studioPreview: true });
   showHouseView();
 }
 
@@ -375,8 +441,15 @@ els.signTextInput.addEventListener("input", () => {
 });
 
 els.randomStyleBtn.addEventListener("click", () => {
-  const seed = Math.floor(1 + Math.random() * 99998);
+  const seed = randomBuildingSeed();
   const modelScale = currentRecipe.modelScale ?? 1;
+  if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban" ||
+      currentRecipe.burger?.format === "express") {
+    currentRecipe.seed = seed;
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+    return;
+  }
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
@@ -384,7 +457,7 @@ els.randomStyleBtn.addEventListener("click", () => {
 });
 
 els.randomAnyBtn.addEventListener("click", () => {
-  const seed = Math.floor(1 + Math.random() * 99998);
+  const seed = randomBuildingSeed();
   currentRecipe = generateRecipeFromSeed(seed, null);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
@@ -393,7 +466,8 @@ els.randomAnyBtn.addEventListener("click", () => {
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
   const modelScale = currentRecipe.modelScale ?? 1;
-  currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
+  currentRecipe = currentRecipe.burger?.format === "express"
+    ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
@@ -439,7 +513,14 @@ els.rngSun.addEventListener("input", () => {
 
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    renderer.snapIso(Number(btn.dataset.iso));
+    const quadrant = Number(btn.dataset.iso);
+    if (room.group.visible) {
+      renderer.azimuth = Math.PI / 4 + quadrant * Math.PI / 2;
+      renderer.elevation = Math.PI / 4;
+      if (!following) fitRoom();
+    } else {
+      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers", "gatorGals", "melons", "tacoTantrum", "partialOceanView", "vacancyIssues", "pondHopperAir", "noQuestionsStorage", "suddenFoam", "sofaKingTired", "almostNewAuto"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
+    }
   });
 });
 
@@ -464,3 +545,310 @@ window.addEventListener("resize", () => {
 // Initial build
 syncUIFromRecipe(currentRecipe);
 rebuildHouse();
+
+// Reuse the game room and keep the current exterior intact while browsing.
+const room = new InteriorWorld(renderer.scene);
+const interiorList = document.getElementById("interiorMenuList");
+const buildingsTab = document.getElementById("buildingsTab");
+const interiorsTab = document.getElementById("interiorsTab");
+const heading = document.querySelector(".panel h1");
+const exteriorBackground = renderer.scene.background;
+const exteriorLightState = {
+  hemiIntensity: renderer.hemiLight.intensity,
+  sunIntensity: renderer.sunLight.intensity,
+  sunColor: renderer.sunLight.color.clone(),
+};
+const roomBackground = new THREE.Color("#242333");
+let lastInterior = "bar";
+let exteriorView;
+
+renderer.onAfterRender = updateNameTags;
+
+const followButton = document.getElementById("followPlayer");
+const held = new Set();
+const movementCodes = new Set([
+  "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight",
+  "ShiftLeft", "ShiftRight",
+]);
+let player;
+let obstacles;
+let frameId;
+let previousTime;
+let following = false;
+
+function setFollow(enabled) {
+  following = enabled;
+  followButton.setAttribute("aria-pressed", String(enabled));
+}
+
+function toggleFollow() {
+  if (following) return frameInterior();
+  setFollow(true);
+  renderer.setView(Math.max(1.5, renderer.zoom), 0.9, player.x, player.z);
+}
+
+// Exercise the same shop and dialogue logic with a disposable wallet.
+// Cycle once per page load, keeping the same swatch while browsing rooms.
+let previewTileColor;
+function groceryPreviewColor() {
+  if (previewTileColor !== undefined) return previewTileColor;
+  const key = "buildings3d.groceryTileIndex";
+  const count = GROCERY_TILE_COLORS.length;
+  try {
+    const index = (Number(sessionStorage.getItem(key)) + 1) % count;
+    sessionStorage.setItem(key, String(index));
+    previewTileColor = GROCERY_TILE_COLORS[index];
+  } catch {
+    previewTileColor = GROCERY_TILE_COLORS[Math.floor(Math.random() * count)];
+  }
+  return previewTileColor;
+}
+
+const previewStore = soloEconomy(6000);
+const preview = { id:"preview", money:6000, law:{hp:40}, armor:0, loadout:playerLoadout() };
+const visitPrompt = document.getElementById("visitPrompt");
+document.getElementById("playInterior").onclick = () => {
+  const url = new URL("../game.html",location.href);
+  url.search = new URLSearchParams({offline:"1",interior:room.type});
+  window.open(url,"_blank","noopener");
+};
+const menu = new InteriorMenu(sendPreviewAction);
+let previewTalk = null;
+
+function showPreviewLine(actor,line,remaining) {
+  previewTalk = {actor,remaining,until:performance.now()+(remaining.length ? 7000 : 3600)};
+  visitPrompt.textContent = actor.name + " · " + line + (remaining.length ? " · E Next" : " · E Close");
+  visitPrompt.hidden = false;
+}
+
+function sendPreviewAction(action,actorId) {
+  const visit = preview.interior;
+  interactInside(previewStore,preview,{actorId,action,visitId:visit.visitId,txId:crypto.randomUUID()}).then(result => {
+    if (preview.interior !== visit) return;
+    if (result.playerMesh) player._setAppearance(result.playerMesh);
+    if (result.actorId) room.people.respond(actorId,player);
+    if (action !== "talk") return menu.receive(result);
+    const actor = visit.cast.find(a => a.id === actorId);
+    showPreviewLine(actor,interiorFeedback(result),result.remaining ?? []);
+  });
+  return true;
+}
+
+function previewInteraction() {
+  if (previewTalk) {
+    const {actor,remaining:[line,...rest]} = previewTalk;
+    previewTalk = null;
+    if (line) showPreviewLine(actor,line,rest);
+    return;
+  }
+  const hit = interactionAt(room.type,room.people.cast,player);
+  if (!hit || hit.kind === "exit") return;
+  if (hit.kind === "talk") return sendPreviewAction("talk",hit.actor.id);
+  held.clear();
+  room.people.respond(hit.actor.id,player);
+  menu.show(room.type,hit.actor,preview,true);
+}
+visitPrompt.onclick = previewInteraction;
+
+function previewHint(now) {
+  const hit = interactionAt(room.type,room.people.cast,player);
+  if (previewTalk && now < previewTalk.until && hit?.actor === previewTalk.actor) return;
+  previewTalk = null;
+  visitPrompt.hidden = !hit || hit.kind === "exit" || menu.open;
+  if (!visitPrompt.hidden) {
+    const label = (hit.kind === "talk" ? "E · Talk to " : "E · Shop with ") + hit.actor.name;
+    if (visitPrompt.textContent !== label) visitPrompt.textContent = label;
+  }
+}
+
+function spawnPlayer() {
+  held.clear();
+  const { exit, spawn } = interiorRoom(room.type);
+  player.setPosition(exit.x, exit.z, spawn.heading);
+}
+
+function animateInterior(now) {
+  const dt = Math.min(0.08, Math.max(0, (now - previousTime) / 1000));
+  previousTime = now;
+  const input = {
+    up: held.has("KeyW") || held.has("ArrowUp"),
+    down: held.has("KeyS") || held.has("ArrowDown"),
+    left: held.has("KeyA") || held.has("ArrowLeft"),
+    right: held.has("KeyD") || held.has("ArrowRight"),
+    sprint: held.has("ShiftLeft") || held.has("ShiftRight"),
+  };
+  player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
+  room.tick(dt, player);
+  previewHint(now);
+  if (following) {
+    renderer.setView(renderer.zoom, 0.9, player.x, player.z);
+  } else {
+    renderer.render();
+  }
+  frameId = requestAnimationFrame(animateInterior);
+}
+
+function startWalk() {
+  if (!player) {
+    player = new UserPlayer({ npcConfig: "luana_caminos" });
+    player.interiorMode = true;
+    player.setHolstered(true);
+    renderer.scene.add(player.group);
+  }
+  spawnPlayer();
+  preview.interior.position = player;
+  preview.law.hp = 40;
+  previewTalk = null;
+  obstacles = preview.interior.obstacles;
+  cancelAnimationFrame(frameId);
+  previousTime = performance.now();
+  frameId = requestAnimationFrame(animateInterior);
+}
+
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  const isEditing = target instanceof HTMLElement
+    && (target.isContentEditable || target.matches("input, textarea, select"));
+  if (event.code === "KeyI" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditing) {
+    document.body.classList.toggle("ui-hidden");
+    if (room.group.visible && !following) fitRoom();
+    return;
+  }
+  if (!room.group.visible || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.matches("input, select, textarea") && event.code.startsWith("Arrow")) return;
+  if (movementCodes.has(event.code)) {
+    held.add(event.code);
+    if (event.code.startsWith("Arrow")) event.preventDefault();
+  } else if (!event.repeat) {
+    if (event.code === "Escape") previewTalk = null;
+    if (event.code === "KeyE" && !isEditing) previewInteraction();
+    if (event.code === "KeyF") toggleFollow();
+    if (event.code === "KeyR") frameInterior();
+  }
+});
+window.addEventListener("keyup", event => held.delete(event.code));
+window.addEventListener("blur", () => held.clear());
+renderer.onPan = () => setFollow(false);
+followButton.onclick = toggleFollow;
+document.getElementById("roomView").onclick = frameInterior;
+document.getElementById("resetPlayer").onclick = () => {
+  spawnPlayer();
+  if (!following) frameInterior();
+};
+
+function frameInterior() {
+  setFollow(false);
+  renderer.azimuth = 0;
+  renderer.elevation = interiorRoom(room.type).outline ? .82 : Math.PI / 3;
+  fitRoom();
+}
+
+els.openBuildingMenu.addEventListener("click", () => {
+  if (room.group.visible) fitRoom();
+});
+els.closeBuildingMenu.addEventListener("click", () => {
+  if (room.group.visible) fitRoom();
+});
+
+function fitRoom() {
+  const { width, depth, wallHeight, centerX = 0, centerZ = 0 } = interiorRoom(room.type);
+  const sin = Math.abs(Math.sin(renderer.azimuth));
+  const cos = Math.abs(Math.cos(renderer.azimuth));
+  const projectedWidth = (width + .6) * cos + (depth + .6) * sin;
+  const projectedHeight = ((width + .6) * sin + (depth + .6) * cos) * Math.sin(renderer.elevation)
+    + wallHeight * Math.cos(renderer.elevation);
+  const uiHidden = document.body.classList.contains("ui-hidden");
+  const menuRight = uiHidden || els.buildingMenu.classList.contains("hidden")
+    ? 0
+    : els.buildingMenu.getBoundingClientRect().right;
+  const panelLeft = uiHidden
+    ? canvas.clientWidth
+    : document.querySelector(".panel").getBoundingClientRect().left;
+  const left = Math.max(0, menuRight);
+  const right = Math.max(left, panelLeft);
+  const available = Math.max(1, right - left - 24);
+  const zoom = 11.6 * Math.min(available / canvas.clientHeight / projectedWidth, .87 / projectedHeight);
+  const fittedZoom = Math.max(.25, zoom);
+  const screenOffset = (left + right) / 2 - canvas.clientWidth / 2;
+  const unitsPerPixel = 11.6 / (fittedZoom * canvas.clientHeight);
+  const cameraRightX = Math.cos(renderer.azimuth);
+  const cameraRightZ = -Math.sin(renderer.azimuth);
+  renderer.setView(
+    fittedZoom,
+    1,
+    centerX - cameraRightX * screenOffset * unitsPerPixel,
+    centerZ - cameraRightZ * screenOffset * unitsPerPixel
+  );
+}
+
+function selectCatalog() {
+  const type = location.hash.slice(1);
+  const inside = Object.hasOwn(INTERIOR_TYPES, type);
+  if (!inside && !room.group.visible) return;
+  menu.close();
+  visitPrompt.hidden = true;
+  preview.interior = null;
+  document.body.classList.toggle("interior-mode", inside);
+  setVisible(els.buildingMenuList, !inside);
+  setVisible(interiorList, inside);
+  buildingsTab.setAttribute("aria-pressed", String(!inside));
+  interiorsTab.setAttribute("aria-pressed", String(inside));
+  els.openBuildingMenu.textContent = inside ? "Interiors" : "Buildings";
+  renderer.scene.background = inside ? roomBackground : exteriorBackground;
+  const exterior = currentProp || currentBuild.group;
+  exterior.visible = !inside;
+  scaleReferenceNpc.group.visible = !inside;
+
+  if (inside) {
+    if (!room.group.visible) {
+      const { azimuth, elevation, zoom, target } = renderer;
+      exteriorView = { azimuth, elevation, zoom, target: target.clone(), title: els.title.textContent };
+      setBuildingMenuOpen(false);
+    }
+    lastInterior = type;
+    preview.interior = createVisit(type, "preview");
+    room.show(type, preview.interior.cast, type === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
+    const atmos = room.atmosphere;
+    renderer.scene.background = atmos?.background ?? roomBackground;
+    renderer.hemiLight.intensity = atmos ? atmos.hemiIntensity : exteriorLightState.hemiIntensity;
+    renderer.sunLight.intensity = atmos ? atmos.sunIntensity : exteriorLightState.sunIntensity;
+    if (atmos) renderer.sunLight.color.setHex(atmos.sunColor);
+    else renderer.sunLight.color.copy(exteriorLightState.sunColor);
+    startWalk();
+    heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
+    for (const button of interiorList.children) {
+      button.setAttribute("aria-current", String(button.dataset.interior === type));
+    }
+    frameInterior();
+  } else {
+    cancelAnimationFrame(frameId);
+    held.clear();
+    player.group.visible = false;
+    setFollow(false);
+    room.hide();
+    renderer.hemiLight.intensity = exteriorLightState.hemiIntensity;
+    renderer.sunLight.intensity = exteriorLightState.sunIntensity;
+    renderer.sunLight.color.copy(exteriorLightState.sunColor);
+    heading.textContent = "3D Pixel Buildings";
+    els.title.textContent = exteriorView.title;
+    renderer.azimuth = exteriorView.azimuth;
+    renderer.elevation = exteriorView.elevation;
+    renderer.setView(exteriorView.zoom, exteriorView.target.y, exteriorView.target.x, exteriorView.target.z);
+  }
+}
+
+for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.interior = type;
+  button.textContent = type === "donut" ? "Donut Shop · " + label : label;
+  button.onclick = () => {
+    if (location.hash === "#" + type) frameInterior();
+    else location.hash = type;
+  };
+  interiorList.append(button);
+}
+buildingsTab.onclick = () => { location.hash = ""; };
+interiorsTab.onclick = () => { location.hash = lastInterior; };
+window.addEventListener("hashchange", selectCatalog);
+selectCatalog();

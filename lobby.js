@@ -1,6 +1,7 @@
 import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth.js";
 import { REGIONS, getHighestUnlockedRegion } from "./shared/regions.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
+import { detectMissionLanguage } from "./game3d/vice-key-mission-i18n.js";
 
 const STORAGE_TOKEN_KEY = "vk_token";
 const STORAGE_LOBBY_MSG_KEY = "vk_lobby_msg";
@@ -14,12 +15,77 @@ function getLastPlayedRegionId() {
   }
 }
 
-const HEALTH_LABELS = {
-  healthy: "Healthy",
-  elevated: "Elevated",
-  saturated: "Saturated",
-  critical: "Critical",
+const LANGUAGE_STORAGE_KEY = "turboViceLang.v2";
+const LOCALE = { en: "en", pt: "pt-BR", es: "es" };
+const COPY = {
+  en: {
+    title: "Turbo Vice — Island Lobby & Auto-Queue", language: "Language", feature: "💡 Feature requests", logout: "Logout",
+    dismiss: "Dismiss", progression: "10-Island Progression", selectIsland: "Select Your Island", loading: "Loading islands…",
+    loadingList: "Loading available islands…", autoQueue: "Live Auto-Queue", island: "Island", queued: "In Queue",
+    position: "Queue Position", wait: "Estimated Wait", cancelQueue: "Cancel Queue", dispatch: "Island dispatch and rooms",
+    driver: "Driver", level: "Lv", healthy: "Healthy", elevated: "Elevated", saturated: "Saturated", critical: "Critical",
+    connecting: "Connecting", health: "{players} players · {rooms} rooms", open: "{unlocked} of {total} open islands unlocked",
+    none: "No islands are currently enabled.", last: "Last played", story: "Story", online: "{count} online",
+    joining: "Dispatching…", play: "Play", playIsland: "Play {name}", finish: "Finish Vice Key", locked: "Locked",
+    queuePosition: "#{position} of {total}", queueWait: "Waiting for room capacity…", joinFail: "Unable to join island.",
+    offline: "Cannot reach the lobby server. Please try again.", leaveFail: "Failed to leave queue. Please try again.",
+    expired: "Session expired. Please log in again.", login: "Please log in to play.", requestFail: "Lobby request failed.",
+    anotherTab: "Lobby was opened in another tab. Refresh this page to reconnect here.",
+  },
+  pt: {
+    title: "Turbo Vice — Lobby das ilhas e fila automática", language: "Idioma", feature: "💡 Sugerir recursos", logout: "Sair",
+    dismiss: "Fechar", progression: "Progressão em 10 ilhas", selectIsland: "Escolha sua ilha", loading: "Carregando ilhas…",
+    loadingList: "Carregando ilhas disponíveis…", autoQueue: "Fila automática ao vivo", island: "Ilha", queued: "Na fila",
+    position: "Posição na fila", wait: "Espera estimada", cancelQueue: "Cancelar fila", dispatch: "Acesso às ilhas e salas",
+    driver: "Motorista", level: "Nv", healthy: "Normal", elevated: "Movimentado", saturated: "Lotado", critical: "Crítico",
+    connecting: "Conectando", health: "{players} jogadores · {rooms} salas", open: "{unlocked} de {total} ilhas abertas desbloqueadas",
+    none: "Nenhuma ilha está disponível no momento.", last: "Última jogada", story: "História", online: "{count} online",
+    joining: "Entrando…", play: "Jogar", playIsland: "Jogar em {name}", finish: "Conclua Vice Key", locked: "Bloqueada",
+    queuePosition: "#{position} de {total}", queueWait: "Aguardando vaga na sala…", joinFail: "Não foi possível entrar na ilha.",
+    offline: "Não foi possível conectar ao servidor do lobby. Tente novamente.", leaveFail: "Não foi possível sair da fila. Tente novamente.",
+    expired: "Sua sessão expirou. Entre novamente.", login: "Entre na sua conta para jogar.", requestFail: "Falha na solicitação do lobby.",
+    anotherTab: "O lobby foi aberto em outra aba. Atualize esta página para reconectar aqui.",
+  },
+  es: {
+    title: "Turbo Vice — Sala de islas y cola automática", language: "Idioma", feature: "💡 Sugerir funciones", logout: "Cerrar sesión",
+    dismiss: "Cerrar", progression: "Progresión de 10 islas", selectIsland: "Elige tu isla", loading: "Cargando islas…",
+    loadingList: "Cargando islas disponibles…", autoQueue: "Cola automática en vivo", island: "Isla", queued: "En cola",
+    position: "Posición en la cola", wait: "Espera estimada", cancelQueue: "Cancelar cola", dispatch: "Acceso a islas y salas",
+    driver: "Conductor", level: "Nv", healthy: "Normal", elevated: "Con actividad", saturated: "Saturado", critical: "Crítico",
+    connecting: "Conectando", health: "{players} jugadores · {rooms} salas", open: "{unlocked} de {total} islas abiertas desbloqueadas",
+    none: "No hay islas disponibles en este momento.", last: "Última partida", story: "Historia", online: "{count} en línea",
+    joining: "Entrando…", play: "Jugar", playIsland: "Jugar en {name}", finish: "Completa Vice Key", locked: "Bloqueada",
+    queuePosition: "#{position} de {total}", queueWait: "Esperando un lugar en la sala…", joinFail: "No se pudo entrar en la isla.",
+    offline: "No se pudo conectar con el servidor de la sala. Inténtalo de nuevo.", leaveFail: "No se pudo salir de la cola. Inténtalo de nuevo.",
+    expired: "La sesión caducó. Vuelve a iniciar sesión.", login: "Inicia sesión para jugar.", requestFail: "Error en la solicitud de la sala.",
+    anotherTab: "La sala se abrió en otra pestaña. Actualiza esta página para conectarte de nuevo.",
+  },
 };
+let savedLanguage;
+try { savedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY); } catch {}
+let language = detectMissionLanguage({
+  search: location.search, saved: savedLanguage,
+  browser: navigator.languages?.length ? navigator.languages : [navigator.language],
+  server: window.__GAME_CONFIG__?.lang,
+});
+const languages = document.getElementById("lobbyLanguages");
+const t = (key, values = {}) => COPY[language][key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+
+function renderStaticCopy() {
+  document.documentElement.lang = LOCALE[language];
+  languages.setAttribute("aria-label", t("language"));
+  for (const button of languages.querySelectorAll("[data-language]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.language === language));
+  }
+  for (const node of document.querySelectorAll("[data-lobby-copy]")) {
+    node.textContent = t(node.dataset.lobbyCopy);
+  }
+  for (const node of document.querySelectorAll("[data-lobby-aria]")) {
+    node.setAttribute("aria-label", t(node.dataset.lobbyAria));
+  }
+}
+
+renderStaticCopy();
 
 const dom = {
   playerName: document.getElementById("playerName"),
@@ -55,7 +121,7 @@ function normalizeLevel(rawLevel) {
 
 function formatCash(rawCash) {
   const amount = Math.max(0, Math.floor(Number(rawCash) || 0));
-  return `$${amount.toLocaleString()}`;
+  return `$${amount.toLocaleString(LOCALE[language])}`;
 }
 
 function getRegionMeta(regionId) {
@@ -101,7 +167,7 @@ function redirectToGame({ ticket, roomId, regionId }) {
   const url =
     `game.html?ticket=${encodeURIComponent(ticket)}` +
     `&roomId=${encodeURIComponent(roomId)}` +
-    `&regionId=${encodeURIComponent(regionId)}`;
+    `&regionId=${encodeURIComponent(regionId)}&lang=${LOCALE[language]}`;
   location.href = url;
 }
 
@@ -130,7 +196,8 @@ async function initLobby() {
   }
 
   function isRegionUnlockedForUser(region) {
-    return Boolean(region) && userLevel() >= region.minLevel;
+    const live = region && state.regionStatsById.get(region.id);
+    return !!region && (live?.storyGate ? live.unlocked : userLevel() >= region.minLevel);
   }
 
   function getSelectedVisibleRegion() {
@@ -157,45 +224,44 @@ async function initLobby() {
   function renderPlayerInfo() {
     const lvl = userLevel();
     const cash = state.user?.money ?? state.user?.cash ?? 0;
-    dom.playerName.textContent = state.user?.username || "Driver";
-    dom.playerLevel.textContent = `Lv ${lvl}`;
+    dom.playerName.textContent = state.user?.username || t("driver");
+    dom.playerLevel.textContent = `${t("level")} ${lvl}`;
     dom.playerCash.textContent = formatCash(cash);
   }
 
   function renderServerHealth() {
     const srv = state.server;
     const rawStatus = String(srv?.status || "").toLowerCase();
-    const statusKey = HEALTH_LABELS[rawStatus] ? rawStatus : "healthy";
-    const label = srv ? HEALTH_LABELS[statusKey] : "Connecting";
+    const statusKey = ["healthy", "elevated", "saturated", "critical"].includes(rawStatus) ? rawStatus : "healthy";
+    const label = t(srv ? statusKey : "connecting");
 
     dom.serverHealthBadge.className = `health-badge${srv ? ` status-${statusKey}` : ""}`;
     dom.serverHealthLabel.textContent = label;
 
     const totalPlayers = Number(srv?.totalPlayers ?? 0);
     const activeRooms = Number(srv?.activeRooms ?? 0);
-    dom.serverHealthMeta.textContent = `${totalPlayers} players · ${activeRooms} rooms`;
+    dom.serverHealthMeta.textContent = t("health", { players: totalPlayers, rooms: activeRooms });
   }
 
   function renderIslandGrid() {
     if (!state.lobbyLoaded) {
-      dom.unlockSummary.textContent = "Loading islands…";
-      dom.islandGrid.replaceChildren(el("div", "room-empty", "Loading available islands…"));
+      dom.unlockSummary.textContent = t("loading");
+      dom.islandGrid.replaceChildren(el("div", "room-empty", t("loadingList")));
       return;
     }
 
     const regions = state.visibleRegions;
     if (regions.length === 0) {
-      dom.unlockSummary.textContent = "0 islands open";
-      dom.islandGrid.replaceChildren(el("div", "room-empty", "No islands are currently enabled."));
+      dom.unlockSummary.textContent = t("open", { unlocked: 0, total: 0 });
+      dom.islandGrid.replaceChildren(el("div", "room-empty", t("none")));
       return;
     }
 
-    const lvl = userLevel();
     const lastPlayedRegionId = getLastPlayedRegionId();
     let unlockedCount = 0;
     const cards = regions.map((baseRegion) => {
       const live = state.regionStatsById.get(baseRegion.id) || baseRegion;
-      const unlocked = lvl >= baseRegion.minLevel;
+      const unlocked = isRegionUnlockedForUser(baseRegion);
       if (unlocked) unlockedCount += 1;
 
       const selected = state.selectedRegionId === baseRegion.id;
@@ -216,29 +282,29 @@ async function initLobby() {
         el("span", "island-name", baseRegion.name)
       );
       if (baseRegion.id === lastPlayedRegionId) {
-        nameWrap.append(el("span", "last-played-pill", "Last played"));
+        nameWrap.append(el("span", "last-played-pill", t("last")));
       }
-      const badge = el("span", "lv-badge", `Lv ${baseRegion.minLevel}+`);
+      const badge = el("span", "lv-badge", live.storyGate ? t("story") : `${t("level")} ${baseRegion.minLevel}+`);
       top.append(nameWrap, badge);
 
       const footer = el("div", "island-footer");
       footer.append(
-        el("span", "island-pop", `${playerCount} online`)
+        el("span", "island-pop", t("online", { count: playerCount }))
       );
 
       if (unlocked) {
         // Visual only: the whole card is the button, clicking anywhere plays.
-        const playBtn = el("span", "btn btn-primary island-play-btn", state.joining && selected ? "Dispatching..." : "Play");
+        const playBtn = el("span", "btn btn-primary island-play-btn", t(state.joining && selected ? "joining" : "play"));
         playBtn.setAttribute("aria-hidden", "true");
         footer.append(playBtn);
       } else {
-        footer.append(el("span", "island-state-tag", `Locked · Lv ${baseRegion.minLevel}`));
+        footer.append(el("span", "island-state-tag", live.storyGate ? t("finish") : `${t("locked")} · ${t("level")} ${baseRegion.minLevel}`));
       }
 
       card.append(top, footer);
 
       if (unlocked) {
-        card.setAttribute("aria-label", `Play ${baseRegion.name}`);
+        card.setAttribute("aria-label", t("playIsland", { name: baseRegion.name }));
         card.addEventListener("click", () => {
           if (state.joining) return;
           state.selectedRegionId = baseRegion.id;
@@ -250,7 +316,7 @@ async function initLobby() {
       return card;
     });
 
-    dom.unlockSummary.textContent = `${unlockedCount} of ${regions.length} open islands unlocked`;
+    dom.unlockSummary.textContent = t("open", { unlocked: unlockedCount, total: regions.length });
     dom.islandGrid.replaceChildren(...cards);
   }
 
@@ -262,15 +328,15 @@ async function initLobby() {
     }
 
     const region = getRegionMeta(q.regionId);
-    const targetName = region ? `#${region.index} ${region.name}` : q.regionId || "Island";
+    const targetName = region ? `#${region.index} ${region.name}` : q.regionId || t("island");
     const pos = Math.max(1, Number(q.position ?? 1));
     const total = Math.max(pos, Number(q.queueLength ?? pos));
     const waitSec = Math.max(1, Number(q.estimatedWaitSec ?? 5));
 
     dom.queueTargetIsland.textContent = targetName;
-    dom.queuePosition.textContent = `#${pos} of ${total}`;
+    dom.queuePosition.textContent = t("queuePosition", { position: pos, total });
     dom.queueWait.textContent = `~${waitSec}s`;
-    dom.queueReason.textContent = q.reason || "Waiting for room capacity...";
+    dom.queueReason.textContent = q.reason || t("queueWait");
     dom.queuePanel.hidden = false;
   }
 
@@ -343,10 +409,10 @@ async function initLobby() {
   function handleHttpJoinResponse(res) {
     if (!res.ok) {
       if (res.status === 401 || res.status === 403 && res.data?.error === "unauthorized") {
-        redirectToLanding("Session expired. Please log in again.", true);
+        redirectToLanding(t("expired"), true);
         return;
       }
-      showAlert(res.data?.message || res.data?.error || "Unable to join island.");
+      showAlert(res.data?.message || res.data?.error || t("joinFail"));
       return;
     }
 
@@ -381,7 +447,7 @@ async function initLobby() {
       });
       handleHttpJoinResponse(res);
     } catch {
-      showAlert("Cannot reach the lobby server. Please try again.");
+      showAlert(t("offline"));
     } finally {
       setJoining(false);
     }
@@ -400,7 +466,7 @@ async function initLobby() {
       await apiJson("/lobby/leave-queue", { method: "POST" });
       clearQueuePanel();
     } catch {
-      showAlert("Failed to leave queue. Please try again.");
+      showAlert(t("leaveFail"));
     } finally {
       dom.cancelQueueBtn.disabled = false;
     }
@@ -412,7 +478,7 @@ async function initLobby() {
       if (res.ok && res.data) {
         applyLobbyState(res.data);
       } else if (res.status === 401) {
-        redirectToLanding("Session expired. Please log in again.", true);
+        redirectToLanding(t("expired"), true);
       }
     } catch {
       // WebSocket connection or retry will populate once reachable.
@@ -433,7 +499,7 @@ async function initLobby() {
     if (state.unloading) return;
     const activeToken = getToken() || state.token;
     if (!activeToken) {
-      redirectToLanding("Please log in to play.");
+      redirectToLanding(t("login"));
       return;
     }
 
@@ -468,7 +534,7 @@ async function initLobby() {
       } else if (msg.type === "lobby_queue_left") {
         clearQueuePanel();
       } else if (msg.type === "error") {
-        showAlert(msg.message || msg.code || "Lobby request failed.");
+        showAlert(msg.message || msg.code || t("requestFail"));
       }
     });
 
@@ -476,11 +542,11 @@ async function initLobby() {
       if (state.ws === ws) state.ws = null;
       if (state.unloading) return;
       if (event.code === 4001) {
-        redirectToLanding("Session expired. Please log in again.", true);
+        redirectToLanding(t("expired"), true);
         return;
       }
       if (event.code === 4002) {
-        showAlert("Lobby was opened in another tab. Refresh this page to reconnect here.");
+        showAlert(t("anotherTab"));
         return;
       }
       scheduleWsReconnect();
@@ -511,6 +577,21 @@ async function initLobby() {
       location.href = "landing.html";
     }
   }
+
+  languages.addEventListener("click", (event) => {
+    const next = event.target.closest("[data-language]")?.dataset.language;
+    if (!Object.hasOwn(LOCALE, next)) return;
+    language = next;
+    try { localStorage.setItem(LANGUAGE_STORAGE_KEY, next); } catch {}
+    const url = new URL(location.href);
+    url.searchParams.set("lang", LOCALE[next]);
+    history.replaceState(history.state, "", url);
+    renderStaticCopy();
+    renderPlayerInfo();
+    renderServerHealth();
+    renderIslandGrid();
+    renderQueuePanel();
+  });
 
   dom.alertCloseBtn.addEventListener("click", hideAlert);
   dom.cancelQueueBtn.addEventListener("click", cancelQueue);

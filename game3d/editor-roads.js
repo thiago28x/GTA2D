@@ -14,9 +14,66 @@ import {
 const OVERLAY_Y = 0.34;
 const NODE_Y = 0.48;
 const SNAP_RADIUS = 4.2;
+const CUT_MIN_LENGTH = 0.75;
+const CUT_CURVE_TOLERANCE = 0.12;
 
 function round2(n) {
   return Math.round(n * 100) / 100;
+}
+
+function hasDistinctRoadPoints(points) {
+  if (!Array.isArray(points) || points.length < 2) return false;
+  const [x0, z0] = points[0];
+  return points.some(([x, z], i) => i > 0 && Math.hypot(x - x0, z - z0) > 0.05);
+}
+
+function traceRoad(road, maxStep = 3.5) {
+  const spans = [];
+  const points = sampleRoadCurve(road.points, road.smooth, maxStep, spans);
+  for (let i = 0; i < spans.length; i++) spans[i].end = spans[i + 1]?.start ?? points.length - 1;
+  return { road, points, spans };
+}
+
+function traceRoadForCut(road) {
+  if (!road.smooth || road.points.length < 3) return { points: road.points, pinned: null };
+  const { points, spans } = traceRoad(road, 1.5);
+  const pinned = new Set();
+  // Preserve authored waypoints exactly, independently of the curve samples.
+  for (const span of spans) {
+    points[span.start] = road.points[span.from];
+    pinned.add(points[span.start]);
+  }
+  return { points, spans, pinned };
+}
+
+function simplifyCutFragment(points, pinned) {
+  if (!pinned || points.length < 3) return points;
+  // Error-bounded polyline simplification between authored handles. A straight
+  // run adds no editable vertices just for being long; bends keep the samples
+  // that matter. First/last (including cut points) are always retained.
+  const keep = new Set([0, points.length - 1]);
+  const ranges = [];
+  let a = 0;
+  for (let b = 1; b < points.length; b++) {
+    if (b !== points.length - 1 && !pinned.has(points[b])) continue;
+    keep.add(b);
+    ranges.push([a, b]);
+    a = b;
+  }
+  while (ranges.length) {
+    const [a, b] = ranges.pop();
+    let furthest = -1, maxError = CUT_CURVE_TOLERANCE;
+    for (let i = a + 1; i < b; i++) {
+      const { dist } = closestPointOnSegment2D(...points[i], ...points[a], ...points[b]);
+      if (dist <= maxError) continue;
+      maxError = dist;
+      furthest = i;
+    }
+    if (furthest < 0) continue;
+    keep.add(furthest);
+    ranges.push([a, furthest], [furthest, b]);
+  }
+  return points.filter((_, i) => keep.has(i));
 }
 
 export class RoadEditorController {
@@ -31,7 +88,8 @@ export class RoadEditorController {
     this.onStatus = onStatus;
 
     this.active = false;
-    this.tool = "select"; // "select" | "draw"
+    this.tool = "select"; // "select" | "draw" | "cut"
+    this.cut = null;
     this.drawOptions = {
       type: "suburb",
       sidewalk: "standard",
@@ -48,6 +106,8 @@ export class RoadEditorController {
 
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
+    this.selectedSectionIndex = -1;
+    this.selectedNodes = new Map(); // roadId -> Set<nodeIndex>
     this.drawingPoints = [];
     this.drawingRoadId = null;
     this.hoverPoint = null;
@@ -61,6 +121,7 @@ export class RoadEditorController {
     this.scene.add(this.overlayGroup);
 
     this.nodeHandles = []; // { mesh, roadId, nodeIndex }
+    this.sectionPaths = new Map();
 
     // Materials
     this.matLineIdle = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthTest: false });
@@ -83,11 +144,58 @@ export class RoadEditorController {
     this.snapRing.renderOrder = 1002;
     this.snapRing.visible = false;
     this.scene.add(this.snapRing);
+
+    // Reuse one high-contrast halo; hovering shouldn't rebuild all roads.
+    this.nodeHover = new THREE.Group();
+    const halo = (inner, outer, color, order, height) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 32),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = height;
+      ring.renderOrder = order;
+      this.nodeHover.add(ring);
+    };
+    halo(1.02, 1.58, 0x172632, 1004, 0);
+    halo(1.14, 1.46, 0x7cf4ff, 1005, 0.01);
+    this.nodeHover.visible = false;
+    this.scene.add(this.nodeHover);
+
+    const highlight = (color, order, opacity) => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+        color, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, opacity,
+      }));
+      mesh.renderOrder = order;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      return mesh;
+    };
+    this.hoverSectionMesh = highlight(0x7cf4ff, 1002, 0.78);
+    this.selectedSectionMesh = highlight(0xffa347, 1003, 0.94);
+
+    this.cutOverlay = new THREE.Group();
+    this.cutOverlay.visible = false;
+    const cutMaterial = new THREE.MeshBasicMaterial({ color: 0xff4e67, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const cutBarGeometry = new THREE.PlaneGeometry(1, 0.36).rotateX(-Math.PI / 2);
+    this.cutBars = [0, 1].map(() => {
+      const bar = new THREE.Mesh(cutBarGeometry, cutMaterial);
+      bar.renderOrder = 1007;
+      this.cutOverlay.add(bar);
+      return bar;
+    });
+    this.cutBand = new THREE.Mesh(new THREE.BufferGeometry(), cutMaterial.clone());
+    this.cutBand.material.transparent = true;
+    this.cutBand.material.opacity = 0.55;
+    this.cutBand.renderOrder = 1006;
+    this.cutBand.frustumCulled = false;
+    this.cutOverlay.add(this.cutBand);
+    this.scene.add(this.cutOverlay);
   }
 
   setActive(flag) {
     this.active = Boolean(flag);
     this.overlayGroup.visible = this.active;
+    this.updateNodeHover(null);
     if (!this.active) {
       this.cancelDrawing(false);
       this.snapRing.visible = false;
@@ -99,7 +207,14 @@ export class RoadEditorController {
   }
 
   setTool(tool) {
-    this.tool = tool === "draw" ? "draw" : "select";
+    const road = tool === "cut" ? this.getSelectedRoad() : null;
+    if (tool === "cut" && !road) {
+      this.onStatus?.("Select the road you want to cut first.");
+      return;
+    }
+    this.cut = null;
+    this.cutOverlay.visible = false;
+    this.tool = tool === "draw" || tool === "cut" ? tool : "select";
     if (this.tool !== "draw") {
       if (this.drawingRoadId) this.cancelDrawing(false);
       this.drawingPoints = [];
@@ -108,6 +223,16 @@ export class RoadEditorController {
       this.snapRing.visible = false;
     }
     this.rebuildOverlay();
+    if (road) {
+      // Trace the original spline for aiming the cut, not for storing handles.
+      const { points, pinned } = traceRoadForCut(road);
+      const arc = [0];
+      for (let i = 1; i < points.length; i++) {
+        arc.push(arc[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+      }
+      this.cut = { road, points, arc, pinned, first: null, hover: null };
+      this.onStatus?.("Cut Section: click the first cut on the selected road. Esc or right-click cancels.");
+    }
     this.onSelectionChange?.();
   }
 
@@ -116,11 +241,161 @@ export class RoadEditorController {
     return this.getRoads().find((r) => r.id === this.selectedRoadId) || null;
   }
 
-  selectRoad(roadId, nodeIndex = -1) {
+  getSelectedNodeCount() {
+    let total = 0;
+    for (const set of this.selectedNodes.values()) total += set.size;
+    return total;
+  }
+
+  getSelectedRoadCount() {
+    let count = 0;
+    for (const set of this.selectedNodes.values()) {
+      if (set.size > 0) count++;
+    }
+    return count;
+  }
+
+  isNodeSelected(roadId, nodeIndex) {
+    return Boolean(this.selectedNodes.get(roadId)?.has(nodeIndex));
+  }
+
+  pruneSelection() {
+    const roadsById = new Map(this.getRoads().map((r) => [r.id, r]));
+    for (const [roadId, set] of [...this.selectedNodes.entries()]) {
+      const road = roadsById.get(roadId);
+      if (!road) {
+        this.selectedNodes.delete(roadId);
+        continue;
+      }
+      for (const idx of [...set]) {
+        if (idx < 0 || idx >= road.points.length) set.delete(idx);
+      }
+      if (set.size === 0) this.selectedNodes.delete(roadId);
+    }
+    if (this.selectedRoadId && !roadsById.has(this.selectedRoadId)) {
+      this.selectedRoadId = null;
+      this.selectedNodeIndex = -1;
+      this.selectedSectionIndex = -1;
+    }
+    if (!this.selectedRoadId && this.selectedNodes.size > 0) {
+      this.selectedRoadId = this.selectedNodes.keys().next().value;
+    }
+    const road = this.selectedRoadId ? roadsById.get(this.selectedRoadId) : null;
+    if (!road || this.selectedNodeIndex >= road.points.length) {
+      this.selectedNodeIndex = -1;
+    }
+    if (this.selectedNodes.size === 1) {
+      const [onlyRoadId, onlySet] = this.selectedNodes.entries().next().value;
+      this.selectedRoadId = onlyRoadId;
+      this.selectedNodeIndex = onlySet.size === 1 ? onlySet.values().next().value : -1;
+    } else if (this.selectedNodes.size > 1) {
+      this.selectedNodeIndex = -1;
+    }
+  }
+
+  selectNodes(entries, { additive = false } = {}) {
+    if (!additive) this.selectedNodes.clear();
+    const roadsById = new Map(this.getRoads().map((r) => [r.id, r]));
+    for (const entry of entries || []) {
+      if (!entry) continue;
+      const road = roadsById.get(entry.roadId);
+      if (!road || entry.nodeIndex < 0 || entry.nodeIndex >= road.points.length) continue;
+      let set = this.selectedNodes.get(road.id);
+      if (!set) {
+        set = new Set();
+        this.selectedNodes.set(road.id, set);
+      }
+      set.add(entry.nodeIndex);
+    }
+    this.selectedSectionIndex = -1;
+    if (this.selectedNodes.size > 0) {
+      if (!this.selectedRoadId || !this.selectedNodes.has(this.selectedRoadId)) {
+        this.selectedRoadId = this.selectedNodes.keys().next().value;
+      }
+    } else if (!additive) {
+      this.selectedRoadId = null;
+    }
+    this.pruneSelection();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+
+    const count = this.getSelectedNodeCount();
+    const roadCount = this.getSelectedRoadCount();
+    if (count > 0) {
+      const roadLabel = roadCount === 1 ? "1 road" : `${roadCount} roads`;
+      this.onStatus?.(
+        count === 1
+          ? "Selected 1 road vertex. Press Delete or Backspace to remove."
+          : `Selected ${count} road vertices (${roadLabel}). Press Delete or Backspace to remove.`
+      );
+    } else {
+      this.onStatus?.("No road vertices in selection box.");
+    }
+  }
+
+  toggleNodeSelection(roadId, nodeIndex) {
+    const road = this.getRoads().find((r) => r.id === roadId);
+    if (!road || nodeIndex < 0 || nodeIndex >= road.points.length) return false;
+    let set = this.selectedNodes.get(road.id);
+    if (set?.has(nodeIndex)) {
+      set.delete(nodeIndex);
+      if (set.size === 0) this.selectedNodes.delete(road.id);
+    } else {
+      if (!set) {
+        set = new Set();
+        this.selectedNodes.set(road.id, set);
+      }
+      set.add(nodeIndex);
+      this.selectedRoadId = road.id;
+    }
+    this.selectedSectionIndex = -1;
+    this.pruneSelection();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    const count = this.getSelectedNodeCount();
+    if (count > 0) {
+      this.onStatus?.(`${count} road ${count === 1 ? "vertex" : "vertices"} selected. Press Delete or Backspace to remove.`);
+    }
+    return true;
+  }
+
+  handleShiftClick(groundPt, { cameraHalfH = 50 } = {}) {
+    if (!this.active || this.tool !== "select" || !groundPt) return false;
+    const hit = this.pickAtGround(groundPt.x, groundPt.z, cameraHalfH);
+    if (hit?.kind === "node") {
+      return this.toggleNodeSelection(hit.road.id, hit.nodeIndex);
+    }
+    if (hit && hit.kind !== "node" && hit.road.id === this.selectedRoadId) {
+      const insertAt = this.findInsertIndex(hit.road, hit.proj.x, hit.proj.z);
+      hit.road.points.splice(insertAt, 0, [round2(hit.proj.x), round2(hit.proj.z)]);
+      this.selectedNodeIndex = insertAt;
+      this.selectedSectionIndex = -1;
+      this.selectedNodes.clear();
+      this.selectedNodes.set(hit.road.id, new Set([insertAt]));
+      this.onRoadsLiveChange?.();
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
+      this.onRoadsCommit?.(`Inserted control node #${insertAt + 1} on ${hit.road.name}.`);
+      return true;
+    }
+    return false;
+  }
+
+  getSelectedSection() {
+    if (this.selectedNodeIndex >= 0 || this.getSelectedNodeCount() > 0 || this.selectedSectionIndex < 0) return null;
+    return this.sectionPaths.get(this.selectedRoadId)?.spans.find(s => s.from === this.selectedSectionIndex) || null;
+  }
+
+  selectRoad(roadId, nodeIndex = -1, sectionIndex = -1) {
     const road = roadId ? this.getRoads().find((r) => r.id === roadId) : null;
     this.selectedRoadId = road ? road.id : null;
     this.selectedNodeIndex =
       road && nodeIndex >= 0 && nodeIndex < road.points.length ? nodeIndex : -1;
+    this.selectedSectionIndex = road && this.selectedNodeIndex < 0 ? sectionIndex : -1;
+    this.selectedNodes.clear();
+    if (road && this.selectedNodeIndex >= 0) {
+      this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
+    }
     this.rebuildOverlay();
     this.onSelectionChange?.();
   }
@@ -128,6 +403,8 @@ export class RoadEditorController {
   clearSelection() {
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
+    this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
     this.rebuildOverlay();
     this.onSelectionChange?.();
   }
@@ -176,40 +453,128 @@ export class RoadEditorController {
     return { x: round2(sx), z: round2(sz), kind: "grid" };
   }
 
-  /**
-   * Finds which road or control node is under a ground point (x, z).
-   */
-  pickAtGround(x, z, cameraHalfH = 50) {
-    const roads = this.getRoads();
-    const nodePickRadius = Math.max(1.8, Math.min(4.2, cameraHalfH * 0.045));
-
-    // 1. Check control nodes on the currently selected road first
-    const sel = this.getSelectedRoad();
-    if (sel) {
-      let bestIdx = -1;
-      let bestDist = nodePickRadius;
-      for (let i = 0; i < sel.points.length; i++) {
-        const d = Math.hypot(x - sel.points[i][0], z - sel.points[i][1]);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
+  pickRoadNode(x, z, cameraHalfH) {
+    const selected = this.getSelectedRoad();
+    const range = Math.max(1.8, Math.min(4.2, cameraHalfH * 0.045));
+    let best = null, bestDist = Infinity;
+    const check = (road, i, radius) => {
+      const p = road.points[i];
+      if (!p) return;
+      // Small spans (including points left by Cut Section) still have a hittable middle.
+      for (const neighbor of [road.points[i - 1], road.points[i + 1]]) {
+        if (neighbor) radius = Math.min(radius, Math.max(0.08, Math.hypot(p[0] - neighbor[0], p[1] - neighbor[1]) * 0.34));
       }
-      if (bestIdx >= 0) {
-        return { kind: "node", road: sel, nodeIndex: bestIdx };
+      const dist = Math.hypot(x - p[0], z - p[1]);
+      if (dist < radius && dist < bestDist) {
+        bestDist = dist;
+        best = { kind: "node", road, nodeIndex: i };
+      }
+    };
+    if (selected) for (let i = 0; i < selected.points.length; i++) check(selected, i, range);
+    if (best) return best;
+    for (const road of this.getRoads()) {
+      if (road === selected || !road.points?.length) continue;
+      if (this.selectedNodes.has(road.id)) {
+        for (let i = 0; i < road.points.length; i++) check(road, i, range);
+      } else {
+        check(road, 0, range * 0.72);
+        if (road.points.length > 1) check(road, road.points.length - 1, range * 0.72);
       }
     }
+    return best;
+  }
 
-    // 2. Check all roads by distance to their sampled centerline (within road half-width + margin)
+  pickRoadSection(x, z, cameraHalfH) {
+    const radius = Math.max(1.15, Math.min(3.7, cameraHalfH * 0.04));
+    let best = null, limit = radius;
+    for (const { road, points, spans, bounds } of this.sectionPaths.values()) {
+      if (x < bounds.minX - radius || x > bounds.maxX + radius || z < bounds.minZ - radius || z > bounds.maxZ + radius) continue;
+      for (const span of spans) {
+        for (let i = span.start; i < span.end; i++) {
+          const proj = closestPointOnSegment2D(x, z, ...points[i], ...points[i + 1]);
+          if (proj.dist >= limit) continue;
+          limit = proj.dist;
+          best = { kind: "section", road, span, proj };
+        }
+      }
+    }
+    return best;
+  }
+
+  highlightSection(mesh, roadId, span) {
+    if (mesh.userData.span === span) return false;
+    mesh.userData.span = span;
+    const path = this.sectionPaths.get(roadId);
+    mesh.visible = Boolean(span && path);
+    if (!mesh.visible) return true;
+    const geo = mesh.geometry;
+    const count = (span.end - span.start) * 6;
+    let position = geo.getAttribute("position");
+    if (!position || position.count < count) {
+      geo.dispose();
+      position = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute("position", position);
+    }
+    const half = mesh === this.selectedSectionMesh ? 0.52 : 0.33;
+    const y = NODE_Y + 0.15;
+    let n = 0;
+    for (let i = span.start; i < span.end; i++) {
+      const [x, z] = path.points[i], [nx, nz] = path.points[i + 1];
+      const len = Math.hypot(nx - x, nz - z);
+      if (len < 0.05) continue;
+      const ox = (nz - z) * half / len, oz = (x - nx) * half / len;
+      position.setXYZ(n++, x + ox, y, z + oz);
+      position.setXYZ(n++, x - ox, y, z - oz);
+      position.setXYZ(n++, nx + ox, y, nz + oz);
+      position.setXYZ(n++, nx + ox, y, nz + oz);
+      position.setXYZ(n++, x - ox, y, z - oz);
+      position.setXYZ(n++, nx - ox, y, nz - oz);
+    }
+    geo.setDrawRange(0, n);
+    position.needsUpdate = true;
+    return true;
+  }
+
+  updatePickHover(groundPt, cameraHalfH = 50) {
+    const node = groundPt && this.pickRoadNode(groundPt.x, groundPt.z, cameraHalfH);
+    const hit = !node && groundPt && this.pickRoadSection(groundPt.x, groundPt.z, cameraHalfH);
+    const changed = this.updateNodeHover(node, cameraHalfH);
+    const span = hit?.road.id === this.selectedRoadId && hit.span.from === this.selectedSectionIndex ? null : hit?.span || null;
+    return this.highlightSection(this.hoverSectionMesh, hit?.road.id, span) || changed;
+  }
+
+  updateNodeHover(hit, cameraHalfH = 50) {
+    const halo = this.nodeHover;
+    if (!hit) {
+      const changed = halo.visible;
+      halo.visible = false;
+      return changed;
+    }
+    const [x, z] = hit.road.points[hit.nodeIndex];
+    const scale = THREE.MathUtils.clamp(cameraHalfH / 20, 1, 2.3);
+    if (halo.visible && halo.position.x === x && halo.position.z === z && halo.scale.x === scale) return false;
+    halo.position.set(x, NODE_Y + 0.16, z);
+    halo.scale.setScalar(scale);
+    halo.visible = true;
+    return true;
+  }
+
+  /** Finds the selected control node or road under the pointer. */
+  pickAtGround(x, z, cameraHalfH = 50) {
+    const node = this.pickRoadNode(x, z, cameraHalfH);
+    if (node) return node;
+    const section = this.pickRoadSection(x, z, cameraHalfH);
+    if (section) return section;
+
+    // Check all roads by distance to their sampled centerline.
     let bestRoad = null;
     let bestScore = Infinity;
     let bestSegIdx = -1;
     let bestProj = null;
 
-    for (const road of roads) {
+    for (const { road, points: samples } of this.sectionPaths.values()) {
       const spec = getRoadTypeSpec(road.type);
       const hitRadius = Math.max(spec.width * 0.55, 2.8);
-      const samples = sampleRoadCurve(road.points, road.smooth, 4.0);
       for (let i = 0; i < samples.length - 1; i++) {
         const cp = closestPointOnSegment2D(x, z, samples[i][0], samples[i][1], samples[i + 1][0], samples[i + 1][1]);
         if (cp.dist <= hitRadius && cp.dist < bestScore) {
@@ -250,9 +615,172 @@ export class RoadEditorController {
     return bestIdx;
   }
 
+  cutPointAt(groundPt) {
+    const cut = this.cut;
+    if (!cut || !groundPt) return null;
+    const { points, arc, road } = cut;
+    let best = null;
+    let limit = getRoadTypeSpec(road.type).width / 2 + 1;
+    for (let i = 1; i < points.length; i++) {
+      if (arc[i] - arc[i - 1] < 0.05) continue;
+      const cp = closestPointOnSegment2D(groundPt.x, groundPt.z, ...points[i - 1], ...points[i]);
+      if (cp.dist >= limit) continue;
+      limit = cp.dist;
+      best = { x: round2(cp.x), z: round2(cp.z), i, s: arc[i - 1] + cp.t * (arc[i] - arc[i - 1]) };
+    }
+    return best && best.s >= CUT_MIN_LENGTH && arc.at(-1) - best.s >= CUT_MIN_LENGTH ? best : null;
+  }
+
+  showCutPreview(groundPt) {
+    const cut = this.cut;
+    if (!cut) return false;
+    const hover = this.cutPointAt(groundPt);
+    if (cut.hover?.x === hover?.x && cut.hover?.z === hover?.z && cut.hover?.i === hover?.i) return false;
+    cut.hover = hover;
+    this.updateCutOverlay();
+    return true;
+  }
+
+  updateCutOverlay() {
+    const { first, hover, points, road } = this.cut;
+    const y = NODE_Y + 0.2;
+    this.cutOverlay.visible = Boolean(first || hover);
+    for (const [index, pt] of [first, hover].entries()) {
+      const bar = this.cutBars[index];
+      bar.visible = Boolean(pt);
+      if (!pt) continue;
+      const [ax, az] = points[pt.i - 1], [bx, bz] = points[pt.i];
+      bar.position.set(pt.x, y + 0.01, pt.z);
+      bar.rotation.y = Math.atan2(bx - ax, bz - az);
+      bar.scale.x = getRoadTypeSpec(road.type).width + 0.4;
+    }
+    this.cutBand.visible = Boolean(first && hover);
+    if (!this.cutBand.visible) return;
+    const [a, b] = first.s <= hover.s ? [first, hover] : [hover, first];
+    const band = [[a.x, a.z], ...points.slice(a.i, b.i), [b.x, b.z]];
+    const geo = this.cutBand.geometry;
+    let position = geo.getAttribute("position");
+    if (!position || position.count < (band.length - 1) * 6) {
+      geo.dispose();
+      position = new THREE.BufferAttribute(new Float32Array(points.length * 18), 3).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute("position", position);
+    }
+    const width = getRoadTypeSpec(road.type).width * 0.28;
+    let index = 0;
+    for (let i = 1; i < band.length; i++) {
+      const [x, z] = band[i - 1], [nx, nz] = band[i];
+      const len = Math.hypot(nx - x, nz - z);
+      if (len < 0.05) continue;
+      const ox = (nz - z) * width / len, oz = (x - nx) * width / len;
+      position.setXYZ(index++, x + ox, y, z + oz);
+      position.setXYZ(index++, x - ox, y, z - oz);
+      position.setXYZ(index++, nx + ox, y, nz + oz);
+      position.setXYZ(index++, nx + ox, y, nz + oz);
+      position.setXYZ(index++, x - ox, y, z - oz);
+      position.setXYZ(index++, nx - ox, y, nz - oz);
+    }
+    geo.setDrawRange(0, index);
+    position.needsUpdate = true;
+  }
+
+  cutSectionAt(groundPt) {
+    const cut = this.cut;
+    const hit = this.cutPointAt(groundPt);
+    if (!cut || !hit) {
+      this.onStatus?.("Click the selected road, away from either original endpoint.");
+      return true;
+    }
+    if (!cut.first) {
+      cut.first = hit;
+      cut.hover = null;
+      this.updateCutOverlay();
+      this.onStatus?.("Click the other end of the section to remove. Esc or right-click cancels.");
+      return true;
+    }
+    const [a, b] = cut.first.s < hit.s ? [cut.first, hit] : [hit, cut.first];
+    if (b.s - a.s < CUT_MIN_LENGTH || Math.hypot(b.x - a.x, b.z - a.z) < 0.25) {
+      this.onStatus?.("Move the second cut farther along the road to leave a gap.");
+      return true;
+    }
+    const { road, points, pinned } = cut;
+    const left = points.slice(0, a.i);
+    const right = points.slice(b.i);
+    const leftEdge = left.at(-1), rightEdge = right[0];
+    const closeLeft = Math.hypot(leftEdge[0] - a.x, leftEdge[1] - a.z) < 0.06;
+    const closeRight = Math.hypot(rightEdge[0] - b.x, rightEdge[1] - b.z) < 0.06;
+    // A cut within a few centimeters of an authored handle reuses it.
+    if (!closeLeft || (pinned && !pinned.has(leftEdge))) {
+      if (closeLeft) left.pop();
+      left.push([a.x, a.z]);
+    }
+    if (!closeRight || (pinned && !pinned.has(rightEdge))) {
+      if (closeRight) right.shift();
+      right.unshift([b.x, b.z]);
+    }
+    if (left.length < 2 || right.length < 2) return true;
+    return this.removeRoadSpan(road, left, right, pinned);
+  }
+
+  removeRoadSpan(road, left, right, pinned) {
+    const roads = this.getRoads();
+    const index = roads.indexOf(road);
+    if (index < 0 || (!left.length && !right.length)) return false;
+    left = simplifyCutFragment(left, pinned);
+    right = simplifyCutFragment(right, pinned);
+    if (!hasDistinctRoadPoints(left)) left = [];
+    if (!hasDistinctRoadPoints(right)) right = [];
+    if (!left.length && !right.length) return this.deleteSelectedRoad();
+    const smooth = pinned ? false : road.smooth;
+    const start = left.length ? {
+      ...road, points: left, smooth, culDeSac: false, culDeSacStart: road.culDeSacStart ?? road.culDeSac,
+      culDeSacEnd: false, cutEnd: true,
+    } : null;
+    const end = right.length ? {
+      ...road, points: right, smooth, culDeSac: false, culDeSacStart: false,
+      culDeSacEnd: road.culDeSacEnd ?? road.culDeSac, cutStart: true,
+    } : null;
+    Object.assign(road, start || end);
+    if (start && end) {
+      let id;
+      do { id = road.id.slice(0, 60) + "-cut-" + (this.roadSeq++).toString(36); } while (roads.some(r => r.id === id));
+      roads.splice(index + 1, 0, { ...end, id, name: road.name.slice(0, 78) + " B" });
+    }
+    this.tool = "select";
+    this.selectedSectionIndex = -1;
+    this.selectedNodeIndex = start ? left.length - 1 : 0;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
+    this.onRoadsLiveChange?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    this.onRoadsCommit?.(start && end ? "Removed the road section and kept both ends." : "Removed the road section and kept the rest.");
+    return true;
+  }
+
+  deleteSelectedPart() {
+    if (this.tool !== "select" || this.draggingNode) return false;
+    if (this.getSelectedNodeCount() > 0) return this.deleteSelectedNode();
+    const section = this.getSelectedSection();
+    if (!section) {
+      if (this.getSelectedRoad()) return this.deleteSelectedRoad();
+      return false;
+    }
+    const road = this.getSelectedRoad();
+    const trace = this.sectionPaths.get(road.id);
+    if (!trace || trace.spans.length <= 1) return this.deleteSelectedRoad();
+    const baked = road.smooth && road.points.length > 2;
+    const dense = baked ? traceRoadForCut(road) : trace;
+    const span = dense.spans.find(s => s.from === section.from);
+    if (!span) return false;
+    const left = span.start > 0 ? (baked ? dense.points.slice(0, span.start + 1) : road.points.slice(0, span.from + 1)) : [];
+    const right = span.end < dense.points.length - 1 ? (baked ? dense.points.slice(span.end) : road.points.slice(span.to)) : [];
+    return this.removeRoadSpan(road, left, right, dense.pinned);
+  }
+
   // ---------- pointer handlers ----------
   handlePointerDown(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
     if (!this.active || !groundPt) return false;
+    if (this.tool === "cut") return e.button === 0 && this.cutSectionAt(groundPt);
 
     if (this.tool === "draw") {
       if (e.button === 2) {
@@ -288,10 +816,13 @@ export class RoadEditorController {
     const hit = this.pickAtGround(groundPt.x, groundPt.z, cameraHalfH);
 
     // Shift+Click on selected road inserts a control point right there
-    if (e.shiftKey && hit && hit.kind === "road" && hit.road.id === this.selectedRoadId) {
+    if (e.shiftKey && hit && hit.kind !== "node" && hit.road.id === this.selectedRoadId) {
       const insertAt = this.findInsertIndex(hit.road, hit.proj.x, hit.proj.z);
       hit.road.points.splice(insertAt, 0, [round2(hit.proj.x), round2(hit.proj.z)]);
       this.selectedNodeIndex = insertAt;
+      this.selectedSectionIndex = -1;
+      this.selectedNodes.clear();
+      this.selectedNodes.set(hit.road.id, new Set([insertAt]));
       this.onRoadsLiveChange?.();
       this.rebuildOverlay();
       this.onSelectionChange?.();
@@ -302,6 +833,9 @@ export class RoadEditorController {
     if (hit?.kind === "node") {
       this.selectedRoadId = hit.road.id;
       this.selectedNodeIndex = hit.nodeIndex;
+      this.selectedSectionIndex = -1;
+      this.selectedNodes.clear();
+      this.selectedNodes.set(hit.road.id, new Set([hit.nodeIndex]));
       this.draggingNode = {
         roadId: hit.road.id,
         nodeIndex: hit.nodeIndex,
@@ -310,6 +844,12 @@ export class RoadEditorController {
       };
       this.rebuildOverlay();
       this.onSelectionChange?.();
+      return true;
+    }
+
+    if (hit?.kind === "section") {
+      this.selectRoad(hit.road.id, -1, hit.span.from);
+      this.onStatus?.("Road section selected. N adds a node nearest your cursor; Delete removes the section.");
       return true;
     }
 
@@ -323,8 +863,9 @@ export class RoadEditorController {
     return false;
   }
 
-  handlePointerMove(e, groundPt, { gridSnap = 0.5 } = {}) {
-    if (!this.active || !groundPt) return false;
+  handlePointerMove(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
+    if (this.tool === "cut") return this.showCutPreview(this.active ? groundPt : null);
+    if (!this.active || !groundPt) return this.updatePickHover(null);
 
     if (this.tool === "draw") {
       const snapped = this.snapPoint(groundPt.x, groundPt.z, { gridSnap });
@@ -364,7 +905,7 @@ export class RoadEditorController {
       return true;
     }
 
-    return false;
+    return this.updatePickHover(groundPt, cameraHalfH);
   }
 
   handlePointerUp() {
@@ -453,6 +994,9 @@ export class RoadEditorController {
     if (!newRoad) return null;
     this.selectedRoadId = newRoad.id;
     this.selectedNodeIndex = newRoad.points.length - 1;
+    this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(newRoad.id, new Set([this.selectedNodeIndex]));
     this.tool = "select";
     this.syncDrawOptionsFromRoad(newRoad);
 
@@ -565,18 +1109,40 @@ export class RoadEditorController {
     );
   }
 
-  insertNodeOnSelected() {
+  insertNodeOnSelected(groundPt = null) {
     const road = this.getSelectedRoad();
     if (!road || road.points.length < 2) return false;
-    const segIdx =
+    const section = this.getSelectedSection();
+    if (section && this.tool !== "select") return false;
+    const segIdx = section?.from ?? (
       this.selectedNodeIndex >= 0 && this.selectedNodeIndex < road.points.length - 1
         ? this.selectedNodeIndex
-        : Math.max(0, Math.floor((road.points.length - 1) / 2));
+        : Math.max(0, Math.floor((road.points.length - 1) / 2))
+    );
     const a = road.points[segIdx];
-    const b = road.points[segIdx + 1];
-    const mid = [round2((a[0] + b[0]) * 0.5), round2((a[1] + b[1]) * 0.5)];
-    road.points.splice(segIdx + 1, 0, mid);
+    const b = road.points[section?.to ?? segIdx + 1];
+    let point = [round2((a[0] + b[0]) * 0.5), round2((a[1] + b[1]) * 0.5)];
+    if (section) {
+      // Project only onto the highlighted span, including any curve in it.
+      const { points } = this.sectionPaths.get(road.id);
+      const x = groundPt?.x ?? point[0], z = groundPt?.z ?? point[1];
+      let nearest = null;
+      for (let i = section.start; i < section.end; i++) {
+        const proj = closestPointOnSegment2D(x, z, ...points[i], ...points[i + 1]);
+        if (!nearest || proj.dist < nearest.dist) nearest = proj;
+      }
+      if (!nearest) return false;
+      point = [round2(nearest.x), round2(nearest.z)];
+      if ([a, b].some(([x, z]) => Math.hypot(x - point[0], z - point[1]) <= 0.05)) {
+        this.onStatus?.("Aim a little farther from the existing road node.");
+        return false;
+      }
+    }
+    road.points.splice(segIdx + 1, 0, point);
     this.selectedNodeIndex = segIdx + 1;
+    this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
@@ -611,6 +1177,9 @@ export class RoadEditorController {
     this.getRoads().push(copy);
     this.selectedRoadId = copy.id;
     this.selectedNodeIndex = 0;
+    this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
+    this.selectedNodes.set(copy.id, new Set([0]));
 
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
@@ -620,20 +1189,85 @@ export class RoadEditorController {
   }
 
   deleteSelectedNode() {
-    const road = this.getSelectedRoad();
-    if (!road) return false;
-    if (this.selectedNodeIndex < 0 || this.selectedNodeIndex >= road.points.length) {
-      return this.deleteSelectedRoad();
+    if (this.tool !== "select" || this.draggingNode) return false;
+    this.pruneSelection();
+
+    // Ensure a single selectedNodeIndex is included even if set externally.
+    if (this.getSelectedNodeCount() === 0 && this.selectedRoadId && this.selectedNodeIndex >= 0) {
+      const road = this.getSelectedRoad();
+      if (road && this.selectedNodeIndex < road.points.length) {
+        this.selectedNodes.set(road.id, new Set([this.selectedNodeIndex]));
+      }
     }
-    if (road.points.length <= 2) {
-      return this.deleteSelectedRoad();
+
+    if (this.getSelectedNodeCount() === 0) {
+      const road = this.getSelectedRoad();
+      if (road && road.points.length <= 2) return this.deleteSelectedRoad();
+      this.onStatus?.("Select one or more road vertices to remove (Shift+drag to box-select).");
+      return false;
     }
-    road.points.splice(this.selectedNodeIndex, 1);
-    this.selectedNodeIndex = Math.min(this.selectedNodeIndex, road.points.length - 1);
+
+    const roads = this.getRoads();
+    let removedVertices = 0;
+    let removedRoads = 0;
+    let modifiedRoads = 0;
+    let lastKeptRoadId = null;
+    let lastKeptNodeIndex = -1;
+
+    for (let rIdx = roads.length - 1; rIdx >= 0; rIdx--) {
+      const road = roads[rIdx];
+      const indices = this.selectedNodes.get(road.id);
+      if (!indices || indices.size === 0) continue;
+
+      let count = 0;
+      const remaining = [];
+      for (let i = 0; i < road.points.length; i++) {
+        if (indices.has(i)) count++;
+        else remaining.push(road.points[i]);
+      }
+      if (count === 0) continue;
+      removedVertices += count;
+
+      // No minimum road length / vertex requirement: if fewer than 2 distinct
+      // vertices remain, delete the road immediately instead of blocking.
+      if (!hasDistinctRoadPoints(remaining)) {
+        roads.splice(rIdx, 1);
+        removedRoads++;
+      } else {
+        road.points = remaining;
+        modifiedRoads++;
+        lastKeptRoadId = road.id;
+        const minDeleted = Math.min(...indices);
+        lastKeptNodeIndex = Math.max(0, Math.min(remaining.length - 1, minDeleted - 1));
+      }
+    }
+
+    if (removedVertices === 0) return false;
+
+    this.selectedNodes.clear();
+    this.selectedSectionIndex = -1;
+    if (modifiedRoads === 1 && removedRoads === 0 && lastKeptRoadId) {
+      this.selectedRoadId = lastKeptRoadId;
+      this.selectedNodeIndex = lastKeptNodeIndex;
+      this.selectedNodes.set(lastKeptRoadId, new Set([lastKeptNodeIndex]));
+    } else {
+      this.selectedRoadId = null;
+      this.selectedNodeIndex = -1;
+    }
+
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
-    this.onRoadsCommit?.(`Deleted control node from ${road.name}.`);
+
+    let message;
+    if (removedRoads > 0 && modifiedRoads === 0) {
+      message = removedRoads === 1 ? "Deleted road." : `Deleted ${removedRoads} roads.`;
+    } else if (removedRoads > 0) {
+      message = `Removed ${removedVertices} vertices and deleted ${removedRoads} road(s).`;
+    } else {
+      message = removedVertices === 1 ? "Removed 1 road vertex." : `Removed ${removedVertices} road vertices.`;
+    }
+    this.onRoadsCommit?.(message);
     return true;
   }
 
@@ -647,6 +1281,8 @@ export class RoadEditorController {
     roads.splice(idx, 1);
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
+    this.selectedSectionIndex = -1;
+    this.selectedNodes.clear();
     this.onRoadsLiveChange?.();
     this.rebuildOverlay();
     this.onSelectionChange?.();
@@ -656,6 +1292,15 @@ export class RoadEditorController {
 
   // ---------- 3D overlay ----------
   rebuildOverlay() {
+    if (this.cut) {
+      this.cut = null;
+      if (this.tool === "cut") this.tool = "select";
+    }
+    this.cutOverlay.visible = false;
+    this.updateNodeHover(null);
+    this.highlightSection(this.hoverSectionMesh, null, null);
+    this.highlightSection(this.selectedSectionMesh, null, null);
+    this.sectionPaths.clear();
     while (this.overlayGroup.children.length > 0) {
       const child = this.overlayGroup.children[0];
       this.overlayGroup.remove(child);
@@ -668,9 +1313,18 @@ export class RoadEditorController {
 
     const roads = this.getRoads();
     for (const road of roads) {
-      const isSel = road.id === this.selectedRoadId;
-      const samples = sampleRoadCurve(road.points, road.smooth, 3.5);
+      const roadSelNodes = this.selectedNodes.get(road.id);
+      const hasSelNodes = Boolean(roadSelNodes && roadSelNodes.size > 0);
+      const isSel = road.id === this.selectedRoadId || hasSelNodes;
+      const trace = traceRoad(road);
+      const samples = trace.points;
       if (samples.length >= 2) {
+        const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+        for (const [x, z] of samples) {
+          bounds.minX = Math.min(bounds.minX, x); bounds.maxX = Math.max(bounds.maxX, x);
+          bounds.minZ = Math.min(bounds.minZ, z); bounds.maxZ = Math.max(bounds.maxZ, z);
+        }
+        this.sectionPaths.set(road.id, { ...trace, bounds });
         const verts = samples.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + (isSel ? 0.04 : 0), z));
         const lineGeo = new THREE.BufferGeometry().setFromPoints(verts);
         const line = new THREE.Line(lineGeo, isSel ? this.matLineSelected : this.matLineIdle);
@@ -680,13 +1334,13 @@ export class RoadEditorController {
 
       if (isSel) {
         road.points.forEach(([x, z], idx) => {
-          const isActiveNode = idx === this.selectedNodeIndex;
+          const isActiveNode = Boolean(roadSelNodes?.has(idx)) || (road.id === this.selectedRoadId && idx === this.selectedNodeIndex);
           const m = new THREE.Mesh(
             this.geoNodeBig,
             isActiveNode ? this.matNodeActive : this.matNodeSelectedRoad
           );
-          m.position.set(x, NODE_Y, z);
-          m.renderOrder = 1001;
+          m.position.set(x, NODE_Y + (isActiveNode ? 0.02 : 0), z);
+          m.renderOrder = isActiveNode ? 1002 : 1001;
           this.overlayGroup.add(m);
           this.nodeHandles.push({ mesh: m, roadId: road.id, nodeIndex: idx });
         });
@@ -701,6 +1355,8 @@ export class RoadEditorController {
         }
       }
     }
+
+    if (this.tool === "select") this.highlightSection(this.selectedSectionMesh, this.selectedRoadId, this.getSelectedSection());
 
     // Live drawing preview
     if (this.tool === "draw" && this.drawingPoints.length > 0) {

@@ -1,8 +1,12 @@
+import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
+
 function makeRng(seed) {
-  let s = (seed >>> 0) || 1;
+  let s = (Math.floor(Number(seed)) >>> 0) || 1;
   return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -492,8 +496,8 @@ const STAND_WORDS = ["HONEY", "FRUIT", "BAIT", "TACOS", "JUICE", "BOATS", "FISH"
 
 export const BUILDING_CATEGORIES = [
   // Residential zoning, split by class/lifestyle so districts read at a glance.
-  { id: "family", label: "Family Homes — White Picket Fence", zone: "residential", tier: "middle" },
-  { id: "stilt", label: "Stilt & Waterfront Homes", zone: "residential", tier: "middle" },
+  { id: "family", label: "Middle Class", zone: "residential", tier: "middle" },
+  { id: "stilt", label: "Stilt & Waterfront Homes", zone: "residential", tier: "poor" },
   { id: "trailer", label: "White Trash Trailer Park", zone: "residential", tier: "poor" },
   { id: "rich", label: "Rich Condos & Mansions", zone: "residential", tier: "rich" },
   // Tourism is its own economy: hotels cluster on the beach strip.
@@ -503,9 +507,26 @@ export const BUILDING_CATEGORIES = [
   { id: "shops", label: "Roadside Stands & Small Shops", zone: "commercial", tier: "poor" },
   { id: "commercial", label: "Commercial Zoning", zone: "commercial", tier: "middle" },
   { id: "landmarks", label: "Landmarks", zone: "civic", tier: "rich" },
+  { id: "props", label: "Props", zone: "civic", tier: "middle" },
   { id: "civic", label: "Civic & Emergency", zone: "civic", tier: "middle" },
   { id: "parking", label: "Parking Lots", zone: "commercial", tier: "poor" },
 ];
+
+export const BAR_CATALOG_CATEGORY = Object.freeze({ id: "bars", label: "Bars" });
+export const POORS_CATALOG_CATEGORY = Object.freeze({ id: "poors", label: "Poors" });
+
+export function buildingCatalogCategory(preset) {
+  if (preset.catalogCategory) return preset.catalogCategory;
+  if (preset.category === "trailer" || preset.category === "stilt") return POORS_CATALOG_CATEGORY.id;
+  return preset.category;
+}
+
+export const BUILDING_CATALOG_CATEGORIES = BUILDING_CATEGORIES.flatMap(category => {
+  if (category.id === "family") return [POORS_CATALOG_CATEGORY, category];
+  if (category.id === "stilt" || category.id === "trailer") return [];
+  if (category.id === "commercial") return [category, BAR_CATALOG_CATEGORY];
+  return [category];
+});
 
 /**
  * Building Presets grouped by zoning subgroup (see BUILDING_CATEGORIES).
@@ -541,7 +562,56 @@ export const HOTEL_PALETTES = HOTEL_SCHEMES.map((scheme) => ({
   signBorder: scheme.sign,
 }));
 
+function floridaFamilyHome(suburban, label, seed) {
+  const colors = FLORIDA_HOME_LAYOUTS[suburban].palette;
+  return {
+    archetype: "floridaSuburban", category: "family", label, suburban, seed,
+    palette: { ...colors, name: label, roofTrim: colors.trim, foundation: "#c0b5a2" },
+    roofStyle: "shingles", features: { yardBase: true },
+  };
+}
+
+
+const GATOR_GALS_PALETTE = {
+  ...PALETTES.policeCivic,
+  name:"Gator Gal’s Cream, Bayou Green & Coral",
+  wall:"#e9d8b2", roof:"#338663", roofTrim:"#255349",
+  awning:"#df7954", door:"#2b6553", foundation:"#a7a398",
+  signBg:"#174239", signText:"#fff1cc",
+};
+
 export const PRESETS = {
+  bad_decisions_deli: {
+    archetype: "badDecisionsDeli",
+    category: "commercial",
+    label: "Bad Decisions Deli",
+    signText: "BAD DECISIONS DELI",
+    seed: 7131,
+    palette: { ...PALETTES.colonyDeco, wall: "#d9c6a7", roof: "#203a42", door: "#126c69" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+  gatorCrossing: {
+    archetype: "gatorCrossing", category: "landmarks", catalogCategory: "props",
+    label: "Gator Crossing — Bubble Bay Laundry",
+    seed: 1928, palette: PALETTES.colonyDeco, roofStyle: "flat",
+    features: { yardBase: false },
+  },
+  hurricanePrep: {
+    archetype: "hurricanePrep", category: "landmarks", catalogCategory: "props",
+    label: "Hurricane Prep Porch", seed: 1930, palette: PALETTES.colonyDeco,
+    roofStyle: "gable", features: { yardBase: false },
+  },
+  flamingoTurf: {
+    archetype: "flamingoTurf", category: "landmarks", catalogCategory: "props",
+    label: "Yard Flamingo Turf War", seed: 1931, palette: PALETTES.colonyDeco,
+    roofStyle: "gable", features: { yardBase: false },
+  },
+  biscayne_l_wing: floridaFamilyHome("biscayne", "Biscayne L-Wing Ranch", 7601),
+  coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
+  suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
+  palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend Garage House", 7604),
+
   ref6: {
     archetype: "bungalow",
     category: "family",
@@ -838,6 +908,255 @@ export const PRESETS = {
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
 
+  crust_issues: {
+    archetype: "crustIssues", category: "commercial", label: "Crust Issues",
+    signText: "CRUST ISSUES", seed: 5910, palette: PALETTES.colonyDeco,
+    commercial: { width: 11.8, depth: 6.4, wallHeight: 3.62,
+      parking: { lotWidth: 16.4, depth: 16.4, stalls: 4 } },
+    roofStyle: "flat", features: { yardBase: false },
+  },
+
+  last_stop: {
+    archetype: "lastStop",
+    category: "commercial",
+    label: "Last Stop (Probably)",
+    signText: "LAST STOP (PROBABLY)",
+    seed: 7123,
+    palette: { ...PALETTES.colonyDeco, wall: "#c2b798", roof: "#242b47", door: "#136e6c" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sunburn_depot: {
+    archetype: "sunburnDepot",
+    category: "commercial",
+    label: "Sunburn Depot",
+    signText: "SUNBURN DEPOT",
+    seed: 7140,
+    palette: { ...PALETTES.colonyDeco, wall: "#fac692", roof: "#d45e51", door: "#173b50" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  legal_catch: {
+    archetype: "legalCatch",
+    category: "commercial",
+    label: "The Legal Catch",
+    signText: "THE LEGAL CATCH",
+    seed: 7150,
+    palette: { ...PALETTES.colonyDeco, wall: "#efd1ab", roof: "#224a62", door: "#153245" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  parWars: {
+    archetype: "parWars",
+    category: "landmarks",
+    label: "Par Wars Mini Golf",
+    signText: "PAR WARS",
+    seed: 1922,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  slipAndSue: {
+    archetype: "slipAndSue",
+    category: "landmarks",
+    label: "Slip & Sue Waterpark",
+    signText: "SLIP & SUE",
+    seed: 1923,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  gatorEncounter: {
+    archetype: "gatorEncounter",
+    category: "landmarks",
+    label: "Gator Encounter (Probably)",
+    signText: "GATOR ENCOUNTER",
+    seed: 1924,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sunshineStuntLot: {
+    archetype: "sunshineStuntLot",
+    category: "landmarks",
+    label: "Sunshine Stunt Lot",
+    signText: "SUNSHINE STUNT LOT",
+    seed: 1925,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  pondHopperAir: {
+    archetype: "pondHopperAir",
+    category: "marina",
+    label: "Pond Hopper Air",
+    signText: "POND HOPPER AIR",
+    seed: 1926,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "corrugated",
+    features: { yardBase: false },
+  },
+
+  peelStop: {
+    archetype: "peelStop",
+    category: "landmarks",
+    label: "Peel Stop Orange Stand",
+    signText: "PEEL STOP",
+    seed: 1927,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  wrongTrailerRamp: {
+    archetype: "wrongTrailerRamp",
+    category: "props",
+    label: "Wrong Trailer — Public Boat Ramp",
+    seed: 92032,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  futureLuxuryCondos: {
+    archetype: "futureLuxuryCondos",
+    category: "props",
+    label: "Future Luxury Condos",
+    seed: 92035,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  fishermansTrophyWall: {
+    archetype: "fishermansTrophyWall",
+    category: "props",
+    label: "Fisherman's Trophy Wall — Last Cast Bait",
+    seed: 92036,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  walkItOff: {
+    archetype: "walkItOff",
+    category: "commercial",
+    label: "Walk It Off — Urgent Care",
+    seed: 92038,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  definitelyYours: {
+    archetype: "definitelyYours",
+    category: "commercial",
+    label: "Definitely Yours — Pawn & Trade",
+    seed: 92039,
+    palette: PALETTES.groceryFresh,
+    features: { yardBase: false },
+  },
+  no_questions_storage: {
+    archetype: "noQuestionsStorage",
+    category: "commercial",
+    label: "No Questions Storage",
+    signText: "NO QUESTIONS STORAGE",
+    seed: 5940,
+    palette: { ...PALETTES.colonyDeco, wall: "#cec3a8", roof: "#6d7471" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  the_human_toast: {
+    archetype: "humanToast",
+    category: "commercial",
+    label: "The Human Toast",
+    signText: "THE HUMAN TOAST",
+    seed: 6119,
+    palette: { ...PALETTES.colonyDeco, wall: "#776195", roof: "#583063" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  refund_pelican: {
+    archetype: "refundPelican",
+    category: "commercial",
+    label: "Refund Pelican",
+    signText: "REFUND PELICAN",
+    seed: 6142,
+    palette: { ...PALETTES.colonyDeco, wall: "#f2bf90", roof: "#135a61" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  almost_new_auto: {
+    archetype: "almostNewAuto",
+    category: "commercial",
+    label: "Almost New Auto",
+    signText: "ALMOST NEW AUTO",
+    seed: 6150,
+    palette: { ...PALETTES.colonyDeco, wall: "#d9c8a4", roof: "#296d71" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sofa_king_tired: {
+    archetype: "sofaKingTired",
+    category: "commercial",
+    label: "Sofa King Tired",
+    signText: "SOFA KING TIRED",
+    seed: 6151,
+    palette: { ...PALETTES.colonyDeco, wall: "#c0a18c", roof: "#625650" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  beige_compliance: {
+    archetype: "beigeCompliance",
+    category: "commercial",
+    label: "Beige Compliance Center",
+    signText: "BEIGE COMPLIANCE CENTER",
+    seed: 6152,
+    palette: { ...PALETTES.colonyDeco, wall: "#e3b57d", roof: "#776b69" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  sudden_foam: {
+    archetype: "suddenFoam",
+    category: "commercial",
+    label: "Sudden Foam",
+    signText: "SUDDEN FOAM",
+    seed: 5946,
+    palette: { ...PALETTES.colonyDeco, wall: "#f2c354", roof: "#daa13d" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  cherry_poppers: {
+    archetype: "cherryPoppers",
+    category: "landmarks",
+    label: "Cherry Poppers",
+    signText: "CHERRY POPPERS",
+    seed: 913,
+    palette: { ...PALETTES.colonyDeco, wall: "#525758", roof: "#5b6160" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "dispatch-bay", offset: [-2.61, 5.2], headingOffset: 0, label: "Dispatch Bay", allowedCategories: [], allowedModels: ["iceCreamTruck"], spawnChance: 0.8, respawnDelay: 60 },
+    ],
+  },
+
+  tidal_wave_mall: {
+    archetype: "waveMall",
+    category: "landmarks",
+    label: "Tidal Wave Mall",
+    signText: "TIDAL WAVE",
+    seed: 912,
+    palette: { ...PALETTES.colonyDeco, wall: "#f4dec0", roof: "#76d1c9", door: "#ee796c" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   sahara_arena: {
     archetype: "landmark",
     category: "landmarks",
@@ -847,6 +1166,28 @@ export const PRESETS = {
     landmark: { variant: "arena" },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
+  },
+
+  partial_ocean_view: {
+    archetype: "partialOceanView",
+    category: "hotels",
+    label: "The Partial Ocean View",
+    signText: "THE PARTIAL OCEAN VIEW",
+    seed: 7172,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  vacancy_issues: {
+    archetype: "vacancyIssues",
+    category: "hotels",
+    label: "Vacancy Issues",
+    signText: "VACANCY ISSUES",
+    seed: 7178,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
   },
 
   ocean_view_hotel: {
@@ -1053,6 +1394,38 @@ export const PRESETS = {
     },
   },
 
+  knot_your_yacht: {
+    archetype: "knotYourYacht",
+    category: "marina",
+    label: "Knot Your Yacht",
+    signText: "KNOT YOUR YACHT",
+    seed: 7190,
+    palette: PALETTES.redbanMarina,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
+  whisper_quiet_airboats: {
+    archetype: "whisperQuietAirboats",
+    category: "marina",
+    label: "Whisper Quiet Airboats",
+    signText: "WHISPER QUIET",
+    seed: 7200,
+    palette: PALETTES.redbanMarina,
+    features: { yardBase: false },
+  },
+
+  palm_pending: {
+    archetype: "palmPending",
+    category: "landmarks",
+    label: "Palm Pending",
+    signText: "PALM PENDING",
+    seed: 7211,
+    palette: PALETTES.redbanMarina,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   redban: {
     archetype: "redbanMarina",
     category: "marina",
@@ -1122,6 +1495,20 @@ export const PRESETS = {
     },
     roofStyle: "corrugated",
     features: { doorAwning: true, yardBase: true },
+  },
+
+  three_sips: {
+    archetype: "threeSips", category: "shops", label: "Three Sips",
+    signText: "THREE SIPS", seed: 5911, palette: PALETTES.colonyDeco,
+    coffeeWindow: { width: 6.58, depth: 4.12, wallHeight: 3.32, lotWidth: 7.72, lotDepth: 8.52 },
+    roofStyle: "flat", features: { yardBase: false },
+  },
+
+  brain_freeze_bureau: {
+    archetype: "brainFreezeBureau", category: "shops", label: "Brain Freeze Bureau",
+    signText: "BRAIN FREEZE BUREAU", seed: 5931, palette: PALETTES.colonyDeco,
+    sherbetKiosk: { width: 5.46, depth: 3.82, wallHeight: 2.96, lotWidth: 6.58, lotDepth: 7.92 },
+    roofStyle: "flat", features: { yardBase: false },
   },
 
   tacoStand: {
@@ -1239,6 +1626,39 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  sevenEleven: {
+    archetype: "commercialHall",
+    category: "commercial",
+    label: "7 Eleven Convenience Store",
+    seed: 6108,
+    palette: {
+      ...PALETTES.groceryFresh,
+      wall: "#e8edf0",
+      roof: "#8f98a2",
+      roofTrim: "#5b6470",
+      foundation: "#b8bdc2",
+      awning: "#0f8a4b",
+      door: "#9ea7b0",
+      signBg: "#f6f8fa",
+      signText: "#0b7a3f",
+      signBorder: "#545d68",
+    },
+    commercial: {
+      variant: "sevenEleven",
+      theme: "grocery",
+      width: 9.6,
+      depth: 6.0,
+      wallHeight: 3.35,
+      roofHeight: 0.4,
+      flatRoof: true,
+      signText: "7 ELEVEN",
+      neon: "#44e08a",
+      parking: { stalls: 6, doubleRow: false, lotWidth: 17.6, depth: 10.4 },
+    },
+    roofStyle: "corrugated",
+    features: { yardBase: false },
+  },
+
   diner: {
     archetype: "commercialHall",
     category: "commercial",
@@ -1300,6 +1720,109 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  autoDealership: {
+    archetype: "commercialHall",
+    category: "commercial",
+    label: "Auto Dealership",
+    seed: 6200,
+    palette: {
+      ...PALETTES.policeCivic,
+      name: "Vice Key Auto Sales",
+      wall: "#fff6e5",
+      roof: "#23203a",
+      roofTrim: "#12b5a5",
+      door: "#f43f7f",
+      awning: "#12b5a5",
+      awningTrim: "#23203a",
+      foundation: "#8e949c",
+      signBg: "#ffc61a",
+      signText: "#23203a",
+      signBorder: "#23203a",
+    },
+    commercial: {
+      variant: "commercial",
+      width: 9.4,
+      depth: 5.6,
+      wallHeight: 3.3,
+      roofHeight: 1.35,
+      flatRoof: true,
+      signText: "AUTO SALES",
+    },
+    roofStyle: "corrugated",
+    features: { yardBase: false },
+    defaultDealership: {
+      enabled: true,
+      label: "Vice Key Auto Sales",
+      doorOffset: [0, 5.5],
+      spawnOffset: [0, 9.5],
+      spawnHeadingOffset: 0,
+    },
+  },
+  enclosedGarageSingle: {
+    archetype: "enclosedGarage",
+    variant: "single",
+    category: "commercial",
+    label: "Enclosed 2-Bay Garage",
+    seed: 6201,
+    wallColor: "#e3dccf",
+    roofColor: "#565e68",
+    accentColor: "#e8762c",
+    features: { yardBase: false },
+    defaultGarage: {
+      enabled: true, buyable: true, price: 2500, capacity: 4,
+      allowedKinds: ["car", "bike", "truck"],
+      doorOffset: [0, 5.8], spawnOffset: [0, 9.5], spawnHeadingOffset: 0,
+    },
+  },
+  enclosedGaragePublic: {
+    archetype: "enclosedGarage",
+    variant: "multiBay",
+    category: "commercial",
+    label: "Public Multi-Bay Garage",
+    seed: 6202,
+    wallColor: "#d9d6ce",
+    roofColor: "#464f5a",
+    accentColor: "#248076",
+    features: { yardBase: false },
+    defaultGarage: {
+      enabled: true, buyable: false, price: 0, capacity: 6,
+      allowedKinds: ["car", "bike", "truck"],
+      doorOffset: [0, 6.5], spawnOffset: [0, 10.5], spawnHeadingOffset: 0,
+    },
+  },
+  enclosedBoatGarage: {
+    archetype: "enclosedGarage",
+    variant: "boatHangar",
+    category: "commercial",
+    label: "Waterfront Boat Garage (Editor Only)",
+    seed: 6203,
+    wallColor: "#7ea8b0",
+    roofColor: "#3b6e68",
+    accentColor: "#f5c84c",
+    features: { yardBase: false },
+    defaultGarage: {
+      enabled: true, buyable: true, price: 6500, capacity: 2,
+      allowedKinds: ["boat", "seaplane"],
+      doorOffset: [0, 8.2], spawnOffset: [0, 12.0], spawnHeadingOffset: 0,
+    },
+  },
+  enclosedHeliGarage: {
+    archetype: "enclosedGarage",
+    variant: "helipadGarage",
+    category: "commercial",
+    label: "Helipad Enclosed Garage (Editor Only)",
+    seed: 6204,
+    wallColor: "#cfd5dc",
+    roofColor: "#3f4752",
+    accentColor: "#f24d62",
+    features: { yardBase: false },
+    defaultGarage: {
+      enabled: true, buyable: true, price: 12000, capacity: 4,
+      allowedKinds: ["car", "bike", "helicopter"],
+      doorOffset: [0, 7.5], spawnOffset: [0, 11.2], spawnHeadingOffset: 0,
+    },
+  },
+
   ammuNation: {
     archetype: "ammuNation",
     category: "commercial",
@@ -1335,7 +1858,7 @@ export const PRESETS = {
   donutShop: {
     archetype: "donutShop",
     category: "commercial",
-    label: "Donut Shop",
+    label: "Glazed Donut Shop",
     seed: 6106,
     palette: {
       ...PALETTES.policeCivic,
@@ -1364,9 +1887,84 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  gatorGals: {
+    archetype:"gatorGals",
+    category:"commercial",
+    label:"Gator Gal’s Drive-Thru",
+    seed:6128,
+    palette:{ ...GATOR_GALS_PALETTE },
+    burger:{ signText:"GATOR GAL'S" },
+    roofStyle:"flat",
+    features:{ yardBase:false },
+  },
+
+  gatorGalsExpress: {
+    archetype:"gatorGals",
+    category:"commercial",
+    label:"Gator Gal’s Express",
+    seed:6129,
+    palette:{ ...GATOR_GALS_PALETTE },
+    burger:{ signText:"GATOR GAL'S", format:"express" },
+    roofStyle:"flat",
+    features:{ yardBase:false },
+  },
+
+  tacoTantrum: {
+    archetype:"tacoTantrum",
+    category:"commercial",
+    label:"Taco Tantrum",
+    seed:6141,
+    palette:{
+      ...PALETTES.policeCivic,
+      name:"Taco Tantrum Violet & Lime",
+      wall:"#84529f", roof:"#504261", roofTrim:"#45295e",
+      awning:"#b6ee76", foundation:"#baa7a5",
+    },
+    tacos:{ signText:"TACO TANTRUM" },
+    roofStyle:"flat",
+    features:{ yardBase:false },
+  },
+
+  melons: {
+    archetype:"melons",
+    category:"commercial",
+    catalogCategory:BAR_CATALOG_CATEGORY.id,
+    label:"Melons Wings & Sports Bar",
+    seed:6134,
+    palette:{
+      ...PALETTES.policeCivic,
+      name:"Melons Watermelon & Garden Green",
+      wall:"#d49996", roof:"#465f57", roofTrim:"#8a4759",
+      awning:"#db7896", door:"#315d4e", foundation:"#ad9f9d",
+      signBg:"#294638", signText:"#ff9fba",
+    },
+    melons:{ signText:"MELONS" },
+    roofStyle:"hip",
+    features:{ yardBase:false },
+  },
+
+  midnightBar: {
+    archetype: "midnightBar",
+    category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
+    label: "Midnight Bar",
+    seed: 6113,
+    palette: {
+      ...PALETTES.policeCivic,
+      name: "Midnight Brick & Violet Neon",
+      wall: "#3c4053", roof: "#4d4d5c", roofTrim: "#252533",
+      door: "#714752", foundation: "#8b8381",
+      signBg: "#252134", signText: "#ffe9c6",
+    },
+    bar: { width: 10.8, depth: 6.5, wallHeight: 3.4, lotWidth: 14.8, lotDepth: 13.6, signText: "MIDNIGHT BAR" },
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   tikiBar: {
     archetype: "tikiBar",
     category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
     label: "Salty Parrot Tiki Bar",
     seed: 6107,
     palette: {
@@ -1383,6 +1981,7 @@ export const PRESETS = {
   neonBar: {
     archetype: "neonBar",
     category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
     label: "Rusty Anchor Dive Bar",
     seed: 6108,
     palette: {
@@ -1399,6 +1998,7 @@ export const PRESETS = {
   fishBar: {
     archetype: "fishBar",
     category: "commercial",
+    catalogCategory: BAR_CATALOG_CATEGORY.id,
     label: "Snapper Jack Fish Shack Bar",
     seed: 6109,
     palette: {
@@ -1423,10 +2023,13 @@ export const PRESETS = {
       variant: "police",
       width: 9.0,
       depth: 6.0,
-      wallHeight: 3.25,
+      wallHeight: 6.1,
       signText: "POLICE",
     },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "patrol-bay", offset: [-1.92, 6.69], headingOffset: 0, label: "Patrol Bay", allowedCategories: ["police"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   hospital: {
@@ -1439,10 +2042,13 @@ export const PRESETS = {
       variant: "hospital",
       width: 10.6,
       depth: 6.8,
-      wallHeight: 3.8,
+      wallHeight: 6.4,
       signText: "HOSPITAL",
     },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "emergency-bay", offset: [2.7, 5.4], headingOffset: 0, label: "Emergency Bay", allowedCategories: ["medical"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   fireStation: {
@@ -1455,10 +2061,25 @@ export const PRESETS = {
       variant: "fire",
       width: 9.6,
       depth: 6.0,
-      wallHeight: 3.3,
-      signText: "FIRE DEPT",
+      wallHeight: 6.3,
     },
     features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "fire-bay", offset: [-2.304, 6.1], headingOffset: 0, label: "Fire Bay", allowedCategories: ["fire"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
+  },
+
+  impoundYard: {
+    archetype: "parkingLot",
+    category: "parking",
+    label: "Police Impound Yard",
+    seed: 9104,
+    palette: PALETTES.policeCivic,
+    parking: { size: "impound", width: 14, depth: 10, stalls: 4 },
+    features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "impound-tow-bay", offset: [-3.2, -1.5], headingOffset: 0, label: "Tow Bay", allowedCategories: ["tow"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
   },
 
   parkingSmall: {
@@ -1493,6 +2114,21 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  taxiDepot: {
+    archetype: "parkingLot",
+    category: "parking",
+    label: "Vice Key Taxi Depot",
+    seed: 9104,
+    palette: PALETTES.policeCivic,
+    parking: { size: "medium", width: 9.8, depth: 9.6, stalls: 3, doubleRow: false, taxiSign: true },
+    features: { yardBase: false },
+    defaultParkingSpots: [
+      { id: "taxi-stall-1", offset: [0, -2.05], headingOffset: 0, label: "Taxi Stall 1", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+      { id: "taxi-stall-2", offset: [-2.6, -2.05], headingOffset: 0, label: "Taxi Stall 2", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+      { id: "taxi-stall-3", offset: [2.6, -2.05], headingOffset: 0, label: "Taxi Stall 3", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
+    ],
+  },
+
   parkingBig: {
     archetype: "parkingLot",
     category: "parking",
@@ -1508,6 +2144,16 @@ export const PRESETS = {
     },
     features: { yardBase: false },
   },
+};
+
+PRESETS.cluckTilDawn = {
+  archetype: "cluckTilDawn",
+  category: "commercial",
+  label: "Cluck ’Til Dawn",
+  seed: 8399,
+  palette: { ...PALETTES.policeCivic, wall: "#eab496", roof: "#252948" },
+  cluck: { width: 10.8, depth: 6, lotWidth: 15.6, lotDepth: 15.0 },
+  features: { yardBase: false },
 };
 
 PRESETS.travis_motorhome_70s = {
@@ -1559,6 +2205,34 @@ export function npcPropertyForAssetType(assetType) {
  */
 export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
+  if (archetype === "brainFreezeBureau") return { ...structuredClone(PRESETS.brain_freeze_bureau), seed };
+  if (archetype === "threeSips") return { ...structuredClone(PRESETS.three_sips), seed };
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals" || archetype === "melons" || archetype === "tacoTantrum" || archetype === "cluckTilDawn") {
+    return { ...structuredClone(PRESETS[archetype]), seed };
+  }
+  if (archetype === "crustIssues") return { ...structuredClone(PRESETS.crust_issues), seed };
+  if (archetype === "partialOceanView") {
+    return { ...structuredClone(PRESETS.partial_ocean_view), seed };
+  }
+  if (archetype === "vacancyIssues") {
+    return { ...structuredClone(PRESETS.vacancy_issues), seed };
+  }
+  if (archetype === "refundPelican") {
+    return { ...structuredClone(PRESETS.refund_pelican), seed };
+  }
+  if (archetype === "almostNewAuto") {
+    return { ...structuredClone(PRESETS.almost_new_auto), seed };
+  }
+  if (archetype === "sofaKingTired") {
+    return { ...structuredClone(PRESETS.sofa_king_tired), seed };
+  }
+  if (archetype === "beigeCompliance") {
+    return { ...structuredClone(PRESETS.beige_compliance), seed };
+  }
+  if (archetype === "waveMall") {
+    const palette = structuredClone(pick(rng, Object.values(PALETTES)));
+    return { ...structuredClone(PRESETS.tidal_wave_mall), seed, palette };
+  }
   const allArchetypes = [
     "bungalow",
     "porchCottage",

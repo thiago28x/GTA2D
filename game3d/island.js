@@ -1,7 +1,7 @@
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
-import { buildGradedCap, drapeMeshes } from "./terrain-grade.js";
+import { buildGradedCap, chunkGradedCap, drapeMeshes, cutGrassGeometry, updateGradedCapHeights } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
@@ -20,6 +20,7 @@ import { createPalmTree, createLeafyTree } from "./foliage.js";
 import { WaterSystem } from "./water.js";
 
 import {
+  OCEAN_SURFACE_Y,
   ISLAND_HALF_LEN,
   BRIDGE_EXTENT,
   CROSS_STREETS_X,
@@ -34,6 +35,7 @@ import {
   getCustomIslandPolygon,
   bridgeProfiles,
   bridgeHeight,
+  hasTerrainGrade,
   landHeight,
   getMainRoadZ,
   getNorthRoadZ,
@@ -163,7 +165,7 @@ function joinedRoadSections(entries, bridges) {
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded, refineGrade) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded, refineGrade, footprints) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -295,6 +297,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
           for (const path of pieces) strip(offset, walk, sidewalkTopY, 0.06, sidewalkMat, path);
           for (const path of openings) {
             strip(offset, walk, asphaltTopY, 0.06, surfaceMat, path);
+            footprints?.addStrip(path, offset - walk/2, offset + walk/2);
           }
         }
       }
@@ -315,6 +318,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const planter = divided && !onBridge && road.median === "planter";
     const cycle = (accumDist + len/2) % 24;
     const planterGap = planter && (cycle <= 4 || cycle >= 18);
+    let grassWidth = 0;
     if (spec.lineStyle === "dirt-ruts") {
       for (const side of [-1, 1]) {
         const offset = side * width * 0.24;
@@ -325,12 +329,20 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     } else if (divided && !turning && !isNearJunction(midX, midZ, junctions, 1.6)) {
       if (!onBridge && (road.median === "grass" || road.median === "grass_wide")) {
         strip(0, parkway ? medianW + 0.6 : 1.55, 0.15, 0.14, mats.sidewalkMat);
-        strip(0, parkway ? medianW : 1.05, 0.17, 0.16, mats.grassMat);
+        grassWidth = parkway ? medianW : 1.05;
+        strip(0, grassWidth, 0.17, 0.16, mats.grassMat);
       } else if (planter) {
         if (!planterGap) strip(0, parkway ? medianW-0.2 : 1.35, 0.17, 0.16, mats.sidewalkMat);
       } else {
         for (const side of [-1, 1]) strip(side * 0.22, 0.2, centerTopY, 0.02, mats.yellowLineMat);
       }
+    }
+
+    if (grassWidth) {
+      footprints?.addStrip(row, -width/2, -grassWidth/2);
+      footprints?.addStrip(row, grassWidth/2, width/2);
+    } else {
+      footprints?.addStrip(row, -width/2, width/2);
     }
 
     // Clip the continuous dash pattern to each span, keeping its phase through bends.
@@ -365,7 +377,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const materials = {asphalt: surfaceMat, walk: sidewalkMat || mats.sidewalkMat, paint: mats.shoulderMat};
     const cap = bulb ? shape : semicircleShape(width);
     const curb = bulb ? walkWidth : walkWidth || 0.45;
-    for (const mesh of turnaroundMeshes(cap,mouth,start,spec,curb,sidewalkTopY,materials)) {
+    for (const mesh of turnaroundMeshes(cap,mouth,start,spec,curb,sidewalkTopY,materials,footprints)) {
       mesh.name = bulb ? "CulDeSac" : "RoadEndCap";
       mesh.userData.roadId = road.id;
       group.add(mesh);
@@ -407,6 +419,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       tree.position.set(ax, 0.16, az);
       tree.userData.roadId = road.id;
       tree.userData.gradeUpright = true;
+      footprints?.trees.push(tree);
       group.add(tree);
     };
     const walkSpacing = (spacing, startDist, place) => {
@@ -488,7 +501,8 @@ function addBridgeJoint(group, joint, mats) {
  * Builds the complete road network + crosswalks + road-side utility poles from map.roads.paths
  * (or auto-seeded legacy roads).
  */
-function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
+export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints) {
+  footprints?.clear();
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
   // Only paved approaches count toward automatic crosswalks.
@@ -515,8 +529,7 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
   }
 
   const bridges = bridgeProfiles(map);
-  const graded = Boolean(map?.terrain?.elevationZones?.length);
-  const viceKeyGrade = graded && map?.regionId === "vice-key-1";
+  const graded = hasTerrainGrade(map);
   const layouts = joinedRoadSections(sampledRoads, bridges);
   const pavement = [];
   for (const { road, samples, width } of sampledRoads) {
@@ -538,17 +551,20 @@ function buildRoadAndPoleGroups(map, mats, poleColliders, cullables) {
     const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
       j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), graded, viceKeyGrade));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), graded, graded, footprints));
   }
-  for (const joint of bridges?.joints ?? []) addBridgeJoint(roadGroup, joint, mats);
-  if (map?.terrain?.elevationZones?.length) {
+  for (const joint of bridges?.joints ?? []) {
+    addBridgeJoint(roadGroup, joint, mats);
+    footprints?.addPolygon(joint.pavement);
+  }
+  if (hasTerrainGrade(map)) {
     // Pole/tree groups remain upright; do not shear trunks or lamp posts.
     const furnishings = [];
     roadGroup.traverse(o => { if (o.userData.gradeUpright) furnishings.push(o); });
     for (const o of furnishings) o.removeFromParent();
     // A few centimetres of render clearance keeps the faceted land from
     // showing through the asphalt/sidewalk where their triangle seams differ.
-    drapeMeshes(roadGroup, map, 0, viceKeyGrade ? 0.035 : 0);
+    drapeMeshes(roadGroup, map, 0, 0.035);
     for (const o of furnishings) {
       o.position.y += landHeight(o.position.x,o.position.z,map);
       roadGroup.add(o);
@@ -723,7 +739,7 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullable
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
-export function buildIslandTerrain(map = null) {
+export function buildIslandTerrain(map = null, roadFootprints = null, { editorTerrainChunks = false } = {}) {
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -739,6 +755,8 @@ export function buildIslandTerrain(map = null) {
   const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
   const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
+  const plazaConcreteTex = createConcreteTexture(harbor ? "#989489" : "#c4c9ce", 905);
+  const lotAsphaltTex = createDrivewayTexture(harbor ? "#62625e" : "#515762", 908);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
   const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
   const cobbleTex = createConcreteTexture("#666c75", 907);
@@ -750,15 +768,17 @@ export function buildIslandTerrain(map = null) {
   const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
-  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965"}) : createPixelMaterial("#4d535e");
-  const dirtMat = createPixelMaterial(dirtTex);
-  const dirtRutMat = createPixelMaterial("#967145");
-  const cobbleMat = createPixelMaterial(cobbleTex);
-  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489"}) : createPixelMaterial(sidewalkTex);
-  const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48");
-  const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2");
-  const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0");
-  const woodMat = createPixelMaterial(woodTex);
+  const surfaceBias = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
+  const markingBias = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965",...surfaceBias}) : createPixelMaterial("#4d535e", surfaceBias);
+  const dirtMat = createPixelMaterial(dirtTex, surfaceBias);
+  const dirtRutMat = createPixelMaterial("#967145", surfaceBias);
+  const cobbleMat = createPixelMaterial(cobbleTex, surfaceBias);
+  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, surfaceBias);
+  const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48", markingBias);
+  const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2", markingBias);
+  const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0", markingBias);
+  const woodMat = createPixelMaterial(woodTex, surfaceBias);
   const pilingMat = createPixelMaterial("#664428");
   const bridgeRailMat = createPixelMaterial("#d7dce0");
   const poleMat = createPixelMaterial("#6b4a30");
@@ -788,7 +808,7 @@ export function buildIslandTerrain(map = null) {
   // =========================================================
   const ocean = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), oceanMat);
   ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = -0.74;
+  ocean.position.y = OCEAN_SURFACE_Y;
   ocean.receiveShadow = true;
   root.add(ocean);
 
@@ -848,11 +868,13 @@ export function buildIslandTerrain(map = null) {
 
   let northPts = [];
   let southPts = [];
+  let gradedCap, gradedChunks, originalGrass;
   let landGroup = new THREE.Group();
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
-  function buildLandMeshes(activeMap) {
+  function buildLandMeshes(activeMap, brushPreview = false) {
+    gradedCap = gradedChunks = originalGrass = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
     const activeHalfLen = getIslandHalfLen(activeMap);
@@ -946,17 +968,26 @@ export function buildIslandTerrain(map = null) {
     let surface = grassMat;
     const strokes = activeMap?.terrain?.beachStrokes;
     if (customPoly && (strokes?.length || widths?.length === customPoly.length)) {
-      beachSurface ??= createBeachSurface(grassMat, sandTex, activeMap?.terrain?.elevationZones?.length ? 7 : 4,
-        activeMap?.regionId === "vice-key-1");
+      beachSurface ??= createBeachSurface(grassMat, sandTex,
+        hasTerrainGrade(activeMap) ? 7 : 4,
+        activeMap?.regionId === "vice-key-1",
+        { concrete: plazaConcreteTex, asphalt: lotAsphaltTex });
       surface = beachSurface.rebuild(customPoly, widths, strokes, activeMap.terrain.islets);
     }
-    const graded = Boolean(activeMap?.terrain?.elevationZones?.length);
+    const grassCuts = activeMap?.terrain?.grassCuts;
+    const graded = Boolean(hasTerrainGrade(activeMap) || grassCuts);
     if (graded) {
       const walls = islandGeo.groups.filter(g => g.materialIndex===1)
         .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
       islandGeo.clearGroups();
       islandGeo.setIndex(walls);
-      grp.add(buildGradedCap(islands,activeMap,surface));
+      gradedCap = buildGradedCap(islands,activeMap,surface,brushPreview);
+      originalGrass = gradedCap.geometry;
+      if (grassCuts && !brushPreview) {
+        gradedCap.geometry = cutGrassGeometry(originalGrass, grassCuts);
+        if (!editorTerrainChunks) originalGrass = null;
+      }
+      grp.add(gradedCap);
     }
     const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
     islandMesh.position.y = 0.0;
@@ -1000,7 +1031,6 @@ export function buildIslandTerrain(map = null) {
       }
     }
 
-    if (activeMap?.terrain?.walkways?.length) grp.add(buildIslandWalkways(activeMap));
     return grp;
   }
 
@@ -1008,12 +1038,24 @@ export function buildIslandTerrain(map = null) {
   landGroup = buildLandMeshes(map);
   root.add(landGroup);
 
+  let walkways;
+  function rebuildWalkways(nextMap) {
+    if (walkways) {
+      root.remove(walkways);
+      disposeGroupGeometries(walkways);
+      for (const mat of new Set(walkways.children.map(mesh => mesh.material))) mat.dispose();
+    }
+    walkways = nextMap?.terrain?.walkways?.length ? buildIslandWalkways(nextMap) : null;
+    if (walkways) root.add(walkways);
+  }
+  rebuildWalkways(map);
+
   // =========================================================
   // 4 & 5. ROAD NETWORK (Sidewalks, Medians, Crosswalks) + UTILITY POLES
   // =========================================================
   const poleColliders = [];
   const cullables = [];
-  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables);
+  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints);
   let { roadGroup, poleGroup } = roadLayers;
   root.add(roadGroup);
   root.add(poleGroup);
@@ -1028,7 +1070,7 @@ export function buildIslandTerrain(map = null) {
         cullables.splice(i, 1);
       }
     }
-    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables);
+    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints);
     ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);
@@ -1085,25 +1127,86 @@ export function buildIslandTerrain(map = null) {
   }
 
   // Piers are now spawned as editable world objects in game3d/world.js
-  function rebuildTerrain(nextMap) {
+  function rebuildTerrain(nextMap, { brushPreview = false } = {}) {
     root.remove(landGroup);
     disposeGroupGeometries(landGroup);
-    landGroup = buildLandMeshes(nextMap);
+    landGroup = buildLandMeshes(nextMap, brushPreview);
     root.add(landGroup);
+    if (!brushPreview) rebuildWalkways(nextMap);
 
     water.updateTerrain(nextMap);
+  }
+
+  // Brush edits affect only the grass surface. Reuse the unpainted terrain
+  // so restoring a stroke also restores its original triangles exactly.
+  function updateGrassCuts(nextMap) {
+    const { grassCuts } = nextMap.terrain;
+    if (!originalGrass || (!grassCuts && !hasTerrainGrade(nextMap))) {
+      rebuildTerrain(nextMap);
+      return;
+    }
+    if (gradedChunks) {
+      landGroup.remove(gradedChunks);
+      disposeGroupGeometries(gradedChunks);
+      gradedChunks = null;
+    }
+    if (gradedCap.geometry !== originalGrass) gradedCap.geometry.dispose();
+    gradedCap.geometry = grassCuts ? cutGrassGeometry(originalGrass, grassCuts) : originalGrass;
+    gradedCap.visible = true;
+  }
+
+  function updateTerrainHeights(nextMap, bounds = null) {
+    if (!gradedCap) {
+      rebuildTerrain(nextMap);
+      return;
+    }
+    const updated = updateGradedCapHeights(gradedCap.geometry, nextMap, bounds);
+    if (originalGrass && originalGrass !== gradedCap.geometry) {
+      updateGradedCapHeights(originalGrass, nextMap, bounds);
+    }
+    if (updated && gradedChunks) {
+      const point = new THREE.Vector3();
+      const pad = 4;
+      for (const chunk of gradedChunks.children) {
+        const cb = chunk.geometry.boundingBox;
+        if (bounds && cb && (cb.max.x < bounds.minX - pad || cb.min.x > bounds.maxX + pad ||
+            cb.max.z < bounds.minZ - pad || cb.min.z > bounds.maxZ + pad)) continue;
+        const index = chunk.geometry.index;
+        const pos = chunk.geometry.attributes.position;
+        const nextBox = new THREE.Box3();
+        for (let i = 0; i < index.count; i++) {
+          nextBox.expandByPoint(point.fromBufferAttribute(pos, index.getX(i)));
+        }
+        chunk.geometry.boundingBox = nextBox;
+        chunk.geometry.boundingSphere = nextBox.getBoundingSphere(new THREE.Sphere());
+      }
+    }
   }
 
   return {
     group: root,
     get roadGroup() { return roadGroup; },
+    get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },
     rebuildRoads,
     rebuildTerrain,
+    updateGrassCuts,
+    updateTerrainHeights,
+    setTerrainChunksVisible(visible) {
+      if (!editorTerrainChunks || !gradedCap) return;
+      if (visible && !gradedChunks) {
+        gradedChunks = chunkGradedCap(gradedCap);
+        landGroup.add(gradedChunks);
+      }
+      gradedCap.visible = !visible;
+      if (gradedChunks) gradedChunks.visible = visible;
+    },
+    rebuildWalkways,
     setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },
-    paintBeachSegment(stroke) {
-      beachSurface.drawSegment(stroke, stroke.points.length - 2);
+    paintBeachStroke(stroke) {
+      if (stroke.shape === "polygon") beachSurface.drawPolygon(stroke);
+      else for (let i = 0; i < stroke.points.length; i += 2) beachSurface.drawSegment(stroke, i);
     },
     get northPts() { return northPts; },
     get southPts() { return southPts; },

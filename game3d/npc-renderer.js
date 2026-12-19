@@ -1,4 +1,5 @@
-import { surfaceHeight } from "../shared/island-math.js";
+import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
+import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
 import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
@@ -71,10 +72,19 @@ export class NpcRenderer {
     this.group.name = "NPCs";
     this.scene.add(this.group);
     this.entries = new Map();
+    this._seenIds = new Set();
+    this._vehiclesById = new Map();
   }
 
-  sync(npcs = [], vehicles = []) {
-    const seen = new Set();
+  sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
+    const seen = this._seenIds;
+    seen.clear();
+    const vehiclesById = this._vehiclesById;
+    vehiclesById.clear();
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      if (v) vehiclesById.set(v.id, v);
+    }
 
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
@@ -83,7 +93,8 @@ export class NpcRenderer {
       const floor = npc.floorY ?? surfaceHeight(npc.x, npc.z, this.map);
 
       let entry = this.entries.get(npc.id);
-      if (!entry || entry.presetId !== npc.presetId) {
+      const newlySeen = !entry || entry.presetId !== npc.presetId;
+      if (newlySeen) {
         if (entry) this._remove(entry);
         const built = buildNpc(npc.presetId);
         built.group.position.set(npc.x, floor + 0.04, npc.z);
@@ -98,7 +109,8 @@ export class NpcRenderer {
         this.entries.set(npc.id, entry);
       }
 
-      const vehicle = npc.inVehicle ? vehicles.find((v) => v.id === npc.vehicleId) : null;
+      if (entry.fall && !npc.dead) clearNpcFall(entry);
+      const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
       const seated = vehicle && isSeatedOpenVehicle(vehicle)
         ? computeSeatedRiderWorldTransform(vehicle)
         : null;
@@ -112,12 +124,15 @@ export class NpcRenderer {
           entry.built.group.rotation.set(seated.pitch, seated.heading, seated.roll);
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
           entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
+        } else if (npc.dead) {
+          renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map), this.map);
         } else if (npc.ejection) {
           renderEjection(entry.built.group, entry.built, npc.ejection, npc.x, floor + 0.04, npc.z);
-        } else if (npc.dead) {
-          entry.built.group.position.set(npc.x, floor + 0.24, npc.z);
-          entry.built.group.rotation.set(Math.PI * 0.5, npc.heading, 0);
-          entry.built.setPose("idle", 0);
+          if (npc.ejection.variant === "bike_crash") {
+            const { t, cfg } = npc.ejection;
+            const p = (t - cfg.dur * cfg.fallSplit) / 0.28;
+            if (p > 0 && p < 1) entry.built.group.position.y += 0.12 * 4 * p * (1 - p);
+          }
         } else {
           entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
@@ -136,6 +151,7 @@ export class NpcRenderer {
   }
 
   _remove(entry) {
+    clearNpcFall(entry);
     this.group.remove(entry.built.group);
     entry.sidearm?.group.removeFromParent();
     entry.sidearm?.dispose();

@@ -16,6 +16,11 @@ import { encodeMessage, S2C } from "./protocol.js";
  * then lives in memory for the session.
  */
 export class NpcService {
+  // positions, when given, is the mission-placed cast for this room: only
+  // those NPCs have a world body, a contact entry and a talk target. No
+  // fallback to registry spawn anchors, that piled every named NPC onto
+  // shared street anchors. Rooms without placed positions keep the anchor
+  // positions for contacts/talk only, no bodies are rendered from them.
   constructor(store, regionId = "vice-key-1", map = null, positions = null) {
     this.store = store;
     this.regionId = regionId;
@@ -24,7 +29,8 @@ export class NpcService {
   }
 
   position(card) {
-    return this.positions ? this.positions[card.id] : npcSpawnPosition(card, this.regionId, this.map);
+    if (this.positions) return this.positions[card.id] ?? null;
+    return npcSpawnPosition(card, this.regionId, this.map);
   }
 
   async attach(player) {

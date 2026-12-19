@@ -10,6 +10,7 @@ import {
   shadeHex,
 } from "./textures.js";
 import { attachVehicleAccessories } from "./accessories.js";
+import { CHERRY_TRUCK_TOP } from "./cherry-poppers-truck.js";
 import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 import { FAMOUS_CAR_IDS, FAMOUS_CAR_SPECS } from "./famous-cars.js";
 import { BRAZIL_CAR_IDS, BRAZIL_CAR_SPECS } from "./brazil-cars.js";
@@ -745,9 +746,9 @@ export function buildCarFromSpec(rawSpec, options = {}) {
 
   // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
   if (isCaminbro) {
-    bodyGroup.add(createElCaminoBody(spec, textures));
+    bodyGroup.add(createElCaminoBody(spec, textures, undefined, options.decal));
   } else {
-    const sideTex = createCarSideTexture(spec);
+    const sideTex = createCarSideTexture(spec, options.decal);
     const wrapTex = createCarWrapTexture(spec);
     textures.push(sideTex, wrapTex);
     bodyGroup.add(createExtrudedCarBody(
@@ -796,7 +797,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   const doors = buildOpeningDoors(bodyGroup, spec);
 
   const extraH = spec.features?.iceCreamCone
-    ? 0.65
+    ? CHERRY_TRUCK_TOP - spec.height
     : spec.features?.taxiSign || spec.features?.lightbar
       ? 0.2
       : 0;

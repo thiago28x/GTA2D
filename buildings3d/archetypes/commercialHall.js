@@ -8,6 +8,8 @@ import {
 } from "../textures.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
 import { buildShopParking } from "../shop-exterior.js";
+import { hasEnterableSign, GROCERY_SIGN_NAMES, DINER_SIGN_NAMES, BARBER_SIGN_NAMES, SURF_SIGN_NAMES } from "../../shared/interiors.js";
+import { createVariationRng } from "../variations.js";
 import { createBoatHull } from "./redbanMarina.js";
 import {
   createWindow,
@@ -42,6 +44,7 @@ export function buildCommercialHall(recipe, textures) {
   const pal = recipe.palette;
   const cfg = recipe.commercial || {};
   const isBoatShed = cfg.variant === "boatShed";
+  const isSevenEleven = cfg.variant === "sevenEleven";
 
   const w = cfg.width || (isBoatShed ? 8.6 : 8.2);
   const d = cfg.depth || (isBoatShed ? 6.2 : 5.6);
@@ -49,6 +52,134 @@ export function buildCommercialHall(recipe, textures) {
   const wallH = cfg.wallHeight || (isBoatShed ? 3.2 : 2.95);
   const roofH = cfg.roofHeight || (isBoatShed ? 1.75 : 1.35);
   const slabH = 0.16;
+
+  if (isSevenEleven) {
+    const wallMat = createPixelMaterial(pal.wall || "#e8edf0");
+    const roofMat = createPixelMaterial(pal.roof || "#8f98a2");
+    const trimMat = createPixelMaterial(pal.roofTrim || "#5b6470");
+    const slabMat = createPixelMaterial(pal.foundation || "#b8bdc2");
+    const frameMat = createPixelMaterial("#9aa3ad");
+    const glassMat = createGlowMaterial("#d8e6f0", { emissive: "#ffe4b5", intensity: 0.95 });
+
+    // Base plinth + main convenience store shell
+    const slab = createWorldBox(w + 0.3, slabH, d + 0.3, slabMat);
+    slab.position.y = slabH * 0.5;
+    root.userData.fitFoundation = true;
+    slab.userData.footing = "slab";
+    root.add(slab);
+
+    const body = createWorldBox(w, wallH, d, wallMat);
+    body.position.y = slabH + wallH * 0.5;
+    root.add(body);
+
+    const roofCap = createWorldBox(w + 0.16, 0.22, d + 0.16, roofMat);
+    roofCap.position.y = slabH + wallH + 0.11;
+    root.add(roofCap);
+
+    // Rooftop HVAC units
+    for (const hx of [-w * 0.28, w * 0.28]) {
+      const hvac = createWorldBox(1.1, 0.55, 0.95, createPixelMaterial("#cfd6dc"));
+      hvac.position.set(hx, slabH + wallH + 0.49, -d * 0.16);
+      root.add(hvac);
+    }
+
+    // Overhanging modern canopy fascia with signature horizontal tri-stripes
+    const canopyD = 1.45;
+    const canopyY = slabH + wallH - 0.1;
+    const canopyZ = d * 0.5 + canopyD * 0.5 - 0.08;
+    const canopy = createWorldBox(w + 0.6, 0.96, canopyD, trimMat);
+    canopy.position.set(0, canopyY, canopyZ);
+    root.add(canopy);
+
+    const fasciaZ = d * 0.5 + canopyD - 0.06;
+    const stripeW = w + 0.56;
+    const stripes = [
+      { dy: 0.34, h: 0.14, color: "#1c5da6" }, // top blue border
+      { dy: 0.14, h: 0.22, color: "#0b8a47" }, // signature green
+      { dy: -0.07, h: 0.18, color: "#f5f7f9" }, // crisp white separator
+      { dy: -0.22, h: 0.16, color: "#ec6d18" }, // signature orange
+      { dy: -0.37, h: 0.12, color: "#cf2d24" }, // bottom red
+    ];
+    for (const s of stripes) {
+      const band = createWorldBox(stripeW, s.h, 0.06, createPixelMaterial(s.color));
+      band.position.set(0, canopyY + s.dy, fasciaZ);
+      root.add(band);
+    }
+    // Vertical silver panel dividers along the fascia
+    for (const dx of [-w * 0.36, -w * 0.18, w * 0.18, w * 0.36]) {
+      const rib = createWorldBox(0.06, 0.98, 0.08, frameMat);
+      rib.position.set(dx, canopyY, fasciaZ + 0.01);
+      root.add(rib);
+    }
+
+    // Glowing centered white lightbox sign reading "7 ELEVEN"
+    const lightbox = createWorldBox(2.9, 1.38, 0.36, trimMat);
+    lightbox.position.set(0, canopyY + 0.38, fasciaZ - 0.08);
+    root.add(lightbox);
+    const sign = createRooftopSign({
+      text: "7 ELEVEN",
+      width: 2.6,
+      height: 1.05,
+      bgColor: "#f7f9fb",
+      textColor: "#0b7a3f",
+      borderColor: "#c8d0d8",
+      neonColor: "#3ee88b",
+      mounted: true,
+    });
+    sign.group.position.set(0, canopyY + 0.38, fasciaZ + 0.12);
+    root.add(sign.group);
+
+    // Wide warm-lit glass storefront with double aluminum sliding doors
+    const winH = wallH * 0.72;
+    const winY = slabH + winH * 0.5 + 0.04;
+    const glass = createWorldBox(w - 0.9, winH, 0.08, glassMat);
+    glass.position.set(0, winY, d * 0.5 + 0.03);
+    root.add(glass);
+
+    // Vertical aluminum mullions + center double sliding doors
+    for (const mx of [-w * 0.46, -w * 0.16, 0, w * 0.16, w * 0.46]) {
+      const mullion = createWorldBox(0.08, winH + 0.06, 0.12, frameMat);
+      mullion.position.set(mx, winY, d * 0.5 + 0.05);
+      root.add(mullion);
+    }
+    const header = createWorldBox(w - 0.8, 0.12, 0.12, frameMat);
+    header.position.set(0, slabH + winH + 0.05, d * 0.5 + 0.05);
+    root.add(header);
+
+    // Sidewalk strip under the canopy + vending machines / display racks flanking entry
+    const vendingColors = ["#e07a2e", "#d94f3d", "#2c6ea8"];
+    for (let i = 0; i < 2; i++) {
+      const vm = createWorldBox(0.68, 1.32, 0.52, createPixelMaterial(vendingColors[i]));
+      vm.position.set(w * 0.3 + i * 0.76, slabH + 0.66, d * 0.5 + 0.45);
+      root.add(vm);
+    }
+    const rack = createWorldBox(0.75, 0.95, 0.45, createPixelMaterial("#e29c3a"));
+    rack.position.set(-w * 0.35, slabH + 0.48, d * 0.5 + 0.42);
+    root.add(rack);
+
+    if (cfg.parking) {
+      const lotDepth = cfg.parking.depth || 10.4;
+      const lotW = cfg.parking.lotWidth || Math.max(w + 4, (cfg.parking.stalls || 6) * 2.6 + 1.6);
+      const shopGroup = new THREE.Group();
+      shopGroup.position.z = -lotDepth / 2;
+      for (const child of [...root.children]) shopGroup.add(child);
+      root.add(shopGroup);
+      const parking = buildShopParking({
+        lotW,
+        lotDepth,
+        stalls: cfg.parking.stalls || 6,
+        doubleRow: cfg.parking.doubleRow || false,
+        theme: "grocery",
+        seed: recipe.seed || 1,
+        textures,
+      });
+      parking.position.z = d / 2 - lotDepth / 2;
+      root.add(parking);
+      root.userData.supportSize = [w, d, 0, -lotDepth / 2];
+    }
+
+    return root;
+  }
 
   const wallTex = isBoatShed
     ? createCorrugatedTexture(pal.wall, recipe.seed + 11)
@@ -64,8 +195,19 @@ export function buildCommercialHall(recipe, textures) {
   const trimMat = createPixelMaterial(pal.roofTrim || "#2c3240");
   const foundationMat = createPixelMaterial(pal.foundation || "#8a857e");
   const bayDoorMat = createPixelMaterial(pal.bayDoor || "#485468");
-  const signWord = cfg.signText || (isBoatShed ? "MARINA" : "MARKET");
-  const neonColor = cfg.neon || SHOP_NEON[signWord] || "#ffd34d";
+  const signPools = {
+    grocery: { base: "GROCERY", names: GROCERY_SIGN_NAMES, neon: "#2ee66b", salt: 313 },
+    diner: { base: "DINER", names: DINER_SIGN_NAMES, neon: "#ff2e88", salt: 419 },
+    barber: { base: "BARBER", names: BARBER_SIGN_NAMES, neon: "#ff3355", salt: 521 },
+    surf: { base: "SURF", names: SURF_SIGN_NAMES, neon: "#22d3ee", salt: 617 },
+  };
+  let signWord = cfg.signText || (isBoatShed ? "MARINA" : "MARKET");
+  const pool = signPools[cfg.theme];
+  if (pool && signWord === pool.base && (recipe.seed || 1) > 1) {
+    const nameRng = createVariationRng((recipe.seed || 1) + pool.salt);
+    signWord = pool.names[Math.floor(nameRng() * pool.names.length)];
+  }
+  const neonColor = cfg.neon || SHOP_NEON[signWord] || pool?.neon || "#ffd34d";
   const neonMat = createNeonMaterial(neonColor);
   const bulbMat = createBulbMaterial("#ffd9a0");
 
@@ -201,6 +343,7 @@ export function buildCommercialHall(recipe, textures) {
       for (const hx of [-w * 0.24, w * 0.22]) {
         const hvac = createWorldBox(1.15, 0.62, 1.05, createPixelMaterial("#cfd6dc"));
         hvac.position.set(hx, slabH + wallH + 0.62, -d * 0.12);
+        hvac.userData.buildingProp = hx < 0 ? "hvac:0" : "hvac:1";
         root.add(hvac);
       }
     } else {
@@ -230,6 +373,7 @@ export function buildCommercialHall(recipe, textures) {
       trimMaterial: createPixelMaterial(pal.awningTrim || pal.roofTrim || "#2c3240"),
     });
     awning.position.set(0, slabH + wallH * 0.68, d * 0.5 + 0.72);
+    awning.userData.buildingProp = "awning";
     root.add(awning);
     // Neon strip + warm bulb row along the awning front edge, and a
     // neon header line over the storefront windows/door.
@@ -270,10 +414,12 @@ export function buildCommercialHall(recipe, textures) {
     // Dumpster / crates & trash can at side corner
     const dumpster = createWorldBox(1.35, 0.95, 0.95, createPixelMaterial("#2c6655"));
     dumpster.position.set(-w * 0.5 - 0.78, 0.48, -d * 0.25);
+    dumpster.userData.buildingProp = "dumpster";
     root.add(dumpster);
 
     const trash = createTrashCan();
     trash.position.set(w * 0.5 + 0.45, 0, d * 0.42);
+    trash.userData.buildingProp = "trash";
     root.add(trash);
 
     if (cfg.theme === "barber") {
@@ -299,43 +445,49 @@ export function buildCommercialHall(recipe, textures) {
         const crate = createCrateStack();
         crate.scale.set(0.65, 0.65, 0.65);
         crate.position.set(w * 0.04 + i * 1.1, slabH, d * 0.5 + 0.58);
+        crate.userData.buildingProp = "crate:" + i;
         root.add(crate);
         const fruitTop = createWorldBox(0.45, 0.12, 0.45, createPixelMaterial(binColors[i]));
         fruitTop.position.set(w * 0.04 + i * 1.1, slabH + 0.52, d * 0.5 + 0.58);
+        fruitTop.userData.buildingProp = "crate:" + i;
         root.add(fruitTop);
       }
     }
   }
 
-  // Prominent commercial / marina rooftop billboard sign (neon at night;
-  // the diner sign flickers like a proper roadside diner)
+  // Prominent rooftop/gable signs are reserved for enterable venues so
+  // repeated decorative shops don't spam duplicate labels on the same block.
+  const showSign = Boolean(cfg.forceSign) || hasEnterableSign(signWord);
   const isHarborLabel = isBoatShed && ["NET & LINE", "FISH PACKING", "ICE STORAGE"].includes(signWord);
   // Dark-backed boards keep the letter silhouettes at gameplay scale;
   // a bright board and bright neon blend into a white stripe in the pixel pass.
   const labelBackground = isHarborLabel ? "#211f26" : pal.signBg || "#f2c144";
   const labelInk = isHarborLabel ? "#ffefcb" : pal.signText || "#241d29";
   const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
-  const sign = createRooftopSign({
-    text: signWord,
-    width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
-    height: isHarborLabel ? 1.28 : 1.12,
-    bgColor: labelBackground,
-    textColor: labelInk,
-    borderColor: pal.signBorder || "#241d29",
-    neonColor: labelGlow,
-    neonFlicker: signWord === "DINER",
-  });
   const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
-  // Flat-roof signs read from the street without the parapet masking their lower edge.
-  const flatSign = !isBoatShed && cfg.flatRoof;
-  sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
-    flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
-  root.add(sign.group);
+  if (showSign && !isHarborLabel) {
+    // Keep all venue, lighting and panel-size rules tied to the original sign.
+    const text = recipe.shopSignText ?? signWord;
+    root.userData.shopSign = { text, defaultText: signWord };
+    const sign = createRooftopSign({
+      text,
+      width: Math.min(w * 0.81, Math.max(4.4, signWord.length * 0.54)),
+      height: 1.12,
+      bgColor: labelBackground,
+      textColor: labelInk,
+      borderColor: pal.signBorder || "#241d29",
+      neonColor: labelGlow,
+      neonFlicker: signWord === "DINER",
+    });
+    // Flat-roof signs read from the street without the parapet masking their lower edge.
+    const flatSign = !isBoatShed && cfg.flatRoof;
+    sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
+      flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
+    root.add(sign.group);
+  }
 
-  // Gable boards are perpendicular to the rooftop board. In the inlet
-  // view behind Redban, the net loft and fish-packing warehouse are
-  // nearly edge-on, so rely on the actual side façades to identify them.
-  if (isHarborLabel) {
+  // Decorative waterfront sheds only show a gable board when enterable or explicitly forced.
+  if (showSign && isHarborLabel) {
     const gableSign = createRooftopSign({
       text: signWord,
       width: Math.min(d * .89, 5.4), height: 1.02, mounted: true,
@@ -347,10 +499,15 @@ export function buildCommercialHall(recipe, textures) {
     root.add(gableSign.group);
   }
 
-  // Roof vents
-  const vent = createRoofVent();
-  vent.position.set(w * 0.28, roofPeakY - 0.15, -d * 0.22);
-  root.add(vent);
+  // Roof vents (lightly varied position/count by seed)
+  const propRng = createVariationRng((recipe.seed || 1) + 773);
+  if ((recipe.seed || 1) <= 1 || propRng() < 0.82) {
+    const vent = createRoofVent();
+    const ventSide = (recipe.seed || 1) <= 1 || propRng() < 0.5 ? 1 : -1;
+    vent.position.set(ventSide * w * 0.28, roofPeakY - 0.15, -d * 0.22);
+    vent.userData.buildingProp = "vent";
+    root.add(vent);
+  }
 
   // Opt-in integrated parking + exterior dressing (presets only; procedural
   // halls keep the bare footprint). Shop shifts to the back of the parcel,

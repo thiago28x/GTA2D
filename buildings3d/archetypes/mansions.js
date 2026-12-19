@@ -148,12 +148,15 @@ function pool(w, d, kidney = false) {
   for (let i = 0; i < 4; i++) {
     const chair = createWorldBox(0.44, 0.1, 1.0, M("#f2f0e8"));
     chair.position.set(-w / 2 + 0.6 + i * ((w - 1.2) / 3), 0.24, d / 2 + 0.45);
+    chair.userData.buildingProp = "chair:" + i;
     g.add(chair);
     const umb = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.3, 8), M(i % 2 ? "#f2c230" : "#2ec8c0"));
     umb.position.set(chair.position.x + 0.32, 1.1, d / 2 + 0.45);
     umb.castShadow = true;
+    umb.userData.buildingProp = "umbrella:" + i;
     g.add(umb);
     const pole = createWorldBox(0.045, 0.95, 0.045, M("#e8e4da"));
+    pole.userData.buildingProp = "umbrella:" + i;
     pole.position.set(chair.position.x + 0.32, 0.62, d / 2 + 0.45);
     g.add(pole);
   }
@@ -336,6 +339,7 @@ export function buildMansion(recipe, textures) {
   root.add(drive);
   const fount = fountain(variant === "mega" ? 1.7 : 1.25);
   fount.position.set(0, 0, houseZ + 5.6);
+  fount.userData.buildingProp = "fountain";
   root.add(fount);
   // flower beds flanking the drive
   for (const side of [-1, 1]) {

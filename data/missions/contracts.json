@@ -35,11 +35,11 @@
   },
   {
     "id": "taxi_hotel_run",
-    "version": 1,
+    "version": 2,
     "title": "Taxi: Hotel Run",
-    "briefing": "Marta is waiting at her Trailer Row house. Get her to the Vice Key Hotel before her check-in closes.",
+    "briefing": "Nico here. Take the yellow cab I set aside at the depot. Pick up Marta near Trailer Row and get her to her night shift at the Vice Key Hotel.",
     "giver": {
-      "npcId": "marta"
+      "npcId": "nico-belic"
     },
     "trigger": {
       "type": "menu"
@@ -49,9 +49,20 @@
     },
     "steps": [
       {
+        "id": "take_depot_cab",
+        "type": "reach_zone",
+        "anchor": "TAXI_DEPOT",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "label": "Take the yellow cab Nico set aside at the Vice Key Taxi Depot.",
+        "modifiers": {
+          "depotCab": true
+        }
+      },
+      {
         "id": "pickup",
         "type": "reach_zone",
-        "anchor": "TRAILER_HOUSE",
+        "anchor": "TAXI_MARTA_PICKUP",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
         "role": "pickup",
@@ -79,7 +90,7 @@
   },
   {
     "id": "taxi_surf_shop",
-    "version": 1,
+    "version": 2,
     "title": "Taxi: Surf Shop Fare",
     "briefing": "Kai is waiting at his North Loop house with a busted board. Run him down to the surf shop on the South Beach Loop.",
     "giver": {
@@ -93,9 +104,20 @@
     },
     "steps": [
       {
+        "id": "take_depot_cab",
+        "type": "reach_zone",
+        "anchor": "TAXI_DEPOT",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "label": "Steal a yellow cab from the Vice Key Taxi Depot.",
+        "modifiers": {
+          "depotCab": true
+        }
+      },
+      {
         "id": "pickup",
         "type": "reach_zone",
-        "anchor": "NORTH_LOOP_HOUSE",
+        "anchor": "TAXI_KAI_PICKUP",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
         "role": "pickup",
@@ -123,11 +145,11 @@
   },
   {
     "id": "taxi_diner_shift",
-    "version": 1,
+    "version": 2,
     "title": "Taxi: Diner Shift",
-    "briefing": "Mrs. Alvarez is late for her diner shift. Pick her up at her South Loop house and get her to the Parkway Diner, fast.",
+    "briefing": "Nico dispatch here. Take your assigned cab, pick up Mrs. Alvarez at Fig Tree Lane, and get her to Seagrape Diner for her shift.",
     "giver": {
-      "npcId": "mrs-alvarez"
+      "npcId": "nico-belic"
     },
     "trigger": {
       "type": "menu"
@@ -137,21 +159,32 @@
     },
     "steps": [
       {
+        "id": "take_depot_cab",
+        "type": "reach_zone",
+        "anchor": "TAXI_DEPOT",
+        "mode": "vehicle",
+        "vehicleModel": "yellowTaxiCab",
+        "label": "Take your assigned yellow cab from Nico’s depot.",
+        "modifiers": {
+          "depotCab": true
+        }
+      },
+      {
         "id": "pickup",
         "type": "reach_zone",
-        "anchor": "SOUTH_LOOP_HOUSE",
+        "anchor": "TAXI_ALVAREZ_PICKUP",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
         "role": "pickup",
         "passenger": {
           "npcId": "mrs-alvarez"
         },
-        "label": "Pick up Mrs. Alvarez at her South Loop house"
+        "label": "Pick up Mrs. Alvarez at the Fig Tree Lane curb."
       },
       {
         "id": "dropoff",
         "type": "reach_zone",
-        "anchor": "PARKWAY_DINER",
+        "anchor": "TAXI_ALVAREZ_DINER",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
         "role": "dropoff",
@@ -161,7 +194,7 @@
         "modifiers": {
           "timeLimitSec": 120
         },
-        "label": "Drop Mrs. Alvarez at the Parkway Diner"
+        "label": "Drop Mrs. Alvarez at the Seagrape Diner"
       }
     ]
   }

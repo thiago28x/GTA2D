@@ -9,15 +9,16 @@ import { getRoadLayout, getLampSpots, roadFurnitureColliders } from "../../share
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { isOnLandOrBridge, landHeight } from "../../shared/island-math.js";
 import { getRoadTypeSpec, closestPointOnSegment2D } from "../../shared/road-network.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { REGIONS } from "../../shared/regions.js";
 import { loadRegionMap } from "../world/map-loader.js";
 
 for (const id of ["vice-key-1", "mangrove-bay-2"]) {
-  test(id + ": native streets, no static vehicles, and lights use road poles", () => {
+  test(id + ": native streets, no static road vehicles, and lights use road poles", () => {
     const map = loadRegionMap(id);
     const { sampledRoads, poles, junctions } = getRoadLayout(map);
     const { initialParkedVehicles, buildingAnchors } = buildIslandStaticLayout({ map });
-    expect(initialParkedVehicles).toEqual([]);
+    expect(initialParkedVehicles.every(v => getVehicleSpec(v.modelId).category === "watercraft")).toBe(true);
     expect(map.objects.some(o => !o.deleted && (o.category === "car" || o.assetType === "streetlight"))).toBe(false);
     expect(sampledRoads.every(r => r.road.sidewalk !== "boardwalk")).toBe(true);
     expect(buildingAnchors.length).toBeGreaterThan(35);
@@ -51,12 +52,17 @@ for (const id of ["vice-key-1", "mangrove-bay-2"]) {
   });
 }
 
-test("all islands have gentle inland relief without raising their coastline", () => {
+test("graded islands have gentle inland relief without raising their coastline", () => {
+  const flatIslands = new Set(["vice-key-1", "mangrove-bay-2"]);
   for (const {id} of REGIONS) {
     const map=loadRegionMap(id);
     const t=map.terrain;
-    expect(t.elevationZones?.length,id).toBeGreaterThan(0);
     expect(t.polygon.every(p=>landHeight(...p,map)===0),id).toBe(true);
+    if (flatIslands.has(id)) {
+      expect(t.elevationZones?.length ?? 0, id).toBe(0);
+      continue;
+    }
+    expect(t.elevationZones?.length,id).toBeGreaterThan(0);
     expect(t.elevationZones.some(({bounds:[l,t,r,b]})=>landHeight((l+r)*.5,(t+b)*.5,map)>1),id).toBe(true);
   }
 });
@@ -124,7 +130,7 @@ test("Vice Key parking is empty, adjacent to streets, and surrounded by sidewalk
     expect(isOnLandOrBridge(x,z,2,map),o.id).toBe(true);
     expect(map.objects.some(p=>p.id===o.parentId&&!p.deleted&&p.category==="building"),o.id).toBe(true);
   }
-  expect(buildIslandStaticLayout({map}).initialParkedVehicles).toEqual([]);
+  expect(buildIslandStaticLayout({map}).initialParkedVehicles.every(v => getVehicleSpec(v.modelId).category === "watercraft")).toBe(true);
   expect(map.objects.filter(o=>!o.deleted&&o.id.startsWith("vk-street-road-green-")).length).toBeGreaterThan(130);
   expect(map.objects.find(o=>o.id==="laurel-inn").assetType).toBe("house:colony_deco_street");
 });

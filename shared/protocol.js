@@ -8,6 +8,7 @@ export const NET_DEFAULTS = {
   CELL_SIZE: 32,
   INTEREST_RADIUS: 68,
   DAY_CYCLE_SECONDS: 1200,
+  RESPAWN_DELAY_SECONDS: 3,
   MAX_INPUT_DT: 0.1,
   MAX_CATCHUP_SECONDS: 0.2,
   MAX_INPUT_QUEUE: 32,
@@ -22,8 +23,11 @@ export const C2S = {
   VEHICLE_EXIT: "vehicle_exit",
   DEV_SPAWN_CAR: "dev_spawn_car",
   MISSION_ACTION: "mission_action",
+  RESPRAY_QUOTE: "respray_quote",
+  RESPRAY_CONFIRM: "respray_confirm",
   NPC_ACTION: "npc_action",
   INTERIOR_ENTER: "interior_enter",
+  INTERIOR_MOVE: "interior_move",
   INTERIOR_EXIT: "interior_exit",
   INTERIOR_TRANSACT: "interior_transact",
   PICKUP_CLAIM: "pickup_claim",
@@ -37,6 +41,7 @@ export const S2C = {
   PLAYER_META: "player_meta",
   VEHICLE_META: "vehicle_meta",
   MISSION_STATE: "mission_state",
+  RESPRAY_RESULT: "respray_result",
   NPC_STATE: "npc_state",
   INTERIOR_STATE: "interior_state",
   INTERIOR_RESULT: "interior_result",
@@ -45,6 +50,7 @@ export const S2C = {
   PONG: "pong",
   ERROR: "error",
   CHAT: "chat",
+  CHAT_HISTORY: "chat_history",
 };
 
 export const PLAYER_MODE = {

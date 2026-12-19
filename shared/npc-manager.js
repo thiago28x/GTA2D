@@ -1,3 +1,6 @@
+import { pedestrianSettings } from "./pedestrian-settings.js";
+import { sidewalkRoutes } from "./sidewalk-routes.js";
+import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { createEjection } from "./ejection.js";
 import {
@@ -19,6 +22,11 @@ import {
  * - +X east, +Z south
  * - heading = atan2(dx, dz) (0 => +Z, PI/2 => +X)
  */
+
+const DODGE_DISTANCE = 5;
+const DODGE_HALF_WIDTH = 1.65;
+const DODGE_CHANCE = 0.4;
+const DODGE_DELAY = 0.3;
 
 const POLICE_PRESET_IDS = ["police_officer", "police_sgt"];
 
@@ -161,21 +169,16 @@ function moveNpcToward(npc, tx, tz, speed, dt, colliders, arriveDist = 0.6, map 
     npc.x = resolved.x;
     npc.z = resolved.z;
   }
-  return d - step <= arriveDist;
+  return Math.hypot(tx - npc.x, tz - npc.z) <= arriveDist;
 }
 
 /**
- * Builds a deterministic sidewalk + crosswalk graph covering the island's
- * Main Boulevard, North Road, South Road, and all Cross Streets.
+ * Follow authored sidewalks when available. Older islands use the original grid.
  */
-export function createPedestrianNetwork(map = null) {
+export function createPedestrianNetwork(map = null, colliders = []) {
   const nodes = [];
   const nodeByKey = new Map();
   const adjacency = new Map();
-  const crossXs = getCrossStreetsX(map);
-  const southRoadZ = getSouthRoadZ(map);
-  const halfLen = getIslandHalfLen(map);
-
   function addNode(key, x, z, kind = "sidewalk", road = "main") {
     if (nodeByKey.has(key)) return nodeByKey.get(key);
     const node = { id: nodes.length, key, x, z, kind, road };
@@ -196,6 +199,68 @@ export function createPedestrianNetwork(map = null) {
       listB.push({ to: a.id, kind: edgeKind });
     }
   }
+
+  const settings = pedestrianSettings(map?.pedestrians, map?.roads?.paths);
+  let sidewalkLength = 0;
+  let weightedLength = 0;
+  const spawnNodes = [];
+  const authored = Array.isArray(map?.roads?.paths);
+  if (authored) {
+    const routes = sidewalkRoutes(map, colliders);
+    const widest = Math.max(...routes.map(r => r.width));
+    for (const route of routes) {
+      const weight = Object.hasOwn(settings.roads, route.road) ? settings.roads[route.road] : 1;
+      let prev = null;
+      for (const point of route.points) {
+        const node = addNode(nodes.length, point.x, point.z, "sidewalk",
+          route.width === widest ? "main" : route.road);
+        node.roadId = route.road;
+        if (weight > 0) {
+          node.spawnDistance = weightedLength + point.distance * weight;
+          spawnNodes.push(node);
+        }
+        if (prev) connect(prev, node);
+        prev = node;
+      }
+      const length = route.points.at(-1).distance;
+      sidewalkLength += length;
+      weightedLength += length * weight;
+    }
+  } else {
+    buildLegacySidewalks(map, nodeByKey, addNode, connect);
+  }
+
+  return {
+    nodes,
+    authored,
+    sidewalkLength,
+    spawnNodes,
+    weightedLength,
+    population: authored ? Math.min(settings.limit, Math.ceil(weightedLength / settings.spacing)) : 18,
+    adjacency,
+    getNeighbors(nodeId) {
+      return adjacency.get(nodeId) || [];
+    },
+    findNearestNode(x, z, filterFn = null) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const n of nodes) {
+        if (filterFn && !filterFn(n)) continue;
+        const d = dist2D(x, z, n.x, n.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = n;
+        }
+      }
+      return best;
+    },
+  };
+}
+
+function buildLegacySidewalks(map, nodeByKey, addNode, connect) {
+  const crossXs = getCrossStreetsX(map);
+  const southRoadZ = getSouthRoadZ(map);
+  const halfLen = getIslandHalfLen(map);
 
   const roadDefs = [
     { name: "north", zFn: (x) => getNorthRoadZ(x, map), offset: 4.7 },
@@ -257,27 +322,6 @@ export function createPedestrianNetwork(map = null) {
       connect(mid, southN, "sidewalk");
     }
   }
-
-  return {
-    nodes,
-    adjacency,
-    getNeighbors(nodeId) {
-      return adjacency.get(nodeId) || [];
-    },
-    findNearestNode(x, z, filterFn = null) {
-      let best = null;
-      let bestDist = Infinity;
-      for (const n of nodes) {
-        if (filterFn && !filterFn(n)) continue;
-        const d = dist2D(x, z, n.x, n.z);
-        if (d < bestDist) {
-          bestDist = d;
-          best = n;
-        }
-      }
-      return best;
-    },
-  };
 }
 
 /**
@@ -386,7 +430,7 @@ registerRoutine({
       pauseTimer: 0,
       chatPartnerId: null,
       chatCooldown: 4 + ctx.rng() * 8,
-      lateralOffset: (ctx.rng() - 0.5) * 0.9,
+      lateralOffset: ctx.network.authored ? 0 : (ctx.rng() - 0.5) * 0.9,
       walkSpeed: 1.9 + ctx.rng() * 0.65,
     };
     pickNextStrollNode(npc, ctx);
@@ -431,12 +475,12 @@ registerRoutine({
 
     const tx = targetNode.x + st.lateralOffset;
     const tz = targetNode.z + st.lateralOffset * 0.5;
-    const arrived = moveNpcToward(npc, tx, tz, st.walkSpeed, dt, ctx.colliders, 0.75);
+    const arrived = moveNpcToward(npc, tx, tz, st.walkSpeed, dt, ctx.colliders, ctx.network.authored ? 0.12 : 0.75, ctx.map);
     npc.pose = "walk";
     npc.animPhase += dt * (st.walkSpeed * 3.1);
 
     // Opportunistic Street Chat with a nearby strolling pedestrian
-    if (st.chatCooldown <= 0 && !arrived) {
+    if (!ctx.network.authored && st.chatCooldown <= 0 && !arrived) {
       const partner = ctx.findChatPartner(npc, 2.3);
       if (partner) {
         const chatDur = 6 + ctx.rng() * 6;
@@ -528,7 +572,7 @@ registerRoutine({
       return;
     }
 
-    const arrived = moveNpcToward(npc, targetNode.x, targetNode.z, st.walkSpeed, dt, ctx.colliders, 0.75);
+    const arrived = moveNpcToward(npc, targetNode.x, targetNode.z, st.walkSpeed, dt, ctx.colliders, ctx.network.authored ? 0.12 : 0.75, ctx.map);
     npc.pose = "walk";
     npc.animPhase += dt * (st.walkSpeed * 3.0);
 
@@ -828,7 +872,7 @@ export class NpcManager {
   } = {}) {
     this.rng = makeRng(seed);
     this.map = map;
-    this.network = createPedestrianNetwork(map);
+    this.network = createPedestrianNetwork(map, colliders);
     this.pois = pois;
     this.colliders = colliders;
     this.drivableVehicles = drivableVehicles;
@@ -845,10 +889,11 @@ export class NpcManager {
    * Spawns a balanced coastal island population covering all Phase 1 routines.
    */
   spawnDefaultPopulation({
-    strollers = 18,
+    strollers = this.network.population,
     police = 3,
     drivers = 5,
   } = {}) {
+    if (this.network.authored && !this.network.nodes.length) police = strollers = 0;
     // 1) Police officers patrolling the main commercial strip
     const mainNodes = this.network.nodes.filter((n) => n.road === "main");
     for (let i = 0; i < police; i++) {
@@ -877,17 +922,27 @@ export class NpcManager {
       });
     }
 
-    // 3) Sidewalk strollers (with a few guaranteed near player spawn X=-6)
-    const nearSpawnNodes = this.network.nodes.filter((n) => Math.abs(n.x + 6) < 42);
+    // Space walkers by sidewalk length, independent of how densely curves are sampled.
+    const { nodes, authored, spawnNodes, weightedLength } = this.network;
+    if (authored && !spawnNodes.length) return this.npcs;
+    const nearSpawnNodes = nodes.filter(n => Math.abs(n.x + 6) < 42);
+    let cursor = 0;
     for (let i = 0; i < strollers; i++) {
-      const pool = i < 6 && nearSpawnNodes.length > 0 ? nearSpawnNodes : this.network.nodes;
-      const node = pickRandom(pool, this.rng);
+      let node;
+      if (authored) {
+        const distance = (i + 0.5) * weightedLength / strollers;
+        while (cursor + 1 < spawnNodes.length && spawnNodes[cursor].spawnDistance < distance) cursor++;
+        node = spawnNodes[cursor];
+        if (this.npcs.some(n => dist2D(n.x, n.z, node.x, node.z) < 2)) continue;
+      } else {
+        node = pickRandom(i < 6 && nearSpawnNodes.length ? nearSpawnNodes : nodes, this.rng);
+      }
       const presetId = CIVILIAN_PRESET_IDS[(i + drivers) % CIVILIAN_PRESET_IDS.length];
       this.spawnNpc({
         presetId,
         routineId: "stroll",
-        x: node ? node.x + (this.rng() - 0.5) * 1.2 : 0,
-        z: node ? node.z + (this.rng() - 0.5) * 1.2 : getMainRoadZ(0, this.map) + 5.3,
+        x: authored ? node.x : node ? node.x + (this.rng() - 0.5) * 1.2 : 0,
+        z: authored ? node.z : node ? node.z + (this.rng() - 0.5) * 1.2 : getMainRoadZ(0, this.map) + 5.3,
       });
     }
 
@@ -1202,8 +1257,10 @@ export class NpcManager {
       }
 
       // 2) Check reactive near-miss dodge for on-foot NPCs
-      if (!npc.inVehicle && (!npc.reaction || npc.reaction.type !== "panic")) {
-        this._checkVehicleDodge(npc, movingVehicles);
+      if (!npc.inVehicle && !npc.reaction) {
+        this._checkVehicleDodge(npc, movingVehicles, dt, ctx);
+      } else if (npc.inVehicle || npc.reaction.type !== "dodge") {
+        npc.dodgeAttempt = null;
       }
 
       // 2) Active reaction overrides normal routine temporarily
@@ -1235,6 +1292,9 @@ export class NpcManager {
   _checkVehicleImpact(npc, movingVehicles, onNpcHit) {
     for (let i = 0; i < movingVehicles.length; i++) {
       const v = movingVehicles[i];
+      // Ambient and coasting vehicles can prompt a dodge but cannot inflict damage.
+      const state = v.netState ?? v.state;
+      if (state != null && state !== VEHICLE_STATE.DRIVEN) continue;
       const spd = Math.abs(v.speed || 0);
       if (spd <= 2.2) continue;
 
@@ -1300,38 +1360,46 @@ export class NpcManager {
     return false;
   }
 
-  _checkVehicleDodge(npc, movingVehicles) {
-    for (let i = 0; i < movingVehicles.length; i++) {
-      const v = movingVehicles[i];
+  _checkVehicleDodge(npc, movingVehicles, dt, ctx) {
+    for (const v of movingVehicles) {
       const dx = npc.x - v.x;
       const dz = npc.z - v.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > 9.0 || dist < 0.2) continue;
+      if (dx * dx + dz * dz > DODGE_DISTANCE ** 2) continue;
 
       const fwdX = Math.sin(v.heading);
       const fwdZ = Math.cos(v.heading);
       const forwardDist = dx * fwdX + dz * fwdZ;
-      if (forwardDist < -0.5 || forwardDist > 8.5) continue;
+      if (forwardDist * v.speed <= 0) continue;
+      const lateralDist = dx * fwdZ - dz * fwdX;
+      if (Math.abs(lateralDist) > DODGE_HALF_WIDTH) continue;
 
-      const rightX = Math.cos(v.heading);
-      const rightZ = -Math.sin(v.heading);
-      const lateralDist = dx * rightX + dz * rightZ;
-
-      if (Math.abs(lateralDist) < 2.45) {
-        const side = lateralDist >= 0 ? 1 : -1;
-        const routine = ROUTINE_REGISTRY.get(npc.routineId);
-        if (routine && typeof routine.onInterrupt === "function") {
-          routine.onInterrupt(npc, { type: "dodge", vehicleId: v.id }, this._makeContext(null, []));
-        }
-        npc.reaction = {
-          type: "dodge",
-          timer: 1.05,
-          dirX: rightX * side,
-          dirZ: rightZ * side,
+      // Roll once per approach. Keep failed and completed attempts until the car passes.
+      const vehicleId = v.netId ?? v.id ?? v;
+      if (npc.dodgeAttempt?.vehicleId !== vehicleId) {
+        npc.dodgeAttempt = {
+          vehicleId,
+          delay: this.rng() < DODGE_CHANCE ? DODGE_DELAY : null,
         };
         return;
       }
+      const attempt = npc.dodgeAttempt;
+      if (attempt.delay == null) return;
+      attempt.delay -= dt;
+      if (attempt.delay > Number.EPSILON) return;
+      attempt.delay = null;
+
+      const side = lateralDist >= 0 ? 1 : -1;
+      const routine = ROUTINE_REGISTRY.get(npc.routineId);
+      routine?.onInterrupt?.(npc, { type: "dodge", vehicleId }, ctx);
+      npc.reaction = {
+        type: "dodge",
+        timer: 1.05,
+        dirX: fwdZ * side,
+        dirZ: -fwdX * side,
+      };
+      return;
     }
+    npc.dodgeAttempt = null;
   }
 
   _stepReaction(npc, dt) {
@@ -1370,6 +1438,14 @@ export class NpcManager {
     if (r.timer <= 0) {
       npc.reaction = null;
       if (r.resumeStroll) this._assignRoutine(npc, "stroll");
+      if (this.network.authored && (npc.routineId === "stroll" || npc.routineId === "police_patrol")) {
+        // Rejoin the nearest curb after a dodge instead of cutting back across a block.
+        const node = this.network.findNearestNode(npc.x, npc.z);
+        if (node) {
+          const st = npc.routineState;
+          st.targetNodeId = node.id;
+        }
+      }
     }
   }
 

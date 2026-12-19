@@ -1,10 +1,16 @@
 import { isPoliceVehicle } from "./vehicle-catalog.js";
-import { packUnit } from "./police-wire.js";
+import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { intersectRayBox } from "./weapons.js";
 import { getRandomRoadsideSpawn } from "./island-math.js";
+import { authoredResprayGarage, resprayGarage } from "./pay-n-spray-location.js";
+import { RESPRAY_RADIUS } from "./respray-checkout.js";
+import { extractGaragesFromMap } from "./vehicle-ownership.js";
+
+const RESPONDER_BODY_SECONDS = 12;
+const MAX_RESPONDER_BODIES = 24;
 
 export const RESPONSE = [
   // points, units, cruiser speed, seconds unseen
@@ -103,6 +109,26 @@ function roadAlignedHeading(spawn, target) {
     : spawn.heading + Math.PI;
 }
 
+function garageArrestProtection(map) {
+  const garages = extractGaragesFromMap(map);
+  const respray = resprayGarage(map);
+  const building = authoredResprayGarage(map);
+  return (p) => {
+    if (garages.some((garage) => distance(p, garage) <= garage.radius)) return true;
+    if (!respray) return false;
+    if (distance(p, respray.apron) <= RESPRAY_RADIUS ||
+        distance(p, respray.approach) <= RESPRAY_RADIUS) return true;
+
+    // The open service bay is part of the map, so it has no interior flag.
+    const [x, , z] = building.pos;
+    const { x: sin, z: cos } = respray.facing;
+    const dx = p.x - x;
+    const dz = p.z - z;
+    return Math.abs(dx * cos - dz * sin) <= 2.96 * building.scale &&
+      Math.abs(dx * sin + dz * cos) <= 6 * building.scale;
+  };
+}
+
 export function newCase() {
   return {
     points: 0,
@@ -124,9 +150,11 @@ export function newCase() {
 export class Police {
   constructor(room) {
     this.room = room;
+    this.isInGarageArrestZone = garageArrestProtection(room.map);
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
-    this.people.spawnDefaultPopulation({ strollers: 18, police: 3, drivers: 0 });
+    this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.units = [];
+    this.fallenResponders = []; // Display bodies and any cruisers left parked after dismount.
     this.random = Math.random;
     this.sequence = 0;
     this.budget = Math.max(10, room.maxPlayers * 2);
@@ -169,6 +197,7 @@ export class Police {
   }
 
   report(p, points, noise = false) {
+    if (p.pendingRespawn) return;
     const c = p.law;
     if (noise && c.noise > 0) {
       c.last = point(p);
@@ -206,6 +235,7 @@ export class Police {
   }
 
   release(u) {
+    const killedOnFoot = u.killed && u.hp <= 0 && !u.car;
     if (u.patrol) {
       Object.assign(u.patrol, point(u), {
         dispatched: false,
@@ -213,6 +243,21 @@ export class Police {
         dead: u.hp <= 0,
         respawnTimer: 15,
         reaction: null,
+      });
+      if (killedOnFoot) {
+        u.patrol.fallenUnitId = u.id;
+        u.patrol.heading = u.heading;
+      }
+    } else if (killedOnFoot) {
+      // Fresh foot responders have no ambient pedestrian to hand back.
+      // Keep their visual identity for the same landing animation, not a live unit.
+      if (this.fallenResponders.length >= MAX_RESPONDER_BODIES) this.fallenResponders.shift();
+      this.fallenResponders.push({
+        id: u.id, ...point(u), heading: u.heading, dead: true,
+        presetId: u.heavy ? "police_sgt" : "police_officer",
+        routineId: "police_patrol", pose: "idle", animPhase: 0,
+        parked: u.parked, heavy: u.heavy,
+        remaining: RESPONDER_BODY_SECONDS,
       });
     }
   }
@@ -257,6 +302,7 @@ export class Police {
       if (s >= score || distance(r, c.last) < 22 || distance(r, c.last) > 52) continue;
       if (
         this.units.some((u) => distance(u, r) < 8 || (u.parked && distance(u.parked, r) < 8)) ||
+        this.fallenResponders.some((n) => n.parked && distance(n.parked, r) < 8) ||
         !this.valid(r, 1.55)
       )
         continue;
@@ -350,6 +396,9 @@ export class Police {
       if (v.car && carOverlap(pose, u.heavy, v, v.heavy, pad)) return true;
       if (v.parked && carOverlap(pose, u.heavy, v.parked, v.heavy, pad)) return true;
     }
+    for (const n of this.fallenResponders) {
+      if (n.parked && carOverlap(pose, u.heavy, n.parked, n.heavy, pad)) return true;
+    }
     const nearVehIds = this.room.vehicles.grid.queryRadius(pose.x, pose.z, 5);
     for (const id of nearVehIds) {
       if (id === ignoreVehicleId) continue;
@@ -382,6 +431,9 @@ export class Police {
       if (v === u) continue;
       if (v.car) check(v.x, v.z, Math.max(0, v.speed));
       else if (v.parked) check(v.parked.x, v.parked.z, 0);
+    }
+    for (const n of this.fallenResponders) {
+      if (n.parked) check(n.parked.x, n.parked.z, 0);
     }
     for (const id of this.room.vehicles.grid.queryRadius(u.x + fx * 3.5, u.z + fz * 3.5, 5)) {
       if (id === ignoreVehicleId) continue;
@@ -507,6 +559,9 @@ export class Police {
       if (u.car) cars.push({ unit: u, pose: u, heavy: u.heavy, movable: !u.block });
       else if (u.parked) cars.push({ unit: u, pose: u.parked, heavy: u.heavy, movable: false });
     }
+    for (const n of this.fallenResponders) {
+      if (n.parked) cars.push({ pose: n.parked, heavy: n.heavy, movable: false });
+    }
     const tryMove = (pose, heavy, dx, dz) => {
       const nx = pose.x + dx;
       const nz = pose.z + dz;
@@ -615,6 +670,7 @@ export class Police {
       u.nextContact = u.age + 1;
       if (!u.car) {
         u.hp = 0;
+        u.killed = true;
         this.report(p, 6);
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, "killPolice");
@@ -665,6 +721,9 @@ export class Police {
 
   step(dt) {
     const { players, vehicles } = this.room;
+    if (this.fallenResponders.length) {
+      this.fallenResponders = this.fallenResponders.filter((n) => (n.remaining -= dt) > 0);
+    }
     this.people.update(dt, {
       players: [...players.values()],
       trafficVehicles: [...vehicles.vehicles.values()],
@@ -692,10 +751,13 @@ export class Police {
     for (const p of players.values()) {
       // Wanted is frozen inside a private interior: no decay, no dispatch,
       // no arrest/shots. Units wait outside until the player exits.
-      if (p.interior) continue;
+      if (p.interior || p.pendingRespawn) continue;
       const c = p.law;
       for (const k of ["noise", "dispatch", "notice", "grace", "hitDelay"]) c[k] = Math.max(0, c[k] - dt);
-      if (!c.stars) continue;
+      if (!c.stars) {
+        if (c.hp <= 0) this.clear(p, "WASTED");
+        continue;
+      }
       const squad = this.units.filter((u) => u.owner === p.netId && u.hp > 0);
       const [, count, , escape] = RESPONSE[c.stars - 1];
       let spotted = false;
@@ -715,7 +777,7 @@ export class Police {
         this.clear(p, "WASTED");
         continue;
       }
-      c.arrest = c.near ? c.arrest + dt : 0;
+      c.arrest = c.near && !this.isInGarageArrestZone(p) ? c.arrest + dt : 0;
       if (c.arrest >= 1.5) {
         this.clear(p, "BUSTED");
         continue;
@@ -760,26 +822,16 @@ export class Police {
       hp: c.hp,
       fine: c.fine,
       outcome: c.notice > 0 ? c.outcome : "",
+      respawning: !!p.pendingRespawn,
       respawns: c.respawns,
       arrest: round(c.arrest / 1.5),
       search: c.stars && c.unseen > 1 ? round(RESPONSE[c.stars - 1][3] - c.unseen) : 0,
       last: c.unseen > 1 ? c.last : null,
       units: send ? units.map(packUnit) : undefined,
       people: send
-        ? this.people.npcs
-            .filter((n) => !n.dispatched && nearby(n))
-            .map((n) => [
-              n.id,
-              round(n.x),
-              round(n.z),
-              round(n.heading),
-              n.presetId,
-              n.pose,
-              round(n.animPhase),
-              n.routineId === "police_patrol" ? 1 : 0,
-              n.dead ? 1 : 0,
-              ...(n.ejection ? [n.ejection] : []),
-            ])
+        ? this.people.npcs.concat(this.fallenResponders)
+            .filter((n) => !n.dispatched && (nearby(n) || (n.parked && nearby(n.parked))))
+            .map(packPedestrian)
         : undefined,
     };
   }

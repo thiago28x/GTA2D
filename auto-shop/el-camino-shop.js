@@ -135,8 +135,8 @@ export function buildCaminbroShopCar(setup,styles,drawGraphic,plate) {
   };
   if(o.bed==="liner")Object.assign(palette,{bedFloor:"#353d46",bedDark:"#202630"});
   const glass=o.glass==="stock" ? null : styles.glass;
-  const graphics=o.vinyl==="stock" ? null : (ctx,top)=>drawGraphic(ctx,o.vinyl,styles.accent,setup.number,top);
-  body.add(createElCaminoBody({...spec,palette},[],{glass,graphics,hood:o.hood,bed:o.bed,lens:styles.lens,finish:styles.finish}));
+  const graphics=o.vinyl==="stock" ? null : (ctx,panel)=>drawGraphic(ctx,o.vinyl,styles.accent,setup.number,panel);
+  body.add(createElCaminoBody({...spec,palette},[],{glass,graphics,hood:o.hood,bed:o.bed,lens:styles.lens,finish:styles.finish},o.decal));
   const stripes=o.vinyl==="twin" ? [[-.094,.081],[.094,.081]] : [[0,.526],[-.338,.024],[.338,.024]];
   bodyKit(body,o,trim,accent,paint);
   hoodPart(body,o,trim,accent);

@@ -1,9 +1,9 @@
-// Private, client-simulated shop interiors (system #6).
+import { WEAPONS_BY_ID } from "./weapons.js";
+import { BAR_LAYOUTS } from "./bar-layouts.js";
+
+// Private shops. The client predicts movement and the server replays batched inputs.
 //
-// Performance contract (Thiago, 2026-12-14): interiors are solo. The client
-// owns movement/camera/NPCs inside; the server only tracks
-// player.interior { type, doorId, returnAnchor } and validates enter/exit
-// and transactions. No other player is ever simulated or rendered inside.
+// Only the visiting player receives the cast, dialogue and transaction results.
 //
 // Rooms live in local pocket coordinates around the origin. The outdoor
 // world is hidden client-side while inside, so local coords never collide
@@ -14,6 +14,17 @@ export const INTERIOR_ENTER_RADIUS = 2.4;
 // Server tolerance on top of the client prompt radius (latency + prediction).
 export const INTERIOR_ENTER_TOLERANCE = 0.8;
 
+// Leave a full staff aisle behind the counter. The donut cases need side access.
+export const SHOP_COUNTER = Object.freeze({
+  z: -3.07, depth: .76, height: .88, stoolZ: -2.31,
+  cashier: Object.freeze({x:1, z:-3.94, halfW:.25, halfD:.21}),
+  halfWidths: Object.freeze({grocery:2.6, diner:2.95, ammuNation:3.2, donut:2.74, barber:2.2, bar:3.6, surf:2.6}),
+});
+
+export const GROCERY_LAYOUT = Object.freeze({
+  bins: Object.freeze([-4.8,4.8]), rackZ:.64, rackDepth:3.92,
+});
+
 export const INTERIOR_ROOM = Object.freeze({
   width: 12,
   depth: 9,
@@ -22,15 +33,51 @@ export const INTERIOR_ROOM = Object.freeze({
   exit: Object.freeze({ x: 0, z: 3.9, radius: 1.5 }),
 });
 
-// One entry per enterable shop type. #3 (Ammu-Nation) plugs in by adding a
-// type here plus its preset/sign mapping below; the enter/exit/transaction
-// plumbing is generic.
+// Stockroom shares the shop coordinate system. The partition is the old back wall.
+const partitionZ = -INTERIOR_ROOM.depth / 2;
+const doorX = -3.32, opening = 1.4;
+const backZ = partitionZ - 4.5;
+const halfWidth = INTERIOR_ROOM.width / 2;
+const partition = [[-halfWidth,doorX-opening/2],[doorX+opening/2,halfWidth]]
+  .map(([a,b]) => ({x:(a+b)/2,z:partitionZ-.15,halfW:(b-a)/2,halfD:.15}));
+const walls = [
+  {x:0,z:backZ-.15,halfW:halfWidth+.3,halfD:.15},
+  ...[-1,1].map(side => ({x:side*(halfWidth+.15),z:(backZ+partitionZ)/2,halfW:.15,halfD:(partitionZ-backZ)/2})),
+];
+// Each pallet footprint includes all the cartons stacked on it.
+const pallets = [
+  [-5.2,-8.24,3],[-3.85,-8.24,2],[-2.5,-8.24,3],[-1.15,-8.24,2],
+  [1.95,-8.24,2],[3.3,-8.24,3],[4.65,-8.24,2],
+  [-5.2,-5.6,1],[-1.35,-5.55,1],[.05,-5.55,1],[3.8,-5.55,1],[5.15,-5.55,1],
+].map(([x,z,tiers]) => ({x,z,tiers,halfW:.64,halfD:.59}));
+export const STOCKROOM = {partitionZ,backZ,doorX,opening,partition,walls,pallets};
+const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+partitionZ-backZ,centerZ:(backZ-partitionZ)/2});
+
+const barMenu = Object.freeze({
+  beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
+  rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
+});
+
+export function interiorRoom(type) {
+  if (type === "grocery") return groceryRoom;
+  return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
+}
+
+function venue(label, x, z, special) {
+  return Object.freeze({ label, counter: Object.freeze({x,z,radius:1.65}),
+    transactions: Object.freeze({special: Object.freeze({...special,alwaysServe:true}), ...barMenu}) });
+}
+
+// Each counter serves only its own catalog. Keep the cast in interior-life.js in sync.
 export const INTERIOR_TYPES = Object.freeze({
   grocery: Object.freeze({
     label: "Grocery",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: Object.freeze({
       snack: Object.freeze({ label: "Snack", price: 10, heal: 30 }),
+      citrus: Object.freeze({ label: "Island orange", price: 4, heal: 12 }),
+      soda: Object.freeze({ label: "Chilled guava soda", price: 7, heal: 20 }),
+      loaf: Object.freeze({ label: "Fresh baked loaf", price: 16, heal: 50 }),
     }),
   }),
   diner: Object.freeze({
@@ -44,6 +91,11 @@ export const INTERIOR_TYPES = Object.freeze({
     label: "Ammu-Nation",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: Object.freeze({
+      ...Object.fromEntries(Object.entries({
+        revolver: 180, smg: 350, shotgun: 425, rifle: 850, sniper: 1400, rpg: 2500,
+      }).map(([weaponId, price]) => [weaponId, Object.freeze({
+        label: WEAPONS_BY_ID[weaponId].name, price, weaponId,
+      })])),
       armor: Object.freeze({ label: "Body Armor", price: 250, armor: 100 }),
       ammo9mm: Object.freeze({
         label: "9mm Ammo", price: 40,
@@ -52,6 +104,8 @@ export const INTERIOR_TYPES = Object.freeze({
           Object.freeze({ weaponId: "smg", amount: 128 }),
         ]),
       }),
+      magnumAmmo: Object.freeze({label:"Magnum ammo", price:35, ammo:[{weaponId:"revolver",amount:18}]}),
+      rockets: Object.freeze({label:"Rockets", price:180, ammo:[{weaponId:"rpg",amount:3}]}),
       shells: Object.freeze({
         label: "Shotgun Shells", price: 60,
         ammo: Object.freeze([Object.freeze({ weaponId: "shotgun", amount: 24 })]),
@@ -81,13 +135,13 @@ export const INTERIOR_TYPES = Object.freeze({
     }),
   }),
   bar: Object.freeze({
-    label: "Bar",
+    label: "Midnight Bar",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
-      rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
-    }),
+    transactions: barMenu,
   }),
+  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83, {label:"Fresh lime cooler",price:9,heal:20}),
+  neonBar: venue("Rusty Anchor", -1.7, -2.42, {label:"House ginger ale",price:8,heal:18}),
+  fishBar: venue("Snapper Jack", -.58, -1.55, {label:"Catch of the day",price:22,heal:55}),
   surf: Object.freeze({
     label: "Surf Shop",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
@@ -97,6 +151,14 @@ export const INTERIOR_TYPES = Object.freeze({
     }),
   }),
 });
+
+/** A missing override preserves the building preset's automatic behavior. */
+export function normalizeInteriorConfig(value) {
+  if (!value || typeof value !== "object" || typeof value.enabled !== "boolean") return null;
+  const type = typeof value.type === "string" && Object.hasOwn(INTERIOR_TYPES, value.type) ? value.type : null;
+  if (value.enabled && !type) return null;
+  return { enabled: value.enabled, ...(type ? { type } : {}) };
+}
 
 // Looks the barber cycles through (player-mesh preset ids, see
 // data/player-meshes.js). Buying again moves to the next look.
@@ -110,19 +172,67 @@ export const BARBER_LOOKS = Object.freeze([
 // Building preset key -> interior type.
 const PRESET_INTERIORS = Object.freeze({
   groceryStore: "grocery",
+  sevenEleven: "grocery",
   diner: "diner",
   ammuNation: "ammuNation",
   donutShop: "donut",
   barberShop: "barber",
   surfShop: "surf",
-  tikiBar: "bar",
-  neonBar: "bar",
-  fishBar: "bar",
+  midnightBar: "bar",
+  tikiBar: "tikiBar",
+  neonBar: "neonBar",
+  fishBar: "fishBar",
 });
+
+export const GROCERY_SIGN_NAMES = Object.freeze([
+  "GROCERY",
+  "K-MART",
+  "LAWSON",
+  "7 ELEVEN",
+  "FAMILY MART",
+  "CORNER MART",
+  "SUNNY MART",
+  "QUICK STOP",
+  "PALM MARKET",
+  "BAY MARKET",
+]);
+
+export const DINER_SIGN_NAMES = Object.freeze([
+  "DINER",
+  "STARLIGHT",
+  "MEL'S DINER",
+  "BLUE MOON",
+  "SUNNY SIDE",
+  "PALM DINER",
+  "HIGHWAY 95",
+  "COASTAL BITE",
+]);
+
+export const BARBER_SIGN_NAMES = Object.freeze([
+  "BARBER",
+  "FRESH CUTS",
+  "KING'S FADE",
+  "RAZOR CLUB",
+  "PALM CUTS",
+  "CLIP & SHAVE",
+]);
+
+export const SURF_SIGN_NAMES = Object.freeze([
+  "SURF",
+  "WAVE CO.",
+  "REEF SHOP",
+  "SALT & SAND",
+  "TIDE LINE",
+  "BOARD HOUSE",
+]);
 
 // Building sign text (upper-case) -> interior type. Covers default lots and
 // procedural commercial halls whose recipe carries a sign but no preset key.
 const SIGN_INTERIORS = Object.freeze({
+  ...Object.fromEntries(GROCERY_SIGN_NAMES.map((name) => [name, "grocery"])),
+  ...Object.fromEntries(DINER_SIGN_NAMES.map((name) => [name, "diner"])),
+  ...Object.fromEntries(BARBER_SIGN_NAMES.map((name) => [name, "barber"])),
+  ...Object.fromEntries(SURF_SIGN_NAMES.map((name) => [name, "surf"])),
   MARKET: "grocery",
   GROCERY: "grocery",
   DINER: "diner",
@@ -132,23 +242,32 @@ const SIGN_INTERIORS = Object.freeze({
   DONUTS: "donut",
   BARBER: "barber",
   SURF: "surf",
-  "SALTY PARROT": "bar",
-  "RUSTY ANCHOR": "bar",
-  "SNAPPER JACK": "bar",
+  "MIDNIGHT BAR": "bar",
+  "SALTY PARROT": "tikiBar",
+  "RUSTY ANCHOR": "neonBar",
+  "SNAPPER JACK": "fishBar",
 });
 
+/** True when a rooftop/gable sign word maps to an enterable interior. */
+export function hasEnterableSign(signText) {
+  const sign = String(signText || "").trim().toUpperCase();
+  return Boolean(sign && Object.hasOwn(SIGN_INTERIORS, sign));
+}
+
 /**
- * Which interior (if any) a building anchor opens. Trailers/mobile homes
- * deliberately map to nothing: safehouse is deferred (Thiago, 2026-12-14),
- * trailers stay decoration.
+ * Which interior (if any) a building anchor opens. An authored override
+ * comes first. Without one, trailers and mobile homes remain decoration.
  */
 export function interiorTypeForAnchor(anchor) {
   if (!anchor) return null;
+  const override = normalizeInteriorConfig(anchor.interior);
+  if (override) return override.enabled ? override.type : null;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
   }
   const byPreset = PRESET_INTERIORS[anchor.presetKey];
   if (byPreset) return byPreset;
+  if (Object.hasOwn(BAR_LAYOUTS, anchor.archetype)) return anchor.archetype;
   const sign = String(anchor.signText || "").trim().toUpperCase();
   return SIGN_INTERIORS[sign] || null;
 }
@@ -162,6 +281,8 @@ function normalizeAngle(a) {
 // door sits at -w*0.22, left of center — the ring must sit on the door, not
 // the building centerline). Unknown archetypes default to centered.
 const DOOR_LATERAL_FRACTION = Object.freeze({
+  neonBar: -1.6 / 10.4,
+  fishBar: -1.9 / 9.8,
   commercialHall: -0.22,
   bungalow: -0.22,
   porchCottage: -0.24,
@@ -188,7 +309,12 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
       ? Math.max(0.5, (anchor.radiusZ || 3.4) - 0.4 * scale)
       : anchor.radiusZ || 2.8);
   const lateral = (DOOR_LATERAL_FRACTION[anchor.archetype] ?? 0) * halfW * 2;
-  const dist = (anchor.bodyOffsetZ || 0) + halfD + pad;
+  // The tiki counter and the fish shack's raised porch extend beyond the
+  // rectangular shell. Place the ring on the ground at the deck edge.
+  let front = halfD;
+  if (anchor.archetype === "tikiBar") front = halfD * (5.9 * Math.cos(Math.PI / 8) / 3);
+  if (anchor.archetype === "fishBar") front = halfD * (1 + 2.25 / 2.9);
+  const dist = (anchor.bodyOffsetZ || 0) + front + pad;
   return {
     x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
     z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
@@ -234,33 +360,36 @@ export function deriveDoors(buildingAnchors = []) {
 }
 
 /**
- * Wall + furniture AABB colliders in room-local coords. The front wall is
+ * Wall + furniture colliders in room-local coords. The front wall is
  * solid: leaving is the exit ring interact, never walking through geometry.
  * Furniture colliders match the themed room visuals in
  * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
+  if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
   const hw = width / 2;
   const hd = depth / 2;
   const t = 0.3;
   const colliders = [
-    { x: 0, z: -hd - t / 2, halfW: hw + t, halfD: t / 2 }, // back
+    ...(type === "grocery" ? [...partition,...walls,...pallets] :
+      [{ x: 0, z: -hd - t / 2, halfW: hw + t, halfD: t / 2 }]), // back
     { x: 0, z: hd + t / 2, halfW: hw + t, halfD: t / 2 }, // front (door wall)
     { x: -hw - t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // left
     { x: hw + t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // right
   ];
+  const {z,depth:counterDepth,halfWidths} = SHOP_COUNTER;
+  if (halfWidths[type]) colliders.push({x:0,z,halfW:halfWidths[type],halfD:counterDepth/2}, SHOP_COUNTER.cashier);
   if (type === "grocery") {
-    // Counter across the back, shelf rows either side of a center aisle.
-    colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });
+    // Entrance bins, coolers and four long aisles.
+    for (const x of GROCERY_LAYOUT.bins) colliders.push({x,z:3.3,halfW:.56,halfD:.46});
     for (const sx of [-4.4, -2.2, 2.2, 4.4]) {
-      colliders.push({ x: sx, z: 0.4, halfW: 0.55, halfD: 2.2 });
+      colliders.push({ x: sx, z: GROCERY_LAYOUT.rackZ, halfW: 0.55, halfD: GROCERY_LAYOUT.rackDepth/2 });
     }
     colliders.push({ x: -4.9, z: -3.4, halfW: 0.9, halfD: 0.45 });
     colliders.push({ x: 4.9, z: -3.4, halfW: 0.9, halfD: 0.45 });
   } else if (type === "diner") {
     // Counter across the back, booths along both side walls, cafe tables.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
     for (const sx of [-4.9, 4.9]) {
       for (const sz of [-1.2, 1.4]) {
         colliders.push({ x: sx, z: sz, halfW: 0.95, halfD: 1.05 });
@@ -271,14 +400,12 @@ export function interiorColliders(type) {
     }
   } else if (type === "ammuNation") {
     // Counter + glass display cases either side, armor rack mid-room.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
     for (const sx of [-4.4, 4.4]) {
       colliders.push({ x: sx, z: 0.2, halfW: 0.7, halfD: 1.8 });
     }
     colliders.push({ x: 0, z: 1.6, halfW: 0.8, halfD: 0.5 });
   } else if (type === "donut") {
     // Counter, display cases flanking it, cafe tables mid-room.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.2, halfD: 0.45 });
     for (const sx of [-4.9, 4.9]) {
       colliders.push({ x: sx, z: -3.4, halfW: 0.9, halfD: 0.45 });
     }
@@ -287,21 +414,18 @@ export function interiorColliders(type) {
     }
   } else if (type === "barber") {
     // Reception counter, row of barber chairs, waiting bench.
-    colliders.push({ x: 0, z: -3.4, halfW: 2.2, halfD: 0.45 });
     for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
       colliders.push({ x: sx, z: -0.6, halfW: 0.6, halfD: 0.6 });
     }
     colliders.push({ x: 0, z: 2.2, halfW: 1.4, halfD: 0.4 });
   } else if (type === "bar") {
     // Long counter, pool table mid-room, booths on the side walls.
-    colliders.push({ x: 0, z: -3.4, halfW: 3.6, halfD: 0.45 });
     colliders.push({ x: 0, z: 0.9, halfW: 1.5, halfD: 0.85 });
     for (const sx of [-4.9, 4.9]) {
       colliders.push({ x: sx, z: 0.9, halfW: 0.8, halfD: 1.6 });
     }
   } else if (type === "surf") {
     // Counter, surfboard racks on side walls, clothing racks mid-room.
-    colliders.push({ x: 0, z: -3.4, halfW: 2.6, halfD: 0.45 });
     for (const sx of [-4.9, 4.9]) {
       colliders.push({ x: sx, z: 0.2, halfW: 0.6, halfD: 2.0 });
     }

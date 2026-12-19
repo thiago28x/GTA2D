@@ -1,6 +1,5 @@
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT } from "./wake-up-broke.js";
-import { TRAVIS_BLUE_PAINT } from "./travis-opening-layout.js";
 
 const DRIVE_IN_MS=1700, DOOR_CLOSED_MS=1200, DRIVE_OUT_MS=1300;
 const TRAVIS_ENTER_MS=2050, TRAVIS_DEPART_MS=3900;
@@ -14,7 +13,7 @@ const angle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 const pose=car=>({x:car.x,z:car.z,heading:car.heading});
 const valid=(v)=>v && v.modelId===WAKE_CAR_ID && ![VEHICLE_STATE.WRECKED,VEHICLE_STATE.SINKING].includes(v.state) && !v.damage?.exploded;
 const speaker={npcId:"travis-philips",name:"Travis",portrait:"/assets/npcs/avatars/travis-philips.webp"};
-const handoffLine="Blue. Good. I’m delivering the stuff. If anyone asks, you haven’t seen me.";
+const handoffLine="Looks good. I’m delivering the stuff. If anyone asks, you haven’t seen me.";
 
 function pathPoint(points,ratio,heading) {
   const lengths=points.slice(1).map((p,i)=>span(points[i],p));
@@ -37,7 +36,8 @@ export function createTravisCarRuntime(room) {
   const story=room.docksidePlaytest?.travisOpening;
   if(!layout || !story) return null;
   const seed=layout.signatureCar;
-  const marked=()=>[...room.vehicles.vehicles.values()].find(v=>v.travisOpeningCar && valid(v));
+  const live = room.docksidePlaytest.live === true;
+  const marked=(player)=>[...room.vehicles.vehicles.values()].find(v=>v.travisOpeningCar && valid(v) && (!live || v.storyVehicleOwner === player?.id));
   function touch(car,meta=false){
     car.dirtyTick=room.tickCount;
     room.vehicles.grid.upsert(car.netId,car.x,car.z);
@@ -50,20 +50,27 @@ export function createTravisCarRuntime(room) {
     Object.assign(car,p,{speed,bumpVx:0,bumpVz:0,abandoned:false});
     touch(car);
   }
-  function fresh(){
+  function fresh(player){
+    if (live && !player) return null;
     for(const existing of [...room.vehicles.vehicles.values()]){
-      if(existing.travisOpeningCar && existing.driverId==null)room.vehicles.removeVehicle(existing.netId);
+      if(existing.travisOpeningCar && existing.driverId==null && (!live || existing.storyVehicleOwner===player.id))room.vehicles.removeVehicle(existing.netId);
     }
-    const car=room.vehicles.resetParkedVehicle({...seed,colorHex:WAKE_CAR_PAINT,respawnDelay:0},room.tickCount);
-    if(car)car.travisOpeningCar=true;
+    const spec = {...seed,colorHex:WAKE_CAR_PAINT,respawnDelay:0};
+    const car = live
+      ? room.vehicles.spawnVehicle({...spec,state:VEHICLE_STATE.PARKED,tick:room.tickCount})
+      : room.vehicles.resetParkedVehicle(spec,room.tickCount);
+    if(car) {
+      car.travisOpeningCar=true;
+      if (live) car.storyVehicleOwner=player.id;
+    }
     return car;
   }
   function recover(player,run){
     const data=run?.travis;
-    if(!data?.vehicleId || !data.pose) return marked() ?? fresh();
+    if(!data?.vehicleId || !data.pose) return marked(player) ?? fresh(player);
     let car=room.vehicles.get(data.vehicleId);
-    if(!valid(car)||!car.travisOpeningCar || (car.travisOpeningOwner && car.travisOpeningOwner!==player.id)){
-      car=marked() ?? fresh();
+    if(!valid(car)||!car.travisOpeningCar || (car.travisOpeningOwner && car.travisOpeningOwner!==player.id) || (live && car.storyVehicleOwner!==player.id)){
+      car=marked(player) ?? fresh(player);
       if(!car)return null;
       vehiclePose(car,data.pose);
     }
@@ -121,12 +128,12 @@ export function createTravisCarRuntime(room) {
     const car=room.vehicles.get(data?.vehicleId);
     if(!valid(car)||!car.travisOpeningCar||car.travisOpeningOwner!==player.id){player.storyFreeze=false;return fail;}
     data.pose=pose(car);
-    if(stage==="return") return ordinary&&player.vehicleId===car.netId&&car.driverId===player.id&&car.colorHex===TRAVIS_BLUE_PAINT?D:W;
+    if(stage==="return") return ordinary&&player.vehicleId===car.netId&&car.driverId===player.id&&data.resprayDone&&car.colorHex===data.paint?D:W;
     const scene=data.scene;
     if(stage==="spray"){
       if(!story.garage)return fail;
       if(!scene){
-        if(!ordinary||player.vehicleId!==car.netId||car.driverId!==player.id||car.colorHex!==WAKE_CAR_PAINT)return W;
+        if(!ordinary||!data.selectedPaint||player.vehicleId!==car.netId||car.driverId!==player.id)return W;
         cut(player,car,true);
         return phase(data,car,"spray_enter",DRIVE_IN_MS);
       }
@@ -140,9 +147,10 @@ export function createTravisCarRuntime(room) {
         vehiclePose(car,{x:mix(from.x,end.x,progress),z:mix(from.z,end.z,progress),heading:angle(data.from.heading,g.heading,aligned)},u<1?6:0);
         if(t>=1)return phase(data,car,"spray_closed",DOOR_CLOSED_MS);
       }else if(scene.phase==="spray_closed"){
-        if(t>=.55&&car.colorHex!==TRAVIS_BLUE_PAINT){
-          car.colorHex=TRAVIS_BLUE_PAINT;
+        if(t>=.55&&!data.resprayDone){
+          car.colorHex=data.selectedPaint;
           data.paint=car.colorHex;
+          data.resprayDone=true;
           touch(car,true);
         }
         if(t>=1)return phase(data,car,"spray_exit",DRIVE_OUT_MS);
@@ -161,7 +169,7 @@ export function createTravisCarRuntime(room) {
     }
     if(stage==="handoff"){
       if(!scene){
-        if(car.colorHex!==TRAVIS_BLUE_PAINT||span(car,story.TRAVIS_HANDOFF)>story.TRAVIS_HANDOFF.radius)return W;
+        if(!data.resprayDone||car.colorHex!==data.paint||span(car,story.TRAVIS_HANDOFF)>story.TRAVIS_HANDOFF.radius)return W;
         car.speed=0;
         if(player.vehicleId===car.netId)room.vehicles.exitVehicle(player,room.tickCount);
         if(player.vehicleId!=null || player.mode!==PLAYER_MODE.ON_FOOT)return W;
@@ -208,7 +216,7 @@ export function createTravisCarRuntime(room) {
       const kept=room.vehicles.get(car.netId);
       if(kept){kept.storyScripted=false;kept.storyLocked=false;kept.abandoned=false;}
     }
-    fresh();
+    fresh(player);
   }
   return { step,recover,fresh,pause,cleanup };
 }

@@ -36,7 +36,7 @@ const CATALOGUE = [
     hotkey: "1",
     driveBy: false,
     damage: 14,
-    fireRate: 2.6,
+    fireRate: 3.38,
     range: 2.2,
     spread: 0,
     pellets: 1,
@@ -65,7 +65,7 @@ const CATALOGUE = [
     hotkey: "2",
     driveBy: false,
     damage: 34,
-    fireRate: 3.0,
+    fireRate: 3.9,
     range: 2.6,
     spread: 0,
     pellets: 1,
@@ -94,7 +94,7 @@ const CATALOGUE = [
     hotkey: "3",
     driveBy: false,
     damage: 48,
-    fireRate: 1.5,
+    fireRate: 1.95,
     range: 3.1,
     spread: 0,
     pellets: 1,
@@ -123,15 +123,15 @@ const CATALOGUE = [
     hotkey: "4",
     driveBy: true,
     damage: 26,
-    fireRate: 5.5,
+    fireRate: 7.15,
     range: 62,
     spread: 2.0,
     pellets: 1,
     knockback: 1.2,
-    magSize: 12,
-    reloadSec: 1.25,
+    magSize: 16,
+    reloadSec: 0.938,
     ammoType: "9mm",
-    reserveMax: 120,
+    reserveMax: 180,
     infiniteAmmo: false,
     auto: false,
     recoilKick: 0.26,
@@ -150,15 +150,15 @@ const CATALOGUE = [
     hotkey: "5",
     driveBy: true,
     damage: 58,
-    fireRate: 2.1,
+    fireRate: 2.73,
     range: 75,
     spread: 1.1,
     pellets: 1,
     knockback: 3.0,
-    magSize: 6,
-    reloadSec: 1.9,
+    magSize: 8,
+    reloadSec: 1.425,
     ammoType: ".44",
-    reserveMax: 60,
+    reserveMax: 90,
     infiniteAmmo: false,
     auto: false,
     recoilKick: 0.62,
@@ -177,15 +177,15 @@ const CATALOGUE = [
     hotkey: "6",
     driveBy: true,
     damage: 15,
-    fireRate: 12.5,
+    fireRate: 16.25,
     range: 46,
     spread: 5.8,
     pellets: 1,
     knockback: 0.8,
-    magSize: 32,
-    reloadSec: 1.75,
+    magSize: 42,
+    reloadSec: 1.313,
     ammoType: "9mm",
-    reserveMax: 256,
+    reserveMax: 384,
     infiniteAmmo: false,
     auto: true,
     recoilKick: 0.18,
@@ -204,15 +204,15 @@ const CATALOGUE = [
     hotkey: "7",
     driveBy: false,
     damage: 13,
-    fireRate: 1.15,
+    fireRate: 1.495,
     range: 28,
     spread: 10.5,
     pellets: 8,
     knockback: 3.8,
-    magSize: 6,
-    reloadSec: 2.3,
+    magSize: 8,
+    reloadSec: 1.725,
     ammoType: "12ga",
-    reserveMax: 60,
+    reserveMax: 90,
     infiniteAmmo: false,
     auto: false,
     recoilKick: 0.72,
@@ -231,15 +231,15 @@ const CATALOGUE = [
     hotkey: "8",
     driveBy: false,
     damage: 32,
-    fireRate: 8.2,
+    fireRate: 10.66,
     range: 115,
     spread: 1.8,
     pellets: 1,
     knockback: 1.6,
-    magSize: 30,
-    reloadSec: 2.0,
+    magSize: 39,
+    reloadSec: 1.5,
     ammoType: "5.56",
-    reserveMax: 210,
+    reserveMax: 315,
     infiniteAmmo: false,
     auto: true,
     recoilKick: 0.34,
@@ -258,15 +258,15 @@ const CATALOGUE = [
     hotkey: "9",
     driveBy: false,
     damage: 95,
-    fireRate: 0.85,
+    fireRate: 1.105,
     range: 185,
     spread: 0.25,
     pellets: 1,
     knockback: 3.5,
-    magSize: 5,
-    reloadSec: 2.6,
+    magSize: 7,
+    reloadSec: 1.95,
     ammoType: ".308",
-    reserveMax: 35,
+    reserveMax: 53,
     infiniteAmmo: false,
     auto: false,
     recoilKick: 0.85,
@@ -285,15 +285,15 @@ const CATALOGUE = [
     hotkey: "0",
     driveBy: false,
     damage: 160,
-    fireRate: 0.55,
+    fireRate: 0.715,
     range: 140,
     spread: 0.6,
     pellets: 1,
     knockback: 7.0,
     magSize: 1,
-    reloadSec: 2.8,
+    reloadSec: 2.1,
     ammoType: "rocket",
-    reserveMax: 10,
+    reserveMax: 15,
     infiniteAmmo: false,
     auto: false,
     explosive: true,
@@ -312,18 +312,18 @@ export const WEAPONS_BY_ID = Object.freeze(
 );
 export const WEAPON_IDS = Object.freeze(WEAPONS.map((weapon) => weapon.id));
 
-// Every weapon is granted on page load with balanced starting reserves.
+// Fresh session reserves for each owned weapon.
 export const STARTING_RESERVE = Object.freeze({
   fists: 0,
   knife: 0,
   bat: 0,
-  pistol: 48,
-  revolver: 24,
-  smg: 128,
-  shotgun: 24,
-  rifle: 90,
-  sniper: 15,
-  rpg: 5,
+  pistol: 72,
+  revolver: 36,
+  smg: 192,
+  shotgun: 36,
+  rifle: 135,
+  sniper: 23,
+  rpg: 8,
 });
 
 export function isDriveByWeapon(weaponId) {
@@ -334,28 +334,32 @@ export function isMeleeWeapon(weaponId) {
   return WEAPONS_BY_ID[weaponId]?.category === "melee";
 }
 
-/**
- * Creates a fresh loadout containing every weapon with a limited reserve.
- */
-export function createLoadout({ seed = 0x5eed1234, selected = "pistol" } = {}) {
-  const weapons = {};
-  for (const weapon of WEAPONS) {
-    const reserve = weapon.infiniteAmmo
-      ? Infinity
-      : Math.min(weapon.reserveMax, STARTING_RESERVE[weapon.id] ?? weapon.reserveMax);
-    weapons[weapon.id] = {
-      id: weapon.id,
-      mag: weapon.magSize,
-      reserve,
-      lastFireMs: Number.NEGATIVE_INFINITY,
-      bloom: 0,
-    };
-  }
-  return {
-    weapons,
-    selected: WEAPONS_BY_ID[selected] ? selected : WEAPON_IDS[0],
-    rng: createRng(seed),
+export const STARTER_WEAPONS = Object.freeze(["fists","knife","bat","pistol"]);
+
+export function grantWeapon(loadout, id) {
+  if (!Object.hasOwn(WEAPONS_BY_ID, id) || loadout.weapons[id]) return false;
+  const weapon = WEAPONS_BY_ID[id];
+  loadout.weapons[id] = {
+    id, mag: weapon.magSize,
+    reserve: weapon.infiniteAmmo ? Infinity : Math.min(weapon.reserveMax, STARTING_RESERVE[id] ?? weapon.reserveMax),
+    lastFireMs: Number.NEGATIVE_INFINITY, bloom: 0,
   };
+  return true;
+}
+
+// Standalone simulations can exercise the whole catalog. Game sessions pass
+// the player's actual inventory and grant new weapons only after checkout.
+export function createLoadout({ seed = 0x5eed1234, selected = "pistol", owned = WEAPON_IDS } = {}) {
+  const loadout = { weapons: {}, selected, rng: createRng(seed) };
+  for (const id of owned) grantWeapon(loadout, id);
+  if (!Object.hasOwn(loadout.weapons, selected)) loadout.selected = Object.keys(loadout.weapons)[0];
+  return loadout;
+}
+
+export function playerLoadout(inventory = []) {
+  const owned = inventory.filter(i => i.quantity > 0 && i.itemId.startsWith("weapon:"))
+    .map(i => i.itemId.slice(7));
+  return createLoadout({owned: [...STARTER_WEAPONS, ...owned]});
 }
 
 export function selectWeapon(loadout, weaponId) {
@@ -443,6 +447,68 @@ function isBlocker(target) {
     || target.type === "collider"
     || target.type === "wall"
     || target.type === "building";
+}
+
+
+// Only a heading is assisted: the shot, blockers, damage, spread and server
+// validation still run through ordinary combat. The client supplies screen
+// bounds; they're an input affordance, not a new 3D damage hitbox.
+export function chooseArcadeAim({
+  source, heading, range, targets, project, pointer = null, lockedId = null,
+}) {
+  const ranked = [];
+  for (const target of targets) {
+    if (!target || (target.type !== "npc" && target.type !== "police" && target.type !== "vehicle")
+      || target.dead || target.inactive || target.ref?.dead || target.assist === false) continue;
+    const dx = target.x - source.x;
+    const dz = target.z - source.z;
+    const distance = Math.hypot(dx, dz);
+    const extent = target.radius ?? Math.hypot(target.halfW ?? 0, target.halfD ?? 0);
+    if (distance < 0.08 || distance - extent > range + 0.65) continue;
+
+    const targetHeading = Math.atan2(dx, dz);
+    let score;
+    if (!pointer) {
+      const held = lockedId === target.id;
+      const error = Math.abs(normalizeAngle(targetHeading - heading));
+      // Start narrow for bystanders; more forgiveness for officers and cars.
+      const acquire = target.type === "npc" ? 0.36 : 0.94;
+      if (error > acquire + (held ? 0.21 : 0)) continue;
+      score = error + 0.46 * distance / range
+        + (target.type === "npc" ? 0.40 : target.type === "vehicle" ? 0.14 : 0)
+        - (held ? 1.5 : 0);
+    }
+    const screen = project(target);
+    if (!screen) continue;
+    if (pointer) {
+      const x = (pointer.x - screen.x) / (screen.halfW + 11);
+      const y = (pointer.y - screen.y) / (screen.halfH + 11);
+      if (Math.abs(x) > 1 || Math.abs(y) > 1) continue;
+      // Keep the cursor in charge: changing which silhouette it points at
+      // changes the target immediately. A small depth bias resolves overlaps.
+      score = x * x + y * y + (distance / range) * 0.10;
+    }
+    ranked.push({ target, heading: targetHeading, score, screen });
+  }
+
+  ranked.sort((a, b) => a.score - b.score);
+  // Bound the work in crowds. If the best options are covered, leaving the
+  // raw heading alone is preferable to reaching past a crowd to a stray car.
+  for (const candidate of ranked.slice(0, 10)) {
+    const dir = { x: Math.sin(candidate.heading), z: Math.cos(candidate.heading) };
+    const origin = { x: source.x + dir.x * 0.65, z: source.z + dir.z * 0.65 };
+    const hit = intersectTarget(origin, dir, candidate.target);
+    if (hit == null || hit > range) continue;
+    let blocked = false;
+    for (const other of targets) {
+      if (!other || other === candidate.target || other.dead || other.inactive || other.ref?.dead) continue;
+      const front = intersectTarget(origin, dir, other);
+      // Never assist through cover or through the car/person in front.
+      if (front != null && front <= hit) { blocked = true; break; }
+    }
+    if (!blocked) return candidate;
+  }
+  return null;
 }
 
 function distanceToTargetCenter(origin, target) {

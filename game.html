@@ -50,6 +50,34 @@
       cursor: crosshair;
     }
 
+    #gameCanvas.frozen {
+      filter: grayscale(1) brightness(.78) contrast(1.15);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #gameCanvas.frozen {
+        animation: captureZoom var(--capture-duration) ease-out forwards;
+      }
+    }
+    @keyframes captureZoom {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+    #captureScreen:not([hidden]) {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      display: grid;
+      place-items: center;
+      background: rgb(0 0 0 / 9%);
+      cursor: default;
+      touch-action: none;
+    }
+    #captureScreen canvas {
+      width: min(78vw, 63vh);
+      image-rendering: pixelated;
+      transform: translateY(14%);
+    }
+
     /* Full-screen boot cover: hides the default spawn -> saved-checkpoint jump. */
     #loadingScreen {
       position: fixed;
@@ -222,6 +250,13 @@
     .chat-line {
       line-height: 1.4;
       word-break: break-word;
+    }
+
+    .chat-time {
+      color: rgba(238, 242, 246, .45);
+      font-size: .82em;
+      margin-right: 6px;
+      font-variant-numeric: tabular-nums;
     }
 
     .chat-name {
@@ -1869,6 +1904,7 @@
     .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/garage-ui.css" />
   <link rel="stylesheet" href="css/dockside-phone.css" />
 </head>
 
@@ -1887,6 +1923,7 @@
   </div>
 
   <canvas id="gameCanvas" tabindex="-1"></canvas>
+  <div id="captureScreen" role="alert" hidden><canvas></canvas></div>
 
   <div id="mobileControls" class="mobile-controls" hidden aria-label="Touch controls">
     <div class="mobile-aim-zone" aria-hidden="true"><span class="mobile-aim-reticle"></span></div>
@@ -1990,6 +2027,12 @@
   <div class="hud-right-stack">
     <div id="interactPrompt" class="interact-prompt hidden" role="status" aria-live="polite">
       F to enter vehicle
+    </div>
+    <div id="districtHud" class="vehicle-hud district-hud" hidden role="status" aria-live="polite"
+      aria-label="Current District">
+      <div class="vehicle-hud-row">
+        <span id="districtHudName" class="vehicle-hud-name"></span>
+      </div>
     </div>
     <div id="vehicleHud" class="vehicle-hud" hidden aria-label="Vehicle Status">
       <div class="vehicle-hud-row">
@@ -2120,6 +2163,10 @@
             <input id="walkingCameraPosition" type="range" min="3.5" max="16" step="0.5" value="6.2" />
           </div>
           <div class="settings-control">
+            <label for="walkingCameraTilt">On-foot camera tilt <output id="walkingCameraTiltValue"></output></label>
+            <input id="walkingCameraTilt" type="range" min="8" max="45" step="1" value="21" />
+          </div>
+          <div class="settings-control">
             <label for="drawDistance">Draw distance <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="1" max="4" step="1" value="2" />
           </div>
@@ -2140,7 +2187,7 @@
           <div class="settings-controls-hint">
             <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q /
               1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag:
-              Orbit</span>
+              Orbit &bull; Trackpad Scroll: Orbit &bull; Wheel / Pinch: Zoom</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
         </section>
@@ -2282,6 +2329,8 @@
       }
       window.__DEV_RESUME__ = resume;
       window.__GAME_ACTIVE_REGION_ID__ = regionId;
+      const mapName = regionId === DEFAULT_REGION_ID ? "Vice Keys" : getRegion(regionId)?.name;
+      if (mapName) document.title = "Turbo Vice - Map: " + mapName;
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");

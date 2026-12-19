@@ -62,6 +62,15 @@ describe("accounts & auth", () => {
       expect(setupBody.user.username).toBe("Alice_Setup");
       expect(isOnLandOrBridge(setupBody.spawn.x, setupBody.spawn.z, 2.0)).toBe(true);
 
+      const appearanceRes = await post(srv, "/me/setup", {
+        playerMesh: "jason_coastal", username: "Alice_Setup",
+      }, token);
+      expect(appearanceRes.status).toBe(200);
+      const appearanceBody = await appearanceRes.json();
+      expect(appearanceBody.user.onboarded).toBe(true);
+      expect(appearanceBody.user.playerMesh).toBe("jason_coastal");
+      expect(appearanceBody.spawn).toBeNull();
+
       expect((await post(srv, "/auth/signup", { email: "alice@test.dev", password: "password123" })).status).toBe(400);
       expect((await post(srv, "/auth/signup", { email: "x@test.dev", password: "short" })).status).toBe(400);
 

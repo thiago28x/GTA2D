@@ -5,9 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp">
-  <title>Turbo Vice — Free. Online. Fast.</title>
+  <title>Turbo Vice — Bad Decisions, Great Getaways</title>
   <meta name="description"
-    content="Turbo Vice is a free online coastal driving sandbox. No download, no loading screens, no slow animations. Click, drive, cause chaos in Turbo Coast.">
+    content="Turbo Vice is a free browser crime sandbox. Meet Vice Key’s unhinged crew, steal a getaway car, and make terrible decisions with friends.">
   <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
   <meta property="og:image:type" content="image/webp">
   <meta property="og:image:width" content="394">
@@ -330,6 +330,7 @@
       transform: rotate(-.6deg);
       padding: 26px 26px 18px;
     }
+
     .wanted-poster h3 {
       text-align: center;
       font-size: clamp(30px, 6vw, 46px);
@@ -337,22 +338,93 @@
       border-bottom: 3px double #2b1d0e;
       padding-bottom: 8px;
     }
-    .wanted-sub { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin: 8px 0 14px; }
-    .wanted-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-    .wanted-table th { text-align: left; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; border-bottom: 2px solid #2b1d0e; padding: 6px 8px; }
-    .wanted-table td { padding: 8px; border-bottom: 1px dashed rgba(43, 29, 14, .4); font-variant-numeric: tabular-nums; }
-    .wanted-table .num { text-align: right; }
-    .wanted-table th.num { text-align: right; }
-    .wanted-rank { font-family: "Arial Black", Arial, sans-serif; font-style: italic; }
-    .wanted-name { font-weight: 900; }
-    .wanted-title { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #8a5a12; }
-    .wanted-table tr.me td { background: rgba(255, 46, 136, .18); }
-    .wanted-table tr.top1 td { font-size: 17px; }
-    .wanted-empty { text-align: center; padding: 26px 10px; font-weight: 700; }
-    .wanted-foot { text-align: center; font-size: 12px; margin-top: 12px; letter-spacing: 1px; text-transform: uppercase; }
+
+    .wanted-sub {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin: 8px 0 14px;
+    }
+
+    .wanted-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+    }
+
+    .wanted-table th {
+      text-align: left;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border-bottom: 2px solid #2b1d0e;
+      padding: 6px 8px;
+    }
+
+    .wanted-table td {
+      padding: 8px;
+      border-bottom: 1px dashed rgba(43, 29, 14, .4);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wanted-table .num {
+      text-align: right;
+    }
+
+    .wanted-table th.num {
+      text-align: right;
+    }
+
+    .wanted-rank {
+      font-family: "Arial Black", Arial, sans-serif;
+      font-style: italic;
+    }
+
+    .wanted-name {
+      font-weight: 900;
+    }
+
+    .wanted-title {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #8a5a12;
+    }
+
+    .wanted-table tr.me td {
+      background: rgba(255, 46, 136, .18);
+    }
+
+    .wanted-table tr.top1 td {
+      font-size: 17px;
+    }
+
+    .wanted-empty {
+      text-align: center;
+      padding: 26px 10px;
+      font-weight: 700;
+    }
+
+    .wanted-foot {
+      text-align: center;
+      font-size: 12px;
+      margin-top: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
     @media (max-width: 560px) {
-      .wanted-table .hide-sm { display: none; }
-      .wanted-poster { padding: 18px 12px 12px; }
+      .wanted-table .hide-sm {
+        display: none;
+      }
+
+      .wanted-poster {
+        padding: 18px 12px 12px;
+      }
     }
 
     .kicker {
@@ -542,6 +614,10 @@
       color: #fff
     }
 
+    .person.travis {
+      background: var(--yellow)
+    }
+
     .person.redban {
       background: var(--orange)
     }
@@ -656,11 +732,29 @@
       z-index: 2
     }
 
+    .final-actions {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 2
+    }
+
     footer {
       padding: 34px 0 44px;
       text-align: center;
       font-size: 13px;
       opacity: .75
+    }
+
+    .footer-feature-link {
+      display: inline-block;
+      margin: 14px 0 8px;
+      color: var(--yellow);
+      font-weight: 900;
+      text-decoration: underline;
+      text-underline-offset: 4px
     }
 
     /* login / signup modal — frontend placeholder only, no backend yet */
@@ -886,13 +980,132 @@
       display: none !important
     }
 
+    #navUser:not([hidden]) {
+      display: inline-flex;
+      align-items: center
+    }
+
+    .nav-avatar {
+      display: block;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      overflow: hidden;
+      border: 2px solid #fff;
+      border-radius: 50%;
+    }
+
+    #navAvatar[hidden] {
+      display: none
+    }
+
+    .nav-avatar-image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    .nav-avatar-fallback {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: 1px 1px 1px rgba(0, 0, 0, .55)
+    }
+
+    .nav-account {
+      position: relative;
+      display: inline-flex;
+      align-items: center
+    }
+
+    .nav-account-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      border: 0;
+      background: transparent;
+      color: #fff;
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer
+    }
+
+    .nav-account-trigger::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      margin: 0 4px 4px 2px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+      transition: transform .12s ease
+    }
+
+    .nav-account.open .nav-account-trigger::after {
+      transform: rotate(225deg) translate(-2px, -2px)
+    }
+
+    .nav-account-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 20;
+      min-width: 150px;
+      border: 3px solid #14102e;
+      background: #241b52;
+      box-shadow: 5px 5px 0 rgba(20, 16, 46, .75);
+      padding: 6px
+    }
+
+    .nav-account-menu[hidden] {
+      display: none
+    }
+
+    .nav-account-menu .nav-menu-item {
+      display: block;
+      width: 100%;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      color: #fff;
+      padding: 10px 12px;
+      text-align: left;
+      font: inherit;
+      font-weight: bold
+    }
+
+    .nav-account-menu .nav-menu-item:hover {
+      background: rgba(255, 255, 255, .12);
+      transform: none;
+      box-shadow: none;
+      text-decoration: none
+    }
+
     [data-open-auth][hidden] {
       display: none !important
     }
-    .lang-switch { margin-top: 10px; font-size: 12px; opacity: .8 }
+
+    .lang-switch {
+      margin-top: 10px;
+      font-size: 12px;
+      opacity: .8
+    }
+
     .lang-switch button {
-      background: none; border: 0; color: inherit; cursor: pointer;
-      font: inherit; font-weight: bold; padding: 2px 4px; text-decoration: underline
+      background: none;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      font-weight: bold;
+      padding: 2px 4px;
+      text-decoration: underline
     }
   </style>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -912,10 +1125,21 @@
           <!--  <a href="#features">Features</a>
         <a href="#cast">Cast</a>
         <a href="#faq">FAQ</a> -->
-          <span id="navUser" hidden style="display:inline-flex;align-items:center;gap:8px;font-weight:bold"><img
-              id="navAvatar" hidden alt="" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff"><span
-              id="navName"></span><button type="button" id="navLogout" class="btn ghost small" data-i18n="navLogout">Log out</button></span>
-          <a class="btn ghost small" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
+          <div id="navUser" hidden>
+            <div class="nav-account" id="navAccount">
+              <button type="button" class="nav-account-trigger" id="navAccountTrigger" aria-haspopup="menu"
+                aria-expanded="false" aria-controls="navAccountMenu">
+                <span id="navAvatar" class="nav-avatar" hidden aria-hidden="true"></span>
+                <span id="navName"></span>
+              </button>
+              <div class="nav-account-menu" id="navAccountMenu" role="menu" hidden>
+                <a id="navChangeCharacter" class="nav-menu-item" href="setup.html?return=landing"
+                  role="menuitem" data-i18n="navChangeCharacter">Change character</a>
+                <a class="nav-menu-item" href="features.html" role="menuitem" data-i18n="navFeatures">💡 Feature requests</a>
+                <button type="button" id="navLogout" class="nav-menu-item" role="menuitem" data-i18n="navLogout">Log out</button>
+              </div>
+            </div>
+          </div>
           <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
           <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
         </nav>
@@ -924,7 +1148,7 @@
       <div class="hero">
         <!-- <span class="badge">Free · Online</span> -->
         <h1 class="display">TURBO <span class="t"></span><br><span class="y">VICE</span></h1>
-        <p data-i18n="heroTagline">The Better Miami sandbox that respects your time. No 200&nbsp;GB install. Click. Drive. Cause chaos.</p>
+        <p data-i18n="heroTagline">Luana calls the shots. Travis drives through the trailer. Jake pays for both. A free browser crime sandbox about very bad decisions and very good getaways.</p>
         <div class="cta-row">
           <a class="btn play" href="lobby.html" data-i18n="heroPlay">▶ Play free now</a>
           <a class="btn ghost" href="game.html?offline=1" data-i18n="heroSolo">Play solo</a>
@@ -936,8 +1160,8 @@
 
   <div class="wrap">
     <figure class="hero-shot">
-      <img src="assets/landing/hero-placeholder.png"
-        data-i18n-alt="heroAlt" alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
+      <img src="assets/landing/hero-placeholder.png" data-i18n-alt="heroAlt"
+        alt="Turbo Vice gameplay: pixel-art coastal town, streets, houses and cars">
     </figure>
 
     <!--     <div class="stats">
@@ -949,8 +1173,7 @@
 
     <section id="cast">
       <h2 class="display" data-i18n="castTitle">Meet the locals</h2>
-      <p class="sub" data-i18n="castSub">A full storyline cast of parody characters — plus some very familiar legends
-        who retired to the coast.</p>
+      <p class="sub" data-i18n="castSub">Luana runs the crew. Travis lives with her. Jake calls it an open relationship because “being the guy who pays for the trailer” doesn’t fit in his bio.</p>
       <div class="cast">
         <article class="person jake">
           <div class="person-photo"><img src="assets/npcs/avatars/jake-duval.webp" width="512" height="512"
@@ -958,8 +1181,8 @@
               alt="Comic portrait of Jake Duval in a pink palm-print shirt against a neon-pink sunset"></div>
           <div class="person-body">
             <h3 class="display">Jake Duval</h3>
-            <div class="role" data-i18n="jakeRole">The drifter</div>
-            <p data-i18n="jakeBio">Fixes boats, breaks laws, in that order. Just wants an easy life.</p>
+            <div class="role" data-i18n="jakeRole">The cuck with the checkbook</div>
+            <p data-i18n="jakeBio">Luana’s boyfriend on paper and Travis’s sponsor by accident. He fixes boats, pays the bills, and calls it “working on trust.”</p>
           </div>
         </article>
         <article class="person luana">
@@ -969,8 +1192,17 @@
           </div>
           <div class="person-body">
             <h3 class="display">Luana Caminos</h3>
-            <div class="role" data-i18n="luanaRole">The planner</div>
-            <p data-i18n="luanaBio">Fresh out, already planning the next score. Trust her. Mostly.</p>
+            <div class="role" data-i18n="luanaRole">Boss of the crew and of Jake</div>
+            <p data-i18n="luanaBio">She runs the crew, lives with Travis, and still has Jake picking up the tab. If she says “trust me,” check whether your car is still outside.</p>
+          </div>
+        </article>
+        <article class="person travis">
+          <div class="person-photo"><img src="assets/npcs/avatars/travis-philips.webp" width="512" height="512"
+              loading="lazy" decoding="async" alt="Comic portrait of Travis Philips"></div>
+          <div class="person-body">
+            <h3 class="display">Travis Philips</h3>
+            <div class="role" data-i18n="travisRole">Trailer park menace</div>
+            <p data-i18n="travisBio">Lives with Luana. Drove her smoking Corsa into his own home. Says he’s saving on demolition; Jake’s getting the invoice.</p>
           </div>
         </article>
         <article class="person redban">
@@ -981,7 +1213,7 @@
           <div class="person-body">
             <h3 class="display">Redban</h3>
             <div class="role" data-i18n="redbanRole">Boat kingpin</div>
-            <p data-i18n="redbanBio">Sunburnt rental-boat legend. Every felony is a tax deduction.</p>
+            <p data-i18n="redbanBio">Rents boats, hands out jobs, and calls a suspicious package “marine supplies” with a perfectly straight face.</p>
           </div>
         </article>
         <article class="person carl">
@@ -992,7 +1224,7 @@
           <div class="person-body">
             <h3 class="display">Carl Hampton</h3>
             <div class="role" data-i18n="carlRole">Conspiracy radio</div>
-            <p data-i18n="carlBio">Paranoid radio host. The government, the gators and his ex are all listening.</p>
+            <p data-i18n="carlBio">Thinks the gators are listening. For once, he’s right: they’re his only real audience.</p>
           </div>
         </article>
         <article class="person bobby">
@@ -1003,7 +1235,7 @@
           <div class="person-body">
             <h3 class="display">Bobby Ice</h3>
             <div class="role" data-i18n="bobbyRole">Music mogul</div>
-            <p data-i18n="bobbyBio">Flashy mogul who calls everyone 'family' — right before he bills them.</p>
+            <p data-i18n="bobbyBio">Calls you family, puts you on the guest list, then charges you a cover.</p>
           </div>
         </article>
         <article class="person dre">
@@ -1014,7 +1246,7 @@
           <div class="person-body">
             <h3 class="display">Dre King</h3>
             <div class="role" data-i18n="dreRole">Hit producer</div>
-            <p data-i18n="dreBio">Young producer chasing viral hits and very questionable investors.</p>
+            <p data-i18n="dreBio">Needs a viral hit and an investor who refuses to ask where the money came from.</p>
           </div>
         </article>
         <article class="person bia">
@@ -1025,7 +1257,7 @@
           <div class="person-body">
             <h3 class="display">Bia Lux</h3>
             <div class="role" data-i18n="biaRole">Influencer rapper</div>
-            <p data-i18n="biaBio">Everything is content, including the felonies.</p>
+            <p data-i18n="biaBio">The cops call it evidence. Bia calls it a content calendar.</p>
           </div>
         </article>
         <article class="person roxie">
@@ -1036,7 +1268,7 @@
           <div class="person-body">
             <h3 class="display">Roxie</h3>
             <div class="role" data-i18n="roxieRole">Rhyme &amp; crime</div>
-            <p data-i18n="roxieBio">Bia's partner in rhyme and crime. Dance challenge or getaway? She's in.</p>
+            <p data-i18n="roxieBio">Bia’s partner in rhyme and crime. Knows every dance step and exactly one getaway route.</p>
           </div>
         </article>
         <article class="person raul">
@@ -1047,7 +1279,7 @@
           <div class="person-body">
             <h3 class="display">Raul Batista</h3>
             <div class="role" data-i18n="raulRole">Bank-robber boss</div>
-            <p data-i18n="raulBio">Slick veteran bank robber. Every job is 'one last job' — for real this time.</p>
+            <p data-i18n="raulBio">He’s retired from bank robbery seven times. Every time, he gets bored before lunch.</p>
           </div>
         </article>
       </div>
@@ -1101,59 +1333,53 @@
  -->
 
     <section id="most-wanted">
-      <div class="kicker" data-i18n="wantedKicker">Crime pays. If you escape.</div>
+      <div class="kicker" data-i18n="wantedKicker">Make the front page. Not the arrest log.</div>
       <h2 class="display" data-i18n="wantedTitle">Most Wanted</h2>
-      <p class="sub" data-i18n="wantedSub">Every crime earns points — but they only count if you lose the cops.
-        Bank your spree, climb from Petty Thug to Kingpin, and get your name on the poster.</p>
+      <p class="sub" data-i18n="wantedSub">Crime earns points, but they only count if you shake the cops. Go from Petty Thug to Kingpin, or give dispatch something funny to talk about on lunch break.</p>
       <div class="wanted-poster">
         <h3 class="display" data-i18n="posterTitle">★ Most Wanted ★</h3>
         <div class="wanted-sub" data-i18n="posterSub">Top 10 criminals of Turbo Coast</div>
-        <div id="wantedBoard"><div class="wanted-empty" data-i18n="posterLoading">Loading the poster…</div></div>
-        <div class="wanted-foot" data-i18n="posterFoot">Reward: bragging rights · Dead or alive (alive pays more)</div>
+        <div id="wantedBoard">
+          <div class="wanted-empty" data-i18n="posterLoading">Loading the poster…</div>
+        </div>
+        <div class="wanted-foot" data-i18n="posterFoot">Reward: bragging rights. Jake offered to cover it.</div>
       </div>
     </section>
 
     <section id="features">
-      <div class="kicker" data-i18n="featKicker">What's in the game</div>
-      <h2 class="display" data-i18n="featTitle">A whole coast to wreck</h2>
-      <p class="sub" data-i18n="featSub">One tropical island town: main highway full of businesses, back-street houses,
-        a trailer park, downtown, a harbor and a marina across the water.</p>
+      <div class="kicker" data-i18n="featKicker">Terrible ideas, playable now</div>
+      <h2 class="display" data-i18n="featTitle">A whole coast to make worse</h2>
+      <p class="sub" data-i18n="featSub">Vice Key has a trailer park, a marina, and an alarming number of people who think you’re available to run errands.</p>
       <div class="grid">
         <div class="card">
           <div class="icon">🏎️</div>
           <h3 data-i18n="card1Title">Arcade driving</h3>
-          <p data-i18n="card1Body">Physics tuned for fun, not tedium. Drift corners, handbrake turns, suspension that bounces.
-            From beat-up traffic cars to a hypercar — and yes, a seaplane.</p>
+          <p data-i18n="card1Body">Throw a beater sideways and make the same terrible decision in a supercar. The handbrake is not a personality, but it’ll do until you have one.</p>
         </div>
         <div class="card">
           <div class="icon">🌐</div>
           <h3 data-i18n="card2Title">Online with friends</h3>
-          <p data-i18n="card2Body">Drop into the same town as your friends, race the highway, steal each other's cars,
-            start a police chase together. No lobbies that take forever.</p>
+          <p data-i18n="card2Body">Meet up online, race along the coast, and find out which friend says “I know a shortcut” right before you’re all wanted.</p>
         </div>
         <div class="card">
           <div class="icon">⭐</div>
           <h3 data-i18n="card3Title">Wanted system</h3>
-          <p data-i18n="card3Body">Steal a car, punch a witness, earn your stars. Police escalate from arrest attempts
-            to a relentless 6-star manhunt. Lose them, and the stars blink away.</p>
+          <p data-i18n="card3Body">Steal a car and earn your stars. The cops escalate until you lose them. Turns out “my bad” isn’t a defense.</p>
         </div>
         <div class="card">
           <div class="icon">💥</div>
           <h3 data-i18n="card4Title">Damage &amp; explosions</h3>
-          <p data-i18n="card4Body">Cars smoke, slow down, catch fire and detonate — and chain-react into the cars next to them.
-            Parking lots are basically fireworks waiting to happen.</p>
+          <p data-i18n="card4Body">That smoke is a warning. The fire is a second warning. The parking lot going up is how the neighbors find out you ignored both.</p>
         </div>
         <div class="card">
           <div class="icon">🎯</div>
           <h3 data-i18n="card5Title">Story missions</h3>
-          <p data-i18n="card5Body">Meet Redban, chase down a fleeing ice-cream truck for rent money, and drop cargo
-            from a seaplane over the marina. Short, funny, straight to the point.</p>
+          <p data-i18n="card5Body">Travis wrecks the Corsa, so you take Jake’s Caminbro for a paint job and hand it over to Travis. Then Redban texts. Congratulations: you’re the responsible one.</p>
         </div>
         <div class="card">
           <div class="icon">🌇</div>
           <h3 data-i18n="card6Title">Living town</h3>
-          <p data-i18n="card6Body">Traffic that follows lanes and turns at intersections, townspeople on the sidewalks
-            who dive out of your way, and a full day-night cycle with neon sunsets.</p>
+          <p data-i18n="card6Body">Traffic, pedestrians, and neon sunsets. You can have a perfectly normal day here if you turn off your phone and avoid everyone in the cast.</p>
         </div>
       </div>
     </section>
@@ -1173,24 +1399,23 @@
 
     <section id="faq">
       <div class="kicker" data-i18n="faqKicker">Questions</div>
-      <h2 class="display" data-i18n="faqTitle">Before you ask</h2>
+      <h2 class="display" data-i18n="faqTitle">Questions your lawyer might ask</h2>
       <div class="faq">
         <details>
           <summary data-i18n="faq1Q">Is it really free?</summary>
-          <p data-i18n="faq1A">Yes. Turbo Vice runs free in your browser. An account is optional and only saves your progress.</p>
+          <p data-i18n="faq1A">Yes. Playing in your browser is free. Make an account to save your online progress. Jake still gets the bill for the trailer.</p>
         </details>
         <details>
           <summary data-i18n="faq2Q">Do I need to download anything?</summary>
-          <p data-i18n="faq2A">No. Click play and you're in Turbo Coast in seconds. That's the whole point of the game.</p>
+          <p data-i18n="faq2A">No install. Open the game in your browser. The only thing you’re taking home is a questionable alibi.</p>
         </details>
         <details>
           <summary data-i18n="faq3Q">Can I play with friends?</summary>
-          <p data-i18n="faq3A">Yes — it's online. Share the link, meet on the main highway, and try not to get 6 stars in the first
-            minute.</p>
+          <p data-i18n="faq3A">Yes. Share the link and meet online. If your friend wants to drive, ask whether their name is Travis.</p>
         </details>
         <details>
           <summary data-i18n="faq4Q">What are the controls?</summary>
-          <p data-i18n="faq4A">WASD or arrow keys to drive, space to brake. One button gets you into any car. No manual required.</p>
+          <p data-i18n="faq4A">WASD or arrows to drive, Space to brake, and F to get in or out of a car. Travis forgot about Space. Don’t be Travis.</p>
         </details>
 
       </div>
@@ -1201,14 +1426,20 @@
     <div class="sun"></div>
     <div class="palm l">🌴</div>
     <div class="palm r">🌴</div>
-    <h2 class="display" data-i18n="finalTitle">Your car is waiting.</h2>
-    <p data-i18n="finalSub">Free. Online. Fast. See you on the coast.</p>
-    <a class="btn play" href="lobby.html" data-i18n="finalPlay">▶ Play free now</a>
+    <h2 class="display" data-i18n="finalTitle">Your getaway car is waiting.</h2>
+    <p data-i18n="finalSub">Free in your browser. If anyone asks, you were with Jake.</p>
+    <div class="final-actions">
+      <a class="btn play" href="lobby.html" data-i18n="finalPlay">▶ Play free now</a>
+      <a class="btn ghost" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
+    </div>
   </div>
 
   <footer>
-    <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or Take-Two Interactive.<br>
-    Made fast, on purpose. 🌴</span>
+    <span data-i18n-html="footer">Turbo Vice — an independent parody game. Not affiliated with Rockstar Games or
+      Take-Two Interactive.<br>
+      Made fast, on purpose. 🌴</span>
+    <br>
+    <a class="footer-feature-link" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
     <div class="lang-switch" aria-label="Language">
       <button type="button" data-set-lang="en">EN</button> ·
       <button type="button" data-set-lang="pt">PT</button> ·
@@ -1231,10 +1462,12 @@
       <form id="authForm" novalidate>
         <div id="nameField" hidden>
           <label for="authName" data-i18n="authNameLabel">Driver name</label>
-          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99" data-i18n-placeholder="authNamePlaceholder">
+          <input id="authName" type="text" autocomplete="nickname" placeholder="e.g. JakeDuval99"
+            data-i18n-placeholder="authNamePlaceholder">
         </div>
         <label for="authEmail" data-i18n="authEmailLabel">Email</label>
-        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com" data-i18n-placeholder="authEmailPlaceholder" required>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com"
+          data-i18n-placeholder="authEmailPlaceholder" required>
         <label for="authPassword" data-i18n="authPasswordLabel">Password</label>
         <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
         <button class="btn play" type="submit" id="authSubmit" data-i18n="authSubmitLogin">Log in</button>
@@ -1247,7 +1480,7 @@
     </div>
   </div>
 
-  <script src="landing-i18n.js?v=3"></script>
+  <script src="landing-i18n.js?v=4"></script>
   <script>
     (function () {
       var modal = document.getElementById('authModal'),
@@ -1346,12 +1579,101 @@
         var box = document.getElementById('navUser');
         currentUsername = u ? u.username : null;
         renderWanted();
-        if (!u) { box.hidden = true; setAuthBtnsHidden(false); return; }
+        if (!u) { navAvatarGeneration++; closeAccountMenu(); box.hidden = true; setAuthBtnsHidden(false); return; }
         box.hidden = false; setAuthBtnsHidden(true);
         document.getElementById('navName').textContent = u.username;
-        var av = document.getElementById('navAvatar');
-        if (u.avatar) { av.src = u.avatar; av.hidden = false; } else av.hidden = true;
+        renderNavAvatar(u);
       }
+      var navAvatarGeneration = 0;
+      var playerAvatarModules = null;
+      function loadPlayerAvatarModules() {
+        if (!playerAvatarModules) {
+          playerAvatarModules = Promise.all([
+            import('./shared/npc-registry.js'),
+            import('./npcs3d/presets.js')
+          ]).catch(function (error) {
+            console.error('Could not load player character portraits.', error);
+            return null;
+          });
+        }
+        return playerAvatarModules;
+      }
+      function setNavAvatarFallback(node, name, color) {
+        var shortName = String(name || '?').replace(/^\d+\.\s*/, '');
+        node.className = 'nav-avatar nav-avatar-fallback';
+        node.textContent = shortName.split(/[\s(]+/).filter(Boolean).map(function (part) {
+          return part[0];
+        }).slice(0, 2).join('').toUpperCase();
+        node.style.backgroundColor = color || '#2eb8a6';
+        node.hidden = false;
+      }
+      function renderNavAvatar(u) {
+        var node = document.getElementById('navAvatar');
+        var generation = ++navAvatarGeneration;
+        node.replaceChildren();
+        node.className = 'nav-avatar';
+        node.style.backgroundColor = '';
+        if (u.avatar) {
+          var image = document.createElement('img');
+          image.className = 'nav-avatar-image';
+          image.alt = '';
+          image.src = u.avatar;
+          node.appendChild(image);
+        }
+        node.hidden = !u.avatar && !u.playerMesh;
+        if (!u.playerMesh) return;
+        if (!u.avatar) setNavAvatarFallback(node, u.playerMesh.replaceAll('_', ' '), '#2eb8a6');
+        loadPlayerAvatarModules().then(function (modules) {
+          if (generation !== navAvatarGeneration) return;
+          if (!modules) {
+            setNavAvatarFallback(node, u.playerMesh.replaceAll('_', ' '), '#2eb8a6');
+            return;
+          }
+          var preset = modules[1].NPC_PRESETS_BY_ID[u.playerMesh];
+          if (!preset) return;
+          var card = modules[0].npcCardForBodyPreset(u.playerMesh);
+          if (!card || !card.portrait) {
+            setNavAvatarFallback(node, preset.name, preset.topColor);
+            return;
+          }
+          var portrait = document.createElement('img');
+          portrait.className = 'nav-avatar-image';
+          portrait.alt = '';
+          portrait.addEventListener('error', function () {
+            if (generation === navAvatarGeneration) {
+              setNavAvatarFallback(node, preset.name, preset.topColor);
+            }
+          }, { once: true });
+          portrait.src = card.portrait;
+          node.replaceChildren(portrait);
+          node.hidden = false;
+        });
+      }
+      var navAccount = document.getElementById('navAccount');
+      var navAccountTrigger = document.getElementById('navAccountTrigger');
+      var navAccountMenu = document.getElementById('navAccountMenu');
+      function closeAccountMenu() {
+        if (!navAccount) return;
+        navAccount.classList.remove('open');
+        navAccountMenu.hidden = true;
+        navAccountTrigger.setAttribute('aria-expanded', 'false');
+      }
+      navAccountTrigger.addEventListener('click', function () {
+        var willOpen = navAccountMenu.hidden;
+        navAccount.classList.toggle('open', willOpen);
+        navAccountMenu.hidden = !willOpen;
+        navAccountTrigger.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) document.getElementById('navChangeCharacter').focus();
+      });
+      document.addEventListener('click', function (e) {
+        if (!navAccount.contains(e.target)) closeAccountMenu();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !navAccountMenu.hidden) {
+          closeAccountMenu();
+          navAccountTrigger.focus();
+        }
+      });
       function api(path, opts) {
         return fetch(API + path, opts).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { b._status = r.status; return b; }); });
       }
@@ -1408,7 +1730,7 @@
       });
       /* Local dev only: button is injected here, not present in the HTML markup. */
       if (location.hostname === 'localhost' || location.hostname.endsWith('.localhost') ||
-          location.hostname === '127.0.0.1' || location.hostname === '::1') {
+        location.hostname === '127.0.0.1' || location.hostname === '::1') {
         testBtn = document.createElement('button');
         testBtn.type = 'button';
         testBtn.className = 'btn ghost';
@@ -1428,8 +1750,10 @@
             document.getElementById('authEmail').value = email;
             document.getElementById('authPassword').value = password;
             showMsg('Creating test user ' + username + '...');
-            api('/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: email, password: password, username: username }) })
+            api('/auth/signup', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: email, password: password, username: username })
+            })
               .then(function (b) {
                 if (b.token) { localStorage.setItem(KEY, b.token); enterAfterAuth(b.user); return; }
                 if (b._status === 409 && left > 1) { attempt(left - 1); return; }
@@ -1443,7 +1767,7 @@
         });
       }
       document.getElementById('navLogout').addEventListener('click', function () {
-        var tk = localStorage.getItem(KEY); localStorage.removeItem(KEY); setUser(null);
+        var tk = localStorage.getItem(KEY); localStorage.removeItem(KEY); closeAccountMenu(); setUser(null);
         if (tk) api('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () { });
       });
       document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function (a) {

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { afterhoursDecalCanvas, paintAfterhoursDecal } from "./afterhours-decal-painter.js";
+import { paintCherryPoppersSide, paintCherryPoppersWindshield } from "./cherry-poppers-truck.js";
 
 function hexToRgb(hex) {
   const n = typeof hex === "number" ? hex : parseInt(String(hex).replace("#", ""), 16);
@@ -118,7 +120,7 @@ export function createCarWrapTexture(spec) {
   const h = WRAP_TEX_H;
   const { palette, features = {} } = spec;
   // Only the Corsa fascia needs half-pixel curves. Keep the same UV layout.
-  const scale = features.livery === "corsa" ? 2 : 1;
+  const scale = features.livery === "corsa" || features.iceCreamLivery ? 2 : 1;
   const canvas = document.createElement("canvas");
   canvas.width = w * scale;
   canvas.height = h * scale;
@@ -372,6 +374,11 @@ export function createCarWrapTexture(spec) {
     ctx.fillRect(14, y0 + (features.busLivery ? 6 : 3), 4, 1);
   }
 
+  if (features.iceCreamLivery) {
+    const {y0,y1}=WRAP_BANDS.windshield;
+    paintCherryPoppersWindshield(ctx,w,y0,y1,palette);
+  }
+
   // 5. Roof (t=0 front at y1-1 -> t=1 back at y0)
   {
     const { y0, y1 } = WRAP_BANDS.roof;
@@ -606,14 +613,15 @@ export function createCarWrapTexture(spec) {
  * Generates the side-profile pixel-art texture mapped directly onto the extruded
  * 2D side silhouette caps (xMin..xMax, yMin..yMax).
  */
-export function createCarSideTexture(spec) {
+export function createCarSideTexture(spec, decalId = null) {
   const { bounds, palette, sideWindows, wheels, features = {} } = spec;
   const spanX = bounds.xMax - bounds.xMin;
   const spanY = bounds.yMax - bounds.yMin;
 
   // ~18 texels per world unit for crisp windows, pillars, seams, and liveries
-  const texW = Math.max(48, Math.round(spanX * 18));
-  const texH = Math.max(18, Math.round(spanY * 18));
+  const density = features.iceCreamLivery ? 36 : 18;
+  const texW = Math.max(48, Math.round(spanX * density));
+  const texH = Math.max(18, Math.round(spanY * density));
 
   const canvas = document.createElement("canvas");
   canvas.width = texW;
@@ -746,28 +754,7 @@ export function createCarSideTexture(spec) {
     ctx.fillRect(0, stripeY, texW, 2);
   }
 
-  if (features.iceCreamLivery) {
-    // Pink roof band, pink/white striped serving awning & dark counter window
-    const topBandH = Math.round(texH * 0.24);
-    ctx.fillStyle = palette.roof || "#f48fb1";
-    ctx.fillRect(0, 0, texW, topBandH);
-
-    const winX = Math.round(toPxX(-1.1));
-    const winW = Math.max(12, Math.round((1.35 / spanX) * texW));
-    const winY = Math.round(toPxY(bounds.yMax - 0.38));
-    const winH = Math.max(6, Math.round((0.52 / spanY) * texH));
-    ctx.fillStyle = "#1c1f28";
-    ctx.fillRect(winX, winY, winW, winH);
-    // Pink & white striped awning above serving window
-    for (let ax = winX - 1; ax < winX + winW + 1; ax += 2) {
-      ctx.fillStyle = ((ax - winX) >> 1) % 2 === 0 ? "#f06292" : "#fff8f0";
-      ctx.fillRect(ax, winY - 2, 2, 3);
-    }
-    // Pink lower pastel stripe
-    const lowStripeY = Math.round(toPxY(bounds.yMin + 0.32));
-    ctx.fillStyle = "#f48fb1";
-    ctx.fillRect(0, lowStripeY, texW, 2);
-  }
+  if (features.iceCreamLivery) paintCherryPoppersSide(ctx,texW,texH,toPxX,toPxY,palette);
 
   if (features.busLivery) {
     // Teal lower transit stripe & top trim stripe
@@ -1144,6 +1131,25 @@ export function createCarSideTexture(spec) {
     ctx.fillRect(Math.round(wx - r - 1), Math.round(wy - r - 1), Math.round(r * 2 + 2), Math.round(r + 2));
   }
 
+  const decal=afterhoursDecalCanvas(decalId);
+  if(decal){
+    // Preserve the factory paint pixels and add the smaller sprite pixels at
+    // higher resolution, without rescaling any of the stock drawing rules.
+    const up=3, decorated=document.createElement("canvas");
+    decorated.width=texW*up; decorated.height=texH*up;
+    const ink=decorated.getContext("2d");
+    ink.imageSmoothingEnabled=false;
+    ink.drawImage(canvas,0,0,decorated.width,decorated.height);
+    const low=spec.yBottom+.105, high=(spec.beltlineY ?? .66)-.055;
+    const height=Math.min(.34,high-low);
+    const width=Math.min(.74,height*decal.width/decal.height);
+    const center=(wheels[0].x+wheels[1].x)/2;
+    paintAfterhoursDecal(ink,decalId,toPxX(center)*up,toPxY((low+high)/2)*up,
+      width*up*texW/spanX,height*up*texH/spanY);
+    const map=finalizePixelTexture(decorated,false);
+    map.name="Afterhours decal: "+decalId;
+    return map;
+  }
   return finalizePixelTexture(canvas, false);
 }
 

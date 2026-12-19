@@ -1,8 +1,9 @@
 
 export const STORY_REGION = "vice-key-1";
+export const STORY_TAXI_DEPOT_ID = "vk-taxi-depot";
+export const RAY_SURF_BUILDING_ID = "vk-lot-225";
 
-// Stable wire/editor/saved-map keys. Order in each mission is the display
-// sequence; auxiliary vehicle/staging markers do not draw extra route legs.
+// Stable saved-map keys, grouped by origin. Workshop steps determine route order.
 export const STORY_MISSIONS = Object.freeze([
   {
     id: "wake_up_broke", name: "Wake Up Broke", points: [
@@ -17,7 +18,7 @@ export const STORY_MISSIONS = Object.freeze([
     id: "get_travis_a_car", name: "Get Travis a Car", points: [
       { id: "wake.car", label: "Take Jake's yellow Caminbro", role: "Vehicle", heading: true, buildingId: "vk-jake-blue-stilt" },
       { id: "travis.spray", label: "Respray the Caminbro at Pay ’n Spray", role: "Scene", buildingId: "story-pay-n-spray" },
-      { id: "travis.return", label: "Bring the blue Caminbro to Travis's motorhome", role: "Delivery", buildingId: "vk-lot-3" },
+      { id: "travis.return", label: "Bring the repainted Caminbro to Travis's motorhome", role: "Delivery", buildingId: "vk-lot-3" },
       { id: "travis.handoff", label: "Hand the truck over to Travis", role: "Handoff", buildingId: "vk-lot-3" },
       { id: "wake.jake", label: "Jake at the stilt house", role: "NPC", auxiliary: true, buildingId: "vk-jake-blue-stilt" },
     ],
@@ -34,6 +35,7 @@ export const STORY_MISSIONS = Object.freeze([
   },
   {
     id: "martas_check_in", name: "Marta's Check-In", points: [
+      { id: "vicekey.taxi_depot", label: "Steal a cab at the Taxi Depot", role: "Vehicle", buildingId: STORY_TAXI_DEPOT_ID, siteBound: true },
       { id: "marta.pickup", label: "Pick up Marta on Bellflower Bend", role: "Pickup", buildingId: "vk-lot-116" },
       { id: "marta.hotel", label: "Drop Marta at Laurel Bay Art Deco Hotel", role: "Delivery", buildingId: "laurel-inn" },
     ],
@@ -41,7 +43,7 @@ export const STORY_MISSIONS = Object.freeze([
   {
     id: "vice_key_workshop", name: "Vice Key follow-up pins", points: [
       { id: "vicekey.rosa_diner", label: "Rosa's diner", role: "Pickup", buildingId: "shoreline-diner" },
-      { id: "vicekey.ray_surf", label: "Ray's surf shop", role: "Checkpoint", buildingId: "vk-polish-sundial-surf-333" },
+      { id: "vicekey.ray_surf", label: "Ray's surf shop (Sundial)", role: "Checkpoint", buildingId: RAY_SURF_BUILDING_ID },
       ...Array.from({ length: 4 }, (_, i) => ({
         id: "vicekey.beach_checkpoint_" + (i + 1), label: "Beach checkpoint " + (i + 1), role: "Checkpoint",
       })),
@@ -65,7 +67,7 @@ export const STORY_POINTS = Object.freeze(Object.fromEntries(
 
 export function validStoryOverride(regionId, id, value) {
   const point = Object.hasOwn(STORY_POINTS, id) ? STORY_POINTS[id] : null;
-  return regionId === STORY_REGION && !!point && !!value && !Array.isArray(value) &&
+  return regionId === STORY_REGION && !!point && !point.siteBound && !!value && !Array.isArray(value) &&
     typeof value === "object" && Number.isFinite(value.x) && Math.abs(value.x) <= 4000 &&
     Number.isFinite(value.z) && Math.abs(value.z) <= 4000 &&
     (value.heading === undefined || (point.heading === true && Number.isFinite(value.heading) && Math.abs(value.heading) <= Math.PI * 2));

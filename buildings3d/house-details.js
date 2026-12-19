@@ -1,6 +1,7 @@
 // Reuse the Building Preview's variation generator, without changing the dimensions
 // of a building that was already fitted to its lot.
 import {generateRecipeFromSeed} from "./recipes.js";
+import {varyPaletteAccents} from "./variations.js";
 
 export const DETAILED_HOME_ARCHETYPES=new Set(["bungalow","porchCottage","stiltHouse","mobileHome","trailerHome","mansion"]);
 
@@ -10,8 +11,10 @@ export function detailHouseRecipe(base,seed=1) {
   const recipe=structuredClone(base);
   recipe.seed=seed;
   if(generated.archetype===base.archetype){
-    recipe.palette=generated.palette;
+    recipe.palette=varyPaletteAccents(generated.palette,seed);
     recipe.roofStyle=generated.roofStyle;
+  } else if (recipe.palette) {
+    recipe.palette=varyPaletteAccents(recipe.palette,seed);
   }
   const randomFeatures=generated.archetype===base.archetype?generated.features:{};
   recipe.features={...base.features,...randomFeatures,yardBase:false};

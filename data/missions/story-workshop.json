@@ -16,8 +16,8 @@
       "requires": [
         "wake_up_broke"
       ],
-      "preview": "Take Jake’s Caminbro, respray it blue, and hand it over to Travis.",
-      "briefing": "Jake's yellow Caminbro is at the blue stilt house. Take it to Pay 'n Spray, then bring the blue truck back here. I’ll take it from there.",
+      "preview": "Take Jake’s Caminbro, pick a new paint color, and hand it over to Travis.",
+      "briefing": "Jake's yellow Caminbro is at the blue stilt house. Take it to Pay 'n Spray, then bring the truck back here. I’ll take it from there.",
       "reward": {
         "cash": 0
       },
@@ -43,7 +43,7 @@
           "vehicleKind": "roadCar",
           "vehicleModel": "elCamino",
           "vehiclePaint": "#ffc52e",
-          "label": "Drive the yellow Caminbro to Pay ’n Spray and stop on the garage approach.",
+          "label": "Drive the yellow Caminbro to Pay ’n Spray and stop on the garage approach to choose a paint color.",
           "modifiers": {
             "travisStage": "spray"
           }
@@ -55,8 +55,7 @@
           "mode": "vehicle",
           "vehicleKind": "roadCar",
           "vehicleModel": "elCamino",
-          "vehiclePaint": "#2f78d2",
-          "label": "Bring the blue Caminbro back to Travis’s motorhome.",
+          "label": "Bring the repainted Caminbro back to Travis’s motorhome.",
           "modifiers": {
             "travisStage": "return"
           }
@@ -66,7 +65,7 @@
           "type": "reach_zone",
           "anchor": "TRAVIS_HANDOFF",
           "mode": "foot",
-          "label": "Hand the blue Caminbro over to Travis.",
+          "label": "Hand the Caminbro over to Travis.",
           "modifiers": {
             "travisStage": "handoff"
           }
@@ -111,39 +110,49 @@
     },
     {
       "id": "martas_check_in",
-      "version": 1,
+      "version": 2,
       "category": "passenger",
       "title": "Marta's Check-In",
       "giver": {
-        "npcId": "marta"
+        "npcId": "nico-belic"
       },
       "requires": [
         "dockside_drop"
       ],
-      "briefing": "Sweetie, I'm at Trailer Row. Pick me up in a car and run me to the Laurel Bay hotel. ${cash} if you get me there in two minutes. Half if we're late. I hear Raul's buying trailers; I'll tell you at the hotel.",
-      "preview": "Marta needs a ride to Laurel Bay.",
+      "briefing": "Nico here, from the Vice Key Taxi Depot. Take the yellow cab I’ve set aside. Marta lives by Travis, watches Junior, and needs a lift to her night shift at Laurel Bay. ${cash} if you get her there within two minutes of pickup; half if you’re late.",
+      "preview": "Nico’s first fare: give Marta a lift to her night shift.",
       "reward": {
         "cash": 350
       },
       "steps": [
         {
+          "id": "take_depot_cab",
+          "type": "reach_zone",
+          "anchor": "TAXI_DEPOT",
+          "mode": "vehicle",
+          "vehicleModel": "yellowTaxiCab",
+          "label": "Take the yellow cab Nico set aside at the Vice Key Taxi Depot.",
+          "modifiers": {
+            "depotCab": true
+          }
+        },
+        {
           "id": "pickup",
           "type": "reach_zone",
           "anchor": "MARTA_TRAILER",
           "mode": "vehicle",
-          "vehicleKind": "roadCar",
           "role": "pickup",
           "passenger": {
             "npcId": "marta"
           },
-          "label": "Pick up Marta on Bellflower Bend in a road car."
+          "label": "Pick up Marta on Bellflower Bend in Nico’s cab.",
+          "vehicleModel": "yellowTaxiCab"
         },
         {
           "id": "dropoff",
           "type": "reach_zone",
           "anchor": "MARTA_HOTEL",
           "mode": "vehicle",
-          "vehicleKind": "roadCar",
           "role": "dropoff",
           "passenger": {
             "npcId": "marta"
@@ -152,7 +161,8 @@
           "modifiers": {
             "timeLimitSec": 120,
             "latePayoutPercent": 50
-          }
+          },
+          "vehicleModel": "yellowTaxiCab"
         }
       ]
     },
@@ -206,15 +216,15 @@
       "id": "rays_beach_rescue",
       "version": 2,
       "category": "drive_car",
-      "title": "Ray’s Beach Rescue",
+      "title": "Ray’s Beach Pickup",
       "giver": {
         "npcId": "ray-lifeguard"
       },
       "requires": [
         "rosas_diner_run"
       ],
-      "preview": "Ray needs help getting a stranded swimmer back safely.",
-      "briefing": "Meet me at Sundial Surf Repair. Follow the four beach checkpoints, pick up the stranded swimmer at the last one, and bring them back to the shop. Pays ${cash}.",
+      "preview": "Ray needs a driver to pick up a stranded swimmer on the beach.",
+      "briefing": "Bring a car to Sundial Surf Repair. Drive through the four beach checkpoints, pick up the swimmer on shore at the last one, and bring them back to the shop. Pays ${cash}.",
       "reward": {
         "cash": 300
       },
@@ -257,7 +267,7 @@
           "anchor": "BEACH_CHECKPOINT_4",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Pick up the stranded swimmer at the fourth beach checkpoint.",
+          "label": "Pick up the swimmer on shore at the fourth beach checkpoint.",
           "role": "pickup",
           "passenger": {
             "npcId": "archetype-swimmer_max"
@@ -349,7 +359,7 @@
       "id": "jakes_boat_run",
       "version": 2,
       "category": "fetch",
-      "title": "Jake’s Boat Run",
+      "title": "Jake’s Marina Run",
       "giver": {
         "npcId": "jake-duval"
       },

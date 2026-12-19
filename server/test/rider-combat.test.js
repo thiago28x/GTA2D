@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { createLoadout } from "../../shared/weapons.js";
 import { Combat } from "../../shared/combat.js";
 import { NpcManager } from "../../shared/npc-manager.js";
+import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
 
 function setup(modelId = "sportBike") {
   const vehicle = {
@@ -23,7 +25,7 @@ function setup(modelId = "sportBike") {
     awardCrime(p, kind) { this.crimes.push(kind); },
   };
   const combat = new Combat(room);
-  const player = { id: "p1", x: 0, z: -10, heading: 0, vehicleId: null, mode: "foot", kills: 0 };
+  const player = { id: "p1", loadout:createLoadout({owned:["sniper"]}), x: 0, z: -10, heading: 0, vehicleId: null, mode: "foot", kills: 0 };
   return { vehicle, room, combat, player };
 }
 
@@ -59,6 +61,9 @@ describe("shooting exposed riders", () => {
     const body = room.police.people.npcs.find((n) => n.dead);
     expect(body).toBeTruthy();
     expect(body.ejection).toBeTruthy(); // fall-off animation, then corpse
+    expect(unpackPedestrian(packPedestrian(body))).toMatchObject({
+      dead: true, shotDown: true, ejection: body.ejection,
+    });
     expect(Math.hypot(body.x - vehicle.x, body.z - vehicle.z)).toBeGreaterThan(1);
 
     // No rider target anymore: further shots only hit the bike.

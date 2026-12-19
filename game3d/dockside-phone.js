@@ -1,5 +1,7 @@
-import { DOCKSIDE_MISSION, docksideText as t } from "../shared/dockside-playtest.js";
+import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
+import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText } from "./mission-ui.js";
+const t = (key, vars) => viceKeyText(docksideText(key, vars));
 export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
 
 export async function loadDocksideProfile({ fresh = false } = {}) {
@@ -15,148 +17,391 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
   return profile;
 }
 
-export function createDocksidePhone({ action, canUse, beforeReplay, profileId }) {
-  const storageKey = "tv-dockside-sms-v1:" + profileId;
-  const pill = document.createElement("button");
-  pill.type = "button";
-  pill.className = "dockside-sms-pill";
-  pill.textContent = t("phone.open");
-  pill.hidden = true;
-  const replay = document.createElement("button");
-  replay.type = "button";
-  replay.className = "dockside-sms-pill dockside-replay-pill";
-  replay.textContent = t("dockside.replay");
-  replay.hidden = true;
-  const panel = document.createElement("section");
-  panel.className = "dockside-phone";
-  panel.hidden = true;
-  panel.setAttribute("aria-label", t("phone.label"));
-  panel.innerHTML = '<div class="dockside-notch"></div><div class="dockside-screen">' +
-    '<header class="dockside-top"></header><div class="dockside-from"><img alt=""><div><strong></strong><small></small></div></div>' +
-    '<div class="dockside-thread"><strong></strong><p></p><small role="status"></small></div>' +
-    '<div class="dockside-actions"><button type="button"></button><button type="button"></button></div></div>';
-  document.body.append(pill, replay, panel);
-  const q = (sel) => panel.querySelector(sel);
-  const avatar = q("img"), sender = q(".dockside-from strong"), label = q(".dockside-from small");
-  const thread = q(".dockside-thread"), heading = thread.querySelector("strong"), copy = thread.querySelector("p");
-  const note = q('[role="status"]'), [primary, back] = panel.querySelectorAll("button");
-  q("header").textContent = t("phone.label");
+// Phone chrome follows the game language without rewriting mission dialogue.
+const phoneLabels = {
+  "Phone": ["Celular", "Teléfono"], "Close phone": ["Fechar celular", "Cerrar teléfono"],
+  "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi"],
+  "TAXI DISPATCH": ["CENTRAL DE TÁXI", "CENTRAL DE TAXIS"],
+  "On shift": ["Em serviço", "De turno"],
+  "Off shift": ["Fora de serviço", "Fuera de turno"],
+  "End shift": ["Encerrar turno", "Terminar turno"],
+  "Start fare": ["Iniciar corrida", "Empezar viaje"],
+  "Your assigned cab stays with you between fares. End your shift to return it.": ["Seu táxi fica com você entre as corridas. Encerre o turno para devolvê-lo.", "Tu taxi se queda contigo entre viajes. Termina el turno para devolverlo."],
+  "Phone apps": ["Apps do celular", "Apps del teléfono"], "Messages": ["Mensagens", "Mensajes"], "Missions": ["Missões", "Misiones"],
+  "In progress": ["Em andamento", "En curso"], "Saving payout": ["Salvando pagamento", "Guardando pago"],
+  "Completed": ["Concluída", "Completada"], "Locked": ["Bloqueada", "Bloqueada"],
+  "Failed": ["Falhou", "Fallida"], "Dropped": ["Abandonada", "Abandonada"], "On a job": ["Ocupado", "En otra misión"],
+  "Available": ["Disponível", "Disponible"], "Incoming": ["Nova mensagem", "Mensaje entrante"],
+  "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE"], "Text message": ["Mensagem de texto", "Mensaje de texto"],
+  "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc"],
+  "Starting mission…": ["Iniciando missão…", "Iniciando misión…"], "Start mission": ["Iniciar missão", "Iniciar misión"],
+  "Try again": ["Tentar de novo", "Reintentar"], "Replay mission": ["Repetir missão", "Repetir misión"],
+  "INBOX": ["CAIXA DE ENTRADA", "BANDEJA DE ENTRADA"], "MISSION LOG": ["REGISTRO DE MISSÕES", "REGISTRO DE MISIONES"],
+  "No messages yet.": ["Nenhuma mensagem por enquanto.", "Todavía no hay mensajes."],
+  "No missions available right now.": ["Nenhuma missão disponível agora.", "No hay misiones disponibles ahora."],
+  "Get out of the car to accept this mission.": ["Saia do carro para aceitar a missão.", "Bájate del auto para aceptar la misión."],
+  "NEW": ["NOVA", "NUEVO"], "Restart story playtest": ["Reiniciar teste da história", "Reiniciar prueba de la historia"],
+};
+function phoneLanguage() {
+  let saved;
+  try { saved = localStorage.getItem("turboViceLang.v2"); } catch {}
+  const normalize = (candidate) => /^(pt|es|en)(?:[-_]|$)/i.exec(candidate ?? "")?.[1].toLowerCase();
+  const chosen = normalize(new URLSearchParams(location.search).get("lang")) || normalize(saved);
+  const browser = navigator.languages?.map(normalize).find(Boolean) ?? normalize(navigator.language);
+  return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
+}
 
-  let stage = "closed", mission = null, state = null, offered = null, rendered = "", acceptedRequest = false;
-  const seen = new Set((sessionStorage.getItem(storageKey) || "").split("|").filter(Boolean));
-  const status = () => (state?.run?.missionId === mission?.id && state?.run?.status)
-    || (mission?.completed ? "succeeded" : "offer");
-  function markSeen() {
-    if (!offered) return;
-    seen.add(offered.id);
-    sessionStorage.setItem(storageKey, [...seen].slice(-40).join("|"));
+export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage }) {
+  const locale = phoneLanguage();
+  const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : -1] || copy;
+  const storageKey = "tv-dockside-sms-v1:" + profileId;
+  const el = (tag, className, text = "") => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const button = (className, text) => {
+    const node = el("button", className, text);
+    node.type = "button";
+    return node;
+  };
+  const icons = {
+    phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
+    inbox: '<path d="M20 11.5a7 7 0 0 1-7 7H8l-4 2v-7a7 7 0 0 1 7-7h2a7 7 0 0 1 7 5Z"/><path d="M9 12h6"/>',
+    missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
+    arrow: '<path d="m9 6 6 6-6 6"/>',
+    close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    back: '<path d="m14 6-6 6 6 6"/>',
+  };
+  function icon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = icons[name]; // Only fixed, authored SVG.
+    return svg;
   }
-  function render() {
-    if (!mission || stage === "closed") return;
-    const runStatus = status(), key = [mission.id, mission.giver?.npcId, mission.briefing, mission.rewardCash, stage, runStatus].join(":");
-    if (key === rendered) return;
-    rendered = key;
-    if (mission.giver?.portrait) {
-      if (avatar.getAttribute("src") !== mission.giver.portrait) avatar.src = mission.giver.portrait;
-      avatar.hidden = false;
-    } else {
-      avatar.removeAttribute("src");
-      avatar.hidden = true;
-    }
-    sender.textContent = mission.giver?.name || t("phone.sender");
-    label.textContent = t(stage === "incoming" ? "phone.incoming" : stage === "inbox" ? "phone.inbox" : "phone.sms");
-    heading.textContent = mission.title;
-    thread.hidden = stage === "incoming";
-    copy.textContent = stage === "inbox" ? mission.preview ?? t("phone.preview") : mission.briefing;
-    note.textContent = stage !== "detail" ? "" : ({
-      active: t("phone.accepted"),
-      failed: mission.id === DOCKSIDE_MISSION && state?.run?.failureReason === "timeout"
-        ? t("dockside.timeout") : missionFailureText(state?.run?.failureReason),
-      reward_pending: t("dockside.pending"),
-      succeeded: t("dockside.paid", { cash: "$" + mission.rewardCash }),
-    }[runStatus] || "");
-    primary.textContent = stage !== "detail" ? t("phone.readKey")
-      : runStatus === "succeeded" ? replay.textContent
-      : runStatus === "failed" || runStatus === "abandoned" ? t("dockside.retry") : t("phone.closeKey");
-    back.textContent = t(stage === "incoming" ? "phone.ignoreKey" : "phone.closeEsc");
+  const pill = button("dockside-sms-pill", "");
+  pill.append(icon("phone"), el("span", "", ui("Phone")), el("kbd", "", "P"));
+  pill.hidden = true;
+  pill.setAttribute("aria-expanded", "false");
+  pill.setAttribute("aria-controls", "vice-key-phone");
+  const replay = button("dockside-sms-pill dockside-replay-pill", t("dockside.replay"));
+  replay.hidden = true;
+  const panel = el("section", "dockside-phone");
+  panel.id = "vice-key-phone";
+  panel.hidden = true;
+  panel.setAttribute("aria-label", ui("Phone"));
+  panel.innerHTML = '<div class="dockside-screen"><div class="dockside-status"><span>VICE MOBILE</span><i class="dockside-notch"></i><span>● LTE</span></div><header class="dockside-top"><div><small></small><h2></h2></div></header><nav class="dockside-tabs" aria-label="Phone apps"></nav><div class="dockside-body"></div></div>';
+  const header = panel.querySelector("header");
+  const kicker = header.querySelector("small");
+  const title = header.querySelector("h2");
+  const tabs = panel.querySelector("nav");
+  const body = panel.querySelector(".dockside-body");
+  const exit = button("dockside-icon-button", "");
+  exit.setAttribute("aria-label", ui("Close phone"));
+  exit.append(icon("close"));
+  header.append(exit);
+  tabs.setAttribute("aria-label", ui("Phone apps"));
+  const inboxTab = button("", ui("Messages")), missionsTab = button("", ui("Missions"));
+  inboxTab.prepend(icon("inbox")); missionsTab.prepend(icon("missions"));
+  const taxiTab = button("", ui("Taxi Jobs"));
+  taxiTab.hidden = true;
+  tabs.append(inboxTab, missionsTab, taxiTab);
+  document.body.append(pill, replay, panel);
+
+  let state = null, stage = "closed", tab = "inbox", selected = null, incoming = null;
+  let key = "", latestReceiptId, receiptTimer, submitting = null, lastError = "";
+  const messages = new Map();
+  let seen = new Set();
+  try { seen = new Set((sessionStorage.getItem(storageKey) || "").split("|").filter(Boolean)); } catch {}
+  const catalog = () => state?.catalog || [];
+  const currentOffer = () => state?.offer;
+  const card = (id) => catalog().find((item) => item.id === id);
+  function writeSeen(id) {
+    if (!id) return;
+    seen.add(id);
+    try { sessionStorage.setItem(storageKey, [...seen].slice(-60).join("|")); } catch {}
   }
-  function setStage(next) {
+  function status(entry) {
+    if (state?.run?.missionId === entry.id && state.run.status === "active") return "active";
+    if (entry.rewardPending) return "reward_pending";
+    if (entry.completed) return "completed";
+    if (entry.blocked) return "locked";
+    if (state?.run?.missionId === entry.id && ["failed", "abandoned"].includes(state.run.status)) return state.run.status;
+    if (state?.run?.status === "active") return "busy";
+    return "available";
+  }
+  function portrait(name, src) {
+    const wrap = el("span", "dockside-avatar");
+    if (src) {
+      const img = el("img", "");
+      img.alt = "";
+      img.src = src;
+      img.addEventListener("error", () => { wrap.textContent = (name?.[0] || "V").toUpperCase(); }, { once: true });
+      wrap.append(img);
+    } else wrap.textContent = (name?.[0] || "V").toUpperCase();
+    return wrap;
+  }
+  function row(name, summary, meta, src, click, unread = false) {
+    const control = button("dockside-list-row", "");
+    const captions = el("span", "dockside-row-copy");
+    captions.append(el("strong", "", name), el("small", "", summary));
+    control.append(portrait(name, src), captions);
+    if (meta) control.append(el("span", "dockside-row-meta" + (unread ? " is-unread" : ""), meta));
+    control.append(icon("arrow"));
+    control.onclick = click;
+    return control;
+  }
+  function addActions(...buttons) {
+    const actions = el("div", "dockside-actions");
+    actions.append(...buttons);
+    body.append(actions);
+  }
+  function change(next, { focus = false } = {}) {
     const priorFocus = document.activeElement;
     stage = next;
-    rendered = "";
+    key = "";
+    lastError = "";
     panel.dataset.stage = stage;
     panel.hidden = stage === "closed";
     pill.setAttribute("aria-expanded", String(!panel.hidden));
-    document.body.classList.toggle("dockside-phone-open", !panel.hidden);
     if (panel.hidden) {
       if (panel.contains(priorFocus)) document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       return;
     }
     render();
-    // An incoming notification never takes focus. If a keyboard/pointer
-    // user explicitly opened SMS via its button, move to Read message.
-    if (priorFocus === pill) primary.focus({ preventScroll: true });
+    if (focus) (body.querySelector("button:not([disabled])") || exit).focus({ preventScroll: true });
   }
-  function dismiss() {
-    if (stage === "incoming") markSeen();
-    setStage("closed");
+  function close() {
+    if (stage === "incoming") writeSeen(incoming);
+    incoming = null;
+    change("closed");
+    updatePill();
   }
-  function sendOffer() {
-    if (!offered || !canUse() || !action(offered.id)) {
-      note.textContent = t("dockside.sendFailed");
-      return false;
-    }
-    acceptedRequest = true;
-    markSeen();
-    return true;
-  }
-  function read() {
-    if (stage === "incoming" || stage === "inbox") {
-      const send = offered && !acceptedRequest;
-      setStage("detail");
-      if (send) sendOffer();
-    }
+  function goHome(next = tab, focus = false) {
+    tab = next;
+    selected = null;
+    change("menu", { focus });
   }
   function show() {
-    if (stage !== "closed" || !state?.ready || !canUse()) return;
-    const next = state?.catalog?.find(({ id }) => id === state?.offer?.missionId);
-    if (next && mission?.id !== next.id) {
-      mission = next;
-      offered = state.offer;
-      acceptedRequest = false;
+    if (!state?.ready || !canUse()) return;
+    if (stage !== "closed") return;
+    goHome(tab, document.activeElement === pill);
+  }
+  function openDetail(entry, messageId, focus = true) {
+    if (messageId) writeSeen(messageId);
+    tab = messageId ? "inbox" : "missions";
+    selected = { missionId: entry?.id, messageId };
+    change("detail", { focus });
+    updatePill();
+  }
+  const statusLabels = {
+    active: "In progress", reward_pending: "Saving payout", completed: "Completed", locked: "Locked",
+    failed: "Failed", abandoned: "Dropped", busy: "On a job", available: "Available",
+  };
+  function accept(offer) {
+    if (!offer || offer.id !== currentOffer()?.id || !canUse() || !canAccept() || !action(offer.id)) {
+      lastError = canAccept() ? t("dockside.sendFailed") : ui("Get out of the car to accept this mission.");
+      key = "";
+      render();
+      return;
     }
-    if (mission) setStage("inbox");
+    submitting = offer.missionId;
+    writeSeen(offer.id);
+    key = "";
+    render();
+  }
+  function readIncoming() {
+    const offer = currentOffer();
+    if (!offer || incoming !== offer.id) return goHome();
+    const entry = card(offer.missionId);
+    if (!entry) return goHome();
+    openDetail(entry, offer.id, false);
+    incoming = null;
+    accept(offer);
+  }
+  function render() {
+    if (stage === "closed") return;
+    const offer = currentOffer();
+    const message = messages.get(stage === "incoming" ? incoming : selected?.messageId);
+    const entry = card(stage === "incoming" ? message?.missionId : selected?.missionId) || message?.entry;
+    const run = state?.run;
+    const signature = JSON.stringify([stage, tab, state?.taxiJobs, selected, incoming, entry, offer, run?.missionId, run?.status, run?.failureReason,
+      run?.objective?.label, lastError, submitting, catalog(), [...messages.keys()], [...seen]]);
+    if (key === signature) return;
+    key = signature;
+    body.replaceChildren();
+    tabs.hidden = stage !== "menu";
+    inboxTab.setAttribute("aria-pressed", String(tab === "inbox"));
+    missionsTab.setAttribute("aria-pressed", String(tab === "missions"));
+    taxiTab.setAttribute("aria-pressed", String(tab === "taxi"));
+    taxiTab.hidden = !state?.taxiJobs;
+    tabs.classList.toggle("has-taxi-jobs", !!state?.taxiJobs);
+    if (stage === "incoming" || stage === "detail") {
+      const from = message?.sender || entry?.giver?.name || "Vice Mobile";
+      const name = message?.text ? from : entry?.title || from;
+      const image = message?.portrait || entry?.giver?.portrait;
+      kicker.textContent = ui(stage === "incoming" ? "NEW MESSAGE" : message ? "Messages" : "Missions").toUpperCase();
+      title.textContent = stage === "incoming" ? ui("Incoming") : message ? from : name;
+      const fromRow = el("div", "dockside-from");
+      const profile = el("div", "");
+      profile.append(el("strong", "", stage === "incoming" ? from : name),
+        el("small", "", stage === "incoming" ? name : message ? ui("Text message") : ui(statusLabels[status(entry)])));
+      fromRow.append(portrait(from, image), profile);
+      body.append(fromRow);
+      const copy = el("div", "dockside-thread");
+      copy.append(el("span", "", stage === "incoming" ? entry?.preview || entry?.briefing || t("phone.preview")
+        : message?.text || entry?.blocked || entry?.briefing || ""));
+      body.append(copy);
+      if (stage === "incoming") {
+        const read = button("is-primary", ui("Read / Accept · E"));
+        read.onclick = readIncoming;
+        const ignore = button("", ui("Ignore · Esc"));
+        ignore.onclick = close;
+        addActions(read, ignore);
+        return;
+      }
+      const note = el("p", "dockside-note", lastError || (entry && ({
+        active: run?.objective?.label || t("phone.accepted"),
+        failed: entry.id === DOCKSIDE_MISSION && run?.failureReason === "timeout"
+          ? t("dockside.timeout") : missionFailureText(run?.failureReason),
+        reward_pending: t("dockside.pending"),
+        completed: entry.noPayout || !entry.rewardCash ? ui("Completed") : t("dockside.paid", { cash: "$" + entry.rewardCash }),
+      }[status(entry)])) || (submitting === entry?.id ? ui("Starting mission…") : ""));
+      note.setAttribute("role", "status");
+      body.append(note);
+      const back = button("", ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions"));
+      back.prepend(icon("back"));
+      back.onclick = () => goHome(tab, true);
+      const offered = entry && offer?.missionId === entry.id;
+      if (message?.app === "taxi" && state?.taxiJobs) {
+        const openJobs = button("is-primary", ui("Taxi Jobs"));
+        openJobs.onclick = () => goHome("taxi", true);
+        addActions(openJobs, back);
+      } else if (entry && !entry.story && !entry.blocked && ["available", "failed", "abandoned"].includes(status(entry))) {
+        const play = button("is-primary", ui(status(entry) === "available" ? (entry.taxiJob ? "Start fare" : "Start mission") : "Try again"));
+        play.disabled = submitting === entry.id;
+        play.onclick = () => {
+          if (offered) accept(offer);
+          else if (!canUse() || !missionAction("start", entry.id)) { lastError = t("dockside.sendFailed"); key = ""; render(); }
+        };
+        addActions(play, back);
+      } else if (entry && !entry.story && status(entry) === "completed" && !entry.firstClearOnly && !beforeReplay) {
+        const play = button("is-primary", ui("Replay mission"));
+        play.onclick = () => canUse() && missionAction("start", entry.id);
+        addActions(play, back);
+      } else addActions(back);
+      return;
+    }
+    kicker.textContent = "VICE MOBILE";
+    title.textContent = ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions");
+    const items = tab === "inbox" ? [...messages.values()].reverse() : catalog().filter((item) => !!item.taxiJob === (tab === "taxi"));
+    const caption = el("p", "dockside-list-caption", ui(tab === "inbox" ? "INBOX" : tab === "taxi" ? "TAXI DISPATCH" : "MISSION LOG"));
+    body.append(caption);
+    if (tab === "taxi" && state?.taxiJobs) {
+      body.append(el("div", "dockside-thread", ui(state.taxiJobs.onShift ? "On shift" : "Off shift")));
+      if (state.taxiJobs.onShift) {
+        body.append(el("p", "dockside-list-caption", ui("Your assigned cab stays with you between fares. End your shift to return it.")));
+        const endShift = button("", ui("End shift"));
+        endShift.disabled = ["active", "reward_pending"].includes(run?.status);
+        endShift.onclick = () => canUse() && missionAction("end_shift", "");
+        addActions(endShift);
+      }
+    }
+    if (!items.length) {
+      body.append(el("div", "dockside-empty", ui(tab === "inbox" ? "No messages yet." : "No missions available right now.")));
+      return;
+    }
+    const list = el("div", "dockside-list");
+    for (const item of items) {
+      if (tab !== "inbox") {
+        list.append(row(item.title, item.giver?.name || "Vice Key", ui(statusLabels[status(item)]),
+          item.giver?.portrait, () => openDetail(item)));
+      } else {
+        const m = card(item.missionId) || item.entry;
+        const unread = !seen.has(item.id);
+        list.append(row(item.sender || m?.giver?.name || "Vice Mobile", item.text || m?.preview || m?.title || "",
+          unread ? ui("NEW") : "", item.portrait || m?.giver?.portrait, () => openDetail(m, item.id), unread));
+      }
+    }
+    body.append(list);
+  }
+
+  // During the respray cinematic the receipt is a passive handset, never
+  // a second interactive window. Its thread stays in Messages afterwards.
+  const receipt = el("section", "dockside-phone dockside-respray-sms");
+  receipt.dataset.stage = "incoming";
+  receipt.hidden = true;
+  receipt.setAttribute("role", "status");
+  const receiptScreen = el("div", "dockside-screen");
+  const receiptHeader = el("div", "dockside-status", "VICE MOBILE · MESSAGE");
+  const receiptBody = el("div", "dockside-body");
+  const receiptName = el("strong", "dockside-receipt-name");
+  const receiptCopy = el("div", "dockside-thread");
+  receiptBody.append(receiptName, receiptCopy);
+  receiptScreen.append(receiptHeader, receiptBody);
+  receipt.append(receiptScreen);
+  document.body.append(receipt);
+  function showReceipt() {
+    clearTimeout(receiptTimer);
+    receipt.hidden = false;
+    receiptTimer = setTimeout(() => { receipt.hidden = true; }, 7800);
+  }
+  function receiveText(message) {
+    if (!message?.id || !message.text || message.id === latestReceiptId || messages.has(message.id)) return;
+    latestReceiptId = message.id;
+    const sender = message.sender || "Travis";
+    messages.set(message.id, { ...message, sender });
+    receiptName.textContent = sender;
+    receiptCopy.textContent = message.text;
+    if (!seen.has(message.id)) {
+      onNewMessage?.();
+      if (stage === "closed") showReceipt();
+    }
+    if (stage === "detail" && selected?.messageId === message.id) writeSeen(message.id);
+    updatePill();
+    render();
+  }
+  function updatePill() {
+    // Pill stays hidden (Thiago, 2026-12-19): it overlapped the weapon HUD
+    // and isn't needed — the phone opens with P, and incoming texts still
+    // pop up on their own. Element kept so aria/focus wiring stays intact.
+    pill.hidden = true;
+    pill.classList.toggle("has-sms", [...messages.keys()].some((id) => !seen.has(id)));
   }
   async function replayPlaytest() {
-    // Create the new disposable profile before navigating away from the
-    // paid receipt. Never replay a URL tagged for the previous session.
-    if (replay.disabled) return;
+    if (replay.disabled || !beforeReplay) return;
     replay.disabled = true;
-    primary.disabled = true;
     try {
       await loadDocksideProfile({ fresh: true });
       sessionStorage.removeItem(storageKey);
-      await beforeReplay?.();
+      await beforeReplay();
       const next = new URL("./game.html", location.href);
       next.searchParams.set("playtest", "dockside");
       location.replace(next.href);
     } catch {
       replay.disabled = false;
-      primary.disabled = false;
-      if (stage === "closed") setStage("detail");
-      note.textContent = t("dockside.sendFailed");
+      if (stage === "closed") show();
+      lastError = t("dockside.sendFailed");
+      render();
     }
   }
-  pill.onclick = show;
+  function refreshAvailability() {
+    const offer = currentOffer();
+    if (state?.ready && offer && messages.has(offer.id) && !seen.has(offer.id)
+        && stage === "closed" && canUse() && canAccept()) {
+      receipt.hidden = true;
+      incoming = offer.id;
+      change("incoming");
+    }
+  }
+  pill.onclick = () => stage === "closed" ? show() : close();
+  exit.onclick = close;
   replay.onclick = replayPlaytest;
-  back.onclick = dismiss;
-  primary.onclick = () => {
-    if (stage !== "detail") return read();
-    if (status() === "failed" || status() === "abandoned") {
-      if (sendOffer()) dismiss();
-    } else if (status() === "succeeded") replayPlaytest();
-    else dismiss();
-  };
+  taxiTab.onclick = () => goHome("taxi");
+  inboxTab.onclick = () => goHome("inbox", true);
+  missionsTab.onclick = () => goHome("missions", true);
   const heldPhoneKeys = new Set();
   const isTextInput = (target) => target instanceof HTMLElement &&
     (target.isContentEditable || target.closest("input, textarea, select, [role=textbox]"));
@@ -167,10 +412,7 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
   };
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (event.repeat && heldPhoneKeys.has(key)) {
-      ownKey(event, key);
-      return;
-    }
+    if (event.repeat && heldPhoneKeys.has(key)) return ownKey(event, key);
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || isTextInput(event.target)) return;
     const target = event.target;
     if ((key === "enter" || key === " ") && target instanceof HTMLButtonElement &&
@@ -180,48 +422,61 @@ export function createDocksidePhone({ action, canUse, beforeReplay, profileId })
       return;
     }
     if (stage === "closed") {
-      if (key !== "p" || !mission || !canUse()) return;
+      if (key !== "p" || !state?.ready || !canUse()) return;
       ownKey(event, key);
       if (!event.repeat) show();
-      return;
-    }
-    if (key === "escape" || key === "p" || (key === "e" && stage === "detail")) {
+    } else if (key === "escape" || key === "p" || (key === "e" && stage === "detail")) {
       ownKey(event, key);
-      if (!event.repeat) dismiss();
-    } else if (key === "e") {
+      if (!event.repeat) close();
+    } else if (key === "e" && stage === "incoming") {
       ownKey(event, key);
-      if (!event.repeat) {
-        if (canUse()) read();
-        else label.textContent = t("dockside.sendFailed");
-      }
+      if (!event.repeat && canUse()) readIncoming();
     }
-    // Everything else reaches the game unchanged, including movement
-    // key-up, F, and pointer input outside the physical phone panel.
+    // Movement, F, pointer input and unowned keys still go straight to gameplay.
   }, true);
   window.addEventListener("keyup", (event) => {
     if (heldPhoneKeys.delete(event.key.toLowerCase())) event.stopImmediatePropagation();
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
-  function refreshAvailability() {
-    if (state?.ready && offered && !seen.has(offered.id) && stage === "closed" && canUse()) setStage("incoming");
-  }
   return {
     show,
+    receiveText,
     refreshAvailability,
+    resetPlaytest() {
+      close();
+      messages.clear();
+      submitting = null;
+      clearTimeout(receiptTimer);
+      receipt.hidden = true;
+      latestReceiptId = null;
+    },
     update(next) {
+      const previous = state;
       state = next;
-      const previousMission = mission?.id;
-      const offeredCard = state?.catalog?.find(({ id }) => id === state?.offer?.missionId);
-      const currentCard = state?.catalog?.find(({ id }) => id === state?.run?.missionId);
-      mission = (stage === "detail" && state?.catalog?.find(({ id }) => id === previousMission))
-        || offeredCard || (currentCard?.story ? null : currentCard)
-        || state?.catalog?.find(({ id }) => id === DOCKSIDE_MISSION) || null;
-      if (mission?.id !== previousMission || ["failed", "abandoned"].includes(status())) acceptedRequest = false;
-      offered = state?.offer && mission?.id === state.offer.missionId ? state.offer : null;
-      pill.hidden = (!mission && !offeredCard) || !state?.ready;
-      replay.textContent = mission?.firstClearOnly ? "Restart story playtest" : t("dockside.replay");
-      replay.hidden = !state?.ready || status() !== "succeeded" || Boolean(offeredCard);
-      pill.classList.toggle("has-sms", Boolean(offeredCard));
+      if (!state?.ready && previous?.ready) close();
+      if (tab === "taxi" && !state?.taxiJobs) {
+        if (stage === "closed") tab = "missions";
+        else goHome("missions");
+      }
+      for (const entry of catalog()) {
+        // Rehydrate seen offers after reconnect from the live localized catalog.
+        for (const id of seen) {
+          if (id.split(":")[1] === entry.id && !messages.has(id)) messages.set(id, { id, missionId: entry.id, entry });
+        }
+      }
+      const offer = currentOffer();
+      const entry = card(offer?.missionId);
+      if (offer && entry) {
+        const isNew = !seen.has(offer.id) && !messages.has(offer.id);
+        messages.set(offer.id, { ...offer, entry });
+        if (isNew) onNewMessage?.();
+      }
+      if (submitting && (state?.run?.missionId === submitting || previous?.offer?.id !== offer?.id)) submitting = null;
+      if (stage === "incoming" && incoming !== offer?.id) close();
+      const terminal = card(state?.run?.missionId);
+      replay.textContent = terminal?.firstClearOnly ? ui("Restart story playtest") : t("dockside.replay");
+      replay.hidden = !beforeReplay || !state?.ready || state.run?.status !== "succeeded" || Boolean(offer);
+      updatePill();
       refreshAvailability();
       render();
     },

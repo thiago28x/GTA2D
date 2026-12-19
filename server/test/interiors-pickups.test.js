@@ -1,6 +1,8 @@
+import { grantWeapon } from "../../shared/weapons.js";
 import { describe, expect, test } from "bun:test";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { deriveDoors, interiorTypeForAnchor } from "../../shared/interiors.js";
+import { canPlayerMoveTo } from "../../shared/player-physics.js";
+import { deriveDoors, interiorTypeForAnchor, interiorRoom, interiorColliders, INTERIOR_TYPES } from "../../shared/interiors.js";
 import { GameRoom } from "../../shared/room.js";
 import { createStore } from "../db/store.js";
 
@@ -84,6 +86,20 @@ describe("interior doors", () => {
     const [east] = deriveDoors([anchor({ rotY: Math.PI / 2 })]);
     expect(east.x).toBeCloseTo(4.15);
     expect(east.z).toBeCloseTo(1.848);
+  });
+
+  test("the three bar presets put street markers beyond their own door or porch", () => {
+    const objects = ["tikiBar", "neonBar", "fishBar"].map((type, i) => ({
+      id: type, assetType: "house:" + type, source: "added", seed: 6107 + i,
+      pos: [30 * i, 0, 0], rotY: 0, scale: 1,
+    }));
+    const { buildingAnchors } = buildIslandStaticLayout({ map: { objects } });
+    const doors = deriveDoors(buildingAnchors);
+    const marker = (id) => doors.find(d => d.buildingId === id);
+    expect(marker("tikiBar").z).toBeGreaterThan(1.9);
+    expect(marker("neonBar").x).toBeCloseTo(30 - 1.6);
+    expect(marker("fishBar").x).toBeCloseTo(60 - 1.9);
+    expect(marker("fishBar").z).toBeCloseTo(1.8);
   });
 
   test("layout anchors respect deleted overrides and custom scale", () => {
@@ -179,7 +195,7 @@ describe("interior enter/exit", () => {
     expect(room.handleAttack("alice", { weaponId: "pistol", heading: 0 })).toBe(false);
     expect(room.handleVehicleEnter("alice", 1).code).toBe("IN_INTERIOR");
 
-    expect(room.handleInteriorExit("alice").ok).toBe(true);
+    expect(room.handleInteriorExit("alice",a.player.interior.visitId).ok).toBe(true);
     expect(a.player.interior).toBeNull();
     expect(a.player.x).toBeCloseTo(-1.848);
     expect(a.player.z).toBeCloseTo(4.15);
@@ -205,6 +221,18 @@ describe("interior enter/exit", () => {
   });
 });
 
+// Economy tests start in range. Movement and out-of-range requests are
+// covered separately using actual input batches.
+function checkout(room,id,message) {
+  const visit = room.players.get(id).interior;
+  return room.handleInteriorTransact(id,{...message,visitId:visit?.visitId,actorId:visit?.cast[0].id});
+}
+
+function atCounter(player) {
+  const { x,z } = INTERIOR_TYPES[player.interior.type].counter;
+  Object.assign(player.interior.position, { x,z:z+.6 });
+}
+
 describe("interior transactions", () => {
   test("diner meal heals to full for $20, idempotent per txId", async () => {
     const { room } = await makeRoom([anchor()]);
@@ -212,8 +240,9 @@ describe("interior transactions", () => {
     player.law.hp = 35;
     const moneyBefore = player.money;
     room.handleInteriorEnter("diner-guest", "door:b1");
+    atCounter(player);
 
-    const first = await room.handleInteriorTransact("diner-guest", { action: "meal", txId: "tx-1" });
+    const first = await checkout(room,"diner-guest", { action: "meal", txId: "tx-1" });
     expect(first.ok).toBe(true);
     expect(player.law.hp).toBe(100);
     expect(player.money).toBe(moneyBefore - 20);
@@ -222,7 +251,7 @@ describe("interior transactions", () => {
     // Replay same txId after taking damage: no second charge, no re-heal.
     player.law.hp = 50;
     player.lastTransactAt = 0;
-    const replay = await room.handleInteriorTransact("diner-guest", { action: "meal", txId: "tx-1" });
+    const replay = await checkout(room,"diner-guest", { action: "meal", txId: "tx-1" });
     expect(replay.ok).toBe(true);
     expect(replay.idempotentReplay).toBe(true);
     expect(player.money).toBe(moneyBefore - 20);
@@ -233,13 +262,14 @@ describe("interior transactions", () => {
     const { room } = await makeRoom([anchor()]);
     const { player } = await addPlayer(room, "picky", { x: 0, z: 4.4 });
     const moneyBefore = player.money;
-    expect((await room.handleInteriorTransact("picky", { action: "meal", txId: "a" })).code).toBe("NOT_INSIDE");
+    expect((await checkout(room,"picky", { action: "meal", txId: "a" })).code).toBe("NOT_INSIDE");
     room.handleInteriorEnter("picky", "door:b1");
+    atCounter(player);
     player.lastTransactAt = 0;
-    expect((await room.handleInteriorTransact("picky", { action: "meal", txId: "b" })).code).toBe("FULL_HP");
+    expect((await checkout(room,"picky", { action: "meal", txId: "b" })).code).toBe("FULL_HP");
     player.law.hp = 10;
     player.lastTransactAt = 0;
-    expect((await room.handleInteriorTransact("picky", { action: "snack", txId: "c" })).code).toBe("UNKNOWN_TRANSACTION");
+    expect((await checkout(room,"picky", { action: "snack", txId: "c" })).code).toBe("UNKNOWN_TRANSACTION");
     expect(player.money).toBe(moneyBefore);
   });
 
@@ -249,7 +279,8 @@ describe("interior transactions", () => {
     const { player } = await addPlayer(room, "shopper", { x: 0, z: 4.4 });
     player.law.hp = 40;
     room.handleInteriorEnter("shopper", "door:g1");
-    const res = await room.handleInteriorTransact("shopper", { action: "snack", txId: "s1" });
+    atCounter(player);
+    const res = await checkout(room,"shopper", { action: "snack", txId: "s1" });
     expect(res.ok).toBe(true);
     expect(player.law.hp).toBe(70);
 
@@ -259,7 +290,7 @@ describe("interior transactions", () => {
     // Drain the store balance to match the room view.
     const storePlayer = room.store.players.get("shopper");
     if (storePlayer) storePlayer.money = 5;
-    const broke = await room.handleInteriorTransact("shopper", { action: "snack", txId: "s2" });
+    const broke = await checkout(room,"shopper", { action: "snack", txId: "s2" });
     expect(broke.ok).toBe(false);
     expect(player.law.hp).toBe(40);
   });
@@ -271,17 +302,44 @@ describe("new shop interiors", () => {
     const { room } = await makeRoom([shop]);
     const { player, sent } = await addPlayer(room, id, { x: 0, z: 4.4 });
     room.handleInteriorEnter(id, "door:shop1");
+    atCounter(player);
     return { room, player, sent };
+  }
+
+  for (const [type, sign] of [
+    ["tikiBar", "SALTY PARROT"], ["neonBar", "RUSTY ANCHOR"], ["fishBar", "SNAPPER JACK"],
+  ]) {
+    test(type + " routes by preset and sign, has a walkable entrance and serves drinks", async () => {
+      expect(interiorTypeForAnchor(anchor({ presetKey: null, signText: sign }))).toBe(type);
+      const { room, player } = await enterShop(type, sign, type);
+      expect(player.interior.type).toBe(type);
+      const { exit, spawn, walls } = interiorRoom(type);
+      const obstacles = interiorColliders(type);
+      const free = (x, z) => canPlayerMoveTo(x, z, obstacles, [], undefined, undefined, { interior: true });
+      expect(free(exit.x, exit.z)).toBe(true);
+      expect(free(spawn.x, spawn.z)).toBe(true);
+      for (const wall of walls) expect(free(wall.x, wall.z)).toBe(false);
+      const { counter } = INTERIOR_TYPES[type];
+      let z = exit.z;
+      while (z > -8 && free(exit.x, z - .05)) z -= .05;
+      expect(Math.hypot(exit.x - counter.x, z - counter.z)).toBeLessThan(counter.radius);
+      player.law.hp = 40;
+      const result = await checkout(room,type, { action: "beer", txId: "drink" });
+      expect(result.ok).toBe(true);
+      expect(player.law.hp).toBe(55);
+      Object.assign(player.interior.position,exit);
+      expect(room.handleInteriorExit(type,player.interior.visitId).ok).toBe(true);
+    });
   }
 
   test("donut heals, surf kit heals more", async () => {
     const d = await enterShop("donutShop", "glazed", "donut-fan");
     d.player.law.hp = 50;
-    expect((await d.room.handleInteriorTransact("donut-fan", { action: "glazedDonut", txId: "d1" })).ok).toBe(true);
+    expect((await checkout(d.room,"donut-fan", { action: "glazedDonut", txId: "d1" })).ok).toBe(true);
     expect(d.player.law.hp).toBe(75);
     const s = await enterShop("surfShop", "SURF", "surfer");
     s.player.law.hp = 30;
-    expect((await s.room.handleInteriorTransact("surfer", { action: "beachKit", txId: "s1" })).ok).toBe(true);
+    expect((await checkout(s.room,"surfer", { action: "beachKit", txId: "s1" })).ok).toBe(true);
     expect(s.player.law.hp).toBe(80);
   });
 
@@ -289,13 +347,13 @@ describe("new shop interiors", () => {
     const { room, player } = await enterShop("ammuNation", "AMMU-NATION", "gunner");
     player.money = 1000;
     room.store.players.get("gunner").money = 1000;
-    expect((await room.handleInteriorTransact("gunner", { action: "armor", txId: "a1" })).ok).toBe(true);
+    expect((await checkout(room,"gunner", { action: "armor", txId: "a1" })).ok).toBe(true);
     expect(player.armor).toBe(100);
     player.lastTransactAt = 0;
-    expect((await room.handleInteriorTransact("gunner", { action: "armor", txId: "a2" })).code).toBe("FULL_ARMOR");
+    expect((await checkout(room,"gunner", { action: "armor", txId: "a2" })).code).toBe("FULL_ARMOR");
     player.loadout = undefined;
     player.lastTransactAt = 0;
-    const ammo = await room.handleInteriorTransact("gunner", { action: "ammo9mm", txId: "a3" });
+    const ammo = await checkout(room,"gunner", { action: "ammo9mm", txId: "a3" });
     expect(ammo.ok).toBe(true);
     expect(player.loadout.weapons.pistol.reserve).toBeGreaterThan(0);
     expect(ammo.reserves.pistol).toBe(player.loadout.weapons.pistol.reserve);
@@ -304,14 +362,14 @@ describe("new shop interiors", () => {
   test("barber cycles the player look and persists it", async () => {
     const { room, player, sent } = await enterShop("barberShop", "BARBER", "styled");
     player.playerMesh = "jason_coastal";
-    const first = await room.handleInteriorTransact("styled", { action: "haircut", txId: "b1" });
+    const first = await checkout(room,"styled", { action: "haircut", txId: "b1" });
     expect(first.ok).toBe(true);
     expect(first.playerMesh).toBe("skater_kid");
     expect(player.playerMesh).toBe("skater_kid");
     expect(room.store.players.get("styled").playerMesh).toBe("skater_kid");
     expect(sent.some((m) => m.type === "interior_result" && m.playerMesh === "skater_kid")).toBe(true);
     player.lastTransactAt = 0;
-    const second = await room.handleInteriorTransact("styled", { action: "haircut", txId: "b2" });
+    const second = await checkout(room,"styled", { action: "haircut", txId: "b2" });
     expect(second.playerMesh).toBe("afro_groove");
   });
 });
@@ -375,6 +433,11 @@ describe("pickups", () => {
     player.x = ammo.x;
     player.z = ammo.z;
     player.lastPickupClaimAt = 0;
+    if (!player.loadout.weapons[ammo.weaponId]) {
+      expect((await room.handlePickupClaim("claimer",ammo.id)).code).toBe("NEED_WEAPON");
+      grantWeapon(player.loadout,ammo.weaponId);
+      player.lastPickupClaimAt = 0;
+    }
     const ammoRes = await room.handlePickupClaim("claimer", ammo.id);
     expect(ammoRes.ok).toBe(true);
     expect(ammoRes.reserve).toBe(player.loadout.weapons[ammo.weaponId].reserve);
@@ -413,19 +476,27 @@ import { deriveCollectibles } from "../../shared/pickups.js";
 import { getPierDefs } from "../../shared/island-math.js";
 
 describe("golden flamingos", () => {
-  test("derives 20 distinct spots from a built-up map, deterministic", () => {
+  test("derives six distinct spots from a built-up map, deterministic", () => {
     const layout = buildIslandStaticLayout({ map: null });
     const a = deriveCollectibles(layout.buildingAnchors, getPierDefs(null));
     const b = deriveCollectibles([...layout.buildingAnchors].reverse(), getPierDefs(null));
-    expect(a.length).toBe(20);
-    expect(new Set(a.map((c) => c.id)).size).toBe(20);
+    expect(a.length).toBe(6);
+    expect(new Set(a.map((c) => c.id)).size).toBe(6);
     expect(a.map((c) => c.id).sort()).toEqual(b.map((c) => c.id).sort());
+    const all = [...derivePickups(layout.buildingAnchors), ...a];
+    for (const [i, item] of all.entries()) {
+      for (const other of all.slice(i + 1)) {
+        expect(item.anchorId).not.toBe(other.anchorId);
+        expect(Math.hypot(item.x - other.x, item.z - other.z)).toBeGreaterThanOrEqual(9);
+      }
+    }
   });
 
   test("claim pays $100 once, persists via player_flags, no double-claim", async () => {
     const anchors = [
       anchor({ id: "marina", presetKey: "redban", signText: "REDBAN", category: "marina", archetype: "redbanMarina", x: 0, z: 0 }),
     ];
+    anchors.push(anchor({ id: "tower", presetKey: "key_lento_water_tower", archetype: "waterTower", x: 30, z: 0 }));
     const { room, store } = await makeRoom(anchors);
     expect(room.collectibles.length).toBeGreaterThan(0);
     const item = room.collectibles[0];

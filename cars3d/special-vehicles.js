@@ -1,7 +1,16 @@
 import * as THREE from "three";
+import { ASTRO_NAH, buildAstroNah } from "./archetypes/astro-nah.js";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import { createPixelMaterial, createWheelTexture } from "./textures.js";
+import { BARGE_3500, buildBarge3500 } from "./archetypes/barge-3500.js";
+import { VIRTUE_SIGNAL, buildVirtueSignal } from "./archetypes/virtue-signal.js";
+import { SCREAMIN_CHICKEN, buildScreaminChicken } from "./archetypes/screamin-chicken.js";
+import { TOWN_BARGE, buildTownBarge } from "./archetypes/town-barge.js";
+import { HOA_ENFORCER, buildHoaEnforcer } from "./archetypes/hoa-enforcer.js";
 import { addClassicBeetleCoachwork } from "./classic-beetle.js";
+import { addPityCruiserCoachwork, PITY_CRUISER_WHEELS } from "./archetypes/pity-cruiser.js";
+
+import { buildWakeComplaint } from "./archetypes/wake-complaint.js";
 
 /**
  * Hand-built special vehicles (roster #27-33): motorcycles, bicycle,
@@ -51,6 +60,14 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "bmxBike", name: "BM-Ex Bike", label: "57. BM-Ex Bike", length: 1.5, width: 0.55, height: 0.95, color: "#e8641b" },
   { id: "tank", name: "M1 A-Brahms Tank", label: "58. M1 A-Brahms Tank", length: 4.6, width: 2.3, height: 1.7, color: "#5a6644" },
   { id: "repoTruck", name: "Chevre Repo Wrecker", label: "59. Chevre Repo Wrecker", length: 3.95, width: 1.64, height: 1.58, color: "#1e2128" },
+  BARGE_3500,
+  { id: "pityCruiser", name: "Pity Cruiser", label: "Pity Cruiser", length: 3.70, width: 1.78, height: 1.60, color: "#772a89" },
+  ASTRO_NAH,
+  VIRTUE_SIGNAL,
+  SCREAMIN_CHICKEN,
+  TOWN_BARGE,
+  HOA_ENFORCER,
+  { id: "wakeComplaint", name: "Wake Complaint", label: "60. Wake Complaint", length: 2.21, width: 0.87, height: 0.99, color: "#f62988" },
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -1609,6 +1626,11 @@ function buildClassicBeetle(body, ctx) {
   addClassicBeetleCoachwork(body, ctx.color || "#58b8c8", ctx.textures);
 }
 
+function buildPityCruiser(body, ctx) {
+  carWheels(body, ctx.wheels, ctx.textures, PITY_CRUISER_WHEELS);
+  addPityCruiserCoachwork(body, ctx.color || "#772a89", ctx.textures);
+}
+
 function buildTank(body, ctx) {
   const olive = "#5a6644";
   const darkOlive = "#434e33";
@@ -1680,6 +1702,14 @@ const BUILDERS = {
   classicBeetle: buildClassicBeetle,
   tank: (body, ctx) => buildTank(body, ctx),
   repoTruck: buildRepoTruck,
+  barge3500: (body, ctx) => buildBarge3500(body, ctx, carWheels),
+  pityCruiser: buildPityCruiser,
+  astroNah: (body, ctx) => buildAstroNah(body, ctx, carWheels),
+  virtueSignal: (body, ctx) => buildVirtueSignal(body, ctx, carWheels),
+  screaminChicken: (body, ctx) => buildScreaminChicken(body, ctx, carWheels),
+  townBarge: (body, ctx) => buildTownBarge(body, ctx, carWheels),
+  hoaEnforcer: (body, ctx) => buildHoaEnforcer(body, ctx, carWheels),
+  wakeComplaint: buildWakeComplaint,
 };
 
 export function isSpecialVehicle(id) {

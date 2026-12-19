@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createCarWheel } from "./geometry.js";
 import { createPixelMaterial, createTaxiSignTexture, createWheelTexture } from "./textures.js";
+import { addCherryPoppersTruck } from "./cherry-poppers-truck.js";
 
 function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -146,35 +147,8 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
     bodyGroup.add(hatchInner);
   }
 
-  // 6. Ice Cream Truck Rooftop Cone Sculpture!
-  if (f.iceCreamCone) {
-    const cx = 0.25;
-    const cy = roofY + 0.03;
-    // Waffle cone (inverted cone)
-    const coneGeo = new THREE.ConeGeometry(0.18, 0.36, 7);
-    coneGeo.rotateZ(Math.PI);
-    const cone = new THREE.Mesh(coneGeo, createPixelMaterial("#c98a4b"));
-    cone.position.set(cx, cy + 0.17, 0);
-    cone.castShadow = true;
-    bodyGroup.add(cone);
-
-    // Pink ice cream scoop
-    const scoop = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.22, 0),
-      createPixelMaterial("#f4729e")
-    );
-    scoop.position.set(cx, cy + 0.42, 0);
-    scoop.castShadow = true;
-    bodyGroup.add(scoop);
-
-    // Cherry on top
-    const cherry = new THREE.Mesh(
-      new THREE.BoxGeometry(0.09, 0.09, 0.09),
-      createPixelMaterial("#e52b2b")
-    );
-    cherry.position.set(cx, cy + 0.64, 0);
-    bodyGroup.add(cherry);
-  }
+  // 6. Cherry Poppers roof sculpture, lettering and utility trim.
+  if (f.iceCreamCone) addCherryPoppersTruck(bodyGroup, spec, textures);
 
   // 7. Open-Top Interiors (Mustbang Convertible, Meyers Minx Buggy, Jeepers Dangler)
   if (f.openTop) {

@@ -1,0 +1,177 @@
+import * as THREE from "three";
+import { suburbanDrive, suburbanHasFence, suburbanLayout } from "../../shared/florida-suburban.js";
+import { createGableRoof, createGroundPad, createHipRoof, createWorldBox } from "../geometry.js";
+import { createConcreteTexture, createDrivewayTexture, createGrassTexture, createShingleTexture, createPixelMaterial } from "../textures.js";
+import { createFrontDoor, createMailbox, createPicketFence, createWindow } from "../props.js";
+import { createHedge, createPalm } from "../shop-exterior.js";
+
+export function buildFloridaSuburban(recipe, textures) {
+  const layout=suburbanLayout(recipe);
+  const p={...layout.palette,...recipe.palette};
+  const seed=recipe.seed;
+  const root=new THREE.Group();
+  root.userData.fitFoundation=true;
+  const main=layout.parts[0];
+  root.userData.supportSize=[main.w,main.d,main.x,main.z];
+  const [lotW,lotD]=layout.lot;
+  const slab=.14;
+
+  const tex=(create,tone,n)=>{
+    const t=create(tone,seed+n);
+    textures.push(t);
+    return createPixelMaterial(t);
+  };
+  const wall=tex(createConcreteTexture,p.wall,11);
+  const wingWall=tex(createConcreteTexture,p.wing,12);
+  const shingle=tex(createShingleTexture,p.roof,23);
+  const slabMat=tex(createConcreteTexture,"#c0b5a2",32);
+  const grass=tex(createGrassTexture,"#6caa49",35);
+  const drive=tex(createDrivewayTexture,"#c8c1ad",36);
+  const trim=createPixelMaterial(p.trim);
+  const doorSlats=createPixelMaterial(p.garage);
+  const garageRim=createPixelMaterial("#5a6261");
+  const screen=createPixelMaterial("#2f5c60");
+  const darkScreen=createPixelMaterial("#335153");
+  const glass=createPixelMaterial("#657489");
+
+  const box=(host,w,h,d,x,y,z,mat)=>{
+    const m=createWorldBox(w,h,d,mat);
+    m.position.set(x,y,z);
+    host.add(m);
+    return m;
+  };
+  const ground=(host,w,h,d,x,y,z,mat)=>{
+    const m=createGroundPad(w,h,d,mat,2.2);
+    m.position.set(x,y,z);
+    host.add(m);
+    return m;
+  };
+  const yard=new THREE.Group();
+  root.add(yard);
+  const lawn=ground(yard,lotW,.065,lotD,0,-.034,0,grass);
+  lawn.userData.lawn=true;
+  const aisle=suburbanDrive(layout);
+  const driveway=ground(yard,aisle.halfW*2,.045,aisle.halfD*2,aisle.x,.01,aisle.z,drive);
+  driveway.name="Garage driveway";
+  driveway.rotation.y=aisle.heading;
+  driveway.userData.isDriveway=true;
+  driveway.userData.keepPad=true;
+
+  const groups=[];
+  for (const part of layout.parts) {
+    const {x,z,w,d,h,ridge,role,heading=0}=part;
+    const local=new THREE.Group();
+    local.position.set(x,0,z);
+    local.rotation.y=heading;
+    local.name=role==="garage" ? "Attached enclosed single-car garage" : role;
+    root.add(local);
+    groups.push(local);
+    box(local,w+.095,slab,d+.09,0,slab/2,0,slabMat).userData.footing="slab";
+    const side=role==="main"?wall:wingWall;
+    box(local,w,h,d,0,slab+h/2,0,role==="screen"?darkScreen:side);
+    const options={width:w,depth:d,ridgeHeight:ridge,roofMaterial:shingle,trimMaterial:trim,tileWorldSize:1.6};
+    const roof=heading
+      ? createGableRoof({...options,overhangX:.24,overhangZ:.29,thickness:.13,gableWallMaterial:side,ridgeAxis:"z"})
+      : createHipRoof({...options,overhang:.25,fasciaHeight:.135});
+    roof.position.y=slab+h;
+    local.add(roof);
+
+    if(role==="garage") {
+      const front=d/2;
+      const doorW=2.69,doorH=2.02;
+      box(local,doorW+.2,doorH+.12,.10,0,slab+doorH/2+.055,front+.015,garageRim);
+      const mainDoor=box(local,doorW,doorH,.075,0,slab+doorH/2,front+.073,doorSlats);
+      mainDoor.name="Closed sectional garage door";
+      for(let y=.38;y<1.88;y+=.33) box(local,doorW-.06,.025,.024,0,slab+y,front+.118,garageRim);
+      const frontGlass=[-.92,-.46,0,.46,.92];
+      for(const wx of frontGlass){
+        box(local,.35,.25,.024,wx,slab+1.74,front+.118,trim);
+        box(local,.29,.192,.018,wx,slab+1.74,front+.132,glass);
+      }
+      box(local,.115,.045,.045,0,slab+.39,front+.144,garageRim);
+      for(const sx of [-1,1]) {
+        box(local,.13,.23,.126,sx*1.57,1.93,front+.067,garageRim);
+        box(local,.091,.13,.128,sx*1.57,1.91,front+.092,trim);
+      }
+    } else if(role==="screen") {
+      // Dark mesh panels in a light metal screen cage; distinct from a solid bedroom wing.
+      for(const fx of [-.995,0,.995]) {
+        box(local,.89,1.62,.042,fx,1.42,d/2+.019,screen);
+        box(local,.89,.041,.051,fx,1.30,d/2+.049,trim);
+      }
+      for(const wx of [-1.5,-.5,.5,1.5]) box(local,.07,1.86,.086,wx,1.42,d/2+.05,trim);
+      for(const edge of [-1,1]) box(local,3.06,.075,.09,0,1.42+edge*.91,d/2+.048,trim);
+      for(const bz of [-1.37,0,1.37]) {
+        box(local,.042,1.67,1.21,-w/2-.017,1.42,bz,screen);
+        box(local,.081,1.76,.065,-w/2-.051,1.42,bz-.62,trim);
+      }
+      box(local,.095,.11,d,w/-2-.026,2.31,0,trim);
+    }
+  }
+
+  for(const [i,x,y,w,h] of layout.windows){
+    const room=layout.parts[i];
+    const win=createWindow({width:w,height:h,frameColor:p.trim,glassColor:"#71a6b0",hasAC:false});
+    win.position.set(x,y,room.d/2+.007);
+    groups[i].add(win);
+  }
+  // Breezy windows on the side of the main living space.
+  for(const side of [-1,1]){
+    const win=createWindow({width:1.08,height:1.0,frameColor:p.trim,glassColor:"#73a2ac",hasAC:false});
+    win.rotation.y=side*Math.PI/2;
+    win.position.set(side*(main.w/2+.011),main.h>4?3.55:1.44,-main.d*.22);
+    groups[0].add(win);
+  }
+
+  const [entryX,entryZ,canopyY,canopyD,canopyShape]=layout.entry;
+  const door=createFrontDoor({width:1.04,height:1.99,doorColor:p.door,frameColor:p.trim,hasAwning:false});
+  door.position.set(entryX,slab,entryZ+.018);
+  root.add(door);
+  const canopyW=2.04;
+  if(canopyShape==="hip"){
+    const porch=createHipRoof({width:canopyW,depth:canopyD,ridgeHeight:.31,
+      overhang:.15,roofMaterial:shingle,trimMaterial:trim});
+    porch.position.set(entryX,canopyY,entryZ+canopyD*.46);
+    root.add(porch);
+  } else {
+    box(root,canopyW,.18,canopyD,entryX,canopyY,entryZ+canopyD*.47,trim);
+    box(root,canopyW-.06,.09,canopyD,entryX,canopyY+.09,entryZ+canopyD*.49,shingle);
+  }
+  for(const side of [-1,1]) box(root,.105,canopyY-.22,.105,entryX+side*.87,(canopyY+.14)/2,entryZ+canopyD*.87,trim);
+
+  // Entry paths do not meet or cross a garage lane; the U-plan retains its own court.
+  const walkLen=Math.min(3.02,lotD/2-entryZ-1.07);
+  ground(yard,1.07,.042,walkLen,entryX,.01,entryZ+walkLen/2+.26,slabMat).userData.keepPad=true;
+  if(recipe.suburban==="suncoast"){
+    ground(yard,2.76,.045,2.95,-.06,.012,.93,slabMat).userData.keepPad=true;
+    const breeze=createPixelMaterial("#dddbc3");
+    // Three airy breeze-block panels at the edge of the sheltered courtyard.
+    for(let i=0;i<4;i++) for(let j=0;j<3;j++){
+      const bx=-1.59+i*.208, by=.143+j*.208, bz=2.18;
+      box(root,.202,.04,.12,bx,by,bz,breeze);
+      box(root,.039,.19,.12,bx-.081,by+.084,bz,breeze);
+    }
+  }
+
+  for(const [x,z,scale] of layout.palms){
+    const palm=createPalm(scale,x<0?.12:-.1);
+    palm.position.set(x,0,z);
+    yard.add(palm);
+  }
+  const shadeGarden=createHedge(1.68);
+  shadeGarden.scale.setScalar(.7);
+  const gardenSide=layout.parts[2].x>0?-1:1;
+  shadeGarden.position.set(gardenSide*(lotW/2-1.0),0,-.28);
+  shadeGarden.rotation.y=Math.PI/2;
+  yard.add(shadeGarden);
+  const boxx=createMailbox("#567064");
+  boxx.position.set(entryX+(layout.parts[2].x>0?-.76:.76),0,lotD/2-.53);
+  yard.add(boxx);
+  if(suburbanHasFence(seed)) {
+    const fence=createPicketFence(3.26,"#efe2c9");
+    fence.rotation.y=Math.PI/2;
+    fence.position.set(gardenSide*(lotW/2-.49),0,1.0);
+    yard.add(fence);
+  }
+  return root;
+}

@@ -1,6 +1,33 @@
 // Each snapshot replaces the nearby list. Use tuples for the frequent fields,
 // with optional shot and parked car coordinates at the tail.
 const round = (n) => Math.round(n * 100) / 100;
+// Preserve the old alive (0) / fallen (1) flag values; a shot-down body
+// is still truthy to older clients. The optional ejection slot is unchanged.
+const SHOT_DOWN = 2;
+
+export function packPedestrian(n) {
+  const row = [
+    n.fallenUnitId ?? n.id, round(n.x), round(n.z), round(n.heading), n.presetId,
+    n.pose, round(n.animPhase), n.routineId === "police_patrol" ? 1 : 0,
+    n.dead ? (n.shotDown ? SHOT_DOWN : 1) : 0,
+  ];
+  if (n.ejection || n.parked) row.push(n.ejection ?? null);
+  if (n.parked) row.push([round(n.parked.x), round(n.parked.z), round(n.parked.heading), Number(!!n.heavy)]);
+  return row;
+}
+
+export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, patrol, dead, ejection, parked]) {
+  return {
+    // Retain the visible unit across the snapshot from pursuit to falling body.
+    id: typeof id === "string" && id.startsWith("dispatch_") ? id : "town_" + id,
+    x, z, heading, presetId, pose, animPhase, ejection,
+    dead: !!dead,
+    shotDown: dead === SHOT_DOWN,
+    routineId: patrol ? "police_patrol" : "stroll",
+    ...(parked ? { parked: { x: parked[0], z: parked[1], heading: parked[2] }, heavy: !!parked[3] } : {}),
+  };
+}
+
 export function packUnit(u) {
   const flags = Number(u.car) | (Number(u.heavy) << 1) | (Number(u.block) << 2) | (Number(!!u.hit) << 3);
   const row = [

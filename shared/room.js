@@ -1,7 +1,11 @@
+import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
+import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
+import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
+import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
@@ -21,9 +25,9 @@ import {
   sanitizeInput,
   encodeMessage,
 } from "./protocol.js";
-import { VehicleRegistry } from "./vehicle-registry.js";
-import { pickWeightedVehicle } from "./vehicle-catalog.js";
-import { createLoadout, WEAPONS_BY_ID } from "./weapons.js";
+import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
+import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import {
   COLLECTIBLE_MILESTONES,
   COLLECTIBLE_REWARD,
@@ -47,7 +51,7 @@ import {
   INTERIOR_ENTER_RADIUS,
   INTERIOR_ENTER_TOLERANCE,
   INTERIOR_TYPES,
-  BARBER_LOOKS,
+  interiorRoom,
   deriveDoors,
 } from "./interiors.js";
 
@@ -140,6 +144,7 @@ export class GameRoom {
       trafficCount,
       map: this.map,
     });
+    this.ownedVehicleNetIds = new Map(); // ownedVehicleId -> netId
 
 
 
@@ -154,16 +159,37 @@ export class GameRoom {
         stepEscort: escort.step,
         cleanupEscort: escort.cleanup,
         restoreEscort: escort.restore,
-        raiseWanted: (player, stars) => this.police.raiseTo(player, stars),
+        raiseWanted: (player, stars) => {
+          const run = player.missions.runner.run;
+          const clean = !player.law.points;
+          const raised = this.police.raiseTo(player, stars);
+          if (raised && clean && run) run.missionHeat = { points: player.law.points, respawns: player.law.respawns };
+          return raised;
+        },
+        cleanupPlaytestHeat: (player, run) => {
+          const heat = run?.missionHeat;
+          if (heat && player.law.stars && player.law.points <= heat.points && player.law.respawns === heat.respawns) {
+            this.police.remove(player);
+            player.law = { ...newCase(), hp: player.law.hp, respawns: player.law.respawns };
+          }
+        },
         carStillUsable: (id) => {
           const car = this.vehicles.get(id);
           return !!car && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(car.state);
         },
       };
     }
+    this.taxiDepot = createRoomTaxiDepot(this);
+    if (this.missions && this.taxiDepot) this.missions.stepsAuthority = {
+      ...this.missions.stepsAuthority,
+      stepDepotCab: this.taxiDepot.step,
+      cleanupDepotCab: this.taxiDepot.cleanup,
+      depotCabPose: this.taxiDepot.pose,
+    };
     this.combat = new Combat(this);
     this.tickCount = 0;
     this.travisCar = createTravisCarRuntime(this);
+    this.respray = createResprayCheckout(this);
     if (this.travisCar) {
       this.travisCar.fresh();
       if (this.missions) this.missions.stepsAuthority = {
@@ -174,6 +200,12 @@ export class GameRoom {
     }
     this.crimeClock = 0; // seconds, drives streak/cap windows
     this.lastTickMs = 0;
+    // Load telemetry for the admin dashboard: rolling tick durations
+    // (~30s at 20Hz) plus cumulative snapshot traffic counters.
+    this._tickSamplesMs = [];
+    this.snapshotMsAvg = 0;
+    this.snapshotsSent = 0;
+    this.snapshotBytes = 0;
     this._checkpointInFlight = false;
 
     this._tickTimer = null;
@@ -190,7 +222,7 @@ export class GameRoom {
     return mod / this.dayCycleSeconds;
   }
 
-  async addPlayer({ id, username, profile = {}, sendFn, closeFn }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId }) {
     if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -224,6 +256,7 @@ export class GameRoom {
       ? fallbackSpawn
       : saved;
 
+    const inventory = await this.store.getInventory?.(saved.id);
     const collectedFlags = this.store.getPlayerFlags
       ? await this.store.getPlayerFlags(saved.id, "collectible:")
       : [];
@@ -240,6 +273,7 @@ export class GameRoom {
       netId,
       username: saved.username,
       money: saved.money,
+      loadout: playerLoadout(inventory),
       level: levelFromPoints(crime.points),
       avatar: saved.avatar ?? profile.avatar ?? null,
       playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
@@ -277,7 +311,8 @@ export class GameRoom {
     if (this.missions && !this.missions.onComplete) {
       this.missions.onComplete = (p, mission) => {
         if (mission.id === TRAVIS_CAR_MISSION && this.docksidePlaytest?.wakeUpBroke) {
-          this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
+          if (this.docksidePlaytest.live) this.spawnStoryLoaner(p);
+          else this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
           return;
         }
         this.awardJob(p, mission.steps?.some((step) => step.vehicleModel === "yellowTaxiCab"));
@@ -286,7 +321,10 @@ export class GameRoom {
     await this.missions?.attach(player);
     await this.npcs?.attach(player);
 
-    if (this.docksidePlaytest && this.players.size === 0) {
+    if (this.docksidePlaytest?.live) {
+      if (!player.missions?.completed.has(TRAVIS_CAR_MISSION)) this.travisCar?.recover(player, player.missions?.runner.run);
+      else if (!player.missions?.completed.has(DOCKSIDE_MISSION)) this.spawnStoryLoaner(player, player.docksideCarPose);
+    } else if (this.docksidePlaytest && this.players.size === 0) {
       const attemptActive = player.missions?.runner.run?.status === "active";
       const spec = this.docksidePlaytest.car;
       if (this.docksidePlaytest.wakeUpBroke && !player.missions?.completed.has(TRAVIS_CAR_MISSION)) {
@@ -310,7 +348,8 @@ export class GameRoom {
       }
       this.docksideProfileId = player.id;
     }
-    const allVehicles = this.vehicles.getAllMeta();
+    const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
+    const allVehicles = this.vehicles.getAllMeta(id);
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
     }
@@ -323,6 +362,7 @@ export class GameRoom {
     return {
       ok: true,
       player,
+      playtestMissionStarted,
       welcomePayload: {
         type: S2C.WELCOME,
         protocol: PROTOCOL_VERSION,
@@ -336,6 +376,7 @@ export class GameRoom {
         avatar: player.avatar,
         playerMesh: player.playerMesh,
         money: player.money,
+        ownedWeapons: Object.keys(player.loadout.weapons),
         collectibles: [...player.collected],
         collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
@@ -375,9 +416,8 @@ export class GameRoom {
       return false;
     }
     player.lastReceivedSeq = input.seq;
-    // Inside a private interior the client simulates movement; the server
-    // parks the player at the door and ignores street inputs entirely.
-    if (player.interior || player.storyFreeze) return true;
+    // A visit uses its own input stream and leaves the street position at the door.
+    if (player.interior || player.storyFreeze || player.pendingRespawn) return true;
     if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
       player.inputQueue.shift();
     }
@@ -390,7 +430,9 @@ export class GameRoom {
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.interior) return { ok: false, code: "IN_INTERIOR" };
     const target = this.vehicles.get(Number(vehicleNetId));
-    if (player.storyFreeze || target?.missionEscortLocked || target?.storyLocked) return { ok: false, code: "VEHICLE_OCCUPIED" };
+    if (player.pendingRespawn || player.storyFreeze || target?.missionEscortLocked || target?.storyLocked ||
+        (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
+        (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
     const approach = { x: player.x, z: player.z };
     const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
@@ -408,7 +450,7 @@ export class GameRoom {
   // random one, keeping position, heading and speed.
   handleDevSpawnCar(playerId) {
     const player = this.players.get(playerId);
-    if (this.docksidePlaytest || !player || player.interior) return { ok: false, code: "UNAVAILABLE" };
+    if ((this.docksidePlaytest && !this.docksidePlaytest.live) || !player || player.interior) return { ok: false, code: "UNAVAILABLE" };
     const { x, z, heading } = player;
     const speed = player.vehicleId != null ? (player.speed || 0) : 0;
     const last = player.devCarNetId != null ? this.vehicles.get(player.devCarNetId) : null;
@@ -442,10 +484,86 @@ export class GameRoom {
     return { ok: true, vehicle: car };
   }
 
+  syncPlayerMoney(playerId, money) {
+    const player = this.players.get(playerId);
+    if (player && Number.isFinite(Number(money))) {
+      player.money = Number(money);
+    }
+  }
+
+  canSpawnOwnedVehicle(modelId, spawn) {
+    if (!spawn || !Number.isFinite(spawn.x) || !Number.isFinite(spawn.z)) return false;
+    const spec = getVehicleSpec(modelId);
+    return this.vehicles.isSpawnPointClear(spawn.x, spawn.z, spec.radius || 1.44, this.players);
+  }
+
+  getOwnedVehicleEntity(ownedVehicleId) {
+    const netId = this.ownedVehicleNetIds.get(ownedVehicleId);
+    if (netId == null) return null;
+    const car = this.vehicles.get(netId);
+    if (!car) {
+      this.ownedVehicleNetIds.delete(ownedVehicleId);
+      return null;
+    }
+    return car;
+  }
+
+  spawnOwnedVehicle(playerId, ownedVehicle, spawn) {
+    if (!ownedVehicle?.id || !spawn) return null;
+    if (this.ownedVehicleNetIds.has(ownedVehicle.id)) {
+      this.despawnOwnedVehicle(ownedVehicle.id);
+    }
+    if (!this.canSpawnOwnedVehicle(ownedVehicle.modelId, spawn)) return null;
+    const car = this.vehicles.spawnVehicle({
+      modelId: ownedVehicle.modelId,
+      colorHex: ownedVehicle.paint ?? null,
+      x: spawn.x,
+      z: spawn.z,
+      heading: spawn.heading ?? 0,
+      state: VEHICLE_STATE.PARKED,
+      tick: this.tickCount,
+      ownedVehicleId: ownedVehicle.id,
+      ownerId: playerId,
+      upgrades: ownedVehicle.upgrades || null,
+    });
+    this.ownedVehicleNetIds.set(ownedVehicle.id, car.netId);
+    return car;
+  }
+
+  despawnOwnedVehicle(ownedVehicleId) {
+    const netId = this.ownedVehicleNetIds.get(ownedVehicleId);
+    if (netId == null) return false;
+    this.ownedVehicleNetIds.delete(ownedVehicleId);
+    const car = this.vehicles.get(netId);
+    if (!car) return false;
+    if (car.driverId != null) {
+      const driver = this.players.get(car.driverId);
+      if (driver) this.vehicles.exitVehicle(driver, this.tickCount);
+    }
+    this.vehicles.removeVehicle(netId);
+    return true;
+  }
+
+  updateOwnedVehicleAppearance(ownedVehicle) {
+    if (!ownedVehicle?.id) return false;
+    const car = this.getOwnedVehicleEntity(ownedVehicle.id);
+    if (!car) return false;
+    car.colorHex = ownedVehicle.paint ?? car.colorHex;
+    car.upgrades = ownedVehicle.upgrades ? { ...ownedVehicle.upgrades } : {};
+    car.spec = applyUpgradesToSpec(getVehicleSpec(car.modelId), car.upgrades);
+    car.dirtyTick = this.tickCount;
+    for (const p of this.players.values()) {
+      p.knownVehicleNetIds.delete(car.netId);
+      p.parkedTicks.delete(car.netId);
+    }
+    return true;
+  }
+
   handleAttack(playerId, message) {
     const p = this.players.get(playerId);
-    // Weapons are holstered indoors; the client blocks firing too.
-    return !!p && !p.interior && !p.storyFreeze && this.combat.attack(p, message);
+    // TODO(cashier robbery): allow threats at eligible counters (e.g. grocery)
+    // through a validated robbery action. Never route indoor shots to street combat.
+    return !!p && !p.interior && !p.storyFreeze && !p.pendingRespawn && this.combat.attack(p, message);
   }
 
   _sendInteriorState(player) {
@@ -454,6 +572,8 @@ export class GameRoom {
         type: S2C.INTERIOR_STATE,
         inside: Boolean(player.interior),
         interiorType: player.interior?.type ?? null,
+        visitId: player.interior?.visitId,
+        cast: player.interior?.cast,
         doorId: player.interior?.doorId ?? null,
         label: player.interior ? INTERIOR_TYPES[player.interior.type].label : null,
         x: round2(player.x),
@@ -469,21 +589,24 @@ export class GameRoom {
   handleInteriorEnter(playerId, doorId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (player.interior) return { ok: false, code: "ALREADY_INSIDE" };
+    const reject = code => {
+      this._sendInteriorState(player);
+      return {ok:false,code};
+    };
+    if (player.interior) return reject("ALREADY_INSIDE");
+    if (player.pendingRespawn) return reject("SCENE_ACTIVE");
     if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return { ok: false, code: "NOT_ON_FOOT" };
+      return reject("NOT_ON_FOOT");
     }
     const door = this.doorsById.get(String(doorId || ""));
-    if (!door) return { ok: false, code: "UNKNOWN_DOOR" };
+    if (!door) return reject("UNKNOWN_DOOR");
     const dist = Math.hypot(player.x - door.x, player.z - door.z);
     if (dist > INTERIOR_ENTER_RADIUS + INTERIOR_ENTER_TOLERANCE) {
-      return { ok: false, code: "TOO_FAR" };
+      return reject("TOO_FAR");
     }
     player.interior = {
-      type: door.type,
-      doorId: door.doorId,
+      ...createVisit(door.type,door.doorId),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading },
-      enteredAt: Date.now(),
     };
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
@@ -500,10 +623,21 @@ export class GameRoom {
     return { ok: true, type: door.type, doorId: door.doorId };
   }
 
-  handleInteriorExit(playerId) {
+  handleInteriorMove(playerId, msg) {
+    const player = this.players.get(playerId);
+    return moveInside(player?.interior, msg);
+  }
+
+  handleInteriorExit(playerId, visitId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (!player.interior) return { ok: false, code: "NOT_INSIDE" };
+    if (visitId !== player.interior.visitId) return {ok:false,code:"STALE_VISIT"};
+    const { position, type, busy } = player.interior;
+    const { exit } = interiorRoom(type);
+    if (busy || Math.hypot(position.x-exit.x,position.z-exit.z) > exit.radius+.05) {
+      return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
+    }
     const anchor = player.interior.returnAnchor;
     player.interior = null;
     player.x = anchor.x;
@@ -621,6 +755,13 @@ export class GameRoom {
   respawn(p, spawn) {
     if (p.vehicleId != null) this.handleVehicleExit(p.id);
     resetMovement(p);
+    p.pendingRespawn = { spawn, remaining: NET_DEFAULTS.RESPAWN_DELAY_SECONDS };
+  }
+
+  finishRespawn(p) {
+    const { spawn } = p.pendingRespawn;
+    p.pendingRespawn = null;
+    resetMovement(p);
     Object.assign(p, spawn, {
       mode: PLAYER_MODE.ON_FOOT, vehicleId: null, elevY: 0, speed: 0, vx: 0, vz: 0,
       animState: "idle", dirtyCheckpoint: true,
@@ -632,8 +773,10 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.storyFreeze) return { ok: false, code: "SCENE_ACTIVE" };
+    const car = this.vehicles.get(player.vehicleId);
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
+      if (car?.retireDepotCab) this.vehicles.removeVehicle(car.netId);
       player.elevY = 0;
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
@@ -641,79 +784,26 @@ export class GameRoom {
     return res;
   }
 
-  /**
-   * Counter transaction inside a private interior. The catalog lives in
-   * INTERIOR_TYPES[type].transactions so #3 can fill Ammu-Nation without
-   * new plumbing. Money moves through applyEconomyTx with a client txId
-   * idempotency key; a replay never heals/charges twice.
-   */
+  _interiorResult(player, message, result) {
+    const visit = player.interior;
+    if (result.code === "TOO_FAR") {
+      visit.position.vx = visit.position.vz = visit.position.speed = 0;
+    }
+    try {
+      player.sendFn(encodeMessage({
+        ...result, type:S2C.INTERIOR_RESULT, action:message.action, visitId:visit?.visitId,
+        money:player.money, hp:player.law.hp, armor:player.armor,
+        ...(result.code === "TOO_FAR" ? {position:visit.position} : {}),
+      }));
+    } catch {}
+    return result;
+  }
+
   async handleInteriorTransact(playerId, message = {}) {
     const player = this.players.get(playerId);
-    const reply = (result) => {
-      try {
-        player?.sendFn(encodeMessage({
-          type: S2C.INTERIOR_RESULT,
-          ok: Boolean(result.ok),
-          code: result.code || null,
-          action: message.action || null,
-          money: player?.money,
-          hp: player?.law.hp,
-          armor: player?.armor,
-          reserves: result.reserves ?? null,
-          playerMesh: result.playerMesh ?? null,
-        }));
-      } catch {}
-      return result;
-    };
-    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!player.interior) return reply({ ok: false, code: "NOT_INSIDE" });
-    const def = INTERIOR_TYPES[player.interior.type]?.transactions?.[message.action];
-    if (!def) return reply({ ok: false, code: "UNKNOWN_TRANSACTION" });
-    const now = Date.now();
-    if (now - (player.lastTransactAt || 0) < 400) return reply({ ok: false, code: "RATE_LIMITED" });
-    player.lastTransactAt = now;
-    if (def.heal && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
-    if (def.armor && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
-    if (def.ammo) {
-      const loadout = (player.loadout ??= createLoadout());
-      const full = def.ammo.every(({ weaponId }) =>
-        (loadout.weapons[weaponId]?.reserve ?? 0) >= (WEAPONS_BY_ID[weaponId]?.reserveMax ?? Infinity));
-      if (full) return reply({ ok: false, code: "FULL_AMMO" });
-    }
-    const txId = String(message.txId || "").slice(0, 64) || crypto.randomUUID();
-    const result = await this.store.applyEconomyTx({
-      playerId: player.id,
-      idempotencyKey: `interior:${player.id}:${txId}`,
-      deltaMoney: -def.price,
-      reason: `interior_${player.interior.type}_${message.action}`,
-      meta: { doorId: player.interior.doorId },
-    });
-    if (!result.ok) return reply({ ok: false, code: result.error || "TX_FAILED" });
-    player.money = result.money;
-    let reserves = null;
-    let playerMesh = null;
-    if (!result.idempotentReplay) {
-      if (def.heal) {
-        player.law.hp = def.heal === "full" ? 100 : Math.min(100, player.law.hp + def.heal);
-      }
-      if (def.armor) player.armor = Math.min(100, player.armor + def.armor);
-      if (def.ammo) {
-        reserves = {};
-        for (const { weaponId, amount } of def.ammo) {
-          const state = player.loadout.weapons[weaponId];
-          if (!state) continue;
-          state.reserve = Math.min(WEAPONS_BY_ID[weaponId]?.reserveMax ?? Infinity, state.reserve + amount);
-          reserves[weaponId] = state.reserve;
-        }
-      }
-      if (def.look) {
-        const idx = BARBER_LOOKS.indexOf(player.playerMesh);
-        playerMesh = BARBER_LOOKS[(idx + 1) % BARBER_LOOKS.length];
-        player.playerMesh = playerMesh;
-        try { await this.store.setPlayerMesh?.(player.id, playerMesh); } catch {}
-      }
-    }
-    return reply({ ok: true, idempotentReplay: Boolean(result.idempotentReplay), reserves, playerMesh });
+    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
+    const result = await interactInside(this.store,player,message);
+    return this._interiorResult(player,message,result);
   }
 
   /**
@@ -766,10 +856,11 @@ export class GameRoom {
     if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
     if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
     if (pickup.type === "ammo") {
-      const loadout = (player.loadout ??= createLoadout());
+      const loadout = (player.loadout ??= playerLoadout());
       const weaponState = loadout.weapons[pickup.weaponId];
       const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
-      if (!weaponState || weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
+      if (!weaponState) return reply({ok:false,code:"NEED_WEAPON"});
+      if (weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
     }
 
     if (pickup.type === "money") {
@@ -877,9 +968,53 @@ export class GameRoom {
     return { x: point.x, z: point.z };
   }
 
+  async handleRespray(playerId, phase, message) {
+    const original = this.players.get(playerId);
+    const result = await this.respray.handle(playerId, phase, message);
+    if (result && original && this.players.get(playerId) === original) {
+      try { original.sendFn(encodeMessage({ type: S2C.RESPRAY_RESULT, ...result })); } catch {}
+    }
+    return result;
+  }
+
+  spawnStoryLoaner(player, resumePose) {
+    const spec = this.docksidePlaytest?.car;
+    if (!spec) return null;
+    const existing = [...this.vehicles.vehicles.values()].find(v => v.storyVehicleOwner === player.id && v.storyLoaner);
+    if (existing?.driverId || (existing && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(existing.state))) {
+      return existing;
+    }
+    if (existing) this.vehicles.removeVehicle(existing.netId);
+    const car = this.vehicles.spawnVehicle({ ...spec, ...resumePose,
+      respawnDelay: 0, state: VEHICLE_STATE.PARKED, tick: this.tickCount });
+    car.storyVehicleOwner = player.id;
+    car.storyLoaner = true;
+    return car;
+  }
+
+  jumpMissionForPlaytest(player, missionId, publish = true) {
+    const oldRun = player?.missions?.runner.run;
+    const cleaningTravis = oldRun?.status === "active" && oldRun.mission.id === TRAVIS_CAR_MISSION;
+    const result = this.missions.jumpForPlaytest(player, missionId);
+    if (!result.ok) return result;
+    if (this.docksidePlaytest?.live && missionId === DOCKSIDE_MISSION) this.spawnStoryLoaner(player);
+    else if (this.docksidePlaytest && missionId === DOCKSIDE_MISSION) {
+      this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
+    }
+    if (missionId === TRAVIS_CAR_MISSION && !cleaningTravis) this.travisCar?.fresh(player);
+    if (publish) this.missions.publish(player);
+    return result;
+  }
+
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
-    if (player && !player.interior) this.missions?.action(player, message);
+    if (!player || player.interior) return;
+    const before = player.missions?.runner.run;
+    this.missions?.action(player, message);
+    const after = player.missions?.runner.run;
+    if (this.docksidePlaytest?.live && after !== before && after?.status === "active" && after.mission.id === DOCKSIDE_MISSION) {
+      this.spawnStoryLoaner(player);
+    }
   }
 
   handleNpcAction(playerId, message) {
@@ -893,18 +1028,27 @@ export class GameRoom {
   async removePlayer(playerId) {
     const player = this.players.get(playerId);
     if (!player) return false;
+    if (player.pendingRespawn) this.finishRespawn(player);
     this.travisCar?.pause(player, player.missions?.runner.run);
 
     if (player.mode === PLAYER_MODE.IN_VEHICLE) {
       this.vehicles.exitVehicle(player, this.tickCount);
     }
 
+    this.taxiDepot?.pause(player, player.missions?.runner.run);
+
     if (this.docksidePlaytest && player.missions?.runner.run?.status === "active") {
       const spec = this.docksidePlaytest.car;
       const car = [...this.vehicles.vehicles.values()].find((v) =>
-        v.modelId === spec.modelId && v.colorHex === spec.colorHex
+        (this.docksidePlaytest.live ? v.storyLoaner && v.storyVehicleOwner === playerId
+          : v.modelId === spec.modelId && v.colorHex === spec.colorHex)
         && v.state !== VEHICLE_STATE.WRECKED && v.state !== VEHICLE_STATE.SINKING);
       if (car) player.docksideCarPose = { x: car.x, z: car.z, heading: car.heading };
+    }
+    if (this.docksidePlaytest?.live) {
+      for (const car of this.vehicles.vehicles.values()) {
+        if (car.storyVehicleOwner === playerId) this.vehicles.removeVehicle(car.netId);
+      }
     }
     this.police.remove(player);
     this.players.delete(playerId);
@@ -938,6 +1082,11 @@ export class GameRoom {
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
+      if (player.pendingRespawn) {
+        player.pendingRespawn.remaining -= clampedDt;
+        if (player.pendingRespawn.remaining <= 1e-8) this.finishRespawn(player);
+        continue;
+      }
       if (player.interior || player.storyFreeze) continue;
       if (player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId !== null) {
         const v = this.vehicles.get(player.vehicleId);
@@ -1022,6 +1171,8 @@ export class GameRoom {
     for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
 
     this.lastTickMs = performance.now() - start;
+    this._tickSamplesMs.push(this.lastTickMs);
+    if (this._tickSamplesMs.length > 600) this._tickSamplesMs.splice(0, this._tickSamplesMs.length - 600);
   }
 
   buildSnapshotFor(playerId) {
@@ -1062,7 +1213,11 @@ export class GameRoom {
       });
     }
 
-    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius);
+    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius)
+      .filter((id) => {
+        const owner = this.vehicles.get(id)?.storyVehicleOwner;
+        return !owner || owner === self.id;
+      });
     // A sleeping car missing from the hot list is still present. Explicitly
     // retire only vehicles that actually left this player's interest area.
     const nearby = new Set(nearbyVehIds);
@@ -1128,6 +1283,7 @@ export class GameRoom {
   }
 
   broadcastSnapshots() {
+    const startedAt = performance.now();
     for (const player of this.players.values()) {
       // Private interior: no street simulation, no snapshots (perf rule).
       if (player.interior) continue;
@@ -1135,16 +1291,27 @@ export class GameRoom {
       if (!built) continue;
       try {
         if (built.newPlayerMetas.length > 0) {
-          player.sendFn(encodeMessage({ type: S2C.PLAYER_META, players: built.newPlayerMetas }));
+          const meta = encodeMessage({ type: S2C.PLAYER_META, players: built.newPlayerMetas });
+          this.snapshotBytes += meta.length;
+          player.sendFn(meta);
         }
         if (built.newVehicleMetas.length > 0) {
-          player.sendFn(encodeMessage({ type: S2C.VEHICLE_META, vehicles: built.newVehicleMetas }));
+          const meta = encodeMessage({ type: S2C.VEHICLE_META, vehicles: built.newVehicleMetas });
+          this.snapshotBytes += meta.length;
+          player.sendFn(meta);
         }
-        player.sendFn(encodeMessage(built.snapshot));
+        const payload = encodeMessage(built.snapshot);
+        this.snapshotsSent += 1;
+        this.snapshotBytes += payload.length;
+        player.sendFn(payload);
       } catch {
         // Ignore broken sockets; close event handles cleanup
       }
     }
+    const elapsedMs = performance.now() - startedAt;
+    this.snapshotMsAvg = this.snapshotMsAvg === 0
+      ? elapsedMs
+      : this.snapshotMsAvg + (elapsedMs - this.snapshotMsAvg) * 0.05;
   }
 
   broadcastNearbyChat(playerId, rawText) {
@@ -1203,7 +1370,7 @@ export class GameRoom {
       const dirty = [];
       for (const player of this.players.values()) {
         if (!player.dirtyCheckpoint) continue;
-        const at = player.interior ? player.interior.returnAnchor : player;
+        const at = player.pendingRespawn?.spawn ?? player.interior?.returnAnchor ?? player;
         dirty.push({
           regionId: this.regionId,
           playerId: player.id,
@@ -1268,6 +1435,16 @@ export class GameRoom {
   }
 
   getStats() {
+    const samples = this._tickSamplesMs;
+    let tickAvgMs = 0;
+    let tickP95Ms = 0;
+    let tickMaxMs = 0;
+    if (samples.length > 0) {
+      const sorted = [...samples].sort((a, b) => a - b);
+      tickAvgMs = samples.reduce((sum, ms) => sum + ms, 0) / samples.length;
+      tickP95Ms = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+      tickMaxMs = sorted[sorted.length - 1];
+    }
     return {
       roomId: this.roomId,
       regionId: this.regionId,
@@ -1275,7 +1452,15 @@ export class GameRoom {
       maxPlayers: this.maxPlayers,
       vehicles: this.vehicles.getStats(),
       tickCount: this.tickCount,
+      tickRate: this.tickRate,
+      snapshotRate: this.snapshotRate,
       lastTickMs: Number(this.lastTickMs.toFixed(3)),
+      tickAvgMs: Number(tickAvgMs.toFixed(3)),
+      tickP95Ms: Number(tickP95Ms.toFixed(3)),
+      tickMaxMs: Number(tickMaxMs.toFixed(3)),
+      snapshotMsAvg: Number(this.snapshotMsAvg.toFixed(3)),
+      snapshotsSent: this.snapshotsSent,
+      snapshotBytes: this.snapshotBytes,
       worldTime: round3(this.getWorldTime()),
       interestRadius: this.interestRadius,
     };

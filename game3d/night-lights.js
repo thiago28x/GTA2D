@@ -19,6 +19,11 @@ import { viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
 // The driven car also gets a real SpotLight.
 // =====================================================================
 
+const _lampDummy = new THREE.Object3D();
+const _yAxis = new THREE.Vector3(0, 1, 0);
+const _invYawQuat = new THREE.Quaternion();
+const _localGlowQuat = new THREE.Quaternion();
+
 const STREET_LAMP_COLOR = new THREE.Color("#ffc58c");
 const STREET_BULB_COLOR = new THREE.Color("#f0b878");
 const HEADLIGHT_COLOR = new THREE.Color("#ffdca8");
@@ -733,16 +738,20 @@ export class NightLighting {
       this.flickerHaloMat.opacity = lampFactor * 0.28 * flicker;
       if (camera) this.flickerHalo.quaternion.copy(camera.quaternion);
     }
-    // Billboard the instanced halos toward the camera.
+    // Billboard the instanced halos toward the camera (only when camera orientation changes).
     if (camera && lampFactor > 0.01) {
-      const dummy = new THREE.Object3D();
-      this.lampPositions.forEach((lamp, i) => {
-        dummy.position.set(lamp.headX, lamp.base+4.36, lamp.headZ);
-        dummy.quaternion.copy(camera.quaternion);
-        dummy.updateMatrix();
-        this.halos.setMatrixAt(i, dummy.matrix);
-      });
-      this.halos.instanceMatrix.needsUpdate = true;
+      if (!this._lastHaloQuat) this._lastHaloQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
+      if (!this._lastHaloQuat.equals(camera.quaternion)) {
+        this._lastHaloQuat.copy(camera.quaternion);
+        for (let i = 0; i < this.lampPositions.length; i++) {
+          const lamp = this.lampPositions[i];
+          _lampDummy.position.set(lamp.headX, lamp.base + 4.36, lamp.headZ);
+          _lampDummy.quaternion.copy(camera.quaternion);
+          _lampDummy.updateMatrix();
+          this.halos.setMatrixAt(i, _lampDummy.matrix);
+        }
+        this.halos.instanceMatrix.needsUpdate = true;
+      }
     }
     this.halos.visible = lampFactor > 0.01;
 
@@ -881,12 +890,10 @@ export class NightLighting {
       });
       // Billboard headlight/tail glows.
       if (camera && entry.rig.visible) {
-        const invYaw = new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 1, 0), -(vehicle.heading || 0)
-        );
-        const local = invYaw.multiply(camera.quaternion);
-        for (const glow of entry.headGlows) glow.quaternion.copy(local);
-        entry.tailGlow.quaternion.copy(local);
+        _invYawQuat.setFromAxisAngle(_yAxis, -(vehicle.heading || 0));
+        _localGlowQuat.multiplyQuaternions(_invYawQuat, camera.quaternion);
+        for (const glow of entry.headGlows) glow.quaternion.copy(_localGlowQuat);
+        entry.tailGlow.quaternion.copy(_localGlowQuat);
       }
     };
     for (const vehicle of vehicles) updateOne(vehicle, vehicle.netState);

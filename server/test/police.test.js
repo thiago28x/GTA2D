@@ -1,4 +1,6 @@
-import { unpackUnit } from "../../shared/police-wire.js";
+import { grantWeapon } from "../../shared/weapons.js";
+import { unpackPedestrian, unpackUnit } from "../../shared/police-wire.js";
+import { RESPONSE } from "../../shared/police.js";
 import { test, expect } from "bun:test";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
@@ -6,6 +8,9 @@ import { getMainRoadZ } from "../../shared/island-math.js";
 import { NetClient } from "../../game3d/net.js";
 import { connectSolo } from "../../game3d/solo.js";
 import { VEHICLE_STATE } from "../../shared/protocol.js";
+import { resprayGarage } from "../../shared/pay-n-spray-location.js";
+import { extractGaragesFromMap } from "../../shared/vehicle-ownership.js";
+import { loadRegionMap } from "../world/map-loader.js";
 
 const start = { x: 0, z: getMainRoadZ(0), heading: Math.PI / 2 };
 async function setup(options = {}) {
@@ -36,16 +41,116 @@ test("solo loopback sends the same attacks and snapshots without an account", as
 test("gunfire is rate limited and the room determines all hits", async () => {
   const { room, p } = await setup();
   const n = room.police.people.spawnNpc({ x: 3, z: start.z, routineId: "stroll" });
+  p.law.points = RESPONSE[0][0] - 3;
   const shot = { weaponId: "pistol", heading: p.heading, stars: 5, damage: 5000 };
   expect(room.handleAttack(p.id, { ...shot, heading: NaN })).toBe(false);
   expect(room.handleAttack(p.id, shot)).toBe(true);
   expect(room.handleAttack(p.id, shot)).toBe(false);
-  expect(n.hp).toBeLessThan(100);
-  expect(n.hp).toBeGreaterThan(0);
+  expect(n.hp).toBe(0);
+  expect(n.dead).toBe(true);
+  expect(p.kills).toBe(1);
   expect(p.law.stars).toBe(1);
   room.step(0.05);
   expect(room.police.units.length).toBe(1);
   expect(room.police.units[0].car).toBe(true);
+});
+
+test("civilian gunshots are fatal while officer wounds, melee and explosions keep their behavior", async () => {
+  for (const [weaponId, routineId, hp, fatal, shotDown] of [
+    ["pistol", "stroll", 100, true, true], ["pistol", "police_patrol", 100, false, false],
+    ["pistol", "police_patrol", 1, true, true], ["fists", "police_patrol", 1, true, false],
+    ["fists", "stroll", 100, false, false], ["fists", "stroll", 1, true, false], ["rpg", "stroll", 1, true, false],
+  ]) {
+    const { room, p } = await setup();
+    grantWeapon(p.loadout, weaponId);
+    const n = room.police.people.spawnNpc({ x: 1.7, z: p.z, routineId });
+    n.hp = hp;
+    expect(room.handleAttack(p.id, { weaponId, heading: p.heading })).toBe(true);
+    if (weaponId === "rpg") room.combat.step(0.2);
+    const row = room.buildSnapshotFor(p.id).snapshot.police.people.find(([id]) => id === n.id);
+    expect(row).toHaveLength(9);
+    const actor = unpackPedestrian(JSON.parse(JSON.stringify(row)));
+    expect(actor.dead).toBe(fatal);
+    expect(actor.shotDown).toBe(shotDown);
+    expect(row[8]).toBe(shotDown ? 2 : fatal ? 1 : 0);
+  }
+});
+
+test("killed foot responders keep one render-only police body, including borrowed patrols", async () => {
+  for (const borrowed of [false, true]) {
+    const { room, p } = await setup();
+    const position = { x: 2, z: p.z };
+    const patrol = borrowed ? room.police.people.spawnNpc({ ...position, routineId: "police_patrol" }) : null;
+    if (patrol) patrol.dispatched = true;
+    const unit = { id: "dispatch_1", owner: p.netId, ...position, heading: 0, hp: 1, car: false, patrol };
+    room.police.units.push(unit);
+    expect(room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading })).toBe(true);
+    expect(unit.hp).toBe(0);
+    room.police.retireWhere(u => u.hp <= 0);
+    const snapshot = room.buildSnapshotFor(p.id).snapshot.police;
+    const bodies = snapshot.people.map(unpackPedestrian).filter(n => n.dead);
+    expect(snapshot.units).toEqual([]);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ id: unit.id, routineId: "police_patrol" });
+    expect(room.police.people.npcs).toHaveLength(borrowed ? 1 : 0);
+    expect(room.combat.targets(p).some(t => t.type === "police" || t.type === "npc")).toBe(false);
+  }
+});
+
+test("killed dismounted officers leave their original parked cruiser until normal cleanup", async () => {
+  for (const heavy of [false, true]) {
+    const { room, p } = await setup();
+    const police = room.police;
+    const unit = {
+      id: "dispatch_1", owner: p.netId, x: 2, z: p.z, heading: 0, hp: 200,
+      car: true, heavy, speed: 0, stuck: 0, age: 0, cooldown: 9, phase: 0, shot: 0,
+    };
+    police.units.push(unit);
+    Object.assign(p.law, { stars: 2, points: RESPONSE[1][0], dispatch: 20, last: { x: p.x, z: p.z } });
+    police.stepUnit(unit, p, 0, true);
+    expect(unit.car).toBe(false);
+    const live = room.buildSnapshotFor(p.id).snapshot.police.units.map(unpackUnit)[0];
+    expect(live.parked).toBeDefined();
+    const probe = { heavy: false, heading: 0 };
+    expect(police.carBlockedAt(probe, live.parked)).toBe(true);
+
+    unit.hp = 1;
+    p.heading = Math.atan2(unit.x - p.x, unit.z - p.z);
+    expect(room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading })).toBe(true);
+    expect(unit.hp).toBe(0);
+    room.step(0.05);
+    p.nextPoliceTick = null;
+    const after = room.buildSnapshotFor(p.id).snapshot.police;
+    const body = after.people.map(unpackPedestrian).find(n => n.id === unit.id);
+    expect(body).toMatchObject({ dead: true, routineId: "police_patrol", heavy, parked: live.parked });
+    expect(after.units.map(unpackUnit).some(u => u.id === unit.id)).toBe(false);
+    expect(room.combat.targets(p).some(t => t.id === unit.id)).toBe(false);
+    expect(police.carBlockedAt(probe, live.parked)).toBe(true);
+
+    police.step(13);
+    p.nextPoliceTick = null;
+    expect(room.buildSnapshotFor(p.id).snapshot.police.people.map(unpackPedestrian)
+      .some(n => n.id === unit.id)).toBe(false);
+    expect(police.carBlockedAt(probe, live.parked)).toBe(false);
+  }
+});
+
+test("alive retirement and closed cruisers produce no blue body, and render-only falls expire", async () => {
+  const { room, p } = await setup();
+  const base = { id: "dispatch_1", owner: p.netId, x: 2, z: p.z, heading: 0, hp: 0 };
+  for (const unit of [
+    { ...base, hp: 80, parked: { x: 1, z: p.z, heading: 0 } },
+    { ...base, id: "dispatch_2", killed: true, car: true },
+  ]) {
+    room.police.units.push(unit);
+    room.police.retireWhere(() => true);
+  }
+  expect(room.police.fallenResponders).toHaveLength(0);
+  room.police.units.push({ ...base, killed: true, car: false });
+  room.police.retireWhere(() => true);
+  expect(room.police.fallenResponders).toHaveLength(1);
+  room.police.step(13);
+  expect(room.police.fallenResponders).toHaveLength(0);
 });
 
 test("police entry adds two stars and only occupied cars eject an officer", async () => {
@@ -63,6 +168,38 @@ test("police entry adds two stars and only occupied cars eject an officer", asyn
   expect(driver.ejection).toBeTruthy();
   expect(driver.routineId).toBe("police_patrol");
   expect(["police_officer", "police_sgt"]).toContain(driver.presetId);
+});
+
+test("ambient traffic leaves the starting Vice Key population unharmed", async () => {
+  const room = new GameRoom({ store: createStore(), map: loadRegionMap("vice-key-1"), trafficCount: 32 });
+  await room.addPlayer({ id: "p", username: "Observer" });
+  const people = [...room.police.people.npcs];
+  expect(people.length).toBeGreaterThan(0);
+  advance(room, 400);
+  for (const npc of people) {
+    expect(npc.dead).toBeFalsy();
+    expect(npc.hp ?? 100).toBe(100);
+  }
+});
+
+test("a traffic car only damages pedestrians once a player takes control", async () => {
+  const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "redHatchback" }] });
+  const car = room.vehicles.get(1);
+  car.state = VEHICLE_STATE.TRAFFIC;
+  car.speed = 9;
+  const npc = room.police.people.spawnNpc({ ...start });
+  room.police.step(0.05);
+  expect(npc.dead).toBeFalsy();
+  expect(npc.hp ?? 100).toBe(100);
+
+  car.speed = 0;
+  expect(room.handleVehicleEnter(p.id, 1).ok).toBe(true);
+  car.speed = 9;
+  room.police.step(0.05);
+  expect(npc.dead).toBe(true);
+  const body = room.buildSnapshotFor(p.id).snapshot.police.people.find(([id]) => id === npc.id);
+  expect(unpackPedestrian(body)).toMatchObject({ dead: true, shotDown: false });
+  expect(p.kills).toBe(1);
 });
 
 test("parked cars are free, traffic theft counts once, driver owns impacts", async () => {
@@ -95,6 +232,55 @@ test("one star closes on a stationary suspect, arrests once and charges the ledg
   expect(store.ledger.size).toBe(1);
   expect(room.police.units.length).toBe(0);
 });
+
+test("the Pay 'n Spray bay, paint apron, and Afterhours service area reset arrest progress", async () => {
+  const map = loadRegionMap("vice-key-1");
+  const { room, p } = await setup({ map });
+  const respray = resprayGarage(map);
+  const afterhours = extractGaragesFromMap(map).find(({ id }) => id === "vk-public-garage-1");
+
+  room.police.report(p, RESPONSE[0][0]);
+  advance(room, 1);
+  // Simulate an officer already in arrest range regardless of collision geometry.
+  room.police.stepUnit = () => { p.law.near = true; };
+  for (const location of [respray.bay, respray.apron, afterhours]) {
+    Object.assign(p, { x: location.x, z: location.z });
+    Object.assign(room.police.units[0], { x: p.x, z: p.z });
+    p.law.arrest = 1.49;
+    advance(room, 1);
+    expect(p.law.arrest).toBe(0);
+    expect(p.law.outcome).toBe("");
+  }
+
+  Object.assign(p, start);
+  Object.assign(room.police.units[0], start);
+  advance(room, 1);
+  expect(p.law.arrest).toBeGreaterThan(0);
+});
+
+for (const outcome of ["WASTED", "BUSTED"]) {
+  test(`${outcome} holds the scene for three seconds before respawning once`, async () => {
+    const { room, p } = await setup();
+    if (outcome === "WASTED") {
+      p.law.hp = 0;
+    } else {
+      room.police.report(p, RESPONSE[0][0]);
+      advance(room, 1);
+      room.police.stepUnit = () => { p.law.near = true; };
+      p.law.arrest = 1.49;
+    }
+    advance(room, 1);
+    const snapshot = () => room.buildSnapshotFor(p.id).snapshot.police;
+    expect(snapshot()).toMatchObject({ outcome, respawns: 1, respawning: true });
+    const destination = p.pendingRespawn.spawn;
+    advance(room, 59);
+    expect(p).toMatchObject({ x: start.x, z: start.z });
+    expect(snapshot().respawning).toBe(true);
+    advance(room, 1);
+    expect(p).toMatchObject({ x: destination.x, z: destination.z });
+    expect(snapshot()).toMatchObject({ respawns: 1, respawning: false, hp: 100 });
+  });
+}
 
 test("five stars are escapable, reacquisition restarts search and escape costs nothing", async () => {
   const { room, p } = await setup();
@@ -165,6 +351,7 @@ test("assaulting a patrol escalates, the officer responds and can be defeated", 
   expect(p.law.stars).toBe(2);
   expect(officer.dispatched).toBe(true);
   expect(room.police.units[0].hp).toBe(74);
+  grantWeapon(p.loadout, "sniper");
   room.handleAttack(p.id, { weaponId: "sniper", heading: p.heading });
   room.step(0.05);
   expect(officer.dead).toBe(true);

@@ -1,4 +1,11 @@
+import { NO_QUESTIONS_STORAGE } from "./no-questions-storage.js";
+import { HUMAN_TOAST } from "./human-toast.js";
+import { REFUND_PELICAN } from "./refund-pelican.js";
+import { ALMOST_NEW_AUTO } from "./almost-new-auto.js";
+import { SOFA_KING_TIRED } from "./sofa-king-tired.js";
+import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
+import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts } from "./island-map-schema.js";
 import { landHeight, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
@@ -7,6 +14,26 @@ import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { PARTIAL_OCEAN_VIEW, partialOceanViewBodyParts } from "./partial-ocean-view.js";
+import { VACANCY_ISSUES, vacancyIssuesBodyParts } from "./vacancy-issues.js";
+import { PALM_PENDING, palmPendingBodyParts } from "./palm-pending.js";
+import { FUTURE_LUXURY_CONDOS } from "./future-luxury-condos.js";
+import { FISHERMANS_TROPHY_WALL } from "./fishermans-trophy-wall.js";
+import { WAVE_MALL } from "./wave-mall.js";
+import { LEGAL_CATCH, legalCatchBodyParts } from "./legal-catch.js";
+import { KNOT_YOUR_YACHT, knotYourYachtBodyParts } from "./knot-your-yacht.js";
+import { WHISPER_QUIET_AIRBOATS, whisperQuietAirboatsBodyParts } from "./whisper-quiet-airboats.js";
+import { WRONG_TRAILER_RAMP } from "./wrong-trailer-ramp.js";
+import { WALK_IT_OFF } from "./walk-it-off.js";
+import { DEFINITELY_YOURS } from "./definitely-yours.js";
+import { CHERRY_POPPERS } from "./cherry-poppers.js";
+import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
+import { MELONS, melonsBodyParts } from "./melons.js";
+import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
+import { LAST_STOP, lastStopBodyParts } from "./last-stop.js";
+import { SUNBURN_DEPOT, sunburnDepotBodyParts } from "./sunburn-depot.js";
+import { BAD_DECISIONS_DELI, badDecisionsDeliBodyParts } from "./bad-decisions-deli.js";
+import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 export const GROUND_RESOLVER_VERSION = 5;
 export const GROUND_SURFACE_KINDS = new Set([
@@ -59,6 +86,11 @@ const RESIDENTIAL_CATEGORIES = new Set(["family", "trailer", "stilt", "rich"]);
 
 function allowsAutoFence(map, entry, footprint, override) {
   if (typeof override?.autoFence === "boolean") return override.autoFence;
+  // Commercial storefronts with integrated parking lots never get auto-generated fences/hedges.
+  if (footprint.recipe?.commercial?.parking) return false;
+  if (footprint.arch === "floridaSuburban") {
+    return suburbanHasFence(entry.seed && entry.seed !== 1 ? entry.seed : footprint.recipe.seed);
+  }
   if (map.regionId !== "vice-key-1" || !RESIDENTIAL_CATEGORIES.has(footprint.recipe?.category)) return true;
   // Keep roughly half of residential plots open. Use the stable ID, not lot
   // position or iteration order, so moving/editing other lots never rerolls it.
@@ -424,7 +456,105 @@ function recipeFootprint(assetType, seed, scale) {
     const dd = ((recipe.parking?.depth || 6.8) + 0.5) * factor;
     return { w: ww, d: dd, halfW: ww / 2, halfD: dd / 2, offsetZ: 0, arch, recipe, flat: true };
   }
-  if (arch === "commercialHall") {
+  if (arch === "floridaSuburban") {
+    const layout = suburbanLayout(recipe);
+    const { minX, maxX, minZ, maxZ } = suburbanBodyBounds(layout);
+    const d = (maxZ-minZ) * factor;
+    const w = Math.max(-minX, maxX) * 2 * factor;
+    const drive = suburbanDrive(layout);
+    return { w, d, halfW: w/2, halfD: d/2, offsetZ: (minZ+maxZ)*factor/2, arch, recipe, flat: false,
+      parts: suburbanPartBoxes(layout, factor),
+      garageDrive: { x: drive.x*factor, z: drive.z*factor, halfW: drive.halfW*factor,
+        halfD: drive.halfD*factor, heading: drive.heading },
+    };
+  }
+  if (arch === "gatorGals") {
+    const layout=gatorGalsLayout(recipe), w=layout.lotW*factor, d=layout.lotD*factor;
+    return { w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:gatorGalsBodyParts(factor,layout) };
+  }
+  if (arch === "melons") {
+    const w=MELONS.lotW*factor, d=MELONS.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:melonsBodyParts(factor)};
+  }
+  if (arch === "tacoTantrum") {
+    const w=TACO_TANTRUM.lotW*factor, d=TACO_TANTRUM.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:tacoTantrumBodyParts(factor)};
+  }
+  if (arch === "palmPending") {
+    const w = PALM_PENDING.lotW * factor, d = PALM_PENDING.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:palmPendingBodyParts(factor) };
+  }
+  if (arch === "whisperQuietAirboats") {
+    const w = WHISPER_QUIET_AIRBOATS.lotW * factor, d = WHISPER_QUIET_AIRBOATS.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:whisperQuietAirboatsBodyParts(factor) };
+  }
+  if (arch === "knotYourYacht") {
+    const w = KNOT_YOUR_YACHT.lotW * factor, d = KNOT_YOUR_YACHT.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:knotYourYachtBodyParts(factor) };
+  }
+  if (arch === "vacancyIssues") {
+    const w = VACANCY_ISSUES.lotW * factor, d = VACANCY_ISSUES.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:vacancyIssuesBodyParts(factor) };
+  }
+  if (arch === "partialOceanView") {
+    const w = PARTIAL_OCEAN_VIEW.lotW * factor, d = PARTIAL_OCEAN_VIEW.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:partialOceanViewBodyParts(factor) };
+  }
+  if (arch === "badDecisionsDeli") {
+    const w = BAD_DECISIONS_DELI.lotW * factor, d = BAD_DECISIONS_DELI.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:badDecisionsDeliBodyParts(factor) };
+  }
+  if (arch === "legalCatch") {
+    const w = LEGAL_CATCH.lotW * factor, d = LEGAL_CATCH.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:legalCatchBodyParts(factor) };
+  }
+  if (arch === "sunburnDepot") {
+    const w = SUNBURN_DEPOT.lotW * factor, d = SUNBURN_DEPOT.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:sunburnDepotBodyParts(factor) };
+  }
+  if (arch === "lastStop") {
+    const w = LAST_STOP.lotW * factor, d = LAST_STOP.lotD * factor;
+    return { w, d, halfW:w/2, halfD:d/2, offsetZ:0, arch, recipe, flat:false, parts:lastStopBodyParts(factor) };
+  }
+  if (arch === "brainFreezeBureau") {
+    w = recipe.sherbetKiosk.lotWidth; d = recipe.sherbetKiosk.lotDepth;
+  } else if (arch === "threeSips") {
+    w = recipe.coffeeWindow.lotWidth; d = recipe.coffeeWindow.lotDepth;
+  } else if (arch === "crustIssues") {
+    w = recipe.commercial.parking.lotWidth; d = recipe.commercial.parking.depth;
+  } else if (arch === "noQuestionsStorage") {
+    w = NO_QUESTIONS_STORAGE.lotW; d = NO_QUESTIONS_STORAGE.lotD;
+  } else if (arch === "humanToast") {
+    w = HUMAN_TOAST.lotW; d = HUMAN_TOAST.lotD;
+  } else if (arch === "refundPelican") {
+    w = REFUND_PELICAN.lotW; d = REFUND_PELICAN.lotD;
+  } else if (arch === "almostNewAuto") {
+    w = ALMOST_NEW_AUTO.lotW; d = ALMOST_NEW_AUTO.lotD;
+  } else if (arch === "sofaKingTired") {
+    w = SOFA_KING_TIRED.lotW; d = SOFA_KING_TIRED.lotD;
+  } else if (arch === "beigeCompliance") {
+    w = BEIGE_COMPLIANCE.lotW; d = BEIGE_COMPLIANCE.lotD;
+  } else if (arch === "suddenFoam") {
+    w = SUDDEN_FOAM.lotW; d = SUDDEN_FOAM.lotD;
+  } else if (arch === "midnightBar") {
+    w = recipe.bar.lotWidth; d = recipe.bar.lotDepth;
+  } else if (arch === "cluckTilDawn") {
+    w = recipe.cluck.lotWidth; d = recipe.cluck.lotDepth;
+  } else if (arch === "wrongTrailerRamp") {
+    w = WRONG_TRAILER_RAMP.lotW; d = WRONG_TRAILER_RAMP.lotD;
+  } else if (arch === "futureLuxuryCondos") {
+    w = FUTURE_LUXURY_CONDOS.lotW; d = FUTURE_LUXURY_CONDOS.lotD;
+  } else if (arch === "walkItOff") {
+    w = WALK_IT_OFF.lotW; d = WALK_IT_OFF.lotD;
+  } else if (arch === "definitelyYours") {
+    w = DEFINITELY_YOURS.lotW; d = DEFINITELY_YOURS.lotD;
+  } else if (arch === "cherryPoppers") {
+    w = CHERRY_POPPERS.lotW; d = CHERRY_POPPERS.lotD;
+  } else if (arch === "fishermansTrophyWall") {
+    w = FISHERMANS_TROPHY_WALL.lotW; d = FISHERMANS_TROPHY_WALL.lotD;
+  } else if (arch === "waveMall") {
+    w = WAVE_MALL.width; d = WAVE_MALL.depth;
+  } else if (arch === "commercialHall") {
     w = (cfg?.width || 8.4) + 1.8; d = (cfg?.depth || 6.0) + 1.2;
   } else if (arch === "mobileHome") {
     w = cfg?.width || 6.6; d = (cfg?.depth || 2.85) + 1.1;
@@ -694,18 +824,34 @@ export function resolveMapGround(map) {
     ? resolveGround(map) : null;
 }
 
+// Use only the coastline and road reserve on islands without automatic lots.
+export function resolveStandaloneFences(map) {
+  return resolveGround({ ...map, objects: [] }, { autoFence: false });
+}
+
 export function resolveGround(map, options = {}) {
   if (!map) return emptyResolver();
   const extraSites = options.extraSites || [];
   const overrides = overridesFor(map, options);
-  const signature = computeSignature(map, extraSites, overrides, options);
-  const cached = cache.get(signature);
-  if (cached) {
-    cache.delete(signature);
-    cache.set(signature, cached);
-    return cached;
-  }
-  const result = computeGround(map, options, extraSites, overrides, signature);
+  const baseKey = computeSignature(map, extraSites, overrides, options);
+  // Line edits reuse the lot solution and opening mask, including during undo.
+  const base = cachedGround(baseKey, () => computeGround(map, options, extraSites, overrides, baseKey));
+  const { fenceLines = [], hiddenFences = [] } = map.ground || {};
+  if (!fenceLines.length && !hiddenFences.length) return base;
+  const signature = hashString(JSON.stringify([baseKey, fenceLines, hiddenFences]));
+  return cachedGround(signature, () => {
+    const hidden = new Set(hiddenFences);
+    const fenceRuns = base.fenceRuns.filter(run => !hidden.has(run.key));
+    for (const [index, line] of fenceLines.entries()) {
+      fenceRuns.push({ ...line, index, owners: [], segments: base.clipFenceLine(line.a, line.b) });
+    }
+    return { ...base, signature, fenceRuns, fences: splitFenceRuns(fenceRuns) };
+  });
+}
+
+function cachedGround(signature, build) {
+  const result = cache.get(signature) || build();
+  cache.delete(signature);
   cache.set(signature, result);
   while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
   return result;
@@ -733,7 +879,8 @@ function emptyResolver() {
     version: GROUND_RESOLVER_VERSION, signature: "empty",
     land: empty, roadReserve: empty, buildable: empty,
     owners: [], lots: [], surfaces: [], surfaceById: new Map(), patches: [],
-    driveways: [], carPads: [], fences: [], authoredFences: [], authoredFenceIds: new Set(),
+    driveways: [], carPads: [], fences: [], fenceRuns: [], clipFenceLine: () => [],
+    authoredFences: [], authoredFenceIds: new Set(),
     diagnostics: [], fenceMask: empty, parkingPolygons: [],
     carResults: new Map(), validCarEntries: [],
     getObjectMask: () => empty,
@@ -743,6 +890,25 @@ function emptyResolver() {
     validateCarAt: () => false,
     getOwner: () => null,
   };
+}
+
+// Keep one editable run even when rendering several short pieces on a slope.
+function splitFenceRuns(runs) {
+  const pieces = [];
+  for (const run of runs) {
+    for (const { a, b } of run.segments) {
+      const count = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7.5);
+      const at = t => [round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t)];
+      for (let i = 0; i < count; i++) {
+        pieces.push({
+          id: `fence:${pieces.length + 1}`, a: at(i / count), b: at((i + 1) / count),
+          kind: run.kind, height: run.kind === "wall" ? .9 : 1.05,
+          owners: run.owners, shared: !!run.key, seed: hashString(run.owners.join("|") + ":" + i),
+        });
+      }
+    }
+  }
+  return pieces;
 }
 
 function computeGround(map, options, extraSites, overrides, signature) {
@@ -1128,6 +1294,14 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
     return out;
   };
+  const footprintParts = (owner) => {
+    if (!owner.fp?.parts) return orientedRectPart(owner.x, owner.z, owner.halfW, owner.halfD,
+      owner.rotY, owner.offsetZ || 0);
+    return owner.fp.parts.flatMap(part => {
+      const [x,z] = localToWorld(owner.x, owner.z, owner.rotY, part.x, part.z);
+      return orientedRectPart(x, z, part.halfW, part.halfD, owner.rotY + part.heading);
+    });
+  };
   const checkDriveway = (owner, port, width) => {
     const candidates = [];
     for (const info of roadInfo) {
@@ -1158,8 +1332,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const cbox = partsBBox(clipped);
       const blockers = [];
       for (const b of nearbyBuildings(cbox.minX, cbox.minZ, cbox.maxX, cbox.maxZ)) {
-        const bRect = orientedRectPart(b.x, b.z, b.halfW, b.halfD, b.rotY, b.offsetZ || 0);
-        blockers.push(bRect);
+        blockers.push(footprintParts(b));
       }
       if (blockers.length) clipped = differenceParts(clipped, blockers);
       if (!clipped.length) continue;
@@ -1199,13 +1372,24 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const portCandidates = [];
       const frontZ = owner.halfD + 0.05;
       const sideX = owner.halfW + 0.05;
-      portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, 0, frontZ));
-      if (owner.halfW > 2) {
-        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, owner.halfW * 0.45, frontZ));
-        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -owner.halfW * 0.45, frontZ));
+      const garage = owner.fp.garageDrive;
+      if (garage) {
+        // Join the actual garage apron to the nearest permissible road. If the
+        // lot is tight, start from the middle of the same apron, never the front door.
+        for (const t of [.96,.68,.30,0,-.40]) {
+          const dist=t*garage.halfD;
+          portCandidates.push(localToWorld(owner.x,owner.z,owner.rotY,
+            garage.x+Math.sin(garage.heading)*dist, garage.z+Math.cos(garage.heading)*dist));
+        }
+      } else {
+        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, 0, frontZ));
+        if (owner.halfW > 2) {
+          portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, owner.halfW * 0.45, frontZ));
+          portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -owner.halfW * 0.45, frontZ));
+        }
+        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, sideX, 0));
+        portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -sideX, 0));
       }
-      portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, sideX, 0));
-      portCandidates.push(localToWorld(owner.x, owner.z, owner.rotY, -sideX, 0));
       let found = null;
       for (const port of portCandidates) {
         if (!pointInParts(port[0], port[1], owner.lot)) continue;
@@ -1252,6 +1436,12 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
   }
   for (const d of driveways) openingPolygons.push(d.parts);
+  for (const owner of owners) {
+    const drive = owner.fp.garageDrive;
+    if (!drive) continue;
+    const [x,z] = localToWorld(owner.x,owner.z,owner.rotY,drive.x,drive.z);
+    openingPolygons.push(orientedRectPart(x,z,drive.halfW,drive.halfD,owner.rotY+drive.heading));
+  }
   let fenceMask = buildable;
   if (buildable.length && openingPolygons.length) {
     fenceMask = differenceParts(buildable, openingPolygons);
@@ -1305,8 +1495,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
       minZ: fp.center[1] - radius * 2, maxZ: fp.center[1] + radius * 2 };
     let insideBuilding = false;
     for (const b of nearbyBuildings(cbox.minX, cbox.minZ, cbox.maxX, cbox.maxZ)) {
-      const bRect = orientedRectPart(b.x, b.z, b.halfW, b.halfD, b.rotY, b.offsetZ || 0);
-      if (pointInParts(fp.center[0], fp.center[1], bRect)) { insideBuilding = true; break; }
+      if (pointInParts(fp.center[0], fp.center[1], footprintParts(b))) { insideBuilding = true; break; }
     }
     if (insideBuilding) {
       carResults.set(car.entry.id, { valid: false, reason: "inside-building" });
@@ -1369,7 +1558,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const padBox = partsBBox(padParts);
       const blockers = [];
       for (const b of nearbyBuildings(padBox.minX, padBox.minZ, padBox.maxX, padBox.maxZ)) {
-        blockers.push(orientedRectPart(b.x, b.z, b.halfW, b.halfD, b.rotY, b.offsetZ || 0));
+        blockers.push(footprintParts(b));
       }
       // Never re-paint over existing ground surfaces, driveways or car pads.
       for (const s of surfaces) {
@@ -1475,14 +1664,35 @@ function computeGround(map, options, extraSites, overrides, signature) {
       owners: [],
     });
   }
-  const generatedFences = [];
+  const fenceRuns = [];
+  const clipFenceLine = (a, b) => clipSegmentToMask(a, b, fenceMask, fenceEdgeGrid)
+    .map(([p, q]) => ({ a: p.map(round), b: q.map(round) }));
   if (options.autoFence !== false) {
-    // Automatic dividers yield to drawn fences/hedges and building sides.
-    // Do not change or hide a hand-placed fence in order to fit a generated one.
-    const autoFenceMask = map.regionId === "vice-key-1" ? differenceParts(fenceMask, [
+    // Automatic dividers yield to drawn fences/hedges, parking surfaces,
+    // building bodies, and integrated commercial parking lots so a neighbor's
+    // fence/hedge can never slice diagonally across a store's lot or doorway.
+    const integratedParkingMask = [];
+    for (const o of buildingOwners) {
+      const comm = o.fp?.recipe?.commercial;
+      const pkg = comm?.parking;
+      if (!pkg || comm?.variant === "boatShed") continue;
+      const factor = (o.scale || 1) * (o.fp.recipe?.modelScale ?? 1);
+      const lotDepth = (pkg.depth || 9.4) * factor;
+      const baseW = o.w / (factor || 1);
+      const lotW = (pkg.lotWidth || Math.max(baseW + 3, (pkg.stalls || 5) * 2.6 + 1.6)) * factor;
+      // Mirror commercialHall.js: parking fills [+d/2 - lotDepth/2, +d/2 + lotDepth/2],
+      // while the shop body shifts back to -lotDepth/2.
+      integratedParkingMask.push(
+        orientedRectPart(o.x, o.z, lotW * 0.5 + 0.35, lotDepth * 0.5 + 0.35, o.rotY, o.halfD),
+        orientedRectPart(o.x, o.z, o.halfW + 0.25, o.halfD + 0.25, o.rotY, -lotDepth * 0.5),
+      );
+    }
+    const autoFenceMask = differenceParts(fenceMask, [
       ...fences.map(f => orientedRectPart(f.x, f.z, f.fp.halfW + .25, f.fp.halfD + .25, f.rotY)),
       ...buildingOwners.map(o => orientedRectPart(o.x, o.z, o.halfW + .25, o.halfD + .25, o.rotY, o.offsetZ)),
-    ]) : fenceMask;
+      ...parkingPolygons,
+      ...integratedParkingMask,
+    ]);
     const autoFenceEdgeGrid = autoFenceMask === fenceMask ? fenceEdgeGrid : buildEdgeGrid(autoFenceMask);
     const edgeEntries = [];
     for (const owner of owners) {
@@ -1569,23 +1779,15 @@ function computeGround(map, options, extraSites, overrides, signature) {
     }
     // Clip emitted segments to the buildable minus opening mask, splitting at
     // roads/water/driveways/walkways.
-    let fenceSeq = 0;
     for (const item of emitted.values()) {
       const clipped = clipSegmentToMask(item.a, item.b, autoFenceMask, autoFenceEdgeGrid);
       for (const [a, b] of clipped) {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (len < 0.55) continue;
-        const partsN = Math.max(1, Math.ceil(len / 7.5));
-        for (let i = 0; i < partsN; i++) {
-          const t0 = i / partsN, t1 = (i + 1) / partsN;
-          generatedFences.push({
-            id: `fence:${++fenceSeq}`,
-            a: [round(a[0] + (b[0] - a[0]) * t0), round(a[1] + (b[1] - a[1]) * t0)],
-            b: [round(a[0] + (b[0] - a[0]) * t1), round(a[1] + (b[1] - a[1]) * t1)],
-            kind: item.kind, height: item.height, owners: item.owners, shared: true,
-            seed: hashString(item.owners.join("|") + ":" + i),
-          });
-        }
+        // Sequence IDs shift when unrelated lots change. Identify just this
+        // continuous stretch, including which side of an opening it occupies.
+        const key = hashString(JSON.stringify([[...item.owners].sort(), segKey(a, b)]));
+        fenceRuns.push({ ...item, key, a: a.map(round), b: b.map(round), segments: [{ a, b }] });
       }
     }
   }
@@ -1689,7 +1891,9 @@ function computeGround(map, options, extraSites, overrides, signature) {
     driveways,
     carPads,
     displacedFoliage,
-    fences: generatedFences,
+    fences: splitFenceRuns(fenceRuns),
+    fenceRuns,
+    clipFenceLine,
     authoredFences,
     authoredFenceIds,
     diagnostics,

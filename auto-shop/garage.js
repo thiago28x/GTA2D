@@ -3,6 +3,7 @@ import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { buildShowCar } from "../cars3d/show-models/coachwork.js";
 import { getOption } from "./catalog.js";
 import { buildCaminbroShopCar } from "./el-camino-shop.js";
+import { animatedNeonMaterial } from "./neon-preview.js";
 
 const makeCanvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.55,...extra});
@@ -14,18 +15,207 @@ const basic=(color,extra={})=>new THREE.MeshBasicMaterial({color,...extra});
 function shade(hex, amount){return "#"+new THREE.Color(hex).multiplyScalar(amount).getHexString();}
 function partColor(slot,id,fallback){return getOption(slot,id)?.color??fallback;}
 
-function drawGraphic(ctx, kind, color, number, top=false) {
+// Layered bolts, drawn in car units so the pinstripes stay the same width
+// on a tall door, a shallow fender, and a wide hood.
+function paintArcFlash(ctx,{name,width,length,boltBand}) {
+  if(name==="deck")return;
+  const side=name==="side";
+  const branches=side?[
+    [.115,[[98,.31],[94,.21],[92,.34],[88,.15],[85,.26],[82,.21],[80,.35],[77,.21],[74,.28],[72,.15],[70,.39],[68,.38],[66,.19],[63,.33],[59,.27],[57,.43],[54,.22],[51,.30],[48,.27],[46,.47],[42,.41],[39,.63],[37,.52],[34,.76],[32,.71],[30,.94]]],
+    [.082,[[68,.38],[66,.49],[63,.46],[60,.60],[57,.56],[54,.72],[51,.67],[48,.88],[46,.84],[43,.99]]],
+    [.047,[[46,.47],[44,.27],[43,.32],[41,.13],[40,.28],[37,.35],[37,.52]]],
+    [.059,[[89,.18],[88,.40],[86,.44],[85,.62],[82,.56],[80,.72],[78,.65],[75,.89]]],
+    [.032,[[58,.56],[57,.46],[55,.43],[54,.31],[52,.33]]],
+    [.025,[[73,.30],[72,.14],[70,.17],[69,.05],[67,.10]]],
+    [.030,[[34,.76],[34,.50],[32,.61],[30,.47],[27,.57]]],
+  ]:name==="hood"?[
+    [.117,[[84,.97],[78,.83],[81,.76],[72,.63],[74,.53],[63,.49],[66,.39],[57,.32],[60,.23],[50,.18],[46,.07],[37,.04]]],
+    [.070,[[72,.63],[64,.73],[58,.66],[51,.76],[45,.69],[41,.83],[33,.81],[28,.96]]],
+    [.067,[[63,.49],[54,.50],[47,.41],[42,.48],[37,.37],[31,.42],[26,.31],[21,.35],[12,.28]]],
+    [.034,[[47,.41],[48,.30],[44,.29],[43,.17],[37,.13]]],
+    [.028,[[78,.83],[85,.73],[84,.61],[91,.50]]],
+    [.035,[[37,.37],[36,.27],[29,.20],[25,.12],[22,.14]]],
+  ]:[
+    [.063,[[66,.94],[61,.73],[66,.64],[59,.51],[61,.36],[53,.28],[55,.17],[45,.09]]],
+    [.035,[[59,.51],[52,.57],[49,.45],[44,.49],[36,.39]]],
+  ];
+  const project=([u,v])=>{
+    const q=side&&boltBand?boltBand(u,v):v;
+    return [u*width/100,q*length];
+  };
+  const strokes=branches.map(([size,path])=>{
+    const points=path.map(project);
+    return points.map(([x,y],i)=>{
+      const [ax,ay]=points[Math.max(0,i-1)], [bx,by]=points[Math.min(i+1,points.length-1)];
+      const dx=bx-ax,dy=by-ay;
+      // Taper tips and alternate thickness along the branch, avoiding a tube-shaped edge.
+      const weight=i===0?.44:i===points.length-1?.11:[.98,.71,1.06,.85][i%4];
+      const radius=weight*size/(2*Math.max(.001,Math.hypot(dx,dy)));
+      return [x,y,-dy*radius,dx*radius];
+    });
+  });
+  ctx.save();
+  ctx.scale(100/width,50/length);
+  const layers=[[1.0,"#1b0b45"],[.82,"#43219d"],[.62,"#663be2"],[.36,"#a092ff"],[.15,"#eee8ff"]];
+  for(const [scale,ink] of layers){
+    ctx.fillStyle=ink;
+    for(const points of strokes){
+      ctx.beginPath();
+      for(const [i,[x,y,dx,dy]] of points.entries()){
+        const px=x+dx*scale,py=y+dy*scale;
+        if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+      }
+      for(let i=points.length-1;i>=0;i--){
+        const [x,y,dx,dy]=points[i];
+        ctx.lineTo(x-dx*scale,y-dy*scale);
+      }
+      ctx.closePath();ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// These paint jobs share the fitted panel atlas. Small details are sized in
+// car units, while the larger blocks deliberately follow the panel's outline.
+function paintWorkshopPattern(ctx,kind,{name,width,length}) {
+  const side=name==="side", toX=100/width, toY=50/length;
+  const cut=(points,ink)=>{
+    ctx.fillStyle=ink;ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();ctx.fill();
+  };
+  const trace=(points,size,ink,pad)=>{
+    ctx.save();ctx.scale(toX,toY);
+    ctx.lineCap="square";ctx.lineJoin="bevel";ctx.strokeStyle=ink;ctx.lineWidth=size;ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x/toX,y/toY):ctx.moveTo(x/toX,y/toY));
+    ctx.stroke();
+    if(pad){
+      const [x,y]=points.at(-1);
+      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(x/toX,y/toY,pad,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  };
+  ctx.save();
+  if(kind==="circuit-breaker"){
+    cut(side?[[0,44],[22,44],[36,30],[55,30],[63,23],[84,23],[91,16],[100,16],[100,50],[0,50]]
+      :[[13,0],[74,0],[74,9],[86,19],[86,50],[29,50],[29,37],[13,25]],"#18262c");
+    const board=side?[
+      [[0,47],[23,47],[34,36],[57,36],[67,27],[86,27],[94,20],[100,20]],
+      [[23,49],[34,42],[47,42],[56,46],[66,46],[72,39],[84,39]],
+      [[47,32],[54,32],[62,25],[72,25]],
+      [[70,48],[77,43],[88,43],[94,38]],
+    ]:[
+      [[19,0],[19,13],[41,24],[41,41],[50,46]],
+      [[30,0],[30,11],[50,20],[50,29],[60,34],[60,50]],
+      [[53,0],[53,13],[65,18],[65,28],[80,38],[80,48]],
+      [[70,4],[70,14],[79,20],[79,29]],
+    ];
+    board.forEach((path,i)=>trace(path,i===0?.028:.016,i%2?"#64dfae":"#aeffe3",i===0?0:.026));
+  }else if(kind==="rip-current"){
+    if(side){
+      cut([[0,18],[13,18],[24,10],[37,13],[32,21],[50,15],[46,25],[67,18],[60,30],[77,26],[74,33],[91,31],[100,38],[100,50],[0,50]],"#10333d");
+      cut([[0,24],[13,24],[25,14],[33,14],[28,24],[46,20],[42,29],[58,23],[52,35],[67,30],[62,39],[82,34],[100,42],[100,50],[0,50]],"#108c89");
+      cut([[8,50],[24,33],[35,33],[30,38],[47,32],[45,37],[59,33],[70,37],[48,50]],"#fb7140");
+      cut([[20,50],[32,43],[50,42],[54,39],[65,39],[61,43],[50,47],[50,50]],"#f9ba71");
+      trace([[3,43],[16,43],[24,38],[30,38]],.025,"#fff0d5");
+    }else{
+      cut([[0,0],[76,0],[67,9],[73,12],[57,20],[61,24],[44,31],[49,35],[27,44],[34,50],[0,50]],"#123f4d");
+      cut([[0,9],[59,1],[54,8],[61,9],[36,22],[43,24],[25,33],[31,36],[10,47],[16,50],[0,50]],"#10998e");
+      cut([[18,50],[47,36],[43,34],[69,22],[65,19],[82,12],[94,11],[84,18],[97,17],[78,26],[80,30],[55,42],[60,44],[47,50]],"#f47242");
+      cut([[42,50],[76,33],[72,33],[92,25],[96,26],[91,30],[94,31],[62,46],[65,50]],"#fac583");
+    }
+  }else{
+    // Square-screened ink breaks into hand-placed pixels at the edge of the gradient.
+    const bloom=[
+      "...b.....p......",
+      "....bb..pp..p...",
+      "..b..bbppvpp.p..",
+      "....bbbvvvpp....",
+      ".b.bbbvvvppcp...",
+      "....bbvvppcc.p..",
+      "...bbvvppcpc....",
+      "..bbvvppppc.c...",
+      ".bbvvpp.c.p.....",
+      "bbvvpp.p........",
+    ];
+    const ink={b:"#3a246b",v:"#7147cf",p:"#f057aa",c:"#ffc691"};
+    const size=Math.min(side?.065:.082,length*(side?.074:.081),width*.065), dx=size*toX,dy=size*toY;
+    cut(side?[[0,37],[27,37],[41,22],[53,22],[55,29],[45,50],[0,50]]
+      :[[0,0],[46,0],[53,11],[42,20],[61,32],[32,50],[0,50]],"#282044");
+    cut(side?[[0,39],[28,39],[41,26],[48,26],[45,30],[32,42],[0,42]]
+      :[[6,0],[18,0],[44,18],[23,34],[38,50],[25,50],[13,35],[34,18]],"#7847cb");
+    bloom.forEach((row,j)=>[...row].forEach((pixel,i)=>{
+      if(!ink[pixel])return;
+      ctx.fillStyle=ink[pixel];
+      ctx.fillRect((side?48:54)+(i-6)*dx,(side?25:24)+(j-5)*dy,dx+.045,dy+.045);
+    }));
+  }
+  ctx.restore();
+}
+// Transparent itasha artwork, authored facing the nose (canvas right).
+// Preloaded once; a car previewed before it lands is rebuilt on arrival.
+const itashaImage=new Image();
+const itashaWaiters=new Set();
+let itashaReady=false;
+itashaImage.onload=()=>{itashaReady=true;for(const fn of itashaWaiters)fn();itashaWaiters.clear();};
+itashaImage.src=new URL("./itasha-ember-vinyl.webp",import.meta.url).href;
+function paintItashaEmber(ctx,{name}) {
+  if(name==="hood"){
+    // Flame slashes only on the hood; the racer herself stays on the doors.
+    ctx.save();
+    for(const [x,y,w,ink] of [[8,34,72,"#d63c14"],[14,27,66,"#f06423"],[22,20,54,"#ff8a3d"],[34,13,38,"#fff3e0"]]){
+      ctx.fillStyle=ink;ctx.beginPath();
+      ctx.moveTo(x,y);ctx.lineTo(x+w,y-7);ctx.lineTo(x+w-9,y-2);ctx.lineTo(x+7,y+4);ctx.closePath();ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  if(name!=="side"||!itashaReady)return;
+  ctx.drawImage(itashaImage,5,-3,90,56);
+}
+
+function drawGraphic(ctx, kind, color, number, panel) {
+  const { name, width, length, badge, run=[0,100], reverseText=false }=panel;
+  const top=name!=="side";
+  const ux=100/width, uy=50/length;
   if(kind==="stock")return;
+  if(kind==="arc-flash"){paintArcFlash(ctx,panel);return;}
+  if(["circuit-breaker","rip-current","pixel-bloom"].includes(kind)){
+    paintWorkshopPattern(ctx,kind,panel);return;
+  }
+  if(kind==="itasha-ember"){paintItashaEmber(ctx,panel);return;}
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
   ctx.lineWidth=1.65;
   function poly(points, fill=color){
     ctx.fillStyle=fill;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
   }
-  function numeral(x,y,r){
-    ctx.fillStyle="#f6efe2";ctx.beginPath();ctx.ellipse(x,y,r,r,0,0,Math.PI*2);ctx.fill();
-    ctx.font="900 "+(r*1.13)+"px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.fillStyle="#1a2127";ctx.fillText(String(number).padStart(2,"0"),x,y+.5);
+  // Scale symbols back into world units before drawing: the side atlas
+  // spans a whole car, but a race roundel is a circle on the actual door.
+  function symbol(x,y,r,fill,drawLabel=false){
+    ctx.save();
+    ctx.translate(x,y);ctx.scale(ux,uy);
+    ctx.fillStyle=fill;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=drawLabel?"#344051":"#cc8149";
+    ctx.lineWidth=r*(drawLabel?.088:.043);ctx.stroke();
+    if(drawLabel){
+      if(reverseText)ctx.scale(-1,1);
+      // Canvas fonts use pixel sizing; draw in a 100-unit space within the motif.
+      ctx.scale(r/48,r/48);
+      ctx.font="900 54px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillStyle="#1a2127";ctx.fillText(String(number).padStart(2,"0"),0,2);
+    }
+    ctx.restore();
+  }
+  function checkerboard(){
+    const tile=top?.072:.078, dx=tile*ux,dy=tile*uy;
+    const y=top?50-2*dy-2:50-2*dy-7;
+    const [a,b]=top?[9,91]:run;
+    const count=Math.floor((b-a)/dx), start=(a+b-count*dx)/2;
+    for(let row=0;row<2;row++)for(let col=0;col<count;col++){
+      ctx.fillStyle=(row+col)%2?"#17232b":color;
+      ctx.fillRect(start+col*dx,y+row*dy,dx+.035,dy+.035);
+    }
   }
   if(kind==="twin"){
     if(top){ctx.fillRect(41,0,6,50);ctx.fillRect(53,0,6,50);}
@@ -34,20 +224,22 @@ function drawGraphic(ctx, kind, color, number, top=false) {
     if(top){for(let i=0;i<4;i++){poly([[6+i*10,50],[19+i*10,50],[78+i*8,0],[65+i*8,0]],["#f8588c",color,"#f9b361","#f3ddd0"][i]);} }
     else{
       for(let i=0;i<4;i++)poly([[i*7,44],[i*7+5,44],[i*7+33,12],[i*7+27,12]],["#f8588c",color,"#f9b361","#f3ddd0"][i]);
-      numeral(51,30,9);
+      symbol(badge.x,badge.y,badge.r,"#f6efe2",true);
     }
   }else if(kind==="storm"){
     if(!top)poly([[0,42],[100,33],[100,50],[0,50]],"#142533");
     poly([[0,26],[50,12],[44,23],[100,13],[58,33],[62,24],[14,39],[27,28]]);
   }else if(kind==="sunset"){
     const hot=["#fde48d",color,"#f78368","#ef526f","#a655a9"];
-    if(!top){ctx.fillStyle=hot[0];ctx.beginPath();ctx.ellipse(37,25,12,12,0,0,Math.PI*2);ctx.fill();}
-    for(let i=0;i<5;i++){ctx.fillStyle=hot[i];ctx.fillRect(top?14:0,(top?7:26)+i*3.8,top?72:100,2.25);}
-  }else if(kind==="checker"){
-    for(let row=0;row<2;row++)for(let col=0;col<19;col++){
-      ctx.fillStyle=(row+col)%2?"#17232b":color;ctx.fillRect(col*5.3,top?row*5.3+37:row*4+34,5.3,top?5.3:4);
+    if(!top)symbol(badge.x,badge.y-2,badge.r*1.02,hot[0]);
+    const startY=top?7:badge.y+badge.r*uy*.56;
+    for(let i=0;i<5;i++){
+      ctx.fillStyle=hot[i];
+      ctx.fillRect(top?14:0,startY+i*(top?3.8:2.4),top?72:100,top?2.25:1.45);
     }
-    numeral(top?50:48,top?20:23,top?11:8);
+  }else if(kind==="checker"){
+    checkerboard();
+    if(badge)symbol(badge.x,badge.y,badge.r,"#f6efe2",true);
   }else if(kind==="ghost"){
     for(let i=0;i<3;i++){
       ctx.fillStyle=[shade(color,.57),color,"#ffdc9f"][i];
@@ -110,11 +302,16 @@ const ORBIT_VIEWS = {
   front: { az: 0, el: .24, distance: 6.6 },
   side: { az: Math.PI / 2, el: .19, distance: 9.7 },
   rear: { az: Math.PI, el: .24, distance: 6.6 },
+  wrap: { az: 1.2, el: .43, distance: 8.0 },
+  glow: { az: 1.12, el: .37, distance: 9.4 },
 };
 
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
+    if(!itashaReady)itashaWaiters.add(()=>{
+      if(this.current?.setup.options.vinyl==="itasha-ember")this.setCar(this.current.car,this.current.setup);
+    });
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.19;
@@ -128,6 +325,29 @@ export class Garage {
     this.bayWalls = [];
     this.lit=true;this.night=false;
     this.glow=glowTexture();
+    this.reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.glowVisible=true;
+    this.neonFrame=0;
+    this.neonLastDraw=0;
+    this.neonTick=now=>{
+      this.neonFrame=0;
+      // A frame already queued when the OS preference flips must not reschedule itself.
+      if(!this.canAnimateNeon()){
+        if(this.animatedNeon&&this.reducedMotion.matches)this.draw(false);
+        return;
+      }
+      this.neonFrame=requestAnimationFrame(this.neonTick);
+      if(now-this.neonLastDraw<32)return;
+      this.neonLastDraw=now;
+      this.draw(false);
+    };
+    const updateMotion=()=>{this.updateNeonMotion();this.draw();};
+    this.reducedMotion.addEventListener("change",updateMotion);
+    document.addEventListener("visibilitychange",updateMotion);
+    new IntersectionObserver(([entry])=>{
+      this.glowVisible=entry.isIntersecting;
+      this.updateNeonMotion();
+    }).observe(canvas);
     this.ambient=new THREE.HemisphereLight("#d5deff","#71607d",2.0);this.scene.add(this.ambient);
     this.key=new THREE.DirectionalLight("#fff0d9",2.4);this.key.position.set(2.5,6,4);this.key.castShadow=true;
     this.key.shadow.mapSize.set(1024,1024);Object.assign(this.key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.2,far:20});
@@ -182,7 +402,18 @@ export class Garage {
     },{passive:false});
     new ResizeObserver(()=>this.draw()).observe(canvas);
   }
-  draw(){
+  canAnimateNeon(){
+    return this.animatedNeon&&this.glowVisible&&!document.hidden&&!this.reducedMotion.matches;
+  }
+  updateNeonMotion(){
+    if(this.canAnimateNeon()){
+      if(!this.neonFrame)this.neonFrame=requestAnimationFrame(this.neonTick);
+    }else{
+      cancelAnimationFrame(this.neonFrame);
+      this.neonFrame=0;
+    }
+  }
+  draw(refreshShadows=true){
     const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
     if(width<1||height<1)return;
     if(width!==this.width||height!==this.height){this.width=width;this.height=height;this.renderer.setSize(width,height,false);this.camera.aspect=width/height;this.camera.updateProjectionMatrix();}
@@ -195,6 +426,8 @@ export class Garage {
     for(const {group,axis,side,innerFace} of this.bayWalls){
       group.visible=this.camera.position[axis]*side<innerFace;
     }
+    if(this.animatedNeon)this.pool.material.uniforms.elapsed.value=this.reducedMotion.matches?0:(performance.now()-this.neonStart)*.001;
+    this.renderer.shadowMap.autoUpdate=refreshShadows;
     this.renderer.render(this.scene,this.camera);
   }
   angle(name){
@@ -208,9 +441,11 @@ export class Garage {
     this.built.lights(this.lit);
     this.headGlow.visible=this.lit;
     this.neonLamp.intensity=this.hasNeon?(this.night?16:6):0;
-    this.pool.material.opacity=this.hasNeon?(this.night?.85:.64):0;
+    if(this.animatedNeon)this.pool.material.uniforms.strength.value=this.night?.91:.67;
+    else this.pool.material.opacity=this.hasNeon?(this.night?.85:.64):0;
   }
   setCar(car,setup){
+    this.current={car,setup};
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}
@@ -232,15 +467,19 @@ export class Garage {
     const ride={stock:0,sport:-.025,track:-.044,slam:-.075,lift:.105}[o.suspension];
     this.bodyY=ride;built.bodyGroup.position.y=ride;
     this.scene.add(built.group);this.built=built;
-    const neon=partColor("neon",o.neon,"#ff43a5");
+    const neon=getOption("neon",o.neon), neonColor=neon?.color??"#ff43a5";
     this.hasNeon=o.neon!=="stock";
-    this.neonLamp.color.set(neon);
-    this.pool=mesh(this.fx,new THREE.PlaneGeometry(spec.length*1.27,spec.width*2.16),basic(neon,{map:this.glow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),0,.024,0);
+    this.animatedNeon=Boolean(neon?.effect);
+    this.neonStart=performance.now();
+    this.neonLamp.color.set(neonColor);
+    const poolMaterial=this.animatedNeon?animatedNeonMaterial(neon.effect)
+      :basic(neonColor,{map:this.glow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+    this.pool=mesh(this.fx,new THREE.PlaneGeometry(spec.length*1.27,spec.width*2.16),poolMaterial,0,.024,0);
     this.pool.rotation.x=-Math.PI/2;
-    if(this.hasNeon)for(const side of [-1,1])box(built.bodyGroup,basic(neon),spec.length*.56,.023,.024,this.parts.cx,.145,side*(spec.width*.4));
+    if(this.hasNeon)for(const side of [-1,1])box(built.bodyGroup,basic(neonColor),spec.length*.56,.023,.024,this.parts.cx,.145,side*(spec.width*.4));
     this.headGlow=mesh(this.fx,new THREE.PlaneGeometry(2.75,2.15),basic(this.parts.lensColor,{map:this.glow,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending}),spec.length*.60+.58,.026,0);
     this.headGlow.rotation.x=-Math.PI/2;
-    this.updateLights();this.draw();
+    this.updateLights();this.updateNeonMotion();this.draw();
   }
   bounce(){
     if(!this.built)return;

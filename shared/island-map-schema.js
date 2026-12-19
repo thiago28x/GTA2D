@@ -1,14 +1,47 @@
+import { pedestrianSettings } from "./pedestrian-settings.js";
+import { trafficSettings } from "./traffic-settings.js";
+import { normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
 import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
+import { normalizeInteriorConfig } from "./interiors.js";
+import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-ownership.js";
+import { normalizeParkingSpots, validateParkingSpots } from "./parking-spots.js";
 
 export const MAP_SCHEMA_VERSION = 2;
 export const MAX_TERRAIN_POLYGON_VERTS = 512;
 export const MAX_COAST_EDGES = 1024;
 export const MAX_ELEVATION_ZONES = 24;
+export const MAX_FLATTEN_ZONES = 128;
+
+// Keys are half-metre grid coordinates within the editable world.
+function validGrassCuts(cuts) {
+  return cuts && typeof cuts === "object" && !Array.isArray(cuts) &&
+    Object.entries(cuts).every(([key, height]) =>
+      /^-?\d{1,4},-?\d{1,4}$/.test(key) &&
+      key.split(",").every(n => Math.abs(Number(n)) <= 1000 && String(Number(n)) === n) &&
+      Number.isFinite(height) && height >= -0.16 && height <= 18);
+}
+
+// Keys are 2-metre grid coordinates storing signed height deltas in [-18, 18].
+function validHeightEdits(edits) {
+  return edits && typeof edits === "object" && !Array.isArray(edits) &&
+    Object.entries(edits).every(([key, delta]) =>
+      /^-?\d{1,3},-?\d{1,3}$/.test(key) &&
+      key.split(",").every(n => Math.abs(Number(n)) <= 250 && String(Number(n)) === n) &&
+      Number.isFinite(delta) && delta >= -18 && delta <= 18);
+}
+
+function validFlattenZone(zone) {
+  return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
+    zone.bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 500) &&
+    zone.bounds[0] < zone.bounds[2] && zone.bounds[1] < zone.bounds[3] &&
+    Number.isFinite(zone.height) && zone.height >= 0 && zone.height <= 18 &&
+    Number.isFinite(zone.feather) && zone.feather >= 0 && zone.feather <= 60;
+}
 
 function validElevationZone(zone) {
   return zone && Array.isArray(zone.bounds) && zone.bounds.length === 4 &&
@@ -40,9 +73,13 @@ function validMarshTint(p) {
 }
 
 function validBeachStroke(s) {
-  return Number.isFinite(s?.radius) && s.radius >= 1 && s.radius <= 60 &&
-    typeof s.erase === "boolean" && Array.isArray(s.points) &&
-    s.points.length >= 2 && s.points.length % 2 === 0 && s.points.every(Number.isFinite);
+  if (!s || typeof s.erase !== "boolean") return false;
+  if (s.surface !== undefined && s.surface !== "sand" && s.surface !== "concrete" && s.surface !== "asphalt") return false;
+  if (!Array.isArray(s.points) || s.points.length % 2 !== 0 || !s.points.every(Number.isFinite)) return false;
+  if (s.shape === "polygon") {
+    return s.points.length >= 6 && s.points.length <= 2048 && s.points.every(v => Math.abs(v) <= 500);
+  }
+  return s.shape === undefined && Number.isFinite(s.radius) && s.radius >= 1 && s.radius <= 60 && s.points.length >= 2;
 }
 
 export const DEFAULT_TERRAIN = Object.freeze({
@@ -66,6 +103,8 @@ export const DEFAULT_ROADS = Object.freeze({
   southRoadZ: 31,
   crossStreetsX: [-82, -48, -14, 20, 54, 86],
 });
+
+export const MAX_FENCE_LINES = 2000;
 
 export function normalizeGround(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -94,6 +133,21 @@ export function normalizeGround(raw) {
     }
   }
   const ground = { overrides };
+  const validPoint = p => Array.isArray(p) && p.length === 2 &&
+    p.every(n => Number.isFinite(n) && Math.abs(n) <= 500);
+  if (Array.isArray(raw.fenceLines)) {
+    const lines = [];
+    for (const line of raw.fenceLines.slice(0, MAX_FENCE_LINES)) {
+      if (!validPoint(line?.a) || !validPoint(line.b) || !["hedge", "picket", "wall"].includes(line.kind)) continue;
+      const a = line.a.map(round3), b = line.b.map(round3);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= .5) lines.push({ a, b, kind: line.kind });
+    }
+    if (lines.length) ground.fenceLines = lines;
+  }
+  if (Array.isArray(raw.hiddenFences)) {
+    const keys = raw.hiddenFences.filter(k => typeof k === "string" && /^[a-z0-9]{2,14}$/.test(k));
+    if (keys.length) ground.hiddenFences = [...new Set(keys)];
+  }
   if (raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache)) {
     const cache = {};
     if (Number.isFinite(Number(raw.cache.version))) cache.version = Math.floor(Number(raw.cache.version));
@@ -102,7 +156,7 @@ export function normalizeGround(raw) {
     if (Number.isFinite(Number(raw.cache.diagnosticCount))) cache.diagnosticCount = Math.max(0, Math.floor(Number(raw.cache.diagnosticCount)));
     if (Object.keys(cache).length) ground.cache = cache;
   }
-  if (!overrides.length && !ground.cache) return null;
+  if (!overrides.length && !ground.cache && !ground.fenceLines && !ground.hiddenFences) return null;
   return ground;
 }
 
@@ -200,19 +254,41 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
-          .map(({ radius, erase, points }) => ({ radius, erase, points: points.slice() }));
+          .map(({ radius, erase, surface, shape, points }) => ({
+            ...(shape === "polygon" ? { shape: "polygon" } : { radius }),
+            erase,
+            ...(surface === "concrete" || surface === "asphalt" ? { surface } : {}),
+            points: points.slice(),
+          }));
       }
       if (Array.isArray(rawTerrain.elevationZones)) {
         const zones = rawTerrain.elevationZones.slice(0, MAX_ELEVATION_ZONES).filter(validElevationZone)
           .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
         if (zones.length) terrain.elevationZones = zones;
       }
+      if (Array.isArray(rawTerrain.flattenZones)) {
+        const zones = rawTerrain.flattenZones.slice(-MAX_FLATTEN_ZONES).filter(validFlattenZone)
+          .map(({bounds, height, feather}) => ({bounds: bounds.map(round3), height: round3(height), feather: round3(feather)}));
+        if (zones.length) terrain.flattenZones = zones;
+      }
+      if (validGrassCuts(rawTerrain.grassCuts) && Object.keys(rawTerrain.grassCuts).length) {
+        terrain.grassCuts = { ...rawTerrain.grassCuts };
+      }
+      if (validHeightEdits(rawTerrain.heightEdits)) {
+        const edits = {};
+        for (const [key, delta] of Object.entries(rawTerrain.heightEdits)) {
+          const v = round3(delta);
+          if (Math.abs(v) >= 0.002) edits[key] = v;
+        }
+        if (Object.keys(edits).length) terrain.heightEdits = edits;
+      }
       if (Array.isArray(rawTerrain.walkways)) {
         const seen=new Set();
         const walks=rawTerrain.walkways.slice(0,MAX_WALKWAYS).filter(w=>{
           if(!validWalkway(w)||seen.has(w.id))return false;
           seen.add(w.id);return true;
-        }).map(({id,name,width,surface,points})=>({id,name,width:round3(width),surface,points:points.map(p=>p.map(round3))}));
+        }).map(({id,name,width,surface,color,points})=>({id,name,width:round3(width),surface,
+          ...(color ? {color} : {}),points:points.map(p=>p.map(round3))}));
         if (walks.length) terrain.walkways=walks;
       }
       const widths = rawTerrain.beachWidths;
@@ -289,6 +365,22 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         scale,
         ...(entry.foundation === "flatten" ? { foundation: "flatten" } : {}),
       };
+      if (normalized.category === "building") {
+        const shopSignText = normalizeShopSignText(entry.shopSignText);
+        if (shopSignText) normalized.shopSignText = shopSignText;
+        const props = Object.entries(entry.buildingProps || {}).filter(([key, value]) =>
+          Object.hasOwn(PROP_NAMES, key) && typeof value === "boolean");
+        if (props.length) normalized.buildingProps = Object.fromEntries(props);
+        const offsets = Object.entries(entry.propOffsets || {}).filter(([id, pair]) =>
+          /^[a-zA-Z][a-zA-Z0-9]{0,39}(:[0-9]{1,3})?$/.test(id) &&
+          Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && Math.abs(n) <= 500)
+        ).slice(0, 128);
+        if (offsets.length) normalized.propOffsets = Object.fromEntries(offsets);
+        if (source !== "added" && Number.isInteger(entry.randomBuildingSeed) &&
+            entry.randomBuildingSeed > 0 && entry.randomBuildingSeed <= 99998) {
+          normalized.randomBuildingSeed = entry.randomBuildingSeed;
+        }
+      }
       if (entry.pad && typeof entry.pad === "object") {
         normalized.pad = normalizePad(entry.pad);
         if (normalized.pad.mode === "original" && Array.isArray(entry.pad.decks)) {
@@ -313,6 +405,16 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (typeof entry.parentId === "string" && entry.parentId.trim()) {
         normalized.parentId = entry.parentId.trim().slice(0, 160);
       }
+      const interior = normalizeInteriorConfig(entry.interior);
+      if (interior) normalized.interior = interior;
+      // Configurable buyable garage and dealership metadata (editable in map-editor.html).
+      const garageCfg = normalizeGarageConfig(entry.garage);
+      if (garageCfg) normalized.garage = garageCfg;
+      const dealershipCfg = normalizeDealershipConfig(entry.dealership);
+      if (dealershipCfg) normalized.dealership = dealershipCfg;
+      // Authored parking spots (undefined/null = inherit recipe defaults; [] = explicitly cleared).
+      const parkingSpots = normalizeParkingSpots(entry.parkingSpots);
+      if (parkingSpots !== null) normalized.parkingSpots = parkingSpots;
       objects.push(normalized);
     }
   }
@@ -331,8 +433,73 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     // Derived ground overrides/cache; generated ground is compiled at runtime.
     ...(ground ? { ground } : {}),
     objects,
+    ...(raw.pedestrians ? { pedestrians: pedestrianSettings(raw.pedestrians, roads.paths) } : {}),
+    ...(raw.traffic ? { traffic: trafficSettings(raw.traffic, roads.paths) } : {}),
+    ...(normalizeFurniture(raw.furniture) ? { furniture: normalizeFurniture(raw.furniture) } : {}),
     ...(raw.storyAnchors && Object.keys(raw.storyAnchors).length ? { storyAnchors: normalizeStoryOverrides(base.regionId, raw.storyAnchors) } : {}),
   };
+}
+
+function normalizeFurniture(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const hiddenPoles = Array.isArray(raw.hiddenPoles)
+    ? [...new Set(raw.hiddenPoles.filter(k => typeof k === "string" && k.length > 0 && k.length <= 32))]
+    : [];
+  const hiddenLamps = Array.isArray(raw.hiddenLamps)
+    ? [...new Set(raw.hiddenLamps.filter(k => typeof k === "string" && k.length > 0 && k.length <= 32))]
+    : [];
+  const movedPoles = {};
+  if (raw.movedPoles && typeof raw.movedPoles === "object" && !Array.isArray(raw.movedPoles)) {
+    for (const [k, v] of Object.entries(raw.movedPoles)) {
+      if (typeof k === "string" && Array.isArray(v) && v.length === 2 && Number.isFinite(Number(v[0])) && Number.isFinite(Number(v[1]))) {
+        movedPoles[k] = [round3(Number(v[0])), round3(Number(v[1]))];
+      }
+    }
+  }
+  const movedLamps = {};
+  if (raw.movedLamps && typeof raw.movedLamps === "object" && !Array.isArray(raw.movedLamps)) {
+    for (const [k, v] of Object.entries(raw.movedLamps)) {
+      if (typeof k === "string" && Array.isArray(v) && v.length === 2 && Number.isFinite(Number(v[0])) && Number.isFinite(Number(v[1]))) {
+        movedLamps[k] = [round3(Number(v[0])), round3(Number(v[1]))];
+      }
+    }
+  }
+  const addedPoles = Array.isArray(raw.addedPoles)
+    ? raw.addedPoles
+        .filter(p => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)))
+        .map((p, i) => ({
+          id: typeof p.id === "string" && p.id ? p.id : `pole-${i + 1}`,
+          x: round3(Number(p.x)),
+          z: round3(Number(p.z)),
+          armRotY: Number.isFinite(Number(p.armRotY)) ? round3(Number(p.armRotY)) : 0,
+          roadwardX: Number.isFinite(Number(p.roadwardX)) ? round3(Number(p.roadwardX)) : 1,
+          roadwardZ: Number.isFinite(Number(p.roadwardZ)) ? round3(Number(p.roadwardZ)) : 0,
+        }))
+    : [];
+  const addedLamps = Array.isArray(raw.addedLamps)
+    ? raw.addedLamps
+        .filter(l => l && Number.isFinite(Number(l.x)) && Number.isFinite(Number(l.z)))
+        .map((l, i) => ({
+          id: typeof l.id === "string" && l.id ? l.id : `lamp-${i + 1}`,
+          x: round3(Number(l.x)),
+          z: round3(Number(l.z)),
+          dirX: Number.isFinite(Number(l.dirX)) ? round3(Number(l.dirX)) : 1,
+          dirZ: Number.isFinite(Number(l.dirZ)) ? round3(Number(l.dirZ)) : 0,
+        }))
+    : [];
+  if (!hiddenPoles.length && !hiddenLamps.length &&
+      !Object.keys(movedPoles).length && !Object.keys(movedLamps).length &&
+      !addedPoles.length && !addedLamps.length) {
+    return null;
+  }
+  const out = {};
+  if (hiddenPoles.length) out.hiddenPoles = hiddenPoles;
+  if (Object.keys(movedPoles).length) out.movedPoles = movedPoles;
+  if (addedPoles.length) out.addedPoles = addedPoles;
+  if (hiddenLamps.length) out.hiddenLamps = hiddenLamps;
+  if (Object.keys(movedLamps).length) out.movedLamps = movedLamps;
+  if (addedLamps.length) out.addedLamps = addedLamps;
+  return out;
 }
 
 export function validateIslandMap(raw, expectedRegionId = null) {
@@ -366,6 +533,19 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       if (elevation !== undefined && (!Array.isArray(elevation) ||
           !Array.isArray(raw.terrain.polygon) || elevation.length > MAX_ELEVATION_ZONES || !elevation.every(validElevationZone))) {
         errors.push("Elevation zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a gradual feather.");
+      }
+      const flatten = raw.terrain.flattenZones;
+      if (flatten !== undefined && (!Array.isArray(flatten) ||
+          !Array.isArray(raw.terrain.polygon) || flatten.length > MAX_FLATTEN_ZONES || !flatten.every(validFlattenZone))) {
+        errors.push("Flatten zones require a custom coastline, finite ordered bounds, a height of 0–18 m, and a feather from 0 to 60 m.");
+      }
+      if (raw.terrain.grassCuts !== undefined &&
+          (!Array.isArray(raw.terrain.polygon) || !validGrassCuts(raw.terrain.grassCuts))) {
+        errors.push("Flatten brush edits require a coastline and valid grass heights inside the map.");
+      }
+      if (raw.terrain.heightEdits !== undefined &&
+          (!Array.isArray(raw.terrain.polygon) || !validHeightEdits(raw.terrain.heightEdits))) {
+        errors.push("Terrain height sculpt edits require a coastline and valid height deltas inside the map.");
       }
       const widths = raw.terrain.beachWidths;
       if ((raw.terrain.holes || raw.terrain.islets) && !validParts(raw.terrain)) {
@@ -433,6 +613,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   } else if (Array.isArray(raw.objects)) {
     const properties = new Set();
     for (const object of raw.objects) {
+      if (object?.parkingSpots !== undefined) {
+        errors.push(...validateParkingSpots(object.parkingSpots));
+      }
       if (object?.deleted) continue;
       const property = npcPropertyForAssetType(object?.assetType);
       if (!property) continue;

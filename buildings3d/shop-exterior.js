@@ -98,19 +98,52 @@ export function createHedge(length) {
   return g;
 }
 
+export function createFlaredApron({ openingWidth = 6, flare = 1.6, depth = 1.75, thickness = 0.1, material }) {
+  const hw = openingWidth * 0.5;
+  const backY = 0.55; // overlaps generously inside the lot edge so there is never a gap
+  const frontY = -depth; // rotateX(-PI/2) maps -Y -> +Z (toward the road)
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, backY);
+  shape.lineTo(hw, backY);
+  shape.lineTo(hw, 0);
+  shape.quadraticCurveTo(hw, frontY * 0.72, hw + flare, frontY);
+  shape.lineTo(-hw - flare, frontY);
+  shape.quadraticCurveTo(-hw, frontY * 0.72, -hw, 0);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 8 });
+  geo.rotateX(-Math.PI / 2);
+  // Keep top UVs proportional to world scale in case a textured material is passed.
+  const uv = geo.attributes.uv;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) * 0.25, pos.getZ(i) * 0.25);
+  uv.needsUpdate = true;
+  const apronMat = material.clone();
+  apronMat.polygonOffset = true;
+  apronMat.polygonOffsetFactor = -1;
+  apronMat.polygonOffsetUnits = -2;
+  const mesh = new THREE.Mesh(geo, apronMat);
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.userData.parkingApron = true;
+  return mesh;
+}
+
 export function buildShopParking({ lotW, lotDepth, stalls, doubleRow = false, theme, seed, textures }) {
   const root = new THREE.Group();
-  const asphaltTex = createDrivewayTexture("#474e57", seed + 71);
   const concreteTex = createConcreteTexture("#c9c2b2", seed + 72);
-  textures.push(asphaltTex, concreteTex);
-  const asphaltMat = createPixelMaterial(asphaltTex);
+  textures.push(concreteTex);
+  // Match game3d/island.js road asphalt (#4d535e) so lot, apron, and street read as one surface.
+  const asphaltMat = createPixelMaterial("#4d535e");
   const concreteMat = createPixelMaterial(concreteTex);
   const lineMat = createPixelMaterial("#eef1f5");
   const yellowMat = createPixelMaterial("#f2c84b");
   const stopMat = createPixelMaterial("#cfd4da");
 
-  const curb = createGroundPad(lotW + 0.5, 0.08, lotDepth + 0.25, createPixelMaterial("#b9b4a8"));
-  curb.position.set(0, 0.04, lotDepth / 2);
+  // Keep concrete curb border slightly below and behind the front (+Z) asphalt edge
+  // so no raised lip or z-fighting seam ever appears at the road entrance.
+  const curb = createGroundPad(lotW + 0.5, 0.06, Math.max(1, lotDepth - 0.25), createPixelMaterial("#b9b4a8"));
+  curb.position.set(0, 0.03, lotDepth / 2 - 0.25);
   curb.castShadow = false;
   root.add(curb);
 
@@ -119,6 +152,12 @@ export function buildShopParking({ lotW, lotDepth, stalls, doubleRow = false, th
   lot.castShadow = false;
   lot.userData.parking = true;
   root.add(lot);
+
+  // Flared curved curb-cut apron at the entrance opening between the front hedges.
+  const openingWidth = Math.max(4.6, lotW * 0.4);
+  const apron = createFlaredApron({ openingWidth, flare: 1.5, depth: 1.75, thickness: 0.1, material: asphaltMat });
+  apron.position.set(0, 0, lotDepth);
+  root.add(apron);
 
   // Sidewalk along the shop front.
   const sidewalk = createGroundPad(lotW - 0.6, 0.14, 1.15, concreteMat);
@@ -139,9 +178,13 @@ export function buildShopParking({ lotW, lotDepth, stalls, doubleRow = false, th
       root.add(line);
     }
     const stopDir = rowZ === rowA ? -1 : 1;
+    const isRoadRow = rowZ !== rowA;
     for (let i = 0; i < stalls; i++) {
+      const cx = startX + (i + 0.5) * stallW;
+      // Leave the road-facing entrance opening clear of wheel stops.
+      if (isRoadRow && Math.abs(cx) < openingWidth * 0.55) continue;
       const stop = createGroundPad(1.55, 0.14, 0.22, stopMat);
-      stop.position.set(startX + (i + 0.5) * stallW, 0.17, rowZ + stopDir * (stallD / 2 - 0.5));
+      stop.position.set(cx, 0.17, rowZ + stopDir * (stallD / 2 - 0.5));
       root.add(stop);
     }
   }

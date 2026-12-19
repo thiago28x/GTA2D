@@ -1,4 +1,7 @@
+import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
+import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "../shared/afterhours-decals.js";
 
 export const CARS = [
   ["r34Skyline", "Skyline R34", "AWD tuner", "#35a4ef", 94, 155, 0.91],
@@ -20,29 +23,52 @@ export const START_CASH = 260000;
 export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const items = rows => rows.map(([id, label, price, desc, color]) => ({ id, label, price, desc, color }));
+const premiumVinyl = (id, label, desc, color, swatch) => ({
+  id, label, price:0, desc, color, swatch, premium:true, previewOnly:true,
+});
+const premiumNeon = (id, label, desc, color, swatch, effect) => ({
+  id, label, price:0, desc, color, swatch, effect, premium:true, previewOnly:true,
+});
 const tiers = (name, rows) => items([["stock", "Factory " + name, 0, "Original equipment. Free to reinstall."], ...rows]);
 export const DEPARTMENTS = [
   { id:"power", badge:"01", name:"Performance", detail:"Build a faster car, not just a bigger number.", slots:[
     {id:"engine", name:"Engine", options:tiers("tune", [
-      ["street","Street ECU",3400,"+12% pull and a little more speed."],["sport","Sport cam & intake",8500,"+26% pull, sharper response."],["race","Built motor",17200,"+44% pull and more top-end."]])},
+      AFTERHOURS_STREET_PARTS.engine,["sport","Sport cam & intake",8500,"+26% pull, sharper response."],["race","Built motor",17200,"+44% pull and more top-end."]])},
     {id:"turbo", name:"Boost", options:tiers("aspiration", [
-      ["street","Quick-spool turbo",6400,"Early boost for tight streets."],["sport","Twin-scroll turbo",12600,"Stronger mid-range pull."],["race","Big single",22800,"Lag off the line, hits hard at speed."]])},
+      AFTERHOURS_STREET_PARTS.turbo,["sport","Twin-scroll turbo",12600,"Stronger mid-range pull."],["race","Big single",22800,"Lag off the line, hits hard at speed."]])},
     {id:"gearbox", name:"Transmission", options:tiers("gearing", [
       ["street","Short final drive",4800,"Quick launches; sacrifices a little top speed."],["sport","Close-ratio six-speed",9200,"Faster shifts; balanced gearing."],["race","Long-leg sequential",14800,"Pulls hardest at high speed."]])},
     {id:"brakes", name:"Brakes", options:tiers("brakes", [
-      ["street","Sport pads",2200,"More bite under hard braking."],["sport","Big brake kit",6400,"Shorter stops; visible red calipers."],["race","Carbon ceramics",12900,"Strongest measured stops; gold calipers."]])},
+      AFTERHOURS_STREET_PARTS.brakes,["sport","Big brake kit",6400,"Shorter stops; visible red calipers."],["race","Carbon ceramics",12900,"Strongest measured stops; gold calipers."]])},
     {id:"armor", name:"Armor", options:tiers("shell", [
       ["street","Door bracing",3500,"+25% durability; +70 kg."],["sport","Reinforced shell",7600,"+55% durability; +155 kg."],["race","Heavy plating",13500,"+100% durability; +285 kg."]])},
   ]},
   { id:"paint", badge:"02", name:"Paint & vinyl", detail:"Make it recognizable from across the bay.", slots:[
     {id:"paint", name:"Base color", options:items([
-      ["stock","Factory color",0,"Keep the original paint."],["petrol","Petrol teal",650,"Deep blue-green.","#087c83"],["coral","Vice coral",650,"Late-night neon red.","#f24d62"],["violet","Ultraviolet",900,"Saturated electric purple.","#713be6"],["cream","Bone white",650,"Warm ivory.","#f1dfb7"],["black","Midnight ink",650,"Blue-black.","#151e30"],["yellow","Mango",800,"Bright sunset gold.","#ffb21a"],["pink","Bubblegum",900,"Hot Miami pink.","#f063b8"],["custom","Custom mix",1450,"Choose any color in the picker."]])},
+      ["stock","Factory color",0,"Keep the original paint."],...PAINT_SWATCHES,["custom","Custom mix",1450,"Choose any color in the picker."]])},
     {id:"finish", name:"Finish", options:items([
       ["stock","Factory gloss",0,"Clean factory reflections."],["matte","Matte",1100,"Soft, low-sheen paint."],["metallic","Metalflake",2200,"Sharp panel reflections and metallic depth."],["pearl","Iridescent pearl",5200,"Paint shifts toward your accent under angled light."],["chrome","Show chrome",9500,"Mirror finish, tinted by the base color."]])},
     {id:"accent", name:"Second color", options:items([
       ["stock","Factory trim",0,"Original secondary paint and trim."],["ice","Ice blue",500,"Cold blue trim and vinyl.","#6de4fd"],["gold","Champagne",600,"Warm gold trim and vinyl.","#ffcb6d"],["pink","Hot pink",600,"Bright pink trim and vinyl.","#ff319d"],["bone","Off-white",500,"Classic racing contrast.","#fff0d3"],["lime","Acid lime",700,"High-visibility signal green.","#bff240"],["custom","Custom accent",950,"Choose any trim and vinyl color."]])},
-    {id:"vinyl", name:"Livery", options:items([
-      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]])},
+    {id:"vinyl", name:"Vinyls", options:[...items([
+      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across the hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]]),
+      {id:"arc-flash", label:"Arc Flash", price:0,
+        desc:"Electric-violet forks over the front fenders, doors and hood. Try it on silver paint.",
+        color:"#7657d8", swatch:"linear-gradient(115deg,#221049,#6f41e7,#e9deff,#6f41e7,#221049)",
+        premium:true, previewOnly:true},
+      premiumVinyl("circuit-breaker","Circuit Breaker","Mint circuit traces and solder pads on a dark panel.","#74ffd2","linear-gradient(140deg,#18262c 42%,#74ffd2 43% 54%,#18262c 55%)"),
+      premiumVinyl("rip-current","Rip Current","Torn teal and hot-coral racing panels with a cream pinline.","#108c89","linear-gradient(120deg,#10333d 18%,#108c89 19% 52%,#fb7140 53% 76%,#ffca88 77%)"),
+      premiumVinyl("pixel-bloom","Pixel Bloom","Violet and pink square ink dissolves into peach pixels.","#f057aa","repeating-linear-gradient(135deg,#3a246b 0 5px,#7147cf 5px 9px,#f057aa 9px 13px,#ffc691 13px 15px)"),
+      {id:"itasha-ember", label:"Itasha Ember", price:0,
+        desc:"Blue-haired anime racer punching through orange tribal flames. Try it on silver paint.",
+        color:"#f06423", swatch:"linear-gradient(115deg,#2b3a9e,#f06423,#fff3e0,#f06423)",
+        premium:true, previewOnly:true},
+    ]},
+    {id:"decal", name:"Pixel decals", options:[
+      NO_AFTERHOURS_DECAL,
+      ...AFTERHOURS_DECALS.map(item=>({id:item.id,label:item.label,price:0,desc:item.description,
+        premium:item.premium, previewOnly:item.premium, sprite:item.id})),
+    ]},
   ]},
   { id:"style", badge:"03", name:"Body & lights", detail:"Change the silhouette. Then kill the bay lights.", slots:[
     {id:"kit", name:"Aero kit", options:items([
@@ -61,8 +87,15 @@ export const DEPARTMENTS = [
       ["stock","Factory glass",0,"Standard cool glass."],["smoke","Smoke",650,"Dark gray glass."],["night","Limo black",1300,"Nearly black glass."],["rose","Rose mirror",1650,"Warm reflective magenta."],["ice","Glacier mirror",1650,"Icy cyan reflective glass."]])},
     {id:"headlights", name:"Headlights", options:items([
       ["stock","Factory bulbs",0,"Warm factory lamps."],["xenon","Ice xenon",1700,"Cold white-blue beams.","#b9e8ff"],["amber","Amber rally",1900,"Warm yellow lenses.","#ffbe55"],["pink","Rose LED",2600,"Hot-pink show lights.","#ff75bf"],["mint","Mint LED",2600,"Green-tinted show lights.","#8bffca"]])},
-    {id:"neon", name:"Underglow", options:items([
-      ["stock","Off",0,"No underglow."],["violet","Ultraviolet",2100,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",2100,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",2100,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",2100,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",2100,"Amber shop-floor spill.","#ffab45"]])},
+    {id:"neon", name:"Underglow", options:[
+      ...items([["stock","Off",0,"No underglow."],["violet","Ultraviolet",2100,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",2100,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",2100,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",2100,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",2100,"Amber shop-floor spill.","#ffab45"]]),
+      premiumNeon("prism-pulse","Prism Pulse","A rainbow gradient that slowly breathes under the car.","#c468ff","linear-gradient(100deg,#ff6158,#ffe262,#41e6ac,#5d8dff,#e166ff)",1),
+      premiumNeon("cherry-wave","Cherry Wave","Candy-red and warm-white stripes ripple along the floor.","#f0474b","repeating-linear-gradient(125deg,#f0474b 0 5px,#fff0d1 5px 9px)",2),
+      premiumNeon("lagoon-drift","Lagoon Drift","Teal and deep blue drift past one another like shallow surf.","#40d4c8","linear-gradient(115deg,#397bff,#45f4ce,#397bff)",3),
+      premiumNeon("vice-split","Vice Split","Cyan and magenta sweep across each other in a slow diagonal.","#d052e8","linear-gradient(122deg,#29e6ff 35%,#ac66ff 51%,#ff439b 65%)",4),
+      premiumNeon("grid-runner","Grid Runner","A row of staggered mint pixels travels over a deep-blue pool.","#4494fb","repeating-linear-gradient(90deg,#3171f9 0 4px,#81ffd4 4px 8px)",5),
+      premiumNeon("solar-rings","Solar Rings","Two broad amber and fuchsia rings slowly expand and overlap.","#f8798d","radial-gradient(ellipse,#ffce79 24%,#f155a7 46%,#74265f 61%)",6),
+    ]},
     {id:"horn", name:"Horn", options:items([
       ["stock","Factory beep",0,"Short two-tone horn."],["euro","Euro double",800,"Bright double beep."],["freight","Freight blast",1200,"Low paired air notes."],["arcade","Coin drop",1450,"An original arcade arpeggio."],["synth","Nightcall",1680,"A rising retro synth chord."]])},
     {id:"plate", name:"Plate", options:items([
@@ -152,10 +185,13 @@ export function loadSave(storage) {
   for(const car of CARS) {
     const source=raw?.cars?.[car.id], installed=sanitize(car,source?.installed);
     const owned={};
-    for(const s of SLOTS) owned[s.id]=[...new Set(
-      ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
-        .filter(id=>allowed(car,s.id,id))
-    )];
+    for(const s of SLOTS) {
+      if(getOption(s.id,installed.options[s.id])?.previewOnly) installed.options[s.id]="stock";
+      owned[s.id]=[...new Set(
+        ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
+          .filter(id=>allowed(car,s.id,id)&&!getOption(s.id,id)?.previewOnly)
+      )];
+    }
     cars[car.id]={installed,owned};
   }
   return {cash,cars,selected:CARS.some(c=>c.id===raw?.selected)?raw.selected:CARS[0].id};
@@ -171,10 +207,12 @@ export function quote(car, record, setup) {
   for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor",car.id === "elCamino" ? "Custom stripe color" : "Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
     if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
   }
-  return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0)};
+  return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0),
+    previewOnly:SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};
 }
 export function install(save, car, draft) {
   const record=save.cars[car.id], order=quote(car,record,draft);
+  if(order.previewOnly) return {ok:false,reason:"Premium parts are preview only."};
   if(!order.changes.length) return {ok:false,reason:"Nothing to install."};
   if(order.total>save.cash) return {ok:false,reason:"Not enough shop credits."};
   save.cash-=order.total;

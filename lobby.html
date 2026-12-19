@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Turbo Vice — Island Lobby &amp; Auto-Queue</title>
+<title data-lobby-copy="title">Turbo Vice — Island Lobby &amp; Auto-Queue</title>
 <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp">
 <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
 <meta property="og:image:type" content="image/webp">
@@ -115,6 +115,35 @@ a {
   gap: 12px;
   flex-wrap: wrap;
 }
+
+.lobby-languages {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+
+.lobby-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: 700 10px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.lobby-lang svg {
+  width: 16px;
+  height: 12px;
+  flex: none;
+}
+
+.lobby-lang[aria-pressed="true"] { border-color: var(--yellow); }
+.lobby-lang:hover { border-color: var(--teal); }
+.lobby-lang:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
 .player-pill {
   display: flex;
@@ -741,6 +770,17 @@ a {
     <div class="topbar-inner">
       <div class="brand-group">
         <a href="landing.html" class="logo display">Turbo <span>Vice</span></a>
+        <div class="lobby-languages" id="lobbyLanguages" role="group" aria-label="Language">
+          <button class="lobby-lang" type="button" data-language="en" lang="en" aria-label="English" title="English" aria-pressed="true">
+            <svg viewBox="0 0 24 18" aria-hidden="true"><path fill="#fff" d="M0 0h24v18H0z"/><path stroke="#b22234" stroke-width="2" d="M0 1h24M0 5h24M0 9h24M0 13h24M0 17h24"/><path fill="#3c3b6e" d="M0 0h10v10H0z"/><path stroke="#fff" stroke-width="1.2" stroke-dasharray="1 2" d="M2 2.5h7M2 5h7M2 7.5h7"/></svg>EN
+          </button>
+          <button class="lobby-lang" type="button" data-language="pt" lang="pt-BR" aria-label="Português (Brasil)" title="Português (Brasil)" aria-pressed="false">
+            <svg viewBox="0 0 24 18" aria-hidden="true"><path fill="#009b3a" d="M0 0h24v18H0z"/><path fill="#ffdf00" d="m12 2 10 7-10 7L2 9z"/><circle fill="#002776" cx="12" cy="9" r="4.3"/><path fill="none" stroke="#fff" stroke-width="1" d="M8.1 8c2.8-.3 5.7.8 7.3 2.5"/></svg>PT-BR
+          </button>
+          <button class="lobby-lang" type="button" data-language="es" lang="es" aria-label="Español" title="Español" aria-pressed="false">
+            <svg viewBox="0 0 24 18" aria-hidden="true"><path fill="#aa151b" d="M0 0h24v18H0z"/><path fill="#f1bf00" d="M0 4.5h24v9H0z"/><path fill="#aa151b" d="M6 7h3v3l-1.5 1.2L6 10z"/></svg>ES
+          </button>
+        </div>
       </div>
 
       <div class="topbar-right">
@@ -756,8 +796,8 @@ a {
           <span class="health-meta" id="serverHealthMeta">0 players · 0 rooms</span>
         </div>
 
-        <a class="back-link" href="features.html">💡 Feature requests</a>
-        <button type="button" class="btn btn-ghost" id="logoutBtn">Logout</button>
+        <a class="back-link" href="features.html" data-lobby-copy="feature">💡 Feature requests</a>
+        <button type="button" class="btn btn-ghost" id="logoutBtn" data-lobby-copy="logout">Logout</button>
       </div>
     </div>
   </header>
@@ -765,45 +805,45 @@ a {
   <main class="page-wrap">
     <div class="alert-banner" id="alertBanner" role="alert" hidden>
       <span id="alertText"></span>
-      <button type="button" class="alert-close" id="alertCloseBtn">Dismiss</button>
+      <button type="button" class="alert-close" id="alertCloseBtn" data-lobby-copy="dismiss">Dismiss</button>
     </div>
 
     <div class="lobby-layout">
       <section aria-labelledby="islandsHeading">
         <div class="section-head">
           <div>
-            <div class="section-kicker">10-Island Progression</div>
-            <h1 class="section-title display" id="islandsHeading">Select Your Island</h1>
+            <div class="section-kicker" data-lobby-copy="progression">10-Island Progression</div>
+            <h1 class="section-title display" id="islandsHeading" data-lobby-copy="selectIsland">Select Your Island</h1>
           </div>
-          <div class="section-sub" id="unlockSummary">Loading islands...</div>
+          <div class="section-sub" id="unlockSummary" data-lobby-copy="loading">Loading islands...</div>
         </div>
 
         <div class="island-grid" id="islandGrid"></div>
       </section>
 
-      <aside class="side-panel" aria-label="Island dispatch and rooms">
+      <aside class="side-panel" data-lobby-aria="dispatch" aria-label="Island dispatch and rooms">
         <section class="panel-box queue-panel" id="queuePanel" hidden>
           <div class="queue-header">
             <div>
-              <div class="panel-kicker">Live Auto-Queue</div>
+              <div class="panel-kicker" data-lobby-copy="autoQueue">Live Auto-Queue</div>
               <h2 class="rooms-title" id="queueTargetIsland">Target Island</h2>
             </div>
-            <span class="queue-badge">In Queue</span>
+            <span class="queue-badge" data-lobby-copy="queued">In Queue</span>
           </div>
 
           <div class="queue-grid">
             <div class="queue-stat">
-              <span>Queue Position</span>
+              <span data-lobby-copy="position">Queue Position</span>
               <b id="queuePosition">#1 of 1</b>
             </div>
             <div class="queue-stat">
-              <span>Estimated Wait</span>
+              <span data-lobby-copy="wait">Estimated Wait</span>
               <b id="queueWait">~5s</b>
             </div>
           </div>
 
           <p class="queue-reason" id="queueReason">Waiting for server capacity...</p>
-          <button type="button" class="btn btn-pink queue-cancel-btn" id="cancelQueueBtn">Cancel Queue</button>
+          <button type="button" class="btn btn-pink queue-cancel-btn" id="cancelQueueBtn" data-lobby-copy="cancelQueue">Cancel Queue</button>
         </section>
       </aside>
     </div>

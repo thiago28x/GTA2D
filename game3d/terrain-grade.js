@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { landHeight } from "../shared/island-math.js";
+import { hasTerrainGrade, landHeight } from "../shared/island-math.js";
 
 // The building root sits at the highest point under its rigid surfaces.
 // Stretch the existing supports down from their tops, keeping the yard at
@@ -17,6 +17,16 @@ export function fitHouseFoundation(root, map) {
   root.traverse(part => {
     if (part.userData.groundY !== undefined) props.push(part);
     if (!part.userData.footing) return;
+    if (part.material) {
+      const mats = Array.isArray(part.material) ? part.material : [part.material];
+      for (const m of mats) {
+        if (m && !m.polygonOffset) {
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -1;
+          m.polygonOffsetUnits = -1;
+        }
+      }
+    }
     const {width,depth,height} = part.geometry.parameters;
     const nx = Math.ceil(width*scale/1.5), nz = Math.ceil(depth*scale/1.5);
     let low = Infinity;
@@ -30,8 +40,8 @@ export function fitHouseFoundation(root, map) {
     supports.push({part,height,low});
   });
 
-  // Small clearance for the triangulated terrain between height samples.
-  if (high > center || supports.some(s => s.low < center)) high += 0.03;
+  // Clearance for the triangulated terrain between height samples.
+  if (high > center || supports.some(s => s.low < center)) high += 0.06;
   for (const {part,height,low} of supports) {
     // The triangular grass mesh can sit slightly below the sampled height
     // even on a plateau near a slope. Bury the bottom edge, never the top.
@@ -59,7 +69,7 @@ function patchNoise(x,z) {
 
 // Split ground faces along long edges before sampling the height field. This
 // preserves every original coastline/hole edge without a rectangular mask.
-export function buildGradedCap(shapes, map, material) {
+export function buildGradedCap(shapes, map, material, brushPreview = false) {
   const flat = new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2);
   const attr = flat.attributes.position, index = flat.index;
   const pos = [], uv = [], colors=[], normals = [], indices = [], verts = new Map();
@@ -86,6 +96,7 @@ export function buildGradedCap(shapes, map, material) {
       tint.setRGB(light*(.98-lush*.24),light*(.86+lush*.29),light*(.76-lush*.23));
       colors.push(tint.r,tint.g,tint.b);
     }
+    if (brushPreview) return i;
     const dx = (landHeight(x+.18,z,map)-landHeight(x-.18,z,map))/.36;
     const dz = (landHeight(x,z+.18,map)-landHeight(x,z-.18,map))/.36;
     const len = Math.hypot(dx,1,dz);
@@ -93,7 +104,9 @@ export function buildGradedCap(shapes, map, material) {
     return i;
   }
   const distance = (a,b) => (a[0]-b[0])**2+(a[1]-b[1])**2;
-  const fineGrade = map?.regionId === "vice-key-1";
+  // Keep the exact shoreline when painting. Only reduce inland slope sampling.
+  const maxEdgeSq = (brushPreview ? 16 : 3.3) ** 2;
+  const fineGrade = !brushPreview && map?.regionId === "vice-key-1";
   const mids = new Map();
   function gradeY(x,z) {
     const key = x.toFixed(5)+","+z.toFixed(5);
@@ -115,7 +128,7 @@ export function buildGradedCap(shapes, map, material) {
     // short, bounded second pass. Coastline points and the height field stay fixed.
     let edge;
     if (depth < 20) {
-      if (largest > 3.3**2) edge = largest === ab ? [a,b,c] : largest === bc ? [b,c,a] : [c,a,b];
+      if (largest > maxEdgeSq) edge = largest === ab ? [a,b,c] : largest === bc ? [b,c,a] : [c,a,b];
       else if (fineGrade) edge = [
         gradeEdge(a,b,ab) && [a,b,c,ab], gradeEdge(b,c,bc) && [b,c,a,bc],
         gradeEdge(c,a,ca) && [c,a,b,ca],
@@ -138,18 +151,165 @@ export function buildGradedCap(shapes, map, material) {
   geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
   if(colors.length)geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  geo.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));
   geo.setIndex(indices);
+  if (brushPreview) geo.computeVertexNormals();
+  else geo.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));
   const mesh = new THREE.Mesh(geo,material);
   mesh.receiveShadow=true;
   mesh.name="Graded ground";
   return mesh;
 }
 
+// Refine only near the painted samples. Work from the rendered surface so
+// neither the objects' ground anchors nor the surrounding slopes can move.
+export function cutGrassGeometry(base, cuts) {
+  const tiles = new Set();
+  const tile = (x,z) => Math.floor(x/4)*1024 + Math.floor(z/4);
+  for (const key of Object.keys(cuts)) {
+    const [x,z] = key.split(",").map(n => Number(n)/2);
+    // A 3.3 m terrain edge can span a sample with both ends outside it.
+    for (const dx of [-2,2]) for (const dz of [-2,2]) tiles.add(tile(x+dx,z+dz));
+  }
+  const attributes = Object.entries(base.attributes).map(([name, attr]) => ({
+    name, size: attr.itemSize, values: Array.from(attr.array),
+  }));
+  const pos = attributes.find(a => a.name === "position").values;
+  const indices = [], mids = new Map();
+  function midpoint(a,b) {
+    const key = Math.min(a,b) + "," + Math.max(a,b);
+    if (mids.has(key)) return mids.get(key);
+    const id = pos.length / 3;
+    for (const {size,values} of attributes) {
+      for (let i=0; i<size; i++) values.push((values[a*size+i]+values[b*size+i])/2);
+    }
+    mids.set(key,id);
+    return id;
+  }
+  function lengthSq(a,b) {
+    const x = pos[a*3], z = pos[a*3+2], u = pos[b*3], v = pos[b*3+2];
+    return (x-u)**2 + (z-v)**2;
+  }
+  function needsSplit(a,b,distanceSq) {
+    return distanceSq > 0.5**2 &&
+      tiles.has(tile((pos[a*3]+pos[b*3])/2,(pos[a*3+2]+pos[b*3+2])/2));
+  }
+  function triangle(a,b,c) {
+    const ab = lengthSq(a,b), bc = lengthSq(b,c), ca = lengthSq(c,a);
+    if (!needsSplit(a,b,ab) && !needsSplit(b,c,bc) && !needsSplit(c,a,ca)) {
+      indices.push(a,b,c);
+      return;
+    }
+    // Always bisect the longest edge, including on the border of a tile.
+    const longest = Math.max(ab,bc,ca);
+    if (longest === bc) [a,b,c] = [b,c,a];
+    else if (longest === ca) [a,b,c] = [c,a,b];
+    const m = midpoint(a,b);
+    triangle(a,m,c);
+    triangle(m,b,c);
+  }
+  const source = base.index.array;
+  for (let i=0; i<source.length; i+=3) triangle(source[i],source[i+1],source[i+2]);
+
+  // Interpolate back to the original surface at the edge of the brush.
+  const lowered = [];
+  for (let i=0; i<pos.length; i+=3) {
+    const x = pos[i], z = pos[i+2], y = pos[i+1];
+    if (!tiles.has(tile(x,z))) continue;
+    const u = Math.floor(x*2), v = Math.floor(z*2);
+    const fx = x*2-u, fz = z*2-v;
+    const height = (a,b) => Math.min(y, cuts[a + "," + b] ?? y);
+    const near = height(u,v)*(1-fx) + height(u+1,v)*fx;
+    const far = height(u,v+1)*(1-fx) + height(u+1,v+1)*fx;
+    pos[i+1] = near*(1-fz) + far*fz;
+    if (pos[i+1] < y - 1e-6) lowered.push(i);
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const {name,size,values} of attributes) geo.setAttribute(name,new THREE.Float32BufferAttribute(values,size));
+  geo.setIndex(indices);
+  // Preserve the smooth authored normals everywhere outside the cut.
+  const normals = geo.attributes.normal;
+  geo.deleteAttribute("normal");
+  geo.computeVertexNormals();
+  const adjusted = geo.attributes.normal.array;
+  for (const i of lowered) normals.array.set(adjusted.subarray(i,i+3),i);
+  geo.setAttribute("normal",normals);
+  return geo;
+}
+
+// Share the cap attributes so no coastline edges, grade, or shading change.
+// Only the triangle indices are partitioned; culling uses tight patch bounds.
+export function chunkGradedCap(mesh, cell = 96) {
+  const group = new THREE.Group();
+  group.name = "Editor terrain chunks";
+  const { index, attributes } = mesh.geometry;
+  const { position } = attributes;
+  const buckets = new Map();
+  const point = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    const x = Math.floor((position.getX(a) + position.getX(b) + position.getX(c)) / (3 * cell));
+    const z = Math.floor((position.getZ(a) + position.getZ(b) + position.getZ(c)) / (3 * cell));
+    const key = x + "," + z;
+    let bucket = buckets.get(key);
+    if (!bucket) buckets.set(key, bucket = { indices: [], bounds: new THREE.Box3() });
+    bucket.indices.push(a, b, c);
+    bucket.bounds.expandByPoint(point.fromBufferAttribute(position, a));
+    bucket.bounds.expandByPoint(point.fromBufferAttribute(position, b));
+    bucket.bounds.expandByPoint(point.fromBufferAttribute(position, c));
+  }
+  for (const { indices, bounds } of buckets.values()) {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+    geometry.setIndex(indices);
+    geometry.boundingBox = bounds;
+    geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const chunk = new THREE.Mesh(geometry, mesh.material);
+    chunk.receiveShadow = mesh.receiveShadow;
+    chunk.matrixAutoUpdate = false;
+    group.add(chunk);
+  }
+  return group;
+}
+
+// Update graded cap vertex heights and analytical normals in-place for live
+// sculpt preview without reallocating the terrain mesh.
+export function updateGradedCapHeights(geometry, map, bounds = null) {
+  const pos = geometry?.attributes?.position;
+  const norm = geometry?.attributes?.normal;
+  if (!pos) return false;
+  const minX = bounds ? bounds.minX - 4 : -Infinity;
+  const maxX = bounds ? bounds.maxX + 4 : Infinity;
+  const minZ = bounds ? bounds.minZ - 4 : -Infinity;
+  const maxZ = bounds ? bounds.maxZ + 4 : Infinity;
+  let changed = false;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+    const y = landHeight(x, z, map);
+    if (Math.abs(y - pos.getY(i)) > 1e-6 || bounds) {
+      pos.setY(i, y);
+      if (norm) {
+        const dx = (landHeight(x + 0.18, z, map) - landHeight(x - 0.18, z, map)) / 0.36;
+        const dz = (landHeight(x, z + 0.18, map) - landHeight(x, z - 0.18, map)) / 0.36;
+        const len = Math.hypot(dx, 1, dz);
+        norm.setXYZ(i, -dx / len, 1 / len, -dz / len);
+      }
+      changed = true;
+    }
+  }
+  if (changed) {
+    pos.needsUpdate = true;
+    if (norm) norm.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+  return changed;
+}
+
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
 export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {
-  if (!map?.terrain?.elevationZones?.length) return;
+  if (!hasTerrainGrade(map)) return;
   root.updateWorldMatrix(true,true);
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   root.traverse(mesh=>{

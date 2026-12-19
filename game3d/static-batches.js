@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { optimizeViceKeyStaticRendering } from "./vice-key-static-render.js";
 
 // Bake static geometry into the local space of its visibility/LOD group.
 // Copy attributes instead of modifying shared foliage and wire geometries.
@@ -117,9 +118,10 @@ export function batchEditableModel(root) {
 }
 
 // Run once after authored map edits in gameplay.
-export function batchStaticCity(island, world) {
+export function batchStaticCity(island, world, { optimizeViceKey = false } = {}) {
   for (const { group, cullables } of [island, world]) {
     group.updateMatrixWorld(true);
+    if (optimizeViceKey) optimizeViceKeyStaticRendering(group);
     const boundaries = new Set();
     for (const { obj, lodNear, lodFar } of cullables) {
       boundaries.add(obj);

@@ -4,10 +4,13 @@ import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
 import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
-import { canMoveTo } from "../shared/vehicle-physics.js";
+import { canMoveTo, isTwoWheeler } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { createDamageState } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { applyUpgradesToSpec } from "../shared/vehicle-registry.js";
+import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
 
 function shortestAngleDiff(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -47,24 +50,31 @@ export class WorldVehiclesManager {
     for (const m of metaList) {
       if (!m?.n) continue;
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
-      if (vehicle && m.color !== undefined && vehicle.colorHex !== m.color) {
+      const decal = installedAfterhoursDecal(m.upgrades);
+      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || vehicle.appearanceDecal !== decal)) {
         this.closeups.remove(vehicle);
-        const model = buildCar(vehicle.carId, { forwardAxis: "z", color: m.color });
+        const color = m.color === undefined ? vehicle.colorHex : m.color;
+        const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal });
         batchVehicleBody(model);
         const prior = vehicle.group;
         const parent = prior.parent;
         prior.removeFromParent();
         vehicle.dispose();
         Object.assign(vehicle, {
-          group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels,
+          group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels, doors: model.doors ?? [],
           rotors: model.rotors ?? [], kickstand: model.kickstand ?? null,
-          colorHex: m.color, _disposeModel: model.dispose,
+          colorHex: color, appearanceDecal: decal, _disposeModel: model.dispose,
         });
         vehicle.group.rotation.order = "YXZ";
         if (parent) parent.add(vehicle.group);
         vehicle.syncTransform();
       }
-      if (vehicle) vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+      if (vehicle) {
+        vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+        vehicle.ownedVehicleId = m.ownedVehicleId || null;
+        vehicle.upgrades = m.upgrades || null;
+        vehicle.spec = applyUpgradesToSpec(getVehicleSpec(vehicle.carId), m.upgrades);
+      }
       this.metadata.set(m.n, m);
     }
   }
@@ -103,7 +113,7 @@ export class WorldVehiclesManager {
         v.riderDead = Boolean(sv.rd);
         v.syncTransform();
       } else {
-        const built = buildCar(m.model, { forwardAxis: "z", color: m.color });
+        const built = buildCar(m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades) });
         batchVehicleBody(built);
         v = new DrivableVehicle({
           map: this.map,
@@ -120,6 +130,10 @@ export class WorldVehiclesManager {
         });
         v.netId = m.n;
       }
+      v.ownedVehicleId = m.ownedVehicleId || null;
+      v.upgrades = m.upgrades || null;
+      v.appearanceDecal = installedAfterhoursDecal(m.upgrades);
+      v.spec = applyUpgradesToSpec(getVehicleSpec(v.carId), m.upgrades);
       v.engineLocked = Boolean(m.engineLocked);
       v.storyUnavailable = Boolean(m.storyUnavailable);
       this.group.add(v.group);
@@ -127,7 +141,7 @@ export class WorldVehiclesManager {
       changed = true;
     }
     // Avoid rebuilding cars that briefly cross the visibility boundary.
-    while (this.inactive.size > 12) {
+    while (this.inactive.size > 40) {
       const id = this.inactive.keys().next().value;
       this.inactive.get(id).dispose();
       this.inactive.delete(id);
@@ -155,6 +169,7 @@ export class WorldVehiclesManager {
       v.targetBumpZ = sv.bz ?? 0;
       v.targetFallAngle = sv.fa ?? 0;
       v.targetBounceY = sv.by ?? 0;
+      v._extrapDt = 0;
       v.contactTarget = null;
       if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
         if (v.startSinking()) {
@@ -217,21 +232,43 @@ export class WorldVehiclesManager {
       v.speed += (sim.speed - v.speed) * blend;
       v.altitude += ((sim.altitude ?? 0) - (v.altitude ?? 0)) * blend;
     }
+    if (isTwoWheeler(v)) {
+      v.bounceY = 0;
+      v.bounceVy = 0;
+      v.fallAngle = 0;
+      v.fallTarget = 0;
+      v.spinVel = 0;
+    }
     v.syncTransform();
   }
 
   updateRemote(dt, localDrivenNetId = 0) {
-    const alpha = Math.min(1, dt * 12);
+    const alpha = 1 - Math.exp(-14 * dt);
     for (let i = 0; i < this.list.length; i++) {
       const v = this.list[i];
       if (v.netId === localDrivenNetId) continue;
 
       const target = localDrivenNetId ? v.contactTarget : null;
-      const tx = target?.x ?? v.targetX;
-      const tz = target?.z ?? v.targetZ;
       const speed = target?.speed ?? v.targetSpeed;
       v.bumpVx = target?.bumpVx ?? v.targetBumpX ?? 0;
       v.bumpVz = target?.bumpVz ?? v.targetBumpZ ?? 0;
+      if (
+        !target &&
+        (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) &&
+        !v.damage?.exploded &&
+        !v.sinking &&
+        (v.altitude || 0) < 0.1 &&
+        Math.abs(speed) > 0.2 &&
+        Math.hypot(v.bumpVx, v.bumpVz) < 0.5 &&
+        (v._extrapDt || 0) < 0.1
+      ) {
+        const stepDt = Math.min(dt, 0.1 - (v._extrapDt || 0));
+        v._extrapDt = (v._extrapDt || 0) + stepDt;
+        v.targetX += Math.sin(v.targetHeading || 0) * speed * stepDt;
+        v.targetZ += Math.cos(v.targetHeading || 0) * speed * stepDt;
+      }
+      const tx = target?.x ?? v.targetX;
+      const tz = target?.z ?? v.targetZ;
       const prevX = v.x;
       const prevZ = v.z;
       const prevAlt = v.altitude || 0;

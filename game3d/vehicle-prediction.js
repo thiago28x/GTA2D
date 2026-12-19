@@ -5,6 +5,8 @@ import { VEHICLE_STATE } from "../shared/protocol.js";
 export function replayDriving(v, serverState, pendingInputs, vehicles, colliders, map) {
   const sim = {
     spec: v.spec,
+    state: VEHICLE_STATE.DRIVEN,
+    driverNetId: v.driverNetId || 1,
     x: serverState.x,
     z: serverState.z,
     heading: serverState.h,
@@ -32,6 +34,10 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
       other, spec: other.spec, x: other.targetX, z: other.targetZ,
       speed: other.targetSpeed, heading: other.targetHeading,
       bumpVx: other.targetBumpX ?? 0, bumpVz: other.targetBumpZ ?? 0,
+      netState: other.netState,
+      driverNetId: other.driverNetId || 0,
+      riderDead: Boolean(other.riderDead),
+      ownerEjected: Boolean(other.ownerEjected),
       coasting: other.netState === VEHICLE_STATE.COASTING,
     });
   }

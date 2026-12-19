@@ -14,6 +14,7 @@ const OCEAN_FRAG = /* glsl */ `
   precision highp float;
 
   uniform float uTime;
+  uniform bool uMotionPreview;
   uniform vec3 uShallowColor;
   uniform vec3 uMidColor;
   uniform vec3 uDeepColor;
@@ -112,6 +113,18 @@ const OCEAN_FRAG = /* glsl */ `
 
   void main() {
     vec2 p = vWorldPos.xz;
+    // Keep the shore gradient while skipping animated water detail in editor motion.
+    if (uMotionPreview) {
+      float shore = islandShoreDist(p);
+      vec3 simpleWater = mix(uShallowColor, uMidColor, smoothstep(5.5, 13.0, shore));
+      simpleWater = mix(simpleWater, uDeepColor, smoothstep(28.0, 95.0, shore));
+      if (uMarshEnabled > 0.5) {
+        float marsh = 1.0 - smoothstep(0.64, 1.14, length((p - uMarshTint.xy) / uMarshTint.zw));
+        simpleWater = mix(simpleWater, vec3(0.091, 0.138, 0.080), marsh * 0.95);
+      }
+      gl_FragColor = vec4(simpleWater, 1.0);
+      return;
+    }
     vec3 toCam = uCameraPos - vWorldPos;
     float dist = length(toCam);
     vec3 viewDir = toCam / max(dist, 0.001);
@@ -259,6 +272,7 @@ export class WaterSystem {
 
     this.sharedUniforms = {
       uTime: { value: 0 },
+      uMotionPreview: { value: false },
       uShallowColor: { value: new THREE.Color("#45d4cc") },
       uMidColor: { value: new THREE.Color("#20a8b5") },
       uDeepColor: { value: new THREE.Color("#147b96") },
@@ -300,6 +314,10 @@ export class WaterSystem {
       uniforms: this.sharedUniforms,
       fog: false,
     });
+  }
+
+  setMotionPreview(active) {
+    this.sharedUniforms.uMotionPreview.value = active;
   }
 
   updateTerrain(map = null) {

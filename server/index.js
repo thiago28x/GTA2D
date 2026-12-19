@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "fs";
+import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
+import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
@@ -15,6 +16,8 @@ import { createAdminRoutes } from "./http/admin-routes.js";
 import { createLobbyRoutes } from "./http/lobby-routes.js";
 import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
 import { createFeatureRequestRoutes } from "./http/feature-request-routes.js";
+import { createGarageRoutes } from "./http/garage-routes.js";
+import { createVehicleOwnershipService } from "./services/vehicle-ownership-service.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
@@ -108,6 +111,7 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/dyno.js",
   "/auto-shop/garage.js",
   "/auto-shop/el-camino-shop.js",
+  "/auto-shop/neon-preview.js",
 ]);
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
@@ -175,6 +179,7 @@ function resolvePublicOrigin(req, url, config) {
 
 function isAllowedStaticPath(relPath) {
   if (!relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0")) return false;
+  if (relPath === "/docs/npc-island-map.html") return true;
   const parts = relPath.slice(1).split("/");
   if (parts.length === 0 || parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) {
     return false;
@@ -198,6 +203,13 @@ export async function createGameServer(overrides = {}) {
   const localDev = overrides.localDev;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+  const serverInstanceId = `srv_${crypto.randomUUID()}`;
+  await store.touchServerInstance?.(serverInstanceId);
+  await store.reclaimStaleServerVehicles?.(15);
+  const heartbeatTimer = setInterval(() => {
+    void store.touchServerInstance?.(serverInstanceId)?.catch?.(() => {});
+  }, 5000);
+  heartbeatTimer.unref?.();
   const docksidePlaytest = Boolean(localDev?.docksidePlaytest);
   const wakeUpBroke = docksidePlaytest && localDev.wakeUpBroke === true;
   if (docksidePlaytest && (config.host !== "127.0.0.1" || store.mode !== "memory")) {
@@ -207,11 +219,12 @@ export async function createGameServer(overrides = {}) {
   if (localDev?.storyWorkshopPath && (!wakeUpBroke || !config.devMode || config.trustProxy)) {
     throw new Error("The mission workshop requires the isolated, direct local story playtest.");
   }
+  const liveViceKeyStory = !docksidePlaytest && config.liveViceKeyStory;
   const storyWorkshop = localDev?.storyWorkshopPath ? createStoryWorkshop(localDev.storyWorkshopPath) : null;
   const isWorkshopArrival = (regionId) => !!storyWorkshop && regionId === STORY_ARRIVAL_REGION;
   const isStoryProfile = (user) => !!user?.isTest && user.username?.startsWith("Dockside_");
   async function hasWorkshopCrossing(user, req, srv) {
-    if (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)) return false;
+    if (!user || (liveViceKeyStory && isStoryProfile(user)) || (!liveViceKeyStory && (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)))) return false;
     const homeId = room.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER?.buildingId;
     if (!homeId) return false;
     const records = await store.getMissionProgress(user.id);
@@ -222,6 +235,15 @@ export async function createGameServer(overrides = {}) {
       missionId === STORY_DEPARTURE_MISSION && status === "succeeded");
   }
 
+  async function getArrivalAccess(user) {
+    if (!liveViceKeyStory) return undefined;
+    if (!user?.onboarded || isStoryProfile(user)) return false;
+    if (await hasWorkshopCrossing(user)) return true;
+    const enrolled = (await store.getPlayerFlags(user.id, "story:vice-key-v1")).includes("story:vice-key-v1");
+    // Do not revoke a legacy account's former level-based access.
+    return !enrolled && isRegionUnlocked(STORY_ARRIVAL_REGION, user.level);
+  }
+  const liveStory = Object.freeze({ snapshot: () => baseWorkshop });
   let reviewMap = null;
   if (localDev?.readOnlyMap !== undefined) {
     if (!wakeUpBroke) throw new Error("Read-only map source is only supported for the local Wake Up Broke review.");
@@ -230,30 +252,43 @@ export async function createGameServer(overrides = {}) {
     reviewMap = result.map;
   }
   if (wakeUpBroke) reviewMap = withTravisOpeningAssets(reviewMap ?? loadRegionMap(DOCKSIDE_REGION));
-  const readMap = (id) => id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
+  const readMap = (id) => {
+    const map = id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
+    return liveViceKeyStory && id === DOCKSIDE_REGION ? withTravisOpeningAssets(map) : map;
+  };
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
+  let editorStoryError = null;
   const layoutFactory = (regionId) => {
     const map = readMap(regionId);
-    const isDocksideMap = docksidePlaytest && regionId === DOCKSIDE_REGION;
+    const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
     if (!isDocksideMap) return layout;
-    const locations = docksideLocations(map);
-    const wakeLayout = wakeUpBroke ? wakeUpBrokeLocations(map) : null;
-    const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
-    return {
-      ...layout,
-      initialParkedVehicles: wakeUpBroke ? [] : [locations.car],
-      docksidePlaytest: {
-        ...locations, wakeUpBroke: wakeLayout, travisOpening,
-        ...(storyWorkshop ? { workshop: storyWorkshop, workshopAnchors: {
-          ...martaLocations(map, { allowUnplaced: true }),
-          ...viceKeyLocations(map),
-        } } : {}),
-      },
-    };
+    try {
+      const locations = docksideLocations(map);
+      const wakeLayout = (wakeUpBroke || liveViceKeyStory) ? wakeUpBrokeLocations(map) : null;
+      const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
+      const storyLayout = {
+        ...layout,
+        initialParkedVehicles: liveViceKeyStory ? layout.initialParkedVehicles : wakeUpBroke ? [] : [locations.car],
+        docksidePlaytest: {
+          ...locations, wakeUpBroke: wakeLayout, travisOpening,
+          ...(liveViceKeyStory ? { live: true } : {}),
+          ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
+            ...martaLocations(map, { allowUnplaced: true }),
+            ...viceKeyLocations(map),
+          } } : {}),
+        },
+      };
+      editorStoryError = null;
+      return storyLayout;
+    } catch (error) {
+      if (!localDev) throw error;
+      editorStoryError = `${map.name}: ${error.message}`;
+      return layout;
+    }
   };
 
   const regionStatusPath =
@@ -275,6 +310,7 @@ export async function createGameServer(overrides = {}) {
   });
 
   const sockets = new Map(); // playerId -> { ws, roomId }
+  const wsInbound = { messages: 0, bytes: 0 }; // cumulative, for admin load dashboard rates
   const pendingJoins = new Map(); // playerId -> { ws, roomId }
   const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
   const lobbySockets = new Map(); // playerId -> ws
@@ -286,7 +322,7 @@ export async function createGameServer(overrides = {}) {
         lws.send(
           encodeMessage({
             type: "lobby_state",
-            ...roomRegistry.getLobbyState(lws.data.user.level),
+            ...roomRegistry.getLobbyState(lws.data.user.level, lws.data.storyArrivalAccess),
           })
         );
       } catch {}
@@ -333,6 +369,7 @@ export async function createGameServer(overrides = {}) {
     adminEmails: config.adminEmails,
     devMode: config.devMode,
     googleClientId: config.googleClientId,
+    ...(liveViceKeyStory ? { viceKeyStorySpawn: () => wakeUpBrokeLocations(readMap(DOCKSIDE_REGION)).spawn } : {}),
   });
 
   function notifyLobbyPlayer(playerId, payload) {
@@ -360,11 +397,19 @@ export async function createGameServer(overrides = {}) {
     }
   }
 
-  function scheduleRemovePlayer(playerId, roomId) {
+  function scheduleRemovePlayer(playerId, roomId, connectionId = null) {
     const targetRoom = roomId ? roomRegistry.getRoom(roomId) : room;
     const prev = pendingRemovals.get(playerId) || Promise.resolve();
     const p = prev
       .then(async () => {
+        if (connectionId) {
+          await vehicleService.releaseConnection({
+            playerId,
+            connectionId,
+            roomId: targetRoom?.roomId || roomId,
+            room: targetRoom,
+          });
+        }
         if (targetRoom) await targetRoom.removePlayer(playerId);
       })
       .catch(() => {})
@@ -392,19 +437,53 @@ export async function createGameServer(overrides = {}) {
       active.ws.data.state = SOCKET_STATE.CLOSING;
       active.ws.data.playerId = null;
       const roomId = active.roomId;
+      const connectionId = active.connectionId;
       active.ws.data.roomId = null;
+      active.ws.data.connectionId = null;
       clearHandshakeTimer(active.ws);
       try { active.ws.close(code, reason); } catch {}
-      scheduleRemovePlayer(id, roomId);
+      scheduleRemovePlayer(id, roomId, connectionId);
       kicked = true;
     }
     return kicked;
   };
 
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
+  // Only the direct local launcher exposes this; DEV_MODE alone is not sufficient.
+  const missionJumps = localDev && config.devMode && !config.trustProxy && isLoopbackIp(config.host) ? new Map() : null;
+  function missionRoom(id) {
+    const connection = sockets.get(id) ?? pendingJoins.get(id);
+    return (connection && roomRegistry.getRoom(connection.roomId)) || room;
+  }
+  function missionChoices(id) {
+    const targetRoom = missionRoom(id);
+    return {
+      regionId: targetRoom.regionId,
+      regionName: getRegion(targetRoom.regionId)?.name ?? targetRoom.regionId,
+      missions: targetRoom.missions.playtestChoices(),
+    };
+  }
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    missionPlaytest: missionJumps && {
+      choices: missionChoices,
+      jump(id, regionId, missionId) {
+        const choices = missionChoices(id);
+        if (regionId !== choices.regionId || !choices.missions.some((mission) => mission.id === missionId)) {
+          return { ok: false, message: "That mission is not available in the player's region. Reopen the picker." };
+        }
+        const targetRoom = missionRoom(id);
+        const player = sockets.has(id) ? targetRoom.players.get(id) : null;
+        if (player) {
+          const result = targetRoom.jumpMissionForPlaytest(player, missionId);
+          if (result.ok) missionJumps.delete(id);
+          return result;
+        }
+        missionJumps.set(id, { regionId, missionId });
+        return { ok: true, queued: true };
+      },
+    },
     getSettings: () => ({
       roomId: room.roomId,
       maxPlayers: room.maxPlayers,
@@ -425,11 +504,29 @@ export async function createGameServer(overrides = {}) {
     getRegions: () => roomRegistry.getRegionListForAdmin(),
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
-  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer });
+  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess });
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
   const featureRequestRoutes = createFeatureRequestRoutes({ auth, store });
+  const vehicleService = createVehicleOwnershipService({
+    store,
+    loadRegionMap: readMap,
+    serverInstanceId,
+    getLiveSession: (playerId) => {
+      const entry = sockets.get(playerId);
+      if (!entry || entry.ws?.data?.state !== SOCKET_STATE.ACTIVE) return null;
+      const liveRoom = entry.roomId ? roomRegistry.getRoom(entry.roomId) : null;
+      if (!liveRoom) return null;
+      return {
+        ws: entry.ws,
+        roomId: entry.roomId,
+        connectionId: entry.connectionId,
+        room: liveRoom,
+      };
+    },
+  });
+  const garageRoutes = createGarageRoutes({ auth, vehicleService });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -473,6 +570,7 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/__dockside-playtest") {
         if (!docksidePlaytest || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
         if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+        if (editorStoryError) return new Response(editorStoryError, { status: 503 });
         const token = bearer(req);
         const existing = token ? await auth.authenticate(token) : null;
         if (isStoryProfile(existing)) {
@@ -501,8 +599,31 @@ export async function createGameServer(overrides = {}) {
         }, { headers: { "Cache-Control": "no-store" } });
       }
 
+      if (localDev && req.method === "POST" && url.pathname === "/__editor-errors" && isDirectLocalRequest(req, srv)) {
+        try {
+          const body = await req.json();
+          const time = typeof body?.time === "string" ? body.time : new Date().toISOString();
+          const message = String(body?.message ?? "").slice(0, 1000);
+          const source = String(body?.source ?? "").slice(0, 400);
+          const stack = String(body?.stack ?? "").slice(0, 4000);
+          if (message) {
+            const logsDir = resolve(ROOT, "logs");
+            mkdirSync(logsDir, { recursive: true });
+            const lines = [`[${time}] ${message}${source ? ` (${source})` : ""}`];
+            if (stack) lines.push(stack);
+            appendFileSync(resolve(logsDir, "editor-errors.log"), lines.join("\n") + "\n\n", "utf8");
+          }
+          return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+        } catch {
+          return new Response(null, { status: 400 });
+        }
+      }
+
       if (localDev && req.method === "GET") {
         if (url.pathname === "/__dev") return Response.json(localDev.checkout);
+        if (url.pathname === "/__editor-errors" && isDirectLocalRequest(req, srv)) {
+          return Response.json(editorStoryError ? [editorStoryError] : [], { headers: { "Cache-Control": "no-store" } });
+        }
         if (url.pathname === "/__reload") {
           srv.timeout(req, 0);
           return localDev.reload.subscribe(req.signal);
@@ -542,8 +663,13 @@ export async function createGameServer(overrides = {}) {
           return Response.json({ ok: false, errors: check.errors }, { status: 400, headers: cors });
         }
         const targetPath = getRegionMapPath(regionId);
-        mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
-        writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+        try {
+          mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
+          writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+        } catch (error) {
+          if (!localDev) throw error;
+          return err(500, "map_write_failed", error.message, cors);
+        }
         clearMapCache(regionId);
         roomRegistry.refreshEmptyRoomsForRegion(regionId);
         return Response.json(
@@ -579,6 +705,12 @@ export async function createGameServer(overrides = {}) {
             defaultRoomPlayers: defaultStats.players,
             totalPlayers,
             queueLength: roomRegistry.queue.length,
+            connections: {
+              inGame: sockets.size,
+              lobby: lobbySockets.size,
+              pendingJoins: pendingJoins.size,
+            },
+            wsInbound: { ...wsInbound },
             vps: systemMonitor.getMetrics(roomRegistry.rooms.size),
             rooms: roomRegistry.getAllRoomStats(),
           },
@@ -603,7 +735,8 @@ export async function createGameServer(overrides = {}) {
           (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv))) ||
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
-          (await featureRequestRoutes(req, url, cors));
+          (await featureRequestRoutes(req, url, cors)) ||
+          (await garageRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);
@@ -619,6 +752,7 @@ export async function createGameServer(overrides = {}) {
             state: SOCKET_STATE.ACTIVE,
             user,
             lobbyTimer: null,
+            storyArrivalAccess: await getArrivalAccess(user),
             win: { t: 0, n: 0 },
           },
         });
@@ -630,7 +764,8 @@ export async function createGameServer(overrides = {}) {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
-        const workshopCrossing = await hasWorkshopCrossing(user, req, srv);
+        const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
+        const storyArrivalAccess = await getArrivalAccess(user);
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "game",
@@ -642,6 +777,7 @@ export async function createGameServer(overrides = {}) {
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
             workshopCrossing,
+            storyArrivalAccess,
             handshakeTimer: null,
             win: { t: 0, n: 0 },
           },
@@ -691,10 +827,11 @@ export async function createGameServer(overrides = {}) {
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
-              ...(reviewMap ? { readOnlyMap: true } : {}),
+              ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
+              ...(liveViceKeyStory && !editorStoryError ? { liveViceKeyStory: true, storyArrivalRegion: STORY_ARRIVAL_REGION } : {}),
               ...(storyWorkshop && isDirectLocalRequest(req, srv)
                 ? { storyWorkshop: true, storyArrivalRegion: STORY_ARRIVAL_REGION, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
-              ...(docksidePlaytest && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
+              ...(docksidePlaytest && !editorStoryError && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
             };
             const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
             const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
@@ -730,12 +867,12 @@ export async function createGameServer(overrides = {}) {
           lobbySockets.set(user.id, ws);
           roomRegistry.attachQueueNotifier(user.id, (p) => notifyLobbyPlayer(user.id, p));
           try {
-            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
           } catch {}
           ws.data.lobbyTimer = setInterval(() => {
             if (ws.data.state !== SOCKET_STATE.ACTIVE) return;
             try {
-              ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+              ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
             } catch {}
           }, 3000);
           ws.data.lobbyTimer.unref?.();
@@ -750,6 +887,8 @@ export async function createGameServer(overrides = {}) {
         }, NET_DEFAULTS.HANDSHAKE_TIMEOUT_MS);
       },
       async message(ws, raw) {
+        wsInbound.messages += 1;
+        wsInbound.bytes += typeof raw === "string" ? raw.length : (raw?.byteLength ?? raw?.length ?? 0);
         if (ws.data.state === SOCKET_STATE.CLOSING || ws.data.state === SOCKET_STATE.CLOSED || ws.data.state === SOCKET_STATE.ABORTED) {
           return;
         }
@@ -777,6 +916,7 @@ export async function createGameServer(overrides = {}) {
               playerId: user.id,
               username: user.username,
               level: user.level,
+              storyArrivalAccess: ws.data.storyArrivalAccess,
               regionId: msg.regionId || DEFAULT_REGION_ID,
               preferredRoomId: msg.roomId || null,
               notifyFn: (payload) => notifyLobbyPlayer(user.id, payload),
@@ -809,7 +949,7 @@ export async function createGameServer(overrides = {}) {
             roomRegistry.cancelQueue(user.id);
             ws.send(encodeMessage({ type: "lobby_queue_left" }));
           } else if (msg.type === "lobby_refresh") {
-            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level) }));
+            ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
           } else if (msg.type === C2S.PING) {
             ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
           }
@@ -841,7 +981,8 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
               return;
             }
-            if (isWorkshopArrival(targetRoom.regionId) && !ws.data.workshopCrossing) {
+            if ((isWorkshopArrival(targetRoom.regionId) && !ws.data.workshopCrossing) ||
+                (liveViceKeyStory && targetRoom.regionId === STORY_ARRIVAL_REGION && !ws.data.storyArrivalAccess)) {
               sendWsErrorAndClose(ws, "LEVEL_LOCKED", STORY_CROSSING_GUIDANCE, 4003);
               return;
             }
@@ -857,8 +998,8 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "REGION_DISABLED", `${region.name} is currently disabled.`, 4003);
               return;
             }
-            const storyArrival = isWorkshopArrival(targetRegionId);
-            if (storyArrival ? !ws.data.workshopCrossing : !isRegionUnlocked(targetRegionId, user.level)) {
+            const storyArrival = isWorkshopArrival(targetRegionId) || (liveViceKeyStory && targetRegionId === STORY_ARRIVAL_REGION);
+            if (storyArrival ? !(liveViceKeyStory ? ws.data.storyArrivalAccess : ws.data.workshopCrossing) : !isRegionUnlocked(targetRegionId, user.level)) {
               sendWsErrorAndClose(ws, "LEVEL_LOCKED",
                 storyArrival ? STORY_CROSSING_GUIDANCE : `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
               return;
@@ -910,9 +1051,11 @@ export async function createGameServer(overrides = {}) {
           kickPlayer(user.id, 4002, "taken_over");
 
           // Transition synchronously BEFORE any await
+          const connectionId = `conn_${crypto.randomUUID()}`;
           ws.data.state = SOCKET_STATE.JOINING;
           ws.data.roomId = targetRoomId;
-          pendingJoins.set(user.id, { ws, roomId: targetRoomId });
+          ws.data.connectionId = connectionId;
+          pendingJoins.set(user.id, { ws, roomId: targetRoomId, connectionId });
 
           // Wait for any in-flight disconnect checkpoint to flush before loading fresh state
           const inflightRemoval = pendingRemovals.get(user.id);
@@ -924,10 +1067,12 @@ export async function createGameServer(overrides = {}) {
             return;
           }
 
+          const jump = missionJumps?.get(user.id);
           const res = await targetRoom.addPlayer({
             id: user.id,
             username: user.username,
             profile: user,
+            playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
             sendFn: (payload) => ws.send(payload),
             closeFn: (code, reason) => ws.close(code, reason),
           });
@@ -936,7 +1081,7 @@ export async function createGameServer(overrides = {}) {
           if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id)?.ws !== ws) {
             if (pendingJoins.get(user.id)?.ws === ws) pendingJoins.delete(user.id);
             if (res.ok && !sockets.has(user.id)) {
-              scheduleRemovePlayer(user.id, targetRoomId);
+              scheduleRemovePlayer(user.id, targetRoomId, connectionId);
             }
             return;
           }
@@ -948,10 +1093,11 @@ export async function createGameServer(overrides = {}) {
             return;
           }
 
+          if (res.playtestMissionStarted && missionJumps?.get(user.id) === jump) missionJumps.delete(user.id);
           ws.data.state = SOCKET_STATE.ACTIVE;
           ws.data.playerId = res.player.id;
           ws.data.regionId = targetRoom.regionId;
-          sockets.set(res.player.id, { ws, roomId: targetRoomId });
+          sockets.set(res.player.id, { ws, roomId: targetRoomId, connectionId });
           // Do not gate the first playable frame on analytics writes.
           ws.data.playSession = store.startPlaySession({
             playerId: user.id,
@@ -962,6 +1108,14 @@ export async function createGameServer(overrides = {}) {
             return null;
           });
           ws.send(encodeMessage(res.welcomePayload));
+          // Replay recent global chat history (not gated on the first frame).
+          store.listChatMessages(50)
+            .then((messages) => {
+              if (ws.data.state === SOCKET_STATE.ACTIVE && messages.length > 0) {
+                ws.send(encodeMessage({ type: S2C.CHAT_HISTORY, messages }));
+              }
+            })
+            .catch((e) => console.warn("[chat] history failed:", e.message));
           return;
         }
 
@@ -979,14 +1133,18 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleVehicleExit(playerId);
         } else if (msg.type === C2S.DEV_SPAWN_CAR) {
           targetRoom.handleDevSpawnCar(playerId);
+        } else if (msg.type === C2S.RESPRAY_QUOTE || msg.type === C2S.RESPRAY_CONFIRM) {
+          void targetRoom.handleRespray(playerId, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);
         } else if (msg.type === C2S.MISSION_ACTION) {
           targetRoom.handleMissionAction(playerId, msg);
         } else if (msg.type === C2S.NPC_ACTION) {
           targetRoom.handleNpcAction(playerId, msg);
         } else if (msg.type === C2S.INTERIOR_ENTER) {
           targetRoom.handleInteriorEnter(playerId, msg.doorId);
+        } else if (msg.type === C2S.INTERIOR_MOVE) {
+          targetRoom.handleInteriorMove(playerId, msg);
         } else if (msg.type === C2S.INTERIOR_EXIT) {
-          targetRoom.handleInteriorExit(playerId);
+          targetRoom.handleInteriorExit(playerId, msg.visitId);
         } else if (msg.type === C2S.INTERIOR_TRANSACT) {
           targetRoom.handleInteriorTransact(playerId, msg);
         } else if (msg.type === C2S.PICKUP_CLAIM) {
@@ -995,7 +1153,27 @@ export async function createGameServer(overrides = {}) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
           if (!chatLimiter.check(playerId)) return;
-          targetRoom.broadcastGlobalChat(playerId, msg.text);
+          const text = String(msg.text ?? "")
+            .replace(/[\r\n\t]+/g, " ")
+            .trim()
+            .slice(0, 140);
+          if (!text) return;
+          const username =
+            targetRoom.players.get(playerId)?.username || ws.data.user?.username || "Player";
+          // Global chat: one channel for every room and island, persisted
+          // so history survives reconnects/travel/restarts. A DB hiccup
+          // must not eat the message — broadcast with a fallback id/time.
+          let message;
+          try {
+            message = await store.appendChatMessage({ playerId, username, text });
+          } catch (e) {
+            console.warn("[chat] persist failed:", e.message);
+            message = { id: crypto.randomUUID(), fromId: playerId, username, text, time: Date.now() };
+          }
+          const payload = encodeMessage({ type: S2C.CHAT, ...message });
+          for (const entry of sockets.values()) {
+            try { entry.ws.send(payload); } catch {}
+          }
         }
       },
       async close(ws, code, reason) {
@@ -1037,11 +1215,13 @@ export async function createGameServer(overrides = {}) {
           });
         }).catch((e) => console.warn("[analytics] endPlaySession failed:", e.message));
         if (playerId) {
+          const closingConnectionId = ws.data.connectionId;
           ws.data.playerId = null;
           ws.data.roomId = null;
+          ws.data.connectionId = null;
           if (sockets.get(playerId)?.ws === ws) {
             sockets.delete(playerId);
-            await scheduleRemovePlayer(playerId, roomId);
+            await scheduleRemovePlayer(playerId, roomId, closingConnectionId);
           }
         }
       },
@@ -1055,11 +1235,14 @@ export async function createGameServer(overrides = {}) {
     roomRegistry,
     systemMonitor,
     store,
+    vehicleService,
+    serverInstanceId,
     port,
     url: `http://127.0.0.1:${port}`,
     wsUrl: `ws://127.0.0.1:${port}/ws`,
     lobbyWsUrl: `ws://127.0.0.1:${port}/ws/lobby`,
     async stop() {
+      clearInterval(heartbeatTimer);
       for (const lws of lobbySockets.values()) {
         clearLobbyTimer(lws);
         try { lws.close(1001, "shutdown"); } catch {}
@@ -1071,6 +1254,7 @@ export async function createGameServer(overrides = {}) {
       }
       sockets.clear();
       pendingJoins.clear();
+      await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
       systemMonitor.stop();
       await roomRegistry.stop();
       server.stop(true);

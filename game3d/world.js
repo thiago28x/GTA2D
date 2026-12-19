@@ -1,7 +1,12 @@
+import { impoundColliders } from "../shared/impound-yard.js";
+import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
+import { beachShowerColliders } from "../shared/beach-shower.js";
+import { fenderBenderColliders } from "../shared/fender-bender-billboard.js";
+import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
-import { landHeight } from "../shared/island-math.js";
+import { hasTerrainGrade, landHeight, OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
@@ -32,9 +37,9 @@ import {
   buildIslandStaticLayout,
   getApproxBuildingSize,
   getAssetApproxSize,
-  getDriveThroughWallColliders,
-  viceKeyDrivingFootprint,
-  getRotatedAabbExtents,
+  getBuildingPartColliders,
+  buildingDrivingFootprint,
+  getBuildingColliderExtents,
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
 } from "../shared/island-layout.js";
@@ -192,6 +197,12 @@ export function populateIslandWorld(
     return getMainRoadZ(x, map) + 6.0;
   }
 
+  const lotOverrides = new Map();
+  if (applyMapObjects) {
+    for (const entry of map?.objects ?? []) {
+      if (entry.source === "default") lotOverrides.set(entry.id, entry);
+    }
+  }
   function placeIntegratedLot(lot) {
     const {
       id: lotId,
@@ -205,8 +216,7 @@ export function populateIslandWorld(
     } = lot;
 
     const childStartIdx = root.children.length;
-    const cleanRecipe = structuredClone(recipe);
-    if (cleanRecipe.features) cleanRecipe.features.yardBase = false;
+    const cleanRecipe = lotRecipe(recipe, lotOverrides.get(lotId));
 
     const { group } = buildProceduralHouse(cleanRecipe);
     group.position.set(x, 0, z);
@@ -220,9 +230,9 @@ export function populateIslandWorld(
 
     const arch = cleanRecipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(cleanRecipe, scale);
-    const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+    const rotExt = getBuildingColliderExtents(sz, rotY);
     const colliderRef = { x, z, rotY, body: sz.body, platform: sz.platform, halfW: rotExt.halfW, halfD: rotExt.halfD,
-      drivingFootprint: viceKeyDrivingFootprint(map, lotId, sz) };
+      drivingFootprint: buildingDrivingFootprint(map, lotId, sz) };
     colliders.push(colliderRef);
 
     const footprintRef = {
@@ -638,11 +648,11 @@ export function populateIslandWorld(
             if (lotEntry.poiRef) removedPois.add(lotEntry.poiRef);
           } else {
             const sz = getApproxBuildingSize(lotEntry.recipe, scale);
-            const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+            const rotExt = getBuildingColliderExtents(sz, rotY);
             lotEntry.colliderRef.rotY = rotY;
             lotEntry.colliderRef.body = sz.body;
             lotEntry.colliderRef.platform = sz.platform;
-            lotEntry.colliderRef.drivingFootprint = viceKeyDrivingFootprint(map, entry.id, sz);
+            lotEntry.colliderRef.drivingFootprint = buildingDrivingFootprint(map, entry.id, sz);
             lotEntry.colliderRef.x = obj.position.x;
             lotEntry.colliderRef.z = obj.position.z;
             lotEntry.colliderRef.halfW = rotExt.halfW;
@@ -680,7 +690,7 @@ export function populateIslandWorld(
             )) continue;
           }
         }
-        const created = createAssetObject(entry.assetType, entry.seed ?? 1);
+        const created = createAssetObject(entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText);
         if (!created) continue;
         const { obj, def } = created;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
@@ -689,7 +699,9 @@ export function populateIslandWorld(
         obj.scale.setScalar(scale * recipeScale);
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
-        if (map?.terrain?.elevationZones?.length) {
+        if (def.surface === "water") {
+          obj.position.y += OCEAN_SURFACE_Y;
+        } else if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
         root.add(obj);
@@ -708,17 +720,22 @@ export function populateIslandWorld(
           cullables.push({ obj, x: obj.position.x, z: obj.position.z, tier });
         }
 
+        const mailbox = manateeMailboxCollider(entry);
+        if (mailbox) colliders.push(mailbox);
+        colliders.push(...beachShowerColliders(entry));
+        colliders.push(...fenderBenderColliders(entry));
         if (entry.assetType?.startsWith("house:")) {
+          colliders.push(...impoundColliders(entry));
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
-          const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+          const rotExt = getBuildingColliderExtents(sz, rotY);
           if (!sz.isFlat) {
-            const walls = getDriveThroughWallColliders(sz, obj.position.x, obj.position.z, rotY);
+            const walls = getBuildingPartColliders(sz, obj.position.x, obj.position.z, rotY);
             if (walls) colliders.push(...walls);
             else colliders.push({
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,
-              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
+              drivingFootprint: buildingDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -745,16 +762,17 @@ export function populateIslandWorld(
             )) continue;
           }
         }
-        const obj = src.clone(true);
         const srcLot = lotEntriesById.get(src.userData?.stableId);
+        const recipe = srcLot && lotRecipe(srcLot.lot.recipe, entry);
+        const obj = recipe ? buildProceduralHouse(recipe).group : src.clone(true);
         obj.visible = true;
         obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
         obj.rotation.y = rotY;
-        obj.scale.setScalar(scale * (srcLot?.recipe?.modelScale ?? 1));
+        obj.scale.setScalar(scale * (recipe?.modelScale ?? 1));
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
-        if (map?.terrain?.elevationZones?.length) {
+        if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
         root.add(obj);
@@ -762,13 +780,13 @@ export function populateIslandWorld(
         if (entry.category === "building") {
           cullables.push({ obj, x: obj.position.x, z: obj.position.z, tier: "building" });
           if (srcLot) {
-            const sz = getApproxBuildingSize(srcLot.recipe, scale);
-            const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+            const sz = getApproxBuildingSize(recipe, scale);
+            const rotExt = getBuildingColliderExtents(sz, rotY);
             colliders.push({
               x: obj.position.x,
               z: obj.position.z,
               rotY, body: sz.body, platform: sz.platform,
-              drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz),
+              drivingFootprint: buildingDrivingFootprint(map, entry.id, sz),
               halfW: rotExt.halfW,
               halfD: rotExt.halfD,
             });
@@ -777,7 +795,7 @@ export function populateIslandWorld(
               z: obj.position.z,
               w: rotExt.halfW * 1.8,
               d: rotExt.halfD * 1.8,
-              color: srcLot.footprintRef.color,
+              color: recipe.palette?.roof || "#318264",
             });
           }
         }
@@ -813,7 +831,8 @@ export function populateIslandWorld(
     for (const obj of root.children) {
       if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
       const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
-      if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") && map?.terrain?.elevationZones?.length) {
+      if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") &&
+          hasTerrainGrade(map)) {
         obj.position.y += foundationOwner?.entry.foundation === "flatten"
           ? foundationOwner.foundationHeight ?? fitHouseFoundation(obj, map)
           : fitHouseFoundation(obj, map);

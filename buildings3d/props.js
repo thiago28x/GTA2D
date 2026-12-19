@@ -115,10 +115,12 @@ export function createWindow({
 
     const acBox = createWorldBox(acW, acH, acD, acBodyMat);
     acBox.position.set(0, -height * 0.5 + acH * 0.5 + 0.05, acD * 0.5 + 0.02);
+    acBox.userData.buildingProp = "acUnit";
     group.add(acBox);
 
     const vent = createWorldBox(acW * 0.72, acH * 0.55, 0.04, acVentMat);
     vent.position.set(0, -height * 0.5 + acH * 0.52 + 0.05, acD + 0.025);
+    vent.userData.buildingProp = "acUnit";
     group.add(vent);
   }
 
@@ -217,15 +219,18 @@ export function createFrontDoor({
       trimMaterial: trimMat,
     });
     awning.position.set(0, height + 0.06, 0.38);
+    awning.userData.buildingProp = "awning";
     group.add(awning);
 
     // Side brackets
     const bracketL = createWorldBox(0.06, 0.26, 0.55, trimMat);
     bracketL.position.set(-(width + 0.32) * 0.5, height - 0.02, 0.28);
+    bracketL.userData.buildingProp = "awning";
     group.add(bracketL);
 
     const bracketR = createWorldBox(0.06, 0.26, 0.55, trimMat);
     bracketR.position.set((width + 0.32) * 0.5, height - 0.02, 0.28);
+    bracketR.userData.buildingProp = "awning";
     group.add(bracketR);
   }
 

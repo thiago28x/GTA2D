@@ -1,5 +1,5 @@
 import { surfaceHeight } from "../shared/island-math.js";
-import { unpackUnit } from "../shared/police-wire.js";
+import { unpackPedestrian, unpackUnit } from "../shared/police-wire.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
@@ -45,20 +45,7 @@ export class PoliceView {
     this.units = [];
     this.people = [];
     const seen = new Set();
-    const people = state.people.map(
-      ([id, x, z, heading, presetId, pose, animPhase, patrol, dead, ejection]) => ({
-        id: "town_" + id,
-        x,
-        z,
-        heading,
-        presetId,
-        pose,
-        animPhase,
-        ejection,
-        dead: !!dead,
-        routineId: patrol ? "police_patrol" : "stroll",
-      }),
-    );
+    const people = state.people.map(unpackPedestrian);
     for (const target of [...state.units.map(unpackUnit), ...people]) {
       seen.add(target.id);
       let entry = this.entries.get(target.id);
@@ -69,6 +56,7 @@ export class PoliceView {
       const a = entry.actor;
       entry.target = target;
       entry.sinceSync = 0;
+      if (target.dead && !target.parked && entry.model) this.dispose(entry);
       if ((target.car || target.parked) && !entry.model) entry.model = cruiser(this.scene, target.heavy);
 
       if (target.shot && a.shot !== target.shot) onShot(target);
@@ -96,6 +84,7 @@ export class PoliceView {
     if (!entry.model) return;
     this.scene.remove(entry.model.group);
     entry.model.dispose();
+    entry.model = null;
   }
 
   update(dt, now) {

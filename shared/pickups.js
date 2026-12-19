@@ -23,7 +23,14 @@ export const PICKUP_TYPES = Object.freeze({
 
 // Caps keep dense maps from flooding the world; selection is deterministic
 // (sorted by anchor id), so client and server always agree.
-const PICKUP_CAPS = Object.freeze({ health: 6, armor: 4, ammo: 8, money: 12 });
+const PICKUP_CAPS = Object.freeze({ health: 2, armor: 1, ammo: 2, money: 4 });
+
+// Keep only one bonus per location and never stack bonuses from nearby lots.
+const MIN_BONUS_SPACING = 9;
+function overlapsBonus(point, placed) {
+  return placed.some(other => other.anchorId === point.anchorId ||
+    Math.hypot(other.x - point.x, other.z - point.z) < MIN_BONUS_SPACING);
+}
 
 const AMMO_WEAPONS = Object.freeze([
   Object.freeze({ weaponId: "pistol", amount: 36 }),
@@ -95,7 +102,9 @@ export function derivePickups(buildingAnchors = []) {
 
   const pickups = [];
   for (const [type, spots] of Object.entries(byType)) {
-    for (const spot of spots.slice(0, PICKUP_CAPS[type])) {
+    let count = 0;
+    for (const spot of spots) {
+      if (count >= PICKUP_CAPS[type]) break;
       const id = `pickup:${spot.anchor.id}:${type}`;
       const pickup = {
         id,
@@ -105,6 +114,7 @@ export function derivePickups(buildingAnchors = []) {
         z: Math.round(spot.z * 100) / 100,
         amount: PICKUP_TYPES[type].amount,
       };
+      if (overlapsBonus(pickup, pickups)) continue;
       if (type === "ammo") {
         const choice = AMMO_WEAPONS[hashString(id) % AMMO_WEAPONS.length];
         pickup.weaponId = choice.weaponId;
@@ -113,18 +123,19 @@ export function derivePickups(buildingAnchors = []) {
         pickup.amount = 50 + (hashString(id) % 6) * 10; // $50-$100
       }
       pickups.push(pickup);
+      count++;
     }
   }
   return pickups;
 }
 
 // ---------------------------------------------------------------------------
-// Golden flamingo collectibles: 20 hidden spots, $100 each, milestone
+// Golden flamingo collectibles: up to 6 hidden spots per region, $100 each, milestone
 // bonuses, per-player persistence (player_flags). Same event-driven claim
 // path as pickups; never respawn for a player who collected one.
 // ---------------------------------------------------------------------------
 
-export const COLLECTIBLE_COUNT = 20;
+export const COLLECTIBLE_COUNT = 6;
 export const COLLECTIBLE_REWARD = 100;
 export const COLLECTIBLE_MILESTONES = Object.freeze({ 5: 250, 10: 500, 15: 750, 20: 1000 });
 
@@ -138,10 +149,9 @@ function isTrailer(anchor) {
 /**
  * Derive up to COLLECTIBLE_COUNT flamingo spots from building anchors and
  * pier defs. Candidate spots are anchor-relative (backs, corners, pier
- * ends, water-tower base); selection is deterministic with a minimum
- * separation that relaxes only if the map is too sparse to reach 20.
- * Returns [{ id, anchorId, x, z }] — fewer than 20 only when the map has
- * almost no buildings/piers to hide behind.
+ * ends, water-tower base). Collectibles use the same spacing rule as
+ * ordinary pickups and can fall below the cap if there is no room.
+ * Returns [{ id, anchorId, x, z }].
  */
 export function deriveCollectibles(buildingAnchors = [], pierDefs = []) {
   const candidates = [];
@@ -193,15 +203,12 @@ export function deriveCollectibles(buildingAnchors = [], pierDefs = []) {
     (a, b) => a.priority - b.priority || hashString(a.id) - hashString(b.id),
   );
 
+  const pickups = derivePickups(buildingAnchors);
   const chosen = [];
-  for (const minSep of [9, 6, 3.5, 0]) {
-    for (const cand of candidates) {
-      if (chosen.length >= COLLECTIBLE_COUNT) break;
-      if (chosen.some((c) => c.id === cand.id)) continue;
-      if (chosen.some((c) => Math.hypot(c.x - cand.x, c.z - cand.z) < minSep)) continue;
-      chosen.push(cand);
-    }
+  for (const cand of candidates) {
     if (chosen.length >= COLLECTIBLE_COUNT) break;
+    if (overlapsBonus(cand, pickups) || overlapsBonus(cand, chosen)) continue;
+    chosen.push(cand);
   }
   return chosen
     .slice(0, COLLECTIBLE_COUNT)

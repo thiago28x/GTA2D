@@ -121,12 +121,19 @@ export function getNpc(npcId) {
 // with a portrait, then the higher tier, so character select shows the
 // cast face for storyline presets and never a second hardcoded list.
 const byBodyPreset = new Map();
+const crowdByBodyPreset = new Map();
 for (const card of cards) {
+  if (card.tier === NPC_TIER.CROWD) crowdByBodyPreset.set(card.bodyPreset,card);
   const prev = byBodyPreset.get(card.bodyPreset);
   const better = !prev
     || (card.portrait && !prev.portrait)
     || (Boolean(card.portrait) === Boolean(prev.portrait) && card.tier > prev.tier);
   if (better) byBodyPreset.set(card.bodyPreset, card);
+}
+
+/** A local extra can share a model with a story contact without using their identity. */
+export function crowdNpcForBodyPreset(presetId) {
+  return crowdByBodyPreset.get(presetId) ?? null;
 }
 
 /** Registry card that owns a body preset (character select avatars). */

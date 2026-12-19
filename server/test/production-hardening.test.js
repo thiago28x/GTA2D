@@ -40,6 +40,10 @@ describe("production HTTP hardening & config injection", () => {
       expect(resJs.status).toBe(200);
       expect(resJs.headers.get("content-type")).toContain("application/javascript");
 
+      const resNpcMap = await fetch(`${srv.url}/docs/npc-island-map.html`);
+      expect(resNpcMap.status).toBe(200);
+      expect(resNpcMap.headers.get("content-type")).toContain("text/html");
+
       // Sensitive files & server code MUST be blocked
       for (const blocked of [
         "/.env",

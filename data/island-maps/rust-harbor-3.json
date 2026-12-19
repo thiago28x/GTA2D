@@ -3,6 +3,11 @@
   "regionId": "rust-harbor-3",
   "name": "Rust Harbor",
   "mapScale": 1.3,
+  "pedestrians": {
+    "spacing": 40,
+    "limit": 420,
+    "roads": {}
+  },
   "terrain": {
     "halfLen": 316,
     "bridgeExtent": 350,

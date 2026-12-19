@@ -11,15 +11,23 @@ This is the implementation and rollout guide for the complete local Vice Key cha
 | 3 | Dockside Drop | Fetch / delivery | Separate SMS; marina pickup begins a 45-second delivery. |
 | 4 | Marta's Check-In | Passenger | 120-second fare to Laurel Bay; $350 on time or $175 late. |
 | 5 | Rosa's Diner Run | Fetch | Timed food delivery and empty crate return. |
-| 6 | Ray's Beach Rescue | Rescue | Four beach checkpoints, pick up the swimmer, then return them to the surf shop. |
+| 6 | Ray's Beach Pickup | Passenger | Drive through four beach checkpoints, pick up the swimmer on shore, then return them to the surf shop. |
 | 7 | Bob Fixes It | Escort / repair | Take Bob to the wreck; physically escort the Corsa to the garage. Drive that repaired Corsa on the test loop. Not a towing simulation. |
-| 8 | Jake's Boat Run | Delivery / escape | Car-based first version. Checkpoint delivery with actual one-star heat and a clean handoff. |
+| 8 | Jake's Marina Run | Delivery / escape | Pick up a crate at the marina by car, then lose one-star heat before the diner handoff. |
 | 9 | Luana's Getaway Test | Passenger / escape | Luana rides in the same car through five checkpoints and an actual two-star escape. |
 | 10 | Parole Check | Story choice | Tell Stephanie your side, drive without drawing police, and keep or tear Raul's flyer. |
 | 11 | Pay Redban | Branch / debt | Clean $1,500 delivery or $2,000 skim with heat. Pay $2,500 via one ledger settlement and unlock the Oyster Mill safehouse. Two optional courier runs can supply a shortfall. |
 | 12 | Leave Vice Key | Finale | Lose the police and reach the crossing. Settled debt plus the completed finale opens an actual Mangrove Bay playtest room at any level. |
 
 The **category is for browsing**, not a switch that changes gameplay. Gameplay comes from the ordered steps and their parameters. A fetch job and a passenger job both use the same zone check; the passenger job adds a matching pickup/drop-off pair and a late-pay rule. Combat, boat and plane are available as categories; those labels do not implement new objectives or claim that a vehicle has been tested.
+
+## Preview and edit a route
+
+Open Vice Key in [Map Editor](../map-editor.html), enter **Story Mode** and select a mission title. The purple dashes follow the game’s road navigator between ordered objectives. A shared marker such as **3/4** means both steps happen at that location. Return trips count toward the total distance even when they retrace the same street. A single-location scene gets one marker. A separate on-foot handoff uses a direct line.
+
+Select a choice to preview its effect on the next step. For **Pay Redban**, compare the bait shop and hotel routes. The safehouse is a reward and adds no driving leg. An **!** flags a missing location, including destinations on alternate branches. When a step is missing or roads are disconnected, the line stops at the gap.
+
+Select a step to inspect or move its pin. Check the other missions listed before changing a shared pin. **Fit route** returns to the full route, and **All editable pins** includes scene, vehicle and NPC positions. Save map changes with **Save File**. Reload the editor after saving mission definitions in the Workshop.
 
 ## Author a mission
 

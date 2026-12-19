@@ -20,6 +20,10 @@ The terminal shows the running branch and checkout. Browser assets live-reload, 
 
 The launcher uses `DATABASE_URL` from `.env`. Linked worktrees use the main checkout’s `.env` if they have no local one. The built-in PostgreSQL database starts on demand and keeps accounts in the main checkout’s `.pgdata` across restarts. A blank `DATABASE_URL` selects disposable in-memory accounts. Changing ports can require signing in again with the same account.
 
+## Shop interiors and NPCs
+
+Open `/buildings3d/index.html` on your local server, select **Interiors**, and choose **Play in Game · Offline** to test a room with the full game loaded. Start with the [interiors developer guide](docs/interiors.md) for NPC routines, keyboard dialogue, purchases, server validation, and how to add a venue.
+
 ## Project Structure
 
 ```

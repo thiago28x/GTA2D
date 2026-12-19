@@ -48,7 +48,46 @@
     } });
   }
 
-  function renderRow(u) {
+  function missionPicker(u) {
+    var details = el("details", {}, [el("summary", { textContent: "Jump to mission" })]);
+    var select = el("select", { ariaLabel: "Mission for " + u.username, disabled: true });
+    var status = el("small", { textContent: "" });
+    var path = "/admin/users/" + encodeURIComponent(u.id) + "/playtest-mission", choices;
+    var button = el("button", { type: "button", textContent: "Start fresh", disabled: true });
+    details.append(select, button, status);
+    details.ontoggle = function () {
+      if (!details.open) return;
+      select.disabled = button.disabled = true;
+      status.textContent = "Loading...";
+      api("GET", path).then(function (data) {
+        choices = data;
+        select.replaceChildren(el("option", { value: "", textContent: "Select a mission" }));
+        data.missions.forEach(function (m) {
+          select.appendChild(el("option", { value: m.id, textContent: m.title }));
+        });
+        status.textContent = data.missions.length ? data.regionName : "No playable missions here.";
+        select.disabled = !data.missions.length;
+      }).catch(function (e) { status.textContent = e.message; });
+    };
+    select.onchange = function () {
+      var mission = choices.missions.find(function (m) { return m.id === select.value; });
+      button.disabled = !mission;
+      status.textContent = mission && mission.vehicleModel ? "A matching vehicle is still required." : choices.regionName;
+    };
+    button.onclick = function () {
+      var missionId = select.value;
+      var mission = choices.missions.find(function (m) { return m.id === missionId; });
+      if (!mission || !confirm("Clear the current mission and start " + mission.title + " for " + u.username + "? This playtest won't award permanent rewards.")) return;
+      select.disabled = button.disabled = true;
+      api("POST", path, { missionId: missionId, regionId: choices.regionId }).then(function (b) {
+        say(b.queued ? mission.title + " will start when " + u.username + " joins " + choices.regionName + "."
+          : "Started " + mission.title + " for " + u.username + ".", true);
+      }).catch(function (e) { say(e.message); }).finally(function () { select.disabled = button.disabled = false; });
+    };
+    return details;
+  }
+
+  function renderRow(u, canJumpMissions) {
     var name = field(u.username, "name"), level = field(u.level, "num"), avatar = field(u.avatar, "mono"),
         mesh = field(u.playerMesh, "mono"), money = field(u.money, "num");
     var role = el("select", {}, [el("option", { value: "player", textContent: "player" }), el("option", { value: "admin", textContent: "admin" })]);
@@ -91,6 +130,7 @@
     }, "btn-danger"));
     actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
     actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
+    if (canJumpMissions) actions.appendChild(missionPicker(u));
     tr.appendChild(actions);
     return tr;
   }
@@ -164,7 +204,7 @@
     return api("GET", "/admin/users?limit=200&q=" + q).then(function (b) {
       window.__adminOk = true;
       rowsEl.textContent = "";
-      (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u)); });
+      (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u, b.missionPlaytest === true)); });
       document.getElementById("total").textContent = "Total: " + (b.total != null ? b.total : (b.users || []).length);
     }).then(function () {
       return api("GET", "/admin/regions").then(function (regData) {
@@ -200,6 +240,254 @@
       .catch(function (e) { say(e.message); })
       .then(function () { button.disabled = false; });
   });
+
+  /* ---------- server load dashboard ---------- */
+  var loadCardsEl = document.getElementById("load-cards");
+  var loadRoomRowsEl = document.getElementById("load-room-rows");
+  var loadHistory = {}, loadPeaks = {}, loadPrev = null, loadLastUptime = null;
+  function fmt(n, digits) { return n == null || !isFinite(n) ? "-" : Number(n).toFixed(digits == null ? 0 : digits); }
+  function fmtRate(bytesPerSec) {
+    if (bytesPerSec == null || !isFinite(bytesPerSec)) return "-";
+    if (bytesPerSec >= 1048576) return fmt(bytesPerSec / 1048576, 2) + " MB/s";
+    return fmt(bytesPerSec / 1024, bytesPerSec >= 10240 ? 0 : 1) + " KB/s";
+  }
+  function fmtUptime(sec) {
+    if (sec == null) return "-";
+    var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+    return (d ? d + "d " : "") + h + "h " + m + "m";
+  }
+  function makeCard(key, label, sparkCap) {
+    var card = el("div", { className: "load-card" });
+    var value = el("div", { className: "value", textContent: "-" });
+    var barFill = el("i");
+    var bar = el("div", { className: "load-bar" }, [barFill]);
+    var sub = el("div", { className: "sub" });
+    var peak = el("div", { className: "peak" });
+    var line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 28");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.appendChild(line);
+    card.append(el("div", { className: "label", textContent: label }), value, bar, sub, svg, peak);
+    loadCardsEl.appendChild(card);
+    loadHistory[key] = [];
+    return { key: key, card: card, value: value, barFill: barFill, sub: sub, peak: peak, line: line, sparkCap: sparkCap };
+  }
+  var cards = {
+    players: makeCard("players", "Players online"),
+    gameCpu: makeCard("gameCpu", "Game CPU (1 core = 100%)", 100),
+    tick: makeCard("tick", "Tick p95 (worst room)"),
+    lag: makeCard("lag", "Event-loop lag"),
+    rss: makeCard("rss", "Game memory (RSS)"),
+    out: makeCard("out", "Bandwidth out (snapshots)"),
+    inbound: makeCard("inbound", "Bandwidth in (inputs)"),
+    rooms: makeCard("rooms", "Rooms"),
+    disk: makeCard("disk", "Disk / uptime", 100)
+  };
+  function setCard(c, valueHtml, barPct, state, sub, sample, peakText) {
+    c.value.innerHTML = valueHtml;
+    c.barFill.style.width = Math.max(0, Math.min(100, barPct || 0)) + "%";
+    c.barFill.className = state || "";
+    c.card.className = "load-card" + (state ? " " + state : "");
+    c.sub.textContent = sub || "";
+    if (sample != null && isFinite(sample)) {
+      var hist = loadHistory[c.key];
+      hist.push(sample);
+      if (hist.length > 150) hist.shift();
+      if (loadPeaks[c.key] == null || sample > loadPeaks[c.key]) loadPeaks[c.key] = sample;
+      var max = c.sparkCap || Math.max.apply(null, hist.concat([1])) * 1.15;
+      c.line.setAttribute("points", hist.map(function (v, i) {
+        var x = hist.length > 1 ? (i / (hist.length - 1)) * 100 : 0;
+        var y = 27 - Math.max(0, Math.min(1, v / max)) * 25;
+        return x.toFixed(1) + "," + y.toFixed(1);
+      }).join(" "));
+    }
+    c.peak.textContent = typeof peakText === "function" ? peakText(loadPeaks[c.key]) : (peakText || "");
+  }
+  function stateFor(value, warnAt, badAt) {
+    if (value >= badAt) return "bad";
+    if (value >= warnAt) return "warn";
+    return "";
+  }
+  function renderLoad(h) {
+    var statusEl = document.getElementById("load-status");
+    var admissionEl = document.getElementById("load-admission");
+    document.getElementById("online").textContent = "Online: " + (h.totalPlayers != null ? h.totalPlayers : h.players);
+    if (!h.vps) {
+      statusEl.className = "badge badge-elevated";
+      statusEl.textContent = "players only";
+      admissionEl.textContent = "Detailed load metrics need an admin login.";
+      return;
+    }
+    var v = h.vps, rooms = h.rooms || [];
+    if (loadLastUptime != null && h.uptimeSec < loadLastUptime) { loadPrev = null; loadPeaks = {}; }
+    loadLastUptime = h.uptimeSec;
+    statusEl.className = "badge badge-" + (v.status || "off");
+    statusEl.textContent = v.status || "?";
+    admissionEl.textContent = "";
+    var admit = v.canAdmitPlayer || {}, spin = v.canSpinRoom || {};
+    var admitSpan = el("span", {
+      className: admit.ok ? "" : "bad",
+      textContent: admit.ok ? "admitting players" : "NOT admitting: " + (admit.reason || "")
+    });
+    var spinSpan = el("span", {
+      className: spin.ok ? "" : "bad",
+      textContent: spin.ok ? "can spin rooms" : "no new rooms: " + (spin.reason || "")
+    });
+    admissionEl.append(admitSpan, document.createTextNode(" · "), spinSpan);
+    document.getElementById("load-updated").textContent =
+      "updated " + new Date().toLocaleTimeString() + " · uptime " + fmtUptime(h.uptimeSec) + " · DB " + (h.dbMode || "-");
+
+    var now = Date.now();
+    var snapBytes = 0, snaps = 0, vehicles = { total: 0, traffic: 0, driven: 0 };
+    var worst = null;
+    rooms.forEach(function (r) {
+      snapBytes += r.snapshotBytes || 0;
+      snaps += r.snapshotsSent || 0;
+      if (r.vehicles) { vehicles.total += r.vehicles.total || 0; vehicles.traffic += r.vehicles.traffic || 0; vehicles.driven += r.vehicles.driven || 0; }
+      if (!worst || (r.tickP95Ms || 0) > (worst.tickP95Ms || 0)) worst = r;
+    });
+    var dt = loadPrev ? (now - loadPrev.t) / 1000 : 0;
+    function rate(current, previous) {
+      if (!loadPrev || dt <= 0 || current < previous) return null;
+      return (current - previous) / dt;
+    }
+    var outBps = rate(snapBytes, loadPrev && loadPrev.snapBytes);
+    var snapsPerSec = rate(snaps, loadPrev && loadPrev.snaps);
+    var inBps = rate(h.wsInbound ? h.wsInbound.bytes : 0, loadPrev && loadPrev.inBytes);
+    var inMsgsPerSec = rate(h.wsInbound ? h.wsInbound.messages : 0, loadPrev && loadPrev.inMsgs);
+    var roomOutBps = {};
+    rooms.forEach(function (r) {
+      roomOutBps[r.roomId] = loadPrev && loadPrev.roomBytes[r.roomId] != null
+        ? rate(r.snapshotBytes || 0, loadPrev.roomBytes[r.roomId]) : null;
+    });
+    loadPrev = {
+      t: now, snapBytes: snapBytes, snaps: snaps,
+      inBytes: h.wsInbound ? h.wsInbound.bytes : 0,
+      inMsgs: h.wsInbound ? h.wsInbound.messages : 0,
+      roomBytes: {}
+    };
+    rooms.forEach(function (r) { loadPrev.roomBytes[r.roomId] = r.snapshotBytes || 0; });
+
+    var totalPlayers = h.totalPlayers != null ? h.totalPlayers : 0;
+    var capPerRoom = rooms.length ? Math.max.apply(null, rooms.map(function (r) { return r.maxPlayers || 0; })) : 0;
+    var capacity = capPerRoom * (v.maxRoomsHard || rooms.length || 0);
+    var conn = h.connections || {};
+    cards.players.sparkCap = capacity || null;
+    cards.rooms.sparkCap = v.maxRoomsHard || null;
+    cards.rss.sparkCap = v.memoryHardCapMb || null;
+    setCard(cards.players,
+      fmt(totalPlayers) + (capacity ? " <small>/ " + capacity + " cap</small>" : ""),
+      capacity ? (totalPlayers / capacity) * 100 : 0,
+      (h.queueLength > 0) ? "warn" : stateFor(capacity ? totalPlayers / capacity : 0, 0.8, 0.95),
+      "queue " + (h.queueLength || 0) + " · lobby " + (conn.lobby || 0) + " · joining " + (conn.pendingJoins || 0),
+      totalPlayers, function (p) { return "peak " + fmt(p); });
+
+    var gameCpu = v.processCpuPct || 0;
+    setCard(cards.gameCpu,
+      fmt(gameCpu, 1) + "<small>%</small>", gameCpu, stateFor(gameCpu, 70, 90),
+      "whole box " + fmt(v.cpuPct, 1) + "% of " + (v.cores || "?") + " cores · load " +
+        (v.loadAvg ? v.loadAvg.map(function (n) { return fmt(n, 2); }).join(" / ") : "-"),
+      gameCpu, function (p) { return "peak " + fmt(p, 1) + "%"; });
+
+    var tickBudget = worst && worst.tickRate ? 1000 / worst.tickRate : 50;
+    var tickP95 = worst ? (worst.tickP95Ms || 0) : 0;
+    cards.tick.sparkCap = tickBudget;
+    setCard(cards.tick,
+      fmt(tickP95, 1) + "<small> ms / " + fmt(tickBudget) + " ms</small>",
+      (tickP95 / tickBudget) * 100,
+      stateFor(tickP95, v.tickSoftMs || 35, v.tickHardMs || 45),
+      worst ? worst.roomId + " avg " + fmt(worst.tickAvgMs, 1) + " · max " + fmt(worst.tickMaxMs, 1) +
+        " · snapshot build " + fmt(worst.snapshotMsAvg, 1) + " ms · " +
+        (worst.tickRate || "-") + "Hz tick / " + (worst.snapshotRate || "-") + "Hz snapshots" : "no rooms",
+      tickP95, function (p) { return "peak " + fmt(p, 1) + " ms"; });
+
+    var lag = v.eventLoopLagMs || 0;
+    cards.lag.sparkCap = v.eventLoopHardLagMs || 80;
+    setCard(cards.lag,
+      fmt(lag, 1) + "<small> ms</small>",
+      (lag / (v.eventLoopHardLagMs || 80)) * 100,
+      stateFor(lag, v.eventLoopSoftLagMs || 40, v.eventLoopHardLagMs || 80),
+      "soft cap " + (v.eventLoopSoftLagMs || 40) + " ms · hard cap " + (v.eventLoopHardLagMs || 80) + " ms",
+      lag, function (p) { return "peak " + fmt(p, 1) + " ms"; });
+
+    setCard(cards.rss,
+      fmt(v.rssMb) + "<small> MB / " + fmt(v.memoryHardCapMb) + " hard</small>",
+      (v.rssMb / (v.memoryHardCapMb || 1150)) * 100,
+      stateFor(v.rssMb, v.memorySoftCapMb || 950, v.memoryHardCapMb || 1150),
+      "heap " + fmt(v.heapUsedMb) + "/" + fmt(v.heapTotalMb) + " MB · system free " +
+        fmt((v.systemFreeMb || 0) / 1024, 1) + "/" + fmt((v.systemTotalMb || 0) / 1024, 1) + " GB · soft cap " + fmt(v.memorySoftCapMb) + " MB",
+      v.rssMb, function (p) { return "peak " + fmt(p) + " MB"; });
+
+    var outMbit = outBps == null ? null : (outBps * 8) / 1e6;
+    setCard(cards.out,
+      outMbit == null ? "-" : fmt(outMbit, 2) + "<small> Mbit/s</small>",
+      outMbit == null ? 0 : (outMbit / 200) * 100,
+      outMbit == null ? "" : stateFor(outMbit, 140, 180),
+      fmtRate(outBps) + (totalPlayers && outBps != null ? " · " + fmtRate(outBps / totalPlayers) + "/player" : "") +
+        " · " + fmt(snapsPerSec) + " snapshots/s" +
+        (snapsPerSec && outBps != null ? " · avg " + fmt(outBps / snapsPerSec / 1024, 1) + " KB" : "") +
+        " · bar vs 200 Mbit/s port",
+      outMbit, function (p) { return "peak " + fmt(p, 2) + " Mbit/s"; });
+
+    var inMbit = inBps == null ? null : (inBps * 8) / 1e6;
+    setCard(cards.inbound,
+      inMbit == null ? "-" : fmt(inMbit, 2) + "<small> Mbit/s</small>",
+      inMbit == null ? 0 : (inMbit / 200) * 100,
+      "",
+      fmtRate(inBps) + " · " + fmt(inMsgsPerSec) + " msgs/s" +
+        (totalPlayers && inMsgsPerSec != null ? " · " + fmt(inMsgsPerSec / totalPlayers, 1) + "/player/s" : ""),
+      inMbit, function (p) { return "peak " + fmt(p, 2) + " Mbit/s"; });
+
+    setCard(cards.rooms,
+      fmt(rooms.length) + "<small> / " + fmt(v.maxRoomsHard) + " max</small>",
+      v.maxRoomsHard ? (rooms.length / v.maxRoomsHard) * 100 : 0,
+      stateFor(rooms.length, (v.maxRoomsHard || 8) * 0.75, v.maxRoomsHard || 8),
+      "recommended max " + fmt(v.recommendedMaxRooms) + " · vehicles " + vehicles.total +
+        " (" + vehicles.traffic + " traffic, " + vehicles.driven + " driven)",
+      rooms.length, function (p) { return "peak " + fmt(p); });
+
+    var diskUsedPct = v.diskTotalMb ? ((v.diskTotalMb - v.diskFreeMb) / v.diskTotalMb) * 100 : null;
+    setCard(cards.disk,
+      diskUsedPct == null ? "-" : fmt(diskUsedPct, 1) + "<small>% disk</small>",
+      diskUsedPct || 0, diskUsedPct == null ? "" : stateFor(diskUsedPct, 85, 95),
+      v.diskTotalMb ? fmt((v.diskTotalMb - v.diskFreeMb) / 1024, 1) + "/" + fmt(v.diskTotalMb / 1024, 0) +
+        " GB used · uptime " + fmtUptime(h.uptimeSec) : "disk n/a · uptime " + fmtUptime(h.uptimeSec),
+      diskUsedPct, "");
+
+    loadRoomRowsEl.textContent = "";
+    rooms.slice().sort(function (a, b) { return (b.players || 0) - (a.players || 0); }).forEach(function (r) {
+      var tr = el("tr");
+      function td(n, num) {
+        var c = el("td", { className: num ? "num" : "" });
+        c.appendChild(document.createTextNode(n));
+        tr.appendChild(c);
+        return c;
+      }
+      td(r.roomId + (r.pinned ? " (pinned)" : ""));
+      td(r.regionId || "-");
+      td(fmt(r.players) + " / " + fmt(r.maxPlayers), true);
+      td(fmt(r.reservedTickets || 0), true);
+      td(fmt(r.tickAvgMs, 1) + " ms", true);
+      td(fmt(r.tickP95Ms, 1) + " ms", true);
+      td(fmt(r.tickMaxMs, 1) + " ms", true);
+      td(fmt(r.snapshotMsAvg, 1) + " ms", true);
+      td(fmtRate(roomOutBps[r.roomId]), true);
+      td(r.vehicles ? r.vehicles.traffic + "/" + r.vehicles.driven + "/" + r.vehicles.total : "-", true);
+      loadRoomRowsEl.appendChild(tr);
+    });
+    if (!rooms.length) {
+      var tr = el("tr");
+      tr.appendChild(el("td", { colSpan: 10, textContent: "No active rooms." }));
+      loadRoomRowsEl.appendChild(tr);
+    }
+  }
+  function pollLoad() {
+    if (document.hidden) return;
+    api("GET", "/health").then(renderLoad).catch(function () { /* keep last values */ });
+  }
+  pollLoad();
+  setInterval(pollLoad, 2000);
 
   var timer;
   qEl.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });

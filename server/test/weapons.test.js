@@ -5,6 +5,7 @@ import {
   WEAPONS_BY_ID,
   createLoadout,
   createRng,
+  chooseArcadeAim,
   fireWeapon,
   reloadWeapon,
   getAmmo,
@@ -41,6 +42,10 @@ describe("weapons catalogue & shooting simulation", () => {
       expect(typeof weapon.pellets).toBe("number");
       expect(typeof weapon.magSize).toBe("number");
       expect(typeof weapon.reloadSec).toBe("number");
+      const source = jsonData.weapons.find((entry) => entry.id === weapon.id);
+      for (const key of ["fireRate", "reloadSec", "magSize", "reserveMax"]) {
+        expect(weapon[key]).toBe(source[key]);
+      }
       expect(typeof weapon.holdStyle).toBe("string");
       expect(typeof weapon.driveBy).toBe("boolean");
     }
@@ -222,5 +227,68 @@ describe("weapons catalogue & shooting simulation", () => {
 
     reloadWeapon(loadout, "rifle");
     expect(getWeaponBloom(loadout, "rifle", 2500)).toBe(0);
+  });
+});
+
+describe("arcade aim assist", () => {
+  const source = { x: 0, z: 0 };
+  const npc = (id, x, z, type = "npc") => ({ id, x, z, radius: 0.65, type });
+  const car = { id: "car", x: -4, z: 9, halfW: 1, halfD: 2, heading: 0, type: "vehicle" };
+  const project = (target) => ({ x: 400 + 25 * target.x, y: 260, halfW: 10, halfH: 27 });
+  const pick = (targets, options = {}) => chooseArcadeAim({
+    source, heading: 0, range: 62, targets, project, ...options,
+  });
+
+  test("mouse picks an NPC near its visible silhouette or a car, not arbitrary neighbors", () => {
+    const civilian = npc("civilian", 4, 10);
+    expect(pick([civilian, car], { pointer: { x: 519, y: 230 } }).target.id).toBe("civilian");
+    expect(pick([civilian, car], { pointer: { x: 295, y: 270 } }).target.id).toBe("car");
+    expect(pick([civilian, car], { pointer: { x: 453, y: 255 } })).toBeNull();
+  });
+
+  test("touch prefers a visible officer to a near-heading civilian without excluding cars", () => {
+    const civilian = npc("civilian", -0.1, 8);
+    const officer = npc("officer", 3, 11, "police");
+    expect(pick([civilian, car, officer]).target.id).toBe("officer");
+    expect(pick([car]).target.id).toBe("car");
+    expect(pick([civilian]).target.id).toBe("civilian");
+    expect(pick([npc("bystander", -8, 9)])).toBeNull();
+    expect(pick([npc("behind", 0, -7, "police")])).toBeNull();
+  });
+
+  test("touch keeps its acquired target as they cross the cone, but lets go outside it", () => {
+    const next = npc("next", 0, 8, "police");
+    expect(pick([next, npc("held", 10, 7, "police")], { lockedId: "held" }).target.id).toBe("held");
+    expect(pick([next, npc("held", 12, 4, "police")], { lockedId: "held" }).target.id).toBe("next");
+    expect(pick([next, npc("held", 2, 16, "police")], {
+      lockedId: "held", project: (t) => t.id === "held" ? null : project(t),
+    }).target.id).toBe("next");
+  });
+
+  test("cover and closer shot candidates break a lock; dead, off-screen and unsupported targets cannot lock", () => {
+    const officer = npc("officer", 0, 12, "police");
+    const wall = { type: "collider", blocker: true, x: 0, z: 6, halfW: 3, halfD: 0.3 };
+    const atOfficer = { pointer: { x: 400, y: 255 }, lockedId: "officer" };
+    expect(pick([wall, officer], atOfficer)).toBeNull();
+    expect(pick([wall, officer], { lockedId: "officer" })).toBeNull();
+    const nearer = { ...car, x: 0, z: 6, assist: false };
+    expect(pick([nearer, officer], atOfficer)).toBeNull();
+    expect(pick([
+      { ...officer, ref: { dead: true } }, { ...officer, id: "too-far", z: 90 },
+      npc("another-player", 0, 8, "player"), { ...car, assist: false },
+    ])).toBeNull();
+  });
+
+  test("the assisted heading lands using the ordinary firearm ray; the raw near miss does not", () => {
+    const target = npc("civilian", 4, 10);
+    const assisted = pick([target], { pointer: { x: 511, y: 256 } });
+    const pistol = WEAPONS_BY_ID.pistol;
+    const shoot = (heading) => fireWeapon(
+      createLoadout({ owned: [pistol.id] }), pistol.id,
+      { x: Math.sin(heading) * 0.65, z: Math.cos(heading) * 0.65 },
+      heading, [target], 1000, () => 0.5,
+    );
+    expect(shoot(Math.atan2(5.25, 10)).hits).toHaveLength(0);
+    expect(shoot(assisted.heading).hits.map((hit) => hit.targetId)).toEqual(["civilian"]);
   });
 });

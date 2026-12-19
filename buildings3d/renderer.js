@@ -105,7 +105,7 @@ export class PixelBuildingRenderer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#68a33e");
+    this.scene.background = new THREE.Color("#303030");
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 80);
     this.camera.layers.enable(WORLD_SIGN_LAYER);
@@ -164,25 +164,29 @@ export class PixelBuildingRenderer {
 
   _setupPointerControls() {
     let dragMode = null;
+    let pointerId = null;
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     let lastX = 0;
     let lastY = 0;
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      if (e.button === 0) {
+      if (pointerId !== null) return;
+      if (e.button === 0 && !e.shiftKey) {
         dragMode = "orbit";
-      } else if (e.button === 1) {
+      } else if ([0, 1, 2].includes(e.button)) {
         dragMode = "pan";
       } else {
         return;
       }
       e.preventDefault();
+      pointerId = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
       this.canvas.setPointerCapture(e.pointerId);
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!dragMode) return;
+      if (pointerId !== e.pointerId) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -192,12 +196,15 @@ export class PixelBuildingRenderer {
         this.azimuth -= dx * 0.008;
         this.elevation = Math.max(0.22, Math.min(1.25, this.elevation + dy * 0.006));
       } else {
+        this.onPan?.();
         this.camera.updateMatrixWorld();
         const unitsPerPixel =
           (this.camera.top - this.camera.bottom) /
           Math.max(1, this.canvas.clientHeight || window.innerHeight);
         const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-        const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+        // Keep the orbit pivot on the same horizontal plane while panning.
+        const up = new THREE.Vector3(-Math.sin(this.azimuth), 0, -Math.cos(this.azimuth))
+          .divideScalar(Math.sin(this.elevation));
         this.target
           .addScaledVector(right, -dx * unitsPerPixel)
           .addScaledVector(up, dy * unitsPerPixel);
@@ -206,18 +213,22 @@ export class PixelBuildingRenderer {
       this.render();
     });
 
-    const endDrag = () => {
+    const endDrag = (e) => {
+      if (pointerId !== e.pointerId) return;
+      pointerId = null;
       dragMode = null;
     };
     this.canvas.addEventListener("pointerup", endDrag);
     this.canvas.addEventListener("pointercancel", endDrag);
+    this.canvas.addEventListener("lostpointercapture", endDrag);
 
     this.canvas.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.92 : 1.08;
-        this.zoom = Math.max(0.55, Math.min(2.4, this.zoom * factor));
+        const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1);
+        const factor = Math.exp(-Math.max(-200, Math.min(200, delta)) * (e.ctrlKey ? 0.01 : 0.0015));
+        this.zoom = Math.max(.05, Math.min(3.5, this.zoom * factor));
         this._updateCamera();
         this.render();
       },
@@ -245,10 +256,10 @@ export class PixelBuildingRenderer {
     this.render();
   }
 
-  snapIso(quadrant = 0) {
+  snapIso(quadrant = 0, zoom = 1) {
     this.azimuth = Math.PI * 0.25 + quadrant * (Math.PI * 0.5);
     this.elevation = Math.atan(Math.sin(Math.PI / 4));
-    this.zoom = 1.0;
+    this.zoom = zoom;
     this._updateCamera();
     this.render();
   }
@@ -269,12 +280,14 @@ export class PixelBuildingRenderer {
     this.camera.right = frustumHalfH * aspect;
     this.camera.top = frustumHalfH;
     this.camera.bottom = -frustumHalfH;
+    const distance = Math.max(this.distance, frustumHalfH * 1.2);
+    this.camera.far = Math.max(80, distance + frustumHalfH * 1.4);
     this.camera.updateProjectionMatrix();
 
     const cosE = Math.cos(this.elevation);
-    const x = this.target.x + this.distance * cosE * Math.sin(this.azimuth);
-    const y = this.target.y + this.distance * Math.sin(this.elevation);
-    const z = this.target.z + this.distance * cosE * Math.cos(this.azimuth);
+    const x = this.target.x + distance * cosE * Math.sin(this.azimuth);
+    const y = this.target.y + distance * Math.sin(this.elevation);
+    const z = this.target.z + distance * cosE * Math.cos(this.azimuth);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(this.target);
   }
@@ -319,18 +332,22 @@ export class PixelBuildingRenderer {
 
   render() {
     // 1. Render main shaded color + depth at low pixel resolution
+    this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
     // 2. Render normals at low pixel resolution for crisp crease outlines
+    this.camera.layers.disable(1);
     this.scene.overrideMaterial = this.normalMaterial;
     this.renderer.setRenderTarget(this.normalTarget);
     this.renderer.render(this.scene, this.camera);
     this.scene.overrideMaterial = null;
+    this.camera.layers.enable(1);
 
     // 3. Composite pixel-art image + outlines onto full canvas
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);
+    this.onAfterRender?.(this.camera);
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
-import { resolveGround, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
+import { resolveGround, resolveStandaloneFences, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
 import { createGrassTexture } from "../buildings3d/textures.js";
@@ -8,7 +8,7 @@ import { createGrassTexture } from "../buildings3d/textures.js";
 export function fitSitePads(pads, ground, id, lotId, options, map) {
   const owner = ground.getOwner(id);
 
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map);
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true);
   if (owner?.type === "building") {
     const automatic = options?.mode !== "original";
     const yard = pads.find(pad => pad.userData.lawn)?.parent;
@@ -20,7 +20,7 @@ export function fitSitePads(pads, ground, id, lotId, options, map) {
     }
     if (!automatic) return trimmed;
     for (const pad of pads) {
-      if (pad.userData.lawn || pad.userData.isDriveway) pad.visible = false;
+      if (pad.userData.lawn || (pad.userData.isDriveway && !pad.userData.keepPad)) pad.visible = false;
     }
   }
   return trimmed;
@@ -60,6 +60,8 @@ function fenceBoxes(layer, fences, map) {
     mesh.setMatrixAt(i,matrix);
     mesh.setColorAt(i,new THREE.Color(color));
   });
+  mesh.name = "Property fence boxes";
+  mesh.userData.staticWorldFrustumBatch = true;
   mesh.castShadow = mesh.receiveShadow = true;
   layer.add(mesh);
 }
@@ -83,10 +85,15 @@ export function createGroundLayer(map, ground) {
   for (const patch of patches) if (patch.source === "surface") replaced.add(patch.objectId);
   for (const group of groupPatchesByMaterialAndChunk(patches)) {
     const first = group.patches[0];
-    const material = new THREE.MeshLambertMaterial({color: first.color || "#aaa598"});
+    const material = new THREE.MeshLambertMaterial({
+      color: first.color || "#aaa598",
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const shapes = group.patches.flatMap(p => p.parts.map(polygonShape));
     const mesh = buildGradedCap(shapes,map,material);
-    mesh.position.y = first.height;
+    mesh.position.y = first.height + 0.025;
     layer.add(mesh);
   }
   const floorMeshes = addTerraces(layer,map,ground);
@@ -111,18 +118,21 @@ export function disposeGroundLayer(layer) {
   layer.userData.foundationTexture?.dispose();
 }
 
-// On maps without automatic landscaping, only build the requested terraces.
+// Keep authored landscaping intact on maps without automatic lots.
 export function standaloneTerraces(map) {
-  if (!map?.objects?.some(o => !o.deleted && o.foundation === "flatten")) return null;
-  const ground = resolveGround(map);
+  const terraces = map?.objects?.some(o => !o.deleted && o.foundation === "flatten");
+  const lines = map?.ground?.fenceLines?.length;
+  if (!terraces && !lines) return null;
+  const ground = terraces ? resolveGround(map) : null;
   const layer = new THREE.Group();
-  return {layer, floorMeshes:addTerraces(layer,map,ground), getOwner:ground.getOwner};
+  if (lines) fenceBoxes(layer, resolveStandaloneFences(map).fences, map);
+  return {layer, floorMeshes:ground ? addTerraces(layer,map,ground) : [], getOwner:id => ground?.getOwner(id)};
 }
 
 function addTerraces(layer,map,ground) {
   const floorMeshes = [];
   if (ground.flattenedLots?.length) {
-    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [] } };
+    const levelMap = { ...map, terrain: { ...(map.terrain || {}), elevationZones: [], flattenZones: [], heightEdits: null } };
     const texture = createGrassTexture("#7dc243", 901);
     layer.userData.foundationTexture = texture;
     for (const lot of ground.flattenedLots) {

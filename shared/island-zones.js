@@ -5,7 +5,8 @@ export const MAX_ZONE_CELLS = 20000;
 export const ZONE_TYPES = Object.freeze([
   { id:"commercial-budget", label:"Budget Commercial", color:"#e8a34b", mode:"commerce", pools:["shops","marina"] },
   { id:"commercial-premium", label:"High-End Commercial", color:"#d6538f", mode:"commerce", pools:["hotels","commercial"] },
-  { id:"housing-budget", label:"Affordable Housing", color:"#63b779", mode:"residential", pools:["family","trailer","stilt"] },
+  { id:"housing-budget", label:"Poors", color:"#63b779", mode:"residential", pools:["trailer","stilt"] },
+  { id:"housing-middle", label:"Middle Class", color:"#36c6c2", mode:"residential", pools:["family"] },
   { id:"housing-rich", label:"Rich Housing", color:"#5f9edf", mode:"residential", pools:["rich"] },
   { id:"industry", label:"Industrial", color:"#ab85e5", mode:"employment", pools:[] },
   { id:"farm", label:"Farm", color:"#c2ce63", mode:"agriculture", pools:[] },
@@ -17,7 +18,7 @@ export const PROTECTED_ZONE_TYPES=Object.freeze([
 ]);
 const PROTECTED_BY_ID=Object.fromEntries(PROTECTED_ZONE_TYPES.map(z=>[z.id,z]));
 const LEGACY=Object.freeze({
-  rich:"housing-rich",family:"housing-budget",stilt:"housing-budget",trailer:"housing-budget",
+  rich:"housing-rich",family:"housing-middle",stilt:"housing-budget",trailer:"housing-budget",
   hotels:"commercial-premium",commercial:"commercial-premium",shops:"commercial-budget",marina:"commercial-budget",
 });
 export const ZONE_BY_ID=Object.freeze(Object.fromEntries([...ZONE_TYPES,...PROTECTED_ZONE_TYPES].map(z=>[z.id,z])));

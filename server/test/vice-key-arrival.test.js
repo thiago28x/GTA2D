@@ -4,6 +4,7 @@ import { docksideLocations } from "../../shared/dockside-playtest.js";
 import { resolveGround, partsArea } from "../../shared/ground-resolver.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { isRoadPavement, roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { PAY_N_SPRAY_ID, resprayGarage } from "../../shared/pay-n-spray-location.js";
 import { withTravisOpeningAssets, travisOpeningLocations } from "../../shared/travis-opening-layout.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 
@@ -46,7 +47,27 @@ test("the Caminbro clears the marked garage apron and decorations follow its gar
   const repeated = withTravisOpeningAssets(moved);
   const parts = repeated.objects.filter(o => o.parentId === garage.id);
   expect(parts).toHaveLength(3);
-  expect(parts[0].pos[0]).toBeCloseTo(150 + Math.sin(-.83576662)*10.66,4);
-  expect(parts[0].pos[2]).toBeCloseTo(-46 + Math.cos(-.83576662)*10.66,4);
-  expect(base.objects.some(o => o.id.startsWith("story-pay-n-spray-frontage-"))).toBe(false);
+  expect(parts[0].pos[0]).toBeCloseTo(150 + Math.sin(moved.objects.find(o => o.id === garage.id).rotY)*10.66,4);
+  expect(parts[0].pos[2]).toBeCloseTo(-46 + Math.cos(moved.objects.find(o => o.id === garage.id).rotY)*10.66,4);
+  expect(base.objects.filter(o => o.id === PAY_N_SPRAY_ID)).toHaveLength(1);
+  expect(base.objects.filter(o => o.parentId === PAY_N_SPRAY_ID)).toHaveLength(3);
+});
+
+test("ordinary Vice Key and Travis Workshop share one usable physical garage", () => {
+  const regular = resprayGarage(base);
+  const workshop = resprayGarage(map);
+  expect(regular).toEqual(workshop);
+  expect(regular.approach).toEqual(travisOpeningLocations(map).PAY_N_SPRAY);
+  expect(resprayGarage(loadRegionMap("mangrove-bay-2"))).toBeNull();
+  const ordinaryColliders = buildIslandStaticLayout({ map: base }).colliders.concat(roadFurnitureColliders(base));
+  const road = [140.75, -33.78];
+  for (const vehicleRadius of [1.32, 1.48]) {
+    const waypoints = [road, [regular.approach.x, regular.approach.z], [regular.bay.x, regular.bay.z]];
+    for (let n = 1; n < waypoints.length; n++) {
+      const [x,z] = waypoints[n - 1], [tx,tz] = waypoints[n];
+      for (let i = 0; i <= 30; i++) {
+        expect(canMoveTo(x + (tx - x) * i / 30, z + (tz - z) * i / 30, ordinaryColliders, vehicleRadius, .1, base)).toBe(true);
+      }
+    }
+  }
 });

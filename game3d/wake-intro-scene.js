@@ -5,6 +5,7 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { portraitElement } from "./npc-ui.js";
 import { WAKE_INTRO_CUES, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
+import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { WAKE_CRASH_AT, WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "./wake-crash-stage.js";
 
 const END = 23.6;
@@ -45,7 +46,7 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
   const line = document.createElement("span");
   const skip = document.createElement("button");
   skip.type = "button";
-  skip.textContent = wakeText("wake.intro.skip");
+  skip.textContent = viceKeyText(wakeText("wake.intro.skip"));
   copy.append(speaker, line);
   subtitle.append(copy);
   wrapper.append(top, skip, subtitle);
@@ -85,11 +86,11 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
   let playing = false, startedAt = 0, lastCue = -2, didImpact = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function finish() {
+  function finish(remember = true) {
     if (!playing) return;
     playing = false;
     seen = true;
-    try { sessionStorage.setItem(seenKey, "1"); } catch {}
+    if (remember) try { sessionStorage.setItem(seenKey, "1"); } catch {}
     wrapper.hidden = true;
     if (playerGroup) playerGroup.visible = wasPlayerVisible;
     document.body.classList.remove("wake-cinematic");
@@ -192,7 +193,7 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
           nextPortrait.hidden = false;
         }
         speaker.textContent = (getNpc(id)?.name ?? id).split(" ")[0].toUpperCase();
-        line.textContent = wakeText(key);
+        line.textContent = viceKeyText(wakeText(key));
       }
     }
 
@@ -214,5 +215,5 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
     if (t >= END) finish();
   }
 
-  return { update, get playing() { return playing; }, get finished() { return seen; } };
+  return { update, cancel: () => finish(false), get playing() { return playing; }, get finished() { return seen; } };
 }

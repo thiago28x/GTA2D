@@ -1,3 +1,4 @@
+import { impoundColliders } from "./impound-yard.js";
 import { resolveMapGround } from "./ground-resolver.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -11,11 +12,57 @@ import {
   isOnLandOrBridge,
 } from "./island-math.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import {
+  getEffectiveParkingSpots,
+  isStoryTaxiDepot,
+  localOffsetToWorldSpot,
+  pickVehicleForParkingSpot,
+} from "./parking-spots.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { buildStiltPlatform } from "./stilt-house-layout.js";
+import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
+import { PARTIAL_OCEAN_VIEW, partialOceanViewBodyParts } from "./partial-ocean-view.js";
+import { VACANCY_ISSUES, vacancyIssuesBodyParts } from "./vacancy-issues.js";
+import { PALM_PENDING, palmPendingBodyParts } from "./palm-pending.js";
+import { PAR_WARS, parWarsBodyParts } from "./par-wars.js";
+import { SLIP_AND_SUE, slipAndSueBodyParts } from "./slip-and-sue.js";
+import { GATOR_ENCOUNTER, gatorEncounterBodyParts } from "./gator-encounter.js";
+import { SUNSHINE_STUNT_LOT, sunshineStuntBodyParts } from "./sunshine-stunt-lot.js";
+import { PEEL_STOP, peelStopBodyParts } from "./peel-stop.js";
+import { HURRICANE_PREP, hurricanePrepBodyParts } from "./hurricane-prep.js";
+import { FLAMINGO_TURF, flamingoTurfBodyParts } from "./flamingo-turf.js";
+import { FISHERMANS_TROPHY_WALL, fishermansTrophyBodyParts } from "./fishermans-trophy-wall.js";
+import { ALMOST_NEW_AUTO, almostNewAutoBodyParts } from "./almost-new-auto.js";
+import { WAVE_MALL, waveMallBodyParts } from "./wave-mall.js";
+import { LEGAL_CATCH, legalCatchBodyParts } from "./legal-catch.js";
+import { KNOT_YOUR_YACHT, knotYourYachtBodyParts } from "./knot-your-yacht.js";
+import { GATOR_CROSSING, gatorCrossingBodyParts } from "./gator-crossing.js";
+import { WRONG_TRAILER_RAMP, wrongTrailerRampBodyParts } from "./wrong-trailer-ramp.js";
+import { FUTURE_LUXURY_CONDOS, futureLuxuryCondosBodyParts } from "./future-luxury-condos.js";
+import { WALK_IT_OFF, walkItOffBodyParts } from "./walk-it-off.js";
+import { DEFINITELY_YOURS, definitelyYoursBodyParts } from "./definitely-yours.js";
+import { HUMAN_TOAST, humanToastBodyParts } from "./human-toast.js";
+import { REFUND_PELICAN, refundPelicanBodyParts } from "./refund-pelican.js";
+import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
+import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
+import { MELONS, melonsBodyParts } from "./melons.js";
+import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
+import { LAST_STOP, lastStopBodyParts } from "./last-stop.js";
+import { SUNBURN_DEPOT, sunburnDepotBodyParts } from "./sunburn-depot.js";
+import { BAD_DECISIONS_DELI, badDecisionsDeliBodyParts } from "./bad-decisions-deli.js";
+import { WHISPER_QUIET_AIRBOATS, whisperQuietAirboatsBodyParts } from "./whisper-quiet-airboats.js";
+import { POND_HOPPER_AIR, pondHopperBodyParts } from "./pond-hopper-air.js";
+import { manateeMailboxCollider } from "./manatee-mailbox.js";
+import { beachShowerColliders } from "./beach-shower.js";
+import { fenderBenderColliders } from "./fender-bender-billboard.js";
+import { NO_QUESTIONS_STORAGE, noQuestionsStorageBodyParts } from "./no-questions-storage.js";
+import { SOFA_KING_TIRED, sofaKingTiredBodyParts } from "./sofa-king-tired.js";
+import { BEIGE_COMPLIANCE, beigeComplianceBodyParts } from "./beige-compliance.js";
+import { SUDDEN_FOAM, suddenFoamBodyParts } from "./sudden-foam.js";
+import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -43,8 +90,8 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     bungalow: "mainWing", porchCottage: "cottage", mobileHome: "mobile",
     stiltHouse: "stilt", roadsideStand: "stand", miamiHotel: "hotel",
     commercialHall: "commercial", civicStation: "civic", ammuNation: "ammu", donutShop: "donut",
-    travisMotorhome: "dimensions", payNSpray: "dimensions",
-    tikiBar: "bar", neonBar: "bar", fishBar: "bar",
+    travisMotorhome: "dimensions", payNSpray: "dimensions", brainFreezeBureau: "sherbetKiosk", threeSips: "coffeeWindow",
+    tikiBar: "bar", neonBar: "bar", fishBar: "bar", midnightBar: "bar", cluckTilDawn: "cluck", crustIssues: "commercial",
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
@@ -53,12 +100,15 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
     [w,d,z] = [12,8,6.2-depth/2];
   }
-  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar", "cluckTilDawn"].includes(arch)) {
     // Body is the shop at the back of the parcel; the lot in front stays
     // drivable/parkable, so the collider must not cover the whole parcel.
     const lotDepth = cfg?.lotDepth || 14.8;
     z = -lotDepth / 2 + 0.3 + (d || 5.6) / 2;
   }
+  if (arch === "crustIssues") z = -cfg.parking.depth / 2 + .3 + d / 2;
+  if (arch === "threeSips") z = -(cfg.lotDepth - d) / 2 + .26;
+  if (arch === "brainFreezeBureau") z = -(cfg.lotDepth - d) / 2 + .24;
   if (arch === "commercialHall" && cfg?.parking) {
     // Integrated lot in front: body (shop) sits at the back of the parcel.
     z = -(cfg.parking.depth || 9.4) / 2;
@@ -74,6 +124,95 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     halfD: d ? d*factor/2 : size.radiusZ,
     offsetZ: z*factor,
   };
+  // Parking pads and decorative shop frontage are never solid parcel-sized obstacles.
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar", "cluckTilDawn", "crustIssues", "threeSips", "brainFreezeBureau"].includes(arch)
+      || arch === "roadsideStand" || (arch === "commercialHall" && cfg?.variant !== "boatShed")) {
+    size.shopDriveShape = size.body;
+    if (arch === "tikiBar") {
+      // The octagonal raised deck, not the nominal recipe rectangle, protects the hut.
+      const deckHalf = 5.9 * Math.cos(Math.PI / 8) * factor;
+      size.shopDriveShape = { ...size.body, halfW: deckHalf, halfD: deckHalf };
+    } else if (arch === "neonBar" || arch === "fishBar") {
+      // The modeled wing is a real wall, but the empty corners around it are not.
+      const wing = arch === "neonBar"
+        ? { offsetX: w / 2 - 1.85, offsetZ: z + d / 2 + 1.2, halfW: 1.85, halfD: 2.3 }
+        : { offsetX: -w / 2 - 0.6, offsetZ: z - 0.4, halfW: 2.2, halfD: 2.6 };
+      size.shopDriveShape = { ...size.body, wings: [
+        Object.fromEntries(Object.entries(wing).map(([k, v]) => [k, v * factor])),
+      ] };
+    }
+  }
+  if (arch === "floridaSuburban") {
+    const layout = suburbanLayout(recipe);
+    size.bodyParts = suburbanPartBoxes(layout, factor);
+    const { minX, maxX, minZ, maxZ } = suburbanBodyBounds(layout);
+    size.body = {
+      halfW: Math.max(-minX, maxX) * factor, halfD: (maxZ-minZ) * factor / 2,
+      offsetZ: (minZ+maxZ) * factor / 2,
+    };
+  }
+  if (arch === "legalCatch") {
+    size.bodyParts = legalCatchBodyParts(factor);
+    const [{ halfW, halfD, z:offsetZ }] = size.bodyParts;
+    size.body = { halfW, halfD, offsetZ };
+  }
+  if (arch === "partialOceanView") {
+    size.bodyParts = partialOceanViewBodyParts(factor);
+    const [{ halfW, halfD, z:offsetZ }] = size.bodyParts;
+    size.body = { halfW, halfD, offsetZ };
+  }
+  if (arch === "vacancyIssues") {
+    size.bodyParts = vacancyIssuesBodyParts(factor);
+    const [{halfW,halfD,z:offsetZ}] = size.bodyParts;
+    size.body = {halfW,halfD,offsetZ};
+  }
+  if (arch === "knotYourYacht") size.bodyParts = knotYourYachtBodyParts(factor);
+  if (arch === "palmPending") size.bodyParts = palmPendingBodyParts(factor);
+  if (arch === "parWars") size.bodyParts = parWarsBodyParts(factor);
+  if (arch === "slipAndSue") size.bodyParts = slipAndSueBodyParts(factor);
+  if (arch === "gatorEncounter") size.bodyParts = gatorEncounterBodyParts(factor);
+  if (arch === "sunshineStuntLot") size.bodyParts = sunshineStuntBodyParts(factor);
+  if (arch === "peelStop") size.bodyParts = peelStopBodyParts(factor);
+  if (arch === "flamingoTurf") size.bodyParts = flamingoTurfBodyParts(factor);
+  if (arch === "fishermansTrophyWall") size.bodyParts = fishermansTrophyBodyParts(factor);
+  if (arch === "humanToast") size.bodyParts = humanToastBodyParts(factor);
+  if (arch === "refundPelican") size.bodyParts = refundPelicanBodyParts(factor);
+  if (arch === "almostNewAuto") size.bodyParts = almostNewAutoBodyParts(factor);
+  if (arch === "sofaKingTired") size.bodyParts = sofaKingTiredBodyParts(factor);
+  if (arch === "beigeCompliance") size.bodyParts = beigeComplianceBodyParts(factor);
+  if (arch === "waveMall") size.bodyParts = waveMallBodyParts(factor);
+  if (arch === "gatorCrossing") size.bodyParts = gatorCrossingBodyParts(factor);
+  if (arch === "hurricanePrep") size.bodyParts = hurricanePrepBodyParts(factor);
+  if (arch === "wrongTrailerRamp") size.bodyParts = wrongTrailerRampBodyParts(factor);
+  if (arch === "futureLuxuryCondos") size.bodyParts = futureLuxuryCondosBodyParts(factor);
+  if (arch === "walkItOff") size.bodyParts = walkItOffBodyParts(factor);
+  if (arch === "definitelyYours") size.bodyParts = definitelyYoursBodyParts(factor);
+  if (arch === "cherryPoppers") size.bodyParts = cherryPoppersBodyParts(factor);
+  if (arch === "gatorGals") {
+    const layout = gatorGalsLayout(recipe);
+    size.bodyParts = gatorGalsBodyParts(factor,layout);
+    const {w,d,z} = layout.body;
+    size.body = { halfW:w*factor/2, halfD:d*factor/2, offsetZ:z*factor };
+  }
+  if (arch === "melons") {
+    size.bodyParts=melonsBodyParts(factor);
+    const {w,d,z}=MELONS.body;
+    size.body={halfW:w*factor/2,halfD:d*factor/2,offsetZ:z*factor};
+  }
+  if (arch === "tacoTantrum") {
+    size.bodyParts=tacoTantrumBodyParts(factor);
+    const {body,entry,kitchen}=TACO_TANTRUM;
+    const back=body.z-body.d/2, front=entry.z+entry.d/2;
+    const halfW=Math.max(-body.x+body.w/2,kitchen.x+kitchen.w/2);
+    size.body={halfW:halfW*factor,halfD:(front-back)*factor/2,offsetZ:(front+back)*factor/2};
+  }
+  if (arch === "lastStop") size.bodyParts = lastStopBodyParts(factor);
+  if (arch === "sunburnDepot") size.bodyParts = sunburnDepotBodyParts(factor);
+  if (arch === "badDecisionsDeli") size.bodyParts = badDecisionsDeliBodyParts(factor);
+  if (arch === "whisperQuietAirboats") size.bodyParts = whisperQuietAirboatsBodyParts(factor);
+  if (arch === "pondHopperAir") size.bodyParts = pondHopperBodyParts(factor);
+  if (arch === "noQuestionsStorage") size.bodyParts = noQuestionsStorageBodyParts(factor);
+  if (arch === "suddenFoam") size.bodyParts = suddenFoamBodyParts(factor);
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
@@ -83,6 +222,162 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
 function lotSize(recipe, scale) {
   const arch = recipe?.archetype || "bungalow";
   const effectiveScale = scale * (recipe?.modelScale ?? 1);
+  if (arch === "threeSips") {
+    const { lotWidth, lotDepth } = recipe.coffeeWindow;
+    const w = lotWidth * effectiveScale, d = lotDepth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "brainFreezeBureau") {
+    const { lotWidth, lotDepth } = recipe.sherbetKiosk;
+    const w = lotWidth * effectiveScale, d = lotDepth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "gatorCrossing") {
+    const w = GATOR_CROSSING.width * effectiveScale, d = GATOR_CROSSING.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "hurricanePrep") {
+    const w = HURRICANE_PREP.lotWidth * effectiveScale, d = HURRICANE_PREP.lotDepth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "flamingoTurf") {
+    const w = FLAMINGO_TURF.lotWidth * effectiveScale, d = FLAMINGO_TURF.lotDepth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "floridaSuburban") {
+    const [w, d] = suburbanLayout(recipe).lot.map(n => n * effectiveScale);
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "cherryPoppers" || arch === "gatorGals") {
+    const parcel = arch === "gatorGals" ? gatorGalsLayout(recipe) : CHERRY_POPPERS;
+    const w = parcel.lotW * effectiveScale, d = parcel.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "melons") {
+    const w=MELONS.lotW*effectiveScale, d=MELONS.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "tacoTantrum") {
+    const w=TACO_TANTRUM.lotW*effectiveScale, d=TACO_TANTRUM.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "crustIssues") {
+    const { lotWidth, depth } = recipe.commercial.parking;
+    const w = lotWidth * effectiveScale, d = depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "lastStop") {
+    const w = LAST_STOP.lotW * effectiveScale, d = LAST_STOP.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "sunburnDepot") {
+    const w = SUNBURN_DEPOT.lotW * effectiveScale, d = SUNBURN_DEPOT.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "legalCatch") {
+    const w = LEGAL_CATCH.lotW * effectiveScale, d = LEGAL_CATCH.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "badDecisionsDeli") {
+    const w = BAD_DECISIONS_DELI.lotW * effectiveScale, d = BAD_DECISIONS_DELI.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "partialOceanView") {
+    const w = PARTIAL_OCEAN_VIEW.lotW * effectiveScale, d = PARTIAL_OCEAN_VIEW.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "vacancyIssues") {
+    const w = VACANCY_ISSUES.lotW * effectiveScale, d = VACANCY_ISSUES.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "knotYourYacht") {
+    const w = KNOT_YOUR_YACHT.lotW * effectiveScale, d = KNOT_YOUR_YACHT.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "whisperQuietAirboats") {
+    const w = WHISPER_QUIET_AIRBOATS.lotW * effectiveScale, d = WHISPER_QUIET_AIRBOATS.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "palmPending") {
+    const w = PALM_PENDING.lotW * effectiveScale, d = PALM_PENDING.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "parWars") {
+    const w = PAR_WARS.width * effectiveScale, d = PAR_WARS.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "slipAndSue") {
+    const w = SLIP_AND_SUE.width * effectiveScale, d = SLIP_AND_SUE.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "gatorEncounter") {
+    const w = GATOR_ENCOUNTER.width * effectiveScale, d = GATOR_ENCOUNTER.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "sunshineStuntLot") {
+    const w = SUNSHINE_STUNT_LOT.width * effectiveScale, d = SUNSHINE_STUNT_LOT.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "pondHopperAir") {
+    const w=POND_HOPPER_AIR.width*effectiveScale, d=POND_HOPPER_AIR.depth*effectiveScale;
+    return { w,d,radiusX:w/2,radiusZ:d/2 };
+  }
+  if (arch === "wrongTrailerRamp") {
+    const w = WRONG_TRAILER_RAMP.lotW * effectiveScale, d = WRONG_TRAILER_RAMP.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "futureLuxuryCondos") {
+    const w = FUTURE_LUXURY_CONDOS.lotW * effectiveScale, d = FUTURE_LUXURY_CONDOS.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "walkItOff") {
+    const w = WALK_IT_OFF.lotW * effectiveScale, d = WALK_IT_OFF.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "definitelyYours") {
+    const w = DEFINITELY_YOURS.lotW * effectiveScale, d = DEFINITELY_YOURS.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "noQuestionsStorage") {
+    const w = NO_QUESTIONS_STORAGE.lotW * effectiveScale, d = NO_QUESTIONS_STORAGE.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "humanToast") {
+    const w = HUMAN_TOAST.lotW * effectiveScale, d = HUMAN_TOAST.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "refundPelican") {
+    const w=REFUND_PELICAN.lotW*effectiveScale, d=REFUND_PELICAN.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "almostNewAuto") {
+    const w=ALMOST_NEW_AUTO.lotW*effectiveScale, d=ALMOST_NEW_AUTO.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "sofaKingTired") {
+    const w=SOFA_KING_TIRED.lotW*effectiveScale, d=SOFA_KING_TIRED.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "beigeCompliance") {
+    const w = BEIGE_COMPLIANCE.lotW * effectiveScale, d = BEIGE_COMPLIANCE.lotD * effectiveScale;
+    return { w, d, radiusX:w/2, radiusZ:d/2 };
+  }
+  if (arch === "suddenFoam") {
+    const w = SUDDEN_FOAM.lotW * effectiveScale, d = SUDDEN_FOAM.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "peelStop") {
+    const w = PEEL_STOP.width * effectiveScale, d = PEEL_STOP.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "fishermansTrophyWall") {
+    const w = FISHERMANS_TROPHY_WALL.lotW * effectiveScale, d = FISHERMANS_TROPHY_WALL.lotD * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (arch === "waveMall") {
+    const w = WAVE_MALL.width * effectiveScale, d = WAVE_MALL.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
   if (arch === "travisMotorhome" || arch === "payNSpray") {
     const { width, depth, bayHalfWidth } = recipe.dimensions;
     const w = width * effectiveScale, d = depth * effectiveScale;
@@ -126,8 +421,8 @@ function lotSize(recipe, scale) {
       radiusZ: ((cfg.depth || 6.0) * 0.5 + 0.5) * effectiveScale,
     };
   }
-  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar"].includes(arch)) {
-    const cfg = recipe.ammu || recipe.donut || recipe.bar || {};
+  if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar", "cluckTilDawn"].includes(arch)) {
+    const cfg = recipe.ammu || recipe.donut || recipe.bar || recipe.cluck || {};
     const lotW = cfg.lotWidth || 14.6;
     const lotD = cfg.lotDepth || 14.8;
     return {
@@ -160,6 +455,15 @@ function lotSize(recipe, scale) {
     const radiusZ = 6.7 * effectiveScale;
     return { w: radiusX * 2, d: radiusZ * 2, radiusX, radiusZ };
   }
+  if (arch === "enclosedGarage") {
+    const dims = ENCLOSED_GARAGE_DIMS[recipe.variant || "single"] || ENCLOSED_GARAGE_DIMS.single;
+    return {
+      w: (dims.w + 0.6) * effectiveScale,
+      d: (dims.d + 0.6) * effectiveScale,
+      radiusX: ((dims.w + 0.6) * 0.5) * effectiveScale,
+      radiusZ: ((dims.d + 0.6) * 0.5) * effectiveScale,
+    };
+  }
   if (arch === "bungalow") return { w: 9.2 * effectiveScale, d: 6.2 * effectiveScale, radiusX: 4.5 * effectiveScale, radiusZ: 3.3 * effectiveScale };
   if (arch === "stiltHouse") return { w: 6.8 * effectiveScale, d: 5.6 * effectiveScale, radiusX: 3.5 * effectiveScale, radiusZ: 2.9 * effectiveScale };
   if (arch === "roadsideStand") return { w: 4.6 * effectiveScale, d: 3.6 * effectiveScale, radiusX: 2.4 * effectiveScale, radiusZ: 1.9 * effectiveScale };
@@ -175,7 +479,8 @@ const VICE_KEY_OPEN_FRONTAGE = new Set([
   "vk-lot-37", "vk-lot-225", "vk-lot-227", "vk-lot-239", "vk-lot-280",
 ]);
 
-export function viceKeyDrivingFootprint(map, id, size) {
+export function buildingDrivingFootprint(map, id, size) {
+  if (size.shopDriveShape) return size.shopDriveShape;
   if (map?.regionId !== "vice-key-1") return undefined;
   if (VICE_KEY_OPEN_FRONTAGE.has(id) && size.body) return size.body;
   return { halfW: size.radiusX, halfD: size.radiusZ, offsetZ: 0 };
@@ -190,8 +495,33 @@ export function getRotatedAabbExtents(radiusX, radiusZ, rotY = 0) {
   };
 }
 
-/** Side walls for an open workshop bay, leaving its centerline open at any rotation. */
-export function getDriveThroughWallColliders(size, x, z, rotY = 0) {
+/** Index the entire lot and any real structure that overhangs it. */
+export function getBuildingColliderExtents(size, rotY) {
+  let radiusX = size.radiusX, radiusZ = size.radiusZ;
+  const shape = size.shopDriveShape;
+  if (shape) {
+    for (const part of [shape, ...(shape.wings ?? [])]) {
+      radiusX = Math.max(radiusX, Math.abs(part.offsetX ?? 0) + part.halfW);
+      radiusZ = Math.max(radiusZ, Math.abs(part.offsetZ) + part.halfD);
+    }
+  }
+  return getRotatedAabbExtents(radiusX, radiusZ, rotY);
+}
+
+/** Solid parts of a building with an intentionally open court or bay. */
+export function getBuildingPartColliders(size, x, z, rotY = 0) {
+  if (size.bodyParts) {
+    const sin = Math.sin(rotY), cos = Math.cos(rotY);
+    return size.bodyParts.map(({ x: u, z: v, heading, halfW, halfD }) => {
+      const rotation = rotY + heading;
+      const part = { halfW, halfD, offsetZ: 0 };
+      return {
+        x: x + u * cos + v * sin, z: z - u * sin + v * cos,
+        ...getRotatedAabbExtents(halfW, halfD, rotation),
+        rotY: rotation, body: part, drivingFootprint: part,
+      };
+    });
+  }
   const opening = size.bayHalfWidth;
   if (!(opening > 0) || opening >= size.radiusX) return null;
   const wallHalfW = (size.radiusX - opening) * .5;
@@ -256,7 +586,7 @@ export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWi
   return true;
 }
 
-const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse"]);
+const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse", "floridaSuburban"]);
 
 // Reverse lookup so default lots built from a PRESETS entry report their key.
 const PRESET_KEY_BY_RECIPE = new Map(Object.entries(PRESETS).map(([key, recipe]) => [recipe, key]));
@@ -267,6 +597,9 @@ export function recipeSignText(recipe) {
     recipe?.ammu?.signText ||
     recipe?.donut?.signText ||
     recipe?.bar?.signText ||
+    recipe?.burger?.signText ||
+    recipe?.melons?.signText ||
+    recipe?.tacos?.signText ||
     recipe?.stand?.signText ||
     recipe?.civic?.signText ||
     recipe?.marina?.signText ||
@@ -275,13 +608,14 @@ export function recipeSignText(recipe) {
   );
 }
 
-function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz }) {
+function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz, interior }) {
   return {
     id,
     presetKey: presetKey ?? PRESET_KEY_BY_RECIPE.get(recipe) ?? null,
     category: recipe?.category || null,
     archetype: recipe?.archetype || "bungalow",
     signText: recipeSignText(recipe),
+    ...(interior ? { interior } : {}),
     x,
     z,
     rotY,
@@ -473,6 +807,19 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const parkingLotSpots = [];
   const drivewaySpots = [];
   const backyardSpots = [];
+  const authoredParkingSpots = [];
+
+  function queueAuthoredSpots(entry, explicitSpots = null) {
+    // The mission controller reserves these same authored stalls per driver.
+    // Treat them as handled so no generic driveway spawns replace them either.
+    if (isStoryTaxiDepot(map, entry)) return true;
+    const spots = Array.isArray(explicitSpots) ? explicitSpots : getEffectiveParkingSpots(entry);
+    if (!spots.length) return false;
+    for (const spot of spots) {
+      authoredParkingSpots.push({ entry, spot });
+    }
+    return true;
+  }
 
   function addHouseBackyardSpot(x, z, rotY, sz) {
     backyardSpots.push({ x, z, rotY, radiusX: sz.radiusX, radiusZ: sz.radiusZ });
@@ -487,13 +834,20 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const rotY = ov?.rotY !== undefined ? Number(ov.rotY) : (lot.rotY ?? 0);
     const scale = ov?.scale !== undefined ? Number(ov.scale) : (lot.scale ?? 1.0);
 
-    const { recipe, lotKind = "residential", parkCar = false } = lot;
+    const { lotKind = "residential", parkCar = false } = lot;
+    const recipe = ov?.randomBuildingSeed ? generateRecipeFromSeed(ov.randomBuildingSeed) : lot.recipe;
     const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
-    const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+    const rotExt = getBuildingColliderExtents(sz, rotY);
     colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
-      drivingFootprint: viceKeyDrivingFootprint(map, lot.id, sz) });
-    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz }));
+      ownerId: lot.id,
+      drivingFootprint: buildingDrivingFootprint(map, lot.id, sz) });
+    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz, interior: ov?.interior }));
+
+    if (Array.isArray(ov?.parkingSpots)) {
+      queueAuthoredSpots({ pos: [x, 0, z], rotY, scale, id: lot.id }, ov.parkingSpots);
+      continue;
+    }
 
     if (HOUSE_ARCHETYPES.has(arch)) {
       addHouseBackyardSpot(x, z, rotY, sz);
@@ -549,24 +903,33 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   for (const entry of addedObjects) {
+    const mailbox = manateeMailboxCollider(entry);
+    if (mailbox) colliders.push(mailbox);
+    colliders.push(...beachShowerColliders(entry));
+    colliders.push(...fenderBenderColliders(entry));
     if (entry.assetType?.startsWith("house:")) {
       const x = Number(entry.pos?.[0]) || 0;
       const z = Number(entry.pos?.[2]) || 0;
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
+      colliders.push(...impoundColliders(entry).map((c) => ({ ...c, ownerId: entry.id })));
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
+      const hasAuthoredSpots = Array.isArray(entry.parkingSpots);
+      const queuedSpots = queueAuthoredSpots(entry);
       if (sz.isFlat) continue;
-      const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
-      const walls = getDriveThroughWallColliders(sz, x, z, rotY);
-      if (walls) colliders.push(...walls);
+      const rotExt = getBuildingColliderExtents(sz, rotY);
+      const walls = getBuildingPartColliders(sz, x, z, rotY);
+      if (walls) colliders.push(...walls.map((w) => ({ ...w, ownerId: entry.id })));
       else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
-      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
+      ownerId: entry.id,
+      drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push({
         id: entry.id,
         presetKey: sz.presetKey ?? null,
         category: sz.category ?? null,
         archetype: sz.archetype || "bungalow",
         signText: sz.signText ?? null,
+        ...(entry.interior ? { interior: entry.interior } : {}),
         x,
         z,
         rotY,
@@ -577,6 +940,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
         bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
         bodyOffsetZ: sz.body?.offsetZ ?? 0,
       });
+
+      // Buildings with authored (or explicitly cleared) parkingSpots suppress
+      // legacy auto-generated driveway spots so cars never double-spawn.
+      if (hasAuthoredSpots || queuedSpots) continue;
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot). Curated district frontage stays car-free unless
@@ -628,14 +995,18 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const z = Number(entry.pos?.[2]) || 0;
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
-      const sz = getApproxBuildingSize(srcLot.recipe, scale);
-      const rotExt = getRotatedAabbExtents(sz.radiusX, sz.radiusZ, rotY);
+      const recipe = entry.randomBuildingSeed ? generateRecipeFromSeed(entry.randomBuildingSeed) : srcLot.recipe;
+      const sz = getApproxBuildingSize(recipe, scale);
+      const rotExt = getBuildingColliderExtents(sz, rotY);
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
-      drivingFootprint: viceKeyDrivingFootprint(map, entry.id, sz) });
+      ownerId: entry.id,
+      drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push(
-        buildingAnchor({ id: entry.id, recipe: srcLot.recipe, x, z, rotY, scale, sz })
+        buildingAnchor({ id: entry.id, recipe, x, z, rotY, scale, sz, interior: entry.interior })
       );
-      if (HOUSE_ARCHETYPES.has(srcLot.recipe?.archetype)) {
+      if (Array.isArray(entry.parkingSpots)) {
+        queueAuthoredSpots(entry, entry.parkingSpots);
+      } else if (HOUSE_ARCHETYPES.has(recipe.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);
       }
     }
@@ -649,21 +1020,61 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     return arr;
   }
 
-  if (map?.terrain?.noParkedVehicles) return { colliders, buildingAnchors, initialParkedVehicles: [], map };
-
   const parkedCarBounds = [];
   const initialParkedVehicles = [];
 
-  function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15 } = {}) {
+  function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15, ignoreOwnerId = null } = {}) {
     if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
     if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads, roadClearance)) return false;
     for (const c of colliders) {
+      if (ignoreOwnerId && c.ownerId === ignoreOwnerId) continue;
       if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     for (const c of parkedCarBounds) {
       if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
     }
     return true;
+  }
+
+  // Spawn authored / recipe-default parking spots first so they always claim their bays,
+  // even on maps where ambient roadside parking is disabled (`noParkedVehicles: true`).
+  for (const { entry, spot } of authoredParkingSpots) {
+    const chance = Number.isFinite(spot.spawnChance) ? spot.spawnChance : 0.35;
+    if (chance <= 0 || rng() >= chance) continue;
+    const picked = pickVehicleForParkingSpot(rng, spot);
+    if (!picked) continue;
+    const spec = getVehicleSpec(picked.modelId);
+    const pose = localOffsetToWorldSpot(entry, spot);
+    const heading = Math.round(pose.heading * 1000) / 1000;
+    const estLen = (spec.radius || 1.44) * 3.0;
+    const estWid = (spec.radius || 1.44) * 1.4;
+    const halfLength = estLen * 0.46;
+    const halfWidth = estWid * 0.48;
+    const rotExt = getRotatedAabbExtents(halfWidth, halfLength, heading);
+    const isWater = spec.category === "watercraft";
+    if (isWater) {
+      if (isOnLandOrBridge(pose.x, pose.z, 0, map)) continue;
+    } else if (!canPlace(pose.x, pose.z, heading, halfLength, halfWidth, {
+      colliderPad: 0.6,
+      roadClearance: 0.05,
+      ignoreOwnerId: entry.id,
+    })) {
+      continue;
+    }
+    parkedCarBounds.push({ x: pose.x, z: pose.z, halfW: rotExt.halfW, halfD: rotExt.halfD });
+    initialParkedVehicles.push({
+      modelId: picked.modelId,
+      colorHex: picked.colorHex ?? null,
+      x: Math.round(pose.x * 100) / 100,
+      z: Math.round(pose.z * 100) / 100,
+      heading,
+      ...(spot.respawnDelay > 0 ? { respawnDelay: spot.respawnDelay } : {}),
+    });
+  }
+
+  if (map?.terrain?.noParkedVehicles) {
+    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng);
+    return { colliders, buildingAnchors, initialParkedVehicles, map };
   }
 
   const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);
@@ -786,8 +1197,6 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  // Water vehicles moored next to piers (30% chance per pier)
-  const pierDefs = getPierDefs(map);
   const seaplaneSpawn = findMarinaPierSeaplaneSpawn(map);
 
   if (seaplaneSpawn) {
@@ -801,33 +1210,51 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  for (const pier of pierDefs) {
-    if (rng() >= 0.3) continue;
-    let picked = pickWeightedVehicle(rng, { pool: "water" });
-    let spec = getVehicleSpec(picked.modelId);
-    for (let tries = 0; tries < 8 && spec.category !== "watercraft"; tries++) {
-      picked = pickWeightedVehicle(rng, { pool: "water" });
-      spec = getVehicleSpec(picked.modelId);
-    }
+  addMooredPierBoats(initialParkedVehicles, map, rng);
+  return { colliders, buildingAnchors, initialParkedVehicles, map };
+}
+
+// Ambient road parking can be disabled without suppressing pier moorings.
+function addMooredPierBoats(vehicles, map, rng) {
+  const moorings = vehicles.filter(({ modelId }) =>
+    modelId === "seaplane" || getVehicleSpec(modelId).category === "watercraft");
+  for (const pier of getPierDefs(map)) {
+    if (rng() >= 0.5) continue;
+    const { modelId, colorHex, spec } = pickWeightedVehicle(rng, { pool: "water", category: "watercraft" });
     if (spec.category !== "watercraft") continue;
 
-    let side = rng() < 0.5 ? -1 : 1;
-    if (seaplaneSpawn && pier.id === seaplaneSpawn.pierId && side === seaplaneSpawn.side) {
-      side = -seaplaneSpawn.side;
+    const radius = spec.radius || 1.3;
+    const c = Math.cos(pier.rotY), s = Math.sin(pier.rotY);
+    const side = rng() < 0.5 ? -1 : 1;
+    // An authored pier can be rotated end-for-end. Probe beyond both deck
+    // ends (where the deck itself cannot count as land) for its shore end.
+    const shoreHits = sign => [1, 3, 5, 8, 11].reduce((hits, beyond) => {
+      const d = (pier.length / 2 + beyond) * sign;
+      return hits + Number(isOnLandOrBridge(pier.x + s * d, pier.zCenter + c * d, 0, map));
+    }, 0);
+    const out = shoreHits(1) > shoreHits(-1) ? -1 : 1;
+    const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + (rng() - 0.5) * 0.14;
+    const heading = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    // Put the berth toward the open-water end, parallel to the pier.
+    let spot;
+    for (const along of [pier.length * 0.15 + 1, pier.length * 0.42]) {
+      for (const berth of [side, -side]) {
+        const lateral = berth * (pier.width * 0.5 + radius * 0.85 + 0.35);
+        const x = Math.round((pier.x + c * lateral + s * along * out) * 100) / 100;
+        const z = Math.round((pier.zCenter - s * lateral + c * along * out) * 100) / 100;
+        if (isOnLandOrBridge(x, z, 0, map)) continue;
+        if (moorings.some(other => Math.hypot(other.x - x, other.z - z) <
+          radius + (other.modelId === "seaplane" ? 3.2 : getVehicleSpec(other.modelId).radius) + 0.3)) continue;
+        spot = { modelId, colorHex: colorHex ?? null, x, z, heading: Math.round(heading * 1000) / 1000 };
+        break;
+      }
+      if (spot) break;
     }
-    const vx = pier.x + side * (pier.width * 0.5 + (spec.radius || 1.3) * 0.85 + 0.35);
-    const vz = pier.shoreZ + pier.dirZ * (pier.length * 0.65);
-    const heading = (pier.dirZ > 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.14;
-    initialParkedVehicles.push({
-      modelId: picked.modelId,
-      colorHex: picked.colorHex ?? null,
-      x: Math.round(vx * 100) / 100,
-      z: Math.round(vz * 100) / 100,
-      heading: Math.round(heading * 1000) / 1000,
-    });
+    if (spot) {
+      moorings.push(spot);
+      vehicles.push(spot);
+    }
   }
-
-  return { colliders, buildingAnchors, initialParkedVehicles, map };
 }
 
 /**

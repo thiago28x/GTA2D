@@ -323,4 +323,50 @@ describe("Traffic simulation", () => {
     expect(maxSidewaysWhileStopped).toBe(0);
     expect(maxSlipAngle).toBeLessThan(0.18);
   });
+
+  test("escalates to tighter squeeze curve with brief collision bypass on 2nd failed attempt instead of looping", () => {
+    const graph = buildRoadLaneGraph();
+    const lane = mainEastLaneToward(graph, "main:-82");
+    const [car] = spawnTrafficFleet(1, graph, seededRng(31));
+    const start = samplePathAt(lane, 24.8);
+    Object.assign(car, {
+      pathId: lane.id,
+      laneId: lane.id,
+      pathKind: "lane",
+      pathS: 24.8,
+      x: start.x,
+      z: start.z,
+      heading: start.heading,
+      speed: 0,
+      cruiseSpeed: 9.5,
+      radius: 1.65,
+    });
+
+    // Box the car in tightly: wide obstacle in front and another parked car close behind
+    // so the 1st reverse attempt cannot gain enough runway and would otherwise loop.
+    const frontBlocker = { ...samplePathAt(lane, 28.0), speed: 0, radius: 1.5 };
+    const rearBlocker = { ...samplePathAt(lane, 21.0), speed: 0, radius: 1.4 };
+
+    let reverseCount = 0;
+    let wasReversing = false;
+    let triggeredCollisionBypass = false;
+    let triggeredSqueeze = false;
+
+    for (let i = 0; i < 200; i++) {
+      stepTraffic([car], graph, 0.05, [frontBlocker, rearBlocker], () => 0);
+      const reversingNow = car.speed < -0.2;
+      if (reversingNow && !wasReversing) reverseCount++;
+      wasReversing = reversingNow;
+      if (car.collisionBypassTimer > 0) triggeredCollisionBypass = true;
+      if (car.squeezeRemaining > 0) triggeredSqueeze = true;
+      if (car.pathId === lane.id && car.pathS > 44) break;
+    }
+
+    expect(reverseCount).toBeLessThanOrEqual(1);
+    expect(triggeredSqueeze).toBe(true);
+    expect(triggeredCollisionBypass).toBe(true);
+    expect(car.pathS).toBeGreaterThan(42);
+    expect(car.collisionBypassTimer).toBe(0);
+    expect(car.lateralOffset).toBeCloseTo(0, 2);
+  });
 });

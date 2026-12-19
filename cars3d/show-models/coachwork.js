@@ -1,6 +1,7 @@
 // The workshop gets a close-up mesh; traffic keeps its inexpensive native builder.
 // Each family uses its own sections, glass rails, wheels, fascias and light units.
 import * as THREE from "three";
+import { afterhoursDecalCanvas, paintAfterhoursDecal } from "../afterhours-decal-painter.js";
 import { PROFILES } from "./profiles.js";
 import { addSignature } from "./signatures.js";
 
@@ -86,28 +87,78 @@ function batch(group){
 
 function makeSurfaces(p,o,styles,drawGraphic,number){
   const {paint,accent,finish}=styles;
-  function texture(width,height,render){
+  function texture(width,height,render,crisp=false){
     const c=document.createElement("canvas");c.width=width;c.height=height;
     const ctx=c.getContext("2d");
     ctx.fillStyle=paint;ctx.fillRect(0,0,width,height);ctx.scale(width/100,height/50);
     render(ctx);
     const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+    if(crisp){
+      map.magFilter=map.minFilter=THREE.NearestFilter;
+      map.generateMipmaps=false;
+      map.name="Afterhours decal: "+o.decal;
+    }
     return new THREE.MeshPhysicalMaterial({map,side:THREE.DoubleSide,...finish});
   }
-  const along=texture(768,192,c=>{
-    if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
-    if(p.family==="endurance"){c.fillStyle=accent;c.fillRect(0,41,100,10);}
-    if(p.family==="impaled"){c.fillStyle="#dbc6b9";c.fillRect(0,11,100,1.4);}
-    if(o.vinyl==="stock"&&p.family==="endurance"){
-      c.fillStyle="#fffde8";c.beginPath();c.ellipse(50,28.3,5.54,15.54,0,0,Math.PI*2);c.fill();
-      c.fillStyle="#162332";c.font="900 8.6px monospace";c.scale(1,2.55);c.fillText("9",47.45,14.2);
-    }
-    if(o.vinyl==="stock"&&p.family==="tofu"){
-      c.fillStyle="#191e28";c.font="bold 3.4px monospace";c.scale(1,2.35);c.fillText("TOFU EXPRESS",40.25,8.2);
-    }
-    drawGraphic(c,o.vinyl,accent,number);
-  });
-  function deckPaint(panel){
+  const decal=afterhoursDecalCanvas(o.decal);
+  const [tail]=p.stations[0], [nose]=p.stations.at(-1), width=nose-tail, length=.71-p.lip;
+  const sideU=x=>100*(x-tail)/width;
+  const shoulder=Math.min(.71,...[-.31,0,.31].map(x=>sample(p.stations,x)[2]))-.025;
+  const rocker=p.lip+.071;
+  // Intakes are actual raised parts on these three cars, not texture lines.
+  // Place the small markings on clean paint ahead of them on both flanks.
+  const offsetBadge={
+    rosa:[.579,.432,.106], countash:[.320,.427,.132], comet:[.444,.455,.105],
+  }[p.family];
+  // Directional vinyls keep canvas-right at the nose on both flanks, so
+  // bolts and the itasha racer face forward instead of mirroring to the tail.
+  const forwardBolt=o.vinyl==="arc-flash"||o.vinyl==="itasha-ember";
+  const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl)||forwardBolt&&Boolean(decal);
+  const [badgeX,badgeY,badgeRadius]=offsetBadge??[0,(shoulder+rocker)/2,Math.min(.158,(shoulder-rocker)*.43)];
+  const sidePanel={name:"side",width,length,
+    badge:{x:sideU(badgeX),y:50*(.71-badgeY)/length,r:badgeRadius},
+    run:[sideU(p.axles[0][0]+p.axles[0][1]+.095),sideU(p.axles[1][0]-p.axles[1][1]-.095)]};
+  if(o.vinyl==="arc-flash"){
+    sidePanel.boltBand=(u,v)=>{
+      const x=tail+u*width/100;
+      let bottom=p.lip+.018;
+      for(const [axle,radius] of p.axles){
+        const r=radius+.035, dx=x-axle;
+        if(Math.abs(dx)<r)bottom=Math.max(bottom,radius+Math.sqrt(r*r-dx*dx));
+      }
+      const top=Math.min(.71,Math.max(sample(p.stations,x)[2]-.021,bottom+.022));
+      return (.71-lerp(top,bottom,v))/length;
+    };
+  }
+  function sidePaint(reverseText){
+    return texture(768,192,c=>{
+      if(p.family==="tofu"){c.fillStyle=accent;c.fillRect(0,28,100,22);c.fillRect(0,24,100,2);}
+      if(p.family==="endurance"){c.fillStyle=accent;c.fillRect(0,41,100,10);}
+      if(p.family==="impaled"){c.fillStyle="#dbc6b9";c.fillRect(0,11,100,1.4);}
+      if(o.vinyl==="stock"&&p.family==="endurance"){
+        c.fillStyle="#fffde8";c.beginPath();c.ellipse(50,28.3,5.54,15.54,0,0,Math.PI*2);c.fill();
+        c.fillStyle="#162332";c.font="900 8.6px monospace";c.scale(1,2.55);c.fillText("9",47.45,14.2);
+      }
+      if(o.vinyl==="stock"&&p.family==="tofu"){
+        c.fillStyle="#191e28";c.font="bold 3.4px monospace";c.scale(1,2.35);c.fillText("TOFU EXPRESS",40.25,8.2);
+      }
+      drawGraphic(c,o.vinyl,accent,number,{...sidePanel,reverseText});
+      if(decal){
+        const height=.32;
+        c.save();
+        if(reverseText){c.translate(100,0);c.scale(-1,1);}
+        paintAfterhoursDecal(c,o.decal,50,50*(1-.22/length),
+          100*height*decal.width/decal.height/width,50*height/length);
+        c.restore();
+      }
+    },Boolean(decal));
+  }
+  function deckPaint(panel,a,b){
+    const deckWidth=sample(p.stations,(a+b)/2)[1]*2, deckLength=b-a;
+    const badgeY=p.family==="muscle"||o.hood==="vents"?30:20;
+    const badgeX=o.hood==="scoop"?72:50;
+    const panelFit={name:panel,width:deckWidth,length:deckLength,
+      badge:panel==="hood"?{x:badgeX,y:badgeY,r:Math.min(deckWidth*.14,deckLength*.165)}:null};
     return texture(512,320,c=>{
       if(panel==="hood"&&o.hood==="carbon"){
         c.fillStyle="#20262d";c.fillRect(0,0,100,50);
@@ -125,10 +176,12 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
         if(p.family==="chirp"){c.fillStyle="#dadbe5";c.fillRect(49.7,0,.6,50);}
       }
       if(panel==="hood"){c.translate(100,50);c.rotate(Math.PI);}
-      drawGraphic(c,o.vinyl,accent,number,true);
+      drawGraphic(c,o.vinyl,accent,number,panelFit);
     });
   }
-  return {side:along,hood:deckPaint("hood"),deck:deckPaint("deck"),roof:deckPaint("roof")};
+  return {side:sidePaint(false),farSide:pairedSides?sidePaint(true):null,forwardBolt,hood:deckPaint("hood",p.cab.at(-1)[0],nose),
+    deck:deckPaint("deck",tail,p.cab[0][0]),
+    roof:deckPaint("roof",p.cab[p.roof[0]][0],p.cab[p.roof[1]][0])};
 }
 
 function makeBody(shape,p,o,materials){
@@ -169,12 +222,13 @@ function makeBody(shape,p,o,materials){
     w.x-w.r-.001,w.x+w.r+.001,...steps(0,Math.PI,24).map(a=>w.x+w.r*Math.cos(a)),
   ]),cab[0][0],cab.at(-1)[0]]);
   for(const s of [-1,1]){
-    surface(body,materials.side,xs,[0,.08,.41,.84,1],(x,t)=>{
+    const farSide=s===-1&&materials.farSide;
+    surface(body,farSide||materials.side,xs,[0,.08,.41,.84,1],(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1];
       return side(x,lerp(y0,top,t),s);
     },(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1], y=lerp(y0,top,t);
-      const u=(x-tail)/length;return [s===1?u:1-u,(y-p.lip)/(.71-p.lip)];
+      const u=(x-tail)/length;return [s===1||farSide||materials.forwardBolt?u:1-u,(y-p.lip)/(.71-p.lip)];
     });
     // A dark return around each cut-out makes the opening read as a recess, not a decal.
     for(const w of arches){
@@ -426,7 +480,7 @@ const STOCK_SHOW_SETUP = Object.freeze({ options: Object.freeze({
 }), number:"9" });
 
 // The Cars Viewer renders the same coachwork as a factory build in the shop.
-export function buildStockShowCar(id, { color = null, lights = true } = {}) {
+export function buildStockShowCar(id, { color = null, lights = true, decal = null } = {}) {
   if (!Object.hasOwn(PROFILES, id)) return null;
   const p = PROFILES[id];
   const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 48;
@@ -435,7 +489,8 @@ export function buildStockShowCar(id, { color = null, lights = true } = {}) {
   ctx.fillStyle = "#253338"; ctx.font = "bold 22px monospace"; ctx.textAlign = "center";
   ctx.fillText("VICE", 64, 32);
   const plate = new THREE.CanvasTexture(canvas); plate.colorSpace = THREE.SRGBColorSpace;
-  const car = buildShowCar(id, STOCK_SHOW_SETUP, {
+  const setup=decal ? { ...STOCK_SHOW_SETUP, options:{...STOCK_SHOW_SETUP.options,decal} } : STOCK_SHOW_SETUP;
+  const car = buildShowCar(id, setup, {
     paint:typeof color === "string" && color ? color : p.paint,
     accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",
     finish:{metalness:.25,roughness:.43,clearcoat:.48,clearcoatRoughness:.30},

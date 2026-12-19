@@ -37,6 +37,7 @@ export function validateMissionSteps(mission) {
     const escort = step?.modifiers?.escort;
     const repaired = step?.modifiers?.repairedEscortCar;
     const travisStage = step?.modifiers?.travisStage;
+    const depotCab = step?.modifiers?.depotCab;
     if (!step?.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
         || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
@@ -49,6 +50,8 @@ export function validateMissionSteps(mission) {
         || (clear !== undefined && clear !== true)
         || (clean !== undefined && (clean !== true || heat !== undefined))
         || (escort !== undefined && (escort !== true || step.type !== "reach_zone" || step.mode !== "vehicle"))
+        || (depotCab !== undefined && (depotCab !== true || index !== 0 || step.anchor !== "TAXI_DEPOT"
+          || step.type !== "reach_zone" || step.mode !== "vehicle" || step.vehicleModel !== "yellowTaxiCab"))
         || (travisStage !== undefined && (mission.id !== "get_travis_a_car" || step.type !== "reach_zone"
           || travisStage !== step.id || !["take", "spray", "return", "handoff"].includes(travisStage)))
         || (repaired !== undefined && (repaired !== true || step.type !== "reach_zone" || step.mode !== "vehicle"
@@ -110,16 +113,16 @@ export function createMissionRunner(regionId) {
 
 /** Vehicle the player must be driving for this mission to show/start (taxi fares). */
 export function requiredVehicleModel(mission) {
-  return mission.trigger.type === "menu"
+  return mission.trigger.type === "menu" && !mission.steps[0].modifiers?.depotCab
     ? mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null : null;
 }
 
-export function startMission(runner, missionId, player = null) {
+export function startMission(runner, missionId, player = null, { allowVehicleSetup = false } = {}) {
   if (runner.run?.status === "active") return false;
   const mission = runner.catalog.find((entry) => entry.id === missionId);
   if (!mission || !["menu", "sms"].includes(mission.trigger.type)) return false;
   const required = requiredVehicleModel(mission);
-  if (required && player?.vehicleModel !== required) return false;
+  if (required && player?.vehicleModel !== required && !allowVehicleSetup) return false;
   runner.run = { mission, status: "active", stepIndex: 0, elapsed: 0 };
   return true;
 }
@@ -130,7 +133,7 @@ export function abandonMission(runner) {
   return true;
 }
 
-function effectiveStep(run) {
+export function effectiveStep(run) {
   const step = run.mission.steps[run.stepIndex];
   const route = run.choiceRoute;
   if (!step || route?.stepIndex !== run.stepIndex) return step;
@@ -181,7 +184,7 @@ export function getMissionState(runner) {
     stepIndex,
     stepCount: mission.steps.length,
     objective: step ? {
-      ...runner.anchors[step.anchor],
+      ...(run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
       label: step.label,
       ...(step.type === "choice" ? {
         kind: "choice", stepId: step.id, mode: step.mode,
@@ -225,7 +228,7 @@ function passengerCanContinue(run, step, player, carStillUsable) {
   return false;
 }
 
-export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis } = {}) {
+export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis, stepDepotCab } = {}) {
   const run = runner.run;
   if (run?.status !== "active") return false;
   const step = effectiveStep(run);
@@ -243,6 +246,12 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
     }
     return Boolean(outcome?.changed);
   }
+
+  // The depot adapter owns the cab's identity. Another cab of the same
+  // model cannot finish either the theft or a passenger checkpoint.
+  const needsDepotCab = run.mission.steps[0].modifiers?.depotCab === true;
+  const depot = needsDepotCab ? stepDepotCab?.(player, run) : null;
+  if (depot?.failure) return failRun(run, depot.failure);
 
   // Police is authoritative. A pursuit already active on reconnect has a
   // new room player/law case; restore its heat before a clean gate can pass.
@@ -280,13 +289,14 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
   }
   const rideOK = passengerCanContinue(run, step, player, carStillUsable);
   if (run.status === "failed") return true;
-  const target = runner.anchors[step.anchor];
+  const target = (mods.depotCab && run.depotCabObjective) || runner.anchors[step.anchor];
   const escort = mods.escort ? stepEscort?.(player, run, target, dt) : { arrived: true };
   if (escort?.failure) return failRun(run, escort.failure);
   const repaired = mods.repairedEscortCar ? restoreEscort?.(player, run) : null;
   if (mods.repairedEscortCar && run.escort?.repaired && !repaired) return failRun(run, "escort_lost");
   const rightEscort = !mods.repairedEscortCar || (repaired && repaired.netId === player.vehicleId);
-  if (rideOK && rightEscort && escort?.arrived && (!mods.requireWantedClear || stars() === 0) && objectives[step.type](step, target, player)) {
+  if ((!needsDepotCab || depot?.driving) && rideOK && rightEscort && escort?.arrived
+      && (!mods.requireWantedClear || stars() === 0) && objectives[step.type](step, target, player)) {
     const debt = run.mission.reward.debtCash;
     if (debt && run.stepIndex === run.mission.steps.length - 1) {
       const gross = run.mission.reward.cash + (run.rewardBonus ?? 0);
@@ -302,5 +312,5 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
     nextStep(run, step);
     return true;
   }
-  return justLate || (!run.late && limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed));
+  return Boolean(depot?.changed) || justLate || (!run.late && limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed));
 }

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sampleWalkway } from "../shared/island-walks.js";
+import { sampleWalkway, WALK_COLORS } from "../shared/island-walks.js";
 import { landHeight, onCustomLand } from "../shared/island-math.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
 import { createWoodPlankTexture } from "../buildings3d/textures.js";
@@ -19,11 +19,13 @@ export function buildIslandWalkways(map) {
   for(const walk of map.terrain.walkways) {
     const samples=sampleWalkway(walk.points);
     const [paint,edge,finish]=paints[walk.surface];
-    if(!mats.has(walk.surface)){
+    const key = walk.surface + "/" + (walk.color || "");
+    if(!mats.has(key)){
+      const tint = WALK_COLORS[walk.color];
       const texture=finish==="wood"?(planks??=createWoodPlankTexture("#e1d3bd",449)):harborFinish(finish);
-      mats.set(walk.surface,[
-        new THREE.MeshLambertMaterial({color:edge,map:harborFinish("gravel"),vertexColors:true}),
-        new THREE.MeshLambertMaterial({color:paint,map:texture,vertexColors:true}),
+      mats.set(key,[
+        new THREE.MeshLambertMaterial({color:tint ? new THREE.Color(tint).multiplyScalar(.55) : edge,map:harborFinish("gravel"),vertexColors:true}),
+        new THREE.MeshLambertMaterial({color:tint || paint,map:texture,vertexColors:true}),
       ]);
     }
     function layer(outset, lift, mat){
@@ -59,7 +61,7 @@ export function buildIslandWalkways(map) {
       mesh.receiveShadow=true;
       group.add(mesh);
     }
-    const [skirt,surface]=mats.get(walk.surface);
+    const [skirt,surface]=mats.get(key);
     layer(.36,.019,skirt);
     layer(0,.041,surface);
   }

@@ -100,6 +100,34 @@ export function createSidingTexture(baseColor, seed = 101) {
   return finalizeTexture(canvas, true);
 }
 
+// One course per eight pixels. Stagger the ends so the cone reads as
+// overlapping palm bundles even at the low resolution of the street view.
+export function createThatchTexture(color, seed) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(seed);
+  ctx.fillStyle = shadeHex(color, -.19, .4);
+  ctx.fillRect(0, 0, 128, 64);
+  for (let y = 56; y >= -8; y -= 8) {
+    for (let x = 0; x < 128;) {
+      const width = 2 + Math.floor(rng() * 4);
+      const length = 7 + Math.floor(rng() * 3);
+      ctx.fillStyle = shadeHex(color, rng() * .16 - .06);
+      ctx.fillRect(x, y, width, length);
+      ctx.fillStyle = shadeHex(color, -.13, .25);
+      ctx.fillRect(x, y, 1, length - 1);
+      ctx.fillStyle = shadeHex(color, .19);
+      ctx.fillRect(x + 1, y + 3, 1, length - 3);
+      x += width;
+    }
+  }
+  const tex = finalizeTexture(canvas);
+  tex.repeat.x = 3;
+  return tex;
+}
+
 /**
  * Staggered roof shingles (matches the teal-green shingled roofs in reference #6)
  * Canvas: 32x32 (2x2 world units)

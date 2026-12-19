@@ -1,8 +1,10 @@
+import { withBuildingProps } from "../buildings3d/building-options.js";
 import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -15,6 +17,7 @@ import {
   createHarborPlant,
   createMangroveTree,
 } from "./foliage.js";
+import { createPalmMesh, PALM_FOLIAGE_PRESETS } from "./palm-foliage-presets.js";
 import {
   createPicketFence,
   createPicnicTable,
@@ -35,14 +38,14 @@ import { createPierObject } from "./pier.js";
 import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
 import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
+import { FENDER_BENDER_ASSET } from "../shared/fender-bender-billboard.js";
 import { streetPropById } from "../buildings3d/street-props.js";
+import { MANATEE_MAILBOX_ASSET } from "../shared/manatee-mailbox.js";
+import { BEACH_SHOWER_ASSET } from "../shared/beach-shower.js";
+import { createVariationRng, varyPaletteAccents } from "../buildings3d/variations.js";
 
 export function rngFromSeed(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
+  return createVariationRng(seed);
 }
 
 const PALETTE_LIST = Object.values(PALETTES);
@@ -63,8 +66,14 @@ function varyPresetRecipe(base, seed) {
   if (!seed || seed === 1) return recipe;
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
+  // These storefronts & civic landmarks keep their branded colors on every placement.
+  if (["donutShop", "midnightBar", "gatorGals", "melons", "tacoTantrum", "cluckTilDawn", "floridaSuburban", "noQuestionsStorage", "humanToast", "suddenFoam", "beigeCompliance", "sofaKingTired", "almostNewAuto", "refundPelican", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
+    || base.commercial?.variant === "sevenEleven") {
+    return recipe;
+  }
   if (PALETTE_LIST.length) {
-    recipe.palette = structuredClone(PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)]);
+    const picked = PALETTE_LIST[Math.floor(rng() * PALETTE_LIST.length)];
+    recipe.palette = varyPaletteAccents(picked, seed);
   }
   if (recipe.features && typeof recipe.features === "object") {
     for (const k of Object.keys(recipe.features)) {
@@ -73,9 +82,13 @@ function varyPresetRecipe(base, seed) {
     }
   }
   if (recipe.roofStyle === "shingles" || recipe.roofStyle === "corrugated") {
-    if (rng() < 0.25) recipe.roofStyle = recipe.roofStyle === "shingles" ? "corrugated" : "shingles";
+    if (rng() < 0.45) recipe.roofStyle = recipe.roofStyle === "shingles" ? "corrugated" : "shingles";
   }
   return recipe;
+}
+
+function houseFactory(recipe) {
+  return { recipe, make: (seed, props, offsets, shopSignText) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets, shopSignText)).group };
 }
 
 function buildingPresetsForCategory(catId) {
@@ -85,9 +98,15 @@ function buildingPresetsForCategory(catId) {
       type: `house:${key}`,
       label: p.label.replace(/^Ref #\d+ — /, ""),
       category: p.archetype === "parkingLot" ? "flat" : "building",
-      make: (seed) => buildProceduralHouse(varyPresetRecipe(p, seed)).group,
+      defaultGarage: p.defaultGarage || null,
+      defaultDealership: p.defaultDealership || null,
+      defaultParkingSpots: p.defaultParkingSpots || null,
+      catalogCategory: buildingCatalogCategory(p) !== catId ? buildingCatalogCategory(p) : undefined,
+      ...houseFactory(seed => varyPresetRecipe(p, seed)),
     }));
 }
+
+const HARBOR_BAR_IDS = new Set(["club", "taproom"]);
 
 export const ASSETS = [
   {
@@ -95,7 +114,8 @@ export const ASSETS = [
     items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
       .map(([key,base])=>({
         type: "house:detailed_"+key, label: base.label+(base.npcProperty ? " · NPC property" : " (detailed)"), category: "building",
-        make: seed=>buildProceduralHouse(detailHouseRecipe(base,seed)).group,
+        catalogCategory: ["family", "stilt", "trailer"].includes(base.category) ? buildingCatalogCategory(base) : undefined,
+        ...houseFactory(seed => detailHouseRecipe(base,seed)),
       })),
   },
   {
@@ -104,6 +124,8 @@ export const ASSETS = [
       type: `house:rh-${id}`,
       label: spec.name,
       category: spec.tier ?? (spec.flat ? "flat" : "building"),
+      catalogCategory: spec.kind === "trailerhome" ? POORS_CATALOG_CATEGORY.id
+        : HARBOR_BAR_IDS.has(id) ? BAR_CATALOG_CATEGORY.id : undefined,
       make: (seed) => buildHarborAsset(spec, seed),
     })),
   },
@@ -111,45 +133,48 @@ export const ASSETS = [
     section: "Mangrove Bay",
     items: Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({
       type: `house:mb-${id}`, label: spec.name, category: spec.flat ? "flat" : "building",
+      catalogCategory: spec.kind === "bayhome" ? POORS_CATALOG_CATEGORY.id : undefined,
       make: seed => buildMangroveAsset(spec, seed),
     })),
   },
-  ...BUILDING_CATEGORIES.map((cat) => {
+  ...BUILDING_CATEGORIES.filter(cat => cat.id !== "props").map((cat) => {
     const items = buildingPresetsForCategory(cat.id);
     if (cat.id === "family") {
       items.push({
         type: "house:random",
         label: "Random family home",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "bungalow")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "bungalow")),
       });
     } else if (cat.id === "stilt") {
       items.push({
         type: "house:randomStilt",
         label: "Random stilt home",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "stiltHouse")).group,
+        catalogCategory: POORS_CATALOG_CATEGORY.id,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "stiltHouse")),
       });
     } else if (cat.id === "trailer") {
       items.push({
         type: "house:randomTrailer",
         label: "Random mobile home",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "mobileHome")).group,
+        catalogCategory: POORS_CATALOG_CATEGORY.id,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "mobileHome")),
       });
     } else if (cat.id === "shops") {
       items.push({
         type: "house:randomShop",
         label: "Random shop",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "roadsideStand")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "roadsideStand")),
       });
     } else if (cat.id === "commercial") {
       items.push({
         type: "house:randomCommercial",
         label: "Random commercial",
         category: "building",
-        make: (seed) => buildProceduralHouse(generateRecipeFromSeed(seed, "commercialHall")).group,
+        ...houseFactory(seed => generateRecipeFromSeed(seed, "commercialHall")),
       });
     }
     return { section: cat.label, categoryId: cat.id, zone: cat.zone, tier: cat.tier, items };
@@ -177,6 +202,12 @@ export const ASSETS = [
       { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
       { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
+      ...PALM_FOLIAGE_PRESETS.map(({type,id,name}) => ({
+        type,
+        label:name,
+        category:"foliage",
+        make:() => createPalmMesh(THREE,id),
+      })),
       { type: "leafy", label: "Leafy tree", category: "foliage", make: () => createLeafyTree("green", 1) },
       { type: "poinciana", label: "Red tree", category: "foliage", make: () => createLeafyTree("poinciana", 1) },
       { type: "cluster", label: "Tree cluster", category: "foliage", make: (s) => createTreeCluster(rngFromSeed(s), "mixed") },
@@ -187,12 +218,20 @@ export const ASSETS = [
   },
   {
     section: "Props",
+    categoryId: "props",
     items: [
+      ...buildingPresetsForCategory("props"),
       { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
       { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
       { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
+      { type: FENDER_BENDER_ASSET, label: streetPropById.get("fenderBenderBillboard").label,
+        category: "prop", make: streetPropById.get("fenderBenderBillboard").make },
       { type: "streetlight", label: "Streetlight", category: "prop", make: () => createStreetlight() },
       { type: "mailbox", label: "Mailbox", category: "prop", make: () => createMailbox() },
+      { type: MANATEE_MAILBOX_ASSET, label: streetPropById.get("manateeMailbox").label,
+        category: "prop", make: streetPropById.get("manateeMailbox").make },
+      { type: BEACH_SHOWER_ASSET, label: streetPropById.get("beachShower").label,
+        category: "prop", make: streetPropById.get("beachShower").make },
       { type: "barrel", label: "Barrel", category: "prop", make: () => createBarrel() },
       { type: "crates", label: "Crates", category: "prop", make: () => createCrateStack() },
       { type: "lawnChair", label: "Lawn chair", category: "prop", make: () => createLawnChair() },
@@ -211,6 +250,9 @@ export const ASSETS = [
       })),
       {
         type: BOAT_RAMP_ASSET, label: "Concrete Boat Launch", category: "prop", make: createBoatRamp,
+      },
+      {
+        ...streetPropById.get("canalGolfCart"), type: "prop:canal-golf-cart", category: "prop",
       },
       {
         type: "prop:moored-skiff", label: "Moored Fishing Skiff (decorative)", category: "prop",
@@ -254,13 +296,43 @@ export const ASSETS = [
   },
 ];
 
+// Keep the palette separate from the road-populate categories. Regional and
+// detailed variants can move in the UI without entering unrelated pools.
+const catalogItems = new Map();
+for (const section of ASSETS) for (const item of section.items) {
+  if (!item.catalogCategory) continue;
+  if (!catalogItems.has(item.catalogCategory)) catalogItems.set(item.catalogCategory, []);
+  catalogItems.get(item.catalogCategory).push(item);
+}
+const visibleGroup = category => ({
+  section: category.label, categoryId: category.id, items: catalogItems.get(category.id) ?? [],
+});
+
+export const ASSET_PALETTE = ASSETS.flatMap(section => {
+  const visible = {
+    ...section, items: [
+      ...section.items.filter(item => !item.catalogCategory),
+      ...(catalogItems.get(section.categoryId) ?? []),
+    ],
+  };
+  if (section.categoryId === "family") return [visibleGroup(POORS_CATALOG_CATEGORY), visible];
+  if (section.categoryId === "commercial") return [visible, visibleGroup(BAR_CATALOG_CATEGORY)];
+  return visible.items.length ? [visible] : [];
+});
+
 export const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
 
-export function createAssetObject(assetType, seed = 1) {
+// Replay Random Any without forcing a particular archetype.
+assetByType.set("house:randomAny", {
+  type: "house:randomAny", label: "Random building", category: "building",
+  ...houseFactory(seed => generateRecipeFromSeed(seed, null)),
+});
+
+export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText) {
   const def = assetByType.get(assetType);
   if (!def) return null;
   return {
     def,
-    obj: def.make(seed ?? 1),
+    obj: def.make(seed ?? 1, props, offsets, shopSignText),
   };
 }

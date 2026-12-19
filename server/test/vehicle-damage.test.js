@@ -169,7 +169,7 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
     expect(Math.abs(buggy.bumpVx)).toBeGreaterThan(Math.abs(fireTruck.bumpVx) * 3);
   });
 
-  test("cars colliding with bikes launch, spin, bounce, and tip bikes onto their side", () => {
+  test("cars colliding with non-player bikes tip bikes onto their side with reduced (10%) jump and bump", () => {
     const car = {
       id: "car1",
       x: 0,
@@ -180,32 +180,107 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
     };
     const bike = {
       id: "bike1",
+      state: VEHICLE_STATE.TRAFFIC,
+      trafficData: { x: 1.5, z: 0.2, heading: 0, speed: 0 },
       x: 1.5,
       z: 0.2,
       heading: 0,
       speed: 0,
+      knockbackVx: 0,
+      knockbackVz: 0,
       spec: getVehicleSpec("bicycle"),
     };
 
     const pair = resolveVehiclePairCollision(car, bike);
     expect(pair.collided).toBe(true);
-    expect(Math.abs(bike.bumpVx)).toBeGreaterThan(10);
+    // Reduced 10% jump & bump (capped at 2.6 m/s horizontal, <= 1.06 m/s vertical)
+    expect(Math.abs(bike.bumpVx)).toBeGreaterThan(0.5);
+    expect(Math.abs(bike.bumpVx)).toBeLessThanOrEqual(2.6);
+    expect(Math.abs(bike.knockbackVx)).toBeLessThanOrEqual(2.6);
     expect(Math.abs(bike.fallTarget)).toBeGreaterThan(1.2);
-    expect(bike.bounceVy).toBeGreaterThan(1.5);
-    expect(Math.abs(bike.spinVel)).toBeGreaterThan(1);
+    expect(bike.bounceVy).toBeGreaterThan(0.2);
+    expect(bike.bounceVy).toBeLessThanOrEqual(1.06);
 
-    const startX = bike.x;
+    // Even if trafficData is detached (next tick coasting) and car hits again, jump & bump stay capped at 10%
+    bike.trafficData = null;
+    bike.state = VEHICLE_STATE.COASTING;
     let peakBounceY = 0;
     for (let i = 0; i < 60; i++) {
+      stepVehicle(car, { up: true }, 1 / 30, [], car.spec);
       stepVehicle(bike, {}, 1 / 30, [], bike.spec);
+      resolveVehiclePairCollision(car, bike);
       if (bike.bounceY > peakBounceY) peakBounceY = bike.bounceY;
     }
 
-    // Bike should have slid several meters, bounced into the air, and settled on its side
-    expect(bike.x - startX).toBeGreaterThan(3.5);
-    expect(peakBounceY).toBeGreaterThan(0.3);
+    expect(peakBounceY).toBeLessThan(0.1);
     expect(bike.bounceY).toBe(0);
     expect(Math.abs(bike.fallAngle)).toBeGreaterThan(1.3);
+  });
+
+  test("players on bikes have bounce and jump fully disabled while keeping clean non-stuck separation", () => {
+    const car = {
+      id: "car1",
+      x: 0,
+      z: 0,
+      heading: Math.PI * 0.5,
+      speed: 14,
+      spec: getVehicleSpec("blueSportGT"),
+    };
+    const playerBike = {
+      id: "playerBike",
+      state: VEHICLE_STATE.DRIVEN,
+      driverId: "p1",
+      driverNetId: 7,
+      x: 1.5,
+      z: 0.2,
+      heading: 0,
+      speed: 6,
+      bumpVx: 0,
+      bumpVz: 0,
+      bounceY: 0,
+      bounceVy: 0,
+      fallAngle: 0,
+      fallTarget: 0,
+      spinVel: 0,
+      spec: getVehicleSpec("dirtBike"),
+    };
+
+    const pair = resolveVehiclePairCollision(car, playerBike);
+    expect(pair.collided).toBe(true);
+    expect(playerBike.bounceVy).toBe(0);
+    expect(playerBike.bounceY).toBe(0);
+    expect(playerBike.fallTarget).toBe(0);
+    expect(playerBike.fallAngle).toBe(0);
+    expect(playerBike.spinVel).toBe(0);
+    // Keeps gentle horizontal separation velocity (not zero) so bike never staggers/sticks
+    expect(Math.abs(playerBike.bumpVx)).toBeGreaterThan(1);
+    expect(Math.abs(playerBike.bumpVx)).toBeLessThan(12);
+
+    // Symmetrically when the player on a bike is vehicle A hitting another vehicle B
+    const playerBikeA = {
+      ...playerBike,
+      x: 0,
+      z: 0,
+      heading: Math.PI * 0.5,
+      speed: 12,
+      bumpVx: 0,
+      bumpVz: 0,
+    };
+    const otherCar = {
+      id: "car2",
+      x: 1.5,
+      z: 0.1,
+      heading: 0,
+      speed: 0,
+      spec: getVehicleSpec("blueSportGT"),
+    };
+    const pairA = resolveVehiclePairCollision(playerBikeA, otherCar);
+    expect(pairA.collided).toBe(true);
+    expect(playerBikeA.bounceVy).toBe(0);
+    expect(playerBikeA.bounceY).toBe(0);
+    expect(playerBikeA.fallTarget).toBe(0);
+    expect(playerBikeA.fallAngle).toBe(0);
+    expect(playerBikeA.spinVel).toBe(0);
   });
 
   test("exploded vehicles stop immediately and are garbage-collected when players are far", () => {

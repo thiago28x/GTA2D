@@ -1,6 +1,6 @@
 import {
   WEAPONS_BY_ID,
-  createLoadout,
+  playerLoadout,
   fireWeapon,
   reloadWeapon,
   resolveExplosion,
@@ -80,8 +80,9 @@ export class Combat {
     const weapon = WEAPONS_BY_ID[weaponId];
     if (p.vehicleId && (!weapon.driveBy || !isSeatedOpenVehicle(this.room.vehicles.get(p.vehicleId))))
       return false;
-    const loadout = (p.loadout ??= createLoadout());
+    const loadout = (p.loadout ??= playerLoadout());
     const state = loadout.weapons[weaponId];
+    if (!state) return false;
     // A quiet interval long enough for a reload can refill a partial magazine too.
     if (!weapon.infiniteAmmo && this.time - state.lastFireMs >= weapon.reloadSec * 1000 - 25) {
       reloadWeapon(loadout, weaponId);
@@ -105,14 +106,14 @@ export class Combat {
       }
     }
     if (result.projectile) this.rockets.push({ ...result.projectile, p, ...origin });
-    this.apply(p, result.hits);
+    this.apply(p, result.hits, !melee && !weapon.explosive);
     return true;
   }
 
   // Shot-down exposed rider falls off; the vehicle loses its driver and
   // coasts to a stop (bikes tip over). The body is a normal dead NPC with
   // the ejection fall animation, so every client sees the same fall.
-  fallOffRider(p, v) {
+  fallOffRider(p, v, shotDown, officer) {
     v.riderDead = true;
     v.trafficData = null;
     v.state = Math.abs(v.speed || 0) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
@@ -129,11 +130,13 @@ export class Combat {
     const body = this.room.police.people.spawnNpc({
       x: v.x + rx * side * ((v.spec.width || 1.8) / 2 + 1.1) + fx * carry,
       z: v.z + rz * side * ((v.spec.width || 1.8) / 2 + 1.1) + fz * carry,
+      ...(officer ? { routineId: "police_patrol", presetId: "police_officer" } : {}),
       allowWater: true, // boat riders fall in the water beside the boat
     });
     body.heading = v.heading;
     body.hp = 0;
     body.dead = true;
+    body.shotDown = shotDown;
     body.deadTimer = 0;
     body.respawnTimer = 15;
     body.reaction = null;
@@ -142,7 +145,7 @@ export class Combat {
     return body;
   }
 
-  apply(p, hits) {
+  apply(p, hits, gunshot = false) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
       if (targetType === "rider") {
@@ -154,7 +157,7 @@ export class Combat {
         if (ref.riderHp === 0) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
-          this.fallOffRider(p, ref);
+          this.fallOffRider(p, ref, gunshot, officer);
         }
         continue;
       }
@@ -175,14 +178,16 @@ export class Combat {
       const officer = targetType === "police" || ref.routineId === "police_patrol";
       if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
       damaged.add(ref);
-      ref.hp = Math.max(0, (ref.hp ?? 100) - damage);
+      ref.hp = gunshot && !officer ? 0 : Math.max(0, (ref.hp ?? 100) - damage);
       if (ref.hp === 0) {
+        if (targetType === "police") ref.killed = true;
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
       }
       if (targetType === "npc") {
         const d = Math.hypot(ref.x - p.x, ref.z - p.z) || 1;
         ref.dead = !ref.hp;
+        if (ref.dead) ref.shotDown = gunshot;
         ref.respawnTimer = 15;
         ref.reaction = ref.dead
           ? null

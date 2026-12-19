@@ -112,6 +112,14 @@
       overflow-y: auto;
       padding-right: 4px;
     }
+    @media (min-width: 761px) {
+      .right-col .grid {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        grid-auto-rows: minmax(64px, 1fr);
+      }
+    }
     .preset-btn {
       text-align: left;
       padding: 6px 8px;

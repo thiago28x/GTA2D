@@ -42,7 +42,7 @@ test("budget commuters never spawn in either upscale district", () => {
     "golQuadrado", "corsaWind", "brasilia", "chevette", "opalaDiplomata", "monza", "palio", "logan", "classicBeetle"];
   for (const id of ids) {
     expect(vehicleDistricts(getVehicleSpec(id)).map(zone => zone.id)).toEqual([
-      "commercial-budget", "housing-budget", "industry",
+      "commercial-budget", "housing-budget", "housing-middle", "industry",
     ]);
   }
   for (const zoneId of premium) {

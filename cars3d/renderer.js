@@ -171,9 +171,24 @@ export class PixelCarRenderer {
 
   _setupPointerControls() {
     let dragging = false;
-    let dragMode = null; // "orbit" (left button) | "pan" (middle button)
+    let dragMode = null; // "orbit" (left button) | "pan" (shift-left or middle button)
     let lastX = 0;
     let lastY = 0;
+
+    const panBy = (dx, dy) => {
+      const frustumHalfH = this.baseFrustumHalfH / this.zoom;
+      const h = this.canvas.clientHeight || window.innerHeight;
+      const scale = (2 * frustumHalfH) / Math.max(1, h);
+      const cosA = Math.cos(this.azimuth);
+      const sinA = Math.sin(this.azimuth);
+      const cosE = Math.cos(this.elevation);
+      const sinE = Math.sin(this.elevation);
+      const rightX = cosA, rightZ = -sinA;
+      const upX = -sinE * sinA, upY = cosE, upZ = -sinE * cosA;
+      this.target.x += (-dx * rightX + dy * upX) * scale;
+      this.target.y += dy * upY * scale;
+      this.target.z += (-dx * rightZ + dy * upZ) * scale;
+    };
 
     // Suppress the browser's middle-click autoscroll and the context menu
     // so middle-drag can pan unobstructed.
@@ -191,7 +206,7 @@ export class PixelCarRenderer {
         e.preventDefault();
         dragMode = "pan";
       } else if (e.button === 0) {
-        dragMode = "orbit";
+        dragMode = e.shiftKey ? "pan" : "orbit";
       } else {
         return; // ignore other buttons (e.g. right-click)
       }
@@ -214,21 +229,7 @@ export class PixelCarRenderer {
       lastY = e.clientY;
 
       if (dragMode === "pan") {
-        const frustumHalfH = this.baseFrustumHalfH / this.zoom;
-        const h = this.canvas.clientHeight || window.innerHeight;
-        const scale = (2 * frustumHalfH) / Math.max(1, h);
-        const cosA = Math.cos(this.azimuth);
-        const sinA = Math.sin(this.azimuth);
-        const cosE = Math.cos(this.elevation);
-        const sinE = Math.sin(this.elevation);
-        // Camera right (screen +X in world) and up (screen +Y in world)
-        const rightX = cosA, rightY = 0, rightZ = -sinA;
-        const upX = -sinE * sinA, upY = cosE, upZ = -sinE * cosA;
-        // Dragging right/down should move the scene with the cursor,
-        // so the target moves opposite to the drag on screen.
-        this.target.x += (-dx * rightX + dy * upX) * scale;
-        this.target.y += (-dx * rightY + dy * upY) * scale;
-        this.target.z += (-dx * rightZ + dy * upZ) * scale;
+        panBy(dx, dy);
       } else {
         this.azimuth -= dx * 0.008;
         this.elevation = Math.max(0.18, Math.min(1.28, this.elevation + dy * 0.006));
@@ -249,8 +250,12 @@ export class PixelCarRenderer {
       "wheel",
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.92 : 1.08;
-        this.zoom = Math.max(this.minimumZoom, Math.min(3.5, this.zoom * factor));
+        if (e.deltaMode === 0 && !e.ctrlKey) {
+          panBy(e.deltaX, e.deltaY);
+        } else if (e.deltaY !== 0) {
+          const factor = e.deltaY > 0 ? 0.92 : 1.08;
+          this.zoom = Math.max(this.minimumZoom, Math.min(3.5, this.zoom * factor));
+        }
         this._updateCamera();
         this.render();
       },

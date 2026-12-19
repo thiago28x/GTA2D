@@ -32,6 +32,7 @@ const POST_FRAG = /* glsl */ `
   uniform float uSunVisibility;
   uniform vec2 uSunScreenPosition;
   uniform float uAspect;
+  uniform float uInteriorMode;
 
   varying vec2 vUv;
 
@@ -61,39 +62,44 @@ const POST_FRAG = /* glsl */ `
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    // Keep the existing sky grade; don't grade streets and characters like the sky.
-    vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
-    skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
-    vec3 nightGrade = skyGrade * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
-    skyGrade = mix(skyGrade, nightGrade, uNightAmount * 0.58);
-    vec3 sunsetGrade = skyGrade * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
-    skyGrade = mix(skyGrade, sunsetGrade, uTwilight * 0.30);
+    if (uInteriorMode < 0.5) {
+      // Keep the existing sky grade; don't grade streets and characters like the sky.
+      vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
+      skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
+      vec3 nightGrade = skyGrade * vec3(0.46, 0.55, 0.90) - vec3(0.012, 0.008, 0.0);
+      skyGrade = mix(skyGrade, nightGrade, uNightAmount * 0.58);
+      vec3 sunsetGrade = skyGrade * vec3(1.12, 0.83, 0.72) + vec3(0.035, 0.006, 0.0);
+      skyGrade = mix(skyGrade, sunsetGrade, uTwilight * 0.30);
 
-    // A little coolness in the darks, without tinting lamps or windows.
-    float coolShadows = uNightAmount * (1.0 - smoothstep(0.22, 0.68, luminance));
-    vec3 streetGrade = base * mix(vec3(1.0), vec3(0.92, 0.98, 1.035), coolShadows);
-    streetGrade += coolShadows * (vec3(0.050, 0.059, 0.068) + base * 0.14);
-    base = mix(streetGrade, skyGrade, skyMask);
+      // A little coolness in the darks, without tinting lamps or windows.
+      float coolShadows = uNightAmount * (1.0 - smoothstep(0.22, 0.68, luminance));
+      vec3 streetGrade = base * mix(vec3(1.0), vec3(0.92, 0.98, 1.035), coolShadows);
+      streetGrade += coolShadows * (vec3(0.050, 0.059, 0.068) + base * 0.14);
+      base = mix(streetGrade, skyGrade, skyMask);
+    }
 
     vec2 blurStep = uTexelSize * 2.0;
     vec3 bloom = vec3(0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(0.78), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(0.78), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(0.78), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(0.78), 0.0);
-    base += bloom * (0.10 + uTwilight * 0.24);
+    float bloomThresh = mix(0.78, 0.68, uInteriorMode);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
+    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
+    base += bloom * mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode);
 
-    vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
-    float sunDistance = length(sunDelta);
-    float sunHalo = exp(-sunDistance * sunDistance * 60.0);
-    vec3 warmGlow = vec3(1.0, 0.42, 0.22) * (sunHalo * 0.10);
-    base += warmGlow * skyMask * uSunVisibility;
+    if (uInteriorMode < 0.5) {
+      vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
+      float sunDistance = length(sunDelta);
+      float sunHalo = exp(-sunDistance * sunDistance * 60.0);
+      vec3 warmGlow = vec3(1.0, 0.42, 0.22) * (sunHalo * 0.10);
+      base += warmGlow * skyMask * uSunVisibility;
+    }
 
     vec3 horizonSRGB = linearToSRGB(uHorizonColor);
     float viewDist = dC * uCameraFar;
 
     if (uOutlineStrength <= 0.001) {
-      if (uIsPerspective > 0.5) {
+      if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
         float hazeNoOut = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
         base = mix(base, horizonSRGB, hazeNoOut * 0.34);
       }
@@ -144,7 +150,7 @@ const POST_FRAG = /* glsl */ `
     vec3 outCol = mix(base, inkColor, edge);
 
     // Subtle atmospheric horizon haze in perspective mode to separate depth & mask draw-distance culling
-    if (uIsPerspective > 0.5) {
+    if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
       float hazeT = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
       outCol = mix(outCol, horizonSRGB, hazeT * 0.34);
     }
@@ -183,7 +189,7 @@ export class PixelGameRenderer {
     this.distance = 140;
     this.isOrbiting = false;
     this.interiorCamera = false;
-    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18 };
+    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -252,6 +258,7 @@ export class PixelGameRenderer {
       uSunVisibility: { value: 0 },
       uSunScreenPosition: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 },
+      uInteriorMode: { value: 0 },
     };
 
     const postMat = new THREE.ShaderMaterial({
@@ -274,17 +281,25 @@ export class PixelGameRenderer {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
+    let orbitReleaseTimer = null;
 
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      // Reserve left-click (button 0) for aiming & shooting; orbit with right/middle drag.
+      // Left-click stays available for aiming; right/middle drag orbits.
       if (e.button !== 2 && e.button !== 1) return;
+      e.preventDefault();
+      clearTimeout(orbitReleaseTimer);
+      orbitReleaseTimer = null;
       dragging = true;
       this.isOrbiting = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      this.canvas.setPointerCapture(e.pointerId);
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or inactive pointers have nothing to capture.
+      }
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
@@ -307,10 +322,12 @@ export class PixelGameRenderer {
       "wheel",
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.9 : 1.1;
-        const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
-        const maxZoom = this.mode === "overview" ? 6 : 1.8;
-        this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+        if (e.deltaY !== 0) {
+          const factor = e.deltaY > 0 ? 0.9 : 1.1;
+          const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
+          const maxZoom = this.mode === "overview" ? 6 : 1.8;
+          this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+        }
       },
       { passive: false }
     );
@@ -322,7 +339,7 @@ export class PixelGameRenderer {
 
   orbitByAngles(deltaAzimuth, deltaElevation) {
     this.azimuth += deltaAzimuth;
-    const minElev = this.mode === "overview" ? 0.28 : 0.12;
+    const minElev = this.mode === "overview" ? 0.28 : -0.95;
     this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + deltaElevation));
   }
 
@@ -402,6 +419,7 @@ export class PixelGameRenderer {
     if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 6, 20);
     if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
     if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
+    if (Number.isFinite(settings.walkingTilt)) this.cameraSettings.walkingTilt = THREE.MathUtils.clamp(settings.walkingTilt, 8, 45);
   }
 
   setHorizonColor(color) {
@@ -532,11 +550,9 @@ export class PixelGameRenderer {
       }
 
       if (!this.isOrbiting) {
-        const targetElevation = this.interiorCamera
-          ? 0.78
-          : isWalking
-            ? 0.36
-            : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        const targetElevation = isWalking || this.interiorCamera
+          ? THREE.MathUtils.degToRad(this.cameraSettings.walkingTilt)
+          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
         this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
       }
 
@@ -558,11 +574,9 @@ export class PixelGameRenderer {
       const posLerp = 1 - Math.exp(-(isWalking ? 12 : 16) * dt);
       this.target.lerp(this.desiredTarget, posLerp);
 
-      const baseDist = this.interiorCamera
-        ? 8.6
-        : isWalking
-          ? this.cameraSettings.walkingViewHeight
-          : this.cameraSettings.drivingViewHeight;
+      const baseDist = isWalking || this.interiorCamera
+        ? this.cameraSettings.walkingViewHeight
+        : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
       const camDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
 
@@ -576,15 +590,21 @@ export class PixelGameRenderer {
       const rightX = cosA;
       const rightZ = -sinA;
 
+      const minCamY = Math.max(1.2, (targetY || 0) + 1.2);
+      const desiredCamY = this.target.y + camDist * Math.sin(this.elevation) + shakeY;
       const camX = this.target.x + camDist * cosE * sinA + rightX * shakeX;
-      const camY = Math.max(1.2, this.target.y + camDist * Math.sin(this.elevation) + shakeY);
+      const camY = Math.max(minCamY, desiredCamY);
       const camZ = this.target.z + camDist * cosE * cosA + rightZ * shakeX;
       this.perspectiveCamera.position.set(camX, camY, camZ);
 
       // Look ahead of the car and slightly above roof height so the car sits in the
       // lower third of the frame and the player has a full sightline to the horizon.
+      // When elevation goes negative and camY clamps at ground level, pitch the look
+      // target upward so the player can orbit up to see signs, rooftops, and sky.
       const lookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
-      const lookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
+      const baseLookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
+      const clampRise = camY - desiredCamY;
+      const lookY = baseLookY + clampRise;
       this.lookTarget.set(
         this.target.x - sinA * lookAhead + rightX * shakeX * 0.5,
         lookY + shakeY * 0.5,
@@ -624,6 +644,7 @@ export class PixelGameRenderer {
   }
 
   render({ skipShadowUpdate = false } = {}) {
+    this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     // Color and outline passes share the same geometry and sunlight.

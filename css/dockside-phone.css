@@ -1,64 +1,115 @@
-/* Paper-and-ink phone matching the game's own HUD theme. */
-.dockside-phone-open :is(.hud-top-left,.hud-top-right,.hud-bottom-left,.hud-right-stack,
-  .hud-bottom-right,.mission-hud,.interact-prompt,.weapon-wheel-overlay,
-  .npc-dialogue,#pursuit,.dockside-sms-pill) { visibility:hidden !important; }
+/* The phone is an independent, non-modal handset, not part of the paper HUD. */
 body.th-game .dockside-sms-pill {
-  position:fixed; z-index:34; right:16px; bottom:128px; padding:8px 13px;
-  color:var(--th-ink); background:var(--th-cream); border:2px solid var(--th-ink);
-  box-shadow:var(--th-shadow-sm); clip-path:none;
+  position:fixed; z-index:34; right:16px; bottom:128px; display:flex; align-items:center; gap:7px;
+  padding:7px 10px; border:1px solid #516170; border-radius:9px; background:#162330; color:#f7fafc;
+  box-shadow:0 3px 12px #07111e75; clip-path:none; transform:none;
+  font:700 12px/1.2 system-ui,sans-serif; text-transform:none;
 }
-.dockside-sms-pill[hidden] { display:none; }
-body.th-game .dockside-replay-pill { bottom:166px; background:var(--th-yellow); }
+body.th-game .dockside-replay-pill { bottom:166px; }
+.dockside-sms-pill svg, .dockside-phone svg {
+  width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.dockside-sms-pill kbd { padding:2px 4px; border:1px solid #637484; border-radius:4px; font:inherit; }
 .dockside-sms-pill.has-sms::after {
-  content:""; display:inline-block; width:7px; height:7px; background:var(--th-pink); margin-left:7px; border-radius:50%;
+  content:""; width:7px; height:7px; background:#59e7fd; border-radius:50%;
 }
-.game-ui-hidden .dockside-sms-pill, .dockside-phone .dockside-thread[hidden] { display:none; }
+body.th-game .dockside-sms-pill[hidden], .game-ui-hidden .dockside-sms-pill,
+.dockside-phone[hidden], .dockside-phone [hidden] { display:none !important; }
 .dockside-phone {
-  position:fixed; z-index:35; margin:0; inset:auto 25px 23px auto; width:min(310px, calc(100vw - 38px));
-  max-width:none; max-height:none; padding:10px 9px 19px;
-  background:#eadabf; color:var(--th-ink); border:3px solid var(--th-ink);
-  border-radius:29px; box-shadow:7px 7px 0 var(--th-ink); font:14px/1.48 var(--th-body); overflow:hidden;
+  --phone-text:#142235; --phone-muted:#4d647e; --phone-accent:#0058c4; --phone-line:#d4e0ec;
+  box-sizing:border-box; position:fixed; z-index:35; inset:auto 24px 18px auto;
+  width:min(354px, calc(100vw - 32px)); height:min(635px, calc(100dvh - 36px));
+  padding:6px; border:1px solid #617486; border-radius:29px;
+  background:linear-gradient(130deg,#354857 0,#111c27 32%,#080e17 74%,#293b4a);
+  box-shadow:0 0 0 2px #101a26, 0 15px 42px #07111bbf, inset 0 0 0 1px #9bafc12b;
+  color:var(--phone-text); font:14px/1.42 system-ui,sans-serif; pointer-events:auto;
+  animation:phone-rise .24s cubic-bezier(.2,.75,.27,1) both;
 }
-.dockside-phone[hidden] { display:none !important; }
+.dockside-phone[data-stage="incoming"] {
+  width:min(314px, calc(100vw - 32px)); height:auto; max-height:calc(100dvh - 24px);
+}
+.dockside-phone:not([data-stage="incoming"]) .dockside-screen { height:100%; }
 .dockside-phone::after {
-  content:""; position:absolute; width:30%; height:4px; left:35%; bottom:6px;
-  border-radius:4px; background:var(--th-ink);
+  position:absolute; z-index:1; content:""; height:3px; width:27%; left:36.5%; bottom:10px;
+  border-radius:6px; background:#47627a; pointer-events:none;
 }
-.dockside-phone:not([data-stage="incoming"]) {
-  width:min(390px, calc(100vw - 34px)); height:calc(100dvh - 36px); inset:14px 25px 22px auto;
-}
-.dockside-notch { width:21%; height:4px; background:var(--th-ink); border-radius:4px; margin:0 auto 7px; }
 .dockside-screen {
-  display:flex; flex-direction:column; gap:11px; max-height:calc(100% - 11px); overflow:auto;
-  background:var(--th-cream); border:2px solid var(--th-ink); border-radius:15px; padding:0 12px 12px;
+  display:flex; flex-direction:column; overflow:hidden; max-height:calc(100dvh - 38px);
+  border:1px solid #050b12; border-radius:23px; background:#f5f9ff;
 }
-.dockside-phone:not([data-stage="incoming"]) .dockside-screen { height:calc(100% - 11px); }
-.dockside-top {
-  padding:7px 11px; border-top:6px solid transparent; border-image:var(--th-checker) 1;
-  margin:0 -12px; border-bottom:1px solid #23203a30;
-  text-transform:uppercase; letter-spacing:.09em; font-size:10px; font-weight:900;
+.dockside-status { position:relative; flex:none; display:flex; justify-content:space-between; align-items:center;
+  min-height:32px; padding:0 15px; color:#c5d6e9; background:#152336;
+  font:800 9px/1 system-ui,sans-serif; letter-spacing:.13em; }
+.dockside-notch { position:absolute; inset:8px auto auto 50%; width:63px; height:12px; transform:translateX(-50%);
+  border-radius:20px; background:#050b12; box-shadow:inset 0 1px 2px #000; }
+.dockside-notch::after { content:""; position:absolute; left:42%; top:5px; width:15%; height:2px;
+  border-radius:5px; background:#40536a; }
+.dockside-top { flex:none; display:flex; justify-content:space-between; align-items:center; gap:7px;
+  padding:14px 16px 12px; background:linear-gradient(130deg,#152336,#1d3a54); color:#fff; }
+.dockside-top small { display:block; color:#91dcff; font-size:9px; font-weight:850; letter-spacing:.15em; }
+.dockside-top h2 { margin:2px 0 0; font:800 clamp(22px,4vw,28px)/1.13 system-ui,sans-serif; letter-spacing:-.035em; }
+.dockside-tabs { flex:none; display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:8px 10px;
+  border-bottom:1px solid var(--phone-line); background:#e9f0f9; }
+.dockside-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 13px 21px; }
+.dockside-phone button { -webkit-tap-highlight-color: transparent; }
+body.th-game .dockside-phone button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:5px 10px;
+  clip-path:none; transform:none; border:1px solid var(--phone-line); border-radius:9px;
+  background:#fff; color:var(--phone-text); box-shadow:none; text-transform:none; letter-spacing:normal;
+  font:700 12px/1.3 system-ui,sans-serif; text-align:left;
 }
-.dockside-from { display:flex; align-items:center; gap:9px; }
-.dockside-from img { width:47px; height:47px; border:2px solid var(--th-ink);
-  box-shadow:2px 2px 0 var(--th-teal); object-fit:cover; background:var(--th-teal); }
-.dockside-from strong { display:block; font:italic 20px/1.17 var(--th-display); }
-.dockside-from small { font-size:11px; letter-spacing:.035em; color:var(--th-muted); }
-.dockside-thread { padding:10px; border:1px solid #23203a58; background:var(--th-white); }
-.dockside-thread p { margin:4px 0 0; }
-.dockside-thread strong { color:var(--th-ink); font:italic 17px/1.35 var(--th-display); }
-.dockside-thread small { display:block; margin-top:8px; color:var(--th-teal-dark); font-weight:700; }
-.dockside-thread small:empty { display:none; }
-.dockside-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.dockside-phone:not([data-stage="incoming"]) .dockside-actions { margin-top:auto; }
-body.th-game .dockside-actions button { background:var(--th-cream); color:var(--th-ink);
-  padding:6px 9px; border:1px solid var(--th-ink); clip-path:none; transform:none;
-  font:700 12px var(--th-body); text-transform:none; }
-body.th-game .dockside-actions button:first-child { background:var(--th-yellow); }
-body.th-game .dockside-actions button:hover { background:var(--th-pink-soft); }
-body.th-game .dockside-actions button:focus-visible { outline:2px solid var(--th-teal-dark); outline-offset:2px; }
-@media (max-height:500px) {
-  .dockside-phone { inset:auto 14px 12px auto; }
-  .dockside-phone:not([data-stage="incoming"]) { height:calc(100dvh - 22px); inset:8px 14px 14px auto; }
-  body.th-game .dockside-sms-pill { bottom:9px; right:100px; }
-  body.th-game .dockside-replay-pill { bottom:43px; }
+body.th-game .dockside-phone button:hover { background:#e7f1ff; color:#073879; }
+body.th-game .dockside-phone button:focus-visible, body.th-game .dockside-sms-pill:focus-visible {
+  outline:2px solid #2c8bf2; outline-offset:2px;
 }
+body.th-game .dockside-phone .dockside-icon-button { padding:0; min-width:37px; min-height:37px;
+  border-color:#809ab080; color:#f1f8ff; background:#6c92b02b; }
+body.th-game .dockside-phone .dockside-icon-button:hover { background:#3b617d; }
+body.th-game .dockside-tabs button { background:transparent; border-color:transparent; }
+body.th-game .dockside-tabs button[aria-pressed="true"] { color:#004a9c; background:#fff; border-color:#b8d1ee; }
+.dockside-list-caption { margin:14px 0 7px; color:var(--phone-muted); font-weight:850; font-size:10px; letter-spacing:.16em; }
+.dockside-list { display:grid; gap:5px; }
+body.th-game .dockside-phone .dockside-list-row {
+  width:100%; min-height:54px; gap:8px; justify-content:flex-start;
+}
+.dockside-list-row > svg { color:var(--phone-muted); width:13px; height:13px; }
+.dockside-row-copy { flex:1; min-width:0; }
+.dockside-row-copy strong { display:block; overflow-wrap:anywhere; }
+.dockside-row-copy small { display:block; overflow:hidden; margin-top:2px; white-space:nowrap;
+  text-overflow:ellipsis; color:var(--phone-muted); font-weight:500; font-size:11px; }
+.dockside-row-meta { color:var(--phone-muted); font-size:9px; white-space:nowrap; }
+.dockside-row-meta.is-unread { color:#004a9c; border-radius:4px; background:#e1eeff; padding:3px 4px; }
+.dockside-empty { color:var(--phone-muted); padding:14px; border:1px dashed #b9cada; border-radius:9px; }
+.dockside-from { display:flex; align-items:center; gap:9px; padding:13px 0 9px; }
+.dockside-avatar { width:32px; height:32px; flex:none; display:grid; place-items:center; border-radius:50%;
+  overflow:hidden; background:#dcedff; color:#0053a6; font-size:12px; font-weight:800; }
+.dockside-avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+.dockside-from .dockside-avatar { width:46px; height:46px; font-size:16px; border:1px solid #b6d4f1; }
+.dockside-from strong { display:block; font-size:17px; line-height:1.2; }
+.dockside-from small { display:block; color:var(--phone-muted); margin-top:3px; font-size:11px; }
+.dockside-thread { padding:10px 11px; border:1px solid var(--phone-line); border-radius:3px 13px 13px 13px;
+  background:#e5effc; overflow-wrap:anywhere; font-size:13px; }
+.dockside-phone[data-stage="incoming"] .dockside-thread > span {
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+}
+.dockside-note { margin:8px 0 0; color:var(--phone-accent); font-size:12px; font-weight:700; }
+.dockside-note:empty { display:none; }
+.dockside-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+body.th-game .dockside-actions .is-primary { background:#075ac4; border-color:#075ac4; color:#fff; }
+body.th-game .dockside-actions .is-primary:hover { background:#004390; color:#fff; }
+body.th-game .dockside-actions button:disabled { opacity:.6; }
+.dockside-respray-sms { z-index:78; pointer-events:none; }
+.dockside-receipt-name { display:block; padding:9px 0 5px; }
+@keyframes phone-rise { from { transform:translateY(36px); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .dockside-phone { animation:none; } }
+@media (pointer:coarse) { .dockside-sms-pill kbd { display:none; } }
+@media (max-height:500px), (max-width:480px) {
+  .dockside-phone { inset:auto 12px 10px auto; height:calc(100dvh - 20px); }
+  .dockside-top { padding-top:9px; padding-bottom:8px; }
+  body.th-game .dockside-sms-pill { bottom:50px; right:100px; }
+  body.th-game .dockside-replay-pill { bottom:87px; }
+}
+
+.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dockside-tabs > button[hidden] { display: none; }

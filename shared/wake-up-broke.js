@@ -70,9 +70,9 @@ export function wakeDebtText() {
   return "$" + new Intl.NumberFormat("en-US").format(WAKE_DEBT);
 }
 
-function landmark(map, id) {
+function landmark(map, id, allowUnplaced) {
   const site = map?.objects?.find((o) => o.id === id && !o.deleted);
-  if (!site) throw new Error("Wake Up Broke needs map landmark " + id);
+  if (!site && !allowUnplaced) throw new Error("Wake Up Broke needs map landmark " + id);
   return site;
 }
 function at(site, dx, dz, baseRotation) {
@@ -83,18 +83,19 @@ function at(site, dx, dz, baseRotation) {
 
 export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Wake Up Broke only takes place on Vice Key");
-  const home = landmark(map, WAKE_HOME_ID);
-  const trailer = landmark(map, WAKE_TRAILER_ID);
-  const byHome = (x, z) => at(home, x, z, Math.PI / 2);
-  const byTrailer = (x, z) => at(trailer, x, z, -.648);
+  const home = landmark(map, WAKE_HOME_ID, allowUnplaced);
+  const trailer = landmark(map, WAKE_TRAILER_ID, allowUnplaced);
+  const byHome = (x, z) => home && at(home, x, z, Math.PI / 2);
+  const byTrailer = (x, z) => trailer && at(trailer, x, z, -.648);
   const luana = storyPoint(map, "wake.luana", byTrailer(2.927, -5.175));
   const start = storyPoint(map, "wake.spawn", byTrailer(-.07, -5.8));
   const impact = storyPoint(map, "wake.crash", byTrailer(-1.25, -8.9));
+  const returnCar = storyPoint(map, "travis.return", byTrailer(6.1, -8.3));
   return {
-    spawn: { ...start, heading: start.heading ?? Math.atan2(luana.x - start.x, luana.z - start.z) },
+    spawn: start && { ...start, heading: start.heading ?? (luana ? Math.atan2(luana.x - start.x, luana.z - start.z) : 0) },
     crash: impact,
-    returnCar: { ...storyPoint(map, "travis.return", byTrailer(6.1, -8.3)), radius: 4 },
-    signatureCar: storyPoint(map, "wake.car", {
+    returnCar: returnCar && { ...returnCar, radius: 4 },
+    signatureCar: storyPoint(map, "wake.car", home && {
       ...byHome(6.75, -5.1), heading: home.rotY - Math.PI / 2, modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT,
     }),
     positions: {

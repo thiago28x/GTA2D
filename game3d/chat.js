@@ -1,10 +1,13 @@
 /**
- * Very simple global chat window.
+ * Very simple global chat window — one channel for all rooms and islands.
  *
  * Messages travel over the existing game WebSocket:
  *   out: { type: C2S.CHAT, text }   -> sent by net.sendChat()
- *   in:  { type: S2C.CHAT, fromId, username, text, time }
+ *   in:  { type: S2C.CHAT, id, fromId, username, text, time }
+ *   in:  { type: S2C.CHAT_HISTORY, messages: [...] }  replayed on join
  *
+ * History is persisted server-side and replayed on every join, so chat
+ * survives reconnects and island travel; message ids dedupe the overlap.
  * The window is toggled with the C key (wired in main.js) and is rendered
  * semi-transparently so the game stays visible underneath.
  */
@@ -22,11 +25,13 @@ export function createChat({ net }) {
       toggle() {},
       setVisible() {},
       addMessage() {},
+      addHistory() {},
       get isVisible() { return false; },
     };
   }
 
   let visible = !windowEl.hidden;
+  const seenIds = new Set();
 
   function setVisible(next) {
     visible = Boolean(next);
@@ -46,8 +51,22 @@ export function createChat({ net }) {
 
   function addMessage(msg) {
     if (!msg || !msg.text) return;
+    if (msg.id) {
+      if (seenIds.has(msg.id)) return;
+      seenIds.add(msg.id);
+    }
     const line = document.createElement("div");
     line.className = "chat-line" + (msg.fromId && msg.fromId === net.playerId ? " own" : "");
+
+    if (msg.time) {
+      const timeEl = document.createElement("span");
+      timeEl.className = "chat-time";
+      timeEl.textContent = new Date(msg.time).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      line.appendChild(timeEl);
+    }
 
     const nameEl = document.createElement("span");
     nameEl.className = "chat-name";
@@ -65,6 +84,11 @@ export function createChat({ net }) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
+  function addHistory(messages) {
+    if (!Array.isArray(messages)) return;
+    for (const msg of messages) addMessage(msg);
+  }
+
   formEl.addEventListener("submit", (e) => {
     e.preventDefault();
     const sent = net.sendChat(inputEl.value);
@@ -78,6 +102,7 @@ export function createChat({ net }) {
     toggle,
     setVisible,
     addMessage,
+    addHistory,
     get isVisible() { return visible; },
   };
 }

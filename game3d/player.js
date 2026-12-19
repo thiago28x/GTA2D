@@ -416,6 +416,11 @@ export class UserPlayer {
     this.z = vehicle.z;
     this.heading = vehicle.heading;
     this.speed = Math.abs(vehicle.speed || 0);
+    vehicle.fallAngle = 0;
+    vehicle.fallTarget = 0;
+    vehicle.spinVel = 0;
+    vehicle.bounceY = 0;
+    vehicle.bounceVy = 0;
     const seated = isSeatedOpenVehicle(vehicle);
     this.group.visible = seated;
     if (seated) {

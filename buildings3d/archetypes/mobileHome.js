@@ -110,7 +110,7 @@ export function buildMobileHome(recipe, textures) {
   win1.position.set(w * 0.16, skirtH + 1.12, d * 0.5);
   root.add(win1);
 
-  const win2 = createWindow({ width: 0.72, height: 0.68, hasAC: true });
+  const win2 = createWindow({ width: 0.72, height: 0.68, hasAC: recipe.props?.acUnit !== false });
   win2.position.set(w * 0.38, skirtH + 1.12, d * 0.5);
   root.add(win2);
 
@@ -135,19 +135,22 @@ export function buildMobileHome(recipe, textures) {
   // Roof vents & propane tank
   const vent = createRoofVent();
   vent.position.set(-w * 0.22, skirtH + wallH + roofH * 0.6, 0.2);
-  root.add(vent);
+  vent.userData.buildingProp = "vent";
+  if (recipe.props?.roofVent !== false) root.add(vent);
   const patch=trailerBox(detail,.43,.025,.29,narrowFascia,w*.29,skirtH+wallH+roofH*.5+.112,-d*.25);
   patch.rotation.x=-Math.atan2(roofH,d*.5);
 
   const tank = createWaterTank();
   tank.position.set(-w * 0.5 - 0.34, 0, -0.3);
   tank.userData.groundY = tank.position.y;
-  root.add(tank);
+  tank.userData.buildingProp = "tank";
+  if (recipe.props?.waterTank !== false) root.add(tank);
 
   const mailbox = createMailbox();
   mailbox.position.set(w * 0.45, 0, d * 0.5 + 1.25);
   mailbox.userData.groundY = mailbox.position.y;
-  root.add(mailbox);
+  mailbox.userData.buildingProp = "mailbox";
+  if (recipe.props?.mailbox !== false) root.add(mailbox);
 
   return root;
 }

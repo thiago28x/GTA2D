@@ -1,44 +1,60 @@
 
 import * as THREE from "three";
-import { docksideLocations, soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../shared/dockside-playtest.js";
-import { STORY_MISSIONS, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
-import { wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
-import { travisOpeningLocations } from "../shared/travis-opening-layout.js";
-import { martaLocations } from "../shared/marta-locations.js";
-import { viceKeyLocations } from "../shared/vice-key-locations.js";
+import { soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../shared/dockside-playtest.js";
+import { STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
+import { createStoryRouter, routeLines, storyCatalog, storyScene, storySteps } from "./editor-story-routes.js";
+import { BUILDING_CATEGORIES } from "../buildings3d/recipes.js";
+import { getMangroveAsset } from "../shared/mangrove-assets.js";
+import { getHarborAsset } from "../shared/rust-harbor.js";
+import { canGarageStoreKind } from "../shared/vehicle-ownership.js";
+import { surfaceHeight } from "../shared/island-math.js";
+import { storyBuildingIssue } from "./editor-story-issues.js";
 
 const SVG = "http://www.w3.org/2000/svg";
+// Light backgrounds keep the small dark lettering legible against the map.
+const buildingFilters = new Map([
+  ["mission", { name: "Mission buildings", color: "#ffe09a", border: "#975600" }],
+  ["garages", { name: "Car storage garages", color: "#f6bbd6", border: "#87385e" }],
+  ["commercial", { name: "Commercial", color: "#ffc4ab", border: "#94452f" }],
+  ["residential", { name: "Residential", color: "#c0e6a5", border: "#4f7036" }],
+  ["civic", { name: "Civic & landmarks", color: "#b9d2ff", border: "#355b94" }],
+  ["tourism", { name: "Hotels", color: "#e7c9fa", border: "#7b4997" }],
+  ["marina", { name: "Marinas", color: "#a7e7e3", border: "#337579" }],
+  ["other", { name: "Other", color: "#e3e2de", border: "#66625d" }],
+]);
+const recipeZones = new Map(BUILDING_CATEGORIES.map(({ id, zone }) => [id, zone]));
+const archetypeZones = {
+  bungalow: "residential", porchCottage: "residential", stiltHouse: "residential",
+  mobileHome: "residential", mansion: "residential", trailerHome: "residential", travisMotorhome: "residential",
+  roadsideStand: "commercial", commercialHall: "commercial", payNSpray: "commercial",
+  redbanMarina: "marina", miamiHotel: "tourism", civicStation: "civic", landmark: "civic", waterTower: "civic",
+};
+
+function buildingFilter(rec, mission) {
+  // A mission shop/home belongs only to Mission buildings, so that checkbox
+  // can hide it even while its ordinary category is enabled.
+  if (mission) return "mission";
+  const { buildingCategory, buildingArchetype } = rec.obj.userData;
+  const recipeZone = recipeZones.get(buildingCategory) ?? archetypeZones[buildingArchetype];
+  if (recipeZone) return recipeZone;
+  const mangrove = getMangroveAsset(rec.assetType);
+  if (mangrove?.kind === "bayhome") return "residential";
+  if (mangrove?.kind === "fishshop" || mangrove?.kind === "netshed") return "commercial";
+  const harbor = getHarborAsset(rec.assetType);
+  if (harbor) {
+    const id = rec.assetType.slice(9);
+    if (["loft", "tenement", "duplex", "panel", "highrise"].includes(id)) return "residential";
+    if (["customs", "gate"].includes(id) || harbor.kind === "prison") return "civic";
+    if (id === "drydock") return "marina";
+    if (["shop", "fuel", "shed"].includes(harbor.kind) || id === "bond") return "commercial";
+  }
+  return "other";
+}
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text) node.textContent = text;
   return node;
-}
-
-function pointsForMap(raw) {
-  if (raw.regionId !== STORY_REGION) return {};
-  const map = raw;
-  // A deleted required landmark should not crash map editing. Existing
-  // explicit points can still be inspected while replacing that landmark.
-  let wake, dock;
-  try { wake = wakeUpBrokeLocations(map, { allowUnplaced: true }); } catch {}
-  try { dock = docksideLocations(map, { allowUnplaced: true }); } catch {}
-  const marta = martaLocations(map, { allowUnplaced: true });
-  const travis = wake ? travisOpeningLocations(map, wake) : null;
-  const points = {
-    ...Object.fromEntries(Object.entries(viceKeyLocations(map)).map(([key, value]) => ["vicekey." + key.toLowerCase(), value])),
-    "marta.pickup": marta.MARTA_TRAILER, "marta.hotel": marta.MARTA_HOTEL,
-    "wake.spawn": wake?.spawn, "wake.jake": wake?.positions["jake-duval"],
-    "wake.luana": wake?.positions["luana-caminos"], "wake.travis": wake?.positions["travis-philips"],
-    "wake.crash": wake?.crash,
-    "wake.redban": dock?.meet, "wake.bob": wake?.positions["bob-mechanic"],
-    "wake.car": wake?.signatureCar, "travis.return": wake?.returnCar,
-    "travis.spray": travis?.PAY_N_SPRAY, "travis.handoff": travis?.TRAVIS_HANDOFF,
-    "dockside.car": dock?.car, "dockside.pickup": dock?.MARINA,
-    "dockside.drop": dock?.BAIT_SHOP, "dockside.spawn": dock?.spawn,
-  };
-  for (const [id, override] of Object.entries(raw.storyAnchors || {})) points[id] ??= override;
-  return Object.fromEntries(Object.entries(points).filter(([, point]) => point));
 }
 
 function buildingName(rec) {
@@ -48,24 +64,64 @@ function buildingName(rec) {
   return type ? type.replace(/\b\w/g, (s) => s.toUpperCase()) : "Building";
 }
 
-export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, getGround, pointAt, isDry, focus, write, status, requestDraw }) {
+function stepContext(step, distance) {
+  const m = step.modifiers ?? {};
+  return [
+    distance && Math.round(distance) + " m",
+    step.mode === "foot" && "On foot", step.type === "choice" && "Choice",
+    step.role, m.timeLimitSec && m.timeLimitSec + " s",
+    m.latePayoutPercent != null && m.latePayoutPercent + "% late pay",
+    m.escort && "Escort", m.repairedEscortCar && "Repaired car",
+    m.startWantedStars && m.startWantedStars + " ★", m.requireWantedClear && "Lose police",
+    m.failIfWanted && "Stay clean",
+  ].filter(Boolean).join(" · ");
+}
+
+export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, readBuilding, pointAt, isDry, focus, write, status, requestDraw, modelName, actOnBuildingIssue }) {
   const labels = element("div", "story-map-labels");
   const svg = document.createElementNS(SVG, "svg");
-  const route = document.createElementNS(SVG, "polyline");
   svg.setAttribute("aria-hidden", "true");
-  svg.append(route);
-  overlay.append(svg, labels);
+  const pins = element("div", "story-map-labels");
+  const lotMarker = element("div", "story-lot-marker");
+  lotMarker.hidden = true;
+  overlay.append(labels, svg, pins, lotMarker);
 
   const title = element("h2", null, "Story Mode");
-  const note = element("p", "note", "Follow the numbered beats. Drag a mission pin, or select a step and use Set on map. Save File writes changes to the game’s map.");
+  const note = element("p", "note", "Select a mission for its route. Drag a pin or select a step to edit it. Shared pins move in every mission.");
+  const settings = element("details", "story-filters");
+  const onRoute = element("input");
+  onRoute.type = "checkbox";
+  const routeToggle = element("label", "check", " Show buildings on routes");
+  routeToggle.prepend(onRoute);
+  onRoute.addEventListener("change", requestDraw);
   const visibility = element("label", "check", " Show all buildings");
   const show = element("input");
   show.type = "checkbox";
-  show.checked = true;
+  show.checked = false;
+  show.title = "Turn all categories on, or return to mission buildings only";
   visibility.prepend(show);
+  const filterControls = element("div", "row");
+  filterControls.setAttribute("role", "group");
+  filterControls.setAttribute("aria-label", "Building label filters");
+  const filters = new Map([...buildingFilters].map(([id, { name, color, border }]) => {
+    const label = element("label", "check", name);
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = id === "mission";
+    const swatch = element("span");
+    swatch.setAttribute("aria-hidden", "true");
+    Object.assign(swatch.style, {
+      width: "10px", height: "10px", borderRadius: "2px",
+      backgroundColor: color, border: "1px solid " + border, flexShrink: "0",
+    });
+    label.prepend(checkbox, swatch);
+    filterControls.append(label);
+    return [id, checkbox];
+  }));
   const list = element("div", "story-step-list");
   const fields = element("form", "story-point-fields");
   const detail = element("strong", "story-point-title");
+  const shared = element("p", "story-preview");
   const grid = element("div", "fields");
   const input = (name, step) => {
     const label = element("label", null, name);
@@ -78,23 +134,33 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   const [xInput] = input("X", "0.01");
   const [zInput] = input("Map Y (world Z)", "0.01");
   const [hInput, hLabel] = input("Heading °", "1");
-  const row = element("div", "row");
+  const rowControls = element("div", "row");
   const set = element("button", null, "Set on map");
   const reset = element("button", null, "Reset point");
   const submit = element("button", "primary", "Apply");
   set.type = reset.type = "button";
   submit.type = "submit";
-  row.append(set, submit, reset);
-  fields.append(detail, grid, row);
-  panel.append(title, note, visibility, list, fields);
+  rowControls.append(set, submit, reset);
+  const issuePanel = element("div", "story-site-warning");
+  issuePanel.hidden = true;
+  fields.append(detail, shared, issuePanel, grid, rowControls);
+  settings.append(element("summary", null, "Building labels"), routeToggle, visibility, filterControls);
+  panel.append(title, note, settings, list, fields);
 
-  let active = false, selected = null, places = {}, raw = null;
+  let active = false, selected = null, places = {}, raw = null, shownLot = null;
   let pinLabels = [], buildingLabels = [];
   let clickPlace = false, drag = null, draft = null;
-  const sliders = new Map();
+  const catalog = storyCatalog();
+  const pinUsers = new Map();
+  for (const mission of catalog) {
+    for (const pin of storySteps(mission, {}).pins) {
+      if (!pinUsers.has(pin)) pinUsers.set(pin, []);
+      pinUsers.get(pin).push(mission);
+    }
+  }
+  const choices = new Map();
+  let selectedMission = null, router = null, route = null, sceneError;
   const aim = new THREE.Vector3();
-  const routePath = [];
-  const keys = () => STORY_MISSIONS.flatMap((mission) => mission.points);
 
   function cancelPlacement() {
     const pending = clickPlace || !!drag;
@@ -105,12 +171,60 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     return pending;
   }
 
+  const getIssue = id => storyBuildingIssue(raw, id, modelName);
+  function locateLot(issue) {
+    if (!Array.isArray(issue.lot?.pos)) return;
+    const [x, y, z] = issue.lot.pos;
+    shownLot = { id: issue.lot.id, x, y, z };
+    lotMarker.textContent = issue.name;
+    focus(shownLot);
+    requestDraw();
+  }
+  function issueButton(text, handler) {
+    const button = element("button", null, text);
+    button.type = "button";
+    button.addEventListener("click", handler);
+    return button;
+  }
+
   function syncPanel() {
     const def = STORY_POINTS[selected], point = places[selected];
     fields.hidden = !def || !active;
-    for (const [id, button] of sliders) button.classList.toggle("selected", id === selected);
+    let row;
+    for (const button of list.querySelectorAll("[data-story-step]")) {
+      const match = button.dataset.storyStep === selected;
+      button.classList.toggle("selected", match);
+      if (match) row ??= button;
+    }
+    if (row) {
+      const drawer = row.closest("details");
+      if (drawer) drawer.open = true;
+      row.after(fields);
+    } else panel.insertBefore(fields, list);
     if (!def) return;
-    detail.textContent = def.label;
+    detail.textContent = row?.dataset.placeName ?? def.label;
+    const others = (pinUsers.get(selected) ?? []).filter(m => m !== selectedMission);
+    shared.hidden = !others.length;
+    shared.textContent = (selectedMission ? "Also used in " : "Used in ") + others.map(m => m.title).join(", ");
+    const siteBound = Boolean(def.siteBound);
+    const issue = getIssue(selected);
+    issuePanel.replaceChildren();
+    issuePanel.hidden = !issue;
+    if (issue) {
+      issuePanel.append(element("p", "story-warning", issue.message));
+      const actions = element("div", "row");
+      if (issue.lot) actions.append(issueButton("Show lot", () => locateLot(issue)));
+      if (issue.kind === "wrong-building") {
+        actions.append(issueButton("Restore " + issue.model, () => {
+          if (actOnBuildingIssue(issue)) { refresh(); locateLot(issue); }
+        }));
+      } else if (issue.kind === "missing-building") {
+        actions.append(issueButton("Place " + issue.model, () => actOnBuildingIssue(issue)));
+      }
+      issuePanel.append(actions);
+    }
+    grid.hidden = rowControls.hidden = siteBound || Boolean(issue?.blocking && !issue.allowsPin);
+    if (siteBound) detail.textContent += " · Move the lot in Objects to change this stop.";
     xInput.value = point ? point.x.toFixed(2) : "";
     zInput.value = point ? point.z.toFixed(2) : "";
     hInput.value = point ? Math.round(THREE.MathUtils.radToDeg(point.heading || 0)) : 0;
@@ -119,12 +233,39 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     reset.disabled = !Object.hasOwn(raw?.storyAnchors ?? {}, selected);
   }
 
+  function fitRoute() {
+    if (!route?.markers.length) return;
+    const points = [...route.legs.flat(), ...route.markers.map(({ point: { x, z } }) => [x, surfaceHeight(x, z, raw), z])];
+    focus(null, points);
+  }
+
   function choose(id, center = false) {
     if (!STORY_POINTS[id]) return;
     cancelPlacement();
+    if (selected !== id) shownLot = null;
     selected = id;
+    if (route) {
+      const group = route.markers.find(m => m.stops.some(s => s.pin === id));
+      // Shared locations can have distinct editable pins, e.g. return / handoff.
+      if (group) {
+        const marker = pinLabels.find(m => m.stops === group.stops);
+        marker.id = id;
+        marker.label.dataset.storyMarker = id;
+      }
+      pinLabels = pinLabels.filter(marker => {
+        if (marker.stops || marker.id === id) return true;
+        marker.label.remove();
+        return false;
+      });
+      if (places[id] && !pinLabels.some(m => m.id === id)) addPin(id, STORY_POINTS[id].label);
+    }
     syncPanel();
-    if (center && places[id]) focus(places[id]);
+    if (center) {
+      const issue = getIssue(id);
+      if (issue?.lot) locateLot(issue);
+      else if (places[id]) focus(places[id]);
+    }
+    fields.scrollIntoView({ block: "nearest" });
     requestDraw();
   }
 
@@ -144,90 +285,184 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     return true;
   }
 
-  function bindPin(label, id) {
+  function bindPin(marker) {
+    const { label } = marker;
     label.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       event.stopPropagation();
-      choose(id);
+      choose(marker.id);
+      if (STORY_POINTS[marker.id]?.siteBound) return;
       label.setPointerCapture(event.pointerId);
-      drag = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      drag = { id: marker.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     });
     label.addEventListener("pointermove", (event) => {
-      if (drag?.pointerId !== event.pointerId || drag.id !== id) return;
+      if (drag?.pointerId !== event.pointerId || drag.id !== marker.id) return;
       event.stopPropagation();
       if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4 && !draft) return;
       draft = pointAt(event);
       requestDraw();
     });
     label.addEventListener("pointerup", (event) => {
-      if (drag?.pointerId !== event.pointerId || drag.id !== id) return;
+      if (drag?.pointerId !== event.pointerId || drag.id !== marker.id) return;
       event.stopPropagation();
       const point = draft;
       cancelPlacement();
-      if (point) commit(id, point);
+      if (point) commit(marker.id, point);
     });
     label.addEventListener("pointercancel", cancelPlacement);
     label.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault(); event.stopPropagation(); choose(id, true);
+        event.preventDefault(); event.stopPropagation(); choose(marker.id, true);
       }
     });
   }
 
   function refresh() {
     if (!active) return;
-    raw = readMap();
-    places = pointsForMap(raw);
+    ({ map: raw, places, error: sceneError } = storyScene(readMap()));
     labels.replaceChildren();
-    list.replaceChildren();
-    sliders.clear();
-    pinLabels = [];
+    router = null;
     buildingLabels = [];
     const known = raw.regionId === STORY_REGION;
-    if (!known) {
-      list.append(element("p", "note", "No mission beats are authored for this island yet. Building names are still visible."));
-      selected = null;
-    } else if (!selected) {
-      selected = "wake.spawn";
-    }
+    if (!known) selected = selectedMission = null;
     const marinaId = soleDocksideMarina(raw)?.id;
-    const landmarkIds = new Set(known ? keys().map((point) =>
+    const landmarkIds = new Set(known ? Object.values(STORY_POINTS).map((point) =>
       point.buildingId === DOCKSIDE_MARINA_ID ? marinaId : point.buildingId,
     ) : []);
     for (const rec of readBuildings()) {
-      const name = buildingName(rec);
-      const label = element("span", "story-map-building" + (landmarkIds.has(rec.id) ? " is-landmark" : ""), name);
-      label.title = name;
+      const mission = landmarkIds.has(rec.id);
+      const garage = canGarageStoreKind(rec.garage, "car");
+      const name = (garage && rec.garage.label?.trim()) || buildingName(rec);
+      const filter = garage ? "garages" : buildingFilter(rec, mission);
+      const label = element("span", "story-map-building" + (mission ? " is-landmark" : ""), name);
+      const { name: category, color, border } = buildingFilters.get(filter);
+      label.title = name + " | " + category;
+      label.style.backgroundColor = color;
+      label.style.borderColor = border;
       labels.append(label);
-      buildingLabels.push({ rec, label, special: landmarkIds.has(rec.id) });
+      buildingLabels.push({ rec, label, filter });
     }
 
-    if (known) for (const mission of STORY_MISSIONS) {
-      const section = element("section", "story-mission-list");
-      section.append(element("h3", null, mission.name));
-      let order = 0;
-      for (const point of mission.points) {
-        const number = point.auxiliary ? null : ++order;
-        const prefix = mission.id === "wake_up_broke" ? "W" : "D";
-        const button = element("button", "item story-list-point");
+    renderMissions();
+  }
+
+  function addPin(id, text, stops) {
+    const def = STORY_POINTS[id];
+    const label = element("button", "story-map-pin " + (stops ? "is-route" : def.auxiliary ? "is-aux" : ""), text);
+    label.type = "button";
+    label.dataset.storyMarker = id;
+    label.title = stops?.map(s => s.number + ". " + s.label).join("\n") ?? def.label;
+    label.setAttribute("aria-label", label.title);
+    if (stops) label.append(element("span", "story-stop-name", stops[0].name));
+    pins.append(label);
+    const marker = { id, label, stops };
+    pinLabels.push(marker);
+    bindPin(marker);
+  }
+
+  function addStep(section, step) {
+    const { pin, number, name, point } = step;
+    const button = element("button", "item story-list-point");
+    button.type = "button";
+    button.disabled = !pin;
+    button.dataset.placeName = name;
+    if (pin) button.dataset.storyStep = pin;
+    const content = element("span", null, name);
+    if (step.label) content.append(element("small", null, step.label));
+    const context = stepContext(step, route?.distances.get(number));
+    if (context) content.append(element("small", "story-context", context));
+    const issue = getIssue(pin);
+    if (issue) {
+      const label = issue.kind === "wrong-building" ? "! Wrong building · Show lot"
+        : issue.kind === "missing-building" ? (issue.blocking ? "! Building missing" : "Building missing · Saved pin in use")
+        : "! Pin away from lot · Show lot";
+      content.append(element("small", "story-warning", label));
+    } else if (!point) content.append(element("small", "story-warning", pin ? "! No usable pin · Set on map" : "! Unknown location"));
+    button.append(element("span", "story-list-number", number ? String(number) : "·"), content);
+    button.addEventListener("click", () => choose(pin, true));
+    section.append(button);
+    if (!step.options) return;
+    const mission = selectedMission;
+    const current = choices.get(mission.id) ?? {};
+    for (const option of step.options) {
+      const optionButton = element("button", "story-choice", option.label);
+      optionButton.type = "button";
+      optionButton.setAttribute("aria-pressed", String((current[step.id] ?? step.options[0].id) === option.id));
+      optionButton.addEventListener("click", () => {
+        choices.set(mission.id, { ...current, [step.id]: option.id });
+        showMission(mission);
+      });
+      section.append(optionButton);
+    }
+  }
+
+  function showMission(mission) {
+    cancelPlacement();
+    selected = null;
+    shownLot = null;
+    selectedMission = mission;
+    renderMissions();
+    fitRoute();
+    list.querySelector('[aria-expanded="true"]')?.scrollIntoView({ block: "start" });
+    status(mission ? mission.title + " · Select a numbered step to edit its location." : "Showing all story pins.");
+  }
+
+  function renderMissions() {
+    list.replaceChildren();
+    pins.replaceChildren();
+    svg.replaceChildren();
+    pinLabels = [];
+    route = null;
+    if (raw.regionId !== STORY_REGION) {
+      list.append(element("p", "story-warning", "! No story locations are authored for this island yet."));
+    } else {
+      if (sceneError) list.append(element("p", "story-warning", "! " + sceneError));
+      for (const [i, mission] of catalog.entries()) {
+        const { stops, missing, extras } = storySteps(mission, places, choices.get(mission.id));
+        const expanded = selectedMission === mission;
+        const section = element("section", "story-mission-list");
+        const button = element("button", "item story-list-mission");
         button.type = "button";
-        button.dataset.storyStep = point.id;
-        button.append(element("span", "story-list-number", number ? String(number) : "·"), element("span", null, point.label));
-        button.append(element("small", null, point.role));
+        button.dataset.storyMission = mission.id;
+        button.setAttribute("aria-expanded", String(expanded));
+        button.setAttribute("aria-pressed", String(expanded));
+        button.title = missing.length ? "Story issues: " + missing.join(", ") : mission.preview;
+        button.append(element("span", "story-index", mission.overtime ? "+" : String(i + 1).padStart(2, "0")),
+          element("span", null, mission.title), element("span", missing.length ? "story-warning" : "story-count",
+            missing.length ? "!" : expanded ? "−" : String(stops.length)));
+        button.addEventListener("click", () => showMission(expanded ? null : mission));
         section.append(button);
-        sliders.set(point.id, button);
-        button.addEventListener("click", () => choose(point.id, true));
-        if (!places[point.id]) continue;
-        const label = element("button", "story-map-pin " + (number ? "is-main" : "is-aux"), number ? prefix + number + " · " + point.label : point.label);
-        label.type = "button";
-        label.dataset.storyMarker = point.id;
-        label.setAttribute("aria-label", point.label + " mission pin");
-        label.hidden = true;
-        labels.append(label);
-        pinLabels.push({ point, label, number });
-        bindPin(label, point.id);
+        list.append(section);
+        if (!expanded) continue;
+        router ??= createStoryRouter(raw);
+        route = router(stops);
+        const fit = element("button", "story-fit", route.markers.length === 1 ? "Center location" : "Fit route");
+        fit.disabled = !route.markers.length;
+        fit.addEventListener("click", fitRoute);
+        const summary = element("div", "story-summary");
+        summary.append(element("span", null, stops.length + (stops.length === 1 ? " step" : " steps") +
+          (route.distance ? " · " + Math.round(route.distance) + " m" : "")), fit);
+        section.append(summary, element("p", "story-preview", mission.preview));
+        if (missing.length) section.append(element("p", "story-warning", "! Needs attention · " + missing.join(", ")));
+        if (route.gaps.length) section.append(element("p", "story-warning", "! No road connection · " + route.gaps.join(", ")));
+        for (const step of stops) addStep(section, step);
+        for (const id of extras) addStep(section, { pin: id, name: STORY_POINTS[id].label, point: places[id], label: "Unlocked after settlement" });
+        route.lines = routeLines(route.legs);
+        for (const line of route.lines) svg.append(document.createElementNS(SVG, "polyline"));
+        for (const { stops: group } of route.markers) {
+          const primary = group.find(s => s.pin === selected) ?? group[0];
+          addPin(primary.pin, group.map(s => s.number).join("/"), group);
+        }
+        if (places[selected] && !pinLabels.some(m => m.id === selected)) addPin(selected, STORY_POINTS[selected].label);
       }
-      list.append(section);
+      // Expose staging pins and any anchor no longer used by the Workshop.
+      const other = element("details", "story-filters");
+      other.append(element("summary", null, "All editable pins"));
+      for (const def of Object.values(STORY_POINTS)) {
+        addStep(other, { pin: def.id, name: def.label, point: places[def.id] });
+        if (!selectedMission && places[def.id]) addPin(def.id, def.label);
+      }
+      list.append(other);
     }
     syncPanel();
     requestDraw();
@@ -253,7 +488,18 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     commit(selected, { x: xInput.valueAsNumber, z: zInput.valueAsNumber },
       STORY_POINTS[selected].heading ? THREE.MathUtils.degToRad(hInput.valueAsNumber) : undefined);
   });
-  show.addEventListener("change", requestDraw);
+  function updateFilters() {
+    const enabled = [...filters.values()].filter(({ checked }) => checked).length;
+    show.checked = enabled === filters.size;
+    show.indeterminate = enabled !== 0 && enabled !== filters.size;
+    requestDraw();
+  }
+  show.addEventListener("change", () => {
+    for (const [id, checkbox] of filters) checkbox.checked = show.checked || id === "mission";
+    updateFilters();
+  });
+  for (const checkbox of filters.values()) checkbox.addEventListener("change", updateFilters);
+  updateFilters();
 
   function project(x, y, z, camera, rect) {
     aim.set(x, y, z).project(camera);
@@ -270,14 +516,47 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     if (visible) label.style.transform = "translate(" + Math.round(pos.x) + "px," + Math.round(pos.y) + "px)";
   }
 
+  function drawRoute(camera, rect) {
+    route?.lines.forEach((leg, i) => {
+      const points = leg.map(([x, y, z]) => project(x, y, z, camera, rect));
+      const valid = points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+      svg.children[i].setAttribute("points", valid ? points.map(p => Math.round(p.x) + "," + Math.round(p.y)).join(" ") : "");
+    });
+    const occupied = [];
+    const rightEdge = panel.getBoundingClientRect().left - 12;
+    for (const { id, label, stops } of pinLabels) {
+      const p = pinPoint(id);
+      const xy = project(p.x, surfaceHeight(p.x, p.z, raw) + .15, p.z, camera, rect);
+      label.classList.toggle("selected", stops ? stops.some(s => s.pin === selected) : id === selected);
+      if (stops && xy.visible) {
+        const name = label.firstElementChild;
+        const overlap = occupied.some(pos => Math.abs(pos.x - xy.x) < 165 && Math.abs(pos.y - xy.y) < 45);
+        name.classList.toggle("below", overlap);
+        const shift = Math.max(85 - xy.x, Math.min(0, rightEdge - 85 - xy.x));
+        name.style.left = "calc(50% + " + Math.round(shift) + "px)";
+        occupied.push(xy);
+      }
+      positionLabel(label, xy, xy.visible);
+    }
+  }
+
   return {
     setActive(enabled) {
       active = enabled;
+      shownLot = null;
       cancelPlacement();
       overlay.hidden = panel.hidden = !enabled;
       if (active) refresh();
     },
     refresh,
+    showWarning(id, startPlacement = false) {
+      if (!active) return;
+      selectedMission = (pinUsers.get(id) ?? [])[0] ?? null;
+      renderMissions();
+      choose(id, true);
+      const issue = getIssue(id);
+      if (startPlacement && issue?.kind === "missing-building") actOnBuildingIssue(issue);
+    },
     cancelPlacement,
     placeOnCanvas(event) {
       if (!active || !clickPlace) return;
@@ -286,27 +565,23 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     update(camera) {
       if (!active) return;
       const rect = canvas.getBoundingClientRect();
-      for (const { rec, label, special } of buildingLabels) {
+      for (const { rec, label, filter } of buildingLabels) {
+        if ((selectedMission && !onRoute.checked) || !filters.get(filter).checked || rec.deleted) {
+          label.hidden = true;
+          continue;
+        }
         const { x, y, z } = rec.obj.position;
         const pos = project(x, y + 2.25, z, camera, rect);
-        positionLabel(label, pos, pos.visible && (show.checked || special) && !rec.deleted);
+        positionLabel(label, pos, pos.visible);
       }
-      const mission = STORY_MISSIONS.find((entry) => entry.points.some(({ id }) => id === selected));
-      routePath.length = 0;
-      if (mission) for (const def of mission.points) {
-        if (def.auxiliary) continue;
-        const p = pinPoint(def.id);
-        if (!p) continue;
-        const xy = project(p.x, getGround(p.x, p.z) + .12, p.z, camera, rect);
-        routePath.push(Math.round(xy.x) + "," + Math.round(xy.y));
-      }
-      route.setAttribute("points", routePath.join(" "));
-      for (const { point, label } of pinLabels) {
-        const p = pinPoint(point.id);
-        const xy = project(p.x, getGround(p.x, p.z) + .15, p.z, camera, rect);
-        label.classList.toggle("selected", point.id === selected);
-        positionLabel(label, xy, xy.visible);
-      }
+      drawRoute(camera, rect);
+      const lot = shownLot;
+      const rec = lot && readBuilding(lot.id);
+      const pos = rec?.obj.position;
+      if (lot) {
+        const xy = project(pos?.x ?? lot.x, (pos?.y ?? lot.y) + 1.3, pos?.z ?? lot.z, camera, rect);
+        positionLabel(lotMarker, xy, xy.visible);
+      } else lotMarker.hidden = true;
     },
   };
 }

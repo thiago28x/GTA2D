@@ -2,8 +2,9 @@ import * as THREE from "three";
 import clip from "./vendor/polygon-clipping.js";
 import { drapeMeshes } from "./terrain-grade.js";
 import { capsule } from "./land-brush.js";
+import { resolveStandaloneFences } from "../shared/ground-resolver.js";
 import { landParts, normalizePad } from "../shared/island-map-schema.js";
-import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, landHeight, isPointInPolygon2D } from "../shared/island-math.js";
+import { getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, hasTerrainGrade, landHeight, isPointInPolygon2D } from "../shared/island-math.js";
 
 // Match the vertices used by the rendered plateau (not the wider sand rim).
 export function plateauEdges(map) {
@@ -91,6 +92,11 @@ function trim(mesh, land, settings, grade) {
   let parts = inside ? [[rect]] : [];
   if (edges.length) {
     parts = clip.intersection([rect], land);
+    if (mesh.userData.civicApron) {
+      // Discard disconnected pieces across a narrow street.
+      const start = new THREE.Vector3(0, 0, -d / 2 + 0.02).applyMatrix4(mesh.matrixWorld);
+      parts = parts.filter(part => onLand([start.x, start.z], [part]));
+    }
     if (parts.length && setback) {
       parts = clip.difference(parts, ...edges.map(([a,b]) => [capsule(a,b,setback)]));
     }
@@ -135,7 +141,17 @@ function trim(mesh, land, settings, grade) {
   if (previous) mesh.geometry.dispose();
   mesh.geometry = geo;
   mesh.visible = !!parts.length;
-  if (grade && mesh.visible) drapeMeshes(mesh, grade.map, grade.base);
+  if (mesh.material) {
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (m && !m.polygonOffset) {
+        m.polygonOffset = true;
+        m.polygonOffsetFactor = -1;
+        m.polygonOffsetUnits = -1;
+      }
+    }
+  }
+  if (grade && mesh.visible) drapeMeshes(mesh, grade.map, grade.base, grade.clearance || 0);
   cache.set(mesh, {key, trimmed, visible: mesh.visible, terrain: grade?.map.terrain});
   return trimmed;
 }
@@ -152,7 +168,7 @@ const propOrigins = new WeakMap();
 // with a lawn directly on the building root (e.g. mansions) rigid.
 function fitYard(yard, map, mode) {
   if (!yard?.parent?.userData.modelScale) return;
-  const graded = mode === "auto" && map?.terrain?.elevationZones?.length;
+  const graded = mode === "auto" && hasTerrainGrade(map);
   const center = yard.parent.getWorldPosition(new THREE.Vector3());
   const base = graded ? landHeight(center.x,center.z,map) : 0;
   const scale = yard.getWorldScale(new THREE.Vector3()).y;
@@ -175,11 +191,12 @@ function fitYard(yard, map, mode) {
   if (graded) return {base, map};
 }
 
-export function updatePads(pads, land, options, map) {
+export function updatePads(pads, land, options, map, lotMask = false) {
   const settings = normalizePad(options);
   const yard = pads.find(p => p.userData.lawn)?.parent;
   const grade = fitYard(yard, map, settings.mode);
   let trimmed = false;
+  let coastLand = null;
   for (const mesh of pads) {
     // Use the island's continuous grass in the editor, previews and game.
     // Explicit original pads can still provide a deck over water.
@@ -187,10 +204,31 @@ export function updatePads(pads, land, options, map) {
       mesh.visible = false;
       continue;
     }
+    if (mesh.userData.civicApron) {
+      // Extend the preview slab from the threshold, then cut it at the lot or sidewalk.
+      const pad = mesh.userData.groundPad;
+      const depth = mesh.userData.civicApron;
+      mesh.position.z += (depth - pad.depth) / 2;
+      pad.depth = depth;
+      mesh.updateWorldMatrix(true, false);
+      const mask = lotMask || !map?.roads ? land : resolveStandaloneFences(map).buildable;
+      const surface = map?.terrain ? { map, base: mesh.matrixWorld.elements[13], clearance: 0.035 } : undefined;
+      if (trim(mesh, mask, { ...normalizePad(), mode: "auto", setback: 0 }, surface)) trimmed = true;
+      continue;
+    }
     mesh.updateWorldMatrix(true,false);
-    // Integrated parking lots (and keepPad surfaces) are part of the
-    // building, not the yard pad that "hidden" mode suppresses.
-    const meshSettings = settings.mode === "hidden" && (mesh.userData.parking || mesh.userData.keepPad)
+    // Integrated parking lots (and their stripes, curbs, aprons & arrows) are
+    // part of the building: clip them only against the coastline so a neighbor's
+    // Voronoi bisector can never slice a parking lot diagonally, and the road
+    // reserve can never pull the lot back from its entrance apron.
+    const isParkingPiece = Boolean(mesh.userData.parking || mesh.userData.parkingPart);
+    if (isParkingPiece) {
+      if (!coastLand) coastLand = map?.terrain ? padTerrain(map) : land;
+      const parkSettings = { ...settings, mode: "auto", setback: 0 };
+      if (trim(mesh, coastLand, parkSettings, undefined)) trimmed = true;
+      continue;
+    }
+    const meshSettings = settings.mode === "hidden" && mesh.userData.keepPad
       ? { ...settings, mode: "auto" } : settings;
     if (trim(mesh,land,meshSettings,mesh.parent === yard ? grade : undefined)) trimmed = true;
   }

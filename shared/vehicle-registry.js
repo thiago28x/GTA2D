@@ -1,5 +1,7 @@
 import { SpatialGrid } from "./spatial-grid.js";
+import { trafficPopulation } from "./traffic-settings.js";
 import {
+  canMoveTo,
   isTwoWheeler,
   isVehicleInWater,
   resolveVehiclePairCollision,
@@ -9,6 +11,28 @@ import {
 import { isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "./seaplane-physics.js";
 import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { AFTERHOURS_UPGRADE_BY_ID } from "./vehicle-ownership.js";
+
+export function applyUpgradesToSpec(baseSpec, upgrades) {
+  if (!upgrades || typeof upgrades !== "object") return baseSpec;
+  let accelMult = 1;
+  let maxSpeedMult = 1;
+  let brakeMult = 1;
+  for (const upgradeId of Object.values(upgrades)) {
+    const def = AFTERHOURS_UPGRADE_BY_ID[upgradeId];
+    if (!def?.perf) continue;
+    if (def.perf.accelMult) accelMult *= def.perf.accelMult;
+    if (def.perf.maxSpeedMult) maxSpeedMult *= def.perf.maxSpeedMult;
+    if (def.perf.brakeMult) brakeMult *= def.perf.brakeMult;
+  }
+  if (accelMult === 1 && maxSpeedMult === 1 && brakeMult === 1) return baseSpec;
+  return {
+    ...baseSpec,
+    accel: (baseSpec.accel || 18) * accelMult,
+    maxSpeed: (baseSpec.maxSpeed || 26) * maxSpeedMult,
+    brakeDecel: (baseSpec.brakeDecel || 32) * brakeMult,
+  };
+}
 import {
   applyImpactDamage,
   createDamageState,
@@ -69,7 +93,11 @@ export class VehicleRegistry {
     }
 
     if (trafficCount > 0 && this.trafficGraph) {
-      const fleet = spawnTrafficFleet(trafficCount, this.trafficGraph, this.rng, parkedVehicles);
+      const target = map?.traffic
+        ? trafficPopulation(this.trafficGraph.lanes, map.traffic, map.roads?.paths, trafficCount)
+        : null;
+      const fleetCount = target ? target.population : trafficCount;
+      const fleet = spawnTrafficFleet(fleetCount, this.trafficGraph, this.rng, parkedVehicles, target?.settings);
       for (let i = 0; i < fleet.length; i++) {
         const tv = fleet[i];
         this.spawnVehicle({
@@ -98,15 +126,22 @@ export class VehicleRegistry {
     tick = 0,
     respawnDelay = 0,
     engineLocked = false,
+    ownedVehicleId = null,
+    ownerId = null,
+    upgrades = null,
   }) {
     const netId = this.nextNetId++;
-    const spec = getVehicleSpec(modelId);
+    const baseSpec = getVehicleSpec(modelId);
+    const spec = applyUpgradesToSpec(baseSpec, upgrades);
     const isNpcTraffic = state === VEHICLE_STATE.TRAFFIC;
     const v = {
       netId,
-      modelId: spec.id || modelId,
+      modelId: baseSpec.id || modelId,
       colorHex,
       spec,
+      ownedVehicleId,
+      ownerId,
+      upgrades: upgrades && typeof upgrades === "object" ? { ...upgrades } : null,
       state,
       driverId: null,
       driverNetId: 0,
@@ -257,6 +292,7 @@ export class VehicleRegistry {
       if (id === excludeNetId) continue;
       const v = this.vehicles.get(id);
       if (!v) continue;
+      if (v.state === VEHICLE_STATE.TRAFFIC && v.trafficData?.collisionBypassTimer > 0) continue;
       out.push(vehicleObstacle(v));
     }
     return out;
@@ -268,10 +304,13 @@ export class VehicleRegistry {
     if ((driver.altitude || 0) > 3.5) return;
     for (const id of this.grid.queryRadius(driver.x, driver.z, 8)) {
       const other = this.get(id);
-      if (!other || other === driver) continue;
+      if (!other || other === driver ||
+          (other.storyVehicleOwner && other.storyVehicleOwner !== driver.driverId) ||
+          (driver.storyVehicleOwner && other.driverId && driver.storyVehicleOwner !== other.driverId)) continue;
       if ((other.altitude || 0) > 3.5) continue;
       const traffic = other.trafficData;
       if (traffic) {
+        if (traffic.collisionBypassTimer > 0) continue;
         other.knockbackVx = traffic.knockbackVx;
         other.knockbackVz = traffic.knockbackVz;
       }
@@ -418,10 +457,28 @@ export class VehicleRegistry {
     return { ok: true, vehicle: v || null };
   }
 
+  isSpawnPointClear(x, z, radius = 1.44, playersMap = null) {
+    const colliders = this.colliderGrid ? this.colliderGrid.query(x, z, radius + 12) : [];
+    if (!canMoveTo(x, z, colliders, radius, 0.5, this.map)) return false;
+    for (const id of this.grid.queryRadius(x, z, radius + 4.5)) {
+      const other = this.vehicles.get(id);
+      if (!other || other.state === VEHICLE_STATE.WRECKED) continue;
+      const minGap = radius + (other.spec?.radius || 1.44) + 0.8;
+      if (Math.hypot(other.x - x, other.z - z) < minGap) return false;
+    }
+    if (playersMap) {
+      for (const p of playersMap.values()) {
+        if (p.interior || p.mode === PLAYER_MODE.IN_VEHICLE) continue;
+        if (Math.hypot(p.x - x, p.z - z) < radius + 0.75) return false;
+      }
+    }
+    return true;
+  }
+
   // Reuse the existing vehicle slot. A recent driver can always get back
   // in. Relocation is allowed only outside every player's interest area.
   recoverAbandoned(v, tick, observers) {
-    if (v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
+    if (v.ownedVehicleId || v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
     const fallen = Math.abs(v.fallAngle || 0) > 0.1 || Math.abs(v.fallTarget || 0) > 0.1;
     const visible = point => observers.some(p =>
       Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS);
@@ -549,6 +606,7 @@ export class VehicleRegistry {
       if (v.state === VEHICLE_STATE.WRECKED) {
         v.speed = 0;
         v.trafficData = null;
+        if (v.ownedVehicleId) continue; // The ownership lifecycle releases its record and entity together.
         v.gcTimer = (v.gcTimer || 0) + dt;
         const far = !isVisible(v);
         const hasPendingRespawn = v.respawnDelay > 0 && v.parkingSpot;
@@ -589,7 +647,8 @@ export class VehicleRegistry {
         v.dirtyTick = tick;
         this.grid.upsert(v.netId, v.x, v.z);
         if (v.sinkTimer >= VEHICLE_SINK_DURATION) {
-          toRemove.push(v.netId);
+          if (v.ownedVehicleId) this.destroyVehicle(v, tick, playersMap);
+          else toRemove.push(v.netId);
         }
         continue;
       }
@@ -634,6 +693,13 @@ export class VehicleRegistry {
         const entry = this.pendingRespawns[i];
         entry.timer -= dt;
         if (entry.timer <= 0) {
+          // Wait rather than spawning on top of another vehicle occupying the bay.
+          const blocked = this.getNearbyObstacles(entry.x, entry.z, 3.2, entry.replaceNetId || 0)
+            .some((obs) => Math.hypot(obs.x - entry.x, obs.z - entry.z) < 3.0);
+          if (blocked) {
+            entry.timer = 2;
+            continue;
+          }
           this.pendingRespawns.splice(i, 1);
           if (entry.replaceNetId) {
             this.removeVehicle(entry.replaceNetId);
@@ -658,6 +724,8 @@ export class VehicleRegistry {
       n: v.netId,
       model: v.modelId,
       color: v.colorHex,
+      ownedVehicleId: v.ownedVehicleId || undefined,
+      upgrades: v.upgrades && Object.keys(v.upgrades).length ? v.upgrades : undefined,
       engineLocked: v.engineLocked || undefined,
       storyUnavailable: v.storyLocked || undefined,
       storyDriver: v.storyNpcDriver || undefined,
@@ -695,10 +763,10 @@ export class VehicleRegistry {
     };
   }
 
-  getAllMeta() {
+  getAllMeta(playerId) {
     const out = [];
     for (const v of this.vehicles.values()) {
-      out.push(this.serializeMeta(v));
+      if (playerId === undefined || !v.storyVehicleOwner || v.storyVehicleOwner === playerId) out.push(this.serializeMeta(v));
     }
     return out;
   }

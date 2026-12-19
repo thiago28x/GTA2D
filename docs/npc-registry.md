@@ -13,9 +13,11 @@ contacts, and later dating + LLM chat all read the same card.
    in-memory store), rules in `shared/npc-relationship.js`: stage
    (stranger → talking → friend), affection/trust/respect, storyStep, flags,
    memories, talkCount, lastTalkedAt, lastLine.
-3. **Body in world** — client renders named NPCs at their spawn anchor with
-   `bodyPreset` via the existing `NpcRenderer`; the server validates talk
-   proximity against the same anchor position.
+3. **Body in world** — only mission-placed named NPCs get a body (Wake Up
+   Broke cast at their story positions, Redban at the dockside meet point),
+   rendered with `bodyPreset` via the existing `NpcRenderer`; the server
+   validates talk proximity against that placed position. A registry card
+   alone never spawns a standing body at its spawn anchor.
 
 ## Tiers
 

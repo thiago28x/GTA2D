@@ -10,6 +10,7 @@ export const MISSION_CATEGORIES = Object.freeze({
 });
 export const WORKSHOP_ANCHORS = Object.freeze({
   MARINA: "Redban Marina • pickup", BAIT_SHOP: "Sundial Bait & Ice • delivery",
+  TAXI_DEPOT: "Vice Key Taxi Depot",
   MARTA_TRAILER: "Trailer Row • Bellflower Bend", MARTA_HOTEL: "Laurel Bay Art Deco Hotel",
   JAKE_BLUE_STILT: "Jake Blue Stilt", PAY_N_SPRAY: "Pay ’n Spray", TRAVIS_TRAILER: "Travis's motorhome", TRAVIS_HANDOFF: "Travis's motorhome • handoff",
   ROSA_DINER: "Seagrape Diner", RAY_SURF: "Sundial Surf Repair",
@@ -71,7 +72,7 @@ export function validateWorkshop(input) {
           || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
           || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
           || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))
-          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage"])
+          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage", "depotCab"])
             || step.modifiers.timeLimitSec > 7200))
           || placeholders(step.label).split(",").some((token) => token && !legalTokens.includes(token))) {
         fail(mission.id + ": invalid step " + (index + 1) + ".");
@@ -117,6 +118,25 @@ export function materializeWorkshop(snapshot) {
       steps: mission.steps.map((step) => ({ ...step, label: format(step.label) })),
     };
   });
+}
+
+export function addCourierOvertime(catalog) {
+  const dockside = catalog.find(({ id }) => id === DOCKSIDE_MISSION);
+  const settlement = catalog.find(({ id }) => id === "pay_redban");
+  if (!dockside || !settlement?.reward.debtCash) return catalog;
+  const cash = Math.ceil(Math.max(0, settlement.reward.debtCash - settlement.reward.cash) / 2);
+  if (!cash) return catalog;
+  return [...catalog, ...[1, 2].map((number) => ({
+    ...dockside, id: "redban_overtime_" + number, overtime: true, requires: ["parole_check"],
+    title: "Redban's Courier Overtime " + number,
+    preview: "An optional paid run if you're short of Redban's settlement.",
+    briefing: "If you're short, take an extra parcel from the marina to Sundial Bait & Ice. Pays $" + cash + ".",
+    reward: { cash },
+    steps: [
+      { id: "pickup", type: "reach_zone", anchor: "MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Pick up Redban's extra parcel at the marina." },
+      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Deliver the extra parcel to Sundial Bait & Ice.", modifiers: { timeLimitSec: 50 } },
+    ],
+  }))];
 }
 
 export function workshopMeta() {

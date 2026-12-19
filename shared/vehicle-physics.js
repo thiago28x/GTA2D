@@ -41,6 +41,24 @@ export function isTwoWheeler(vehicleOrSpec) {
 }
 
 /**
+ * Returns true if the vehicle is currently driven by a player.
+ */
+export function isPlayerDrivenVehicle(vehicle) {
+  if (!vehicle) return false;
+  const st = vehicle.state ?? vehicle.netState;
+  return Boolean(vehicle.driverId) || (vehicle.driverNetId || 0) > 0 || st === "driven" || Boolean(vehicle.isPlayerDriven);
+}
+
+/**
+ * Returns true if the vehicle is currently driven/ridden by an NPC.
+ */
+export function isNpcDrivenVehicle(vehicle) {
+  if (!vehicle || isPlayerDrivenVehicle(vehicle) || vehicle.riderDead || vehicle.ownerEjected) return false;
+  const st = vehicle.state ?? vehicle.netState;
+  return st === "traffic" || Boolean(vehicle.trafficData) || Boolean(vehicle.npcDriven);
+}
+
+/**
  * Returns true if a land vehicle at (x, z) has left land/bridges/piers and entered water.
  */
 export function isVehicleInWater(x, z, map = null) {
@@ -113,9 +131,16 @@ function computeVehicleStaticOverlap(x, z, radius, c) {
   if (Math.abs(dx) > c.halfW + radius || Math.abs(dz) > c.halfD + radius) return null;
   const cos = Math.cos(c.rotY), sin = Math.sin(c.rotY);
   const localX = dx*cos - dz*sin, localZ = dx*sin + dz*cos;
-  const hit = computeCircleAabbOverlap(localX, localZ, radius, {
-    x: 0, z: shape.offsetZ, halfW: shape.halfW, halfD: shape.halfD,
+  const overlap = (part) => computeCircleAabbOverlap(localX, localZ, radius, {
+    x: part.offsetX ?? 0, z: part.offsetZ, halfW: part.halfW, halfD: part.halfD,
   });
+  let hit = overlap(shape);
+  if (shape.wings) {
+    for (const wing of shape.wings) {
+      const wingHit = overlap(wing);
+      if (wingHit && (!hit || wingHit.depth > hit.depth)) hit = wingHit;
+    }
+  }
   return hit && {
     nx: hit.nx*cos + hit.nz*sin, nz: -hit.nx*sin + hit.nz*cos, depth: hit.depth,
   };
@@ -144,10 +169,16 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const nz = dist < 1e-4 ? 0 : dz / dist;
   const overlap = minDist - dist + 0.04;
 
-  const massA = Math.max(0.18, a.spec?.mass ?? a.mass ?? 1.2);
-  const massB = Math.max(0.18, b.spec?.mass ?? b.mass ?? 1.2);
+  const rawMassA = Math.max(0.18, a.spec?.mass ?? a.mass ?? 1.2);
+  const rawMassB = Math.max(0.18, b.spec?.mass ?? b.mass ?? 1.2);
   const bikeA = isTwoWheeler(a);
   const bikeB = isTwoWheeler(b);
+  const playerBikeA = bikeA && isPlayerDrivenVehicle(a);
+  const playerBikeB = bikeB && isPlayerDrivenVehicle(b);
+  // Keep player-driven bikes stable like regular cars during vehicle contact so
+  // heavy traffic pushes them smoothly aside instead of flinging or staggering them.
+  const massA = playerBikeA ? Math.max(1.0, rawMassA) : rawMassA;
+  const massB = playerBikeB ? Math.max(1.0, rawMassB) : rawMassB;
   const lockedA = Boolean(a.damage?.exploded);
   const lockedB = Boolean(b.damage?.exploded);
   const invA = lockedA ? 0.05 : 1 / massA;
@@ -210,13 +241,16 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const impactSpeed = Math.max(0, -relVn);
 
   if (relVn < 0) {
-    const involvesBike = bikeA || bikeB;
-    const restitution = involvesBike ? 0.72 : 0.38;
+    const nonPlayerBikeA = bikeA && !playerBikeA;
+    const nonPlayerBikeB = bikeB && !playerBikeB;
+    const restitution = 0.38;
     const impulse = (-(1 + restitution) * relVn) / invSum;
     const jA = impulse * invA;
     const jB = impulse * invB;
 
-    const applyBikeTumble = (bike, pushX, pushZ, jImpulse) => {
+    const NON_PLAYER_BIKE_SCALE = 0.1;
+
+    const applyBikeTumble = (bike, pushX, pushZ, jImpulse, effectScale = NON_PLAYER_BIKE_SCALE) => {
       if (jImpulse < 1.0) return;
       const h = bike.heading || 0;
       // Right vector of bike in XZ plane (forward is (sin h, cos h), right is (cos h, -sin h))
@@ -231,41 +265,57 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
       bike.fallTarget = fallSide * 1.48;
       bike.fallAngle = fallSide * Math.max(Math.abs(bike.fallAngle || 0), Math.min(0.85, jImpulse * 0.08));
 
-      // Wild yaw spin as the bike flies and skids
-      const spinKick = clamp((jImpulse * 0.72) * (sideDot >= 0 ? 1 : -1), -15, 15);
-      bike.spinVel = clamp((bike.spinVel || 0) + spinKick, -18, 18);
+      // Scaled yaw spin so knocked bikes don't helicopter across the road
+      const spinKick = clamp((jImpulse * 0.72) * (sideDot >= 0 ? 1 : -1), -15, 15) * effectScale;
+      bike.spinVel = clamp((bike.spinVel || 0) + spinKick, -18 * effectScale, 18 * effectScale);
 
-      // Punchy vertical launch into the air
-      if (jImpulse > 2.2) {
-        const launchVy = clamp(2.8 + jImpulse * 0.40, 3.2, 10.6);
+      // Reduced vertical hop (10% of original launch), grounded-only so repeated ticks never chain-launch
+      if (jImpulse > 2.2 && effectScale > 0 && (bike.bounceY || 0) <= 0.01) {
+        const launchVy = clamp(2.8 + jImpulse * 0.40, 3.2, 10.6) * effectScale;
         bike.bounceVy = Math.max(bike.bounceVy || 0, launchVy);
       }
     };
 
     if (!lockedA) {
-      const capA = bikeA ? 26 : 16;
-      const multA = bikeA ? 1.15 : 0.72;
+      const capA = nonPlayerBikeA ? 26 * NON_PLAYER_BIKE_SCALE : 16;
+      const multA = nonPlayerBikeA ? 1.15 * NON_PLAYER_BIKE_SCALE : 0.72;
       a.bumpVx = clamp((a.bumpVx || 0) - nx * jA * multA, -capA, capA);
       a.bumpVz = clamp((a.bumpVz || 0) - nz * jA * multA, -capA, capA);
       // Heavy vehicle keeps plowing forward; light vehicle loses more forward speed
       const heavyRetention = clamp(massA / (massA + massB), 0.35, 0.88);
       a.speed = (a.speed || 0) * (0.45 + heavyRetention * 0.48);
-      if (bikeA) applyBikeTumble(a, -nx, -nz, jA);
+      if (playerBikeA) {
+        a.bounceY = 0;
+        a.bounceVy = 0;
+        a.fallTarget = 0;
+        a.fallAngle = 0;
+        a.spinVel = 0;
+      } else if (nonPlayerBikeA) {
+        applyBikeTumble(a, -nx, -nz, jA, NON_PLAYER_BIKE_SCALE);
+      }
     }
     if (!lockedB) {
-      const capB = bikeB ? 26 : 18;
-      const multB = bikeB ? 1.2 : 0.85;
+      const capB = nonPlayerBikeB ? 26 * NON_PLAYER_BIKE_SCALE : 18;
+      const multB = nonPlayerBikeB ? 1.2 * NON_PLAYER_BIKE_SCALE : 0.85;
       b.bumpVx = clamp((b.bumpVx || 0) + nx * jB * multB, -capB, capB);
       b.bumpVz = clamp((b.bumpVz || 0) + nz * jB * multB, -capB, capB);
       if (typeof b.knockbackVx === "number" || b.pathId) {
-        const kbCap = bikeB ? 26 : 18;
-        const kbMult = bikeB ? 1.2 : 0.9;
+        const kbCap = nonPlayerBikeB ? 26 * NON_PLAYER_BIKE_SCALE : 18;
+        const kbMult = nonPlayerBikeB ? 1.2 * NON_PLAYER_BIKE_SCALE : 0.9;
         b.knockbackVx = clamp((b.knockbackVx || 0) + nx * jB * kbMult, -kbCap, kbCap);
         b.knockbackVz = clamp((b.knockbackVz || 0) + nz * jB * kbMult, -kbCap, kbCap);
       }
       const bRetention = clamp(massB / (massA + massB), 0.3, 0.85);
       b.speed = (b.speed || 0) * (0.45 + bRetention * 0.45);
-      if (bikeB) applyBikeTumble(b, nx, nz, jB);
+      if (playerBikeB) {
+        b.bounceY = 0;
+        b.bounceVy = 0;
+        b.fallTarget = 0;
+        b.fallAngle = 0;
+        b.spinVel = 0;
+      } else if (nonPlayerBikeB) {
+        applyBikeTumble(b, nx, nz, jB, NON_PLAYER_BIKE_SCALE);
+      }
     }
   }
 
@@ -364,33 +414,37 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   // Bike tumble/bounce/spin integration
   const bike = isTwoWheeler(spec);
   if (bike) {
-    if (state.spinVel) {
-      state.heading += state.spinVel * clampedDt;
-      state.spinVel *= Math.exp(-3.2 * clampedDt);
-      if (Math.abs(state.spinVel) < 0.04) state.spinVel = 0;
-    }
-    if ((state.bounceY || 0) > 0 || (state.bounceVy || 0) !== 0) {
-      state.bounceVy = (state.bounceVy || 0) - 22 * clampedDt;
-      state.bounceY = (state.bounceY || 0) + state.bounceVy * clampedDt;
-      if (state.bounceY <= 0) {
-        state.bounceY = 0;
-        if (state.bounceVy < -2.5) {
-          state.bounceVy = -state.bounceVy * 0.30;
-        } else {
+    if (isPlayerDrivenVehicle(state)) {
+      state.bounceY = 0;
+      state.bounceVy = 0;
+      state.fallAngle = 0;
+      state.fallTarget = 0;
+      state.spinVel = 0;
+    } else {
+      if (state.spinVel) {
+        state.heading += state.spinVel * clampedDt;
+        state.spinVel *= Math.exp(-3.2 * clampedDt);
+        if (Math.abs(state.spinVel) < 0.04) state.spinVel = 0;
+      }
+      if ((state.bounceY || 0) > 0 || (state.bounceVy || 0) !== 0) {
+        state.bounceVy = (state.bounceVy || 0) - 22 * clampedDt;
+        state.bounceY = (state.bounceY || 0) + state.bounceVy * clampedDt;
+        if (state.bounceY <= 0) {
+          state.bounceY = 0;
           state.bounceVy = 0;
         }
       }
-    }
-    // If actively driven with throttle, smoothly right the bike back up
-    if (throttle !== 0 && state.fallTarget) {
-      state.fallTarget = 0;
-    }
-    const targetFall = state.fallTarget || 0;
-    const curFall = state.fallAngle || 0;
-    if (Math.abs(targetFall - curFall) > 0.005) {
-      state.fallAngle = curFall + (targetFall - curFall) * Math.min(1, 9.5 * clampedDt);
-    } else if (targetFall === 0 && curFall !== 0) {
-      state.fallAngle = 0;
+      // If actively driven with throttle, smoothly right the bike back up
+      if (throttle !== 0 && state.fallTarget) {
+        state.fallTarget = 0;
+      }
+      const targetFall = state.fallTarget || 0;
+      const curFall = state.fallAngle || 0;
+      if (Math.abs(targetFall - curFall) > 0.005) {
+        state.fallAngle = curFall + (targetFall - curFall) * Math.min(1, 9.5 * clampedDt);
+      } else if (targetFall === 0 && curFall !== 0) {
+        state.fallAngle = 0;
+      }
     }
   }
 

@@ -5,6 +5,8 @@ import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
+import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
+import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 
 class MemoryStore {
   constructor() {
@@ -19,6 +21,8 @@ class MemoryStore {
     this._initAccounts();
     this._initAnalytics();
     this._initFeatureRequests();
+    this._initVehicles();
+    this._initChat();
   }
 
   async init() {}
@@ -86,12 +90,19 @@ class MemoryStore {
       .map(([itemId, quantity]) => ({ itemId, quantity }));
   }
 
+  async getResprayReceipt(playerId, idempotencyKey) {
+    const saved = this.ledger.get(idempotencyKey);
+    return saved?.playerId === playerId && saved.reason === "pay_n_spray" ? saved.meta : null;
+  }
+
   async applyEconomyTx({
     playerId,
     idempotencyKey,
     deltaMoney = 0,
     itemId = null,
     deltaQty = 0,
+    maxQty = Infinity,
+    playerMesh = null,
     reason = "tx",
     meta = {},
   }) {
@@ -121,12 +132,14 @@ class MemoryStore {
     if (itemId) {
       const curQty = inv.get(itemId) || 0;
       nextQty = curQty + deltaQty;
+      if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
       if (nextQty < 0) {
         return { ok: false, error: "INSUFFICIENT_ITEMS" };
       }
     }
 
     player.money = nextMoney;
+    if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
       if (nextQty === 0) inv.delete(itemId);
       else inv.set(itemId, nextQty);
@@ -352,12 +365,22 @@ class PostgresStore {
     return rows.map((r) => ({ itemId: r.item_id, quantity: Number(r.quantity) }));
   }
 
+  async getResprayReceipt(playerId, idempotencyKey) {
+    const [saved] = await this.sql`
+      SELECT meta FROM economy_ledger
+      WHERE player_id = ${playerId} AND idempotency_key = ${idempotencyKey} AND reason = 'pay_n_spray'
+    `;
+    return saved?.meta ?? null;
+  }
+
   async applyEconomyTx({
     playerId,
     idempotencyKey,
     deltaMoney = 0,
     itemId = null,
     deltaQty = 0,
+    maxQty = Infinity,
+    playerMesh = null,
     reason = "tx",
     meta = {},
   }) {
@@ -401,6 +424,7 @@ class PostgresStore {
         `;
         const curQty = itemRows.length ? Number(itemRows[0].quantity) : 0;
         nextQty = curQty + deltaQty;
+        if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
         if (nextQty < 0) {
           return { ok: false, error: "INSUFFICIENT_ITEMS" };
         }
@@ -413,7 +437,8 @@ class PostgresStore {
       }
 
       await tx`
-        UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}
+        UPDATE players SET money = ${nextMoney}, player_mesh = COALESCE(${playerMesh}, player_mesh),
+          updated_at = NOW() WHERE id = ${playerId}
       `;
 
       await tx`
@@ -522,8 +547,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

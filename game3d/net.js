@@ -78,9 +78,11 @@ export class NetClient {
     onNpcState,
     onInteriorState,
     onInteriorResult,
+    onResprayResult,
     onPickupResult,
     onPickupTaken,
     onChat,
+    onChatHistory,
     onStatusChange,
     onAuthClosed,
     onLobbyRedirect,
@@ -97,9 +99,11 @@ export class NetClient {
     this.onNpcState = onNpcState || (() => {});
     this.onInteriorState = onInteriorState || (() => {});
     this.onInteriorResult = onInteriorResult || (() => {});
+    this.onResprayResult = onResprayResult || (() => {});
     this.onPickupResult = onPickupResult || (() => {});
     this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
+    this.onChatHistory = onChatHistory || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
     this.state = NET_STATE.DISCONNECTED;
@@ -112,6 +116,7 @@ export class NetClient {
     this.unsentInput = null;
     this.pendingInputs = [];
     this.playerCount = 1;
+    this.beginVisit(null);
 
     this.reconnectBaseMs = localDev ? 250 : 2000;
     this.reconnectMaxMs = localDev ? 1500 : 5000;
@@ -249,6 +254,8 @@ export class NetClient {
         this.onInteriorState(msg);
       } else if (msg.type === S2C.INTERIOR_RESULT) {
         this.onInteriorResult(msg);
+      } else if (msg.type === S2C.RESPRAY_RESULT) {
+        this.onResprayResult(msg);
       } else if (msg.type === S2C.PICKUP_RESULT) {
         this.onPickupResult(msg);
       } else if (msg.type === S2C.PICKUP_TAKEN) {
@@ -264,6 +271,8 @@ export class NetClient {
         this._transition(NET_STATE.ONLINE);
       } else if (msg.type === S2C.CHAT) {
         this.onChat(msg);
+      } else if (msg.type === S2C.CHAT_HISTORY) {
+        this.onChatHistory(msg.messages || []);
       }
     });
 
@@ -421,6 +430,30 @@ export class NetClient {
     return true;
   }
 
+  beginVisit(visitId) {
+    this.visitId = visitId;
+    this.indoorSteps = [];
+    this.indoorTime = 0;
+  }
+
+  recordInteriorInput(input, azimuth, dt, moving) {
+    if (!this.visitId || !this.isOnline || dt <= 0) return;
+    const keys = (+!!input.up) | (input.down<<1) | (input.left<<2) | (input.right<<3) | (input.sprint<<4);
+    if (!(keys & 15) && !moving && !this.indoorSteps.length) return;
+    this.indoorSteps.push([dt,azimuth,keys]);
+    this.indoorTime += dt;
+    if (this.indoorTime >= .15 || this.indoorSteps.length >= 48 || (!(keys & 15) && !moving)) {
+      this.flushInteriorInput();
+    }
+  }
+
+  flushInteriorInput() {
+    if (!this.visitId || !this.indoorSteps.length || !this.isOnline) return;
+    this.ws.send(encodeMessage({type:C2S.INTERIOR_MOVE,visitId:this.visitId,steps:this.indoorSteps}));
+    this.indoorSteps = [];
+    this.indoorTime = 0;
+  }
+
   sendInteriorEnter(doorId) {
     if (!this.isOnline) return false;
     this.unsentInput = null;
@@ -431,13 +464,27 @@ export class NetClient {
   sendInteriorExit() {
     if (!this.isOnline) return false;
     this.unsentInput = null;
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT }));
+    this.flushInteriorInput();
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT, visitId:this.visitId }));
     return true;
   }
 
-  sendInteriorTransact(action, txId) {
+  sendInteriorTransact(action, txId, actorId) {
     if (!this.isOnline) return false;
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId }));
+    this.flushInteriorInput();
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId, actorId, visitId:this.visitId }));
+    return true;
+  }
+
+  sendResprayQuote() {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.RESPRAY_QUOTE }));
+    return true;
+  }
+
+  sendResprayConfirm(quoteId, color) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.RESPRAY_CONFIRM, quoteId, color }));
     return true;
   }
 

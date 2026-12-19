@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { afterhoursDecalCanvas, paintAfterhoursDecal } from "./afterhours-decal-painter.js";
 import { createPixelMaterial, finalizePixelTexture, shadeHex } from "./textures.js";
 
 // One atlas and one static mesh for all the coachwork, including the lamps.
@@ -8,9 +9,9 @@ const BEAMS = [.435, .625], BEAM_Y = .464, TAIL_Z = .688;
 const STEEL = "#8b99a8", CHROME = "#d6e3ee", GLINT = "#fcfff9";
 const BLACK = "#141820", RUBBER = "#252932";
 
-function sheet(size) {
+function sheet(width,height=width) {
   const c = document.createElement("canvas");
-  c.width = c.height = size;
+  c.width=width;c.height=height;
   return c.getContext("2d");
 }
 
@@ -65,7 +66,7 @@ function coachwork(c, style, palette) {
     points.forEach((p, i) => {
       const [u, v] = solid || paint[i];
       pos.push(...p);
-      uv.push(u / 256, 1 - v / 256);
+      uv.push(u / (style?.graphics?512:256), 1 - v / 256);
     });
     // Signed dominant axis (+/-1=X, +/-2=Y, +/-3=Z) lets both sides
     // share a profile without mirroring the winding or the artwork.
@@ -124,7 +125,7 @@ function tile(x,y,w,h) {
   return [[x+.5,y+h-.5],[x+w-.5,y+h-.5],[x+w-.5,y+.5],[x+.5,y+.5]];
 }
 
-function atlas(c, p, style) {
+function atlas(c, p, style, decal) {
   const rect = (color,x,y,w,h) => { c.fillStyle = color; c.fillRect(x,y,w,h); };
   const path = (color, pts, stroke = false) => {
     c.beginPath();
@@ -132,42 +133,52 @@ function atlas(c, p, style) {
     if (stroke) { c.strokeStyle = color; c.stroke(); }
     else { c.fillStyle = color; c.fill(); }
   };
-  function vinyl(x,y,w,h,top) {
+  function vinyl(x,y,w,h,panel) {
     c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
     c.translate(x,y);c.scale(w/100,h/50);
-    if(top){c.translate(100,50);c.rotate(Math.PI);}
-    style.graphics(c,top);
+    if(panel.name!=="side"){c.translate(100,50);c.rotate(Math.PI);}
+    style.graphics(c,panel);
     c.restore();
   }
   const red = p.accent, wine = shadeHex(red,-.15), hot = shadeHex(red,.065);
   const seam = shadeHex(p.body,-.29);
-  // Side panel: rocker stripe rolls up the front fender to meet the cowl.
-  rect(p.body,0,0,248,36);
-  rect(p.bodyLight,0,0,248,3);
-  rect(shadeHex(p.body,.03),0,3,248,4);
-  rect(shadeHex(p.body,-.06),0,14,248,1);
-  rect(p.bodyDark,0,31,248,5);
-  if (style?.graphics) vinyl(0,0,248,36,false);
-  else {
-    rect(red,0,18,169,11);
-    rect(wine,0,27,169,2);
-    rect(hot,0,18,169,1);
-    path(red,[[157,19],[166,0],[180,0],[170,29],[160,29]]);
-    path(wine,[[170,29],[180,0]],true);
+  // Reuse the same paint and trim positions on both sides. A separate custom
+  // tile lets the far-side race numbers read normally without flipping the truck.
+  function paintSide(offset,reverseText){
+    c.save();c.translate(offset,0);
+    rect(p.body,0,0,248,36);
+    rect(p.bodyLight,0,0,248,3);
+    rect(shadeHex(p.body,.03),0,3,248,4);
+    rect(shadeHex(p.body,-.06),0,14,248,1);
+    rect(p.bodyDark,0,31,248,5);
+    if (style?.graphics) vinyl(0,0,248,36,{name:"side",width:3.64,length:.48,
+      badge:{x:53,y:25,r:.146},run:[32,68],reverseText});
+    else {
+      rect(red,0,18,169,11);
+      rect(wine,0,27,169,2);
+      rect(hot,0,18,169,1);
+      path(red,[[157,19],[166,0],[180,0],[170,29],[160,29]]);
+      path(wine,[[170,29],[180,0]],true);
+    }
+    const sprite=afterhoursDecalCanvas(decal);
+    if(sprite) paintAfterhoursDecal(c,decal,132,17,17*sprite.width/sprite.height,22);
+    rect(CHROME,0,31,248,1);
+    rect(seam,0,33,248,2);
+    path(seam,[[101,0],[101,26],[104,29],[165,29],[166,26],[166,0]],true);
+    rect(seam,106,5,11,3);
+    rect(CHROME,106,5,10,1);
+    rect(BLACK,109,9,2,2);
+    rect("#472216",169,7,6,6);
+    rect("#ffcb6d",170,8,4,3);
+    rect("#913318",171,9,2,4);
+    rect("#692e16",230,15,8,4);
+    rect("#ff8c2a",231,16,6,2);
+    rect("#7a251c",3,14,7,4);
+    rect("#ef4034",4,15,5,2);
+    c.restore();
   }
-  rect(CHROME,0,31,248,1);
-  rect(seam,0,33,248,2);
-  path(seam,[[101,0],[101,26],[104,29],[165,29],[166,26],[166,0]],true);
-  rect(seam,106,5,11,3);
-  rect(CHROME,106,5,10,1);
-  rect(BLACK,109,9,2,2);
-  rect("#472216",169,7,6,6);
-  rect("#ffcb6d",170,8,4,3);
-  rect("#913318",171,9,2,4);
-  rect("#692e16",230,15,8,4);
-  rect("#ff8c2a",231,16,6,2);
-  rect("#7a251c",3,14,7,4);
-  rect("#ef4034",4,15,5,2);
+  paintSide(0,false);
+  if(style?.graphics)paintSide(256,true);
   // Hood and pinstripes, looking from the windshield towards the nose.
   rect(p.body,0,40,112,80);
   if (style?.hood === "carbon") {
@@ -177,9 +188,10 @@ function atlas(c, p, style) {
     }
   }
   if (style?.graphics) {
-    vinyl(0,40,112,75,true);
+    vinyl(0,40,112,80,{name:"hood",width:1.54,length:1.08,
+      badge:{x:73,y:19,r:.164}});
     rect(p.body,120,188,47,18);
-    vinyl(120,188,47,18,true);
+    vinyl(120,188,47,18,{name:"roof",width:1.218,length:.536});
   } else {
     rect(red,0,110,112,10);
     rect(red,34,40,44,80);
@@ -244,7 +256,7 @@ function atlas(c, p, style) {
   rect(BLACK,198,211,3,28);
 }
 
-function bodySides({face}, spec) {
+function bodySides({face}, spec, style) {
   const p = spec.palette;
   const contour = [[-1.84,.17],[-1.454,.17]];
   for (const {x,y,archR:r} of spec.wheels) {
@@ -257,8 +269,9 @@ function bodySides({face}, spec) {
     contour.push([x+r,.17]);
   }
   contour.push([1.498,.17],[1.80,.17]);
-  const uv = ([x,y]) => [.5 + (x+1.84)*247/3.64, .5 + (.65-y)*35/.48];
   for (const s of SIDES) {
+    const offset=style?.graphics&&s===-1?256:0;
+    const uv=([x,y])=>[offset+.5+(x+1.84)*247/3.64,.5+(.65-y)*35/.48];
     // True wheel cutouts: the panels, rolled lips and dark returns all
     // follow the same sampled contour, not a decal on a solid fender.
     for (const {x,archR:r} of spec.wheels) {
@@ -445,19 +458,25 @@ function fascia({face,box},p) {
   panel(-1.918,.27,0,.273,.111,tile(120,168,44,17));
 }
 
-export function createElCaminoBody(spec, textures, style) {
-  const c=sheet(style ? 512 : 256);
+export function createElCaminoBody(spec, textures, style, decal = null) {
+  const c=style?sheet(style.graphics?1024:512,512):sheet(256);
   if (style) c.scale(2,2);
   const {palette}=spec;
   const batch=coachwork(c,style,palette);
-  atlas(c,palette,style);
-  bodySides(batch,spec);
+  atlas(c,palette,style,decal);
+  bodySides(batch,spec,style);
   cabin(batch,palette,style);
   cargoBed(batch,palette,style);
   hood(batch,palette,style);
   fascia(batch,palette);
   const mesh=batch.finish();
-  textures.push((style ? mesh.material[0] : mesh.material).map);
+  const map=(style ? mesh.material[0] : mesh.material).map;
+  if(afterhoursDecalCanvas(decal)){
+    map.name="Afterhours decal: "+decal;
+    map.magFilter=map.minFilter=THREE.NearestFilter;
+    map.generateMipmaps=false;
+  }
+  textures.push(map);
   return mesh;
 }
 
