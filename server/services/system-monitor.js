@@ -1,4 +1,5 @@
 import os from "os";
+import { statfsSync } from "fs";
 
 function readCpuTimes() {
   const cpus = os.cpus();
@@ -33,15 +34,26 @@ export function createSystemMonitor(options = {}) {
   let getMaxRoomTickMs = typeof options.getMaxRoomTickMs === "function" ? options.getMaxRoomTickMs : () => 0;
 
   let prevCpu = readCpuTimes();
+  let prevProcCpu = process.cpuUsage();
+  let prevSampleWallMs = Date.now();
   let override = options.overrideMetrics ? { ...options.overrideMetrics } : null;
   let timer = null;
   let expectedNextTickMs = 0;
 
   const current = {
     cpuPct: 0,
+    // CPU used by this process alone, where 100 = one fully busy core.
+    // The game loop is single-threaded, so this (not whole-box cpuPct)
+    // is the number that saturates first as players join.
+    processCpuPct: 0,
     rssMb: Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(1)),
+    heapUsedMb: 0,
+    heapTotalMb: 0,
     systemFreeMb: Math.round(os.freemem() / (1024 * 1024)),
     systemTotalMb: Math.round(os.totalmem() / (1024 * 1024)),
+    loadAvg: [0, 0, 0],
+    diskFreeMb: null,
+    diskTotalMb: null,
     eventLoopLagMs: 0,
     maxTickMs: 0,
     cores: prevCpu.cores,
@@ -60,9 +72,29 @@ export function createSystemMonitor(options = {}) {
 
     const rawCpuPct = totalDelta > 0 ? ((totalDelta - idleDelta) / totalDelta) * 100 : 0;
     current.cpuPct = Number(Math.max(0, Math.min(100, rawCpuPct)).toFixed(1));
-    current.rssMb = Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(1));
+
+    const wallNowMs = Date.now();
+    const procCpu = process.cpuUsage(prevProcCpu);
+    const wallDeltaUs = Math.max(1, (wallNowMs - prevSampleWallMs) * 1000);
+    prevProcCpu = process.cpuUsage();
+    prevSampleWallMs = wallNowMs;
+    current.processCpuPct = Number((((procCpu.user + procCpu.system) / wallDeltaUs) * 100).toFixed(1));
+
+    const mem = process.memoryUsage();
+    current.rssMb = Number((mem.rss / (1024 * 1024)).toFixed(1));
+    current.heapUsedMb = Number((mem.heapUsed / (1024 * 1024)).toFixed(1));
+    current.heapTotalMb = Number((mem.heapTotal / (1024 * 1024)).toFixed(1));
     current.systemFreeMb = Math.round(os.freemem() / (1024 * 1024));
     current.systemTotalMb = Math.round(os.totalmem() / (1024 * 1024));
+    current.loadAvg = os.loadavg().map((n) => Number(n.toFixed(2)));
+    try {
+      const disk = statfsSync("/");
+      current.diskFreeMb = Math.round((disk.bavail * disk.bsize) / (1024 * 1024));
+      current.diskTotalMb = Math.round((disk.blocks * disk.bsize) / (1024 * 1024));
+    } catch {
+      current.diskFreeMb = null;
+      current.diskTotalMb = null;
+    }
     current.eventLoopLagMs = Number(lag.toFixed(1));
     current.maxTickMs = Number((Number(getMaxRoomTickMs()) || 0).toFixed(2));
     current.cores = nextCpu.cores;
@@ -161,6 +193,10 @@ export function createSystemMonitor(options = {}) {
       memoryHardCapMb,
       cpuSoftCapPct,
       cpuHardCapPct,
+      eventLoopSoftLagMs,
+      eventLoopHardLagMs,
+      tickSoftMs,
+      tickHardMs,
       maxRoomsHard,
       status: getStatus(activeRoomCount, values),
       canAdmitPlayer: admit,

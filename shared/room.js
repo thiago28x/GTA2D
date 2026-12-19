@@ -200,6 +200,12 @@ export class GameRoom {
     }
     this.crimeClock = 0; // seconds, drives streak/cap windows
     this.lastTickMs = 0;
+    // Load telemetry for the admin dashboard: rolling tick durations
+    // (~30s at 20Hz) plus cumulative snapshot traffic counters.
+    this._tickSamplesMs = [];
+    this.snapshotMsAvg = 0;
+    this.snapshotsSent = 0;
+    this.snapshotBytes = 0;
     this._checkpointInFlight = false;
 
     this._tickTimer = null;
@@ -1165,6 +1171,8 @@ export class GameRoom {
     for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
 
     this.lastTickMs = performance.now() - start;
+    this._tickSamplesMs.push(this.lastTickMs);
+    if (this._tickSamplesMs.length > 600) this._tickSamplesMs.splice(0, this._tickSamplesMs.length - 600);
   }
 
   buildSnapshotFor(playerId) {
@@ -1275,6 +1283,7 @@ export class GameRoom {
   }
 
   broadcastSnapshots() {
+    const startedAt = performance.now();
     for (const player of this.players.values()) {
       // Private interior: no street simulation, no snapshots (perf rule).
       if (player.interior) continue;
@@ -1282,16 +1291,27 @@ export class GameRoom {
       if (!built) continue;
       try {
         if (built.newPlayerMetas.length > 0) {
-          player.sendFn(encodeMessage({ type: S2C.PLAYER_META, players: built.newPlayerMetas }));
+          const meta = encodeMessage({ type: S2C.PLAYER_META, players: built.newPlayerMetas });
+          this.snapshotBytes += meta.length;
+          player.sendFn(meta);
         }
         if (built.newVehicleMetas.length > 0) {
-          player.sendFn(encodeMessage({ type: S2C.VEHICLE_META, vehicles: built.newVehicleMetas }));
+          const meta = encodeMessage({ type: S2C.VEHICLE_META, vehicles: built.newVehicleMetas });
+          this.snapshotBytes += meta.length;
+          player.sendFn(meta);
         }
-        player.sendFn(encodeMessage(built.snapshot));
+        const payload = encodeMessage(built.snapshot);
+        this.snapshotsSent += 1;
+        this.snapshotBytes += payload.length;
+        player.sendFn(payload);
       } catch {
         // Ignore broken sockets; close event handles cleanup
       }
     }
+    const elapsedMs = performance.now() - startedAt;
+    this.snapshotMsAvg = this.snapshotMsAvg === 0
+      ? elapsedMs
+      : this.snapshotMsAvg + (elapsedMs - this.snapshotMsAvg) * 0.05;
   }
 
   broadcastNearbyChat(playerId, rawText) {
@@ -1415,6 +1435,16 @@ export class GameRoom {
   }
 
   getStats() {
+    const samples = this._tickSamplesMs;
+    let tickAvgMs = 0;
+    let tickP95Ms = 0;
+    let tickMaxMs = 0;
+    if (samples.length > 0) {
+      const sorted = [...samples].sort((a, b) => a - b);
+      tickAvgMs = samples.reduce((sum, ms) => sum + ms, 0) / samples.length;
+      tickP95Ms = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+      tickMaxMs = sorted[sorted.length - 1];
+    }
     return {
       roomId: this.roomId,
       regionId: this.regionId,
@@ -1422,7 +1452,15 @@ export class GameRoom {
       maxPlayers: this.maxPlayers,
       vehicles: this.vehicles.getStats(),
       tickCount: this.tickCount,
+      tickRate: this.tickRate,
+      snapshotRate: this.snapshotRate,
       lastTickMs: Number(this.lastTickMs.toFixed(3)),
+      tickAvgMs: Number(tickAvgMs.toFixed(3)),
+      tickP95Ms: Number(tickP95Ms.toFixed(3)),
+      tickMaxMs: Number(tickMaxMs.toFixed(3)),
+      snapshotMsAvg: Number(this.snapshotMsAvg.toFixed(3)),
+      snapshotsSent: this.snapshotsSent,
+      snapshotBytes: this.snapshotBytes,
       worldTime: round3(this.getWorldTime()),
       interestRadius: this.interestRadius,
     };
