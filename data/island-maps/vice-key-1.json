@@ -2067,6 +2067,184 @@
         -28.402
       ]
     ],
+    "islets": [
+      [
+        [
+          [
+            -202.69,
+            26.56
+          ],
+          [
+            -202.55,
+            25.499
+          ],
+          [
+            -202.141,
+            24.51
+          ],
+          [
+            -201.489,
+            23.661
+          ],
+          [
+            -200.64,
+            23.009
+          ],
+          [
+            -199.651,
+            22.6
+          ],
+          [
+            -198.59,
+            22.46
+          ],
+          [
+            -197.529,
+            22.6
+          ],
+          [
+            -196.54,
+            23.009
+          ],
+          [
+            -196.21,
+            23.229
+          ],
+          [
+            -195.28,
+            23.829
+          ],
+          [
+            -193.63,
+            24.899
+          ],
+          [
+            -191.68,
+            26.119
+          ],
+          [
+            -190.09,
+            27.149
+          ],
+          [
+            -189.241,
+            27.801
+          ],
+          [
+            -188.131,
+            28.661
+          ],
+          [
+            -186.931,
+            29.831
+          ],
+          [
+            -186.279,
+            30.68
+          ],
+          [
+            -185.87,
+            31.669
+          ],
+          [
+            -185.73,
+            32.73
+          ],
+          [
+            -185.87,
+            33.791
+          ],
+          [
+            -186.279,
+            34.78
+          ],
+          [
+            -186.669,
+            35.59
+          ],
+          [
+            -187.321,
+            36.439
+          ],
+          [
+            -188.17,
+            37.091
+          ],
+          [
+            -189.159,
+            37.5
+          ],
+          [
+            -190.22,
+            37.64
+          ],
+          [
+            -191.08,
+            37.71
+          ],
+          [
+            -192.141,
+            37.57
+          ],
+          [
+            -193.141,
+            37.27
+          ],
+          [
+            -194.421,
+            36.8
+          ],
+          [
+            -195.41,
+            36.391
+          ],
+          [
+            -196.87,
+            35.751
+          ],
+          [
+            -197.97,
+            35.221
+          ],
+          [
+            -199.16,
+            34.351
+          ],
+          [
+            -200.009,
+            33.699
+          ],
+          [
+            -200.661,
+            32.85
+          ],
+          [
+            -201.07,
+            31.861
+          ],
+          [
+            -201.21,
+            30.8
+          ],
+          [
+            -201.075,
+            29.777
+          ],
+          [
+            -201.489,
+            29.459
+          ],
+          [
+            -202.141,
+            28.61
+          ],
+          [
+            -202.55,
+            27.621
+          ]
+        ]
+      ]
+    ],
     "beachStrokes": [
       {
         "radius": 4.5,
@@ -8694,6 +8872,42 @@
           -119.86,
           52.23
         ]
+      },
+      {
+        "radius": 4.1,
+        "erase": false,
+        "points": [
+          -197.11,
+          30.8,
+          -195.92,
+          31.67,
+          -194.82,
+          32.2,
+          -193.36,
+          32.84,
+          -192.08,
+          33.31,
+          -191.08,
+          33.61,
+          -190.22,
+          33.54,
+          -189.83,
+          32.73,
+          -191.03,
+          31.56,
+          -192.14,
+          30.7,
+          -193.73,
+          29.67,
+          -195.68,
+          28.45,
+          -197.33,
+          27.38,
+          -198.26,
+          26.78,
+          -198.59,
+          26.56
+        ]
       }
     ],
     "walkways": [
@@ -9661,8 +9875,8 @@
       {
         "id": "blue-west-inner",
         "name": "Poppy Cut",
-        "type": "lane",
-        "sidewalk": "standard",
+        "type": "sand",
+        "sidewalk": "none",
         "median": "double_yellow",
         "crosswalks": false,
         "poles": false,
@@ -11943,6 +12157,42 @@
       {
         "objectId": "added-1-house-ferris-pier",
         "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-detailed-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-3-house-rh-porch-walk",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-4-house-rh-homepad",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-7-house-detailed-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-8-house-rh-porch-walk",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-9-house-rh-homepad",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-13-house-detailed-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-14-house-rh-porch-walk",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-15-house-rh-homepad",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -12069,23 +12319,35 @@
       },
       {
         "a": [
-          -217,
+          -216,
           -40.5
         ],
         "b": [
-          -230.5,
-          -50.5
+          -228.5,
+          -49.5
         ],
-        "kind": "hedge"
+        "kind": "box-hedge",
+        "color": "olive"
       },
       {
         "a": [
-          -222,
-          -49
+          -192,
+          -47.5
         ],
         "b": [
-          -219.5,
-          -47.5
+          -187.5,
+          -44.5
+        ],
+        "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          -187,
+          -45.5
+        ],
+        "b": [
+          -185,
+          -48.5
         ],
         "kind": "bushy-hedge"
       }
@@ -12245,11 +12507,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -170.15,
+        -188,
         0,
-        4.21
+        20.5
       ],
-      "rotY": 2.7,
+      "rotY": 2.562,
       "scale": 0.94,
       "pad": {
         "mode": "hidden",
@@ -12413,11 +12675,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -167.63,
+        -168.5,
         0,
-        -29.83
+        -29
       ],
-      "rotY": -0.386,
+      "rotY": -0.274,
       "scale": 0.82,
       "pad": {
         "mode": "hidden",
@@ -13760,11 +14022,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -181.106,
+        -168.5,
         0,
-        0.524
+        29.5
       ],
-      "rotY": 2.898,
+      "rotY": 2.712,
       "scale": 0.876,
       "pad": {
         "mode": "hidden",
@@ -13808,11 +14070,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -185.32,
+        -161.5,
         0,
-        22.57
+        8
       ],
-      "rotY": 2.61,
+      "rotY": 2.029,
       "scale": 0.866,
       "pad": {
         "mode": "hidden",
@@ -13822,8 +14084,8 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_ref1",
-      "seed": 6335
+      "assetType": "house:randomAny",
+      "seed": 17523
     },
     {
       "id": "vk-lot-136",
@@ -13832,11 +14094,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -167.94,
+        -175.5,
         0,
-        30.3
+        0
       ],
-      "rotY": 2.68,
+      "rotY": 2.805,
       "scale": 0.872,
       "pad": {
         "mode": "hidden",
@@ -14961,22 +15223,6 @@
       "scale": 0.922,
       "assetType": "grass",
       "seed": 7457
-    },
-    {
-      "id": "vk-green-80",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -154.878,
-        0,
-        17.477
-      ],
-      "rotY": 5.076,
-      "scale": 0.776,
-      "assetType": "grass",
-      "seed": 7458
     },
     {
       "id": "vk-green-88",
@@ -16195,22 +16441,6 @@
       "seed": 7569
     },
     {
-      "id": "vk-green-1108",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -176.065,
-        0,
-        1.177
-      ],
-      "rotY": 1.786,
-      "scale": 1.225,
-      "assetType": "grass",
-      "seed": 7570
-    },
-    {
       "id": "vk-green-1136",
       "source": "added",
       "name": "grass",
@@ -16481,22 +16711,6 @@
       "scale": 0.931,
       "assetType": "leafy",
       "seed": 7597
-    },
-    {
-      "id": "vk-green-1415",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -172.45,
-        0,
-        24.862
-      ],
-      "rotY": 6.211,
-      "scale": 0.984,
-      "assetType": "bush",
-      "seed": 7598
     },
     {
       "id": "vk-green-1423",
@@ -17971,22 +18185,6 @@
       "seed": 8600
     },
     {
-      "id": "vk-polish-district-greens-402",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -170.056,
-        0,
-        24.715
-      ],
-      "rotY": 2.4,
-      "scale": 1.007,
-      "assetType": "rust-reed",
-      "seed": 8601
-    },
-    {
       "id": "vk-polish-district-greens-403",
       "source": "added",
       "name": "district greens",
@@ -18960,11 +19158,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -188.286,
+        -160.634,
         0,
-        16.48
+        1.282
       ],
-      "rotY": 4.128,
+      "rotY": 3.547,
       "scale": 0.65,
       "assetType": "house:rh-porch-walk",
       "seed": 11502,
@@ -18977,11 +19175,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -160.782,
+        -168.439,
         0,
-        29.975
+        -1.216
       ],
-      "rotY": 4.207,
+      "rotY": 4.332,
       "scale": 0.65,
       "assetType": "house:rh-porch-walk",
       "seed": 11503,
@@ -22325,11 +22523,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -167.63,
+        -168.5,
         0,
-        -29.83
+        -29
       ],
-      "rotY": -0.31,
+      "rotY": -0.198,
       "scale": 0.814,
       "assetType": "house:rh-homepadsquare",
       "seed": 26728,
@@ -22988,11 +23186,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -181.106,
+        -168.5,
         0,
-        0.524
+        29.5
       ],
-      "rotY": 2.898,
+      "rotY": 2.712,
       "scale": 0.83,
       "assetType": "house:rh-homepadsquare",
       "seed": 26786,
@@ -23022,11 +23220,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -185.32,
+        -161.5,
         0,
-        22.57
+        8
       ],
-      "rotY": 2.61,
+      "rotY": 2.029,
       "scale": 0.938,
       "assetType": "house:rh-homepad",
       "seed": 26788,
@@ -23039,11 +23237,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -167.94,
+        -175.5,
         0,
-        30.3
+        0
       ],
-      "rotY": 2.68,
+      "rotY": 2.805,
       "scale": 0.943,
       "assetType": "house:rh-homepad",
       "seed": 26789,
@@ -23651,11 +23849,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -172.6,
+        -173.473,
         0,
-        -30.139
+        -28.751
       ],
-      "rotY": -0.366,
+      "rotY": -0.254,
       "scale": 1.002,
       "assetType": "mailbox",
       "seed": 26852,
@@ -23668,11 +23866,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -172.97,
+        -173.712,
         0,
-        -28.984
+        -27.562
       ],
-      "rotY": -0.099,
+      "rotY": 0.013,
       "scale": 1.058,
       "assetType": "shrubPot",
       "seed": 26853,
@@ -23685,11 +23883,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -172.077,
+        -173.136,
         0,
-        -31.769
+        -30.43
       ],
-      "rotY": -0.285,
+      "rotY": -0.173,
       "scale": 0.928,
       "assetType": "mailbox",
       "seed": 26854,
@@ -25181,11 +25379,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -175.739,
+        -162.997,
         0,
-        -0.712
+        29.279
       ],
-      "rotY": 2.969,
+      "rotY": 2.783,
       "scale": 1.043,
       "assetType": "shrubPot",
       "seed": 26985,
@@ -25198,11 +25396,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -176.462,
+        -164.246,
         0,
-        2.196
+        32.003
       ],
-      "rotY": 3.122,
+      "rotY": 2.936,
       "scale": 0.875,
       "assetType": "crates",
       "seed": 26986,
@@ -25249,11 +25447,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -180.752,
+        -158.235,
         0,
-        23.577
+        11.35
       ],
-      "rotY": 2.599,
+      "rotY": 2.018,
       "scale": 0.843,
       "assetType": "mailbox",
       "seed": 26989,
@@ -25266,11 +25464,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -180.111,
+        -157.101,
         0,
-        22.486
+        10.79
       ],
-      "rotY": 2.699,
+      "rotY": 2.118,
       "scale": 1.113,
       "assetType": "trash",
       "seed": 26990,
@@ -25283,11 +25481,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -164.649,
+        -171.808,
         0,
-        33.716
+        2.979
       ],
-      "rotY": 2.545,
+      "rotY": 2.67,
       "scale": 0.848,
       "assetType": "shrubPot",
       "seed": 26991,
@@ -25300,11 +25498,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -170.935,
+        -178.861,
         0,
-        27.183
+        -2.719
       ],
-      "rotY": 2.505,
+      "rotY": 2.63,
       "scale": 1.063,
       "assetType": "shrubPot",
       "seed": 26992,
@@ -25317,11 +25515,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -170.367,
+        -178.44,
         0,
-        26.041
+        -3.923
       ],
-      "rotY": 2.592,
+      "rotY": 2.717,
       "scale": 0.892,
       "assetType": "mailbox",
       "seed": 26993,
@@ -26346,22 +26544,6 @@
       "assetType": "lawnChair",
       "seed": 27097,
       "parentId": "vk-lot-327"
-    },
-    {
-      "id": "vk-home-brush-1099",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -188.999,
-        0,
-        12.539
-      ],
-      "rotY": 5.608,
-      "scale": 0.791,
-      "assetType": "grass",
-      "seed": 27098
     },
     {
       "id": "vk-home-brush-1100",
@@ -28620,38 +28802,6 @@
       "seed": 27286
     },
     {
-      "id": "vk-home-brush-1288",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -191.76,
-        0,
-        13.604
-      ],
-      "rotY": 3.036,
-      "scale": 0.98,
-      "assetType": "grass",
-      "seed": 27287
-    },
-    {
-      "id": "vk-home-brush-1289",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -189.621,
-        0,
-        13.356
-      ],
-      "rotY": 1.757,
-      "scale": 1.048,
-      "assetType": "grass",
-      "seed": 27288
-    },
-    {
       "id": "vk-home-brush-1293",
       "source": "added",
       "name": "Island foliage brush",
@@ -28876,22 +29026,6 @@
       "seed": 27306
     },
     {
-      "id": "vk-home-brush-1308",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -169.843,
-        0,
-        -11.734
-      ],
-      "rotY": 2.624,
-      "scale": 0.891,
-      "assetType": "bush",
-      "seed": 27307
-    },
-    {
       "id": "vk-home-brush-1310",
       "source": "added",
       "name": "Island foliage brush",
@@ -28954,22 +29088,6 @@
       "scale": 0.847,
       "assetType": "palm",
       "seed": 27312
-    },
-    {
-      "id": "vk-home-brush-1315",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -169.438,
-        0,
-        -24.997
-      ],
-      "rotY": 5.775,
-      "scale": 0.938,
-      "assetType": "bush",
-      "seed": 27314
     },
     {
       "id": "vk-home-brush-1316",
@@ -29274,22 +29392,6 @@
       "scale": 0.742,
       "assetType": "bush",
       "seed": 27341
-    },
-    {
-      "id": "vk-home-brush-1344",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -171.762,
-        0,
-        -35.051
-      ],
-      "rotY": 5.47,
-      "scale": 0.999,
-      "assetType": "bush",
-      "seed": 27343
     },
     {
       "id": "vk-home-brush-1346",
@@ -31873,22 +31975,6 @@
       "seed": 97800
     },
     {
-      "id": "added-6-leafy",
-      "source": "added",
-      "name": "Leafy tree",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -172,
-        0,
-        -24
-      ],
-      "rotY": 2.925,
-      "scale": 1,
-      "assetType": "leafy",
-      "seed": 20850
-    },
-    {
       "id": "added-7-foliage-palm-poolside-pop",
       "source": "added",
       "name": "Poolside Pop",
@@ -33786,6 +33872,302 @@
       "scale": 1,
       "assetType": "foliage:palm-windward-surf",
       "seed": 49185
+    },
+    {
+      "id": "added-2-house-detailed-ref1",
+      "source": "added",
+      "name": "Seagrape 275 copy",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -153,
+        0,
+        17.5
+      ],
+      "rotY": 2.374,
+      "scale": 0.866,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:detailed_ref1",
+      "seed": 6335
+    },
+    {
+      "id": "added-3-house-rh-porch-walk",
+      "source": "added",
+      "name": "Empty private parking pad copy",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -154.457,
+        0,
+        10.885
+      ],
+      "rotY": 3.892,
+      "scale": 0.65,
+      "assetType": "house:rh-porch-walk",
+      "seed": 11502
+    },
+    {
+      "id": "added-4-house-rh-homepad",
+      "source": "added",
+      "name": "Tan house foundation copy",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -153,
+        0,
+        17.5
+      ],
+      "rotY": 2.374,
+      "scale": 0.938,
+      "assetType": "house:rh-homepad",
+      "seed": 26788
+    },
+    {
+      "id": "added-5-mailbox",
+      "source": "added",
+      "name": "mailbox copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -148.795,
+        0,
+        19.549
+      ],
+      "rotY": 2.363,
+      "scale": 0.843,
+      "assetType": "mailbox",
+      "seed": 26989
+    },
+    {
+      "id": "added-6-trash",
+      "source": "added",
+      "name": "trash copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -147.916,
+        0,
+        18.638
+      ],
+      "rotY": 2.463,
+      "scale": 1.113,
+      "assetType": "trash",
+      "seed": 26990
+    },
+    {
+      "id": "added-7-house-detailed-ref1",
+      "source": "added",
+      "name": "Seagrape 277 copy",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -184,
+        0,
+        -3.5
+      ],
+      "rotY": 2.918,
+      "scale": 0.872,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:randomAny",
+      "seed": 86388
+    },
+    {
+      "id": "added-8-house-rh-porch-walk",
+      "source": "added",
+      "name": "Empty private parking pad copy",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -177.12,
+        0,
+        -5.501
+      ],
+      "rotY": 4.445,
+      "scale": 0.65,
+      "assetType": "house:rh-porch-walk",
+      "seed": 11503
+    },
+    {
+      "id": "added-9-house-rh-homepad",
+      "source": "added",
+      "name": "Tan house foundation copy",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -184,
+        0,
+        -3.5
+      ],
+      "rotY": 2.918,
+      "scale": 0.943,
+      "assetType": "house:rh-homepad",
+      "seed": 26789
+    },
+    {
+      "id": "added-10-shrubPot",
+      "source": "added",
+      "name": "Porch planter copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -179.997,
+        0,
+        -0.955
+      ],
+      "rotY": 2.783,
+      "scale": 0.848,
+      "assetType": "shrubPot",
+      "seed": 26991
+    },
+    {
+      "id": "added-11-shrubPot",
+      "source": "added",
+      "name": "Porch planter copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -187.645,
+        0,
+        -5.824
+      ],
+      "rotY": 2.743,
+      "scale": 1.063,
+      "assetType": "shrubPot",
+      "seed": 26992
+    },
+    {
+      "id": "added-12-mailbox",
+      "source": "added",
+      "name": "mailbox copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -187.361,
+        0,
+        -7.068
+      ],
+      "rotY": 2.83,
+      "scale": 0.892,
+      "assetType": "mailbox",
+      "seed": 26993
+    },
+    {
+      "id": "added-13-house-detailed-ref1",
+      "source": "added",
+      "name": "Seagrape 277 copy",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -173.5,
+        0,
+        -10.5
+      ],
+      "rotY": 2.823,
+      "scale": 0.872,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:randomAny",
+      "seed": 2767
+    },
+    {
+      "id": "added-14-house-rh-porch-walk",
+      "source": "added",
+      "name": "Empty private parking pad copy",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -166.462,
+        0,
+        -11.843
+      ],
+      "rotY": 4.35,
+      "scale": 0.65,
+      "assetType": "house:rh-porch-walk",
+      "seed": 11503
+    },
+    {
+      "id": "added-15-house-rh-homepad",
+      "source": "added",
+      "name": "Tan house foundation copy",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -173.5,
+        0,
+        -10.5
+      ],
+      "rotY": 2.823,
+      "scale": 0.943,
+      "assetType": "house:rh-homepad",
+      "seed": 26789
+    },
+    {
+      "id": "added-16-shrubPot",
+      "source": "added",
+      "name": "Porch planter copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -169.755,
+        0,
+        -7.588
+      ],
+      "rotY": 2.688,
+      "scale": 0.848,
+      "assetType": "shrubPot",
+      "seed": 26991
+    },
+    {
+      "id": "added-17-shrubPot",
+      "source": "added",
+      "name": "Porch planter copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -176.909,
+        0,
+        -13.158
+      ],
+      "rotY": 2.648,
+      "scale": 1.063,
+      "assetType": "shrubPot",
+      "seed": 26992
+    },
+    {
+      "id": "added-18-mailbox",
+      "source": "added",
+      "name": "mailbox copy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -176.51,
+        0,
+        -14.369
+      ],
+      "rotY": 2.735,
+      "scale": 0.892,
+      "assetType": "mailbox",
+      "seed": 26993
     }
   ],
   "pedestrians": {

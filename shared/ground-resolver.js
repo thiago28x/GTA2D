@@ -904,6 +904,7 @@ function splitFenceRuns(runs) {
         pieces.push({
           id: `fence:${pieces.length + 1}`, a: at(i / count), b: at((i + 1) / count),
           kind: run.kind, height: run.kind === "wall" ? .9 : 1.05,
+          ...(run.color ? { color: run.color } : {}),
           owners: run.owners, shared: !!run.key, seed: hashString(run.owners.join("|") + ":" + i),
         });
       }
