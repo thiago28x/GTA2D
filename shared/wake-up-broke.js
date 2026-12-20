@@ -19,16 +19,32 @@ export const WAKE_STEPS = Object.freeze([
   Object.freeze({ id: "intro", kind: "intro", npcId: "travis-philips", label: "wake.intro.objective" }),
 ]);
 
+// Cue times leave room for each English voice line (see WAKE_INTRO_VOICE_EN
+// seconds) plus a short beat, so subtitles and speech never overlap.
 export const WAKE_INTRO_CUES = Object.freeze([
   [0.7, "travis-philips", "wake.intro.travis.drive"],
-  [2.8, "luana-caminos", "wake.intro.luana.crash"],
-  [5.7, "travis-philips", "wake.intro.travis.wall"],
-  [7.6, "luana-caminos", "wake.intro.luana.stuff"],
-  [10.5, "travis-philips", "wake.intro.travis.jake"],
-  [13.5, "luana-caminos", "wake.intro.luana.gta"],
-  [15.7, "travis-philips", "wake.intro.travis.worse"],
-  [18.8, "luana-caminos", "wake.intro.luana.job"],
+  [4.61, "luana-caminos", "wake.intro.luana.crash"],
+  [10.05, "travis-philips", "wake.intro.travis.wall"],
+  [13.09, "luana-caminos", "wake.intro.luana.stuff"],
+  [17.2, "travis-philips", "wake.intro.travis.jake"],
+  [22.99, "luana-caminos", "wake.intro.luana.gta"],
+  [25.78, "travis-philips", "wake.intro.travis.worse"],
+  [30.25, "luana-caminos", "wake.intro.luana.job"],
 ]);
+export const WAKE_INTRO_END = 37.4;
+// English voice for the crash intro only; other languages slot in beside
+// assets/voice/wake-intro/en/ later. Travis: loud raspy gravel, speed 115.
+// Luana: angry/bright, speed 112.
+export const WAKE_INTRO_VOICE_EN = Object.freeze({
+  "wake.intro.travis.drive": Object.freeze({ file: "travis-drive.mp3", seconds: 3.56 }),
+  "wake.intro.luana.crash": Object.freeze({ file: "luana-crash.mp3", seconds: 5.09 }),
+  "wake.intro.travis.wall": Object.freeze({ file: "travis-wall.mp3", seconds: 2.69 }),
+  "wake.intro.luana.stuff": Object.freeze({ file: "luana-stuff.mp3", seconds: 3.76 }),
+  "wake.intro.travis.jake": Object.freeze({ file: "travis-jake.mp3", seconds: 5.44 }),
+  "wake.intro.luana.gta": Object.freeze({ file: "luana-gta.mp3", seconds: 2.44 }),
+  "wake.intro.travis.worse": Object.freeze({ file: "travis-worse.mp3", seconds: 4.12 }),
+  "wake.intro.luana.job": Object.freeze({ file: "luana-job.mp3", seconds: 6.51 }),
+});
 
 export const WAKE_ENGLISH = Object.freeze({
   "wake.title": "Wake Up Broke",
