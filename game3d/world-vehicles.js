@@ -6,7 +6,7 @@ import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { canMoveTo, isTwoWheeler } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
-import { createDamageState } from "../shared/vehicle-damage.js";
+import { createDamageState, repairVehicle } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { applyUpgradesToSpec } from "../shared/vehicle-registry.js";
@@ -163,6 +163,10 @@ export class WorldVehiclesManager {
       const v = this.byNetId.get(sv.n);
       if (!v) continue;
 
+      if (sv.rv && sv.rv !== v.repairVersion) {
+        repairVehicle(v);
+        v.repairVersion = sv.rv;
+      }
       v.netState = sv.st || v.netState;
       v.riderDead = Boolean(sv.rd);
       v.driverNetId = sv.d || 0;

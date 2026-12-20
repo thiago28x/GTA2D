@@ -8925,6 +8925,28 @@
           -17.5
         ],
         "kind": "hedge"
+      },
+      {
+        "a": [
+          -204.5,
+          -58.5
+        ],
+        "b": [
+          -205,
+          -54.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          -203.5,
+          -67.5
+        ],
+        "b": [
+          -204.5,
+          -58.5
+        ],
+        "kind": "hedge"
       }
     ],
     "hiddenFences": [
@@ -14954,9 +14976,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -204.632,
+        -203,
         0,
-        -54.996
+        -56.5
       ],
       "rotY": 12.566,
       "scale": 1.17,
@@ -26828,49 +26850,20 @@
       "seed": 20365
     },
     {
-      "id": "vk-dealership-1",
+      "id": "added-2-house-parkingSmall",
       "source": "added",
-      "name": "Vice Key Auto Sales",
-      "category": "building",
+      "name": "Small Parking Lot",
+      "category": "flat",
       "deleted": false,
       "pos": [
-        121.77,
+        162.5,
         0,
-        61.71
+        6
       ],
-      "rotY": -3.026,
+      "rotY": 0,
       "scale": 1,
-      "assetType": "house:autoDealership",
-      "seed": 6200,
-      "dealership": {
-        "enabled": true,
-        "label": "Vice Key Auto Sales",
-        "doorOffset": [
-          0,
-          5.5
-        ],
-        "spawnOffset": [
-          0,
-          8.8
-        ],
-        "spawnHeadingOffset": 0
-      }
-    },
-    {
-      "id": "vk-afterhours-1",
-      "source": "added",
-      "name": "Afterhours Customs",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        135.5,
-        0,
-        56.5
-      ],
-      "rotY": 3.402,
-      "scale": 1,
-      "assetType": "house:afterhoursCustoms",
-      "seed": 6220
+      "assetType": "house:parkingSmall",
+      "seed": 77433
     },
     {
       "id": "vk-redban-drive",
@@ -27685,6 +27678,22 @@
       "seed": 3019
     },
     {
+      "id": "vk-coastal-pass-infill-20",
+      "source": "added",
+      "name": "Coastal verge planting",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134.871,
+        0,
+        51.744
+      ],
+      "rotY": 2.287,
+      "scale": 0.801,
+      "assetType": "rust-scrub",
+      "seed": 3020
+    },
+    {
       "id": "vk-coastal-pass-infill-22",
       "source": "added",
       "name": "Coastal verge planting",
@@ -28211,7 +28220,7 @@
           6
         ],
         "spawnOffset": [
-          2,
+          0,
           8.4
         ],
         "spawnHeadingOffset": 0
@@ -30028,6 +30037,22 @@
       "scale": 1,
       "assetType": "pier:short",
       "seed": 88819
+    },
+    {
+      "id": "added-3-prop-boat-launch-ramp",
+      "source": "added",
+      "name": "Concrete Boat Launch",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -225,
+        0,
+        -64
+      ],
+      "rotY": -2.228,
+      "scale": 1,
+      "assetType": "prop:boat-launch-ramp",
+      "seed": 95617
     }
   ],
   "pedestrians": {

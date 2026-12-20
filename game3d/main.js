@@ -32,6 +32,9 @@ import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
+import { updateNamedNpcRoutines } from "./named-npc-routine.js";
+import { atFoam, foamLocations, FOAM_PRICE } from "../shared/sudden-foam.js";
+import { isRoadMissionCar } from "../shared/missions.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
 import { mountResprayStage } from "./respray-stage.js";
@@ -372,6 +375,7 @@ const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || 
 setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
 const regionMap = inLiveViceKeyStory ? withTravisOpeningAssets(baseRegionMap) : baseRegionMap;
+const washes = foamLocations(regionMap);
 const garageLocation = resprayGarage(regionMap);
 const authoredCustoms = extractCustomsFromMap(regionMap);
 const authoredGarages = extractGaragesFromMap(regionMap);
@@ -847,13 +851,17 @@ const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
   clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
 }) : null;
 
-function syncNamedNpcs(now) {
+function syncNamedNpcs(now, dt = 0) {
   // Hide a named body while that NPC is the active mission passenger, so
   // Marta never stands at her trailer and rides in your cab at once.
   const passengerId = missionState?.run?.objective?.passenger?.npcId;
   const hidesTravis = travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
   const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && (!hidesTravis || b.npcId !== "travis-philips") &&
     (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
+  updateNamedNpcRoutines(bodies, dt, {
+    regionMap,
+    pauseAll: Boolean(wakeIntro?.playing || interiorState || npcDialog?.open),
+  });
   for (const body of bodies) body.animPhase = now / 1000;
   const scenery = (interiorState || wakeIntro?.playing || travisCinematics?.hidesTravis)
     ? [] : waterfrontActivity(player.x, player.z, now);
@@ -863,7 +871,7 @@ function syncNamedNpcs(now) {
     const entry = npcRenderer.entries.get(body.id);
     if (!entry) continue;
     const tag = createNameTag(body.name, {
-      y: 2.05, color: body.tier === 2 ? "#ffd166" : "#a7f3ea",
+      y: 2.05, color: body.tier === 2 ? "#ffd166" : "#a7f3ea", maxDist: 16,
     });
     entry.built.group.add(tag);
     namedNpcTags.set(body.id, tag);
@@ -1059,6 +1067,17 @@ const net = new NetClient({
     }
   },
   onResprayResult(msg) {
+    if (msg.phase === "repair") {
+      if (msg.ok) {
+        profileMoney = msg.money;
+        updateProfilePanel();
+        showPickupToast("Car repaired");
+      } else if (msg.error !== "CHECKOUT_PENDING") {
+        showPickupToast(msg.error === "INSUFFICIENT_FUNDS" ? "Not enough cash" :
+          msg.error === "INTACT" ? "Car already at full health" : "Stop at Sudden Foam to repair");
+      }
+      return;
+    }
     paintGarage?.receive(msg);
   },
   onPickupResult(msg) {
@@ -1381,11 +1400,25 @@ const input = {
 let touchStickSprinting = false;
 let touchHelicopterAscending = false;
 
-function getGarageVehicle() {
+function getServiceVehicle() {
   const car = player.isInVehicle ? player.vehicle : null;
   if (!car || !car.netId || !net.isOnline || interiorState || !settingsOverlay.hidden ||
       wakeIntro?.playing || missionState?.travisScene || car.engineLocked || car.damage?.exploded ||
       isWaterCapableVehicle(car.spec) || car.spec?.category === "aircraft") return null;
+  return car;
+}
+function getFoamVehicle() {
+  const car = getServiceVehicle();
+  return car && isRoadMissionCar(car.carId) && Math.abs(car.speed) <= 2.5 && atFoam(car, washes) ? car : null;
+}
+function requestFoamRepair(car) {
+  const body = car.deformation?.getState();
+  const damaged = car.damage.hp < car.damage.maxHp ||
+    !!(body && (body.hoodStatus !== "intact" || body.looseDoors || body.detachedDoors));
+  net.sendFoamRepair(car.netId, damaged);
+}
+function getGarageVehicle() {
+  const car = getServiceVehicle();
   return isAtPayNSpray(car, garageLocation) ? car : null;
 }
 const paintGarage = garageLocation ? createPayNSpray({
@@ -1472,7 +1505,7 @@ if (mobileOwnershipButton) {
   mobileActionButton.after(mobileOwnershipButton);
 }
 
-const mobilePaintButton = isTouchDevice && paintGarage ? document.createElement("button") : null;
+const mobilePaintButton = isTouchDevice && (paintGarage || washes.length) ? document.createElement("button") : null;
 if (mobilePaintButton) {
   mobilePaintButton.type = "button";
   mobilePaintButton.className = "mobile-control-button";
@@ -1480,7 +1513,11 @@ if (mobilePaintButton) {
   mobilePaintButton.setAttribute("aria-label", "Open Pay ’n Spray");
   mobilePaintButton.hidden = true;
   mobileActionButton.after(mobilePaintButton);
-  mobilePaintButton.addEventListener("click", () => { if (getGarageVehicle()) paintGarage.open(); });
+  mobilePaintButton.addEventListener("click", () => {
+    const car = getFoamVehicle();
+    if (car) requestFoamRepair(car);
+    else if (getGarageVehicle()) paintGarage.open();
+  });
 }
 
 function setSettingsOpen(open) {
@@ -3793,6 +3830,8 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (k === "e" && !e.repeat) {
+    const foamCar = getFoamVehicle();
+    if (foamCar) return requestFoamRepair(foamCar);
     if (getGarageVehicle()) {
       paintGarage?.open();
       return;
@@ -4375,8 +4414,16 @@ function tick(now) {
   interiorWorld.tick(dt, player);
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
-  if (mobilePaintButton) mobilePaintButton.hidden = !garageVehicle;
-  const authoredSpot = !garageVehicle ? nearestAuthoredVehicleSpot() : null;
+  const foamCar = !paintGarage?.active && getFoamVehicle();
+  if (mobilePaintButton) {
+    mobilePaintButton.hidden = !garageVehicle && !foamCar;
+    const label = foamCar ? `REPAIR $${FOAM_PRICE}` : "PAINT";
+    if (mobilePaintButton.textContent !== label) {
+      mobilePaintButton.textContent = label;
+      mobilePaintButton.setAttribute("aria-label", label);
+    }
+  }
+  const authoredSpot = !garageVehicle && !foamCar ? nearestAuthoredVehicleSpot() : null;
   if (mobileOwnershipButton) {
     mobileOwnershipButton.hidden = !authoredSpot;
     if (authoredSpot) {
@@ -4402,6 +4449,8 @@ function tick(now) {
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
+    } else if (foamCar) {
+      text = isTouchDevice ? "SUDDEN FOAM" : `E: Repair car ($${FOAM_PRICE})`;
     } else if (garageVehicle) {
       text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray • F: Exit car";
     } else if (prompt) {
@@ -4453,7 +4502,7 @@ function tick(now) {
     },
   });
   policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
-  syncNamedNpcs(now);
+  syncNamedNpcs(now, dt);
   missionMarker.tick(dt, player);
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !interiorState ? missionState?.run : null;
@@ -4612,7 +4661,7 @@ function tick(now) {
   const skipDraw = windowBlurred && now - lastDrawAt < 100;
   if (!skipDraw) {
     lastDrawAt = now;
-    animateFerrisWheels(now);
+    animateFerrisWheels(now, nightLights.lampFactor);
     if (measureMovement) renderer.renderer.info.reset();
     renderer.render();
   }
@@ -4620,7 +4669,7 @@ function tick(now) {
     renderedAfterSpawn = true;
     tryResolveGameReady();
   }
-  if (!skipDraw) updateNameTags(renderer.camera);
+  if (!skipDraw) updateNameTags(renderer.camera, player);
 
   if (!isTouchDevice) {
     const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;

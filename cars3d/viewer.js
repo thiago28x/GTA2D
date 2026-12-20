@@ -13,8 +13,10 @@ import {
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
 import {
   BIKE_LIGHT_RIGS,
+  MOUNTED_LIGHT_RIGS,
+  TRUCK_LAMPS,
   beamTexture,
-  createBikeLightRig,
+  createMountedLightRig,
   radialGlowTexture,
 } from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
@@ -225,14 +227,14 @@ const bikeLightRigs = [];
 let bikeLightsOn = true;
 
 const DAY_BACKGROUND = "#76777a";
-const NIGHT_BACKGROUND = "#0b1020";
+const NIGHT_BACKGROUND = "#161e36";
 const DAY_LIGHT = {
   hemiSky: 0xdce4ff, hemiGround: 0x675a8f, hemiIntensity: 0.98,
   sunColor: 0xfff4de, sunIntensity: 1.6,
 };
 const NIGHT_LIGHT = {
-  hemiSky: 0x3a4d80, hemiGround: 0x141a33, hemiIntensity: 0.45,
-  sunColor: 0x8b9ad0, sunIntensity: 0.12,
+  hemiSky: 0x5c76b8, hemiGround: 0x263052, hemiIntensity: 0.72,
+  sunColor: 0xaab8e8, sunIntensity: 0.35,
 };
 let nightMode = false;
 let bikeLightsBeforeNight = bikeLightsOn;
@@ -244,9 +246,10 @@ function createCarNightLights(entry) {
   group.visible = false;
   const { length, width, height } = entry.meta;
   const halfD = length * 0.5;
-  const lampX = width * 0.3;
   const lampY = Math.min(0.56, height * 0.46);
 
+  const [lampX, frontY, frontZ, rearY, rearZ] = TRUCK_LAMPS[entry.carId]
+    ?? [width * 0.3, lampY, halfD + 0.012, lampY, -halfD - 0.012];
   const headLensMat = new THREE.MeshBasicMaterial({ color: "#fff3d2", toneMapped: false });
   const tailLensMat = new THREE.MeshBasicMaterial({ color: "#ff3327", toneMapped: false });
   const headGlowMat = new THREE.SpriteMaterial({
@@ -266,18 +269,18 @@ function createCarNightLights(entry) {
   for (const side of [-1, 1]) {
     const x = side * lampX;
     const head = new THREE.Mesh(lensGeo, headLensMat);
-    head.position.set(x, lampY, halfD + 0.012);
+    head.position.set(x, frontY, frontZ);
     group.add(head);
     const tail = new THREE.Mesh(lensGeo, tailLensMat);
-    tail.position.set(x, lampY, -halfD - 0.012);
+    tail.position.set(x, rearY, rearZ);
     group.add(tail);
 
     const headGlow = new THREE.Sprite(headGlowMat);
-    headGlow.position.set(x, lampY, halfD + 0.06);
+    headGlow.position.set(x, frontY, frontZ + 0.048);
     headGlow.scale.set(0.62, 0.62, 1);
     group.add(headGlow);
     const tailGlow = new THREE.Sprite(tailGlowMat);
-    tailGlow.position.set(x, lampY, -halfD - 0.06);
+    tailGlow.position.set(x, rearY, rearZ - 0.048);
     tailGlow.scale.set(0.46, 0.46, 1);
     group.add(tailGlow);
   }
@@ -290,6 +293,26 @@ function createCarNightLights(entry) {
 
   entry.group.add(group);
   entry.nightLights = group;
+}
+
+function attachNightLights(entry) {
+  const spec = MOUNTED_LIGHT_RIGS[entry.carId];
+  if (!spec) {
+    createCarNightLights(entry);
+    entry.nightLights.visible = nightMode;
+    return;
+  }
+  const lights = createMountedLightRig(entry, spec, {
+    glowTex: bikeGlowTex, beamTex: bikeBeamTex, glowLayer: 0,
+  });
+  lights.rig.visible = lights.bodyRig.visible = nightMode;
+  lights.lensMat.emissiveIntensity = 2.2;
+  lights.brakeMat.emissiveIntensity = 1.5;
+  lights.headGlowMat.opacity = 0.4;
+  lights.tailGlowMat.opacity = 0.28;
+  lights.beamMat.opacity = 0.18;
+  lights.poolMat.opacity = 0.16;
+  entry.mountedLights = lights;
 }
 
 function applyNightMode() {
@@ -310,6 +333,10 @@ function applyNightMode() {
   applyBikeLightsState();
 
   for (const entry of carEntries) {
+    if (entry.mountedLights) {
+      entry.mountedLights.rig.visible = nightMode;
+      entry.mountedLights.bodyRig.visible = nightMode;
+    }
     if (entry.nightLights) entry.nightLights.visible = nightMode;
     if (entry.detailed?.lights) entry.detailed.lights(nightMode);
   }
@@ -379,14 +406,14 @@ CAR_ORDER.forEach((carId, idx) => {
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
   const bikeSpec = BIKE_LIGHT_RIGS[carId];
   if (bikeSpec) {
-    const bikeRig = createBikeLightRig(entryObj, bikeSpec, {
+    const bikeRig = createMountedLightRig(entryObj, bikeSpec, {
       glowTex: bikeGlowTex,
       beamTex: bikeBeamTex,
       glowLayer: 0,
     });
     bikeLightRigs.push(bikeRig);
   } else {
-    createCarNightLights(entryObj);
+    attachNightLights(entryObj);
   }
   carEntries.push(entryObj);
 });
@@ -614,6 +641,7 @@ function recolorCar(idx, color) {
   Object.assign(entry, built, { doors, detailed });
   entry.colorHex = color || null; // hood deformation rig paints from this
   entry.deformation = attachVehicleDeformation(entry, renderer.scene);
+  if (MOUNTED_LIGHT_RIGS[entry.carId] || TRUCK_LAMPS[entry.carId]) attachNightLights(entry);
   renderer.scene.add(entry.group);
 }
 

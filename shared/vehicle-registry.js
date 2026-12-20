@@ -806,6 +806,7 @@ export class VehicleRegistry {
   serializeHot(v) {
     return {
       n: v.netId,
+      rv: v.repairVersion,
       sm: v.storyScripted || undefined,
       x: round2(v.x),
       z: round2(v.z),

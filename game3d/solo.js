@@ -77,6 +77,8 @@ export async function connectSolo(net, map, regionId) {
           return room.handleInteriorExit(id, msg.visitId);
         case C2S.INTERIOR_TRANSACT:
           return room.handleInteriorTransact(id, msg);
+        case C2S.FOAM_REPAIR:
+          return room.handleRespray(id, "repair", msg);
         case C2S.RESPRAY_QUOTE:
         case C2S.RESPRAY_CONFIRM:
           return room.handleRespray(id, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);

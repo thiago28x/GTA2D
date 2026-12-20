@@ -1,3 +1,4 @@
+import { FOAM_SCALE } from "../shared/sudden-foam.js";
 import { depotParking, depotSpots } from "../shared/taxi-depot.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 
@@ -1124,6 +1125,7 @@ export const PRESETS = {
 
   sudden_foam: {
     archetype: "suddenFoam",
+    modelScale: FOAM_SCALE,
     category: "commercial",
     label: "Sudden Foam",
     signText: "SUDDEN FOAM",

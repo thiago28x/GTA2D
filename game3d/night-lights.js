@@ -166,10 +166,69 @@ function attachBodyLightsGroup(vehicle, rig) {
   return bodyRig;
 }
 
-export function createBikeLightRig(vehicle, spec, { glowTex, beamTex, glowLayer = 1 } = {}) {
+// Trucks retain paired brake lights, indicators and reversing lamps.
+// Values are lateral spacing from center, front Y/Z and rear Y/Z.
+const foodTruckLamps = [0.58, 0.88, 2.12, 0.65, -2.06];
+export const TRUCK_LAMPS = {
+  lifeguardTruck: [0.52, 0.64, 1.84, 0.64, -1.77],
+  repoTruck: [0.65, 0.68, 1.975, 0.64, -1.96],
+  semiTruck: [0.62, 0.98, 3.64, 0.85, -3.82],
+  dumpTruck: [0.6, 0.95, 2.27, 1.08, -2.25],
+  cementMixer: [0.6, 0.98, 2.35, 0.74, -2.11],
+  foodTruckBurger: foodTruckLamps,
+  foodTruckTaco: foodTruckLamps,
+  foodTruckSushi: foodTruckLamps,
+  rvCamper: [0.62, 0.86, 2.36, 0.8, -2.27],
+  monsterTruck: [0.55, 1.72, 2.02, 1.55, -1.91],
+};
+
+// Mounts in +Z-forward body space. Front is [half spacing, height, forward],
+// rear is [height, forward]. Zero spacing gives a single centered lamp.
+function mountedLights([x, y, z], [ty, tz], aircraft = false, radius = 0) {
+  return {
+    aircraft, billboard: true,
+    headlights: (x ? [-x, x] : [0]).map(side => ({
+      shape: radius ? "circle" : "box", radius, size: [0.16, 0.085, 0.08],
+      pos: [side, y, z], glowSize: aircraft ? 0.88 : 0.68, glowZ: z + 0.05,
+    })),
+    tail: { size: [0.12, 0.09, 0.09], pos: [0, ty, tz], glow: [0.62, 0.62], glowZ: tz - 0.045 },
+    beam: { w: aircraft ? 4.6 : 3.2, l: 10, zOff: 4.9 },
+    pool: { sx: aircraft ? 2.7 : 1.8, sy: 4.2, zOff: 3.6 },
+  };
+}
+
+export const MOUNTED_LIGHT_RIGS = {
+  // Wing leading edges and fin tips (the Bonanza has a V-tail).
+  seaplane: mountedLights([1.18, 1.52, 0.74], [1.74, -1.98], true),
+  skyhawk: mountedLights([1.1, 1.47, 0.68], [1.61, -1.86], true),
+  superCub: mountedLights([1.05, 1.61, 0.71], [1.31, -1.68], true),
+  pitts: mountedLights([0.85, 1.515, 0.8], [1.37, -1.56], true),
+  cropDuster: mountedLights([1.15, 0.78, 0.585], [1.67, -1.92], true),
+  goose: mountedLights([1.48, 1.57, 0.81], [1.86, -1.99], true),
+  mustang: mountedLights([1.1, 0.785, 0.72], [1.56, -1.9], true),
+  bonanza: mountedLights([1.05, 0.71, 0.64], [0.94, -1.98], true),
+  helicopter: mountedLights([0, 0.65, 1.18], [1.43, -2.36], true),
+
+  airboat: mountedLights([0.19, 0.51, 1.78], [0.42, -1.73]),
+  speedboat: mountedLights([0.48, 0.68, 1.84], [0.75, -1.81]),
+  sailboat: mountedLights([0.46, 0.78, 1.98], [0.84, -2.06]),
+  jetSki: mountedLights([0, 0.48, 0.99], [0.45, -1.03]),
+  wakeComplaint: mountedLights([0, 0.49, 1.09], [0.57, -1.06]),
+
+  sandBuggy: mountedLights([0.26, 0.66, 1.087], [0.64, -1.09], false, 0.055),
+  quadBike: mountedLights([0.2, 0.72, 0.897], [0.62, -0.89], false, 0.07),
+  golfCart: mountedLights([0.34, 0.52, 1.002], [0.5, -0.99], false, 0.06),
+  goKart: mountedLights([0, 0.5, 0.85], [0.55, -0.63]),
+  excavator: mountedLights([0.48, 1.0, 0.74], [1.15, -1.21]),
+  forklift: mountedLights([0.36, 1.84, 0.46], [0.65, -1.08]),
+  tractor: mountedLights([0.3, 1.14, 1.602], [1.99, -1.11], false, 0.08),
+  tank: mountedLights([0.55, 0.92, 2.027], [0.88, -2.03], false, 0.07),
+};
+
+export function createMountedLightRig(vehicle, spec, { glowTex, beamTex, glowLayer = 1 } = {}) {
   const halfD = vehicle.halfD ?? (vehicle.meta?.length ? vehicle.meta.length * 0.5 : 1.0);
   const rig = new THREE.Group();
-  rig.name = "BikeLights";
+  rig.name = spec.aircraft ? "AircraftLights" : "MountedLights";
   const bodyRig = attachBodyLightsGroup(vehicle, rig);
 
   const lensMat = new THREE.MeshStandardMaterial({
@@ -192,11 +251,19 @@ export function createBikeLightRig(vehicle, spec, { glowTex, beamTex, glowLayer 
     map: glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  const tailGlowMat = new THREE.MeshBasicMaterial({
+  // Sprites keep the glow facing the camera during banks and showroom rotation.
+  const GlowMaterial = spec.billboard ? THREE.SpriteMaterial : THREE.MeshBasicMaterial;
+  function makeGlow(material, width, height) {
+    if (!material.isSpriteMaterial) return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(width, height, 1);
+    return sprite;
+  }
+  const tailGlowMat = new GlowMaterial({
     map: glowTex, color: BRAKE_COLOR, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  const headGlowMat = new THREE.MeshBasicMaterial({
+  const headGlowMat = new GlowMaterial({
     map: glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false,
   });
@@ -210,7 +277,7 @@ export function createBikeLightRig(vehicle, spec, { glowTex, beamTex, glowLayer 
     if (h.rot) lens.rotation.set(...h.rot);
     bodyRig.add(lens);
 
-    const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(h.glowSize, h.glowSize), headGlowMat);
+    const headGlow = makeGlow(headGlowMat, h.glowSize, h.glowSize);
     headGlow.position.set(h.pos[0], h.pos[1], h.glowZ);
     headGlow.renderOrder = 22;
     if (glowLayer !== 0) headGlow.layers.set(glowLayer);
@@ -221,7 +288,7 @@ export function createBikeLightRig(vehicle, spec, { glowTex, beamTex, glowLayer 
   tail.position.set(...spec.tail.pos);
   bodyRig.add(tail);
 
-  const tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(...spec.tail.glow), tailGlowMat);
+  const tailGlow = makeGlow(tailGlowMat, ...spec.tail.glow);
   tailGlow.position.set(spec.tail.pos[0], spec.tail.pos[1], spec.tail.glowZ);
   tailGlow.rotation.y = Math.PI;
   tailGlow.renderOrder = 22;
@@ -243,13 +310,15 @@ export function createBikeLightRig(vehicle, spec, { glowTex, beamTex, glowLayer 
   if (glowLayer !== 0) pool.layers.set(glowLayer);
   rig.add(pool);
 
-  const tailPool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), tailGlowMat);
-  tailPool.rotation.x = -Math.PI / 2;
-  tailPool.scale.set(spec.tailPool.sx, spec.tailPool.sy, 1);
-  tailPool.position.set(0, 0.08, -halfD - spec.tailPool.zOff);
-  tailPool.renderOrder = 19;
-  if (glowLayer !== 0) tailPool.layers.set(glowLayer);
-  rig.add(tailPool);
+  if (spec.tailPool) {
+    const tailPool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), tailGlowMat);
+    tailPool.rotation.x = -Math.PI / 2;
+    tailPool.scale.set(spec.tailPool.sx, spec.tailPool.sy, 1);
+    tailPool.position.set(0, 0.08, -halfD - spec.tailPool.zOff);
+    tailPool.renderOrder = 19;
+    if (glowLayer !== 0) tailPool.layers.set(glowLayer);
+    rig.add(tailPool);
+  }
 
   rig.visible = false;
   bodyRig.visible = false;
@@ -259,7 +328,7 @@ export function createBikeLightRig(vehicle, spec, { glowTex, beamTex, glowLayer 
     lensMat, brakeMat, reverseMat, indicatorMat, beamMat, poolMat, tailGlowMat, headGlowMat,
     headGlows: bodyRig.children.filter((c) => c.material === headGlowMat),
     tailGlow,
-    isSeaplane: false,
+    isAircraft: !!spec.aircraft,
   };
 }
 
@@ -474,6 +543,9 @@ export class NightLighting {
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
 
+    const truck = TRUCK_LAMPS[vehicle.carId];
+    const [lampX, frontY, frontZ, rearY, rearZ] = truck ?? [halfW * 0.62, 0.48, halfD + 0.01, 0.5, -halfD - 0.01];
+    const signalX = truck ? lampX - 0.23 : halfW * 0.92;
     const fusca = vehicle.carId === "classicBeetle";
     if (vehicle.carId === "elCamino") {
       addElCaminoLamps(bodyRig, { lensMat, brakeMat, reverseMat, indicatorMat });
@@ -487,27 +559,27 @@ export class NightLighting {
       const smallGeo = new THREE.BoxGeometry(0.16, 0.11, 0.06);
       for (const side of [-1, 1]) {
         const lens = new THREE.Mesh(lensGeo, lensMat);
-        lens.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.257 : halfD + 0.01);
+        lens.position.set(side * (fusca ? 0.60 : lampX), fusca ? 0.556 : frontY, fusca ? 1.257 : frontZ);
         bodyRig.add(lens);
 
         const tail = new THREE.Mesh(tailGeo, brakeMat);
-        tail.position.set(side * (fusca ? 0.615 : halfW * 0.62), fusca ? 0.455 : 0.5, fusca ? -1.297 : -halfD - 0.01);
+        tail.position.set(side * (fusca ? 0.615 : lampX), fusca ? 0.455 : rearY, fusca ? -1.297 : rearZ);
         bodyRig.add(tail);
 
         const indicatorF = new THREE.Mesh(smallGeo, indicatorMat);
-        indicatorF.position.set(side * halfW * 0.92, 0.48, halfD + 0.01);
+        indicatorF.position.set(side * signalX, frontY, frontZ);
         bodyRig.add(indicatorF);
         const indicatorR = new THREE.Mesh(smallGeo, indicatorMat);
-        indicatorR.position.set(side * halfW * 0.92, 0.5, -halfD - 0.01);
+        indicatorR.position.set(side * signalX, rearY, rearZ);
         bodyRig.add(indicatorR);
       }
       const reverse = new THREE.Mesh(smallGeo, reverseMat);
-      reverse.position.set(0, 0.42, -halfD - 0.01);
+      reverse.position.set(0, rearY - 0.08, rearZ);
       bodyRig.add(reverse);
     }
     for (const side of [-1, 1]) {
       const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), headGlowMat);
-      headGlow.position.set(side * (fusca ? 0.60 : halfW * 0.62), fusca ? 0.556 : 0.48, fusca ? 1.37 : halfD + 0.12);
+      headGlow.position.set(side * (fusca ? 0.60 : lampX), fusca ? 0.556 : frontY, fusca ? 1.37 : frontZ + 0.11);
       headGlow.renderOrder = 22;
       headGlow.layers.set(1);
       bodyRig.add(headGlow);
@@ -531,7 +603,7 @@ export class NightLighting {
     rig.add(pool);
 
     const tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), tailGlowMat);
-    tailGlow.position.set(0, 0.5, -halfD - 0.14);
+    tailGlow.position.set(0, rearY, rearZ - 0.13);
     tailGlow.rotation.y = Math.PI;
     tailGlow.renderOrder = 22;
     tailGlow.layers.set(1);
@@ -553,101 +625,7 @@ export class NightLighting {
       lensMat, brakeMat, reverseMat, indicatorMat, beamMat, poolMat, tailGlowMat, headGlowMat,
       headGlows: bodyRig.children.filter((c) => c.material === headGlowMat),
       tailGlow,
-      isSeaplane: false,
-    };
-  }
-
-  _buildBikeRig(vehicle, spec) {
-    return createBikeLightRig(vehicle, spec, {
-      glowTex: this.glowTex,
-      beamTex: this.beamTex,
-      glowLayer: 1,
-    });
-  }
-
-  _buildSeaplaneRig(vehicle) {
-    const rig = new THREE.Group();
-    rig.name = "SeaplaneLights";
-
-    const lensMat = new THREE.MeshStandardMaterial({
-      color: "#6b5322", emissive: HEADLIGHT_COLOR, emissiveIntensity: 0, roughness: 0.35,
-    });
-    const brakeMat = new THREE.MeshStandardMaterial({
-      color: "#4a0d08", emissive: BRAKE_COLOR, emissiveIntensity: 0.25, roughness: 0.35,
-    });
-    const reverseMat = new THREE.MeshStandardMaterial({
-      color: "#555555", emissive: new THREE.Color("#fff6e0"), emissiveIntensity: 0, roughness: 0.35,
-    });
-    const indicatorMat = new THREE.MeshStandardMaterial({
-      color: "#5a3a08", emissive: INDICATOR_COLOR, emissiveIntensity: 0, roughness: 0.35,
-    });
-    const beamMat = new THREE.MeshBasicMaterial({
-      map: this.beamTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    const poolMat = new THREE.MeshBasicMaterial({
-      map: this.glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    const tailGlowMat = new THREE.MeshBasicMaterial({
-      map: this.glowTex, color: BRAKE_COLOR, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    const headGlowMat = new THREE.MeshBasicMaterial({
-      map: this.glowTex, color: HEADLIGHT_COLOR, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-
-    // Twin landing lights mounted on the wing leading edge
-    const lensGeo = new THREE.BoxGeometry(0.22, 0.11, 0.08);
-    for (const side of [-1, 1]) {
-      const lens = new THREE.Mesh(lensGeo, lensMat);
-      lens.position.set(side * 1.05, 1.48, 0.74);
-      rig.add(lens);
-
-      const headGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), headGlowMat);
-      headGlow.position.set(side * 1.05, 1.48, 0.85);
-      headGlow.renderOrder = 22;
-      headGlow.layers.set(1);
-      rig.add(headGlow);
-    }
-
-    // Single tail beacon mounted on top of the vertical stabilizer
-    const tailBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.14), brakeMat);
-    tailBeacon.position.set(0, 1.74, -1.98);
-    rig.add(tailBeacon);
-
-    const tailGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), tailGlowMat);
-    tailGlow.position.set(0, 1.74, -2.06);
-    tailGlow.rotation.y = Math.PI;
-    tailGlow.renderOrder = 22;
-    tailGlow.layers.set(1);
-    rig.add(tailGlow);
-
-    // Forward landing beam & water pool (fades out when airborne)
-    const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 10.5), beamMat);
-    beam.rotation.x = -Math.PI / 2;
-    beam.position.set(0, 0.09, 7.0);
-    beam.renderOrder = 20;
-    beam.layers.set(1);
-    rig.add(beam);
-
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24), poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.scale.set(2.7, 5.2, 1);
-    pool.position.set(0, 0.08, 5.6);
-    pool.renderOrder = 19;
-    pool.layers.set(1);
-    rig.add(pool);
-
-    rig.visible = false;
-    vehicle.group.add(rig);
-    return {
-      rig, group: vehicle.group, level: 0, brakeLevel: 0, prevSpeed: vehicle.speed || 0,
-      lensMat, brakeMat, reverseMat, indicatorMat, beamMat, poolMat, tailGlowMat, headGlowMat,
-      headGlows: rig.children.filter((c) => c.material === headGlowMat),
-      tailGlow,
-      isSeaplane: true,
+      isAircraft: false,
     };
   }
 
@@ -663,14 +641,10 @@ export class NightLighting {
       entry = null;
     }
     if (!entry) {
-      const bikeSpec = BIKE_LIGHT_RIGS[vehicle.carId];
-      if (vehicle.carId === "seaplane") {
-        entry = this._buildSeaplaneRig(vehicle);
-      } else if (bikeSpec) {
-        entry = this._buildBikeRig(vehicle, bikeSpec);
-      } else {
-        entry = this._buildCarRig(vehicle);
-      }
+      const spec = BIKE_LIGHT_RIGS[vehicle.carId] ?? MOUNTED_LIGHT_RIGS[vehicle.carId];
+      entry = spec
+        ? createMountedLightRig(vehicle, spec, { glowTex: this.glowTex, beamTex: this.beamTex })
+        : this._buildCarRig(vehicle);
       if (isPoliceVehicle(vehicle.carId)) {
         entry.sirenRig = createPoliceSirenRig(vehicle, {
           glowTex: this.glowTex,
@@ -731,15 +705,15 @@ export class NightLighting {
     if (entry.bodyRig) entry.bodyRig.visible = entry.rig.visible;
     if (!entry.rig.visible) return;
 
-    const groundFactor = entry.isSeaplane ? Math.max(0, 1 - (vehicle.altitude || 0) / 3.0) : 1;
+    const groundFactor = entry.isAircraft ? Math.max(0, 1 - (vehicle.altitude || 0) / 3.0) : 1;
     entry.lensMat.emissiveIntensity = level * 2.2;
     entry.beamMat.opacity = level * 0.18 * groundFactor;
     entry.poolMat.opacity = level * 0.16 * groundFactor;
     entry.headGlowMat.opacity = level * 0.4;
-    entry.brakeMat.emissiveIntensity = entry.isSeaplane
+    entry.brakeMat.emissiveIntensity = entry.isAircraft
       ? 0.25 + tailBase * 1.4
       : 0.25 + tailBase * 1.1 + brake * 4.2;
-    entry.tailGlowMat.opacity = entry.isSeaplane
+    entry.tailGlowMat.opacity = entry.isAircraft
       ? Math.min(0.45, tailBase * 0.3)
       : Math.min(0.85, tailBase * 0.22 + brake * 0.62);
     entry.reverseMat.emissiveIntensity = reversing && engineOn ? 2.6 : 0;
@@ -926,7 +900,7 @@ export class NightLighting {
         indicating,
       });
       // Billboard headlight/tail glows.
-      if (camera && entry.rig.visible) {
+      if (camera && entry.rig.visible && !entry.tailGlow.isSprite) {
         _invYawQuat.setFromAxisAngle(_yAxis, -(vehicle.heading || 0));
         _localGlowQuat.multiplyQuaternions(_invYawQuat, camera.quaternion);
         for (const glow of entry.headGlows) glow.quaternion.copy(_localGlowQuat);

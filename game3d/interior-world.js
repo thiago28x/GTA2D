@@ -74,10 +74,8 @@ export class DoorMarkers {
       const holder = new THREE.Group();
       holder.position.set(door.x, 0, door.z);
       holder.add(ring(1.15, DOOR_COLOR, 0.22)); // above doorstep/apron so the ring reads whole
-      const tag = createNameTag(door.label, { y: 2.6, color: "#ffd166" });
-      holder.add(tag);
       this.group.add(holder);
-      this.entries.push({ door, holder, tag });
+      this.entries.push({ door, holder });
     }
     scene.add(this.group);
   }

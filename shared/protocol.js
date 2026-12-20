@@ -23,6 +23,7 @@ export const C2S = {
   VEHICLE_EXIT: "vehicle_exit",
   DEV_SPAWN_CAR: "dev_spawn_car",
   MISSION_ACTION: "mission_action",
+  FOAM_REPAIR: "foam_repair",
   RESPRAY_QUOTE: "respray_quote",
   RESPRAY_CONFIRM: "respray_confirm",
   NPC_ACTION: "npc_action",

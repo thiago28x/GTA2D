@@ -16,3 +16,20 @@ export function suddenFoamBodyParts(factor) {
     x: x*factor, z: z*factor, heading: 0, halfW: w*factor/2, halfD: d*factor/2,
   }));
 }
+
+export const FOAM_SCALE = .92;
+export const FOAM_PRICE = 50;
+
+export function foamLocations(map) {
+  return (map?.objects ?? []).filter(o => !o.deleted && o.assetType === "house:sudden_foam");
+}
+
+export function atFoam(car, locations) {
+  return locations.some(({pos, rotY = 0, scale = 1}) => {
+    const dx = car.x - pos[0], dz = car.z - pos[2];
+    const lateral = dx * Math.cos(rotY) - dz * Math.sin(rotY);
+    const along = dx * Math.sin(rotY) + dz * Math.cos(rotY);
+    return Math.abs(lateral) <= SUDDEN_FOAM.portalW * scale * FOAM_SCALE / 2 &&
+      Math.abs(along) <= SUDDEN_FOAM.shellD * scale * FOAM_SCALE / 2 + 3;
+  });
+}

@@ -486,6 +486,10 @@ export class NetClient {
     return true;
   }
 
+  sendFoamRepair(vehicleId, damaged) {
+    if (this.isOnline) this.ws.send(encodeMessage({ type: C2S.FOAM_REPAIR, vehicleId, damaged }));
+  }
+
   sendResprayQuote() {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.RESPRAY_QUOTE }));

@@ -262,3 +262,9 @@ export function stepDamageAndExplosions(vehicles = [], dt = 0) {
 
   return events;
 }
+
+export function repairVehicle(car) {
+  car.damage = createDamageState(car.damage?.maxHp ?? car.spec?.maxHp, car.damage ?? {});
+  car.speedMultiplier = 1;
+  car.deformation?.reset();
+}

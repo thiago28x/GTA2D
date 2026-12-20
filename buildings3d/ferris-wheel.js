@@ -39,15 +39,14 @@ function assembly(material) {
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
-  return {part,box,bar,finish};
+  return {part,box,bar,finish, indexCount: () => indices.length};
 }
 
 function gondola(material,paint) {
-  const {box,bar,finish} = assembly(material);
+  const {box,bar,finish,indexCount} = assembly(material);
   const V = THREE.Vector3;
   for (const s of [-1,1]) {
     bar(new V(0,0,0),new V(s*.43,-.38,0),.045,navy);
-    box(0,-.74,s*.639,.98,.49,.035,"#284761");
     for (const x of [-.52,0,.52]) box(x,-.74,s*.66,.046,.54,.045,ivory);
     box(.28,-.62,s*.663,.38,.055,.014,"#7cc2d2");
     box(0,-1.23,s*.651,.38,.35,.04,ivory);
@@ -58,11 +57,17 @@ function gondola(material,paint) {
   }
   box(0,-.38,0,1.24,.13,1.48,ivory);
   box(0,-.29,0,.78,.06,1.04,paint);
-  box(0,-.74,0,1.08,.52,1.26,"#203953");
   box(0,-1,0,1.17,.08,1.39,ivory);
   box(0,-1.23,0,1.12,.39,1.29,paint);
   box(0,-1.46,0,1.03,.07,1.21,navy);
-  return finish("Ferris gondola");
+  // Keep glass separate so the painted shell and window frames stay dark.
+  const glassStart = indexCount();
+  box(0,-.74,0,1.08,.52,1.26,"#203953");
+  for (const s of [-1,1]) box(0,-.74,s*.639,.98,.49,.035,"#284761");
+  const cabin = finish("Ferris gondola");
+  cabin.geometry.addGroup(0,glassStart,0);
+  cabin.geometry.addGroup(glassStart,indexCount()-glassStart,1);
+  return cabin;
 }
 
 export function buildFerrisWheel() {
@@ -103,8 +108,12 @@ export function buildFerrisWheel() {
   const rotor = rim.finish("Ferris rotor");
   rotor.userData.ferrisRotor = true;
   const cabins = paints.map(c=>gondola(material,c));
+  const glass = material.clone();
+  glass.emissive.set("#ffcf83");
+  glass.emissiveIntensity = 0;
   for (let i=0;i<count;i++) {
     const cabin = cabins[i%paints.length].clone();
+    if (Math.random() < .65) cabin.material = [material,glass];
     cabin.position.copy(point(i*turn/count,radius,0));
     rotor.add(cabin);
   }
@@ -116,13 +125,14 @@ export function buildFerrisWheel() {
 export function createFerrisAnimation(root) {
   const rotors = [];
   root.traverse(obj=>{ if (obj.userData.ferrisRotor) rotors.push(obj); });
-  return now => {
+  return (now, lampFactor = 0) => {
     const angle = (now % 68000) * turn / 68000;
     for (const rotor of rotors) {
       rotor.rotation.z = angle;
       rotor.updateMatrix();
       rotor.matrixWorld.multiplyMatrices(rotor.parent.matrixWorld,rotor.matrix);
       for (const cabin of rotor.children) {
+        if (Array.isArray(cabin.material)) cabin.material[1].emissiveIntensity = lampFactor;
         cabin.rotation.z = -angle;
         cabin.updateMatrix();
         cabin.matrixWorld.multiplyMatrices(rotor.matrixWorld,cabin.matrix);
