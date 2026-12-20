@@ -157,6 +157,7 @@ export class Police {
     this.isInGarageArrestZone = garageArrestProtection(room.map);
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
+    this.people.spawnBeachPopulation();
     this.units = [];
     this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
     this.random = Math.random;
