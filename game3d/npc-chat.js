@@ -30,10 +30,7 @@ export function createNpcChat() {
     const text = document.createElement("div");
     text.className = "npc-chat-line";
     text.textContent = `“${line}”`;
-    const hint = document.createElement("div");
-    hint.className = "npc-chat-hint";
-    hint.textContent = "♥ Dating coming soon";
-    bubble.append(name, text, hint);
+    bubble.append(name, text);
     bubble.hidden = false;
     clearTimeout(timer);
     timer = setTimeout(hide, 4500);
