@@ -63,6 +63,7 @@ export const DEPARTMENTS = [
         desc:"Blue-haired anime racer punching through orange tribal flames. Try it on silver paint.",
         color:"#f06423", swatch:"linear-gradient(115deg,#2b3a9e,#f06423,#fff3e0,#f06423)",
         premium:true, previewOnly:true},
+      premiumVinyl("tora-tiger","Tora Tiger","A roaring tiger leaping down the flank, kanji at the front door. Try it on silver paint.","#f07d18","linear-gradient(115deg,#1c140e,#f07d18,#fff3e0,#d96a12)"),
     ]},
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,

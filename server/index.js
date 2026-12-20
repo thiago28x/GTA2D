@@ -113,6 +113,7 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/el-camino-shop.js",
   "/auto-shop/neon-preview.js",
   "/auto-shop/itasha-ember-vinyl.webp",
+  "/auto-shop/tora-tiger-vinyl.webp",
 ]);
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);

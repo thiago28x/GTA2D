@@ -152,26 +152,34 @@ function paintWorkshopPattern(ctx,kind,{name,width,length}) {
   }
   ctx.restore();
 }
-// Transparent itasha artwork, authored facing the nose (canvas right).
-// Preloaded once; a car previewed before it lands is rebuilt on arrival.
-const itashaImage=new Image();
-const itashaWaiters=new Set();
-let itashaReady=false;
-itashaImage.onload=()=>{itashaReady=true;for(const fn of itashaWaiters)fn();itashaWaiters.clear();};
-itashaImage.src=new URL("./itasha-ember-vinyl.webp",import.meta.url).href;
-function paintItashaEmber(ctx,{name}) {
+// Transparent image vinyls, authored facing the nose (canvas right).
+// Preloaded once; a car previewed before its art lands is rebuilt on arrival.
+// Hood gets matching slashes only; the artwork itself stays on the doors.
+const IMAGE_VINYLS={
+  "itasha-ember":{src:new URL("./itasha-ember-vinyl.webp",import.meta.url).href,
+    hood:[[8,34,72,"#d63c14"],[14,27,66,"#f06423"],[22,20,54,"#ff8a3d"],[34,13,38,"#fff3e0"]]},
+  "tora-tiger":{src:new URL("./tora-tiger-vinyl.webp",import.meta.url).href,place:[0,-7,86,54],
+    hood:[[8,34,72,"#1c140e"],[14,27,66,"#d96a12"],[22,20,54,"#f07d18"],[34,13,38,"#fff3e0"]]},
+};
+const imageVinylWaiters=new Set();
+for(const entry of Object.values(IMAGE_VINYLS)){
+  entry.image=new Image();entry.ready=false;
+  entry.image.onload=()=>{entry.ready=true;for(const fn of imageVinylWaiters)fn();};
+  entry.image.src=entry.src;
+}
+function paintImageVinyl(ctx,kind,{name}) {
+  const entry=IMAGE_VINYLS[kind];
   if(name==="hood"){
-    // Flame slashes only on the hood; the racer herself stays on the doors.
     ctx.save();
-    for(const [x,y,w,ink] of [[8,34,72,"#d63c14"],[14,27,66,"#f06423"],[22,20,54,"#ff8a3d"],[34,13,38,"#fff3e0"]]){
+    for(const [x,y,w,ink] of entry.hood){
       ctx.fillStyle=ink;ctx.beginPath();
       ctx.moveTo(x,y);ctx.lineTo(x+w,y-7);ctx.lineTo(x+w-9,y-2);ctx.lineTo(x+7,y+4);ctx.closePath();ctx.fill();
     }
     ctx.restore();
     return;
   }
-  if(name!=="side"||!itashaReady)return;
-  ctx.drawImage(itashaImage,5,-3,90,56);
+  if(name!=="side"||!entry.ready)return;
+  ctx.drawImage(entry.image,...(entry.place??[5,-3,90,56]));
 }
 
 function drawGraphic(ctx, kind, color, number, panel) {
@@ -183,7 +191,7 @@ function drawGraphic(ctx, kind, color, number, panel) {
   if(["circuit-breaker","rip-current","pixel-bloom"].includes(kind)){
     paintWorkshopPattern(ctx,kind,panel);return;
   }
-  if(kind==="itasha-ember"){paintItashaEmber(ctx,panel);return;}
+  if(IMAGE_VINYLS[kind]){paintImageVinyl(ctx,kind,panel);return;}
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
   ctx.lineWidth=1.65;
@@ -309,8 +317,11 @@ const ORBIT_VIEWS = {
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
-    if(!itashaReady)itashaWaiters.add(()=>{
-      if(this.current?.setup.options.vinyl==="itasha-ember")this.setCar(this.current.car,this.current.setup);
+    imageVinylWaiters.add(()=>{
+      const entry=IMAGE_VINYLS[this.current?.setup.options.vinyl];
+      if(entry?.ready&&this.pendingImageVinyl===this.current.setup.options.vinyl){
+        this.pendingImageVinyl=null;this.setCar(this.current.car,this.current.setup);
+      }
     });
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -446,6 +457,7 @@ export class Garage {
   }
   setCar(car,setup){
     this.current={car,setup};
+    this.pendingImageVinyl=IMAGE_VINYLS[setup.options.vinyl]?.ready?null:setup.options.vinyl;
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}
