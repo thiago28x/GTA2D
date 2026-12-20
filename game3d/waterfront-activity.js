@@ -1,4 +1,4 @@
-import { getPierDefs, isOnLandOrBridge, landHeight, onCustomLand } from "../shared/island-math.js";
+import { FERRIS_DECK, PIER_DECK_Y, getPierDefs, isOnLandOrBridge, landHeight, onCustomLand } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID } from "../shared/regions.js";
 import { sampleWalkway } from "../shared/island-walks.js";
 
@@ -72,10 +72,11 @@ function createPromenadeActivity(map) {
 }
 
 export function createWaterfrontActivity(regionId, map) {
-  if (regionId !== DEFAULT_REGION_ID || !map?.objects?.length) return () => [];
-  const promenade = createPromenadeActivity(map);
+  if (!map?.objects?.length) return () => [];
+  const local = regionId === DEFAULT_REGION_ID;
+  const promenade = local ? createPromenadeActivity(map) : () => [];
   const defs = getPierDefs(map);
-  const scenes = SCENES.flatMap(({ pier: id, actors, range }) => {
+  const scenes = (local ? SCENES : []).flatMap(({ pier: id, actors, range }) => {
     const pier = defs.find((obj) => obj.id === id);
     const record = map.objects.find((obj) => obj.id === id);
     if (!pier || record?.deleted) return [];
@@ -101,6 +102,18 @@ export function createWaterfrontActivity(regionId, map) {
     }];
   });
 
+  for (const entry of map.objects) {
+    if (entry.deleted || entry.assetType !== "house:ferris_pier") continue;
+    const [x,y,z] = entry.pos;
+    const angle = entry.rotY || 0, scale = entry.scale || 1;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    scenes.push({ x, z, range: 68, actors: FERRIS_DECK.fishingSpots.map(([u,v],i) => ({
+      key: entry.id + "-angler-" + i, body: i ? "dock_worker" : "marina_fisher",
+      prop: "rod", phase: i * 1.9, heading: angle,
+      at: [x + (u*c+v*s)*scale, z + (v*c-u*s)*scale],
+      floorY: y + PIER_DECK_Y * scale,
+    })) });
+  }
   return (playerX, playerZ, nowMs) => {
     const seconds = nowMs / 1000;
     const pierActors = scenes.flatMap((scene) => {

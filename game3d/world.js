@@ -1,3 +1,4 @@
+import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
 import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
@@ -731,7 +732,7 @@ export function populateIslandWorld(
         colliders.push(...beachShowerColliders(entry));
         colliders.push(...fenderBenderColliders(entry));
         if (entry.assetType?.startsWith("house:")) {
-          colliders.push(...impoundColliders(entry));
+          colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getBuildingColliderExtents(sz, rotY);
           if (!sz.isFlat) {

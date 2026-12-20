@@ -1,3 +1,4 @@
+import { depotParking, depotSpots } from "../shared/taxi-depot.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 
 function makeRng(seed) {
@@ -2120,13 +2121,9 @@ export const PRESETS = {
     label: "Vice Key Taxi Depot",
     seed: 9104,
     palette: PALETTES.policeCivic,
-    parking: { size: "medium", width: 9.8, depth: 9.6, stalls: 3, doubleRow: false, taxiSign: true },
+    parking: depotParking,
     features: { yardBase: false },
-    defaultParkingSpots: [
-      { id: "taxi-stall-1", offset: [0, -2.05], headingOffset: 0, label: "Taxi Stall 1", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
-      { id: "taxi-stall-2", offset: [-2.6, -2.05], headingOffset: 0, label: "Taxi Stall 2", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
-      { id: "taxi-stall-3", offset: [2.6, -2.05], headingOffset: 0, label: "Taxi Stall 3", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
-    ],
+    defaultParkingSpots: depotSpots,
   },
 
   parkingBig: {

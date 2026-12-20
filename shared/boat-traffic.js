@@ -77,7 +77,7 @@ function nearRect(x, z, cx, cz, yaw, halfW, halfD, margin) {
 
 function waterRouteQuery(map, parkedVehicles, colliders) {
   const rings = landParts(map.terrain).flat();
-  const piers = getPierDefs(map);
+  const piers = getPierDefs(map, true);
   const ramps = (map.objects || []).filter(o => !o.deleted &&
     (o.assetType === BOAT_RAMP_ASSET || o.assetType === "house:mb-ramp"));
   const anchored = parkedVehicles.filter(v => getVehicleSpec(v.modelId)?.category === "watercraft" ||

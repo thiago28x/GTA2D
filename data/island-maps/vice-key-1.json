@@ -17269,9 +17269,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        130.454,
+        132.649,
         0,
-        -30.833
+        -31.577
       ],
       "rotY": 0.259,
       "scale": 0.94,
@@ -27710,9 +27710,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        119.619,
+        116.171,
         0,
-        -24.271
+        -23.102
       ],
       "rotY": 2.261,
       "scale": 0.839,
@@ -29899,11 +29899,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        105.5,
+        98.5,
         0,
-        -55.5
+        -60
       ],
-      "rotY": -1.375,
+      "rotY": -1.432,
       "scale": 1,
       "assetType": "house:ferris_pier",
       "seed": 15418
