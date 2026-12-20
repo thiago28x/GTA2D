@@ -21,6 +21,7 @@ import {
 } from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
 import { installPerformanceModal } from "./performance-modal.js";
+import { createPerformanceTuning } from "./performance-tuning.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
@@ -31,6 +32,7 @@ import {
   resolveWallCollision,
 } from "./deformations.js";
 
+const performanceTuning = createPerformanceTuning(() => window.localStorage);
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
   pixelScale: 2,
@@ -374,7 +376,7 @@ CAR_ORDER.forEach((carId, idx) => {
     built.group.add(detailed.group);
     doors = buildShowModelOpeningDoors(detailed.bodyGroup, carId);
   }
-  const spec = getVehicleSpec(carId);
+  const spec = performanceTuning.spec(carId, getVehicleSpec(carId));
   const homeHeading = Math.PI * 0.5;
   const entryObj = {
     ...built,
@@ -978,7 +980,14 @@ function setDriveKey(code, key, pressed) {
   return false;
 }
 
-const performanceModal = installPerformanceModal({ onOpen: clearDriveKeys });
+const performanceModal = installPerformanceModal({
+  tuning: performanceTuning,
+  onOpen: clearDriveKeys,
+  onTune(id) {
+    const entry = carEntries.find(({ carId }) => carId === id);
+    if (entry) entry.spec = performanceTuning.spec(id, getVehicleSpec(id));
+  },
+});
 
 window.addEventListener("keydown", (e) => {
   if (performanceModal.open) return;

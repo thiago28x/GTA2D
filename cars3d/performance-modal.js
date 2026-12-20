@@ -3,6 +3,7 @@ import { CAR_CATALOG, buildCar } from "./builders.js";
 import { showroomLotFor } from "./showroom-layout.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { PERFORMANCE_LIMITS, PERFORMANCE_STEP } from "./performance-tuning.js";
 
 const THUMB_WIDTH = 96;
 const THUMB_HEIGHT = 40;
@@ -58,30 +59,49 @@ function makeSideProfileRenderer() {
   };
 }
 
-function renderRow(vehicle) {
+function renderRow(vehicle, edit, reset) {
   const row = document.createElement("tr");
   row.dataset.model = vehicle.id;
-  row.innerHTML = '<th scope="row"><div class="performance-vehicle"><canvas aria-hidden="true"></canvas><span></span></div></th>' +
-    '<td><div class="performance-track" aria-hidden="true"><div class="performance-speed"><div class="performance-accel"></div></div></div>' +
-    '<div class="performance-values"><span></span><span></span></div></td>';
+  row.innerHTML = `
+    <th scope="row"><div class="performance-vehicle"><canvas aria-hidden="true"></canvas><span></span></div></th>
+    <td>
+      <div class="performance-track">
+        <div class="performance-speed" aria-hidden="true"><div class="performance-accel"></div></div>
+        <input type="range" class="performance-slider speed" data-field="maxSpeed" />
+        <input type="range" class="performance-slider accel" data-field="accel" />
+      </div>
+      <div class="performance-values"><span></span><span></span><button type="button" class="performance-reset" hidden>Reset</button></div>
+    </td>`;
   const canvas = row.querySelector("canvas");
   canvas.width = THUMB_WIDTH;
   canvas.height = THUMB_HEIGHT;
   row.querySelector(".performance-vehicle span").textContent = vehicle.name;
-
   const [speedText, accelText] = row.querySelectorAll(".performance-values span");
-  speedText.textContent = "Top speed: " + label(vehicle.speed, "m/s");
-  accelText.textContent = "Accel: " + label(vehicle.accel, "m/s²");
-  return { row, canvas };
+  const [speedSlider, accelSlider] = row.querySelectorAll("input");
+  for (const [field, name, slider] of [["maxSpeed", "top speed", speedSlider], ["accel", "acceleration", accelSlider]]) {
+    slider.min = 0;
+    slider.max = PERFORMANCE_LIMITS[field];
+    slider.step = PERFORMANCE_STEP;
+    slider.setAttribute("aria-label", vehicle.name + " " + name);
+    slider.addEventListener("input", () => edit(vehicle, field, slider.valueAsNumber));
+  }
+  const resetButton = row.querySelector("button");
+  resetButton.setAttribute("aria-label", "Reset " + vehicle.name + " performance");
+  resetButton.addEventListener("click", () => {
+    speedSlider.focus();
+    reset(vehicle);
+  });
+  return { row, canvas, speedText, accelText, speedSlider, accelSlider, resetButton };
 }
 
-export function installPerformanceModal({ onOpen } = {}) {
+export function installPerformanceModal({ tuning, onOpen, onTune }) {
   const dialog = document.getElementById("carPerformance");
   const launch = document.getElementById("btnCarPerformance");
   const list = document.getElementById("performanceRows");
   const sort = document.getElementById("performanceSort");
   const filter = document.getElementById("performanceFilter");
   const count = document.getElementById("performanceCount");
+  const saveStatus = document.getElementById("performanceSave");
   const scroll = dialog.querySelector(".performance-scroll");
   let vehicles;
   let drawProfile;
@@ -111,6 +131,46 @@ export function installPerformanceModal({ onOpen } = {}) {
     if (dialog.open && pending.size && frame === undefined) frame = requestAnimationFrame(drawNext);
   }, { root: scroll, rootMargin: "100px 0px" });
 
+  function refreshRow(vehicle) {
+    const spec = tuning.spec(vehicle.id);
+    const speed = vehicle.speed = stat(spec?.maxSpeed);
+    const accel = vehicle.accel = stat(spec?.accel);
+    const { row, speedText, accelText, speedSlider, accelSlider, resetButton } = vehicle;
+    row.style.setProperty("--speed", (100 * (speed ?? 0) / PERFORMANCE_LIMITS.maxSpeed) + "%");
+    row.style.setProperty("--accel", (100 * (accel ?? 0) / PERFORMANCE_LIMITS.accel) + "%");
+    for (const [slider, text, value, units, prefix] of [
+      [speedSlider, speedText, speed, "m/s", "Top speed: "],
+      [accelSlider, accelText, accel, "m/s²", "Accel: "],
+    ]) {
+      slider.disabled = value === null;
+      slider.value = value ?? 0;
+      slider.setAttribute("aria-valuetext", label(value, units));
+      text.textContent = prefix + label(value, units);
+    }
+    resetButton.hidden = !tuning.isTuned(vehicle.id);
+  }
+
+  function showSaveStatus() {
+    const message = tuning.saved
+      ? "Edits autosave in this browser and apply to the test track."
+      : "Browser storage unavailable. Edits apply to the test track for this session only.";
+    if (saveStatus.textContent !== message) saveStatus.textContent = message;
+  }
+
+  function edit(vehicle, field, value) {
+    tuning.set(vehicle.id, field, value);
+    refreshRow(vehicle);
+    onTune?.(vehicle.id);
+    showSaveStatus();
+  }
+
+  function reset(vehicle) {
+    tuning.reset(vehicle.id);
+    refreshRow(vehicle);
+    onTune?.(vehicle.id);
+    showSaveStatus();
+  }
+
   function arrangeRows() {
     const key = sort.value;
     const visible = vehicles.filter(({ isAirSea }) => filter.value === "all" || isAirSea === (filter.value === "air-sea"));
@@ -118,14 +178,6 @@ export function installPerformanceModal({ onOpen } = {}) {
       const byName = nameSort.compare(a.name, b.name);
       return key === "name" ? byName : (b[key] ?? -1) - (a[key] ?? -1) || byName;
     });
-    const peakSpeed = Math.max(1, ...visible.map(({ speed }) => speed ?? 0));
-    const peakAccel = Math.max(1, ...visible.map(({ accel }) => accel ?? 0));
-    for (const { row, speed, accel } of visible) {
-      // Acceleration is a proportion of this vehicle's bar, not a second
-      // absolute length measured against the speed scale.
-      row.style.setProperty("--speed", (100 * (speed ?? 0) / peakSpeed) + "%");
-      row.style.setProperty("--accel", (100 * (accel ?? 0) / peakAccel) + "%");
-    }
     list.replaceChildren(...visible.map(({ row }) => row));
     count.textContent = visible.length + " vehicles";
     scroll.scrollTop = 0;
@@ -137,19 +189,21 @@ export function installPerformanceModal({ onOpen } = {}) {
     if (!vehicles) {
       vehicles = CAR_CATALOG.map((item) => {
         const spec = VEHICLE_SPECS[item.id];
-        // No fallback to the default car: an uncatalogued model has no stats.
         return {
           id: item.id, name: spec?.name ?? item.name ?? item.label,
-          speed: stat(spec?.maxSpeed), accel: stat(spec?.accel),
           isAirSea: showroomLotFor({ carId: item.id, category: spec?.category }) === "air-sea",
         };
       });
       for (const vehicle of vehicles) {
-        Object.assign(vehicle, renderRow(vehicle));
+        Object.assign(vehicle, renderRow(vehicle, edit, reset));
+        refreshRow(vehicle);
         observer.observe(vehicle.canvas);
       }
-      arrangeRows();
     }
+    // Don't move rows under the pointer while editing. Sort again on reopen
+    // (or when explicitly choosing a different sort or filter).
+    arrangeRows();
+    showSaveStatus();
     onOpen?.();
     dialog.showModal();
   });

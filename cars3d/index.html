@@ -347,8 +347,8 @@
       </header>
       <div class="performance-toolbar">
         <p class="performance-legend">
-          <span class="performance-key speed">Top speed · bar length</span>
-          <span class="performance-key accel">Acceleration · % filled</span>
+          <span class="performance-key speed">Drag blue · top speed</span>
+          <span class="performance-key accel">Drag gold · acceleration</span>
         </p>
         <div class="performance-controls">
           <label>Show
@@ -366,10 +366,11 @@
             </select>
           </label>
         </div>
+        <p class="performance-save" id="performanceSave" role="status">Edits autosave in this browser and apply to the test track.</p>
       </div>
       <div class="performance-scroll" tabindex="0" role="region" aria-label="Scrollable vehicle performance table">
-        <table aria-label="Catalog stats, scaled to the highest values in the current list">
-          <thead><tr><th scope="col">Vehicle</th><th scope="col">Catalog performance</th></tr></thead>
+        <table aria-label="Studio performance tuning with fixed scales">
+          <thead><tr><th scope="col">Vehicle</th><th scope="col">Performance tuning</th></tr></thead>
           <tbody id="performanceRows"></tbody>
         </table>
       </div>

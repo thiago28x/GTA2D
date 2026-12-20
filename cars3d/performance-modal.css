@@ -104,32 +104,81 @@ button.performance-open:hover { background: #604e34; }
   flex: none;
   image-rendering: pixelated;
 }
-.performance-track { height: 17px; background: #10151f; border-radius: 4px; }
+.performance-save { flex-basis: 100%; color: #aebdd4; }
+.performance-track {
+  position: relative;
+  height: 28px;
+  background: #10151f;
+  border-radius: 4px;
+  --speed-width: max(24px, var(--speed));
+}
 .performance-speed {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   width: var(--speed);
   height: 100%;
+  padding-bottom: 5px;
   background: var(--perf-speed);
   border-radius: inherit;
-  overflow: hidden;
 }
-.performance-accel { width: var(--accel); height: 6px; background: var(--perf-accel); }
+.performance-accel { width: var(--accel); height: 5px; background: var(--perf-accel); }
+#carPerformance .performance-slider {
+  position: absolute;
+  left: -5px;
+  appearance: none;
+  margin: 0;
+  width: calc(100% + 10px);
+  height: 14px;
+  background: transparent;
+  border: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+#carPerformance .performance-slider.speed { top: 0; color: #d9e4ff; }
+#carPerformance .performance-slider.accel {
+  bottom: 0;
+  width: calc(var(--speed-width) + 10px);
+  color: var(--perf-accel);
+}
+.performance-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 13px;
+  border: 1px solid #121820;
+  border-radius: 3px;
+  background: currentColor;
+}
+.performance-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 10px;
+  height: 13px;
+  border: 1px solid #121820;
+  border-radius: 3px;
+  background: currentColor;
+}
+.performance-slider:focus-visible { outline: 2px solid currentColor; border-radius: 3px; }
+.performance-slider:disabled { visibility: hidden; }
 .performance-values {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  min-height: 19px;
   gap: 2px 14px;
   margin-top: 4px;
   font-size: 10px;
   color: #d0d9eb;
   font-variant-numeric: tabular-nums;
 }
-.performance-values span:last-child { color: var(--perf-accel); }
+.performance-values span:nth-child(2) { color: var(--perf-accel); }
+button.performance-reset { padding: 1px 5px; font-size: 10px; }
 @media (max-width: 600px) {
   #carPerformance { width: calc(100% - 16px); }
   .performance-header, .performance-toolbar { padding-inline: 10px; }
   .performance-window { height: 93dvh; }
   #carPerformance th, #carPerformance td { padding-inline: 9px; }
   #carPerformance thead th:first-child { width: 38%; }
+  .performance-track { height: 36px; }
+  #carPerformance .performance-slider { height: 18px; }
+  .performance-speed { padding-bottom: 7px; }
   .performance-vehicle { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11px; }
 }
