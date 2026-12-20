@@ -59,6 +59,7 @@ import { MissionNav } from "./mission-nav.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
+import { createFriendsPanel } from "./friends.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -448,6 +449,8 @@ function updateProfilePanel() {
 }
 updateProfilePanel();
 
+const friendsPanel = createFriendsPanel({ apiUrl: API_URL, getToken });
+
 function updatePeoplePanel() {
   if (settingsOverlay.hidden || peoplePanel.hidden) return;
   peopleList.replaceChildren();
@@ -473,6 +476,23 @@ function updatePeoplePanel() {
     const status = document.createElement("span");
     status.textContent = player.mode === PLAYER_MODE.IN_VEHICLE ? "In vehicle" : "In city";
     card.append(identity, status);
+    if (player.id && !friendsPanel.knownIds().has(player.id)) {
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "friend-btn is-primary";
+      addBtn.textContent = "+ Friend";
+      addBtn.addEventListener("click", async () => {
+        addBtn.disabled = true;
+        try {
+          const res = await friendsPanel.addFriend(player.id);
+          addBtn.textContent = res.status === "accepted" ? "Friends ✓" : "Request sent";
+        } catch {
+          addBtn.textContent = "Try again";
+          addBtn.disabled = false;
+        }
+      });
+      card.append(addBtn);
+    }
     peopleList.append(card);
   }
 }
@@ -1446,6 +1466,9 @@ function activateSettingsTab(tab, focus = false) {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   }
   updatePeoplePanel();
+  if (tab.getAttribute("aria-controls") === "friendsPanel") {
+    friendsPanel.refresh();
+  }
   if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
     loadLeaderboard(authUser?.username);
   }

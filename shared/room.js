@@ -224,7 +224,7 @@ export class GameRoom {
     return mod / this.dayCycleSeconds;
   }
 
-  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null }) {
     if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -254,9 +254,22 @@ export class GameRoom {
     // stored. The random roadside spawn above is only a fallback for new
     // players, so validate the saved spot against THIS map and relocate
     // to a random street when it is wet.
-    const start = isPlayerInWater(saved.x, saved.z, 0.7, this.map)
+    let start = isPlayerInWater(saved.x, saved.z, 0.7, this.map)
       ? fallbackSpawn
       : saved;
+    // Join-friend: land next to the friend when they're in this room.
+    const friend = spawnNearPlayerId && spawnNearPlayerId !== id
+      ? this.players.get(spawnNearPlayerId)
+      : null;
+    if (friend && !friend.interior) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const near = {
+        x: friend.x + Math.cos(friend.heading) * 2.6 * side,
+        z: friend.z - Math.sin(friend.heading) * 2.6 * side,
+        heading: friend.heading,
+      };
+      if (!isPlayerInWater(near.x, near.z, 0.7, this.map)) start = near;
+    }
 
     const inventory = await this.store.getInventory?.(saved.id);
     const collectedFlags = this.store.getPlayerFlags

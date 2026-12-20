@@ -2176,6 +2176,8 @@
           aria-controls="missionsPanel" tabindex="-1">Missions</button>
         <button class="settings-tab" id="peopleTab" type="button" role="tab" aria-selected="false"
           aria-controls="peoplePanel" tabindex="-1">People</button>
+        <button class="settings-tab" id="friendsTab" type="button" role="tab" aria-selected="false"
+          aria-controls="friendsPanel" tabindex="-1">Friends</button>
         <button class="settings-tab" id="contactsTab" type="button" role="tab" aria-selected="false"
           aria-controls="contactsPanel" tabindex="-1">Contacts</button>
         <button class="settings-tab" id="leaderboardTab" type="button" role="tab" aria-selected="false"
@@ -2221,6 +2223,27 @@
           <p>Players currently in this city.</p>
           <div id="peopleList" class="people-list" aria-live="polite">
             <div class="people-empty">No other players online.</div>
+          </div>
+        </section>
+        <section id="friendsPanel" class="settings-panel" role="tabpanel" aria-labelledby="friendsTab" hidden>
+          <h3>Friends</h3>
+          <p>See who's online and jump straight into their game.</p>
+          <form id="friendAddForm" class="friend-add-form">
+            <input id="friendAddInput" type="text" maxlength="24" placeholder="Add by username…"
+              autocomplete="off" aria-label="Friend username" />
+            <button type="submit">Add</button>
+          </form>
+          <div id="friendsStatus" class="friends-status" role="status" aria-live="polite"></div>
+          <div id="friendIncomingWrap" hidden>
+            <h4 class="settings-subheading">Requests</h4>
+            <div id="friendIncomingList" class="people-list"></div>
+          </div>
+          <div id="friendsList" class="people-list" aria-live="polite">
+            <div class="people-empty">Loading…</div>
+          </div>
+          <div id="friendOutgoingWrap" hidden>
+            <h4 class="settings-subheading">Sent</h4>
+            <div id="friendOutgoingList" class="people-list"></div>
           </div>
         </section>
         <section id="contactsPanel" class="settings-panel" role="tabpanel" aria-labelledby="contactsTab" hidden>

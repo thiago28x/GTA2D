@@ -17,6 +17,7 @@ import { createLobbyRoutes } from "./http/lobby-routes.js";
 import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
 import { createFeatureRequestRoutes } from "./http/feature-request-routes.js";
 import { createGarageRoutes } from "./http/garage-routes.js";
+import { createFriendRoutes } from "./http/friend-routes.js";
 import { createVehicleOwnershipService } from "./services/vehicle-ownership-service.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
@@ -534,6 +535,23 @@ export async function createGameServer(overrides = {}) {
     },
   });
   const garageRoutes = createGarageRoutes({ auth, vehicleService });
+  const getPresence = (playerId) => {
+    const entry = sockets.get(playerId);
+    if (entry?.roomId) {
+      const roomEntry = roomRegistry.getRoomEntry(entry.roomId);
+      return {
+        online: true,
+        inGame: true,
+        roomId: entry.roomId,
+        regionId: roomEntry?.regionId ?? null,
+      };
+    }
+    if (lobbySockets.has(playerId)) return { online: true, inGame: false, roomId: null, regionId: null };
+    return { online: false, inGame: false, roomId: null, regionId: null };
+  };
+  const friendRoutes = createFriendRoutes({
+    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer,
+  });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -736,7 +754,8 @@ export async function createGameServer(overrides = {}) {
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
-          (await garageRoutes(req, url, cors));
+          (await garageRoutes(req, url, cors)) ||
+          (await friendRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);
@@ -973,6 +992,7 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, consumed.code, consumed.message, 4009);
               return;
             }
+            ws.data.spawnNearPlayerId = consumed.spawnNearPlayerId ?? null;
             targetRoom = roomRegistry.getRoom(consumed.roomId);
             if (!targetRoom) {
               sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
@@ -1070,6 +1090,7 @@ export async function createGameServer(overrides = {}) {
             username: user.username,
             profile: user,
             playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
+            spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
             sendFn: (payload) => ws.send(payload),
             closeFn: (code, reason) => ws.close(code, reason),
           });

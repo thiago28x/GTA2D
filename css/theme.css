@@ -1975,3 +1975,60 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   body.th-game.touch-device .chat-form input { font-size: 16px; padding: 12px; }
   body.th-game.touch-device .chat-form button { min-height: 48px; padding: 10px 20px; font-size: 15px; }
 }
+
+/* --- friends panel --- */
+body.th-game .friend-add-form { display: flex; gap: 8px; margin: 12px 0 6px; }
+body.th-game .friend-add-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  background: var(--th-white);
+  color: var(--th-ink);
+  border: 2px solid var(--th-ink);
+  border-radius: 0;
+}
+body.th-game .friend-add-form button {
+  padding: 10px 22px;
+  font-family: var(--th-display);
+  font-style: italic;
+  font-size: 15px;
+  background: var(--th-yellow);
+  color: var(--th-ink);
+  border: 2px solid var(--th-ink);
+  cursor: pointer;
+}
+body.th-game .friends-status { min-height: 20px; font-size: 13px; font-weight: 700; color: var(--th-teal-dark); }
+body.th-game .friends-status.is-error { color: var(--th-red); }
+body.th-game .friend-card { display: flex; align-items: center; gap: 12px; }
+body.th-game .friend-identity { flex: 1; min-width: 0; }
+body.th-game .friend-card.is-online { border-left: 8px solid var(--th-teal); }
+body.th-game .friend-actions { display: flex; gap: 8px; flex: none; }
+body.th-game .friend-btn {
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--th-ink);
+  color: var(--th-cream);
+  border: 2px solid var(--th-ink);
+  cursor: pointer;
+}
+body.th-game .friend-btn.is-primary { background: var(--th-pink); color: #fff; }
+body.th-game .friend-btn.is-quiet { background: transparent; color: var(--th-muted); border-color: #d8cdb2; }
+body.th-game .friend-btn:disabled { opacity: 0.55; cursor: default; }
+@media (pointer: coarse) {
+  body.th-game.touch-device .friend-btn { min-height: 48px; padding: 12px 20px; font-size: 15px; }
+  body.th-game.touch-device .friend-add-form input { font-size: 16px; padding: 14px; }
+  body.th-game.touch-device .friend-add-form button { min-height: 52px; padding: 12px 28px; }
+}
+body.th-game .friend-identity strong { display: block; }
+body.th-game .friend-identity span { display: block; margin-top: 3px; }
+@media (orientation: landscape) and (pointer: coarse) {
+  body.th-game.touch-device #friendsPanel .people-list { grid-template-columns: minmax(0, 1fr); }
+  body.th-game.touch-device .settings-tab { min-height: 36px; font-size: 13px; padding: 6px 16px; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  body.th-game.touch-device .settings-tabs { gap: 6px; }
+}
