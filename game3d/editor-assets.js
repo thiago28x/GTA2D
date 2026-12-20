@@ -36,6 +36,7 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { createEmergentRushes, createMarshDriftPads } from "./marsh-water-plants.js";
 import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
 import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
@@ -253,6 +254,8 @@ export const ASSETS = [
       {
         type: BOAT_RAMP_ASSET, label: "Concrete Boat Launch", category: "prop", make: createBoatRamp,
       },
+      { type: "marsh-water-rushes", label: "Waterline rushes", category: "prop", surface: "water", batch: "marsh-water", make: createEmergentRushes },
+      { type: "marsh-water-pads", label: "Marsh drift pads", category: "prop", surface: "water", batch: "marsh-water", make: createMarshDriftPads },
       {
         ...streetPropById.get("canalGolfCart"), type: "prop:canal-golf-cart", category: "prop",
       },

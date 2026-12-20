@@ -25,6 +25,18 @@ const nearCollider = (x, z, margin) => layout.colliders.some(c =>
 const egretCut = [[42,84.5],[49,84.8],[56,84.9],[63,84.6],[70,84.1],[77,83.2],[84,83.7],[91,83.8],[103,84]];
 const sawgrassCut = [[40,101.8],[48,101.6],[56,102],[63,104.4],[70,105.2],[78,103],[85,102.2],[92,102.25],[103,101.7]];
 const outerPass = [[103,84],[105,91],[106,100],[106,109],[107,118]];
+const surfacePlants = map.objects.filter(o => o.assetType === "marsh-water-rushes" || o.assetType === "marsh-water-pads");
+
+function routeDistance(x, z, points) {
+  let distance = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+    const dx = bx - ax, dz = bz - az;
+    const progress = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    distance = Math.min(distance, Math.hypot(x - ax - dx * progress, z - az - dz * progress));
+  }
+  return distance;
+}
 
 function sampleLegs(points, check) {
   for (let i = 1; i < points.length; i++) {
@@ -89,6 +101,32 @@ describe("Mangrove Bay's Sawgrass Cut", () => {
     }
     sailRoute("airboat", [...sawgrassCut, [105,99], [106,93], [106,87]]);
     sailRoute("speedboat", [...egretCut, [105,86], [106,93]]);
+  });
+
+  test("water plants stay in shallow pockets, outside the visible boat lanes and off the approach", () => {
+    const mats = surfacePlants.filter(o => o.assetType === "marsh-water-pads");
+    expect(mats.length).toBeGreaterThan(0);
+    expect(mats.length).toBeLessThan(surfacePlants.length / 4);
+    const cells = new Set();
+    for (const plant of surfacePlants) {
+      const [x, y, z] = plant.pos;
+      const radius = plant.scale * (plant.assetType === "marsh-water-rushes" ? 1.64 : 1.31);
+      expect(plant.category).toBe("prop");
+      expect(y).toBe(0);
+      expect(!isOnLandOrBridge(x,z,0,map) && clearance(x,z) < 2.1).toBe(true);
+      expect(z + radius).toBeLessThan(122);
+      expect(Math.hypot(x - 104, z - 101) - radius).toBeGreaterThan(5);
+      for (const points of [egretCut, sawgrassCut, outerPass]) {
+        if (routeDistance(x, z, points) - radius < 1.5) throw new Error(`Plants cover the boat line at ${x},${z}`);
+      }
+      cells.add(`${Math.floor(x / 12)}:${Math.floor(z / 12)}`);
+    }
+    expect(cells.size).toBeLessThanOrEqual(24);
+    const noPlants = { ...map, objects: map.objects.filter(o => !surfacePlants.includes(o)) };
+    const before = buildIslandStaticLayout({map: noPlants});
+    expect(layout.colliders).toEqual(before.colliders);
+    expect(layout.initialParkedVehicles).toEqual(before.initialParkedVehicles);
+    expect(layout.buildingAnchors).toEqual(before.buildingAnchors);
   });
 
   test("keeps a 182 x 24 m seaplane rectangle clear and can take off and land eastbound or westbound", () => {

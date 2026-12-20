@@ -735,6 +735,29 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullable
   return spanGroup;
 }
 
+// Break the pale sand stripe where sheltered, brackish water meets the
+// bank. Paint the existing wall and rim vertices, rather than creating a
+// water shader pass, moving the coast, or changing the beach brush.
+function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
+  const [cx, cz, rx, rz] = tint;
+  const bright = new THREE.Color(rim ? "#968458" : "#94835a");
+  const wet = new THREE.Color(rim ? "#675d3d" : "#605940");
+  const out = new THREE.Color(), mud = new THREE.Color();
+  const points = geometry.attributes.position;
+  const colors = new Float32Array(points.count * 3);
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const q = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2;
+    // Blend only inside the same footprint that tints the silty water.
+    const local = 1 - THREE.MathUtils.smoothstep(q, 0.46, 1);
+    const grain = Math.sin(x * .72 + z * .34) * .18 + Math.cos(x * .36 - z * .85) * .12;
+    const exposure = THREE.MathUtils.clamp((rim ? .50 : .60 + y * .38) + grain, 0, 1);
+    mud.copy(wet).lerp(bright, exposure);
+    out.copy(dryColor).lerp(mud, local).toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+}
+
 /**
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
@@ -766,6 +789,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
   const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
+  const stainedBankMat = createPixelMaterial("#ffffff", { vertexColors: true });
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
   const surfaceBias = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -945,7 +969,9 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     }
     const sandRimGeo = new THREE.ExtrudeGeometry(rims, { depth: 0.45, bevelEnabled: false });
     sandRimGeo.rotateX(Math.PI / 2);
-    const sandRimMesh = new THREE.Mesh(sandRimGeo, shoreSandMat);
+    const backwater = activeMap?.terrain?.backwaterTint;
+    if (backwater) stainBackwaterBank(sandRimGeo, shoreSandMat.color, backwater, true);
+    const sandRimMesh = new THREE.Mesh(sandRimGeo, backwater ? stainedBankMat : shoreSandMat);
     sandRimMesh.position.y = -0.22;
     sandRimMesh.receiveShadow = true;
     grp.add(sandRimMesh);
@@ -956,6 +982,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       bevelEnabled: false,
     });
     islandGeo.rotateX(Math.PI / 2);
+    if (backwater) stainBackwaterBank(islandGeo, shoreWallMat.color, backwater);
 
     const uvAttr = islandGeo.attributes.uv;
     const posAttr = islandGeo.attributes.position;
@@ -989,7 +1016,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       }
       grp.add(gradedCap);
     }
-    const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
+    const wallMaterial = backwater ? stainedBankMat : shoreWallMat;
+    const islandMesh = new THREE.Mesh(islandGeo, graded ? wallMaterial : [surface, wallMaterial]);
     islandMesh.position.y = 0.0;
     islandMesh.receiveShadow = true;
     grp.add(islandMesh);
