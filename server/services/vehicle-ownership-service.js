@@ -11,6 +11,7 @@ import {
 } from "../../shared/vehicle-ownership.js";
 import { VEHICLE_STATE } from "../../shared/protocol.js";
 import { supportsLiveAfterhoursDecal } from "../../shared/afterhours-decals.js";
+import { isPremiumVehicle } from "../../shared/vehicle-catalog.js";
 
 const VALID_CLIENT_KEY = /^[A-Za-z0-9:_-]{4,120}$/;
 
@@ -106,6 +107,7 @@ export function createVehicleOwnershipService({
         return { ok: false, error: "TOO_FAR" };
       }
 
+      if (isPremiumVehicle(modelId)) return { ok: false, error: "PREMIUM_VEHICLE_ONLY" };
       const entry = DEALERSHIP_BY_MODEL[modelId];
       if (!entry) return { ok: false, error: "INVALID_MODEL" };
       if (!isV1LiveVehicleKind(entry.kind)) {
@@ -210,6 +212,9 @@ export function createVehicleOwnershipService({
       return withLock(`player:${playerId}`, async () => {
         const vehicle = await store.getOwnedVehicle(vehicleId);
         if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+        if (upgrade.modelId && vehicle.modelId !== upgrade.modelId) {
+          return { ok: false, error: "INCOMPATIBLE_UPGRADE" };
+        }
         if (upgrade.slot === "decal" && !supportsLiveAfterhoursDecal(vehicle.modelId)) {
           return { ok: false, error: "UNSUPPORTED_DECAL_VEHICLE" };
         }

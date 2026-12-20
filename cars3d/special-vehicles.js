@@ -4,6 +4,8 @@ import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import { createPixelMaterial, createWheelTexture } from "./textures.js";
 import { BARGE_3500, buildBarge3500 } from "./archetypes/barge-3500.js";
 import { VIRTUE_SIGNAL, buildVirtueSignal } from "./archetypes/virtue-signal.js";
+import { MOONLIGHT } from "../shared/moonlight.js";
+import { buildMoonlightRoadBody } from "./show-models/coachwork.js";
 import { SCREAMIN_CHICKEN, buildScreaminChicken } from "./archetypes/screamin-chicken.js";
 import { TOWN_BARGE, buildTownBarge } from "./archetypes/town-barge.js";
 import { HOA_ENFORCER, buildHoaEnforcer } from "./archetypes/hoa-enforcer.js";
@@ -64,6 +66,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "pityCruiser", name: "Pity Cruiser", label: "Pity Cruiser", length: 3.70, width: 1.78, height: 1.60, color: "#772a89" },
   ASTRO_NAH,
   VIRTUE_SIGNAL,
+  MOONLIGHT,
   SCREAMIN_CHICKEN,
   TOWN_BARGE,
   HOA_ENFORCER,
@@ -2271,6 +2274,7 @@ const BUILDERS = {
   pityCruiser: buildPityCruiser,
   astroNah: (body, ctx) => buildAstroNah(body, ctx, carWheels),
   virtueSignal: (body, ctx) => buildVirtueSignal(body, ctx, carWheels),
+  moonlight: (body, ctx) => buildMoonlightRoadBody(body, ctx, carWheels),
   screaminChicken: (body, ctx) => buildScreaminChicken(body, ctx, carWheels),
   townBarge: (body, ctx) => buildTownBarge(body, ctx, carWheels),
   hoaEnforcer: (body, ctx) => buildHoaEnforcer(body, ctx, carWheels),
@@ -2302,7 +2306,7 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, lights: null };
   BUILDERS[entry.id](bodyGroup, ctx);
 
   const meta = { ...entry, wheelBase: 0, trackWidth: entry.width };
@@ -2322,6 +2326,7 @@ export function buildSpecialVehicle(id, options = {}) {
     wheels: ctx.wheels,
     rotors: ctx.rotors,
     kickstand: ctx.kickstand,
+    ...(ctx.lights ? { lights: ctx.lights } : {}),
     meta,
     dispose() {
       root.traverse((obj) => {

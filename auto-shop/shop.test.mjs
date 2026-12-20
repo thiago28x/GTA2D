@@ -6,8 +6,8 @@ import { dyno } from "./dyno.js";
 
 const blank=()=>loadSave({getItem:()=>null});
 const car=CARS[0];
-test("eleven native cars, four departments and valid priced part catalogs",()=>{
-  assert.equal(new Set(CARS.map(c=>c.id)).size,11);
+test("twelve native cars, four departments and valid priced part catalogs",()=>{
+  assert.equal(new Set(CARS.map(c=>c.id)).size,12);
   assert(CARS.every(c=>c.base?.id===c.id));
   assert.equal(DEPARTMENTS.length,4);
   assert(SLOTS.length>=22);
@@ -110,4 +110,26 @@ test("Caminbro recipes are free to preview and preserve compatible stripe and be
   assert.equal(reloaded.cars[car.id].installed.options.bed,"stock");
   const old=blank();delete old.cars[ute.id];delete old.cars[car.id].owned.bed;
   assert.deepEqual(loadSave({getItem:()=>JSON.stringify(old)}),blank());
+});
+
+test("Moonlight starts plain and previews only the bespoke wing, without charging or installing",()=>{
+  const moon=CARS.find(c=>c.id==="moonlight"), saved=blank(), record=saved.cars.moonlight;
+  const draft=stock(moon);
+  assert(moon.premiumOnly);
+  for(const key of ["paint","vinyl","decal","hood","wing","neon"]) assert.equal(draft.options[key],"stock");
+  assert.equal(draft.baseColor,"#8bce1e");
+  assert.equal(allowed(moon,"wing","gt"),false);
+  assert.equal(allowed(moon,"wing","moonlight-gt"),true);
+  assert.equal(allowed(car,"wing","moonlight-gt"),false);
+  draft.options.wing="moonlight-gt";
+  assert.deepEqual(dyno(moon,draft),dyno(moon,stock(moon)));
+  assert.equal(quote(moon,record,draft).previewOnly,true);
+  assert.equal(install(saved,moon,draft).ok,false);
+  assert.equal(saved.cash,START_CASH);
+  assert.equal(record.installed.options.wing,"stock");
+  record.installed=draft;
+  record.owned.wing=["stock","moonlight-gt"];
+  const loaded=loadSave({getItem:()=>JSON.stringify(saved)});
+  assert.equal(loaded.cars.moonlight.installed.options.wing,"stock");
+  assert.deepEqual(loaded.cars.moonlight.owned.wing,["stock"]);
 });

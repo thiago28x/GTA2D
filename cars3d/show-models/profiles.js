@@ -2,7 +2,26 @@
 // Stations run stern to nose: [x, half breadth, shoulder height, deck height].
 // Glazing rails: [x, roof height, roof half breadth], with a painted roof span.
 // The axle positions deliberately follow each silhouette, not a scaled generic coupe.
+import { MOONLIGHT } from "../../shared/moonlight.js";
+
 export const PROFILES = {
+  moonlight: {
+    family:"moonlight", paint:MOONLIGHT.color, accent:"#1d2326", rim:"#cdd2cf", spokes:7,
+    axles:[[-1.13,.279],[1.114,.279]], radius:.273, lip:.134, flare:.045,
+    stations:[
+      [-1.96,.644,.649,.678],[-1.873,.705,.687,.694],[-1.693,.757,.710,.703],
+      [-1.409,.786,.723,.694],[-1.128,.8025,.708,.679],[-.818,.793,.688,.660],
+      [-.384,.756,.653,.64],[.151,.743,.635,.627],[.582,.748,.643,.640],
+      [.891,.776,.663,.645],[1.141,.786,.662,.619],[1.362,.780,.633,.575],
+      [1.599,.744,.577,.541],[1.805,.697,.535,.518],[1.96,.642,.482,.492],
+    ],
+    cab:[
+      [-1.566,.714,.599],[-1.355,.758,.571],[-1.104,.856,.532],[-.805,1.001,.504],
+      [-.584,1.099,.506],[-.366,1.148,.521],[-.094,1.165,.524],
+      [.153,1.125,.539],[.352,1.050,.551],[.533,.924,.587],[.728,.758,.631],[.852,.664,.648],
+    ],
+    roof:[4,7], pillar:-.536, door:[-.690,.706], wheelFace:.697, plate:.396,
+  },
   r34Skyline: {
     family:"skyline", paint:"#2057cc", accent:"#cbd6e6", rim:"#a5b6c8", spokes:6,
     axles:[[-1.085,.272],[1.045,.269]], radius:.085, lip:.155, flare:.025,

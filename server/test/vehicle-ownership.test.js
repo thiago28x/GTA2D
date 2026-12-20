@@ -523,3 +523,65 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
     }
   });
 });
+
+test("Moonlight requires external premium ownership and its GT wing fits only that car", async () => {
+  const { isPremiumVehicle, pickWeightedVehicle }=await import("../../shared/vehicle-catalog.js");
+  const { getAllowedVehicleIdsForSpot, normalizeParkingSpot }=await import("../../shared/parking-spots.js");
+  const { MOONLIGHT, MOONLIGHT_WING_UPGRADE, installedMoonlightWing }=await import("../../shared/moonlight.js");
+  expect(isPremiumVehicle(MOONLIGHT.id)).toBe(true);
+  expect(getAllowedVehicleIdsForSpot({allowedModels:[MOONLIGHT.id],allowedCategories:["sports","special"]})).not.toContain(MOONLIGHT.id);
+  expect(normalizeParkingSpot({allowedModels:[MOONLIGHT.id]}).allowedModels).toEqual([]);
+  for(const pool of ["all","traffic","commercial","residential","roadside","special"]){
+    expect(pickWeightedVehicle(()=>.99999,{pool}).modelId).not.toBe(MOONLIGHT.id);
+  }
+  const srv=await bootMemoryServer();
+  let ws;
+  try {
+    const a=await signup(srv,"moonlight-owner@test.dev","Moonowner");
+    ({ws}=await connectAndJoin(srv,a.token));
+    const room=srv.room;
+    // Current saved maps do not need a dealership or public garage to test
+    // acquisition rules. Author this pair inside this fixture's room only.
+    room.map={...room.map,objects:[
+      {id:"vk-dealership-1",pos:[121.77,0,61.71],dealership:{enabled:true}},
+      {id:"vk-public-garage-1",pos:[146.52,0,56.49],garage:{enabled:true,buyable:false,capacity:4}},
+    ]};
+    const player=room.players.get(a.user.id);
+    const dealer=extractDealershipsFromMap(room.map).find(d=>d.id==="vk-dealership-1");
+    const garage=extractGaragesFromMap(room.map).find(g=>g.id==="vk-public-garage-1");
+    await srv.store.applyEconomyTx({playerId:a.user.id,idempotencyKey:"moon-test-cash",deltaMoney:10000,reason:"test"});
+    player.x=dealer.x;player.z=dealer.z;
+    const res=await postJson(srv,"/api/dealership/buy",a.token,{dealershipId:dealer.id,modelId:MOONLIGHT.id,
+      garageId:garage.id,idempotencyKey:"moon-cash-block"});
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({error:"PREMIUM_VEHICLE_ONLY"});
+    const state=await (await getJson(srv,"/api/vehicles",a.token)).json();
+    expect(state.catalog.some(item=>item.modelId===MOONLIGHT.id)).toBe(false);
+    expect(state.vehicles).toEqual([]);
+
+    // Test-only store seed stands in for a future receipt. No live dealership,
+    // free grant, or payment integration can create this owner's Moonlight.
+    const seed=async (modelId)=>await srv.store.buyVehicle({playerId:a.user.id,modelId,price:0,
+      paint:MOONLIGHT.color, garageId:garage.id,garageConfig:garage.garage,
+      clientKey:"moon-fixture-"+modelId,requestFingerprint:modelId});
+    const moon=(await seed(MOONLIGHT.id)).vehicle;
+    const other=(await seed("redHatchback")).vehicle;
+    player.x=garage.x;player.z=garage.z;
+    async function upgrade(vehicleId,upgradeId, idempotencyKey) {
+      return await postJson(srv,`/api/vehicles/${vehicleId}/upgrade`,a.token,{garageId:garage.id,upgradeId,idempotencyKey});
+    }
+    const wrong=await upgrade(other.id,MOONLIGHT_WING_UPGRADE,"moon-wing-wrong");
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({error:"INCOMPATIBLE_UPGRADE"});
+    const apply=await upgrade(moon.id,MOONLIGHT_WING_UPGRADE,"moon-wing-apply");
+    expect(apply.status).toBe(200);
+    const {vehicle}=await apply.json();
+    expect(installedMoonlightWing(MOONLIGHT.id,vehicle.upgrades)).toBe("moonlight-gt");
+    const remove=await upgrade(moon.id,"wing:stock","moon-wing-remove");
+    expect(remove.status).toBe(200);
+    expect(installedMoonlightWing(MOONLIGHT.id,(await remove.json()).vehicle.upgrades)).toBe("stock");
+  } finally {
+    ws?.close();
+    await srv.stop();
+  }
+});

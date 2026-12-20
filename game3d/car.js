@@ -68,6 +68,7 @@ export class DrivableVehicle {
     this._driverDoorAutoCloseTimer = 0;
     this.rotors = model.rotors || model.group.userData?.rotors || [];
     this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
+    this.modelLights = model.lights;
     this._disposeModel = model.dispose;
 
     this.x = x;

@@ -1,5 +1,6 @@
 import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
-import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS, isPremiumVehicle } from "../shared/vehicle-catalog.js";
+import { MOONLIGHT, MOONLIGHT_WING } from "../shared/moonlight.js";
 import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
 import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "../shared/afterhours-decals.js";
 
@@ -15,8 +16,9 @@ export const CARS = [
   ["gt40Gulf", "GT-40oz Gulf", "Endurance legend", "#78b9dc", 102, 192, 0.91],
   ["lowrider", "Impaled ’64", "Custom cruiser", "#a93377", 74, 108, 0.58],
   ["elCamino", "Chevre El Caminbro", "Muscle ute", "#f5a614", 83, 136, 0.74, "#c93318"],
+  [MOONLIGHT.id, MOONLIGHT.name, "90s tuner", MOONLIGHT.color, 92, 149, 0.86],
 ].map(([id, name, role, color, grip, roadSpeed, launch, stripeColor]) => ({
-  id, name, role, color, grip, roadSpeed, launch, stripeColor, base: VEHICLE_SPECS[id],
+  id, name, role, color, grip, roadSpeed, launch, stripeColor, base: VEHICLE_SPECS[id], premiumOnly:isPremiumVehicle(id),
 }));
 
 export const START_CASH = 260000;
@@ -82,7 +84,7 @@ export const DEPARTMENTS = [
     {id:"hood", name:"Hood", options:items([
       ["stock","Factory hood",0,"Factory front deck."],["carbon","Carbon panel",2600,"Woven blackout hood skin."],["vents","Twin extractor",3800,"Recessed black extractor fins."],["scoop","Raised intake",4900,"Tall central intake on the hood."]])},
     {id:"wing", name:"Rear wing", options:items([
-      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."]])},
+      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."], MOONLIGHT_WING])},
     {id:"bed", name:"Cargo bed", options:items([
       ["stock","Open cargo bed",0,"Keep the original ribbed bed and chrome rails."],
       ["rollbar","Baja roll bar",2850,"Twin steel hoops with four amber rally lamps."],
@@ -128,8 +130,10 @@ export const SLOTS = DEPARTMENTS.flatMap(d => d.slots);
 export const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 export const getOption = (slot, id) => slotById[slot]?.options.find(o => o.id === id);
 export const allowed = (car, slot, id) => Boolean(getOption(slot,id)) && (
-  id === "stock" || ((slot !== "hydraulics" || car.id === "lowrider") && (slot !== "bed" || car.id === "elCamino"))
+  id === "stock" || ((slot !== "hydraulics" || car.id === "lowrider") && (slot !== "bed" || car.id === "elCamino")
+    && (slot !== "wing" || (car.id === MOONLIGHT.id) === (id === MOONLIGHT_WING[0])))
 );
+export const visibleOption = (car, slot, id) => slot !== "wing" || allowed(car,slot,id);
 export const visibleSlot = (car, slot) => slot !== "bed" || car.id === "elCamino";
 export function slotName(car, slot) {
   if (car.id === "elCamino" && slot === "accent") return "Stripe color";
@@ -189,12 +193,12 @@ export function loadSave(storage) {
   const cash=Number.isInteger(raw?.cash) && raw.cash >= 0 && raw.cash <= START_CASH ? raw.cash : START_CASH;
   const cars={};
   for(const car of CARS) {
-    const source=raw?.cars?.[car.id], installed=sanitize(car,source?.installed);
+    const source=raw?.cars?.[car.id], installed=car.premiumOnly?stock(car):sanitize(car,source?.installed);
     const owned={};
     for(const s of SLOTS) {
       if(getOption(s.id,installed.options[s.id])?.previewOnly) installed.options[s.id]="stock";
       owned[s.id]=[...new Set(
-        ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
+        ["stock", installed.options[s.id], ...(!car.premiumOnly && Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
           .filter(id=>allowed(car,s.id,id)&&!getOption(s.id,id)?.previewOnly)
       )];
     }
@@ -214,10 +218,11 @@ export function quote(car, record, setup) {
     if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
   }
   return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0),
-    previewOnly:SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};
+    previewOnly:car.premiumOnly||SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};
 }
 export function install(save, car, draft) {
   const record=save.cars[car.id], order=quote(car,record,draft);
+  if(car.premiumOnly) return {ok:false,reason:"Premium car. Ownership checkout is not available in this preview."};
   if(order.previewOnly) return {ok:false,reason:"Premium parts are preview only."};
   if(!order.changes.length) return {ok:false,reason:"Nothing to install."};
   if(order.total>save.cash) return {ok:false,reason:"Not enough shop credits."};

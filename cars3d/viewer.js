@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar, buildShowModelOpeningDoors } from "./builders.js";
-import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec, isPremiumVehicle } from "../shared/vehicle-catalog.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
@@ -491,7 +491,7 @@ function catalogStatsHtml(item) {
     ? `<span class="palette-dots">${dots}<span class="palette-note">${palettes.length} colors</span></span>`
     : `<span class="palette-dots">${dots}<span class="palette-note">fixed color</span></span>`;
   return [
-    `<span class="car-chip-stats">${formatVehiclePrice(spec.price)}</span>`,
+    `<span class="car-chip-stats">${isPremiumVehicle(item.id) ? "👑 PREMIUM ONLY" : formatVehiclePrice(spec.price)}</span>`,
     `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
     `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
     paletteRow,
@@ -559,7 +559,7 @@ els.carSearch.addEventListener("input", () => {
 function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
-  opt.textContent = `${item.label} — ${formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
+  opt.textContent = `${item.label} — ${isPremiumVehicle(item.id) ? "👑 Premium only" : formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
   options.appendChild(opt);
 
   const btn = document.createElement("button");

@@ -693,12 +693,17 @@ export class NightLighting {
     }
     // Close-up cars already have their own lamp lenses. Keep the existing
     // roadway beams, glows and turn signals without doubling up the lenses.
-    if (entry.closeup !== Boolean(closeup)) {
-      entry.closeup = Boolean(closeup);
+    // Cars with their own road-model lenses keep them even outside the
+    // high-detail ring; only use the generic boxes when no built-in set exists.
+    const builtInLenses = Boolean(closeup || vehicle.modelLights);
+    if (vehicle.modelLights) vehicle.modelLights(
+      !exploded && engineOn && headlightFactor > 0.12, !exploded && brake > 0.16);
+    if (entry.closeup !== builtInLenses) {
+      entry.closeup = builtInLenses;
       const lampParent = entry.bodyRig || entry.rig;
       for (const child of lampParent.children) {
         if (child.material === entry.lensMat || child.material === entry.brakeMat) {
-          child.visible = !closeup;
+          child.visible = !builtInLenses;
         }
       }
     }

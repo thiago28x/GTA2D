@@ -5,6 +5,7 @@ import {
   formatVehiclePrice,
   getVehicleSpec,
   isHeavyVehicle,
+  isPremiumVehicle,
   pickWeightedVehicle,
 } from "../../shared/vehicle-catalog.js";
 import { stepVehicle } from "../../shared/vehicle-physics.js";
@@ -27,6 +28,10 @@ describe("Vehicle catalog & rarity", () => {
       expect(spec.name.length).toBeGreaterThan(2);
       // Any car can spawn in any color, so no color-led display names.
       expect(spec.name).not.toMatch(/^(Red|Blue|Tan|Slate|Silver|Yellow|Brown|Lime|Orange)\b/);
+      if (isPremiumVehicle(id)) {
+        expect(spec.price).toBeNull();
+        continue;
+      }
       expect(Number.isInteger(spec.price)).toBe(true);
       expect(spec.price).toBeGreaterThan(0);
     }
@@ -51,8 +56,8 @@ describe("Vehicle catalog & rarity", () => {
     expect(formatVehiclePrice(undefined)).toBe("");
   });
 
-  test("defines all 110 vehicles with valid physics, mass, HP, and suspension fields", () => {
-    expect(VEHICLE_IDS.length).toBe(110);
+  test("defines all 111 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(111);
     const editorOnlyRides = [
       "barge3500", "pityCruiser", "astroNah", "virtueSignal",
       "screaminChicken", "townBarge", "hoaEnforcer", "wakeComplaint",

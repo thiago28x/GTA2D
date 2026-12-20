@@ -1,5 +1,5 @@
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
-import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleSlot } from "./catalog.js";
+import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
 import { Garage } from "./garage.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
@@ -76,7 +76,12 @@ function roster(){
     b.dataset.car=c.id;b.style.setProperty("--car",c.color);
     b.setAttribute("aria-pressed",String(car===c));
     const content=el("span");content.append(el("strong","",c.name),el("small","",c.role.toUpperCase()));
-    b.append(el("span","index",String(index+1).padStart(2,"0")),content,el("i","sw"));
+    const marker=c.premiumOnly?optionCrown():el("i","sw");
+    if(c.premiumOnly){
+      marker.style.color="#ffcf78";
+      content.lastElementChild.textContent+=" · PREMIUM";
+    }
+    b.append(el("span","index",String(index+1).padStart(2,"0")),content,marker);
     return b;
   }));
 }
@@ -100,8 +105,9 @@ function updateSlots(){
 function showParts(resetScroll=false){
   const target=$("chooser"), scroll=target.scrollTop, focused=document.activeElement?.dataset.option;
   const s=draft();
-  const title=el("div","chooser-heading");title.append(el("strong","",slotName(car,slot.id)),el("small","",slot.options.length+" OPTIONS"));
-  const parts=slot.options.map(option=>{
+  const options=slot.options.filter(o=>visibleOption(car,slot.id,o.id));
+  const title=el("div","chooser-heading");title.append(el("strong","",slotName(car,slot.id)),el("small","",options.length+" OPTIONS"));
+  const parts=options.map(option=>{
     const o=displayOption(car,slot.id,option);
     const b=button("part"+(s.options[slot.id]===o.id?" active":""));b.dataset.option=o.id;
     const compatible=allowed(car,slot.id,o.id), owned=save.cars[car.id].owned[slot.id].includes(o.id), isInstalled=installed().options[slot.id]===o.id;
@@ -167,15 +173,15 @@ function updateAll(){
   const i=CARS.indexOf(car);
   $("bay").textContent="BAY / "+String(i+1).padStart(2,"0");
   $("carName").textContent=car.name;
-  $("carRole").textContent=car.role.toUpperCase()+"  /  "+money(car.base.price)+" FACTORY";
+  $("carRole").textContent=car.role.toUpperCase()+"  /  "+(car.premiumOnly?"PREMIUM ONLY":money(car.base.price)+" FACTORY");
   const q=currentOrder();
   $("cash").textContent=money(save.cash);
   $("cartCount").textContent=q.changes.length?q.changes.length+" PENDING "+(q.changes.length===1?"CHANGE":"CHANGES"):"NO CHANGES";
   $("total").textContent=money(q.total);
   $("discard").disabled=!previewDraft;
   $("checkout").disabled=q.previewOnly||!q.changes.length||q.total>save.cash;
-  $("checkout").firstChild.textContent=q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":"Install build ";
-  $("previewState").textContent=showingInstalled||!q.changes.length?"INSTALLED BUILD":"UNINSTALLED PREVIEW";
+  $("checkout").firstChild.textContent=car.premiumOnly?"Premium car · preview only ":q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":"Install build ";
+  $("previewState").textContent=showingInstalled||!q.changes.length?(car.premiumOnly?"FACTORY PREVIEW":"INSTALLED BUILD"):"UNINSTALLED PREVIEW";
   if(car.id==="elCamino"){
     const shown=JSON.stringify(viewed());
     for(const b of $("recipeButtons").children){
@@ -183,7 +189,7 @@ function updateAll(){
     }
   }
   $("compare").setAttribute("aria-pressed",String(showingInstalled));
-  $("compare").textContent=showingInstalled?"Show preview":"Show installed";
+  $("compare").textContent=showingInstalled?"Show preview":car.premiumOnly?"Show factory":"Show installed";
   $("bounce").hidden=viewed().options.hydraulics!=="low";
   const key=car.id+JSON.stringify(viewed());
   if(garage&&rendered!==key){rendered=key;garage.setCar(car,viewed());}

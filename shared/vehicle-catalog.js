@@ -2259,6 +2259,29 @@ export const VEHICLE_SPECS = Object.freeze({
     palettes: [null, "#886b76", "#a88667", "#74858b"],
   },
 
+  moonlight: {
+    id: "moonlight",
+    name: "Moonlight",
+    price: null,
+    acquisition: "premium",
+    category: "sports",
+    rarityWeight: 0,
+    pools: [],
+    maxSpeed: 37,
+    reverseMax: -8.4,
+    accel: 20.1,
+    brakeDecel: 28.8,
+    drag: 7.8,
+    turnRate: 2.53,
+    radius: 1.54,
+    mass: 1.39,
+    maxHp: 875,
+    npcMaxHp: 490,
+    trafficCruiseSpeed: 12,
+    suspension: { rollGain: 0.17, pitchGain: 0.086, stiffness: 40, damping: 8.0, bounceGain: 1.02 },
+    palettes: [null],
+  },
+
   virtueSignal: {
     id: "virtueSignal",
     name: "Virtue Signal",
@@ -2373,6 +2396,10 @@ export const VEHICLE_SPECS = Object.freeze({
 
 export const VEHICLE_IDS = Object.freeze(Object.keys(VEHICLE_SPECS));
 
+export function isPremiumVehicle(id) {
+  return Object.hasOwn(VEHICLE_SPECS, id) && VEHICLE_SPECS[id].acquisition === "premium";
+}
+
 export function getVehicleSpec(id) {
   return VEHICLE_SPECS[id] || VEHICLE_SPECS.redHatchback;
 }
@@ -2409,7 +2436,7 @@ export function pickWeightedVehicle(rng = Math.random, options = {}) {
 
   for (let i = 0; i < VEHICLE_IDS.length; i++) {
     const spec = VEHICLE_SPECS[VEHICLE_IDS[i]];
-    if (exclude && exclude.has(spec.id)) continue;
+    if (isPremiumVehicle(spec.id) || exclude?.has(spec.id)) continue;
     if (category && spec.category !== category) continue;
     if (pool && Array.isArray(spec.pools) && !spec.pools.includes(pool)) {
       continue;

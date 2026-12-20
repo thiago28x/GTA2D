@@ -15,7 +15,7 @@ export class VehicleCloseups {
   add(vehicle) {
     const base = vehicle.bodyGroup?.parent;
     if (!base || base.parent !== vehicle.group) return false;
-    const model = buildStockShowCar(vehicle.carId, { color: vehicle.colorHex, lights: false, decal: vehicle.appearanceDecal });
+    const model = buildStockShowCar(vehicle.carId, { color: vehicle.colorHex, lights: false, decal: vehicle.appearanceDecal, wing: vehicle.appearanceWing });
     if (!model) return false;
     model.group.name = "RemodeledVehicleCloseup";
     model.group.rotation.y = -Math.PI / 2;

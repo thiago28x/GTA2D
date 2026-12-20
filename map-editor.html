@@ -1143,7 +1143,7 @@ import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
-import { getVehicleSpec, pickWeightedVehicle, VEHICLE_IDS, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
+import { getVehicleSpec, isPremiumVehicle, pickWeightedVehicle, VEHICLE_IDS, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
   GENERIC_PARKING_SPAWN_CHANCE,
   PARKING_CATEGORIES,
@@ -7004,6 +7004,7 @@ function buildParkingControlsOnce() {
   const dl = $("parkingModelDatalist");
   if (!dl.children.length) {
     for (const id of VEHICLE_IDS) {
+      if (isPremiumVehicle(id)) continue;
       const spec = VEHICLE_SPECS[id];
       const opt = document.createElement("option");
       opt.value = id;
@@ -7241,6 +7242,10 @@ $("btnAddSpotModel").addEventListener("click", () => {
     ? raw
     : VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase() === raw.toLowerCase()) ||
       VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase().includes(raw.toLowerCase()) || id.toLowerCase().includes(raw.toLowerCase()));
+  if (match && isPremiumVehicle(match)) {
+    setStatus(`${VEHICLE_SPECS[match].name} is premium only and cannot be a parked spawn.`);
+    return;
+  }
   if (!match) {
     setStatus(`No vehicle found matching "${raw}".`);
     return;

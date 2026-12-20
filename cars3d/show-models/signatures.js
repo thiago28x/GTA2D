@@ -17,7 +17,8 @@ export function addSignature(shape,p,o,styles,plate,tools) {
   const path=(m,pts,r=.008,loop=false)=>trimLine(body,m,pts,r,loop);
   const face=(dir,u,y,d=.009)=>{
     const x=dir>0?nose:tail;
-    return [x+dir*(d-p.radius*Math.abs(u)**3.5),y,u*breadth(x)];
+    const px=p.family==="moonlight"?shape.longitudinal(x,u,y):x-dir*p.radius*Math.abs(u)**3.5;
+    return [px+dir*d,y,u*shape.endWidth(x,y)];
   };
   // Horizontal spans are normalized to the actual width of the end cap.
   const panel=(dir,m,a,b,lo,hi,d=.009)=>surface(body,m,steps(a,b,Math.max(2,Math.ceil(Math.abs(a-b)*12))),[lo,hi],(u,y)=>face(dir,u,y,d));
@@ -382,6 +383,42 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       rearDiffuser();louvres(-1.741,-1.544,.391,5);
       break;
     }
+    case "moonlight":{
+      // 2G-style almond lenses track the break between the rounded nose and
+      // fenders; the red rear reflector is continuous across the hatch panel.
+      const mouth=[[-.592,.175],[-.659,.229],[-.610,.322],[-.487,.354],
+        [.487,.354],[.610,.322],[.659,.229],[.592,.175]];
+      facet(1,trim,mouth,.016);
+      facet(1,rubber,[[-.539,.199],[-.588,.233],[-.530,.316],[.530,.316],[.588,.233],[.539,.199]],.024);
+      for(const y of [.229,.268,.303])stripe(1,optic,-.51,.51,y,.005,.029);
+      // Leave the rounded lower lip body-colored.
+
+      const bar=[[-.969,.544],[-.935,.584],[-.807,.626],[-.628,.638],[.628,.638],[.807,.626],[.935,.584],[.969,.544],[.804,.509],[-.804,.509]];
+      facet(-1,trim,bar,.016);
+      facet(-1,ruby,[[-.939,.548],[-.868,.595],[-.737,.620],[.737,.620],[.868,.595],[.939,.548],[.775,.524],[-.775,.524]],.022);
+      panel(-1,tailLight,-.553,.553,.535,.606,.027);
+      stripe(-1,hot,-.535,.535,.595,.005,.034);
+      for(const s of sides){
+        const sweep=(m,xy,lift)=>polygon(body,m,xy.map(([x,u])=>[x,u*s]),(x,u)=>deck(x,u,lift));
+        sweep(trim,[[1.84,.325],[1.735,.36],[1.588,.557],[1.465,.755],[1.448,.893],[1.513,.962],[1.671,.935],[1.814,.734],[1.876,.491]],.014);
+        sweep(darkGlass,[[1.839,.36],[1.742,.408],[1.602,.579],[1.478,.8],[1.494,.895],[1.561,.926],[1.678,.888],[1.797,.7],[1.855,.48]],.019);
+        sweep(optic,[[1.813,.416],[1.721,.47],[1.581,.675],[1.513,.825],[1.588,.9],[1.699,.809],[1.801,.64],[1.831,.51]],.025);
+        sweep(beam,[[1.803,.439],[1.728,.493],[1.659,.598],[1.688,.718],[1.769,.655],[1.808,.527]],.032);
+        sweep(beam,[[1.681,.635],[1.614,.702],[1.561,.801],[1.591,.855],[1.655,.787],[1.708,.694]],.032);
+        sweep(amber,[[1.580,.818],[1.534,.823],[1.516,.880],[1.553,.898],[1.604,.859]],.032);
+        hoodLine(s,trim,[[.877,.859],[1.069,.794],[1.263,.697],[1.469,.558],[1.639,.413],[1.790,.344]],.004);
+        facet(1,trim,[[s*.705,.201],[s*.72,.294],[s*.896,.293],[s*.935,.258],[s*.894,.207]],.024);
+        panel(1,optic,s*.773,s*.87,.226,.253,.031);
+        sidePanel(s,ruby,[[-1.84,.561],[-1.738,.566],[-1.670,.601],[-1.77,.619],[-1.886,.611]],.012);
+        facet(-1,tailLight,[[s*.575,.533],[s*.575,.613],[s*.757,.616],[s*.87,.588],[s*.921,.551],[s*.782,.531]],.034);
+        facet(-1,hot,[[s*.638,.544],[s*.638,.593],[s*.720,.593],[s*.743,.549]],.04);
+        panel(-1,silver,s*.552,s*.591,.538,.603,.037);
+        sideLine(s,paint,[[-.752,.224],[-.332,.205],[.18,.205],[.705,.217]],.016,.015);
+      }
+      tube(.538,.186,.043);
+      // The stock hatch ends without a wing or aftermarket lip.
+      break;
+    }
     case "endurance":{
       // Recessed twin lamps under each swept racing cover. The clear protective
       // lens has its own lip, independent of both the beam colour and body paint.
@@ -466,7 +503,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       break;
     }
   }
-  const plateMaterial=new THREE.MeshBasicMaterial({map:plate,toneMapped:false});
+  const plateMaterial=new THREE.MeshBasicMaterial({map:plate,color:plate?"#ffffff":"#d9d6b9",toneMapped:false});
   const plateX=tail-(p.family==="impaled"?.096:.047);
   const mount=add(body,new THREE.PlaneGeometry(.352,.139),plateMaterial,[plateX,p.plate,0]);
   mount.rotation.y=-Math.PI/2;
