@@ -1,0 +1,116 @@
+import { getPierDefs, isOnLandOrBridge } from "./island-math.js";
+import {
+  getAllowedVehicleIdsForSpot, isPierParkingTarget, isSeaplaneParkingModel,
+  localOffsetToWorldSpot, normalizeParkingSpots, pickVehicleForParkingSpot, pierParkingSpot,
+} from "./parking-spots.js";
+import { getVehicleSpec } from "./vehicle-catalog.js";
+
+function boatSize(spec) {
+  if (isSeaplaneParkingModel(spec)) return { width: 7.5, length: 7 };
+  const radius = spec.radius || 1.3;
+  return { width: Math.max(1.8, radius * 1.6), length: Math.max(3.5, radius * 3) };
+}
+
+export function pierParkingSize(spot) {
+  const size = { width: 1.8, length: 3.5 };
+  for (const id of getAllowedVehicleIdsForSpot(pierParkingSpot(spot))) {
+    const dims = boatSize(getVehicleSpec(id));
+    size.width = Math.max(size.width, dims.width);
+    size.length = Math.max(size.length, dims.length);
+  }
+  return size;
+}
+
+function berthsOverlap(a, aSize, b, bSize, padding = 0) {
+  const axes = ({ heading }) => [[Math.cos(heading), -Math.sin(heading)], [Math.sin(heading), Math.cos(heading)]];
+  const aAxes = axes(a), bAxes = axes(b);
+  const dot = ([x, z], [u, v]) => x * u + z * v;
+  const d = [b.x - a.x, b.z - a.z];
+  const reach = (axis, dims, basis) =>
+    (dims.width * Math.abs(dot(axis, basis[0])) + dims.length * Math.abs(dot(axis, basis[1]))) * 0.5;
+  return [...aAxes, ...bAxes].every(axis =>
+    Math.abs(dot(axis, d)) < reach(axis, aSize, aAxes) + reach(axis, bSize, bAxes) + padding);
+}
+
+// Treat all of the berth (not merely its center) as water. Pier decks and bridges
+// use the same surface checks as watercraft gameplay.
+export function isPierParkingClear(pose, size, map) {
+  if (![pose.x, pose.z, pose.heading].every(Number.isFinite)) return false;
+  if (getPierDefs(map, true).some(pier => berthsOverlap(pose, size,
+    { x: pier.x, z: pier.zCenter, heading: pier.rotY }, pier, 0.1))) return false;
+  const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
+  const w = size.width * 0.5 + 0.1, l = size.length * 0.5 + 0.1;
+  for (const u of [-w, 0, w]) for (const v of [-l, 0, l]) {
+    if (isOnLandOrBridge(pose.x + c * u + s * v, pose.z - s * u + c * v, 0, map)) return false;
+  }
+  return true;
+}
+
+export function findOpenPierBerth(entry, spot, otherSpots, map) {
+  const pier = getPierDefs(map, true).find(p => p.id === entry.id);
+  if (!pier) return null;
+  const scale = entry.scale || 1;
+  const width = pier.width / scale, length = pier.length / scale;
+  const c = Math.cos(entry.rotY), s = Math.sin(entry.rotY);
+  const centerX = ((pier.x - entry.pos[0]) * c - (pier.zCenter - entry.pos[2]) * s) / scale;
+  const centerZ = ((pier.x - entry.pos[0]) * s + (pier.zCenter - entry.pos[2]) * c) / scale;
+  const shoreHits = sign => [1, 3, 5, 8, 11].reduce((hits, beyond) => {
+    const d = (pier.length / 2 + beyond) * sign;
+    return hits + Number(isOnLandOrBridge(pier.x + s * d, pier.zCenter + c * d, 0, map));
+  }, 0);
+  const out = shoreHits(1) > shoreHits(-1) ? -1 : 1;
+  const size = pierParkingSize(spot);
+  const others = otherSpots.map(other => ({
+    ...localOffsetToWorldSpot(entry, other), size: pierParkingSize(other),
+  }));
+  const round = n => Math.round(n * 100) / 100;
+  for (const extra of [0.5, 2, 5, 9]) {
+    for (const along of [length * 0.24, length * 0.50, length * 0.03, -length * 0.18]) {
+      for (const side of [1, -1]) {
+        const offset = [round(centerX + side * (width / 2 + (size.width / 2 + extra) / scale)), round(centerZ + along * out)];
+        if (offset.some(n => Math.abs(n) > 80)) continue;
+        const headingOffset = out > 0 ? 0 : Math.PI;
+        const pose = localOffsetToWorldSpot(entry, { offset, headingOffset });
+        if (!isPierParkingClear(pose, size, map) || others.some(other =>
+          berthsOverlap(pose, size, other, other.size, 0.35))) continue;
+        return { offset, headingOffset };
+      }
+    }
+  }
+  return null;
+}
+
+export function addAuthoredPierParking(vehicles, map, rng) {
+  const overrides = new Map((map?.objects || []).filter(entry =>
+    !entry.deleted && isPierParkingTarget(entry) && Array.isArray(entry.parkingSpots)
+  ).map(entry => [entry.id, entry]));
+  if (!overrides.size) return new Set();
+  const claimed = new Set();
+  const parked = vehicles.filter(v => {
+    const s = getVehicleSpec(v.modelId);
+    return s.category === "watercraft" || isSeaplaneParkingModel(s);
+  });
+  for (const pier of getPierDefs(map, true)) {
+    const entry = overrides.get(pier.id);
+    if (!entry) continue;
+    claimed.add(entry.id);
+    for (const raw of normalizeParkingSpots(entry.parkingSpots) || []) {
+      const spot = pierParkingSpot(raw);
+      if (spot.spawnChance <= 0 || rng() >= spot.spawnChance) continue;
+      const picked = pickVehicleForParkingSpot(rng, spot);
+      if (!picked) continue;
+      const spec = getVehicleSpec(picked.modelId);
+      const pose = localOffsetToWorldSpot(entry, spot);
+      const x = Math.round(pose.x * 100) / 100, z = Math.round(pose.z * 100) / 100;
+      const heading = Math.round(pose.heading * 1000) / 1000;
+      if (!isPierParkingClear({ x, z, heading }, boatSize(spec), map)) continue;
+      if (parked.some(other => berthsOverlap(pose, boatSize(spec), other,
+        boatSize(getVehicleSpec(other.modelId)), 0.3))) continue;
+      const vehicle = { modelId: picked.modelId, colorHex: picked.colorHex ?? null, x, z, heading,
+        respawnDelay: spot.respawnDelay };
+      vehicles.push(vehicle);
+      parked.push(vehicle);
+    }
+  }
+  return claimed;
+}

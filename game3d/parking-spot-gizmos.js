@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { parkingSpotStyle } from "../shared/parking-spots.js";
 
-export function makeParkingSpotMesh(worldPose, spot, isActive, isSelectedBuilding, groundY = 0) {
-  const { color, width, length } = parkingSpotStyle(spot);
+export function makeParkingSpotMesh(worldPose, spot, isActive, isSelectedBuilding, groundY = 0, style = parkingSpotStyle(spot)) {
+  const { color, width, length } = style;
   const group = new THREE.Group();
   group.position.set(worldPose.x, groundY + 0.16, worldPose.z);
   group.rotation.y = worldPose.heading;

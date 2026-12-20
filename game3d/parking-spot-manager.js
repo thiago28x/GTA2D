@@ -4,11 +4,18 @@ import {
   MAX_PARKING_SPOTS_PER_OBJECT,
   PARKING_CATEGORIES,
   PARKING_SPOT_PRESETS,
+  PIER_PARKING_CATEGORY_IDS,
+  PIER_PARKING_PRESETS,
+  isPierParkingModel,
+  isPierParkingTarget,
+  localOffsetToWorldSpot,
+  pierParkingSpot,
   getAllowedVehicleIdsForSpot,
   getDefaultParkingSpotsForAssetType,
   getEffectiveParkingSpots as effectiveSpotsForRecord,
   parkingSpotStyle,
 } from "../shared/parking-spots.js";
+import { findOpenPierBerth, isPierParkingClear, pierParkingSize } from "../shared/pier-parking.js";
 
 const markup = `<div class="section-title">Parking Spots</div>
 <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
@@ -62,22 +69,50 @@ const markup = `<div class="section-title">Parking Spots</div>
 export function createParkingSpotManager({
   root, canvas, selectedParkingTarget, getTransform, onChange,
   refreshParkingOverlay, refreshParkingPreviewState, setStatus,
+  useExistingMarkup = false, getWaterMap = null, onPlaceModeChange = null,
   showAllControl = true, placeLabel = "Place on map",
   placePrompt = "Click map… (Esc)",
   placeInstructions = "Click on the building apron or ground to position this parking spot. Press Esc to cancel.",
 }) {
-  root.innerHTML = markup;
+  if (!useExistingMarkup) root.innerHTML = markup;
   const $ = (id) => root.querySelector("#" + id);
   $("chkShowAllParking").closest("label").hidden = !showAllControl;
   $("btnPlaceParkingSpot").title = placeInstructions;
   $("btnPlaceParkingSpot").textContent = placeLabel;
   let activeParkingSpotIndex = 0;
-  let parkingPlacingSpot = false;
+  let parkingPlaceTarget = null;
+  let controlKind = null;
+  let lastTarget = null;
+  const isPier = rec => Boolean(getWaterMap && isPierParkingTarget(rec));
+  const spotsFor = rec => {
+    const spots = effectiveSpotsForRecord(rec);
+    return isPier(rec) ? spots.map(pierParkingSpot) : spots;
+  };
+  const setFeedback = message => {
+    const banner = $("parkingFeedback");
+    if (banner) {
+      banner.textContent = message;
+      banner.hidden = !message;
+    }
+    if (message) setStatus(message);
+  };
+  const hasClearWater = (rec, spot) =>
+    isPierParkingClear(localOffsetToWorldSpot(getTransform(rec), spot), pierParkingSize(spot), getWaterMap());
+
+  function seedBerth(rec, spot, otherSpots) {
+    const berthing = findOpenPierBerth({ id: rec.id, ...getTransform(rec) }, spot, otherSpots, getWaterMap());
+    if (!berthing) {
+      setFeedback("No clear berth beside this pier fits that vehicle. Try a smaller craft or move the pier.");
+      return false;
+    }
+    Object.assign(spot, berthing);
+    return true;
+  }
   let showAllParkingSpots = false;
 
   function atSpotLimit(rec) {
-    if (effectiveSpotsForRecord(rec).length < MAX_PARKING_SPOTS_PER_OBJECT) return false;
-    setStatus("A building can have up to " + MAX_PARKING_SPOTS_PER_OBJECT + " parking spots.");
+    if (spotsFor(rec).length < MAX_PARKING_SPOTS_PER_OBJECT) return false;
+    setFeedback("Each location can have up to " + MAX_PARKING_SPOTS_PER_OBJECT + " spots.");
     return true;
   }
 
@@ -90,77 +125,81 @@ export function createParkingSpotManager({
   }
 
   function setParkingPlaceMode(enabled) {
-    parkingPlacingSpot = Boolean(enabled);
-    canvas.classList.toggle("parking-placing", parkingPlacingSpot);
-    const btn = $("btnPlaceParkingSpot");
-    if (btn) {
-      btn.classList.toggle("active", parkingPlacingSpot);
-      btn.textContent = parkingPlacingSpot ? placePrompt : placeLabel;
-    }
-    if (parkingPlacingSpot) {
-      setStatus(placeInstructions);
+    parkingPlaceTarget = enabled ? selectedParkingTarget() : null;
+    const button = $("btnPlaceParkingSpot");
+    const label = isPier(selectedParkingTarget()) ? "Place on water" : placeLabel;
+    const instructions = isPier(selectedParkingTarget())
+      ? "Click open water beside the pier, clear of shore and the deck. Press Esc to cancel."
+      : placeInstructions;
+    canvas.classList.toggle("parking-placing", Boolean(parkingPlaceTarget));
+    button.classList.toggle("active", Boolean(parkingPlaceTarget));
+    button.textContent = parkingPlaceTarget ? placePrompt : label;
+    button.title = instructions;
+    if (parkingPlaceTarget) {
+      setFeedback("");
+      onPlaceModeChange?.();
+      setStatus(instructions);
     }
   }
 
   function placeAt(p) {
     const rec = selectedParkingTarget();
-    if (!rec) { setParkingPlaceMode(false); return; }
-    if (!p) return;
-    const spots = ensureEditableParkingSpots(rec);
-    const spot = spots[activeParkingSpotIndex];
-    if (!spot) { setParkingPlaceMode(false); return; }
+    if (!rec || rec !== parkingPlaceTarget) { setParkingPlaceMode(false); return false; }
+    if (!p) return false;
+    const spot = spotsFor(rec)[activeParkingSpotIndex];
+    if (!spot) { setParkingPlaceMode(false); return false; }
     const t = getTransform(rec);
-    const dx = p.x - t.pos[0];
-    const dz = p.z - t.pos[2];
-    const cos = Math.cos(t.rotY), sin = Math.sin(t.rotY);
-    const scale = t.scale > 0 ? t.scale : 1;
-    // Inverse of localOffsetToWorldSpot:
-    // dx = (lx*cos + lz*sin)*scale, dz = (-lx*sin + lz*cos)*scale
-    const lx = (dx * cos - dz * sin) / scale;
-    const lz = (dx * sin + dz * cos) / scale;
-    spot.offset = [
-      Math.round(Math.max(-80, Math.min(80, lx)) * 100) / 100,
-      Math.round(Math.max(-80, Math.min(80, lz)) * 100) / 100,
-    ];
+    const dx = p.x - t.pos[0], dz = p.z - t.pos[2];
+    const cos = Math.cos(t.rotY), sin = Math.sin(t.rotY), scale = t.scale > 0 ? t.scale : 1;
+    const lx = (dx * cos - dz * sin) / scale, lz = (dx * sin + dz * cos) / scale;
+    const offset = [lx, lz].map(n => Math.round(Math.max(-80, Math.min(80, n)) * 100) / 100);
+    if (isPier(rec) && (Math.abs(lx) > 80 || Math.abs(lz) > 80 || !hasClearWater(rec, { ...spot, offset }))) {
+      setFeedback("The whole berth needs open water near the pier. Choose another point, or press Esc.");
+      return false;
+    }
+    ensureEditableParkingSpots(rec)[activeParkingSpotIndex].offset = offset;
     setParkingPlaceMode(false);
     refreshParkingSpotsUI(rec);
     onChange(rec);
-    setStatus(`Moved parking spot to local (${spot.offset[0].toFixed(2)}, ${spot.offset[1].toFixed(2)}).`);
+    setStatus(isPier(rec) ? "Moved berth to open water." :
+      "Moved parking spot to local (" + offset.map(n => n.toFixed(2)).join(", ") + ").");
+    return true;
   }
 
-  function buildParkingControlsOnce() {
+  function buildParkingControls(water) {
+    const kind = water ? "water" : "land";
+    if (controlKind === kind) return;
+    controlKind = kind;
     const presetSel = $("selParkingPreset");
-    if (!presetSel.options.length) {
-      presetSel.append(new Option("Generic Spot (35%)", "generic"));
-      for (const p of PARKING_SPOT_PRESETS) {
-        presetSel.append(new Option(p.label, p.id));
-      }
+    presetSel.replaceChildren();
+    if (!water) presetSel.append(new Option("Generic Spot (35%)", "generic"));
+    for (const preset of (water ? PIER_PARKING_PRESETS : PARKING_SPOT_PRESETS)) {
+      presetSel.append(new Option(preset.label, preset.id));
     }
-    const svc = $("parkingCatsService");
-    const gen = $("parkingCatsGeneral");
-    if (!svc.children.length) {
-      for (const cat of PARKING_CATEGORIES) {
-        const lbl = document.createElement("label");
-        lbl.title = cat.label;
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.className = "chk-parking-cat";
-        cb.value = cat.id;
-        cb.addEventListener("change", updateActiveParkingSpotFromUI);
-        lbl.append(cb, ` ${cat.label}`);
-        (cat.group === "service" ? svc : gen).append(lbl);
-      }
+    const svc = $("parkingCatsService"), gen = $("parkingCatsGeneral");
+    svc.replaceChildren();
+    gen.replaceChildren();
+    svc.hidden = svc.previousElementSibling.hidden = water;
+    gen.previousElementSibling.textContent = water ? "Boats & Seaplanes" : "General Vehicle Categories";
+    for (const cat of PARKING_CATEGORIES) {
+      if (water ? !PIER_PARKING_CATEGORY_IDS.includes(cat.id) : cat.group === "water") continue;
+      const lbl = document.createElement("label");
+      const caption = water && cat.id === "watercraft" ? "Boats & watercraft" : cat.label;
+      lbl.title = caption;
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "chk-parking-cat";
+      cb.value = cat.id;
+      cb.addEventListener("change", updateActiveParkingSpotFromUI);
+      lbl.append(cb, " " + caption);
+      (cat.group === "service" ? svc : gen).append(lbl);
     }
     const dl = $("parkingModelDatalist");
-    if (!dl.children.length) {
-      for (const id of VEHICLE_IDS) {
-        if (isPremiumVehicle(id)) continue;
-        const spec = VEHICLE_SPECS[id];
-        const opt = document.createElement("option");
-        opt.value = id;
-        opt.label = spec.name;
-        dl.append(opt);
-      }
+    dl.replaceChildren();
+    $("inSpotModelSearch").value = "";
+    for (const id of VEHICLE_IDS) {
+      if (water ? !isPierParkingModel(id) : isPremiumVehicle(id)) continue;
+      dl.append(new Option(VEHICLE_SPECS[id].name, id));
     }
   }
 
@@ -174,25 +213,48 @@ export function createParkingSpotManager({
   }
 
   function refreshParkingSpotsUI(rec = selectedParkingTarget()) {
-    buildParkingControlsOnce();
-    const panel = root;
+    const modal = root.tagName === "DIALOG";
     if (!rec) {
-      panel.hidden = true;
+      if (modal && root.open) root.close();
+      else if (!modal) root.hidden = true;
       setParkingPlaceMode(false);
       refreshParkingOverlay();
       return;
     }
-    panel.hidden = false;
-    const hasDefaults = Boolean(getDefaultParkingSpotsForAssetType(rec.assetType));
+    if (!modal) root.hidden = false;
+    const water = isPier(rec);
+    buildParkingControls(water);
+    if (rec !== lastTarget) {
+      activeParkingSpotIndex = 0;
+      if (parkingPlaceTarget) setParkingPlaceMode(false);
+      lastTarget = rec;
+      setFeedback("");
+    }
+    if (modal) {
+      $("parkingDialogTitle").textContent = water ? "Pier Parking Manager" : "Parking Spot Manager";
+      $("parkingTargetName").textContent = rec.name || rec.id;
+      $("parkingSurfaceNote").hidden = !water;
+      $("parkingListTitle").textContent = water ? "Water berths" : "Parking spots";
+      $("parkingEmpty").textContent = water ? "Add a berth for boats or seaplanes beside this pier." :
+        "Add a parking spot to configure its location and vehicles.";
+      $("btnAddParkingSpot").textContent = water ? "+ Add Berth" : "+ Add Spot";
+    }
+    $("btnPlaceParkingSpot").textContent = water ? "Place on water" : placeLabel;
+    const hasDefaults = water || Boolean(getDefaultParkingSpotsForAssetType(rec.assetType));
     const isCustom = Array.isArray(rec.parkingSpots);
-    const spots = effectiveSpotsForRecord(rec);
-    $("parkingSourceBadge").textContent = isCustom
+    const spots = spotsFor(rec);
+    $("parkingSourceBadge").textContent = water
+      ? isCustom ? (spots.length ? spots.length + " custom berth" + (spots.length === 1 ? "" : "s") : "Mooring disabled")
+        : "Uses automatic mooring rules"
+      : isCustom
       ? `${spots.length} custom spot${spots.length === 1 ? "" : "s"}`
       : spots.length
         ? `${spots.length} recipe default${spots.length === 1 ? "" : "s"}`
         : "No spots";
     $("btnResetParkingDefaults").hidden = !hasDefaults || !isCustom;
-    $("btnClearParkingSpots").hidden = !spots.length;
+    $("btnResetParkingDefaults").textContent = water ? "Restore automatic mooring" : "Reset to recipe defaults";
+    $("btnClearParkingSpots").hidden = !spots.length && !(water && !isCustom);
+    $("btnClearParkingSpots").textContent = water ? "Disable mooring" : "Clear all";
 
     if (activeParkingSpotIndex >= spots.length) activeParkingSpotIndex = Math.max(0, spots.length - 1);
 
@@ -223,6 +285,7 @@ export function createParkingSpotManager({
 
     const editor = $("parkingSpotEditor");
     const spot = spots[activeParkingSpotIndex];
+    if (modal) $("parkingEmpty").hidden = Boolean(spot);
     if (!spot) {
       editor.hidden = true;
       setParkingPlaceMode(false);
@@ -276,9 +339,9 @@ export function createParkingSpotManager({
   function updateActiveParkingSpotFromUI() {
     const rec = selectedParkingTarget();
     if (!rec) return;
-    const spots = ensureEditableParkingSpots(rec);
-    const spot = spots[activeParkingSpotIndex];
-    if (!spot) return;
+    const current = spotsFor(rec)[activeParkingSpotIndex];
+    if (!current) return;
+    const spot = { ...current };
     const label = $("inSpotLabel").value.trim().slice(0, 60);
     if (label) spot.label = label;
     else delete spot.label;
@@ -303,6 +366,13 @@ export function createParkingSpotManager({
     spot.allowedCategories = Array.from(root.querySelectorAll(".chk-parking-cat"))
       .filter((cb) => cb.checked)
       .map((cb) => cb.value);
+    if (isPier(rec) && !hasClearWater(rec, spot)) {
+      setFeedback("The berth does not fit in open water there. Use Place on water to move it first.");
+      refreshParkingSpotsUI(rec);
+      return;
+    }
+    ensureEditableParkingSpots(rec)[activeParkingSpotIndex] = spot;
+    setFeedback("");
     refreshParkingSpotsUI(rec);
     onChange(rec);
   }
@@ -315,15 +385,16 @@ export function createParkingSpotManager({
     refreshParkingOverlay();
   });
   $("btnPlaceParkingSpot").addEventListener("click", () => {
-    setParkingPlaceMode(!parkingPlacingSpot);
+    setParkingPlaceMode(!parkingPlaceTarget);
   });
   $("btnAddParkingSpot").addEventListener("click", () => {
     const rec = selectedParkingTarget();
     if (!rec) return;
     if (atSpotLimit(rec)) return;
-    const spots = ensureEditableParkingSpots(rec);
+    const water = isPier(rec);
+    const spots = spotsFor(rec);
     const presetId = $("selParkingPreset").value;
-    const preset = PARKING_SPOT_PRESETS.find((p) => p.id === presetId);
+    const preset = (water ? PIER_PARKING_PRESETS : PARKING_SPOT_PRESETS).find(p => p.id === presetId);
     const nextNum = spots.length + 1;
     const existing = new Set(spots.map((s) => s.id));
     let sid = `spot-${nextNum}`;
@@ -341,8 +412,11 @@ export function createParkingSpotManager({
       spawnChance: preset ? preset.spawnChance : GENERIC_PARKING_SPAWN_CHANCE,
       respawnDelay: preset ? preset.respawnDelay : 0,
     };
-    spots.push(newSpot);
-    activeParkingSpotIndex = spots.length - 1;
+    if (water && !seedBerth(rec, newSpot, spots)) return;
+    const editable = ensureEditableParkingSpots(rec);
+    editable.push(newSpot);
+    activeParkingSpotIndex = editable.length - 1;
+    setFeedback("");
     refreshParkingSpotsUI(rec);
     onChange(rec);
   });
@@ -350,14 +424,18 @@ export function createParkingSpotManager({
     const rec = selectedParkingTarget();
     if (!rec) return;
     if (atSpotLimit(rec)) return;
-    const spots = ensureEditableParkingSpots(rec);
+    const spots = spotsFor(rec);
     const cur = spots[activeParkingSpotIndex];
     if (!cur) return;
     const copy = structuredClone(cur);
     copy.id = `${cur.id}-copy-${Date.now() % 10000}`.slice(0, 64);
-    copy.offset = [Math.round((cur.offset[0] + 2.6) * 100) / 100, cur.offset[1]];
-    spots.push(copy);
-    activeParkingSpotIndex = spots.length - 1;
+    if (isPier(rec)) {
+      if (!seedBerth(rec, copy, spots)) return;
+    } else copy.offset = [Math.round((cur.offset[0] + 2.6) * 100) / 100, cur.offset[1]];
+    const editable = ensureEditableParkingSpots(rec);
+    editable.push(copy);
+    activeParkingSpotIndex = editable.length - 1;
+    setFeedback("");
     refreshParkingSpotsUI(rec);
     onChange(rec);
   });
@@ -395,22 +473,27 @@ export function createParkingSpotManager({
     if (!rec) return;
     const raw = $("inSpotModelSearch").value.trim();
     if (!raw) return;
-    const match = Object.hasOwn(VEHICLE_SPECS, raw)
-      ? raw
-      : VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase() === raw.toLowerCase()) ||
-        VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase().includes(raw.toLowerCase()) || id.toLowerCase().includes(raw.toLowerCase()));
+    const water = isPier(rec), needle = raw.toLowerCase();
+    const ids = water ? VEHICLE_IDS.filter(isPierParkingModel) : VEHICLE_IDS;
+    const match = ids.find(id => id.toLowerCase() === needle || VEHICLE_SPECS[id].name.toLowerCase() === needle) ||
+      ids.find(id => VEHICLE_SPECS[id].name.toLowerCase().includes(needle) || id.toLowerCase().includes(needle));
     if (match && isPremiumVehicle(match)) {
       setStatus(`${VEHICLE_SPECS[match].name} is premium only and cannot be a parked spawn.`);
       return;
     }
     if (!match) {
-      setStatus(`No vehicle found matching "${raw}".`);
+      setFeedback(water ? "Pier berths only accept boats and seaplanes." : `No vehicle found matching "${raw}".`);
       return;
     }
-    const spots = ensureEditableParkingSpots(rec);
-    const spot = spots[activeParkingSpotIndex];
-    if (!spot) return;
-    spot.allowedModels = [...new Set([...(spot.allowedModels || []), match])];
+    const current = spotsFor(rec)[activeParkingSpotIndex];
+    if (!current) return;
+    const spot = { ...current, allowedModels: [...new Set([...(current.allowedModels || []), match])] };
+    if (water && !hasClearWater(rec, spot)) {
+      setFeedback("That craft needs more space. Move the berth out into open water first.");
+      return;
+    }
+    ensureEditableParkingSpots(rec)[activeParkingSpotIndex] = spot;
+    setFeedback("");
     $("inSpotModelSearch").value = "";
     refreshParkingSpotsUI(rec);
     onChange(rec);
@@ -426,7 +509,8 @@ export function createParkingSpotManager({
     setPlaceMode: setParkingPlaceMode,
     placeAt,
     get activeIndex() { return activeParkingSpotIndex; },
-    get isPlacing() { return parkingPlacingSpot; },
+    get isPlacing() { return Boolean(parkingPlaceTarget); },
+    get isPlacingWater() { return isPier(parkingPlaceTarget); },
     get showAll() { return showAllParkingSpots; },
   };
 }

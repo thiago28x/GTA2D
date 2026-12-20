@@ -16,9 +16,12 @@ import {
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
+  isPierParkingTarget,
+  isSeaplaneParkingModel,
   localOffsetToWorldSpot,
   pickVehicleForParkingSpot,
 } from "./parking-spots.js";
+import { addAuthoredPierParking } from "./pier-parking.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
@@ -824,6 +827,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const authoredParkingSpots = [];
 
   function queueAuthoredSpots(entry, explicitSpots = null) {
+    if (isPierParkingTarget(entry)) return false;
     const spots = Array.isArray(explicitSpots) ? explicitSpots : getEffectiveParkingSpots(entry);
     if (!spots.length) return false;
     for (const spot of spots) {
@@ -1084,8 +1088,10 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
+  // Use a separate seeded stream so adding a berth doesn't reroll unrelated cars.
+  const authoredPierIds = addAuthoredPierParking(initialParkedVehicles, map, makeRng((seed ^ 0xf13b3a51) >>> 0));
   if (map?.terrain?.noParkedVehicles) {
-    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng);
+    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds);
     return { colliders, buildingAnchors, initialParkedVehicles, map };
   }
 
@@ -1211,7 +1217,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   const seaplaneSpawn = findMarinaPierSeaplaneSpawn(map);
 
-  if (seaplaneSpawn) {
+  if (seaplaneSpawn && !authoredPierIds.has(seaplaneSpawn.pierId) &&
+      (!authoredPierIds.size || !initialParkedVehicles.some(v => {
+        const spec = getVehicleSpec(v.modelId);
+        return (spec.category === "watercraft" || isSeaplaneParkingModel(spec)) &&
+          Math.hypot(v.x - seaplaneSpawn.x, v.z - seaplaneSpawn.z) <
+            3.75 + (isSeaplaneParkingModel(spec) ? 3.75 : spec.radius) + 0.3;
+      }))) {
     initialParkedVehicles.push({
       modelId: "seaplane",
       colorHex: null,
@@ -1222,14 +1234,14 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
-  addMooredPierBoats(initialParkedVehicles, map, rng);
+  addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds);
   return { colliders, buildingAnchors, initialParkedVehicles, map };
 }
 
 // Ambient road parking can be disabled without suppressing pier moorings.
-function addMooredPierBoats(vehicles, map, rng) {
+function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
   const moorings = vehicles.filter(({ modelId }) =>
-    modelId === "seaplane" || getVehicleSpec(modelId).category === "watercraft");
+    isSeaplaneParkingModel(getVehicleSpec(modelId)) || getVehicleSpec(modelId).category === "watercraft");
   for (const pier of getPierDefs(map)) {
     if (rng() >= 0.5) continue;
     const { modelId, colorHex, spec } = pickWeightedVehicle(rng, { pool: "water", category: "watercraft" });
@@ -1238,6 +1250,8 @@ function addMooredPierBoats(vehicles, map, rng) {
     const radius = spec.radius || 1.3;
     const c = Math.cos(pier.rotY), s = Math.sin(pier.rotY);
     const side = rng() < 0.5 ? -1 : 1;
+    const jitter = (rng() - 0.5) * 0.14;
+    if (authoredPierIds.has(pier.id)) continue;
     // An authored pier can be rotated end-for-end. Probe beyond both deck
     // ends (where the deck itself cannot count as land) for its shore end.
     const shoreHits = sign => [1, 3, 5, 8, 11].reduce((hits, beyond) => {
@@ -1245,7 +1259,7 @@ function addMooredPierBoats(vehicles, map, rng) {
       return hits + Number(isOnLandOrBridge(pier.x + s * d, pier.zCenter + c * d, 0, map));
     }, 0);
     const out = shoreHits(1) > shoreHits(-1) ? -1 : 1;
-    const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + (rng() - 0.5) * 0.14;
+    const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + jitter;
     const heading = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     // Put the berth toward the open-water end, parallel to the pier.
     let spot;
@@ -1256,7 +1270,7 @@ function addMooredPierBoats(vehicles, map, rng) {
         const z = Math.round((pier.zCenter - s * lateral + c * along * out) * 100) / 100;
         if (isOnLandOrBridge(x, z, 0, map)) continue;
         if (moorings.some(other => Math.hypot(other.x - x, other.z - z) <
-          radius + (other.modelId === "seaplane" ? 3.2 : getVehicleSpec(other.modelId).radius) + 0.3)) continue;
+          radius + (other.modelId === "seaplane" ? 3.2 : isSeaplaneParkingModel(getVehicleSpec(other.modelId)) ? 3.75 : getVehicleSpec(other.modelId).radius) + 0.3)) continue;
         spot = { modelId, colorHex: colorHex ?? null, x, z, heading: Math.round(heading * 1000) / 1000 };
         break;
       }

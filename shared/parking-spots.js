@@ -63,6 +63,7 @@ export const PARKING_CATEGORIES = Object.freeze([
   Object.freeze({ id: "motorcycle", label: "Motorcycles", group: "general", color: "#22d3ee", sizeHint: [1.1, 2.3], match: (s) => s.category === "motorcycle" }),
   Object.freeze({ id: "bicycle", label: "Bicycles", group: "general", color: "#6ee7b7", sizeHint: [0.9, 1.9], match: (s) => s.category === "bicycle" }),
   Object.freeze({ id: "watercraft", label: "Watercraft", group: "general", color: "#0ea5e9", sizeHint: [2.4, 5.5], match: (s) => s.category === "watercraft" }),
+  Object.freeze({ id: "seaplane", label: "Seaplanes", group: "water", color: "#818cf8", sizeHint: [7.5, 7], match: isSeaplaneParkingModel }),
   Object.freeze({ id: "aircraft", label: "Aircraft", group: "general", color: "#818cf8", sizeHint: [3.2, 6.0], match: (s) => s.category === "aircraft" }),
   Object.freeze({ id: "any", label: "Any Land Vehicle", group: "general", color: "#9ca3af", sizeHint: [2.2, 4.7], match: (s) => s.pools?.includes("all") }),
 ]);
@@ -72,6 +73,35 @@ export const PARKING_CATEGORY_BY_ID = Object.freeze(
 );
 
 export const PARKING_CATEGORY_IDS = Object.freeze(PARKING_CATEGORIES.map((c) => c.id));
+
+export const PIER_PARKING_CATEGORY_IDS = Object.freeze(["watercraft", "seaplane"]);
+
+export function isSeaplaneParkingModel(spec) {
+  return spec?.category === "aircraft" && (spec.flight === "water" || spec.flight === "amphibian");
+}
+
+export function isPierParkingModel(id) {
+  const spec = VEHICLE_SPECS[id];
+  return !isPremiumVehicle(id) && (spec?.category === "watercraft" || isSeaplaneParkingModel(spec));
+}
+
+export function isPierParkingTarget(entry) {
+  return entry?.category === "pier" || entry?.assetType?.startsWith("pier:") ||
+    entry?.assetType === "house:ferris_pier";
+}
+
+export function pierParkingSpot(spot) {
+  return {
+    ...spot,
+    allowedCategories: (spot.allowedCategories || []).filter(id => PIER_PARKING_CATEGORY_IDS.includes(id)),
+    allowedModels: (spot.allowedModels || []).filter(isPierParkingModel),
+  };
+}
+
+export const PIER_PARKING_PRESETS = Object.freeze([
+  { id: "pierBoat", label: "Boat Berth", allowedCategories: ["watercraft"], allowedModels: [], spawnChance: 0.5, respawnDelay: 0 },
+  { id: "pierSeaplane", label: "Seaplane Berth", allowedCategories: ["seaplane"], allowedModels: [], spawnChance: 0.5, respawnDelay: 20 },
+]);
 
 /** Quick presets for adding common spots in map-editor.html. */
 export const PARKING_SPOT_PRESETS = Object.freeze([
