@@ -1,4 +1,4 @@
--- Crime points scaled to 10% (Thiago, 2026-12-20): totals were reaching
--- millions. Curve base in shared/crime-levels.js scaled 150 -> 15 with
--- this, so levels/titles are preserved while numbers shrink 10x.
-UPDATE players SET crime_points = crime_points / 10 WHERE crime_points > 0;
+-- Retired one-time Crime Points rescale; intentionally no-op on startup.
+-- The startup runner replays SQL files and did not record whether a database
+-- received the old rescale. Do not divide existing scores again or try to
+-- reverse it here. See docs/server.md before any manual data repair.
