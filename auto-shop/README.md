@@ -1,6 +1,6 @@
 # Afterhours Customs
 
-A detached Turbo Vice mod-shop prototype served by the regular local dev server. It is not linked from the game or served in production. The shop does not call game APIs and uses no login, database, analytics, or external assets. Its only image assets are the transparent premium vinyl webps beside `garage.js` (`itasha-ember-vinyl.webp`, `tora-tiger-vinyl.webp`); the portable build inlines them.
+A detached Turbo Vice mod-shop prototype served by the regular local dev server. It is not linked from the game or served in production. The shop does not call game APIs and uses no login, database, analytics, or external assets. Its only image assets are the transparent premium vinyl webps beside `garage.js` (`itasha-ember-vinyl.webp`, `tora-tiger-vinyl.webp`, `plasma-surge-vinyl.webp`, `sakura-wink-vinyl.webp`, `teal-diva-vinyl.webp`, `ghost-maid-vinyl.webp`, `straw-captain-hood.webp`); the portable build inlines them.
 
 **Portable build:** from the repository root, run `bun auto-shop/export-local.mjs`, then open `Afterhours-Customs.html` in a browser with WebGL. That single file also works offline; keep it in the same location to reuse its browser save, if your browser allows storage for local files.
 

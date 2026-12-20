@@ -15,7 +15,7 @@ if (!script.success) throw new Error(script.logs.join("\n"));
 // Image vinyls are the shop's only image assets; inline them so the
 // portable single file keeps working offline with no sidecar files.
 let inline = await script.outputs[0].text();
-for (const name of ["itasha-ember-vinyl.webp", "tora-tiger-vinyl.webp"]) {
+for (const name of ["itasha-ember-vinyl.webp", "tora-tiger-vinyl.webp", "plasma-surge-vinyl.webp", "sakura-wink-vinyl.webp", "teal-diva-vinyl.webp", "ghost-maid-vinyl.webp", "straw-captain-hood.webp"]) {
   const vinyl = Buffer.from(await Bun.file(url("./" + name)).arrayBuffer()).toString("base64");
   const pattern = new RegExp('new URL\\("\\./' + name.replace(".", "\\.") + '",\\s*import\\.meta\\.url\\)\\.href');
   if (!pattern.test(inline)) throw new Error(name + " was not inlined");

@@ -114,6 +114,11 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/neon-preview.js",
   "/auto-shop/itasha-ember-vinyl.webp",
   "/auto-shop/tora-tiger-vinyl.webp",
+  "/auto-shop/plasma-surge-vinyl.webp",
+  "/auto-shop/sakura-wink-vinyl.webp",
+  "/auto-shop/teal-diva-vinyl.webp",
+  "/auto-shop/ghost-maid-vinyl.webp",
+  "/auto-shop/straw-captain-hood.webp",
 ]);
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
