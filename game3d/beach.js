@@ -62,7 +62,7 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
         vec4 turfSample = texture2D(surfaceTurf, maskUv);
         vec3 tint = turfSample.r * vec3(1.48, 0.62, 1.34)
           + turfSample.g * vec3(0.63, 0.90, 0.57)
-          + turfSample.b * vec3(1.70, 0.82, 1.82);
+          + turfSample.b * vec3(1.55, 0.30, 1.13);
         float turfWeight = max(dot(turfSample.rgb, vec3(1.0)), 0.001);
         baseGrass.rgb *= mix(vec3(1.0), tint / turfWeight, turfSample.a);
       ` : ""}
