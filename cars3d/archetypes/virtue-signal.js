@@ -7,7 +7,6 @@ export const VIRTUE_SIGNAL = Object.freeze({
 });
 
 const front = 1.32, rear = -1.30, radius = .303;
-const green = "#659e32", leafLight = "#a5d950", leafDark = "#395f23";
 const glass = "#2c4152", glassMid = "#456175", rubber = "#252d34", chrome = "#a6b0b4";
 
 // Long monobox, with the peak aft of the cabin center. The narrowing rear
@@ -231,19 +230,6 @@ export function buildVirtueSignal(body, ctx, carWheels) {
   box(panel,[.076,.05,1.249],[-2.056,.360,0]);
   box("#eae9d8",[.018,.094,.238],[-2.093,.562,0]);
 
-  const leafShape=[[-1,-.18],[-.80,.34],[-.49,.68],[-.10,.87],[.31,.85],[.70,.64],[1,.34],[.77,.13],[.56,-.19],[.36,-.59],[.06,-.85],[-.26,-.89],[-.58,-.66],[-.81,-.43]];
-  const vein=[[-.99,-.30],[-.97,-.10],[-.50,-.21],[-.12,-.13],[.24,.03],[.64,.26],[.84,.34],[.64,.16],[.32,-.10],[-.07,-.34],[-.51,-.40]];
-  const veins=[
-    [[-.48,-.26],[-.39,.12],[-.24,.45],[-.36,.39],[-.50,.10],[-.61,-.28]],
-    [[-.13,-.23],[.01,.06],[.22,.52],[.09,.45],[-.12,.12],[-.27,-.31]],
-    [[.19,-.15],[.40,-.31],[.55,-.40],[.36,-.38],[.04,-.22]],
-  ];
-  function leaf(map, normal) {
-    poly(leafDark,leafShape.map(([x,y])=>[x*1.075,y*1.12]),p=>map(p,0),normal);
-    poly(green,leafShape,p=>map(p,.003),normal);
-    poly(leafLight,vein,p=>map(p,.006),normal);
-    for (const twig of veins) poly(leafLight,twig,p=>map(p,.006),normal);
-  }
   for (const s of [-1,1]) {
     sidePatch(rubber,SIDE_OPENING,s,.010);
     for(const [shape,tint] of [[DASH_GLASS,glassMid],[FRONT_WINDOW,glass],[REAR_WINDOW,glass],[QUARTER_WINDOW,glassMid]]) {
@@ -252,9 +238,8 @@ export function buildVirtueSignal(body, ctx, carWheels) {
     sidePatch(glassMid,[[.622,1.166],[.351,1.304],[.061,1.349],[-.181,1.348],[-.177,1.320],[.066,1.320],[.344,1.269],[.563,1.157]],s,.019);
     sidePatch(glassMid,[[-.246,1.348],[-.574,1.350],[-.924,1.276],[-1.151,1.194],[-1.035,1.203],[-.553,1.319],[-.250,1.319]],s,.019);
 
-    // Thin ascending shoulder, inset two-door-panel breaks and the meme leaf.
+    // Thin ascending shoulder and inset two-door-panel breaks.
     sidePatch(highlight,[[-1.702,.912],[-1.332,.881],[-.567,.839],[.621,.795],[1.483,.741],[.612,.776],[-.575,.820],[-1.331,.864],[-1.694,.899]],s,.004,true);
-    leaf(({x,y},offset)=>[-.07+x*.735,.624+y*.166,s*(.830+offset)],[0,0,s]);
     sidePatch(edge,[[-1.045,.264],[-1.022,.263],[-1.099,.934],[-1.115,.935]],s,.009,true);
     sidePatch(edge,[[-.057,.267],[-.043,.267],[-.160,.894],[-.176,.894]],s,.009,true);
     sidePatch(edge,[[.880,.265],[.895,.273],[.691,.836],[.679,.837]],s,.009,true);
@@ -277,13 +262,6 @@ export function buildVirtueSignal(body, ctx, carWheels) {
     box("#bc474e",[.026,.123,.158],[-2.094,.786,s*.621]);
     box("#ede7d9",[.031,.058,.137],[-2.096,.870,s*.617]);
   }
-
-  // Same oversized parody emblems, fitted onto the redesigned bonnet.
-  const hoodMap=({x,y},offset)=>{
-    const xx=1.481+x*.266;
-    return topPoint(xx,y*.44,.013+offset);
-  };
-  leaf(hoodMap,[0,1,0]);
 
   for (const [color,{positions,normals}] of batches) {
     const g=new THREE.BufferGeometry();
