@@ -640,28 +640,6 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         }
         break;
       }
-      case "airboat": {
-        // Engine block, fan cage with blades, twin rudders
-        addBox(bodyGroup, 0.5, 0.55, 0.8, darkMat, -1.28, 0.82, 0);
-        const cage = new THREE.Mesh(
-          new THREE.TorusGeometry(0.72, 0.045, 8, 24),
-          steelMat
-        );
-        cage.position.set(-1.52, 1.28, 0);
-        cage.rotation.y = Math.PI / 2;
-        cage.castShadow = true;
-        bodyGroup.add(cage);
-        for (let i = 0; i < 3; i++) {
-          const blade = addBox(bodyGroup, 0.04, 1.3, 0.17, M("#3a404c"), -1.52, 1.28, 0);
-          blade.rotation.x = (i / 3) * Math.PI;
-        }
-        ball(0.14, steelMat, -1.52, 1.28, 0);
-        for (const sz of [-0.42, 0.42]) {
-          addBox(bodyGroup, 0.34, 0.62, 0.05, M("#f2c230"), -1.86, 1.05, sz);
-          cyl(0.035, 0.035, 0.95, steelMat, -1.35, 0.85, sz, 6, 0, 0, 0.5);
-        }
-        break;
-      }
       case "conch": {
         // Smokestack, bell, cowcatcher + two trailing tour cars
         cyl(0.09, 0.13, 0.5, darkMat, 1.28, 1.2, 0, 10);

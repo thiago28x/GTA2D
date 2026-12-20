@@ -24,7 +24,8 @@ export const SEATED_VEHICLE_CONFIGS = {
   },
 
   airboat: {
-    seatLocal: { x: -0.18, y: 0.76, z: 0 },
+    // Raised operator seat behind the passenger benches.
+    seatLocal: { x: -0.66, y: 0.97, z: 0 },
     poseActive: "sit_speedboat",
     poseIdle: "sit_speedboat_idle",
     tagOffsetY: 1.56,

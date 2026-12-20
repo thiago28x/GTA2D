@@ -10,6 +10,7 @@ import {
   shadeHex,
 } from "./textures.js";
 import { attachVehicleAccessories } from "./accessories.js";
+import { buildEvergladesAirboat } from "./archetypes/everglades-airboat.js";
 import { CHERRY_TRUCK_TOP } from "./cherry-poppers-truck.js";
 import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 import { FAMOUS_CAR_IDS, FAMOUS_CAR_SPECS } from "./famous-cars.js";
@@ -733,10 +734,13 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   const axles = spec.wheels;
   const wheels = [];
   const isCaminbro = spec.id === "elCamino";
+  const isAirboat = spec.id === "airboat";
 
   // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
   if (isCaminbro) {
     bodyGroup.add(createElCaminoBody(spec, textures, undefined, options.decal));
+  } else if (isAirboat) {
+    buildEvergladesAirboat(bodyGroup, spec.palette.body);
   } else {
     const sideTex = createCarSideTexture(spec, options.decal);
     const wrapTex = createCarWrapTexture(spec);
@@ -790,7 +794,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   }
 
   // 4. Vehicle-specific 3D accessories (lightbars, wings, ice cream cone, ladders, etc.)
-  if (!isCaminbro) attachVehicleAccessories(bodyGroup, spec, textures);
+  if (!isCaminbro && !isAirboat) attachVehicleAccessories(bodyGroup, spec, textures);
 
   // 5. Opening front doors (Corrala prototype; empty for other cars)
   const doors = buildOpeningDoors(bodyGroup, spec);
