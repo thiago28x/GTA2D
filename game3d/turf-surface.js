@@ -39,7 +39,10 @@ export function createTurfMask() {
     for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
     ctx.closePath();
     ctx.lineJoin = "round";
-    for (const [width, amount] of [[1.8,.10],[1.2,.14],[.6,.20]]) {
+    const edge = surface === "turf-worn"
+      ? [[9,.06], [7,.08], [5,.13], [3.3,.18], [1.8,.27], [.6,.4]]
+      : [[1.8,.10], [1.2,.14], [.6,.20]];
+    for (const [width, amount] of edge) {
       ctx.lineWidth = width;
       ctx.strokeStyle = `rgba(${rgb},${amount * strength})`;
       ctx.stroke();

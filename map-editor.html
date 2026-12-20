@@ -3859,7 +3859,7 @@ function paintFoliageAt(point, force = false) {
   const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
   if (!onCustomLand(x, z, 0, currentTerrain)) return;
   const onBeach = isBeachPoint(x, z);
-  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
+  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && !s.surface?.startsWith("turf-") && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
   const created = createAssetObject(onBeach && !isPalmAsset(type)
     ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
   if (!created) return;

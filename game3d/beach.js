@@ -60,7 +60,7 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       ${showTurf ? `
         // The turf mask only affects grass; sand, pavement and their edges still blend normally.
         vec4 turfSample = texture2D(surfaceTurf, maskUv);
-        vec3 tint = turfSample.r * vec3(1.21, 0.72, 1.30)
+        vec3 tint = turfSample.r * vec3(1.48, 0.62, 1.34)
           + turfSample.g * vec3(0.63, 0.90, 0.57)
           + turfSample.b * vec3(1.70, 0.82, 1.82);
         float turfWeight = max(dot(turfSample.rgb, vec3(1.0)), 0.001);
