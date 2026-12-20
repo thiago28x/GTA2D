@@ -5,6 +5,7 @@ import { afterhoursDecalCanvas, paintAfterhoursDecal } from "../afterhours-decal
 import { PROFILES } from "./profiles.js";
 import { MOONLIGHT, MOONLIGHT_WING } from "../../shared/moonlight.js";
 import { addSignature } from "./signatures.js";
+import { addMoonlightHood, moonlightTopHeight, MOONLIGHT_HOOD_RAIL } from "./moonlight-deck.js";
 
 const {clamp,lerp}=THREE.MathUtils;
 const sample=(rows,x)=>{
@@ -225,6 +226,10 @@ function makeBody(shape,p,o,materials,road=false){
   }
   function deck(x,t,offset=0){
     const [,w,h,center]=section(x), edge=Math.max(h,clearance(x)+.016);
+    if(p.family==="moonlight"&&x>=MOONLIGHT_HOOD_RAIL[0][0]){
+      const worldX=longitudinal(x,t);
+      return [worldX,moonlightTopHeight(x,worldX,t,w,edge)+offset,w*t];
+    }
     const a=Math.abs(t);
     const crest=Math.max(edge+.015,lerp(center,edge,.66)+.033)+fender(x);
     const height=sample([[0,center+.012],[.43,center+.006],[.68,lerp(center,crest,.68)],[.82,crest],[.936,lerp(crest,edge,.38)],[1,edge]],a)[1];
@@ -247,7 +252,13 @@ function makeBody(shape,p,o,materials,road=false){
     for(const w of arches){
       const angles=steps(0,Math.PI,road?10:24);
       const archPoint=(a,offset=0,dr=0)=>side(w.x+(w.r+dr)*Math.cos(a),w.y+(w.r+dr)*Math.sin(a),s,offset);
-      surface(body,rubber,angles,[0,1],(a,t)=>archPoint(a,-.236*t));
+      surface(body,rubber,angles,[0,1],(a,t)=>{
+        const point=archPoint(a,-.236*t);
+        // Tuck the front liner under Moonlight's low hood instead of
+        // stretching it horizontally into the stamping above the inner tire.
+        if(p.family==="moonlight"&&w.x>0)point[1]-=.108*t*Math.sin(a);
+        return point;
+      });
       const wide=o.kit==="wide", lip=wide?.081:.016;
       surface(body,wide?accent:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*(wide?.053:.019)));
       if(!road)line(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
@@ -261,7 +272,13 @@ function makeBody(shape,p,o,materials,road=false){
   const glassStart=cab[0][0], glassEnd=cab.at(-1)[0];
   for(const [a,b,surfacePaint] of [[tail,glassStart,materials.deck],[glassStart,glassEnd,paint],[glassEnd,nose,materials.hood]]){
     const slice=xs.filter(x=>x>=a-.00001&&x<=b+.00001);
-    surface(body,surfacePaint,slice,ts,(x,t)=>deck(x,t),(x,t)=>[(t+1)/2,(x-a)/(b-a)]);
+    const uv=(x,t)=>[(t+1)/2,(x-a)/(b-a)];
+    if(p.family==="moonlight"&&a===glassEnd){
+      const outer=sorted([...slice,...MOONLIGHT_HOOD_RAIL.map(([x])=>x)]);
+      addMoonlightHood(body,surfacePaint,trim,deck,surface,outer,uv);
+    } else {
+      surface(body,surfacePaint,slice,ts,deck,uv);
+    }
   }
   for(const s of [-1,1]){
     const x=s>0?nose:tail;
@@ -276,14 +293,15 @@ function makeBody(shape,p,o,materials,road=false){
   add(body,new THREE.BoxGeometry(length-.1,.038,.89),rubber,[0,p.lip+.019,0]);
   const roofStart=cab[p.roof[0]][0], roofEnd=cab[p.roof[1]][0];
   const belt=(x)=>Math.max(section(x)[3],section(x)[2]-.015)+.007;
+  const canopyEdgeDrop=(x,h)=>p.family==="moonlight"?Math.min(.023,Math.max(0,h-belt(x))*.75):.025;
   const canopy=(x,t,rise=0)=>{
     const [,height,half]=sample(cab,x);
     const top=Math.max(height,belt(x)+.008);
-    return [x,top-.025*t*t+rise,t*half];
+    return [x,top-canopyEdgeDrop(x,height)*t*t+rise,t*half];
   };
   function windowPoint(x,q,s,offset=0){
     const [,h,w]=sample(cab,x);
-    const a=belt(x),b=Math.max(h,a+.008)-.025;
+    const a=belt(x),b=Math.max(h,a+.008)-canopyEdgeDrop(x,h);
     return [x,lerp(a,b,q),s*(lerp(breadth(x)*.874,w,q)+offset)];
   }
   for(const [a,b,m] of [[glassStart,roofStart,glass],[roofStart,roofEnd,materials.roof],[roofEnd,glassEnd,glass]]){
@@ -299,9 +317,10 @@ function makeBody(shape,p,o,materials,road=false){
     surface(body,paint,cg,[0,1],(x,q)=>q?windowPoint(x,0,s):deck(x,s*.93));
     const lower=cg.map(x=>windowPoint(x,0,s,.004));
     const rail=cg.map(x=>windowPoint(x,1,s,.003));
-    line(body,trim,lower,.013);line(body,paint,rail,.024);
+    line(body,trim,lower,p.family==="moonlight"?.009:.013);
+    line(body,paint,rail,p.family==="moonlight"?.016:.024);
     const blackRoof=["comet","chirp"].includes(p.family);
-    line(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),.031);
+    line(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),p.family==="moonlight"?.019:.031);
     line(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:.017);
     if(p.family==="impaled"||p.family==="muscle"){
       line(body,chrome,rail.map(([x,y,z])=>[x,y-.01,z+s*.016]),.009);
@@ -316,7 +335,7 @@ function makeBody(shape,p,o,materials,road=false){
     const mx=d1-.025, my=belt(mx)+.038,mz=s*(breadth(mx)+.057);
     line(body,trim,[[mx,my-.012,s*breadth(mx)*.855],[mx+.017,my+.026,mz]],.015);
     const shell=add(body,new THREE.SphereGeometry(1,10,6),["tofu","comet"].includes(p.family)?trim:paint,[mx,my+.035,mz]);
-    shell.scale.set(.057,.046,.083);
+    shell.scale.set(.057,p.family==="moonlight"?.036:.046,p.family==="moonlight"?.073:.083);
     const face=add(body,new THREE.SphereGeometry(1,12,6),chrome,[mx-.045,my+.035,mz]);
     face.scale.set(.011,.032,.064);
     const innerA=arches[0].x+arches[0].r,innerB=arches[1].x-arches[1].r;
