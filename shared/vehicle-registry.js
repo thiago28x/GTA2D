@@ -478,7 +478,7 @@ export class VehicleRegistry {
   // Reuse the existing vehicle slot. A recent driver can always get back
   // in. Relocation is allowed only outside every player's interest area.
   recoverAbandoned(v, tick, observers) {
-    if (v.ownedVehicleId || v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
+    if (v.pursuitCruiser || v.ownedVehicleId || v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
     const fallen = Math.abs(v.fallAngle || 0) > 0.1 || Math.abs(v.fallTarget || 0) > 0.1;
     const visible = point => observers.some(p =>
       Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS);
@@ -603,6 +603,11 @@ export class VehicleRegistry {
     const toRemove = [];
     for (const v of this.vehicles.values()) {
       if (v.storyScripted) continue;
+      if (v.pursuitCruiser === "taken" && v.abandoned &&
+          v.state === VEHICLE_STATE.PARKED && v.driverId == null && !isVisible(v)) {
+        toRemove.push(v.netId);
+        continue;
+      }
       if (v.state === VEHICLE_STATE.WRECKED) {
         v.speed = 0;
         v.trafficData = null;
