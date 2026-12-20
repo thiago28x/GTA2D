@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isTurfSurface, createTurfMask } from "./turf-surface.js";
 
 // Paint a multi-surface mask on the existing plateau (R=sand, G=concrete, B=asphalt).
 // The land triangles clip it to the coast with zero extra geometry or z-fighting.
@@ -20,8 +21,10 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
   tideTexture.minFilter = tideTexture.magFilter = THREE.LinearFilter;
   if (!wetShore) mask.minFilter = mask.magFilter = THREE.NearestFilter;
   const bounds = new THREE.Vector4();
+  let turf = null;
+  let showTurf = false;
   const material = grass.clone();
-  material.customProgramCacheKey = () => "terrain-surface-v2:"+uvMeters+":"+wetShore;
+  material.customProgramCacheKey = () => "terrain-surface-v3:"+uvMeters+":"+wetShore+":"+showTurf;
   material.onBeforeCompile = shader => {
     shader.uniforms.beachMask = { value: mask };
     shader.uniforms.beachTide = { value: tideTexture };
@@ -29,9 +32,11 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
     shader.uniforms.beachSand = { value: sand };
     shader.uniforms.surfaceConcrete = { value: concrete };
     shader.uniforms.surfaceAsphalt = { value: asphalt };
+    if (showTurf) shader.uniforms.surfaceTurf = { value: turf.texture };
     shader.fragmentShader = `
       uniform sampler2D beachMask, beachSand, beachTide, surfaceConcrete, surfaceAsphalt;
       uniform vec4 beachBounds;
+      ${showTurf ? "uniform sampler2D surfaceTurf;" : ""}
     ` + shader.fragmentShader.replace("#include <map_fragment>", `
       vec2 ground = vMapUv * ${uvMeters.toFixed(3)};
       vec2 maskUv = (ground - beachBounds.xy) / beachBounds.zw;
@@ -52,6 +57,15 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       vec4 concreteCol = texture2D(surfaceConcrete, ground / 3.2);
       vec4 asphaltCol = texture2D(surfaceAsphalt, ground / 3.5);
       vec4 baseGrass = diffuseColor * texture2D(map, vMapUv);
+      ${showTurf ? `
+        // The turf mask only affects grass; sand, pavement and their edges still blend normally.
+        vec4 turfSample = texture2D(surfaceTurf, maskUv);
+        vec3 tint = turfSample.r * vec3(1.21, 0.72, 1.30)
+          + turfSample.g * vec3(0.63, 0.90, 0.57)
+          + turfSample.b * vec3(1.70, 0.82, 1.82);
+        float turfWeight = max(dot(turfSample.rgb, vec3(1.0)), 0.001);
+        baseGrass.rgb *= mix(vec3(1.0), tint / turfWeight, turfSample.a);
+      ` : ""}
       vec4 surfaceCol = mix(baseGrass, ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandBlend);
       surfaceCol = mix(surfaceCol, concreteCol, concreteAmount);
       surfaceCol = mix(surfaceCol, asphaltCol, asphaltAmount);
@@ -74,6 +88,10 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
   }
 
   function drawPolygon({ erase, surface, points }) {
+    if (isTurfSurface(surface)) {
+      turf?.polygon({ erase, surface, points });
+      return;
+    }
     if (!points || points.length < 6) return;
     const color = surfaceColor(surface);
     ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
@@ -88,6 +106,10 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
 
   // Round caps cover clicks and join consecutive samples even across fast drags.
   function drawSegment({ radius, erase, surface, points }, i) {
+    if (isTurfSurface(surface)) {
+      turf?.segment({ radius, erase, surface, points }, i);
+      return;
+    }
     const color = surfaceColor(surface);
     ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
     ctx.fillStyle = color;
@@ -144,6 +166,18 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
         }
       }
       tideTexture.needsUpdate = true;
+    }
+    const hasTurf = strokes.some(({ surface }) => isTurfSurface(surface));
+    if (hasTurf !== showTurf) {
+      showTurf = hasTurf;
+      material.needsUpdate = true;
+    }
+    if (showTurf) {
+      turf ??= createTurfMask();
+      turf.reset(x, z, w, h);
+    } else if (turf) {
+      turf.texture.dispose();
+      turf = null;
     }
     if (widths) paintCoast(poly, widths);
     for (const stroke of strokes) {

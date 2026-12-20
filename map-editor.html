@@ -3893,6 +3893,8 @@ function isBeachPoint(x, z) {
     };
     let beach = false;
     for (const stroke of terrain.beachStrokes) {
+      // Turf is an underlying color treatment, not a beach paint/erase operation.
+      if (stroke.surface?.startsWith("turf-")) continue;
       let inside = false;
       if (stroke.shape === "polygon") {
         const pts = stroke.points || [];

@@ -72,9 +72,13 @@ function validMarshTint(p) {
     p[2]>=6 && p[2]<=130 && p[3]>=6 && p[3]<=130;
 }
 
+const TERRAIN_SURFACES = new Set([
+  "sand", "concrete", "asphalt", "turf-worn", "turf-neat", "turf-straw",
+]);
+
 function validBeachStroke(s) {
   if (!s || typeof s.erase !== "boolean") return false;
-  if (s.surface !== undefined && s.surface !== "sand" && s.surface !== "concrete" && s.surface !== "asphalt") return false;
+  if (s.surface !== undefined && !TERRAIN_SURFACES.has(s.surface)) return false;
   if (!Array.isArray(s.points) || s.points.length % 2 !== 0 || !s.points.every(Number.isFinite)) return false;
   if (s.shape === "polygon") {
     return s.points.length >= 6 && s.points.length <= 2048 && s.points.every(v => Math.abs(v) <= 500);
@@ -258,7 +262,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
           .map(({ radius, erase, surface, shape, points }) => ({
             ...(shape === "polygon" ? { shape: "polygon" } : { radius }),
             erase,
-            ...(surface === "concrete" || surface === "asphalt" ? { surface } : {}),
+            ...(surface && surface !== "sand" ? { surface } : {}),
             points: points.slice(),
           }));
       }
