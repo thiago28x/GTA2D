@@ -101,6 +101,14 @@ test("the detached auto shop is served only on the local dev origin", async () =
     expect(css.headers.get("content-type")).toContain("text/css");
     expect((await fetch(production.url + "/auto-shop/shop.css")).status).toBe(403);
 
+    // Image assets are not JS imports, so the crawl below cannot see them;
+    // the itasha vinyl webp must be allowlisted explicitly or it 403s.
+    const vinyl = await fetch(dev.url + "/auto-shop/itasha-ember-vinyl.webp");
+    expect(vinyl.status).toBe(200);
+    expect(vinyl.headers.get("content-type")).toContain("image/webp");
+    expect((await vinyl.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    expect((await fetch(production.url + "/auto-shop/itasha-ember-vinyl.webp")).status).toBe(403);
+
     // Loading the HTML alone is not enough: one missing import stops the shop boot.
     const pageUrl = new URL("/auto-shop/index.html", dev.url);
     const entry = entryHtml.match(/<script type="module" src="([^"]+)"/)[1];
