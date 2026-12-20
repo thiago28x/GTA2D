@@ -23,6 +23,13 @@ export const SEATED_VEHICLE_CONFIGS = {
     tagOffsetY: 1.65,
   },
 
+  airboat: {
+    seatLocal: { x: -0.18, y: 0.76, z: 0 },
+    poseActive: "sit_speedboat",
+    poseIdle: "sit_speedboat_idle",
+    tagOffsetY: 1.56,
+  },
+
   // Quads, scooters, bicycles & motorcycles (centered on z = 0)
   quadBike: {
     seatLocal: { x: -0.10, y: 0.90, z: 0 },

@@ -993,9 +993,11 @@ export class NpcManager {
         vehicle.ownerEjectedAt = 0;
       }
       const isFallen = Math.abs(vehicle.fallAngle || 0) > 0.15 || Math.abs(vehicle.fallTarget || 0) > 0.15;
+      const waterPilot = (vehicle.spec?.category ?? vehicle.category) === "watercraft" &&
+        vehicle.netState === "traffic";
       if (vehicle.id === playerVehicleId || vehicle.driverNetId || vehicle.damage?.exploded ||
           vehicle.damage?.stage === "burning" || vehicle.netState === "wrecked" ||
-          isFallen || !isNpcDriveableVehicle(vehicle)) continue;
+          (waterPilot && vehicle.riderDead) || isFallen || (!waterPilot && !isNpcDriveableVehicle(vehicle))) continue;
 
       // Traffic already moves on the server. Its occupant only follows the seat.
       if (vehicle.netState === "traffic" && !vehicle.ownerEjected) {
@@ -1077,6 +1079,16 @@ export class NpcManager {
 
     const wasInVehicle = npc.inVehicle;
     const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
+    if ((vehicle?.spec?.category ?? vehicle?.category) === "watercraft" &&
+        this.trafficDrivers.get(vehicleId) === npc) {
+      // Cosmetic pilots do not turn into ordinary pedestrians out at sea.
+      this.trafficDrivers.delete(vehicleId);
+      this.vehicleClaims.delete(vehicleId);
+      this.npcById.delete(npc.id);
+      const index = this.npcs.indexOf(npc);
+      if (index !== -1) this.npcs.splice(index, 1);
+      return null;
+    }
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
     if (this.trafficDrivers.delete(vehicleId)) {
