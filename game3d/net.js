@@ -83,6 +83,7 @@ export class NetClient {
     onPickupTaken,
     onChat,
     onChatHistory,
+    onPlayerEvent,
     onStatusChange,
     onAuthClosed,
     onLobbyRedirect,
@@ -104,6 +105,7 @@ export class NetClient {
     this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
     this.onChatHistory = onChatHistory || (() => {});
+    this.onPlayerEvent = onPlayerEvent || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
     this.state = NET_STATE.DISCONNECTED;
@@ -273,6 +275,8 @@ export class NetClient {
         this.onChat(msg);
       } else if (msg.type === S2C.CHAT_HISTORY) {
         this.onChatHistory(msg.messages || []);
+      } else if (msg.type === S2C.PLAYER_EVENT) {
+        this.onPlayerEvent(msg);
       }
     });
 
@@ -421,6 +425,12 @@ export class NetClient {
       type: C2S.MISSION_ACTION, action, missionId,
       ...(choice && action === "choose" ? { stepId: choice.stepId, optionId: choice.optionId } : {}),
     }));
+    return true;
+  }
+
+  sendPlayerAction(payload) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.PLAYER_ACTION, ...payload }));
     return true;
   }
 

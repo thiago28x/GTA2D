@@ -7,6 +7,7 @@ import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
+import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
 
 class MemoryStore {
   constructor() {
@@ -23,6 +24,7 @@ class MemoryStore {
     this._initFeatureRequests();
     this._initVehicles();
     this._initChat();
+    this._initFriends();
   }
 
   async init() {}
@@ -206,6 +208,10 @@ class MemoryStore {
     player.crimeCounters = { ...counters };
   }
 
+  async getCrimeCounters(playerId) {
+    return { ...(this.players.get(playerId)?.crimeCounters ?? {}) };
+  }
+
   async getLeaderboard(limit = 10) {
     return [...this.players.values()]
       .filter((player) => (player.crimePoints ?? 0) > 0 && !player.banned)
@@ -329,6 +335,21 @@ class PostgresStore {
           updated_at = NOW()
       WHERE id = ${playerId}
     `;
+  }
+
+  async getCrimeCounters(playerId) {
+    const rows = await this.sql`
+      SELECT crime_kills, crime_missions, crime_fares,
+             crime_arrests, crime_escapes, crime_cars_stolen
+      FROM players WHERE id = ${playerId}
+    `;
+    if (!rows.length) return {};
+    const r = rows[0];
+    return {
+      kills: Number(r.crime_kills), missions: Number(r.crime_missions),
+      fares: Number(r.crime_fares), arrests: Number(r.crime_arrests),
+      escapes: Number(r.crime_escapes), carsStolen: Number(r.crime_cars_stolen),
+    };
   }
 
   async savePlayerCheckpointsBatch(entries = []) {
@@ -544,8 +565,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

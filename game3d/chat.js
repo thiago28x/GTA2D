@@ -36,6 +36,7 @@ export function createChat({ net }) {
   function setVisible(next) {
     visible = Boolean(next);
     windowEl.hidden = !visible;
+    document.body.classList.toggle("chat-open", visible);
     if (visible) {
       // Stay unfocused so pressing C again reliably hides the window
       // (while focused, C is a normal character used for typing messages).
@@ -88,6 +89,8 @@ export function createChat({ net }) {
     if (!Array.isArray(messages)) return;
     for (const msg of messages) addMessage(msg);
   }
+
+  document.getElementById("chatClose")?.addEventListener("click", () => setVisible(false));
 
   formEl.addEventListener("submit", (e) => {
     e.preventDefault();

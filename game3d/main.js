@@ -59,6 +59,8 @@ import { MissionNav } from "./mission-nav.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
+import { createFriendsPanel } from "./friends.js";
+import { createPlayerInteractionsUI } from "./player-interactions.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -440,7 +442,6 @@ const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
 function updateProfilePanel() {
   const username = authUser?.username || "Driver";
   document.getElementById("profileUsername").textContent = username;
-  document.getElementById("profileRole").textContent = authUser?.role || "Player account";
   document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
   const formattedMoney = `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
   document.getElementById("profileMoney").textContent = formattedMoney;
@@ -449,8 +450,12 @@ function updateProfilePanel() {
 }
 updateProfilePanel();
 
+const friendsPanel = createFriendsPanel({ apiUrl: API_URL, getToken });
+let interactionsUI = null;
+let peopleDetailOpen = false;
+
 function updatePeoplePanel() {
-  if (settingsOverlay.hidden || peoplePanel.hidden) return;
+  if (settingsOverlay.hidden || peoplePanel.hidden || peopleDetailOpen) return;
   peopleList.replaceChildren();
   const players = [...remotePlayers.players.values()];
   if (!players.length) {
@@ -474,6 +479,34 @@ function updatePeoplePanel() {
     const status = document.createElement("span");
     status.textContent = player.mode === PLAYER_MODE.IN_VEHICLE ? "In vehicle" : "In city";
     card.append(identity, status);
+    if (player.id && !friendsPanel.knownIds().has(player.id)) {
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "friend-btn is-primary";
+      addBtn.textContent = "+ Friend";
+      addBtn.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        addBtn.disabled = true;
+        try {
+          const res = await friendsPanel.addFriend(player.id);
+          addBtn.textContent = res.status === "accepted" ? "Friends ✓" : "Request sent";
+        } catch {
+          addBtn.textContent = "Try again";
+          addBtn.disabled = false;
+        }
+      });
+      card.append(addBtn);
+    }
+    card.classList.add("is-tappable");
+    card.title = "Tap for profile, cash, race and duel";
+    card.addEventListener("click", () => {
+      if (!interactionsUI || !player.id) return;
+      peopleDetailOpen = true;
+      interactionsUI.openDetail(peopleList, player, () => {
+        peopleDetailOpen = false;
+        updatePeoplePanel();
+      });
+    });
     peopleList.append(card);
   }
 }
@@ -567,6 +600,8 @@ let expectedVehicleMode = null;
 let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene,
   inDocksidePlaytest ? (x, z) => surfaceHeight(x, z, regionMap) : null);
+const raceMarker = new MissionMarker(renderer.scene, null);
+let raceFinish = null;
 const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
 const crimeUi = new CrimeUI();
 
@@ -987,6 +1022,10 @@ const net = new NetClient({
     remotePlayers.applyMetaList(msg.players);
     updatePeoplePanel();
   },
+  onPlayerEvent(msg) {
+    if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
+    interactionsUI?.onEvent(msg);
+  },
   onVehicleMeta(msg) {
     worldVehicles.applyMetaList(msg.vehicles);
     updateStatsHud();
@@ -1294,6 +1333,21 @@ const net = new NetClient({
     updatePeoplePanel();
   },
 });
+
+interactionsUI = createPlayerInteractionsUI({
+  apiUrl: API_URL,
+  getToken,
+  sendAction: (payload) => net.sendPlayerAction(payload),
+  friendsPanel,
+  closeMenu: () => setSettingsOpen(false),
+  onRaceChange(finish) {
+    raceFinish = finish;
+    raceMarker.update(finish
+      ? { objective: { x: finish.x, z: finish.z, radius: 7, kind: "race" }, stepIndex: 1 }
+      : null);
+  },
+});
+
 const chat = createChat({ net });
 // Safety net: never leave the player staring at the loading bar forever, but
 // keep waiting while the websocket handshake itself is still in flight.
@@ -1447,6 +1501,9 @@ function activateSettingsTab(tab, focus = false) {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   }
   updatePeoplePanel();
+  if (tab.getAttribute("aria-controls") === "friendsPanel") {
+    friendsPanel.refresh();
+  }
   if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
     loadLeaderboard(authUser?.username);
   }
@@ -4026,6 +4083,7 @@ function drawMinimapOverlay() {
 
   missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective, mapWaypoint);
   missionMarker.drawMinimap(mmCtx, worldToMap);
+  if (raceFinish) raceMarker.drawMinimap(mmCtx, worldToMap);
   const [px, py] = worldToMap(player.x, player.z);
 
   mmCtx.save();
