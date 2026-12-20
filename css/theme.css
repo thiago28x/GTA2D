@@ -2032,3 +2032,62 @@ body.th-game .friend-identity span { display: block; margin-top: 3px; }
 @media (orientation: landscape) and (pointer: coarse) {
   body.th-game.touch-device .settings-tabs { gap: 6px; }
 }
+
+/* --- player interaction --- */
+#playerEventBanner {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: min(92vw, 560px);
+  padding: 12px 22px;
+  background: var(--th-cream, #fff6e0);
+  color: var(--th-ink, #17142b);
+  border: 3px solid var(--th-ink, #17142b);
+  box-shadow: 5px 5px 0 rgba(23,20,43,.45);
+  font-weight: 800;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+#challengeInvite {
+  position: fixed;
+  top: calc(70px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(92vw, 440px);
+  padding: 16px;
+  background: var(--th-cream, #fff6e0);
+  color: var(--th-ink, #17142b);
+  border: 3px solid var(--th-ink, #17142b);
+  box-shadow: 6px 6px 0 rgba(23,20,43,.5);
+}
+.challenge-invite-text { font-weight: 800; font-size: 16px; margin-bottom: 12px; }
+.challenge-invite-actions { display: flex; gap: 10px; }
+.challenge-invite-actions .friend-btn { flex: 1; min-height: 52px; font-size: 16px; }
+body.th-game .person-card.is-tappable { cursor: pointer; }
+body.th-game .player-detail { display: block; }
+body.th-game .player-detail-name { font-size: 22px; }
+body.th-game .player-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+body.th-game .player-detail-actions { display: grid; gap: 12px; margin-top: 6px; }
+body.th-game .player-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+body.th-game .player-action-label { font-weight: 800; min-width: 110px; }
+body.th-game .player-chip { min-width: 64px; }
+@media (pointer: coarse) {
+  body.th-game.touch-device .player-chip { min-height: 48px; }
+  body.th-game.touch-device .player-action-label { min-width: 100%; }
+}
+body.th-game .people-list.has-detail { grid-template-columns: minmax(0, 1fr) !important; }
+body.th-game .player-detail-stats .profile-stat {
+  display: grid; gap: 4px; padding: 12px;
+  background: var(--th-white); border: 2px solid var(--th-ink);
+}
+body.th-game .player-detail-stats .profile-stat span { font-size: 12px; font-weight: 700; color: var(--th-muted); }
+body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }

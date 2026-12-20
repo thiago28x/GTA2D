@@ -28,6 +28,11 @@ export class Combat {
   targets(p) {
     const { police, vehicles, colliders } = this.room;
     const list = police.units.filter((u) => u.hp > 0).map(responderTarget);
+    // Opt-in PvP: only your active duel opponent is a player target.
+    const duelFoe = this.room.interactions?.duelOpponent(p);
+    if (duelFoe && !duelFoe.interior && !duelFoe.pendingRespawn) {
+      list.push({ id: duelFoe.id, type: "player", x: duelFoe.x, z: duelFoe.z, radius: 0.65, ref: duelFoe });
+    }
     for (const n of police.people.npcs) {
       if (!n.dead && !n.dispatched && !n.inVehicle)
         list.push({ id: n.id, type: "npc", x: n.x, z: n.z, radius: 0.65, ref: n });
@@ -148,6 +153,19 @@ export class Combat {
   apply(p, hits, gunshot = false) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
+      if (targetType === "player") {
+        // Duel hit: no wanted level, armor absorbs first.
+        if (!ref || ref.pendingRespawn) continue;
+        let dmg = damage;
+        if (ref.armor > 0) {
+          const absorbed = Math.min(ref.armor, dmg);
+          ref.armor -= absorbed;
+          dmg -= absorbed;
+        }
+        ref.law.hp = Math.max(0, ref.law.hp - dmg);
+        if (ref.law.hp <= 0) void this.room.interactions?.onDuelKill(p, ref);
+        continue;
+      }
       if (targetType === "rider") {
         if (!ref || ref.riderDead || ref.state !== VEHICLE_STATE.TRAFFIC) continue;
         const officer = /police/i.test(ref.modelId || "");

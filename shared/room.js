@@ -8,6 +8,7 @@ import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { Police, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
+import { createPlayerInteractions } from "./player-interactions.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
 import { isWaterCapableVehicle } from "./seaplane-physics.js";
@@ -189,6 +190,7 @@ export class GameRoom {
       depotCabPose: this.taxiDepot.pose,
     };
     this.combat = new Combat(this);
+    this.interactions = createPlayerInteractions(this);
     this.tickCount = 0;
     this.travisCar = createTravisCarRuntime(this);
     this.respray = createResprayCheckout(this);
@@ -1096,6 +1098,7 @@ export class GameRoom {
       }
     }
     this.police.remove(player);
+    this.interactions?.onPlayerLeave(playerId);
     this.players.delete(playerId);
     this.playersByNetId.delete(player.netId);
     this.grid.remove(playerId);
@@ -1213,6 +1216,7 @@ export class GameRoom {
 
     this.combat.step(clampedDt);
     this.police.step(clampedDt);
+    this.interactions?.step();
     for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
 
     this.lastTickMs = performance.now() - start;

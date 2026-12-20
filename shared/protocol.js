@@ -33,6 +33,7 @@ export const C2S = {
   PICKUP_CLAIM: "pickup_claim",
   PING: "ping",
   CHAT: "chat",
+  PLAYER_ACTION: "player_action",
 };
 
 export const S2C = {
@@ -51,6 +52,7 @@ export const S2C = {
   ERROR: "error",
   CHAT: "chat",
   CHAT_HISTORY: "chat_history",
+  PLAYER_EVENT: "player_event",
 };
 
 export const PLAYER_MODE = {

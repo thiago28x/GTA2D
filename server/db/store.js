@@ -208,6 +208,10 @@ class MemoryStore {
     player.crimeCounters = { ...counters };
   }
 
+  async getCrimeCounters(playerId) {
+    return { ...(this.players.get(playerId)?.crimeCounters ?? {}) };
+  }
+
   async getLeaderboard(limit = 10) {
     return [...this.players.values()]
       .filter((player) => (player.crimePoints ?? 0) > 0 && !player.banned)
@@ -331,6 +335,21 @@ class PostgresStore {
           updated_at = NOW()
       WHERE id = ${playerId}
     `;
+  }
+
+  async getCrimeCounters(playerId) {
+    const rows = await this.sql`
+      SELECT crime_kills, crime_missions, crime_fares,
+             crime_arrests, crime_escapes, crime_cars_stolen
+      FROM players WHERE id = ${playerId}
+    `;
+    if (!rows.length) return {};
+    const r = rows[0];
+    return {
+      kills: Number(r.crime_kills), missions: Number(r.crime_missions),
+      fares: Number(r.crime_fares), arrests: Number(r.crime_arrests),
+      escapes: Number(r.crime_escapes), carsStolen: Number(r.crime_cars_stolen),
+    };
   }
 
   async savePlayerCheckpointsBatch(entries = []) {
