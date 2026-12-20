@@ -198,10 +198,11 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
     }
 
     actions.append(
-      chipRow("Give cash", GIVE_AMOUNTS, (a) => `$${a}`, (amount) => {
-        sendAction({ action: "give", targetId: player.id, amount });
-        status.textContent = `Sending $${amount}…`;
-      }),
+      // Give cash disabled (Thiago, 2026-12-20): no reason for it.
+      // chipRow("Give cash", GIVE_AMOUNTS, (a) => `$${a}`, (amount) => {
+      //   sendAction({ action: "give", targetId: player.id, amount });
+      //   status.textContent = `Sending $${amount}…`;
+      // }),
       chipRow("🏁 Race stake", STAKES, (a) => (a ? `$${a}` : "Free"), (stake) => {
         sendAction({ action: "challenge", kind: "race", targetId: player.id, stake });
         status.textContent = "Race challenge sent…";

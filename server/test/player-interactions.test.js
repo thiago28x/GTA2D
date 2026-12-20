@@ -28,22 +28,23 @@ const playerEvents = (events, id, event) =>
   events[id].filter((m) => m.type === "player_event" && m.event === event);
 
 describe("player interactions", () => {
-  test("give money transfers cash with proximity + funds checks", async () => {
-    const { room, events } = await setup();
-    const ok = await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 250 });
-    expect(ok.ok).toBe(true);
-    expect(room.players.get("p1").money).toBe(750);
-    expect(room.players.get("p2").money).toBe(1250);
-    expect(playerEvents(events, "p2", "money_received")[0].amount).toBe(250);
+  // Give cash disabled (Thiago, 2026-12-20).
+//   test("give money transfers cash with proximity + funds checks", async () => {
+//     const { room, events } = await setup();
+//     const ok = await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 250 });
+//     expect(ok.ok).toBe(true);
+//     expect(room.players.get("p1").money).toBe(750);
+//     expect(room.players.get("p2").money).toBe(1250);
+//     expect(playerEvents(events, "p2", "money_received")[0].amount).toBe(250);
 
-    // Too far / too much / broke all rejected without moving money.
-    room.players.get("p2").x = 500;
-    expect((await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 10 })).ok).toBe(false);
-    room.players.get("p2").x = 3;
-    expect((await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 99999 })).ok).toBe(false);
-    expect((await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 800 })).ok).toBe(false);
-    expect(room.players.get("p1").money).toBe(750);
-  });
+//     // Too far / too much / broke all rejected without moving money.
+//     room.players.get("p2").x = 500;
+//     expect((await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 10 })).ok).toBe(false);
+//     room.players.get("p2").x = 3;
+//     expect((await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 99999 })).ok).toBe(false);
+//     expect((await room.interactions.handleAction("p1", { action: "give", targetId: "p2", amount: 800 })).ok).toBe(false);
+//     expect(room.players.get("p1").money).toBe(750);
+//   });
 
   test("race challenge escrows stakes and pays the pot to the finisher", async () => {
     const { room, events } = await setup();

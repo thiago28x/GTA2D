@@ -213,7 +213,8 @@ export function createPlayerInteractions(room) {
     }
     const to = room.players.get(String(msg?.targetId || ""));
     if (!to || to.id === from.id) return fail(from, "That player isn't here.");
-    if (action === "give") return giveMoney(from, to, msg.amount);
+    // Give cash disabled (Thiago, 2026-12-20): no reason for it.
+    // if (action === "give") return giveMoney(from, to, msg.amount);
     if (action === "challenge") return createChallenge(from, to, String(msg.kind || ""), msg.stake);
     return fail(from, "Unknown action.");
   }
