@@ -545,6 +545,23 @@ a {
   box-shadow: 6px 6px 0 var(--shadow);
 }
 
+.lobby-friend-form { display: flex; gap: 8px; margin: 12px 0; }
+.lobby-friend-form input {
+  flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 14px;
+  background: #fff; color: #17142b; border: 2px solid var(--line);
+}
+.lobby-friends-list { display: grid; gap: 8px; }
+.lobby-friend-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: rgba(255,255,255,.06); border: 2px solid var(--line);
+}
+.lobby-friend-row.is-online { border-left: 8px solid var(--teal); }
+.lobby-friend-id { flex: 1; min-width: 0; }
+.lobby-friend-id b { display: block; overflow-wrap: anywhere; }
+.lobby-friend-id span { font-size: 12px; color: var(--muted); }
+.lobby-friend-empty { font-size: 13px; color: var(--muted); }
+.lobby-friend-btn { padding: 8px 16px; font-weight: 800; cursor: pointer; }
+
 .panel-kicker {
   font-size: 11px;
   font-weight: 900;
@@ -850,6 +867,18 @@ a {
       </section>
 
       <aside class="side-panel" data-lobby-aria="dispatch" aria-label="Island dispatch and rooms">
+        <section class="panel-box friends-panel" aria-label="Friends">
+          <div class="panel-kicker">Friends</div>
+          <h2 class="rooms-title">Play Together</h2>
+          <form id="lobbyFriendForm" class="lobby-friend-form">
+            <input id="lobbyFriendInput" type="text" maxlength="24" placeholder="Add by username…"
+              autocomplete="off" aria-label="Friend username" />
+            <button type="submit" class="btn btn-pink">Add</button>
+          </form>
+          <div id="lobbyFriendsList" class="lobby-friends-list">
+            <div class="lobby-friend-empty">Loading…</div>
+          </div>
+        </section>
         <section class="panel-box queue-panel" id="queuePanel" hidden>
           <div class="queue-header">
             <div>

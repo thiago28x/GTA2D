@@ -50,10 +50,10 @@ export const BIKE_LIGHT_RIGS = {
   },
   sportBike: {
     headlights: [
-      { shape: "box", size: [0.132, 0.092, 0.065], pos: [-0.10, 0.68, 1.01], rot: [0.3, 0.35, 0], glowSize: 0.65, glowZ: 1.09 },
-      { shape: "box", size: [0.132, 0.092, 0.065], pos: [0.10, 0.68, 1.01], rot: [0.3, -0.35, 0], glowSize: 0.65, glowZ: 1.09 },
+      { shape: "box", size: [0.083, 0.036, 0.017], pos: [-0.092, 0.718, 1.136], rot: [0.23, 0.44, -0.13], glowSize: 0.48, glowZ: 1.157 },
+      { shape: "box", size: [0.083, 0.036, 0.017], pos: [0.092, 0.718, 1.136], rot: [0.23, -0.44, 0.13], glowSize: 0.48, glowZ: 1.157 },
     ],
-    tail: { size: [0.145, 0.065, 0.055], pos: [0, 0.88, -0.955], glow: [0.65, 0.45], glowZ: -1.03 },
+    tail: { size: [0.101, 0.041, 0.021], pos: [0, 0.918, -1.027], glow: [0.59, 0.41], glowZ: -1.072 },
     beam: { w: 3.2, l: 9.5, zOff: 4.5 },
     pool: { sx: 1.9, sy: 4.2, zOff: 3.0 },
     tailPool: { sx: 0.95, sy: 0.75, zOff: 0.55 },
@@ -693,12 +693,17 @@ export class NightLighting {
     }
     // Close-up cars already have their own lamp lenses. Keep the existing
     // roadway beams, glows and turn signals without doubling up the lenses.
-    if (entry.closeup !== Boolean(closeup)) {
-      entry.closeup = Boolean(closeup);
+    // Cars with their own road-model lenses keep them even outside the
+    // high-detail ring; only use the generic boxes when no built-in set exists.
+    const builtInLenses = Boolean(closeup || vehicle.modelLights);
+    if (vehicle.modelLights) vehicle.modelLights(
+      !exploded && engineOn && headlightFactor > 0.12, !exploded && brake > 0.16);
+    if (entry.closeup !== builtInLenses) {
+      entry.closeup = builtInLenses;
       const lampParent = entry.bodyRig || entry.rig;
       for (const child of lampParent.children) {
         if (child.material === entry.lensMat || child.material === entry.brakeMat) {
-          child.visible = !closeup;
+          child.visible = !builtInLenses;
         }
       }
     }

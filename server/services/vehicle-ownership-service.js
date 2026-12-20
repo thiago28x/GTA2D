@@ -12,6 +12,7 @@ import {
 } from "../../shared/vehicle-ownership.js";
 import { VEHICLE_STATE } from "../../shared/protocol.js";
 import { supportsLiveAfterhoursDecal } from "../../shared/afterhours-decals.js";
+import { isPremiumVehicle } from "../../shared/vehicle-catalog.js";
 
 const VALID_CLIENT_KEY = /^[A-Za-z0-9:_-]{4,120}$/;
 
@@ -192,6 +193,7 @@ export function createVehicleOwnershipService({
       if (paint !== undefined && (typeof paint !== "string" || !/^#[a-f0-9]{6}$/i.test(paint))) {
         return {ok:false,error:"INVALID_PAINT"};
       }
+      if (isPremiumVehicle(modelId)) return { ok: false, error: "PREMIUM_VEHICLE_ONLY" };
       const entry = Object.hasOwn(DEALERSHIP_BY_MODEL,modelId) && DEALERSHIP_BY_MODEL[modelId];
       if (!entry) return { ok: false, error: "INVALID_MODEL" };
       if (!isV1LiveVehicleKind(entry.kind)) {
@@ -310,6 +312,9 @@ export function createVehicleOwnershipService({
         if (vehicle.garageState === "syncing") return { ok: false, error: "VEHICLE_SYNCING" };
         if (vehicle.garageState === "occupied") return { ok: false, error: "VEHICLE_IN_USE" };
         if (shop && vehicle.status !== "spawned") return {ok:false,error:"BRING_YOUR_CAR"};
+        if (upgrade.modelId && vehicle.modelId !== upgrade.modelId) {
+          return { ok: false, error: "INCOMPATIBLE_UPGRADE" };
+        }
         if (upgrade?.slot === "decal" && !supportsLiveAfterhoursDecal(vehicle.modelId)) {
           return { ok: false, error: "UNSUPPORTED_DECAL_VEHICLE" };
         }

@@ -159,6 +159,23 @@ export const ROAD_TYPE_LIST = Object.freeze([
     yOffset: 0.072,
     upgradeRank: 0,
   },
+  {
+    id: "sand",
+    label: "Beach Sand Track",
+    shortLabel: "Sand",
+    width: 3.4,
+    lanes: 1,
+    hasMedian: false,
+    lineStyle: "dirt-ruts",
+    shoulder: false,
+    defaultSidewalk: "none",
+    defaultMedian: "double_yellow",
+    defaultCrosswalks: false,
+    defaultPoles: false,
+    surface: "sand",
+    yOffset: 0.07,
+    upgradeRank: 0,
+  },
 ]);
 
 export const ROAD_TYPES = Object.freeze(

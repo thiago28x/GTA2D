@@ -11,6 +11,7 @@ import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { applyUpgradesToSpec } from "../shared/vehicle-registry.js";
 import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
+import { installedMoonlightWing } from "../shared/moonlight.js";
 
 function shortestAngleDiff(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -51,13 +52,14 @@ export class WorldVehiclesManager {
       if (!m?.n) continue;
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
       const decal = installedAfterhoursDecal(m.upgrades);
+      const wing = installedMoonlightWing(m.model, m.upgrades);
       if (vehicle && JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
         this.closeups.remove(vehicle);
       }
-      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || vehicle.appearanceDecal !== decal)) {
+      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing)) {
         this.closeups.remove(vehicle);
         const color = m.color === undefined ? vehicle.colorHex : m.color;
-        const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal });
+        const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal, wing });
         batchVehicleBody(model);
         const prior = vehicle.group;
         const parent = prior.parent;
@@ -66,7 +68,7 @@ export class WorldVehiclesManager {
         Object.assign(vehicle, {
           group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels, doors: model.doors ?? [],
           rotors: model.rotors ?? [], kickstand: model.kickstand ?? null,
-          colorHex: color, appearanceDecal: decal, _disposeModel: model.dispose,
+          colorHex: color, appearanceDecal: decal, appearanceWing: wing, modelLights: model.lights, _disposeModel: model.dispose,
         });
         vehicle.group.rotation.order = "YXZ";
         if (parent) parent.add(vehicle.group);
@@ -116,7 +118,7 @@ export class WorldVehiclesManager {
         v.riderDead = Boolean(sv.rd);
         v.syncTransform();
       } else {
-        const built = buildCar(m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades) });
+        const built = buildCar(m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades), wing: installedMoonlightWing(m.model, m.upgrades) });
         batchVehicleBody(built);
         v = new DrivableVehicle({
           map: this.map,
@@ -136,6 +138,7 @@ export class WorldVehiclesManager {
       v.ownedVehicleId = m.ownedVehicleId || null;
       v.upgrades = m.upgrades || null;
       v.appearanceDecal = installedAfterhoursDecal(m.upgrades);
+      v.appearanceWing = installedMoonlightWing(m.model, m.upgrades);
       v.spec = applyUpgradesToSpec(getVehicleSpec(v.carId), m.upgrades);
       v.engineLocked = Boolean(m.engineLocked);
       v.storyUnavailable = Boolean(m.storyUnavailable);

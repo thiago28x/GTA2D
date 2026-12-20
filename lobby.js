@@ -635,6 +635,90 @@ async function initLobby() {
     }
   });
 
+  // --- Friends: presence + join straight from the lobby ---
+  const friendsListEl = document.getElementById("lobbyFriendsList");
+  async function refreshLobbyFriends() {
+    if (!friendsListEl || state.unloading) return;
+    try {
+      const res = await apiJson("/friends");
+      if (!res.ok) return;
+      const { friends = [], incoming = [] } = res.data;
+      const rows = [];
+      for (const person of incoming) {
+        const row = el("div", "lobby-friend-row");
+        const id = el("div", "lobby-friend-id");
+        id.append(el("b", "", person.username), el("span", "", "wants to be friends"));
+        const accept = el("button", "btn btn-pink lobby-friend-btn", "Accept");
+        accept.type = "button";
+        accept.addEventListener("click", async () => {
+          accept.disabled = true;
+          await apiJson("/friends/respond", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: person.userId, accept: true }),
+          });
+          refreshLobbyFriends();
+        });
+        row.append(id, accept);
+        rows.push(row);
+      }
+      for (const person of friends) {
+        const row = el("div", `lobby-friend-row${person.online ? " is-online" : ""}`);
+        const id = el("div", "lobby-friend-id");
+        const status = person.joinable
+          ? `In game · ${person.regionName || "online"}`
+          : person.online ? "Online · in lobby" : "Offline";
+        id.append(el("b", "", person.username), el("span", "", `Lv ${person.level} · ${status}`));
+        row.append(id);
+        if (person.joinable) {
+          const join = el("button", "btn btn-pink lobby-friend-btn", "Join");
+          join.type = "button";
+          join.addEventListener("click", async () => {
+            join.disabled = true;
+            const res = await apiJson("/friends/join", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: person.userId }),
+            });
+            if (res.ok && res.data.status === "admitted" && res.data.ticket) {
+              redirectToGame(res.data);
+              return;
+            }
+            showAlert(res.data?.message || res.data?.reason || "Could not join right now.");
+            join.disabled = false;
+          });
+          row.append(join);
+        }
+        rows.push(row);
+      }
+      friendsListEl.replaceChildren(...(rows.length
+        ? rows
+        : [el("div", "lobby-friend-empty", "No friends yet. Add someone by username.")]));
+    } catch {}
+  }
+  document.getElementById("lobbyFriendForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.getElementById("lobbyFriendInput");
+    const username = input.value.trim();
+    if (!username) return;
+    const res = await apiJson("/friends/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username }),
+    });
+    if (res.ok) {
+      input.value = "";
+      showAlert(res.data.status === "accepted"
+        ? `${res.data.username} is now your friend.`
+        : `Request sent to ${res.data.username}.`, { info: true });
+      refreshLobbyFriends();
+    } else {
+      showAlert(res.data?.message || "Could not send request.");
+    }
+  });
+  refreshLobbyFriends();
+  setInterval(refreshLobbyFriends, 15000);
+
   renderPlayerInfo();
   renderServerHealth();
   renderIslandGrid();

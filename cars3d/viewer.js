@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar, buildShowModelOpeningDoors } from "./builders.js";
-import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec, isPremiumVehicle } from "../shared/vehicle-catalog.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
@@ -30,7 +30,7 @@ import {
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
-  pixelScale: 3,
+  pixelScale: 2,
   outlineStrength: 0.85,
   frustumHalfH: 9.2,
   sunAngle: 120,
@@ -491,7 +491,7 @@ function catalogStatsHtml(item) {
     ? `<span class="palette-dots">${dots}<span class="palette-note">${palettes.length} colors</span></span>`
     : `<span class="palette-dots">${dots}<span class="palette-note">fixed color</span></span>`;
   return [
-    `<span class="car-chip-stats">${formatVehiclePrice(spec.price)}</span>`,
+    `<span class="car-chip-stats">${isPremiumVehicle(item.id) ? "👑 PREMIUM ONLY" : formatVehiclePrice(spec.price)}</span>`,
     `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
     `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
     paletteRow,
@@ -559,7 +559,7 @@ els.carSearch.addEventListener("input", () => {
 function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
-  opt.textContent = `${item.label} — ${formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
+  opt.textContent = `${item.label} — ${isPremiumVehicle(item.id) ? "👑 Premium only" : formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
   options.appendChild(opt);
 
   const btn = document.createElement("button");
@@ -953,7 +953,7 @@ function focusTarget(val) {
       e.group.visible = true;
     });
     els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
-    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Drag to orbit • Middle-drag to pan • Scroll to zoom • T test track";
+    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track";
     renderer.azimuth = Math.PI / 2;
     renderer.elevation = 1.28;
     frameLineupOverview();
@@ -973,10 +973,10 @@ function focusTarget(val) {
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
-        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Right-drag pan • Wheel zoom"
         : "WASD / Arrows drive into brick wall • Space brake • R reset" +
           (entry.doors?.length ? " • F doors" : "") +
-          " • Drag orbit • Scroll zoom";
+          " • Drag orbit • Right-drag pan • Wheel zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -1094,7 +1094,7 @@ els.focusSelect.addEventListener("change", () => {
 
 els.rngPixel.addEventListener("input", () => {
   const v = Number(els.rngPixel.value);
-  els.valPixel.textContent = v;
+  els.valPixel.textContent = v + "px";
   renderer.setPixelScale(v);
 });
 

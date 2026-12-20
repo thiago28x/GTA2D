@@ -4552,6 +4552,1029 @@
           -81.67,
           27.08
         ]
+      },
+      {
+        "shape": "polygon",
+        "erase": true,
+        "points": [
+          -28,
+          73,
+          -24,
+          73,
+          -20,
+          74,
+          -16,
+          74,
+          -11,
+          74,
+          -7,
+          75,
+          -1,
+          76,
+          4,
+          76,
+          8,
+          72,
+          13,
+          69,
+          19,
+          69,
+          23,
+          72,
+          23,
+          91,
+          -28,
+          97
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          -28,
+          82,
+          -23,
+          81.2,
+          -20,
+          82,
+          -16,
+          82.5,
+          -11,
+          81.9,
+          -6,
+          81,
+          -1,
+          79.7,
+          4,
+          78.1,
+          8,
+          76.1,
+          13,
+          74.2,
+          17,
+          72.7,
+          22,
+          71.7,
+          24,
+          91,
+          -28,
+          97
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-worn",
+        "points": [
+          -214,
+          -56,
+          -209,
+          -66,
+          -199,
+          -71,
+          -185,
+          -69,
+          -169,
+          -64,
+          -166,
+          -56,
+          -175,
+          -49,
+          -185,
+          -41,
+          -197,
+          -47,
+          -203,
+          -51,
+          -209,
+          -45,
+          -214,
+          -45
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-worn",
+        "points": [
+          -222,
+          -35,
+          -207,
+          -30,
+          -190,
+          -23,
+          -194,
+          -14,
+          -201,
+          -7,
+          -209,
+          -10,
+          -222,
+          -20,
+          -225,
+          -28
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-worn",
+        "points": [
+          -190,
+          -24,
+          -185,
+          -39,
+          -176,
+          -50,
+          -169,
+          -51,
+          -157,
+          -47,
+          -143,
+          -38,
+          -142,
+          -29,
+          -141,
+          -20,
+          -147,
+          -8,
+          -169,
+          -17
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-worn",
+        "points": [
+          -145,
+          -9,
+          -142,
+          -20,
+          -141,
+          -30,
+          -142,
+          -37,
+          -125,
+          -25,
+          -107,
+          -13,
+          -98,
+          -6,
+          -99,
+          6,
+          -102,
+          13,
+          -112,
+          20,
+          -130,
+          9
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-worn",
+        "points": [
+          -142,
+          -38,
+          -138,
+          -48,
+          -128,
+          -49,
+          -115,
+          -41,
+          -103,
+          -31,
+          -101,
+          -22,
+          -108,
+          -15,
+          -125,
+          -25
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-worn",
+        "points": [
+          -194,
+          -17,
+          -189,
+          -22,
+          -178,
+          -19,
+          -167,
+          -16,
+          -156,
+          -12,
+          -149,
+          -6,
+          -149,
+          1,
+          -154,
+          6,
+          -162,
+          0,
+          -176,
+          -5,
+          -189,
+          -10
+        ]
+      },
+      {
+        "radius": 3.5,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -196,
+          -67
+        ]
+      },
+      {
+        "radius": 3.8,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -178,
+          -55
+        ]
+      },
+      {
+        "radius": 2.6,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -211,
+          -13.4
+        ]
+      },
+      {
+        "radius": 3.5,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -160,
+          -29
+        ]
+      },
+      {
+        "radius": 3.4,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -127,
+          -3.6
+        ]
+      },
+      {
+        "radius": 3.9,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -111,
+          -30
+        ]
+      },
+      {
+        "radius": 3.3,
+        "erase": true,
+        "surface": "turf-worn",
+        "points": [
+          -105,
+          10
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -119.953,
+          -12.514,
+          -119.786,
+          -11.141,
+          -122.339,
+          -11.909,
+          -124.116,
+          -11.735,
+          -125.182,
+          -12.977,
+          -127.484,
+          -13.149,
+          -129.111,
+          -13.048,
+          -131.543,
+          -14.611,
+          -132.054,
+          -15.857,
+          -132.672,
+          -17.781,
+          -133.252,
+          -18.704,
+          -131.184,
+          -18.765,
+          -130.761,
+          -19.826,
+          -130.626,
+          -20.913,
+          -128.792,
+          -20.436,
+          -127.477,
+          -20.858,
+          -125.683,
+          -19.991,
+          -124.273,
+          -18.382,
+          -122.543,
+          -16.918,
+          -121.721,
+          -16.282,
+          -119.95,
+          -14.331,
+          -120.501,
+          -13.918
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -120.239,
+          6.393,
+          -122.633,
+          6.168,
+          -122.848,
+          7.364,
+          -123.898,
+          7.162,
+          -125.843,
+          5.759,
+          -127.502,
+          6.078,
+          -129.102,
+          5.071,
+          -130.307,
+          4.679,
+          -132.163,
+          2.712,
+          -131.652,
+          1.843,
+          -131.635,
+          1.051,
+          -130.993,
+          0.423,
+          -131.779,
+          -0.5,
+          -130.815,
+          -1.763,
+          -129.82,
+          -1.416,
+          -127.385,
+          -0.119,
+          -125.553,
+          -0.656,
+          -124.152,
+          0.8,
+          -123.753,
+          1.688,
+          -122.753,
+          2.907,
+          -121.689,
+          4.025,
+          -120.333,
+          5.636
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -114.752,
+          -6.683,
+          -114.447,
+          -5.853,
+          -114.427,
+          -4.674,
+          -115.262,
+          -3.426,
+          -116.999,
+          -2.837,
+          -117.751,
+          -1.514,
+          -118.869,
+          -0.789,
+          -120.17,
+          0.187,
+          -122.024,
+          1.017,
+          -123.068,
+          0.398,
+          -124.212,
+          0.811,
+          -124.079,
+          -0.714,
+          -124.915,
+          -0.746,
+          -123.98,
+          -1.85,
+          -123.419,
+          -3.304,
+          -123.76,
+          -3.887,
+          -121.934,
+          -5.551,
+          -121.146,
+          -5.722,
+          -119.278,
+          -5.975,
+          -118.343,
+          -6.862,
+          -116.476,
+          -7.108,
+          -116.351,
+          -6.38
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -105.698,
+          -26.984,
+          -106.596,
+          -26.067,
+          -107.277,
+          -25.262,
+          -108.826,
+          -25.369,
+          -109.956,
+          -25.497,
+          -111.292,
+          -25.302,
+          -112.509,
+          -25.355,
+          -115.499,
+          -25.48,
+          -115.383,
+          -27.008,
+          -115.77,
+          -27.488,
+          -115.615,
+          -28.743,
+          -114.907,
+          -29.424,
+          -116.563,
+          -31.357,
+          -115.835,
+          -31.644,
+          -114.063,
+          -32.495,
+          -112.453,
+          -31.889,
+          -111.115,
+          -32.947,
+          -109.912,
+          -31.884,
+          -109.23,
+          -30.5,
+          -107.503,
+          -30.406,
+          -105.658,
+          -29.325,
+          -106.119,
+          -28.493
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -146.051,
+          -27.501,
+          -144.822,
+          -26.41,
+          -145.434,
+          -25.093,
+          -145.981,
+          -24.64,
+          -147.821,
+          -23.463,
+          -148.359,
+          -22.001,
+          -149.601,
+          -21.974,
+          -150.766,
+          -20.983,
+          -151.933,
+          -21.897,
+          -153.108,
+          -21.237,
+          -154.658,
+          -22.026,
+          -154.234,
+          -23.09,
+          -154.661,
+          -24.091,
+          -154.358,
+          -25.291,
+          -154.502,
+          -26.621,
+          -154.102,
+          -27.27,
+          -152.856,
+          -27.949,
+          -151.502,
+          -28.141,
+          -150.219,
+          -27.81,
+          -149.111,
+          -28.691,
+          -147.237,
+          -29.254,
+          -146.501,
+          -28.557
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -181.832,
+          -59.837,
+          -182.357,
+          -58.767,
+          -182.567,
+          -57.759,
+          -182.626,
+          -56.411,
+          -184.45,
+          -55.35,
+          -184.334,
+          -53.735,
+          -186.739,
+          -52.359,
+          -189.528,
+          -50.888,
+          -191.518,
+          -52.105,
+          -192.903,
+          -51.391,
+          -194.306,
+          -52.693,
+          -194.133,
+          -53.564,
+          -195.862,
+          -54.597,
+          -195.362,
+          -55.52,
+          -194.569,
+          -57.079,
+          -192.152,
+          -58.257,
+          -192.079,
+          -60.545,
+          -189.193,
+          -61.209,
+          -187.093,
+          -60.613,
+          -186.087,
+          -60.969,
+          -183.626,
+          -61.11,
+          -183.039,
+          -60.997
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -189.45,
+          -45.979,
+          -190.024,
+          -45.357,
+          -190.904,
+          -44.835,
+          -191.447,
+          -44.605,
+          -192.994,
+          -45.06,
+          -193.698,
+          -44.233,
+          -194.67,
+          -45.338,
+          -196.618,
+          -45.654,
+          -196.998,
+          -46.673,
+          -197.215,
+          -48.048,
+          -198.352,
+          -48.703,
+          -196.172,
+          -49.039,
+          -196.291,
+          -50.143,
+          -195.964,
+          -50.892,
+          -194.812,
+          -50.941,
+          -193.598,
+          -51,
+          -192.654,
+          -51.937,
+          -191.354,
+          -50.069,
+          -190.975,
+          -49.355,
+          -188.761,
+          -48.868,
+          -188.403,
+          -47.796,
+          -188.765,
+          -46.473
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-straw",
+        "points": [
+          -207.785,
+          -16.402,
+          -207.885,
+          -15.544,
+          -209.717,
+          -15.19,
+          -211.004,
+          -16.073,
+          -213.077,
+          -17.232,
+          -214.267,
+          -16.976,
+          -216.147,
+          -18.246,
+          -217.905,
+          -18.859,
+          -216.788,
+          -20.383,
+          -217.173,
+          -21.684,
+          -217.388,
+          -22.937,
+          -216.084,
+          -23.265,
+          -216.026,
+          -24.964,
+          -215.332,
+          -25.464,
+          -213.972,
+          -24.772,
+          -212.032,
+          -23.975,
+          -210.645,
+          -24.364,
+          -210.007,
+          -23.201,
+          -208.893,
+          -21.079,
+          -207.578,
+          -19.772,
+          -207.86,
+          -19.268,
+          -206.32,
+          -17.249
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          -205.813,
+          5.699,
+          -214.506,
+          0.963,
+          -214.746,
+          0.149,
+          -211.015,
+          -6.701,
+          -209.93,
+          -7.021,
+          -201.456,
+          -2.404,
+          -201.176,
+          -1.455,
+          -204.931,
+          5.439
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          -170.591,
+          -35.887,
+          -161.235,
+          -32.081,
+          -160.906,
+          -31.299,
+          -164.241,
+          -23.102,
+          -165.283,
+          -22.662,
+          -174.407,
+          -26.374,
+          -174.792,
+          -27.286,
+          -171.438,
+          -35.53
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          147.803,
+          22.607,
+          157.614,
+          15.698,
+          158.45,
+          15.843,
+          164.208,
+          24.018,
+          164.015,
+          25.133,
+          154.408,
+          31.899,
+          153.433,
+          31.73,
+          147.646,
+          23.513
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          210.852,
+          -72.707,
+          214.08,
+          -83.276,
+          214.829,
+          -83.674,
+          224.488,
+          -80.724,
+          225.02,
+          -79.725,
+          221.865,
+          -69.396,
+          220.991,
+          -68.931,
+          211.284,
+          -71.896
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          193.025,
+          85.198,
+          181.089,
+          85.772,
+          180.461,
+          85.202,
+          179.97,
+          75.013,
+          180.731,
+          74.176,
+          192.418,
+          73.613,
+          193.15,
+          74.279,
+          193.643,
+          84.517
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          138.866,
+          27.586,
+          145.407,
+          24.346,
+          146.211,
+          24.617,
+          149.807,
+          31.875,
+          149.445,
+          32.947,
+          143.128,
+          36.077,
+          142.19,
+          35.76,
+          138.572,
+          28.457
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          199.101,
+          20.33,
+          202.625,
+          27.288,
+          202.361,
+          28.094,
+          196.116,
+          31.257,
+          195.041,
+          30.905,
+          191.63,
+          24.169,
+          191.938,
+          23.229,
+          198.228,
+          20.043
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          179.937,
+          -2.967,
+          183.766,
+          -9.065,
+          184.594,
+          -9.254,
+          190.86,
+          -5.318,
+          191.112,
+          -4.215,
+          187.416,
+          1.671,
+          186.451,
+          1.891,
+          180.142,
+          -2.071
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          161.875,
+          55.346,
+          169.416,
+          54.969,
+          170.045,
+          55.538,
+          170.382,
+          62.28,
+          169.623,
+          63.119,
+          162.332,
+          63.483,
+          161.598,
+          62.819,
+          161.258,
+          56.028
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          171.438,
+          84.913,
+          163,
+          85.349,
+          162.369,
+          84.781,
+          161.959,
+          76.841,
+          162.717,
+          76.001,
+          170.906,
+          75.578,
+          171.641,
+          76.241,
+          172.054,
+          84.23
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          198.641,
+          37.848,
+          198.112,
+          30.216,
+          198.669,
+          29.576,
+          205.353,
+          29.113,
+          206.206,
+          29.856,
+          206.718,
+          37.238,
+          206.068,
+          37.985,
+          199.334,
+          38.452
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          179.464,
+          -30.597,
+          186.199,
+          -30.145,
+          186.757,
+          -29.506,
+          186.295,
+          -22.621,
+          185.443,
+          -21.877,
+          178.958,
+          -22.312,
+          178.306,
+          -23.057,
+          178.772,
+          -29.992
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          196.879,
+          -63.849,
+          194.812,
+          -57.004,
+          194.064,
+          -56.603,
+          188.033,
+          -58.424,
+          187.499,
+          -59.421,
+          189.493,
+          -66.027,
+          190.365,
+          -66.494,
+          196.444,
+          -64.659
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "turf-neat",
+        "points": [
+          176.171,
+          56.226,
+          183.867,
+          55.995,
+          184.485,
+          56.577,
+          184.686,
+          63.274,
+          183.91,
+          64.098,
+          176.464,
+          64.321,
+          175.743,
+          63.642,
+          175.541,
+          56.895
+        ]
       }
     ],
     "walkways": [
@@ -4907,6 +5930,188 @@
             -4.031
           ]
         ]
+      },
+      {
+        "id": "vk-sudden-foam-entry",
+        "name": "Sudden Foam entrance from Juniper Cove Crescent",
+        "width": 4.45,
+        "surface": "concrete",
+        "color": "Slate",
+        "points": [
+          [
+            107.145,
+            -27.281
+          ],
+          [
+            107.271,
+            -25.897
+          ]
+        ]
+      },
+      {
+        "id": "vk-sudden-foam-exit",
+        "name": "Sudden Foam exit onto Laurel Terrace",
+        "width": 4.45,
+        "surface": "concrete",
+        "color": "Slate",
+        "points": [
+          [
+            108.729,
+            -9.803
+          ],
+          [
+            108.86,
+            -8.369
+          ]
+        ]
+      },
+      {
+        "id": "vk-juniper-pocket-walk",
+        "name": "Juniper pocket garden walk",
+        "width": 1.52,
+        "surface": "concrete",
+        "points": [
+          [
+            91.3,
+            -32.9
+          ],
+          [
+            91.3,
+            -35.45
+          ],
+          [
+            92.2,
+            -36.73
+          ]
+        ]
+      },
+      {
+        "id": "vk-seagrape-promenade",
+        "name": "Seagrape Ocean Promenade",
+        "width": 4.2,
+        "surface": "promenade",
+        "points": [
+          [
+            -24,
+            75.1
+          ],
+          [
+            -24,
+            80.6
+          ],
+          [
+            -21.5,
+            84.1
+          ],
+          [
+            -15.5,
+            85
+          ],
+          [
+            -8,
+            83.3
+          ],
+          [
+            -1,
+            81.5
+          ],
+          [
+            6.5,
+            78.7
+          ],
+          [
+            11.5,
+            75.6
+          ],
+          [
+            14.9,
+            71.1
+          ],
+          [
+            15.1,
+            67.4
+          ]
+        ]
+      },
+      {
+        "id": "vk-seagrape-promenade-west-access",
+        "name": "Ocean Promenade • Seagrape Gate",
+        "width": 2.15,
+        "surface": "promenade",
+        "points": [
+          [
+            -11.1,
+            58
+          ],
+          [
+            -10.1,
+            62
+          ],
+          [
+            -10.45,
+            68.3
+          ],
+          [
+            -11.15,
+            75.7
+          ],
+          [
+            -12.4,
+            83.7
+          ]
+        ]
+      },
+      {
+        "id": "vk-seagrape-promenade-east-access",
+        "name": "Ocean Promenade • Sundial Gate",
+        "width": 2.15,
+        "surface": "promenade",
+        "points": [
+          [
+            8.15,
+            54.3
+          ],
+          [
+            7.9,
+            61.4
+          ],
+          [
+            8.5,
+            68
+          ],
+          [
+            10.6,
+            74.6
+          ]
+        ]
+      },
+      {
+        "id": "vk-sundial-pier-access",
+        "name": "Sundial Pier · Promenade Gate",
+        "width": 2.8,
+        "surface": "promenade",
+        "points": [
+          [
+            43.2,
+            59.5
+          ],
+          [
+            43.4,
+            62
+          ],
+          [
+            43.9,
+            65.1
+          ],
+          [
+            44.3,
+            68.6
+          ],
+          [
+            44.17,
+            71.22
+          ]
+        ]
       }
     ]
   },
@@ -4928,7 +6133,7 @@
       {
         "id": "vk-jake-beach-lane",
         "name": "Blue Stilt Beach Lane",
-        "type": "dirt",
+        "type": "sand",
         "sidewalk": "none",
         "median": "double_yellow",
         "crosswalks": false,
@@ -7076,7 +8281,6 @@
       "5,5": "housing-rich",
       "5,6": "housing-rich",
       "5,7": "commercial-budget",
-      "5,8": "commercial-budget",
       "6,-6": "commercial-premium",
       "6,-5": "commercial-premium",
       "6,-4": "commercial-premium",
@@ -7152,7 +8356,6 @@
       "10,7": "housing-rich",
       "10,8": "housing-rich",
       "10,9": "housing-rich",
-      "11,-5": "commercial-premium",
       "11,-4": "commercial-premium",
       "11,-3": "commercial-premium",
       "11,-2": "commercial-premium",
@@ -7532,7 +8735,8 @@
       "12,5": "civic",
       "13,3": "civic",
       "13,4": "civic",
-      "13,5": "civic"
+      "13,5": "civic",
+      "11,-5": "greenbelt"
     }
   },
   "ground": {
@@ -7625,6 +8829,16 @@
       },
       {
         "objectId": "added-5-house-donutShop",
+        "autoFence": false
+      },
+      {
+        "objectId": "vk-lot-249",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "vk-lot-99",
+        "driveway": false,
         "autoFence": false
       }
     ],
@@ -7962,10 +9176,10 @@
       "pos": [
         -208.248,
         0,
-        -1.626
+        -0.126
       ],
-      "rotY": 2.59,
-      "scale": 0.857,
+      "rotY": 2.643,
+      "scale": 0.82,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -7974,7 +9188,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_ref4",
+      "assetType": "house:suncoast_lanai_court",
       "seed": 6205
     },
     {
@@ -8012,8 +9226,8 @@
         0,
         -29.83
       ],
-      "rotY": -0.31,
-      "scale": 0.855,
+      "rotY": -0.386,
+      "scale": 0.82,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -8022,8 +9236,8 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_ref3",
-      "seed": 6208
+      "assetType": "house:biscayne_l_wing",
+      "seed": 6209
     },
     {
       "id": "vk-lot-9",
@@ -8292,7 +9506,7 @@
     {
       "id": "vk-lot-25",
       "source": "added",
-      "name": "Citrus Dayboat Fish Market",
+      "name": "Last Cast Bait & Trophy Wall",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8301,8 +9515,8 @@
         40.91
       ],
       "rotY": -2.769,
-      "scale": 0.94,
-      "assetType": "house:viceNetMarket",
+      "scale": 0.84,
+      "assetType": "house:fishermansTrophyWall",
       "seed": 6225
     },
     {
@@ -8324,8 +9538,8 @@
     {
       "id": "vk-lot-28",
       "source": "added",
-      "name": "Citrus Dayboat Fish Market",
-      "category": "building",
+      "name": "Citrus Nets & Rigging Laydown",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -10.93,
@@ -8333,24 +9547,24 @@
         28.61
       ],
       "rotY": -1.134,
-      "scale": 0.94,
-      "assetType": "house:viceNetMarket",
+      "scale": 1.05,
+      "assetType": "house:mb-net",
       "seed": 6228
     },
     {
       "id": "vk-lot-30",
       "source": "added",
-      "name": "Citrus Dayboat Fish Market",
+      "name": "Future Luxury Condos",
       "category": "building",
       "deleted": false,
       "pos": [
-        -0.4,
+        -1.62,
         0,
-        26.31
+        26.815
       ],
-      "rotY": 0.515,
-      "scale": 0.94,
-      "assetType": "house:viceNetMarket",
+      "rotY": 0.549,
+      "scale": 0.82,
+      "assetType": "house:futureLuxuryCondos",
       "seed": 6230
     },
     {
@@ -8596,8 +9810,8 @@
         0,
         23.5
       ],
-      "rotY": 0.53,
-      "scale": 0.847,
+      "rotY": 0.614,
+      "scale": 1,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -8606,7 +9820,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_ref1",
+      "assetType": "house:palm_bend_garage_house",
       "seed": 6252
     },
     {
@@ -8788,8 +10002,8 @@
         0,
         -76.37
       ],
-      "rotY": 1.19,
-      "scale": 0.997,
+      "rotY": 1.274,
+      "scale": 1,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -8798,7 +10012,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_ref3",
+      "assetType": "house:coral_split_level",
       "seed": 6266
     },
     {
@@ -9071,16 +10285,16 @@
     {
       "id": "vk-lot-82",
       "source": "added",
-      "name": "Juniper 169 · Streetfront",
+      "name": "Peel Stop Orange Stand",
       "category": "building",
       "deleted": false,
       "pos": [
-        -94.24,
+        -95.05,
         0,
-        5.911
+        5.78
       ],
       "rotY": 1.275,
-      "scale": 0.891,
+      "scale": 0.69,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -9089,7 +10303,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:fishStand",
+      "assetType": "house:peelStop",
       "seed": 6282
     },
     {
@@ -9127,17 +10341,17 @@
     {
       "id": "vk-lot-88",
       "source": "added",
-      "name": "Citrus Dayboat Fish Market",
-      "category": "building",
+      "name": "Redban Tackle Sorting Yard",
+      "category": "flat",
       "deleted": false,
       "pos": [
-        -26,
+        -26.88,
         0,
         -8
       ],
-      "rotY": 0.142,
-      "scale": 0.94,
-      "assetType": "house:randomAny",
+      "rotY": 0.14,
+      "scale": 0.86,
+      "assetType": "house:rh-porch-walk",
       "seed": 11823
     },
     {
@@ -9263,18 +10477,18 @@
     {
       "id": "vk-lot-99",
       "source": "added",
-      "name": "Pearl Bakery & Coffee",
+      "name": "Refund Pelican",
       "category": "building",
       "deleted": false,
       "pos": [
-        81.07,
+        81.2,
         0,
-        -39.23
+        -36.28
       ],
-      "rotY": -0.007,
-      "scale": 0.91,
-      "assetType": "house:vicePearlBakery",
-      "seed": 6299
+      "rotY": 0.015,
+      "scale": 0.72,
+      "assetType": "house:refund_pelican",
+      "seed": 6150
     },
     {
       "id": "vk-lot-100",
@@ -9299,22 +10513,6 @@
       },
       "assetType": "house:diner",
       "seed": 6300
-    },
-    {
-      "id": "vk-lot-101",
-      "source": "added",
-      "name": "Pearl Bakery & Coffee",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        93.94,
-        0,
-        -37.96
-      ],
-      "rotY": 0.096,
-      "scale": 0.91,
-      "assetType": "house:vicePearlBakery",
-      "seed": 6301
     },
     {
       "id": "vk-lot-108",
@@ -9837,22 +11035,6 @@
       "seed": 6358
     },
     {
-      "id": "vk-lot-162",
-      "source": "added",
-      "name": "Sundial Net and Gear Shed",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        43.83,
-        0,
-        66.35
-      ],
-      "rotY": 2.649,
-      "scale": 0.92,
-      "assetType": "house:viceNetLoft",
-      "seed": 6362
-    },
-    {
       "id": "vk-lot-164",
       "source": "added",
       "name": "Seagrape 333",
@@ -10007,8 +11189,8 @@
         0,
         80.04
       ],
-      "rotY": -3.01,
-      "scale": 0.89,
+      "rotY": -3.093,
+      "scale": 1,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -10017,7 +11199,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_ref4",
+      "assetType": "house:suncoast_lanai_court",
       "seed": 6378
     },
     {
@@ -10207,8 +11389,8 @@
     {
       "id": "vk-lot-223",
       "source": "added",
-      "name": "Citrus Dayboat Fish Market",
-      "category": "building",
+      "name": "Citrus Market Loading Court",
+      "category": "flat",
       "deleted": false,
       "pos": [
         -7.368,
@@ -10216,8 +11398,8 @@
         4.826
       ],
       "rotY": -3.047,
-      "scale": 0.94,
-      "assetType": "house:viceNetMarket",
+      "scale": 0.35,
+      "assetType": "house:rh-lotwork",
       "seed": 6423
     },
     {
@@ -10312,34 +11494,18 @@
     {
       "id": "vk-lot-249",
       "source": "added",
-      "name": "Pearl Bakery & Coffee",
+      "name": "Sudden Foam",
       "category": "building",
       "deleted": false,
       "pos": [
-        104.96,
+        108,
         0,
-        -21.65
+        -17.85
       ],
-      "rotY": -2.987,
-      "scale": 0.91,
-      "assetType": "house:vicePearlBakery",
-      "seed": 6449
-    },
-    {
-      "id": "vk-lot-258",
-      "source": "added",
-      "name": "Pearl Bakery & Coffee",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        103.007,
-        0,
-        -14.906
-      ],
-      "rotY": 0.034,
-      "scale": 0.91,
-      "assetType": "house:vicePearlBakery",
-      "seed": 6458
+      "rotY": 3.232,
+      "scale": 0.74,
+      "assetType": "house:sudden_foam",
+      "seed": 5946
     },
     {
       "id": "vk-lot-263",
@@ -10368,7 +11534,7 @@
     {
       "id": "vk-lot-274",
       "source": "added",
-      "name": "Aster Daily Catch",
+      "name": "Brain Freeze Bureau",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -10377,8 +11543,8 @@
         42.02
       ],
       "rotY": -0.234,
-      "scale": 0.94,
-      "assetType": "house:viceNetMarket",
+      "scale": 0.86,
+      "assetType": "house:brain_freeze_bureau",
       "seed": 6474
     },
     {
@@ -10804,22 +11970,6 @@
       "scale": 1.079,
       "assetType": "bush",
       "seed": 7462
-    },
-    {
-      "id": "vk-green-125",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        99.901,
-        0,
-        -19.404
-      ],
-      "rotY": 0.217,
-      "scale": 0.87,
-      "assetType": "grass",
-      "seed": 7464
     },
     {
       "id": "vk-green-144",
@@ -11260,9 +12410,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        14.15,
+        18.65,
         0,
-        71.563
+        71.3
       ],
       "rotY": 3.599,
       "scale": 0.747,
@@ -11836,9 +12986,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        15.389,
+        17.6,
         0,
-        65.746
+        65.6
       ],
       "rotY": 1.799,
       "scale": 1.066,
@@ -12278,22 +13428,6 @@
       "seed": 7588
     },
     {
-      "id": "vk-green-1346",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        99.08,
-        0,
-        -18.899
-      ],
-      "rotY": 2.161,
-      "scale": 1.135,
-      "assetType": "grass",
-      "seed": 7591
-    },
-    {
       "id": "vk-green-1347",
       "source": "added",
       "name": "palm",
@@ -12412,9 +13546,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        9.847,
+        11.55,
         0,
-        68.439
+        69.3
       ],
       "rotY": 2.029,
       "scale": 0.783,
@@ -13212,9 +14346,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -23.8,
+        -24.65,
         0,
-        83
+        87
       ],
       "rotY": 5.742,
       "scale": 0.815,
@@ -13500,9 +14634,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        85.775,
+        87.3,
         0,
-        -38.283
+        -38.29
       ],
       "rotY": -0.01,
       "scale": 0.84,
@@ -15943,9 +17077,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        78.496,
+        76.93,
         0,
-        -33.02
+        -33.55
       ],
       "rotY": 3.135,
       "scale": 0.94,
@@ -16151,9 +17285,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        111.518,
+        113,
         0,
-        -25.533
+        -24.72
       ],
       "rotY": 0.194,
       "scale": 0.94,
@@ -17591,9 +18725,9 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        107.652,
+        111.5,
         0,
-        -10.843
+        -10.54
       ],
       "rotY": 3.129,
       "scale": 0.94,
@@ -22532,9 +23666,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -0.822,
+        1.25,
         0,
-        78.428
+        76.7
       ],
       "rotY": 3.781,
       "scale": 0.881,
@@ -22916,9 +24050,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        10.147,
+        4.9,
         0,
-        74.026
+        70.65
       ],
       "rotY": 6.173,
       "scale": 0.784,
@@ -22932,9 +24066,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        16.546,
+        16.55,
         0,
-        73.744
+        76.15
       ],
       "rotY": 0.064,
       "scale": 1.009,
@@ -23084,22 +24218,6 @@
       "scale": 1.071,
       "assetType": "grass",
       "seed": 27136
-    },
-    {
-      "id": "vk-home-brush-1138",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        110.057,
-        0,
-        -23.836
-      ],
-      "rotY": 3.767,
-      "scale": 1.044,
-      "assetType": "rust-tuft",
-      "seed": 27137
     },
     {
       "id": "vk-home-brush-1139",
@@ -23396,9 +24514,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -5.721,
+        -6.6,
         0,
-        83.829
+        86.2
       ],
       "rotY": 5.613,
       "scale": 0.813,
@@ -24660,9 +25778,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -12.159,
+        -13.95,
         0,
-        79.428
+        77.6
       ],
       "rotY": 5.661,
       "scale": 0.753,
@@ -25044,9 +26162,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        7.027,
+        5.35,
         0,
-        75.076
+        74.85
       ],
       "rotY": 4.418,
       "scale": 1.085,
@@ -25172,9 +26290,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -12.931,
+        -15.25,
         0,
-        83.029
+        79.75
       ],
       "rotY": 1.916,
       "scale": 0.845,
@@ -27364,7 +28482,7 @@
       "pos": [
         -17,
         0,
-        82.5
+        79.15
       ],
       "rotY": 5.326,
       "scale": 1,
@@ -27378,9 +28496,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
+        -0.45,
         0,
-        0,
-        81.5
+        77.35
       ],
       "rotY": 3.421,
       "scale": 1,
@@ -27394,9 +28512,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        4,
+        3.55,
         0,
-        82.5
+        84.15
       ],
       "rotY": 3.18,
       "scale": 1,
@@ -27410,7 +28528,7 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        13,
+        13.8,
         0,
         78
       ],
@@ -27554,9 +28672,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        190,
+        193,
         0,
-        81.5
+        83.5
       ],
       "rotY": 5.845,
       "scale": 1,
@@ -27586,9 +28704,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        191,
+        194.5,
         0,
-        79.5
+        80.75
       ],
       "rotY": 0.301,
       "scale": 1,
@@ -28079,6 +29197,793 @@
       "scale": 1,
       "assetType": "house:baitShop",
       "seed": 6398
+    },
+    {
+      "id": "vk-sundial-lookout-table",
+      "source": "added",
+      "name": "Sundial Pier lookout picnic",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        39.45,
+        0,
+        65.95
+      ],
+      "rotY": 0.47,
+      "scale": 1,
+      "assetType": "picnic",
+      "seed": 22661
+    },
+    {
+      "id": "vk-sundial-lookout-shower",
+      "source": "added",
+      "name": "Sundial Pier foot rinse",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        50.3,
+        0,
+        65.45
+      ],
+      "rotY": -1.02,
+      "scale": 0.82,
+      "assetType": "prop:beach-shower",
+      "seed": 22662
+    },
+    {
+      "id": "vk-sundial-lookout-bin",
+      "source": "added",
+      "name": "Sundial Pier cleanup bin",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        39,
+        0,
+        64.53
+      ],
+      "rotY": 0.47,
+      "scale": 0.75,
+      "assetType": "trash",
+      "seed": 22663
+    },
+    {
+      "id": "vk-lot-88-totes",
+      "source": "added",
+      "name": "Crates stacked in the Redban sorting yard",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -28.916,
+        0.075,
+        -8.117
+      ],
+      "rotY": 0.14,
+      "scale": 0.82,
+      "assetType": "house:mb-crate",
+      "seed": 12045,
+      "parentId": "vk-lot-88"
+    },
+    {
+      "id": "vk-lot-223-pallets",
+      "source": "added",
+      "name": "Fish pallets at the loading court",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -9.117,
+        0.075,
+        5.444
+      ],
+      "rotY": -3.047,
+      "scale": 0.73,
+      "assetType": "house:rh-pallets",
+      "seed": 6645,
+      "parentId": "vk-lot-223"
+    },
+    {
+      "id": "vk-lot-28-planter",
+      "source": "added",
+      "name": "Rain garden at the net yard",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -12.52,
+        0,
+        31.535
+      ],
+      "rotY": -1.134,
+      "scale": 0.71,
+      "assetType": "house:rh-planter",
+      "seed": 6450,
+      "parentId": "vk-lot-28"
+    },
+    {
+      "id": "vk-juniper-pocket-picnic",
+      "source": "added",
+      "name": "Juniper pocket garden bench",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        92.3,
+        0,
+        -37.95
+      ],
+      "rotY": 0.18,
+      "scale": 0.88,
+      "assetType": "picnic",
+      "seed": 6071
+    },
+    {
+      "id": "vk-juniper-pocket-palm",
+      "source": "added",
+      "name": "Juniper pocket garden shade palm",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        94.6,
+        0,
+        -39.13
+      ],
+      "rotY": -0.2,
+      "scale": 0.91,
+      "assetType": "palm",
+      "seed": 6072
+    },
+    {
+      "id": "vk-juniper-pocket-bush",
+      "source": "added",
+      "name": "Juniper pocket garden shrubs",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        90.65,
+        0,
+        -39.05
+      ],
+      "rotY": 0.15,
+      "scale": 0.94,
+      "assetType": "bush",
+      "seed": 6073
+    },
+    {
+      "id": "added-1-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -214.5,
+        0,
+        -52
+      ],
+      "rotY": 3.737,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 4206
+    },
+    {
+      "id": "added-2-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -215.5,
+        0,
+        -24
+      ],
+      "rotY": 5.631,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 18985
+    },
+    {
+      "id": "added-3-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -211.5,
+        0,
+        -8.5
+      ],
+      "rotY": 2.488,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 26791
+    },
+    {
+      "id": "added-4-foliage-palm-paper-lagoon",
+      "source": "added",
+      "name": "Paper Lagoon",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -152.5,
+        0,
+        -29
+      ],
+      "rotY": 4.806,
+      "scale": 1,
+      "assetType": "foliage:palm-paper-lagoon",
+      "seed": 20262
+    },
+    {
+      "id": "added-5-foliage-palm-retro-sunset",
+      "source": "added",
+      "name": "Retro Sunset",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -179.5,
+        0,
+        -26.5
+      ],
+      "rotY": 3.018,
+      "scale": 1,
+      "assetType": "foliage:palm-retro-sunset",
+      "seed": 97800
+    },
+    {
+      "id": "added-6-leafy",
+      "source": "added",
+      "name": "Leafy tree",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -172,
+        0,
+        -24
+      ],
+      "rotY": 2.925,
+      "scale": 1,
+      "assetType": "leafy",
+      "seed": 20850
+    },
+    {
+      "id": "added-7-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -146,
+        0,
+        -25.5
+      ],
+      "rotY": 4.319,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 12667
+    },
+    {
+      "id": "added-14-foliage-palm-poolside-pop",
+      "source": "added",
+      "name": "Poolside Pop",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -131,
+        0,
+        -40
+      ],
+      "rotY": 0.862,
+      "scale": 1,
+      "assetType": "foliage:palm-poolside-pop",
+      "seed": 66623
+    },
+    {
+      "id": "added-15-poinciana",
+      "source": "added",
+      "name": "Red tree",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -170.5,
+        0,
+        -59
+      ],
+      "rotY": 5.897,
+      "scale": 1,
+      "assetType": "poinciana",
+      "seed": 42145
+    },
+    {
+      "id": "added-16-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -161.5,
+        0,
+        -54
+      ],
+      "rotY": -0.4,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 36721
+    },
+    {
+      "id": "added-17-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -152.5,
+        0,
+        -49.5
+      ],
+      "rotY": 0.781,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 38510
+    },
+    {
+      "id": "added-18-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -155.5,
+        0,
+        -54
+      ],
+      "rotY": 1.098,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 92734
+    },
+    {
+      "id": "added-19-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -166.5,
+        0,
+        -57
+      ],
+      "rotY": 5.882,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 63373
+    },
+    {
+      "id": "added-20-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -147,
+        0,
+        -29
+      ],
+      "rotY": 6.55,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 20097
+    },
+    {
+      "id": "added-21-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -121,
+        0,
+        -12.5
+      ],
+      "rotY": 5.02,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 16833
+    },
+    {
+      "id": "added-22-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -130,
+        0,
+        -8.5
+      ],
+      "rotY": 1.67,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 37786
+    },
+    {
+      "id": "added-24-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -138.5,
+        0,
+        -4.5
+      ],
+      "rotY": 0.847,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 72257
+    },
+    {
+      "id": "added-25-foliage-palm-paper-lagoon",
+      "source": "added",
+      "name": "Paper Lagoon",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -111.5,
+        0,
+        2
+      ],
+      "rotY": 5.656,
+      "scale": 1,
+      "assetType": "foliage:palm-paper-lagoon",
+      "seed": 98026
+    },
+    {
+      "id": "added-26-poinciana",
+      "source": "added",
+      "name": "Red tree",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -126,
+        0,
+        4.5
+      ],
+      "rotY": 4.183,
+      "scale": 1,
+      "assetType": "poinciana",
+      "seed": 37442
+    },
+    {
+      "id": "added-27-foliage-palm-paper-lagoon",
+      "source": "added",
+      "name": "Paper Lagoon",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -109,
+        0,
+        16
+      ],
+      "rotY": 2.686,
+      "scale": 1,
+      "assetType": "foliage:palm-paper-lagoon",
+      "seed": 97195
+    },
+    {
+      "id": "added-28-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -118.5,
+        0,
+        10
+      ],
+      "rotY": 2.752,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 39071
+    },
+    {
+      "id": "added-29-poinciana",
+      "source": "added",
+      "name": "Red tree",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -117,
+        0,
+        3
+      ],
+      "rotY": 0.643,
+      "scale": 1,
+      "assetType": "poinciana",
+      "seed": 72406
+    },
+    {
+      "id": "added-30-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -126,
+        0,
+        -11
+      ],
+      "rotY": 2.47,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 61805
+    },
+    {
+      "id": "added-31-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -133,
+        0,
+        -4.5
+      ],
+      "rotY": 1.639,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 72710
+    },
+    {
+      "id": "added-32-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -126.5,
+        0,
+        -36
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 31805
+    },
+    {
+      "id": "added-33-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -112.5,
+        0,
+        -35
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 16764
+    },
+    {
+      "id": "added-35-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -106,
+        0,
+        -34
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 72293
+    },
+    {
+      "id": "added-37-foliage-palm-vk-coconut",
+      "source": "added",
+      "name": "Vice Key Coconut",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -102.5,
+        0,
+        -30.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-vk-coconut",
+      "seed": 5745
+    },
+    {
+      "id": "added-38-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -103,
+        0,
+        -27.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 21239
+    },
+    {
+      "id": "added-39-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -106.5,
+        0,
+        -32
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 20688
+    },
+    {
+      "id": "added-40-foliage-palm-windward-surf",
+      "source": "added",
+      "name": "Windward Surf",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -86.5,
+        0,
+        -20
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-surf",
+      "seed": 58058
+    },
+    {
+      "id": "added-41-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -80.5,
+        0,
+        -27
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 82881
+    },
+    {
+      "id": "added-42-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -84,
+        0,
+        -17.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 37234
+    },
+    {
+      "id": "added-43-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -87.5,
+        0,
+        -18
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 72459
+    },
+    {
+      "id": "added-44-foliage-palm-windward-arc",
+      "source": "added",
+      "name": "Windward • Breakwater Arc",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -92.5,
+        0,
+        -22.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-arc",
+      "seed": 83704
+    },
+    {
+      "id": "added-48-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -61,
+        0,
+        -26.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 82446
+    },
+    {
+      "id": "added-50-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -63,
+        0,
+        -25
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 17208
+    },
+    {
+      "id": "added-51-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -82,
+        0,
+        -30
+      ],
+      "rotY": 2.094,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 74169
+    },
+    {
+      "id": "added-52-foliage-palm-windward-s-bend",
+      "source": "added",
+      "name": "Windward • Tidal S-Bend",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -77.5,
+        0,
+        -32.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-s-bend",
+      "seed": 79681
+    },
+    {
+      "id": "added-53-foliage-palm-windward-low-lean",
+      "source": "added",
+      "name": "Windward • Storm Lean",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -64,
+        0,
+        -31.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "foliage:palm-windward-low-lean",
+      "seed": 86103
     }
   ],
   "pedestrians": {

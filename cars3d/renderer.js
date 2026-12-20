@@ -136,7 +136,10 @@ export class PixelCarRenderer {
     this.setSunAngle(options.sunAngle ?? 120, false);
 
     // Post-process fullscreen quad
-    this.normalMaterial = new THREE.MeshNormalMaterial();
+    // DoubleSide matches DoubleSide coachwork/foliage so back-wound panels
+    // are never culled in the normal pass (which lets opposing tires/interiors
+    // bleed outlines through windshields, roofs, and hoods).
+    this.normalMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -171,7 +174,7 @@ export class PixelCarRenderer {
 
   _setupPointerControls() {
     let dragging = false;
-    let dragMode = null; // "orbit" (left button) | "pan" (shift-left or middle button)
+    let dragMode = null; // "orbit" | "pan"
     let lastX = 0;
     let lastY = 0;
 
@@ -190,8 +193,17 @@ export class PixelCarRenderer {
       this.target.z += (-dx * rightZ + dy * upZ) * scale;
     };
 
-    // Suppress the browser's middle-click autoscroll and the context menu
-    // so middle-drag can pan unobstructed.
+    // Normal mouse-wheel zoom: normalize line/page deltas to pixels and use an
+    // exponential factor so every device zooms at roughly the same rate. Ctrl
+    // (trackpad pinch) gets a higher sensitivity so pinching still feels right.
+    const zoomBy = (delta, pinch = false) => {
+      const step = Math.max(-200, Math.min(200, delta));
+      const factor = Math.exp(-step * (pinch ? 0.01 : 0.0015));
+      this.zoom = Math.max(this.minimumZoom, Math.min(3.5, this.zoom * factor));
+    };
+
+    // Suppress the browser's middle-click autoscroll and the context menu so
+    // middle/right-drag can pan unobstructed.
     this.canvas.addEventListener("mousedown", (e) => {
       if (e.button === 1) e.preventDefault();
     });
@@ -201,14 +213,15 @@ export class PixelCarRenderer {
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      if (e.button === 1) {
-        // Middle button → pan
+      if (e.button === 0) {
+        // Left button orbits, except with Shift held (pan).
+        dragMode = e.shiftKey ? "pan" : "orbit";
+      } else if (e.button === 1 || e.button === 2) {
+        // Middle or right button pans (standard 3-button mouse convention).
         e.preventDefault();
         dragMode = "pan";
-      } else if (e.button === 0) {
-        dragMode = e.shiftKey ? "pan" : "orbit";
       } else {
-        return; // ignore other buttons (e.g. right-click)
+        return; // ignore any other buttons
       }
       dragging = true;
       lastX = e.clientX;
@@ -250,12 +263,11 @@ export class PixelCarRenderer {
       "wheel",
       (e) => {
         e.preventDefault();
-        if (e.deltaMode === 0 && !e.ctrlKey) {
-          panBy(e.deltaX, e.deltaY);
-        } else if (e.deltaY !== 0) {
-          const factor = e.deltaY > 0 ? 0.92 : 1.08;
-          this.zoom = Math.max(this.minimumZoom, Math.min(3.5, this.zoom * factor));
-        }
+        // Wheel always zooms (normal mouse behaviour). Trackpad pinch arrives
+        // as ctrl+wheel and is zoomed too, just with a higher sensitivity.
+        const h = this.canvas.clientHeight || window.innerHeight;
+        const deltaY = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1);
+        if (deltaY !== 0) zoomBy(deltaY, e.ctrlKey || e.metaKey);
         this._updateCamera();
         this.render();
       },

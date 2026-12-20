@@ -7,6 +7,7 @@ import {
   seedRoadPathsFromLegacy,
   sampleRoadCurve,
   computeRoadIntersections,
+  getRoadTypeSpec,
 } from "../../shared/road-network.js";
 import { createDefaultIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
 
@@ -57,6 +58,16 @@ describe("Editable road network schema, curves & intersections", () => {
     const fourWay = junctions.find((jc) => Math.abs(jc.x - -20) < 6);
     expect(fourWay).toBeTruthy();
     expect(fourWay.arms.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("beach sand track is a narrow unpaved variant of the dirt road", () => {
+    const sand = getRoadTypeSpec("sand");
+    const dirt = getRoadTypeSpec("dirt");
+    expect(sand.width).toBeLessThan(dirt.width);
+    expect(sand.surface).toBe("sand");
+    expect(sand.lineStyle).toBe(dirt.lineStyle);
+    expect(sand.lanes).toBe(1);
+    expect(sand.defaultSidewalk).toBe("none");
   });
 
   test("validates and normalizes all road types, sidewalks, and medians in island map schema", () => {

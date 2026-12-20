@@ -4,7 +4,7 @@
  * and map-editor.html (zero Three.js / DOM dependencies).
  */
 
-import { VEHICLE_IDS, VEHICLE_SPECS } from "./vehicle-catalog.js";
+import { VEHICLE_IDS, VEHICLE_SPECS, isPremiumVehicle } from "./vehicle-catalog.js";
 import { STORY_REGION, STORY_TAXI_DEPOT_ID } from "./story-anchors.js";
 import { PRESETS } from "../buildings3d/recipes.js";
 
@@ -170,7 +170,7 @@ export function normalizeParkingSpot(raw, index = 0) {
     ? [...new Set(raw.allowedCategories.filter((c) => typeof c === "string" && Object.hasOwn(PARKING_CATEGORY_BY_ID, c)))]
     : [];
   const allowedModels = Array.isArray(raw.allowedModels)
-    ? [...new Set(raw.allowedModels.filter((m) => typeof m === "string" && Object.hasOwn(VEHICLE_SPECS, m)))]
+    ? [...new Set(raw.allowedModels.filter((m) => typeof m === "string" && Object.hasOwn(VEHICLE_SPECS, m) && !isPremiumVehicle(m)))]
     : [];
   const spawnChance = round3(clampNum(raw.spawnChance, GENERIC_PARKING_SPAWN_CHANCE, 0, 1));
   const respawnDelay = Math.round(clampNum(raw.respawnDelay, 0, 0, 600));
@@ -289,13 +289,13 @@ export function getAllowedVehicleIdsForSpot(spot) {
   const out = new Set();
 
   for (const m of models) {
-    if (Object.hasOwn(VEHICLE_SPECS, m)) out.add(m);
+    if (Object.hasOwn(VEHICLE_SPECS, m) && !isPremiumVehicle(m)) out.add(m);
   }
   for (const catId of cats) {
     const cat = PARKING_CATEGORY_BY_ID[catId];
     if (!cat) continue;
     for (const id of VEHICLE_IDS) {
-      if (cat.match(VEHICLE_SPECS[id])) out.add(id);
+      if (!isPremiumVehicle(id) && cat.match(VEHICLE_SPECS[id])) out.add(id);
     }
   }
   return Array.from(out);

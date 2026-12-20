@@ -7,6 +7,8 @@ export function sidewalkRoutes(map, colliders) {
   const routes = [];
   const obstacles = colliders.filter(c => c.halfW >= 1 || c.halfD >= 1);
   for (const road of map.roads.paths) {
+    // Sand tracks carry no foot traffic either, even if given a sidewalk.
+    if (road.type === "sand") continue;
     const walk = getSidewalkSpec(road.sidewalk).extraWidth / 2;
     if (!walk) continue;
     const width = getRoadTypeSpec(road.type).width;

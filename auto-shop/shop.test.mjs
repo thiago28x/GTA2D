@@ -152,3 +152,25 @@ test("comparison uses installed parts and unlocks persist independently of insta
   assert(order.total>0);
   assert.equal(quote(car,record,before).changes.length,0);
 });
+
+test("Moonlight starts plain and previews only the bespoke wing, without charging or installing",()=>{
+  const moon=CARS.find(c=>c.id==="moonlight"), saved=blank(), record=saved.cars.moonlight;
+  const draft=stock(moon);
+  assert(moon.premiumOnly);
+  for(const key of ["paint","vinyl","decal","hood","wing","neon"]) assert.equal(draft.options[key],"stock");
+  assert.equal(draft.baseColor,"#8bce1e");
+  assert.equal(allowed(moon,"wing","gt"),false);
+  assert.equal(allowed(moon,"wing","moonlight-gt"),true);
+  assert.equal(allowed(car,"wing","moonlight-gt"),false);
+  draft.options.wing="moonlight-gt";
+  assert.deepEqual(dyno(moon,draft),dyno(moon,stock(moon)));
+  assert.equal(quote(moon,record,draft).previewOnly,true);
+  assert.equal(install(saved,moon,draft).ok,false);
+  assert.equal(saved.cash,START_CASH);
+  assert.equal(record.installed.options.wing,"stock");
+  record.installed=draft;
+  record.owned.wing=["stock","moonlight-gt"];
+  const loaded=loadSave({getItem:()=>JSON.stringify(saved)});
+  assert.equal(loaded.cars.moonlight.installed.options.wing,"stock");
+  assert.deepEqual(loaded.cars.moonlight.owned.wing,["stock"]);
+});

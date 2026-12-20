@@ -534,7 +534,7 @@ export function bridgeProfiles(map) {
   // Use the same convex deck outline for rendering and supporting vehicles.
   for (const entry of profiles.values()) {
     const { road, joins, heights, width } = entry;
-    if (!joins.length || getRoadTypeSpec(road.type).surface === "dirt") continue;
+    if (!joins.length || ["dirt", "sand"].includes(getRoadTypeSpec(road.type).surface)) continue;
     for (const start of [true, false]) {
       const height = start ? heights[0] : heights.at(-1);
       if (!height || !exposedRoadEnd(entry, start, profiles.values())) continue;

@@ -1143,7 +1143,7 @@ import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
-import { getVehicleSpec, pickWeightedVehicle, VEHICLE_IDS, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
+import { getVehicleSpec, isPremiumVehicle, pickWeightedVehicle, VEHICLE_IDS, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
   GENERIC_PARKING_SPAWN_CHANCE,
   PARKING_CATEGORIES,
@@ -3698,11 +3698,13 @@ const fenceEditor = createFenceEditor({
   readGround: () => siteGround,
   commitPaths(walkways) {
     const needsCoast = !currentTerrain.polygon;
+    const publicWalks = walks => (walks || []).filter(w => w.surface === "promenade");
+    const rerouteFences = JSON.stringify(publicWalks(currentTerrain.walkways)) !== JSON.stringify(publicWalks(walkways));
     if (needsCoast) terrainEditor.ensurePolygon();
     if (walkways.length) currentTerrain.walkways = walkways;
     else delete currentTerrain.walkways;
     island.rebuildWalkways({terrain: currentTerrain});
-    pushHistory({refreshGround: needsCoast});
+    pushHistory({refreshGround: needsCoast || rerouteFences});
   },
   commit(ground, objectId) {
     if (objectId) {
@@ -3857,7 +3859,7 @@ function paintFoliageAt(point, force = false) {
   const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
   if (!onCustomLand(x, z, 0, currentTerrain)) return;
   const onBeach = isBeachPoint(x, z);
-  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
+  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && !s.surface?.startsWith("turf-") && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
   const created = createAssetObject(onBeach && !isPalmAsset(type)
     ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
   if (!created) return;
@@ -3891,6 +3893,8 @@ function isBeachPoint(x, z) {
     };
     let beach = false;
     for (const stroke of terrain.beachStrokes) {
+      // Turf is an underlying color treatment, not a beach paint/erase operation.
+      if (stroke.surface?.startsWith("turf-")) continue;
       let inside = false;
       if (stroke.shape === "polygon") {
         const pts = stroke.points || [];
@@ -7004,6 +7008,7 @@ function buildParkingControlsOnce() {
   const dl = $("parkingModelDatalist");
   if (!dl.children.length) {
     for (const id of VEHICLE_IDS) {
+      if (isPremiumVehicle(id)) continue;
       const spec = VEHICLE_SPECS[id];
       const opt = document.createElement("option");
       opt.value = id;
@@ -7241,6 +7246,10 @@ $("btnAddSpotModel").addEventListener("click", () => {
     ? raw
     : VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase() === raw.toLowerCase()) ||
       VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase().includes(raw.toLowerCase()) || id.toLowerCase().includes(raw.toLowerCase()));
+  if (match && isPremiumVehicle(match)) {
+    setStatus(`${VEHICLE_SPECS[match].name} is premium only and cannot be a parked spawn.`);
+    return;
+  }
   if (!match) {
     setStatus(`No vehicle found matching "${raw}".`);
     return;
