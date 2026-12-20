@@ -68,6 +68,13 @@ export const SPECIAL_VEHICLE_CATALOG = [
   TOWN_BARGE,
   HOA_ENFORCER,
   { id: "wakeComplaint", name: "Wake Complaint", label: "60. Wake Complaint", length: 2.21, width: 0.87, height: 0.99, color: "#f62988" },
+  { id: "skyhawk", name: "Sessna Skyhog", label: "61. Sessna Skyhog", length: 3.7, width: 4.4, height: 1.55, color: "#f2f0e8" },
+  { id: "superCub", name: "Peeper Super Cub", label: "62. Peeper Super Cub", length: 3.3, width: 4.2, height: 1.6, color: "#f2b705" },
+  { id: "pitts", name: "Pits Special", label: "63. Pits Special", length: 3.0, width: 3.4, height: 1.6, color: "#c22222" },
+  { id: "cropDuster", name: "Krop Duster", label: "64. Krop Duster", length: 3.9, width: 4.6, height: 1.7, color: "#f2c018" },
+  { id: "goose", name: "Grumpman Goose", label: "65. Grumpman Goose", length: 4.3, width: 5.0, height: 1.85, color: "#f0ece2" },
+  { id: "mustang", name: "Pea-51 Mustank", label: "66. Pea-51 Mustank", length: 4.0, width: 4.3, height: 1.55, color: "#c9ced6" },
+  { id: "bonanza", name: "Beachcraft Banana", label: "67. Beachcraft Banana", length: 3.7, width: 4.2, height: 1.45, color: "#f0e6d2" },
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -788,6 +795,308 @@ function buildSeaplane(body, rotors) {
       tube(body, -0.3, 0.5, z, -0.3, 0.5, -z, 0.024, STEEL);
     }
     box(body, 0.2, 0.16, 0.03, teal, -1.16, 0.24, z); // water rudder
+  }
+}
+
+// ------------------------------------------------------------ small planes
+// Landplanes + one amphibian, same chibi scale as the seaplane
+// (length ~3-4.3, span ~3.4-5.0). Propellers join ctx.rotors (axis "x").
+
+function planeProp(body, rotors, x, y, z, { r = 0.6, blades = 2, tip = "#f2b705", spinner = null } = {}) {
+  const prop = new THREE.Group();
+  prop.position.set(x, y, z);
+  body.add(prop);
+  for (let i = 0; i < blades; i++) {
+    const blade = new THREE.Group();
+    blade.rotation.x = (i / blades) * Math.PI * 2 + 0.5;
+    prop.add(blade);
+    box(blade, 0.035, r, 0.13, "#2b2f36", 0, r * 0.52, 0);
+    if (tip) box(blade, 0.04, r * 0.22, 0.135, tip, 0, r * 0.92, 0);
+  }
+  if (spinner) {
+    const geo = new THREE.ConeGeometry(0.11, 0.32, 10);
+    geo.rotateZ(-Math.PI / 2);
+    addMesh(prop, geo, mat(spinner), 0.1, 0, 0);
+  } else {
+    cylX(prop, 0.07, 0.12, STEEL, 0.02, 0, 0, 8);
+  }
+  rotors.push({ group: prop, axis: "x", speed: 30 });
+  return prop;
+}
+
+function planeWing(body, { x, y, span, chord, color, tip = null, dihedral = 0.05, thick = 0.08 }) {
+  for (const s of [-1, 1]) {
+    box(body, chord, thick, span / 2, color, x, y + Math.abs(dihedral) * span * 0.22, s * span / 4, s * -dihedral, 0, 0);
+    if (tip) {
+      box(body, chord * 0.98, thick * 1.05, 0.44, tip,
+        x, y + Math.abs(dihedral) * span * 0.44, s * (span / 2 - 0.22), s * -dihedral, 0, 0);
+    }
+    // aileron hint along the trailing edge
+    box(body, chord * 0.3, thick * 0.5, span * 0.34, color,
+      x - chord * 0.38, y + Math.abs(dihedral) * span * 0.3, s * span * 0.31, s * -dihedral, 0, 0);
+  }
+}
+
+function planeTail(body, { x, y, finH, finColor, rudder = null, stabSpan, stabColor, finChord = 0.58 }) {
+  profile(body, [
+    [x + finChord * 0.55, y - 0.04], [x + finChord * 0.05, y + finH],
+    [x - finChord * 0.5, y + finH * 0.94], [x - finChord * 0.52, y - 0.06],
+  ], 0.09, finColor, { taper: 0 });
+  if (rudder) {
+    profile(body, [
+      [x - finChord * 0.18, y + finH * 0.9], [x - finChord * 0.5, y + finH * 0.92],
+      [x - finChord * 0.52, y], [x - finChord * 0.2, y],
+    ], 0.11, rudder, { taper: 0 });
+  }
+  box(body, 0.44, 0.055, stabSpan, stabColor, x - 0.06, y + 0.03, 0);
+  for (const s of [-1, 1]) box(body, 0.44, 0.06, 0.26, finColor, x - 0.06, y + 0.03, s * (stabSpan / 2 - 0.13));
+}
+
+function planeWheel(body, ctx, x, z, r, width = 0.15) {
+  const tex = createWheelTexture("#cfd5dc", false);
+  ctx.textures.push(tex);
+  const pivot = new THREE.Group();
+  pivot.position.set(x, r, z);
+  body.add(pivot);
+  const mesh = createCarWheel(r, width, mat("#17191f"), mat(tex));
+  pivot.add(mesh);
+  ctx.wheels.push({ pivot, mesh, isFront: false, radius: r });
+  return pivot;
+}
+
+/** Gear leg: strut from fuselage down to a wheel, optional wheel pant. */
+function gearLeg(body, ctx, { x, z, r, topX, topY, topZ, pant = null, width = 0.15 }) {
+  tube(body, topX, topY, topZ, x, r + 0.04, z, 0.032, STEEL);
+  planeWheel(body, ctx, x, z, r, width);
+  if (pant) {
+    profile(body, [
+      [x + r * 1.25, r + 0.02], [x + r * 0.7, r * 2 + 0.1], [x - r * 0.9, r * 2 + 0.06],
+      [x - r * 1.45, r + 0.04], [x - r * 0.4, r * 0.55],
+    ], width + 0.07, pant, { z, taper: 0.1 });
+  }
+}
+
+function buildSkyhawk(body, ctx) {
+  const white = "#f2f0e8";
+  const blue = "#28518f";
+  profile(body, [
+    [1.72, 0.78], [1.66, 1.05], [1.15, 1.16], [0.72, 1.34], [-0.25, 1.34],
+    [-1.1, 1.18], [-1.88, 1.08], [-1.92, 0.92], [-1.0, 0.72], [0.4, 0.56], [1.45, 0.58],
+  ], 0.72, white, { taper: 0.18, crown: 0.05 });
+  profile(body, [[1.68, 0.82], [0.4, 0.9], [-1.86, 1.0], [-1.88, 0.9], [0.2, 0.76], [1.5, 0.72]], 0.75, blue, { taper: 0.12, crown: 0 });
+  profile(body, [[1.02, 1.14], [0.7, 1.33], [0.05, 1.33], [0.05, 1.1]], 0.76, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) {
+    box(body, 0.4, 0.28, 0.03, GLASS, -0.32, 1.18, s * 0.37);
+    box(body, 0.3, 0.24, 0.03, GLASS, -0.78, 1.14, s * 0.35);
+  }
+  profile(body, [[1.74, 0.76], [1.68, 1.06], [1.3, 1.14], [1.3, 0.62]], 0.66, blue, { taper: 0.2, crown: 0.04 });
+  planeProp(body, ctx.rotors, 1.86, 0.92, 0, { r: 0.58, spinner: blue });
+  planeWing(body, { x: 0.28, y: 1.42, span: 4.4, chord: 0.78, color: white, tip: blue });
+  box(body, 0.82, 0.09, 0.78, white, 0.28, 1.44, 0);
+  for (const s of [-1, 1]) {
+    tube(body, 0.55, 0.66, s * 0.3, 0.42, 1.4, s * 1.35, 0.026, STEEL);
+    tube(body, -0.05, 0.66, s * 0.3, 0.1, 1.4, s * 1.35, 0.026, STEEL);
+  }
+  planeTail(body, { x: -1.78, y: 1.02, finH: 0.58, finColor: blue, rudder: white, stabSpan: 1.55, stabColor: white });
+  gearLeg(body, ctx, { x: 1.28, z: 0, r: 0.17, topX: 1.32, topY: 0.62, topZ: 0, pant: blue });
+  for (const s of [-1, 1]) {
+    gearLeg(body, ctx, { x: 0.02, z: s * 0.54, r: 0.21, topX: 0.1, topY: 0.62, topZ: s * 0.3, pant: blue });
+  }
+}
+
+function buildSuperCub(body, ctx) {
+  const yellow = "#f2b705";
+  const black = "#1e2128";
+  // Taildragger stance: nose high, tail low.
+  profile(body, [
+    [1.62, 0.92], [1.56, 1.22], [1.05, 1.34], [0.6, 1.52], [-0.3, 1.44],
+    [-1.15, 1.05], [-1.72, 0.82], [-1.74, 0.66], [-0.9, 0.62], [0.5, 0.66], [1.4, 0.74],
+  ], 0.66, yellow, { taper: 0.18, crown: 0.05 });
+  profile(body, [[1.58, 0.98], [0.3, 1.06], [-1.66, 0.8], [-1.68, 0.7], [0.2, 0.88], [1.42, 0.86]], 0.69, black, { taper: 0.12, crown: 0 });
+  profile(body, [[0.95, 1.3], [0.58, 1.5], [-0.15, 1.44], [-0.15, 1.18]], 0.7, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) box(body, 0.36, 0.3, 0.03, GLASS, -0.42, 1.28, s * 0.34);
+  profile(body, [[1.64, 0.9], [1.58, 1.24], [1.24, 1.3], [1.24, 0.76]], 0.6, yellow, { taper: 0.2, crown: 0.04 });
+  box(body, 0.3, 0.1, 0.4, black, 1.45, 1.3, 0); // anti-glare / cowl top
+  planeProp(body, ctx.rotors, 1.76, 1.06, 0, { r: 0.56 });
+  planeWing(body, { x: 0.3, y: 1.56, span: 4.2, chord: 0.8, color: yellow, tip: black });
+  box(body, 0.84, 0.09, 0.7, yellow, 0.3, 1.58, 0);
+  for (const s of [-1, 1]) {
+    tube(body, 0.6, 0.72, s * 0.28, 0.48, 1.52, s * 1.3, 0.026, black);
+    tube(body, -0.02, 0.72, s * 0.28, 0.12, 1.52, s * 1.3, 0.026, black);
+    // splayed bush gear with big tundra tires
+    tube(body, 0.72, 0.7, s * 0.26, 0.52, 0.34, s * 0.56, 0.034, yellow);
+    tube(body, 0.18, 0.68, s * 0.26, 0.52, 0.34, s * 0.56, 0.034, yellow);
+    planeWheel(body, ctx, 0.52, s * 0.58, 0.3, 0.26);
+  }
+  planeTail(body, { x: -1.6, y: 0.78, finH: 0.52, finColor: yellow, rudder: black, stabSpan: 1.45, stabColor: yellow });
+  tube(body, -1.58, 0.66, 0, -1.62, 0.12, 0, 0.026, STEEL);
+  planeWheel(body, ctx, -1.62, 0, 0.1, 0.09);
+}
+
+function buildPitts(body, ctx) {
+  const red = "#c22222";
+  const white = "#f6f2ea";
+  profile(body, [
+    [1.45, 0.72], [1.4, 1.02], [0.9, 1.12], [0.45, 1.2], [-0.35, 1.14],
+    [-1.25, 0.98], [-1.58, 0.9], [-1.6, 0.74], [-0.8, 0.6], [0.5, 0.52], [1.28, 0.56],
+  ], 0.62, red, { taper: 0.2, crown: 0.06 });
+  profile(body, [[1.42, 0.78], [0.2, 0.86], [-1.54, 0.92], [-1.56, 0.82], [0.1, 0.72], [1.3, 0.68]], 0.65, white, { taper: 0.12, crown: 0 });
+  // bubble canopy
+  profile(body, [[0.52, 1.12], [0.28, 1.38], [-0.42, 1.36], [-0.62, 1.1]], 0.52, GLASS, { taper: 0.3, crown: 0.08 });
+  profile(body, [[1.48, 0.7], [1.42, 1.04], [1.05, 1.1], [1.05, 0.58]], 0.58, red, { taper: 0.2, crown: 0.04 });
+  planeProp(body, ctx.rotors, 1.6, 0.88, 0, { r: 0.6, spinner: white });
+  // staggered biplane wings, white tips + red sunburst stripes
+  planeWing(body, { x: 0.48, y: 1.5, span: 3.4, chord: 0.62, color: red, tip: white, dihedral: 0.02 });
+  planeWing(body, { x: 0.24, y: 0.8, span: 3.2, chord: 0.62, color: red, tip: white, dihedral: 0.06 });
+  box(body, 0.66, 0.08, 0.62, red, 0.48, 1.52, 0);
+  for (const s of [-1, 1]) {
+    for (const z of [0.55, 1.25]) {
+      tube(body, 0.62, 0.86, s * z, 0.78, 1.46, s * z, 0.022, white);
+      tube(body, 0.02, 0.86, s * z, 0.2, 1.46, s * z, 0.022, white);
+      tube(body, 0.62, 0.86, s * z, 0.2, 1.46, s * z, 0.012, DARK); // flying wire
+    }
+    tube(body, 0.3, 1.18, s * 0.2, 0.55, 1.48, s * 0.3, 0.024, red); // cabane
+    gearLeg(body, ctx, { x: 0.55, z: s * 0.5, r: 0.22, topX: 0.45, topY: 0.62, topZ: s * 0.26, pant: red });
+  }
+  planeTail(body, { x: -1.48, y: 0.86, finH: 0.5, finColor: red, rudder: white, stabSpan: 1.3, stabColor: red });
+  tube(body, -1.5, 0.72, 0, -1.54, 0.1, 0, 0.024, STEEL);
+  planeWheel(body, ctx, -1.54, 0, 0.09, 0.08);
+}
+
+function buildCropDuster(body, ctx) {
+  const yellow = "#f2c018";
+  const blue = "#1d4e89";
+  profile(body, [
+    [1.85, 0.8], [1.78, 1.12], [1.2, 1.24], [0.55, 1.3], [0.1, 1.62],
+    [-0.55, 1.58], [-1.3, 1.2], [-1.95, 1.08], [-1.98, 0.9], [-1.0, 0.72], [0.6, 0.58], [1.6, 0.6],
+  ], 0.7, yellow, { taper: 0.16, crown: 0.05 });
+  profile(body, [[1.8, 0.84], [0.4, 0.92], [-1.92, 1.02], [-1.94, 0.9], [0.3, 0.78], [1.62, 0.74]], 0.73, blue, { taper: 0.12, crown: 0 });
+  // hopper ahead of the high cockpit
+  profile(body, [[0.95, 1.2], [0.62, 1.46], [0.18, 1.44], [0.18, 1.2]], 0.6, blue, { taper: 0.15, crown: 0.03 });
+  profile(body, [[0.14, 1.34], [-0.05, 1.6], [-0.52, 1.56], [-0.6, 1.3]], 0.58, GLASS, { taper: 0.22, crown: 0.04 });
+  profile(body, [[1.88, 0.78], [1.8, 1.14], [1.42, 1.22], [1.42, 0.64]], 0.64, yellow, { taper: 0.2, crown: 0.04 });
+  for (const s of [-1, 1]) {
+    tube(body, 1.55, 0.72, s * 0.3, 1.3, 0.58, s * 0.36, 0.035, "#3a4048"); // turboprop exhaust
+    box(body, 0.34, 0.26, 0.03, GLASS, -0.78, 1.32, s * 0.34);
+  }
+  planeProp(body, ctx.rotors, 2.0, 0.96, 0, { r: 0.66, blades: 3, spinner: blue });
+  planeWing(body, { x: 0.15, y: 0.74, span: 4.6, chord: 0.85, color: yellow, tip: blue, dihedral: 0.04 });
+  // spray boom behind the trailing edge with nozzle ticks
+  tube(body, -0.62, 0.6, -2.0, -0.62, 0.6, 2.0, 0.024, STEEL);
+  for (let i = 0; i < 11; i++) {
+    box(body, 0.05, 0.12, 0.04, blue, -0.62, 0.52, -1.9 + i * 0.38);
+  }
+  for (const s of [-1, 1]) {
+    tube(body, -0.3, 0.72, s * 0.3, -0.62, 0.62, s * 1.2, 0.02, STEEL);
+    gearLeg(body, ctx, { x: 0.62, z: s * 0.62, r: 0.28, topX: 0.5, topY: 0.66, topZ: s * 0.3, width: 0.2 });
+  }
+  planeTail(body, { x: -1.84, y: 1.0, finH: 0.66, finColor: blue, rudder: yellow, stabSpan: 1.6, stabColor: yellow });
+  tube(body, -1.86, 0.88, 0, -1.9, 0.12, 0, 0.026, STEEL);
+  planeWheel(body, ctx, -1.9, 0, 0.11, 0.09);
+}
+
+function buildGoose(body, ctx) {
+  const white = "#f0ece2";
+  const navy = "#1d3a5f";
+  // boat hull with a step, upswept tail
+  profile(body, [
+    [2.0, 0.72], [1.92, 1.08], [1.3, 1.3], [0.7, 1.44], [-0.4, 1.44],
+    [-1.5, 1.28], [-2.12, 1.18], [-2.16, 1.0], [-1.4, 0.78], [-0.2, 0.52],
+    [0.55, 0.44], [0.62, 0.58], [1.5, 0.5],
+  ], 0.86, white, { taper: 0.16, crown: 0.05 });
+  profile(body, [[1.96, 0.78], [0.4, 0.92], [-2.1, 1.1], [-2.12, 0.98], [0.3, 0.78], [1.7, 0.66]], 0.89, navy, { taper: 0.12, crown: 0 });
+  profile(body, [[1.9, 0.66], [0.62, 0.52], [0.58, 0.4], [-0.3, 0.46], [-1.5, 0.72], [-1.2, 0.6], [0.4, 0.38], [1.55, 0.44]], 0.8, navy, { taper: 0.14, crown: 0 });
+  profile(body, [[1.25, 1.26], [0.95, 1.42], [0.35, 1.42], [0.35, 1.2]], 0.88, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) {
+    for (const px of [-0.05, -0.5, -0.95]) cylZ(body, 0.09, 0.04, GLASS, px, 1.26, s * 0.44, 10);
+  }
+  planeWing(body, { x: 0.35, y: 1.56, span: 5.0, chord: 0.9, color: white, tip: navy, dihedral: 0.03 });
+  box(body, 0.94, 0.1, 0.9, white, 0.35, 1.58, 0);
+  // twin radial nacelles on the leading edge
+  for (const s of [-1, 1]) {
+    const z = s * 1.08;
+    cylX(body, 0.27, 0.95, navy, 0.62, 1.52, z, 12);
+    cylX(body, 0.29, 0.22, white, 1.02, 1.52, z, 12);
+    cylX(body, 0.2, 0.06, DARK, 1.14, 1.52, z, 12);
+    planeProp(body, ctx.rotors, 1.24, 1.52, z, { r: 0.56, blades: 3, spinner: navy });
+    // wingtip stabilizing float
+    profile(body, [
+      [0.95, 0.72], [0.8, 0.9], [0.1, 0.96], [-0.5, 0.9], [-0.6, 0.74], [0.2, 0.62],
+    ], 0.3, white, { z: s * 2.05, taper: 0.15 });
+    profile(body, [[0.88, 0.78], [0.1, 0.84], [-0.52, 0.8], [-0.4, 0.7], [0.5, 0.68]], 0.33, navy, { z: s * 2.05, taper: 0.1, crown: 0 });
+    tube(body, 0.55, 0.94, s * 2.05, 0.5, 1.52, s * 1.95, 0.024, STEEL);
+    tube(body, -0.05, 0.94, s * 2.05, 0.1, 1.52, s * 1.95, 0.024, STEEL);
+    // amphibian gear
+    gearLeg(body, ctx, { x: 0.55, z: s * 0.56, r: 0.2, topX: 0.6, topY: 0.62, topZ: s * 0.38 });
+  }
+  planeTail(body, { x: -1.98, y: 1.12, finH: 0.62, finColor: navy, rudder: white, stabSpan: 1.8, stabColor: white });
+  tube(body, -1.95, 0.95, 0, -1.98, 0.12, 0, 0.026, STEEL);
+  planeWheel(body, ctx, -1.98, 0, 0.11, 0.09);
+}
+
+function buildMustang(body, ctx) {
+  const silver = "#c9ced6";
+  const red = "#c22222";
+  const olive = "#4a5238";
+  profile(body, [
+    [1.92, 0.74], [1.86, 1.06], [1.3, 1.18], [0.7, 1.22], [0.2, 1.3],
+    [-0.55, 1.22], [-1.5, 1.06], [-1.98, 0.98], [-2.0, 0.82], [-1.0, 0.66], [0.6, 0.54], [1.65, 0.56],
+  ], 0.64, silver, { taper: 0.2, crown: 0.05 });
+  // red nose + anti-glare panel + exhaust stacks
+  profile(body, [[1.94, 0.72], [1.88, 1.08], [1.48, 1.16], [1.48, 0.6]], 0.6, red, { taper: 0.2, crown: 0.04 });
+  box(body, 0.85, 0.05, 0.34, olive, 1.05, 1.22, 0, 0, 0, -0.04);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) cylX(body, 0.028, 0.16, "#3a4048", 1.42 - i * 0.11, 1.02, s * 0.33, 6);
+  }
+  // bubble canopy
+  profile(body, [[0.42, 1.18], [0.12, 1.44], [-0.52, 1.42], [-0.78, 1.16]], 0.48, GLASS, { taper: 0.32, crown: 0.09 });
+  planeProp(body, ctx.rotors, 2.06, 0.92, 0, { r: 0.72, blades: 4, spinner: red });
+  planeWing(body, { x: 0.3, y: 0.72, span: 4.3, chord: 0.95, color: silver, tip: red, dihedral: 0.06 });
+  // invasion stripes on wings + rear fuselage
+  for (const s of [-1, 1]) {
+    box(body, 0.92, 0.09, 0.26, "#f6f2ea", 0.3, 0.83, s * 1.35, s * -0.06, 0, 0);
+    box(body, 0.92, 0.09, 0.26, DARK, 0.3, 0.86, s * 1.62, s * -0.06, 0, 0);
+    box(body, 0.92, 0.09, 0.26, "#f6f2ea", 0.3, 0.89, s * 1.89, s * -0.06, 0, 0);
+  }
+  profile(body, [[-1.05, 1.1], [-1.35, 1.05], [-1.35, 0.72], [-1.05, 0.7]], 0.58, "#f6f2ea", { taper: 0.1 });
+  profile(body, [[-1.35, 1.05], [-1.6, 1.02], [-1.6, 0.76], [-1.35, 0.72]], 0.54, DARK, { taper: 0.1 });
+  // radiator scoop under the rear fuselage
+  box(body, 0.55, 0.2, 0.34, silver, -0.55, 0.5, 0);
+  box(body, 0.1, 0.14, 0.28, DARK, -0.3, 0.5, 0);
+  planeTail(body, { x: -1.86, y: 0.94, finH: 0.56, finColor: silver, rudder: red, stabSpan: 1.6, stabColor: silver });
+  for (const s of [-1, 1]) {
+    gearLeg(body, ctx, { x: 0.72, z: s * 0.64, r: 0.26, topX: 0.55, topY: 0.68, topZ: s * 0.42, width: 0.17 });
+    box(body, 0.5, 0.34, 0.03, silver, 0.66, 0.42, s * 0.52); // gear door
+  }
+  tube(body, -1.82, 0.8, 0, -1.86, 0.12, 0, 0.026, STEEL);
+  planeWheel(body, ctx, -1.86, 0, 0.11, 0.09);
+}
+
+function buildBonanza(body, ctx) {
+  const cream = "#f0e6d2";
+  const maroon = "#7a2436";
+  profile(body, [
+    [1.78, 0.72], [1.7, 1.02], [1.15, 1.14], [0.65, 1.3], [-0.3, 1.3],
+    [-1.2, 1.12], [-1.9, 1.02], [-1.94, 0.86], [-1.0, 0.66], [0.5, 0.52], [1.5, 0.54],
+  ], 0.7, cream, { taper: 0.18, crown: 0.05 });
+  profile(body, [[1.74, 0.76], [0.4, 0.84], [-1.88, 0.96], [-1.9, 0.86], [0.2, 0.7], [1.55, 0.66]], 0.73, maroon, { taper: 0.12, crown: 0 });
+  profile(body, [[1.05, 1.12], [0.66, 1.29], [-0.1, 1.29], [-0.1, 1.06]], 0.74, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) box(body, 0.38, 0.26, 0.03, GLASS, -0.42, 1.14, s * 0.36);
+  profile(body, [[1.8, 0.7], [1.72, 1.04], [1.34, 1.12], [1.34, 0.58]], 0.64, maroon, { taper: 0.2, crown: 0.04 });
+  planeProp(body, ctx.rotors, 1.92, 0.88, 0, { r: 0.58, blades: 3, spinner: maroon });
+  planeWing(body, { x: 0.22, y: 0.66, span: 4.2, chord: 0.82, color: cream, tip: maroon, dihedral: 0.05 });
+  // signature V-tail: two angled surfaces, no fin/stabilizer
+  for (const s of [-1, 1]) {
+    const vGroup = new THREE.Group();
+    vGroup.position.set(-1.82, 0.98, 0);
+    vGroup.rotation.x = s * -0.68;
+    body.add(vGroup);
+    box(vGroup, 0.52, 0.06, 1.0, cream, 0, 0, s * 0.5);
+    box(vGroup, 0.52, 0.065, 0.28, maroon, 0, 0, s * 0.86);
+  }
+  gearLeg(body, ctx, { x: 1.3, z: 0, r: 0.16, topX: 1.34, topY: 0.58, topZ: 0 });
+  for (const s of [-1, 1]) {
+    gearLeg(body, ctx, { x: 0.05, z: s * 0.56, r: 0.2, topX: 0.12, topY: 0.6, topZ: s * 0.32 });
   }
 }
 
@@ -1710,6 +2019,13 @@ const BUILDERS = {
   townBarge: (body, ctx) => buildTownBarge(body, ctx, carWheels),
   hoaEnforcer: (body, ctx) => buildHoaEnforcer(body, ctx, carWheels),
   wakeComplaint: buildWakeComplaint,
+  skyhawk: buildSkyhawk,
+  superCub: buildSuperCub,
+  pitts: buildPitts,
+  cropDuster: buildCropDuster,
+  goose: buildGoose,
+  mustang: buildMustang,
+  bonanza: buildBonanza,
 };
 
 export function isSpecialVehicle(id) {

@@ -1315,7 +1315,7 @@ function getGarageVehicle() {
   const car = player.isInVehicle ? player.vehicle : null;
   if (!car || !car.netId || !net.isOnline || interiorState || !settingsOverlay.hidden ||
       wakeIntro?.playing || missionState?.travisScene || car.engineLocked || car.damage?.exploded ||
-      isWaterCapableVehicle(car.spec) || car.carId === "helicopter") return null;
+      isWaterCapableVehicle(car.spec) || car.spec?.category === "aircraft") return null;
   return isAtPayNSpray(car, garageLocation) ? car : null;
 }
 const paintGarage = garageLocation ? createPayNSpray({
@@ -3094,7 +3094,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
       halfW: v.halfW ?? 0.9,
       halfD: v.halfD ?? 1.85,
       heading: v.heading || 0,
-      assist: !isWaterCapableVehicle(v.spec) && v.carId !== "seaplane" && v.carId !== "helicopter",
+      assist: !isWaterCapableVehicle(v.spec) && v.spec?.category !== "aircraft",
       ref: v,
     });
   }

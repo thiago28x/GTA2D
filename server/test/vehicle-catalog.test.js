@@ -51,8 +51,8 @@ describe("Vehicle catalog & rarity", () => {
     expect(formatVehiclePrice(undefined)).toBe("");
   });
 
-  test("defines all 103 vehicles with valid physics, mass, HP, and suspension fields", () => {
-    expect(VEHICLE_IDS.length).toBe(103);
+  test("defines all 110 vehicles with valid physics, mass, HP, and suspension fields", () => {
+    expect(VEHICLE_IDS.length).toBe(110);
     const editorOnlyRides = [
       "barge3500", "pityCruiser", "astroNah", "virtueSignal",
       "screaminChicken", "townBarge", "hoaEnforcer", "wakeComplaint",
