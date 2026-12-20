@@ -152,26 +152,51 @@ function paintWorkshopPattern(ctx,kind,{name,width,length}) {
   }
   ctx.restore();
 }
-// Transparent itasha artwork, authored facing the nose (canvas right).
-// Preloaded once; a car previewed before it lands is rebuilt on arrival.
-const itashaImage=new Image();
-const itashaWaiters=new Set();
-let itashaReady=false;
-itashaImage.onload=()=>{itashaReady=true;for(const fn of itashaWaiters)fn();itashaWaiters.clear();};
-itashaImage.src=new URL("./itasha-ember-vinyl.webp",import.meta.url).href;
-function paintItashaEmber(ctx,{name}) {
-  if(name==="hood"){
-    // Flame slashes only on the hood; the racer herself stays on the doors.
-    ctx.save();
-    for(const [x,y,w,ink] of [[8,34,72,"#d63c14"],[14,27,66,"#f06423"],[22,20,54,"#ff8a3d"],[34,13,38,"#fff3e0"]]){
+// Transparent image vinyls, authored facing the nose (canvas right).
+// Preloaded once; a car previewed before its art lands is rebuilt on arrival.
+// Hood gets matching slashes only; the artwork itself stays on the doors.
+const IMAGE_VINYLS={
+  "itasha-ember":{src:new URL("./itasha-ember-vinyl.webp",import.meta.url).href,
+    hood:[[8,34,72,"#d63c14"],[14,27,66,"#f06423"],[22,20,54,"#ff8a3d"],[34,13,38,"#fff3e0"]]},
+  "tora-tiger":{src:new URL("./tora-tiger-vinyl.webp",import.meta.url).href,place:[0,-7,86,54],
+    hood:[[8,34,72,"#1c140e"],[14,27,66,"#d96a12"],[22,20,54,"#f07d18"],[34,13,38,"#fff3e0"]]},
+  "plasma-surge":{src:new URL("./plasma-surge-vinyl.webp",import.meta.url).href,place:[1,-4,98,58],
+    hood:[[8,34,72,"#2a0a6e"],[14,27,66,"#5b21d6"],[22,20,54,"#8b5cf6"],[34,13,38,"#f2eaff"]]},
+  "sakura-wink":{src:new URL("./sakura-wink-vinyl.webp",import.meta.url).href,place:[2,-2,96,54],
+    hood:[[8,34,72,"#d6337a"],[14,27,66,"#ff5fa2"],[22,20,54,"#29a7e8"],[34,13,38,"#fff0f7"]]},
+  "teal-diva":{src:new URL("./teal-diva-vinyl.webp",import.meta.url).href,place:[3,-13,97,68],
+    hood:[[8,34,72,"#0e7d76"],[14,27,66,"#17b8ad"],[22,20,54,"#ff2e88"],[34,13,38,"#eafffc"]]},
+  "ghost-maid":{src:new URL("./ghost-maid-vinyl.webp",import.meta.url).href,place:[1,-4,98,58],
+    hood:[[8,34,72,"#14532d"],[14,27,66,"#2e8b6e"],[22,20,54,"#9fb3ad"],[34,13,38,"#f4f7f7"]]},
+  // Hood-art vinyl: artwork on the hood panel, matching slashes on the sides.
+  "straw-captain":{hoodSrc:new URL("./straw-captain-hood.webp",import.meta.url).href,hoodPlace:[0,-6,100,62],
+    side:[[8,34,72,"#2e7fb8"],[14,27,66,"#5db9e8"],[22,20,54,"#bfe6f7"],[34,13,38,"#ffffff"]]},
+};
+const imageVinylWaiters=new Set();
+for(const entry of Object.values(IMAGE_VINYLS)){
+  for(const [key,src] of [["image",entry.src],["hoodImage",entry.hoodSrc]]){
+    if(!src)continue;
+    entry[key]=new Image();entry[key+"Ready"]=false;
+    entry[key].onload=()=>{entry[key+"Ready"]=true;for(const fn of imageVinylWaiters)fn();};
+    entry[key].src=src;
+  }
+}
+function paintImageVinyl(ctx,kind,{name}) {
+  const entry=IMAGE_VINYLS[kind];
+  const slashes=rows=>{ctx.save();
+    for(const [x,y,w,ink] of rows){
       ctx.fillStyle=ink;ctx.beginPath();
       ctx.moveTo(x,y);ctx.lineTo(x+w,y-7);ctx.lineTo(x+w-9,y-2);ctx.lineTo(x+7,y+4);ctx.closePath();ctx.fill();
     }
-    ctx.restore();
+    ctx.restore();};
+  if(name==="hood"){
+    if(entry.hoodImageReady){ctx.drawImage(entry.hoodImage,...entry.hoodPlace);return;}
+    if(entry.hood)slashes(entry.hood);
     return;
   }
-  if(name!=="side"||!itashaReady)return;
-  ctx.drawImage(itashaImage,5,-3,90,56);
+  if(name!=="side")return;
+  if(entry.imageReady){ctx.drawImage(entry.image,...(entry.place??[5,-3,90,56]));return;}
+  if(entry.side)slashes(entry.side);
 }
 
 function drawGraphic(ctx, kind, color, number, panel) {
@@ -183,7 +208,7 @@ function drawGraphic(ctx, kind, color, number, panel) {
   if(["circuit-breaker","rip-current","pixel-bloom"].includes(kind)){
     paintWorkshopPattern(ctx,kind,panel);return;
   }
-  if(kind==="itasha-ember"){paintItashaEmber(ctx,panel);return;}
+  if(IMAGE_VINYLS[kind]){paintImageVinyl(ctx,kind,panel);return;}
   ctx.save();
   ctx.fillStyle=color; ctx.strokeStyle=color;
   ctx.lineWidth=1.65;
@@ -309,8 +334,11 @@ const ORBIT_VIEWS = {
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
-    if(!itashaReady)itashaWaiters.add(()=>{
-      if(this.current?.setup.options.vinyl==="itasha-ember")this.setCar(this.current.car,this.current.setup);
+    imageVinylWaiters.add(()=>{
+      const entry=IMAGE_VINYLS[this.current?.setup.options.vinyl];
+      if(entry&&(entry.imageReady||entry.hoodImageReady)&&this.pendingImageVinyl===this.current.setup.options.vinyl){
+        this.pendingImageVinyl=null;this.setCar(this.current.car,this.current.setup);
+      }
     });
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -446,6 +474,7 @@ export class Garage {
   }
   setCar(car,setup){
     this.current={car,setup};
+    const _e=IMAGE_VINYLS[setup.options.vinyl];this.pendingImageVinyl=_e&&!(_e.imageReady||_e.hoodImageReady)?setup.options.vinyl:null;
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}

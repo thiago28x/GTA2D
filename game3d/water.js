@@ -27,6 +27,8 @@ const OCEAN_FRAG = /* glsl */ `
   uniform vec3 uCameraPos;
   uniform vec4 uMarshTint;
   uniform float uMarshEnabled;
+  uniform vec4 uBackwaterTint;
+  uniform bool uBackwaterEnabled;
   uniform float uSunIntensity;
   uniform float uTwilight;
   uniform float uNightAmount;
@@ -111,8 +113,17 @@ const OCEAN_FRAG = /* glsl */ `
     return sin(t * 3.14159265 * uMainCurveFreq) * uMainCurveAmp + t * uMainCurveTilt;
   }
 
+  // A second, independent wetland can make protected shallows look silty
+  // without changing the old Lowbank tint, shoreline geometry or water physics.
+  float backwaterAt(vec2 p) {
+    if (!uBackwaterEnabled) return 0.0;
+    vec2 offset = (p - uBackwaterTint.xy) / uBackwaterTint.zw;
+    return 1.0 - smoothstep(0.48, 1.0, dot(offset, offset));
+  }
+
   void main() {
     vec2 p = vWorldPos.xz;
+    float backwater = backwaterAt(p);
     // Keep the shore gradient while skipping animated water detail in editor motion.
     if (uMotionPreview) {
       float shore = islandShoreDist(p);
@@ -122,6 +133,7 @@ const OCEAN_FRAG = /* glsl */ `
         float marsh = 1.0 - smoothstep(0.64, 1.14, length((p - uMarshTint.xy) / uMarshTint.zw));
         simpleWater = mix(simpleWater, vec3(0.091, 0.138, 0.080), marsh * 0.95);
       }
+      simpleWater = mix(simpleWater, vec3(0.11, 0.24, 0.15), backwater * 0.82);
       gl_FragColor = vec4(simpleWater, 1.0);
       return;
     }
@@ -239,7 +251,14 @@ const OCEAN_FRAG = /* glsl */ `
 
     float foamMask = clamp(max(max(shoreFoam, seawallKiss * 0.85), pilingFoam * 0.9), 0.0, 1.0);
     foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
-    col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35));
+    col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35) * (1.0 - backwater * 0.76));
+
+    if (backwater > 0.0) {
+      vec3 silt = mix(vec3(0.045, 0.126, 0.097), vec3(0.185, 0.249, 0.094),
+        clamp(0.40 + 0.24 * nB - shoreDist * 0.057, 0.0, 1.0));
+      silt *= 1.0 - uNightAmount * 0.60;
+      col = mix(col, silt, backwater * 0.82);
+    }
 
     // This small sheltered marsh traps sediment. Fade it into the open bay
     // over several metres rather than changing the ocean or the beaches.
@@ -285,6 +304,8 @@ export class WaterSystem {
       uCameraPos: { value: new THREE.Vector3() },
       uMarshEnabled: { value:tCfg.marshTint?.length===4?1:0 },
       uMarshTint: { value:new THREE.Vector4(...(tCfg.marshTint ?? [0,0,1,1])) },
+      uBackwaterEnabled: { value: false },
+      uBackwaterTint: { value: new THREE.Vector4(0, 0, 1, 1) },
       uSunIntensity: { value: 1.0 },
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
@@ -326,6 +347,8 @@ export class WaterSystem {
     const u = this.sharedUniforms;
     u.uMarshEnabled.value=tCfg.marshTint?.length===4?1:0;
     u.uMarshTint.value.set(...(tCfg.marshTint ?? [0,0,1,1]));
+    u.uBackwaterEnabled.value = tCfg.backwaterTint?.length === 4;
+    u.uBackwaterTint.value.set(...(tCfg.backwaterTint ?? [0, 0, 1, 1]));
     u.uHalfLen.value = tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen;
     u.uBridgeExtent.value = Array.isArray(rCfg.paths) ? -2 : tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
     u.uHalfWidth.value = tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth;

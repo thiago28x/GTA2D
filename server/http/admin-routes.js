@@ -1,12 +1,14 @@
 import { validUsername } from "../auth/auth-service.js";
 import { totalXpForLevel } from "../../shared/crime-levels.js";
 import { isValidMesh } from "../../data/player-meshes.js";
+import { isReservedUsername } from "../../shared/reserved-usernames.js";
 import { err, json, readJson, bearer } from "./util.js";
 
 function validatePatch(b) {
   const out = {};
   if (b.username !== undefined) {
     if (!validUsername(b.username)) return { error: "Invalid username." };
+    if (isReservedUsername(b.username)) return { error: "Username is reserved for a story character." };
     out.username = b.username;
   }
   if (b.level !== undefined) {

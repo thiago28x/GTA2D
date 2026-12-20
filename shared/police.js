@@ -8,6 +8,7 @@ import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { intersectRayBox } from "./weapons.js";
 import { getRandomRoadsideSpawn } from "./island-math.js";
+import { findCivicRespawn } from "./civic-respawn.js";
 import { authoredResprayGarage, resprayGarage } from "./pay-n-spray-location.js";
 import { RESPRAY_RADIUS } from "./respray-checkout.js";
 import { extractGaragesFromMap } from "./vehicle-ownership.js";
@@ -231,8 +232,11 @@ export class Police {
     p.law = { ...newCase(), outcome, notice: 2.8, grace: captured ? 3 : 0, respawns };
     if (fine) this.room.issueFine(p, fine, outcome);
     if (captured) {
-      let spawn = this.room.missionSafehouseSpawn?.(p);
-      if (spawn && !this.valid(spawn, .55)) spawn = null;
+      let spawn = findCivicRespawn(this.room, p, outcome);
+      if (!spawn) {
+        spawn = this.room.missionSafehouseSpawn?.(p);
+        if (spawn && !this.valid(spawn, .55)) spawn = null;
+      }
       if (!spawn) for (let i = 0; i < 16; i++) {
         spawn = getRandomRoadsideSpawn(Math.random, this.room.map);
         if (this.valid(spawn, 0.55) && !this.room.vehicles.grid.queryRadius(spawn.x, spawn.z, 3).length)

@@ -1,4 +1,5 @@
 import { SpatialGrid } from "./spatial-grid.js";
+import { AmbientBoatTraffic } from "./boat-traffic.js";
 import { trafficPopulation } from "./traffic-settings.js";
 import {
   canMoveTo,
@@ -112,6 +113,10 @@ export class VehicleRegistry {
         });
       }
     }
+    this.boatTraffic = new AmbientBoatTraffic(this, {
+      map, parkedVehicles, colliders: colliderGrid?.all || [],
+      seed, enabled: trafficCount > 0,
+    });
   }
 
   spawnVehicle({
@@ -598,6 +603,8 @@ export class VehicleRegistry {
         this.grid.upsert(v.netId, v.x, v.z);
       }
     }
+
+    this.boatTraffic.step(this, dt, tick, observers);
 
     // 2. Step coasting, sinking, and garbage-collect wrecked vehicles when far from players
     const toRemove = [];

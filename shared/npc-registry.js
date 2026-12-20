@@ -118,8 +118,8 @@ export function getNpc(npcId) {
 
 // A few crowd presets are shared by a tier-0 archetype and a tier-1 local
 // (e.g. resort_sunhat = Resort Guest body, also Marta). Prefer the card
-// with a portrait, then the higher tier, so character select shows the
-// cast face for storyline presets and never a second hardcoded list.
+// with a portrait, then the higher tier, so a body preset resolves to its
+// named owner (dialogue/contacts) and never a second hardcoded list.
 const byBodyPreset = new Map();
 const crowdByBodyPreset = new Map();
 for (const card of cards) {
@@ -136,7 +136,7 @@ export function crowdNpcForBodyPreset(presetId) {
   return crowdByBodyPreset.get(presetId) ?? null;
 }
 
-/** Registry card that owns a body preset (character select avatars). */
+/** Registry card that owns a body preset (NPC identity for that body). */
 export function npcCardForBodyPreset(presetId) {
   return byBodyPreset.get(presetId) ?? null;
 }

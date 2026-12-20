@@ -1,6 +1,7 @@
 import { padHeight } from "./ground-pads.js";
 import * as THREE from "three";
-import { buildNpc } from "../npcs3d/index.js";
+import { buildNpc, NPC_PRESETS_BY_ID } from "../npcs3d/index.js";
+import { resolveLookConfig } from "../shared/player-look.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
 import { surfaceHeight, isOnPier, boatRampSurfaceHeight } from "../shared/island-math.js";
 import { createNameTag } from "./nametag.js";
@@ -54,7 +55,7 @@ export class RemotePlayersManager {
     const root = new THREE.Group();
     let npc = null;
     try {
-      npc = buildNpc(meta?.playerMesh || "jason_coastal");
+      npc = buildNpc(resolveLookConfig(meta?.playerMesh, NPC_PRESETS_BY_ID) || "jason_coastal");
       npc.setPose?.("idle", 0);
       root.add(npc.group);
     } catch {

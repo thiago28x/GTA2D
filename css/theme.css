@@ -1494,58 +1494,7 @@ body.th-setup input[type="text"] {
   padding: 11px 13px;
 }
 body.th-setup input[type="text"]:focus { outline: 3px solid var(--th-yellow); border-color: var(--th-pink); }
-body.th-setup .preset-btn {
-  background: var(--th-white);
-  color: var(--th-ink);
-  border: 2px solid var(--th-ink);
-  clip-path: none;
-  box-shadow: 2px 2px 0 var(--th-ink);
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: 0;
-}
-body.th-setup .preset-btn:hover:not(:disabled) {
-  background: #ffefc2;
-  color: var(--th-ink);
-  transform: translate(-1px, -1px);
-}
-body.th-setup .preset-btn:focus-visible {
-  outline: 3px solid var(--th-pink);
-  outline-offset: 2px;
-}
-body.th-setup .preset-btn.active {
-  background: var(--th-yellow);
-  border-color: var(--th-ink);
-  color: var(--th-ink);
-  box-shadow: 3px 3px 0 var(--th-pink);
-}
-body.th-setup .preset-avatar .npc-portrait {
-  border: 2px solid var(--th-ink);
-  border-radius: 0;
-  background: var(--th-teal);
-}
-body.th-setup .preset-avatar .npc-portrait-fallback {
-  font-family: var(--th-display);
-  font-style: italic;
-  text-shadow: 2px 2px 0 rgba(23, 20, 43, 0.45);
-}
-body.th-setup .preset-btn.active .preset-avatar .npc-portrait {
-  box-shadow: 2px 2px 0 var(--th-ink);
-}
-body.th-setup .mesh-portrait {
-  top: 10px;
-  left: 10px;
-  border: 3px solid var(--th-ink);
-  box-shadow: 3px 3px 0 var(--th-ink);
-  background: var(--th-teal);
-  line-height: 0;
-}
-body.th-setup .mesh-portrait .npc-portrait {
-  border: 0;
-  border-radius: 0;
-}
 body.th-setup .msg { color: var(--th-red); font-weight: 800; }
-body.th-setup .grid { scrollbar-width: thin; scrollbar-color: var(--th-pink) var(--th-cream); }
 
 /* profile next-level card bits (were inline styles) */
 body.th-game .profile-next-label {

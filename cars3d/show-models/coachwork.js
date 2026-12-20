@@ -112,7 +112,7 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
   }[p.family];
   // Directional vinyls keep canvas-right at the nose on both flanks, so
   // bolts and the itasha racer face forward instead of mirroring to the tail.
-  const forwardBolt=o.vinyl==="arc-flash"||o.vinyl==="itasha-ember";
+  const forwardBolt=["arc-flash","itasha-ember","tora-tiger","plasma-surge","sakura-wink","teal-diva","ghost-maid","straw-captain"].includes(o.vinyl);
   const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl)||forwardBolt&&Boolean(decal);
   const [badgeX,badgeY,badgeRadius]=offsetBadge??[0,(shoulder+rocker)/2,Math.min(.158,(shoulder-rocker)*.43)];
   const sidePanel={name:"side",width,length,

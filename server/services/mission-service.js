@@ -227,7 +227,7 @@ export class MissionService {
       ...(this.docksidePlaytest ? { offer: this.offerFor(player) } : {}),
       ...(this.live && story && taxiUnlocked(player.missions) ? {
         taxiJobs: { onShift: !!player.missions.taxiShift },
-        taxiSms: { id: "nico-taxi-jobs-unlocked", sender: "Nico Belic",
+        taxiSms: { id: "nico-taxi-jobs-unlocked", sender: "Nico Jetlag",
           portrait: resolveMissionNpc({ npcId: "nico-belic" }).portrait, text: TAXI_NOTICE, app: "taxi" },
       } : {}),
       ...(runner.run?.travis?.scene ? { travisScene: runner.run.travis.scene } : {}),

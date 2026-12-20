@@ -45,6 +45,7 @@ import {
 } from "../shared/island-layout.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
+import { batchMarshWaterPlants } from "./marsh-water-plants.js";
 import {
   createPalmTree,
   createTreeCluster,
@@ -129,6 +130,7 @@ export function populateIslandWorld(
   const parkedCars = [];
   const pois = []; // Points of interest for NPC routines (stores, homes, waterfronts)
   const cullables = []; // Distance-culled & LOD-managed static world entries
+  const marshWaterPlants = [];
   const lotEntriesById = new Map(); // lotId -> { lot, group, sz, colliderRef, footprintRef }
   const sampledRoads = spawnLocalParkedCars && applyMapObjects ? getRoadLayout(map).sampledRoads : [];
 
@@ -704,6 +706,10 @@ export function populateIslandWorld(
         } else if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
+        if (!spawnLocalParkedCars && def.batch === "marsh-water") {
+          marshWaterPlants.push(obj);
+          continue;
+        }
         root.add(obj);
 
         const tier =
@@ -800,6 +806,11 @@ export function populateIslandWorld(
           }
         }
       }
+    }
+
+    for (const batch of batchMarshWaterPlants(marshWaterPlants)) {
+      root.add(batch.obj);
+      cullables.push(batch);
     }
 
     if (removedObjects.size > 0) {

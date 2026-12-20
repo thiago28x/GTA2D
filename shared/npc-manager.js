@@ -2,6 +2,7 @@ import { pedestrianSettings } from "./pedestrian-settings.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
+import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
 import {
   getCrossStreetsX,
@@ -910,8 +911,8 @@ export class NpcManager {
 
     // 2) Motorists who claim parked cars and drive to stores to buy things
     for (let i = 0; i < drivers; i++) {
-      const presetId = pickRandom(CIVILIAN_PRESET_IDS, this.rng);
       const veh = this._findNearestUnclaimedVehicle(0, 0, i);
+      const presetId = pickDriverPreset(veh, this.rng, CIVILIAN_PRESET_IDS);
       const spawnX = veh ? veh.x - Math.cos(veh.heading) * 2.2 : -6 + i * 6;
       const spawnZ = veh ? veh.z + Math.sin(veh.heading) * 2.2 : getMainRoadZ(0, this.map) + 5.3;
       this.spawnNpc({
@@ -993,9 +994,11 @@ export class NpcManager {
         vehicle.ownerEjectedAt = 0;
       }
       const isFallen = Math.abs(vehicle.fallAngle || 0) > 0.15 || Math.abs(vehicle.fallTarget || 0) > 0.15;
+      const waterPilot = (vehicle.spec?.category ?? vehicle.category) === "watercraft" &&
+        vehicle.netState === "traffic";
       if (vehicle.id === playerVehicleId || vehicle.driverNetId || vehicle.damage?.exploded ||
           vehicle.damage?.stage === "burning" || vehicle.netState === "wrecked" ||
-          isFallen || !isNpcDriveableVehicle(vehicle)) continue;
+          (waterPilot && vehicle.riderDead) || isFallen || (!waterPilot && !isNpcDriveableVehicle(vehicle))) continue;
 
       // Traffic already moves on the server. Its occupant only follows the seat.
       if (vehicle.netState === "traffic" && !vehicle.ownerEjected) {
@@ -1004,7 +1007,9 @@ export class NpcManager {
         if (!npc) {
           const police = isPoliceVehicle(vehicle.carId ?? vehicle.spec?.id ?? vehicle.modelId);
           npc = this.spawnNpc({
-            presetId: police ? pickRandom(POLICE_PRESET_IDS, this.rng) : undefined,
+            presetId: police
+              ? pickRandom(POLICE_PRESET_IDS, this.rng)
+              : pickDriverPreset(vehicle, this.rng, CIVILIAN_PRESET_IDS),
             routineId: "traffic_driver", x: vehicle.x, z: vehicle.z,
           });
           this.trafficDrivers.set(vehicle.id, npc);
@@ -1023,6 +1028,7 @@ export class NpcManager {
           this.vehicleClaims.has(vehicle.id) || !this.pois.some(p => p.kind === "store")) continue;
       this.residentsSpawned++;
       this.spawnNpc({
+        presetId: pickDriverPreset(vehicle, this.rng, CIVILIAN_PRESET_IDS),
         routineId: "drive_to_store",
         vehicleId: vehicle.id,
         x: vehicle.x - Math.cos(vehicle.heading) * 2.2,
@@ -1077,6 +1083,16 @@ export class NpcManager {
 
     const wasInVehicle = npc.inVehicle;
     const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
+    if ((vehicle?.spec?.category ?? vehicle?.category) === "watercraft" &&
+        this.trafficDrivers.get(vehicleId) === npc) {
+      // Cosmetic pilots do not turn into ordinary pedestrians out at sea.
+      this.trafficDrivers.delete(vehicleId);
+      this.vehicleClaims.delete(vehicleId);
+      this.npcById.delete(npc.id);
+      const index = this.npcs.indexOf(npc);
+      if (index !== -1) this.npcs.splice(index, 1);
+      return null;
+    }
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
     if (this.trafficDrivers.delete(vehicleId)) {

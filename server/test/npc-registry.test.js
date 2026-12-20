@@ -12,7 +12,9 @@ import { MISSIONS, createMissionRunner, getMissionState, startMission } from "..
 import { NpcService } from "../../shared/npc-service.js";
 import { createStore } from "../db/store.js";
 import { NPC_PRESETS, NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
-import { PLAYER_MESH_IDS } from "../../data/player-meshes.js";
+import {
+  PLAYER_MESH_IDS, LEGACY_CAST_MESH_REMAP, isValidMesh, normalizePlayerMesh,
+} from "../../data/player-meshes.js";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -42,7 +44,7 @@ describe("npc registry", () => {
     }
   });
 
-  test("all 24 storyline cast have unique portrait-tuned bodies, also playable", () => {
+  test("all 24 storyline cast have unique portrait-tuned bodies, NPC-only", () => {
     const cast = NPC_CARDS.filter((c) => c.tier === 2);
     expect(cast).toHaveLength(24);
     const look = (p) => [p.body, p.topStyle, p.topColor, p.bottomStyle, p.bottomColor,
@@ -61,18 +63,26 @@ describe("npc registry", () => {
       expect(genericLooks.has(look(preset))).toBe(false);
       expect(castLooks.has(look(preset))).toBe(false);
       castLooks.add(look(preset));
-      expect(PLAYER_MESH_IDS).toContain(presetId);
+      // Cast are NPCs, never a player look: the player is a separate
+      // person in their story. Legacy saves remap to a generic look.
+      expect(PLAYER_MESH_IDS).not.toContain(presetId);
+      expect(isValidMesh(presetId)).toBe(false);
+      expect(isValidMesh(LEGACY_CAST_MESH_REMAP[presetId])).toBe(true);
+      expect(normalizePlayerMesh(presetId)).toBe(LEGACY_CAST_MESH_REMAP[presetId]);
     }
     expect(NPC_PRESETS.filter((p) => p.storyline)).toHaveLength(24);
-    // Character select order: trio first, then rest of cast in registry
-    // order, generic crowd presets after.
-    const expectedFirst24 = ["luana_caminos", "jake_duval", "redban",
-      ...cast.map((c) => c.bodyPreset).filter((id) =>
-        !["luana_caminos", "jake_duval", "redban"].includes(id))];
-    expect(PLAYER_MESH_IDS.slice(0, 24)).toEqual(expectedFirst24);
-    for (const id of PLAYER_MESH_IDS.slice(24)) {
+    expect(Object.keys(LEGACY_CAST_MESH_REMAP)).toHaveLength(24);
+    // Playable = every generic archetype (crowd + glam), police excluded.
+    const genericIds = NPC_PRESETS
+      .filter((p) => !p.storyline && !p.id.startsWith("police_"))
+      .map((p) => p.id);
+    expect(new Set(PLAYER_MESH_IDS)).toEqual(new Set(genericIds));
+    for (const id of PLAYER_MESH_IDS) {
       expect(NPC_PRESETS_BY_ID[id].storyline).toBeFalsy();
+      expect(normalizePlayerMesh(id)).toBe(id);
     }
+    expect(normalizePlayerMesh("no_such_mesh")).toBeNull();
+    expect(normalizePlayerMesh(null)).toBeNull();
     // pt-BR preset names cover the whole cast under real names.
     const ptBr = JSON.parse(readFileSync(
       resolve(ROOT, "npcs3d/preset-names.pt-BR.json"), "utf8")).names;
@@ -82,17 +92,17 @@ describe("npc registry", () => {
   });
 
   test("character-select avatars resolve from the registry by body preset", () => {
-    // First 24 player meshes are the cast: each resolves to its tier-2
-    // card with a portrait file that exists (setup card avatars).
-    for (const presetId of PLAYER_MESH_IDS.slice(0, 24)) {
+    // Cast presets still resolve to their tier-2 card with a portrait
+    // (NPC dialogue/contacts), even though they are not playable.
+    for (const presetId of Object.keys(LEGACY_CAST_MESH_REMAP)) {
       const card = npcCardForBodyPreset(presetId);
       expect(card?.tier).toBe(2);
       expect(card.bodyPreset).toBe(presetId);
       expect(existsSync(resolve(ROOT, card.portrait))).toBe(true);
     }
-    // Crowd presets resolve to a card with no portrait, so setup falls
-    // back to the color/initials tile in the same slot.
-    for (const presetId of PLAYER_MESH_IDS.slice(24)) {
+    // Playable generic looks resolve to a card with no portrait, so setup
+    // falls back to the color/initials tile in the same slot.
+    for (const presetId of PLAYER_MESH_IDS) {
       const card = npcCardForBodyPreset(presetId);
       expect(card).toBeTruthy();
       expect(card.portrait ?? null).toBeNull();
@@ -170,9 +180,9 @@ describe("relationship stages", () => {
 
 describe("mission npcId resolution", () => {
   test("contracts reference registry NPCs for giver and passenger", () => {
-    expect(resolveMissionNpc(MISSIONS.taxi_hotel_run.giver).name).toBe("Nico Belic");
+    expect(resolveMissionNpc(MISSIONS.taxi_hotel_run.giver).name).toBe("Nico Jetlag");
     expect(MISSIONS.taxi_hotel_run.steps.find(({ role }) => role === "pickup").passenger.npcId).toBe("marta");
-    expect(resolveMissionNpc(MISSIONS.dockside_drop.giver).name).toBe("Redban");
+    expect(resolveMissionNpc(MISSIONS.dockside_drop.giver).name).toBe("Redban Sunburn");
     const runner = createMissionRunner("vice-key-1");
     expect(startMission(runner, "taxi_hotel_run", { vehicleModel: "yellowTaxiCab" })).toBe(true);
     runner.run.stepIndex = 1; // The passenger objective follows the depot cab theft.

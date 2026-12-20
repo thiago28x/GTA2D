@@ -4,11 +4,11 @@ import { buildCar } from "../cars3d/builders.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { portraitElement } from "./npc-ui.js";
-import { WAKE_INTRO_CUES, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
+import { WAKE_INTRO_CUES, WAKE_INTRO_END, WAKE_INTRO_VOICE_EN, WAKE_VERSION, wakeText } from "../shared/wake-up-broke.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { WAKE_CRASH_AT, WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "./wake-crash-stage.js";
 
-const END = 23.6;
+const END = WAKE_INTRO_END;
 const EXIT_START = 3.12;
 const EXIT_END = 4.42;
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
@@ -85,10 +85,27 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
   try { seen = sessionStorage.getItem(seenKey) === "1"; } catch {}
   let playing = false, startedAt = 0, lastCue = -2, didImpact = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // English voice lines for the crash intro, preloaded so each cue starts
+  // with its subtitle. A blocked autoplay just leaves the subtitles.
+  const voices = WAKE_INTRO_CUES.map(([, , key]) => {
+    const voice = WAKE_INTRO_VOICE_EN[key];
+    if (!voice) return null;
+    const audio = new Audio(new URL(`../assets/voice/wake-intro/en/${voice.file}`, import.meta.url).href);
+    audio.preload = "auto";
+    return audio;
+  });
+  function stopVoices() {
+    for (const audio of voices) {
+      if (!audio) continue;
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }
 
   function finish(remember = true) {
     if (!playing) return;
     playing = false;
+    stopVoices();
     seen = true;
     if (remember) try { sessionStorage.setItem(seenKey, "1"); } catch {}
     wrapper.hidden = true;
@@ -194,6 +211,11 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
         }
         speaker.textContent = (getNpc(id)?.name ?? id).split(" ")[0].toUpperCase();
         line.textContent = viceKeyText(wakeText(key));
+        const audio = voices[cue];
+        if (audio) {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+        }
       }
     }
 

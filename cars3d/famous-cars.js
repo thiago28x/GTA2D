@@ -319,24 +319,14 @@ export const FAMOUS_CAR_SPECS = {
     features: { livery: "donk", luxuryGrille: true, chromeBumperBars: true, mirrorX: 0.55 },
   }),
 
-  // 74. Airboat (flat hull, bench seats, giant fan cage)
+  // 74. The dedicated airboat mesh uses these roster dimensions and palette.
   airboat: famous("airboat", "Everglades Fan Boat", 74, {
     ...openCar({ beltY: 0.52, xF: 1.78, xR: -1.7 }),
     width: 1.66,
-    yBottom: 0.12,
-    wheels: [W(-1.05, 0.13), W(1.05, 0.13)],
-    palette: pal("#3e7a4a", "#f2c230", {
-      bodyLight: "#52965e", bodyDark: "#2c5a36", interior: "#5d4226",
-      seat: "#8a6a48", grille: "#2c5a36", bumper: "#2c5a36", rim: "#3a404c",
-      glass: "#9fd8e8",
-    }),
-    shaping: { cabinTaper: 0.02, roofCrown: 0.01, noseTaper: 0.1, tailTaper: 0.02 },
-    features: {
-      famousGear: "airboat", openTop: true, rearBench: true,
-      cabinFloorY: 0.4, seatBackH: 0.34, seatBackY: 0.26,
-      cabinCenterX: -0.05, cabinLen: 1.7, windshieldX: 0.95,
-      windshieldH: 0.3, windshieldTilt: 0.35, sideTrim: false, sideMirrors: false,
-    },
+    yBottom: 0,
+    wheels: [],
+    palette: pal("#667368", "#b2b6a3"),
+    features: { openTop: true, sideTrim: false },
   }),
 
   // 75. Conch Train (locomotive + two open tour cars)

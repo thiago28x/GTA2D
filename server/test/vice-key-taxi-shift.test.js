@@ -40,7 +40,7 @@ test("only saved Marta clearance unlocks Alvarez; her fares reuse one cab and pa
   await store.saveMissionProgress(player.id, TRIAL, "succeeded", { version: 2, cash: 350 });
   await svc.attach(player);
   const view = svc.view(player);
-  expect(view.taxiSms.sender).toBe("Nico Belic");
+  expect(view.taxiSms.sender).toBe("Nico Jetlag");
   expect(view.catalog.filter(({ id }) => id.startsWith("taxi_")).map(({ id }) => id)).toEqual([FARE]);
   expect(view.taxiJobs.onShift).toBe(false);
   const initialMoney = player.money;

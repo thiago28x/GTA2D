@@ -23,6 +23,8 @@ import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js"
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { VEHICLE_SPECS, formatVehiclePrice } from "../shared/vehicle-catalog.js";
 import { UserPlayer } from "./player.js";
+import { resolveLookConfig } from "../shared/player-look.js";
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import { NetClient, NET_STATE } from "./net.js";
@@ -415,7 +417,16 @@ setLoadProgress(70, "Spawning your character...");
 await nextFrame();
 const authUser = window.__AUTH__?.user || null;
 let profileMoney = authUser?.money ?? 0;
-const player = new UserPlayer({ npcConfig: authUser?.playerMesh || null, map: regionMap });
+let currentLookValue = authUser?.playerMesh || null;
+const player = new UserPlayer({
+  npcConfig: resolveLookConfig(currentLookValue, NPC_PRESETS_BY_ID) || currentLookValue,
+  map: regionMap,
+});
+function applyServerLook(value) {
+  if (!value || value === currentLookValue) return;
+  currentLookValue = value;
+  player._setAppearance(resolveLookConfig(value, NPC_PRESETS_BY_ID) || value);
+}
 if (authUser?.username) {
   player.group.add(createNameTag(authUser.username, { y: 1.75 }));
 }
@@ -1087,9 +1098,7 @@ const net = new NetClient({
       }
       updateWeaponHud();
     }
-    if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
-      player._setAppearance(msg.playerMesh);
-    }
+    applyServerLook(msg.playerMesh);
     if (msg.ok && msg.action !== "talk") {
       sfxTone({ type:"triangle", f0:660, f1:990, dur:.12, vol:.05 });
     }
@@ -1151,9 +1160,7 @@ const net = new NetClient({
       lastUsedVehicle = null;
       worldVehicles.applyMetaList(msg.vehicles);
     }
-    if (msg.playerMesh && msg.playerMesh !== player.npcConfig?.id) {
-      player._setAppearance(msg.playerMesh);
-    }
+    applyServerLook(msg.playerMesh);
     if (msg.self) {
       // Reconnect starts a new authoritative session, including when a
       // previous connection dropped while we were driving.
@@ -1321,7 +1328,7 @@ function getGarageVehicle() {
   const car = player.isInVehicle ? player.vehicle : null;
   if (!car || !car.netId || !net.isOnline || interiorState || !settingsOverlay.hidden ||
       wakeIntro?.playing || missionState?.travisScene || car.engineLocked || car.damage?.exploded ||
-      isWaterCapableVehicle(car.spec) || car.carId === "helicopter") return null;
+      isWaterCapableVehicle(car.spec) || car.spec?.category === "aircraft") return null;
   return isAtPayNSpray(car, garageLocation) ? car : null;
 }
 const paintGarage = garageLocation ? createPayNSpray({
@@ -3100,7 +3107,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
       halfW: v.halfW ?? 0.9,
       halfD: v.halfD ?? 1.85,
       heading: v.heading || 0,
-      assist: !isWaterCapableVehicle(v.spec) && v.carId !== "seaplane" && v.carId !== "helicopter",
+      assist: !isWaterCapableVehicle(v.spec) && v.spec?.category !== "aircraft",
       ref: v,
     });
   }

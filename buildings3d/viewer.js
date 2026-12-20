@@ -6,6 +6,7 @@ import { createVisit, interactInside } from "../shared/interior-service.js";
 import { interactionAt } from "../shared/interior-life.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
+import { resolveLookConfig } from "../shared/player-look.js";
 import { interiorRoom, INTERIOR_TYPES } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
 import { randomBuildingSeed } from "./building-options.js";
@@ -625,7 +626,7 @@ function sendPreviewAction(action,actorId) {
   const visit = preview.interior;
   interactInside(previewStore,preview,{actorId,action,visitId:visit.visitId,txId:crypto.randomUUID()}).then(result => {
     if (preview.interior !== visit) return;
-    if (result.playerMesh) player._setAppearance(result.playerMesh);
+    if (result.playerMesh) player._setAppearance(resolveLookConfig(result.playerMesh, NPC_PRESETS_BY_ID) || result.playerMesh);
     if (result.actorId) room.people.respond(actorId,player);
     if (action !== "talk") return menu.receive(result);
     const actor = visit.cast.find(a => a.id === actorId);
