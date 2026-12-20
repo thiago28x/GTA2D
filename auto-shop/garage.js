@@ -368,6 +368,7 @@ export class Garage {
   constructor(canvas){
     this.canvas=canvas;
     imageVinylWaiters.add(()=>{
+      this.onArtReady?.();
       const entry=IMAGE_VINYLS[this.current?.setup.options.vinyl];
       if(entry&&(entry.imageReady||entry.hoodImageReady)&&this.pendingImageVinyl===this.current.setup.options.vinyl){
         this.pendingImageVinyl=null;this.setCar(this.current.car,this.current.setup);
@@ -475,7 +476,8 @@ export class Garage {
     }
   }
   draw(refreshShadows=true){
-    const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
+    const width=this.captureSize?.width ?? this.canvas.clientWidth;
+    const height=this.captureSize?.height ?? this.canvas.clientHeight;
     if(width<1||height<1)return;
     if(width!==this.width||height!==this.height){this.width=width;this.height=height;this.renderer.setSize(width,height,false);this.camera.aspect=width/height;this.camera.updateProjectionMatrix();}
     const c=Math.cos(this.el), y=.66;
@@ -490,6 +492,30 @@ export class Garage {
     if(this.animatedNeon)this.pool.material.uniforms.elapsed.value=this.reducedMotion.matches?0:(performance.now()-this.neonStart)*.001;
     this.renderer.shadowMap.autoUpdate=refreshShadows;
     this.renderer.render(this.scene,this.camera);
+  }
+  // Reuse the preview renderer and identical lighting for both views.
+  // Copy each frame immediately, before WebGL clears its drawing buffer.
+  compare(car, before, after, angle, left, right){
+    const {az,el,distance,current}=this;
+    this.captureSize={width:left.clientWidth,height:left.clientHeight};
+    const zoom=this.camera.zoom;
+    this.camera.zoom=Math.min(1.35,Math.max(1,left.clientWidth/left.clientHeight*0.85));
+    this.camera.updateProjectionMatrix();
+    try {
+      Object.assign(this,ORBIT_VIEWS[angle]);
+      for(const [setup,canvas] of [[before,left],[after,right]]){
+        this.setCar(car,setup);
+        canvas.width=this.canvas.width;
+        canvas.height=this.canvas.height;
+        canvas.getContext("2d").drawImage(this.canvas,0,0);
+      }
+    } finally {
+      this.captureSize=null;
+      this.camera.zoom=zoom;
+      this.camera.updateProjectionMatrix();
+      Object.assign(this,{az,el,distance});
+      if(current)this.setCar(current.car,current.setup);
+    }
   }
   angle(name){
     Object.assign(this,ORBIT_VIEWS[name]??ORBIT_VIEWS.front);

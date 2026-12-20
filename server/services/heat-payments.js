@@ -34,7 +34,7 @@ export async function checkout(sql, provider, player, heat, key) {
   if (order.heat !== heat || order.cents !== pack.cents) return { error: "IDEMPOTENCY_CONFLICT" };
   if (order.stale || order.paid_at) return { error: "ORDER_CLOSED" };
   const metadata = { heat_order: order.id };
-  const returnUrl = provider.origin + "/api/shop/return";
+  const returnUrl = provider.origin + "/payments.html?order=" + order.id;
   const session = await provider.stripe.checkout.sessions.create(
     {
       mode: "payment",
@@ -42,7 +42,7 @@ export async function checkout(sql, provider, player, heat, key) {
       metadata,
       payment_intent_data: { metadata },
       success_url: returnUrl,
-      cancel_url: returnUrl,
+      cancel_url: returnUrl + "&back=1",
       line_items: [
         {
           quantity: 1,
@@ -56,8 +56,9 @@ export async function checkout(sql, provider, player, heat, key) {
     },
     { idempotencyKey: "heat:" + order.id },
   );
-  await sql`UPDATE payment_orders SET session_id=${session.id} WHERE id=${order.id}`;
-  return { url: session.url };
+  await sql`UPDATE payment_orders SET session_id=${session.id},
+    expires_at=to_timestamp(${session.expires_at ?? null}), live_mode=${session.livemode ?? null} WHERE id=${order.id}`;
+  return { url: session.url, orderId: order.id };
 }
 
 // Only a verified paid Checkout event mints Heat. Earlier reversals are
@@ -86,7 +87,7 @@ export async function reconcile(sql, orderId, eventId, change) {
       await postHeat(tx, account, "heat:pack:" + order.id, order.heat, "stripe_pack");
       if (order.reversed)
         await postHeat(tx, account, "heat:early:" + order.id, -order.reversed, "stripe_reversal");
-      await tx`UPDATE payment_orders SET paid_at=now(), payment_intent=${s.payment_intent}, recovered=reversed WHERE id=${order.id}`;
+      await tx`UPDATE payment_orders SET paid_at=now(), live_mode=${s.livemode ?? null}, payment_intent=${s.payment_intent}, recovered=reversed WHERE id=${order.id}`;
       return;
     }
 
@@ -104,6 +105,8 @@ export async function reconcile(sql, orderId, eventId, change) {
       await postHeat(tx, account, "heat:reverse:" + eventId, -recovered, "stripe_reversal");
     }
     await tx`UPDATE payment_orders SET payment_intent=${change.intent}, reversed=${reversed},
+      reversal_kind=CASE WHEN ${change.cents} > coalesce(reversed_cents,0) THEN ${change.kind} ELSE reversal_kind END,
+      reversed_cents=least(cents,greatest(coalesce(reversed_cents,0),${change.cents}::int)),
       recovered=recovered+${recovered} WHERE id=${order.id}`;
   });
 }
@@ -124,6 +127,6 @@ export async function processEvent(sql, stripe, event) {
     const intent = await stripe.paymentIntents.retrieve(obj.payment_intent);
     if (!intent.metadata?.heat_order) return;
     const cents = event.type === "charge.refunded" ? obj.amount_refunded : obj.amount;
-    await reconcile(sql, intent.metadata.heat_order, event.id, { intent: intent.id, cents });
+    await reconcile(sql, intent.metadata.heat_order, event.id, { intent: intent.id, cents, kind: event.type === "charge.refunded" ? "refund" : "dispute" });
   }
 }

@@ -230,6 +230,54 @@
     }).catch(function (e) { say(e.message); });
   }
 
+  const payment = id => document.getElementById("payment-" + id);
+  const usd = n => n == null ? "Unknown" : (Number(n)/100).toLocaleString("en-US", {style:"currency", currency:"USD"});
+  let reportPage = 0, reportRequest = 0;
+  async function loadPayments(page = 0) {
+    const request = ++reportRequest;
+    const query = new URLSearchParams({page, q:payment("search").value.trim()});
+    for (const key of ["view","days","mode"]) query.set(key,payment(key).value);
+    const orders = query.get("view") === "orders";
+    payment("summary").textContent = "Loading payments…";
+    payment("rows").replaceChildren();
+    payment("header").replaceChildren();
+    payment("prev").disabled = payment("next").disabled = true;
+    payment("page").textContent = "";
+    try {
+      const {rows, totals, more} = await api("GET", "/api/shop/report?" + query);
+      if (request !== reportRequest) return;
+      reportPage = page;
+      payment("summary").textContent = [
+        totals.buyers+(totals.buyers===1?" buyer":" buyers"), totals.purchases+(totals.purchases===1?" payment":" payments"), "Gross "+usd(totals.gross),
+        "Reversed "+usd(totals.net == null ? null : totals.gross-totals.net), "Net "+usd(totals.net)
+      ].join("  ·  ");
+      const columns = [orders ? "Order ID" : "Rank", "Player", "Purchases", "Heat bought", "Gross", "Net spend", orders ? "Paid" : "Last paid"];
+      if (orders) columns.push("Reversal");
+      payment("header").append(el("tr", {}, columns.map(textContent => el("th",{textContent}))));
+      rows.forEach((row,i) => {
+        const values = [orders ? row.receipt : page*25+i+1, row.username, row.purchases, row.heat,
+          usd(row.gross), usd(row.net), new Date(row.latest).toLocaleString()];
+        if (orders) values.push(row.reversal || (row.net == null ? "Unknown" : "—"));
+        payment("rows").append(el("tr", {}, values.map(textContent => el("td",{textContent}))));
+      });
+      payment("page").textContent = rows.length ? "Page "+(page+1) : "No confirmed payments in this selection.";
+      payment("prev").disabled = page === 0;
+      payment("next").disabled = !more;
+    } catch {
+      if (request === reportRequest) payment("summary").textContent = "Payments unavailable. Sign in locally with an admin account and check the database connection.";
+    }
+  }
+  for (const key of ["view","days","mode"]) payment(key).onchange = () => loadPayments();
+  let searchTimer;
+  payment("search").oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadPayments(), 300);
+  };
+  payment("prev").onclick = () => loadPayments(reportPage-1);
+  payment("next").onclick = () => loadPayments(reportPage+1);
+  payment("refresh").onclick = () => loadPayments(reportPage);
+  document.getElementById("payments-tab").addEventListener("click", () => loadPayments());
+
   document.querySelectorAll('[role="tab"]').forEach(function (tab) {
     tab.addEventListener("click", function () {
       document.querySelectorAll('[role="tab"]').forEach(function (t) { t.setAttribute("aria-selected", String(t === tab)); });

@@ -1,6 +1,6 @@
 # Heat and Afterhours Customs
 
-Run `bun install --frozen-lockfile` and `bun run dev`. The regular local server uses Postgres by default and applies migration 012 at startup. An explicit empty `DATABASE_URL` or an isolated story playtest selects memory mode, which has no Heat purchases. The portable lab still uses local play credits.
+Run `bun install --frozen-lockfile` and `bun run dev`. The regular local server uses Postgres by default and applies migrations 012 and 013 at startup. An explicit empty `DATABASE_URL` or an isolated story playtest selects memory mode, which has no Heat purchases. The portable lab still uses local play credits.
 
 ## In the game
 
@@ -25,7 +25,7 @@ Use Stripe test mode and an isolated database before enabling live payments. Con
 
 - `STRIPE_SECRET_KEY` holds the server API key.
 - `STRIPE_WEBHOOK_SECRET` holds the signing secret for this endpoint. A local Stripe CLI listener has its own secret.
-- `HEAT_PUBLIC_ORIGIN` is the public HTTPS origin of the game API. Test keys also permit HTTP loopback.
+- `HEAT_PUBLIC_ORIGIN` is the public HTTPS origin serving the game and /payments.html, where players sign in. Test keys also permit HTTP loopback.
 
 Subscribe the [Stripe webhook endpoint](https://docs.stripe.com/webhooks) at `/api/shop/webhook` to `checkout.session.completed`, `charge.refunded` and `charge.dispute.closed`. For local testing, substitute the actual dev port in the following command and restart the server with the listener's signing secret.
 
@@ -42,3 +42,34 @@ Refunds reverse Heat proportionally to cumulative refunded cents. A dispute reve
 Register a permanent unlock with a stable `category:item` ID and positive Heat price in `server/services/heat-catalog.js`. The current registry imports only premium decals, neons and vinyls. Keep performance and tradeable goods out of this catalog. Use `GET /api/shop/wallet` for balance, prices and owned IDs, and `POST /api/shop/buy` with `{ "itemId": "vinyl:itasha-ember" }` to purchase. The player and item identify a permanent purchase. Each future feature must check `player_entitlements` on the server before equipping or using an item. Consumables would require separate quantity tracking and per-purchase keys.
 
 Run `bun test server/test/heat.test.js server/test/vehicle-ownership*.test.js server/test/vehicle-closeup-lod.test.js auto-shop/shop.test.mjs` for isolated Postgres, multiplayer and catalog tests. The payment tests use Stripe SDK signatures and simulated provider responses.
+
+## Payment receipts and admin reports
+
+Open **Payments** in the lobby or **View payment history** in the Heat shop. A receipt shows the original pack, amount, date, order ID and any recorded reversal. The return page and shop check the same order. Only the signed webhook credits Heat. Leaving checkout can leave an unpaid attempt in the list until the session expires.
+
+Sign in as an admin on loopback and open **Payments** in /admin.html. **Top spenders** ranks players by net USD for the selected purchase dates. **All payments** lists individual confirmed orders. Search by username, player ID or exact order ID. Time ranges are rolling windows. Reports include fully reversed purchases in gross sales and buyer counts. Net spend follows the game's cumulative reversal policy, counting the largest recorded refund or lost dispute per order, capped at the purchase amount. It excludes Stripe fees and is not a payout statement.
+
+Migration 013 runs on server startup. It separates live and test purchases using the Stripe session mode. Older payments without a verified mode appear under **Unclassified**. Historical reversal amounts recorded only in Heat show unknown net spend.
+
+## Heat follow-up checklist
+
+### Before live checkout
+
+- [ ] Complete an end-to-end Stripe test-mode purchase on the deployed game origin. Check desktop and mobile Safari, including blocked pop-ups, cancellation, returning signed out and closing the shop before confirmation. Match the receipt ID to the admin order, one wallet credit and the test revenue total.
+- [ ] Test a webhook arriving after a server restart and a timeout after Stripe creates a session but before the database saves its ID. Verify retrying the same order recovers the session and credits exactly once. Add an alert for unmatched events and a support procedure for paid orders still awaiting confirmation.
+- [ ] Test simultaneous purchases and installs from two devices, including a lost response after a successful unlock. Reopening the shop should show one debit and the same permanent entitlement on both devices.
+- [ ] Check a partial refund followed by a lost dispute against the actual Stripe transactions. The current largest-reversal rule can undercount separate losses on one payment. Reconcile those cases before using the dashboard for accounting.
+
+### Player experience
+
+- [ ] Add a Heat activity list for daily rewards, grants, unlocks and reversals. Keep card receipts available separately. Verify that the entries add up to the displayed balance.
+- [ ] Distinguish a newly awarded daily reward from an already collected reward in the lobby. Test leaving the lobby open across midnight UTC.
+- [ ] Review the 200 Heat starter pack against the 300 Heat minimum cosmetic price. Show the remaining shortfall before checkout if the pack stays unchanged.
+- [ ] Localize receipts, shop prompts and payment errors into Portuguese and Spanish. Verify long labels on small screens.
+- [ ] Check new cosmetics from a second player's camera at different distances and after a garage recall. Add release dates in `auto-shop/catalog.js` for items that should carry the 30-day **New** badge.
+
+### As the player base grows
+
+- [ ] Review forgiven Heat and repeat reversals before changing the forgiving refund policy. Track affected orders, total unrecovered Heat and repeat accounts. Preserve existing unlocks under the current policy.
+- [ ] Reconcile unclassified historical orders with provider records where available. Keep unknown reversal amounts explicit until verified.
+- [ ] Before adding another item category, test its server-side entitlement check and cross-car compatibility. Decide whether ownership is permanent or quantity-based before using the existing purchase endpoint.

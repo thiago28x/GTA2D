@@ -24,6 +24,13 @@ export const START_CASH = 260000;
 export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const items = rows => rows.map(([id, label, price, desc, color]) => ({ id, label, price, desc, color }));
+// UTC launch dates for the 30-day New badge. Any category can opt in.
+const releases = new Map(["plasma-surge","sakura-wink","teal-diva","ghost-maid","straw-captain"]
+  .map(id=>["vinyl:"+id, Date.UTC(2026,11,20)]));
+export function isNewItem(slot,id,now=Date.now()){
+  const released=releases.get(slot+":"+id);
+  return released!==undefined && now>=released && now-released<30*86400000;
+}
 const premiumVinyl = (id, label, desc, color, swatch) => ({
   id, label, price:0, desc, color, swatch, premium:true, previewOnly:true,
 });
@@ -209,10 +216,11 @@ export function quote(car, record, setup) {
     const option=copy.options[id];
     if(option===record.installed.options[id]) continue;
     const part=displayOption(car,id,getOption(id,option));
-    changes.push({slot:id,name:slotName(car,id),label:part.label,price:record.owned[id].includes(option)?0:part.price});
+    const before=displayOption(car,id,getOption(id,record.installed.options[id])).label;
+    changes.push({slot:id,name:slotName(car,id),before,label:part.label,price:record.owned[id].includes(option)?0:part.price});
   }
   for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor",car.id === "elCamino" ? "Custom stripe color" : "Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
-    if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
+    if(copy[key]!==record.installed[key]) changes.push({name,before:String(record.installed[key]),label:String(copy[key]),price:0});
   }
   return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0),
     previewOnly:SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};

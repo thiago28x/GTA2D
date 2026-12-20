@@ -232,6 +232,7 @@ async function initLobby() {
     document.getElementById("heatAward").textContent = "+" + dailyReward.amount + " Heat";
     document.getElementById("heatReset").textContent = t("nextReward", { time });
     document.getElementById("heatTotal").textContent = t("heatBalance") + " · " + balance.toLocaleString(locale) + " Heat";
+    document.getElementById("heatHistory").textContent = ({pt:"Pagamentos",es:"Pagos"})[language] || "Payments";
     document.getElementById("dailyHeat").hidden = false;
   }
 

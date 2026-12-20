@@ -140,7 +140,11 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     };
     let session;
     stripe.checkout.sessions.create = async (options) => {
+      expect(options.success_url).toBe(url + "/payments.html?order=" + options.metadata.heat_order);
+      expect(options.cancel_url).toBe(options.success_url + "&back=1");
       session = {
+        livemode: false,
+        expires_at: Math.floor(Date.now()/1000)+3600,
         id: "cs_" + options.metadata.heat_order,
         metadata: options.metadata,
         mode: "payment",
@@ -153,7 +157,15 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     };
     stripe.paymentIntents.retrieve = async (id) => ({ id, metadata: session.metadata });
     const provider = { stripe, origin: url };
-    await checkout(sql, provider, user.id, 500, "pack-one");
+    const get = async (path, access = token) => fetch(url+"/api/shop/"+path, {headers:{Authorization:"Bearer "+access}});
+    const report = async (view="players") => (await get("report?mode=test&view="+view,admin.token)).json();
+    const {orderId} = await checkout(sql, provider, user.id, 500, "pack-one");
+    const receipt = async () => (await (await get("payments?order="+orderId)).json()).payments[0];
+    expect((await receipt()).status).toBe("pending");
+    expect((await (await get("payments?order="+orderId, admin.token)).json()).payments).toEqual([]);
+    expect((await get("payments?order=bad")).status).toBe(400);
+    expect((await get("report")).status).toBe(403);
+    expect((await report()).totals.purchases).toBe(0);
     const paid = { type: "checkout.session.completed", id: "evt_paid", data: { object: session } };
     expect(await webhook(paid, false)).toBe(400);
     expect((await read()).balance).toBe(0);
@@ -161,6 +173,9 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     expect(await webhook(paid)).toBe(200);
     expect(await webhook({ ...paid, id: "evt_same_session" })).toBe(200);
     expect((await read()).balance).toBe(500);
+    expect((await receipt()).status).toBe("paid");
+    expect((await report()).rows[0].net).toBe(499);
+    expect((await (await get("report",admin.token)).json()).totals.purchases).toBe(0);
     await buy("neon:prism-pulse");
     const refund = (id) => ({
       type: "charge.refunded",
@@ -170,6 +185,7 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     await processEvent(sql, stripe, refund("evt_refund"));
     expect((await read()).balance).toBe(0);
     expect((await read()).owned).toContain("neon:prism-pulse");
+    expect((await receipt()).status).toBe("refunded");
     await checkout(sql, provider, user.id, 500, "pack-two");
     await processEvent(sql, stripe, refund("evt_first"));
     await webhook({ ...paid, id: "evt_late", data: { object: session } });
@@ -182,6 +198,10 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     expect((await read()).balance).toBe(400);
     expect(await webhook({ ...partial, id: "evt_repeat_partial" })).toBe(200);
     expect((await read()).balance).toBe(400);
+    const stats = await report();
+    expect(stats.totals.purchases).toBe(3);
+    expect(Number(stats.totals.net)).toBe(399);
+    expect((await report("orders")).rows).toHaveLength(3);
     const dispute = {
       type: "charge.dispute.closed",
       id: "evt_dispute",
@@ -196,9 +216,29 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     expect(await webhook(dispute)).toBe(200);
     expect(await webhook(dispute)).toBe(200);
     expect((await read()).balance).toBe(0);
+    expect(Number((await report()).totals.net)).toBe(0);
+    expect((await (await get("payments")).json()).payments[0].status).toBe("disputed");
     const [sum] = await sql`SELECT sum(amount) AS total FROM economy_entries e JOIN economy_accounts a
       ON a.id=e.account_id WHERE a.owner_player_id=${user.id} AND currency_code='HEAT'`;
     expect(Number(sum.total)).toBe(0);
+
+    await checkout(sql, provider, admin.user.id, 1200, "admin-pack");
+    await webhook({ ...paid, id: "evt_admin", data: { object: session } });
+    const ranking = await report();
+    expect(ranking.rows.map(r => r.username)).toEqual(["boss","driver"]);
+    expect(Number(ranking.totals.net)).toBe(999);
+    const filtered = await (await get("report?mode=test&days=7&q="+orderId,admin.token)).json();
+    expect(filtered.rows[0].username).toBe("driver");
+    expect(filtered.rows[0].purchases).toBe(1);
+    expect((await (await get("payments")).json()).payments).toHaveLength(3);
+    await sql`INSERT INTO payment_orders(player_id,client_key,heat,cents,session_id,expires_at)
+      SELECT ${user.id}, 'unpaid-' || n, 500, 499, 'expired-' || n, now()-interval '1 hour'
+      FROM generate_series(1,24) n`;
+    const firstPage = await (await get("payments")).json();
+    expect(firstPage.more).toBe(true);
+    expect(firstPage.payments[0].status).toBe("expired");
+    expect((await (await get("payments?page=1")).json()).payments).toHaveLength(2);
+    expect((await report()).totals.purchases).toBe(4);
   } finally {
     ws?.close();
     await server?.stop();

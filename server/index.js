@@ -76,6 +76,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
   "lobby.html",
+  "payments.html",
   "lobby.js",
   "setup.html",
   "setup.js",

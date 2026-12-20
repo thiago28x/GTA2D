@@ -459,7 +459,7 @@ export function createGarageUI({
       frame.title = "Afterhours Customs";
       // Same-origin frame keeps the game session connected during previews.
       frame.shop = {
-        vehicle, wallet, close, api,
+        vehicle, wallet, close: finishClose, api,
         install: async (build,expectedCash,key) => {
           const result = await api("/api/vehicles/"+vehicle.id+"/upgrade",{
             method:"POST",body:JSON.stringify({garageId,build,expectedCash,idempotencyKey:key})
@@ -549,6 +549,11 @@ export function createGarageUI({
   }
 
   function close() {
+    if (frame?.shop?.requestExit) return frame.shop.requestExit();
+    finishClose();
+  }
+
+  function finishClose() {
     if (root.hidden) return;
     preview?.dispose();
     preview=null;
