@@ -10,6 +10,7 @@ import {
   shadeHex,
 } from "./textures.js";
 import { attachVehicleAccessories } from "./accessories.js";
+import { buildEvergladesAirboat } from "./archetypes/everglades-airboat.js";
 import { CHERRY_TRUCK_TOP } from "./cherry-poppers-truck.js";
 import { REFERENCE_CAR_SPECS, makeCarSpec } from "./reference-specs.js";
 import { FAMOUS_CAR_IDS, FAMOUS_CAR_SPECS } from "./famous-cars.js";
@@ -729,24 +730,17 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const wheelsGroup = new THREE.Group();
-  wheelsGroup.name = "Wheels";
-  modelGroup.add(wheelsGroup);
-
   const textures = [];
-
+  const axles = spec.wheels;
+  const wheels = [];
   const isCaminbro = spec.id === "elCamino";
-  const wheelTex = isCaminbro
-    ? createRallyWheelTexture()
-    : createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
-  textures.push(wheelTex);
-  const tireMat = createPixelMaterial("#17191f");
-  const wheelCapMat = createPixelMaterial(wheelTex);
-  const chassisMat = createPixelMaterial("#16181e");
+  const isAirboat = spec.id === "airboat";
 
   // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
   if (isCaminbro) {
     bodyGroup.add(createElCaminoBody(spec, textures, undefined, options.decal));
+  } else if (isAirboat) {
+    buildEvergladesAirboat(bodyGroup, spec.palette.body);
   } else {
     const sideTex = createCarSideTexture(spec, options.decal);
     const wrapTex = createCarWrapTexture(spec);
@@ -757,41 +751,50 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     ));
   }
 
-  // 2. Solid dark underbody/axle core inside wheel wells
-  const axleSpan = Math.abs(spec.wheels[1].x - spec.wheels[0].x) + 0.35;
-  const underCore = new THREE.Mesh(
-    new THREE.BoxGeometry(axleSpan, 0.16, spec.width - 0.16),
-    chassisMat
-  );
-  underCore.position.set(
-    (spec.wheels[0].x + spec.wheels[1].x) * 0.5,
-    spec.yBottom + 0.08,
-    0
-  );
-  underCore.castShadow = true;
-  underCore.receiveShadow = true;
-  bodyGroup.add(underCore);
+  // 2–3. Only vehicles with axles need a wheel-well backing or tires.
+  let wheelBase = 0;
+  if (axles.length > 0) {
+    const wheelXs = axles.map((axle) => axle.x);
+    const minWheelX = Math.min(...wheelXs);
+    const maxWheelX = Math.max(...wheelXs);
+    wheelBase = maxWheelX - minWheelX;
+    const chassisMat = createPixelMaterial("#16181e");
+    const underCore = new THREE.Mesh(
+      new THREE.BoxGeometry(wheelBase + 0.35, 0.16, spec.width - 0.16),
+      chassisMat
+    );
+    underCore.position.set((minWheelX + maxWheelX) * 0.5, spec.yBottom + 0.08, 0);
+    underCore.castShadow = true;
+    underCore.receiveShadow = true;
+    bodyGroup.add(underCore);
 
-  // 3. Four 3D wheels tucked cleanly inside wheel-well cutouts (with steer pivots)
-  const tireWidth = spec.width > 1.72 ? 0.22 : 0.18;
-  const wheelOffsetZ = spec.width * 0.5 - 0.065;
-  const maxWheelX = Math.max(spec.wheels[0].x, spec.wheels[1].x);
-  const wheels = [];
+    const wheelsGroup = new THREE.Group();
+    wheelsGroup.name = "Wheels";
+    modelGroup.add(wheelsGroup);
+    const wheelTex = isCaminbro
+      ? createRallyWheelTexture()
+      : createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
+    textures.push(wheelTex);
+    const tireMat = createPixelMaterial("#17191f");
+    const wheelCapMat = createPixelMaterial(wheelTex);
+    const tireWidth = spec.width > 1.72 ? 0.22 : 0.18;
+    const wheelOffsetZ = spec.width * 0.5 - 0.065;
 
-  for (const wInfo of spec.wheels) {
-    const isFront = wInfo.x >= maxWheelX - 0.05;
-    for (const side of [-1, 1]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(wInfo.x, wInfo.y, side * wheelOffsetZ);
-      const wheel = createCarWheel(wInfo.radius, tireWidth, tireMat, wheelCapMat);
-      pivot.add(wheel);
-      wheelsGroup.add(pivot);
-      wheels.push({ pivot, mesh: wheel, isFront, radius: wInfo.radius });
+    for (const wInfo of axles) {
+      const isFront = wInfo.x >= maxWheelX - 0.05;
+      for (const side of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(wInfo.x, wInfo.y, side * wheelOffsetZ);
+        const wheel = createCarWheel(wInfo.radius, tireWidth, tireMat, wheelCapMat);
+        pivot.add(wheel);
+        wheelsGroup.add(pivot);
+        wheels.push({ pivot, mesh: wheel, isFront, radius: wInfo.radius });
+      }
     }
   }
 
   // 4. Vehicle-specific 3D accessories (lightbars, wings, ice cream cone, ladders, etc.)
-  if (!isCaminbro) attachVehicleAccessories(bodyGroup, spec, textures);
+  if (!isCaminbro && !isAirboat) attachVehicleAccessories(bodyGroup, spec, textures);
 
   // 5. Opening front doors (Corrala prototype; empty for other cars)
   const doors = buildOpeningDoors(bodyGroup, spec);
@@ -809,7 +812,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     length: spec.length,
     width: spec.width,
     height: spec.height + extraH,
-    wheelBase: Math.abs(spec.wheels[1].x - spec.wheels[0].x),
+    wheelBase,
     trackWidth: spec.width - 0.22,
   };
 

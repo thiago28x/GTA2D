@@ -12,14 +12,16 @@ const script = await Bun.build({
   }],
 });
 if (!script.success) throw new Error(script.logs.join("\n"));
-// The itasha vinyl is the shop's one image asset; inline it so the
+// Image vinyls are the shop's only image assets; inline them so the
 // portable single file keeps working offline with no sidecar files.
-const vinyl = Buffer.from(await Bun.file(url("./itasha-ember-vinyl.webp")).arrayBuffer()).toString("base64");
-const inline = (await script.outputs[0].text())
-  .replace(/new URL\("\.\/itasha-ember-vinyl\.webp",\s*import\.meta\.url\)\.href/,
-    () => JSON.stringify("data:image/webp;base64," + vinyl))
-  .replace(/<\/script/gi, "<\\/script");
-if (!inline.includes("data:image/webp;base64,")) throw new Error("itasha vinyl was not inlined");
+let inline = await script.outputs[0].text();
+for (const name of ["itasha-ember-vinyl.webp", "tora-tiger-vinyl.webp", "plasma-surge-vinyl.webp", "sakura-wink-vinyl.webp", "teal-diva-vinyl.webp", "ghost-maid-vinyl.webp", "straw-captain-hood.webp"]) {
+  const vinyl = Buffer.from(await Bun.file(url("./" + name)).arrayBuffer()).toString("base64");
+  const pattern = new RegExp('new URL\\("\\./' + name.replace(".", "\\.") + '",\\s*import\\.meta\\.url\\)\\.href');
+  if (!pattern.test(inline)) throw new Error(name + " was not inlined");
+  inline = inline.replace(pattern, () => JSON.stringify("data:image/webp;base64," + vinyl));
+}
+inline = inline.replace(/<\/script/gi, "<\\/script");
 const css = await Bun.file(url("./shop.css")).text();
 const license = (await Bun.file(url("../game3d/vendor/three-LICENSE.txt")).text()).replaceAll("--", "—");
 const html = (await Bun.file(url("./index.html")).text())
