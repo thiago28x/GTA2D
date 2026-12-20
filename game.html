@@ -16,12 +16,12 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/v3/game3d/vendor/three.module.min.js"
+        "three": "/v4/game3d/vendor/three.module.min.js"
       }
     }
   </script>
-  <link rel="modulepreload" href="/v3/game3d/main.js" />
-  <link rel="modulepreload" href="/v3/game3d/vendor/three.module.min.js" />
+  <link rel="modulepreload" href="/v4/game3d/main.js" />
+  <link rel="modulepreload" href="/v4/game3d/vendor/three.module.min.js" />
   <style>
     * {
       box-sizing: border-box;
@@ -1996,7 +1996,7 @@
       margin-bottom: .35rem;
     }
   </style>
-  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="/v4/css/theme.css" />
   <link rel="stylesheet" href="css/garage-ui.css" />
   <link rel="stylesheet" href="css/dockside-phone.css" />
 </head>
@@ -2392,12 +2392,12 @@
   <script src="attribution.js"></script>
   <script type="module">
     // Match production nginx’s versioned cache path for the whole module graph.
-    import { setLoadProgress, finishLoading, showLoadError } from "/v3/game3d/loading.js";
-    import { requireAuth } from "/v3/game3d/auth.js";
-    import { fetchRegionMap } from "/v3/shared/island-map-schema.js";
-    import { DEFAULT_REGION_ID, getRegion } from "/v3/shared/regions.js";
-    import { prepareDevResume } from "/v3/game3d/dev-resume.js";
-    import { DOCKSIDE_SESSION, loadDocksideProfile } from "/v3/game3d/dockside-phone.js";
+    import { setLoadProgress, finishLoading, showLoadError } from "/v4/game3d/loading.js";
+    import { requireAuth } from "/v4/game3d/auth.js";
+    import { fetchRegionMap } from "/v4/shared/island-map-schema.js";
+    import { DEFAULT_REGION_ID, getRegion } from "/v4/shared/regions.js";
+    import { prepareDevResume } from "/v4/game3d/dev-resume.js";
+    import { DOCKSIDE_SESSION, loadDocksideProfile } from "/v4/game3d/dockside-phone.js";
 
     try {
       setLoadProgress(8, "Authenticating...");
@@ -2443,7 +2443,7 @@
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
-      const game = await import("/v3/game3d/main.js");
+      const game = await import("/v4/game3d/main.js");
 
       setLoadProgress(96, "Entering the city...");
       await game.gameReady;

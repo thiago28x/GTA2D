@@ -795,9 +795,9 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
-        // Keep old /v2 clients working. The fresh /v3 graph goes through
+        // Keep old /v2 clients working. Newer versioned graphs go through
         // Bun's same allowlist and revalidating static cache in production.
-        if (/^\/v[23]\//.test(relPath)) relPath = relPath.slice(3);
+        if (/^\/v[234]\//.test(relPath)) relPath = relPath.slice(3);
         if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
           return new Response("Forbidden", { status: 403 });
         }
