@@ -853,7 +853,7 @@ function planeTail(body, { x, y, finH, finColor, rudder = null, stabSpan, stabCo
 }
 
 function planeWheel(body, ctx, x, z, r, width = 0.15) {
-  const tex = createWheelTexture("#cfd5dc", false);
+  const tex = createWheelTexture("#565e68", true);
   ctx.textures.push(tex);
   const pivot = new THREE.Group();
   pivot.position.set(x, r, z);
@@ -870,10 +870,27 @@ function gearLeg(body, ctx, { x, z, r, topX, topY, topZ, pant = null, width = 0.
   planeWheel(body, ctx, x, z, r, width);
   if (pant) {
     profile(body, [
-      [x + r * 1.25, r + 0.02], [x + r * 0.7, r * 2 + 0.1], [x - r * 0.9, r * 2 + 0.06],
-      [x - r * 1.45, r + 0.04], [x - r * 0.4, r * 0.55],
-    ], width + 0.07, pant, { z, taper: 0.1 });
+      [x + r * 1.3, r + 0.02], [x + r * 0.65, r * 1.72], [x - r * 0.85, r * 1.66],
+      [x - r * 1.5, r + 0.05], [x - r * 0.4, r * 0.6],
+    ], width + 0.05, pant, { z, taper: 0.12 });
   }
+}
+
+// Polish details shared by the small planes.
+function navLights(body, x, y, halfSpan) {
+  box(body, 0.09, 0.06, 0.07, "#d8232a", x, y, -halfSpan); // port red
+  box(body, 0.09, 0.06, 0.07, "#2ea84e", x, y, halfSpan); // starboard green
+}
+function antennaWire(body, mastX, mastY, finX, finY) {
+  tube(body, mastX, mastY, 0, mastX - 0.03, mastY + 0.16, 0, 0.011, DARK);
+  tube(body, mastX - 0.03, mastY + 0.16, 0, finX, finY, 0, 0.0045, DARK);
+}
+function doorOutline(body, x, y, w, h, z, color = "#4a5058") {
+  box(body, w, 0.014, 0.01, color, x, y + h / 2, z);
+  box(body, w, 0.014, 0.01, color, x, y - h / 2, z);
+  box(body, 0.014, h, 0.01, color, x - w / 2, y, z);
+  box(body, 0.014, h, 0.01, color, x + w / 2, y, z);
+  box(body, 0.1, 0.022, 0.02, color, x - w / 2 + 0.1, y + 0.02, z); // handle
 }
 
 function buildSkyhawk(body, ctx) {
@@ -901,7 +918,15 @@ function buildSkyhawk(body, ctx) {
   gearLeg(body, ctx, { x: 1.28, z: 0, r: 0.17, topX: 1.32, topY: 0.62, topZ: 0, pant: blue });
   for (const s of [-1, 1]) {
     gearLeg(body, ctx, { x: 0.02, z: s * 0.54, r: 0.21, topX: 0.1, topY: 0.62, topZ: s * 0.3, pant: blue });
+    doorOutline(body, 0.32, 1.0, 0.78, 0.72, s * 0.375);
+    box(body, 0.2, 0.035, 0.12, STEEL, -0.18, 0.6, s * 0.4); // cabin step
   }
+  navLights(body, 0.28, 1.52, 2.18);
+  box(body, 0.05, 0.09, 0.3, "#ffe9a8", 0.68, 1.46, -0.85); // landing light
+  tube(body, 0.55, 1.38, -1.5, 0.72, 1.3, -1.5, 0.014, STEEL); // pitot
+  tube(body, 1.45, 0.66, 0.24, 1.3, 0.5, 0.3, 0.032, "#3a4048"); // exhaust
+  antennaWire(body, -0.35, 1.36, -1.82, 1.58);
+  box(body, 0.22, 0.06, 0.1, white, -1.82, 1.34, 0); // fin stripe
 }
 
 function buildSuperCub(body, ctx) {
@@ -931,6 +956,18 @@ function buildSuperCub(body, ctx) {
   planeTail(body, { x: -1.6, y: 0.78, finH: 0.52, finColor: yellow, rudder: black, stabSpan: 1.45, stabColor: yellow });
   tube(body, -1.58, 0.66, 0, -1.62, 0.12, 0, 0.026, STEEL);
   planeWheel(body, ctx, -1.62, 0, 0.1, 0.09);
+  // lightning bolt cheatline, jury struts, door split, tail brace wires
+  for (const s of [-1, 1]) {
+    box(body, 0.8, 0.08, 0.02, black, 0.62, 0.96, s * 0.345, 0, 0, 0.16);
+    box(body, 0.65, 0.08, 0.02, black, -0.05, 0.9, s * 0.345, 0, 0, -0.1);
+    tube(body, 0.48, 1.52, s * 1.3, 0.4, 1.18, s * 0.82, 0.014, black);
+    tube(body, 0.12, 1.52, s * 1.3, 0.18, 1.18, s * 0.82, 0.014, black);
+    box(body, 0.03, 0.52, 0.02, black, 0.08, 1.3, s * 0.345); // door split
+    tube(body, -1.62, 1.24, 0, -1.68, 0.84, s * 0.66, 0.01, black);
+    box(body, 0.3, 0.16, 0.2, black, 0.45, 0.52, s * 0.48, 0, 0, 0.5); // bungee cover
+  }
+  navLights(body, 0.3, 1.66, 2.08);
+  antennaWire(body, -0.5, 1.42, -1.64, 1.28);
 }
 
 function buildPitts(body, ctx) {
@@ -961,6 +998,19 @@ function buildPitts(body, ctx) {
   planeTail(body, { x: -1.48, y: 0.86, finH: 0.5, finColor: red, rudder: white, stabSpan: 1.3, stabColor: red });
   tube(body, -1.5, 0.72, 0, -1.54, 0.1, 0, 0.024, STEEL);
   planeWheel(body, ctx, -1.54, 0, 0.09, 0.08);
+  // sunburst stripes on the upper wing, checker rudder, canopy frame
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      box(body, 0.6, 0.02, 0.14, white, 0.48, 1.56, s * (0.55 + i * 0.42), 0, s * (0.35 - i * 0.12), 0);
+    }
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+      if ((r + c) % 2) box(body, 0.11, 0.13, 0.02, red, -1.62 + c * 0.12, 1.02 + r * 0.14, s * 0.06);
+    }
+    tube(body, 1.25, 0.62, s * 0.24, 1.05, 0.48, s * 0.3, 0.03, "#3a4048"); // exhaust
+    box(body, 0.5, 0.07, 0.02, white, 0.55, 0.34, s * 0.6, 0, 0, 0.06); // pant stripe
+  }
+  box(body, 0.06, 0.05, 0.5, red, 0.3, 1.4, 0); // canopy frame
+  navLights(body, 0.48, 1.56, 1.68);
 }
 
 function buildCropDuster(body, ctx) {
@@ -993,6 +1043,22 @@ function buildCropDuster(body, ctx) {
   planeTail(body, { x: -1.84, y: 1.0, finH: 0.66, finColor: blue, rudder: yellow, stabSpan: 1.6, stabColor: yellow });
   tube(body, -1.86, 0.88, 0, -1.9, 0.12, 0, 0.026, STEEL);
   planeWheel(body, ctx, -1.9, 0, 0.11, 0.09);
+  // hopper lid, pump windmill, beacon, GPS dome, wing walks
+  box(body, 0.5, 0.06, 0.44, yellow, 0.42, 1.47, 0);
+  cylZ(body, 0.09, 0.08, blue, 0.42, 1.52, 0, 10).rotation.x = Math.PI / 2;
+  const pump = new THREE.Group();
+  pump.position.set(-0.15, 0.42, 0);
+  body.add(pump);
+  for (let i = 0; i < 4; i++) box(pump, 0.03, 0.3, 0.09, STEEL, 0, 0, 0, (i / 4) * Math.PI * 2, 0, 0);
+  ctx.rotors.push({ group: pump, axis: "x", speed: 18 });
+  tube(body, -0.15, 0.58, 0, -0.15, 0.46, 0, 0.025, STEEL);
+  box(body, 0.09, 0.09, 0.09, "#d8232a", -1.88, 1.7, 0); // beacon
+  addMesh(body, new THREE.SphereGeometry(0.09, 10, 8), mat("#f6f2ea"), -0.85, 1.42, 0);
+  for (const s of [-1, 1]) {
+    box(body, 0.6, 0.02, 0.5, DARK, 0.12, 0.8, s * 0.62); // wing walk
+    doorOutline(body, -0.35, 1.26, 0.48, 0.54, s * 0.355);
+  }
+  navLights(body, 0.15, 0.86, 2.28);
 }
 
 function buildGoose(body, ctx) {
@@ -1032,6 +1098,19 @@ function buildGoose(body, ctx) {
   planeTail(body, { x: -1.98, y: 1.12, finH: 0.62, finColor: navy, rudder: white, stabSpan: 1.8, stabColor: white });
   tube(body, -1.95, 0.95, 0, -1.98, 0.12, 0, 0.026, STEEL);
   planeWheel(body, ctx, -1.98, 0, 0.11, 0.09);
+  // porthole rings, aft door, bow hatch + cleat, hull strakes, exhausts
+  for (const s of [-1, 1]) {
+    for (const px of [-0.05, -0.5, -0.95]) cylZ(body, 0.115, 0.02, white, px, 1.26, s * 0.435, 12);
+    doorOutline(body, -1.35, 1.05, 0.5, 0.66, s * 0.42);
+    box(body, 2.6, 0.035, 0.02, navy, 0.1, 0.62, s * 0.42, 0, 0, 0.03); // strake
+    tube(body, 0.35, 1.34, s * 1.08, 0.05, 1.26, s * 1.14, 0.04, "#3a4048"); // nacelle exhaust
+    box(body, 0.16, 0.2, 0.03, navy, -0.58, 0.66, s * 2.05); // float rudder
+  }
+  box(body, 0.04, 0.3, 0.04, navy, 0.82, 1.32, 0); // windshield divider
+  box(body, 0.55, 0.05, 0.5, navy, 1.55, 1.14, 0, 0, 0, -0.12); // anchor hatch
+  box(body, 0.22, 0.05, 0.06, STEEL, 1.86, 1.02, 0); // bow cleat
+  navLights(body, 0.35, 1.66, 2.48);
+  antennaWire(body, -0.7, 1.46, -2.02, 1.72);
 }
 
 function buildMustang(body, ctx) {
@@ -1070,6 +1149,23 @@ function buildMustang(body, ctx) {
   }
   tube(body, -1.82, 0.8, 0, -1.86, 0.12, 0, 0.026, STEEL);
   planeWheel(body, ctx, -1.86, 0, 0.11, 0.09);
+  // wing guns, checker cowl band, drop tank, antenna, pitot
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      tube(body, 0.78, 0.78 + i * 0.012, s * (0.85 + i * 0.22), 1.02, 0.79 + i * 0.012, s * (0.85 + i * 0.22), 0.022, DARK);
+    }
+    for (let i = 0; i < 4; i++) {
+      box(body, 0.08, 0.1, 0.015, i % 2 ? DARK : "#f6f2ea", 1.45, 0.74 + i * 0.11, s * 0.305);
+    }
+    box(body, 0.34, 0.1, 0.02, "#3a4048", 1.28, 1.02, s * 0.325); // exhaust shroud
+  }
+  const tankGeo = new THREE.CapsuleGeometry(0.17, 0.75, 4, 10);
+  tankGeo.rotateZ(Math.PI / 2);
+  addMesh(body, tankGeo, mat(silver), 0.25, 0.34, 0);
+  box(body, 0.3, 0.16, 0.05, silver, 0.25, 0.52, 0); // tank pylon
+  tube(body, 0.55, 0.66, -1.45, 0.72, 0.56, -1.45, 0.014, STEEL); // pitot
+  navLights(body, 0.3, 0.86, 2.13);
+  antennaWire(body, -0.85, 1.2, -1.9, 1.48);
 }
 
 function buildBonanza(body, ctx) {
@@ -1097,7 +1193,15 @@ function buildBonanza(body, ctx) {
   gearLeg(body, ctx, { x: 1.3, z: 0, r: 0.16, topX: 1.34, topY: 0.58, topZ: 0 });
   for (const s of [-1, 1]) {
     gearLeg(body, ctx, { x: 0.05, z: s * 0.56, r: 0.2, topX: 0.12, topY: 0.6, topZ: s * 0.32 });
+    doorOutline(body, 0.28, 0.98, 0.8, 0.7, s * 0.365);
+    box(body, 0.55, 0.02, 0.45, DARK, 0.18, 0.72, s * 0.6); // wing walk
+    box(body, 0.03, 0.26, 0.02, cream, 0.62, 1.18, s * 0.37); // window divider
   }
+  tube(body, 1.42, 0.6, 0.22, 1.28, 0.46, 0.28, 0.03, "#3a4048"); // exhaust
+  box(body, 0.2, 0.04, 0.09, STEEL, -0.3, 0.56, 0.42); // step
+  box(body, 0.07, 0.07, 0.07, "#f6f2ea", -1.96, 0.94, 0); // tail light
+  navLights(body, 0.22, 0.78, 2.08);
+  antennaWire(body, -0.45, 1.3, -1.72, 1.06);
 }
 
 // ------------------------------------------------------- water + small
