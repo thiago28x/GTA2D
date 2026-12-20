@@ -15,10 +15,11 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        "three": "../game3d/vendor/three.module.min.js"
       }
     }
   </script>
+  <link rel="stylesheet" href="./performance-modal.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -277,6 +278,7 @@
 
   <aside class="panel">
     <h1>3D Pixel Cars</h1>
+    <button id="btnCarPerformance" class="performance-open" type="button" aria-haspopup="dialog">Compare Vehicle Performance</button>
 
     <div class="section">
       <div class="section-title">Vehicle Spawn Districts</div>
@@ -331,6 +333,48 @@
       </div>
     </div>
   </aside>
+
+  <dialog id="carPerformance" aria-labelledby="performanceTitle">
+    <div class="performance-window">
+      <header class="performance-header">
+        <div>
+          <p class="performance-eyebrow">Garage / <span id="performanceCount"></span></p>
+          <h2 id="performanceTitle">Vehicle Performance</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" aria-label="Close vehicle performance comparison" autofocus>✕</button>
+        </form>
+      </header>
+      <div class="performance-toolbar">
+        <p class="performance-legend">
+          <span class="performance-key speed">Top speed · bar length</span>
+          <span class="performance-key accel">Acceleration · % filled</span>
+        </p>
+        <div class="performance-controls">
+          <label>Show
+            <select id="performanceFilter">
+              <option value="road">Road vehicles</option>
+              <option value="all">All vehicles</option>
+              <option value="air-sea">Boats &amp; aircraft</option>
+            </select>
+          </label>
+          <label>Sort by
+            <select id="performanceSort">
+              <option value="speed">Top speed</option>
+              <option value="accel">Acceleration</option>
+              <option value="name">Vehicle name</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="performance-scroll" tabindex="0" role="region" aria-label="Scrollable vehicle performance table">
+        <table aria-label="Catalog stats, scaled to the highest values in the current list">
+          <thead><tr><th scope="col">Vehicle</th><th scope="col">Catalog performance</th></tr></thead>
+          <tbody id="performanceRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="./viewer.js"></script>
 </body>
