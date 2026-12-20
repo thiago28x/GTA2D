@@ -440,7 +440,6 @@ const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
 function updateProfilePanel() {
   const username = authUser?.username || "Driver";
   document.getElementById("profileUsername").textContent = username;
-  document.getElementById("profileRole").textContent = authUser?.role || "Player account";
   document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
   const formattedMoney = `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
   document.getElementById("profileMoney").textContent = formattedMoney;

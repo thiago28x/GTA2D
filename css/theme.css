@@ -762,6 +762,13 @@ body.th-game .profile-name {
   color: var(--th-pink);
   text-shadow: 2px 2px 0 var(--th-yellow);
 }
+body.th-game .profile-stat-identity .profile-name {
+  font-size: 17px;
+  font-weight: 900;
+  text-transform: none;
+  color: var(--th-ink);
+  overflow-wrap: anywhere;
+}
 body.th-game .profile-role { color: var(--th-muted); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
 body.th-game .profile-stat {
   background: var(--th-cream);
@@ -1818,8 +1825,7 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   }
   body.th-game.touch-device .settings-panel h3 { font-size: 26px; }
   body.th-game.touch-device .settings-modal p { font-size: 14px; }
-  body.th-game.touch-device .profile-name { font-size: 24px; }
-  body.th-game.touch-device .profile-role { font-size: 13px; }
+  body.th-game.touch-device .profile-stat-identity .profile-name { font-size: 20px; }
   body.th-game.touch-device .profile-stat { padding: 14px; }
   body.th-game.touch-device .profile-stat span { font-size: 12px; }
   body.th-game.touch-device .profile-stat strong { font-size: 20px; }
