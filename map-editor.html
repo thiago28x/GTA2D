@@ -521,7 +521,7 @@
           </div>
         </div>
       </div>
-      <p class="note"><span id="brushHint">Drag over water to build land. Shift + drag removes sand only.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+      <p class="note"><span id="brushHint">Paint sand anywhere. Over water, Beach builds land. Shift + drag removes sand only.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
     </div>
     <div id="coastControls">
     <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
@@ -1142,7 +1142,6 @@ import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
 import { findBlockAt } from "./game3d/block-fill.js";
 import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
-import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
 import {
@@ -4185,8 +4184,8 @@ const terrainEditor = new TerrainEditorController({
         });
       }
     }
-    if (poly && poly.length >= 3) currentTerrain.polygon = poly;
-    else delete currentTerrain.polygon;
+    currentTerrain.polygon = poly;
+    if (!poly.length) delete currentTerrain.beachWidths;
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
   onTerrainCommit: (msg) => {
@@ -4535,9 +4534,9 @@ function paintPoint(p, shift, final = false) {
   if (!stroke) return;
   const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100;
   const radius = $("brushRadius").valueAsNumber;
-  const maxX = (trimGrassBrush || sculptMode || surfaceBrush) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
-  const maxZ = (trimGrassBrush || sculptMode || surfaceBrush) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
-  if (Math.abs(x) + radius > maxX || Math.abs(z) + radius > maxZ) {
+  // Land and water strokes are clipped to the map, including at its edges.
+  const padding = (trimGrassBrush || sculptMode || surfaceBrush) ? radius : 0;
+  if (Math.abs(x) + padding > 500 || Math.abs(z) + padding > 500) {
     stroke.segment = stroke.last = null;
     setStatus("Keep the brush inside the playable world or reduce its radius.");
     return;
@@ -4672,6 +4671,7 @@ function finishStroke() {
   try {
     result = applyLandStroke(currentTerrain, dabs, waterBrush, joins);
   } catch (error) {
+    setStatus(error.message);
     reportEditorError(error.message);
     return;
   }
@@ -5397,7 +5397,9 @@ function setEditorMode(mode) {
     ? "Paint over objects or pads to trim poking grass beneath them. Shift + drag restores."
     : grassBrush
     ? "Lower strength for a lighter coat. Repeat strokes to build up color. Shift + drag restores grass. Land over water always builds at full size."
-    : "Drag over water to build land. Shift + drag removes sand only.";
+    : waterBrush
+    ? "Drag to cut water through any terrain, including beaches and coastlines."
+    : "Paint sand anywhere. Over water, Beach builds land. Shift + drag removes sand only.";
   $("btnLand").classList.toggle("active", grassBrush);
   $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !trimGrassBrush && !sculptMode && !surfaceBrush && !paveTool);
   $("btnConcrete").classList.toggle("active", surfaceBrush === "concrete");
@@ -5498,11 +5500,16 @@ function refreshTerrainUI() {
   $("terrainVertBadge").textContent = `${count} verts`;
   const idx = terrainEditor.selectedIndex;
   const hasVert = Boolean(poly && idx >= 0 && idx < poly.length);
+  $("btnTerrainAddVert").disabled = !count;
+  $("btnTerrainSubdivide").disabled = !count;
+  $("btnTerrainSmooth").disabled = count < 4;
   $("btnTerrainDelVert").disabled = !hasVert || count <= 3;
 
   if (!hasVert) {
     $("terrainSelName").textContent = "No vertex selected";
-    $("terrainSelMeta").textContent = `${count} coastline vertices · Drag a green handle or Shift+click edge to add.`;
+    $("terrainSelMeta").textContent = count
+      ? `${count} coastline vertices · Drag a green handle or Shift+click edge to add.`
+      : "Use Beach or Land to create a coastline.";
     $("terrainVertexControls").hidden = true;
   } else {
     const [vx, vz] = poly[idx];

@@ -91,6 +91,7 @@ const OCEAN_FRAG = /* glsl */ `
 
   // Exact analytical distance (meters) from the island seawall contour (shared/island-math.js)
   float islandShoreDist(vec2 p) {
+    if (uPolyCount < 0) return 1e4;
     if (uPolyCount >= 3) {
       return polygonShoreDist(p);
     }
@@ -361,7 +362,8 @@ export class WaterSystem {
         }
       }
     }
-    u.uPolyCount.value = count;
+    // Zero selects the analytical island. No coast at all means open ocean.
+    u.uPolyCount.value = tCfg.polygon?.length === 0 ? -1 : count;
     u.uEdges.value.needsUpdate = true;
   }
 

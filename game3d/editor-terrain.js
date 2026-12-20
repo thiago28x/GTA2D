@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { MAX_TERRAIN_POLYGON_VERTS } from "../shared/island-map-schema.js";
-import { sampleAnalyticalIslandPolygon } from "../shared/island-math.js";
+import { coastlineVertexLimit } from "../shared/island-map-schema.js";
+import { getCustomIslandPolygon, sampleAnalyticalIslandPolygon } from "../shared/island-math.js";
 import { closestPointOnSegment2D } from "../shared/road-network.js";
 
 const OUTLINE_Y = 0.52;
@@ -91,8 +91,7 @@ export class TerrainEditorController {
   }
 
   getPolygon() {
-    const t = this.getTerrain?.();
-    return Array.isArray(t?.polygon) && t.polygon.length >= 3 ? t.polygon : null;
+    return getCustomIslandPolygon({ terrain: this.getTerrain?.() });
   }
 
   ensurePolygon(defaultVertexCount = 32) {
@@ -282,8 +281,9 @@ export class TerrainEditorController {
 
     // Shift+click on an edge inserts a new vertex and starts dragging it immediately
     if (e.shiftKey) {
-      if (poly.length >= MAX_TERRAIN_POLYGON_VERTS) {
-        this.onStatus?.(`Maximum ${MAX_TERRAIN_POLYGON_VERTS} coastline vertices reached.`);
+      const limit = coastlineVertexLimit(this.getTerrain());
+      if (poly.length >= limit) {
+        this.onStatus?.(`Maximum ${limit} coastline vertices reached.`);
         return true;
       }
       const edge = this._findNearestEdge(groundPt.x, groundPt.z, pickR * 1.25);
@@ -432,8 +432,10 @@ export class TerrainEditorController {
 
   insertVertexAfterSelected() {
     const poly = this.ensurePolygon(32);
-    if (poly.length >= MAX_TERRAIN_POLYGON_VERTS) {
-      this.onStatus?.(`Maximum ${MAX_TERRAIN_POLYGON_VERTS} coastline vertices reached.`);
+    if (!poly.length) return false;
+    const limit = coastlineVertexLimit(this.getTerrain());
+    if (poly.length >= limit) {
+      this.onStatus?.(`Maximum ${limit} coastline vertices reached.`);
       return false;
     }
     const idx = this.selectedIndex >= 0 ? this.selectedIndex : 0;
@@ -469,12 +471,14 @@ export class TerrainEditorController {
 
   subdividePolygon() {
     const poly = this.ensurePolygon(32);
-    if (poly.length >= MAX_TERRAIN_POLYGON_VERTS) {
-      this.onStatus?.(`Already at maximum ${MAX_TERRAIN_POLYGON_VERTS} vertices.`);
+    if (!poly.length) return false;
+    const limit = coastlineVertexLimit(this.getTerrain());
+    if (poly.length >= limit) {
+      this.onStatus?.(`Already at maximum ${limit} vertices.`);
       return false;
     }
     let nextPoly;
-    if (poly.length * 2 <= MAX_TERRAIN_POLYGON_VERTS) {
+    if (poly.length * 2 <= limit) {
       nextPoly = [];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i];
@@ -483,9 +487,9 @@ export class TerrainEditorController {
         nextPoly.push([round2((a[0] + b[0]) * 0.5), round2((a[1] + b[1]) * 0.5)]);
       }
     } else {
-      // Subdivide longest edges until we hit MAX_TERRAIN_POLYGON_VERTS
+      // Leave room for ponds and detached islands in the water shader.
       nextPoly = poly.map((pt) => [pt[0], pt[1]]);
-      while (nextPoly.length < MAX_TERRAIN_POLYGON_VERTS) {
+      while (nextPoly.length < limit) {
         let bestEdge = 0;
         let bestLen = -1;
         for (let i = 0; i < nextPoly.length; i++) {

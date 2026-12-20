@@ -930,6 +930,11 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     const activeScaleX = activeHalfLen / ISLAND_HALF_LEN;
     const activeNorthRoadBaseZ = getNorthRoadBaseZ(activeMap);
     const customPoly = getCustomIslandPolygon(activeMap);
+    if (customPoly?.length === 0) {
+      northPts = [];
+      southPts = [];
+      return grp;
+    }
 
     const islandShape = new THREE.Shape();
     const sandRimShape = new THREE.Shape();

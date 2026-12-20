@@ -12,8 +12,8 @@ import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-owne
 import { normalizeParkingSpots, validateParkingSpots } from "./parking-spots.js";
 
 export const MAP_SCHEMA_VERSION = 2;
-export const MAX_TERRAIN_POLYGON_VERTS = 512;
 export const MAX_COAST_EDGES = 1024;
+export const MAX_TERRAIN_POLYGON_VERTS = MAX_COAST_EDGES;
 export const MAX_ELEVATION_ZONES = 24;
 export const MAX_FLATTEN_ZONES = 128;
 
@@ -53,11 +53,19 @@ function validElevationZone(zone) {
 
 // Each part is an outer ring followed by any enclosed water rings.
 export function landParts(terrain) {
+  // An explicitly empty coastline is all water. An absent one uses the sliders.
+  if (terrain.polygon?.length === 0) return [];
   return [[terrain.polygon, ...(terrain.holes ?? [])], ...(terrain.islets ?? [])];
+}
+
+export function coastlineVertexLimit(terrain) {
+  const otherRings = [...(terrain.holes ?? []), ...(terrain.islets ?? []).flat()];
+  return MAX_COAST_EDGES - otherRings.reduce((n, ring) => n + ring.length, 0);
 }
 
 function validParts(t) {
   if (!Array.isArray(t.polygon) || !Array.isArray(t.holes ?? []) || !Array.isArray(t.islets ?? [])) return false;
+  if (!t.polygon.length) return !t.holes?.length && !t.islets?.length;
   let count = 0;
   return landParts(t).every(part => Array.isArray(part) && part.length > 0 &&
     part.every(ring => Array.isArray(ring) && ring.length >= 3 &&
@@ -245,7 +253,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     if (rawTerrain[flag] === true) terrain[flag] = true;
   }
 
-  if (Array.isArray(rawTerrain.polygon) && rawTerrain.polygon.length >= 3) {
+  if (Array.isArray(rawTerrain.polygon)) {
     const poly = [];
     for (let i = 0; i < Math.min(rawTerrain.polygon.length, MAX_TERRAIN_POLYGON_VERTS); i++) {
       const pt = rawTerrain.polygon[i];
@@ -258,7 +266,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         round3(Math.max(-500, Math.min(500, pz))),
       ]);
     }
-    if (poly.length >= 3) {
+    if (poly.length >= 3 || rawTerrain.polygon.length === 0) {
       terrain.polygon = poly;
       if ((rawTerrain.holes || rawTerrain.islets) && validParts(rawTerrain)) {
         if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
@@ -584,8 +592,8 @@ export function validateIslandMap(raw, expectedRegionId = null) {
         errors.push("terrain.beachWidths needs one width from 0 to 60 meters per coastline vertex.");
       }
       if (raw.terrain.polygon !== undefined && raw.terrain.polygon !== null) {
-        if (!Array.isArray(raw.terrain.polygon) || raw.terrain.polygon.length < 3) {
-          errors.push("terrain.polygon must be an array of at least 3 [x, z] points.");
+        if (!Array.isArray(raw.terrain.polygon) || (raw.terrain.polygon.length && raw.terrain.polygon.length < 3)) {
+          errors.push("terrain.polygon must be empty (all water) or have at least 3 [x, z] points.");
         } else if (raw.terrain.polygon.length > MAX_TERRAIN_POLYGON_VERTS) {
           errors.push(`terrain.polygon cannot exceed ${MAX_TERRAIN_POLYGON_VERTS} vertices.`);
         } else {

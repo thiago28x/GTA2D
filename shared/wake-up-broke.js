@@ -1,6 +1,7 @@
 
 import { DOCKSIDE_REGION, DOCKSIDE_NPC, dryMarinaNpcOrPark } from "./dockside-playtest.js";
 import { storyPoint } from "./story-anchors.js";
+import { getEffectiveParkingSpots, localOffsetToWorldSpot } from "./parking-spots.js";
 import { TALK_RANGE } from "./npc-relationship.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 
@@ -100,6 +101,8 @@ function at(site, dx, dz, baseRotation) {
 export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Wake Up Broke only takes place on Vice Key");
   const home = landmark(map, WAKE_HOME_ID, allowUnplaced);
+  const bay = getEffectiveParkingSpots(home).find(s => s.allowedModels?.includes(WAKE_CAR_ID) && s.spawnChance !== 0);
+  const carPose = storyPoint(map, "wake.car", bay && localOffsetToWorldSpot(home, bay));
   const trailer = landmark(map, WAKE_TRAILER_ID, allowUnplaced);
   const byHome = (x, z) => home && at(home, x, z, Math.PI / 2);
   const byTrailer = (x, z) => trailer && at(trailer, x, z, -.648);
@@ -111,9 +114,7 @@ export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
     spawn: start && { ...start, heading: start.heading ?? (luana ? Math.atan2(luana.x - start.x, luana.z - start.z) : 0) },
     crash: impact,
     returnCar: returnCar && { ...returnCar, radius: 4 },
-    signatureCar: storyPoint(map, "wake.car", home && {
-      ...byHome(6.75, -5.1), heading: home.rotY - Math.PI / 2, modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT,
-    }),
+    signatureCar: carPose && { ...carPose, modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT },
     positions: {
       "jake-duval": storyPoint(map, "wake.jake", byHome(5.25, .825)),
       "luana-caminos": luana,
@@ -125,7 +126,7 @@ export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
 }
 
 export function wakeSignatureVehicle(layout, vehicle) {
-  return !!vehicle && vehicle.modelId === layout.signatureCar.modelId && vehicle.colorHex === layout.signatureCar.color;
+  return !!vehicle && !!layout.signatureCar && vehicle.modelId === layout.signatureCar.modelId && vehicle.colorHex === layout.signatureCar.color;
 }
 
 export function wakeUpBrokeRun(index, layout, copy) {

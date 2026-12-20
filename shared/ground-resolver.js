@@ -7,7 +7,7 @@ import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts } from "./island-map-schema.js";
-import { landHeight, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
+import { landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
 import { sampleWalkway } from "./island-walks.js";
@@ -924,7 +924,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   }
   const usedOverrides = new Set();
 
-  const land = map?.terrain?.polygon?.length >= 3 ? cleanParts(landParts(map.terrain)) : legacyLand(map);
+  const land = getCustomIslandPolygon(map) ? cleanParts(landParts(map.terrain)) : legacyLand(map);
   const roadLayout = options.roadLayout || getRoadLayout(map);
   const sampledRoads = roadLayout.sampledRoads || [];
   const roadMargin = Number.isFinite(options.roadMargin) ? options.roadMargin : 0.25;

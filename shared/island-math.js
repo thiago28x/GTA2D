@@ -42,11 +42,11 @@ export function getSouthRoadZ(map = null) {
 
 /**
  * Returns the custom coastline polygon array `[[x, z], ...]` if defined on `map.terrain.polygon`,
- * otherwise null.
+ * [] for an all-water map, otherwise null.
  */
 export function getCustomIslandPolygon(map = null) {
   const poly = map?.terrain?.polygon;
-  return Array.isArray(poly) && poly.length >= 3 ? poly : null;
+  return Array.isArray(poly) && (poly.length === 0 || poly.length >= 3) ? poly : null;
 }
 
 /**
@@ -842,7 +842,7 @@ export function getRandomRoadsideSpawn(rng = Math.random, map = null) {
   }
   const fallback = { x: -6, z: getMainRoadZ(-6, map) + 5.2, heading: Math.PI * 0.5 };
   const polygon = getCustomIslandPolygon(map);
-  if (!polygon || isOnLandOrBridge(fallback.x, fallback.z, 2.2, map)) return fallback;
+  if (!polygon?.length || isOnLandOrBridge(fallback.x, fallback.z, 2.2, map)) return fallback;
 
   // Small or offset islands can miss every sample along the default roads.
   const xs = polygon.map(([x]) => x);
