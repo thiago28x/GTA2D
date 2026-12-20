@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { PICKUP_CLAIM_RADIUS, PICKUP_TYPES } from "../shared/pickups.js";
+import { PICKUP_CLAIM_RADIUS, PICKUP_TYPES, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
+import { surfaceHeight } from "../shared/island-math.js";
 
 // Client side of event-driven pickups: render nearby icons, detect proximity
 // locally, claim once. The server validates and replies with respawnAt;
@@ -73,7 +74,8 @@ function buildIcon(type) {
 }
 
 export class PickupWorld {
-  constructor(scene, pickups = []) {
+  constructor(scene, pickups = [], map = null) {
+    this.map = map;
     this.group = new THREE.Group();
     this.group.name = "Pickups";
     this.entries = new Map();
@@ -84,8 +86,10 @@ export class PickupWorld {
 
   _add(pickup) {
     const holder = new THREE.Group();
-    holder.position.set(pickup.x, 0, pickup.z);
-    const color = pickup.type === "flamingo" ? 0xf2b33d : PICKUP_TYPES[pickup.type]?.color ?? 0xffffff;
+    const y = pickup.type === POLICE_SIDEARM_DROP.type ? surfaceHeight(pickup.x, pickup.z, this.map) : 0;
+    holder.position.set(pickup.x, y, pickup.z);
+    const color = pickup.type === POLICE_SIDEARM_DROP.type ? POLICE_SIDEARM_DROP.color :
+      pickup.type === "flamingo" ? 0xf2b33d : PICKUP_TYPES[pickup.type]?.color ?? 0xffffff;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.62, 0.78, 32),
       new THREE.MeshBasicMaterial({
@@ -99,7 +103,7 @@ export class PickupWorld {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.07;
     holder.add(ring);
-    const icon = buildIcon(pickup.type);
+    const icon = buildIcon(pickup.type === POLICE_SIDEARM_DROP.type ? "ammo" : pickup.type);
     icon.position.y = pickup.type === "flamingo" ? 1.15 : 0.85;
     holder.add(icon);
     holder.visible = false;
@@ -118,6 +122,23 @@ export class PickupWorld {
     for (const item of collectibles) {
       this._add({ ...item, type: "flamingo" });
       if (collectedIds.has(item.id)) this.entries.get(item.id).collected = true;
+    }
+  }
+
+  syncPoliceDrops(rows) {
+    const visible = new Set();
+    for (const [id, x, z] of rows) {
+      visible.add(id);
+      if (!this.entries.has(id)) this._add({ id, x, z, type: POLICE_SIDEARM_DROP.type });
+    }
+    for (const [id, entry] of this.entries) {
+      if (entry.pickup.type !== POLICE_SIDEARM_DROP.type || visible.has(id)) continue;
+      this.group.remove(entry.holder);
+      entry.holder.traverse((mesh) => {
+        mesh.geometry?.dispose();
+        mesh.material?.dispose();
+      });
+      this.entries.delete(id);
     }
   }
 

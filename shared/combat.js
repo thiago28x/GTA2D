@@ -157,7 +157,8 @@ export class Combat {
         if (ref.riderHp === 0) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
-          this.fallOffRider(p, ref, gunshot, officer);
+          const body = this.fallOffRider(p, ref, gunshot, officer);
+          if (officer) this.room.police.maybeDropSidearm(body, p);
         }
         continue;
       }
@@ -183,6 +184,7 @@ export class Combat {
         if (targetType === "police") ref.killed = true;
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+        if (officer) this.room.police.maybeDropSidearm(ref, p);
       }
       if (targetType === "npc") {
         const d = Math.hypot(ref.x - p.x, ref.z - p.z) || 1;
