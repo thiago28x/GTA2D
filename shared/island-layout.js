@@ -925,6 +925,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
       buildingAnchors.push({
         id: entry.id,
+        assetType: entry.assetType,
         presetKey: sz.presetKey ?? null,
         category: sz.category ?? null,
         archetype: sz.archetype || "bungalow",
