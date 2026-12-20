@@ -1931,3 +1931,47 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   }
   body.th-game.touch-device .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* --- chat open on mobile: hide all other UI, chat gets the screen --- */
+.chat-close { display: none; }
+@media (pointer: coarse) {
+  body.th-game.touch-device.chat-open .mobile-controls,
+  body.th-game.touch-device.chat-open .hud-top-left,
+  body.th-game.touch-device.chat-open .hud-top-right,
+  body.th-game.touch-device.chat-open .hud-bottom-left,
+  body.th-game.touch-device.chat-open .hud-right-stack,
+  body.th-game.touch-device.chat-open .hud-bottom-right,
+  body.th-game.touch-device.chat-open .vehicle-hud,
+  body.th-game.touch-device.chat-open .interact-prompt,
+  body.th-game.touch-device.chat-open .weapon-wheel-overlay,
+  body.th-game.touch-device.chat-open #missionHud,
+  body.th-game.touch-device.chat-open #missionShortcut,
+  body.th-game.touch-device.chat-open #nametag-overlay,
+  body.th-game.touch-device.chat-open #districtHud,
+  body.th-game.touch-device.chat-open #storyCrossing {
+    display: none !important;
+  }
+  body.th-game.touch-device .chat-window {
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    width: auto;
+    height: min(62dvh, 420px);
+    font-size: 14px;
+    z-index: 30;
+  }
+  body.th-game.touch-device .chat-hint { display: none; }
+  body.th-game.touch-device .chat-close {
+    display: block;
+    margin-left: auto;
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 24px;
+    line-height: 1;
+    background: var(--th-pink);
+    color: #fff;
+    border: 0;
+  }
+  body.th-game.touch-device .chat-form input { font-size: 16px; padding: 12px; }
+  body.th-game.touch-device .chat-form button { min-height: 48px; padding: 10px 20px; font-size: 15px; }
+}
