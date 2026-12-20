@@ -205,6 +205,19 @@ export class VehicleRegistry {
     return spawned;
   }
 
+  // A mission takes ownership of this car, including its cleanup. Refill
+  // the original bay independently once the car has actually left it.
+  detachParkingSpot(v) {
+    if (v.parkingSpot && v.respawnDelay > 0) {
+      this.pendingRespawns.push({
+        ...v.parkingSpot, modelId: v.modelId, colorHex: v.colorHex,
+        respawnDelay: v.respawnDelay, timer: v.respawnDelay,
+      });
+    }
+    v.parkingSpot = null;
+    v.respawnDelay = 0;
+  }
+
   removeVehicle(netId) {
     const id = Number(netId);
     const v = this.vehicles.get(id);
@@ -707,7 +720,15 @@ export class VehicleRegistry {
         if (entry.timer <= 0) {
           // Wait rather than spawning on top of another vehicle occupying the bay.
           const blocked = this.getNearbyObstacles(entry.x, entry.z, 3.2, entry.replaceNetId || 0)
-            .some((obs) => Math.hypot(obs.x - entry.x, obs.z - entry.z) < 3.0);
+            .some((obs) => {
+              const dx = obs.x - entry.x, dz = obs.z - entry.z;
+              if (Math.hypot(dx, dz) >= 3) return false;
+              // Adjacent parallel stalls can be closer than the search radius.
+              const lateral = Math.abs(dx * Math.cos(entry.heading) - dz * Math.sin(entry.heading));
+              const angle = obs.heading - entry.heading;
+              const extent = obs.halfW * Math.abs(Math.cos(angle)) + obs.halfD * Math.abs(Math.sin(angle));
+              return lateral < getVehicleSpec(entry.modelId).radius * .72 + extent + .15;
+            });
           if (blocked) {
             entry.timer = 2;
             continue;

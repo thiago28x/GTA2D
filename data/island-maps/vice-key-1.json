@@ -28986,7 +28986,99 @@
       "rotY": -2.815,
       "scale": 1,
       "assetType": "house:taxiDepot",
-      "seed": 9104
+      "seed": 9104,
+      "parkingSpots": [
+        {
+          "id": "taxi-stall-1",
+          "offset": [
+            -5.45,
+            0
+          ],
+          "headingOffset": 1.571,
+          "label": "Taxi Stall 1",
+          "allowedCategories": [
+            "taxi"
+          ],
+          "allowedModels": [],
+          "spawnChance": 1,
+          "respawnDelay": 60
+        },
+        {
+          "id": "taxi-stall-2",
+          "offset": [
+            5.45,
+            0
+          ],
+          "headingOffset": -1.571,
+          "label": "Taxi Stall 2",
+          "allowedCategories": [
+            "taxi"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.8,
+          "respawnDelay": 60
+        },
+        {
+          "id": "taxi-stall-3",
+          "offset": [
+            -5.45,
+            2.6
+          ],
+          "headingOffset": 1.571,
+          "label": "Taxi Stall 3",
+          "allowedCategories": [
+            "taxi"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.8,
+          "respawnDelay": 60
+        },
+        {
+          "id": "taxi-stall-4",
+          "offset": [
+            5.45,
+            2.6
+          ],
+          "headingOffset": -1.571,
+          "label": "Taxi Stall 4",
+          "allowedCategories": [
+            "taxi"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.8,
+          "respawnDelay": 60
+        },
+        {
+          "id": "taxi-stall-5",
+          "offset": [
+            -5.45,
+            -2.6
+          ],
+          "headingOffset": 1.571,
+          "label": "Taxi Stall 5",
+          "allowedCategories": [
+            "taxi"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.8,
+          "respawnDelay": 60
+        },
+        {
+          "id": "taxi-stall-6",
+          "offset": [
+            5.45,
+            -2.6
+          ],
+          "headingOffset": -1.571,
+          "label": "Taxi Stall 6",
+          "allowedCategories": [
+            "taxi"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.8,
+          "respawnDelay": 60
+        }
+      ]
     },
     {
       "id": "added-2-house-tikiBar",

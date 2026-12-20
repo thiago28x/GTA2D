@@ -1,3 +1,4 @@
+import { createRoomTaxiDepot } from "../../shared/room-taxi-depot.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { describe, expect, test } from "bun:test";
@@ -134,7 +135,7 @@ describe("Parking spots system", () => {
     }
   });
 
-  test("authored mission taxi bays stay empty without disabling another depot", () => {
+  test("story and public depots both honor guaranteed custom spawns", () => {
     const spot = { id: "active", offset: [0, -2.05], headingOffset: 0, allowedCategories: ["taxi"],
       allowedModels: [], spawnChance: 1, respawnDelay: 60 };
     const at = (id, x) => ({ id, source: "added", assetType: "house:taxiDepot", pos: [x, 0, 0],
@@ -144,7 +145,7 @@ describe("Parking spots system", () => {
       objects: [at("vk-taxi-depot", -30), at("public-depot", 30)] };
     expect(taxiDepotLocation(map).stalls[0]).toMatchObject({ x: -30, z: -2.05 });
     expect(buildIslandStaticLayout({ map }).initialParkedVehicles.filter(v => v.modelId === "yellowTaxiCab"))
-      .toEqual([expect.objectContaining({ x: 30, z: -2.05 })]);
+      .toEqual([expect.objectContaining({ x: -30, z: -2.05 }), expect.objectContaining({ x: 30, z: -2.05 })]);
   });
 
   test("taxiDepotLocation reads stalls directly from authored parkingSpots", () => {
@@ -193,6 +194,34 @@ describe("Parking spots system", () => {
     expect(fresh.damage.exploded).toBe(false);
   });
 
+  test("full Vice Key fleet supplies distinct mission cabs and refills vacated bays", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const lot = map.objects.find(o => o.id === "vk-taxi-depot");
+    lot.parkingSpots = getDefaultParkingSpotsForAssetType(lot.assetType);
+    const { stalls } = taxiDepotLocation(map);
+    function fleet(chance) {
+      for (const spot of lot.parkingSpots) spot.spawnChance = chance;
+      return buildIslandStaticLayout({ map }).initialParkedVehicles.filter(v =>
+        v.modelId === "yellowTaxiCab" && stalls.some(s => Math.hypot(v.x - s.x, v.z - s.z) < .1));
+    }
+    expect(fleet(0)).toHaveLength(0);
+    const parkedVehicles = fleet(1);
+    expect(parkedVehicles).toHaveLength(6);
+    const colliderGrid = { all: [], query: () => [] };
+    const vehicles = new VehicleRegistry({ colliderGrid, parkedVehicles, trafficCount: 0, map });
+    const depot = createRoomTaxiDepot({ map, vehicles, colliderGrid, tickCount: 1 });
+    const a = {}, b = {};
+    depot.step({ id: "a" }, a);
+    depot.step({ id: "b" }, b);
+    expect(vehicles.get(a.depotCabId).depotCabOwner).toBe("a");
+    expect(vehicles.get(b.depotCabId).depotCabOwner).toBe("b");
+    expect(vehicles.vehicles.size).toBe(6);
+    depot.cleanup({ id: "a" }, a);
+    vehicles.step(61, 2);
+    expect(vehicles.vehicles.size).toBe(6);
+    expect(vehicles.pendingRespawns).toHaveLength(1);
+  });
+
   test("all six Vice Key taxi bays and the driveway clear the rotated fence", () => {
     const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
     const { colliders } = buildIslandStaticLayout({ map });
@@ -217,8 +246,6 @@ describe("Parking spots system", () => {
     }
     expect(seen.has("ambulance")).toBe(true);
     expect(seen.has("fireTruck")).toBe(true);
-    // The actual story depot reserves its bays; other taxi depots still spawn
-    // ambient cabs, covered by the special-building fixture above.
     expect(seen.has("policeCruiser") || seen.has("policeSUV") || seen.has("swatVan")).toBe(true);
   });
 });

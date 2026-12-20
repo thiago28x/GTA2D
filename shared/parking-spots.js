@@ -13,8 +13,7 @@ export const GENERIC_PARKING_SPAWN_CHANCE = 0.35;
 export const SPECIAL_PARKING_RESPAWN_DELAY = 60;
 export const MAX_PARKING_SPOTS_PER_OBJECT = 32;
 
-// Only the canonical Vice Key depot is mission-managed. Other instances of
-// the same recipe can still spawn ambient taxis as their authored spots allow.
+// Identifies the mission pickup site. All depots use normal parking rules.
 export function isStoryTaxiDepot(map, entry) {
   return map?.regionId === STORY_REGION && entry?.id === STORY_TAXI_DEPOT_ID &&
     !entry.deleted && entry.assetType === "house:taxiDepot";
