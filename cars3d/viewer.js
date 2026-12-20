@@ -953,7 +953,7 @@ function focusTarget(val) {
       e.group.visible = true;
     });
     els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
-    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Drag to orbit • Middle-drag to pan • Scroll to zoom • T test track";
+    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track";
     renderer.azimuth = Math.PI / 2;
     renderer.elevation = 1.28;
     frameLineupOverview();
@@ -973,10 +973,10 @@ function focusTarget(val) {
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
-        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Right-drag pan • Wheel zoom"
         : "WASD / Arrows drive into brick wall • Space brake • R reset" +
           (entry.doors?.length ? " • F doors" : "") +
-          " • Drag orbit • Scroll zoom";
+          " • Drag orbit • Right-drag pan • Wheel zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }

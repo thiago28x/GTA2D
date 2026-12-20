@@ -53,6 +53,10 @@ import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
 import { roadsidePlanterSpots } from "../shared/road-planters.js";
 import { buildRoadPlanters, disposeRoadPlanters } from "./road-planters.js";
 
+// Unpaved surfaces (dirt tracks and beach sand tracks) share junction,
+// sidewalk and rutted-marking behavior; paved streets do not.
+const isSoftSurface = (surface) => surface === "dirt" || surface === "sand";
+
 export {
   ISLAND_HALF_LEN,
   BRIDGE_EXTENT,
@@ -181,9 +185,11 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   const surfaceMat =
     spec.surface === "dirt"
       ? mats.dirtMat
-      : spec.surface === "cobble"
-        ? mats.cobbleMat
-        : mats.roadMat;
+      : spec.surface === "sand"
+        ? mats.sandRoadMat
+        : spec.surface === "cobble"
+          ? mats.cobbleMat
+          : mats.roadMat;
   const sidewalkMat =
     swSpec.material === "wood"
       ? mats.woodMat
@@ -196,7 +202,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
 
   const divided = dividedRoadLayout(spec);
   // Raised ends have their own supported deck in bridgeProfiles.
-  const ends = layout.freeEnds.filter(start => spec.surface !== "dirt" &&
+  const ends = layout.freeEnds.filter(start => !isSoftSurface(spec.surface) &&
     !profile?.heights[start ? 0 : samples.length - 1]);
   const bulbs = ends.filter(start => start ? road.culDeSacStart : road.culDeSacEnd);
   const walkWidth = swSpec.extraWidth/2;
@@ -236,7 +242,9 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const onBridge = profile ? profile.wet[i] : road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
     const nearby = pavement.filter(s => s.road !== road && s.road !== layout.neighbors.get(i) &&
       Math.abs(midX-s.x) < s.range+width && Math.abs(midZ-s.z) < s.range+width);
-    const paved = spec.surface === "dirt" ? nearby.filter(s => s.road.type !== "dirt") : [];
+    const paved = isSoftSurface(spec.surface)
+      ? nearby.filter(s => !isSoftSurface(getRoadTypeSpec(s.road.type).surface))
+      : [];
     // Recess only the unpaved approach beneath the paved entrance. Use each
     // station's distance so adjacent spans meet at exactly the same height.
     const row = !paved.length ? path : path.map(([x,z,rx,rz,h]) => {
@@ -285,7 +293,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     }
 
     if (sidewalkMat && swSpec.extraWidth > 0 && !skipWalk) {
-      const entrances = nearby.filter(s => s.road.type === "dirt" && s.width < width);
+      const entrances = nearby.filter(s => isSoftSurface(getRoadTypeSpec(s.road.type).surface) && s.width < width);
       if (!graded && !entrances.length) {
         strip(0, deckWidth, sidewalkTopY, 0.06, sidewalkMat);
       } else {
@@ -323,7 +331,8 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       for (const side of [-1, 1]) {
         const offset = side * width * 0.24;
         for (const path of visibleMarking(row, offset, paved, true)) {
-          strip(offset, 0.55, asphaltTopY + 0.005, 0.014, mats.dirtRutMat, path);
+          const rutMat = spec.surface === "sand" ? mats.sandRutMat : mats.dirtRutMat;
+          strip(offset, 0.55, asphaltTopY + 0.005, 0.014, rutMat, path);
         }
       }
     } else if (divided && !turning && !isNearJunction(midX, midZ, junctions, 1.6)) {
@@ -493,6 +502,7 @@ function addBridgeJoint(group, joint, mats) {
     addLayer(deck, -0.022, 0.061, walk.material === "wood" ? mats.woodMat : mats.sidewalkMat);
   }
   const surface = spec.surface === "dirt" ? mats.dirtMat :
+    spec.surface === "sand" ? mats.sandRoadMat :
     spec.surface === "cobble" ? mats.cobbleMat : mats.roadMat;
   addLayer(pavement, -0.022, spec.yOffset - 0.001, surface);
 }
@@ -506,7 +516,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
   // Only paved approaches count toward automatic crosswalks.
-  const paved = arm => arm.type !== "dirt" && arm.type !== "alley";
+  const paved = arm => !isSoftSurface(getRoadTypeSpec(arm.type).surface) && arm.type !== "alley";
   const crossings = junctions.filter(j => j.arms.filter(paved).length >= 3);
   const roadGroup = new THREE.Group();
   roadGroup.name = "RoadNetwork";
@@ -775,13 +785,19 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   const harbor = map?.regionId === RUST_HARBOR_ID;
   const mangrove = map?.regionId === MANGROVE_BAY_ID;
+  // The beach brush and sand roads share the exact same grain pattern.
+  const beachSandColor = harbor ? "#ebd1a0" : mangrove ? "#dac292" : "#eedca8";
   const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
-  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
+  const sandTex = createDrivewayTexture(beachSandColor, 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const plazaConcreteTex = createConcreteTexture(harbor ? "#989489" : "#c4c9ce", 905);
   const lotAsphaltTex = createDrivewayTexture(harbor ? "#62625e" : "#515762", 908);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
   const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
+  // Separate texture instance so its tiling cannot alter the beach brush.
+  // The beach shader samples at world/3; road UVs are world/4, so scale by 4/3.
+  const sandRoadTex = createDrivewayTexture(beachSandColor, 902);
+  sandRoadTex.repeat.set(4/3, 4/3);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
   const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);
@@ -797,6 +813,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965",...surfaceBias}) : createPixelMaterial("#4d535e", surfaceBias);
   const dirtMat = createPixelMaterial(dirtTex, surfaceBias);
   const dirtRutMat = createPixelMaterial("#967145", surfaceBias);
+  const sandRoadMat = createPixelMaterial(sandRoadTex, surfaceBias);
+  const sandRutMat = createPixelMaterial("#cbb184", surfaceBias);
   const cobbleMat = createPixelMaterial(cobbleTex, surfaceBias);
   const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, surfaceBias);
   const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48", markingBias);
@@ -816,6 +834,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     roadMat,
     dirtMat,
     dirtRutMat,
+    sandRoadMat,
+    sandRutMat,
     cobbleMat,
     sidewalkMat,
     yellowLineMat,

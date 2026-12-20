@@ -106,7 +106,12 @@ function laneDirection(samples) {
  * Each result has the same source/target and sample shape accepted by traffic-ai buildLane.
  */
 export function trafficRoadSegments(map = null, colliders = [], diagnostics) {
-  const { sampledRoads, junctions: detected } = getRoadLayout(map);
+  const { sampledRoads: allRoads, junctions: detected } = getRoadLayout(map);
+  // Beach sand tracks are scenery: no traffic may spawn on, turn onto, or
+  // pass through them. Filtering here (rather than in getRoadLayout) keeps
+  // the roads visible while removing them from every traffic graph.
+  const sampledRoads = allRoads.filter(entry => entry.type !== "sand");
+  const trafficIds = new Set(sampledRoads.map(entry => entry.id));
   // The renderer may find both a T and a crossing inside one junction
   // pad. Merge them before splitting lanes so they share right of way.
   const junctions = [];
@@ -117,6 +122,13 @@ export function trafficRoadSegments(map = null, colliders = [], diagnostics) {
       near.x = (near.x + hit.x) / 2;
       near.z = (near.z + hit.z) / 2;
     } else junctions.push({ ...hit, arms: hit.arms.slice() });
+  }
+  // Discard sand arms only after merging, so a sand road cannot connect two
+  // otherwise separate approach pads into a phantom intersection.
+  for (let i = junctions.length - 1; i >= 0; i--) {
+    const j = junctions[i];
+    j.arms = j.arms.filter(arm => trafficIds.has(arm.roadId));
+    if (j.arms.length < 2) junctions.splice(i, 1);
   }
   // Snap T-junctions to their actual road endpoints. The visual pad
   // detector accepts any nearby segment and can be several metres off.

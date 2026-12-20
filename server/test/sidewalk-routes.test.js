@@ -4,6 +4,7 @@ import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { NpcManager } from "../../shared/npc-manager.js";
 import { getRoadLayout } from "../../shared/road-furniture.js";
 import { closestPointOnSegment2D, getSidewalkSpec } from "../../shared/road-network.js";
+import { sidewalkRoutes } from "../../shared/sidewalk-routes.js";
 
 test("Vice Key walkers spread across the island and stay on rendered sidewalks", () => {
   const map = loadRegionMap("vice-key-1");
@@ -53,6 +54,19 @@ test("a building breaks the curb route and a dodging walker rejoins the sidewalk
   expect(closest).toBeGreaterThan(-10);
   expect(manager.network.nodes.every(n => manager.network.getNeighbors(n.id)
     .every(edge => n.x * manager.network.nodes[edge.to].x > 0))).toBe(true);
+});
+
+test("sand roads generate no pedestrian routes even with an explicit sidewalk", () => {
+  const base = loadRegionMap("vice-key-1");
+  const mapFor = type => ({
+    ...base,
+    roads: {
+      ...base.roads,
+      paths: [{ ...base.roads.paths[1], id: "test-road", type, sidewalk: "standard", points: [[-45, 0], [45, 0]] }],
+    },
+  });
+  expect(sidewalkRoutes(mapFor("suburb"), []).length).toBeGreaterThan(0);
+  expect(sidewalkRoutes(mapFor("sand"), [])).toHaveLength(0);
 });
 
 test("Rust Harbor supports a larger population than the default sidewalk budget", () => {

@@ -8,8 +8,10 @@ import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 
 describe("traffic road geometry adapter", () => {
   test("every mixed road pair connects in both directions at crossings, curbside T joins and bends", () => {
-    for (const main of ROAD_TYPE_LIST) {
-      for (const side of ROAD_TYPE_LIST) {
+    // Sand tracks are deliberately excluded from the traffic graph.
+    const trafficTypes = ROAD_TYPE_LIST.filter(t => t.id !== "sand");
+    for (const main of trafficTypes) {
+      for (const side of trafficTypes) {
         if (main === side) continue;
         for (const [endX, startZ, arms] of [[40, -36, 4], [40, main.width / 2, 3], [0, 0, 2]]) {
           const paths = [
@@ -29,6 +31,17 @@ describe("traffic road geometry adapter", () => {
         }
       }
     }
+  });
+
+  test("sand roads produce no traffic lanes even when mixed with paved roads", () => {
+    const paths = [
+      { id: "sand-main", type: "sand", points: [[-40, 0], [40, 0]] },
+      { id: "sand-side", type: "sand", points: [[0, -40], [0, 40]] },
+      { id: "paved", type: "suburb", points: [[-40, 20], [40, 20]] },
+    ];
+    const segments = trafficRoadSegments({ roads: { paths } });
+    expect(segments.some(s => s.corridor.startsWith("sand"))).toBe(false);
+    expect(segments.some(s => s.corridor === "paved")).toBe(true);
   });
 
   test("cars complete each mixed-road maneuver on Sunset Blvd with buildings present", () => {
