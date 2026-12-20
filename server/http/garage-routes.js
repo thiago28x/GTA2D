@@ -33,7 +33,7 @@ function errorStatus(code) {
   }
 }
 
-export function createGarageRoutes({ auth, vehicleService }) {
+export function createGarageRoutes({ auth, vehicleService, store }) {
   async function requireAuth(req, cors) {
     const token = bearer(req);
     if (!token) return { res: err(401, "UNAUTHORIZED", "Missing bearer token", cors) };
@@ -79,6 +79,7 @@ export function createGarageRoutes({ auth, vehicleService }) {
         clientKey: idempotencyKey,
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
+      if (!result.idempotentReplay) void store.bumpStats?.(a.user.id, { carsBought: 1 });
       return json(result, 200, cors);
     }
 

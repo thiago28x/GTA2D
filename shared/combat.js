@@ -183,7 +183,11 @@ export class Combat {
       if (targetType === "vehicle") {
         if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
         if (ref.damage) {
+          const wasBurning = ref.damage.stage === "burning";
           applyDirectDamage(ref, damage);
+          if (!wasBurning && ref.damage.stage === "burning") {
+            this.room.bumpStat?.(p, "explosionsCaused");
+          }
           ref.speedMultiplier = getDamageSpeedMultiplier(ref.damage.stage);
           ref.dirtyTick = this.room.tickCount;
           if (ref.damage.hp <= 0 && ref.damage.stage === "burning") {
@@ -229,11 +233,13 @@ export class Combat {
           step = d;
           impact = true;
         }
+      // (explosion counted on impact below)
       }
       r.x += r.dir.x * step;
       r.z += r.dir.z * step;
       r.range -= step;
       if (!impact && r.range > 0) return true;
+      this.room.bumpStat?.(r.p, "explosionsCaused");
       this.room.police.report(r.p, 3);
       this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback));
       return false;

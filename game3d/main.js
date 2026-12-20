@@ -64,7 +64,7 @@ import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
-import { createPlayerInteractionsUI } from "./player-interactions.js";
+import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -459,6 +459,28 @@ function updateProfilePanel() {
 updateProfilePanel();
 
 const friendsPanel = createFriendsPanel({ apiUrl: API_URL, getToken });
+
+async function refreshLifetimeStats() {
+  const wrap = document.getElementById("profileLifetimeStats");
+  if (!wrap || !authUser?.id) return;
+  try {
+    const res = await fetch(`${API_URL}/players/${encodeURIComponent(authUser.id)}/profile`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+    if (!res.ok) return;
+    const profile = await res.json();
+    wrap.replaceChildren(...statRows(profile.stats).map(([label, value]) => {
+      const cell = document.createElement("div");
+      cell.className = "profile-stat";
+      const l = document.createElement("span");
+      l.textContent = label;
+      const v = document.createElement("strong");
+      v.textContent = String(value);
+      cell.append(l, v);
+      return cell;
+    }));
+  } catch {}
+}
 let interactionsUI = null;
 let peopleDetailOpen = false;
 
@@ -1554,6 +1576,9 @@ function activateSettingsTab(tab, focus = false) {
   updatePeoplePanel();
   if (tab.getAttribute("aria-controls") === "friendsPanel") {
     friendsPanel.refresh();
+  }
+  if (tab.getAttribute("aria-controls") === "profilePanel") {
+    void refreshLifetimeStats();
   }
   if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
     loadLeaderboard(authUser?.username);

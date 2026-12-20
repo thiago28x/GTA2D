@@ -17,9 +17,9 @@ export const CRIME = {
     destroyVehicle: 2, // wreck a vehicle
     killNpc: 3,
     killPolice: 5,
-    escapePerStar: 2, // banked on escape, per wanted star escaped
-    mission: 25, // banks instantly
-    fare: 10, // taxi fare, banks instantly, repeatable
+    escapePerStar: 1, // banked on escape, per wanted star escaped
+    mission: 3, // banks instantly
+    fare: 1, // taxi fare, banks instantly, repeatable
   },
   labels: {
     runOver: "Run over",
@@ -45,12 +45,14 @@ export const CRIME = {
   // Streak: crimes chained within the window add +10% each, capped at +100%.
   streak: { windowSec: 10, step: 0.1, cap: 1 },
   // Anti-farm: max points (spree + job) earnable per rolling minute.
-  // 90/min is a full rampage ceiling; normal play earns ~30-60/min.
-  perMinuteCap: 90,
+  // Whole system scaled to 10% (Thiago, 2026-12-20): totals were hitting
+  // millions. Crime base values are already minimal units (1-5), so the
+  // scale lands on curve/cap/jobs; migration 014 divides stored totals.
+  perMinuteCap: 9,
   // XP needed to go from `level` to `level + 1` = round(base * level^exponent).
-  // Pacing targets: Lv3 (island 2) ~560 pts, Lv15 (island 5) ~43k,
-  // Lv31 Kingpin ~265k — hours-to-weeks of play, not one rampage.
-  curve: { base: 150, exponent: 1.45 },
+  // Pacing targets: Lv3 (island 2) ~56 pts, Lv15 (island 5) ~4.3k,
+  // Lv31 Kingpin ~26.5k — hours-to-weeks of play, not one rampage.
+  curve: { base: 15, exponent: 1.45 },
   // Cash paid on level-up, per new level reached.
   levelUpCashPerLevel: 100,
   // Rank titles by minimum level, ascending.

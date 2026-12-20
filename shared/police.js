@@ -215,13 +215,25 @@ export class Police {
     }
     if (noise) c.noise = 1.4;
     c.points = Math.min(RESPONSE.at(-1)[0], c.points + points);
+    const prevStars = c.stars;
     c.stars = RESPONSE.filter(([min]) => min <= c.points).length;
+    if (c.stars > prevStars) this.room.bumpStat?.(p, "starsEarned", c.stars - prevStars);
     c.unseen = c.notice = 0;
     c.last = point(p);
     c.direction = p.heading + (p.speed < 0 ? Math.PI : 0);
   }
 
   clear(p, outcome) {
+    if (outcome === "WASTED") {
+      this.room.bumpStat?.(p, "timesWasted");
+      if (p.lastCopHitAt && Date.now() - p.lastCopHitAt < 10000) {
+        this.room.bumpStat?.(p, "deathsByCop");
+      } else if (p.mode === "swim") {
+        this.room.bumpStat?.(p, "deathsByDrowning");
+      }
+    } else if (outcome === "BUSTED") {
+      this.room.bumpStat?.(p, "timesBusted");
+    }
     this.remove(p);
     // Settle the spree pool before the case resets: escape banks it,
     // busted/wasted loses half. Banked points/level are never touched.
@@ -769,6 +781,7 @@ export class Police {
     if (hit) {
       c.hp = Math.max(0, c.hp - (driving ? 5 : 8));
       c.hitDelay = 0.65;
+      p.lastCopHitAt = Date.now();
     }
   }
 

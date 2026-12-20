@@ -703,9 +703,31 @@ export class GameRoom {
     return { ok: true };
   }
 
+  /** Lifetime counter increment, batched and flushed with checkpoints. */
+  bumpStat(player, key, n = 1) {
+    if (!player || !n) return;
+    player.statDeltas = player.statDeltas || {};
+    player.statDeltas[key] = (player.statDeltas[key] || 0) + n;
+  }
+
+  flushStats(player) {
+    const deltas = player?.statDeltas;
+    if (!deltas || !Object.keys(deltas).length || !this.store.bumpStats) return Promise.resolve();
+    player.statDeltas = {};
+    return Promise.resolve()
+      .then(() => this.store.bumpStats(player.id, deltas))
+      .catch((error) => console.error("Stats save failed", error));
+  }
+
   /** Crime points into the spree pool. Call AFTER police.report so heat counts. */
   awardCrime(player, kind) {
     if (!player.crime) player.crime = createCrimeState();
+    const stat = {
+      killPolice: "copsKilled",
+      runOver: "runOvers",
+      destroyVehicle: "vehiclesWrecked",
+    }[kind];
+    if (stat) this.bumpStat(player, stat);
     return applyCrime(player.crime, kind, {
       stars: player.law?.stars ?? 1,
       now: this.crimeClock,
@@ -780,6 +802,7 @@ export class GameRoom {
   }
 
   issueFine(p, amount, outcome) {
+    this.bumpStat(p, "finesPaid", amount);
     const law = p.law;
     const charge = {
       playerId: p.id, idempotencyKey: "police:" + crypto.randomUUID(),
@@ -963,6 +986,7 @@ export class GameRoom {
       reserve = weaponState.reserve;
     }
 
+    this.bumpStat(player, "pickupsCollected");
     const respawnAt = now + PICKUP_TYPES[pickup.type].respawnMs;
     this.pickupState.set(pickup.id, { respawnAt, epoch: state.epoch + 1 });
 
@@ -1033,6 +1057,7 @@ export class GameRoom {
       meta: { collectibleId: item.id, milestone },
     });
     if (tx.ok) player.money = tx.money;
+    this.bumpStat(player, "flamingosCollected");
     return reply({ ok: true, amount });
   }
 
@@ -1143,6 +1168,7 @@ export class GameRoom {
       this.npcs?.detach(player),
       player.finePending,
       player.levelUpPending,
+      this.flushStats(player),
       this.persistCrime(player),
       this.store.savePlayerCheckpoint(playerId, {
         // Disconnect inside: respawn at the door, never in pocket coords.
@@ -1462,6 +1488,7 @@ export class GameRoom {
           _ref: player,
         });
       }
+      for (const player of this.players.values()) void this.flushStats(player);
       if (dirty.length === 0) return;
       await this.store.savePlayerCheckpointsBatch(dirty);
       for (let i = 0; i < dirty.length; i++) {

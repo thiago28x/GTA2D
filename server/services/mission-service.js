@@ -468,6 +468,9 @@ export class MissionService {
       if (repeatable) this.retainTaxiCab(player, session.runner.run);
       else this.stepsAuthority?.cleanupDepotCab?.(player, session.runner.run);
     }
+    if (status === "failed" && session.playtestRun !== session.runner.run) {
+      void this.store.bumpStats?.(player.id, { missionsFailed: 1 });
+    }
     if (status === "failed") {
       this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);
       if (mission.id === TRAVIS_CAR_MISSION) this.stepsAuthority?.cleanupTravis?.(player, session.runner.run);
