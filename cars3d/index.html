@@ -256,6 +256,14 @@
       border: 1px solid rgba(0, 0, 0, 0.45);
       flex-shrink: 0;
     }
+    .palette-dots { display: flex; align-items: center; gap: 3px; margin: 2px 0; }
+    .palette-dot {
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.5); flex-shrink: 0; cursor: pointer;
+    }
+    .palette-dot:hover { outline: 2px solid #e5d6b3; }
+    .palette-dot.active { outline: 2px solid #fff; }
+    .palette-note { font-size: 9px; color: #72829a; }
   </style>
 </head>
 <body>

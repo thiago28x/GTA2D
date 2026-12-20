@@ -472,19 +472,55 @@ function rarityClass(weight) {
   return "rar-min";
 }
 
-function catalogStatsHtml(carId) {
-  const spec = VEHICLE_SPECS[carId];
-  if (!spec || spec.id !== carId) {
+function catalogStatsHtml(item) {
+  const spec = VEHICLE_SPECS[item.id];
+  if (!spec || spec.id !== item.id) {
     return `<span class="car-chip-stats tier-missing">NOT IN VEHICLE CATALOG</span>`;
   }
 
   const pools = Array.isArray(spec.pools) && spec.pools.length ? spec.pools.join(" / ") : "none";
+  // Palette dots: first dot is the builder default (null in the catalog),
+  // the rest are spawn alt colors. Clicking a dot recolors the car.
+  const palettes = spec.palettes?.length ? spec.palettes : [null];
+  const dots = palettes.map((color, i) => {
+    const hex = color || item.color;
+    const label = color ? `Alt color ${hex}` : `Default color ${hex}`;
+    return `<span class="palette-dot${i === 0 ? " active" : ""}" data-color="${color || ""}" title="${label} — click to preview" style="background:${hex}"></span>`;
+  }).join("");
+  const paletteRow = palettes.length > 1
+    ? `<span class="palette-dots">${dots}<span class="palette-note">${palettes.length} colors</span></span>`
+    : `<span class="palette-dots">${dots}<span class="palette-note">fixed color</span></span>`;
   return [
     `<span class="car-chip-stats">${formatVehiclePrice(spec.price)}</span>`,
     `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
     `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
+    paletteRow,
     `<span class="car-chip-pools">${pools}</span>`,
   ].join("");
+}
+
+/** Rebuild one roster car in a palette color (null = builder default). */
+function recolorCar(idx, color) {
+  const entry = carEntries[idx];
+  if (!entry) return;
+  const built = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
+  const detailed = buildStockShowCar(entry.carId, { color: color || null });
+  let doors = built.doors;
+  if (detailed) {
+    detailed.group.rotation.y = -Math.PI / 2;
+    built.group.children.forEach(child => { child.visible = false; });
+    built.group.add(detailed.group);
+    doors = buildShowModelOpeningDoors(detailed.bodyGroup, entry.carId, color || null);
+  }
+  built.group.position.copy(entry.group.position);
+  built.group.rotation.copy(entry.group.rotation);
+  built.group.visible = entry.group.visible;
+  renderer.scene.remove(entry.group);
+  entry.dispose?.();
+  Object.assign(entry, built, { doors, detailed });
+  entry.colorHex = color || null; // hood deformation rig paints from this
+  entry.deformation = attachVehicleDeformation(entry, renderer.scene);
+  renderer.scene.add(entry.group);
 }
 
 for (const lot of lots) {
@@ -534,7 +570,7 @@ function addCarControls(item, idx, options, list) {
     `<span class="swatch" style="background:${item.color}"></span>`,
     `<span class="car-chip-body">`,
     `<span class="car-chip-label">${item.label}</span>`,
-    catalogStatsHtml(item.id),
+    catalogStatsHtml(item),
     `</span>`,
   ].join("");
   const districts = vehicleDistricts(VEHICLE_SPECS[item.id]);
@@ -546,7 +582,12 @@ function addCarControls(item, idx, options, list) {
     swatches.append(...districts.map(makeZoneSquare));
     btn.querySelector(".car-chip-label").after(swatches);
   }
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", (event) => {
+    const dot = event.target.closest(".palette-dot");
+    if (dot) {
+      btn.querySelectorAll(".palette-dot").forEach(d => d.classList.toggle("active", d === dot));
+      recolorCar(idx, dot.dataset.color || null);
+    }
     btn.blur();
     focusTarget(String(idx));
   });
