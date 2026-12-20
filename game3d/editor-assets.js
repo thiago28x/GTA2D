@@ -16,6 +16,7 @@ import {
   createHedgeRow,
   createHarborPlant,
   createMangroveTree,
+  createMarshSawgrass,
 } from "./foliage.js";
 import { createPalmMesh, PALM_FOLIAGE_PRESETS } from "./palm-foliage-presets.js";
 import {
@@ -199,6 +200,7 @@ export const ASSETS = [
       { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
       { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
       { type:"rust-reed", label:"Salt marsh reeds", category:"foliage", make:s=>createHarborPlant("reed",s) },
+      { type: "marsh-sawgrass", label: "Sawgrass fan", category: "foliage", make: createMarshSawgrass },
       { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
       { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },

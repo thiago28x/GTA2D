@@ -2358,6 +2358,294 @@
             29.32
           ]
         ]
+      ],
+      [
+        [
+          [
+            49,
+            78
+          ],
+          [
+            52,
+            75
+          ],
+          [
+            56,
+            74
+          ],
+          [
+            60,
+            73
+          ],
+          [
+            63,
+            70
+          ],
+          [
+            67,
+            68
+          ],
+          [
+            71,
+            67.8
+          ],
+          [
+            75,
+            68.8
+          ],
+          [
+            79,
+            71
+          ],
+          [
+            85,
+            71.5
+          ],
+          [
+            89,
+            74
+          ],
+          [
+            89.5,
+            76.6
+          ],
+          [
+            86,
+            78.9
+          ],
+          [
+            81,
+            79.4
+          ],
+          [
+            76,
+            77.6
+          ],
+          [
+            71,
+            77.8
+          ],
+          [
+            66,
+            78.9
+          ],
+          [
+            60,
+            81
+          ],
+          [
+            55,
+            81.4
+          ],
+          [
+            51,
+            80.1
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            46.5,
+            92
+          ],
+          [
+            51,
+            90
+          ],
+          [
+            55,
+            88.3
+          ],
+          [
+            61,
+            88.8
+          ],
+          [
+            66,
+            90.2
+          ],
+          [
+            70,
+            90.4
+          ],
+          [
+            75,
+            88.5
+          ],
+          [
+            80,
+            87.9
+          ],
+          [
+            86,
+            88.5
+          ],
+          [
+            91,
+            89.8
+          ],
+          [
+            95.5,
+            92.4
+          ],
+          [
+            96.3,
+            95.5
+          ],
+          [
+            93,
+            97.7
+          ],
+          [
+            88.8,
+            98.6
+          ],
+          [
+            84,
+            97.2
+          ],
+          [
+            79.3,
+            95.8
+          ],
+          [
+            75,
+            96.1
+          ],
+          [
+            70,
+            98
+          ],
+          [
+            65,
+            99.5
+          ],
+          [
+            60,
+            98.3
+          ],
+          [
+            55,
+            97
+          ],
+          [
+            50,
+            96.2
+          ],
+          [
+            47.2,
+            94.5
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            47,
+            109
+          ],
+          [
+            50,
+            106.5
+          ],
+          [
+            54,
+            106
+          ],
+          [
+            58,
+            107.1
+          ],
+          [
+            62,
+            109.3
+          ],
+          [
+            66,
+            111.6
+          ],
+          [
+            71,
+            112.7
+          ],
+          [
+            75,
+            111.5
+          ],
+          [
+            80,
+            108.9
+          ],
+          [
+            85,
+            106.8
+          ],
+          [
+            91,
+            106.5
+          ],
+          [
+            96,
+            107.1
+          ],
+          [
+            100,
+            109.2
+          ],
+          [
+            101.5,
+            111.1
+          ],
+          [
+            99,
+            113.1
+          ],
+          [
+            95,
+            114.4
+          ],
+          [
+            90,
+            114
+          ],
+          [
+            86,
+            114.2
+          ],
+          [
+            81,
+            116.1
+          ],
+          [
+            76,
+            118.6
+          ],
+          [
+            71.4,
+            119.1
+          ],
+          [
+            67,
+            117.6
+          ],
+          [
+            62,
+            116
+          ],
+          [
+            58,
+            114.2
+          ],
+          [
+            53,
+            113.4
+          ],
+          [
+            49,
+            112.8
+          ]
+        ]
       ]
     ],
     "marshTint": [
@@ -4597,6 +4885,68 @@
           -36.972,
           -51.163
         ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          68.1,
+          68.7,
+          71.5,
+          68.3,
+          71.8,
+          70.3,
+          72.5,
+          73.2,
+          70.7,
+          74.4,
+          67.8,
+          73.95,
+          66.8,
+          72.9,
+          67.9,
+          71.3
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          81.3,
+          90.25,
+          85.9,
+          89.5,
+          89.4,
+          91.35,
+          89.1,
+          93.05,
+          86.1,
+          94.6,
+          81.3,
+          93.7,
+          79.9,
+          92.1
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          48.8,
+          109.65,
+          51.7,
+          109.15,
+          54.35,
+          109.25,
+          55.8,
+          110.4,
+          54.8,
+          111.8,
+          52.5,
+          112.1,
+          49.35,
+          111.55
+        ]
       }
     ],
     "walkways": [
@@ -5087,6 +5437,12 @@
       2.1,
       2.3,
       2.6
+    ],
+    "backwaterTint": [
+      73,
+      93,
+      35,
+      33
     ]
   },
   "roads": {
@@ -19226,6 +19582,1606 @@
       "assetType": "house:mobileHome",
       "seed": 52288,
       "roadGen": "mb-lowbank-road|residential"
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-01",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        51.3,
+        0,
+        78.4
+      ],
+      "rotY": 0.475,
+      "scale": 1.0,
+      "assetType": "marsh-sawgrass",
+      "seed": 49390
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-02",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        54.3,
+        0,
+        76.9
+      ],
+      "rotY": -0.118,
+      "scale": 1.3,
+      "assetType": "marsh-sawgrass",
+      "seed": 75629
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-03",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57,
+        0,
+        76.1
+      ],
+      "rotY": -0.532,
+      "scale": 1.24,
+      "assetType": "marsh-sawgrass",
+      "seed": 43579
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-04",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.7,
+        0,
+        75.5
+      ],
+      "rotY": 1.084,
+      "scale": 0.83,
+      "assetType": "marsh-sawgrass",
+      "seed": 35049
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-05",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.1,
+        0,
+        74.1
+      ],
+      "rotY": 0.868,
+      "scale": 0.95,
+      "assetType": "rust-reed",
+      "seed": 71255
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-06",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64.5,
+        0,
+        72.1
+      ],
+      "rotY": 2.372,
+      "scale": 1.22,
+      "assetType": "marsh-sawgrass",
+      "seed": 64167
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-07",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        66.1,
+        0,
+        70.1
+      ],
+      "rotY": 2.759,
+      "scale": 1.25,
+      "assetType": "marsh-sawgrass",
+      "seed": 71231
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-08",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.8,
+        0,
+        69.6
+      ],
+      "rotY": 1.879,
+      "scale": 1.13,
+      "assetType": "marsh-sawgrass",
+      "seed": 40384
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-09",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        75.2,
+        0,
+        71.1
+      ],
+      "rotY": -0.549,
+      "scale": 1.2,
+      "assetType": "marsh-sawgrass",
+      "seed": 37531
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-10",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78.2,
+        0,
+        72.3
+      ],
+      "rotY": -0.534,
+      "scale": 1.06,
+      "assetType": "rust-reed",
+      "seed": 57971
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-11",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        81.2,
+        0,
+        73.2
+      ],
+      "rotY": 0.018,
+      "scale": 1.55,
+      "assetType": "marsh-sawgrass",
+      "seed": 17012
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-12",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.5,
+        0,
+        73.7
+      ],
+      "rotY": 0.03,
+      "scale": 1.41,
+      "assetType": "marsh-sawgrass",
+      "seed": 32164
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-13",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        87.2,
+        0,
+        75.2
+      ],
+      "rotY": 0.499,
+      "scale": 1.63,
+      "assetType": "marsh-sawgrass",
+      "seed": 65995
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-14",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.8,
+        0,
+        77.5
+      ],
+      "rotY": -0.068,
+      "scale": 1.53,
+      "assetType": "marsh-sawgrass",
+      "seed": 10281
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-15",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        81.9,
+        0,
+        77.9
+      ],
+      "rotY": 0.535,
+      "scale": 1.25,
+      "assetType": "rust-reed",
+      "seed": 42034
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-16",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78.9,
+        0,
+        77
+      ],
+      "rotY": -2.778,
+      "scale": 1.33,
+      "assetType": "marsh-sawgrass",
+      "seed": 70803
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-17",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        74,
+        0,
+        76.3
+      ],
+      "rotY": -2.205,
+      "scale": 0.93,
+      "assetType": "marsh-sawgrass",
+      "seed": 51674
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-18",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        71.4,
+        0,
+        76.2
+      ],
+      "rotY": -2.432,
+      "scale": 1.65,
+      "assetType": "marsh-sawgrass",
+      "seed": 35255
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-19",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        66,
+        0,
+        77
+      ],
+      "rotY": 2.854,
+      "scale": 1.34,
+      "assetType": "marsh-sawgrass",
+      "seed": 35617
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-20",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.3,
+        0,
+        78.7
+      ],
+      "rotY": -1.455,
+      "scale": 1.06,
+      "assetType": "rust-reed",
+      "seed": 87737
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-21",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.2,
+        0,
+        79.4
+      ],
+      "rotY": -3.011,
+      "scale": 1.19,
+      "assetType": "marsh-sawgrass",
+      "seed": 19106
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-22",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.7,
+        0,
+        79.6
+      ],
+      "rotY": -1.348,
+      "scale": 1.59,
+      "assetType": "marsh-sawgrass",
+      "seed": 52331
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-01",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56.5,
+        0,
+        77.7
+      ],
+      "rotY": -1.911,
+      "scale": 1.12,
+      "assetType": "rust-scrub",
+      "seed": 47707
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-02",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.2,
+        0,
+        73.4
+      ],
+      "rotY": 0.726,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 72959
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-03",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        82.9,
+        0,
+        75.3
+      ],
+      "rotY": 0.859,
+      "scale": 1.22,
+      "assetType": "grass",
+      "seed": 82892
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-04",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64,
+        0,
+        76
+      ],
+      "rotY": 1.584,
+      "scale": 1.07,
+      "assetType": "rust-scrub",
+      "seed": 56109
+    },
+    {
+      "id": "mb-sawgrass-egret-mangrove-01",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        61,
+        0,
+        76.2
+      ],
+      "rotY": -3.139,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 70814
+    },
+    {
+      "id": "mb-sawgrass-egret-mangrove-02",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        79.9,
+        0,
+        75
+      ],
+      "rotY": 2.852,
+      "scale": 0.6,
+      "assetType": "mangrove-tree",
+      "seed": 56336
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-01",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        49.5,
+        0,
+        92.4
+      ],
+      "rotY": -2.881,
+      "scale": 1.51,
+      "assetType": "marsh-sawgrass",
+      "seed": 54394
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-02",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        53,
+        0,
+        91.8
+      ],
+      "rotY": -0.586,
+      "scale": 1.22,
+      "assetType": "marsh-sawgrass",
+      "seed": 61952
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-03",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56,
+        0,
+        90.1
+      ],
+      "rotY": -0.464,
+      "scale": 1.29,
+      "assetType": "marsh-sawgrass",
+      "seed": 41058
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-04",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.4,
+        0,
+        90.1
+      ],
+      "rotY": -1.582,
+      "scale": 1.11,
+      "assetType": "marsh-sawgrass",
+      "seed": 61264
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-05",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.7,
+        0,
+        90.6
+      ],
+      "rotY": -0.283,
+      "scale": 0.96,
+      "assetType": "rust-reed",
+      "seed": 79413
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-06",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.9,
+        0,
+        91.9
+      ],
+      "rotY": 2.88,
+      "scale": 1.0,
+      "assetType": "marsh-sawgrass",
+      "seed": 81874
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-07",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.5,
+        0,
+        92.1
+      ],
+      "rotY": 2.152,
+      "scale": 1.53,
+      "assetType": "marsh-sawgrass",
+      "seed": 33658
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-08",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.2,
+        0,
+        91.5
+      ],
+      "rotY": -0.662,
+      "scale": 1.41,
+      "assetType": "marsh-sawgrass",
+      "seed": 39312
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-09",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        77.3,
+        0,
+        90.1
+      ],
+      "rotY": -1.353,
+      "scale": 0.87,
+      "assetType": "marsh-sawgrass",
+      "seed": 15515
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-10",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        80,
+        0,
+        89.5
+      ],
+      "rotY": 1.741,
+      "scale": 1.2,
+      "assetType": "rust-reed",
+      "seed": 91359
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-11",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.5,
+        0,
+        91.1
+      ],
+      "rotY": 0.03,
+      "scale": 0.98,
+      "assetType": "marsh-sawgrass",
+      "seed": 32672
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-12",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92.8,
+        0,
+        92.8
+      ],
+      "rotY": -1.728,
+      "scale": 1.47,
+      "assetType": "marsh-sawgrass",
+      "seed": 55547
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-13",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        94.3,
+        0,
+        95
+      ],
+      "rotY": 0.748,
+      "scale": 1.36,
+      "assetType": "marsh-sawgrass",
+      "seed": 25412
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-14",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        91.2,
+        0,
+        96.5
+      ],
+      "rotY": -2.638,
+      "scale": 1.18,
+      "assetType": "marsh-sawgrass",
+      "seed": 56462
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-15",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        87.7,
+        0,
+        96.5
+      ],
+      "rotY": 0.917,
+      "scale": 1.19,
+      "assetType": "rust-reed",
+      "seed": 88927
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-16",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        82.3,
+        0,
+        95.1
+      ],
+      "rotY": -2.346,
+      "scale": 0.99,
+      "assetType": "marsh-sawgrass",
+      "seed": 39171
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-17",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78.6,
+        0,
+        94.5
+      ],
+      "rotY": 2.461,
+      "scale": 1.52,
+      "assetType": "marsh-sawgrass",
+      "seed": 50885
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-18",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.9,
+        0,
+        95
+      ],
+      "rotY": -2.202,
+      "scale": 0.94,
+      "assetType": "marsh-sawgrass",
+      "seed": 11826
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-19",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        70.7,
+        0,
+        96.1
+      ],
+      "rotY": 1.897,
+      "scale": 0.88,
+      "assetType": "marsh-sawgrass",
+      "seed": 20377
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-20",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        67.1,
+        0,
+        97.6
+      ],
+      "rotY": -2.24,
+      "scale": 0.98,
+      "assetType": "rust-reed",
+      "seed": 29243
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-21",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63.4,
+        0,
+        97.6
+      ],
+      "rotY": 1.947,
+      "scale": 1.35,
+      "assetType": "marsh-sawgrass",
+      "seed": 24411
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-22",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.6,
+        0,
+        96.7
+      ],
+      "rotY": -2.162,
+      "scale": 0.88,
+      "assetType": "marsh-sawgrass",
+      "seed": 76553
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-23",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.7,
+        0,
+        95.4
+      ],
+      "rotY": -0.252,
+      "scale": 1.14,
+      "assetType": "marsh-sawgrass",
+      "seed": 26589
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-24",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52,
+        0,
+        94.6
+      ],
+      "rotY": -0.913,
+      "scale": 1.02,
+      "assetType": "marsh-sawgrass",
+      "seed": 38029
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-01",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.2,
+        0,
+        93.3
+      ],
+      "rotY": -2.869,
+      "scale": 0.84,
+      "assetType": "rust-scrub",
+      "seed": 29933
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-02",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.3,
+        0,
+        93.1
+      ],
+      "rotY": -0.775,
+      "scale": 0.89,
+      "assetType": "rust-tuft",
+      "seed": 46808
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-03",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.3,
+        0,
+        93.5
+      ],
+      "rotY": 0.88,
+      "scale": 1.16,
+      "assetType": "grass",
+      "seed": 39378
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-04",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.4,
+        0,
+        94.4
+      ],
+      "rotY": -1.826,
+      "scale": 1.22,
+      "assetType": "rust-scrub",
+      "seed": 69902
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-05",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84,
+        0,
+        96.2
+      ],
+      "rotY": 0.483,
+      "scale": 1.25,
+      "assetType": "rust-tuft",
+      "seed": 85283
+    },
+    {
+      "id": "mb-sawgrass-hook-mangrove-01",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.4,
+        0,
+        94.6
+      ],
+      "rotY": -2.436,
+      "scale": 0.66,
+      "assetType": "mangrove-tree",
+      "seed": 64036
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-01",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        48.8,
+        0,
+        109.4
+      ],
+      "rotY": -1.701,
+      "scale": 1.51,
+      "assetType": "marsh-sawgrass",
+      "seed": 80087
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-02",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52.1,
+        0,
+        108
+      ],
+      "rotY": 0.686,
+      "scale": 1.59,
+      "assetType": "marsh-sawgrass",
+      "seed": 94921
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-03",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55,
+        0,
+        108.4
+      ],
+      "rotY": -0.956,
+      "scale": 1.43,
+      "assetType": "marsh-sawgrass",
+      "seed": 87136
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-04",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.8,
+        0,
+        110
+      ],
+      "rotY": 1.485,
+      "scale": 1.21,
+      "assetType": "marsh-sawgrass",
+      "seed": 60370
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-05",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        61.7,
+        0,
+        111.5
+      ],
+      "rotY": 0.075,
+      "scale": 1.47,
+      "assetType": "rust-reed",
+      "seed": 60699
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-06",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.1,
+        0,
+        113.2
+      ],
+      "rotY": -2.912,
+      "scale": 1.34,
+      "assetType": "marsh-sawgrass",
+      "seed": 82687
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-07",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        68.6,
+        0,
+        114
+      ],
+      "rotY": -2.33,
+      "scale": 1.61,
+      "assetType": "marsh-sawgrass",
+      "seed": 17810
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-08",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72,
+        0,
+        114.1
+      ],
+      "rotY": 1.418,
+      "scale": 1.53,
+      "assetType": "marsh-sawgrass",
+      "seed": 94700
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-09",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        75.8,
+        0,
+        113
+      ],
+      "rotY": -0.146,
+      "scale": 1.3,
+      "assetType": "marsh-sawgrass",
+      "seed": 90356
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-10",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        79.2,
+        0,
+        111.2
+      ],
+      "rotY": -0.71,
+      "scale": 1.55,
+      "assetType": "rust-reed",
+      "seed": 28276
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-11",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        82.3,
+        0,
+        109.2
+      ],
+      "rotY": 1.019,
+      "scale": 1.58,
+      "assetType": "marsh-sawgrass",
+      "seed": 76120
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-12",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        86.3,
+        0,
+        108.5
+      ],
+      "rotY": 0.297,
+      "scale": 1.06,
+      "assetType": "marsh-sawgrass",
+      "seed": 48972
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-13",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.7,
+        0,
+        108.1
+      ],
+      "rotY": -0.551,
+      "scale": 1.56,
+      "assetType": "marsh-sawgrass",
+      "seed": 27699
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-14",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        93.3,
+        0,
+        108.5
+      ],
+      "rotY": 1.917,
+      "scale": 0.99,
+      "assetType": "marsh-sawgrass",
+      "seed": 34065
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-15",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        96.4,
+        0,
+        109.1
+      ],
+      "rotY": -1.868,
+      "scale": 1.42,
+      "assetType": "rust-reed",
+      "seed": 17433
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-16",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        99.1,
+        0,
+        111
+      ],
+      "rotY": 0.787,
+      "scale": 1.28,
+      "assetType": "marsh-sawgrass",
+      "seed": 71989
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-17",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        95.9,
+        0,
+        112.7
+      ],
+      "rotY": 0.103,
+      "scale": 1.28,
+      "assetType": "marsh-sawgrass",
+      "seed": 29029
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-18",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        91.6,
+        0,
+        112.4
+      ],
+      "rotY": 1.506,
+      "scale": 1.18,
+      "assetType": "marsh-sawgrass",
+      "seed": 40048
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-19",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        87.8,
+        0,
+        112.4
+      ],
+      "rotY": -0.091,
+      "scale": 0.84,
+      "assetType": "marsh-sawgrass",
+      "seed": 11149
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-20",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        83.2,
+        0,
+        113.5
+      ],
+      "rotY": -1.064,
+      "scale": 1.1,
+      "assetType": "rust-reed",
+      "seed": 24529
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-21",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        80.8,
+        0,
+        114.5
+      ],
+      "rotY": 0.236,
+      "scale": 1.12,
+      "assetType": "marsh-sawgrass",
+      "seed": 83722
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-22",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76.5,
+        0,
+        116.8
+      ],
+      "rotY": 2.158,
+      "scale": 1.22,
+      "assetType": "marsh-sawgrass",
+      "seed": 46501
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-23",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.5,
+        0,
+        117.6
+      ],
+      "rotY": -1.237,
+      "scale": 1.06,
+      "assetType": "marsh-sawgrass",
+      "seed": 22764
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-24",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.4,
+        0,
+        117.1
+      ],
+      "rotY": -1.68,
+      "scale": 1.31,
+      "assetType": "marsh-sawgrass",
+      "seed": 22730
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-25",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64.7,
+        0,
+        115.5
+      ],
+      "rotY": 3.095,
+      "scale": 1.64,
+      "assetType": "rust-reed",
+      "seed": 24695
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-26",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.6,
+        0,
+        113.1
+      ],
+      "rotY": 3.066,
+      "scale": 1.25,
+      "assetType": "marsh-sawgrass",
+      "seed": 32679
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-27",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55,
+        0,
+        111.9
+      ],
+      "rotY": -2.488,
+      "scale": 1.3,
+      "assetType": "marsh-sawgrass",
+      "seed": 12996
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-28",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        50.7,
+        0,
+        111.7
+      ],
+      "rotY": -1.648,
+      "scale": 1.61,
+      "assetType": "marsh-sawgrass",
+      "seed": 87744
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-01",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        54,
+        0,
+        110
+      ],
+      "rotY": -2.048,
+      "scale": 1.16,
+      "assetType": "rust-scrub",
+      "seed": 63345
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-02",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.4,
+        0,
+        114.8
+      ],
+      "rotY": -2.36,
+      "scale": 1.04,
+      "assetType": "rust-tuft",
+      "seed": 66965
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-03",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76,
+        0,
+        115.2
+      ],
+      "rotY": 0.509,
+      "scale": 0.82,
+      "assetType": "grass",
+      "seed": 53835
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-04",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.6,
+        0,
+        111.7
+      ],
+      "rotY": -1.016,
+      "scale": 1.02,
+      "assetType": "rust-scrub",
+      "seed": 50876
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-05",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92.6,
+        0,
+        111.1
+      ],
+      "rotY": 3.128,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 49791
+    },
+    {
+      "id": "mb-sawgrass-crooked-mangrove-01",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.8,
+        0,
+        115.1
+      ],
+      "rotY": -0.549,
+      "scale": 0.68,
+      "assetType": "mangrove-tree",
+      "seed": 22774
+    },
+    {
+      "id": "mb-sawgrass-crooked-mangrove-02",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        88.4,
+        0,
+        110.4
+      ],
+      "rotY": 2.839,
+      "scale": 0.63,
+      "assetType": "mangrove-tree",
+      "seed": 76279
+    },
+    {
+      "id": "mb-sawgrass-egret-pier",
+      "source": "added",
+      "name": "Egret Blind Landing",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        69.75,
+        0,
+        65.6
+      ],
+      "rotY": 3.075,
+      "scale": 1.12,
+      "assetType": "pier:short",
+      "seed": 84799
+    },
+    {
+      "id": "mb-sawgrass-crooked-pier",
+      "source": "added",
+      "name": "Crooked Post Landing",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        47.35,
+        0,
+        110.4
+      ],
+      "rotY": -1.57,
+      "scale": 1.06,
+      "assetType": "pier:short",
+      "seed": 18525
+    },
+    {
+      "id": "mb-sawgrass-egret-rope",
+      "source": "added",
+      "name": "Egret Landing mooring gear",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        68.55,
+        0,
+        70.45
+      ],
+      "rotY": -1.31,
+      "scale": 0.72,
+      "assetType": "beach:dockBuoyRope",
+      "seed": 36751
+    },
+    {
+      "id": "mb-sawgrass-crooked-rope",
+      "source": "added",
+      "name": "Crooked Post mooring gear",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        51.9,
+        0,
+        110.53
+      ],
+      "rotY": 1.13,
+      "scale": 0.72,
+      "assetType": "beach:dockBuoyRope",
+      "seed": 86051
+    },
+    {
+      "id": "mb-sawgrass-egret-totes",
+      "source": "added",
+      "name": "Old field station totes",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        67.65,
+        0,
+        73.65
+      ],
+      "rotY": 0.55,
+      "scale": 0.68,
+      "assetType": "beach:seagrapeBaitCrates",
+      "seed": 78645
+    },
+    {
+      "id": "mb-sawgrass-hook-rocks",
+      "source": "added",
+      "name": "Oyster shell and limestone bank",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        90.5,
+        0,
+        95.5
+      ],
+      "rotY": -0.46,
+      "scale": 0.61,
+      "assetType": "beach:limestone",
+      "seed": 59209
+    },
+    {
+      "id": "mb-sawgrass-crooked-rocks",
+      "source": "added",
+      "name": "Oyster shell and limestone bank",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        94.7,
+        0,
+        110.3
+      ],
+      "rotY": 0.98,
+      "scale": 0.67,
+      "assetType": "beach:limestone",
+      "seed": 39366
     }
   ]
 }

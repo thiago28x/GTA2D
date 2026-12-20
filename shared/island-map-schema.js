@@ -251,7 +251,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
         if (rawTerrain.islets?.length) terrain.islets = structuredClone(rawTerrain.islets);
       }
-      if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
+      if (validMarshTint(rawTerrain.marshTint)) terrain.marshTint = rawTerrain.marshTint.map(round3);
+      if (validMarshTint(rawTerrain.backwaterTint)) terrain.backwaterTint = rawTerrain.backwaterTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
           .map(({ radius, erase, surface, shape, points }) => ({
@@ -553,6 +554,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       }
       if(raw.terrain.marshTint!==undefined && (!Array.isArray(raw.terrain.polygon)||!validMarshTint(raw.terrain.marshTint))){
         errors.push("Marsh tint requires a custom coastline, a center and two finite radii.");
+      }
+      if (raw.terrain.backwaterTint !== undefined && (!Array.isArray(raw.terrain.polygon) || !validMarshTint(raw.terrain.backwaterTint))) {
+        errors.push("Backwater tint requires a custom coastline, a center and two finite radii.");
       }
       const strokes = raw.terrain.beachStrokes;
       if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||
