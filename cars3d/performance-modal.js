@@ -7,6 +7,7 @@ import { PERFORMANCE_LIMITS, PERFORMANCE_STEP } from "./performance-tuning.js";
 
 const THUMB_WIDTH = 96;
 const THUMB_HEIGHT = 40;
+const KMH_PER_MPS = 3.6;
 const statFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const nameSort = new Intl.Collator("en", { numeric: true });
 const stat = (value) => Number.isFinite(value) && value >= 0 ? value : null;
@@ -138,14 +139,17 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     const { row, speedText, accelText, speedSlider, accelSlider, resetButton } = vehicle;
     row.style.setProperty("--speed", (100 * (speed ?? 0) / PERFORMANCE_LIMITS.maxSpeed) + "%");
     row.style.setProperty("--accel", (100 * (accel ?? 0) / PERFORMANCE_LIMITS.accel) + "%");
-    for (const [slider, text, value, units, prefix] of [
-      [speedSlider, speedText, speed, "m/s", "Top speed: "],
-      [accelSlider, accelText, accel, "m/s²", "Accel: "],
+    // Convert only the readout; the slider, saved overrides and physics still use SI.
+    const speedLabel = label(speed === null ? null : speed * KMH_PER_MPS, "km/h");
+    const accelLabel = label(accel, "m/s²");
+    for (const [slider, text, value, readout, prefix] of [
+      [speedSlider, speedText, speed, speedLabel, "Top speed: "],
+      [accelSlider, accelText, accel, accelLabel, "Accel: "],
     ]) {
       slider.disabled = value === null;
       slider.value = value ?? 0;
-      slider.setAttribute("aria-valuetext", label(value, units));
-      text.textContent = prefix + label(value, units);
+      slider.setAttribute("aria-valuetext", readout);
+      text.textContent = prefix + readout;
     }
     resetButton.hidden = !tuning.isTuned(vehicle.id);
   }
