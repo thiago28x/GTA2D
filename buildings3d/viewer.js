@@ -17,6 +17,7 @@ import {
   buildProceduralHouse,
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
+import { createBuildingParkingPreview } from "./parking-preview.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
@@ -184,6 +185,7 @@ for (const [key, pal] of Object.entries(PALETTES)) {
 }
 
 let currentRecipe = structuredClone(PRESETS.ref6);
+let studioParkingPreset = els.presetSelect.value;
 let currentBuild = null;
 const SCALE_STORAGE_KEY = "buildings3d.saved-scales";
 
@@ -257,6 +259,7 @@ function showHouseView() {
   placeScaleReference(bounds);
   bounds.union(new THREE.Box3().setFromObject(scaleReferenceNpc.group));
   fitViewToBounds(bounds);
+  parkingPreview.refresh();
 }
 
 function setVisible(el, show) {
@@ -312,6 +315,13 @@ function syncUIFromRecipe(recipe) {
 }
 
 let currentProp = null;
+const parkingPreview = createBuildingParkingPreview({
+  section: document.getElementById("parkingStudio"),
+  renderer,
+  getBuilding: () => currentBuild?.group,
+  getPresetKey: () => studioParkingPreset,
+  canPreview: () => !currentProp && !document.body.classList.contains("interior-mode"),
+});
 
 function clearProp() {
   if (currentProp) {
@@ -338,6 +348,7 @@ function showProp(id) {
     water.receiveShadow = true;
     display.add(model, water);
     currentProp = display;
+    parkingPreview.refresh();
     renderer.scene.add(display);
     fitViewToBounds(new THREE.Box3().setFromObject(model).expandByVector(new THREE.Vector3(0.35, 0.05, 0.35)));
     els.title.textContent = `${def.label} — ${def.category}`;
@@ -363,6 +374,7 @@ function showProp(id) {
   display.add(scaleReferenceNpc.group);
   scaleReferenceNpc.group.position.set(2.15, 0, 0.45);
   currentProp = display;
+  parkingPreview.refresh();
   renderer.scene.add(display);
 
   fitViewToBounds(new THREE.Box3().setFromObject(display));
@@ -419,6 +431,7 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
 
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
+  studioParkingPreset = key;
   currentRecipe = structuredClone(PRESETS[key]);
   loadSavedBuildingScale(currentRecipe, key);
   syncBuildingMenuSelection(key);
@@ -459,6 +472,8 @@ els.randomStyleBtn.addEventListener("click", () => {
 
 els.randomAnyBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
+  studioParkingPreset = null;
+  parkingPreview.clearRandomDraft();
   currentRecipe = generateRecipeFromSeed(seed, null);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
@@ -526,7 +541,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
 });
 
 els.copyJsonBtn.addEventListener("click", async () => {
-  const json = JSON.stringify(currentRecipe, null, 2);
+  const json = JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
   try {
     await navigator.clipboard.writeText(json);
     els.copyJsonBtn.textContent = "Copied!";
@@ -836,6 +851,7 @@ function selectCatalog() {
     renderer.elevation = exteriorView.elevation;
     renderer.setView(exteriorView.zoom, exteriorView.target.y, exteriorView.target.x, exteriorView.target.z);
   }
+  parkingPreview.refresh();
 }
 
 for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {

@@ -223,3 +223,9 @@ When changing this pipeline:
       and at both zoom extremes.
 - [ ] If you added an archetype, register it in `generator.js`, the seed generator, and
       `viewer.js` visibility rules.
+
+## Parking spots in the Buildings 3D studio
+
+Open **Parking Spots** on the Buildings tab. The studio uses the map editor's same presets, categories, vehicle picker, and spot controls. You can click the preview ground to place the selected spot, or edit its local coordinates and heading directly. The car is a representative preview, not a random spawn result.
+
+Drafts are separate for each preset and last until you reload the page. **Copy Recipe JSON** exports the effective spots as `defaultParkingSpots`; clearing all spots exports an empty array. The studio does not save changes to an island map.
