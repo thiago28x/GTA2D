@@ -816,16 +816,19 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     trackWidth: spec.width - 0.22,
   };
 
+  const policeLightbar = bodyGroup.userData.policeLightbar || null;
   root.userData.carMeta = meta;
   root.userData.bodyGroup = bodyGroup;
   root.userData.wheels = wheels;
   root.userData.doors = doors;
+  if (policeLightbar) root.userData.policeLightbar = policeLightbar;
 
   return {
     group: root,
     bodyGroup,
     wheels,
     doors,
+    policeLightbar,
     meta,
     dispose() {
       root.traverse((obj) => {

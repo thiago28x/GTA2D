@@ -4424,7 +4424,7 @@ function tick(now) {
       sfxHitNpc(killed);
     },
   });
-  policeView.update(dt, now);
+  policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
   syncNamedNpcs(now);
   missionMarker.tick(dt, player);
   if (missionChoiceUI) {
@@ -4548,6 +4548,8 @@ function tick(now) {
     input,
     vehicles: worldVehicles.list,
     isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+    wantedStars: policeView.wantedStars,
+    extraSirenVehicles: policeView.getActiveSirenRigs(),
   });
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
   harborAfterDark?.updateAudio(audioCtx,sfxMaster,player,timeState.worldTime);

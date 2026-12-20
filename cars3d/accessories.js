@@ -95,9 +95,24 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
       const blueMat = createPixelMaterial("#2274ff", { emissive: "#0b2255" });
       const whiteMat = createPixelMaterial("#f3f5f8");
       const segW = lbW * 0.38;
-      addBox(bodyGroup, 0.2, 0.11, segW, blueMat, lbX, lbY + 0.04, -lbW * 0.31);
+      const lensY = lbY + 0.04;
+      const blueZ = -lbW * 0.31;
+      const redZ = lbW * 0.31;
+      const blueMesh = addBox(bodyGroup, 0.2, 0.11, segW, blueMat, lbX, lensY, blueZ);
       addBox(bodyGroup, 0.18, 0.09, lbW * 0.24, whiteMat, lbX, lbY + 0.035, 0);
-      addBox(bodyGroup, 0.2, 0.11, segW, redMat, lbX, lbY + 0.04, lbW * 0.31);
+      const redMesh = addBox(bodyGroup, 0.2, 0.11, segW, redMat, lbX, lensY, redZ);
+      bodyGroup.userData.policeLightbar = {
+        blueMesh,
+        redMesh,
+        blueMat,
+        redMat,
+        x: lbX,
+        y: lensY,
+        blueZ,
+        redZ,
+        width: lbW,
+        segW,
+      };
     } else if (style === "fire") {
       const redMat = createPixelMaterial("#ef302c", { emissive: "#550c0b" });
       const whiteMat = createPixelMaterial("#f5f7fa");
