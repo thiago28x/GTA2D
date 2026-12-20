@@ -2091,3 +2091,30 @@ body.th-game .player-detail-stats .profile-stat {
 }
 body.th-game .player-detail-stats .profile-stat span { font-size: 12px; font-weight: 700; color: var(--th-muted); }
 body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
+
+/* --- ambient NPC chat bubble --- */
+#npcChatBubble {
+  position: fixed;
+  left: 50%;
+  bottom: calc(110px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 85;
+  width: min(92vw, 460px);
+  padding: 14px 18px 10px;
+  background: var(--th-cream, #fff6e0);
+  color: var(--th-ink, #17142b);
+  border: 3px solid var(--th-ink, #17142b);
+  box-shadow: 5px 5px 0 rgba(23,20,43,.45);
+  pointer-events: none;
+}
+.npc-chat-name {
+  font-family: var(--th-display, sans-serif);
+  font-style: italic;
+  font-size: 14px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--th-pink, #f43f7f);
+  margin-bottom: 4px;
+}
+.npc-chat-line { font-size: 17px; font-weight: 700; line-height: 1.35; }
+.npc-chat-hint { margin-top: 8px; font-size: 12px; font-weight: 800; color: var(--th-muted, #6b6486); }
