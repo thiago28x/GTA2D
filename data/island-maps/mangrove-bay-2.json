@@ -2654,6 +2654,12 @@
       38,
       31
     ],
+    "backwaterTint": [
+      73,
+      93,
+      35,
+      33
+    ],
     "beachStrokes": [
       {
         "radius": 5,
@@ -5437,12 +5443,6 @@
       2.1,
       2.3,
       2.6
-    ],
-    "backwaterTint": [
-      73,
-      93,
-      35,
-      33
     ]
   },
   "roads": {
@@ -7599,7 +7599,7 @@
     {
       "id": "lot-07-market-6101",
       "source": "default",
-      "name": "Boat Shed #6101",
+      "name": "Commercial #6101",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -7767,7 +7767,7 @@
     {
       "id": "lot-08-bait-3102",
       "source": "default",
-      "name": "Roadside \"BOATS\" #3102",
+      "name": "Roadside \"FRUIT\" #3102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8145,7 +8145,7 @@
     {
       "id": "lot-11-tacos-3110",
       "source": "default",
-      "name": "Roadside \"BAIT\" #3110",
+      "name": "Roadside \"FISH\" #3110",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8719,7 +8719,7 @@
     {
       "id": "lot-16-diner-6102",
       "source": "default",
-      "name": "Boat Shed #6102",
+      "name": "Commercial #6102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8887,7 +8887,7 @@
     {
       "id": "lot-17-surf-6103",
       "source": "default",
-      "name": "Boat Shed #6103",
+      "name": "Commercial #6103",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -9055,7 +9055,7 @@
     {
       "id": "lot-18-juice-4109",
       "source": "default",
-      "name": "Roadside \"CAFE\" #4109",
+      "name": "Roadside \"BOATS\" #4109",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -9713,7 +9713,7 @@
     {
       "id": "lot-23-cottage-2104",
       "source": "default",
-      "name": "Porch Cottage #2104",
+      "name": "Farmhouse #2104",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10063,7 +10063,7 @@
     {
       "id": "lot-27-stilt-2106",
       "source": "default",
-      "name": "Coastal Stilt #2106",
+      "name": "Bayou Cabin #2106",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10147,7 +10147,7 @@
     {
       "id": "lot-28-boats-6202",
       "source": "default",
-      "name": "Boat Shed #6202",
+      "name": "Commercial #6202",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10483,7 +10483,7 @@
     {
       "id": "lot-31-stilt-5102",
       "source": "default",
-      "name": "Coastal Stilt #5102",
+      "name": "Bayou Cabin #5102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10567,7 +10567,7 @@
     {
       "id": "lot-32-cottage-5103",
       "source": "default",
-      "name": "Porch Cottage #5103",
+      "name": "Farmhouse #5103",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10665,7 +10665,7 @@
     {
       "id": "lot-33-stilt-5104",
       "source": "default",
-      "name": "Coastal Stilt #5104",
+      "name": "Bayou Cabin #5104",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10749,7 +10749,7 @@
     {
       "id": "lot-34-fish-5202",
       "source": "default",
-      "name": "Roadside \"HONEY\" #5202",
+      "name": "Roadside \"JUICE\" #5202",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -11463,8 +11463,8 @@
     {
       "id": "foliage-shrub-53",
       "source": "default",
-      "name": "Prop 4",
-      "category": "prop",
+      "name": "Foliage 67",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -81.633,
@@ -11477,8 +11477,8 @@
     {
       "id": "foliage-shrub-54",
       "source": "default",
-      "name": "Foliage 67",
-      "category": "foliage",
+      "name": "Prop 4",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -82.581,
@@ -11491,8 +11491,8 @@
     {
       "id": "foliage-shrub-55",
       "source": "default",
-      "name": "Prop 5",
-      "category": "prop",
+      "name": "Foliage 68",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         43.098,
@@ -11505,7 +11505,7 @@
     {
       "id": "foliage-shrub-56",
       "source": "default",
-      "name": "Prop 6",
+      "name": "Prop 5",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -11519,8 +11519,8 @@
     {
       "id": "foliage-shrub-57",
       "source": "default",
-      "name": "Foliage 68",
-      "category": "foliage",
+      "name": "Prop 6",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -66.916,
@@ -11575,8 +11575,8 @@
     {
       "id": "foliage-shrub-61",
       "source": "default",
-      "name": "Prop 7",
-      "category": "prop",
+      "name": "Foliage 72",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         82.243,
@@ -11589,8 +11589,8 @@
     {
       "id": "foliage-shrub-62",
       "source": "default",
-      "name": "Foliage 72",
-      "category": "foliage",
+      "name": "Prop 7",
+      "category": "prop",
       "deleted": true,
       "pos": [
         49.988,
@@ -11603,8 +11603,8 @@
     {
       "id": "foliage-shrub-63",
       "source": "default",
-      "name": "Prop 8",
-      "category": "prop",
+      "name": "Foliage 73",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -52.147,
@@ -11617,8 +11617,8 @@
     {
       "id": "foliage-shrub-64",
       "source": "default",
-      "name": "Foliage 73",
-      "category": "foliage",
+      "name": "Prop 8",
+      "category": "prop",
       "deleted": true,
       "pos": [
         86.907,
@@ -11645,8 +11645,8 @@
     {
       "id": "foliage-shrub-66",
       "source": "default",
-      "name": "Prop 9",
-      "category": "prop",
+      "name": "Foliage 75",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -32.217,
@@ -11659,8 +11659,8 @@
     {
       "id": "foliage-shrub-67",
       "source": "default",
-      "name": "Foliage 75",
-      "category": "foliage",
+      "name": "Prop 9",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -55.896,
@@ -11673,8 +11673,8 @@
     {
       "id": "foliage-shrub-68",
       "source": "default",
-      "name": "Prop 10",
-      "category": "prop",
+      "name": "Foliage 76",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -51.647,
@@ -11687,8 +11687,8 @@
     {
       "id": "foliage-shrub-69",
       "source": "default",
-      "name": "Foliage 76",
-      "category": "foliage",
+      "name": "Prop 10",
+      "category": "prop",
       "deleted": true,
       "pos": [
         57.988,
@@ -11786,6 +11786,20 @@
       "id": "foliage-tuft-84",
       "source": "default",
       "name": "Foliage 91",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -63.264,
+        0,
+        -46.462
+      ],
+      "rotY": 5.684,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-85",
+      "source": "default",
+      "name": "Foliage 92",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -19595,7 +19609,7 @@
         78.4
       ],
       "rotY": 0.475,
-      "scale": 1.0,
+      "scale": 1,
       "assetType": "marsh-sawgrass",
       "seed": 49390
     },
@@ -20123,7 +20137,7 @@
         91.9
       ],
       "rotY": 2.88,
-      "scale": 1.0,
+      "scale": 1,
       "assetType": "marsh-sawgrass",
       "seed": 81874
     },
@@ -21211,7 +21225,7 @@
         75.864
       ],
       "rotY": 0.652,
-      "scale": 1.0,
+      "scale": 1,
       "assetType": "marsh-water-rushes",
       "seed": 86495
     },
@@ -21643,7 +21657,7 @@
         89.279
       ],
       "rotY": 0.77,
-      "scale": 1.0,
+      "scale": 1,
       "assetType": "marsh-water-rushes",
       "seed": 67715
     },
@@ -22443,7 +22457,7 @@
         69.698
       ],
       "rotY": 0.701,
-      "scale": 1.0,
+      "scale": 1,
       "assetType": "marsh-water-pads",
       "seed": 34357
     },

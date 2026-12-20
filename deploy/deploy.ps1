@@ -63,7 +63,7 @@ try {
     $deployCommit = (& git rev-parse HEAD).Trim()
 
     $server = if ($env:TURBOVICE_DEPLOY_HOST) { $env:TURBOVICE_DEPLOY_HOST } else { "root@209.145.62.86" }
-    $remoteDeploy = "cd /var/www/turbovice && git pull --ff-only origin main && test `$(git rev-parse HEAD) = $deployCommit && systemctl restart turbovice && systemctl is-active --quiet turbovice"
+    $remoteDeploy = "cd /var/www/turbovice && git pull --ff-only origin main && test `$(git rev-parse HEAD) = $deployCommit && bun install --production --frozen-lockfile && systemctl restart turbovice && systemctl is-active --quiet turbovice"
     Invoke-CheckedCommand -Command "ssh" -Arguments @($server, $remoteDeploy)
 
     $healthy = $false

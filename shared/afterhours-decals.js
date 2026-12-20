@@ -129,6 +129,5 @@ export const supportsLiveAfterhoursDecal = modelId =>
 export function installedAfterhoursDecal(upgrades) {
   if (typeof upgrades?.decal !== "string" || !upgrades.decal.startsWith("decal:")) return null;
   const decal = getAfterhoursDecal(upgrades.decal.slice("decal:".length));
-  // Preview-only artwork has no unlock or install path until entitlement exists.
-  return decal && !decal.premium ? decal.id : null;
+  return decal && (!decal.premium || upgrades.build?.options?.decal === decal.id) ? decal.id : null;
 }

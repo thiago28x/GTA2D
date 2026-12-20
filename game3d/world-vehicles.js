@@ -51,6 +51,9 @@ export class WorldVehiclesManager {
       if (!m?.n) continue;
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
       const decal = installedAfterhoursDecal(m.upgrades);
+      if (vehicle && JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
+        this.closeups.remove(vehicle);
+      }
       if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || vehicle.appearanceDecal !== decal)) {
         this.closeups.remove(vehicle);
         const color = m.color === undefined ? vehicle.colorHex : m.color;

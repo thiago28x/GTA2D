@@ -281,14 +281,13 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       expect(internalA.activeSessionId).not.toBe("spoofed-secret-token");
       expect(internalA.activeRoomId).toBe(srv.room.roomId);
 
-      // Real car entity exists in GameRoom; move A to car, enter via real WS C2S.VEHICLE_ENTER
+      // Retrieval seats the driver before the HTTP response, without another input.
       const liveCar = srv.room.vehicles.get(okRet.netId);
       expect(liveCar).toBeTruthy();
       expect(liveCar.ownedVehicleId).toBe(vehicleIdA);
-      playerA.x = liveCar.x;
-      playerA.z = liveCar.z;
-      wsA.send(JSON.stringify({ type: C2S.VEHICLE_ENTER, vehicleId: liveCar.netId }));
-      await new Promise((r) => setTimeout(r, 80));
+      expect(liveCar.driverId).toBe(playerA.id);
+      expect(playerA.x).toBe(liveCar.x);
+      expect(playerA.z).toBe(liveCar.z);
       expect(playerA.vehicleId).toBe(liveCar.netId);
 
       // Drive/position at existing Pay 'n Spray and perform real quote + confirm repaint
@@ -367,6 +366,13 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       });
       expect(inUseStore.status).toBe(409);
       expect((await inUseStore.json()).error).toBe("VEHICLE_IN_USE");
+
+      const recall = await postJson(srv, `/api/garages/${pubGarage.id}/retrieve`, a.token, {
+        vehicleId: vehicleIdA, recall: true,
+      });
+      expect(recall.status).toBe(409);
+      expect((await recall.json()).message).toContain("Another player");
+      expect(liveCar.driverId).toBe(b.user.id);
 
       // B exits -> A can now store cleanly
       wsB.send(JSON.stringify({ type: C2S.VEHICLE_EXIT }));
@@ -522,4 +528,121 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       await srv.stop();
     }
   });
+});
+
+test("dealership delivers chosen color once, seats driver and reserves storage even with a blocked lot", async () => {
+  const srv = await bootMemoryServer();
+  let ws;
+  try {
+    const a = await signup(srv,"buyer@test.dev","Buyer");
+    await srv.store.applyEconomyTx({playerId:a.user.id,deltaMoney:1000,idempotencyKey:"fund-buyer",reason:"test"});
+    ({ws}=await connectAndJoin(srv,a.token));
+    const p=srv.room.players.get(a.user.id);
+    const [dealer]=extractDealershipsFromMap(srv.room.map);
+    p.x=dealer.x; p.z=dealer.z;
+    const order={dealershipId:dealer.id,modelId:"redHatchback",driveAway:true,paint:"#03b6aa",idempotencyKey:"deliver-one"};
+    const buy=body=>postJson(srv,"/api/dealership/buy",a.token,body);
+    expect((await buy({...order,paint:"invalid"})).status).toBe(400);
+    const receipt=await (await buy(order)).json();
+    expect(receipt.vehicle.status).toBe("spawned");
+    expect(receipt.money).toBe(1100);
+    const car=srv.room.getOwnedVehicleEntity(receipt.vehicle.id);
+    expect(car.colorHex).toBe(order.paint);
+    expect(car.netId).toBe(p.vehicleId);
+    expect(car.driverId).toBe(a.user.id);
+    expect(car.x).toBeCloseTo(dealer.spawnX);
+    expect((await (await buy(order)).json()).idempotentReplay).toBe(true);
+    expect((await buy({...order,paint:"#ffffff"})).status).toBe(409);
+    expect((await srv.store.listOwnedVehicles(a.user.id)).length).toBe(1);
+    srv.room.canSpawnOwnedVehicle=()=>false;
+    const fallback=await (await buy({...order,idempotencyKey:"deliver-two"})).json();
+    expect(fallback.vehicle?.status,JSON.stringify(fallback)).toBe("stored");
+    expect(fallback.deliveryError).toBe("SPAWN_BLOCKED");
+    expect(p.vehicleId).toBe(car.netId);
+  } finally {
+    ws?.close();
+    await srv.stop();
+  }
+});
+
+test("garage repairs missing cars, recovers wrecks and recalls unattended cars without duplicates", async () => {
+  const srv = await bootMemoryServer();
+  let ws;
+  try {
+    const { user, token } = await signup(srv, "recover@test.dev", "Recover");
+    ({ ws } = await connectAndJoin(srv, token));
+    const { room, store } = srv;
+    const player = room.players.get(user.id);
+    const [dealer] = extractDealershipsFromMap(room.map);
+    const [garage] = extractGaragesFromMap(room.map);
+    player.x = dealer.x;
+    player.z = dealer.z;
+    const buy = await postJson(srv, "/api/dealership/buy", token, {
+      dealershipId: dealer.id, modelId: "redHatchback", paint: "#e12243", idempotencyKey: "recovery-car",
+    });
+    const { vehicle, money } = await buy.json();
+    const path = "/api/garages/" + garage.id;
+    const retrieve = (recall = false) => postJson(srv, path + "/retrieve", token, { vehicleId: vehicle.id, recall });
+    const list = async () => (await (await getJson(srv, "/api/vehicles", token)).json()).vehicles;
+    const live = () => [...room.vehicles.vehicles.values()].filter(v => v.ownedVehicleId === vehicle.id);
+    player.x = garage.x;
+    player.z = garage.z;
+    expect((await retrieve()).status).toBe(200);
+    const [original] = live();
+    room.ownedVehicleNetIds.clear();
+    expect((await list())[0].garageState).toBe("driving");
+    expect(room.getOwnedVehicleEntity(vehicle.id)).toBe(original);
+
+    room.handleVehicleExit(user.id);
+    room.vehicles.removeVehicle(original.netId);
+    expect((await list())[0].status).toBe("stored");
+    expect((await retrieve()).status).toBe(200);
+    const [replacement] = live();
+    expect(replacement.colorHex).toBe("#e12243");
+    expect(replacement.driverId).toBe(user.id);
+
+    room.vehicles.destroyVehicle(replacement, room.tickCount, room.players);
+    expect((await retrieve()).status).toBe(200);
+    expect(live()).toHaveLength(1);
+    const [parked] = live();
+    room.handleVehicleExit(user.id);
+    parked.x = dealer.x;
+    parked.z = dealer.z;
+    player.x = garage.x;
+    player.z = garage.z;
+    const responses = await Promise.all([retrieve(true), retrieve(true)]);
+    expect(responses.map(r => r.status).sort()).toEqual([200,409]);
+    expect(live()).toHaveLength(1);
+    expect(live()[0].driverId).toBe(user.id);
+    expect(live()[0].netId).not.toBe(parked.netId);
+    expect(player.money).toBe(money);
+    expect((await store.listOwnedVehicles(user.id))).toHaveLength(1);
+
+    room.handleVehicleExit(user.id);
+    live()[0].x = dealer.x;
+    live()[0].z = dealer.z;
+    const blocker = room.vehicles.spawnVehicle({
+      modelId: "redHatchback", x: garage.spawnX, z: garage.spawnZ, heading: 0, state: VEHICLE_STATE.PARKED,
+    });
+    const blocked = await retrieve(true);
+    expect(blocked.status).toBe(409);
+    expect((await blocked.json()).message).toContain("safely stored");
+    expect((await list())[0].status).toBe("stored");
+    expect(live()).toHaveLength(0);
+    room.vehicles.removeVehicle(blocker.netId);
+    expect((await retrieve()).status).toBe(200);
+
+    room.handleVehicleExit(user.id);
+    live()[0].driverId = "disconnected-driver";
+    expect((await list())[0].status).toBe("stored");
+    expect(live()).toHaveLength(0);
+    expect((await retrieve()).status).toBe(200);
+    room.despawnOwnedVehicle(vehicle.id);
+    const saved = await postJson(srv, path + "/store", token, {vehicleId:vehicle.id});
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).vehicle.status).toBe("stored");
+  } finally {
+    ws?.close();
+    await srv.stop();
+  }
 });

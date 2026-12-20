@@ -115,6 +115,7 @@ export function createResprayCheckout(room) {
       if (connected) connected.money = tx.money;
       if (!tx.idempotentReplay && room.vehicles.get(vehicleId) === car) {
         car.colorHex = normalized;
+        if (car.upgrades?.build) car.upgrades.build.options.paint = "stock";
         car.dirtyTick = room.tickCount;
         for (const p of room.players.values()) {
           p.knownVehicleNetIds.delete(vehicleId);

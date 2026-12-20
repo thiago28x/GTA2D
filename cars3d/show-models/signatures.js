@@ -199,6 +199,52 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       rearDiffuser();tube(.694,.211,.063);
       break;
     }
+    case "gulf":{
+      // Ribbed grille with a red surround and fixed main and driving lamps.
+      const red=ink("#df2436");
+      panel(1,black,-.975,.975,.385,.623,.012);
+      for(const y of [.43,.478,.526,.574])stripe(1,trim,-.94,.94,y,.012,.022);
+      for(const y of [.398,.611])stripe(1,red,-.949,.949,y,.006,.029);
+      const badge=pod(face(1,0,.505,.04));
+      badge.disc(trim,.061,.061,0);
+      badge.ring(optic,.054,.054,.006,.005);
+      panel(-1,trim,-.98,.98,.397,.628,.014);
+      for(const dir of sides){
+        panel(dir,trim,-.995,.995,.218,.36,.029);
+        for(const s of sides){
+          const corner=(v,y)=>v?side(dir>0?nose:tail,y,s,.009):face(dir,s*.995,y,.029);
+          surface(body,trim,[0,1],[.218,.36],corner);
+          for(const y of [.218,.358]){
+            path(trim,[face(dir,s*.975,y,.025),corner(1,y)],.019);
+          }
+        }
+        bumper(dir,trim,.358,.026);
+        bumper(dir,rubber,.218,.019);
+      }
+      panel(1,black,-.55,.55,.155,.218,.016);
+      for(const s of sides){
+        path(red,[.398,.611].map(y=>face(1,.949*s,y,.029)),.006);
+        round(1,.776*s,.504,.088,beam,.047);
+        round(1,.427*s,.504,.068,beam,.042);
+        panel(1,black,.648*s,.933*s,.255,.337,.035);
+        panel(1,amber,.666*s,.915*s,.265,.327,.04);
+        panel(-1,ruby,.35*s,.961*s,.423,.605,.025);
+        panel(-1,tailLight,.367*s,.941*s,.44,.509,.032);
+        panel(-1,silver,.367*s,.529*s,.52,.591,.032);
+        panel(-1,amber,.713*s,.941*s,.52,.591,.032);
+        hoodLine(s,trim,steps(glassEnd+.025,nose-.035,12).map(x=>[x,.71]),.004);
+        const [rear,front]=p.axles;
+        const a=rear[0]+rear[1]+.065,b=front[0]-front[1]-.065;
+        surface(body,trim,steps(a,b,16),[.346,.397],(x,y)=>side(x,y,s,.012));
+        sideLine(s,optic,steps(a,b,16).map(x=>[x,.39]),.004,.016);
+        sidePanel(s,amber,[[b-.075,.529],[b-.012,.529],[b-.012,.566],[b-.075,.566]]);
+        for(const [start,end] of [[tail,rear[0]-rear[1]-.065],[front[0]+front[1]+.065,nose]]){
+          surface(body,trim,steps(start,end,8),[.218,.36],(x,y)=>side(x,y,s,.009));
+        }
+      }
+      tube(.618,.185,.039);
+      break;
+    }
     case "tofu":{
       panel(1,trim,-.988,.988,.342,.459,.016);
       panel(1,rubber,-.516,.516,.365,.434,.028);

@@ -762,6 +762,23 @@ a {
     grid-template-columns: 1fr;
   }
 }
+/* Daily login receipt */
+.daily-heat:not([hidden]) {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  margin:0 0 20px; padding:10px 16px;
+  border:2px solid #633467; border-left:5px solid var(--orange);
+  background:linear-gradient(105deg,#462044,var(--navy2) 72%);
+  box-shadow:4px 4px 0 var(--shadow); font-weight:800;
+}
+.daily-heat svg { width:24px; height:28px; flex:none }
+.daily-heat strong { color:var(--yellow); font-size:18px }
+.daily-heat small { color:var(--muted); font-size:13px; font-weight:600 }
+.daily-heat .heat-total { margin-left:auto; white-space:nowrap; color:var(--ink) }
+@media(max-width:640px){
+  .daily-heat:not([hidden]) { gap:6px 9px; padding:9px 10px; font-size:13px }
+  .daily-heat small { flex-basis:100% }
+  .daily-heat .heat-total { margin-left:0 }
+}
 </style>
 <link rel="stylesheet" href="css/theme.css">
 </head>
@@ -818,6 +835,16 @@ a {
           <div class="section-sub" id="unlockSummary" data-lobby-copy="loading">Loading islands...</div>
         </div>
 
+        <div class="daily-heat" id="dailyHeat" hidden>
+          <svg viewBox="0 0 24 28" aria-hidden="true">
+            <path fill="#ff7440" d="M12 0C15 9 2 10 2 18a10 10 0 0 0 20 0c0-4-2-8-5-10l-1 5C19 6 14 1 12 0Z"/>
+            <path fill="#ffd21e" d="M12 13c0 4-5 5-5 9a5 5 0 0 0 10 0c0-4-3-5-5-9Z"/>
+          </svg>
+          <strong id="heatAward"></strong>
+          <span data-lobby-copy="rewardAdded"></span>
+          <small id="heatReset"></small>
+          <span class="heat-total" id="heatTotal"></span>
+        </div>
         <div class="island-grid" id="islandGrid"></div>
       </section>
 

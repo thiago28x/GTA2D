@@ -14,6 +14,7 @@ export const CARS = [
   ["bugattiHypercar", "Baguette Chirp", "Twin-turbo hypercar", "#7562ea", 109, 253, 1.06],
   ["gt40Gulf", "GT-40oz Gulf", "Endurance legend", "#78b9dc", 102, 192, 0.91],
   ["lowrider", "Impaled ’64", "Custom cruiser", "#a93377", 74, 108, 0.58],
+  ["redHatchback", "Folkswagen Gulf", "City hatchback", "#161922", 74, 102, .63],
   ["elCamino", "Chevre El Caminbro", "Muscle ute", "#f5a614", 83, 136, 0.74, "#c93318"],
 ].map(([id, name, role, color, grip, roadSpeed, launch, stripeColor]) => ({
   id, name, role, color, grip, roadSpeed, launch, stripeColor, base: VEHICLE_SPECS[id],
@@ -155,7 +156,7 @@ export const CAMINBRO_RECIPES = Object.freeze([
       bed:"liner",headlights:"mint",neon:"lime",plate:"night",rim:"five",rimColor:"black",diameter:"plus4",
       tires:"drag",suspension:"track",brakes:"race",engine:"race",gearbox:"sport",turbo:"sport"} },
 ]);
-export const normalHex = (v, fallback) => /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : fallback;
+export const normalHex = (v, fallback) => typeof v==="string" && /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : fallback;
 export const cleanPlate = value => String(value ?? "").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 export const stock = car => ({ options: Object.fromEntries(SLOTS.map(s=>[s.id,"stock"])),
   baseColor: car.color, accentColor:car.stripeColor ?? "#ffe0a3", number: 86, plateText:car.id === "elCamino" ? "EL-59" : "VICE" });
@@ -219,4 +220,21 @@ export function install(save, car, draft) {
   record.installed=order.setup;
   for(const {id} of SLOTS) if(!record.owned[id].includes(order.setup.options[id])) record.owned[id].push(order.setup.options[id]);
   return {ok:true,...order};
+}
+
+// Reconstruct a live build, including vehicles upgraded before full builds existed.
+export function liveRecord(car, vehicle, entitlements = []) {
+  const installed = sanitize(car, vehicle.upgrades?.build);
+  const owned = {};
+  for (const {id, options} of SLOTS) {
+    const legacy = vehicle.upgrades?.[id];
+    if (typeof legacy === "string" && legacy.startsWith(id+":") && allowed(car,id,legacy.slice(id.length+1))) {
+      installed.options[id] = legacy.slice(id.length+1);
+    }
+    owned[id] = options.filter(o => o.premium
+      ? entitlements.includes(id+":"+o.id)
+      : o.id === "stock" || o.id === installed.options[id] || vehicle.parts?.[id]?.includes(o.id)
+    ).map(o => o.id);
+  }
+  return {installed,owned};
 }

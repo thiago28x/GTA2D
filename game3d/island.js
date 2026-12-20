@@ -1213,6 +1213,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   return {
     group: root,
+    ocean,
     get roadGroup() { return roadGroup; },
     get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },

@@ -141,7 +141,7 @@ export const DEALERSHIP_CATALOG = Object.freeze([
     modelId: "redHatchback",
     name: VEHICLE_SPECS.redHatchback?.name || "Folkswagen Gulf",
     price: 400,
-    defaultPaint: "#b84b38",
+    defaultPaint: "#161922",
     kind: "car",
     description: "Reliable Vice Key hatchback. Easy to park and cheap to insure.",
   }),
@@ -212,6 +212,13 @@ function localOffsetToWorld(obj, [lx, lz]) {
     x: ox + sx * cos + sz * sin,
     z: oz - sx * sin + sz * cos,
   };
+}
+
+export function extractCustomsFromMap(map) {
+  return (map?.objects || []).filter(o=>!o.deleted && o.assetType==="house:afterhoursCustoms").map(o=>{
+    const {x,z}=localOffsetToWorld(o,[0,6]);
+    return {id:o.id,x,z,label:"Afterhours Customs",radius:GARAGE_INTERACT_RADIUS};
+  });
 }
 
 export function extractGaragesFromMap(map) {

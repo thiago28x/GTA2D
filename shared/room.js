@@ -493,29 +493,57 @@ export class GameRoom {
     }
   }
 
-  canSpawnOwnedVehicle(modelId, spawn) {
+  canSpawnOwnedVehicle(modelId, spawn, enteringPlayerId = null) {
     if (!spawn || !Number.isFinite(spawn.x) || !Number.isFinite(spawn.z)) return false;
     const spec = getVehicleSpec(modelId);
-    return this.vehicles.isSpawnPointClear(spawn.x, spawn.z, spec.radius || 1.44, this.players);
+    return this.vehicles.isSpawnPointClear(spawn.x, spawn.z, spec.radius || 1.44, this.players, enteringPlayerId);
   }
 
   getOwnedVehicleEntity(ownedVehicleId) {
     const netId = this.ownedVehicleNetIds.get(ownedVehicleId);
-    if (netId == null) return null;
-    const car = this.vehicles.get(netId);
-    if (!car) {
-      this.ownedVehicleNetIds.delete(ownedVehicleId);
-      return null;
+    const car = netId == null ? null : this.vehicles.get(netId);
+    if (car && car.ownedVehicleId === ownedVehicleId) return car;
+    // Repair a lost index before concluding that a car needs a new entity.
+    this.ownedVehicleNetIds.delete(ownedVehicleId);
+    for (const candidate of this.vehicles.vehicles.values()) {
+      if (candidate.ownedVehicleId === ownedVehicleId) {
+        this.ownedVehicleNetIds.set(ownedVehicleId, candidate.netId);
+        return candidate;
+      }
     }
-    return car;
+    return null;
   }
 
-  spawnOwnedVehicle(playerId, ownedVehicle, spawn) {
+  deliverOwnedVehicle(playerId, ownedVehicle, location, offsets) {
+    const player = this.players.get(playerId);
+    if (!player || player.interior || player.storyFreeze || player.pendingRespawn ||
+        ![PLAYER_MODE.ON_FOOT, PLAYER_MODE.IN_VEHICLE].includes(player.mode) ||
+        Math.hypot(player.x-location.x, player.z-location.z) > location.radius) return null;
+    const heading = location.spawnHeading;
+    for (const offset of offsets) {
+      const car = this.spawnOwnedVehicle(playerId, ownedVehicle, {
+        x: location.spawnX + offset * Math.cos(heading),
+        z: location.spawnZ - offset * Math.sin(heading), heading,
+      }, playerId);
+      if (!car) continue;
+      if (player.vehicleId != null) this.vehicles.exitVehicle(player, this.tickCount);
+      const before = {x:player.x,z:player.z};
+      player.x = car.x;
+      player.z = car.z;
+      if (this.handleVehicleEnter(playerId, car.netId).ok) return car;
+      Object.assign(player, before);
+      this.despawnOwnedVehicle(ownedVehicle.id);
+      return null;
+    }
+    return null;
+  }
+
+  spawnOwnedVehicle(playerId, ownedVehicle, spawn, enteringPlayerId = null) {
     if (!ownedVehicle?.id || !spawn) return null;
     if (this.ownedVehicleNetIds.has(ownedVehicle.id)) {
       this.despawnOwnedVehicle(ownedVehicle.id);
     }
-    if (!this.canSpawnOwnedVehicle(ownedVehicle.modelId, spawn)) return null;
+    if (!this.canSpawnOwnedVehicle(ownedVehicle.modelId, spawn, enteringPlayerId)) return null;
     const car = this.vehicles.spawnVehicle({
       modelId: ownedVehicle.modelId,
       colorHex: ownedVehicle.paint ?? null,
@@ -533,14 +561,13 @@ export class GameRoom {
   }
 
   despawnOwnedVehicle(ownedVehicleId) {
-    const netId = this.ownedVehicleNetIds.get(ownedVehicleId);
-    if (netId == null) return false;
-    this.ownedVehicleNetIds.delete(ownedVehicleId);
-    const car = this.vehicles.get(netId);
+    const car = this.getOwnedVehicleEntity(ownedVehicleId);
     if (!car) return false;
+    this.ownedVehicleNetIds.delete(ownedVehicleId);
+    const netId = car.netId;
     if (car.driverId != null) {
       const driver = this.players.get(car.driverId);
-      if (driver) this.vehicles.exitVehicle(driver, this.tickCount);
+      if (driver?.vehicleId === netId) this.vehicles.exitVehicle(driver, this.tickCount);
     }
     this.vehicles.removeVehicle(netId);
     return true;
@@ -553,6 +580,10 @@ export class GameRoom {
     car.colorHex = ownedVehicle.paint ?? car.colorHex;
     car.upgrades = ownedVehicle.upgrades ? { ...ownedVehicle.upgrades } : {};
     car.spec = applyUpgradesToSpec(getVehicleSpec(car.modelId), car.upgrades);
+    if (car.damage?.maxHp && car.spec.maxHp !== car.damage.maxHp) {
+      car.damage.hp = car.damage.hp / car.damage.maxHp * car.spec.maxHp;
+      car.damage.maxHp = car.spec.maxHp;
+    }
     car.dirtyTick = this.tickCount;
     for (const p of this.players.values()) {
       p.knownVehicleNetIds.delete(car.netId);

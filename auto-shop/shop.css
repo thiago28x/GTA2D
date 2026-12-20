@@ -24,3 +24,8 @@
 .part .price.premium{display:inline-flex;align-items:center;gap:4px;color:#ffcf78;font-size:9px;white-space:nowrap}
 .premium-crown{width:15px;height:12px;flex:none}
 .part .part-title .effect-swatch{width:21px;height:11px}
+
+#heat { margin-left:auto; white-space:nowrap; color:#ffaf76; border-color:#ed865e; font:800 14px var(--mono); padding:10px; }
+#packs { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+#packs button { padding:16px 4px; color:#ffaf76; }
+@media(max-width:620px){.live .brand{display:none}#heat{font-size:12px}#packs{grid-template-columns:1fr}}

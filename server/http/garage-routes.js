@@ -1,3 +1,5 @@
+import { garageMessage } from "../../shared/garage-messages.js";
+import { CARS } from "../../auto-shop/catalog.js";
 import {
   AFTERHOURS_LIVE_UPGRADES,
   DEALERSHIP_CATALOG,
@@ -15,6 +17,7 @@ function errorStatus(code) {
     case "GARAGE_NOT_FOUND":
     case "DEALERSHIP_NOT_FOUND":
       return 404;
+    case "VEHICLE_SYNCING":
     case "VEHICLE_ALREADY_SPAWNED":
     case "IDEMPOTENCY_CONFLICT":
     case "SPAWN_BLOCKED":
@@ -51,7 +54,9 @@ export function createGarageRoutes({ auth, vehicleService }) {
       const state = await vehicleService.getPlayerGarageState(a.user.id, regionId);
       return json({
         ...state,
-        catalog: DEALERSHIP_CATALOG,
+        catalog: DEALERSHIP_CATALOG.map(item => ({
+          ...item, customizable: CARS.some(car => car.id === item.modelId),
+        })),
         upgrades: AFTERHOURS_LIVE_UPGRADES,
         resprayPrice: RESPRAY_PRICE,
       }, 200, cors);
@@ -67,11 +72,13 @@ export function createGarageRoutes({ auth, vehicleService }) {
       const result = await vehicleService.buyFromDealership({
         playerId: a.user.id,
         dealershipId,
+        paint: body.value.paint,
+        driveAway: body.value.driveAway === true || undefined,
         modelId,
         garageId,
         clientKey: idempotencyKey,
       });
-      if (!result.ok) return err(errorStatus(result.error), result.error, result.error, cors);
+      if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
       return json(result, 200, cors);
     }
 
@@ -87,9 +94,10 @@ export function createGarageRoutes({ auth, vehicleService }) {
         vehicleId: decodeURIComponent(upgradeMatch[1]),
         garageId: body.value.garageId,
         upgradeId: body.value.upgradeId,
+        build: body.value.build, expectedCash: body.value.expectedCash,
         clientKey: body.value.idempotencyKey,
       });
-      if (!result.ok) return err(errorStatus(result.error), result.error, result.error, cors);
+      if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
       return json(result, 200, cors);
     }
 
@@ -105,7 +113,7 @@ export function createGarageRoutes({ auth, vehicleService }) {
         garageId: decodeURIComponent(buyGarageMatch[1]),
         clientKey: body.value.idempotencyKey,
       });
-      if (!result.ok) return err(errorStatus(result.error), result.error, result.error, cors);
+      if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
       return json(result, 200, cors);
     }
 
@@ -121,7 +129,7 @@ export function createGarageRoutes({ auth, vehicleService }) {
         vehicleId: body.value.vehicleId,
         garageId: decodeURIComponent(storeMatch[1]),
       });
-      if (!result.ok) return err(errorStatus(result.error), result.error, result.error, cors);
+      if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
       return json(result, 200, cors);
     }
 
@@ -136,8 +144,9 @@ export function createGarageRoutes({ auth, vehicleService }) {
         playerId: a.user.id,
         vehicleId: body.value.vehicleId,
         garageId: decodeURIComponent(retrieveMatch[1]),
+        recall: body.value.recall === true,
       });
-      if (!result.ok) return err(errorStatus(result.error), result.error, result.error, cors);
+      if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
       return json(result, 200, cors);
     }
 

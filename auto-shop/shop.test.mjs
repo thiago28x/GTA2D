@@ -6,8 +6,8 @@ import { dyno } from "./dyno.js";
 
 const blank=()=>loadSave({getItem:()=>null});
 const car=CARS[0];
-test("eleven native cars, four departments and valid priced part catalogs",()=>{
-  assert.equal(new Set(CARS.map(c=>c.id)).size,11);
+test("twelve native cars, four departments and valid priced part catalogs",()=>{
+  assert.equal(new Set(CARS.map(c=>c.id)).size,12);
   assert(CARS.every(c=>c.base?.id===c.id));
   assert.equal(DEPARTMENTS.length,4);
   assert(SLOTS.length>=22);

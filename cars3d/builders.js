@@ -46,9 +46,9 @@ export const BASE_CAR_SPECS = {
       { x: -1.43, y: 0.28, tag: "rear" },
     ],
     palette: {
-      body: "#b84b38",
-      bodyLight: "#c85b46",
-      bodyDark: "#853022",
+      body: "#161922",
+      bodyLight: "#353946",
+      bodyDark: "#0c0e15",
       trim: "#262830",
       bumper: "#262830",
       grille: "#1c1e24",

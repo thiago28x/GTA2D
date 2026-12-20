@@ -128,6 +128,12 @@
       if (reason === null) return;
       return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
     }, "btn-danger"));
+    actions.appendChild(act("Grant Heat", function () {
+      var amount = Number(prompt("Heat to grant " + u.username + " (1–100000)"));
+      if (!amount) return;
+      return api("POST", "/api/shop/grant", {playerId:u.id, amount:amount, idempotencyKey:crypto.randomUUID()})
+        .then(function (result) { alert("Balance: " + result.balance + " Heat"); });
+    }));
     actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
     actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
     if (canJumpMissions) actions.appendChild(missionPicker(u));

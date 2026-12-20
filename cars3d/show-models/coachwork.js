@@ -235,8 +235,10 @@ function makeBody(shape,p,o,materials){
       const angles=steps(0,Math.PI,24);
       const archPoint=(a,offset=0,dr=0)=>side(w.x+(w.r+dr)*Math.cos(a),w.y+(w.r+dr)*Math.sin(a),s,offset);
       surface(body,rubber,angles,[0,1],(a,t)=>archPoint(a,-.236*t));
-      const wide=o.kit==="wide", lip=wide?.081:.016;
-      surface(body,wide?accent:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*(wide?.053:.019)));
+      const wide=o.kit==="wide", gulf=p.family==="gulf";
+      const lip=wide?.081:gulf?.03:.016;
+      const width=wide?.053:gulf?.047:.019;
+      surface(body,wide?accent:gulf?trim:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*width));
       trimLine(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
       if(wide)for(const a of angles.filter((_,i)=>i%4===0)){
         const bolt=add(body,new THREE.SphereGeometry(.01,6,4),chrome,archPoint(a,lip+.003,.006));
@@ -288,7 +290,7 @@ function makeBody(shape,p,o,materials){
     trimLine(body,trim,lower,.013);trimLine(body,paint,rail,.024);
     const blackRoof=["comet","chirp"].includes(p.family);
     trimLine(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),.031);
-    trimLine(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:.017);
+    trimLine(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:p.family==="gulf"?.036:.017);
     if(p.family==="impaled"||p.family==="muscle"){
       trimLine(body,chrome,rail.map(([x,y,z])=>[x,y-.01,z+s*.016]),.009);
       trimLine(body,chrome,lower,.009);

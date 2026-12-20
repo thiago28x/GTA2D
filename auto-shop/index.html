@@ -104,6 +104,19 @@
     <div class="track"><i id="trackCar"></i><i id="stockCar"></i></div>
     <div id="dynoResults" aria-live="polite"></div>
   </dialog>
+  <dialog id="unlockDialog" class="modal">
+    <form method="dialog"><header><div><small>PERMANENT UNLOCK</small>
+      <h2 id="unlockName"></h2></div><button aria-label="Cancel">×</button></header></form>
+    <p>Use this cosmetic on all compatible cars. You can install it when you confirm the build.</p>
+    <footer><strong id="unlockCost"></strong><button class="primary" id="unlockItem">Unlock</button></footer>
+  </dialog>
+  <dialog id="heatDialog" class="modal">
+    <form method="dialog"><header><div><small>AFTERHOURS • WALLET</small>
+      <h2 id="heatBalance"></h2></div><button aria-label="Close">×</button></header></form>
+    <p>Earn 10 Heat on your first login each day (UTC). Unlock cosmetics permanently for all compatible cars.</p>
+    <div id="packs"></div>
+    <p id="heatStatus" role="status"></p>
+  </dialog>
   <dialog id="settingsDialog" class="modal">
     <form method="dialog">
       <header>
