@@ -1061,111 +1061,262 @@ function buildCropDuster(body, ctx) {
   navLights(body, 0.15, 0.86, 2.28);
 }
 
+/**
+ * Closed faceted skins for the two hero aircraft. Each station describes the
+ * actual cross section; paint bands share that skin, rather than sitting on
+ * oversized blocks that change the silhouette or obscure the glass.
+ */
+function aircraftSkin(parent, name, rings, paint, reverse = false) {
+  const vertices = [], rgb = [], indices = [];
+  const shadeCache = new Map();
+  const emit = (points, color) => {
+    if (!shadeCache.has(color)) shadeCache.set(color, new THREE.Color(color));
+    const c = shadeCache.get(color);
+    const base = vertices.length / 3;
+    for (const p of points) {
+      vertices.push(...p);
+      rgb.push(c.r, c.g, c.b);
+    }
+    for (let j = 1; j < points.length - 1; j++) {
+      if (reverse) indices.push(base, base + j + 1, base + j);
+      else indices.push(base, base + j, base + j + 1);
+    }
+  };
+  const end = rings.length - 1, size = rings[0].length;
+  for (let i = 0; i < end; i++) for (let k = 0; k < size; k++) {
+    const n = (k + 1) % size;
+    emit([rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n]], paint(i, k));
+  }
+  emit(rings[0], paint(0, 0));
+  emit([...rings[end]].reverse(), paint(end - 1, 0));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = addMesh(parent, geo, mat("#ffffff", { vertexColors: true }));
+  mesh.name = name;
+  return mesh;
+}
+
+// Edge profile travels from leading edge, over the upper airfoil, then back
+// under the tip. A single continuous mesh per wing carries the full livery.
+function heroAirfoil(parent, name, stations, side, paint, vertical = false) {
+  const rings = stations.map(([span, lead, trail, center, half]) => {
+    const chord = lead - trail;
+    return [[1,0],[0.77,1],[0.38,0.73],[0,0],[0.42,-0.52],[0.82,-0.7]].map(([u,v]) =>
+      vertical ? [trail + u * chord, span, center + half * v] :
+        [trail + u * chord, center + half * v, side * span]);
+  });
+  return aircraftSkin(parent, name, rings, paint, !vertical && side > 0);
+}
+
+function aircraftOval([x, mid, width, top, bottom], steps = 12) {
+  return Array.from({length: steps}, (_, k) => {
+    const angle = (k / steps) * Math.PI * 2;
+    const y = Math.cos(angle);
+    return [x, mid + y * (y > 0 ? top : bottom), width * Math.sin(angle)];
+  });
+}
+
+// Project windows and painted lettering onto the existing side panel. The
+// side coordinates are independent of viewing angle and never float.
+function aircraftSideDecal(parent, shell, side, texture, [left, right, bottom, top]) {
+  const caster = new THREE.Raycaster();
+  caster.ray.direction.set(0, 0, -side);
+  const pos = [], uv = [], index = [];
+  const columns = 10, rows = 5;
+  for (let row = 0; row <= rows; row++) for (let col = 0; col <= columns; col++) {
+    const u = col / columns, v = row / rows;
+    const x = THREE.MathUtils.lerp(left, right, u), y = THREE.MathUtils.lerp(bottom, top, v);
+    caster.ray.origin.set(x, y, 4 * side);
+    const hit = caster.intersectObject(shell, false)[0];
+    if (!hit) return;
+    pos.push(x, y, hit.point.z + side * 0.004);
+    uv.push(side > 0 ? u : 1 - u, v);
+    if (row && col) {
+      const a = row * (columns + 1) + col;
+      index.push(a, a - 1, a - columns - 2, a, a - columns - 2, a - columns - 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(side > 0 ? index : index.reverse());
+  geo.computeVertexNormals();
+  const graphic = addMesh(parent, geo, mat(texture, { alphaTest: 0.45, side: THREE.DoubleSide }));
+  graphic.castShadow = false;
+}
+
 function buildGoose(body, ctx) {
-  const white = "#f0ece2";
-  const navy = "#1d3a5f";
-  // boat hull with a step, upswept tail
-  profile(body, [
-    [2.0, 0.72], [1.92, 1.08], [1.3, 1.3], [0.7, 1.44], [-0.4, 1.44],
-    [-1.5, 1.28], [-2.12, 1.18], [-2.16, 1.0], [-1.4, 0.78], [-0.2, 0.52],
-    [0.55, 0.44], [0.62, 0.58], [1.5, 0.5],
-  ], 0.86, white, { taper: 0.16, crown: 0.05 });
-  profile(body, [[1.96, 0.78], [0.4, 0.92], [-2.1, 1.1], [-2.12, 0.98], [0.3, 0.78], [1.7, 0.66]], 0.89, navy, { taper: 0.12, crown: 0 });
-  profile(body, [[1.9, 0.66], [0.62, 0.52], [0.58, 0.4], [-0.3, 0.46], [-1.5, 0.72], [-1.2, 0.6], [0.4, 0.38], [1.55, 0.44]], 0.8, navy, { taper: 0.14, crown: 0 });
-  profile(body, [[1.25, 1.26], [0.95, 1.42], [0.35, 1.42], [0.35, 1.2]], 0.88, GLASS, { taper: 0.2, crown: 0.03 });
+  const cream = ctx.color || "#f0ece2";
+  const ink = "#14374a", teal = "#276773", orange = "#d97a39";
+  const sides = [
+    // x, half beam, crown, stripe crest, chine, keel. The jump between
+    // x=0.13 and x=0.08 models the actual bottom step of the flying boat.
+    [2.06,0.055,0.93,0.82,0.76,0.73], [1.91,0.24,1.04,0.89,0.72,0.58],
+    [1.54,0.385,1.14,0.94,0.65,0.46], [1.02,0.455,1.215,1.0,0.63,0.4],
+    [0.73,0.47,1.49,1.04,0.63,0.39], [0.34,0.47,1.53,1.05,0.63,0.39],
+    [0.13,0.465,1.525,1.05,0.63,0.39], [0.08,0.46,1.52,1.05,0.64,0.52],
+    [-0.51,0.44,1.48,1.08,0.73,0.6], [-0.98,0.34,1.395,1.095,0.8,0.72],
+    [-1.53,0.22,1.28,1.10,0.91,0.86], [-2.10,0.07,1.15,1.08,1.0,0.96],
+  ];
+  const rings = sides.map(([x,w,roof,stripe,chine,keel]) => {
+    const half = [[w*0.57,roof-0.025],[w*0.94,stripe+(roof-stripe)*0.37],
+      [w,stripe],[w*0.998,stripe-0.04],[w*0.9,chine]];
+    return [[x,roof,0], ...half.map(([z,y])=>[x,y,z]),
+      [x,keel,0], ...[...half].reverse().map(([z,y])=>[x,y,-z])];
+  });
+  const shell = aircraftSkin(body, "Stepped flying-boat hull", rings, (i,k) => {
+    const panel = Math.min(k, 11-k);
+    if (i === 3 && panel === 0) return "#436a7b"; // sloping windscreen
+    if (i === 3 && panel === 1) return "#284858";
+    if (i === 4 && panel === 1) return "#2b5163"; // pilot side windows
+    return [cream, cream, cream, orange, ink, teal][panel];
+  });
+  tube(body, 1.02,1.22,0, 0.73,1.50,0, 0.016, cream);
+  const titles = signTexture((c,w,h) => {
+    c.fillStyle = "#f6e9cd";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "bold 22px sans-serif";
+    c.fillText("MANGROVE", w/2, h*0.41);
+    c.fillStyle = "#edb981";
+    c.font = "bold 13px sans-serif";
+    c.fillText("AIR CHARTER", w/2, h*0.72);
+  });
+  ctx.textures.push(titles);
+  const wing = [
+    [0,0.82,-0.29,1.545,0.075], [1.62,0.80,-0.27,1.575,0.065],
+    [2.08,0.72,-0.20,1.597,0.058], [2.36,0.60,-0.12,1.609,0.047],
+    [2.48,0.51,0.02,1.61,0.027], [2.5,0.43,0.15,1.61,0.012],
+  ];
+  const stabilizer = [[0,-1.53,-2.12,1.18,0.045],[0.65,-1.6,-2.13,1.195,0.033],
+    [0.83,-1.69,-2.10,1.205,0.028],[0.9,-1.78,-2.03,1.205,0.014]];
   for (const s of [-1, 1]) {
-    for (const px of [-0.05, -0.5, -0.95]) cylZ(body, 0.09, 0.04, GLASS, px, 1.26, s * 0.44, 10);
-  }
-  planeWing(body, { x: 0.35, y: 1.56, span: 5.0, chord: 0.9, color: white, tip: navy, dihedral: 0.03 });
-  box(body, 0.94, 0.1, 0.9, white, 0.35, 1.58, 0);
-  // twin radial nacelles on the leading edge
-  for (const s of [-1, 1]) {
+    aircraftSideDecal(body, shell, s, titles, [-0.98,-0.19,0.843,1.007]);
+    for (const [x,z,y,r] of [[0.03,0.448,1.249,0.10],[-0.35,0.435,1.249,0.10],[-0.71,0.387,1.232,0.087]]) {
+      const bezel = cylZ(body, r, 0.028, "#abc2bf", x, y, s * z, 12);
+      const pane = cylZ(body, r * 0.78, 0.020, "#284858", x, y, s * (z+0.016), 12);
+      // Aft windows follow the tapered cabin, not a parallel slab.
+      if (x < -0.5) { bezel.rotation.y = -s * 0.20; pane.rotation.y = -s * 0.20; }
+    }
+    heroAirfoil(body, "Tapered high wing", wing, s, (i,k) => i >= 2 ? teal : k >= 3 ? "#cad7cc" : cream);
+    heroAirfoil(body, "Rounded tailplane", stabilizer, s, (i,k) => i > 0 ? teal : k < 3 ? cream : "#b4c5c4");
     const z = s * 1.08;
-    cylX(body, 0.27, 0.95, navy, 0.62, 1.52, z, 12);
-    cylX(body, 0.29, 0.22, white, 1.02, 1.52, z, 12);
-    cylX(body, 0.2, 0.06, DARK, 1.14, 1.52, z, 12);
-    planeProp(body, ctx.rotors, 1.24, 1.52, z, { r: 0.56, blades: 3, spinner: navy });
-    // wingtip stabilizing float
-    profile(body, [
-      [0.95, 0.72], [0.8, 0.9], [0.1, 0.96], [-0.5, 0.9], [-0.6, 0.74], [0.2, 0.62],
-    ], 0.3, white, { z: s * 2.05, taper: 0.15 });
-    profile(body, [[0.88, 0.78], [0.1, 0.84], [-0.52, 0.8], [-0.4, 0.7], [0.5, 0.68]], 0.33, navy, { z: s * 2.05, taper: 0.1, crown: 0 });
-    tube(body, 0.55, 0.94, s * 2.05, 0.5, 1.52, s * 1.95, 0.024, STEEL);
-    tube(body, -0.05, 0.94, s * 2.05, 0.1, 1.52, s * 1.95, 0.024, STEEL);
-    // amphibian gear
-    gearLeg(body, ctx, { x: 0.55, z: s * 0.56, r: 0.2, topX: 0.6, topY: 0.62, topZ: s * 0.38 });
+    // Concentric cowl and faired nacelle, recessed behind the rotating prop.
+    taperedTube(body, 0.86,1.57,z, 0.18,1.585,z, 0.274,0.172, cream, 12);
+    taperedTube(body, 0.18,1.585,z, -0.39,1.61,z, 0.172,0.048, cream, 12);
+    taperedTube(body, 1.12,1.57,z, 0.86,1.57,z, 0.261,0.279, orange, 12);
+    taperedTube(body, 1.17,1.57,z, 1.12,1.57,z, 0.217,0.261, orange, 12);
+    cylX(body, 0.211, 0.027, "#2e3941", 1.15,1.57,z, 12);
+    planeProp(body, ctx.rotors, 1.24,1.57,z, { r:0.56, blades:3, spinner:ink });
+    tube(body, 0.66,1.33,z, 0.48,1.26,z+s*0.10, 0.038,DARK,8);
+    const floatZ = s * 2.07;
+    const floatRings = [[0.99,0.80,0.03,0.05,0.04],[0.77,0.805,0.136,0.10,0.09],
+      [0.25,0.79,0.16,0.10,0.12],[-0.18,0.785,0.122,0.075,0.08],[-0.62,0.785,0.039,0.034,0.034]]
+      .map(station => aircraftOval(station, 8).map(([x,y,z]) => [x,y,z+floatZ]));
+    aircraftSkin(body, "Outrigger float", floatRings, (_,k) => k < 2 || k > 5 ? cream : teal);
+    tube(body,0.66,0.89,floatZ, 0.64,1.58,s*2.01, 0.033,ink);
+    tube(body,-0.11,0.85,floatZ, -0.06,1.58,s*2.01, 0.03,ink);
+    tube(body,0.58,0.90,floatZ, -0.06,1.57,s*2.01, 0.014,STEEL);
+    gearLeg(body, ctx, { x:0.55,z:s*0.56,r:0.2,topX:0.6,topY:0.62,topZ:s*0.38 });
+    box(body, 0.08,0.043,0.072, s<0 ? "#dc333a" : "#54bd77", 0.48,1.607,s*2.48);
   }
-  planeTail(body, { x: -1.98, y: 1.12, finH: 0.62, finColor: navy, rudder: white, stabSpan: 1.8, stabColor: white });
-  tube(body, -1.95, 0.95, 0, -1.98, 0.12, 0, 0.026, STEEL);
+  heroAirfoil(body, "Swept flying-boat fin", [
+    [1.07,-1.17,-2.16,0,0.074], [1.39,-1.54,-2.18,0,0.065],
+    [1.76,-1.75,-2.17,0,0.045], [1.84,-1.87,-2.10,0,0.024],
+  ], 1, (i,k) => i===2 ? orange : k===2 || k===3 ? teal : cream, true);
+  box(body,0.20,0.045,0.07,STEEL, 1.74,1.085,0);
+  tube(body, -1.95,0.95,0, -1.98,0.12,0, 0.026,STEEL);
   planeWheel(body, ctx, -1.98, 0, 0.11, 0.09);
-  // porthole rings, aft door, bow hatch + cleat, hull strakes, exhausts
-  for (const s of [-1, 1]) {
-    for (const px of [-0.05, -0.5, -0.95]) cylZ(body, 0.115, 0.02, white, px, 1.26, s * 0.435, 12);
-    doorOutline(body, -1.35, 1.05, 0.5, 0.66, s * 0.42);
-    box(body, 2.6, 0.035, 0.02, navy, 0.1, 0.62, s * 0.42, 0, 0, 0.03); // strake
-    tube(body, 0.35, 1.34, s * 1.08, 0.05, 1.26, s * 1.14, 0.04, "#3a4048"); // nacelle exhaust
-    box(body, 0.16, 0.2, 0.03, navy, -0.58, 0.66, s * 2.05); // float rudder
-  }
-  box(body, 0.04, 0.3, 0.04, navy, 0.82, 1.32, 0); // windshield divider
-  box(body, 0.55, 0.05, 0.5, navy, 1.55, 1.14, 0, 0, 0, -0.12); // anchor hatch
-  box(body, 0.22, 0.05, 0.06, STEEL, 1.86, 1.02, 0); // bow cleat
-  navLights(body, 0.35, 1.66, 2.48);
-  antennaWire(body, -0.7, 1.46, -2.02, 1.72);
 }
 
 function buildMustang(body, ctx) {
-  const silver = "#c9ced6";
-  const red = "#c22222";
-  const olive = "#4a5238";
-  profile(body, [
-    [1.92, 0.74], [1.86, 1.06], [1.3, 1.18], [0.7, 1.22], [0.2, 1.3],
-    [-0.55, 1.22], [-1.5, 1.06], [-1.98, 0.98], [-2.0, 0.82], [-1.0, 0.66], [0.6, 0.54], [1.65, 0.56],
-  ], 0.64, silver, { taper: 0.2, crown: 0.05 });
-  // red nose + anti-glare panel + exhaust stacks
-  profile(body, [[1.94, 0.72], [1.88, 1.08], [1.48, 1.16], [1.48, 0.6]], 0.6, red, { taper: 0.2, crown: 0.04 });
-  box(body, 0.85, 0.05, 0.34, olive, 1.05, 1.22, 0, 0, 0, -0.04);
+  const silver = ctx.color || "#c9ced6";
+  const red = "#a92b29", ivory = "#f4ead4", charcoal = "#37404a";
+  const metal = "#a6aeb9";
+  const shape = [
+    [1.92,0.91,0.175,0.163,0.178], [1.76,0.91,0.247,0.229,0.253],
+    [1.62,0.9,0.286,0.254,0.292], [1.49,0.9,0.303,0.271,0.31],
+    [0.92,0.91,0.323,0.294,0.323], [0.42,0.92,0.329,0.31,0.337],
+    [-0.16,0.94,0.316,0.303,0.342], [-0.73,0.925,0.237,0.238,0.285],
+    [-1.26,0.932,0.147,0.151,0.195], [-1.68,0.925,0.094,0.121,0.118],
+    [-2.01,0.915,0.043,0.064,0.073],
+  ];
+  const shell = aircraftSkin(body, "Tapered aluminum monocoque", shape.map(q => aircraftOval(q)), (i,k) => {
+    if (i === 0) return red;
+    if (i === 1 || i === 2) return (i+k) % 2 === 0 ? red : ivory;
+    if (i < 5 && (k === 0 || k === 11)) return "#4d533e"; // anti-glare panel
+    return k >= 4 && k <= 7 ? metal : silver;
+  });
+  const canopy = [
+    [0.48,1.19,0.155,0.027,0.012], [0.26,1.227,0.198,0.178,0.042],
+    [0.06,1.24,0.229,0.252,0.065], [-0.26,1.219,0.222,0.257,0.057],
+    [-0.58,1.182,0.176,0.178,0.052], [-0.81,1.137,0.101,0.052,0.027],
+  ];
+  aircraftSkin(body, "Bubble canopy and fitted sill", canopy.map(q => aircraftOval(q)), (i,k) => {
+    if (k >= 4 && k <= 7) return silver;
+    if (i === 0) return "#2b495f"; // separate forward windshield
+    return ["#6993ad","#52748c","#395269","#24394d","#233449","#334b60"][Math.min(k,11-k)];
+  });
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) cylX(body, 0.028, 0.16, "#3a4048", 1.42 - i * 0.11, 1.02, s * 0.33, 6);
-  }
-  // bubble canopy
-  profile(body, [[0.42, 1.18], [0.12, 1.44], [-0.52, 1.42], [-0.78, 1.16]], 0.48, GLASS, { taper: 0.32, crown: 0.09 });
-  planeProp(body, ctx.rotors, 2.06, 0.92, 0, { r: 0.72, blades: 4, spinner: red });
-  planeWing(body, { x: 0.3, y: 0.72, span: 4.3, chord: 0.95, color: silver, tip: red, dihedral: 0.06 });
-  // invasion stripes on wings + rear fuselage
-  for (const s of [-1, 1]) {
-    box(body, 0.92, 0.09, 0.26, "#f6f2ea", 0.3, 0.83, s * 1.35, s * -0.06, 0, 0);
-    box(body, 0.92, 0.09, 0.26, DARK, 0.3, 0.86, s * 1.62, s * -0.06, 0, 0);
-    box(body, 0.92, 0.09, 0.26, "#f6f2ea", 0.3, 0.89, s * 1.89, s * -0.06, 0, 0);
-  }
-  profile(body, [[-1.05, 1.1], [-1.35, 1.05], [-1.35, 0.72], [-1.05, 0.7]], 0.58, "#f6f2ea", { taper: 0.1 });
-  profile(body, [[-1.35, 1.05], [-1.6, 1.02], [-1.6, 0.76], [-1.35, 0.72]], 0.54, DARK, { taper: 0.1 });
-  // radiator scoop under the rear fuselage
-  box(body, 0.55, 0.2, 0.34, silver, -0.55, 0.5, 0);
-  box(body, 0.1, 0.14, 0.28, DARK, -0.3, 0.5, 0);
-  planeTail(body, { x: -1.86, y: 0.94, finH: 0.56, finColor: silver, rudder: red, stabSpan: 1.6, stabColor: silver });
-  for (const s of [-1, 1]) {
-    gearLeg(body, ctx, { x: 0.72, z: s * 0.64, r: 0.26, topX: 0.55, topY: 0.68, topZ: s * 0.42, width: 0.17 });
-    box(body, 0.5, 0.34, 0.03, silver, 0.66, 0.42, s * 0.52); // gear door
-  }
-  tube(body, -1.82, 0.8, 0, -1.86, 0.12, 0, 0.026, STEEL);
-  planeWheel(body, ctx, -1.86, 0, 0.11, 0.09);
-  // wing guns, checker cowl band, drop tank, antenna, pitot
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      tube(body, 0.78, 0.78 + i * 0.012, s * (0.85 + i * 0.22), 1.02, 0.79 + i * 0.012, s * (0.85 + i * 0.22), 0.022, DARK);
+    const frame = [[0.26,1.402,0],[0.26,1.378,s*0.10],[0.26,1.317,s*0.172],[0.26,1.232,s*0.20]];
+    for (let i=0;i<frame.length-1;i++) tube(body,...frame[i],...frame[i+1],0.011,silver);
+    for (let i=0;i<6;i++) {
+      const x=1.405-i*0.115;
+      tube(body,x+0.03,1.014,s*0.278,x-0.072,0.979,s*(0.307+i*0.0023),0.025,DARK,7);
     }
-    for (let i = 0; i < 4; i++) {
-      box(body, 0.08, 0.1, 0.015, i % 2 ? DARK : "#f6f2ea", 1.45, 0.74 + i * 0.11, s * 0.305);
-    }
-    box(body, 0.34, 0.1, 0.02, "#3a4048", 1.28, 1.02, s * 0.325); // exhaust shroud
   }
-  const tankGeo = new THREE.CapsuleGeometry(0.17, 0.75, 4, 10);
-  tankGeo.rotateZ(Math.PI / 2);
-  addMesh(body, tankGeo, mat(silver), 0.25, 0.34, 0);
-  box(body, 0.3, 0.16, 0.05, silver, 0.25, 0.52, 0); // tank pylon
-  tube(body, 0.55, 0.66, -1.45, 0.72, 0.56, -1.45, 0.014, STEEL); // pitot
-  navLights(body, 0.3, 0.86, 2.13);
-  antennaWire(body, -0.85, 1.2, -1.9, 1.48);
+  planeProp(body, ctx.rotors, 2.00,0.91,0, { r:0.72,blades:4,spinner:red });
+  const wing = [
+    [0,0.82,-0.98,0.737,0.079], [0.45,0.82,-0.80,0.748,0.073],
+    [1.10,0.71,-0.58,0.785,0.058], [1.26,0.67,-0.532,0.796,0.054],
+    [1.46,0.62,-0.474,0.808,0.048], [1.58,0.60,-0.437,0.815,0.043],
+    [1.90,0.52,-0.333,0.835,0.032], [2.08,0.43,-0.253,0.847,0.025],
+    [2.15,0.26,-0.143,0.852,0.014],
+  ];
+  const stabilizer = [[0,-1.25,-1.99,0.984,0.040],[0.57,-1.43,-2.03,0.995,0.027],
+    [0.73,-1.52,-1.98,0.999,0.022],[0.81,-1.62,-1.88,1.0,0.010]];
+  const graphic = signTexture((c,w,h) => {
+    c.fillStyle = "#5a2728";
+    c.fillRect(w*0.25,h*0.04,w*0.5,h*0.92);
+    c.fillStyle = ivory;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "italic bold 63px sans-serif";
+    c.fillText("51",w/2,h*0.53);
+  });
+  ctx.textures.push(graphic);
+  for (const s of [-1, 1]) {
+    heroAirfoil(body, "Tapered laminar wing", wing, s, (i,k) => {
+      if (i >= 6) return red;
+      if (i === 2 || i === 4) return ivory;
+      if (i === 3) return charcoal;
+      return k >= 3 ? metal : silver;
+    });
+    heroAirfoil(body, "Tapered elevator", stabilizer, s, (i,k) => i > 1 ? red : k<3 ? silver : metal);
+    aircraftSideDecal(body, shell, s, graphic, [-1.11,-0.60,0.867,1.068]);
+    gearLeg(body, ctx, { x:0.72,z:s*0.64,r:0.26,topX:0.55,topY:0.68,topZ:s*0.42,width:0.17 });
+    const door = [[0.823,0.68],[0.823,0.35],[0.593,0.31],[0.536,0.68]];
+    const doorMesh = profile(body, door, 0.035, metal, { z:s*0.52,taper:0,crown:0 });
+    doorMesh.rotation.x = s * -0.12;
+    box(body,0.065,0.039,0.052,s<0 ? "#e04342" : "#54bd77",0.27,0.856,s*2.14);
+  }
+  // Underbelly intake is a shaped fairing and a dark recessed mouth.
+  const scoop = [[0.04,0.515,0.14,0.11,0.07],[-0.15,0.505,0.206,0.142,0.146],
+    [-0.52,0.513,0.208,0.152,0.152],[-0.81,0.595,0.161,0.146,0.119],
+    [-1.18,0.706,0.078,0.092,0.071]];
+  aircraftSkin(body, "Chin radiator fairing", scoop.map(q => aircraftOval(q)), () => metal);
+  aircraftSkin(body, "Recessed radiator mouth",
+    [[0.047,0.495,0.111,0.037,0.045],[0.036,0.495,0.124,0.044,0.067]].map(q => aircraftOval(q)),
+    () => "#27313b");
+  heroAirfoil(body, "Swept red racer tail", [
+    [0.97,-0.98,-2.06,0,0.055],[1.18,-1.45,-2.10,0,0.051],
+    [1.47,-1.61,-2.10,0,0.041],[1.54,-1.75,-2.03,0,0.021],
+  ], 1, (i,k) => i===2 || k===2 || k===3 ? red : silver, true);
+  tube(body,-1.82,0.8,0,-1.86,0.12,0,0.026,STEEL);
+  planeWheel(body,ctx,-1.86,0,0.11,0.09);
 }
 
 function buildBonanza(body, ctx) {
