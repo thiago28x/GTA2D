@@ -507,6 +507,14 @@ export function createParkingSpotManager({
   return {
     refresh: refreshParkingSpotsUI,
     setPlaceMode: setParkingPlaceMode,
+    selectSpot(rec, spotId) {
+      const index = spotsFor(rec).findIndex(spot => spot.id === spotId);
+      if (index < 0) return false;
+      lastTarget = rec;
+      activeParkingSpotIndex = index;
+      refreshParkingSpotsUI(rec);
+      return true;
+    },
     placeAt,
     get activeIndex() { return activeParkingSpotIndex; },
     get isPlacing() { return Boolean(parkingPlaceTarget); },

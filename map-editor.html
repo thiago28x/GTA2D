@@ -260,6 +260,21 @@
   }
   #parkingSurfaceNote,#parkingFeedback {margin:8px 0;color:#aacfe1;font-size:11px;line-height:1.45}
   #parkingFeedback {color:#ffd180}
+  #parkingQuickPicker { z-index:25; width:min(292px,calc(100vw - 16px)); padding:10px;
+    background:#18232ff9; border-color:#9d804b; font-size:12px; }
+  #parkingQuickPicker header, #parkingQuickPicker footer { display:flex; align-items:center; gap:6px; }
+  #parkingQuickPicker header { justify-content:space-between; margin-bottom:7px; }
+  #parkingQuickPicker header div { min-width:0; }
+  #parkingQuickTitle { color:#ffd174; line-height:1.35; font-size:13px; }
+  #parkingQuickDetail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#a9c2da; }
+  #parkingQuickSearch { width:100%; margin-bottom:6px; }
+  #parkingQuickChoices { overflow:auto; max-height:min(138px,25vh); display:grid; gap:2px; margin:4px 0; }
+  #parkingQuickChoices button, #parkingQuickAuto { width:100%; overflow:hidden; text-overflow:ellipsis; text-align:left; padding:5px 7px; }
+  #parkingQuickPicker button[aria-pressed=true] { background:#493c29; border-color:#d4ad62; color:#ffdf99; }
+  #parkingQuickNote { display:block; margin:6px 0; min-height:1.2em; color:#a9c2da; }
+  #parkingQuickNote.warning { color:#ffcd7a; }
+  #parkingQuickRemove { margin-left:auto; }
+  #addQuickParking[aria-pressed=true] { background:#f6c667; color:#18202c; }
   #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
   .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
   .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
@@ -327,6 +342,9 @@
   </button>
   <button id="openParkingManager" type="button" title="Parking Spot Manager (P)" aria-label="Parking Spot Manager" aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="parkingSpotsControls" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
+  </button>
+  <button id="addQuickParking" type="button" title="Add parking spot" aria-label="Add parking spot" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
     <strong id="buildingMenuTitle">Architecture &amp; props</strong>
@@ -1066,6 +1084,20 @@ editorNotifications.addEventListener("toggle", () => {
 });
 void refreshEditorErrors();
 </script>
+<section class="panel" id="parkingQuickPicker" role="dialog" aria-labelledby="parkingQuickTitle" hidden>
+  <header>
+    <div><h2 id="parkingQuickTitle">Parking spot</h2><p id="parkingQuickDetail"></p></div>
+    <button id="parkingQuickClose" type="button" aria-label="Close parking picker">Close</button>
+  </header>
+  <input id="parkingQuickSearch" type="search" autocomplete="off" aria-label="Find a parking vehicle">
+  <button id="parkingQuickAuto" type="button">Automatic</button>
+  <div id="parkingQuickChoices" role="group" aria-label="Matching vehicles"></div>
+  <small id="parkingQuickNote" role="status"></small>
+  <footer>
+    <button id="parkingQuickManager" type="button">Full manager</button>
+    <button id="parkingQuickRemove" type="button" class="danger">Remove spot</button>
+  </footer>
+</section>
 <dialog id="parkingSpotsControls" aria-labelledby="parkingDialogTitle">
   <header class="parking-dialog-header">
     <div>
@@ -1153,7 +1185,7 @@ import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
 import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-mission-deletion.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
-import { isOnLandOrBridge } from "./shared/island-math.js";
+import { isOnLandOrBridge, isOnPier } from "./shared/island-math.js";
 import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
 import { buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
 import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
@@ -1208,13 +1240,15 @@ import {
   validateIslandMap,
 } from "./shared/island-map-schema.js";
 
-import { getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
+import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
 import { isPierParkingClear, pierParkingSize } from "./shared/pier-parking.js";
 import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
+import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
 import { makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
 
 const $ = (id) => document.getElementById(id);
-let parkingManager;
+let parkingManager, parkingQuick;
+let quickParkingOwner = null;
 const parkingDialog = $("parkingSpotsControls");
 const presetKeysByRecipe = new Map(Object.entries(PRESETS).map(([id, recipe]) => [recipe, id]));
 const defaultInteriorType = Object.keys(INTERIOR_TYPES)[0];
@@ -1939,6 +1973,8 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   }
 }
 function stepHistory(direction) {
+  parkingQuick?.close();
+  if (quickParkingOwner) cancelQuickParking();
   finishStroke();
   finishFoliageStroke();
   finishBeachPropStroke();
@@ -2640,6 +2676,13 @@ function refreshBuildingTools(rec, parkingTarget) {
   $("randomBuilding").hidden = !rec;
   const parkingButton = $("openParkingManager");
   parkingButton.hidden = !parkingTarget;
+  const add = $("addQuickParking");
+  add.hidden = !parkingTarget;
+  const addLabel = isPierParkingTarget(parkingTarget) ? "Add water berth" : "Add parking spot";
+  add.title = addLabel;
+  add.setAttribute("aria-label", addLabel);
+  if (parkingQuick?.isOpen && parkingTarget?.id !== parkingQuick.ownerId) parkingQuick.close();
+  if (quickParkingOwner && quickParkingOwner !== parkingTarget?.id) cancelQuickParking();
   const managerName = isPierParkingTarget(parkingTarget) ? "Pier Parking Manager" : "Parking Spot Manager";
   parkingButton.title = managerName + " (P)";
   parkingButton.setAttribute("aria-label", managerName);
@@ -2654,7 +2697,7 @@ const toolPoint = new THREE.Vector3();
 function positionBuildingTools() {
   const anchor = toolBuilding || selectedParkingTarget();
   const helper = anchor && helpers.find(h => h.obj === anchor.obj);
-  if (!helper || editorMode !== "objects" || placing) { toolsBar.hidden = true; return; }
+  if (!helper || editorMode !== "objects" || placing || quickParkingOwner) { toolsBar.hidden = true; return; }
   // Use the upper-left projected corner of the oriented roof bounds.
   const w = canvas.clientWidth, h = canvas.clientHeight;
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
@@ -2671,7 +2714,7 @@ function positionBuildingTools() {
   const minX = $("palette").offsetWidth + 6, maxX = w - $("right").offsetWidth - 6;
   const minY = $("topbar").getBoundingClientRect().bottom + 5;
   x = Math.max(minX, Math.min(maxX - toolsBar.offsetWidth, x + Math.min(42, (right - left) * .06)));
-  y = Math.max(minY, Math.min(h - 48, y - 42));
+  y = Math.max(minY, Math.min(h - 48, (isPierParkingTarget(anchor) ? top - 28 : y) - 42));
   toolsBar.style.left = Math.round(x) + "px";
   toolsBar.style.top = Math.round(y) + "px";
   if (!buildingMenu.hidden) {
@@ -5369,7 +5412,11 @@ const poleEditor = (() => {
 })();
 
 function setEditorMode(mode) {
-  if (mode !== "objects" && parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
+  if (mode !== "objects") {
+    if (parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
+    if (quickParkingOwner) cancelQuickParking();
+    parkingQuick?.close();
+  }
   finishStroke();
   finishFoliageStroke();
   finishBeachPropStroke();
@@ -5851,13 +5898,9 @@ canvas.addEventListener("pointerdown", (e) => {
   brushInput = null;
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
+  if (quickParkingOwner && e.button === 0) { addQuickParkingAt(e); return; }
   if (parkingManager?.isPlacing && e.button === 0) {
-    let point;
-    if (parkingManager.isPlacingWater) {
-      raycaster.setFromCamera(pointerNDC(e), view.camera);
-      point = raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
-    } else point = groundPoint(e);
-    if (parkingManager.placeAt(point)) openParkingManager();
+    if (parkingManager.placeAt(parkingPoint(e, parkingManager.isPlacingWater))) openParkingManager();
     return;
   }
   canvas.setPointerCapture(e.pointerId);
@@ -6081,6 +6124,8 @@ canvas.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
 
   const gizmoAxis = pickGizmo(e);
+  if (editorMode === "objects" && !gizmoAxis && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !document.body.classList.contains("ui-hidden") && openQuickParkingAt(e)) return;
   if (gizmoAxis) {
     const center = selectionCenter();
     const anchor = gizmo.position.clone(); // sample the handle, retain the original rotation pivot
@@ -6473,6 +6518,8 @@ function refreshPlacingPreview(at) {
 }
 
 function setPlacing(def, btn) {
+  if (def && quickParkingOwner) cancelQuickParking();
+  if (def) parkingQuick?.close();
   placing = def;
   if (def && foliageBrushing) setFoliageBrush(null);
   if (def && beachPropBrushing) setBeachPropBrush(false);
@@ -7041,6 +7088,8 @@ function openParkingManager() {
   const target = selectedParkingTarget();
   if (!target || editorMode !== "objects" || placing || parkingDialog.open) return;
   parkingManager.setPlaceMode(false);
+  if (quickParkingOwner) cancelQuickParking();
+  parkingQuick?.close();
   showBuildingMenu(false);
   parkingManager.refresh(target);
   keysDown.clear();
@@ -7058,15 +7107,15 @@ parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
 
 function selectedParkingTarget() {
-  // Child cars follow their lot for transforms, but do not count as a second selection here.
-  if (selection.size !== 1) return null;
-  const r = records.get(selection.values().next().value);
-  if (!r || r.deleted) return null;
-  if (isPierParkingTarget(r) || r.category === "building" || r.category === "flat" || r.obj?.userData?.isBuilding ||
-      r.obj?.userData?.modelScale || r.assetType?.startsWith("house:")) {
-    return r;
-  }
-  return null;
+  const selected = [...selection].map(id => records.get(id)).filter(r => r && !r.deleted);
+  if (!selected.length) return null;
+  const owner = r => isPierParkingTarget(r) || r.category === "building" ||
+    r.obj?.userData?.isBuilding || r.obj?.userData?.modelScale || r.assetType?.startsWith("house:");
+  if (selected.length === 1) return owner(selected[0]) || selected[0].category === "flat" ? selected[0] : null;
+  // A normal canvas click can select the whole lot, including its pad, fence and props.
+  const owners = selected.filter(owner);
+  return owners.length === 1 && owners[0].lotId &&
+    selected.every(r => r.lotId === owners[0].lotId || r.parentId === owners[0].id) ? owners[0] : null;
 }
 
 function effectiveSpotsForRecord(rec) {
@@ -7092,11 +7141,181 @@ function refreshParkingOverlay() {
       const water = isPierParkingTarget(rec);
       const y = water ? OCEAN_SURFACE_Y : landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
       const style = water ? { ...parkingSpotStyle(spots[i]), ...pierParkingSize(spots[i]) } : undefined;
-      parkingOverlayGroup.add(makeParkingSpotMesh(worldPose, spots[i], isActive, isSel, y, style));
+      const marker = makeParkingSpotMesh(worldPose, spots[i], isActive, isSel, y, style);
+      marker.children[0].userData.parkingTarget = { ownerId: rec.id, spotId: spots[i].id, x: worldPose.x, z: worldPose.z };
+      marker.updateMatrixWorld(true);
+      parkingOverlayGroup.add(marker);
     }
   }
   needsRender = true;
 }
+
+function parkingPoint(e, water) {
+  if (!water) return groundPoint(e);
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
+}
+
+function quickParkingClear(rec, spot, map) {
+  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
+  if (isPierParkingTarget(rec)) return isPierParkingClear(pose, pierParkingSize(spot), map);
+  const { width, length } = parkingSpotStyle(spot);
+  const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
+  const onRoad = createRoadPavementTest(map);
+  for (const u of [-width / 2, 0, width / 2]) for (const v of [-length / 2, 0, length / 2]) {
+    const x = pose.x + c * u + s * v, z = pose.z - s * u + c * v;
+    if (!isOnLandOrBridge(x, z, 0, map) || isOnPier(x, z, 0, map) || onRoad(x, z)) return false;
+  }
+  return true;
+}
+
+function cancelQuickParking(message) {
+  quickParkingOwner = null;
+  canvas.classList.remove("parking-placing");
+  $("addQuickParking").setAttribute("aria-pressed", "false");
+  positionBuildingTools();
+  if (message) setStatus(message);
+}
+
+$("addQuickParking").onclick = () => {
+  if (quickParkingOwner) { cancelQuickParking("Parking spot placement cancelled."); return; }
+  const rec = selectedParkingTarget();
+  if (!rec || editorMode !== "objects" || placing) return;
+  if (effectiveSpotsForRecord(rec).length >= MAX_PARKING_SPOTS_PER_OBJECT) {
+    setStatus("This location already has the maximum number of spots.");
+    return;
+  }
+  parkingQuick.close();
+  parkingManager.setPlaceMode(false);
+  showBuildingMenu(false);
+  quickParkingOwner = rec.id;
+  positionBuildingTools();
+  $("addQuickParking").setAttribute("aria-pressed", "true");
+  canvas.classList.add("parking-placing");
+  canvas.focus({ preventScroll: true });
+  setStatus(isPierParkingTarget(rec) ? "Click clear water beside the pier to add a berth. Esc cancels." :
+    "Click clear ground off the road to add a parking spot. Esc cancels.");
+};
+
+function addQuickParkingAt(e) {
+  const rec = records.get(quickParkingOwner);
+  if (!rec || rec !== selectedParkingTarget()) { cancelQuickParking(); return; }
+  const water = isPierParkingTarget(rec), point = parkingPoint(e, water);
+  if (!point) return;
+  const spots = effectiveSpotsForRecord(rec);
+  if (spots.length >= MAX_PARKING_SPOTS_PER_OBJECT) { cancelQuickParking("This location already has the maximum number of spots."); return; }
+  const t = snapshotMapTransform(rec.obj), dx = point.x - t.pos[0], dz = point.z - t.pos[2];
+  const c = Math.cos(t.rotY), s = Math.sin(t.rotY);
+  const offset = [(dx * c - dz * s) / t.scale, (dx * s + dz * c) / t.scale].map(n => Math.round(n * 100) / 100);
+  const ids = new Set(spots.map(spot => spot.id));
+  let n = spots.length + 1;
+  while (ids.has("spot-" + n)) n++;
+  const nearest = spots.find(spot => spot.offset);
+  const headingOffset = nearest?.headingOffset ?? 0;
+  const spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
+    allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
+    spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
+  const map = serializeState();
+  if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {
+    setStatus(water ? "A berth needs open water clear of land, bridges and the pier. Try another point." :
+      "Choose clear ground off the road near this building.");
+    return;
+  }
+  if (spots.some(other => Math.hypot(other.offset[0] - offset[0], other.offset[1] - offset[1]) * t.scale < 1)) {
+    setStatus("A spot is already at that point. Click a different location.");
+    return;
+  }
+  rec.parkingSpots = [...structuredClone(spots), spot];
+  cancelQuickParking();
+  pushHistory({ refreshGround: false });
+  parkingManager.selectSpot(rec, spot.id);
+  openQuickParkingPopup(rec, spot.id, e);
+  setStatus(water ? "Berth added. Pick a boat or seaplane." : "Spot added. Pick a vehicle.");
+}
+
+function openQuickParkingPopup(owner, spotId, e) {
+  const bounds = canvas.getBoundingClientRect();
+  const ownerX = ((owner.obj.position.clone().project(view.camera).x + 1) * bounds.width) / 2 + bounds.left;
+  parkingQuick.open(owner.id, spotId, e.clientX, e.clientY, {
+    preferLeft: e.clientX < ownerX,
+    minX: $("palette").getBoundingClientRect().right + 8,
+    maxX: $("right").getBoundingClientRect().left - 8,
+  });
+}
+
+function openQuickParkingAt(e) {
+  const pads = parkingOverlayGroup.children.map(marker => marker.children[0]).filter(pad => pad?.userData.parkingTarget);
+  if (!pads.length) return false;
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const hit = raycaster.intersectObjects(pads, false)[0];
+  let target = hit?.object.userData.parkingTarget;
+  // An occupied stall can also be picked by clicking the vehicle's actual mesh.
+  const selected = selectedParkingTarget();
+  if (selected) {
+    const nearby = pads.map(pad => pad.userData.parkingTarget).filter(spot => spot.ownerId === selected.id);
+    const carAtSpot = (car, spot) => Math.hypot(car.group.position.x - spot.x, car.group.position.z - spot.z) < .04;
+    const cars = world.parkedCars.filter(car => car.group.visible && nearby.some(spot => carAtSpot(car, spot)));
+    if (cars.length) {
+      const carHit = raycaster.intersectObjects(cars.map(car => car.group), true)[0];
+      if (carHit && (!hit || carHit.distance < hit.distance)) {
+        let object = carHit.object;
+        while (object && !cars.some(car => car.group === object)) object = object.parent;
+        const car = cars.find(car => car.group === object);
+        if (car) target = nearby.find(spot => carAtSpot(car, spot)) || target;
+      }
+    }
+  }
+  if (!target) return false;
+  const owner = records.get(target.ownerId);
+  if (!owner || owner.deleted || !effectiveSpotsForRecord(owner).some(spot => spot.id === target.spotId)) return false;
+  if (selected !== owner) selectRecord(owner, { lot: false });
+  parkingManager.selectSpot(owner, target.spotId);
+  openQuickParkingPopup(owner, target.spotId, e);
+  return true;
+}
+
+parkingQuick = createQuickParkingPicker({
+  root: $("parkingQuickPicker"),
+  findOwner: id => records.get(id),
+  findSpot: (rec, id) => effectiveSpotsForRecord(rec).find(spot => spot.id === id),
+  focusCanvas: () => canvas.focus({ preventScroll: true }),
+  chooseModel(ownerId, spotId, modelId) {
+    const rec = selectedParkingTarget();
+    if (!rec || rec.id !== ownerId) return "Select this location again to edit it.";
+    const spots = structuredClone(effectiveSpotsForRecord(rec));
+    const i = spots.findIndex(spot => spot.id === spotId);
+    if (i < 0) return "This parking spot is no longer on the map.";
+    const choice = quickParkingModelChoice(rec, spots[i], modelId);
+    if (!choice) return "This vehicle cannot use this parking spot.";
+    if (!quickParkingClear(rec, choice, serializeState())) {
+      return isPierParkingTarget(rec) ? "That vehicle needs more open water. Move the berth in the full manager." :
+        "This vehicle does not fit on clear ground here. Move the spot in the full manager.";
+    }
+    if (JSON.stringify(choice) !== JSON.stringify(spots[i])) {
+      spots[i] = choice;
+      rec.parkingSpots = spots;
+      pushHistory({ refreshGround: false });
+      parkingManager.selectSpot(rec, spotId);
+    }
+    return "";
+  },
+  removeSpot(ownerId, spotId) {
+    const rec = selectedParkingTarget();
+    if (!rec || rec.id !== ownerId) return;
+    const spots = effectiveSpotsForRecord(rec);
+    const next = spots.filter(spot => spot.id !== spotId);
+    if (next.length === spots.length) return;
+    rec.parkingSpots = structuredClone(next);
+    pushHistory({ refreshGround: false });
+    parkingManager.refresh(rec);
+    setStatus("Parking spot removed. Use Undo to bring it back.");
+  },
+  openManager(ownerId, spotId) {
+    const owner = selectedParkingTarget();
+    if (owner?.id !== ownerId || !parkingManager.selectSpot(owner, spotId)) return;
+    openParkingManager();
+  },
+});
 
 $("inSearch").addEventListener("input", refreshList);
 $("selCategory").addEventListener("change", refreshList);
@@ -7334,6 +7553,8 @@ addEventListener("keydown", (e) => {
   if (typeof e.key !== "string" || e.isComposing) return;
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
+  if (key === "escape" && quickParkingOwner) { cancelQuickParking("Parking spot placement cancelled."); e.preventDefault(); return; }
+  if (key === "escape" && parkingQuick?.isOpen) { parkingQuick.close(true); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && key === "s" && parkingDialog.open) {
     e.preventDefault();
     document.activeElement.blur();
