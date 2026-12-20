@@ -15,6 +15,7 @@
 <script type="importmap">
 { "imports": { "three": "./game3d/vendor/three.module.min.js" } }
 </script>
+<link rel="stylesheet" href="./css/parking-spot-manager.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
@@ -237,41 +238,6 @@
   .story-map-pin.selected{z-index:4;background:#ffd15d;color:#241d25;outline:1px solid #292241}
   .story-map-pin:active{cursor:grabbing}
   #editorCanvas.story-placing{cursor:crosshair}
-  #editorCanvas.parking-placing{cursor:crosshair}
-  #parkingSpotsControls { position:fixed; inset:0; margin:auto; width:80vw; height:100vh; max-width:none; max-height:none;
-    background:#151d27; color:#eef2f6; border:1px solid #465568; border-radius:0; padding:0; overflow:hidden; }
-  #parkingSpotsControls[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
-  #parkingSpotsControls::backdrop { background:#080d16b8; }
-  .parking-dialog-header { display:flex; justify-content:space-between; align-items:center; gap:12px;
-    padding:14px 20px; background:#1c2633; border-bottom:1px solid #38495b; }
-  .parking-dialog-header h2 { color:#f6c667; font-size:19px; }
-  #parkingTargetName { margin-top:4px; color:#bacee2; font-size:12px; overflow-wrap:anywhere; }
-  .parking-dialog-body { display:grid; grid-template-columns:minmax(210px, 1fr) minmax(0, 2fr); gap:14px;
-    align-items:start; padding:16px 20px; overflow:auto; overscroll-behavior:contain; }
-  .parking-dialog-card { background:#1b2531; border:1px solid #344557; border-radius:7px; padding:14px; min-width:0; }
-  .parking-dialog-card h3 { color:#f6c667; font-size:14px; margin-bottom:8px; }
-  #parkingEmpty { color:#bacee2; font-size:12px; line-height:1.5; }
-  #parkingSpotsControls .parking-spot-item { padding:8px; font-size:12px; }
-  #parkingSpotsControls .parking-chip-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap:6px; }
-  #parkingSaveState { padding:10px 20px; border-top:1px solid #38495b; font-size:12px; }
-  @media (max-width:720px) {
-    .parking-dialog-body { grid-template-columns:minmax(0,1fr); padding:10px; }
-    .parking-dialog-header { padding:10px; }
-  }
-  .parking-spot-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
-  .parking-spot-item{display:flex;align-items:center;gap:6px;width:100%;padding:5px 7px;text-align:left;background:#1e2734;border:1px solid #314155;border-radius:5px;color:#dbe7f5;font-size:11px;cursor:pointer}
-  .parking-spot-item:hover{background:#293546}
-  .parking-spot-item.active{background:#2f3e52;border-color:#ffd15d;color:#fff}
-  .parking-spot-swatch{width:10px;height:10px;border-radius:2px;flex:none}
-  .parking-spot-item small{margin-left:auto;color:#9eb3c9;font-size:10px;white-space:nowrap}
-  .parking-chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;font-size:11px;margin:4px 0 8px}
-  .parking-chip-grid label{display:flex;gap:4px;align-items:center;color:#cfe0f2;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .parking-group-label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#8fa6bf;margin:6px 0 2px}
-  .parking-model-tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
-  .parking-model-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:99px;background:#2d3b4e;border:1px solid #455a75;color:#e6eef8;font-size:11px}
-  .parking-model-tag button{padding:0 2px;border:0;background:transparent;color:#fca5a5;cursor:pointer;font-size:12px;line-height:1}
-  .parking-row{display:flex;gap:4px;margin:4px 0;flex-wrap:wrap}
-  .parking-row button,.parking-row select{font-size:11px;padding:4px 6px}
   #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
   .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
   .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
@@ -815,6 +781,7 @@
         </div>
       </div>
     </div>
+    <div id="parkingSpotsControls" hidden></div>
     <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
     <div id="padPanel" hidden>
       <div class="section-title">Ground pad</div>
@@ -1201,18 +1168,11 @@ import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
-import { getVehicleSpec, isPremiumVehicle, pickWeightedVehicle, VEHICLE_IDS, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
+import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
-  GENERIC_PARKING_SPAWN_CHANCE,
-  PARKING_CATEGORIES,
-  PARKING_CATEGORY_BY_ID,
-  PARKING_SPOT_PRESETS,
-  getAllowedVehicleIdsForSpot,
-  getDefaultParkingSpotsForAssetType,
   getEffectiveParkingSpots,
   getPresetRecipeForAssetType,
   localOffsetToWorldSpot,
-  parkingSpotStyle,
 } from "./shared/parking-spots.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./shared/vehicle-zones.js";
 import {
@@ -1225,7 +1185,11 @@ import {
   validateIslandMap,
 } from "./shared/island-map-schema.js";
 
+import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
+import { makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
+
 const $ = (id) => document.getElementById(id);
+let parkingManager;
 const presetKeysByRecipe = new Map(Object.entries(PRESETS).map(([id, recipe]) => [recipe, id]));
 const defaultInteriorType = Object.keys(INTERIOR_TYPES)[0];
 const baseBuildingRecipes = new Map();
@@ -5857,8 +5821,8 @@ canvas.addEventListener("pointerdown", (e) => {
   brushInput = null;
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
-  if (parkingPlacingSpot && e.button === 0) {
-    handleParkingSpotMapClick(e);
+  if (parkingManager?.isPlacing && e.button === 0) {
+    parkingManager.placeAt(groundPoint(e));
     return;
   }
   canvas.setPointerCapture(e.pointerId);
@@ -6940,7 +6904,6 @@ document.querySelectorAll(".chk-garage-kind").forEach((cb) => {
 });
 
 // ---------- Parking spots editor & 3D bay gizmos ----------
-let activeParkingSpotIndex = 0;
 let parkingLayoutKey = "";
 
 // Editing a spot can change the seeded choices for later spots. Use the same
@@ -7009,7 +6972,7 @@ function syncParkingCars(map) {
 
 function refreshParkingPreviewState() {
   const rec = selectedParkingTarget();
-  const spot = effectiveSpotsForRecord(rec)[activeParkingSpotIndex];
+  const spot = effectiveSpotsForRecord(rec)[(parkingManager?.activeIndex ?? 0)];
   const line = $("parkingPreviewState");
   if (!spot) { line.textContent = ""; return; }
   const { x, z } = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
@@ -7019,30 +6982,16 @@ function refreshParkingPreviewState() {
     : spot.spawnChance === 0 ? "Empty · Spawning disabled"
     : "Empty in this layout · Check spawn chance and clearance";
 }
-const parkingDialog = $("parkingSpotsControls");
-let parkingPlaceTarget = null;
-let parkingPlacingSpot = false;
-
-function openParkingManager() {
-  const rec = selectedParkingTarget();
-  if (!rec || editorMode !== "objects" || placing || parkingDialog.open) return;
-  setParkingPlaceMode(false);
-  showBuildingMenu(false);
-  refreshParkingSpotsUI(rec);
-  keysDown.clear();
-  parkingDialog.showModal();
+parkingManager = createParkingSpotManager({
+  root: $("parkingSpotsControls"), canvas, selectedParkingTarget,
+  getTransform: (rec) => snapshotMapTransform(rec.obj),
+  onChange: () => pushHistory({ refreshGround: false }),
+  refreshParkingOverlay, refreshParkingPreviewState, setStatus,
+});
+function refreshParkingSpotsUI(rec) {
+  parkingManager?.refresh(rec);
 }
 
-function finishParkingPlacement(message) {
-  const resume = parkingPlaceTarget && parkingPlaceTarget === selectedParkingTarget();
-  setParkingPlaceMode(false);
-  setStatus(message);
-  if (resume) openParkingManager();
-}
-
-$("openParkingManager").onclick = openParkingManager;
-$("closeParkingManager").onclick = () => parkingDialog.close();
-let showAllParkingSpots = false;
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
@@ -7063,86 +7012,10 @@ function effectiveSpotsForRecord(rec) {
   return getEffectiveParkingSpots(rec);
 }
 
-function ensureEditableParkingSpots(rec) {
-  if (!Array.isArray(rec.parkingSpots)) {
-    const defaults = getDefaultParkingSpotsForAssetType(rec.assetType);
-    rec.parkingSpots = defaults ? structuredClone(defaults) : [];
-  }
-  return rec.parkingSpots;
-}
-
-function makeSpotMeshGroup(worldPose, spot, isActive, isSelectedBuilding) {
-  const { color, width, length } = parkingSpotStyle(spot);
-  const group = new THREE.Group();
-  const y = landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain }) + 0.16;
-  group.position.set(worldPose.x, y, worldPose.z);
-  group.rotation.y = worldPose.heading;
-
-  const baseColor = new THREE.Color(color);
-  const fillOpacity = isActive ? 0.38 : isSelectedBuilding ? 0.22 : 0.11;
-  const lineColor = isActive ? 0xffd15d : baseColor;
-
-  const pad = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, length),
-    new THREE.MeshBasicMaterial({
-      color: baseColor,
-      transparent: true,
-      opacity: fillOpacity,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  pad.rotation.x = -Math.PI / 2;
-  pad.renderOrder = 950;
-  group.add(pad);
-
-  const hw = width * 0.5, hl = length * 0.5;
-  const borderPts = [
-    new THREE.Vector3(-hw, 0.02, -hl),
-    new THREE.Vector3(hw, 0.02, -hl),
-    new THREE.Vector3(hw, 0.02, hl),
-    new THREE.Vector3(-hw, 0.02, hl),
-  ];
-  const border = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(borderPts),
-    new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: isActive ? 1 : isSelectedBuilding ? 0.9 : 0.45, depthTest: !isActive })
-  );
-  border.renderOrder = 951;
-  group.add(border);
-
-  // Heading arrow pointing along local +Z (matches spawn heading convention)
-  const arrowY = isActive ? 0.12 : 0.06;
-  const arrowColor = isActive ? 0xffd15d : 0xff453a;
-  const arrowMat = new THREE.MeshBasicMaterial({ color: arrowColor, transparent: true, opacity: isSelectedBuilding ? 0.95 : 0.45, depthTest: !isActive });
-  const shaftLen = Math.max(1.2, length * 0.52);
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(isActive ? 0.18 : 0.12, 0.05, shaftLen), arrowMat);
-  shaft.position.set(0, arrowY, -length * 0.08);
-  shaft.renderOrder = 952;
-  group.add(shaft);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(isActive ? 0.42 : 0.3, isActive ? 0.85 : 0.65, 4), arrowMat);
-  cone.rotation.x = Math.PI / 2;
-  cone.rotation.y = Math.PI / 4;
-  cone.position.set(0, arrowY, shaftLen * 0.5 - length * 0.08 + 0.3);
-  cone.renderOrder = 952;
-  group.add(cone);
-
-  return group;
-}
-
-function clearParkingOverlay() {
-  while (parkingOverlayGroup.children.length) {
-    const child = parkingOverlayGroup.children.pop();
-    child.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
-  }
-}
-
 function refreshParkingOverlay() {
-  clearParkingOverlay();
+  clearParkingSpotMeshes(parkingOverlayGroup);
   const selRec = selectedParkingTarget();
-  const toDraw = showAllParkingSpots ? [...records.values()] : selRec ? [selRec] : [];
+  const toDraw = parkingManager?.showAll ? [...records.values()] : selRec ? [selRec] : [];
   for (const rec of toDraw) {
     if (!rec || rec.deleted) continue;
     const spots = effectiveSpotsForRecord(rec);
@@ -7152,345 +7025,18 @@ function refreshParkingOverlay() {
     const isSel = selRec && rec.id === selRec.id;
     for (let i = 0; i < spots.length; i++) {
       const worldPose = localOffsetToWorldSpot(entry, spots[i]);
-      const isActive = isSel && i === activeParkingSpotIndex;
-      parkingOverlayGroup.add(makeSpotMeshGroup(worldPose, spots[i], isActive, isSel));
+      const isActive = isSel && i === (parkingManager?.activeIndex ?? 0);
+      const y = landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
+      parkingOverlayGroup.add(makeParkingSpotMesh(worldPose, spots[i], isActive, isSel, y));
     }
   }
   needsRender = true;
 }
 
 function setParkingPlaceMode(enabled) {
-  parkingPlaceTarget = enabled ? selectedParkingTarget() : null;
-  parkingPlacingSpot = Boolean(parkingPlaceTarget);
-  canvas.classList.toggle("parking-placing", parkingPlacingSpot);
-  const btn = $("btnPlaceParkingSpot");
-  if (btn) {
-    btn.classList.toggle("active", parkingPlacingSpot);
-    btn.textContent = parkingPlacingSpot ? "Click map… (Esc)" : "Place on map";
-  }
-  if (parkingPlacingSpot) {
-    setStatus("Click on the building apron or ground to position this parking spot. Press Esc to cancel.");
-  }
+  parkingManager?.setPlaceMode(enabled);
 }
 
-function handleParkingSpotMapClick(e) {
-  const rec = selectedParkingTarget();
-  if (!rec || rec !== parkingPlaceTarget) { setParkingPlaceMode(false); return; }
-  const p = groundPoint(e);
-  if (!p) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) { setParkingPlaceMode(false); return; }
-  const t = snapshotMapTransform(rec.obj);
-  const dx = p.x - t.pos[0];
-  const dz = p.z - t.pos[2];
-  const cos = Math.cos(t.rotY), sin = Math.sin(t.rotY);
-  const scale = t.scale > 0 ? t.scale : 1;
-  // Inverse of localOffsetToWorldSpot:
-  // dx = (lx*cos + lz*sin)*scale, dz = (-lx*sin + lz*cos)*scale
-  const lx = (dx * cos - dz * sin) / scale;
-  const lz = (dx * sin + dz * cos) / scale;
-  spot.offset = [
-    Math.round(Math.max(-80, Math.min(80, lx)) * 100) / 100,
-    Math.round(Math.max(-80, Math.min(80, lz)) * 100) / 100,
-  ];
-  pushHistory({ refreshGround: false });
-  finishParkingPlacement(`Moved parking spot to local (${spot.offset[0].toFixed(2)}, ${spot.offset[1].toFixed(2)}).`);
-}
-
-function buildParkingControlsOnce() {
-  const presetSel = $("selParkingPreset");
-  if (!presetSel.options.length) {
-    presetSel.append(new Option("Generic Spot (35%)", "generic"));
-    for (const p of PARKING_SPOT_PRESETS) {
-      presetSel.append(new Option(p.label, p.id));
-    }
-  }
-  const svc = $("parkingCatsService");
-  const gen = $("parkingCatsGeneral");
-  if (!svc.children.length) {
-    for (const cat of PARKING_CATEGORIES) {
-      const lbl = document.createElement("label");
-      lbl.title = cat.label;
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.className = "chk-parking-cat";
-      cb.value = cat.id;
-      cb.addEventListener("change", updateActiveParkingSpotFromUI);
-      lbl.append(cb, ` ${cat.label}`);
-      (cat.group === "service" ? svc : gen).append(lbl);
-    }
-  }
-  const dl = $("parkingModelDatalist");
-  if (!dl.children.length) {
-    for (const id of VEHICLE_IDS) {
-      if (isPremiumVehicle(id)) continue;
-      const spec = VEHICLE_SPECS[id];
-      const opt = document.createElement("option");
-      opt.value = id;
-      opt.label = spec.name;
-      dl.append(opt);
-    }
-  }
-}
-
-function spotBadgeText(spot) {
-  const cats = spot.allowedCategories || [];
-  const models = spot.allowedModels || [];
-  if (cats.length && models.length) return `${cats[0]}+${models.length}`;
-  if (cats.length) return cats.length === 1 ? cats[0] : `${cats.length} cats`;
-  if (models.length) return models.length === 1 ? (VEHICLE_SPECS[models[0]]?.name || models[0]) : `${models.length} models`;
-  return "empty";
-}
-
-function refreshParkingSpotsUI(rec = selectedParkingTarget()) {
-  buildParkingControlsOnce();
-  if (!rec) {
-    if (parkingDialog.open) parkingDialog.close();
-    setParkingPlaceMode(false);
-    refreshParkingOverlay();
-    return;
-  }
-  $("parkingTargetName").textContent = rec.name || rec.obj.name || rec.id;
-  if (parkingPlacingSpot && rec !== parkingPlaceTarget) setParkingPlaceMode(false);
-  const hasDefaults = Boolean(getDefaultParkingSpotsForAssetType(rec.assetType));
-  const isCustom = Array.isArray(rec.parkingSpots);
-  const spots = effectiveSpotsForRecord(rec);
-  $("parkingSourceBadge").textContent = isCustom
-    ? `${spots.length} custom spot${spots.length === 1 ? "" : "s"}`
-    : spots.length
-      ? `${spots.length} recipe default${spots.length === 1 ? "" : "s"}`
-      : "No spots";
-  $("btnResetParkingDefaults").hidden = !hasDefaults || !isCustom;
-  $("btnClearParkingSpots").hidden = !spots.length;
-
-  if (activeParkingSpotIndex >= spots.length) activeParkingSpotIndex = Math.max(0, spots.length - 1);
-
-  const list = $("parkingSpotList");
-  list.innerHTML = "";
-  spots.forEach((spot, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "parking-spot-item" + (i === activeParkingSpotIndex ? " active" : "");
-    const swatch = document.createElement("span");
-    swatch.className = "parking-spot-swatch";
-    swatch.style.background = parkingSpotStyle(spot).color;
-    const title = document.createElement("span");
-    title.textContent = spot.label || `Spot ${i + 1}`;
-    title.style.overflow = "hidden";
-    title.style.textOverflow = "ellipsis";
-    title.style.whiteSpace = "nowrap";
-    const meta = document.createElement("small");
-    meta.textContent = `${spotBadgeText(spot)} · ${Math.round((spot.spawnChance ?? GENERIC_PARKING_SPAWN_CHANCE) * 100)}%`;
-    btn.append(swatch, title, meta);
-    btn.addEventListener("click", () => {
-      activeParkingSpotIndex = i;
-      refreshParkingSpotsUI(rec);
-    });
-    list.append(btn);
-  });
-
-  const editor = $("parkingSpotEditor");
-  const spot = spots[activeParkingSpotIndex];
-  $("parkingEmpty").hidden = Boolean(spot);
-  if (!spot) {
-    editor.hidden = true;
-    setParkingPlaceMode(false);
-    refreshParkingOverlay();
-    return;
-  }
-  editor.hidden = false;
-  $("inSpotLabel").value = spot.label || "";
-  $("inSpotX").value = spot.offset[0];
-  $("inSpotZ").value = spot.offset[1];
-  $("inSpotHeading").value = Math.round(((spot.headingOffset || 0) * 180) / Math.PI);
-  $("inSpotChance").value = Math.round((spot.spawnChance ?? GENERIC_PARKING_SPAWN_CHANCE) * 100);
-  $("inSpotRespawn").value = spot.respawnDelay || 0;
-
-  const cats = new Set(spot.allowedCategories || []);
-  document.querySelectorAll(".chk-parking-cat").forEach((cb) => {
-    cb.checked = cats.has(cb.value);
-  });
-
-  const tags = $("parkingModelTags");
-  tags.innerHTML = "";
-  for (const modelId of spot.allowedModels || []) {
-    const tag = document.createElement("span");
-    tag.className = "parking-model-tag";
-    tag.textContent = VEHICLE_SPECS[modelId]?.name || modelId;
-    const rm = document.createElement("button");
-    rm.type = "button";
-    rm.textContent = "×";
-    rm.title = `Remove ${modelId}`;
-    rm.addEventListener("click", () => {
-      const listMut = ensureEditableParkingSpots(rec);
-      const cur = listMut[activeParkingSpotIndex];
-      if (!cur) return;
-      cur.allowedModels = (cur.allowedModels || []).filter((m) => m !== modelId);
-      refreshParkingSpotsUI(rec);
-      pushHistory({ refreshGround: false });
-    });
-    tag.append(rm);
-    tags.append(tag);
-  }
-
-  const allowedIds = getAllowedVehicleIdsForSpot(spot);
-  $("parkingSpotSummary").textContent = allowedIds.length
-    ? `Matches ${allowedIds.length} vehicle${allowedIds.length === 1 ? "" : "s"}`
-    : "No vehicles allowed — select a category or add a model.";
-
-  refreshParkingPreviewState();
-  refreshParkingOverlay();
-}
-
-function updateActiveParkingSpotFromUI() {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) return;
-  const label = $("inSpotLabel").value.trim().slice(0, 60);
-  if (label) spot.label = label;
-  else delete spot.label;
-  const x = Number($("inSpotX").value);
-  const z = Number($("inSpotZ").value);
-  const headingDeg = Number($("inSpotHeading").value);
-  const chancePct = Number($("inSpotChance").value);
-  const respawn = Number($("inSpotRespawn").value);
-  spot.offset = [
-    Number.isFinite(x) ? Math.max(-80, Math.min(80, Math.round(x * 1000) / 1000)) : 0,
-    Number.isFinite(z) ? Math.max(-80, Math.min(80, Math.round(z * 1000) / 1000)) : 6,
-  ];
-  spot.headingOffset = Number.isFinite(headingDeg)
-    ? Math.round(((headingDeg * Math.PI) / 180) * 1000) / 1000
-    : 0;
-  spot.spawnChance = Number.isFinite(chancePct)
-    ? Math.max(0, Math.min(1, Math.round(chancePct) / 100))
-    : GENERIC_PARKING_SPAWN_CHANCE;
-  spot.respawnDelay = Number.isFinite(respawn)
-    ? Math.max(0, Math.min(600, Math.round(respawn)))
-    : 0;
-  spot.allowedCategories = Array.from(document.querySelectorAll(".chk-parking-cat"))
-    .filter((cb) => cb.checked)
-    .map((cb) => cb.value);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-}
-
-for (const id of ["inSpotLabel", "inSpotX", "inSpotZ", "inSpotHeading", "inSpotChance", "inSpotRespawn"]) {
-  $(id).addEventListener("change", updateActiveParkingSpotFromUI);
-}
-$("chkShowAllParking").addEventListener("change", (e) => {
-  showAllParkingSpots = e.currentTarget.checked;
-  refreshParkingOverlay();
-});
-$("btnPlaceParkingSpot").addEventListener("click", () => {
-  parkingDialog.close();
-  canvas.focus({ preventScroll: true });
-  setParkingPlaceMode(true);
-});
-$("btnAddParkingSpot").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const presetId = $("selParkingPreset").value;
-  const preset = PARKING_SPOT_PRESETS.find((p) => p.id === presetId);
-  const nextNum = spots.length + 1;
-  const existing = new Set(spots.map((s) => s.id));
-  let sid = `spot-${nextNum}`;
-  while (existing.has(sid)) sid = `spot-${Math.floor(Math.random() * 9999)}`;
-  // Reuse the building's first bay when adding a spot after clearing the list.
-  const previous = spots.at(-1);
-  const firstBay = previous ? null : getDefaultParkingSpotsForAssetType(rec.assetType)?.[0];
-  const newSpot = {
-    id: sid,
-    offset: previous ? [previous.offset[0] + 2.6, previous.offset[1]] : firstBay?.offset ?? [0, 6],
-    headingOffset: firstBay?.headingOffset ?? 0,
-    label: preset ? preset.label.replace(/\s*\(\d+%\)$/, "") : `Parking Spot ${nextNum}`,
-    allowedCategories: preset ? [...preset.allowedCategories] : ["commercial"],
-    allowedModels: preset ? [...preset.allowedModels] : [],
-    spawnChance: preset ? preset.spawnChance : GENERIC_PARKING_SPAWN_CHANCE,
-    respawnDelay: preset ? preset.respawnDelay : 0,
-  };
-  spots.push(newSpot);
-  activeParkingSpotIndex = spots.length - 1;
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnDupParkingSpot").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const cur = spots[activeParkingSpotIndex];
-  if (!cur) return;
-  const copy = structuredClone(cur);
-  copy.id = `${cur.id}-copy-${Date.now() % 10000}`.slice(0, 64);
-  copy.offset = [Math.round((cur.offset[0] + 2.6) * 100) / 100, cur.offset[1]];
-  spots.push(copy);
-  activeParkingSpotIndex = spots.length - 1;
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnDelParkingSpot").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  if (!spots[activeParkingSpotIndex]) return;
-  spots.splice(activeParkingSpotIndex, 1);
-  activeParkingSpotIndex = Math.max(0, activeParkingSpotIndex - 1);
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnClearParkingSpots").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  rec.parkingSpots = [];
-  activeParkingSpotIndex = 0;
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnResetParkingDefaults").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  rec.parkingSpots = null;
-  activeParkingSpotIndex = 0;
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnAddSpotModel").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const raw = $("inSpotModelSearch").value.trim();
-  if (!raw) return;
-  const match = Object.hasOwn(VEHICLE_SPECS, raw)
-    ? raw
-    : VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase() === raw.toLowerCase()) ||
-      VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase().includes(raw.toLowerCase()) || id.toLowerCase().includes(raw.toLowerCase()));
-  if (match && isPremiumVehicle(match)) {
-    setStatus(`${VEHICLE_SPECS[match].name} is premium only and cannot be a parked spawn.`);
-    return;
-  }
-  if (!match) {
-    setStatus(`No vehicle found matching "${raw}".`);
-    return;
-  }
-  const spots = ensureEditableParkingSpots(rec);
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) return;
-  spot.allowedModels = [...new Set([...(spot.allowedModels || []), match])];
-  $("inSpotModelSearch").value = "";
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("inSpotModelSearch").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    $("btnAddSpotModel").click();
-  }
-});
 $("inSearch").addEventListener("input", refreshList);
 $("selCategory").addEventListener("change", refreshList);
 
@@ -7741,7 +7287,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   const modeKey = (key === "1" || key === "2" || key === "3" || key === "4") && !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (key === "escape" && parkingPlacingSpot) { finishParkingPlacement("Cancelled parking spot placement."); e.preventDefault(); return; }
+  if (key === "escape" && parkingManager?.isPlacing) { parkingManager.setPlaceMode(false); setStatus("Cancelled parking spot placement."); e.preventDefault(); return; }
   if (key === "escape" && editorMode === "story" && storyEditor.cancelPlacement()) { e.preventDefault(); return; }
   const activeType = document.activeElement?.type;
   const typing = tag === "TEXTAREA" || (tag === "INPUT" && ["text", "number", "search"].includes(activeType));

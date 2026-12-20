@@ -19,7 +19,14 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="../css/parking-spot-manager.css" />
   <style>
+    #parkingStudio summary { cursor: pointer; color: #f6c667; padding: 5px 0; }
+    #parkingStudio .section-title { display: none; }
+    #parkingStudio .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    #parkingStudio .fields label { display: flex; flex-direction: column; gap: 2px; }
+    #parkingStudio .parking-row > select, #parkingStudio .parking-row > input { width: auto; }
+    #viewport.parking-placing { cursor: crosshair; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
@@ -342,6 +349,11 @@
       <button id="saveBuildingScaleBtn" type="button">Save Scale</button>
       <span id="buildingScaleStatus" class="scale-status" role="status" aria-live="polite"></span>
     </div>
+
+    <details id="parkingStudio" class="building-only">
+      <summary>Parking Spots</summary>
+      <div id="parkingSpotsControls" hidden></div>
+    </details>
 
     <div class="section">
       <div class="section-title">Pixel-Art Render</div>
