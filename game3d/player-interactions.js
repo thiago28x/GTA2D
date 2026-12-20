@@ -6,6 +6,26 @@
  * via the onRaceChange callback.
  */
 
+export function statRows(s = {}) {
+  const money = (n) => `$${new Intl.NumberFormat("en-US").format(n || 0)}`;
+  return [
+    ["Kills", s.kills ?? 0], ["Cops killed", s.copsKilled ?? 0], ["Ran over", s.runOvers ?? 0],
+    ["Cars stolen", s.carsStolen ?? 0], ["Vehicles wrecked", s.vehiclesWrecked ?? 0],
+    ["Explosions", s.explosionsCaused ?? 0], ["Stars earned", s.starsEarned ?? 0],
+    ["Escapes", s.escapes ?? 0], ["Times busted", s.timesBusted ?? 0],
+    ["Times wasted", s.timesWasted ?? 0], ["Deaths by cop", s.deathsByCop ?? 0],
+    ["Fines paid", money(s.finesPaid)], ["Missions", s.missions ?? 0],
+    ["Missions failed", s.missionsFailed ?? 0], ["Taxi fares", s.fares ?? 0],
+    ["Races W/L", `${s.racesWon ?? 0}/${s.racesLost ?? 0}`],
+    ["Duels W/L", `${s.duelsWon ?? 0}/${s.duelsLost ?? 0}`],
+    ["Resprays", s.resprays ?? 0], ["Cars bought", s.carsBought ?? 0],
+    ["Flamingos", s.flamingosCollected ?? 0], ["Pickups", s.pickupsCollected ?? 0],
+    ["Cash earned", money(s.cashEarned)], ["Cash spent", money(s.cashSpent)],
+    ["Biggest payout", money(s.biggestPayout)],
+    ["Drowned", s.deathsByDrowning ?? 0], ["Own explosion", s.deathsByOwnExplosion ?? 0],
+  ];
+}
+
 const GIVE_AMOUNTS = [10, 50, 100, 500];
 const STAKES = [0, 50, 100, 250];
 
@@ -141,11 +161,7 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
         (profile.inGame ? ` · In game${profile.regionName ? ` · ${profile.regionName}` : ""}` : "");
       const stats = document.createElement("div");
       stats.className = "player-detail-stats";
-      const rows = [
-        ["Kills", profile.stats.kills], ["Cars stolen", profile.stats.carsStolen],
-        ["Missions", profile.stats.missions], ["Taxi fares", profile.stats.fares],
-        ["Escapes", profile.stats.escapes], ["Arrests", profile.stats.arrests],
-      ];
+      const rows = statRows(profile.stats);
       for (const [label, value] of rows) {
         const cell = document.createElement("div");
         cell.className = "profile-stat";

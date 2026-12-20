@@ -164,6 +164,17 @@ export function createPlayerInteractions(room) {
         if (player && !player.pendingRespawn) player.law.hp = 100;
       }
     }
+    // W/L only for challenges that actually started and had a winner.
+    if (winnerId && challenge.state === "active") {
+      const winKey = challenge.kind === "race" ? "racesWon" : "duelsWon";
+      const loseKey = challenge.kind === "race" ? "racesLost" : "duelsLost";
+      const winner = room.players.get(winnerId);
+      const loserId = challenge.fromId === winnerId ? challenge.toId : challenge.fromId;
+      const loser = room.players.get(loserId);
+      if (winner) room.bumpStat?.(winner, winKey);
+      if (loser) room.bumpStat?.(loser, loseKey);
+      else void room.store.bumpStats?.(loserId, { [loseKey]: 1 });
+    }
   }
 
   async function respondChallenge(player, challengeId, accept) {

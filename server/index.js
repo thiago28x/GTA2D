@@ -540,7 +540,7 @@ export async function createGameServer(overrides = {}) {
     },
   });
   const shopRoutes = createShopRoutes({auth,store});
-  const garageRoutes = createGarageRoutes({ auth, vehicleService });
+  const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
   const getPresence = (playerId) => {
     const entry = sockets.get(playerId);
     if (entry?.roomId) {

@@ -1,6 +1,7 @@
 import { bearer, err, json } from "./util.js";
 import { getRegion } from "../../shared/regions.js";
 import { titleForLevel } from "../../shared/crime-levels.js";
+import { cleanStats } from "../../shared/player-stats.js";
 
 /**
  * Public player profile for the interaction panel:
@@ -17,6 +18,7 @@ export function createPlayerRoutes({ auth, store, getPresence }) {
     const target = await store.getUserById(targetId);
     if (!target || target.banned) return err(404, "user_not_found", "No such player.", cors);
     const counters = (await store.getCrimeCounters?.(targetId)) || {};
+    const lifetime = cleanStats(await store.getStats?.(targetId));
     const presence = getPresence?.(targetId);
     const region = presence?.regionId ? getRegion(presence.regionId) : null;
     return json({
@@ -32,6 +34,7 @@ export function createPlayerRoutes({ auth, store, getPresence }) {
         fares: counters.fares ?? 0,
         escapes: counters.escapes ?? 0,
         arrests: counters.arrests ?? 0,
+        ...lifetime,
       },
       online: Boolean(presence?.online),
       inGame: Boolean(presence?.inGame),
