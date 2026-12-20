@@ -1667,7 +1667,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 235,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
-    palettes: [null],
+    palettes: [null, "#e8452c", "#f2b705"],
   },
   speedboat: {
     id: "speedboat",
@@ -2366,7 +2366,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 235,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
-    palettes: [null],
+    palettes: [null, "#18a8c8", "#7c3aed"],
   },
 
 });

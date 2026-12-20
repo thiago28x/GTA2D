@@ -1221,8 +1221,9 @@ function sailTriangle(parent, pts, color, z = 0.02) {
   return mesh;
 }
 
-function buildJetSki(body) {
-  const cyan = "#18a8c8";
+function buildJetSki(body, ctx) {
+  const cyan = ctx?.color || "#18a8c8";
+  const hatch = { "#18a8c8": "#0f7d99", "#e8452c": "#b02e1c", "#f2b705": "#c78f04" }[cyan] || cyan;
   profile(body, [[1.05, 0.34], [0.92, 0.58], [0.4, 0.66], [-0.7, 0.6], [-1.02, 0.5], [-1.02, 0.26], [0.3, 0.16], [0.9, 0.2]], 0.78, cyan, { taper: 0.18, crown: 0.04 });
   profile(body, [[1.0, 0.42], [0.2, 0.52], [-0.98, 0.48], [-0.98, 0.38], [0.4, 0.34]], 0.81, "#f2efe6", { taper: 0.12, crown: 0 });
   // Long stepped saddle + footwells
@@ -1236,7 +1237,7 @@ function buildJetSki(body) {
     tube(body, 0.42, 0.94, 0, 0.36, 0.96, s * 0.3, 0.026, DARK);
     tube(body, 0.36, 0.96, s * 0.26, 0.34, 0.96, s * 0.38, 0.036, DARK);
   }
-  profile(body, [[0.95, 0.56], [0.62, 0.68], [0.45, 0.6], [0.7, 0.5]], 0.5, "#0f7d99", { taper: 0.2 });
+  profile(body, [[0.95, 0.56], [0.62, 0.68], [0.45, 0.6], [0.7, 0.5]], 0.5, hatch, { taper: 0.2 });
 }
 
 function buildSpeedboat(body) {
@@ -2089,7 +2090,7 @@ const BUILDERS = {
   bicycle: (body, ctx) => buildBicycle(body, ctx.wheels, ctx),
   helicopter: (body, ctx) => buildHelicopter(body, ctx.rotors),
   seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors),
-  jetSki: (body) => buildJetSki(body),
+  jetSki: buildJetSki,
   speedboat: (body) => buildSpeedboat(body),
   sailboat: (body) => buildSailboat(body),
   quadBike: buildQuad,
