@@ -3970,22 +3970,26 @@ function drawMinimapOverlay() {
   mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
   mmCtx.drawImage(mmBase, minimapCanvas.width * 0.5 - playerBaseX, minimapCanvas.height * 0.5 - playerBaseY);
 
-  mmCtx.fillStyle = "#ffd166";
-  for (const tv of worldVehicles.list) {
-    if (tv.netState !== VEHICLE_STATE.TRAFFIC) continue;
-    const [tx, ty] = worldToMap(tv.x, tv.z);
-    mmCtx.fillRect(tx - 1.5, ty - 1.5, 3, 3);
-  }
-
-  for (const npc of [...npcManager.npcs,...policeView.people]) {
+  for (const npc of [
+    ...npcManager.npcs.filter((n) => n.routineId === "police_patrol"),
+    ...policeView.people.filter((n) => n.routineId === "police_patrol"),
+  ]) {
     if (npc.inVehicle || npc.armed || npc.dead) continue;
     const [nx, ny] = worldToMap(npc.x, npc.z);
-    mmCtx.fillStyle = npc.reaction
-      ? "#ff6b6b"
-      : npc.routineId === "police_patrol"
-        ? "#60a5fa"
-        : "#e2f8e9";
+    mmCtx.fillStyle = npc.reaction ? "#ff6b6b" : "#60a5fa";
     mmCtx.fillRect(nx - 1.1, ny - 1.1, 2.2, 2.2);
+  }
+
+  const passengerId = missionState?.run?.objective?.passenger?.npcId;
+  const hidesTravis = travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
+  for (const npc of namedNpcBodies) {
+    if (npc.tier !== 2) continue;
+    if (npc.npcId === passengerId) continue;
+    if (hidesTravis && npc.npcId === "travis-philips") continue;
+    if (wakeIntro?.playing && ["luana-caminos", "travis-philips"].includes(npc.npcId)) continue;
+    const [nx, ny] = worldToMap(npc.x, npc.z);
+    mmCtx.fillStyle = "#ffd166";
+    mmCtx.fillRect(nx - 1.5, ny - 1.5, 3, 3);
   }
 
   if (policeView.last) {
@@ -3994,11 +3998,6 @@ function drawMinimapOverlay() {
     mmCtx.beginPath();
     mmCtx.arc(x,y,7,0,Math.PI*2);
     mmCtx.stroke();
-  }
-  for (const u of policeView.units) {
-    const [x,y] = worldToMap(u.x,u.z);
-    mmCtx.fillStyle = u.owner!==net.netId ? "#77aaff" : performance.now()%500<250 ? "#ff374a" : "#349aff";
-    mmCtx.fillRect(x-3,y-3,6,6);
   }
   for (const rp of remotePlayers.getMarkers()) {
     const [rx, ry] = worldToMap(rp.x, rp.z);
@@ -4016,17 +4015,6 @@ function drawMinimapOverlay() {
     mmCtx.fill();
     mmCtx.stroke();
     mmCtx.restore();
-  }
-
-  if (!player.isInVehicle && lastUsedVehicle) {
-    const [cx, cy] = worldToMap(lastUsedVehicle.x, lastUsedVehicle.z);
-    mmCtx.fillStyle = "#3498db";
-    mmCtx.strokeStyle = "#181c22";
-    mmCtx.lineWidth = 1.2;
-    mmCtx.beginPath();
-    mmCtx.arc(cx, cy, 3.0, 0, Math.PI * 2);
-    mmCtx.fill();
-    mmCtx.stroke();
   }
 
   missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective, mapWaypoint);
