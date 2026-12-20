@@ -162,7 +162,7 @@ const POST_FRAG = /* glsl */ `
 export class PixelGameRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.pixelScale = 3;
+    this.pixelScale = 2;
     this.outlineStrength = 0.78;
     this.worldTime = 11 / 24;
     this.twilightAmount = 0;

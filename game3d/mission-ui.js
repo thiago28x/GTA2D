@@ -146,60 +146,68 @@ export function missionCard(entry, run, onAction) {
   return { card, action };
 }
 
+const MISSION_NOTICE_MS = 6500;
+
+// Ignore countdown ticks, identical snapshots, and sub-meter marker updates.
+// A different step can legitimately keep the same display label.
+export function missionNoticeKey(run, missionId, objectiveText) {
+  return run && missionId ? JSON.stringify([
+    missionId, run.status, run.stepIndex, run.objective?.kind, run.objective?.stepId, objectiveText,
+  ]) : null;
+}
+
+function updateText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function updateClock(element, remainingSec) {
+  element.hidden = !Number.isFinite(remainingSec);
+  updateText(element, element.hidden ? "" : `${remainingSec}s`);
+}
+
 export class MissionHUD {
-  constructor({ list, banner, onAction }) {
+  constructor({ list, banner, current, shortcut, onAction }) {
     this.list = list;
     this.banner = banner;
     this.title = banner.querySelector("strong");
     this.objective = banner.querySelector("[role=status]");
     this.clock = banner.querySelector("time");
+    this.current = current;
+    this.currentHeading = current.querySelector("h4");
+    this.currentTitle = current.querySelector("strong");
+    this.currentObjective = current.querySelector("p");
+    this.currentClock = current.querySelector("time");
+    this.shortcut = shortcut;
+    this.shortcutClock = shortcut.querySelector("time");
+    const label = viceKeyText("Current mission");
+    this.banner.setAttribute("aria-label", label);
+    this.currentHeading.textContent = label;
+    this.shortcut.querySelector("span").textContent = label;
     this.onAction = onAction;
     this.menuKey = "";
     this.clearTimer = null;
     this.receiptTimer = null;
-    this.flashTimer = null;
+    this.noticeKey = null;
+    this.hasCurrentMission = false;
     this.prevRun = null;
     this.lastReceiptKey = "";
-    this.buildTracker();
     this.receipt = this.buildReceipt();
     this.update(null);
   }
 
-  /** Active tracker: giver portrait + title/objective + chips/step dots + timer. */
-  buildTracker() {
-    this.trackerPortrait = document.createElement("div");
-    this.trackerPortrait.className = "mission-tracker-portrait";
-    const main = document.createElement("div");
-    main.className = "mission-tracker-main";
-    this.trackerMeta = document.createElement("div");
-    this.trackerMeta.className = "mission-tracker-meta";
-    main.append(this.title, this.objective, this.trackerMeta);
-    this.banner.replaceChildren(this.trackerPortrait, main, this.clock);
-  }
-
-  renderTrackerMeta(mission, run, flashStepDone = false) {
-    const chips = document.createElement("span");
-    chips.className = "mission-chips";
-    chips.append(missionKindChip(mission));
-    if (flashStepDone) {
-      chips.append(missionStatusChip("completed", "Step done!"));
-    } else if (run.status === "active") {
-      chips.append(missionStatusChip("active",
-        `Step ${(run.stepIndex ?? 0) + 1}/${run.stepCount ?? 1}`));
-    } else {
-      chips.append(missionStatusChip(run.status));
+  updateNotice(key) {
+    if (key !== this.noticeKey) {
+      this.noticeKey = key;
+      clearTimeout(this.clearTimer);
+      this.banner.hidden = key === null;
+      if (key !== null) {
+        this.clearTimer = setTimeout(() => {
+          this.banner.hidden = true;
+          this.shortcut.hidden = !this.hasCurrentMission;
+        }, MISSION_NOTICE_MS);
+      }
     }
-    const dots = document.createElement("span");
-    dots.className = "mission-steps";
-    const total = run.stepCount ?? 1;
-    const done = run.status === "succeeded" || run.status === "reward_pending"
-      ? total : (run.stepIndex ?? 0);
-    for (let i = 0; i < total; i++) {
-      const dot = document.createElement("span");
-      dot.className = "mission-step-dot" + (i < done ? " is-done" : i === done && run.status === "active" ? " is-current" : "");
-      dots.append(dot);
-    }
-    this.trackerMeta.replaceChildren(chips, dots);
+    this.shortcut.hidden = !this.hasCurrentMission || !this.banner.hidden;
   }
 
   // Receipt (reference art/UI/mission-done-UI.png) for done/failed/dropped,
@@ -273,10 +281,11 @@ export class MissionHUD {
   update(state, { paid = false } = {}) {
     const { run, catalog } = state || {};
     const mission = catalog?.find(({ id }) => id === run?.missionId);
-    clearTimeout(this.clearTimer);
-    this.banner.hidden = !mission;
+    this.hasCurrentMission = Boolean(mission && (run.status === "active" || run.status === "reward_pending"));
+    this.current.hidden = !this.hasCurrentMission;
+    let noticeKey = null;
     if (mission) {
-      this.title.textContent = mission.title;
+      updateText(this.title, mission.title);
       const line = (run.settlementShortfall > 0 ? "You still need " + dollars.format(run.settlementShortfall) + ". You can leave this attempt and take Redban's extra courier work." : null)
         ?? (run.late && run.objective ? viceKeyText("Late fare: reduced pay. ") + run.objective.label : run.objective?.label)
         ?? (mission.story && run.status === "succeeded" ? viceKeyText(wakeText("wake.done")) : null)
@@ -285,16 +294,16 @@ export class MissionHUD {
           : mission.noPayout ? "Travis took the Caminbro."
           : paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
       const localizedLine = viceKeyText(line);
-      if (this.objective.textContent !== localizedLine) this.objective.textContent = localizedLine;
-      this.clock.hidden = run.remainingSec === null;
-      this.clock.textContent = run.remainingSec === null ? "" : `${run.remainingSec}s`;
-      this.banner.classList.toggle("urgent", run.remainingSec !== null && run.remainingSec <= 10);
+      updateText(this.objective, localizedLine);
+      updateClock(this.clock, run.remainingSec);
+      this.banner.classList.toggle("urgent", Number.isFinite(run.remainingSec) && run.remainingSec <= 10);
       this.banner.dataset.status = run.status;
-      const portraitKey = mission.id + ":" + (mission.giver?.npcId ?? mission.giver?.name ?? "");
-      if (this.trackerPortrait.dataset.missionId !== portraitKey) {
-        this.trackerPortrait.dataset.missionId = portraitKey;
-        this.trackerPortrait.replaceChildren(
-          ...(mission.giver ? [portraitElement(mission.giver, "npc-portrait-sm")] : []));
+      noticeKey = missionNoticeKey(run, mission.id, localizedLine);
+      if (this.hasCurrentMission) {
+        updateText(this.currentTitle, mission.title);
+        updateText(this.currentObjective, localizedLine);
+        updateClock(this.currentClock, run.remainingSec);
+        updateClock(this.shortcutClock, run.remainingSec);
       }
 
       // Outcome receipts on every transition, whatever the mission type.
@@ -307,22 +316,9 @@ export class MissionHUD {
       } else if (sameRun && prev.status === "active" && run.status === "abandoned") {
         this.showReceipt(mission, "abandoned");
       }
-
-      const stepDone = sameRun && run.status === "active"
-        && (run.stepIndex ?? 0) > (prev.stepIndex ?? 0);
-      this.renderTrackerMeta(mission, run, stepDone);
-      clearTimeout(this.flashTimer);
-      if (stepDone) {
-        this.flashTimer = setTimeout(() => this.renderTrackerMeta(mission, run), 1600);
-      }
-
-      if (run.status !== "active" && run.status !== "reward_pending") {
-        this.clearTimer = setTimeout(() => { this.banner.hidden = true; }, 5000);
-      }
     }
-    this.prevRun = run
-      ? { missionId: run.missionId, status: run.status, stepIndex: run.stepIndex }
-      : null;
+    this.updateNotice(noticeKey);
+    this.prevRun = run ? { missionId: run.missionId, status: run.status } : null;
 
     const menuKey = JSON.stringify([catalog, state?.ready, run?.missionId, run?.status]);
     if (this.menuKey === menuKey) return;
@@ -351,9 +347,10 @@ export class MissionHUD {
   destroy() {
     clearTimeout(this.clearTimer);
     clearTimeout(this.receiptTimer);
-    clearTimeout(this.flashTimer);
     this.receipt.remove();
     this.list.replaceChildren();
     this.banner.hidden = true;
+    this.current.hidden = true;
+    this.shortcut.hidden = true;
   }
 }

@@ -53,15 +53,23 @@
     #gameCanvas.frozen {
       filter: grayscale(1) brightness(.78) contrast(1.15);
     }
+
     @media (prefers-reduced-motion: no-preference) {
       #gameCanvas.frozen {
         animation: captureZoom var(--capture-duration) ease-out forwards;
       }
     }
+
     @keyframes captureZoom {
-      from { transform: scale(1); }
-      to { transform: scale(1.08); }
+      from {
+        transform: scale(1);
+      }
+
+      to {
+        transform: scale(1.08);
+      }
     }
+
     #captureScreen:not([hidden]) {
       position: fixed;
       inset: 0;
@@ -72,6 +80,7 @@
       cursor: default;
       touch-action: none;
     }
+
     #captureScreen canvas {
       width: min(78vw, 63vh);
       image-rendering: pixelated;
@@ -954,13 +963,6 @@
       gap: 6px;
     }
 
-    .mobile-tool-row>span {
-      align-self: center;
-      color: #d6deea;
-      font-size: 9px;
-      text-shadow: 0 1px 3px #000;
-    }
-
     .mobile-tool-row .mobile-control-button {
       min-width: 46px;
       min-height: 38px;
@@ -1060,16 +1062,6 @@
         display: none;
       }
 
-      body.touch-device .hud-bottom-left {
-        top: 40px;
-        bottom: auto;
-        left: max(8px, env(safe-area-inset-left));
-        padding: 3px;
-        gap: 2px;
-        transform: scale(0.65);
-        transform-origin: top left;
-      }
-
       body.touch-device .hud-right-stack {
         right: max(8px, env(safe-area-inset-right));
         /* Above the mobile button cluster (bottom-right), never center. */
@@ -1125,15 +1117,27 @@
       display: block;
     }
 
-    @media (orientation: landscape) and (pointer: coarse) {
-      body.touch-device .hud-bottom-left {
-        top: 44px;
-        bottom: auto;
-        left: max(8px, env(safe-area-inset-left));
-        transform: scale(0.72);
-        transform-origin: top left;
-      }
+    #mobileCameraSettings[hidden] {
+      display: none;
+    }
 
+    .mobile-camera-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mobile-camera-buttons button {
+      min-height: 44px;
+    }
+
+    #mobileGyroStatus {
+      display: block;
+      margin-top: 6px;
+      min-height: 1em;
+    }
+
+    @media (orientation: landscape) and (pointer: coarse) {
       body.touch-device .hud-right-stack {
         right: max(8px, env(safe-area-inset-right));
         bottom: calc(162px + env(safe-area-inset-bottom));
@@ -1148,6 +1152,8 @@
     body.mobile-portrait-blocked .chat-window,
     body.mobile-portrait-blocked .vehicle-hud,
     body.mobile-portrait-blocked .interact-prompt,
+    body.mobile-portrait-blocked #missionHud,
+    body.mobile-portrait-blocked #missionShortcut,
     body.mobile-portrait-blocked .settings-overlay {
       visibility: hidden;
     }
@@ -1868,40 +1874,127 @@
     body.game-ui-hidden .weapon-wheel-overlay {
       display: none !important;
     }
-    .wake-intro { position: fixed; z-index: 55; inset: 0; pointer-events: auto; border-block: 4vh solid #181823;
-      color: #27243a; user-select: none; }
-    .wake-intro[hidden], .wake-intro-subtitle[hidden],
-    body.wake-cinematic #nametag-overlay, body.wake-cinematic #missionHud,
-    #storyCrossing[hidden] { display: none !important; }
+
+    .wake-intro {
+      position: fixed;
+      z-index: 55;
+      inset: 0;
+      pointer-events: auto;
+      border-block: 4vh solid #181823;
+      color: #27243a;
+      user-select: none;
+    }
+
+    .wake-intro[hidden],
+    .wake-intro-subtitle[hidden],
+    body.wake-cinematic #nametag-overlay,
+    body.wake-cinematic #missionHud,
+    body.wake-cinematic #missionShortcut,
+    body.game-ui-hidden #missionShortcut,
+    #storyCrossing[hidden] {
+      display: none !important;
+    }
+
     #storyCrossing {
-      position: fixed; top: calc(env(safe-area-inset-top, 0px) + 104px); left: 50%;
-      transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 32px);
-      border: 2px solid #17152b; background: #f3ca50; color: #17152b;
-      padding: 10px 15px; font: 800 12px system-ui, sans-serif; cursor: pointer;
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 104px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      max-width: calc(100vw - 32px);
+      border: 2px solid #17152b;
+      background: #f3ca50;
+      color: #17152b;
+      padding: 10px 15px;
+      font: 800 12px system-ui, sans-serif;
+      cursor: pointer;
       box-shadow: 3px 3px 0 #17152b;
     }
-    #storyCrossing:focus-visible { outline: 3px solid #fff4d6; outline-offset: 2px; }
-    .wake-intro-title, .wake-intro button { position: absolute; top: 14px; color: #292439; background: #fff3da;
-      border: 2px solid #282537; padding: 8px 12px; box-shadow: 0 3px #1b182a; font: 800 12px system-ui, sans-serif; }
-    .wake-intro-title { left: 18px; letter-spacing: .09em; }
-    .wake-intro button { right: 18px; cursor: pointer; }
+
+    #storyCrossing:focus-visible {
+      outline: 3px solid #fff4d6;
+      outline-offset: 2px;
+    }
+
+    .wake-intro-title,
+    .wake-intro button {
+      position: absolute;
+      top: 14px;
+      color: #292439;
+      background: #fff3da;
+      border: 2px solid #282537;
+      padding: 8px 12px;
+      box-shadow: 0 3px #1b182a;
+      font: 800 12px system-ui, sans-serif;
+    }
+
+    .wake-intro-title {
+      left: 18px;
+      letter-spacing: .09em;
+    }
+
+    .wake-intro button {
+      right: 18px;
+      cursor: pointer;
+    }
+
     .wake-intro-subtitle {
       --wake-portrait-size: clamp(68px, 18vw, 150px);
       --wake-portrait-overhang: clamp(5px, 2vw, 25px);
-      position: absolute; bottom: 4vh; left: 50%; width: min(680px, calc(100% - 40px));
-      transform: translateX(-50%); background: #fff3da; border: 3px solid #29243a;
-      border-top: 5px solid #e8a833; box-shadow: 0 5px #201a337c;
-      box-sizing: border-box; display: flex; align-items: center; min-height: 96px;
+      position: absolute;
+      bottom: 4vh;
+      left: 50%;
+      width: min(680px, calc(100% - 40px));
+      transform: translateX(-50%);
+      background: #fff3da;
+      border: 3px solid #29243a;
+      border-top: 5px solid #e8a833;
+      box-shadow: 0 5px #201a337c;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      min-height: 96px;
       padding: 12px clamp(9px, 2vw, 17px);
       padding-left: calc(var(--wake-portrait-size) - var(--wake-portrait-overhang) + 13px);
-      font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif; }
-    .wake-intro-portrait { position: absolute; left: calc(-1 * var(--wake-portrait-overhang)); bottom: -3px; }
-    .wake-intro-portrait[hidden] { display: none; }
-    body.th-game .wake-intro-portrait .npc-portrait { display: block; width: var(--wake-portrait-size);
-      height: var(--wake-portrait-size); border: 0; outline: 0; border-radius: 0; background: transparent; }
-    body.th-game .wake-intro-portrait .npc-portrait-fallback { display: grid; }
-    .wake-intro-copy { min-width: 0; overflow-wrap: anywhere; }
-    .wake-intro-subtitle strong { display: block; font-size: 12px; letter-spacing: .12em; color: #865018; margin-bottom: .35rem; }
+      font: 750 clamp(15px, 2.3vw, 22px)/1.24 system-ui, sans-serif;
+    }
+
+    .wake-intro-portrait {
+      position: absolute;
+      left: calc(-1 * var(--wake-portrait-overhang));
+      bottom: -3px;
+    }
+
+    .wake-intro-portrait[hidden] {
+      display: none;
+    }
+
+    body.th-game .wake-intro-portrait .npc-portrait {
+      display: block;
+      width: var(--wake-portrait-size);
+      height: var(--wake-portrait-size);
+      border: 0;
+      outline: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    body.th-game .wake-intro-portrait .npc-portrait-fallback {
+      display: grid;
+    }
+
+    .wake-intro-copy {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .wake-intro-subtitle strong {
+      display: block;
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: #865018;
+      margin-bottom: .35rem;
+    }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/garage-ui.css" />
@@ -1927,24 +2020,20 @@
 
   <div id="mobileControls" class="mobile-controls" hidden aria-label="Touch controls">
     <div class="mobile-aim-zone" aria-hidden="true"><span class="mobile-aim-reticle"></span></div>
-    <div id="mobileStick" class="mobile-stick" role="application" aria-label="Movement joystick">
+    <div id="mobileStick" class="mobile-stick" role="application"
+      aria-label="Movement joystick; push to the edge to sprint">
       <span id="mobileStickKnob" class="mobile-stick-knob"></span>
     </div>
     <div class="mobile-tool-row">
       <button id="mobileChat" class="mobile-control-button" type="button" aria-label="Open chat">CHAT</button>
       <button id="mobileMenu" class="mobile-control-button" type="button" aria-label="Open player menu">MENU</button>
-      <button id="mobileGyro" class="mobile-control-button" type="button" aria-pressed="false"
-        aria-label="Enable gyro camera">GYRO OFF</button>
-      <button id="mobileGyroCalibrate" class="mobile-control-button" type="button"
-        aria-label="Calibrate gyro camera">CAL</button>
-      <span id="mobileGyroStatus" role="status" aria-live="polite"></span>
     </div>
     <div class="mobile-button-cluster">
       <button id="mobileFire" class="mobile-control-button" type="button" aria-label="Fire weapon">FIRE</button>
       <button id="mobileAction" class="mobile-control-button" type="button"
         aria-label="Enter or exit vehicle">ENTER</button>
       <button id="mobileReload" class="mobile-control-button" type="button" aria-label="Reload">RELOAD</button>
-      <button id="mobileRun" class="mobile-control-button" type="button" aria-label="Sprint">RUN</button>
+      <button id="mobileAscend" class="mobile-control-button" type="button" aria-label="Ascend in helicopter" hidden>UP</button>
       <button id="mobileBrake" class="mobile-control-button" type="button" aria-label="Brake">BRAKE</button>
       <button id="mobileHorn" class="mobile-control-button" type="button" aria-label="Horn">HORN</button>
     </div>
@@ -2059,11 +2148,15 @@
   </div>
 
   <button id="storyCrossing" type="button" hidden>Cross to Mangrove Bay</button>
-  <aside id="missionHud" class="mission-hud" aria-label="Current contract" hidden>
-    <strong></strong>
-    <span role="status"></span>
+  <aside id="missionHud" class="mission-hud" aria-label="Current mission" hidden>
+    <div class="mission-tracker-main">
+      <strong></strong>
+      <span role="status"></span>
+    </div>
     <time hidden></time>
   </aside>
+  <button id="missionShortcut" class="mission-hud-shortcut" type="button" aria-haspopup="dialog"
+    aria-keyshortcuts="J" hidden><span>Current mission</span><time hidden></time><kbd>J</kbd></button>
 
   <div id="settingsOverlay" class="settings-overlay" hidden>
     <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -2116,7 +2209,13 @@
           </div>
         </section>
         <section id="missionsPanel" class="settings-panel" role="tabpanel" aria-labelledby="missionsTab" hidden>
-          <h3>Missions</h3>
+          <h3 id="missionsHeading">Missions</h3>
+          <section id="currentMission" class="mission-current" aria-labelledby="currentMissionHeading" hidden>
+            <h4 id="currentMissionHeading">Current mission</h4>
+            <strong></strong>
+            <p></p>
+            <time hidden></time>
+          </section>
           <div id="missionList" class="mission-list"></div>
         </section>
         <section id="peoplePanel" class="settings-panel" role="tabpanel" aria-labelledby="peopleTab" hidden>
@@ -2144,6 +2243,14 @@
         <section id="settingsPanel" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab" hidden>
           <h3>Settings</h3>
           <p>Adjust camera, graphics, and audio preferences.</p>
+          <div id="mobileCameraSettings" class="settings-control" hidden>
+            <div class="mobile-camera-buttons">
+              <button id="mobileGyro" type="button" aria-pressed="false"
+                aria-label="Enable gyro camera">Gyro off</button>
+              <button id="mobileGyroCalibrate" type="button" disabled>Calibrate gyro</button>
+            </div>
+            <span id="mobileGyroStatus" role="status" aria-live="polite"></span>
+          </div>
           <div class="settings-control">
             <label for="cameraSpeed">Camera follow speed <output id="cameraSpeedValue"></output></label>
             <input id="cameraSpeed" type="range" min="0.2" max="5" step="0.1" value="2.2" />
@@ -2238,9 +2345,11 @@
         <div class="debugger-cell">
           <span class="debugger-label">Pixel scale</span>
           <select id="selPixel" aria-label="Pixel scale">
-            <option value="2">2x</option>
-            <option value="3" selected>3x</option>
+            <option value="1">1x</option>
+            <option value="2" selected>2x</option>
+            <option value="3">3x</option>
             <option value="4">4x</option>
+            <option value="5">5x</option>
           </select>
         </div>
         <div class="debugger-cell">
@@ -2316,7 +2425,7 @@
         if (crossing) {
           if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
             location.replace(new URL("./game.html", location.href).href);
-            await new Promise(() => {});
+            await new Promise(() => { });
           }
           regionId = arrivalRegion;
         }

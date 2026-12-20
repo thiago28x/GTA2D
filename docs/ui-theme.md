@@ -42,9 +42,11 @@ uses the same components from `game3d/mission-ui.js`, styled in
 - **Offer/list card** (`missionCard`): checker strip, giver portrait +
   name, kind/status chips, title, briefing, navy payout bar
   (Payout/Saving/Collected), slanted Start/Replay/Abandon button.
-- **Active tracker** (`MissionHUD` banner): giver portrait, title,
-  objective, kind + Step x/y chips, step dots, timer (urgent pulse),
-  status-colored shadow. A "Step done!" chip flashes on step advance.
+- **Objective notice** (`MissionHUD` banner): title, objective, and a
+  countdown for timed objectives. It hides after 6.5 seconds and returns
+  for a new objective or outcome, not for each countdown update. Tap
+  **Current Mission** or press **J** to find the live objective at the
+  top of the existing Missions tab; there is no second saved run.
   Minimap route is pink with a cream casing (`game3d/mission-nav.js`);
   objective marker is yellow (pickup) / pink (destination)
   (`game3d/mission-world.js`).

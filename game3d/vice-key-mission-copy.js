@@ -1,5 +1,7 @@
 // Vice Key mission text source pairs. Match original copy, not translated titles or IDs.
 export const VICE_KEY_MISSION_COPY = [
+  ["Missions", "Missões", "Misiones"],
+  ["Current mission", "Missão atual", "Misión actual"],
   ["Drop Mrs. Alvarez at the Seagrape Diner", "Deixe a Sra. Alvarez no Seagrape Diner", "Deja a la señora Alvarez en Seagrape Diner"],
   ["Marta made her shift. You're on the list. Open Phone → Taxi Jobs when you want another fare.", "A Marta chegou a tempo pro turno. Você tá na lista. Abra Celular → Corridas de Táxi quando quiser outra corrida.", "Marta llegó a su turno. Estás en la lista. Abre Teléfono → Viajes en taxi cuando quieras otro viaje."],
   ["Nico dispatch here. Take your assigned cab, pick up Mrs. Alvarez at Fig Tree Lane, and get her to Seagrape Diner for her shift.", "Central do Nico aqui. Pegue seu táxi, busque a Sra. Alvarez em Fig Tree Lane e leve ela pro turno no Seagrape Diner.", "Aquí la central de Nico. Toma el taxi asignado, recoge a la señora Alvarez en Fig Tree Lane y llévala al Seagrape Diner para su turno."],

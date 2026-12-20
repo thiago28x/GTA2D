@@ -68,6 +68,7 @@ import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
+import { sampleTouchStick } from "./touch-joystick.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -142,7 +143,7 @@ const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
 const mobileActionButton = document.getElementById("mobileAction");
 const mobileReloadButton = document.getElementById("mobileReload");
-const mobileRunButton = document.getElementById("mobileRun");
+const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
 const mobileGyroButton = document.getElementById("mobileGyro");
@@ -198,6 +199,7 @@ const hudToggleInputs = {
 if (isTouchDevice) {
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
+  document.getElementById("mobileCameraSettings").hidden = false;
 }
 
 function updateMobileOrientation() {
@@ -731,6 +733,8 @@ const missionNav = new MissionNav();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
+  current: document.getElementById("currentMission"),
+  shortcut: document.getElementById("missionShortcut"),
   onAction(action, missionId) {
     if (net.sendMissionAction(action, missionId) && action === "start") setSettingsOpen(false);
   },
@@ -1297,6 +1301,8 @@ const input = {
   brake: false,
   sprint: false,
 };
+let touchStickSprinting = false;
+let touchHelicopterAscending = false;
 
 function getGarageVehicle() {
   const car = player.isInVehicle ? player.vehicle : null;
@@ -1397,6 +1403,7 @@ function setSettingsOpen(open) {
   sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
     updatePeoplePanel();
+    if (isTouchDevice) clearTouchMovement();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
     settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.focus();
   } else {
@@ -1425,6 +1432,19 @@ function activateSettingsTab(tab, focus = false) {
   }
   if (focus) tab.focus();
 }
+
+const missionsTab = document.getElementById("missionsTab");
+missionsTab.textContent = viceKeyText("Missions");
+document.getElementById("missionsHeading").textContent = missionsTab.textContent;
+
+function openCurrentMission() {
+  if (wakeIntro?.playing || npcUi.storyOpen || missionState?.travisScene || paintGarage?.active) return;
+  setSettingsOpen(true);
+  activateSettingsTab(missionsTab, true);
+  settingsOverlay.querySelector(".settings-content").scrollTop = 0;
+}
+
+document.getElementById("missionShortcut").addEventListener("click", openCurrentMission);
 
 for (const tab of settingsTabs) {
   tab.addEventListener("click", () => activateSettingsTab(tab));
@@ -1483,8 +1503,12 @@ function updateControlsHud() {
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileReloadButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
-    mobileRunButton.hidden = inVehicle && !isHelicopter;
-    mobileRunButton.textContent = isHelicopter ? "UP" : "RUN";
+    mobileAscendButton.hidden = !isHelicopter;
+    if (!isHelicopter) touchHelicopterAscending = false;
+    if (inVehicle) {
+      touchStickSprinting = false;
+      mobileStick.classList.remove("is-sprinting");
+    }
     mobileBrakeButton.hidden = !inVehicle;
     mobileBrakeButton.textContent = isHelicopter ? "DOWN" : "BRAKE";
     mobileHornButton.hidden = !inVehicle;
@@ -3356,31 +3380,39 @@ let gyroAvailabilityTimer = null;
 
 function setTouchJoystick(clientX, clientY) {
   const rect = mobileStick.getBoundingClientRect();
-  const maxRadius = Math.max(1, rect.width * 0.34);
-  let dx = clientX - (rect.left + rect.width * 0.5);
-  let dy = clientY - (rect.top + rect.height * 0.5);
-  const distance = Math.hypot(dx, dy);
-  if (distance > maxRadius) {
-    dx *= maxRadius / distance;
-    dy *= maxRadius / distance;
-  }
+  const stick = sampleTouchStick(
+    clientX - (rect.left + rect.width * 0.5),
+    clientY - (rect.top + rect.height * 0.5),
+    Math.max(1, rect.width * 0.34),
+    touchStickSprinting,
+  );
   mobileStickKnob.style.transform =
-    `translate(-50%, -50%) translate(${dx}px, ${dy}px)`;
-  const x = dx / maxRadius;
-  const y = dy / maxRadius;
-  input.left = x < -0.22;
-  input.right = x > 0.22;
-  input.up = y < -0.22;
-  input.down = y > 0.22;
+    `translate(-50%, -50%) translate(${stick.dx}px, ${stick.dy}px)`;
+  touchStickSprinting = !player.isInVehicle && stick.sprint;
+  mobileStick.classList.toggle("is-sprinting", touchStickSprinting);
+  input.left = stick.left;
+  input.right = stick.right;
+  input.up = stick.up;
+  input.down = stick.down;
 }
 
 function resetTouchJoystick() {
   activeStickPointer = null;
+  touchStickSprinting = false;
   input.up = input.down = input.left = input.right = false;
+  mobileStick.classList.remove("is-sprinting");
   mobileStickKnob.style.transform = "translate(-50%, -50%)";
 }
 
+function clearTouchMovement() {
+  resetTouchJoystick();
+  for (const release of mobileReleaseHandlers) release();
+}
+
 if (isTouchDevice) {
+  window.addEventListener("resize", () => {
+    if (document.body.classList.contains("mobile-portrait-blocked")) clearTouchMovement();
+  });
   mobileStick.addEventListener("pointerdown", (event) => {
     if (!settingsOverlay.hidden || activeStickPointer !== null) return;
     event.preventDefault();
@@ -3432,7 +3464,9 @@ if (isTouchDevice) {
     pointerAim.fireHeld = true;
     attemptFire();
   }, () => { pointerAim.fireHeld = false; });
-  bindMobileHold(mobileRunButton, () => { input.sprint = true; }, () => { input.sprint = false; });
+  bindMobileHold(mobileAscendButton, () => {
+    touchHelicopterAscending = player.isInVehicle && player.vehicle?.carId === "helicopter";
+  }, () => { touchHelicopterAscending = false; });
   bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) sfxHornStart();
@@ -3473,19 +3507,24 @@ if (isTouchDevice) {
         && talkToNearestNpc()) return;
     toggleVehicleInteraction();
   });
-  mobileReloadButton.addEventListener("click", () => {
-    if (!player.isInVehicle) startReload();
-  });
+  // The shared reload gate also permits supported drive-by weapons.
+  mobileReloadButton.addEventListener("click", () => startReload());
   document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
   document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
 
-  function setGyroStatus(message) {
-    if (mobileGyroStatus) mobileGyroStatus.textContent = message;
-    mobileGyroButton.title = message;
-  }
-
+  // Orientation events are ignored while the menu is open. Rebase on the
+  // first event after it closes so moving the phone in menus can't jump the camera.
   function handleGyroOrientation(event) {
     if (!Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
+    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) {
+      lastGyroOrientation = null;
+      if (gyroAvailabilityTimer !== null) {
+        clearTimeout(gyroAvailabilityTimer);
+        gyroAvailabilityTimer = null;
+        setGyroStatus("Gyro ready");
+      }
+      return;
+    }
     if (gyroAvailabilityTimer !== null) {
       clearTimeout(gyroAvailabilityTimer);
       gyroAvailabilityTimer = null;
@@ -3499,11 +3538,15 @@ if (isTouchDevice) {
     const deltaAlpha = ((current.alpha - lastGyroOrientation.alpha + 540) % 360) - 180;
     const deltaBeta = ((current.beta - lastGyroOrientation.beta + 540) % 360) - 180;
     lastGyroOrientation = current;
-    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) return;
     renderer.orbitByAngles(
       -deltaAlpha * Math.PI / 180 * 0.75,
       deltaBeta * Math.PI / 180 * 0.6
     );
+  }
+
+  function setGyroStatus(message) {
+    if (mobileGyroStatus) mobileGyroStatus.textContent = message;
+    mobileGyroButton.title = message;
   }
 
   mobileGyroButton.addEventListener("click", async () => {
@@ -3516,7 +3559,8 @@ if (isTouchDevice) {
         clearTimeout(gyroAvailabilityTimer);
         gyroAvailabilityTimer = null;
       }
-      mobileGyroButton.textContent = "GYRO OFF";
+      mobileGyroButton.textContent = "Gyro off";
+      mobileGyroCalibrateButton.disabled = true;
       mobileGyroButton.setAttribute("aria-pressed", "false");
       mobileGyroButton.setAttribute("aria-label", "Enable gyro camera");
       setGyroStatus("Gyro camera off");
@@ -3545,7 +3589,8 @@ if (isTouchDevice) {
     renderer.isOrbiting = true;
     lastGyroOrientation = null;
     window.addEventListener("deviceorientation", handleGyroOrientation);
-    mobileGyroButton.textContent = "GYRO ON";
+    mobileGyroButton.textContent = "Gyro on";
+    mobileGyroCalibrateButton.disabled = false;
     mobileGyroButton.setAttribute("aria-pressed", "true");
     mobileGyroButton.setAttribute("aria-label", "Disable gyro camera");
     setGyroStatus("Waiting for motion sensor...");
@@ -3677,6 +3722,10 @@ window.addEventListener("keydown", (e) => {
     else if (!inLocalStoryPlaytest) net.sendDevSpawnCar();
   } // dev: random car, already inside; again = swap
   if (k === "p" && !e.repeat) openContacts();
+  if (k === "j" && !e.repeat) {
+    e.preventDefault();
+    openCurrentMission();
+  }
   if (k === "m" && !e.repeat) {
     islandMap.toggle();
   }
@@ -3698,8 +3747,7 @@ window.addEventListener("keyup", (e) => {
 });
 
 window.addEventListener("blur", () => {
-  for (const release of mobileReleaseHandlers) release();
-  if (isTouchDevice) resetTouchJoystick();
+  if (isTouchDevice) clearTouchMovement();
   activeAimPointer = null;
   if (gyroEnabled) lastGyroOrientation = null;
   renderer.isOrbiting = gyroEnabled;
@@ -3720,28 +3768,35 @@ missionNav.setMap(regionMap, minimapRoads, world.colliders);
 
 // Pre-render static island minimap base onto offscreen canvas for fast per-frame blit
 const mmBase = document.createElement("canvas");
-mmBase.width = minimapCanvas.width;
-mmBase.height = minimapCanvas.height;
-const bCtx = mmBase.getContext("2d");
-
 const mmOutline = renderer.overviewOutline;
 const mmCenterX = mmOutline?.x ?? 0, mmCenterZ = mmOutline?.z ?? 0;
 const mmHalfSpanX = mmOutline ? mmOutline.spanX / 2 + 32 : Math.max(165, getBridgeExtent(regionMap) + 12);
 const mmHalfSpanZ = mmOutline ? mmOutline.spanZ / 2 + 32 : Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
 
-const mmScaleX = mmBase.width / (mmHalfSpanX * 2);
-const mmScaleZ = mmBase.height / (mmHalfSpanZ * 2);
+// Rasterize the touch map at its closer zoom, not by enlarging the tiny desktop
+// overview. The device keeps a local, square-scale view; the one cached base
+// stays bounded even for larger regions.
+const mmTouchScale = Math.min(
+  minimapCanvas.width / Math.min(mmHalfSpanX * 0.84, 210),
+  2048 / (2 * Math.max(mmHalfSpanX, mmHalfSpanZ))
+);
+mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : minimapCanvas.width;
+mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : minimapCanvas.height;
+const bCtx = mmBase.getContext("2d");
+const mmScaleX = isTouchDevice ? mmTouchScale : mmBase.width / (mmHalfSpanX * 2);
+const mmScaleZ = isTouchDevice ? mmTouchScale : mmBase.height / (mmHalfSpanZ * 2);
 
 function worldToBaseMap(wx, wz) {
-  const mx = ((wx - mmCenterX + mmHalfSpanX) / (mmHalfSpanX * 2)) * mmBase.width;
-  const my = ((wz - mmCenterZ + mmHalfSpanZ) / (mmHalfSpanZ * 2)) * mmBase.height;
-  return [mx, my];
+  return [
+    mmBase.width * 0.5 + (wx - mmCenterX) * mmScaleX,
+    mmBase.height * 0.5 + (wz - mmCenterZ) * mmScaleZ,
+  ];
 }
 
 function worldToMap(wx, wz) {
   return [
-    mmBase.width * 0.5 + (wx - player.x) * mmScaleX,
-    mmBase.height * 0.5 + (wz - player.z) * mmScaleZ,
+    minimapCanvas.width * 0.5 + (wx - player.x) * mmScaleX,
+    minimapCanvas.height * 0.5 + (wz - player.z) * mmScaleZ,
   ];
 }
 
@@ -3806,8 +3861,8 @@ function drawStaticMinimap() {
   for (const fp of world.footprints) {
     const [mx, my] = worldToBaseMap(fp.x, fp.z);
     bCtx.fillStyle = fp.color;
-    const width = isRustHarbor ? Math.max(1, fp.w * mmScaleX) : 5;
-    const depth = isRustHarbor ? Math.max(1, fp.d * mmScaleZ) : 5;
+    const width = isRustHarbor || isTouchDevice ? Math.max(1, fp.w * mmScaleX) : 5;
+    const depth = isRustHarbor || isTouchDevice ? Math.max(1, fp.d * mmScaleZ) : 5;
     bCtx.fillRect(mx - width / 2, my - depth / 2, width, depth);
   }
 }
@@ -3866,6 +3921,7 @@ const islandMap = new IslandMap({
   onToggle(open) {
     if (btnOverview) btnOverview.classList.toggle("active", open);
     if (open) {
+      if (isTouchDevice) clearTouchMovement();
       input.up = input.down = input.left = input.right = false;
       input.brake = input.sprint = false;
       sfxHornStop();
@@ -3901,7 +3957,7 @@ function drawMinimapOverlay() {
   const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
   mmCtx.fillStyle = "#2bb5b8";
   mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-  mmCtx.drawImage(mmBase, mmBase.width * 0.5 - playerBaseX, mmBase.height * 0.5 - playerBaseY);
+  mmCtx.drawImage(mmBase, minimapCanvas.width * 0.5 - playerBaseX, minimapCanvas.height * 0.5 - playerBaseY);
 
   mmCtx.fillStyle = "#ffd166";
   for (const tv of worldVehicles.list) {
@@ -4084,11 +4140,15 @@ function tick(now) {
       run.status === "active" && run.stepIndex === 1 && activeVehicle?.netId === missionState?.storyVehicleId &&
       !islandMap.open && !chat.isVisible,
   });
+  const footControls = !activeVehicle && touchStickSprinting ? { ...input, sprint: true } : input;
+  const vehicleControls = activeVehicle?.carId === "helicopter" && touchHelicopterAscending
+    ? { ...input, sprint: true }
+    : input;
   const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
-      ? (paintGarage?.active ? { brake: true } : input)
-      : { ...input, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
+      ? (paintGarage?.active ? { brake: true } : vehicleControls)
+      : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
@@ -4204,7 +4264,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : input;
+  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : footControls;
   if (interiorState?.cast && !pendingInteriorExit) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
@@ -4467,9 +4527,11 @@ function tick(now) {
   }
   if (!skipDraw) updateNameTags(renderer.camera);
 
-  const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
-  speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
-  if (speedUnit) speedUnit.textContent = "MPH";
+  if (!isTouchDevice) {
+    const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
+    speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
+    if (speedUnit) speedUnit.textContent = "MPH";
+  }
   updateVehicleHud(player.isInVehicle ? player.vehicle : null);
   if (!skipDraw) drawMinimapOverlay();
 }
