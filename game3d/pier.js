@@ -1,11 +1,11 @@
+import { addWaterContacts, waterContactGeometry } from "../buildings3d/water-contact.js";
 import * as THREE from "three";
 import { createGlowMaterial } from "../buildings3d/props.js";
 import { createSeagrapeBaitCrates } from "../buildings3d/street-props.js";
 import { createPixelMaterial } from "../buildings3d/textures.js";
-import { getPierDefs, hasTerrainGrade, landHeight } from "../shared/island-math.js";
-
-// Match the previous deck top and every existing pier footprint.
-const DECK_Y = -.06;
+import { getPierDefs, hasTerrainGrade, landHeight, PIER_DECK_Y as DECK_Y } from "../shared/island-math.js";
+const PILING_TOP = .09;
+const PILING_BOTTOM = -6;
 const PLANKS = ["#a77955", "#966d50", "#b2835b", "#8d694a", "#a88362", "#9b7557"];
 const GLASS_HEIGHT = .58;
 const meshCache = new Map();
@@ -62,22 +62,26 @@ function getGeometry(length, width) {
   const key = `${length}:${width}`;
   if (meshCache.has(key)) return meshCache.get(key);
   const frame = "#5b4433", wood = "#795b44", cap = "#403e37", algae = "#4d5643";
-  const boxes = [[width, .12, length, 0, DECK_Y - .125, 0, wood]];
+  // Fit the planks between the edge beams so each deck surface has one face.
+  const beamWidth = .105;
+  const innerWidth = width - 2 * beamWidth;
+  const boxes = [[innerWidth, .12, length, 0, DECK_Y - .128, 0, wood]];
   const glass = [];
+  const supports = [];
   const boardCount = Math.ceil(length / .42);
   const pitch = length / boardCount;
   for (let i = 0; i < boardCount; i++) {
     const z = (i + .5) * pitch - length * .5;
-    boxes.push([width, .068, pitch - .018, 0, DECK_Y - .034, z, PLANKS[(i * 13 + (i >> 2)) % PLANKS.length]]);
+    boxes.push([innerWidth, .068, pitch - .018, 0, DECK_Y - .034, z, PLANKS[(i * 13 + (i >> 2)) % PLANKS.length]]);
   }
   for (const side of [-1, 1]) {
-    boxes.push([.105, .24, length, side * (width * .5 - .055), DECK_Y - .12, 0, wood]);
-    boxes.push([.055, .025, length, side * (width * .5 - .045), DECK_Y - .013, 0, "#c09361"]);
+    boxes.push([beamWidth, .24, length, side * (width - beamWidth) / 2, DECK_Y - .12, 0, wood]);
     const pairs = Math.max(3, Math.ceil(length / 3.4));
     for (let i = 0; i < pairs; i++) {
       const z = -length * .5 + .61 + (length - 1.22) * i / (pairs - 1);
       const x = side * (width * .5 - .14);
-      boxes.push([.245, 1.76, .23, x, -.79, z, frame]);
+      supports.push({ x, z, width: .245, depth: .23, top: PILING_TOP, bottom: PILING_BOTTOM });
+      boxes.push([.245, PILING_TOP - PILING_BOTTOM, .23, x, (PILING_TOP + PILING_BOTTOM) / 2, z, frame]);
       boxes.push([.256, .20, .241, x, -.61, z, algae]);
       boxes.push([.26, .056, .25, x, .118, z, wood]);
       if (side === 1) boxes.push([width - .09, .18, .25, 0, -.294, z, frame]);
@@ -95,7 +99,8 @@ function getGeometry(length, width) {
     glass.push([.166, .058, .154, x, GLASS_HEIGHT, z, "#fff1d7"]);
   }
 
-  const geometry = { timber: makeBoxes(boxes), glass: makeBoxes(glass) };
+  const ripples = waterContactGeometry(supports);
+  const geometry = { timber: makeBoxes(boxes), glass: makeBoxes(glass), ripples };
   if (meshCache.size < 48) meshCache.set(key, geometry);
   return geometry;
 }
@@ -113,6 +118,7 @@ export function createPierObject(length = 11.5, width = 2.6) {
   const timber = new THREE.Mesh(geometry.timber, timberMat);
   timber.castShadow = timber.receiveShadow = true;
   pier.add(timber, new THREE.Mesh(geometry.glass, lanternMat));
+  addWaterContacts(pier, geometry.ripples);
   const bait = createSeagrapeBaitCrates();
   bait.rotation.y = Math.PI * .5;
   bait.scale.setScalar(Math.min(.65, width * .24));

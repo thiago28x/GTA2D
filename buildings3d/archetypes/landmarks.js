@@ -1,3 +1,5 @@
+import { addWaterContacts } from "../water-contact.js";
+import { FERRIS_DECK, PIER_DECK_Y } from "../../shared/island-math.js";
 import * as THREE from "three";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
@@ -67,22 +69,26 @@ function palm(height = 3.2, lean = 0.12) {
 
 function buildFerrisPier(recipe, textures) {
   const root = new THREE.Group();
-  const deckY = 1.15;
+  const thickness = .24;
+  const deckY = PIER_DECK_Y - thickness / 2;
   // pier deck on pilings (no water slab: the map's own water shows through)
   const deckMat = M("#9a6a42");
-  const deck = createWorldBox(19, 0.24, 5.6, deckMat);
+  const deck = createWorldBox(FERRIS_DECK.width, thickness, FERRIS_DECK.length, deckMat);
   deck.position.set(0, deckY, 0);
   root.add(deck);
   const deckEdge = createWorldBox(19.2, 0.3, 0.24, M("#7d5230"));
   deckEdge.position.set(0, deckY, 2.85);
   root.add(deckEdge);
+  const supports = [];
   for (let x = -9; x <= 9; x += 2.25) {
     for (const z of [-2.5, 2.5]) {
-      const pile = cyl(0.17, 0.2, deckY + 0.7, M("#6a4a2e"), 7);
-      pile.position.set(x, (deckY - 0.5) / 2, z);
+      const pile = cyl(0.17, 0.2, deckY + 2.1, M("#6a4a2e"), 7);
+      pile.position.set(x, (deckY - 1.9) / 2, z);
       root.add(pile);
+      supports.push({ x, z, width: .38, depth: .38, top: deckY + .1, bottom: -2 });
     }
   }
+  addWaterContacts(root, supports);
   // railing along both edges
   for (const z of [-2.7, 2.7]) {
     const rail = createWorldBox(19, 0.08, 0.08, M("#e8e4da"));

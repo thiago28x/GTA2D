@@ -5966,26 +5966,6 @@
         ]
       },
       {
-        "id": "vk-juniper-pocket-walk",
-        "name": "Juniper pocket garden walk",
-        "width": 1.52,
-        "surface": "concrete",
-        "points": [
-          [
-            91.3,
-            -32.9
-          ],
-          [
-            91.3,
-            -35.45
-          ],
-          [
-            92.2,
-            -36.73
-          ]
-        ]
-      },
-      {
         "id": "vk-seagrape-promenade",
         "name": "Seagrape Ocean Promenade",
         "width": 4.2,
@@ -8840,6 +8820,10 @@
         "objectId": "vk-lot-99",
         "driveway": false,
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-ferris-pier",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -10481,11 +10465,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        81.2,
+        70,
         0,
-        -36.28
+        -8.5
       ],
-      "rotY": 0.015,
+      "rotY": -0.26,
       "scale": 0.72,
       "assetType": "house:refund_pelican",
       "seed": 6150
@@ -10497,11 +10481,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        83,
+        83.5,
         0,
-        -17.5
+        -38
       ],
-      "rotY": -3.135,
+      "rotY": 0.006,
       "scale": 0.831,
       "pad": {
         "mode": "hidden",
@@ -12676,22 +12660,6 @@
       "seed": 7519
     },
     {
-      "id": "vk-green-708",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        86.267,
-        0,
-        -41.399
-      ],
-      "rotY": 0.716,
-      "scale": 1.01,
-      "assetType": "bush",
-      "seed": 7521
-    },
-    {
       "id": "vk-green-711",
       "source": "added",
       "name": "grass",
@@ -13786,11 +13754,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        -198.71,
+        -206.5,
         0,
-        -70.47
+        -72.5
       ],
-      "rotY": 3.142,
+      "rotY": 2.96,
       "scale": 1,
       "assetType": "pier:short",
       "seed": 1
@@ -24140,22 +24108,6 @@
       "seed": 27130
     },
     {
-      "id": "vk-home-brush-1132",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        85.124,
-        0,
-        -10.638
-      ],
-      "rotY": 4.759,
-      "scale": 0.783,
-      "assetType": "grass",
-      "seed": 27131
-    },
-    {
       "id": "vk-home-brush-1133",
       "source": "added",
       "name": "Island foliage brush",
@@ -29291,46 +29243,14 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        92.3,
+        84.5,
         0,
-        -37.95
+        -43.5
       ],
       "rotY": 0.18,
       "scale": 0.88,
       "assetType": "picnic",
       "seed": 6071
-    },
-    {
-      "id": "vk-juniper-pocket-palm",
-      "source": "added",
-      "name": "Juniper pocket garden shade palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        94.6,
-        0,
-        -39.13
-      ],
-      "rotY": -0.2,
-      "scale": 0.91,
-      "assetType": "palm",
-      "seed": 6072
-    },
-    {
-      "id": "vk-juniper-pocket-bush",
-      "source": "added",
-      "name": "Juniper pocket garden shrubs",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        90.65,
-        0,
-        -39.05
-      ],
-      "rotY": 0.15,
-      "scale": 0.94,
-      "assetType": "bush",
-      "seed": 6073
     },
     {
       "id": "added-1-foliage-palm-retro-sunset",
@@ -29971,6 +29891,38 @@
       "scale": 1,
       "assetType": "foliage:palm-windward-low-lean",
       "seed": 86103
+    },
+    {
+      "id": "added-1-house-ferris-pier",
+      "source": "added",
+      "name": "Ferris Wheel Fishing Pier",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        105.5,
+        0,
+        -55.5
+      ],
+      "rotY": -1.375,
+      "scale": 1,
+      "assetType": "house:ferris_pier",
+      "seed": 15418
+    },
+    {
+      "id": "added-3-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        101,
+        0,
+        -46
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 88819
     }
   ],
   "pedestrians": {

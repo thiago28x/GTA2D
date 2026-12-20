@@ -210,7 +210,7 @@ const OCEAN_FRAG = /* glsl */ `
       col += uSunColor * sheen * uSunIntensity * (0.65 + bandMidLight * 0.35);
     }
 
-    // 5. Bridge deck & seawall dark AO contact shadow + pulsing 1-2px shoreline/piling foam
+    // 5. Bridge deck & seawall dark AO contact shadow + pulsing 1-2px shoreline foam
     float side = p.x >= 0.0 ? 1.0 : -1.0;
     float bz = bridgeCenterZ(side);
     float bridgeStartX = max(10.0, uHalfLen - 5.0);
@@ -219,21 +219,9 @@ const OCEAN_FRAG = /* glsl */ `
     // Dark AO shadow directly under the bridge deck (width ~11m -> half-width 5.5m)
     float bridgeDeckAO = inBridgeX * (1.0 - smoothstep(4.8, 7.2, distBridgeZ));
 
-    // Bridge pilings every 14m along px at z = bz +/- 4.2m
-    float pilingDist = 99.0;
-    if (inBridgeX > 0.01 && distBridgeZ < 6.8) {
-      float localX = abs(p.x) - (bridgeStartX + 8.0);
-      float span = max(0.0, uBridgeExtent - bridgeStartX - 14.0);
-      float nearestPilingX = clamp(floor(localX / 14.0 + 0.5) * 14.0, 0.0, span);
-      float pdx = abs(localX - nearestPilingX);
-      float pdz = abs(distBridgeZ - 4.2);
-      pilingDist = max(pdx, pdz) - 0.6;
-    }
-
     // Seawall AO band directly hugging the coast
     float seawallAO = (1.0 - smoothstep(0.0, 1.05, shoreDist)) * (1.0 - inBridgeX * 0.7);
-    float pilingAO = 1.0 - smoothstep(0.0, 0.85, pilingDist);
-    float contactAO = clamp(max(max(seawallAO * 0.42, bridgeDeckAO * 0.46), pilingAO * 0.45), 0.0, 0.52);
+    float contactAO = clamp(max(seawallAO * 0.42, bridgeDeckAO * 0.46), 0.0, 0.52);
     col *= (1.0 - contactAO);
 
     // Animated 1-2px white/cyan shoreline foam pulsing inward & outward with sin(time + worldPos)
@@ -244,12 +232,7 @@ const OCEAN_FRAG = /* glsl */ `
                     * smoothstep(shoreFoamInner - 0.12, shoreFoamInner + 0.08, shoreDist);
     // Keep a crisp thin inner foam kiss right on the seawall too
     float seawallKiss = 1.0 - smoothstep(0.28, 0.55, shoreDist);
-    // Foam ring hugging bridge pilings
-    float pilingFoamOuter = 0.55 + foamPulse * 0.35;
-    float pilingFoam = (1.0 - smoothstep(pilingFoamOuter - 0.14, pilingFoamOuter, pilingDist))
-                     * step(-0.05, pilingDist);
-
-    float foamMask = clamp(max(max(shoreFoam, seawallKiss * 0.85), pilingFoam * 0.9), 0.0, 1.0);
+    float foamMask = clamp(max(shoreFoam, seawallKiss * 0.85), 0.0, 1.0);
     foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
     col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35) * (1.0 - backwater * 0.76));
 

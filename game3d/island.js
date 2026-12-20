@@ -1,3 +1,4 @@
+import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
@@ -173,6 +174,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
+  const supports = [];
   group.name = `Road:${road.id}`;
   group.userData.roadId = road.id;
 
@@ -287,6 +289,8 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
             pier.position.set(midX + nx*off*0.72, -1.78 + (h0+h1)/4, midZ + nz*off*0.72);
             pier.rotation.y = angle;
             group.add(pier);
+            supports.push({ x: pier.position.x, z: pier.position.z, angle,
+              width: .85, depth: 1.1, top: -.38 + (h0+h1)/2, bottom: -3.18 });
           }
         }
       }
@@ -477,6 +481,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     walkSpacing(treeSpacing, treeSpacing, placeTree);
   }
 
+  addWaterContacts(group, supports);
   return group;
 }
 
@@ -1146,13 +1151,16 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       root.add(rail);
     }
 
+    const supports = [];
     for (let px = Math.min(startX, endX) + 8; px < Math.max(startX, endX); px += 14) {
       for (const pz of [-4.2, 4.2]) {
         const pier = createWorldBox(1.2, 2.2, 1.2, bridgeRailMat, 2.0);
         pier.position.set(px, -1.2, bz + pz);
         root.add(pier);
+        supports.push({ x: px, z: bz + pz, width: 1.2, depth: 1.2, top: -.1, bottom: -2.3 });
       }
     }
+    addWaterContacts(root, supports);
   }
 
   // East Bridge Overhead Highway Gantry Sign
