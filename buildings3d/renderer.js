@@ -129,7 +129,7 @@ export class PixelBuildingRenderer {
     this.scene.add(this.sunLight);
 
     // Post-process fullscreen quad
-    this.normalMaterial = new THREE.MeshNormalMaterial();
+    this.normalMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 

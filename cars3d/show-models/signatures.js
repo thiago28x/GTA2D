@@ -21,15 +21,15 @@ export function addSignature(shape,p,o,styles,plate,tools) {
     return [px+dir*d,y,u*shape.endWidth(x,y)];
   };
   // Horizontal spans are normalized to the actual width of the end cap.
-  const panel=(dir,m,a,b,lo,hi,d=.009)=>surface(body,m,steps(a,b,Math.max(2,Math.ceil(Math.abs(a-b)*12))),[lo,hi],(u,y)=>face(dir,u,y,d));
-  const facet=(dir,m,pts,d=.012)=>polygon(body,m,pts,(u,y)=>face(dir,u,y,d));
+  const panel=(dir,m,a,b,lo,hi,d=.009)=>surface(body,m,steps(a,b,Math.max(2,Math.ceil(Math.abs(a-b)*12))),[lo,hi],(u,y)=>face(dir,u,y,d),undefined,(b-a)*dir>0);
+  const facet=(dir,m,pts,d=.012)=>polygon(body,m,pts,(u,y)=>face(dir,u,y,d),undefined,dir>0);
   const stripe=(dir,m,a,b,y,r=.009,d=.02)=>path(m,steps(a,b,16).map(u=>face(dir,u,y,d)),r);
   const sideLine=(s,m,pts,r=.008,d=.012)=>path(m,pts.map(([x,y])=>side(x,y,s,d)),r);
-  const sidePanel=(s,m,pts,d=.012)=>polygon(body,m,pts,(x,y)=>side(x,y,s,d));
+  const sidePanel=(s,m,pts,d=.012)=>polygon(body,m,pts,(x,y)=>side(x,y,s,d),undefined,s<0);
   const hoodLine=(s,m,pts,r=.007)=>path(m,pts.map(([x,u])=>deck(x,s*u,.009)),r);
   const deckStrip=(m,x,a,b,r=.009)=>path(m,steps(a,b,16).map(u=>deck(x,u,.012)),r);
   const louvres=(x0,x1,half,n)=>{
-    surface(body,trim,steps(x0,x1,10),steps(-half,half,8),(x,t)=>deck(x,t,.018));
+    surface(body,trim,steps(x0,x1,10),steps(-half,half,8),(x,t)=>deck(x,t,.018),undefined,true);
     for(const x of steps(x0+.024,x1-.024,n-1))path(rubber,steps(-half,half,10).map(u=>deck(x,u,.034)),.014);
   };
   // Local +X is the optical axis. Tip the whole bezel, lens and projector set
@@ -105,7 +105,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           const bar=box(beam,.013,.019,.044,.069,sy*.07,sz*.061,lens.g);bar.rotation.x=sz*sy*.13;
         }
         hoodLine(s,trim,[[.785,.615],[1.045,.555],[1.358,.512],[1.574,.496]],.0045);
-        surface(body,rubber,steps(1.294,1.376,5),[.071*s,.378*s],(k,t)=>deck(k,t,.009));
+        surface(body,rubber,steps(1.294,1.376,5),[.071*s,.378*s],(k,t)=>deck(k,t,.009),undefined,s>0);
         facet(1,trim,[[s*.49,.14],[s*.576,.304],[s*.942,.334],[s*.968,.141]],.021);
         panel(1,rubber,s*.649,s*.893,.197,.284,.029);
         stripe(1,silver,s*.6,s*.88,.312,.006,.034);
@@ -135,7 +135,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           const y=.321+j*.064;
           const finish=.199+.291*Math.sin(j*Math.PI/5);
           const span=steps(-.729,finish,10);
-          surface(body,paint,span,[0,1],(x,q)=>side(x,THREE.MathUtils.lerp(y,.438+j*.024,(x+.729)/(finish+.729))+.018*q,s,.043-.009*q));
+          surface(body,paint,span,[0,1],(x,q)=>side(x,THREE.MathUtils.lerp(y,.438+j*.024,(x+.729)/(finish+.729))+.018*q,s,.043-.009*q),undefined,s<0);
           sideLine(s,paint,span.map(x=>[x,THREE.MathUtils.lerp(y,.438+j*.024,(x+.729)/(finish+.729))+.009]),.009,.039);
         }
         sideLine(s,trim,[[.524,.422],[.639,.419]],.008);
@@ -181,7 +181,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         panel(1,rubber,.629*s,.94*s,.203,.341,.015);
         stripe(1,trim,.656*s,.924*s,.269,.01,.03);
         hoodLine(s,trim,[[.817,.7],[1.217,.623],[1.66,.493],[1.779,.439]],.005);
-        if(o.hood==="stock")surface(body,trim,steps(1.033,1.193,5),[s*.274,s*.427],(x,t)=>deck(x,t,.011));
+        if(o.hood==="stock")surface(body,trim,steps(1.033,1.193,5),[s*.274,s*.427],(x,t)=>deck(x,t,.011),undefined,s>0);
         sideLine(s,amber,[[1.373,.541],[1.441,.539]],.012);
         sideLine(s,trim,[[.699,.266],[.627,.294],[.595,.427]],.012);
         sideLine(s,paint,[[-.775,.24],[-.658,.275],[.317,.268],[.763,.213]],.02,.029);
@@ -245,7 +245,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         round(1,.678*s,.256,.042,amber,.028);
         hoodLine(s,trim,[[.582,.653],[1.18,.688],[1.654,.69],[1.886,.685]],.005);
         if(o.hood==="stock"){
-          surface(body,trim,steps(.812,1.107,7),[s*.151,s*.327],(x,t)=>deck(x,t,.012));
+          surface(body,trim,steps(.812,1.107,7),[s*.151,s*.327],(x,t)=>deck(x,t,.012),undefined,s>0);
           for(const x of steps(.82,1.073,5))deckStrip(chrome,x,s*.146,s*.334,.006);
         }
         sideLine(s,chrome,[[-.779,.276],[-.217,.261],[.339,.265],[.793,.282]],.009,.018);
@@ -315,7 +315,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           return deck(x,s*(center+t*spread),d);
         };
         const qs=steps(0,1,22);
-        surface(body,black,qs,steps(-1,1,9),(q,t)=>eye(q,t,.016));
+        surface(body,black,qs,steps(-1,1,9),(q,t)=>eye(q,t,.016),undefined,s>0);
         path(trim,qs.map(q=>eye(q,.96,.021)),.013);
         path(beam,qs.slice(1,-2).map(q=>eye(q,-.823,.03)),.012);
         path(beam,qs.slice(11,-2).map(q=>eye(q,.826,.03)),.008);
@@ -400,7 +400,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       panel(-1,tailLight,-.553,.553,.503,.562,.027);
       stripe(-1,hot,-.535,.535,.552,.004,.034);
       for(const s of sides){
-        const lens=(m,xy,lift)=>polygon(body,m,xy.map(([x,u])=>[x,u*s]),(x,u)=>deck(x,u,lift));
+        const lens=(m,xy,lift)=>polygon(body,m,xy.map(([x,u])=>[x,u*s]),(x,u)=>deck(x,u,lift),undefined,true);
         lens(trim,[[1.934,.412],[1.876,.428],[1.776,.568],[1.678,.77],[1.628,.923],
           [1.693,.975],[1.803,.914],[1.907,.747],[1.951,.518]],.009);
         lens(optic,[[1.926,.437],[1.858,.471],[1.762,.624],[1.673,.88],[1.7,.934],
@@ -437,7 +437,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         hoodLine(s,trim,[[.794,.646],[.936,.591],[1.334,.509],[1.559,.469],[1.637,.381]],.005);
         if(o.hood==="stock"){
           const vent=steps(.899,1.098,7);
-          surface(body,trim,vent,[.304,.504],(x,t)=>deck(x,s*t,.011));
+          surface(body,trim,vent,[.304,.504],(x,t)=>deck(x,s*t,.011),undefined,s>0);
           for(const k of steps(.92,1.085,3))deckStrip(black,k,s*.308,s*.504,.007);
         }
         panel(1,trim,s*.645,s*.962,.137,.284,.028);

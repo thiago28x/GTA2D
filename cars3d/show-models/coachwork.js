@@ -23,11 +23,15 @@ const add=(group,geometry,material,pos=[0,0,0])=>{
   const obj=new THREE.Mesh(geometry,material);
   obj.position.set(...pos);group.add(obj);return obj;
 };
-function surface(group,material,us,vs,point,texture=(u,v)=>[u,v]){
+function surface(group,material,us,vs,point,texture=(u,v)=>[u,v],flip=false){
   const pos=[],uv=[],ix=[],nx=us.length;
   for(const [j,v] of vs.entries())for(const [i,u] of us.entries()){
     pos.push(...point(u,v));uv.push(...texture(u,v));
-    if(i&&j){const q=j*nx+i;ix.push(q-nx-1,q-nx,q,q-nx-1,q,q-1);}
+    if(i&&j){
+      const q=j*nx+i;
+      if(flip)ix.push(q-nx-1,q,q-nx,q-nx-1,q-1,q);
+      else ix.push(q-nx-1,q-nx,q,q-nx-1,q,q-1);
+    }
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
@@ -35,7 +39,7 @@ function surface(group,material,us,vs,point,texture=(u,v)=>[u,v]){
   g.setIndex(ix);g.computeVertexNormals();
   return add(group,g,material);
 }
-function polygon(group,material,coords,map,maxSpan=.121) {
+function polygon(group,material,coords,map,maxSpan=.121,flip=false) {
   const shape=coords.map(([x,y])=>new THREE.Vector2(x,y));
   const geometry=new THREE.BufferGeometry();
   // A single chord across a curved bumper cuts through the outer skin.
@@ -44,7 +48,8 @@ function polygon(group,material,coords,map,maxSpan=.121) {
   const mid=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
   function face(a,b,c) {
     if(Math.max(a[0],b[0],c[0])-Math.min(a[0],b[0],c[0])<maxSpan){
-      points.push(...map(...a),...map(...b),...map(...c));
+      if(flip)points.push(...map(...a),...map(...c),...map(...b));
+      else points.push(...map(...a),...map(...b),...map(...c));
       return;
     }
     const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
@@ -236,9 +241,10 @@ function makeBody(shape,p,o,materials,road=false){
     return [longitudinal(x,t),height+offset,w*t];
   }
   const endWidth=(x,y)=>p.family==="moonlight"?side(x,y,1)[2]:breadth(x);
+  const glassStart=cab[0][0], cabEnd=cab.at(-1)[0], glassEnd=p.cowlX??cabEnd;
   const xs=sorted([...stations.map(r=>r[0]),...steps(tail,nose,road?18:40),...arches.flatMap(w=>[
     w.x-w.r-.001,w.x+w.r+.001,...steps(0,Math.PI,road?10:24).map(a=>w.x+w.r*Math.cos(a)),
-  ]),cab[0][0],cab.at(-1)[0]]);
+  ]),glassStart,cabEnd,glassEnd]);
   for(const s of [-1,1]){
     const farSide=s===-1&&materials.farSide;
     surface(body,farSide||materials.side,xs,road?[0,.52,1]:[0,.08,.41,.84,1],(x,t)=>{
@@ -247,7 +253,7 @@ function makeBody(shape,p,o,materials,road=false){
     },(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1], y=lerp(y0,top,t);
       const u=(x-tail)/length;return [s===1||farSide||materials.forwardBolt?u:1-u,(y-p.lip)/(.71-p.lip)];
-    });
+    },s<0);
     // A dark return around each cut-out makes the opening read as a recess, not a decal.
     for(const w of arches){
       const angles=steps(0,Math.PI,road?10:24);
@@ -258,9 +264,9 @@ function makeBody(shape,p,o,materials,road=false){
         // stretching it horizontally into the stamping above the inner tire.
         if(p.family==="moonlight"&&w.x>0)point[1]-=.108*t*Math.sin(a);
         return point;
-      });
+      },undefined,s<0);
       const wide=o.kit==="wide", lip=wide?.081:.016;
-      surface(body,wide?accent:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*(wide?.053:.019)));
+      surface(body,wide?accent:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*(wide?.053:.019)),undefined,s>0);
       if(!road)line(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
       if(wide)for(const a of angles.filter((_,i)=>i%4===0)){
         const bolt=add(body,new THREE.SphereGeometry(.01,6,4),chrome,archPoint(a,lip+.003,.006));
@@ -269,7 +275,6 @@ function makeBody(shape,p,o,materials,road=false){
     }
   }
   const ts=road?[-1,-.82,-.43,0,.43,.82,1]:[-1,-.936,-.82,-.68,-.43,-.25,0,.25,.43,.68,.82,.936,1];
-  const glassStart=cab[0][0], glassEnd=cab.at(-1)[0];
   for(const [a,b,surfacePaint] of [[tail,glassStart,materials.deck],[glassStart,glassEnd,paint],[glassEnd,nose,materials.hood]]){
     const slice=xs.filter(x=>x>=a-.00001&&x<=b+.00001);
     const uv=(x,t)=>[(t+1)/2,(x-a)/(b-a)];
@@ -277,7 +282,7 @@ function makeBody(shape,p,o,materials,road=false){
       const outer=sorted([...slice,...MOONLIGHT_HOOD_RAIL.map(([x])=>x)]);
       addMoonlightHood(body,surfacePaint,trim,deck,surface,outer,uv);
     } else {
-      surface(body,surfacePaint,slice,ts,deck,uv);
+      surface(body,surfacePaint,slice,ts,deck,uv,true);
     }
   }
   for(const s of [-1,1]){
@@ -286,7 +291,7 @@ function makeBody(shape,p,o,materials,road=false){
       const [,top]=deck(x,t);
       const y=lerp(p.lip,top,v);
       return [longitudinal(x,t,y),y,t*endWidth(x,y)];
-    });
+    },undefined,s>0);
     const lower=ts.map(t=>[longitudinal(x,t,p.lip),p.lip,t*endWidth(x,p.lip)]);
     line(body,trim,lower,p.family==="moonlight"?.009:.016);
   }
@@ -305,16 +310,28 @@ function makeBody(shape,p,o,materials,road=false){
     return [x,lerp(a,b,q),s*(lerp(breadth(x)*.874,w,q)+offset)];
   }
   for(const [a,b,m] of [[glassStart,roofStart,glass],[roofStart,roofEnd,materials.roof],[roofEnd,glassEnd,glass]]){
+    if(a===roofEnd && p.cowlX!=null){
+      // The Countash cowl dips between the fenders, ahead of the A-pillars.
+      const across=[-1,-.92,-.83,-.73,-.54,-.31,0,.31,.54,.73,.83,.92,1];
+      const base=t=>{
+        const x=lerp(glassEnd,cabEnd,Math.max(0,(Math.abs(t)-.54)/.46));
+        return deck(x,t*cab.at(-1)[2]/breadth(x),.003);
+      };
+      surface(body,glass,[0,1],across,(v,t)=>v?base(t):canopy(roofEnd,t),undefined,true);
+      line(body,trim,across.map(t=>canopy(roofEnd,t,.004)),.012);
+      line(body,trim,across.map(base),.007);
+      continue;
+    }
     const cx=sorted([...cab.map(r=>r[0]).filter(x=>x>=a&&x<=b),...steps(a,b,8)]);
-    surface(body,m,cx,[-1,-.73,-.31,0,.31,.73,1],(x,u)=>canopy(x,u),(x,t)=>[(t*sample(cab,x)[2]/breadth(x)+1)*.5,(x-a)/(b-a)]);
+    surface(body,m,cx,[-1,-.73,-.31,0,.31,.73,1],(x,u)=>canopy(x,u),(x,t)=>[(t*sample(cab,x)[2]/breadth(x)+1)*.5,(x-a)/(b-a)],true);
     if(m===glass){
       for(const x of [a,b])line(body,trim,steps(-1,1,10).map(t=>canopy(x,t,.004)),.012);
     }
   }
   for(const s of [-1,1]){
-    const cg=sorted([...cab.map(r=>r[0]),...steps(glassStart,glassEnd,22),p.pillar]);
-    surface(body,glass,cg,[0,.54,1],(x,q)=>windowPoint(x,q,s));
-    surface(body,paint,cg,[0,1],(x,q)=>q?windowPoint(x,0,s):deck(x,s*.93));
+    const cg=sorted([...cab.map(r=>r[0]),...steps(glassStart,cabEnd,22),p.pillar]);
+    surface(body,glass,cg,[0,.54,1],(x,q)=>windowPoint(x,q,s),undefined,s<0);
+    surface(body,paint,cg,[0,1],(x,q)=>q?windowPoint(x,0,s):deck(x,s*.93),undefined,s<0);
     const lower=cg.map(x=>windowPoint(x,0,s,.004));
     const rail=cg.map(x=>windowPoint(x,1,s,.003));
     line(body,trim,lower,p.family==="moonlight"?.009:.013);
@@ -340,7 +357,7 @@ function makeBody(shape,p,o,materials,road=false){
     face.scale.set(.011,.032,.064);
     const innerA=arches[0].x+arches[0].r,innerB=arches[1].x-arches[1].r;
     const rock=steps(innerA,innerB,10);
-    surface(body,trim,rock,[0,1],(x,v)=>side(x,p.lip+.012+v*.039,s,.008+v*.009));
+    surface(body,trim,rock,[0,1],(x,v)=>side(x,p.lip+.012+v*.039,s,.008+v*.009),undefined,s<0);
     if(o.accent!=="stock"||p.family==="comet"){
       line(body,accent,rock.map(x=>side(x,p.lip+.044,s,.021)),.009);
     }
@@ -420,7 +437,7 @@ function addMoonlightWing(shape) {
     trimLine(wing,alloy,[[x+.046,deckY+.013,z],[x-.064,y-.021,z]],.030);
     trimLine(wing,alloy,[[x-.050,deckY+.013,z],[x+.042,y-.018,z]],.017);
     polygon(wing,dark,[[-.169,-.058],[-.171,.044],[-.093,.073],[.123,.042],[.145,-.035],[.113,-.054]],
-      (u,v)=>[x+u,y+v,s*(wide+.006)]);
+      (u,v)=>[x+u,y+v,s*(wide+.006)],undefined,s<0);
   }
 }
 function afterMarket(shape,p,o){
@@ -435,9 +452,9 @@ function afterMarket(shape,p,o){
       const y=p.lip+.022;
       const tip=steps(-1,1,18).map(t=>[x+s*(splitter-p.radius*Math.abs(t)**3.5),y,width*t]);
       trimLine(body,accent,tip,.018);
-      surface(body,trim,steps(-1,1,18),[-.235,splitter],(t,u)=>[x+s*(u-p.radius*Math.abs(t)**3.5),y,width*t]);
+      surface(body,trim,steps(-1,1,18),[-.235,splitter],(t,u)=>[x+s*(u-p.radius*Math.abs(t)**3.5),y,width*t],undefined,s<0);
       const a=p.axles[0][0]+p.axles[0][1]+.028,b=p.axles[1][0]-p.axles[1][1]-.028;
-      surface(body,trim,steps(a,b,7),[0,1],(t,v)=>side(t,p.lip+v*.076,s,lerp(extra,.022,v)));
+      surface(body,trim,steps(a,b,7),[0,1],(t,v)=>side(t,p.lip+v*.076,s,lerp(extra,.022,v)),undefined,s<0);
       trimLine(body,accent,steps(a,b,7).map(t=>side(t,p.lip+.006,s,extra)),.011);
       if(o.kit==="track"){
         add(body,new THREE.BoxGeometry(.26,.123,.018),trim,[nose-.14,y+.056,s*width]);
@@ -449,7 +466,7 @@ function afterMarket(shape,p,o){
   if(o.hood==="vents"){
     for(const s of sides){
       const panel=(x,t,h)=>deck(x,s*t,h);
-      surface(body,trim,steps(hx-.15,hx+.15,6),[.18,.39],(x,t)=>panel(x,t,.016));
+      surface(body,trim,steps(hx-.15,hx+.15,6),[.18,.39],(x,t)=>panel(x,t,.016),undefined,s>0);
       for(const x of steps(hx-.117,hx+.117,4))trimLine(body,accent,[panel(x,.192,.026),panel(x,.377,.026)],.009);
     }
   }
@@ -457,7 +474,7 @@ function afterMarket(shape,p,o){
     const high=deck(hx-.19,0)[1]+.103;
     surface(body,accent,[hx-.204,hx+.17],[-1,-.873,.873,1],(x,t)=>[
       x,Math.abs(t)===1?deck(x,t*.22)[1]+.003:high+(x-hx)*.052,t*.197,
-    ]);
+    ],undefined,true);
     add(body,new THREE.BoxGeometry(.02,.074,.317),trim,[hx+.164,high-.039,0]);
   }
   if (p.family==="moonlight") {
@@ -549,7 +566,7 @@ export function buildMoonlightRoadBody(body, ctx, carWheels) {
   const rubber=color("#141923"),glass=color(styles.glass,{roughness:.27,metalness:.16});
   const shape={body,paint,accent,chrome,trim,rubber,glass};
   makeBody(shape,p,options,{side:paint,roof:paint,hood:paint,deck:paint},true);
-    const facet=(group,material,coords,map)=>polygon(group,material,coords,map,.188);
+    const facet=(group,material,coords,map,_maxSpan,flip)=>polygon(group,material,coords,map,.188,flip);
   ctx.lights=addSignature(shape,p,options,styles,null,{add,ink,color,trimLine:roadLine,surface,polygon:facet,steps});
   ctx.lights(false);
   afterMarket(shape,p,options);

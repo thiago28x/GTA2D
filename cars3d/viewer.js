@@ -30,7 +30,7 @@ import {
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
-  pixelScale: 3,
+  pixelScale: 2,
   outlineStrength: 0.85,
   frustumHalfH: 9.2,
   sunAngle: 120,
@@ -1094,7 +1094,7 @@ els.focusSelect.addEventListener("change", () => {
 
 els.rngPixel.addEventListener("input", () => {
   const v = Number(els.rngPixel.value);
-  els.valPixel.textContent = v;
+  els.valPixel.textContent = v + "px";
   renderer.setPixelScale(v);
 });
 

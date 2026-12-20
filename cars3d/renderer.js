@@ -136,7 +136,10 @@ export class PixelCarRenderer {
     this.setSunAngle(options.sunAngle ?? 120, false);
 
     // Post-process fullscreen quad
-    this.normalMaterial = new THREE.MeshNormalMaterial();
+    // DoubleSide matches DoubleSide coachwork/foliage so back-wound panels
+    // are never culled in the normal pass (which lets opposing tires/interiors
+    // bleed outlines through windshields, roofs, and hoods).
+    this.normalMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 

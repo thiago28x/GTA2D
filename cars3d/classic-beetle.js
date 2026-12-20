@@ -109,7 +109,8 @@ function shells(group,color) {
       if(i===0)continue;
       for(let j=0;j<3;j++){
         const k=base+(i-1)*4+j;
-        indices.push(k,k+4,k+5,k,k+5,k+1);
+        if(side<0)indices.push(k,k+5,k+4,k,k+1,k+5);
+        else indices.push(k,k+4,k+5,k,k+5,k+1);
       }
     }
   }
