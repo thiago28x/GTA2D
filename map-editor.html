@@ -293,6 +293,7 @@
   #buildingOptions:not(:empty) { display:grid; grid-template-columns:1fr 1fr; gap:9px 5px;
     margin-bottom:11px; padding-bottom:11px; border-bottom:1px solid #ffffff26; }
 </style>
+<link rel="stylesheet" href="./css/editor-menus.css" />
 </head>
 <body>
 <canvas id="editorCanvas" tabindex="-1"></canvas>
@@ -335,14 +336,14 @@
   <div class="tb-row">
     <strong>MAP EDITOR</strong>
     <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain, 4: Zones)">
-      <button id="btnModeObjects" class="active" title="Objects mode (1)">Objects (1)</button>
-      <button id="btnModeRoads" title="Roads mode (2)">Roads (2)</button>
-      <button id="btnModeTerrain" title="Terrain mode (3)">Terrain (3)</button>
-      <button id="btnModeZones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
-      <button id="btnModeFoliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
-      <button id="btnModeFences" title="Edit pedestrian paths, fences, hedges and walls">Paths</button>
-      <button id="btnModePoles" title="Add, move or delete utility poles and streetlights">Poles</button>
-      <button id="btnModeStory" title="Edit mission points and see building names">Story</button>
+      <button id="btnModeObjects" data-icon="cube" data-tone="objects" class="active" title="Objects mode (1)">Objects (1)</button>
+      <button id="btnModeRoads" data-icon="road-horizon" data-tone="roads" title="Roads mode (2)">Roads (2)</button>
+      <button id="btnModeTerrain" data-icon="mountains" data-tone="terrain" title="Terrain mode (3)">Terrain (3)</button>
+      <button id="btnModeZones" data-icon="squares-four" data-tone="zones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
+      <button id="btnModeFoliage" data-icon="tree" data-tone="foliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
+      <button id="btnModeFences" data-icon="path" data-tone="fences" title="Edit pedestrian paths, fences, hedges and walls">Paths</button>
+      <button id="btnModePoles" data-icon="lightbulb" data-tone="poles" title="Add, move or delete utility poles and streetlights">Poles</button>
+      <button id="btnModeStory" data-icon="book-open" data-tone="story" title="Edit mission points and see building names">Story</button>
     </div>
     <label class="check">Map
       <select id="selMap"></select>
@@ -367,12 +368,8 @@
       <label class="check" title="Automatically rotate dragged buildings parallel to the nearest road (hold Alt to temporarily bypass)">
         <input type="checkbox" id="chkAlignRoad" checked /> Align to road</label>
     </span>
-    <span class="tb-group"><span class="tb-label">Clear</span>
-      <button id="btnClearObjects" class="danger" title="Delete all objects — keeps terrain &amp; roads (Objects mode: Z)">Objects (Z)</button>
-      <button id="btnClearCars" class="danger" title="Delete all cars — keeps buildings, terrain &amp; roads (Objects mode: C)">Cars (C)</button>
-    </span>
     <details id="editorMisc">
-      <summary title="View and file tools">Misc</summary>
+      <summary title="View and file tools" data-icon="folder-open">View / File</summary>
       <div class="misc-popover">
         <div class="misc-section"><span class="misc-heading">View</span>
           <button id="btnOverview" title="Whole island (Objects mode: 4)">Overview (4)</button>
@@ -386,22 +383,26 @@
           <button id="btnImport" title="Import JSON (Objects mode: O)">Import (O)</button>
           <input type="file" id="fileImport" accept="application/json,.json" hidden />
           <button id="btnReloadFile" title="Discard local draft and reload the saved map file (Objects mode: L)">Reload (L)</button>
+        </div>
+        <div class="misc-section"><span class="misc-heading">Clear Map</span>
+          <button id="btnClearObjects" class="danger" title="Delete all objects, keeping terrain and roads (Objects mode: Z)">Clear Objects (Z)</button>
+          <button id="btnClearCars" class="danger" title="Delete all cars, keeping buildings, terrain and roads (Objects mode: C)">Clear Cars (C)</button>
           <button id="btnReset" class="danger" title="Reset this island back to the Vice Key base template (Objects mode: 0)">Reset Base (0)</button>
         </div>
       </div>
     </details>
-    <span class="tb-group"><span class="tb-label">Sim</span>
-      <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
-      <button id="btnVehicleRoster" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
-      <button id="btnPeds" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
-      <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
+    <span class="tb-group"><span class="tb-label" data-tone="roads">Sim</span>
+      <button id="btnTraffic" data-icon="road-horizon" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnVehicleRoster" data-icon="car-profile" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
+      <button id="btnPeds" data-icon="path" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
+      <button id="btnFlow" data-icon="squares-four" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
     <span class="tb-group">
       <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit (Objects mode: U)"><input type="checkbox" id="chkAutoSave" checked /> Auto-save (U)</label>
-      <button id="btnSaveProject" class="primary" title="Save directly to the map file on the dev server (Ctrl+S)">Save File (Ctrl+S)</button>
+      <button id="btnSaveProject" data-icon="floppy-disk" class="primary" title="Save directly to the map file on the dev server (Ctrl+S)">Save File (Ctrl+S)</button>
     </span>
     <details id="editorNotifications">
-      <summary aria-label="Notifications" title="Notifications">🔔 <span id="editorNotificationCount" aria-live="polite"></span></summary>
+      <summary aria-label="Notifications" title="Notifications" data-icon="bell"><span id="editorNotificationCount" aria-live="polite"></span></summary>
       <ul id="editorNotificationList"><li>No errors.</li></ul>
     </details>
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
@@ -473,13 +474,14 @@
 
 <aside id="palette" class="panel">
   <div id="terrainToolPanel" class="road-section" hidden>
-    <div class="row">
+    <h2 data-icon="mountains" data-tone="terrain">Coast &amp; paint</h2>
+    <div class="row editor-terrain-tools" data-tone="terrain">
       <button id="btnCoast" class="active" title="Coastline tool (C)">Coastline (C)</button>
       <button id="btnLand" title="Build land and blend ground textures (L)">Land (L)</button>
       <button id="btnBrush" title="Sand / beach brush (B)">Beach (B)</button>
       <button id="btnWater" title="Water brush (W)">Water (W)</button>
     </div>
-    <h2 style="margin-top:6px">GROUND PAVING</h2>
+    <h2 data-icon="squares-four" data-tone="roads">Ground paving</h2>
     <div class="row">
       <button id="btnConcrete" title="Paint urban concrete / sidewalk plaza brush (K). Shift erases back to grass.">Concrete (K)</button>
       <button id="btnAsphalt" title="Paint dark asphalt lot brush (P). Shift erases back to grass.">Asphalt (P)</button>
@@ -501,7 +503,7 @@
       </div>
       <p class="note" id="paveToolHint" style="margin-top:4px"></p>
     </div>
-    <h2 style="margin-top:6px">HEIGHT SCULPT <span class="badge" id="sculptHeightReadout" hidden>0.00 m</span></h2>
+    <h2 data-icon="mountains" data-tone="shops">Height sculpt <span class="badge" id="sculptHeightReadout" hidden>0.00 m</span></h2>
     <div class="row">
       <button id="btnRaise" title="Raise terrain height (R). Hold Shift to lower.">Raise (R)</button>
       <button id="btnLower" title="Lower terrain height (E). Hold Shift to raise.">Lower (E)</button>
@@ -652,7 +654,16 @@
   </details>
   </div>
   <div id="assetPaletteWrap">
-    <h2 style="margin-top:10px">ADD ASSET</h2>
+    <div class="editor-asset-tools">
+      <h2 data-icon="cube">Add Asset</h2>
+      <label class="editor-asset-search" data-icon="magnifying-glass">
+        <input type="search" id="assetSearch" placeholder="Search assets… (/)" aria-label="Search assets" aria-keyshortcuts="/" autocomplete="off" />
+      </label>
+      <div id="assetShelves" role="group" aria-label="Asset categories"></div>
+      <output id="assetMatches"></output>
+    </div>
+    <details class="editor-fold" data-tone="coast">
+      <summary data-icon="anchor">Beach Prop Brush</summary>
     <div id="beachPropBrushControls">
       <div class="row" style="align-items:center;margin-bottom:4px">
         <button id="btnBeachPropBrush" title="Scatter beach props on beach terrain only">Beach Prop Brush</button>
@@ -661,8 +672,8 @@
       <input id="beachPropBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
       <p class="note">Drag on beach only. Ctrl+scroll = radius.</p>
     </div>
-    <input type="search" id="assetSearch" placeholder="Search models… (e.g. salty parrot)" aria-label="Search models" autocomplete="off" />
-    <p class="note" id="paletteNoResults" hidden>No models match.</p>
+    </details>
+    <p class="note" id="paletteNoResults" hidden>No matches in this category. Try All to search the full palette.</p>
     <div id="paletteBody"></div>
     <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
@@ -742,7 +753,22 @@
     <p class="note">Use Snap to align endpoints. Hold Shift when finishing to continue from the end.</p>
   </div>
   <div id="objectInspectorWrap" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0">
-    <h2>SELECTION</h2>
+    <details id="editorObjectBrowser" class="editor-fold" data-tone="objects" open>
+      <summary data-icon="list-bullets">Find Object <span class="editor-count" id="objectCount"></span></summary>
+    <div id="listTools">
+      <input type="search" id="inSearch" placeholder="Name or ID…" aria-label="Search objects" />
+      <select id="selCategory" aria-label="Filter objects by type">
+        <option value="">All types</option><option value="building">Buildings</option>
+        <option value="pier">Piers</option>
+        <option value="car">Cars</option><option value="foliage">Foliage</option>
+        <option value="flat">Pads / drives</option><option value="fence">Fences</option>
+        <option value="prop">Props</option><option value="beach">Beach props</option>
+        <option value="added">Added by me</option>
+      </select>
+    </div>
+    <div id="objectList"></div>
+    </details>
+    <h2 data-icon="sliders">Selection</h2>
     <div id="selName">Nothing selected</div>
     <div id="selMeta">Click a house, tree, car or prop.</div>
     <div id="transformWrap" hidden>
@@ -759,17 +785,17 @@
       <button id="btnRotR" title="E">⟳ 15° (E)</button>
       <button id="btnFocus" title="F">Focus (F)</button>
     </div>
-    <div id="foundationControls" hidden>
-      <div class="section-title">Building plot</div>
+    <details id="foundationControls" class="editor-fold" data-tone="terrain" hidden>
+      <summary data-icon="mountains">Building plot</summary>
       <div class="row">
         <button id="btnFoundationRaise" type="button">Raise house level</button>
         <button id="btnFoundationFlatten" type="button">Flatten plot</button>
       </div>
       <button id="btnFlattenGrass" type="button" style="width:100%;margin:0 0 10px"
         title="Level the terrain under this building’s footprint">Flatten grass under building</button>
-    </div>
-    <div id="buildingInteriorControls" hidden>
-      <div class="section-title">Building Interior</div>
+    </details>
+    <details id="buildingInteriorControls" class="editor-fold" data-tone="objects" hidden>
+      <summary data-icon="house">Building interior</summary>
       <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
         <label class="check" style="display:flex;gap:7px;align-items:center;margin-bottom:6px;">
           <input type="checkbox" id="chkBuildingInterior" /> Enable interior
@@ -778,9 +804,9 @@
           <label>Interior type <select id="selBuildingInterior" disabled></select></label>
         </div>
       </div>
-    </div>
-    <div id="garageControls" hidden>
-      <div class="section-title">Garage &amp; Vehicle Storage</div>
+    </details>
+    <details id="garageControls" class="editor-fold" data-tone="roads" hidden>
+      <summary data-icon="car-profile">Garage &amp; vehicle storage</summary>
       <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
         <label class="check" style="display:flex;gap:7px;align-items:center;margin-bottom:6px;">
           <input type="checkbox" id="chkGarageEnabled" /> Enable as Garage (store vehicles)
@@ -810,11 +836,14 @@
           </div>
         </div>
       </div>
-    </div>
-    <div id="parkingSpotsControls" hidden></div>
+    </details>
+    <details id="editorParkingFold" class="editor-fold" data-tone="roads" hidden>
+      <summary data-icon="car-profile">Parking spots</summary>
+      <div id="parkingSpotsControls" hidden></div>
+    </details>
     <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
-    <div id="padPanel" hidden>
-      <div class="section-title">Ground pad</div>
+    <details id="padPanel" class="editor-fold" data-tone="terrain" hidden>
+      <summary data-icon="squares-four">Ground pad</summary>
       <div class="fields" id="padFields">
         <label>Mode<select id="padMode"><option value="auto">Auto trim</option><option value="original">Original</option><option value="hidden">Hidden</option></select></label>
         <label>Setback (m)<input id="padSetback" type="number" min="0" max="3" step="0.05"></label>
@@ -825,28 +854,20 @@
       </div>
       <label class="check" id="drivewayField" hidden><input type="checkbox" id="autoDriveway"> Connect driveway to street</label>
       <div class="inspector-meta" id="padStatus" role="status"></div>
+    </details>
     </div>
-    </div>
-    <div class="section-title">Find object</div>
-    <div id="listTools">
-      <input type="text" id="inSearch" placeholder="Search objects…" />
-      <select id="selCategory">
-        <option value="">All types</option><option value="building">Buildings</option>
-        <option value="pier">Piers</option>
-        <option value="car">Cars</option><option value="foliage">Foliage</option>
-        <option value="flat">Pads / drives</option><option value="fence">Fences</option>
-        <option value="prop">Props</option><option value="beach">Beach props</option>
-        <option value="added">Added by me</option>
-      </select>
-    </div>
-    <div id="objectList"></div>
   </div>
   <div id="roadInspectorWrap" hidden style="display:flex;flex-direction:column;flex:none">
-    <h2>ROAD INSPECTOR</h2>
+    <details class="editor-fold" data-tone="roads" open>
+      <summary data-icon="list-bullets">Island roads <span class="editor-count" id="roadListCount"></span></summary>
+      <div id="roadList"></div>
+    </details>
+    <h2 data-icon="road-horizon">Road Inspector</h2>
     <div id="roadSelName" class="inspector-name">No road selected</div>
     <div id="roadSelMeta" class="inspector-meta">Click a road or start drawing.</div>
     <div id="roadInspectorControls" hidden>
-      <div class="section-title">Road</div>
+      <details class="editor-fold" data-tone="roads">
+        <summary data-icon="road-horizon">Street type &amp; bridge</summary>
       <label class="road-field">Name
         <input type="text" id="inRoadName" />
       </label>
@@ -869,7 +890,9 @@
       <label class="road-field">Bridge height (m)
         <input id="inBridgeHeight" type="number" min="0.25" max="6" step="0.1" value="0.85">
       </label>
-      <div class="section-title">Sidewalk &amp; median</div>
+      </details>
+      <details class="editor-fold" data-tone="coast">
+        <summary data-icon="tree">Sidewalks &amp; medians</summary>
       <label class="road-field">Sidewalk Style (O cycles)
         <select id="selRoadSidewalk"></select>
       </label>
@@ -893,7 +916,9 @@
           <input type="range" id="inRoadTreeSpacing" min="0" max="100" step="1" value="66" style="width:100%" />
         </label>
       </div>
-      <div class="section-title">Building placement</div>
+      </details>
+      <details class="editor-fold" data-tone="shops">
+        <summary data-icon="buildings">Populate buildings</summary>
       <label class="road-field">
         <span class="field-head"><span class="field-name">Homes Setback</span><span class="field-value" id="homeSetbackVal">3.2m</span></span>
         <input type="range" id="inHomeSetback" min="0" max="20" step="0.5" value="3.2" style="width:100%" />
@@ -912,7 +937,21 @@
         <span class="field-hint">Higher = more · 100% fills every lot</span>
         <input type="range" id="inCommerceSpacing" min="0" max="100" step="1" value="90" style="width:100%" />
       </label>
-      <div class="section-title">Road options</div>
+
+      <div class="row">
+        <button id="btnAddCommerce" title="Fill empty spaces along this road with commercial buildings (never removes manual buildings). (C)">Add Commerce (C)</button>
+        <button id="btnAddResidential" title="Fill empty spaces along this road with residential houses (never removes manual buildings). (H)">Add Residential (H)</button>
+      </div>
+      <div class="road-checks inspector-options" style="margin-top:6px">
+        <label class="check" title="Preview road-aligned empty building plots along the selected road"><input type="checkbox" id="chkRoadPlotPreview" /> Preview plots</label>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <button id="btnPopulatePlots" class="primary" title="Fill only the empty preview plots along this road using each plot's painted zone (leaves manual buildings untouched)">Populate Plots (by Zone)</button>
+      </div>
+      <div id="roadPlotSummary" class="field-hint" style="margin-top:4px" hidden></div>
+      </details>
+      <details class="editor-fold" data-tone="zones">
+        <summary data-icon="path">Nodes &amp; road options</summary>
       <button id="btnRoadCulDeSac">Add cul-de-sac at selected endpoint</button>
       <div class="road-checks inspector-options">
         <label class="check"><input type="checkbox" id="chkRoadSmooth" /> Smooth organic curve (G)</label>
@@ -925,26 +964,13 @@
         <button id="btnInsertNode" title="Insert a new bend point. Press N over the map to aim on the selected section.">+ Node (N)</button>
         <button id="btnSplitRoad" title="Split road into two at selected middle node (P)">Split (P)</button>
       </div>
-      <div class="section-title">Generate buildings along this road</div>
-      <div class="row">
-        <button id="btnAddCommerce" title="Fill empty spaces along this road with commercial buildings (never removes manual buildings). (C)">Add Commerce (C)</button>
-        <button id="btnAddResidential" title="Fill empty spaces along this road with residential houses (never removes manual buildings). (H)">Add Residential (H)</button>
-      </div>
-      <div class="road-checks inspector-options" style="margin-top:6px">
-        <label class="check" title="Preview road-aligned empty building plots along the selected road"><input type="checkbox" id="chkRoadPlotPreview" /> Preview plots</label>
-      </div>
-      <div class="row" style="margin-top:4px">
-        <button id="btnPopulatePlots" class="primary" title="Fill only the empty preview plots along this road using each plot's painted zone (leaves manual buildings untouched)">Populate Plots (by Zone)</button>
-      </div>
-      <div id="roadPlotSummary" class="field-hint" style="margin-top:4px" hidden></div>
       <div class="row danger-row">
         <button id="btnDeleteNode" class="danger" title="Remove only the selected vertex (Backspace)">Del Vertex (Backspace)</button>
         <button id="btnDeleteSection" class="danger" title="Remove the selected span between vertices (Delete)" disabled>Del Section (Del)</button>
         <button id="btnDeleteRoad" class="danger" title="Delete entire road (0)">Del Road (0)</button>
       </div>
+      </details>
     </div>
-    <h2>Island roads</h2>
-    <div id="roadList"></div>
   </div>
   <div id="terrainInspectorWrap" hidden style="display:flex;flex-direction:column;flex:none">
     <h2>COASTLINE VERTEX</h2>
@@ -1108,6 +1134,7 @@ import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
+import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
 import { paintGrassCuts } from "./game3d/flatten-brush.js";
@@ -2920,6 +2947,7 @@ function refreshList() {
     if (btn === next) next = next.nextElementSibling;
     else list.insertBefore(btn, next);
   }
+  $("objectCount").textContent = buttons.size.toLocaleString();
   if (!buttons.size) list.innerHTML = `<div style="font-size:13px;color:#a9bacd;padding:8px">No objects match.</div>`;
 }
 
@@ -5404,6 +5432,7 @@ function setEditorMode(mode) {
   const isRoads = editorMode === "roads";
   const isTerrain = editorMode === "terrain";
   const isZones = editorMode === "zones";
+  document.body.dataset.editorMode = editorMode;
   setPlacing(null);
   clearSelection();
   roadEditor.setActive(isRoads);
@@ -5697,6 +5726,7 @@ function refreshRoadUI() {
 
   const list = $("roadList");
   const roads = Array.isArray(currentRoads.paths) ? currentRoads.paths : [];
+  $("roadListCount").textContent = roads.length.toLocaleString();
   rebuildRoadPlotOverlay();
   list.innerHTML = "";
   if (!roads.length) {
@@ -6438,12 +6468,21 @@ $("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
 sizeBeachPropBrush();
 const assetPaletteGroups = [];
-function addAssetPaletteGroup(body, name, items, open = false) {
+function addAssetPaletteGroup(body, name, items, open = false, shelf = "", aliases = "") {
   if (!items.length) return;
   const details = document.createElement("details");
   details.open = open;
   const summary = document.createElement("summary");
   summary.textContent = name;
+  if (shelf) {
+    details.className = "editor-fold";
+    details.dataset.tone = shelf;
+    summary.dataset.icon = ASSET_SHELVES.find(([key]) => key === shelf)[2];
+  }
+  const count = document.createElement("span");
+  count.className = "editor-count";
+  count.textContent = items.length;
+  summary.append(count);
   const grid = document.createElement("div");
   grid.className = "grid";
   const buttons = [];
@@ -6451,41 +6490,69 @@ function addAssetPaletteGroup(body, name, items, open = false) {
     const btn = document.createElement("button");
     btn.textContent = item.label;
     btn.title = `Place: ${item.label}`;
-    btn.dataset.search = `${item.label} ${item.type} ${name}`.toLowerCase();
+    btn.dataset.search = `${item.label} ${item.type} ${name} ${aliases}`.toLowerCase();
     btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
     grid.appendChild(btn);
     buttons.push(btn);
   }
   details.append(summary, grid);
   body.appendChild(details);
-  if (body.id === "paletteBody") assetPaletteGroups.push({ details, buttons, defaultOpen: open });
+  if (body.id === "paletteBody") assetPaletteGroups.push({ details, buttons, count, shelf, wasOpen: open });
 }
 const allFoliageAssets = ASSETS.flatMap(({ items }) => items).filter(isFoliagePaletteAsset);
 addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
   allFoliageAssets.filter(({ type }) => palmBrushTypes.includes(type)), true);
 addAssetPaletteGroup($("foliagePaletteBody"), "Other trees, plants and hedges",
   allFoliageAssets.filter(({ type }) => !isPalmAsset(type)), true);
-for (const section of ASSET_PALETTE) {
-  addAssetPaletteGroup($("paletteBody"), section.section,
-    section.items.filter((item) => !isFoliagePaletteAsset(item)), section.categoryId === "family");
+const shelfOrder = new Map(ASSET_SHELVES.map(([key], index) => [key, index]));
+const groupedAssets = groupEditorAssets(ASSET_PALETTE).sort((a, b) => shelfOrder.get(a.shelf) - shelfOrder.get(b.shelf));
+for (const { shelf, label, search, items } of groupedAssets) {
+  addAssetPaletteGroup($("paletteBody"), label,
+    items.filter(item => !isFoliagePaletteAsset(item)), false, shelf, search);
 }
+let activeShelf = "all";
+let wasSearchingAssets = false;
+for (const [key, label, icon] of ASSET_SHELVES) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.dataset.shelf = key;
+  button.dataset.tone = key;
+  button.dataset.icon = icon;
+  button.setAttribute("aria-pressed", String(key === activeShelf));
+  button.addEventListener("click", () => {
+    activeShelf = key;
+    for (const sibling of $("assetShelves").children) sibling.setAttribute("aria-pressed", String(sibling === button));
+    filterAssetPalette();
+    $("palette").scrollTop = 0;
+  });
+  $("assetShelves").append(button);
+}
+
 function filterAssetPalette() {
   const terms = $("assetSearch").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const searching = terms.length > 0;
   let matches = 0;
-  for (const { details, buttons, defaultOpen } of assetPaletteGroups) {
+  for (const group of assetPaletteGroups) {
+    const { details, buttons, count, shelf } = group;
     let groupMatches = 0;
     for (const btn of buttons) {
-      const match = !searching || terms.every((term) => btn.dataset.search.includes(term));
+      const match = !searching || terms.every(term => btn.dataset.search.includes(term));
       btn.hidden = !match;
       if (match) groupMatches++;
     }
-    details.hidden = groupMatches === 0;
-    details.open = searching ? groupMatches > 0 : defaultOpen;
-    matches += groupMatches;
+    if (searching && !wasSearchingAssets) group.wasOpen = details.open;
+    if (searching) details.open = groupMatches > 0;
+    else if (wasSearchingAssets) details.open = group.wasOpen;
+    details.hidden = (activeShelf !== "all" && shelf !== activeShelf) || groupMatches === 0;
+    count.textContent = groupMatches;
+    if (!details.hidden) matches += groupMatches;
   }
-  $("paletteNoResults").hidden = !searching || matches > 0;
+  wasSearchingAssets = searching;
+  $("assetMatches").textContent = matches.toLocaleString() + (matches === 1 ? " asset" : " assets");
+  $("paletteNoResults").hidden = matches > 0;
 }
+filterAssetPalette();
 $("assetSearch").addEventListener("input", filterAssetPalette);
 $("assetSearch").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.currentTarget.value) {
@@ -7004,6 +7071,7 @@ parkingManager = createParkingSpotManager({
 });
 function refreshParkingSpotsUI(rec) {
   parkingManager?.refresh(rec);
+  $("editorParkingFold").hidden = $("parkingSpotsControls").hidden;
 }
 
 $("inSearch").addEventListener("input", refreshList);
@@ -7261,6 +7329,11 @@ addEventListener("keydown", (e) => {
   }
   const brushSlider = document.activeElement === $("brushRadius") || document.activeElement === $("landBlend");
   if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !brushSlider) return;
+  if (key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && editorMode === "objects" && $("assetSearch").getClientRects().length) {
+    e.preventDefault();
+    $("assetSearch").focus();
+    return;
+  }
   if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (!e.repeat) {
       if (key === "c") { setEditorMode("terrain"); return; }
