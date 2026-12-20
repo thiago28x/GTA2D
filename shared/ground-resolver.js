@@ -10,6 +10,7 @@ import { landParts } from "./island-map-schema.js";
 import { landHeight, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
+import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
@@ -1429,6 +1430,12 @@ function computeGround(map, options, extraSites, overrides, signature) {
 
   // ---- walkways / fence openings -----------------------------------------
   const openingPolygons = [];
+  // Public coastal walks are open passage, not part of private lot fences.
+  for (const walk of map.terrain?.walkways || []) {
+    if (walk.surface !== "promenade") continue;
+    const ribbon = roadRibbon(sampleWalkway(walk.points), walk.width / 2 + 0.24);
+    if (ribbon) openingPolygons.push([[ribbon]]);
+  }
   for (const surface of surfaces) {
     if (!surface.allowed?.length) continue;
     if (surface.role === "walkway" || /walk|drive|porch-walk|guestpair|lotwalk/i.test(String(surface.entry.id))) {

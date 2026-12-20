@@ -1,5 +1,6 @@
-import { getPierDefs, isOnLandOrBridge } from "../shared/island-math.js";
+import { getPierDefs, isOnLandOrBridge, landHeight, onCustomLand } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID } from "../shared/regions.js";
+import { sampleWalkway } from "../shared/island-walks.js";
 
 // These are scenery actors, not room pedestrians or mission participants.
 // Offsets are local to the two authored piers; missing/deleted piers remove
@@ -23,8 +24,56 @@ const SCENES = [
   },
 ];
 
+// A small local-only crowd follows the editable walk geometry. Do not add
+// traffic-style simulation/persistent NPCs just to dress this frontage.
+function createPromenadeActivity(map) {
+  const walk = map.terrain?.walkways?.find((entry) =>
+    entry.id === "vk-seagrape-promenade" && entry.surface === "promenade");
+  if (!walk) return () => [];
+  const route = sampleWalkway(walk.points);
+  const stations = [0];
+  for (let i = 1; i < route.length; i++) {
+    const [x,z] = route[i], [px,pz] = route[i - 1];
+    stations.push(stations[i - 1] + Math.hypot(x-px,z-pz));
+  }
+  const length = stations.at(-1);
+  if (length < 10) return () => [];
+  const [cx,cz] = route[Math.floor(route.length/2)];
+  const actors = [
+    { key:"jogger", body:"jogger_woman", speed:2.4, lane:-.72, phase:6.3, pose:"run" },
+    { key:"runner", body:"swimmer_max", speed:2.08, lane:.70, phase:23.8, pose:"run" },
+    { key:"coral", body:"bikini_coral", speed:.92, lane:1.26, phase:36.7, pose:"walk" },
+    { key:"turquoise", body:"bikini_turquesa", speed:.83, lane:1.45, phase:16.9, pose:"walk" },
+  ];
+  return (playerX, playerZ, nowMs) => {
+    if (Math.hypot(playerX-cx,playerZ-cz) > 49) return [];
+    return actors.flatMap((actor) => {
+      const travel = (nowMs / 1000) * actor.speed + actor.phase;
+      const span = length - 3.6, loop = ((travel % (span * 2)) + span * 2) % (span * 2);
+      const forward = loop < span;
+      const progress = 1.8 + (forward ? loop : span*2-loop);
+      const i = Math.max(1,stations.findIndex((v) => v >= progress));
+      const a = route[i-1], b = route[i];
+      const dx = b[0]-a[0], dz = b[1]-a[1], segment = stations[i]-stations[i-1];
+      if (segment <= .0001) return [];
+      const t = (progress-stations[i-1])/segment;
+      // Lateral offsets keep the jogger lane away from the shoreline walkers.
+      const lane = actor.lane * Math.min(1,walk.width/4.2);
+      const x = a[0]+dx*t-dz/segment*lane, z = a[1]+dz*t+dx/segment*lane;
+      if (!map.terrain?.polygon || !onCustomLand(x,z,.35,map.terrain)) return [];
+      return [{ id:"waterfront_promenade_" + actor.key, presetId:actor.body, x,z,
+        heading:Math.atan2(dx,dz)+(forward?0:Math.PI), pose:actor.pose,
+        animPhase:travel * (actor.pose === "run" ? 5.9 : 5.3),
+        // NpcRenderer adds its normal .04m standing offset.
+        floorY:landHeight(x,z,map)+.018,
+      }];
+    });
+  };
+}
+
 export function createWaterfrontActivity(regionId, map) {
   if (regionId !== DEFAULT_REGION_ID || !map?.objects?.length) return () => [];
+  const promenade = createPromenadeActivity(map);
   const defs = getPierDefs(map);
   const scenes = SCENES.flatMap(({ pier: id, actors, range }) => {
     const pier = defs.find((obj) => obj.id === id);
@@ -54,7 +103,7 @@ export function createWaterfrontActivity(regionId, map) {
 
   return (playerX, playerZ, nowMs) => {
     const seconds = nowMs / 1000;
-    return scenes.flatMap((scene) => {
+    const pierActors = scenes.flatMap((scene) => {
       // Meshes get disposed by NpcRenderer when they leave this local budget.
       if (Math.hypot(playerX - scene.x, playerZ - scene.z) > scene.range) return [];
       return scene.actors.map((actor) => {
@@ -80,5 +129,6 @@ export function createWaterfrontActivity(regionId, map) {
         };
       });
     });
+    return pierActors.concat(promenade(playerX, playerZ, nowMs));
   };
 }

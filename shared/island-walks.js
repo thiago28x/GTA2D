@@ -1,4 +1,4 @@
-export const WALK_SURFACES = new Set(["brick","gravel","concrete","boardwalk"]);
+export const WALK_SURFACES = new Set(["brick","gravel","concrete","boardwalk","promenade"]);
 export const WALK_COLORS = Object.freeze({
   Sand: "#e5c794", Clay: "#c47253", Slate: "#72829a", Moss: "#8d9d68", Ivory: "#e5e1d3",
 });

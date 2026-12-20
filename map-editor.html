@@ -3698,11 +3698,13 @@ const fenceEditor = createFenceEditor({
   readGround: () => siteGround,
   commitPaths(walkways) {
     const needsCoast = !currentTerrain.polygon;
+    const publicWalks = walks => (walks || []).filter(w => w.surface === "promenade");
+    const rerouteFences = JSON.stringify(publicWalks(currentTerrain.walkways)) !== JSON.stringify(publicWalks(walkways));
     if (needsCoast) terrainEditor.ensurePolygon();
     if (walkways.length) currentTerrain.walkways = walkways;
     else delete currentTerrain.walkways;
     island.rebuildWalkways({terrain: currentTerrain});
-    pushHistory({refreshGround: needsCoast});
+    pushHistory({refreshGround: needsCoast || rerouteFences});
   },
   commit(ground, objectId) {
     if (objectId) {
