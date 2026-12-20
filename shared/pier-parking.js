@@ -21,7 +21,7 @@ export function pierParkingSize(spot) {
   return size;
 }
 
-function berthsOverlap(a, aSize, b, bSize, padding = 0) {
+export function parkingFootprintsOverlap(a, aSize, b, bSize, padding = 0) {
   const axes = ({ heading }) => [[Math.cos(heading), -Math.sin(heading)], [Math.sin(heading), Math.cos(heading)]];
   const aAxes = axes(a), bAxes = axes(b);
   const dot = ([x, z], [u, v]) => x * u + z * v;
@@ -36,7 +36,7 @@ function berthsOverlap(a, aSize, b, bSize, padding = 0) {
 // use the same surface checks as watercraft gameplay.
 export function isPierParkingClear(pose, size, map) {
   if (![pose.x, pose.z, pose.heading].every(Number.isFinite)) return false;
-  if (getPierDefs(map, true).some(pier => berthsOverlap(pose, size,
+  if (getPierDefs(map, true).some(pier => parkingFootprintsOverlap(pose, size,
     { x: pier.x, z: pier.zCenter, heading: pier.rotY }, pier, 0.1))) return false;
   const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
   const w = size.width * 0.5 + 0.1, l = size.length * 0.5 + 0.1;
@@ -72,7 +72,7 @@ export function findOpenPierBerth(entry, spot, otherSpots, map) {
         const headingOffset = out > 0 ? 0 : Math.PI;
         const pose = localOffsetToWorldSpot(entry, { offset, headingOffset });
         if (!isPierParkingClear(pose, size, map) || others.some(other =>
-          berthsOverlap(pose, size, other, other.size, 0.35))) continue;
+          parkingFootprintsOverlap(pose, size, other, other.size, 0.35))) continue;
         return { offset, headingOffset };
       }
     }
@@ -104,7 +104,7 @@ export function addAuthoredPierParking(vehicles, map, rng) {
       const x = Math.round(pose.x * 100) / 100, z = Math.round(pose.z * 100) / 100;
       const heading = Math.round(pose.heading * 1000) / 1000;
       if (!isPierParkingClear({ x, z, heading }, boatSize(spec), map)) continue;
-      if (parked.some(other => berthsOverlap(pose, boatSize(spec), other,
+      if (parked.some(other => parkingFootprintsOverlap(pose, boatSize(spec), other,
         boatSize(getVehicleSpec(other.modelId)), 0.3))) continue;
       const vehicle = { modelId: picked.modelId, colorHex: picked.colorHex ?? null, x, z, heading,
         respawnDelay: spot.respawnDelay };

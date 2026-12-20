@@ -70,6 +70,7 @@ export function createQuickParkingPicker({ root, findOwner, findSpot, chooseMode
   function apply(id) {
     if (!current) return;
     const message = chooseModel(current.ownerId, current.spotId, id);
+    if (!current) return; // A model that needs more room starts map placement.
     render();
     note.textContent = message || (id ? "Specific model selected at 100% spawn chance." : "Automatic vehicle selection restored.");
     if (message) note.classList.add("warning");
@@ -116,7 +117,7 @@ export function createQuickParkingPicker({ root, findOwner, findSpot, chooseMode
       current = { ownerId, spotId };
       root.hidden = false;
       input.value = "";
-      note.textContent = "Pick a specific model or keep the spot automatic.";
+      note.textContent = "Drag the outline on the map to move this spot.";
       note.classList.remove("warning");
       render();
       const w = root.offsetWidth, h = root.offsetHeight;
