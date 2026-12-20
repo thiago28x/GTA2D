@@ -109,11 +109,16 @@ test("killed dismounted officers leave their original parked cruiser until norma
     Object.assign(p.law, { stars: 2, points: RESPONSE[1][0], dispatch: 20, last: { x: p.x, z: p.z } });
     police.stepUnit(unit, p, 0, true);
     expect(unit.car).toBe(false);
-    const live = room.buildSnapshotFor(p.id).snapshot.police.units.map(unpackUnit)[0];
-    expect(live.parked).toBeDefined();
+    const cruiser = room.vehicles.get(unit.parkedVehicleId);
+    expect(cruiser?.modelId).toBe(heavy ? "policeSUV" : "policeCruiser");
+    const first = room.buildSnapshotFor(p.id);
+    expect(first.newVehicleMetas.some(meta => meta.n === cruiser.netId)).toBe(true);
+    expect(first.snapshot.police.units.map(unpackUnit)[0].parked).toBeUndefined();
     const probe = { heavy: false, heading: 0 };
-    expect(police.carBlockedAt(probe, live.parked)).toBe(true);
+    expect(police.carBlockedAt(probe, cruiser)).toBe(true);
 
+    // The parked cruiser is now physical cover. Aim from the officer side.
+    Object.assign(p, { x: unit.x + 2, z: unit.z });
     unit.hp = 1;
     p.heading = Math.atan2(unit.x - p.x, unit.z - p.z);
     expect(room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading })).toBe(true);
@@ -122,24 +127,80 @@ test("killed dismounted officers leave their original parked cruiser until norma
     p.nextPoliceTick = null;
     const after = room.buildSnapshotFor(p.id).snapshot.police;
     const body = after.people.map(unpackPedestrian).find(n => n.id === unit.id);
-    expect(body).toMatchObject({ dead: true, routineId: "police_patrol", heavy, parked: live.parked });
+    expect(body).toMatchObject({ dead: true, routineId: "police_patrol" });
+    expect(body.parked).toBeUndefined();
     expect(after.units.map(unpackUnit).some(u => u.id === unit.id)).toBe(false);
     expect(room.combat.targets(p).some(t => t.id === unit.id)).toBe(false);
-    expect(police.carBlockedAt(probe, live.parked)).toBe(true);
+    expect(police.carBlockedAt(probe, cruiser)).toBe(true);
 
     police.step(13);
     p.nextPoliceTick = null;
     expect(room.buildSnapshotFor(p.id).snapshot.police.people.map(unpackPedestrian)
       .some(n => n.id === unit.id)).toBe(false);
-    expect(police.carBlockedAt(probe, live.parked)).toBe(false);
+    expect(room.vehicles.get(cruiser.netId)).toBeNull();
+    expect(police.carBlockedAt(probe, cruiser)).toBe(false);
   }
+});
+
+test("empty pursuit cruisers become ordinary vehicles and outlive the responder when taken", async () => {
+  for (const heavy of [false, true]) {
+    const { room, p } = await setup();
+    const police = room.police;
+    police.report(p, heavy ? RESPONSE[3][0] : RESPONSE[1][0]);
+    police.dispatch(p, []);
+    const [unit] = police.units;
+    expect(unit).toMatchObject({ car: true, heavy });
+    expect(room.vehicles.vehicles.size).toBe(0); // Occupied pursuit car is not enterable.
+    Object.assign(unit, { x: start.x + 2, z: start.z, heading: 0, speed: 0 });
+    police.stepUnit(unit, p, 0, true);
+    const car = room.vehicles.get(unit.parkedVehicleId);
+    expect(room.vehicles.vehicles.size).toBe(1);
+    expect(car).toMatchObject({ modelId: heavy ? "policeSUV" : "policeCruiser",
+      x: start.x + 2, z: start.z, heading: 0, state: VEHICLE_STATE.PARKED, respawnDelay: 0 });
+    expect(car.ownedVehicleId).toBeNull();
+    expect(unit.car).toBe(false);
+    p.x = car.x - 10;
+    expect(room.handleVehicleEnter(p.id, car.netId)).toMatchObject({ ok: false, code: "TOO_FAR" });
+    p.x = car.x - 1;
+    expect(room.handleVehicleEnter(p.id, car.netId).ok).toBe(true);
+    expect(room.handleVehicleEnter(p.id, car.netId).ok).toBe(false);
+    expect(p.vehicleId).toBe(car.netId);
+    expect(p.law.stars).toBe(heavy ? 5 : 4); // Normal police-vehicle theft heat.
+    police.clear(p, "ESCAPED");
+    expect(police.units).toHaveLength(0);
+    room.vehicles.step(.05, 10, room.players);
+    expect(room.vehicles.get(car.netId)).toBe(car);
+    expect(car.driverId).toBe(p.id);
+
+    room.handleVehicleExit(p.id);
+    room.vehicles.step(.05, 11, room.players);
+    expect(room.vehicles.get(car.netId)).toBe(car); // Can get back in while nearby.
+    p.x += 220;
+    room.vehicles.step(.05, 12, room.players);
+    expect(room.vehicles.get(car.netId)).toBeNull();
+    expect(room.vehicles.pendingRespawns).toHaveLength(0);
+  }
+});
+
+test("retiring a living responder removes their unclaimed cruiser", async () => {
+  const { room, p } = await setup();
+  const police = room.police;
+  police.report(p, RESPONSE[1][0]);
+  police.dispatch(p, []);
+  const [unit] = police.units;
+  Object.assign(unit, { x: start.x + 2, z: start.z, heading: 0, speed: 0 });
+  police.stepUnit(unit, p, 0, true);
+  expect(room.vehicles.get(unit.parkedVehicleId)?.driverId).toBeNull();
+  police.clear(p, "ESCAPED");
+  expect(room.vehicles.get(unit.parkedVehicleId)).toBeNull();
+  expect(police.fallenResponders).toHaveLength(0);
 });
 
 test("alive retirement and closed cruisers produce no blue body, and render-only falls expire", async () => {
   const { room, p } = await setup();
   const base = { id: "dispatch_1", owner: p.netId, x: 2, z: p.z, heading: 0, hp: 0 };
   for (const unit of [
-    { ...base, hp: 80, parked: { x: 1, z: p.z, heading: 0 } },
+    { ...base, hp: 80, car: false },
     { ...base, id: "dispatch_2", killed: true, car: true },
   ]) {
     room.police.units.push(unit);
@@ -415,13 +476,12 @@ test("police cruisers separate from active and parked police cars without overla
   expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(3.2);
 
   // Convert unit `a` into a parked cruiser and drive `b` toward it.
-  a.parked = { x: p.x + 10, z: p.z, heading: -Math.PI / 2 };
-  a.car = false;
-  a.x = p.x + 10;
-  a.z = p.z + 2;
+  Object.assign(a, { x: p.x + 10, z: p.z, heading: -Math.PI / 2, stuck: 2.5 });
+  room.police.stepUnit(a, p, 0, false);
+  const parked = room.vehicles.get(a.parkedVehicleId);
   Object.assign(b, { x: p.x + 11.2, z: p.z, heading: -Math.PI / 2, speed: 10 });
   advance(room, 6);
-  expect(Math.hypot(a.parked.x - b.x, a.parked.z - b.z)).toBeGreaterThanOrEqual(3.2);
+  expect(Math.hypot(parked.x - b.x, parked.z - b.z)).toBeGreaterThanOrEqual(3.2);
 });
 
 test("police cruisers drive along their heading without sideways teleporting", async () => {

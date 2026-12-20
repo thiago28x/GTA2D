@@ -1,4 +1,5 @@
 import { isPoliceVehicle } from "./vehicle-catalog.js";
+import { VEHICLE_STATE } from "./protocol.js";
 import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
@@ -154,7 +155,7 @@ export class Police {
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.units = [];
-    this.fallenResponders = []; // Display bodies and any cruisers left parked after dismount.
+    this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
     this.random = Math.random;
     this.sequence = 0;
     this.budget = Math.max(10, room.maxPlayers * 2);
@@ -163,6 +164,7 @@ export class Police {
   }
 
   onVehicleEnter(p, vehicle, approach, wasTraffic) {
+    if (vehicle.pursuitCruiser === "parked") vehicle.pursuitCruiser = "taken";
     if (isPoliceVehicle(vehicle.modelId)) {
       const targetStars = Math.min(p.law.stars + 2, RESPONSE.length);
       this.report(p, RESPONSE[targetStars - 1][0] - p.law.points);
@@ -234,8 +236,16 @@ export class Police {
     }
   }
 
+  discardUnclaimedCruiser(vehicleId) {
+    const car = this.room.vehicles.get(vehicleId);
+    if (car?.pursuitCruiser === "parked" && car.driverId == null) {
+      this.room.vehicles.removeVehicle(car.netId);
+    }
+  }
+
   release(u) {
     const killedOnFoot = u.killed && u.hp <= 0 && !u.car;
+    if (!killedOnFoot || u.patrol) this.discardUnclaimedCruiser(u.parkedVehicleId);
     if (u.patrol) {
       Object.assign(u.patrol, point(u), {
         dispatched: false,
@@ -251,12 +261,14 @@ export class Police {
     } else if (killedOnFoot) {
       // Fresh foot responders have no ambient pedestrian to hand back.
       // Keep their visual identity for the same landing animation, not a live unit.
-      if (this.fallenResponders.length >= MAX_RESPONDER_BODIES) this.fallenResponders.shift();
+      if (this.fallenResponders.length >= MAX_RESPONDER_BODIES) {
+        this.discardUnclaimedCruiser(this.fallenResponders.shift().parkedVehicleId);
+      }
       this.fallenResponders.push({
         id: u.id, ...point(u), heading: u.heading, dead: true,
         presetId: u.heavy ? "police_sgt" : "police_officer",
         routineId: "police_patrol", pose: "idle", animPhase: 0,
-        parked: u.parked, heavy: u.heavy,
+        parkedVehicleId: u.parkedVehicleId,
         remaining: RESPONDER_BODY_SECONDS,
       });
     }
@@ -301,8 +313,7 @@ export class Police {
       const s = distance(r, goal);
       if (s >= score || distance(r, c.last) < 22 || distance(r, c.last) > 52) continue;
       if (
-        this.units.some((u) => distance(u, r) < 8 || (u.parked && distance(u.parked, r) < 8)) ||
-        this.fallenResponders.some((n) => n.parked && distance(n.parked, r) < 8) ||
+        this.units.some((u) => distance(u, r) < 8) ||
         !this.valid(r, 1.55)
       )
         continue;
@@ -394,10 +405,6 @@ export class Police {
     for (const v of this.units) {
       if (v === u) continue;
       if (v.car && carOverlap(pose, u.heavy, v, v.heavy, pad)) return true;
-      if (v.parked && carOverlap(pose, u.heavy, v.parked, v.heavy, pad)) return true;
-    }
-    for (const n of this.fallenResponders) {
-      if (n.parked && carOverlap(pose, u.heavy, n.parked, n.heavy, pad)) return true;
     }
     const nearVehIds = this.room.vehicles.grid.queryRadius(pose.x, pose.z, 5);
     for (const id of nearVehIds) {
@@ -405,7 +412,10 @@ export class Police {
       const w = this.room.vehicles.get(id);
       if (!w || (w.altitude || 0) > 2.5) continue;
       const wr = (w.spec?.radius ?? 1.44) * 0.85;
-      if (carCircleOverlap(pose, u.heavy, w.x, w.z, wr, pad)) return true;
+      const hit = w.pursuitCruiser === "parked"
+        ? carOverlap(pose, u.heavy, w, w.modelId === "policeSUV", pad)
+        : carCircleOverlap(pose, u.heavy, w.x, w.z, wr, pad);
+      if (hit) return true;
     }
     return false;
   }
@@ -430,10 +440,6 @@ export class Police {
     for (const v of this.units) {
       if (v === u) continue;
       if (v.car) check(v.x, v.z, Math.max(0, v.speed));
-      else if (v.parked) check(v.parked.x, v.parked.z, 0);
-    }
-    for (const n of this.fallenResponders) {
-      if (n.parked) check(n.parked.x, n.parked.z, 0);
     }
     for (const id of this.room.vehicles.grid.queryRadius(u.x + fx * 3.5, u.z + fz * 3.5, 5)) {
       if (id === ignoreVehicleId) continue;
@@ -557,10 +563,6 @@ export class Police {
     const cars = [];
     for (const u of this.units) {
       if (u.car) cars.push({ unit: u, pose: u, heavy: u.heavy, movable: !u.block });
-      else if (u.parked) cars.push({ unit: u, pose: u.parked, heavy: u.heavy, movable: false });
-    }
-    for (const n of this.fallenResponders) {
-      if (n.parked) cars.push({ pose: n.parked, heavy: n.heavy, movable: false });
     }
     const tryMove = (pose, heavy, dx, dz) => {
       const nx = pose.x + dx;
@@ -571,7 +573,7 @@ export class Police {
       return true;
     };
 
-    // 1. Police car vs police car (both active cruisers and parked cruisers).
+    // 1. Active police cruiser vs active police cruiser.
     for (let iter = 0; iter < 2; iter++) {
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
@@ -606,10 +608,13 @@ export class Police {
         const w = this.room.vehicles.get(id);
         if (!w || (w.altitude || 0) > 2.5) continue;
         const wr = (w.spec?.radius ?? 1.44) * 0.85;
-        const hit = carCircleOverlap(c.pose, c.heavy, w.x, w.z, wr, 0.02);
+        const parkedCruiser = w.pursuitCruiser === "parked";
+        const hit = parkedCruiser
+          ? carOverlap(c.pose, c.heavy, w, w.modelId === "policeSUV", 0.02)
+          : carCircleOverlap(c.pose, c.heavy, w.x, w.z, wr, 0.02);
         if (!hit) continue;
         const push = hit.depth + 0.02;
-        const wLocked = Boolean(w.damage?.exploded);
+        const wLocked = parkedCruiser || Boolean(w.damage?.exploded);
         const shareC = c.movable && !wLocked ? 0.5 : c.movable ? 1 : 0;
         const shareW = 1 - shareC;
         const okC = shareC > 0 ? tryMove(c.pose, c.heavy, -hit.nx * push * shareC, -hit.nz * push * shareC) : false;
@@ -655,7 +660,22 @@ export class Police {
     u.cooldown -= dt;
     if (u.block && u.age > 7) u.block = false;
     if (u.car && !u.block && (u.stuck > 2.4 || (seen && d < 6.5 && !fast && Math.abs(u.speed) < 4.5))) {
-      u.parked = { ...point(u), heading: u.heading };
+      // The cruiser becomes a regular enterable vehicle only after the officer
+      // vacates it. The live dispatch unit continues on foot and can be retired
+      // independently once a player has taken the car.
+      const cruiser = this.room.vehicles.spawnVehicle({
+        modelId: u.heavy ? "policeSUV" : "policeCruiser",
+        ...point(u), heading: u.heading, state: VEHICLE_STATE.PARKED,
+        tick: this.room.tickCount,
+      });
+      cruiser.pursuitCruiser = "parked";
+      cruiser.parkingSpot = null; // No authored bay or automatic respawn.
+      u.parkedVehicleId = cruiser.netId;
+      // Send the officer's transition with the vehicle spawn instead of
+      // showing their old pursuit-car model until the next police update.
+      for (const observer of this.room.players.values()) {
+        if (distance(observer, cruiser) <= this.room.interestRadius) observer.nextPoliceTick = null;
+      }
       u.car = false;
       const door = forward(u, u.heading + Math.PI / 2, 1.65);
       if (this.valid(door, 0.38)) Object.assign(u, door);
@@ -722,7 +742,11 @@ export class Police {
   step(dt) {
     const { players, vehicles } = this.room;
     if (this.fallenResponders.length) {
-      this.fallenResponders = this.fallenResponders.filter((n) => (n.remaining -= dt) > 0);
+      this.fallenResponders = this.fallenResponders.filter((n) => {
+        if ((n.remaining -= dt) > 0) return true;
+        this.discardUnclaimedCruiser(n.parkedVehicleId);
+        return false;
+      });
     }
     this.people.update(dt, {
       players: [...players.values()],
@@ -830,7 +854,7 @@ export class Police {
       units: send ? units.map(packUnit) : undefined,
       people: send
         ? this.people.npcs.concat(this.fallenResponders)
-            .filter((n) => !n.dispatched && (nearby(n) || (n.parked && nearby(n.parked))))
+            .filter((n) => !n.dispatched && nearby(n))
             .map(packPedestrian)
         : undefined,
     };
