@@ -1,3 +1,4 @@
+import { taxiDepotColliders } from "./taxi-depot.js";
 import { impoundColliders } from "./impound-yard.js";
 import { resolveMapGround } from "./ground-resolver.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
@@ -7,6 +8,7 @@ import {
   getMainRoadZ,
   getNorthRoadBaseZ,
   getNorthRoadZ,
+  FERRIS_DECK,
   getPierDefs,
   getSouthRoadZ,
   isOnLandOrBridge,
@@ -211,6 +213,19 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   if (arch === "badDecisionsDeli") size.bodyParts = badDecisionsDeliBodyParts(factor);
   if (arch === "whisperQuietAirboats") size.bodyParts = whisperQuietAirboatsBodyParts(factor);
   if (arch === "pondHopperAir") size.bodyParts = pondHopperBodyParts(factor);
+  if (recipe?.landmark?.variant === "ferrisPier") {
+    // Keep the path across the deck open between the booths and wheel feet.
+    const parts = [[.6, -2.7, 1.5, 1.3], [6.8, -2.7, 2.6, 2]];
+    const { wheelX, footX, footZ } = FERRIS_DECK;
+    for (const x of [wheelX-footX, wheelX+footX]) {
+      for (const z of [-footZ, footZ]) parts.push([x, z, .94, .86]);
+    }
+    // Keep the low moving cars clear of pedestrians.
+    parts.push([wheelX, 0, 9, 2.6]);
+    size.bodyParts = parts.map(([x, z, w, d]) => ({
+      x: x * factor, z: z * factor, halfW: w * factor / 2, halfD: d * factor / 2, heading: 0,
+    }));
+  }
   if (arch === "noQuestionsStorage") size.bodyParts = noQuestionsStorageBodyParts(factor);
   if (arch === "suddenFoam") size.bodyParts = suddenFoamBodyParts(factor);
   if (arch === "stiltHouse") {
@@ -912,7 +927,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const z = Number(entry.pos?.[2]) || 0;
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
-      colliders.push(...impoundColliders(entry).map((c) => ({ ...c, ownerId: entry.id })));
+      colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)).map((c) => ({ ...c, ownerId: entry.id })));
       const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
       const hasAuthoredSpots = Array.isArray(entry.parkingSpots);
       const queuedSpots = queueAuthoredSpots(entry);

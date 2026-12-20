@@ -1,3 +1,5 @@
+import { canMoveTo } from "../../shared/vehicle-physics.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import {
@@ -41,14 +43,14 @@ describe("Parking spots system", () => {
       .toEqual(new Set(["yellowTaxiCab", "iceCreamTruck"]));
   });
 
-  test("special building recipe defaults match 1-bay / 80% utility rules (3 marked stalls for taxi depot)", () => {
+  test("special building recipe defaults match 1-bay / 80% utility rules (6 marked stalls for taxi depot)", () => {
     for (const key of ["policeStation", "hospital", "fireStation", "cherry_poppers", "impoundYard"]) {
       const defaults = getDefaultParkingSpotsForAssetType(`house:${key}`);
       expect(defaults).toBeArrayOfSize(1);
       expect(defaults[0].spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
     }
     const taxi = getDefaultParkingSpotsForAssetType("house:taxiDepot");
-    expect(taxi).toBeArrayOfSize(3);
+    expect(taxi).toBeArrayOfSize(6);
     for (const s of taxi) {
       expect(s.allowedCategories).toEqual(["taxi"]);
       expect(s.spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
@@ -113,8 +115,8 @@ describe("Parking spots system", () => {
     expect(seenPolice.size).toBeGreaterThanOrEqual(2);
     expect(counts.iceCream).toBeGreaterThan(60);
     expect(counts.iceCream).toBeLessThan(98);
-    expect(counts.taxi).toBeGreaterThan(190); // 3 stalls * 100 * 0.8 = 240
-    expect(counts.taxi).toBeLessThan(285);
+    expect(counts.taxi).toBeGreaterThan(420); // 6 stalls * 100 * 0.8 = 480
+    expect(counts.taxi).toBeLessThan(540);
   });
 
   test("explicitly cleared parkingSpots: [] suppresses spawning for that instance", () => {
@@ -189,6 +191,21 @@ describe("Parking spots system", () => {
     const fresh = [...registry.vehicles.values()].find((v) => v.modelId === "policeCruiser");
     expect(fresh).toBeDefined();
     expect(fresh.damage.exploded).toBe(false);
+  });
+
+  test("all six Vice Key taxi bays and the driveway clear the rotated fence", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const { colliders } = buildIslandStaticLayout({ map });
+    const site = taxiDepotLocation(map);
+    const entry = map.objects.find(o => o.id === site.buildingId);
+    const radius = getVehicleSpec("yellowTaxiCab").radius;
+    const clear = ({ x, z }) => canMoveTo(x, z, colliders, radius, .15, map);
+    expect(site.stalls).toHaveLength(6);
+    for (const stall of site.stalls) expect(clear(stall)).toBe(true);
+    for (let z = 0; z <= 7; z++) {
+      expect(clear(localOffsetToWorldSpot(entry, { offset: [0, z] }))).toBe(true);
+    }
+    expect(clear(localOffsetToWorldSpot(entry, { offset: [0, -3] }))).toBe(false);
   });
 
   test("real vice-key-1.json spawns special service vehicles cleanly without road conflicts", () => {

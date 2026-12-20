@@ -5,6 +5,8 @@ import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getLampSpots } from "../shared/road-furniture.js";
 import { getPierLampSpots } from "./pier.js";
 import { viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
+import { isPoliceVehicle } from "../shared/vehicle-catalog.js";
+import { createPoliceSirenRig } from "./police-siren-lights.js";
 
 // =====================================================================
 // Night lighting — cozy warm sodium street lamps + car headlights /
@@ -278,6 +280,7 @@ export class NightLighting {
     this.facadeLights = null; // lazily populated from nightWindowGlow materials (hotels)
     this.neonLights = null; // lazily populated from nightGlow materials (neon/bulbs/signs)
     this.time = 0;
+    this.lampFactor = 0;
     this.lightReassignTimer = 0;
     this.activeLampCount = 0;
 
@@ -309,6 +312,15 @@ export class NightLighting {
     this.group.add(this.headSpot);
     this.group.add(this.headSpotTarget);
     this.headSpot.target = this.headSpotTarget;
+
+    // Pooled real point lights for the nearest active police sirens.
+    this.sirenLights = Array.from({ length: 3 }, () => {
+      const light = new THREE.PointLight(0xff2238, 0, 16, 1.8);
+      light.position.set(0, -10, 0);
+      this.group.add(light);
+      return light;
+    });
+    this._sirenPos = new THREE.Vector3();
   }
 
   // ---------------------------------------------------------------
@@ -644,6 +656,7 @@ export class NightLighting {
     const key = vehicle.id || vehicle.group.uuid;
     let entry = this.carRigs.get(key);
     if (entry && entry.group !== vehicle.group) {
+      entry.sirenRig?.dispose();
       entry.rig.removeFromParent();
       entry.bodyRig?.removeFromParent();
       this.carRigs.delete(key);
@@ -657,6 +670,13 @@ export class NightLighting {
         entry = this._buildBikeRig(vehicle, bikeSpec);
       } else {
         entry = this._buildCarRig(vehicle);
+      }
+      if (isPoliceVehicle(vehicle.carId)) {
+        entry.sirenRig = createPoliceSirenRig(vehicle, {
+          glowTex: this.glowTex,
+          seed: key,
+          glowLayer: 1,
+        });
       }
       this.carRigs.set(key, entry);
     }
@@ -728,9 +748,10 @@ export class NightLighting {
   }
 
   // ---------------------------------------------------------------
-  update(dt, { worldTime, camera, player, input, vehicles = [], isNpcControlled = () => false }) {
+  update(dt, { worldTime, camera, player, input, vehicles = [], isNpcControlled = () => false, wantedStars = 0, extraSirenVehicles = [] }) {
     this.time += dt;
     const { lamp: lampFactor, headlight: headlightFactor } = nightFactors(worldTime);
+    this.lampFactor = lampFactor;
     const activeVehicle = player?.isInVehicle ? player.vehicle : null;
 
     // Street lamps (shared materials, one set of opacity writes).
@@ -852,6 +873,8 @@ export class NightLighting {
 
     // Cars.
     const seen = new Set();
+    const sirenActive = wantedStars > 0;
+    const activeSirenCandidates = [];
     const updateOne = (vehicle, kind) => {
       if (!vehicle) return;
       const key = vehicle.id || vehicle.group?.uuid;
@@ -861,8 +884,17 @@ export class NightLighting {
       if (!entry) return;
       if (distToPlayer > 85 && vehicle !== activeVehicle) {
         entry.rig.visible = false;
+        if (entry.bodyRig) entry.bodyRig.visible = false;
+        entry.sirenRig?.update(false, this.time);
         entry.prevSpeed = vehicle.speed || 0;
         return;
+      }
+      if (entry.sirenRig) {
+        const copSirenOn = sirenActive && !vehicle.damage?.exploded;
+        entry.sirenRig.update(copSirenOn, this.time, camera, lampFactor);
+        if (copSirenOn && distToPlayer < 48) {
+          activeSirenCandidates.push({ d: distToPlayer, sirenRig: entry.sirenRig });
+        }
       }
       const speed = vehicle.speed || 0;
       const decel = dt > 0 ? (entry.prevSpeed - speed) / dt : 0;
@@ -906,8 +938,31 @@ export class NightLighting {
     // Drop rigs for vehicles that left the world (recycled traffic).
     for (const [key, entry] of this.carRigs.entries()) {
       if (!seen.has(key)) {
+        entry.sirenRig?.dispose();
         entry.rig.removeFromParent();
+        entry.bodyRig?.removeFromParent();
         this.carRigs.delete(key);
+      }
+    }
+
+    // Pool real red/blue point lights onto the nearest active police sirens.
+    for (const extra of extraSirenVehicles) {
+      if (!extra?.sirenRig?.active) continue;
+      const d = player ? Math.hypot(extra.x - player.x, extra.z - player.z) : 0;
+      if (d < 48) activeSirenCandidates.push({ d, sirenRig: extra.sirenRig });
+    }
+    activeSirenCandidates.sort((a, b) => a.d - b.d);
+    for (let i = 0; i < this.sirenLights.length; i++) {
+      const light = this.sirenLights[i];
+      const candidate = activeSirenCandidates[i];
+      if (candidate) {
+        const { sirenRig } = candidate;
+        sirenRig.getActiveLightWorldPos(this._sirenPos);
+        light.position.copy(this._sirenPos);
+        light.color.setHex(sirenRig.getActiveLightColorHex());
+        light.intensity = sirenRig.getActiveLightStrength() * (10 + lampFactor * 20);
+      } else {
+        light.intensity = 0;
       }
     }
 

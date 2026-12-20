@@ -314,6 +314,22 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       break;
     }
     case "countash":{
+      // A narrow smoked bridge opens into the two taller light housings.
+      const housing=[[0,.041],[.29,.041],[.437,.085],[.68,.081],[.83,.075],[.974,.062]];
+      const spans=[...housing.slice(1).reverse().map(([u,h])=>[-u,h]),...housing];
+      surface(body,darkGlass,spans,[-1,1],([u,h],v)=>face(-1,u,.52+v*h,.012),()=>[0,0]);
+      const core=lamp("#ff8539","#ec3440",true);
+      const hex=[[-1,0],[-.55,1],[.55,1],[1,0],[.55,-1],[-.55,-1],[-1,0]];
+      function rearRing(center){
+        // Bevel both edges of the red lens around a brighter, hollow hexagon.
+        const ring=(m,outer,inner)=>surface(body,m,hex,[outer,inner],
+          ([u,v],[w,h,d])=>face(-1,center+u*w,.52+v*h,d),()=>[0,0]);
+        const rim=[.1,.044,.015], shoulder=[.092,.039,.021];
+        const lip=[.074,.028,.021], inside=[.065,.023,.015];
+        ring(tailLight,rim,shoulder);
+        ring(core,shoulder,lip);
+        ring(tailLight,lip,inside);
+      }
       // Wedge: black triangular ducts in the doors and a second inlet above
       // each shoulder. The upper box rises off the deck behind the side glass.
       for(const s of sides){
@@ -334,12 +350,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         for(const x of steps(-1.13,-.659,6))box(trim,.025,.095,.017,x,.759,s*.741);
         sideLine(s,amber,[[1.47,.349],[1.59,.34]],.013);
         sideLine(s,ruby,[[-1.64,.488],[-1.51,.502]],.017);
-        const surround=[[.414,.398],[.38,.57],[.951,.618],[.984,.428],[.74,.389]];
-        facet(-1,trim,surround.map(([x,y])=>[x*s,y]),.029);
-        for(const [u,w,lens] of [[.43,.138,silver],[.584,.195,tailLight],[.799,.146,amber]]){
-          const hi=.526+u*.073;
-          facet(-1,lens,[[s*u,.431],[s*u,hi],[s*(u+w),hi+.01],[s*(u+w),.431]],.041);
-        }
+        for(const u of [.405,.63,.855])rearRing(s*u);
         panel(-1,rubber,s*.333,s*.79,.192,.296,.019);
         tube(.474*s,.225,.038);tube(.607*s,.225,.038);
         sideLine(s,trim,[[-.669,.214],[-.618,.264],[.585,.217],[.74,.232]],.019,.028);

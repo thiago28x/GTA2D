@@ -152,6 +152,11 @@ export function batchVehicleBody(model) {
     boundaries.add(wheel.mesh);
   }
   for (const rotor of model.rotors ?? []) boundaries.add(rotor.group);
+  const lb = model.policeLightbar || model.bodyGroup.userData?.policeLightbar;
+  if (lb) {
+    if (lb.blueMesh) boundaries.add(lb.blueMesh);
+    if (lb.redMesh) boundaries.add(lb.redMesh);
+  }
   model.group.updateMatrixWorld(true);
   batchGroup(model.bodyGroup, boundaries);
 }

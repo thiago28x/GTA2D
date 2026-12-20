@@ -68,6 +68,7 @@ export class WorldVehiclesManager {
         Object.assign(vehicle, {
           group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels, doors: model.doors ?? [],
           rotors: model.rotors ?? [], kickstand: model.kickstand ?? null,
+          policeLightbar: model.policeLightbar || model.group.userData?.policeLightbar || null,
           colorHex: color, appearanceDecal: decal, appearanceWing: wing, modelLights: model.lights, _disposeModel: model.dispose,
         });
         vehicle.group.rotation.order = "YXZ";

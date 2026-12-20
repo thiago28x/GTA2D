@@ -16,6 +16,7 @@ import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
 import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
+import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
 import { batchStaticCity } from "./static-batches.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
@@ -410,6 +411,7 @@ const world = populateIslandWorld(island.poleColliders, {
 });
 batchStaticCity(island, world, { optimizeViceKey: activeRegionId === DOCKSIDE_REGION });
 renderer.scene.add(world.group);
+const animateFerrisWheels = createFerrisAnimation(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
@@ -4450,7 +4452,7 @@ function tick(now) {
       sfxHitNpc(killed);
     },
   });
-  policeView.update(dt, now);
+  policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
   syncNamedNpcs(now);
   missionMarker.tick(dt, player);
   if (missionChoiceUI) {
@@ -4574,6 +4576,8 @@ function tick(now) {
     input,
     vehicles: worldVehicles.list,
     isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+    wantedStars: policeView.wantedStars,
+    extraSirenVehicles: policeView.getActiveSirenRigs(),
   });
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
   harborAfterDark?.updateAudio(audioCtx,sfxMaster,player,timeState.worldTime);
@@ -4608,6 +4612,7 @@ function tick(now) {
   const skipDraw = windowBlurred && now - lastDrawAt < 100;
   if (!skipDraw) {
     lastDrawAt = now;
+    animateFerrisWheels(now);
     if (measureMovement) renderer.renderer.info.reset();
     renderer.render();
   }

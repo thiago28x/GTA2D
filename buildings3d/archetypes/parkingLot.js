@@ -1,9 +1,10 @@
+import { addTaxiDepot } from "./taxiDepot.js";
 import { buildImpoundYard } from "./impoundYard.js";
 import { createFlaredApron } from "../shop-exterior.js";
 import * as THREE from "three";
-import { createDrivewayTexture, createPixelMaterial } from "../textures.js";
+import { createPixelMaterial } from "../textures.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
-import { createStreetlight, createTrashCan, createPottedShrub, createRooftopSign } from "../props.js";
+import { createStreetlight, createTrashCan, createPottedShrub } from "../props.js";
 
 /**
  * Archetype: Paved Parking Lot (Small, Medium, Big)
@@ -70,7 +71,9 @@ export function buildParkingLot(recipe, textures) {
     }
   }
 
-  if (doubleRow) {
+  if (cfg.taxiSign) {
+    addTaxiDepot(root, textures, lineMat);
+  } else if (doubleRow) {
     // Back-to-back or perimeter rows with a central driving aisle
     addStallRow(-d * 0.5 + stallD * 0.5 + 0.55, -1);
     addStallRow(d * 0.5 - stallD * 0.5 - 0.55, 1);
@@ -85,21 +88,6 @@ export function buildParkingLot(recipe, textures) {
   } else {
     // Single row along the back (-Z), open driving apron in front (+Z)
     addStallRow(-d * 0.5 + stallD * 0.5 + 0.55, -1);
-  }
-
-  if (cfg.taxiSign) {
-    const { group: sign } = createRooftopSign({
-      text: "TAXI DEPOT", width: 4.1, height: 0.86,
-      bgColor: "#ffcb37", textColor: "#191d26", postColor: "#252833",
-    });
-    sign.position.set(-2.2, 2.2, -d * 0.5 + 0.45);
-    root.add(sign);
-    const postMat = createPixelMaterial("#252833");
-    for (const x of [-3.9, -0.5]) {
-      const post = createWorldBox(0.14, 2.2, 0.14, postMat);
-      post.position.set(x, 1.1, -d * 0.5 + 0.45);
-      root.add(post);
-    }
   }
 
   // Streetlights & perimeter props
@@ -125,11 +113,13 @@ export function buildParkingLot(recipe, textures) {
     root.add(light);
   }
 
-  const trash = createTrashCan();
-  trash.position.set(w * 0.5 - 0.45, 0.08, -d * 0.5 + 0.55);
-  root.add(trash);
+  if (!cfg.taxiSign) {
+    const trash = createTrashCan();
+    trash.position.set(w * 0.5 - 0.45, 0.08, -d * 0.5 + 0.55);
+    root.add(trash);
+  }
 
-  if (size !== "small") {
+  if (size !== "small" && !cfg.taxiSign) {
     const shrubL = createPottedShrub();
     shrubL.position.set(-w * 0.5 + 0.45, 0.08, d * 0.5 - 0.45);
     root.add(shrubL);

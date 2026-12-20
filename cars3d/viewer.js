@@ -224,6 +224,97 @@ const bikeBeamTex = beamTexture();
 const bikeLightRigs = [];
 let bikeLightsOn = true;
 
+const DAY_BACKGROUND = "#76777a";
+const NIGHT_BACKGROUND = "#0b1020";
+const DAY_LIGHT = {
+  hemiSky: 0xdce4ff, hemiGround: 0x675a8f, hemiIntensity: 0.98,
+  sunColor: 0xfff4de, sunIntensity: 1.6,
+};
+const NIGHT_LIGHT = {
+  hemiSky: 0x3a4d80, hemiGround: 0x141a33, hemiIntensity: 0.45,
+  sunColor: 0x8b9ad0, sunIntensity: 0.12,
+};
+let nightMode = false;
+let bikeLightsBeforeNight = bikeLightsOn;
+
+/** Adds glowing head/tail lamps + a road pool to a car that has no bike rig. */
+function createCarNightLights(entry) {
+  const group = new THREE.Group();
+  group.name = "NightCarLights";
+  group.visible = false;
+  const { length, width, height } = entry.meta;
+  const halfD = length * 0.5;
+  const lampX = width * 0.3;
+  const lampY = Math.min(0.56, height * 0.46);
+
+  const headLensMat = new THREE.MeshBasicMaterial({ color: "#fff3d2", toneMapped: false });
+  const tailLensMat = new THREE.MeshBasicMaterial({ color: "#ff3327", toneMapped: false });
+  const headGlowMat = new THREE.SpriteMaterial({
+    map: bikeGlowTex, color: "#ffdca8", transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  const tailGlowMat = new THREE.SpriteMaterial({
+    map: bikeGlowTex, color: "#ff2a1a", transparent: true, opacity: 0.42,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: bikeGlowTex, color: "#ffdca8", transparent: true, opacity: 0.14,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+
+  const lensGeo = new THREE.BoxGeometry(0.17, 0.09, 0.03);
+  for (const side of [-1, 1]) {
+    const x = side * lampX;
+    const head = new THREE.Mesh(lensGeo, headLensMat);
+    head.position.set(x, lampY, halfD + 0.012);
+    group.add(head);
+    const tail = new THREE.Mesh(lensGeo, tailLensMat);
+    tail.position.set(x, lampY, -halfD - 0.012);
+    group.add(tail);
+
+    const headGlow = new THREE.Sprite(headGlowMat);
+    headGlow.position.set(x, lampY, halfD + 0.06);
+    headGlow.scale.set(0.62, 0.62, 1);
+    group.add(headGlow);
+    const tailGlow = new THREE.Sprite(tailGlowMat);
+    tailGlow.position.set(x, lampY, -halfD - 0.06);
+    tailGlow.scale.set(0.46, 0.46, 1);
+    group.add(tailGlow);
+  }
+
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), poolMat);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.04, halfD + 2.6);
+  pool.scale.set(width * 1.4, Math.max(2.5, length * 0.7), 1);
+  group.add(pool);
+
+  entry.group.add(group);
+  entry.nightLights = group;
+}
+
+function applyNightMode() {
+  const light = nightMode ? NIGHT_LIGHT : DAY_LIGHT;
+  renderer.scene.background.set(nightMode ? NIGHT_BACKGROUND : DAY_BACKGROUND);
+  renderer.hemiLight.color.setHex(light.hemiSky);
+  renderer.hemiLight.groundColor.setHex(light.hemiGround);
+  renderer.hemiLight.intensity = light.hemiIntensity;
+  renderer.sunLight.color.setHex(light.sunColor);
+  renderer.sunLight.intensity = light.sunIntensity;
+
+  if (nightMode) {
+    bikeLightsBeforeNight = bikeLightsOn;
+    bikeLightsOn = true;
+  } else {
+    bikeLightsOn = bikeLightsBeforeNight;
+  }
+  applyBikeLightsState();
+
+  for (const entry of carEntries) {
+    if (entry.nightLights) entry.nightLights.visible = nightMode;
+    if (entry.detailed?.lights) entry.detailed.lights(nightMode);
+  }
+}
+
 function applyBikeLightsState() {
   for (const rigEntry of bikeLightRigs) {
     rigEntry.rig.visible = bikeLightsOn;
@@ -247,7 +338,7 @@ els.btnBikeLights?.addEventListener("click", () => {
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
-  const detailed = buildStockShowCar(carId);
+  const detailed = buildStockShowCar(carId, { lights: false });
   let doors = built.doors;
   if (detailed) {
     detailed.group.rotation.y = -Math.PI / 2;
@@ -294,10 +385,13 @@ CAR_ORDER.forEach((carId, idx) => {
       glowLayer: 0,
     });
     bikeLightRigs.push(bikeRig);
+  } else {
+    createCarNightLights(entryObj);
   }
   carEntries.push(entryObj);
 });
 applyBikeLightsState();
+applyNightMode();
 
 const lots = buildShowroomLayout(carEntries);
 const lotPaint = new THREE.Group();
@@ -860,6 +954,12 @@ window.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   if (e.key.toLowerCase() === "t" && !e.repeat) {
     spawnOnTestTrack();
+    return;
+  }
+  if (e.key.toLowerCase() === "l" && !e.repeat) {
+    nightMode = !nightMode;
+    applyNightMode();
+    renderer.render();
     return;
   }
   if (!activeEntry) return;

@@ -1,3 +1,6 @@
+import { buildFerrisWheel } from "../ferris-wheel.js";
+import { addWaterContacts } from "../water-contact.js";
+import { FERRIS_DECK, PIER_DECK_Y } from "../../shared/island-math.js";
 import * as THREE from "three";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
@@ -67,110 +70,73 @@ function palm(height = 3.2, lean = 0.12) {
 
 function buildFerrisPier(recipe, textures) {
   const root = new THREE.Group();
-  const deckY = 1.15;
-  // pier deck on pilings (no water slab: the map's own water shows through)
-  const deckMat = M("#9a6a42");
-  const deck = createWorldBox(19, 0.24, 5.6, deckMat);
-  deck.position.set(0, deckY, 0);
+  const deckY = PIER_DECK_Y;
+  const {width, length, centerX} = FERRIS_DECK;
+  const deck = createWorldBox(width,.21,length,M("#75472f"));
+  deck.position.set(centerX,deckY-.145,0);
   root.add(deck);
-  const deckEdge = createWorldBox(19.2, 0.3, 0.24, M("#7d5230"));
-  deckEdge.position.set(0, deckY, 2.85);
-  root.add(deckEdge);
-  for (let x = -9; x <= 9; x += 2.25) {
-    for (const z of [-2.5, 2.5]) {
-      const pile = cyl(0.17, 0.2, deckY + 0.7, M("#6a4a2e"), 7);
-      pile.position.set(x, (deckY - 0.5) / 2, z);
-      root.add(pile);
-    }
+  const timber = ["#a37450","#996845","#a97651","#966846"].map(M);
+  for (let i=0; i<65; i++) {
+    // A shallow threshold covers the join without coplanar approach planks.
+    const height = i >= 63 ? .052 : .04;
+    const board = createWorldBox(.39,height,length,timber[i%4]);
+    board.position.set(centerX-width/2+.2+i*.4,deckY-.04+height/2,0);
+    root.add(board);
   }
-  // railing along both edges
-  for (const z of [-2.7, 2.7]) {
-    const rail = createWorldBox(19, 0.08, 0.08, M("#e8e4da"));
-    rail.position.set(0, deckY + 0.95, z);
+  const supports = [];
+  for (const side of [-1,1]) {
+    const edge = createWorldBox(width,.26,.14,M("#70432c"));
+    edge.position.set(centerX,deckY-.13,side*4.57);
+    root.add(edge);
+    const rail = createWorldBox(width,.09,.09,M("#e8e4da"));
+    rail.position.set(centerX,deckY+.92,side*4.4);
     root.add(rail);
-    for (let x = -9.3; x <= 9.3; x += 1.55) {
-      const post = createWorldBox(0.07, 0.95, 0.07, M("#e8e4da"));
-      post.position.set(x, deckY + 0.48, z);
+    for (let i=0;i<=16;i++) {
+      const post = createWorldBox(.09,.92,.09,M("#e8e4da"));
+      post.position.set(centerX+(i-8)*1.6,deckY+.46,side*4.4);
       root.add(post);
     }
-  }
-
-  // observation wheel
-  const wheelR = 5.6;
-  const hubY = deckY + wheelR + 1.1;
-  const wheelX = -4.6;
-  const steel = M("#e8ecf0");
-  const steelDark = M("#9aa39b");
-  for (const side of [-1, 1]) {
-    root.add(beam(
-      new THREE.Vector3(wheelX + side * 3.4, deckY, 0),
-      new THREE.Vector3(wheelX, hubY, 0), 0.17, steelDark
-    ));
-    root.add(beam(
-      new THREE.Vector3(wheelX + side * 3.4, deckY, -1.4),
-      new THREE.Vector3(wheelX, hubY, -0.55), 0.13, steelDark
-    ));
-    root.add(beam(
-      new THREE.Vector3(wheelX + side * 3.4, deckY, 1.4),
-      new THREE.Vector3(wheelX, hubY, 0.55), 0.13, steelDark
-    ));
-  }
-  const hub = cyl(0.42, 0.42, 1.5, M("#c22e3e"), 12);
-  hub.rotation.x = Math.PI / 2;
-  hub.position.set(wheelX, hubY, 0);
-  root.add(hub);
-  const cabinColors = ["#e03428", "#f2c230", "#2ec8c0", "#f27bb5", "#3a7bd5", "#f28c28"];
-  for (const zOff of [-0.55, 0.55]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(wheelR, 0.09, 8, 48), steel);
-    ring.position.set(wheelX, hubY, zOff);
-    ring.castShadow = true;
-    root.add(ring);
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(wheelR * 0.62, 0.06, 8, 40), steel);
-    ring2.position.set(wheelX, hubY, zOff);
-    root.add(ring2);
-  }
-  const cabins = 14;
-  for (let i = 0; i < cabins; i++) {
-    const a = (i / cabins) * Math.PI * 2 + 0.22;
-    const cx = wheelX + Math.cos(a) * wheelR;
-    const cy = hubY + Math.sin(a) * wheelR;
-    for (const zOff of [-0.55, 0.55]) {
-      root.add(beam(
-        new THREE.Vector3(wheelX, hubY, zOff),
-        new THREE.Vector3(cx, cy, zOff), 0.045, steel
-      ));
+    for (let i=-5;i<=5;i++) {
+      const x = centerX + i*2.5, z = side*4.17;
+      const pile = cyl(.19,.22,3,M("#6a4a2e"),9);
+      pile.position.set(x,deckY-1.7,z);
+      root.add(pile);
+      supports.push({x,z,width:.44,depth:.44,top:deckY-.2,bottom:deckY-3.2});
     }
-    const hanger = createWorldBox(0.07, 0.55, 0.07, steelDark);
-    hanger.position.set(cx, cy - 0.28, 0);
-    root.add(hanger);
-    const cabin = createWorldBox(0.95, 0.85, 1.25, M(cabinColors[i % cabinColors.length]));
-    cabin.position.set(cx, cy - 1.0, 0);
-    root.add(cabin);
-    const cabinGlass = createWorldBox(0.99, 0.38, 1.29, M("#22384a"));
-    cabinGlass.position.set(cx, cy - 0.86, 0);
-    root.add(cabinGlass);
-    const cabinRoof = createWorldBox(1.05, 0.12, 1.35, M("#f4f2ea"));
-    cabinRoof.position.set(cx, cy - 0.52, 0);
-    root.add(cabinRoof);
   }
+  root.add(buildFerrisWheel());
   // ticket booth
   const booth = createWorldBox(1.5, 1.7, 1.3, M("#f4f1e6"));
-  booth.position.set(wheelX + 4.6, deckY + 0.85, -1.5);
+  booth.position.set(.6, deckY + 0.85, -2.7);
   root.add(booth);
   const boothRoof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.7, 4), M("#c22e3e"));
   boothRoof.rotation.y = Math.PI / 4;
-  boothRoof.position.set(wheelX + 4.6, deckY + 2.05, -1.5);
+  boothRoof.position.set(.6, deckY + 2.05, -2.7);
   boothRoof.castShadow = true;
   root.add(boothRoof);
   const boothGlass = createWorldBox(1.1, 0.7, 0.08, M("#22384a"));
-  boothGlass.position.set(wheelX + 4.6, deckY + 1.15, -0.82);
+  boothGlass.position.set(.6, deckY + 1.15, -2.02);
   root.add(boothGlass);
+  const ticketTex = signTexture("TICKETS", "#a51e36", "#fff0be", 512, 120);
+  textures.push(ticketTex);
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(1.68,.38,.09),
+    new THREE.MeshLambertMaterial({map:ticketTex}));
+  fascia.position.set(.6,deckY+1.72,-1.77);
+  root.add(fascia);
+  const counter = createWorldBox(1.48,.1,.39,M("#c22e3e"));
+  counter.position.set(.6,deckY+.79,-1.87);
+  root.add(counter);
+  for (const x of [-.08,.6,1.28]) {
+    const trim = createWorldBox(.07,1.58,.07,M("#a51e36"));
+    trim.position.set(x,deckY+.83,-1.96);
+    root.add(trim);
+  }
 
   // pier lights: lamp posts + string lights between them
-  const lampXs = [-8.6, -1.2, 2.8, 5.3, 9.8];
+  const lampXs = [-15.5,-10.8,-6.5,-.3,5.7,9.6];
   const lampTops = [];
   for (const x of lampXs) {
-    for (const z of [2.45]) {
+    for (const z of [4.32]) {
       const pole = cyl(0.06, 0.08, 2.5, M("#2c4a52"), 7);
       pole.position.set(x, deckY + 1.25, z);
       root.add(pole);
@@ -187,9 +153,9 @@ function buildFerrisPier(recipe, textures) {
   const bulbMats = bulbColors.map((c) => createGlowMaterial(c, { intensity: 1.4 }));
   for (let i = 0; i < lampTops.length - 1; i++) {
     const a = lampTops[i], b = lampTops[i + 1];
-    if(i===lampTops.length-2)continue; // Leave the bait-shack fascia clear of the string lights.
     const pts = [];
-    for (let t = 0; t <= 1.001; t += 0.08) {
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
       const p = a.clone().lerp(b, t);
       p.y -= Math.sin(t * Math.PI) * 0.55;
       pts.push(p);
@@ -207,10 +173,10 @@ function buildFerrisPier(recipe, textures) {
 
   // fishing stuff: bait shack, rods, buckets, crates, cooler, benches
   const shack = createWorldBox(2.6, 1.9, 2.0, M("#6fb3a8"));
-  shack.position.set(7.6, deckY + 0.95, -1.45);
+  shack.position.set(6.8, deckY + 0.95, -2.7);
   root.add(shack);
   const shackRoof = createWorldBox(2.95, 0.16, 2.35, M("#8a5f3a"));
-  shackRoof.position.set(7.6, deckY + 1.98, -1.45);
+  shackRoof.position.set(6.8, deckY + 1.98, -2.7);
   shackRoof.rotation.z = 0.06;
   root.add(shackRoof);
   const baitTex = signTexture("BAIT & TACKLE", "#f7edd0", "#c22e3e", 1024, 170);
@@ -223,44 +189,35 @@ function buildFerrisPier(recipe, textures) {
     new THREE.BoxGeometry(2.5, 0.42, 0.08),
     [M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), M("#f7edd0"), baitFace, M("#f7edd0")]
   );
-  baitSign.position.set(7.6, deckY + 2.55, -0.20);
+  baitSign.position.set(6.8, deckY + 2.55, -1.45);
   root.add(baitSign);
-  for(const x of [6.78,8.42]) {
+  for(const x of [5.98,7.62]) {
     const bracket=createWorldBox(.08,.52,.18,M("#8a5f3a"));
-    bracket.position.set(x,deckY+2.17,-.31);
+    bracket.position.set(x,deckY+2.17,-1.56);
     root.add(bracket);
   }
   const shackWin = createWorldBox(1.5, 0.75, 0.08, createGlowMaterial("#22384a", { emissive: "#ffb45e", intensity: 0.65 }));
-  shackWin.position.set(7.6, deckY + 1.0, -0.42);
+  shackWin.position.set(6.8, deckY + 1.0, -1.67);
   root.add(shackWin);
 
-  const rodSpots = [[1.6, 2.35], [4.4, 2.35], [8.3, 2.35], [-8.2, -2.35]];
-  for (const [x, z] of rodSpots) {
-    const dir = z > 0 ? 1 : -1;
-    root.add(beam(
-      new THREE.Vector3(x, deckY + 0.55, z),
-      new THREE.Vector3(x + 0.35, deckY + 2.1, z + dir * 1.15), 0.028, M("#3a4048")
-    ));
-    root.add(beam(
-      new THREE.Vector3(x + 0.35, deckY + 2.1, z + dir * 1.15),
-      new THREE.Vector3(x + 0.4, deckY - 0.35, z + dir * 1.7), 0.01, M("#e8ecf0")
-    ));
+  // Rods are carried by the animated waterfront actors.
+  for (const [x, z] of FERRIS_DECK.fishingSpots) {
     const bucket = cyl(0.24, 0.19, 0.42, M("#e03428"), 10);
-    bucket.position.set(x - 0.55, deckY + 0.21, z - dir * 0.35);
+    bucket.position.set(x - 0.65, deckY + 0.21, z - 0.35);
     root.add(bucket);
     const cooler = createWorldBox(0.62, 0.42, 0.42, M("#f2f0e8"));
-    cooler.position.set(x + 0.75, deckY + 0.21, z - dir * 0.4);
+    cooler.position.set(x + 0.85, deckY + 0.21, z - 0.4);
     root.add(cooler);
     const coolerLid = createWorldBox(0.66, 0.1, 0.46, M("#2c6ea8"));
-    coolerLid.position.set(x + 0.75, deckY + 0.47, z - dir * 0.4);
+    coolerLid.position.set(x + 0.85, deckY + 0.47, z - 0.4);
     root.add(coolerLid);
   }
-  for (const [x, z] of [[5.9, -2.1], [6.45, -2.1], [6.18, -2.1]]) {
+  for (const [x, z] of [[4.15,-2.7],[4.7,-2.7],[4.42,-2.7]]) {
     const crate = createWorldBox(0.52, 0.4, 0.52, M("#b07a45"));
-    crate.position.set(x, deckY + 0.2 + (x > 6.1 && x < 6.3 ? 0.42 : 0), z);
+    crate.position.set(x, deckY + 0.2 + (x === 4.42 ? 0.42 : 0), z);
     root.add(crate);
   }
-  for (const x of [-0.4, 3.4, 5.6]) {
+  for (const x of [.3, 2.5, 6.8]) {
     const benchSeat = createWorldBox(1.5, 0.09, 0.45, M("#8a5f3a"));
     benchSeat.position.set(x, deckY + 0.48, 1.75);
     root.add(benchSeat);
@@ -275,14 +232,15 @@ function buildFerrisPier(recipe, textures) {
   }
   // life ring on a post + seagull posts in the water
   const ringPost = cyl(0.06, 0.07, 1.6, M("#e8e4da"), 7);
-  ringPost.position.set(0.9, deckY + 0.8, 2.45);
+  ringPost.position.set(0.9, deckY + 0.8, 4.3);
   root.add(ringPost);
   const lifeRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 8, 18), M("#f4f2ea"));
-  lifeRing.position.set(0.9, deckY + 1.25, 2.45);
+  lifeRing.position.set(0.9, deckY + 1.25, 4.3);
   root.add(lifeRing);
   for (const [x, z] of [[-7.5, 6.5], [3.5, 7.5], [8.8, 5.8]]) {
-    const post = cyl(0.13, 0.16, 1.5, M("#6a4a2e"), 7);
-    post.position.set(x, 0.45, z);
+    const post = cyl(0.13, 0.16, 3.2, M("#6a4a2e"), 7);
+    post.position.set(x, -.4, z);
+    supports.push({x,z,width:.32,depth:.32,top:1.2,bottom:-2});
     root.add(post);
     const gullBody = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), M("#f4f6f8"));
     gullBody.scale.set(1.35, 0.85, 0.9);
@@ -296,6 +254,7 @@ function buildFerrisPier(recipe, textures) {
     beak.position.set(x + 0.42, 1.48, z);
     root.add(beak);
   }
+  addWaterContacts(root,supports);
   return root;
 }
 
