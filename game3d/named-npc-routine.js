@@ -1,4 +1,7 @@
+import { PRESETS } from "../buildings3d/recipes.js";
+import { surfaceHeight } from "../shared/island-math.js";
 import { getStiltHouseMetrics } from "../shared/stilt-house-layout.js";
+import { WAKE_HOME_ID } from "../shared/wake-up-broke.js";
 
 const WALK_SPEED = 1.25; // m/s relaxed stroll
 const PAUSE_MIN = 2.0;
@@ -9,45 +12,56 @@ const PAUSE_MAX = 5.0;
  * building's top wood terrace, or null if the building isn't on the map.
  */
 function buildJakeTerracePatrol(regionMap) {
-  const buildings = regionMap?.buildings || [];
-  const home = buildings.find(
-    (b) => b.id === "vice-key-1-lot-2" || b.recipe?.stilt?.variant === "jakeBlue",
+  const objects = regionMap?.objects || [];
+  const home = objects.find(
+    (o) => !o.deleted && (o.id === WAKE_HOME_ID || o.assetType?.includes("jake_blue_stilt")),
   );
-  if (!home?.recipe?.stilt) return null;
+  if (!home) return null;
 
-  const metrics = getStiltHouseMetrics(home.recipe.stilt);
-  const w = home.recipe.stilt.width;
-  const d = home.recipe.stilt.depth;
-  const rotY = home.rotY ?? 0;
+  const recipe = PRESETS.jake_blue_stilt;
+  const cfg = recipe?.stilt;
+  if (!cfg) return null;
+
+  const metrics = getStiltHouseMetrics(cfg);
+  const scale = (Number(home.scale) || 1) * (recipe.modelScale ?? 1);
+  const rotY = Number(home.rotY) || 0;
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
-  const baseX = home.pos[0];
-  const baseY = home.pos[1] ?? 0;
-  const baseZ = home.pos[2];
+  const pos = Array.isArray(home.pos) ? home.pos : [0, 0, 0];
+  const baseX = Number(pos[0]) || 0;
+  const baseZ = Number(pos[2]) || 0;
+  const groundY = (Number(pos[1]) || 0) + (surfaceHeight(baseX, baseZ, regionMap) || 0);
 
-  const toWorld = (lx, lz) => ({
-    x: baseX + lx * cos + lz * sin,
-    z: baseZ - lx * sin + lz * cos,
-  });
+  const toWorld = (lx, lz) => {
+    const sx = lx * scale;
+    const sz = lz * scale;
+    return {
+      x: baseX + sx * cos + sz * sin,
+      z: baseZ - sx * sin + sz * cos,
+    };
+  };
 
-  // Walk along the front and side wrap-around wood terrace, staying clear of
-  // the cabin walls and railings.
-  const frontZ = Math.min(metrics.zMax - 0.65, d * 0.5 + 1.15);
-  const sideX = Math.max(metrics.xMin + 0.65, -w * 0.5 - 1.05);
-  const rightX = Math.min(metrics.xMax - 0.65, w * 0.5 + 0.85);
-  const midZ = 0;
+  // Walk along the front wood deck and onto the left/right wrap-around
+  // walkways, staying clear of the cabin walls, stair opening, and railings.
+  const w = cfg.width;
+  const d = cfg.depth;
+  const frontZ = Math.min(metrics.zMax - 0.85, d * 0.5 + 0.75);
+  const leftX = Math.max(metrics.xMin + 0.65, -w * 0.5 - 0.85);
+  const rightX = Math.min(metrics.xMax - 0.65, w * 0.5 + 0.8);
 
   const waypoints = [
     toWorld(rightX, frontZ),
-    toWorld(0, frontZ),
-    toWorld(sideX, frontZ),
-    toWorld(sideX, midZ),
-    toWorld(sideX, frontZ),
-    toWorld(0, frontZ),
+    toWorld(1.15, frontZ),
+    toWorld(-1.5, frontZ),
+    toWorld(leftX, frontZ),
+    toWorld(leftX, -0.3),
+    toWorld(leftX, frontZ),
+    toWorld(rightX, frontZ),
+    toWorld(rightX, 0.2),
   ];
 
   return {
-    floorY: baseY + metrics.floorY,
+    floorY: groundY + metrics.floorY * scale,
     waypoints,
   };
 }

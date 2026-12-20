@@ -9,6 +9,26 @@ function fixture() {
   return map;
 }
 
+test("blended land textures survive save and reload down to a 0.1 m radius", () => {
+  const map = fixture();
+  const dab = { radius: 0.1, points: [0, 0], blend: true, erase: false };
+  map.terrain.beachStrokes = [
+    dab, ...["turf-neat", "turf-worn", "turf-straw", "wet-sand", "concrete", "asphalt"]
+      .map(surface => ({ ...dab, surface, opacity: 0.35 })),
+    { ...dab, erase: true, opacity: 0.01 },
+  ];
+  const saved = validateIslandMap(JSON.parse(JSON.stringify(map)));
+  expect(saved.ok).toBe(true);
+  expect(saved.map.terrain.beachStrokes).toEqual(map.terrain.beachStrokes);
+  for (const invalid of [
+    { radius: 0.09 }, { blend: "true" }, { surface: "wet-sand", blend: undefined },
+    { opacity: 0 }, { opacity: 1.1 }, { opacity: "0.5" }, { opacity: 0.5, blend: undefined },
+  ]) {
+    map.terrain.beachStrokes = [{ ...dab, ...invalid }];
+    expect(validateIslandMap(map).ok).toBe(false);
+  }
+});
+
 test("detached beach persists and merges with the mainland across a single fast drag", () => {
   const map = fixture(), t = map.terrain;
   Object.assign(t, growLand(t, [140, 90], [140, 90], 10));

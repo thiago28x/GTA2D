@@ -30,9 +30,9 @@
     padding: 3px 7px; border: 1px solid; border-radius: 4px; background: #18242aee;
     color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 1px 4px #0008; }
   #fenceInfo { color: #f6c667; margin: 12px 0 6px; }
-  #pathColors, #pathPatterns { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
-  #pathColors button { display:flex; align-items:center; gap:7px; }
-  #pathColors span { width:14px; height:14px; border-radius:50%; border:1px solid #ffffff88; }
+  #pathColors, #pathPatterns, #hedgeColors { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  #pathColors button, #hedgeColors button { display:flex; align-items:center; gap:7px; }
+  #pathColors span, #hedgeColors span { width:14px; height:14px; border-radius:50%; border:1px solid #ffffff88; flex:0 0 auto; }
   #selectionRect { position: fixed; z-index: 5; border: 1px solid #79dcff; background: rgba(75,190,255,.14); pointer-events: none; display: none; }
   #editorCanvas:active { cursor: grabbing; }
   #flowWarnings { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
@@ -456,7 +456,7 @@
   <div id="terrainToolPanel" class="road-section" hidden>
     <div class="row">
       <button id="btnCoast" class="active" title="Coastline tool (C)">Coastline (C)</button>
-      <button id="btnLand" title="Grass / land brush (L)">Land (L)</button>
+      <button id="btnLand" title="Build land and blend ground textures (L)">Land (L)</button>
       <button id="btnBrush" title="Sand / beach brush (B)">Beach (B)</button>
       <button id="btnWater" title="Water brush (W)">Water (W)</button>
     </div>
@@ -494,8 +494,23 @@
       <button id="btnClearHeightEdits" class="danger" title="Remove all sculpted terrain height edits on this island" hidden>Reset Sculpt</button>
     </div>
     <div id="brushControls" hidden>
+      <div id="landControls" hidden>
+        <label for="landTexture">Land texture</label>
+        <select id="landTexture" style="width:100%">
+          <option value="grass" data-color="#7dc243">Bright green grass</option>
+          <option value="turf-neat" data-color="#609e35">Neat grass · deep green</option>
+          <option value="turf-worn" data-color="#929438">Worn grass · olive</option>
+          <option value="turf-straw" data-color="#976537">Straw · brown</option>
+          <option value="sand" data-color="#ffdf88">Dry sand</option>
+          <option value="wet-sand" data-color="#b79c68">Wet sand</option>
+          <option value="concrete" data-color="#d6dce2">Concrete</option>
+          <option value="asphalt" data-color="#7c8594">Asphalt</option>
+        </select>
+        <h2><label for="landBlend">Blend strength</label> <span class="badge" id="landBlendVal">100%</span></h2>
+        <input id="landBlend" type="range" min="1" max="100" value="100" style="width:100%">
+      </div>
       <h2><span id="brushLabel">Sand</span> <span class="badge" id="brushSize">12 m radius</span></h2>
-      <input id="brushRadius" type="range" min="1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
+      <input id="brushRadius" type="range" min="0.1" step="0.1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
       <div id="sculptControls" hidden>
         <h2>Strength <span class="badge" id="sculptStrengthVal">50%</span></h2>
         <input id="sculptStrength" type="range" min="10" max="100" value="50" style="width:100%" aria-label="Sculpt brush strength">
@@ -541,7 +556,7 @@
       <button id="btnZoneClear" class="danger" title="Remove all painted zones on this island">Clear All Zones</button>
     </div>
     <h2>Brush <span class="badge" id="zoneBrushSize">28 m radius</span></h2>
-    <input id="zoneBrushRadius" type="range" min="4" max="140" value="28" style="width:100%" aria-label="Zone brush radius in meters">
+    <input id="zoneBrushRadius" type="range" min="0.1" step="0.1" max="140" value="28" style="width:100%" aria-label="Zone brush radius in meters">
     <label class="check" style="margin-top:6px"><input type="checkbox" id="chkZoneOverlay" checked /> Show zone overlay</label>
     <p class="note" id="zoneCellCount">0 painted cells</p>
     <p class="note" id="zoneBreakdown" aria-label="District area totals"></p>
@@ -624,7 +639,7 @@
         <button id="btnBeachPropBrush" title="Scatter beach props on beach terrain only">Beach Prop Brush</button>
         <span class="badge" id="beachPropBrushSize">12 m radius</span>
       </div>
-      <input id="beachPropBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
+      <input id="beachPropBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
       <p class="note">Drag on beach only. Ctrl+scroll = radius.</p>
     </div>
     <input type="search" id="assetSearch" placeholder="Search models… (e.g. salty parrot)" aria-label="Search models" autocomplete="off" />
@@ -661,7 +676,7 @@
       </div>
       <label class="road-field">Palm Brush style <select id="selPalmBrushStyle" aria-label="Palm Brush style"><option value="">Mix palm styles</option></select></label>
       <span class="badge" id="foliageBrushSize">12 m radius</span>
-      <input id="foliageBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
+      <input id="foliageBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
       <p class="note">Click or drag to brush. Ctrl+scroll resizes. Esc stops. Undo restores a whole stroke.</p>
     </div>
     <h2 style="margin-top:10px">PLACE ONE</h2>
@@ -687,10 +702,16 @@
     </div>
     <div id="fenceStyles">
     <div class="section-title">Fence style</div>
-    <div class="row">
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr">
       <button data-fence="picket">Picket</button>
-      <button data-fence="hedge">Hedge</button>
       <button data-fence="wall">Wall</button>
+      <button data-fence="hedge">Hedge</button>
+      <button data-fence="box-hedge">Squared hedge</button>
+      <button data-fence="bushy-hedge" style="grid-column:span 2">Bushy hedge</button>
+    </div>
+    <div id="hedgeColorWrap" hidden>
+      <div class="section-title">Hedge color</div>
+      <div id="hedgeColors"></div>
     </div>
     </div>
     <div id="fenceInfo" class="inspector-name"></div>
@@ -814,8 +835,10 @@
             <datalist id="parkingModelDatalist"></datalist>
             <button id="btnAddSpotModel" type="button">+ Add</button>
           </div>
-          <div id="parkingSpotSummary" style="font-size:10px;color:#9eb3c9;margin-top:4px"></div>
+          <div id="parkingSpotSummary" style="font-size:11px;color:#b9d0e3;margin-top:6px"></div>
+          <div id="parkingPreviewState" style="font-size:11px;color:#b9d0e3;margin-top:4px"></div>
         </div>
+        <div id="parkingSaveState" role="status" style="font-size:11px;margin-top:6px;border-top:1px solid #314155;padding-top:6px"></div>
       </div>
     </div>
     <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
@@ -1095,7 +1118,7 @@ import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer 
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
-import { populateIslandWorld } from "./game3d/world.js";
+import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { buildingOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
@@ -1106,7 +1129,7 @@ import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-missi
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge } from "./shared/island-math.js";
 import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
-import { getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
+import { buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
 import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
@@ -1152,8 +1175,8 @@ import {
   getAllowedVehicleIdsForSpot,
   getDefaultParkingSpotsForAssetType,
   getEffectiveParkingSpots,
+  getPresetRecipeForAssetType,
   localOffsetToWorldSpot,
-  normalizeParkingSpots,
   parkingSpotStyle,
 } from "./shared/parking-spots.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./shared/vehicle-zones.js";
@@ -1335,6 +1358,7 @@ function rebuildBaseWorld(mapConfig) {
   }
   if (editableRoot) {
     view.scene.remove(editableRoot);
+    for (const car of world.parkedCars) car.dispose();
     pendingPads.clear();
     for (const rec of records.values()) disposeRecordBatch(rec.obj);
     for (const obj of defaultObjects.values()) disposeRecordBatch(obj);
@@ -1350,6 +1374,7 @@ function rebuildBaseWorld(mapConfig) {
     applyMapObjects: false,
   });
   editableRoot = world.group;
+  parkingLayoutKey = parkingKey(normalized);
   view.scene.add(editableRoot);
 
   records.clear();
@@ -1719,6 +1744,7 @@ function applyState(state, changes = null) {
     }
   }
 
+  syncParkingCars(normalized);
   let applied = 0, skipped = 0;
   for (const entry of normalized.objects) {
     if (changes && !changes.ids.has(entry.id)) continue;
@@ -1799,8 +1825,16 @@ function applyState(state, changes = null) {
 let pendingDraft = null;
 let hasUnsavedChanges = false;
 
+function showMapSaveState(message, color = "#ffd180") {
+  const status = $("parkingSaveState");
+  status.textContent = readOnlyMapPreview ? "Read-only preview" : message;
+  status.style.color = color;
+}
+
 function setDirty(flag) {
   hasUnsavedChanges = Boolean(flag);
+  if (hasUnsavedChanges) showMapSaveState("Unsaved map changes");
+  else showMapSaveState("Map file up to date", "#81e6be");
   const btn = $("btnSaveProject");
   btn.textContent = hasUnsavedChanges ? "Save File * (Ctrl+S)" : "Save File (Ctrl+S)";
   btn.classList.toggle("dirty", hasUnsavedChanges);
@@ -1862,6 +1896,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   const state = serializeState();
   updateStoryNotifications(state);
   const changes = historyIndex < 0 ? null : historyChanges(JSON.parse(history[historyIndex].json), state);
+  if (changes?.ground) syncParkingCars(state);
   if (!changes || changes.ground) {
     traffic.invalidate();
     if (refreshGround) rebuildGround(state);
@@ -1926,7 +1961,10 @@ function updateHistoryButtons() {
 function autosave(json) {
   try {
     localStorage.setItem(mapAutosaveKey(activeMapId), json);
-  } catch { /* storage full/blocked: export/save still works */ }
+    showMapSaveState($("chkAutoSave").checked ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
+  } catch {
+    showMapSaveState("Draft unavailable · Save File to apply", "#fca5a5");
+  }
 }
 
 // ---------- camera ----------
@@ -3859,7 +3897,6 @@ function paintFoliageAt(point, force = false) {
   const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
   if (!onCustomLand(x, z, 0, currentTerrain)) return;
   const onBeach = isBeachPoint(x, z);
-  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && !s.surface?.startsWith("turf-") && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
   const created = createAssetObject(onBeach && !isPalmAsset(type)
     ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
   if (!created) return;
@@ -3891,10 +3928,10 @@ function isBeachPoint(x, z) {
       }
       return distance <= stroke.radius;
     };
-    let beach = false;
+    let beach;
     for (const stroke of terrain.beachStrokes) {
-      // Turf is an underlying color treatment, not a beach paint/erase operation.
-      if (stroke.surface?.startsWith("turf-")) continue;
+      // Original lawn tints sit under sand. The Land brush also clears the sand above them.
+      if (!stroke.blend && stroke.surface?.startsWith("turf-")) continue;
       let inside = false;
       if (stroke.shape === "polygon") {
         const pts = stroke.points || [];
@@ -3907,9 +3944,9 @@ function isBeachPoint(x, z) {
         inside = radiusAt(x, z, stroke);
       }
       if (!inside) continue;
-      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand");
+      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand" || stroke.surface === "wet-sand");
     }
-    if (beach) return true;
+    if (beach !== undefined) return beach;
   }
   const poly = terrain.polygon;
   if (poly?.length >= 3 && terrain.beachWidths?.length === poly.length) {
@@ -4021,6 +4058,30 @@ function setBeachPropBrush(active) {
     finishBeachPropStroke();
     setStatus("Object mode: click to select, drag to move, or pick an asset to place.");
   }
+}
+
+for (const id of ["brushRadius", "zoneBrushRadius", "foliageBrushRadius", "beachPropBrushRadius", "landBlend"]) {
+  const slider = $(id);
+  const key = "turboHeatMapEditor." + id;
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (saved >= Number(slider.min) && saved <= Number(slider.max)) slider.valueAsNumber = saved;
+  } catch {}
+  slider.addEventListener("input", () => {
+    try { localStorage.setItem(key, slider.value); } catch {}
+  });
+}
+
+function syncLandBlend() {
+  $("landBlendVal").textContent = $("landBlend").value + "%";
+}
+$("landBlend").addEventListener("input", syncLandBlend);
+syncLandBlend();
+
+function adjustBrushRadius(slider, delta) {
+  // Range inputs clamp to their own bounds and snap to the nearest step.
+  slider.valueAsNumber += delta;
+  slider.dispatchEvent(new Event("input"));
 }
 
 function sizeFoliageBrush() {
@@ -4309,7 +4370,7 @@ function brushColor(shift) {
     return "#ff6378";
   }
   if (surfaceBrush) return shift ? "#ff6378" : surfaceBrush === "concrete" ? "#d6dce2" : "#7c8594";
-  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : trimGrassBrush ? "#c5a2ff" : grassBrush ? "#8df579" : "#ffdf88";
+  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : trimGrassBrush ? "#c5a2ff" : grassBrush ? $("landTexture").selectedOptions[0].dataset.color : "#ffdf88";
 }
 function previewBrush(p, shift) {
   brushCursor = { p: p.clone(), shift };
@@ -4404,7 +4465,7 @@ function drawTerrainOverlay() {
   }
 
   if (!sculptMode) {
-    ink.globalAlpha = 0.65;
+    ink.globalAlpha = 0.65 * (grassBrush ? $("landBlend").valueAsNumber / 100 : 1);
     for (const { path, radius, shift } of stroke?.segments ?? []) {
       ink.beginPath();
       ink.moveTo(...screen(path[0]));
@@ -4585,7 +4646,19 @@ function finishStroke() {
     setStatus("Grass trim updated. Ctrl + Z undoes this stroke.");
     return;
   }
-  const dabs = [], sand = [], joins = [];
+  const dabs = [], paint = [], joins = [];
+  const texture = $("landTexture").value;
+  const opacity = $("landBlend").valueAsNumber / 100;
+  function addPaint(segment, shift) {
+    const erase = shift || (grassBrush && texture === "grass");
+    if (waterBrush || (erase && !paint.length && !currentTerrain.beachStrokes?.length && !currentTerrain.beachWidths)) return;
+    paint.push({
+      ...segment, erase,
+      ...(grassBrush ? { blend: true } : {}),
+      ...(grassBrush && opacity < 1 ? { opacity } : {}),
+      ...(grassBrush && !erase && texture !== "sand" ? { surface: texture } : {}),
+    });
+  }
   for (const { path, radius, shift } of segments) {
     const points = path.map(p => [p.x, p.z]);
     if (waterBrush || !shift) {
@@ -4593,10 +4666,7 @@ function finishStroke() {
         dabs.push({ a: points[i - 1] ?? points[i], b: points[i], radius });
       }
     }
-    const erase = shift || grassBrush;
-    if (!waterBrush && (!erase || sand.length || currentTerrain.beachStrokes?.length || currentTerrain.beachWidths)) {
-      sand.push({ radius, erase, points: points.flat() });
-    }
+    addPaint({ radius, points: points.flat() }, shift);
   }
   let result;
   try {
@@ -4605,12 +4675,12 @@ function finishStroke() {
     reportEditorError(error.message);
     return;
   }
-  if (!result && !sand.length) return;
+  if (!result && !paint.length) return;
   const hasBeachMask = currentTerrain.beachStrokes?.length || currentTerrain.beachWidths;
-  if (sand.length) {
-    for (const join of joins) sand.push({ ...join, erase: grassBrush });
+  if (paint.length) {
+    for (const join of joins) addPaint(join, false);
+    (currentTerrain.beachStrokes ??= []).push(...paint);
   }
-  if (sand.length) (currentTerrain.beachStrokes ??= []).push(...sand);
   if (result) {
     terrainEditor.setPolygon(result.polygon, true);
     terrainEditor.selectedIndex = -1;
@@ -4623,7 +4693,7 @@ function finishStroke() {
   if (result || !hasBeachMask) {
     rebuildTerrainLive({ brushPreview: true });
   } else {
-    for (const segment of sand) island.paintBeachStroke(segment);
+    for (const segment of paint) island.paintBeachStroke(segment);
   }
   pushHistory({ refreshGround: false, terrainStroke: true });
 }
@@ -5303,6 +5373,7 @@ function setEditorMode(mode) {
   $("flattenTargetControls").hidden = sculptMode !== "flatten";
   $("sculptHeightReadout").hidden = !sculptMode;
   $("coastControls").hidden = brushing;
+  $("landControls").hidden = !grassBrush;
   $("brushLabel").textContent = sculptMode === "raise" ? "Raise Terrain"
     : sculptMode === "lower" ? "Lower Terrain"
     : sculptMode === "flatten" ? "Flatten Terrain"
@@ -5311,7 +5382,7 @@ function setEditorMode(mode) {
     : surfaceBrush === "asphalt" ? "Asphalt Lot"
     : trimGrassBrush ? "Trim Grass"
     : waterBrush ? "Water"
-    : grassBrush ? "Grass" : "Sand";
+    : grassBrush ? "Land" : "Sand";
   $("brushHint").textContent = sculptMode === "raise"
     ? "Drag to raise terrain height. Shift + drag lowers."
     : sculptMode === "lower"
@@ -5324,6 +5395,8 @@ function setEditorMode(mode) {
     ? `Drag over land to paint ${surfaceBrush} directly onto the terrain (zero grass clipping on hills). Shift + drag restores grass.`
     : trimGrassBrush
     ? "Paint over objects or pads to trim poking grass beneath them. Shift + drag restores."
+    : grassBrush
+    ? "Lower strength for a lighter coat. Repeat strokes to build up color. Shift + drag restores grass. Land over water always builds at full size."
     : "Drag over water to build land. Shift + drag removes sand only.";
   $("btnLand").classList.toggle("active", grassBrush);
   $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !trimGrassBrush && !sculptMode && !surfaceBrush && !paveTool);
@@ -6252,22 +6325,19 @@ canvas.addEventListener("wheel", (e) => {
   e.stopPropagation();
   if (foliageBrushing && (e.ctrlKey || e.metaKey)) {
     if (!foliageStroke) {
-      $("foliageBrushRadius").valueAsNumber -= Math.sign(e.deltaY);
-      sizeFoliageBrush();
+      adjustBrushRadius($("foliageBrushRadius"), -Math.sign(e.deltaY));
     }
     return;
   }
   if (beachPropBrushing && (e.ctrlKey || e.metaKey)) {
     if (!beachPropStroke) {
-      $("beachPropBrushRadius").valueAsNumber -= Math.sign(e.deltaY);
-      sizeBeachPropBrush();
+      adjustBrushRadius($("beachPropBrushRadius"), -Math.sign(e.deltaY));
     }
     return;
   }
   if (brushing && (e.ctrlKey || e.metaKey)) {
     if (!stroke) {
-      $("brushRadius").valueAsNumber -= Math.sign(e.deltaY);
-      sizeBrush();
+      adjustBrushRadius($("brushRadius"), -Math.sign(e.deltaY));
     }
     return;
   }
@@ -6823,6 +6893,84 @@ document.querySelectorAll(".chk-garage-kind").forEach((cb) => {
 
 // ---------- Parking spots editor & 3D bay gizmos ----------
 let activeParkingSpotIndex = 0;
+let parkingLayoutKey = "";
+
+// Editing a spot can change the seeded choices for later spots. Use the same
+// placement pass as loading the map, but only replace changed vehicle meshes.
+function parkingKey(map) {
+  return JSON.stringify(map.objects.filter(o =>
+    o.parkingSpots || getPresetRecipeForAssetType(o.assetType)?.defaultParkingSpots
+  ).map(o => [o.id, o.assetType, o.deleted, o.pos, o.rotY, o.scale, o.parkingSpots]));
+}
+
+function syncParkingCars(map) {
+  const key = parkingKey(map);
+  if (key === parkingLayoutKey) return;
+  const { initialParkedVehicles: next } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
+  const cars = world.parkedCars;
+  const count = Math.max(cars.length, next.length);
+  let listChanged = false;
+  for (let i = 0; i < count; i++) {
+    const old = cars[i], spec = next[i];
+    if (old && spec && old.carId === spec.modelId && old.colorHex === spec.colorHex &&
+        old.x === spec.x && old.z === spec.z && old.heading === spec.heading) continue;
+    const id = `parked-car-${i + 1}`;
+    let rec = records.get(id);
+    const overridden = rec && isChanged(rec);
+    if (old) {
+      editableRoot.remove(old.group);
+      old.dispose();
+    }
+    if (!spec) {
+      records.delete(id);
+      defaultObjects.delete(id);
+      selection.delete(id);
+      const index = defaultOrder.indexOf(rec);
+      if (index !== -1) defaultOrder.splice(index, 1);
+      listChanged = true;
+      continue;
+    }
+    const car = buildLocalParkedCar(spec, i + 1);
+    cars[i] = car;
+    const obj = car.group;
+    obj.userData.editorId = id;
+    const original = snapshotTransform(obj);
+    if (!rec) {
+      rec = { id, name: `Car ${i + 1}`, category: "car", source: "default",
+        foundation: "raise", deleted: false, lotId: null };
+      records.set(id, rec);
+      defaultOrder.push(rec);
+      listChanged = true;
+    } else if (overridden) {
+      obj.position.copy(rec.obj.position);
+      obj.rotation.copy(rec.obj.rotation);
+      obj.scale.copy(rec.obj.scale);
+      obj.visible = !rec.deleted;
+    }
+    Object.assign(rec, { obj, original });
+    defaultObjects.set(id, obj);
+    editableRoot.add(obj);
+  }
+  cars.length = world.parkedCarCount = next.length;
+  parkingLayoutKey = key;
+  if (listChanged) refreshList();
+  refreshParkingPreviewState();
+  view.requestShadowUpdate();
+  needsRender = true;
+}
+
+function refreshParkingPreviewState() {
+  const rec = selectedParkingTarget();
+  const spot = effectiveSpotsForRecord(rec)[activeParkingSpotIndex];
+  const line = $("parkingPreviewState");
+  if (!spot) { line.textContent = ""; return; }
+  const { x, z } = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
+  const car = world.parkedCars.find(({ group }) => group.visible &&
+    Math.hypot(group.position.x - x, group.position.z - z) < 0.03);
+  line.textContent = car ? `On map · ${VEHICLE_SPECS[car.carId]?.name || car.name}`
+    : spot.spawnChance === 0 ? "Empty · Spawning disabled"
+    : "Empty in this layout · Check spawn chance and clearance";
+}
 let parkingPlacingSpot = false;
 let showAllParkingSpots = false;
 const parkingOverlayGroup = new THREE.Group();
@@ -6840,10 +6988,7 @@ function selectedParkingTarget(recs = selectedRecords()) {
 }
 
 function effectiveSpotsForRecord(rec) {
-  if (!rec || rec.deleted) return [];
-  if (Array.isArray(rec.parkingSpots)) return rec.parkingSpots;
-  const defaults = getDefaultParkingSpotsForAssetType(rec.assetType);
-  return defaults || [];
+  return getEffectiveParkingSpots(rec);
 }
 
 function ensureEditableParkingSpots(rec) {
@@ -7122,6 +7267,7 @@ function refreshParkingSpotsUI(rec = selectedParkingTarget()) {
     ? `Matches ${allowedIds.length} vehicle${allowedIds.length === 1 ? "" : "s"}`
     : "No vehicles allowed — select a category or add a model.";
 
+  refreshParkingPreviewState();
   refreshParkingOverlay();
 }
 
@@ -7179,10 +7325,13 @@ $("btnAddParkingSpot").addEventListener("click", () => {
   const existing = new Set(spots.map((s) => s.id));
   let sid = `spot-${nextNum}`;
   while (existing.has(sid)) sid = `spot-${Math.floor(Math.random() * 9999)}`;
+  // Reuse the building's first bay when adding a spot after clearing the list.
+  const previous = spots.at(-1);
+  const firstBay = previous ? null : getDefaultParkingSpotsForAssetType(rec.assetType)?.[0];
   const newSpot = {
     id: sid,
-    offset: [spots.length ? spots[spots.length - 1].offset[0] + 2.6 : 0, spots.length ? spots[spots.length - 1].offset[1] : 6],
-    headingOffset: 0,
+    offset: previous ? [previous.offset[0] + 2.6, previous.offset[1]] : firstBay?.offset ?? [0, 6],
+    headingOffset: firstBay?.headingOffset ?? 0,
     label: preset ? preset.label.replace(/\s*\(\d+%\)$/, "") : `Parking Spot ${nextNum}`,
     allowedCategories: preset ? [...preset.allowedCategories] : ["commercial"],
     allowedModels: preset ? [...preset.allowedModels] : [],
@@ -7390,7 +7539,10 @@ if (readOnlyMapPreview) {
 $("chkAutoSave").addEventListener("change", (e) => {
   try { localStorage.setItem("turboHeatMapEditor.autoSave", e.currentTarget.checked ? "1" : "0"); } catch {}
   if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
-  else clearTimeout(autoSaveTimer);
+  else {
+    clearTimeout(autoSaveTimer);
+    if (hasUnsavedChanges) showMapSaveState("Unsaved map changes · Save File to apply");
+  }
 });
 
 async function saveToServer({ auto = false } = {}) {
@@ -7403,11 +7555,13 @@ async function saveToServer({ auto = false } = {}) {
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();
+  const json = JSON.stringify(state);
+  showMapSaveState("Saving map file…");
   try {
     const res = await fetch(`/__save-map/${encodeURIComponent(activeMapId)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(state),
+      body: json,
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.ok) {
@@ -7415,14 +7569,19 @@ async function saveToServer({ auto = false } = {}) {
     }
     void refreshEditorErrors();
     if (savedMapId !== activeMapId) return;
+    if (JSON.stringify(serializeState()) !== json) {
+      setDirty(true);
+      setStatus("Earlier map changes saved. Newer edits are still pending.");
+      return;
+    }
     clearStoredDraft(activeMapId);
     pendingDraft = null;
     $("btnRestoreDraft").hidden = true;
-    // If edits happened while the request was in flight, stay dirty and re-arm.
-    if (JSON.stringify(serializeState()) !== JSON.stringify(state)) setDirty(true);
-    else setDirty(false);
+    setDirty(false);
+    showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
+    if (savedMapId === activeMapId) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
     reportEditorError(`${auto ? "Auto-save" : "Save"} failed for ${savedMapId}: ${err.message}. You can still use Export JSON.`);
   }
 }
@@ -7491,8 +7650,15 @@ function toggleEditorUI() {
   document.body.classList.toggle("ui-hidden");
 }
 addEventListener("keydown", (e) => {
+  if (typeof e.key !== "string" || e.isComposing) return;
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === "s" && $("parkingSpotsControls").contains(document.activeElement)) {
+    e.preventDefault();
+    document.activeElement.blur();
+    saveToServer();
+    return;
+  }
   const modeKey = (key === "1" || key === "2" || key === "3" || key === "4") && !e.ctrlKey && !e.metaKey && !e.altKey;
   if (key === "escape" && parkingPlacingSpot) { setParkingPlaceMode(false); setStatus("Cancelled parking spot placement."); e.preventDefault(); return; }
   if (key === "escape" && editorMode === "story" && storyEditor.cancelPlacement()) { e.preventDefault(); return; }
@@ -7504,7 +7670,8 @@ addEventListener("keydown", (e) => {
     setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : key === "3" ? "terrain" : "zones");
     return;
   }
-  if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && document.activeElement !== $("brushRadius")) return;
+  const brushSlider = document.activeElement === $("brushRadius") || document.activeElement === $("landBlend");
+  if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !brushSlider) return;
   if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (!e.repeat) {
       if (key === "c") { setEditorMode("terrain"); return; }
@@ -7530,11 +7697,7 @@ addEventListener("keydown", (e) => {
     }
     if (brushing && (key === "[" || key === "]")) {
       e.preventDefault();
-      const radius = $("brushRadius");
-      const step = key === "[" ? -1 : 1;
-      radius.valueAsNumber = Math.max(radius.min ? Number(radius.min) : 1,
-        Math.min(radius.max ? Number(radius.max) : 60, radius.valueAsNumber + step));
-      sizeBrush();
+      adjustBrushRadius($("brushRadius"), key === "[" ? -1 : 1);
       return;
     }
   }
@@ -7553,9 +7716,7 @@ addEventListener("keydown", (e) => {
     if (key === "e" && !e.repeat) { selectedZone = selectedZone === null ? "housing-rich" : null; refreshZoneUI(); return; }
     if (key === "[" || key === "]") {
       e.preventDefault();
-      const radius = $("zoneBrushRadius");
-      radius.valueAsNumber = Math.max(4, Math.min(60, radius.valueAsNumber + (key === "[" ? -2 : 2)));
-      refreshZoneUI();
+      adjustBrushRadius($("zoneBrushRadius"), key === "[" ? -2 : 2);
       return;
     }
   }
@@ -7755,7 +7916,9 @@ addEventListener("keydown", (e) => {
   if (key === "arrowdown") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, step); else { nudgeSelection(0, step); pushHistory(); } return; }
   keysDown.add(key);
 });
-addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
+addEventListener("keyup", (e) => {
+  if (typeof e.key === "string") keysDown.delete(e.key.toLowerCase());
+});
 addEventListener("blur", () => {
   keysDown.clear();
   if (isCameraDrag()) drag = null;

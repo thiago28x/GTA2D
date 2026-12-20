@@ -18,6 +18,7 @@ export function suddenFoamBodyParts(factor) {
 }
 
 export const FOAM_SCALE = .92;
+export const WASH_SECONDS = 3;
 export const FOAM_PRICE = 50;
 
 export function foamLocations(map) {

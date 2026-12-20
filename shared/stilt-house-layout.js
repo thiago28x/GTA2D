@@ -33,52 +33,39 @@ export function getStiltHouseMetrics(cfg) {
   if (isJake) {
     const stairW = 1.25;
     const stairDepth = stiltH * 0.98;
-    const stairX = 1.15;
-    const backStairX = xMin + 1.35;
-    const frontStartZ = zMax + 0.12;
-    const backStartZ = zMin - 0.12;
-
-    stairs.push({
-      id: "front",
-      width: stairW,
-      depth: stairDepth,
-      x: stairX,
-      z: frontStartZ,
-      rotY: 0,
-      dirX: 0,
-      dirZ: 1,
-      minX: stairX - stairW * 0.5,
-      maxX: stairX + stairW * 0.5,
-      minZ: zMax - 0.55,
-      maxZ: frontStartZ + stairDepth,
-      rampMinX: stairX - stairW * 0.5,
-      rampMaxX: stairX + stairW * 0.5,
-      rampMinZ: frontStartZ,
-      rampMaxZ: frontStartZ + stairDepth,
-      rampStart: frontStartZ,
-      rampEnd: frontStartZ + stairDepth,
-    });
-
-    stairs.push({
-      id: "back",
-      width: stairW,
-      depth: stairDepth,
-      x: backStairX,
-      z: backStartZ,
-      rotY: Math.PI,
-      dirX: 0,
-      dirZ: -1,
-      minX: backStairX - stairW * 0.5,
-      maxX: backStairX + stairW * 0.5,
-      minZ: backStartZ - stairDepth,
-      maxZ: zMin + 0.55,
-      rampMinX: backStairX - stairW * 0.5,
-      rampMaxX: backStairX + stairW * 0.5,
-      rampMinZ: backStartZ - stairDepth,
-      rampMaxZ: backStartZ,
-      rampStart: backStartZ,
-      rampEnd: backStartZ - stairDepth,
-    });
+    // Both flights turn along the deck, descending in opposite directions.
+    for (const [id, openingX, edgeZ, side] of [
+      ["front", 1.15, zMax, 1],
+      ["back", xMin + 1.35, zMin, -1],
+    ]) {
+      const dirX = -side;
+      const x = openingX + dirX * stairW / 2;
+      const z = edgeZ + side * (0.12 + stairW / 2);
+      const endX = x + dirX * stairDepth;
+      const outerZ = z + side * stairW / 2;
+      const innerZ = edgeZ - side * 0.55;
+      const landing = {
+        minX: openingX - stairW / 2,
+        maxX: openingX + stairW / 2,
+        minZ: Math.min(innerZ, outerZ),
+        maxZ: Math.max(innerZ, outerZ),
+      };
+      stairs.push({
+        id, width: stairW, depth: stairDepth, x, z, openingX, edgeZ, outerZ, landing,
+        rotY: dirX * Math.PI / 2,
+        dirX, dirZ: 0,
+        minX: Math.min(landing.minX, endX),
+        maxX: Math.max(landing.maxX, endX),
+        minZ: z - stairW / 2,
+        maxZ: z + stairW / 2,
+        rampMinX: Math.min(x, endX),
+        rampMaxX: Math.max(x, endX),
+        rampMinZ: z - stairW / 2,
+        rampMaxZ: z + stairW / 2,
+        rampStart: x,
+        rampEnd: endX,
+      });
+    }
   } else if (isBayou) {
     const addW = 2.0;
     const addD = d - 0.5;
@@ -200,6 +187,12 @@ export function buildStiltPlatform(recipe, scale = 1.0) {
   }));
 
   const stairs = m.stairs.map((s) => ({
+    ...(s.landing && { landing: {
+      minX: s.landing.minX * factor,
+      maxX: s.landing.maxX * factor,
+      minZ: s.landing.minZ * factor,
+      maxZ: s.landing.maxZ * factor,
+    } }),
     dirX: s.dirX,
     dirZ: s.dirZ,
     minX: s.minX * factor,

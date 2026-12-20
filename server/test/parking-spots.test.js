@@ -222,6 +222,43 @@ describe("Parking spots system", () => {
     expect(vehicles.pendingRespawns).toHaveLength(1);
   });
 
+  test("Jake Blue Stilt saves independent vehicle choices for each spot", () => {
+    const home = { id: "vk-jake-blue-stilt", assetType: "house:detailed_jake_blue_stilt",
+      source: "added", pos: [0, 0, 0] };
+    const [car] = getEffectiveParkingSpots(home);
+    const bike = { ...car, id: "spot-2", offset: [-4, -3], allowedCategories: ["bicycle"], allowedModels: [] };
+    home.parkingSpots = [car, bike];
+    const saved = normalizeIslandMap({ objects: [home] }).objects[0];
+    expect(getEffectiveParkingSpots(saved)).toEqual([car, bike]);
+    expect(getAllowedVehicleIdsForSpot(saved.parkingSpots[1]).length).toBeGreaterThan(0);
+    expect(getAllowedVehicleIdsForSpot(saved.parkingSpots[1])).not.toContain("elCamino");
+    saved.parkingSpots[0].allowedModels = ["monza"];
+    expect(getEffectiveParkingSpots(saved)[0].allowedModels).toEqual(["monza"]);
+  });
+
+  test("Jake's saved parking spot and editor default use the open right bay", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const home = map.objects.find(o => o.id === "vk-jake-blue-stilt");
+    const [bay] = getEffectiveParkingSpots(home);
+    expect(bay.offset).toEqual([3.3, 4.6]);
+    expect(getDefaultParkingSpotsForAssetType(home.assetType)[0].offset).toEqual(bay.offset);
+    const pose = localOffsetToWorldSpot(home, bay);
+    const old = localOffsetToWorldSpot(home, { offset: [0, 6] });
+    home.parkingSpots = [{ ...bay, spawnChance: 1 }];
+    const { colliders, initialParkedVehicles } = buildIslandStaticLayout({ map });
+    const at = p => v => Math.hypot(v.x - p.x, v.z - p.z) < 0.05;
+    expect(initialParkedVehicles.some(at(old))).toBe(false);
+    const [car] = initialParkedVehicles.filter(at(pose));
+    expect(car?.modelId).toBe("elCamino");
+    expect(car.heading).toBeCloseTo(home.rotY, 3);
+    const radius = getVehicleSpec(car.modelId).radius;
+    for (let d = 0; d <= 4; d += 0.25) {
+      const x = car.x + Math.sin(car.heading) * d;
+      const z = car.z + Math.cos(car.heading) * d;
+      expect(canMoveTo(x, z, colliders, radius, .15, map), 'distance ' + d).toBe(true);
+    }
+  });
+
   test("all six Vice Key taxi bays and the driveway clear the rotated fence", () => {
     const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
     const { colliders } = buildIslandStaticLayout({ map });

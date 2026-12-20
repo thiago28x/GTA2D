@@ -2190,6 +2190,12 @@ const BOATSHED_SIGNS = ["MARINA", "BOATS", "BAIT & DOCK", "CHARTERS"];
 PRESETS.jake_blue_stilt = {
   ...PRESETS.coastal_stilt,
   label: "Jake Blue Stilt",
+  defaultParkingSpots: [{
+    id: "spot-1", label: "Parking Spot 1",
+    offset: [3.3, 4.6], headingOffset: 0,
+    allowedCategories: [], allowedModels: ["elCamino"],
+    spawnChance: 0.35, respawnDelay: 0,
+  }],
   palette: { ...PALETTES.jakeBlue, wall: "#5196b0", door: "#456c81", shutter: "#adc1bb" },
   npcProperty: Object.freeze({
     id: "vk-jake-blue-stilt",

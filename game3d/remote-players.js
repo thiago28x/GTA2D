@@ -238,7 +238,7 @@ export class RemotePlayersManager {
           if (entry.animState === "run") {
             entry.animPhase = (entry.animPhase + dt * 11) % (Math.PI * 2);
           } else if (entry.animState === "walk") {
-            entry.animPhase = (entry.animPhase + dt * 7.5) % (Math.PI * 2);
+            entry.animPhase = (entry.animPhase + dt * 9.75) % (Math.PI * 2);
           } else if (entry.animState === "swim") {
             entry.animPhase = (entry.animPhase + dt * 7.2) % (Math.PI * 2);
           } else if (entry.animState === "swim_idle") {

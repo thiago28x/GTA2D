@@ -109,6 +109,10 @@ function sampleStairHeight(lx, lz, s, elevated, sideMargin) {
   const maxX = elevated ? s.maxX : s.rampMaxX;
   const minZ = elevated ? s.minZ : s.rampMinZ;
   const maxZ = elevated ? s.maxZ : s.rampMaxZ;
+  // Only the flat landing overlaps the deck at the railing opening.
+  const landing = s.landing;
+  if (elevated && landing && lx >= landing.minX && lx <= landing.maxX &&
+      lz >= landing.minZ && lz <= landing.maxZ) return s.topY;
   if (s.dirX !== 0) {
     if (lx < minX || lx > maxX || lz < minZ + sideMargin || lz > maxZ - sideMargin) return null;
     const span = s.rampEnd - s.rampStart;
@@ -407,7 +411,7 @@ export function stepPlayerOnFoot(
     }
   } else if (state.speed > 0.25) {
     state.animState = sprinting ? "run" : "walk";
-    const cadence = sprinting ? 7.6 : 6.4;
+    const cadence = sprinting ? 7.6 : 8.32;
     const speedRatio = Math.max(0.45, Math.min(1.2, state.speed / maxSpeed));
     state.animPhase += clampedDt * cadence * speedRatio;
   } else {

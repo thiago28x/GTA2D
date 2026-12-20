@@ -73,17 +73,20 @@ function validMarshTint(p) {
 }
 
 const TERRAIN_SURFACES = new Set([
-  "sand", "concrete", "asphalt", "turf-worn", "turf-neat", "turf-straw",
+  "sand", "wet-sand", "concrete", "asphalt", "turf-worn", "turf-neat", "turf-straw",
 ]);
 
 function validBeachStroke(s) {
   if (!s || typeof s.erase !== "boolean") return false;
+  if (s.blend !== undefined && (s.blend !== true || s.shape !== undefined)) return false;
+  if (s.opacity !== undefined && (!s.blend || !Number.isFinite(s.opacity) || s.opacity < 0.01 || s.opacity > 1)) return false;
+  if (s.surface === "wet-sand" && !s.blend) return false;
   if (s.surface !== undefined && !TERRAIN_SURFACES.has(s.surface)) return false;
   if (!Array.isArray(s.points) || s.points.length % 2 !== 0 || !s.points.every(Number.isFinite)) return false;
   if (s.shape === "polygon") {
     return s.points.length >= 6 && s.points.length <= 2048 && s.points.every(v => Math.abs(v) <= 500);
   }
-  return s.shape === undefined && Number.isFinite(s.radius) && s.radius >= 1 && s.radius <= 60 && s.points.length >= 2;
+  return s.shape === undefined && Number.isFinite(s.radius) && s.radius >= 0.1 && s.radius <= 60 && s.points.length >= 2;
 }
 
 export const DEFAULT_TERRAIN = Object.freeze({
@@ -141,10 +144,16 @@ export function normalizeGround(raw) {
     p.every(n => Number.isFinite(n) && Math.abs(n) <= 500);
   if (Array.isArray(raw.fenceLines)) {
     const lines = [];
+    const fenceKinds = ["hedge", "box-hedge", "bushy-hedge", "picket", "wall"];
+    const hedgeColors = ["deep", "dark", "olive"];
     for (const line of raw.fenceLines.slice(0, MAX_FENCE_LINES)) {
-      if (!validPoint(line?.a) || !validPoint(line.b) || !["hedge", "picket", "wall"].includes(line.kind)) continue;
+      if (!validPoint(line?.a) || !validPoint(line.b) || !fenceKinds.includes(line.kind)) continue;
       const a = line.a.map(round3), b = line.b.map(round3);
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= .5) lines.push({ a, b, kind: line.kind });
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= .5) {
+        const entry = { a, b, kind: line.kind };
+        if (hedgeColors.includes(line.color)) entry.color = line.color;
+        lines.push(entry);
+      }
     }
     if (lines.length) ground.fenceLines = lines;
   }
@@ -259,9 +268,11 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (validMarshTint(rawTerrain.backwaterTint)) terrain.backwaterTint = rawTerrain.backwaterTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
-          .map(({ radius, erase, surface, shape, points }) => ({
+          .map(({ radius, erase, surface, shape, points, blend, opacity }) => ({
             ...(shape === "polygon" ? { shape: "polygon" } : { radius }),
             erase,
+            ...(blend ? { blend } : {}),
+            ...(opacity !== undefined ? { opacity } : {}),
             ...(surface && surface !== "sand" ? { surface } : {}),
             points: points.slice(),
           }));
@@ -565,7 +576,7 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       const strokes = raw.terrain.beachStrokes;
       if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||
           !Array.isArray(strokes) || !strokes.every(validBeachStroke))) {
-        errors.push("Beach strokes require a coastline, radius from 1 to 60 m, erase flag and paired coordinates.");
+        errors.push("Beach strokes require a coastline, radius from 0.1 to 60 m, erase flag and paired coordinates.");
       }
       if (widths !== undefined && (!Array.isArray(widths) ||
           widths.length !== raw.terrain.polygon?.length ||

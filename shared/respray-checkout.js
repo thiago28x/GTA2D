@@ -1,4 +1,4 @@
-import { atFoam, foamLocations, FOAM_PRICE } from "./sudden-foam.js";
+import { atFoam, foamLocations, FOAM_PRICE, WASH_SECONDS } from "./sudden-foam.js";
 import { repairVehicle } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { isRoadMissionCar } from "./missions.js";
@@ -29,6 +29,18 @@ export function createResprayCheckout(room) {
 
   const washes = foamLocations(room.map);
   const repairing = new Set();
+  const washing = new Set();
+
+  function step(dt) {
+    for (const car of washing) {
+      car.washLeft -= dt;
+      if (car.washLeft <= 1e-6 || room.vehicles.get(car.netId) !== car || car.damage?.exploded) {
+        delete car.washLeft;
+        washing.delete(car);
+      }
+      car.dirtyTick = room.tickCount;
+    }
+  }
 
   function restore(player, car, spray) {
     repairVehicle(car);
@@ -44,7 +56,7 @@ export function createResprayCheckout(room) {
         player.storyFreeze || player.interior || car.engineLocked || !isRoadMissionCar(car.modelId) ||
         !atFoam(car, washes)) return failure("DRIVER_REQUIRED");
     if (Math.abs(car.speed) > 2.5) return failure("STOP_VEHICLE");
-    if (repairing.has(car) || Date.now() < car.nextRepairAt) return failure("CHECKOUT_PENDING");
+    if (repairing.has(car) || washing.has(car)) return failure("CHECKOUT_PENDING");
     // Hood and door damage can be client-only, even at full server HP.
     if (!message.damaged && car.damage?.hp >= car.damage?.maxHp) return failure("INTACT");
     repairing.add(car);
@@ -57,7 +69,9 @@ export function createResprayCheckout(room) {
       player.money = tx.money;
       if (room.vehicles.get(car.netId) === car && !car.damage?.exploded) {
         restore(player, car, false);
-        car.nextRepairAt = Date.now() + 2000;
+        car.washLeft = WASH_SECONDS;
+        car.speed = 0;
+        washing.add(car);
       }
       return { ok: true, money: tx.money, vehicleId: car.netId };
     } finally {
@@ -179,5 +193,5 @@ export function createResprayCheckout(room) {
       ? { quoteId: message.quoteId } : {};
     return { phase, ...confirmedQuote, ...result };
   }
-  return { handle };
+  return { handle, step };
 }

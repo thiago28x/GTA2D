@@ -1158,6 +1158,7 @@ export class GameRoom {
     const clampedDt = Math.max(0, Math.min(0.1, dt));
     this.tickCount += 1;
     this.crimeClock += clampedDt;
+    this.respray.step(clampedDt);
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
@@ -1176,6 +1177,7 @@ export class GameRoom {
         }
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
         advanceInputs(player, clampedDt, (input, seconds) => {
+          if (v.washLeft) input = { brake: true };
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
             this.police.report(player, 2);

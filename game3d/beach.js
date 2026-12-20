@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { isTurfSurface, createTurfMask } from "./turf-surface.js";
+import { isTurfSurface, createTurfMask, paintSoftSegment } from "./turf-surface.js";
 
 // Paint a multi-surface mask on the existing plateau (R=sand, G=concrete, B=asphalt).
 // The land triangles clip it to the coast with zero extra geometry or z-fighting.
@@ -7,24 +7,25 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
   const concrete = extras.concrete || sand;
   const asphalt = extras.asphalt || sand;
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
+  // Black means grass. An opaque backing keeps partial RGB coverage at soft edges.
+  const ctx = canvas.getContext("2d", { alpha: false });
   const mask = new THREE.CanvasTexture(canvas);
   mask.flipY = false;
   mask.generateMipmaps = false;
   // Keep painted edges crisp in the mask. The shader applies a small color
   // transition using the mask's neighboring samples for sand.
   mask.minFilter = mask.magFilter = THREE.NearestFilter;
-  const tide = wetShore ? document.createElement("canvas") : null;
-  const tideTexture = tide ? new THREE.CanvasTexture(tide) : mask;
+  const tide = document.createElement("canvas");
+  const tideTexture = new THREE.CanvasTexture(tide);
   tideTexture.flipY = false;
   tideTexture.generateMipmaps = false;
   tideTexture.minFilter = tideTexture.magFilter = THREE.LinearFilter;
-  if (!wetShore) mask.minFilter = mask.magFilter = THREE.NearestFilter;
+  let showTide = wetShore;
   const bounds = new THREE.Vector4();
   let turf = null;
   let showTurf = false;
   const material = grass.clone();
-  material.customProgramCacheKey = () => "terrain-surface-v3:"+uvMeters+":"+wetShore+":"+showTurf;
+  material.customProgramCacheKey = () => "terrain-surface-v3:"+uvMeters+":"+showTide+":"+showTurf;
   material.onBeforeCompile = shader => {
     shader.uniforms.beachMask = { value: mask };
     shader.uniforms.beachTide = { value: tideTexture };
@@ -52,7 +53,7 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       }
       float sandBlend = max(sandAmount, nearbySand * 0.18) * (1.0 - urbanAmount);
       vec4 wetSand = texture2D(beachSand, ground / 3.0);
-      ${wetShore ? `float tide = texture2D(beachTide, maskUv).a;
+      ${showTide ? `float tide = texture2D(beachTide, maskUv).a;
       wetSand.rgb *= mix(vec3(1.0), vec3(0.71, 0.65, 0.56), tide);` : ""}
       vec4 concreteCol = texture2D(surfaceConcrete, ground / 3.2);
       vec4 asphaltCol = texture2D(surfaceAsphalt, ground / 3.5);
@@ -81,10 +82,10 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
     `);
   };
 
-  function surfaceColor(surface) {
-    if (surface === "concrete") return "#00ff00";
-    if (surface === "asphalt") return "#0000ff";
-    return "#ff0000";
+  function surfaceRGB(surface) {
+    if (surface === "concrete") return "0,255,0";
+    if (surface === "asphalt") return "0,0,255";
+    return "255,0,0";
   }
 
   function drawPolygon({ erase, surface, points }) {
@@ -93,7 +94,7 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       return;
     }
     if (!points || points.length < 6) return;
-    const color = surfaceColor(surface);
+    const color = `rgb(${surfaceRGB(surface)})`;
     ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -104,13 +105,40 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
     mask.needsUpdate = true;
   }
 
+  function drawLandSegment(stroke, i) {
+    const { erase, surface } = stroke;
+    const grass = isTurfSurface(surface);
+    if (grass && !turf) {
+      turf = createTurfMask();
+      turf.reset(bounds.x, bounds.y, bounds.z, bounds.w);
+      showTurf = true;
+      material.needsUpdate = true;
+    }
+    // Reveal the tinted grass through any existing sand or paving.
+    if (grass || erase) turf?.segment(stroke, i);
+    paintSoftSegment(ctx, grass ? { ...stroke, erase: true } : stroke, i, surfaceRGB(surface));
+    mask.needsUpdate = true;
+    const wetSand = surface === "wet-sand";
+    if (wetSand && !showTide) {
+      showTide = true;
+      resetTide();
+      material.needsUpdate = true;
+    }
+    if (showTide && !erase && (wetSand || !surface || surface === "sand")) {
+      paintSoftSegment(tide.getContext("2d"), { ...stroke, erase: !wetSand }, i, "0,0,0");
+      tideTexture.needsUpdate = true;
+    }
+  }
+
   // Round caps cover clicks and join consecutive samples even across fast drags.
-  function drawSegment({ radius, erase, surface, points }, i) {
+  function drawSegment(stroke, i) {
+    if (stroke.blend) return drawLandSegment(stroke, i);
+    const { radius, erase, surface, points } = stroke;
     if (isTurfSurface(surface)) {
-      turf?.segment({ radius, erase, surface, points }, i);
+      turf?.segment(stroke, i);
       return;
     }
-    const color = surfaceColor(surface);
+    const color = `rgb(${surfaceRGB(surface)})`;
     ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
@@ -126,6 +154,21 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       ctx.stroke();
     }
     mask.needsUpdate = true;
+  }
+
+  function resetTide() {
+    if (tide.width !== canvas.width || tide.height !== canvas.height) {
+      tideTexture.dispose();
+      tide.width = canvas.width;
+      tide.height = canvas.height;
+    }
+    const wet = tide.getContext("2d");
+    wet.resetTransform();
+    wet.clearRect(0, 0, tide.width, tide.height);
+    wet.setTransform(ctx.getTransform());
+    wet.globalCompositeOperation = "source-over";
+    tideTexture.needsUpdate = true;
+    return wet;
   }
 
   function rebuild(poly, widths, strokes = [], islets = []) {
@@ -144,15 +187,8 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
     ctx.setTransform(width / w, 0, 0, height / h, -x * width / w, -z * height / h);
     ctx.clearRect(x - 1, z - 1, w + 2, h + 2);
     ctx.globalCompositeOperation = "source-over";
-    if (tide) {
-      if (tide.width !== width || tide.height !== height) {
-        tideTexture.dispose();
-        tide.width = width;
-        tide.height = height;
-      }
-      const wet = tide.getContext("2d");
-      wet.setTransform(width / w, 0, 0, height / h, -x * width / w, -z * height / h);
-      wet.clearRect(x - 1, z - 1, w + 2, h + 2);
+    const wet = showTide ? resetTide() : null;
+    if (wetShore) {
       wet.lineJoin = "round";
       for (const ring of [poly, ...islets.map(part => part[0])]) {
         wet.beginPath();
@@ -165,7 +201,6 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
           wet.stroke();
         }
       }
-      tideTexture.needsUpdate = true;
     }
     const hasTurf = strokes.some(({ surface }) => isTurfSurface(surface));
     if (hasTurf !== showTurf) {

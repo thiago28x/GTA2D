@@ -100,6 +100,7 @@ import {
 import { WeaponWheelUI } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
+import { FoamWashVfx } from "./foam-wash-vfx.js";
 import { DamageVfxManager } from "./vfx-damage.js";
 import { NightLighting } from "./night-lights.js";
 import { isNpcDrivenVehicle, isPlayerDrivenVehicle, isTwoWheeler, resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
@@ -520,6 +521,7 @@ function updatePeoplePanel() {
 
 // Skidmarks & Vehicle Damage / Explosion VFX
 const skidmarks = new SkidmarkManager(renderer.scene, regionMap);
+const foamWash = new FoamWashVfx(renderer.scene);
 const damageVfx = new DamageVfxManager(renderer.scene);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
@@ -860,7 +862,7 @@ function syncNamedNpcs(now, dt = 0) {
     (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   updateNamedNpcRoutines(bodies, dt, {
     regionMap,
-    pauseAll: Boolean(wakeIntro?.playing || interiorState || npcDialog?.open),
+    pauseAll: Boolean(wakeIntro?.playing || interiorState || npcUi?.storyOpen),
   });
   for (const body of bodies) body.animPhase = now / 1000;
   const scenery = (interiorState || wakeIntro?.playing || travisCinematics?.hidesTravis)
@@ -1071,7 +1073,7 @@ const net = new NetClient({
       if (msg.ok) {
         profileMoney = msg.money;
         updateProfilePanel();
-        showPickupToast("Car repaired");
+        showPickupToast("Sudden Foam wash started");
       } else if (msg.error !== "CHECKOUT_PENDING") {
         showPickupToast(msg.error === "INSUFFICIENT_FUNDS" ? "Not enough cash" :
           msg.error === "INTACT" ? "Car already at full health" : "Stop at Sudden Foam to repair");
@@ -1412,6 +1414,7 @@ function getFoamVehicle() {
   return car && isRoadMissionCar(car.carId) && Math.abs(car.speed) <= 2.5 && atFoam(car, washes) ? car : null;
 }
 function requestFoamRepair(car) {
+  if (car.washLeft) return;
   const body = car.deformation?.getState();
   const damaged = car.damage.hp < car.damage.maxHp ||
     !!(body && (body.hoodStatus !== "intact" || body.looseDoors || body.detachedDoors));
@@ -1764,6 +1767,7 @@ function getVehiclePriceLabel(vehicle) {
 }
 
 function toggleVehicleInteraction() {
+  if (player.isInVehicle && player.vehicle?.washLeft) return;
   if (captureUntil) return;
   if (player.isInVehicle) {
     const wasEntering = player.isEnteringVehicle;
@@ -4275,7 +4279,7 @@ function tick(now) {
   const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
-      ? (paintGarage?.active ? { brake: true } : vehicleControls)
+      ? (paintGarage?.active || activeVehicle.washLeft ? { brake: true } : vehicleControls)
       : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
@@ -4416,7 +4420,7 @@ function tick(now) {
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   const foamCar = !paintGarage?.active && getFoamVehicle();
   if (mobilePaintButton) {
-    mobilePaintButton.hidden = !garageVehicle && !foamCar;
+    mobilePaintButton.hidden = !garageVehicle && !foamCar || !!activeVehicle?.washLeft;
     const label = foamCar ? `REPAIR $${FOAM_PRICE}` : "PAINT";
     if (mobilePaintButton.textContent !== label) {
       mobilePaintButton.textContent = label;
@@ -4449,6 +4453,8 @@ function tick(now) {
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
+    } else if (activeVehicle?.washLeft) {
+      text = activeVehicle.washLeft > 1 ? "Sudden Foam - Washing..." : "Sudden Foam - Rinsing...";
     } else if (foamCar) {
       text = isTouchDevice ? "SUDDEN FOAM" : `E: Repair car ($${FOAM_PRICE})`;
     } else if (garageVehicle) {
@@ -4490,6 +4496,7 @@ function tick(now) {
     }
   }
 
+  foamWash.update(simVehicles, dt, activeVehicle, () => showPickupToast("Car repaired"));
   damageVfx.syncVehicles(simVehicles, dt);
   damageVfx.update(dt);
 

@@ -163,6 +163,7 @@ export class WorldVehiclesManager {
       const v = this.byNetId.get(sv.n);
       if (!v) continue;
 
+      v.washLeft = sv.wash ?? 0;
       if (sv.rv && sv.rv !== v.repairVersion) {
         repairVehicle(v);
         v.repairVersion = sv.rv;

@@ -69,7 +69,13 @@ test("Sudden Foam charges once for repairs and only resprays clear one to three 
   expect(await repair()).toMatchObject({ ok: true, money: 450 });
   expect(car.damage).toMatchObject({ hp: 950, stage: "intact", burnTimer: 0 });
   expect(player.law.stars).toBe(3);
-  expect((await repair()).ok).toBe(false);
+  expect(car.washLeft).toBe(3);
+  checkout.step(2.5);
+  expect(await repair()).toMatchObject({ error: "CHECKOUT_PENDING" });
+  checkout.step(.5);
+  expect(car.washLeft).toBeUndefined();
+  expect(await repair()).toMatchObject({ error: "INTACT" });
+  expect(player.money).toBe(450);
   Object.assign(car, resprayGarage(map).apron);
   expect((await repair()).ok).toBe(false);
   for (const stars of [3, 4, 5]) {

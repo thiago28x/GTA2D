@@ -807,6 +807,7 @@ export class VehicleRegistry {
     return {
       n: v.netId,
       rv: v.repairVersion,
+      wash: v.washLeft ? round2(v.washLeft) : undefined,
       sm: v.storyScripted || undefined,
       x: round2(v.x),
       z: round2(v.z),

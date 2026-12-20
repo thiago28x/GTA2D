@@ -236,12 +236,19 @@ describe("On-foot player physics", () => {
     const jFront = jake.platform.stairs[0];
     const p3 = {
       mode: "foot",
-      x: (jFront.minX + jFront.maxX) * 0.5,
-      z: jFront.rampEnd + 0.4,
+      x: jFront.rampEnd - 0.4,
+      z: (jFront.minZ + jFront.maxZ) / 2,
       elevY: 0,
       vx: 0, vz: 0, heading: 0, speed: 0, animState: "idle", animPhase: 0,
     };
-    walkDir(p3, { up: true }, 26, [jake]);
+    const frontTurnX = (jFront.landing.minX + jFront.landing.maxX) / 2;
+    for (let i = 0; i < 40 && p3.x < frontTurnX; i++) {
+      walkDir(p3, { right: true }, 1, [jake]);
+    }
+    expect(p3.elevY).toBeCloseTo(jake.platform.floorY, 2);
+    p3.vx = 0;
+    walkDir(p3, { up: true }, 9, [jake]);
+    expect(p3.z).toBeLessThan(jake.platform.deck.maxZ);
     expect(p3.elevY).toBeCloseTo(jake.platform.floorY, 2);
     // Walk to the widened right veranda (+X -> right), then north (-Z -> up) to the back deck
     walkDir(p3, { right: true }, 24, [jake]);
@@ -249,6 +256,22 @@ describe("On-foot player physics", () => {
     walkDir(p3, { up: true }, 36, [jake]);
     expect(p3.elevY).toBeCloseTo(jake.platform.floorY, 2);
     expect(p3.z).toBeLessThan(-PRESETS.jake_blue_stilt.stilt.depth * 0.5 - 0.5);
+
+    // Exit onto the level rear landing and turn along the deck to descend.
+    const rear = jake.platform.stairs[1];
+    const turn = { ...p3, x: (rear.minX + rear.rampStart) / 2,
+      z: jake.platform.deck.minZ + 0.45, vx: 0, vz: 0 };
+    for (let i = 0; i < 20 && turn.z > (rear.minZ + rear.maxZ) / 2; i++) {
+      walkDir(turn, { up: true }, 1, [jake]);
+    }
+    expect(turn.z).toBeLessThan(rear.maxZ);
+    expect(turn.elevY).toBeCloseTo(jake.platform.floorY, 2);
+    turn.vz = 0;
+    walkDir(turn, { right: true }, 9, [jake]);
+    expect(turn.elevY).toBeGreaterThan(0);
+    expect(turn.elevY).toBeLessThan(jake.platform.floorY);
+    walkDir(turn, { right: true }, 24, [jake]);
+    expect(turn.elevY).toBeCloseTo(0, 2);
 
     // 4. Walking under the deck from ground level never teleports the player onto the elevated deck
     const pGround = {

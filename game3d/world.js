@@ -110,6 +110,18 @@ function groundAuthoredObject(obj, assetType, scale, map) {
   }
 }
 
+export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading }, seq) {
+  const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
+  built.group.position.set(x, 0.06, z);
+  built.group.rotation.y = heading;
+  built.group.userData.stableId = `parked-car-${seq}`;
+  return {
+    id: `parked_${seq}_${carId}`,
+    carId, colorHex, name: built.meta.name, x, z, heading,
+    rotY: heading - Math.PI * 0.5, built, group: built.group, dispose: built.dispose,
+  };
+}
+
 export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
@@ -568,18 +580,10 @@ export function populateIslandWorld(
     // The editor creates its own authored objects below. Use the same
     // generated stalls, model selection and clearance as the server.
     const { initialParkedVehicles } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
-    for (const { modelId: carId, colorHex, x, z, heading } of initialParkedVehicles) {
-      const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
-      const seq = parkedCars.length + 1;
-      built.group.position.set(x, 0.06, z);
-      built.group.rotation.y = heading;
-      built.group.userData.stableId = `parked-car-${seq}`;
-      root.add(built.group);
-      parkedCars.push({
-        id: `parked_${seq}_${carId}`,
-        carId, colorHex, name: built.meta.name, x, z, heading,
-        rotY: heading - Math.PI * 0.5, built, group: built.group, dispose: built.dispose,
-      });
+    for (const vehicle of initialParkedVehicles) {
+      const car = buildLocalParkedCar(vehicle, parkedCars.length + 1);
+      root.add(car.group);
+      parkedCars.push(car);
     }
   }
 
