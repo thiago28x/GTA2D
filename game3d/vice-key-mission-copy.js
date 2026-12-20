@@ -128,7 +128,7 @@ export const VICE_KEY_MISSION_COPY = [
   ["Travis needs a replacement car.","O Travis precisa de outro carro.","Travis necesita otro auto."],
   ["Engine won't start · F to get out","O motor não pega · F pra sair","El motor no arranca · F para salir"],
   ["Engine won't start · Exit","O motor não pega · Sair","El motor no arranca · Salir"],
-  ["T to talk: ${name}","T pra falar: ${name}","T para hablar: ${name}"],
+  ["E to talk: ${name}","E pra falar: ${name}","E para hablar: ${name}"],
   ["Story","História","Historia"],
   ["Follow the next story objective","Siga o próximo objetivo da história","Sigue el siguiente objetivo de la historia"],
   ["Continue","Continuar","Continuar"],

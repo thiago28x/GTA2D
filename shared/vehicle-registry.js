@@ -14,8 +14,35 @@ import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicle
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { AFTERHOURS_UPGRADE_BY_ID } from "./vehicle-ownership.js";
 
+// Only cash performance slots affect simulation. Keep street tiers compatible
+// with the original garage. These factors are shared by server and prediction.
+function applyCustomParts(base, parts) {
+  const tier = {stock:0, street:1, sport:2, race:3};
+  const engine=tier[parts.engine], turbo=tier[parts.turbo], gear=tier[parts.gearbox];
+  const armor=tier[parts.armor], brakes=tier[parts.brakes];
+  const [launch,corner,stop]={
+    stock:[1,1,1], sport:[1.12,1.08,1.12], track:[1.15,1.21,1.19],
+    drag:[1.31,.91,1.01], drift:[.76,.75,.76], white:[.97,.96,.99],
+  }[parts.tires];
+  const wing={stock:1,duck:1.035,gt:1.095,twin:1.15}[parts.wing];
+  const aero={stock:1,street:1.018,wide:1.045,track:1.09}[parts.kit];
+  const suspension={stock:1,sport:1.05,track:1.11,slam:.91,lift:.96}[parts.suspension];
+  const camber={stock:1,sport:1.03,track:1.035,show:.86}[parts.camber];
+  const mass=base.mass+[0,.07,.155,.285][armor]+(parts.diameter==="plus4"?.025:0);
+  const weight=base.mass/mass;
+  return {
+    ...base,mass,maxHp:Math.round(base.maxHp*[1,1.25,1.55,2][armor]),
+    accel:base.accel*[1,1.12,1.26,1.44][engine]*[1,1.18,1.29,1.44][turbo]*[1,1.14,1.10,.99][gear]*launch*weight,
+    maxSpeed:base.maxSpeed*[1,1.08,1.10,1.12][engine]*[1,1.12,1.15,1.18][turbo]*[1,.961,1.01,1.065][gear]
+      *(1-.105*(wing-1))*(1-.036*(aero-1)),
+    turnRate:base.turnRate*corner*suspension*camber*wing*aero*Math.sqrt(weight),
+    brakeDecel:base.brakeDecel*[1,1.2,1.29,1.48][brakes]*stop*Math.sqrt(weight)*(parts.camber==="show"?.94:1),
+  };
+}
+
 export function applyUpgradesToSpec(baseSpec, upgrades) {
   if (!upgrades || typeof upgrades !== "object") return baseSpec;
+  if (upgrades.build?.options) return applyCustomParts(baseSpec,upgrades.build.options);
   let accelMult = 1;
   let maxSpeedMult = 1;
   let brakeMult = 1;
@@ -186,7 +213,7 @@ export class VehicleRegistry {
   }
 
   clearReservedVehicle(spec) {
-    const matches = (v) => v.modelId === spec.modelId && v.colorHex === spec.colorHex;
+    const matches = (v) => !v.ownedVehicleId && v.modelId === spec.modelId && v.colorHex === spec.colorHex;
     const existing = [...this.vehicles.values()].filter(matches);
     // Never move a vehicle with a live driver.
     if (existing.some((v) => v.driverId)) return false;
@@ -392,7 +419,7 @@ export class VehicleRegistry {
     if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
     if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
     if (v.state === VEHICLE_STATE.SINKING || v.sinking) return { ok: false, code: "VEHICLE_SINKING" };
-    if (v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
+    if (v.returningToGarage || v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
 
     const dist = Math.hypot(player.x - v.x, player.z - v.z);
     const enterRadius = isWaterCapableVehicle(v.spec) ? WATER_VEHICLE_ENTER_RADIUS : DEFAULT_PLAYER_SPEC.enterVehicleRadius;
@@ -475,7 +502,7 @@ export class VehicleRegistry {
     return { ok: true, vehicle: v || null };
   }
 
-  isSpawnPointClear(x, z, radius = 1.44, playersMap = null) {
+  isSpawnPointClear(x, z, radius = 1.44, playersMap = null, enteringPlayerId = null) {
     const colliders = this.colliderGrid ? this.colliderGrid.query(x, z, radius + 12) : [];
     if (!canMoveTo(x, z, colliders, radius, 0.5, this.map)) return false;
     for (const id of this.grid.queryRadius(x, z, radius + 4.5)) {
@@ -486,7 +513,7 @@ export class VehicleRegistry {
     }
     if (playersMap) {
       for (const p of playersMap.values()) {
-        if (p.interior || p.mode === PLAYER_MODE.IN_VEHICLE) continue;
+        if (p.id === enteringPlayerId || p.interior || p.mode === PLAYER_MODE.IN_VEHICLE) continue;
         if (Math.hypot(p.x - x, p.z - z) < radius + 0.75) return false;
       }
     }

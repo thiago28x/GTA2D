@@ -1,3 +1,5 @@
+import { dailyHeat } from "./db/heat.js";
+import { createShopRoutes } from "./http/shop-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
@@ -76,6 +78,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
   "lobby.html",
+  "payments.html",
   "lobby.js",
   "setup.html",
   "setup.js",
@@ -411,17 +414,17 @@ export async function createGameServer(overrides = {}) {
     const prev = pendingRemovals.get(playerId) || Promise.resolve();
     const p = prev
       .then(async () => {
-        if (connectionId) {
-          await vehicleService.releaseConnection({
-            playerId,
-            connectionId,
-            roomId: targetRoom?.roomId || roomId,
-            room: targetRoom,
-          });
+        try {
+          if (connectionId) {
+            await vehicleService.releaseConnection({
+              playerId, connectionId, roomId: targetRoom?.roomId || roomId, room: targetRoom,
+            });
+          }
+        } finally {
+          if (targetRoom) await targetRoom.removePlayer(playerId);
         }
-        if (targetRoom) await targetRoom.removePlayer(playerId);
       })
-      .catch(() => {})
+      .catch(error => console.error("[disconnect] Player cleanup failed", error))
       .finally(() => {
         if (pendingRemovals.get(playerId) === p) pendingRemovals.delete(playerId);
         roomRegistry.processQueue();
@@ -522,6 +525,7 @@ export async function createGameServer(overrides = {}) {
     store,
     loadRegionMap: readMap,
     serverInstanceId,
+    getRooms: () => Array.from(roomRegistry.rooms.values(), entry => entry.room),
     getLiveSession: (playerId) => {
       const entry = sockets.get(playerId);
       if (!entry || entry.ws?.data?.state !== SOCKET_STATE.ACTIVE) return null;
@@ -535,6 +539,7 @@ export async function createGameServer(overrides = {}) {
       };
     },
   });
+  const shopRoutes = createShopRoutes({auth,store});
   const garageRoutes = createGarageRoutes({ auth, vehicleService });
   const getPresence = (playerId) => {
     const entry = sockets.get(playerId);
@@ -756,6 +761,7 @@ export async function createGameServer(overrides = {}) {
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
+          (await shopRoutes(req,url,cors,isDirectLocalRequest(req,srv))) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));
@@ -785,6 +791,8 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/ws") {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        // Returning sessions can enter the game without a new login.
+        if (!user.isImpersonation) await dailyHeat(store.sql,user.id);
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
         const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
         const storyArrivalAccess = await getArrivalAccess(user);
@@ -820,8 +828,10 @@ export async function createGameServer(overrides = {}) {
         if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
           return new Response("Forbidden", { status: 403 });
         }
-        const localAutoShop = localDev && AUTO_SHOP_FILES.has(relPath) &&
-          isDirectLocalRequest(req, srv) &&
+        const customs = relPath.startsWith("/customs/");
+        if (customs) relPath = relPath.replace("/customs/", "/auto-shop/");
+        const localAutoShop = (customs || localDev) && AUTO_SHOP_FILES.has(relPath) &&
+          (customs || isDirectLocalRequest(req, srv)) &&
           (req.method === "GET" || req.method === "HEAD");
         const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
           && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");

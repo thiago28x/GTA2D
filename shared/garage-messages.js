@@ -1,0 +1,42 @@
+// Keep machine-readable codes in API responses, never in player-facing copy.
+const messages = {
+  UNAUTHORIZED: "Your session expired. Sign in again to access your cars.",
+  SESSION_CLOSED: "Reconnect to the game and open the garage again.",
+  NO_ACTIVE_ROOM: "Reconnect to the game and open the garage again.",
+  PLAYER_BUSY: "Finish your current activity first.",
+  TOO_FAR: "Move closer to the entrance and try again.",
+  VEHICLE_TOO_FAR: "Bring the car closer, or recall it from its garage.",
+  VEHICLE_IN_USE: "Another player is driving your car. You can recall it when they get out.",
+  VEHICLE_ALREADY_SPAWNED: "Your car is already out. Use Recall & drive to bring it back.",
+  VEHICLE_SYNCING: "Your car is still checked out on another server. If you just reconnected, give it a few seconds and try again.",
+  VEHICLE_NOT_ACTIVE_HERE: "Open your car’s garage and choose Recall & drive to bring it back.",
+  VEHICLE_NOT_FOUND: "We couldn’t find that car. Reopen the garage to refresh your list.",
+  VEHICLE_WRECKED: "Your car needs recovery. Open your garage to retrieve it.",
+  VEHICLE_KIND_NOT_ALLOWED: "This garage doesn’t accept that type of vehicle.",
+  WRONG_GARAGE: "Visit the garage where you keep this car.",
+  GARAGE_FULL: "This garage is full. Choose a garage with an open space.",
+  GARAGE_NOT_OWNED: "Buy access to this garage first.",
+  GARAGE_ALREADY_OWNED: "You already have access to this garage.",
+  SPAWN_BLOCKED: "The exit is blocked. Your car is safely stored. Try again when the exit clears.",
+  INSUFFICIENT_FUNDS: "You don’t have enough cash for this purchase.",
+  INSUFFICIENT_HEAT: "You need more Heat to unlock this item.",
+  BRING_YOUR_CAR: "Bring your own car to Afterhours or customize it at its garage.",
+  UNSUPPORTED_CUSTOMS: "This model does not support Afterhours customization.",
+  UNSUPPORTED_DECAL_VEHICLE: "This car doesn’t support decals.",
+  INVALID_BUILD: "This setup doesn’t fit your car. Choose different parts.",
+  NO_CHANGES: "That setup is already installed.",
+  UPGRADE_ALREADY_INSTALLED: "That part is already installed.",
+  ENTITLEMENT_REQUIRED: "Unlock this cosmetic with Heat before installing it.",
+  PRICE_CHANGED: "The price changed. Reopen the workshop to review the total.",
+  IDEMPOTENCY_CONFLICT: "Your selection changed. Review it and try again.",
+  CHECKOUT_DISABLED: "Card checkout is unavailable right now.",
+  ORDER_CLOSED: "This checkout has closed. Check your balance before starting another.",
+  RATE_LIMITED: "Please wait a minute before trying again.",
+  POSTGRES_REQUIRED: "The workshop is unavailable on this server.",
+  IMPERSONATION_FORBIDDEN: "Use your own account to access the Heat shop.",
+  NETWORK: "Connection interrupted. Check your garage or balance before trying again.",
+};
+
+export function garageMessage(code) {
+  return Object.hasOwn(messages, code) ? messages[code] : "We couldn’t complete that request. Please try again.";
+}

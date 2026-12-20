@@ -331,10 +331,44 @@ const ORBIT_VIEWS = {
   glow: { az: 1.12, el: .37, distance: 9.4 },
 };
 
+function buildCustomModel(car,setup){
+    const caminbro=car.id==="elCamino", o=setup.options;
+    const p=caminbro?{paint:car.color,accent:car.stripeColor,rim:"#c9d3dc"}:PROFILES[car.id];
+    const paint=o.paint==="custom"?setup.baseColor:partColor("paint",o.paint,car.livePaint??p.paint);
+    const accent=o.accent==="custom"?setup.accentColor:partColor("accent",o.accent,p.accent);
+    const glass={stock:"#182b43",smoke:"#27303f",night:"#080c13",rose:"#733755",ice:"#286079"}[o.glass];
+    const rim=o.rimColor==="stock"?p.rim:partColor("rimColor",o.rimColor,"#d3d9df");
+    const lens=partColor("headlights",o.headlights,"#fff1c8");
+    const plate=badgeTexture(setup.plateText,({stock:["#eadab6","#253338"],night:["#19202e","#ffd671"],show:["#ef71b1","#104850"]})[o.plate]);
+    const styles={paint,accent,glass,rim,lens,finish:finishSettings(o.finish,accent)};
+    const built=caminbro
+      ? buildCaminbroShopCar(setup,styles,drawGraphic,plate)
+      : buildShowCar(car.id,setup,styles,drawGraphic,plate);
+    return {built,lens};
+}
+
+export function buildRoadCustoms(id,setup,color){
+  const {built}=buildCustomModel({id,livePaint:color},setup);
+  built.lights(true);
+  built.ride={stock:0,sport:-.025,track:-.044,slam:-.075,lift:.105}[setup.options.suspension];
+  const neon=getOption("neon",setup.options.neon);
+  if(neon.id!=="stock"){
+    const material=neon.effect?animatedNeonMaterial(neon.effect)
+      :basic(neon.color,{map:glowTexture(),transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending});
+    const pool=mesh(built.group,new THREE.PlaneGeometry(built.length*1.27,built.width*2.16),material,0,.024,0);
+    pool.rotation.x=-Math.PI/2;
+    if(neon.effect)pool.onBeforeRender=()=>{material.uniforms.elapsed.value=performance.now()*.001;};
+  }
+  built.waitingForArt=setup.options.vinyl==="itasha-ember"&&!itashaReady;
+  return built;
+}
+export const artReady=()=>itashaReady;
+
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
     imageVinylWaiters.add(()=>{
+      this.onArtReady?.();
       const entry=IMAGE_VINYLS[this.current?.setup.options.vinyl];
       if(entry&&(entry.imageReady||entry.hoodImageReady)&&this.pendingImageVinyl===this.current.setup.options.vinyl){
         this.pendingImageVinyl=null;this.setCar(this.current.car,this.current.setup);
@@ -442,7 +476,8 @@ export class Garage {
     }
   }
   draw(refreshShadows=true){
-    const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
+    const width=this.captureSize?.width ?? this.canvas.clientWidth;
+    const height=this.captureSize?.height ?? this.canvas.clientHeight;
     if(width<1||height<1)return;
     if(width!==this.width||height!==this.height){this.width=width;this.height=height;this.renderer.setSize(width,height,false);this.camera.aspect=width/height;this.camera.updateProjectionMatrix();}
     const c=Math.cos(this.el), y=.66;
@@ -457,6 +492,30 @@ export class Garage {
     if(this.animatedNeon)this.pool.material.uniforms.elapsed.value=this.reducedMotion.matches?0:(performance.now()-this.neonStart)*.001;
     this.renderer.shadowMap.autoUpdate=refreshShadows;
     this.renderer.render(this.scene,this.camera);
+  }
+  // Reuse the preview renderer and identical lighting for both views.
+  // Copy each frame immediately, before WebGL clears its drawing buffer.
+  compare(car, before, after, angle, left, right){
+    const {az,el,distance,current}=this;
+    this.captureSize={width:left.clientWidth,height:left.clientHeight};
+    const zoom=this.camera.zoom;
+    this.camera.zoom=Math.min(1.35,Math.max(1,left.clientWidth/left.clientHeight*0.85));
+    this.camera.updateProjectionMatrix();
+    try {
+      Object.assign(this,ORBIT_VIEWS[angle]);
+      for(const [setup,canvas] of [[before,left],[after,right]]){
+        this.setCar(car,setup);
+        canvas.width=this.canvas.width;
+        canvas.height=this.canvas.height;
+        canvas.getContext("2d").drawImage(this.canvas,0,0);
+      }
+    } finally {
+      this.captureSize=null;
+      this.camera.zoom=zoom;
+      this.camera.updateProjectionMatrix();
+      Object.assign(this,{az,el,distance});
+      if(current)this.setCar(current.car,current.setup);
+    }
   }
   angle(name){
     Object.assign(this,ORBIT_VIEWS[name]??ORBIT_VIEWS.front);
@@ -478,18 +537,8 @@ export class Garage {
     if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}
-    const caminbro=car.id==="elCamino", o=setup.options;
-    const p=caminbro?{paint:car.color,accent:car.stripeColor,rim:"#c9d3dc"}:PROFILES[car.id];
-    const paint=o.paint==="custom"?setup.baseColor:partColor("paint",o.paint,p.paint);
-    const accent=o.accent==="custom"?setup.accentColor:partColor("accent",o.accent,p.accent);
-    const glass={stock:"#182b43",smoke:"#27303f",night:"#080c13",rose:"#733755",ice:"#286079"}[o.glass];
-    const rim=o.rimColor==="stock"?p.rim:partColor("rimColor",o.rimColor,"#d3d9df");
-    const lens=partColor("headlights",o.headlights,"#fff1c8");
-    const plate=badgeTexture(setup.plateText,({stock:["#eadab6","#253338"],night:["#19202e","#ffd671"],show:["#ef71b1","#104850"]})[o.plate]);
-    const styles={paint,accent,glass,rim,lens,finish:finishSettings(o.finish,accent)};
-    const built=caminbro
-      ? buildCaminbroShopCar(setup,styles,drawGraphic,plate)
-      : buildShowCar(car.id,setup,styles,drawGraphic,plate);
+    const o=setup.options;
+    const {built,lens}=buildCustomModel(car,setup);
     this.wheels=built.wheels;
     this.parts={lensColor:lens,cx:0};
     const spec=built;

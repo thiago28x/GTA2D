@@ -1,3 +1,4 @@
+import { prepareBuild } from "./customs.js";
 import crypto from "crypto";
 import { canGarageStoreKind, getVehicleKind } from "../../shared/vehicle-ownership.js";
 
@@ -85,6 +86,17 @@ export const memoryVehicleMethods = {
       }
     }
     return count;
+  },
+
+  async returnToReservedSlot({ playerId, vehicleId, serverInstanceId }) {
+    const v = this.ownedVehicles.get(vehicleId);
+    if (!v || v.ownerId !== playerId || v.status !== "spawned") return null;
+    const heartbeat = this.serverInstances.get(v.activeServerId);
+    if (v.activeServerId !== serverInstanceId && heartbeat >= Date.now() - 15000) return null;
+    v.status = "stored";
+    v.activeSessionId = v.activeRoomId = v.activeServerId = null;
+    v.updatedAt = new Date().toISOString();
+    return toPublicVehicle(v);
   },
 
   async listOwnedVehicles(playerId) {
@@ -441,6 +453,7 @@ function rowToPublicVehicle(row) {
     kind: row.kind || getVehicleKind(row.vehicle_model),
     paint: row.color_hex ?? null,
     upgrades: { ...upgrades },
+    parts: cust.parts || {},
     garageId: row.garage_id ?? null,
     status: row.status === "active" ? "spawned" : (row.status || "stored"),
     createdAt: row.acquired_at instanceof Date ? row.acquired_at.toISOString() : String(row.acquired_at || ""),
@@ -486,6 +499,24 @@ export const pgVehicleMethods = {
       RETURNING id
     `;
     return rows.length;
+  },
+
+  // Only release the existing reservation. Never change the garage, paint,
+  // customization or owner, or take a checkout held by a live peer.
+  async returnToReservedSlot({ playerId, vehicleId, serverInstanceId }) {
+    const [row] = await this.sql`
+      UPDATE owned_vehicles AS v
+      SET status = 'stored', active_session_id = NULL, active_room_id = NULL,
+          active_server_id = NULL, updated_at = NOW()
+      WHERE v.id = ${vehicleId}::uuid AND v.owner_player_id = ${playerId}
+        AND v.status = 'active'
+        AND (v.active_server_id = ${serverInstanceId} OR NOT EXISTS (
+          SELECT 1 FROM server_instances s WHERE s.server_id = v.active_server_id
+            AND s.last_heartbeat >= NOW() - INTERVAL '15 seconds'
+        ))
+      RETURNING v.*
+    `;
+    return rowToPublicVehicle(row);
   },
 
   async listOwnedVehicles(playerId) {
@@ -642,12 +673,12 @@ export const pgVehicleMethods = {
     playerId,
     vehicleId,
     price = 0,
-    upgrade,
+    upgrade, build, expectedCash,
     clientKey,
     requestFingerprint,
   }) {
     if (!clientKey) throw new Error("clientKey is required");
-    const cost = Math.max(0, Math.floor(Number(price) || 0));
+    let cost = Math.max(0, Math.floor(Number(price) || 0));
     const ledgerKey = `vehicle_upgrade:${playerId}:${clientKey}`;
     return this.sql.begin(async (tx) => {
       const [player] = await tx`SELECT money FROM players WHERE id = ${playerId} FOR UPDATE`;
@@ -679,6 +710,13 @@ export const pgVehicleMethods = {
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
 
+      let prepared;
+      if (build) {
+        prepared = await prepareBuild(tx,rowToPublicVehicle(vehicle),build);
+        if (prepared.error) return {ok:false,error:prepared.error};
+        if (prepared.total !== expectedCash) return {ok:false,error:"PRICE_CHANGED"};
+        cost = prepared.total;
+      }
       const prevCust = parseJsonObj(vehicle.customization);
       const nextUpgrades = { ...(prevCust.upgrades || prevCust) };
       if (upgrade?.slot && nextUpgrades[upgrade.slot] === upgrade.id) {
@@ -688,10 +726,15 @@ export const pgVehicleMethods = {
 
       const nextMoney = Number(player.money) - cost;
       if (upgrade?.slot && upgrade?.id) nextUpgrades[upgrade.slot] = upgrade.id;
+      if (upgrade && nextUpgrades.build) {
+        nextUpgrades.build.options[upgrade.slot] = upgrade.id.split(":")[1];
+      }
+      const customization = prepared?.customization ?? (prevCust.upgrades
+        ? {...prevCust,upgrades:nextUpgrades} : nextUpgrades);
       await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
       const [updated] = await tx`
         UPDATE owned_vehicles
-        SET customization = ${JSON.stringify(nextUpgrades)}::jsonb, updated_at = NOW()
+        SET customization = ${JSON.stringify(customization)}::jsonb, color_hex = ${prepared?.color ?? vehicle.color_hex}, updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
         RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
       `;
@@ -744,7 +787,10 @@ export const pgVehicleMethods = {
       await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
       const [updated] = await tx`
         UPDATE owned_vehicles
-        SET color_hex = ${color}, updated_at = NOW()
+        SET color_hex = ${color},
+            customization = CASE WHEN customization #> '{upgrades,build}' IS NULL THEN customization
+              ELSE jsonb_set(customization,'{upgrades,build,options,paint}','"stock"') END,
+            updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
         RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
       `;

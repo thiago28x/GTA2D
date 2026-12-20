@@ -1775,6 +1775,11 @@ export const PRESETS = {
       doorOffset: [0, 5.8], spawnOffset: [0, 9.5], spawnHeadingOffset: 0,
     },
   },
+  afterhoursCustoms: {
+    archetype: "enclosedGarage", variant:"single", category:"commercial",
+    label:"Afterhours Customs", seed:6220, wallColor:"#242336", roofColor:"#121423",
+    doorColor:"#424357", accentColor:"#fa7194", features:{yardBase:false}, afterhours:true,
+  },
   enclosedGaragePublic: {
     archetype: "enclosedGarage",
     variant: "multiBay",

@@ -26828,20 +26828,49 @@
       "seed": 20365
     },
     {
-      "id": "added-2-house-parkingSmall",
+      "id": "vk-dealership-1",
       "source": "added",
-      "name": "Small Parking Lot",
-      "category": "flat",
+      "name": "Vice Key Auto Sales",
+      "category": "building",
       "deleted": false,
       "pos": [
-        162.5,
+        121.77,
         0,
-        6
+        61.71
       ],
-      "rotY": 0,
+      "rotY": -3.026,
       "scale": 1,
-      "assetType": "house:parkingSmall",
-      "seed": 77433
+      "assetType": "house:autoDealership",
+      "seed": 6200,
+      "dealership": {
+        "enabled": true,
+        "label": "Vice Key Auto Sales",
+        "doorOffset": [
+          0,
+          5.5
+        ],
+        "spawnOffset": [
+          0,
+          8.8
+        ],
+        "spawnHeadingOffset": 0
+      }
+    },
+    {
+      "id": "vk-afterhours-1",
+      "source": "added",
+      "name": "Afterhours Customs",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        135.5,
+        0,
+        56.5
+      ],
+      "rotY": 3.402,
+      "scale": 1,
+      "assetType": "house:afterhoursCustoms",
+      "seed": 6220
     },
     {
       "id": "vk-redban-drive",
@@ -27656,22 +27685,6 @@
       "seed": 3019
     },
     {
-      "id": "vk-coastal-pass-infill-20",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        134.871,
-        0,
-        51.744
-      ],
-      "rotY": 2.287,
-      "scale": 0.801,
-      "assetType": "rust-scrub",
-      "seed": 3020
-    },
-    {
       "id": "vk-coastal-pass-infill-22",
       "source": "added",
       "name": "Coastal verge planting",
@@ -28198,7 +28211,7 @@
           6
         ],
         "spawnOffset": [
-          0,
+          2,
           8.4
         ],
         "spawnHeadingOffset": 0

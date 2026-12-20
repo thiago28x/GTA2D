@@ -62,7 +62,7 @@ const POST_FRAG = /* glsl */ `
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    if (uInteriorMode < 0.5) {
+    if (uInteriorMode < 0.5 && uIsPerspective > 0.5) {
       // Keep the existing sky grade; don't grade streets and characters like the sky.
       vec3 skyGrade = mix(vec3(luminance), base, mix(1.06 + uTwilight * .24,.91,uHarborLook*(1.0-uNightAmount*.32)));
       skyGrade = (skyGrade - 0.5) * (1.04 + uTwilight * 0.08) + 0.5;
@@ -87,7 +87,7 @@ const POST_FRAG = /* glsl */ `
     bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
     base += bloom * mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode);
 
-    if (uInteriorMode < 0.5) {
+    if (uInteriorMode < 0.5 && uIsPerspective > 0.5) {
       vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
       float sunDistance = length(sunDelta);
       float sunHalo = exp(-sunDistance * sunDistance * 60.0);
@@ -206,6 +206,18 @@ export class PixelGameRenderer {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#2bb5b8");
+    const mapBackgroundCanvas = document.createElement("canvas");
+    mapBackgroundCanvas.width = 4;
+    mapBackgroundCanvas.height = 256;
+    const mapBackgroundContext = mapBackgroundCanvas.getContext("2d");
+    const mapGradient = mapBackgroundContext.createLinearGradient(0, 0, 0, 256);
+    mapGradient.addColorStop(0, "#101f35");
+    mapGradient.addColorStop(0.55, "#142b42");
+    mapGradient.addColorStop(1, "#1b354b");
+    mapBackgroundContext.fillStyle = mapGradient;
+    mapBackgroundContext.fillRect(0, 0, 4, 256);
+    this.mapBackground = new THREE.CanvasTexture(mapBackgroundCanvas);
+    this.mapBackground.colorSpace = THREE.SRGBColorSpace;
 
     this.perspectiveCamera = new THREE.PerspectiveCamera(54, 1, 0.5, 500);
     this.orthoCamera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.5, 1000);
@@ -650,6 +662,8 @@ export class PixelGameRenderer {
     this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
+    const worldBackground = this.scene.background;
+    if (this.mode === "overview") this.scene.background = this.mapBackground;
     // Color and outline passes share the same geometry and sunlight.
     if (!skipShadowUpdate && (this.autoUpdateShadows || this._shadowNeedsUpdate)) {
       this.renderer.shadowMap.needsUpdate = true;
@@ -669,6 +683,8 @@ export class PixelGameRenderer {
       this.scene.overrideMaterial = null;
       this.camera.layers.enable(1);
     }
+
+    this.scene.background = worldBackground;
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);

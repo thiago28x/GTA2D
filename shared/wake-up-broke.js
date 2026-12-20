@@ -61,7 +61,7 @@ export const WAKE_ENGLISH = Object.freeze({
   "wake.done": "Travis needs a replacement car.",
   "wake.car.dead": "Engine won't start · F to get out",
   "wake.car.deadTouch": "Engine won't start · Exit",
-  "wake.talk": "T to talk: ${name}",
+  "wake.talk": "E to talk: ${name}",
   "wake.story": "Story",
   "wake.inSequence": "Follow the next story objective",
   "wake.continue": "Continue",

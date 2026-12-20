@@ -66,7 +66,7 @@ import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
 import { createGarageUI } from "./garage-ui.js";
-import { extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
+import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
 import { clearDevResume, rememberDevRegion } from "./dev-resume.js";
 import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
@@ -373,6 +373,7 @@ setLoadProgress(38, `Loading ${activeRegion.name}...`);
 const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
 const regionMap = inLiveViceKeyStory ? withTravisOpeningAssets(baseRegionMap) : baseRegionMap;
 const garageLocation = resprayGarage(regionMap);
+const authoredCustoms = extractCustomsFromMap(regionMap);
 const authoredGarages = extractGaragesFromMap(regionMap);
 const authoredDealerships = extractDealershipsFromMap(regionMap);
 const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
@@ -751,7 +752,7 @@ function interiorPrompt() {
   return { ...prompt, text:isTouchDevice ? label : "E · " + label };
 }
 
-function toggleInteriorInteraction() {
+function toggleInteriorInteraction(preferCloserVehicle = false) {
   if (npcUi.advanceDialogue()) return true;
   if (interiorState) {
     const prompt = interiorPrompt();
@@ -770,7 +771,7 @@ function toggleInteriorInteraction() {
   }
   const near = nearestDoor();
   if (!near) return false;
-  const vehicle = player.findNearbyVehicle(getAllEnterableVehicles());
+  const vehicle = preferCloserVehicle && player.findNearbyVehicle(getAllEnterableVehicles());
   const vehicleDist = vehicle ? Math.hypot(player.x - vehicle.x, player.z - vehicle.z) : Infinity;
   if (vehicle && vehicleDist < near.dist) return false; // vehicle is closer
   pendingInteriorDoor = near.door;
@@ -1410,6 +1411,7 @@ const paintGarage = garageLocation ? createPayNSpray({
 }) : null;
 
 const garageUI = createGarageUI({
+  getMoney: () => profileMoney,
   apiUrl: API_URL,
   getAuthToken: getToken,
   getRegionId: () => activeRegionId,
@@ -1431,6 +1433,10 @@ function nearestAuthoredVehicleSpot() {
   }
   if (player.isInVehicle && Math.abs(player.vehicle?.speed || 0) > 2.5) return null;
   let best = null;
+  for (const spot of authoredCustoms) {
+    const dist = Math.hypot(player.x-spot.x,player.z-spot.z);
+    if (dist <= spot.radius && (!best || dist < best.dist)) best = {mode:"customs",spot,dist};
+  }
   for (const d of authoredDealerships) {
     const dist = Math.hypot(player.x - d.x, player.z - d.z);
     if (dist <= d.radius && (!best || dist < best.dist)) {
@@ -1449,7 +1455,10 @@ function nearestAuthoredVehicleSpot() {
 function openAuthoredVehicleSpot() {
   const hit = nearestAuthoredVehicleSpot();
   if (!hit) return false;
-  garageUI.open({ mode: hit.mode, locationId: hit.spot.id });
+  garageUI.open({
+    mode: hit.mode, locationId: hit.spot.id,
+    drivenVehicleId: player.isInVehicle ? (player.vehicle?.ownedVehicleId ?? null) : undefined,
+  });
   return true;
 }
 
@@ -1549,15 +1558,15 @@ const IDLE_VEHICLE_INPUT = {
 };
 
 const FOOT_CONTROLS_HINT =
-  "WASD: Move • Space: Jump • LMB: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F / E: Car • T: Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
+  "WASD: Move • Space: Jump • LMB: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F: Enter vehicle • E: Interact / Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
 const DRIVEBY_CONTROLS_HINT =
-  "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F / E: Exit";
+  "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F: Exit";
 const VEHICLE_CONTROLS_HINT =
-  "WASD / Arrows: Drive • Space: Brake • H: Horn • F / E: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
+  "WASD / Arrows: Drive • Space: Brake • H: Horn • F: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 const SEAPLANE_CONTROLS_HINT =
-  "W / Up: Accelerate & Take Off • S / Down: Slow & Land on Water • A / D: Steer • F / E: Exit • M: Map View";
+  "W / Up: Accelerate & Take Off • S / Down: Slow & Land on Water • A / D: Steer • F: Exit • M: Map View";
 const HELICOPTER_CONTROLS_HINT =
-  "Shift: Ascend • Space: Descend / Land • W / S: Pitch • A / D: Yaw • F / E: Exit • M: Map View";
+  "Shift: Ascend • Space: Descend / Land • W / S: Pitch • A / D: Yaw • F: Exit • M: Map View";
 
 function updateControlsHud() {
   const canShootInVeh = player.isDriveByVehicle;
@@ -3579,7 +3588,7 @@ if (isTouchDevice) {
 
   mobileActionButton.addEventListener("click", () => {
     if (paintGarage?.active) return;
-    if (toggleInteriorInteraction()) return;
+    if (toggleInteriorInteraction(true)) return;
     if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
         && talkToNearestNpc()) return;
     toggleVehicleInteraction();
@@ -3778,26 +3787,24 @@ window.addEventListener("keydown", (e) => {
     startReload();
   }
   if (k === "shift") input.sprint = true;
-  if ((k === "f" || k === "e") && !e.repeat) {
-    if (k === "e" && getGarageVehicle()) {
+  if (k === "f" && !e.repeat) {
+    if (!interiorState) toggleVehicleInteraction();
+    updateWeaponHud();
+    return;
+  }
+  if (k === "e" && !e.repeat) {
+    if (getGarageVehicle()) {
       paintGarage?.open();
       return;
     }
-    if (k === "e" && openAuthoredVehicleSpot()) return;
-    if (!toggleInteriorInteraction()) {
-      if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
-          && talkToNearestNpc()) {
-        // talked instead of entering a car
-      } else {
-        toggleVehicleInteraction();
-      }
-    }
+    const spot = nearestAuthoredVehicleSpot();
+    const door = nearestDoor();
+    if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
+    if (!toggleInteriorInteraction() && !player.isInVehicle) talkToNearestNpc();
     updateWeaponHud();
+    return;
   }
-  if (k === "t" && !e.repeat) {
-    if (inLocalStoryPlaytest && gameConfig.wakeUpBroke) talkToNearestNpc();
-    else if (!inLocalStoryPlaytest) net.sendDevSpawnCar();
-  } // dev: random car, already inside; again = swap
+  if (k === "t" && !e.repeat && !inLocalStoryPlaytest) net.sendDevSpawnCar();
   if (k === "p" && !e.repeat) openContacts();
   if (k === "j" && !e.repeat) {
     e.preventDefault();
@@ -3971,8 +3978,22 @@ const islandMap = new IslandMap({
         : door.label;
       return { x: door.x, z: door.z, name };
     });
+    for (const spot of [...authoredCustoms, ...authoredDealerships, ...authoredGarages]) {
+      shops.push({ x: spot.x, z: spot.z, name: spot.label });
+    }
+    if (garageLocation) {
+      shops.push({ ...garageLocation.approach, name: "Pay ’n Spray" });
+    }
+    const civicAssets = new Set([
+      "house:fireStation", "house:policeStation", "house:hospital",
+      "house:rh-intake",
+    ]);
+    const civic = (regionMap.objects || [])
+      .filter((obj) => !obj.deleted && civicAssets.has(obj.assetType) &&
+        Number.isFinite(obj.pos?.[0]) && Number.isFinite(obj.pos?.[2]))
+      .map((obj) => ({ x: obj.pos[0], z: obj.pos[2], name: obj.name || "Civic building" }));
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
-    return { missions, shops, npcs, player };
+    return { missions, shops, civic, npcs, player };
   },
   getNavigation: () => ({
     waypoint: mapWaypoint,
@@ -4005,6 +4026,7 @@ const islandMap = new IslandMap({
       mapPrevPixelScale = renderer.pixelScale;
       renderer.setPixelScale(1); // no pixel downsampling on the full-screen map
       setCameraMode("overview");
+      island.ocean.visible = false;
       worldVehicles.group.visible = false; // no traffic
       npcRenderer.group.visible = false;
       remotePlayers.group.visible = false;
@@ -4014,6 +4036,7 @@ const islandMap = new IslandMap({
       player.group.visible = false;
     } else {
       setCameraMode("thirdPerson");
+      island.ocean.visible = true;
       if (mapPrevPixelScale) renderer.setPixelScale(mapPrevPixelScale);
       worldVehicles.group.visible = !interiorState;
       npcRenderer.group.visible = !interiorState;
@@ -4357,7 +4380,7 @@ function tick(now) {
   if (mobileOwnershipButton) {
     mobileOwnershipButton.hidden = !authoredSpot;
     if (authoredSpot) {
-      mobileOwnershipButton.textContent = authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE";
+      mobileOwnershipButton.textContent = authoredSpot.mode === "customs" ? "CUSTOMS" : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE";
       mobileOwnershipButton.setAttribute("aria-label", authoredSpot.spot.label);
     }
   }
@@ -4373,7 +4396,7 @@ function tick(now) {
     const near = prompt ? null : nearestDoor();
     const nearby = playerState.nearbyVehicle;
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
-    const npc = !interiorState && !nearby ? nearestNamedNpc() : null;
+    const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     let text = null;
     let mobileLabel = null;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
@@ -4388,17 +4411,20 @@ function tick(now) {
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
       text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
         ? `E: ${authoredSpot.spot.label} • F: Exit car`
-        : `Press E — ${authoredSpot.spot.label}`;
-    } else if (near && near.dist <= vehicleDist) {
+        : `E: ${authoredSpot.spot.label}`;
+    } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
-    } else if (nearby) {
+    } else if (nearby && !npc) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
       mobileLabel = "ENTER";
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
-        ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `F to talk: ${npc.name}`;
+        ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
       mobileLabel = "TALK";
+    }
+    if (!isTouchDevice && !player.isInVehicle && !interiorState && nearby && (authoredSpot || near || npc)) {
+      text += " • F: Enter " + getVehicleShortName(nearby);
     }
     if (text) {
       interactPrompt.textContent = text;

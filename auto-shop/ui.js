@@ -1,5 +1,6 @@
+import { garageMessage } from "../shared/garage-messages.js";
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
-import { CAMINBRO_RECIPES, CARS, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
+import { CAMINBRO_RECIPES, CARS, CARS as models, liveRecord, isNewItem, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
 import { Garage } from "./garage.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
@@ -26,7 +27,13 @@ function optionCrown(){
   return icon;
 }
 const copy=setup=>structuredClone(setup);
-let save=loadSave({ getItem: key => window.localStorage.getItem(key) });
+const live=window.frameElement?.shop;
+const CARS=live?models.filter(c=>c.id===live.vehicle.modelId).map(c=>({...c,livePaint:live.vehicle.upgrades?.build?.options?.paint && live.vehicle.upgrades.build.options.paint!=="stock" ? c.color : live.vehicle.paint||c.color})):models;
+const liveSave=()=>({
+  cash:live.wallet.cash,selected:live.vehicle.modelId,
+  cars:{[live.vehicle.modelId]:liveRecord(CARS[0],live.vehicle,live.wallet.owned)}
+});
+let save=live?liveSave():loadSave({ getItem: key => window.localStorage.getItem(key) });
 let previewDraft=null;
 let car=CARS.find(c=>c.id===save.selected);
 let department=DEPARTMENTS[0];
@@ -59,9 +66,106 @@ function draft(){
   });
 }
 const viewed=()=>showingInstalled?installed():draft();
-const currentOrder=()=>quote(car,save.cars[car.id],draft());
+function currentOrder(){
+  const order=quote(car,save.cars[car.id],draft());
+  if(live){
+    order.unlocks=[];
+    for(const change of order.changes){
+      const item=change.slot+":"+order.setup.options[change.slot];
+      if(live.wallet.prices[item] && !live.wallet.owned.includes(item)){
+        change.heat=live.wallet.prices[item];
+        order.unlocks.push({item,label:change.label,heat:change.heat});
+      }
+    }
+    order.previewOnly=false;
+  }
+  return order;
+}
+
+function buildCost(order){
+  const heat=order.unlocks?.reduce((sum,item)=>sum+item.heat,0);
+  return (heat?heat+" Heat + ":"")+money(order.total);
+}
+
+function requestExit(){
+  if($("leaveDialog").open)return;
+  if($("install").disabled || $("unlockItem").disabled){
+    alertStatus("Please wait for the purchase to finish.");
+    return;
+  }
+  const count=currentOrder().changes.length;
+  if(!count)return live.close();
+  $("leaveSummary").textContent="You have "+count+" uninstalled "+(count===1?"change":"changes")+
+    " on "+car.name+". Leaving clears this preview. Your installed parts and permanent unlocks stay yours.";
+  $("leaveDialog").showModal();
+}
+$("keepEditing").onclick=()=>$("leaveDialog").close();
+$("leaveShop").onclick=()=>{
+  previewDraft=null;
+  live.close();
+};
+window.addEventListener("beforeunload",event=>{
+  if(!previewDraft || !currentOrder().changes.length)return;
+  event.preventDefault();
+  event.returnValue=true;
+});
+
+let compareAngle="wrap", comparisonFrame;
+function compareImages(){
+  cancelAnimationFrame(comparisonFrame);
+  comparisonFrame=requestAnimationFrame(()=>{
+    if(!$("compareDialog").open || !garage)return;
+    try{
+      garage.compare(car,installed(),draft(),compareAngle,$("beforeCar"),$("afterCar"));
+    }catch(error){
+      console.error(error);
+      $("compareImages").hidden=$("compareViews").hidden=true;
+    }
+  });
+}
+$("compareViews").onclick=event=>{
+  const view=event.target.closest("[data-angle]");
+  if(!view)return;
+  compareAngle=view.dataset.angle;
+  for(const b of $("compareViews").children)b.setAttribute("aria-pressed",String(b===view));
+  compareImages();
+};
+$("compareBuild").onclick=()=>{
+  const order=currentOrder(), before=readout(installed()), after=readout(order.setup);
+  $("compareTitle").textContent=car.name;
+  $("compareCost").textContent=order.previewOnly?"Premium preview only":"Build total · "+buildCost(order);
+  const rows=$("differences");
+  rows.replaceChildren();
+  function row(name,oldValue,newValue){
+    const tr=el("tr",oldValue!==newValue?"changed":"");
+    tr.append(el("th","",name),el("td","",oldValue||"—"),el("td","",newValue||"—"));
+    rows.append(tr);
+  }
+  for(const change of order.changes)row(change.name,change.before,change.label);
+  for(const [key,label,places,unit] of [
+    ["top","Top speed",0," mph"],["t60","0–60 mph",2," s"],["quarter","¼ mile",2," s"],
+    ["braking","60–0 brake",1," m"],["grip","Corner grip",0,""],["hp","Durability",0," HP"],
+  ]){
+    const format=value=>value==null?"—":dec(value,places)+unit;
+    row(label,format(before[key]),format(after[key]));
+  }
+  $("compareImages").hidden=$("compareViews").hidden=!garage;
+  $("compareDialog").showModal();
+  $("compareDialog").scrollTop=0;
+  if(garage){
+    garage.onArtReady=compareImages;
+    $("compareViews").querySelector('[data-angle="'+compareAngle+'"]').click();
+  }
+};
+$("backToBuild").onclick=()=>$("compareDialog").close();
+$("compareDialog").onclose=()=>{
+  if(garage)garage.onArtReady=null;
+  for(const canvas of [$("beforeCar"),$("afterCar")])canvas.width=canvas.height=0;
+};
+window.addEventListener("resize",()=>{if($("compareDialog").open)compareImages();});
 
 function persist(){
+  if(live)return;
   try { localStorage.setItem(STORAGE_KEY,JSON.stringify(save)); }
   catch { alertStatus("Local saving unavailable. This session still works."); }
 }
@@ -70,7 +174,7 @@ function alertStatus(text){
   toastId=setTimeout(()=>{t.hidden=true;},4200);
 }
 function roster(){
-  $("rosterCount").textContent = CARS.length + " CARS";
+  $("rosterCount").textContent = live?"1 CAR":CARS.length + " CARS";
   $("roster").replaceChildren(...CARS.map((c,index)=>{
     const b=button("car-row"+(car===c?" active":""));
     b.dataset.car=c.id;b.style.setProperty("--car",c.color);
@@ -85,11 +189,16 @@ function roster(){
     return b;
   }));
 }
+function hasNewParts(slot){
+  return slot.options.some(o=>allowed(car,slot.id,o.id)&&isNewItem(slot.id,o.id));
+}
 function browse(){
   $("departments").replaceChildren(...DEPARTMENTS.map(d=>{
     const b=button(d===department?"active":"");b.dataset.department=d.id;
     b.setAttribute("aria-pressed",String(d===department));
-    b.append(el("span","",d.badge),document.createTextNode(d.name));return b;
+    b.append(el("span","",d.badge),document.createTextNode(d.name));
+    if(d.slots.some(hasNewParts))b.append(el("b","badge-new","NEW"));
+    return b;
   }));
   $("departmentDesc").textContent=department.detail;
   updateSlots();
@@ -98,6 +207,7 @@ function updateSlots(){
   const selected=document.activeElement?.dataset.slot, setup=draft(), original=installed();
   $("slots").replaceChildren(...department.slots.filter(s=>visibleSlot(car,s.id)).map(s=>{
     const b=button("slot"+(s===slot?" active":"")+(setup.options[s.id]!==original.options[s.id]?" pending":""),slotName(car,s.id));
+    if(hasNewParts(s))b.append(el("b","badge-new","NEW"));
     b.dataset.slot=s.id;b.setAttribute("aria-pressed",String(s===slot));return b;
   }));
   if(selected)$("slots").querySelector('[data-slot="'+selected+'"]')?.focus();
@@ -116,9 +226,15 @@ function showParts(resetScroll=false){
     if(o.color){const sw=el("i",o.swatch?"effect-swatch":"");sw.style.background=o.swatch??o.color;name.append(sw);}
     if(o.sprite) name.append(afterhoursDecalThumb(o.sprite,"pixel-decal-thumb"));
     name.append(document.createTextNode(o.label));
+    if(isNewItem(slot.id,o.id))name.append(el("span","badge-new","NEW"));
+    const acquired=owned && o.id!=="stock" && (o.premium || o.price>0);
+    if(isInstalled && acquired)name.append(el("span","badge-installed","INSTALLED"));
     const price=el("span","price"+(o.premium?" premium":"")+(isInstalled?" installed":"")+(!compatible?" locked":""),
-      !compatible?"LOWRIDER ONLY":o.previewOnly?"PREMIUM PREVIEW":isInstalled?"INSTALLED":owned?"OWNED":o.price?money(o.price):"FREE");
-    if(o.premium)price.prepend(optionCrown());
+      !compatible?"LOWRIDER ONLY":o.previewOnly&&!live?"PREMIUM PREVIEW":acquired?"✓ OWNED":isInstalled?"✓ INSTALLED":owned?"FREE":o.premium?live.wallet.prices[slot.id+":"+o.id]+" HEAT":o.price?money(o.price):"FREE");
+    if(acquired){
+      price.classList.add("owned");
+      price.title=o.premium?"Unlocked for all compatible cars":"Owned on this car";
+    }else if(o.premium)price.prepend(optionCrown());
     b.append(name,price,el("span","part-desc",o.desc));return b;
   });
   target.replaceChildren(title,...parts);
@@ -177,10 +293,15 @@ function updateAll(){
   const q=currentOrder();
   $("cash").textContent=money(save.cash);
   $("cartCount").textContent=q.changes.length?q.changes.length+" PENDING "+(q.changes.length===1?"CHANGE":"CHANGES"):"NO CHANGES";
-  $("total").textContent=money(q.total);
+  $("total").textContent=buildCost(q);
+  $("compareBuild").disabled=!q.changes.length;
   $("discard").disabled=!previewDraft;
-  $("checkout").disabled=q.previewOnly||!q.changes.length||q.total>save.cash;
-  $("checkout").firstChild.textContent=car.premiumOnly?"Premium car · preview only ":q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":"Install build ";
+  const unlock=q.unlocks?.[0];
+  if(live)$("heat").textContent=live.wallet.balance+" HEAT +";
+  $("checkout").disabled=car.premiumOnly||(!unlock&&(q.previewOnly||!q.changes.length||q.total>save.cash));
+  $("checkout").firstChild.textContent=unlock
+    ? (live.wallet.balance<unlock.heat?"Get Heat":"Unlock for "+unlock.heat+" Heat")+" · "+unlock.label+" "
+    :car.premiumOnly?"Premium car · preview only ":q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":q.changes.length?"Install on this car ":"Installed ";
   $("previewState").textContent=showingInstalled||!q.changes.length?(car.premiumOnly?"FACTORY PREVIEW":"INSTALLED BUILD"):"UNINSTALLED PREVIEW";
   if(car.id==="elCamino"){
     const shown=JSON.stringify(viewed());
@@ -260,16 +381,66 @@ $("discard").addEventListener("click",()=>{
 });
 $("checkout").addEventListener("click",()=>{
   const order=currentOrder();
+  if(order.unlocks?.length){
+    const {item,label,heat}=order.unlocks[0];
+    if(heat>live.wallet.balance){showPacks();return;}
+    $("unlockName").textContent=label;
+    $("unlockCost").textContent=heat+" Heat • "+(live.wallet.balance-heat)+" remaining";
+    $("unlockDialog").showModal();
+    $("unlockItem").onclick=async()=>{
+      $("unlockItem").disabled=true;
+      try{
+        const result=await live.api("/api/shop/buy",{method:"POST",body:JSON.stringify({itemId:item})});
+        live.wallet.balance=result.balance;
+        live.wallet.owned.push(item);
+        save=liveSave();
+        showParts();
+        alertStatus("✓ "+label+" owned on all compatible cars. Install to apply it here.");
+      }catch(error){alertStatus(garageMessage(error.code));}
+      finally{
+        $("unlockItem").disabled=false;
+        $("unlockDialog").close();
+        updateAll();
+      }
+    };
+    return;
+  }
   if(order.previewOnly || !order.changes.length || order.total>save.cash)return;
   $("order").replaceChildren(...order.changes.map(c=>{
     const r=el("div","order-row"), left=el("div");
     left.append(el("small","",c.name),el("strong","",c.label));
     r.append(left,el("span","order-price",c.price?money(c.price):"No charge"));return r;
   }));
+  $("installScope").textContent="Apply these changes to "+car.name+" only. "+(live?"Installation uses in-game cash. Already unlocked cosmetics cost no extra Heat.":"");
   $("orderTotal").textContent=money(order.total);
   $("installDialog").showModal();
 });
-$("install").addEventListener("click",()=>{
+let pendingInstall;
+$("install").addEventListener("click",async ()=>{
+  if(live){
+    const order=currentOrder();
+    const fingerprint=JSON.stringify(order.setup);
+    if(pendingInstall?.fingerprint!==fingerprint)pendingInstall={fingerprint,key:crypto.randomUUID()};
+    $("install").disabled=true;
+    try{
+      const result=await live.install(order.setup,order.total,pendingInstall.key);
+      pendingInstall=null;
+      live.vehicle=result.vehicle;
+      live.wallet.cash=result.money;
+      save=liveSave();
+      previewDraft=null;
+      showingInstalled=false;
+      showParts();updateSlots();queuePreview();
+      alertStatus("Build installed • "+money(order.total));
+    }catch(e){
+      if(e.status<500)pendingInstall=null;
+      alertStatus(garageMessage(e.code));
+    }finally{
+      $("installDialog").close();
+      $("install").disabled=false;
+    }
+    return;
+  }
   const result=install(save,car,draft());
   if(!result.ok){alertStatus(result.reason);return;}
   showingInstalled=false;persist();
@@ -277,6 +448,7 @@ $("install").addEventListener("click",()=>{
   alertStatus("Build installed"+(result.total?" · "+money(result.total):" · no charge"));
 });
 $("settings").addEventListener("click",()=>{
+  if(live){requestExit();return;}
   $("confirmReset").checked=false;$("resetGarage").disabled=true;$("settingsDialog").showModal();
 });
 $("confirmReset").addEventListener("change",()=>{$("resetGarage").disabled=!$("confirmReset").checked;});
@@ -351,6 +523,85 @@ $("dynoDialog").addEventListener("close",()=>{
 function showRenderError(e){
   console.error(e);
   garage=null;$("renderError").hidden=false;updateAll();
+}
+let poll,checkoutTab,pendingOrder;
+async function checkPayment(id){
+  try{
+    const {payments}=await live.api("/api/shop/payments?order="+encodeURIComponent(id));
+    if(pendingOrder!==id || !payments.length)return;
+    const payment=payments[0];
+    if(payment.status==="pending")return;
+    clearInterval(poll);
+    pendingOrder=null;
+    $("heatStatus").textContent=payment.status==="paid" ? "Payment confirmed • "+payment.heat+" Heat added."
+      : "Checkout updated. See payment history for details.";
+    await refreshWallet();
+  }catch{
+    $("heatStatus").textContent="Unable to check payment. Check payment history before buying again.";
+  }
+}
+async function refreshWallet(){
+  try{
+    const wallet=await live.api("/api/shop/wallet");
+    live.wallet=wallet;
+    save=liveSave();
+    $("heatBalance").textContent=wallet.balance+" Heat";
+    showParts();updateAll();
+  }catch(error){alertStatus(garageMessage(error.code));}
+}
+function showPacks(){
+  $("heatBalance").textContent=live.wallet.balance+" Heat";
+  $("heatStatus").textContent=pendingOrder?"Waiting for confirmation. Check payment history before buying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.";
+  $("packs").replaceChildren(...live.wallet.packs.map(({heat,cents})=>{
+    const b=button("outline",heat+" Heat  ·  US"+(cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"}));
+    b.disabled=!live.wallet.checkoutEnabled;
+    let key;
+    b.onclick=async()=>{
+      if(checkoutTab&&!checkoutTab.closed){checkoutTab.focus();return;}
+      const tab=window.open("about:blank","_blank");
+      if(!tab){$("heatStatus").textContent="Allow pop-ups to open Stripe.";return;}
+      checkoutTab=tab;
+      tab.opener=null;
+      b.disabled=true;
+      try{
+        key??=crypto.randomUUID();
+        const result=await live.api("/api/shop/checkout",{method:"POST",body:JSON.stringify({heat,idempotencyKey:key})});
+        tab.location.replace(result.url);
+        $("heatStatus").textContent="Waiting for payment confirmation…";
+        clearInterval(poll);
+        pendingOrder=result.orderId;
+        poll=setInterval(()=>{
+          if(!document.hidden)checkPayment(result.orderId);
+        },5000);
+        const wait=setInterval(()=>{
+          if(tab.closed){clearInterval(wait);b.disabled=false;key=crypto.randomUUID();checkPayment(result.orderId);}
+        },1000);
+      }catch(error){
+        tab.close();b.disabled=false;
+        $("heatStatus").textContent=garageMessage(error.code);
+      }
+    };
+    return b;
+  }));
+  $("heatDialog").showModal();
+}
+if(live){
+  document.body.classList.add("live");
+  document.querySelector(".mark").removeAttribute("href");
+  document.querySelector(".brand small").textContent="TURBO VICE • CUSTOMS";
+  document.querySelector(".wallet small").textContent="CASH";
+  const heat=button("outline");heat.id="heat";heat.onclick=showPacks;
+  document.querySelector(".shop-state").replaceWith(heat);
+  $("settings").textContent="×";$("settings").title="Exit shop";
+  $("settings").setAttribute("aria-label","Exit shop");
+  live.requestExit=requestExit;
+  window.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&!e.repeat&&!document.querySelector("dialog[open]")){
+      e.preventDefault();
+      requestExit();
+    }
+  });
+  window.addEventListener("focus",refreshWallet);
 }
 roster();browse();showRecipes();showParts(true);
 try {garage=new Garage($("garage"));updateAll();}

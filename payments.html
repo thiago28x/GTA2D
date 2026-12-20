@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Heat payments · Turbo Vice</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#49224d,transparent 70%),#14132b;color:#fff7e8;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:680px;margin:auto;padding:clamp(24px,8vh,96px) 16px}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:22px;font:italic 1000 24px system-ui;letter-spacing:-1px}
+header span{color:#ff537e}a{color:inherit;font:700 15px system-ui;letter-spacing:0}
+section{background:#fff9ee;color:#22213c;box-shadow:7px 7px #0b0a21;border-top:10px solid;border-image:repeating-linear-gradient(90deg,#ff4076 0 16px,#16b89f 16px 32px) 1;padding:clamp(16px,5vw,36px)}
+h1{font:italic 950 clamp(28px,6vw,44px)/1.08 system-ui;text-transform:uppercase;letter-spacing:-1px;margin:8px 0 18px}
+small{display:block;font-weight:650;color:#605878;overflow-wrap:anywhere}
+article{border-top:1px dashed #938aa5;padding:16px 0}
+strong{font-size:20px}b{color:#076e63}p{margin:6px 0 16px}
+button,.action{border:0;background:#24223e;color:white;padding:12px 16px;cursor:pointer;font:bold 14px system-ui;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}nav{margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<header><div>TURBO <span>VICE</span></div><a href="/lobby.html">Back to lobby</a></header>
+<section aria-live="polite">
+<small>AFTERHOURS CUSTOMS &nbsp; / &nbsp; HEAT</small>
+<h1 id="heading">Checking payments…</h1>
+<p id="note"></p>
+<div id="items"></div>
+<nav id="actions"></nav>
+</section>
+</main>
+<script type="module" src="/game3d/payments.js"></script>
+</body>
+</html>

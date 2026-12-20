@@ -5,6 +5,13 @@
 import { MOONLIGHT } from "../../shared/moonlight.js";
 
 export const PROFILES = {
+  redHatchback: {
+    family:"gulf", paint:"#161922", accent:"#191b21", rim:"#c0c3c7", spokes:0,
+    axles:[[-.955,.245],[.96,.245]], radius:.065, lip:.14, flare:.018,
+    stations:[[-1.49,.62,.71,.73],[-1.38,.672,.743,.747],[-.95,.69,.726,.735],[.04,.681,.699,.715],[.94,.675,.675,.681],[1.52,.64,.634,.642]],
+    cab:[[-1.404,.745,.602],[-1.16,1.125,.55],[-1.04,1.19,.538],[-.23,1.2,.54],[.16,1.18,.54],[.72,.686,.596]],
+    roof:[2,4], pillar:-.51, door:[-.51,.61], wheelFace:.62, plate:.48,
+  },
   moonlight: {
     family:"moonlight", paint:MOONLIGHT.color, accent:"#1d2326", rim:"#cdd2cf", spokes:7,
     axles:[[-1.13,.279],[1.114,.279]], radius:.209, lip:.152, flare:0,

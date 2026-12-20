@@ -1,3 +1,4 @@
+import { buildRoadCustoms, artReady } from "../auto-shop/garage.js";
 import { buildShowModelOpeningDoors } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
@@ -15,7 +16,8 @@ export class VehicleCloseups {
   add(vehicle) {
     const base = vehicle.bodyGroup?.parent;
     if (!base || base.parent !== vehicle.group) return false;
-    const model = buildStockShowCar(vehicle.carId, { color: vehicle.colorHex, lights: false, decal: vehicle.appearanceDecal, wing: vehicle.appearanceWing });
+    const setup = vehicle.upgrades?.build;
+    const model = setup ? buildRoadCustoms(vehicle.carId,setup,vehicle.colorHex) : buildStockShowCar(vehicle.carId, { color: vehicle.colorHex, lights: false, decal: vehicle.appearanceDecal, wing: vehicle.appearanceWing });
     if (!model) return false;
     model.group.name = "RemodeledVehicleCloseup";
     model.group.rotation.y = -Math.PI / 2;
@@ -54,16 +56,21 @@ export class VehicleCloseups {
   }
 
   update(dt, vehicles, focus, driven, disabled) {
+    // A customized car always uses its saved appearance while in interest.
+    for (const vehicle of vehicles) {
+      if (!vehicle.upgrades?.build || vehicle.sinking || vehicle.damage?.exploded) continue;
+      if (this.visible.get(vehicle)?.model.waitingForArt && artReady()) this.remove(vehicle);
+      if (!this.visible.has(vehicle)) this.add(vehicle);
+    }
     if (disabled) {
-      if (this.visible.size) this.clear();
-      return;
+      for (const vehicle of this.visible.keys()) if (!vehicle.upgrades?.build) this.remove(vehicle);
     }
     this.cooldown -= dt;
     // Always prioritize the player's car; build at most one new car per tick.
-    if (this.cooldown <= 0 || (driven && supports(driven.carId) && !driven.damage?.exploded &&
-      !driven.sinking && !this.visible.has(driven))) {
-      const wanted = selectCloseupVehicles(vehicles, focus, driven, supports, this.visible);
-      for (const vehicle of this.visible.keys()) if (!wanted.includes(vehicle)) this.remove(vehicle);
+    if (!disabled && (this.cooldown <= 0 || (driven && supports(driven.carId) && !driven.damage?.exploded &&
+      !driven.sinking && !this.visible.has(driven)))) {
+      const wanted = selectCloseupVehicles(vehicles.filter(v=>!v.upgrades?.build), focus, driven, supports, this.visible);
+      for (const vehicle of this.visible.keys()) if (!vehicle.upgrades?.build && !wanted.includes(vehicle)) this.remove(vehicle);
       for (const vehicle of wanted) {
         if (!this.visible.has(vehicle) && this.add(vehicle)) break;
       }
@@ -75,7 +82,7 @@ export class VehicleCloseups {
         this.remove(vehicle);
         continue;
       }
-      model.bodyGroup.position.y = vehicle.bodyGroup.position.y;
+      model.bodyGroup.position.y = vehicle.bodyGroup.position.y + (model.ride || 0);
       model.bodyGroup.rotation.copy(vehicle.bodyGroup.rotation);
       for (const wheel of model.wheels) {
         wheel.rotation.y = wheel.position.x > 0 ? vehicle.suspension.steerVisual * 0.38 : 0;

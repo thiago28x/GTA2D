@@ -265,9 +265,11 @@ function makeBody(shape,p,o,materials,road=false){
         if(p.family==="moonlight"&&w.x>0)point[1]-=.108*t*Math.sin(a);
         return point;
       },undefined,s<0);
-      const wide=o.kit==="wide", lip=wide?.081:.016;
-      surface(body,wide?accent:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*(wide?.053:.019)),undefined,s>0);
-      if(!road)line(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
+      const wide=o.kit==="wide", gulf=p.family==="gulf";
+      const lip=wide?.081:gulf?.03:.016;
+      const width=wide?.053:gulf?.047:.019;
+      surface(body,wide?accent:gulf?trim:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*width),undefined,s>0);
+      if(!road)trimLine(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
       if(wide)for(const a of angles.filter((_,i)=>i%4===0)){
         const bolt=add(body,new THREE.SphereGeometry(.01,6,4),chrome,archPoint(a,lip+.003,.006));
         bolt.scale.z=.59;
@@ -337,8 +339,8 @@ function makeBody(shape,p,o,materials,road=false){
     line(body,trim,lower,p.family==="moonlight"?.009:.013);
     line(body,paint,rail,p.family==="moonlight"?.016:.024);
     const blackRoof=["comet","chirp"].includes(p.family);
-    line(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),p.family==="moonlight"?.019:.031);
-    line(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:.017);
+    trimLine(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),p.family==="moonlight"?.019:.031);
+    trimLine(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:p.family==="gulf"?.036:.017);
     if(p.family==="impaled"||p.family==="muscle"){
       line(body,chrome,rail.map(([x,y,z])=>[x,y-.01,z+s*.016]),.009);
       line(body,chrome,lower,.009);

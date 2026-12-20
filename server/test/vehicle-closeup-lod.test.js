@@ -27,6 +27,6 @@ test("distance hysteresis preserves a closeup only until the exit threshold", ()
 });
 
 test("unsupported, wrecked and sinking vehicles keep the original mesh", () => {
-  expect(pick([car(4, { carId: "redHatchback" }), car(5, { damage: { exploded: true } }),
+  expect(pick([car(4, { carId: "helicopter" }), car(5, { damage: { exploded: true } }),
     car(6, { sinking: true })])).toEqual([]);
 });

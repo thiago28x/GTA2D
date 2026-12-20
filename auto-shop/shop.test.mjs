@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allowed, CAMINBRO_RECIPES, CARS, DEPARTMENTS, caminbroRecipe, SLOTS, START_CASH, STORAGE_KEY, cleanPlate, install, loadSave, quote, sanitize, stock } from "./catalog.js";
+import { isNewItem, liveRecord, allowed, CAMINBRO_RECIPES, CARS, DEPARTMENTS, caminbroRecipe, SLOTS, START_CASH, STORAGE_KEY, cleanPlate, install, loadSave, quote, sanitize, stock } from "./catalog.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { dyno } from "./dyno.js";
 
@@ -110,6 +110,47 @@ test("Caminbro recipes are free to preview and preserve compatible stripe and be
   assert.equal(reloaded.cars[car.id].installed.options.bed,"stock");
   const old=blank();delete old.cars[ute.id];delete old.cars[car.id].owned.bed;
   assert.deepEqual(loadSave({getItem:()=>JSON.stringify(old)}),blank());
+});
+
+test("release badges expire after 30 UTC days and stay scoped to the right slot",()=>{
+  const launch=Date.UTC(2026,11,20);
+  const vinyls=SLOTS.find(s=>s.id==="vinyl").options;
+  const newVinyls=vinyls.filter(o=>isNewItem("vinyl",o.id,launch));
+  assert.equal(newVinyls.length,5);
+  for(const option of newVinyls){
+    assert(!isNewItem("decal",option.id,launch));
+    assert(!isNewItem("vinyl",option.id,launch-1));
+    assert(isNewItem("vinyl",option.id,launch+30*86400000-1));
+    assert(!isNewItem("vinyl",option.id,launch+30*86400000));
+  }
+});
+
+test("comparison uses installed parts and unlocks persist independently of installation",()=>{
+  const before=stock(car);
+  before.options.vinyl="itasha-ember";
+  before.options.engine="street";
+  before.plateText="BEFORE";
+  const owned=["vinyl:itasha-ember","vinyl:plasma-surge","neon:prism-pulse","decal:salty-parrot"];
+  const record=liveRecord(car,{upgrades:{build:before}},owned);
+  const other=liveRecord(CARS[1],{},owned);
+  for(const key of owned){
+    const [slot,id]=key.split(":");
+    assert(record.owned[slot].includes(id));
+    assert(other.owned[slot].includes(id));
+  }
+  assert.equal(other.installed.options.vinyl,"stock");
+  const after=structuredClone(before);
+  after.options.vinyl="plasma-surge";
+  after.options.engine="race";
+  after.plateText="AFTER";
+  const order=quote(car,record,after);
+  const graphic=order.changes.find(c=>c.slot==="vinyl");
+  assert.equal(graphic.before,"Itasha Ember");
+  assert.equal(graphic.label,"Plasma Surge");
+  assert.equal(graphic.price,0);
+  assert(order.changes.some(c=>c.before==="BEFORE"&&c.label==="AFTER"));
+  assert(order.total>0);
+  assert.equal(quote(car,record,before).changes.length,0);
 });
 
 test("Moonlight starts plain and previews only the bespoke wing, without charging or installing",()=>{
